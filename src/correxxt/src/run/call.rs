@@ -1039,11 +1039,7 @@ impl Interp {
                     .cold
                     .as_deref()
                     .and_then(crate::activation::ActivationCold::inherited);
-                let (cached_clock, elapsed_anchor, elapsed_reset) = (
-                    caller.cached_clock,
-                    caller.elapsed_anchor,
-                    caller.flags.elapsed_reset(),
-                );
+                let clock = caller.clock.for_label();
                 let debug = caller.debug;
                 let mut callee = Activation::nested(
                     callee_id,
@@ -1066,9 +1062,7 @@ impl Interp {
                         io_configs: caller_io_configs,
                         traps,
                         cold,
-                        cached_clock,
-                        elapsed_anchor,
-                        elapsed_reset,
+                        clock,
                         debug,
                     },
                 );

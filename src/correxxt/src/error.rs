@@ -1394,8 +1394,8 @@ impl Raised {
     /// 98.907: a native method run on a receiver of a kind it cannot work
     /// on, reached by borrowing the method onto an object of another class.
     /// `class` names the class, or classes, the receiver has to be one of.
-    pub(crate) fn receiver_kind(class: &str) -> Raised {
-        Raised::syntax(98, 907, vec![class.as_bytes().to_vec()])
+    pub(crate) fn receiver_kind(class: &(impl AsRef<[u8]> + ?Sized)) -> Raised {
+        Raised::syntax(98, 907, vec![class.as_ref().to_vec()])
     }
 
     /// 98.994: the object `SUPPLIER` answered for a methods argument is not a
@@ -2094,10 +2094,10 @@ impl Raised {
     /// The traceback line a method activation contributes when its package
     /// carries no source -- the sourceless method line, reached from the
     /// traceback when no source is available.
-    pub(crate) fn sourceless_method_line(name: &[u8], scope: &str, package: &[u8]) -> Vec<u8> {
+    pub(crate) fn sourceless_method_line(name: &[u8], scope: &[u8], package: &[u8]) -> Vec<u8> {
         message_text(
             correxxt_inventory::errors::E101_24,
-            [name.to_vec(), scope.as_bytes().to_vec(), package.to_vec()],
+            [name.to_vec(), scope.to_vec(), package.to_vec()],
         )
     }
 
@@ -2146,10 +2146,10 @@ impl Raised {
 
     /// 101.20: the traceback line of a built-in method, laid out as
     /// [`Raised::compiled_routine_line`]'s.
-    pub(crate) fn compiled_method_line(name: &[u8], scope: &str) -> Vec<u8> {
+    pub(crate) fn compiled_method_line(name: &[u8], scope: &[u8]) -> Vec<u8> {
         built_in_frame_line(message_text(
             correxxt_inventory::errors::E101_20,
-            [name.to_vec(), scope.as_bytes().to_vec()],
+            [name.to_vec(), scope.to_vec()],
         ))
     }
 
@@ -2563,7 +2563,10 @@ impl FailureSite {
             | FailureSite::Named {
                 line, text, indent, ..
             } => {
-                crate::trace::push_clause(out, *line, *indent, text);
+                // The clause's own bytes: a frame's `TRACELINE` and a
+                // `TRACEBACK` entry keep them, and a report shows them as
+                // `?` when it writes them (`r[class.stackframe.traceline.bytes]`).
+                crate::trace::push_clause_bytes(out, *line, *indent, text);
                 out.pop();
             }
             FailureSite::Rendered { text } | FailureSite::Packaged { text, .. } => {

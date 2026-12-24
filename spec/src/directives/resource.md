@@ -67,6 +67,36 @@ e
 3 2 1 1
 ```
 
+r[dir.resource.place]
+Only a directive takes data, and a directive is the start of its clause. After
+a label in the same clause there is none: the colon of the label and the first
+one of `::` are read as one `::`, so `a: ::resource x` raises `SYNTAX 35.1`.
+The text that INTERPRET runs may not hold a directive either: a ::RESOURCE
+clause there has no data and raises `99.914`, as [any directive
+does](r:instr.interpret.labels).
+
+```rexx
+call try .array~of('a: ::resource x', 'data', '::END')
+call try .array~of('a:', '::resource x', 'data', '::END')
+signal on syntax name i
+interpret '::resource x'
+i: say condition('o')~code
+exit
+try:
+  signal on syntax name e
+  p = .package~new('spec-dir-resource-place', arg(1))
+  say 'ok' p~resources~items
+  return
+e: say condition('o')~code
+  return
+```
+
+```output
+35.1
+ok 1
+99.914
+```
+
 r[dir.resource.name]
 The name that a program reads a resource by is the name in upper case, whether
 it was written as a symbol or as a string, so `::resource "Mixed"` is read as

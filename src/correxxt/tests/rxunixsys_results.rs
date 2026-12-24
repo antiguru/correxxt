@@ -140,7 +140,7 @@ fn run(name: usize, program: &str, oracle: bool) -> (i32, String, String) {
     )
 }
 
-// spec: rxunixsys.syssetsid.answer rxunixsys.syssetpgrp.answer
+// spec: rxunixsys.syssetsid.answer rxunixsys.syssetpgrp.answer rxunixsys.syscrypt.refused
 #[test]
 fn rxunixsys_answers_as_the_oracle_does() {
     let record = std::env::var_os("RXUNIXSYS_RECORD").is_some();
@@ -171,4 +171,43 @@ fn rxunixsys_answers_as_the_oracle_does() {
     );
     assert!(cases > 0, "no case ran");
     rexx_service::remove_scratch("rxunixsys");
+}
+
+/// On a system without a crypt library, here two files of its names that are
+/// none, first on the loader's path, the other functions work and `SysCrypt`
+/// raises 43.1.
+// spec: rxunixsys.syscrypt.library
+#[cfg(target_os = "linux")]
+#[test]
+fn without_a_crypt_library_only_syscrypt_is_missing() {
+    let dir = rexx_service::scratch("rxunixsys-nocrypt");
+    std::fs::create_dir_all(&dir).expect("a case directory");
+    for name in ["libcrypt.so.1", "libcrypt.so.2"] {
+        std::fs::write(dir.join(name), "no library\n").expect("a file that is no library");
+    }
+    std::fs::write(
+        dir.join("probe.rex"),
+        "say (SysGetpid() > 0) RxFuncQuery('SysCrypt')\n\
+         call try \"'abc', 'ab'\"\ncall try \"'', 'ab'\"\ncall try ''\n\
+         call try \"'a', 'b', 'c'\"\ncall try \".nil, 'ab'\"\nexit\n\
+         try: signal on syntax\ninterpret 'say SysCrypt('arg(1)')'\nreturn\n\
+         syntax: say condition('o')~code\nreturn\n::requires 'rxunixsys' library\n",
+    )
+    .expect("the program");
+    let run = |library_path: &std::path::Path| {
+        let output = Command::new(rexx_service::own_rexx())
+            .arg("probe.rex")
+            .current_dir(&dir)
+            .env("LD_LIBRARY_PATH", library_path)
+            .stdin(Stdio::null())
+            .output()
+            .expect("rexx runs");
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    };
+    assert_eq!(run(&dir), "1 1\n43.1\n43.1\n43.1\n43.1\n43.1\n");
+    assert_eq!(
+        run(std::path::Path::new("")),
+        "1 0\nabFZSxKKdq5s6\n40.21\n88.901\n88.922\n88.909\n"
+    );
+    rexx_service::remove_scratch("rxunixsys-nocrypt");
 }

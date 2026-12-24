@@ -2361,23 +2361,13 @@ impl Interp {
         position: (bool, crate::ir::ClausePosition),
         counted: crate::clause::DeadlineCounted,
     ) -> SteppedClause {
-        // `DATE`/`TIME`'s per-clause clock cache (`activation.rs`'s own doc on
-        // `Activation::clock_stale`) is invalidated **unconditionally, once per
-        // call, on whichever activation is executing right now**, so the
-        // timestamp is invalidated right after each instruction executes. This
-        // is that same one place every flat instruction position -- including
-        // one nested inside `IF`/ `SELECT`/`DO`/`INTERPRET`, per this
-        // function's own doc, and including a callee's own body reached through
-        // `resolve_and_run_ call` -- passes through, so a clause's first clock
-        // read gets a fresh one, any further read of the same clause sees the
-        // value that read cached, and a callee's own instructions invalidate
-        // only the callee's own cache rather than reaching back into the
-        // caller's. The cached *value* itself (`Activation::cached_clock`) is
-        // left untouched here -- `TIME('R')`'s own lazy reset needs it still
-        // readable one call later, and clearing it here is what an earlier
-        // version of this did instead.
+        // Every clause has one moment for `DATE` and `TIME`
+        // (`r[bif.index.dt.stamp]`), and a clause begins here, one nested in
+        // an `IF`, `SELECT` or `DO` and one of an `INTERPRET` included. A routine
+        // that a clause calls begins its own clauses on its own activation. A loop's
+        // later tests begin theirs in `run/loops.rs`.
         let activation = self.activation_mut();
-        activation.clock_stale = true;
+        activation.clock.begin_clause();
         // `>I>`'s own "am I still on the first instruction" decay
         // (`TraceEntry`, `activation.rs`), spent **here** and not in
         // `run_activation`'s loop. The flag is cleared at the bottom of the
@@ -2763,6 +2753,27 @@ impl Interp {
         if let Some(parked) = self.scripted_park() {
             return Ok(parked);
         }
+        if let InstructionKind::Interpret { .. } = &instruction.kind {
+            return self
+                .exec_interpret_value(index, instruction, source, registers.get(src))
+                .map(ExecOutcome::Done);
+        }
+        self.exec_with_others(code, registers, index, instruction, source, src)
+    }
+
+    /// [`Interp::exec_with`] for every instruction but an `INTERPRET`. Its own
+    /// function, so that a nested `INTERPRET` does not keep room on the stack
+    /// for what the other instructions need.
+    #[inline(never)]
+    fn exec_with_others(
+        &mut self,
+        code: &Code<'_>,
+        registers: RegFrame<'_>,
+        index: usize,
+        instruction: &Instruction,
+        source: Option<&ProgramSource>,
+        src: u16,
+    ) -> Result<ExecOutcome, Failure> {
         if let InstructionKind::Raise(_) | InstructionKind::Throw(_) = &instruction.kind {
             return self
                 .raise_from_registers(instruction, registers, src)
@@ -2773,9 +2784,6 @@ impl Interp {
         }
         let value = registers.get(src);
         match &instruction.kind {
-            InstructionKind::Interpret { .. } => self
-                .exec_interpret_value(index, instruction, source, value)
-                .map(ExecOutcome::Done),
             // A command that blocked re-runs this op when it is woken, as a
             // blocked `Op::Exec` re-runs its instruction, and ends there: the
             // command is neither evaluated nor issued again.

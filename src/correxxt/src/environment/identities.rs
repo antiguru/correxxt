@@ -195,9 +195,7 @@ impl Interp {
         // `The REXX Package` and a `::CLASS`'s renders `a Package`.
         let rendered = match package {
             Package::Rexx => b"The REXX Package".to_vec(),
-            Package::Program(_) => default_object_name(self.class_id_text(package_class))
-                .as_bytes()
-                .to_vec(),
+            Package::Program(_) => default_object_name(self.class_id_text(package_class)),
         };
         let mut native = NativeObject::new(package_class, &rendered);
         native.set_package(crate::package_state::PackageData::state(match package {
@@ -313,8 +311,7 @@ impl Interp {
     ) -> Result<ObjRef, crate::error::Failure> {
         // A method set on an object with a `.nil` scope has no class to ask.
         let found = if self.heap.is_class(scope) {
-            self.classes()
-                .own_instance_slot(scope, &String::from_utf8_lossy(name))
+            self.classes().own_instance_slot(scope, name)
         } else {
             None
         };
@@ -355,9 +352,7 @@ impl Interp {
             && let Some(correxxt_classes::MethodSlot::Defined {
                 scope: defined,
                 method: found,
-            }) = self
-                .classes()
-                .own_instance_slot(scope, &String::from_utf8_lossy(name))
+            }) = self.classes().own_instance_slot(scope, name)
             && found == method
         {
             let record = crate::ExecutableRecord {
@@ -401,9 +396,8 @@ impl Interp {
             return Ok(entry.executable);
         }
         if self.heap.is_class(scope)
-            && let Some(correxxt_classes::MethodSlot::Defined { scope, method }) = self
-                .classes()
-                .own_instance_slot(scope, &String::from_utf8_lossy(name))
+            && let Some(correxxt_classes::MethodSlot::Defined { scope, method }) =
+                self.classes().own_instance_slot(scope, name)
             && runs(self, method)
         {
             let record = crate::ExecutableRecord {
@@ -701,7 +695,7 @@ impl Interp {
             .method_objects
             .iter()
             .find(|((_, class_side, _), held)| **held == object && !class_side)
-            .map(|((_, _, name), _)| String::from_utf8_lossy(name).into_owned())
+            .map(|((_, _, name), _)| name.clone())
         else {
             return Some(method);
         };
@@ -744,8 +738,7 @@ impl Interp {
         source: ObjRef,
     ) -> Option<()> {
         let (object, method) = self.scoped_method(source, class)?;
-        self.classes()
-            .define_instance_method(class, &String::from_utf8_lossy(name), method);
+        self.classes().define_instance_method(class, name, method);
         self.hold_method_object(class, false, name, object);
         Some(())
     }
@@ -816,8 +809,7 @@ impl Interp {
         source: ObjRef,
     ) -> Option<()> {
         let (object, method) = self.scoped_method(source, class)?;
-        self.classes()
-            .define_class_method(class, &String::from_utf8_lossy(name), method);
+        self.classes().define_class_method(class, name, method);
         self.hold_method_object(class, true, name, object);
         Some(())
     }
@@ -828,20 +820,19 @@ impl Interp {
         class: ObjRef,
         entries: &[(Box<[u8]>, Option<ObjRef>)],
     ) -> Option<()> {
-        let mut installed: Vec<(String, Option<correxxt_classes::MethodId>)> = Vec::new();
+        let mut installed: Vec<(&[u8], Option<correxxt_classes::MethodId>)> = Vec::new();
         let mut objects: Vec<(Box<[u8]>, ObjRef)> = Vec::new();
         let frame = self.roots.activity_mut().push_frame();
         for (name, source) in entries {
-            let name_text = String::from_utf8_lossy(name).into_owned();
             let Some(source) = *source else {
-                installed.push((name_text, None));
+                installed.push((name, None));
                 continue;
             };
             let (object, _) = self.scoped_method(source, class)?;
             self.roots.activity_mut().push_temp(object);
             let (object, method) = self.scoped_method(object, class)?;
             self.roots.activity_mut().push_temp(object);
-            installed.push((name_text, Some(method)));
+            installed.push((name, Some(method)));
             objects.push((name.clone(), object));
         }
         self.classes().define_instance_methods(class, &installed);
@@ -1483,12 +1474,12 @@ fn annotation_root_key(site: &Annotated) -> String {
             } else {
                 "instance method"
             },
-            String::from_utf8_lossy(name),
+            name.escape_ascii(),
             class.bits()
         ),
         Annotated::Unattached(program, name) => format!(
             "annotations of the unattached method {} of program {program}",
-            String::from_utf8_lossy(name)
+            name.escape_ascii()
         ),
         Annotated::Routine(program, directive) => {
             format!("annotations of the routine at directive {directive} of program {program}")

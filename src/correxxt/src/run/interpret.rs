@@ -7,14 +7,20 @@ use super::{
     split_indirect_words, validate_indirect_word,
 };
 
+/// An `INTERPRET` fragment ready to run ([`Interp::prepare_fragment`]).
+struct PreparedFragment {
+    fragment: Rc<Fragment>,
+    plan: crate::plan::Plan,
+    chunk: crate::ir::Chunk,
+}
+
 impl Interp {
-    /// Parses `text` as an `INTERPRET` fragment and runs it **inside the
-    /// current activation**.
-    /// ```text
-    ///      2 *-*   leave outer
-    ///      2 *-*   interpret "leave outer"
-    /// ```
-    pub(super) fn run_fragment(&mut self, text: Vec<u8>) -> Result<Flow, Failure> {
+    /// Parses `text` as an `INTERPRET` fragment and compiles it. Not inlined,
+    /// and its answer is boxed, so that what the parse and the compile need is
+    /// off the stack before the fragment runs: a nested `INTERPRET` keeps a
+    /// frame of [`Interp::run_fragment`] for each level.
+    #[inline(never)]
+    fn prepare_fragment(&mut self, text: Vec<u8>) -> Result<Box<PreparedFragment>, Failure> {
         // Read with the features of the package the running code belongs to,
         // and nothing of the string's own (`docs/design/experimental.md`).
         let features = self.activation().program.features;
@@ -32,27 +38,11 @@ impl Interp {
         if let Some(level) = self.activity.fragments.last_mut() {
             level.fragment = Some(Rc::clone(&fragment));
         }
-        let fragment_plan = self.fragment_plan(&fragment);
-        let code = Code {
-            body: &fragment.body,
-            symbols: &fragment.symbols,
-            // **A fragment carries its own plan, with every slot translated
-            // into the enclosing frame** (`Interp::fragment_plan`). It used to
-            // carry none, so its clause indents and compound splits were
-            // computed the way they were before either table existed; it needs
-            // one now because a fragment compiles, and a chunk's `Op::Load`
-            // and `Op::Store` carry plan slots.
-            plan: Some(&fragment_plan),
-        };
-
-        // `exit` inside `INTERPRET` ends the program, not the fragment, so
-        // it has to propagate rather than stop here -- `run_bounded`'s own
-        // catch-all does exactly that for anything it does not own, `Exit`
-        // included, with nothing fragment-specific to add.
+        let plan = self.fragment_plan(&fragment);
         let chunk = match self.compile_chunk(
             &fragment.body,
             &fragment.symbols,
-            &fragment_plan,
+            &plan,
             self.chunk_trace(),
         ) {
             Ok(chunk) => chunk,
@@ -73,21 +63,53 @@ impl Interp {
         // time, and no fragment is expected to be fast.
         #[cfg(feature = "jit")]
         chunk.jit.refuse_all();
+        Ok(Box::new(PreparedFragment {
+            fragment,
+            plan,
+            chunk,
+        }))
+    }
+
+    /// Parses `text` as an `INTERPRET` fragment and runs it **inside the
+    /// current activation**.
+    /// ```text
+    ///      2 *-*   leave outer
+    ///      2 *-*   interpret "leave outer"
+    /// ```
+    pub(super) fn run_fragment(&mut self, text: Vec<u8>) -> Result<Flow, Failure> {
+        let prepared = self.prepare_fragment(text)?;
+        let PreparedFragment {
+            fragment,
+            plan,
+            chunk,
+        } = &*prepared;
+        let code = Code {
+            body: &fragment.body,
+            symbols: &fragment.symbols,
+            // **A fragment carries its own plan, with every slot translated
+            // into the enclosing frame** (`Interp::fragment_plan`). It used to
+            // carry none, so its clause indents and compound splits were
+            // computed the way they were before either table existed; it needs
+            // one now because a fragment compiles, and a chunk's `Op::Load`
+            // and `Op::Store` carry plan slots.
+            plan: Some(plan),
+        };
         // The literals this chunk interns are interned after this count.
         let interned_from = self.heap.immortal_count();
         // Truncated on the way out, so a temp this chunk leaks does not outlive it.
         let temps = self.roots.activity_mut().push_frame();
         let arena = self.roots.activity().frames();
         let registers = arena.reserve(chunk.registers);
+        // `exit` inside `INTERPRET` ends the program, not the fragment, so
+        // it has to propagate rather than stop here -- `run_bounded`'s own
+        // catch-all does exactly that for anything it does not own, `Exit`
+        // included, with nothing fragment-specific to add.
         let ran = self.run_bounded(
             &code,
             0,
             code.body.instructions.len(),
             Some(&fragment.source),
-            BodyEngine::Chunk {
-                chunk: &chunk,
-                registers,
-            },
+            BodyEngine::Chunk { chunk, registers },
         );
         // Released on both paths, exactly as `Interp::drive` does: a frame left
         // behind would keep its registers rooted for the rest of the run.
@@ -97,7 +119,7 @@ impl Interp {
             chunk.interned_values().any(|value| value == handle)
         });
         if !self.pinned_copies.is_empty() || self.site_hold_count != 0 {
-            self.unpin_chunk_copies(&chunk);
+            self.unpin_chunk_copies(chunk);
         }
         let flow = match ran {
             Ok(flow) => flow,

@@ -8,11 +8,12 @@ use crate::scheduler::{First, ParkReason, Scheduler, StartedSend};
 
 use super::{
     Behaviour, BehaviourId, Body, Cleared, DEFAULTNAME, Failure, Interp, Loud, MESSAGE_ARGUMENTS,
-    MESSAGE_CONDITION, MESSAGE_NAME, MESSAGE_PARTIES, MESSAGE_RESULT, MESSAGE_SCOPE,
-    MESSAGE_TARGET, NativeStarted, OBJECTNAME, ObjRef, ObjectMethod, ObjectMethodWrite, Operator,
-    Primitive, Raised, Resolution, SourceTaker, Started, Then, UNNAMED_METHOD, class_argument,
-    compile_method_source, is_enhanced_instance, method_name_argument, pointer_address,
-    required_string_argument, required_string_named_argument, scoped_method,
+    MESSAGE_CONDITION, MESSAGE_NAME, MESSAGE_PARTIES, MESSAGE_RECORD, MESSAGE_RESULT,
+    MESSAGE_SCOPE, MESSAGE_TARGET, NativeStarted, OBJECTNAME, ObjRef, ObjectMethod,
+    ObjectMethodWrite, Operator, Primitive, Raised, Resolution, SourceTaker, Started, Then,
+    UNNAMED_METHOD, class_argument, compile_method_source, is_enhanced_instance,
+    method_name_argument, pointer_address, required_string_argument,
+    required_string_named_argument, scoped_method,
 };
 
 /// It takes no arguments, does nothing, and answers nothing.
@@ -36,11 +37,11 @@ pub(super) fn native_has_method(
         return Err(Raised::missing_method_argument(1).into());
     };
     let argument = required_string_argument(interp, argument, 1)?;
-    let name = String::from_utf8_lossy(&interp.to_text(argument).to_ascii_uppercase()).into_owned();
+    let name = interp.to_text(argument).to_ascii_uppercase();
     // **The object's own dictionary answers first**, so a `setMethod` name
     // reports `.true` and a hidden one reports `.false` even where the class
     // defines it -- the first answers `.true` and a send after the second raises.
-    if let Some(entry) = interp.own_method_entry(receiver, name.as_bytes()) {
+    if let Some(entry) = interp.own_method_entry(receiver, &name) {
         return Ok(Some(crate::eval::logical(entry.is_some())));
     }
     // **A receiver with no class here is loud, not `.false`.** `send_message`
@@ -83,7 +84,7 @@ pub(super) fn native_default_name(
     } else {
         crate::environment::default_object_name(id)
     };
-    Ok(Some(interp.text_built(name.into_bytes())))
+    Ok(Some(interp.text_built(name)))
 }
 
 /// `Object~class`: the class whose behaviour answers this receiver's messages
@@ -196,7 +197,7 @@ pub(super) fn hash_value(interp: &mut Interp, receiver: ObjRef) -> u64 {
         Ok(Primitive::String | Primitive::SmallInt) => {
             string_hash(interp.hash_seed, &interp.to_text(receiver))
         }
-        Ok(Primitive::Class(class)) => class_hash(interp.classes().id_string(class).as_bytes()),
+        Ok(Primitive::Class(class)) => class_hash(interp.classes().id_string(class)),
         // A string's hash value is the bytes' hash for a subclass instance as
         // well, and a copy of `.nil` keeps `.nil`'s member.
         Ok(Primitive::Instance { behaviour, .. }) => {
@@ -353,8 +354,10 @@ pub(super) fn native_string(
 /// sends one, as `objectName` does for a class whose behaviour is not
 /// primitive.
 fn declared_class(interp: &mut Interp, class: ObjRef) -> bool {
-    let id = interp.classes().id_string(class).to_string();
-    interp.classes().system_lookup(&id) != Some(class)
+    let classes = interp.classes();
+    let native = std::str::from_utf8(classes.id_string(class))
+        .is_ok_and(|id| classes.system_lookup(id) == Some(class));
+    !native
 }
 
 /// `DEFAULTNAME` sent to `receiver` by the primitive `OBJECTNAME`, under its
@@ -406,7 +409,7 @@ pub(super) fn native_object_name(
         // o~objectName` is `a VariableReference` where `say o~string` is `5`.
         Primitive::VariableReference => match interp.heap.object_name(receiver) {
             Some(name) => name.to_vec(),
-            None => crate::environment::default_object_name("VariableReference").into_bytes(),
+            None => crate::environment::default_object_name("VariableReference"),
         },
         // The object's own `rendered` bytes rather than `string_value_text`,
         // which for this receiver answers the **traceback line**:
@@ -427,11 +430,11 @@ pub(super) fn native_object_name(
         // o = s.; say o~objectName` is `a Stem` where `say o~string` is `dflt`.
         Primitive::Stem => match interp.heap.object_name(receiver) {
             Some(name) => name.to_vec(),
-            None => crate::environment::default_object_name("Stem").into_bytes(),
+            None => crate::environment::default_object_name("Stem"),
         },
         Primitive::Class(class) if declared_class(interp, class) => {
             match interp.classes().set_name(class) {
-                Some(held) => held.as_bytes().to_vec(),
+                Some(held) => held.to_vec(),
                 None => match default_name_sent(interp, receiver)? {
                     Some(answered) => interp.default_string_value_text(answered),
                     None => interp.default_string_value_text(receiver),
@@ -469,7 +472,6 @@ pub(super) fn native_object_name_set(
         .map_err(|kind| Failure::from(Loud::unknown_receiver(kind)))?;
     match kind {
         Primitive::Class(class) => {
-            let name = String::from_utf8_lossy(&name).into_owned();
             interp.classes().set_object_name(class, &name);
         }
         Primitive::Instance { .. } => {
@@ -758,6 +760,7 @@ fn copy_nil(interp: &mut Interp) -> ObjRef {
 fn reset_copied_message(interp: &mut Interp, copy: ObjRef) {
     interp.remove_native_entry(copy, MESSAGE_RESULT);
     interp.remove_native_entry(copy, MESSAGE_CONDITION);
+    interp.remove_native_entry(copy, MESSAGE_RECORD);
     if let Some(parties) = interp.native_entry(copy, MESSAGE_PARTIES) {
         let slots = interp.array_slots_of(parties).unwrap_or_default();
         let parties = interp.alloc_charged(
@@ -1268,6 +1271,7 @@ fn clear_completion(interp: &mut Interp, message: ObjRef) {
     interp.unnotified_messages.remove(&message);
     interp.remove_native_entry(message, MESSAGE_RESULT);
     interp.remove_native_entry(message, MESSAGE_CONDITION);
+    interp.remove_native_entry(message, MESSAGE_RECORD);
 }
 
 /// `Message~start([receiver] [, argument ...])`: the send a `Message~new`
@@ -1584,14 +1588,7 @@ impl Interp {
         let messages = self.activity.failed_sends.clone();
         // The condition goes on to a trap or a report, which builds its own
         // object from what the raise supplied: the messages' object shares it.
-        let activity = &self.activity;
-        let supplied = [
-            activity.pending_additional,
-            activity.pending_result,
-            activity.pending_description,
-            activity.pending_rc,
-            activity.pending_entries,
-        ];
+        let supplied = self.activity.supplied();
         let frame = self.roots.activity_mut().push_frame();
         for &object in messages.iter().chain(supplied.iter().flatten()) {
             self.roots.activity_mut().push_temp(object);
@@ -1606,13 +1603,7 @@ impl Interp {
             }
         }
         if notified.is_ok() {
-            let [additional, result, description, rc, entries] = supplied;
-            let activity = &mut self.activity;
-            activity.pending_additional = additional;
-            activity.pending_result = result;
-            activity.pending_description = description;
-            activity.pending_rc = rc;
-            activity.pending_entries = entries;
+            self.activity.swap_supplied(supplied);
         }
         self.roots.activity_mut().pop_frame(frame);
         notified.err()
@@ -1823,7 +1814,7 @@ fn message_result(interp: &mut Interp, message: ObjRef) -> Result<Option<ObjRef>
     match interp.message_outcomes.get(&message) {
         Some(Some(raised)) => {
             let raised = raised.clone();
-            let Some(object) = interp.native_entry(message, MESSAGE_CONDITION) else {
+            let Some(object) = interp.message_condition(message)? else {
                 return Err(Failure::Raised(raised));
             };
             // A copy, which the rebuild below and the trap that takes it
@@ -1923,7 +1914,8 @@ pub(super) fn native_message_error_condition(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    Ok(Some(interp.hash_entry_read(receiver, MESSAGE_CONDITION)))
+    let object = interp.message_condition(receiver)?;
+    Ok(Some(object.unwrap_or(ObjRef::NIL)))
 }
 
 /// `Message~target`.
@@ -2167,7 +2159,7 @@ pub(super) fn native_request(
         return Ok(Some(sent.unwrap_or(ObjRef::NIL)));
     }
     Ok(Some(match interp.receiver_class_id(receiver) {
-        Some(id) if id.as_bytes().to_ascii_uppercase() == wanted => receiver,
+        Some(id) if id.to_ascii_uppercase() == wanted => receiver,
         Some(_) | None => ObjRef::NIL,
     }))
 }

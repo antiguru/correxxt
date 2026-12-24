@@ -200,6 +200,8 @@ mod activation;
 use activation::{Activation, ActivationId, CallType, InstanceVar};
 mod activity;
 use activity::Activity;
+// The moment of a clause and the elapsed time, for DATE and TIME.
+mod clause_clock;
 
 // `Raised` (the payload of a real Rexx condition) and `Failure` (either a
 // `Loud` not-implemented marker or a `Raised` condition, the one type
@@ -368,15 +370,12 @@ pub(crate) const DEFAULT_DIGITS: usize = 9;
 const _: () =
     assert!(correxxt_cast::u64_from_usize(DEFAULT_DIGITS) == correxxt_num::DEFAULT_DIGITS);
 
-/// The interpreter thread's stack, in bytes.
-#[cfg(target_pointer_width = "64")]
-pub const INTERPRETER_STACK_BYTES: usize = 512 * 1024 * 1024;
-
-/// The interpreter thread's stack on a 32-bit target, in bytes: half the
-/// 64-bit stack, whose frames hold pointers half as wide, so that more than a
-/// handful of interpreter and pool threads fit in the address space.
-#[cfg(not(target_pointer_width = "64"))]
-pub const INTERPRETER_STACK_BYTES: usize = 256 * 1024 * 1024;
+/// The interpreter thread's stack, in bytes: enough for recursion to go deeper
+/// than on ooRexx with the usual 8 MiB main stack, nearly twice as deep in the
+/// kind that comes closest (`INTERPRET` that calls an external program), and
+/// small enough that more than a handful of interpreter and pool threads fit in
+/// a 32-bit address space.
+pub const INTERPRETER_STACK_BYTES: usize = 192 * 1024 * 1024;
 
 /// A new interpreter's pool.
 #[cfg(not(test))]
@@ -924,8 +923,9 @@ impl Loud {
     /// row sent every documented method with its required arguments, and
     /// every scope override, and each resolved method answered.
     #[cold]
-    fn unbound_method(name: &[u8], scope: &str) -> Loud {
+    fn unbound_method(name: &[u8], scope: &[u8]) -> Loud {
         let shown = String::from_utf8_lossy(name);
+        let scope = String::from_utf8_lossy(scope);
         Loud {
             message: owned_message(&format!("method \"{shown}\" of class \"{scope}\"")),
         }
@@ -936,8 +936,9 @@ impl Loud {
     /// and which the reference run answers by dying (oracle defect,
     /// `corpus/oracle-crashes.txt` entry 50).
     #[cold]
-    fn hash_collection_without_store(method: &[u8], class: &str) -> Loud {
+    fn hash_collection_without_store(method: &[u8], class: &[u8]) -> Loud {
         let shown = String::from_utf8_lossy(method);
+        let class = String::from_utf8_lossy(class);
         Loud {
             message: owned_message(&format!(
                 "method \"{shown}\" of a \"{class}\" built without its store"
@@ -1607,10 +1608,6 @@ struct Interp {
     /// `Network~nameServerAttempts` as set; `None` while it is the system's
     /// (`r[oosockets.dns.nameserverattempts]`).
     pub(crate) name_server_attempts: Option<u32>,
-    /// The clock reading `DATE` and `TIME` last took, and how many seconds the
-    /// program's time zone was ahead of UTC then: the zone is read with the
-    /// clock, so a `TZ` set later in the same clause does not move it.
-    clock_zone: (i64, i32),
     /// The `TZ` value the program's zone was last parsed from, and that zone,
     /// so `DATE` and `TIME` parse it again only when `TZ` changes.
     zone_cache: Option<(Option<Vec<u8>>, tz::TimeZone)>,
@@ -1847,6 +1844,9 @@ struct Interp {
     /// with -- `MessageClass`'s `flagResultReturned` and `flagRaiseError` and
     /// its `condition` field (`:135`).
     message_outcomes: FxHashMap<ObjRef, Option<Box<Raised>>>,
+    /// What each record of a failed send's condition object holds beside its
+    /// objects ([`condition::deferred`]).
+    settled_records: FxHashMap<ObjRef, std::rc::Rc<condition::deferred::Settled>>,
     /// The failure of each held send that has failed and is not yet settled
     /// (`r[class.message.send.settled]`), moved to `message_outcomes` when it
     /// is: until then the message reads as not run. Each is in its
@@ -2237,7 +2237,7 @@ struct Interp {
     /// The instance methods a `::CLASS`'s directives are installing, minted and
     /// waiting to be defined together once the last is, while
     /// [`Interp::install_class_members`] installs that side; `None` otherwise.
-    instance_installs: Option<Vec<(String, correxxt_classes::MethodId)>>,
+    instance_installs: Option<Vec<(Box<[u8]>, correxxt_classes::MethodId)>>,
     /// The threads native calls and blocking operations run on; last, so
     /// that every island value is dropped before its threads end.
     pool: crate::scheduler::Pool,
@@ -2853,7 +2853,6 @@ impl Interp {
             name_servers: None,
             name_server_timeout: None,
             name_server_attempts: None,
-            clock_zone: (0, 0),
             zone_cache: None,
             cwd: std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("/")),
             programs: plan::Programs::default(),
@@ -2920,6 +2919,7 @@ impl Interp {
             traced_variable: None,
             method_flag_writes: FxHashMap::default(),
             message_outcomes: FxHashMap::default(),
+            settled_records: FxHashMap::default(),
             unsettled_sends: FxHashMap::default(),
             started_messages: rustc_hash::FxHashSet::default(),
             unnotified_messages: rustc_hash::FxHashSet::default(),
@@ -4120,6 +4120,7 @@ impl Interp {
             traced_variable,
             method_flag_writes: _,
             message_outcomes: _,
+            settled_records: _,
             unsettled_sends: _,
             started_messages: _,
             unnotified_messages: _,
@@ -4259,7 +4260,6 @@ impl Interp {
             name_servers: _,
             name_server_timeout: _,
             name_server_attempts: _,
-            clock_zone: _,
             zone_cache: _,
             library_search: _,
             external_trace: _,
@@ -4500,6 +4500,7 @@ impl Interp {
         self.method_flag_writes.retain(|object, _| live(object));
         self.executable_objects.retain(live);
         self.message_outcomes.retain(|message, _| live(message));
+        self.settled_records.retain(|record, _| live(record));
         self.unsettled_sends.retain(|message, _| live(message));
         self.started_messages.retain(live);
         self.unnotified_messages.retain(live);

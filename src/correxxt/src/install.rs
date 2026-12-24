@@ -1492,7 +1492,6 @@ impl Interp {
         superclass: ObjRef,
         metaclass: ObjRef,
     ) -> Result<ObjRef, Failure> {
-        let name = String::from_utf8_lossy(&class.name).into_owned();
         // `define_unregistered_class`, not `define_class`: an installed class
         // does not go into `.environment`, and registering it there would let
         // `::class array` displace the environment's own `Array` for every
@@ -1502,7 +1501,7 @@ impl Interp {
         } else {
             ClassKind::Regular
         };
-        let id = dispatch::new_subclass(self, superclass, name.as_bytes(), metaclass, kind)?;
+        let id = dispatch::new_subclass(self, superclass, &class.name, metaclass, kind)?;
         // **A class the interpreter's own library declares is a class in the image**, and
         // every class in the image is interpreter-defined, so `.Alarm~inherit(.Comparable)`
         // is refused with 98.985, the same refusal `.Array~inherit()` gets.
@@ -1625,7 +1624,7 @@ impl Interp {
         // keyword by setting the flag `~new`'s `checkAbstract` reads.
         if class.abstract_ {
             if self.classes().is_metaclass(id) {
-                let class_id = self.class_id_text(id).as_bytes().to_vec();
+                let class_id = self.class_id_text(id).to_vec();
                 self.blame_directive(program_id, program, directive);
                 return Err(Raised::abstract_metaclass(&class_id).into());
             }
@@ -1776,7 +1775,7 @@ impl Interp {
             }
         };
         let scope = self.root_and_metaclass().1;
-        let scope = self.classes().id_string(scope).to_string();
+        let scope = self.classes().id_string(scope).to_vec();
         self.blame_native_method(b"INHERIT", &scope, class, &[Some(mixin)]);
         self.blame_directive(program_id, program, directive);
         Err(raised.into())
@@ -1873,17 +1872,16 @@ impl Interp {
         protection: Protection,
     ) {
         self.arm_reqstr_for(name);
-        let name = String::from_utf8_lossy(name).into_owned();
         let method_id = if class_method {
-            self.classes().add_class_method(class, &name)
+            self.classes().add_class_method(class, name)
         } else if self.instance_installs.is_some() {
             let method = self.classes().mint_method_id();
             if let Some(installs) = &mut self.instance_installs {
-                installs.push((name, method));
+                installs.push((name.into(), method));
             }
             method
         } else {
-            self.classes().add_instance_method(class, &name)
+            self.classes().add_instance_method(class, name)
         };
         self.record_method_body(method_id, program, directive, body);
         self.record_access_scope(method_id, program, access, protection);

@@ -1289,15 +1289,11 @@ passed on. ooRexx also passes two descriptors that the interpreter itself
 keeps open, so that a command sees two more open descriptors than the three of
 the program.
 
-## 149. Environment variables set after `export` and `unset`
+## 149. An `export` or `set` with an empty name
 
-Every set that VALUE makes in the `ENVIRONMENT` is kept, whatever `export` and
-`unset` the interpreter did before, and `export` with an empty name changes
-nothing. ooRexx loses some sets of VALUE that follow in-process `export` and
-`unset` commands, which ones depending on what the program ran before for
-any variable (the second `unset` of a name among them), so that the variable
-has no value afterwards. For `export` with an empty name it stores an entry
-with no name.
+`export =3` and `set =3` change nothing and answer 0. ooRexx has the environment
+run the string, so that `sh` answers 2 for the first and `PATH` 127 for both
+([rule](r:env.commands.deviation.149)).
 
 ## 150. An INTERPRET in a line read at an interactive trace stop
 
@@ -2263,29 +2259,22 @@ different packages, and runs the prologue of one of them or of both. Loads of
 the name that do not overlap answer one package on both. Ruled by the
 owner on 2026-12-17 (#1757).
 
-## 237. A HALT during a forwarded command is taken in the method that forwards it
+## 237. A HALT inside a method correxxt writes in Rexx
 
-The classes of the interpreter that correxxt writes in Rexx behave as methods
-written in Rexx do in all that a program can see apart from their speed: the
-conditions they raise or leave untrapped, the HALT they take at their own
-clause boundaries, and the lines they add to a traceback. A HALT that a signal
-asks for while one of their methods runs is taken in that method and, where the
-method does not trap it, becomes `SYNTAX 4.1` in the code that sent the
-message. The method `command` of `NativeCommandHandler` is one of them
-([rule](r:class.nativecommandhandler.deviation.237)): a HALT that a signal asks
-for while it waits for the command it forwards ends that wait, and RC is `-4`,
-as for a command issued directly, but the HALT is taken in `command` and becomes
-`SYNTAX 4.1` in the handler that called it. The code that issued the command
-takes no HALT. So is the method `init` of the `CommandContext` that the
-interpreter makes for a command before it sends it to a handler written in
-Rexx: a HALT asked for while it runs becomes `SYNTAX 4.1` of the clause that
-issued the command. ooRexx's methods are native: the wait ends, RC is `0`, the
-handler sees nothing, and the code that issued the command takes the HALT, as
-it does for a command issued directly. A signal that comes while the clause that
-issues the command is evaluated, before any of these methods has been entered,
-asks for a HALT of the code that issued it in both: the forwarded command runs
-to its end, and that code takes the HALT afterwards. Ruled by the owner on
-2026-12-17 (#1799).
+Some methods of the interpreter's own classes are written in Rexx in correxxt,
+such as `lineOut` of a command's output stream and `register` of
+`CommandHandler`. A HALT that a signal asks for while one of them runs is taken
+in it, as in any method written in Rexx, and becomes `SYNTAX 4.1` in the code
+that sent the message ([rule](r:conc.halt.deviation.237)). ooRexx takes such a
+HALT in the calling code in some runs and as `SYNTAX 4.1` in others: with
+Ctrl-C after one second while a handler writes lines in a loop, ooRexx r14230's
+handler took the HALT in 3 runs of 6 and `SYNTAX 4.1` in the other 3, and
+correxxt's took `SYNTAX 4.1` in all 6. A HALT during the wait of a forwarded
+command, or while the interpreter makes a command's `CommandContext`, is the
+HALT of the code that issued the command in both
+([rule](r:class.nativecommandhandler.command.halt)); this Deviation covered
+those too until #2106. Ruled by the owner on 2026-12-17 (#1799), and narrowed
+on 2026-12-23 (#2106).
 
 ## 238. A package native code loads is answered before another activity's prologue ends
 
@@ -2654,3 +2643,41 @@ well. Only `FLUSH` reports the failure there. A `SysFileMove` to another file
 system that cannot write the whole file removes the part it wrote
 ([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. Ruled by the
 owner on 2026-12-23 (#2096).
+
+## 266. A negative fraction that rounds to -1 keeps its sign as an exponent
+
+`**` rounds its exponent to NUMERIC DIGITS digits, and a negative fraction that
+rounds to -1 there is the exponent -1: under NUMERIC DIGITS 1, `2 ** '-0.99'` is
+0.5, as `2 ** -1` is. ooRexx loses the sign of such a fraction, takes the
+exponent as 1 and answers 2 (upstream bug #2314). An exponent from -1 down keeps
+its sign on both. Ruled by the owner on 2026-12-23 (#2103).
+
+## 267. A power within the exponent range is answered however its base is written
+
+A power whose result fits the exponent range answers that result. Near the
+lower end of the range, ooRexx refuses some of these with 42.902.
+`'5E-333333331' ** 3` is 1.25E-999999991 on both, and `'5000E-333333334' ** 3`,
+the same power, is 1.25E-999999991 here and raises 42.902 on ooRexx. So does,
+under NUMERIC DIGITS 2, `'9.9E-333333333' ** 3`, which is 9.7E-999999997 here.
+Ruled by the owner on 2026-12-23 (#2103).
+
+Of the powers that are too small for the range, a few raise another error than on
+ooRexx: under NUMERIC DIGITS 12, `'4E9900990' ** '-101'` raises 42.901, as [the
+error rule](r:num.arithmetic.power.error) says, and 42.902 on ooRexx.
+
+## 268. A traced IF or WHEN ends before THEN on the next line
+
+The clause of an IF or a WHEN that is continued over a line end shows the text
+before THEN, as [the text rule](r:instr.trace.text) says. Where THEN is the
+first character of the continuing line, ooRexx shows that whole line too, with
+THEN and the instruction after it, and then shows both again as clauses of their
+own. Ruled by the owner on 2026-12-23 (#2105).
+
+## 269. A SIGNAL inside INTERPRET sets the trace level to zero
+
+A SIGNAL to a label of the program sets the indentation of the trace to zero
+wherever it runs, as [the SIGNAL rule](r:instr.trace.indent.signal) says. For
+one that runs in the text of an INTERPRET, ooRexx keeps the level that the
+INTERPRET clause had, so the clauses from the label on stand as far to the
+right as the block that the INTERPRET stood in, although the block is no longer
+open. Ruled by the owner on 2026-12-23 (#2105).

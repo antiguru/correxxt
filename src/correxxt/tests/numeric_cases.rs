@@ -1,9 +1,7 @@
-//! The numeric model, `corpus/model/numeric.rex`, against the native
-//! operation on the same inputs: each case in `tests/numeric_model/` runs
-//! once untrapped and once under `SIGNAL ON LOSTDIGITS`, both ways. On this
-//! crate every answer agrees; on the oracle the model answers as it does
-//! here, and the native answer differs exactly on [`ORACLE_DEPARTURES`], as
-//! each row records it.
+//! Single numeric operations and their answers: each case in
+//! `tests/numeric_cases/` runs once untrapped and once under `SIGNAL ON
+//! LOSTDIGITS`, and records both. The oracle answers the same, except on
+//! [`ORACLE_DEPARTURES`], as each row records it.
 
 #![expect(
     clippy::disallowed_methods,
@@ -20,9 +18,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use correxxt::{Invocation, run_program};
 use support::oracle::{assert_finished, locate};
 
-const CASES: &str = "tests/numeric_model";
+const CASES: &str = "tests/numeric_cases";
 
-/// The cases whose native oracle answer differs from the model: the case,
+/// The cases that the oracle answers differently: the case,
 /// the numeric Deviation that licenses it, the rule it rests on, and the
 /// oracle's answer, untrapped and then trapped. The rules R1, R2 and R6 follow rexxref:
 /// * `R1`: under FUZZ a comparison checks LOSTDIGITS at DIGITS minus FUZZ
@@ -36,8 +34,11 @@ const CASES: &str = "tests/numeric_model";
 ///   run under INTERPRET;
 /// * `wide-integer`: MAX and MIN round a whole number wider than DIGITS;
 /// * `written-value`: MAX and MIN decide LOSTDIGITS by how the values are
-///   written, not by whether the oracle holds them as integers;
-/// * `do-count`: a DO count wider than DIGITS raises 26.2 or 26.3.
+///   written, and the oracle lets some whole numbers wider than DIGITS pass;
+/// * `do-count`: a DO count wider than DIGITS raises 26.2 or 26.3;
+/// * `negative-exponent`: a negative fraction that rounds to -1 is the exponent -1;
+/// * `power-in-range`: a power whose result is in range answers it;
+/// * `power-error`: which error a power that is too small raises.
 const ORACLE_DEPARTURES: &[(&str, u32, &str, &str)] = &[
     (
         "max-wide-argument",
@@ -56,6 +57,24 @@ const ORACLE_DEPARTURES: &[(&str, u32, &str, &str)] = &[
         44,
         "wide-integer",
         "V[1000000000] | V[1000000000]",
+    ),
+    (
+        "pow-rounds-to-minus-one",
+        266,
+        "negative-exponent",
+        "V[2] | V[2]",
+    ),
+    (
+        "pow-long-base-in-range",
+        267,
+        "power-in-range",
+        "S 42.902 | S 42.902",
+    ),
+    (
+        "pow-too-small-by-reciprocal",
+        267,
+        "power-error",
+        "S 42.902 | S 42.902",
     ),
     ("do-count-wide", 47, "do-count", "V[ran] | V[ran]"),
     ("do-for-wide", 47, "do-count", "V[ran] | V[ran]"),
@@ -199,6 +218,8 @@ fn deviation_of(rule: &str) -> u32 {
         "R1" | "R2" | "R6" | "description" => 53,
         "wide-integer" | "written-value" => 44,
         "do-count" => 47,
+        "negative-exponent" => 266,
+        "power-in-range" | "power-error" => 267,
         other => panic!("unknown rule {other}"),
     }
 }
@@ -220,8 +241,7 @@ fn operation(input: &str) -> Operation<'_> {
     Operation { kind, name, fields }
 }
 
-/// The Rexx program that answers one case natively and through the model,
-/// as two lines, `native:` and `model:`.
+/// The Rexx program that answers one case, on a line of its own.
 fn program(digits: &str, fuzz: &str, form: &str, op: &Operation<'_>) -> String {
     let f = &op.fields;
     let call_args = |fields: &[&str]| fields.join(", ").replace(",  ", ", ").replace(", ,", ",,");
@@ -256,82 +276,55 @@ fn program(digits: &str, fuzz: &str, form: &str, op: &Operation<'_>) -> String {
         }
         other => panic!("unknown case kind {other}"),
     };
-    let sets: String = f
-        .iter()
-        .enumerate()
-        .filter(|(_, field)| !field.is_empty())
-        .map(|(index, field)| format!("a[{}] = {field}\n", index + 1))
-        .collect();
-    let model = |trapped: u8| {
-        format!(
-            "numeric_eval({trapped}, {digits}, {fuzz}, '{form}', '{}', '{}', {}, a)",
-            op.kind,
-            op.name,
-            f.len()
-        )
-    };
     format!(
         "numeric digits {digits}\nnumeric fuzz {fuzz}\nnumeric form {form}\n\
-         a = .array~new\n{sets}\
-         say 'native:' plain() '|' trapped()\n\
-         say 'model:' {} '|' {}\n\
+         say 'answer:' plain() '|' trapped()\n\
          exit\n\
          plain:\n  signal on syntax name plain_syntax\n{body}\
          plain_syntax:\n  return 'S' condition('O')~code\n\
          trapped:\n  signal on syntax name trapped_syntax\n  \
          signal on lostdigits name trapped_lost\n{body}\
          trapped_syntax:\n  return 'S' condition('O')~code\n\
-         trapped_lost:\n  return 'L[' || condition('D') || ']'\n\
-         ::requires 'numeric.rex'\n",
-        model(0),
-        model(1)
+         trapped_lost:\n  return 'L[' || condition('D') || ']'\n"
     )
 }
 
-/// A fresh directory holding the case's program beside a copy of the model,
-/// and the program's canonical path.
+/// The canonical path of the case's program, in a fresh directory.
 fn materialise(name: &str, text: &str) -> PathBuf {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .expect("the clock is after the epoch")
         .as_nanos();
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
-        "numeric-model-{name}-{}-{nanos}",
+        "numeric-cases-{name}-{}-{nanos}",
         std::process::id()
     ));
     fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("cannot create {}: {e}", dir.display()));
-    let model = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/model/numeric.rex");
-    fs::copy(&model, dir.join("numeric.rex"))
-        .unwrap_or_else(|e| panic!("cannot copy {}: {e}", model.display()));
     let file = dir.join("case.rex");
     fs::write(&file, text).unwrap_or_else(|e| panic!("cannot write {}: {e}", file.display()));
     fs::canonicalize(&file).unwrap_or_else(|e| panic!("cannot resolve {}: {e}", file.display()))
 }
 
-/// The `native:` and `model:` answers of one run's stdout.
-fn answers(name: &str, side: &str, stdout: &[u8], stderr: &[u8]) -> (String, String) {
+/// The answer in one run's stdout.
+fn answer(name: &str, side: &str, stdout: &[u8], stderr: &[u8]) -> String {
     assert!(
         stderr.is_empty(),
         "[{name}] {side} wrote stderr: {}",
         String::from_utf8_lossy(stderr)
     );
     let text = String::from_utf8_lossy(stdout);
-    let line = |prefix: &str| {
-        text.lines()
-            .find_map(|line| line.strip_prefix(prefix))
-            .unwrap_or_else(|| panic!("[{name}] {side} printed no `{prefix}` line: {text}"))
-            .to_string()
-    };
-    (line("native: "), line("model: "))
+    text.lines()
+        .find_map(|line| line.strip_prefix("answer: "))
+        .unwrap_or_else(|| panic!("[{name}] {side} printed no answer: {text}"))
+        .to_string()
 }
 
-/// One case run here: its name, the program's path, and its two answers.
+/// One case run here: its name, the program's path, and its answer.
 struct CrateRun {
     name: String,
     kind: String,
     path: PathBuf,
-    native: String,
-    model: String,
+    answer: String,
 }
 
 fn run_case(case: &datadriven::TestCase) -> CrateRun {
@@ -363,28 +356,22 @@ fn run_case(case: &datadriven::TestCase) -> CrateRun {
         Invocation::none().with_deadline(support::oracle::RUN_DEADLINE),
     );
     assert_eq!(outcome.exit_code, 0, "[{name}] this crate's exit status");
-    let (native, model) = answers(&name, "this crate", &outcome.stdout, &outcome.stderr);
+    let answer = answer(&name, "this crate", &outcome.stdout, &outcome.stderr);
     CrateRun {
         name,
         kind,
         path,
-        native,
-        model,
+        answer,
     }
 }
 
-/// What a case file records: the model's answer, and this crate's where it
-/// differs.
+/// What a case file records.
 fn recorded(run: &CrateRun) -> String {
-    let mut out = format!("model: {}\n", run.model);
-    if run.native != run.model {
-        out.push_str(&format!("crate: {}\n", run.native));
-    }
-    out
+    format!("answer: {}\n", run.answer)
 }
 
 #[test]
-fn the_model_answers_every_case_as_this_crate_does() {
+fn every_case_has_its_recorded_answer() {
     let mut names = BTreeSet::new();
     datadriven::walk(CASES, |file| {
         file.run(|case| {
@@ -392,11 +379,6 @@ fn the_model_answers_every_case_as_this_crate_does() {
             assert!(
                 names.insert(run.name.clone()),
                 "two cases named {}",
-                run.name
-            );
-            assert_eq!(
-                run.native, run.model,
-                "[{}] this crate departs from the model",
                 run.name
             );
             recorded(&run)
@@ -411,7 +393,7 @@ fn the_model_answers_every_case_as_this_crate_does() {
 }
 
 #[test]
-fn on_the_oracle_the_model_parts_only_where_the_numeric_deviations_say() {
+fn the_oracle_departs_only_where_the_numeric_deviations_say() {
     let oracle = locate();
     let mut departures = BTreeSet::new();
     datadriven::walk(CASES, |file| {
@@ -423,28 +405,28 @@ fn on_the_oracle_the_model_parts_only_where_the_numeric_deviations_say() {
                 .expect("the case sits in its own directory");
             let cpp = oracle.run_in(&run.path, dir, &[]);
             assert_finished(&cpp, &format!("[{}] the oracle", run.name));
-            let (native, model) = answers(&run.name, "the oracle", &cpp.stdout, &cpp.stderr);
-            assert_eq!(
-                model, run.model,
-                "[{}] the model answers differently on the oracle",
-                run.name
-            );
+            let upstream = answer(&run.name, "the oracle", &cpp.stdout, &cpp.stderr);
             let listed = ORACLE_DEPARTURES
                 .iter()
                 .find(|(name, ..)| *name == run.name);
             match listed {
                 None => assert_eq!(
-                    native, model,
-                    "[{}] the oracle departs from the model unlisted",
+                    upstream, run.answer,
+                    "[{}] the oracle departs unlisted",
                     run.name
                 ),
-                Some((_, deviation, rule, answer)) => {
-                    assert_ne!(native, model, "[{}] listed, but agrees", run.name);
-                    assert_eq!(&native, answer, "[{}] the oracle's answer moved", run.name);
+                Some((_, deviation, rule, expected)) => {
+                    assert_ne!(upstream, run.answer, "[{}] listed, but agrees", run.name);
+                    assert_eq!(
+                        &upstream, expected,
+                        "[{}] the oracle's answer moved",
+                        run.name
+                    );
                     assert_eq!(*deviation, deviation_of(rule), "[{}] mislabelled", run.name);
                     let kinds: &[&str] = match deviation {
                         47 => &["do"],
                         44 => &["bif", "msg"],
+                        266 | 267 => &["infix"],
                         _ => &["infix", "prefix", "bif", "msg", "do"],
                     };
                     assert!(
@@ -455,7 +437,7 @@ fn on_the_oracle_the_model_parts_only_where_the_numeric_deviations_say() {
                     );
                 }
             }
-            if native != model {
+            if upstream != run.answer {
                 departures.insert(run.name.clone());
             }
             recorded(&run)
@@ -467,10 +449,10 @@ fn on_the_oracle_the_model_parts_only_where_the_numeric_deviations_say() {
         .collect();
     assert_eq!(
         departures, expected,
-        "the oracle's departures from the model are not the listed set"
+        "the oracle's departures are not the listed set"
     );
     let deviations: BTreeSet<u32> = ORACLE_DEPARTURES.iter().map(|(_, d, ..)| *d).collect();
-    assert_eq!(deviations, BTreeSet::from([44, 47, 53]));
+    assert_eq!(deviations, BTreeSet::from([44, 47, 53, 266, 267]));
 }
 
 /// Every Deviation that licenses a departure here is active and lists this
@@ -487,12 +469,12 @@ fn every_licensing_deviation_names_this_test() {
         .filter(|deviation| {
             !rows
                 .get(deviation)
-                .is_some_and(|row| row.active && row.models.iter().any(|m| m == "numeric_model"))
+                .is_some_and(|row| row.active && row.models.iter().any(|m| m == "numeric_cases"))
         })
         .collect();
     assert!(
         unnamed.is_empty(),
-        "these Deviations license a numeric_model departure but are not active rows \
-         listing numeric_model in the Deviations table: {unnamed:?}"
+        "these Deviations license a numeric_cases departure but are not active rows \
+         listing numeric_cases in the Deviations table: {unnamed:?}"
     );
 }

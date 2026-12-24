@@ -571,6 +571,27 @@ say t.100000 < 10 * t.100 + 0.05
     assert_eq!((code, out.as_str(), err.as_str()), (0, "1\n", ""));
 }
 
+/// A frame's `TRACELINE` and a condition's `TRACEBACK` keep a control byte
+/// of the clause's own source; the error report shows it as `?`
+/// (spec: class.stackframe.traceline.bytes).
+#[test]
+fn a_trace_line_keeps_the_control_bytes_of_its_source() {
+    let caught = "signal on syntax\nx = 'a\x01b' + 1\nexit\nsyntax:\n\
+                  c = condition('o')\nsay c2x(c~traceback~firstItem)\n\
+                  say c2x(c~stackFrames~firstItem~traceLine)\n";
+    let line = "202020202032202A2D2A2078203D202761016227202B2031";
+    assert_eq!(
+        run_source(caught),
+        (0, format!("{line}\n{line}\n"), String::new())
+    );
+    let (code, _, err) = run_source("x = 'a\x01b' + 1\n");
+    assert_eq!(code, 215);
+    assert!(
+        err.starts_with("     1 *-* x = 'a?b' + 1\n"),
+        "the report shows the byte as ?: {err:?}"
+    );
+}
+
 /// Runs `source` and hands back `(exit code, stdout, stderr)`.
 fn run_source(source: &str) -> (i32, String, String) {
     let outcome = crate::run_program(
@@ -3142,7 +3163,7 @@ fn a_held_native_class_is_the_class_the_registry_finds_for_its_id() {
         .map(|(_, class)| class)
         .collect();
     for class in registered {
-        let id = interp.classes().id_string(class).to_string();
+        let id = String::from_utf8_lossy(interp.classes().id_string(class)).into_owned();
         let held = interp.object_model().held_class(&id);
         assert!(held.is_none_or(|held| held == class), "{id}");
     }
