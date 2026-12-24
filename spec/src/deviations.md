@@ -2705,10 +2705,12 @@ A clause that holds more than 65,535 values at once while it runs raises
 or a parenthesized list with more than 65,535 arguments or items, a message
 with more than 65,534 arguments, the `ARRAY` of a `RAISE` with more than 65,534
 items, or fewer where the `RAISE` also gives a code, a description or a value
-for `RETURN` or `EXIT`, and a `USE ARG` with more than 65,535 targets that have
-a default, and fewer where the clause holds other values beside them
-([rule](r:instr.call.args.deviation.271)). ooRexx runs them: it takes a million
-arguments in one call. correxxt compiles a clause to operations whose register
+for `RETURN` or `EXIT`, a `USE ARG` with more than 65,535 targets, and fewer
+where the clause holds other values beside them, and a `PARSE ARG` with more
+than 32,768 comma-separated templates ([rule](r:instr.call.args.deviation.271)).
+ooRexx runs them: it takes a million arguments in one call. An Array of
+arguments passed by `callWith`, `sendWith` or `startWith`, or to a `Message`,
+has no such limit. correxxt compiles a clause to operations whose register
 numbers and argument counts are 16 bits wide, and a width of the compiled form
 that runs out raises `SYNTAX 5` (`docs/design/expressions.md`, decided on
 2026-11-23 in #609). Lifting the limit would widen the argument count of every
