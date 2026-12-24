@@ -284,18 +284,10 @@ const RAW_STDERR_COMPARISON: &[&str] = &[
 /// trace lines and their interleaving is not a specified observable.
 const CONCURRENTLY_TRACED: &[&str] = &["lang/directive_options_trace_reply.rex"];
 
-/// Corpus programs whose `stdout` is compared as a multiset of lines: the lines
-/// follow a hash collection's iteration order, which here is insertion order
-/// and on the oracle its storage order (Deviation 33), or the order in which
-/// several objects are sent `UNINIT` when the program ends, which is not
-/// specified (`r[env.invocation.uninit]`).
-const HASH_ORDERED_STDOUT: &[&str] = &[
-    "lang/package_writes.rex",
-    "lang/uninit_class_inherit_runtime.rex",
-    "lang/uninit_class_inherited.rex",
-    "lang/uninit_class_mixin.rex",
-    "lang/uninit_class_sweep_order.rex",
-];
+/// Corpus programs whose `stdout` is compared as a multiset of lines, per
+/// Deviation 33: the lines they print follow a hash collection's iteration
+/// order, which here is insertion order and on the oracle its storage order.
+const HASH_ORDERED_STDOUT: &[&str] = &["lang/package_writes.rex"];
 
 /// Corpus programs whose `stdout` is compared with the text of each trace
 /// announcement cut, as `stderr` is: a trace line that its destination fails

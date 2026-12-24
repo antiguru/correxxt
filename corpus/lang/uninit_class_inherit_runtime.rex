@@ -1,6 +1,6 @@
 /* ~inherit gives a class a class-side UNINIT after two other classes are
-   already registered. The order at the end of the program is not specified,
-   so the lines are compared as a set. */
+   had one. QQ has the same place as ZED at the end of the program and goes
+   after it (r[env.invocation.uninit.classes]). */
 say 'main'
 .QQ~inherit(.MX)
 say 'inherited'

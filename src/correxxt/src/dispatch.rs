@@ -4564,7 +4564,7 @@ impl Interp {
 
     /// The termination sweep: every live object still carrying the flag,
     /// then every class object with a class-side `UNINIT` in the
-    /// order [`correxxt_classes::ClassTables::take_owed_uninits`] gives,
+    /// order [`correxxt_classes::ClassRegistry::take_owed_uninits`] gives,
     /// and then the same again once.
     pub(crate) fn run_termination_uninits(&mut self) -> Vec<Loud> {
         if self.processing_uninits {
@@ -4573,12 +4573,18 @@ impl Interp {
         self.processing_uninits = true;
         let mut loud = Vec::new();
         for _ in 0..SWEEPS {
-            let flagged = self.heap.take_uninit_flagged();
+            // A class that a program made can be flagged too. It waits for its
+            // place among the classes, and nothing but this holds it until then.
+            let flagged = self.heap.take_uninit_flagged().into_iter();
+            let (waiting, flagged) =
+                flagged.partition(|&r| self.heap.is_class(r) && self.classes().owes_uninit(r));
+            let parked = self.roots.activity_mut().park(waiting);
             self.run_uninit_batch(flagged, &mut loud);
             let classes = self.classes().take_owed_uninits();
             for class in classes {
                 loud.extend(self.run_one_uninit(class));
             }
+            self.roots.activity_mut().release(parked);
         }
         self.uninit_ready.clear();
         self.processing_uninits = false;

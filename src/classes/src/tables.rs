@@ -76,8 +76,6 @@ type Table = NameMap<NameId, OwnEntry>;
 /// One class.
 struct ClassRecord {
     class: ObjRef,
-    /// How many classes were entered before it.
-    serial: u64,
     superclasses: Vec<ObjRef>,
     /// What [`ClassTables::subclasses`] answers.
     subclasses: Vec<ObjRef>,
@@ -99,6 +97,10 @@ struct ClassRecord {
     is_library: bool,
     is_direct: bool,
     uninit_done: bool,
+    /// The turn of the class among those whose class object finds a method
+    /// `UNINIT`, given when it first finds one. A class that finds none any more
+    /// keeps its turn for the case that it does again.
+    uninit_turn: Option<u64>,
     /// What [`ClassTables::answers_uninit`] last found, and when.
     answers_uninit: Cell<Option<(Epoch, bool)>>,
     instance_methods: Table,
@@ -201,7 +203,7 @@ pub struct ClassTables {
     /// By [`Slot`]. The slot of a removed class is empty until a new class gets it.
     records: Vec<Option<ClassRecord>>,
     free: Vec<Slot>,
-    next_serial: u64,
+    next_uninit_turn: u64,
     reduced: Vec<ReducedView>,
     /// See [`ClassTables::take_unnamed_methods`].
     dropped: Vec<(ObjRef, MethodId)>,
@@ -220,7 +222,7 @@ impl Default for ClassTables {
             slots: NameMap::default(),
             records: Vec::new(),
             free: Vec::new(),
-            next_serial: 0,
+            next_uninit_turn: 0,
             reduced: Vec::new(),
             dropped: Vec::new(),
         }
@@ -259,7 +261,6 @@ impl ClassTables {
     fn enter(&mut self, class: ObjRef) -> Slot {
         let record = ClassRecord {
             class,
-            serial: self.next_serial,
             superclasses: Vec::new(),
             subclasses: Vec::new(),
             followers: Vec::new(),
@@ -273,6 +274,7 @@ impl ClassTables {
             is_library: false,
             is_direct: false,
             uninit_done: false,
+            uninit_turn: None,
             answers_uninit: Cell::new(None),
             instance_methods: Table::default(),
             class_methods: Table::default(),
@@ -280,7 +282,6 @@ impl ClassTables {
             instance_order: OnceCell::new(),
             class_order: OnceCell::new(),
         };
-        self.next_serial += 1;
         let slot = match self.free.pop() {
             Some(slot) => {
                 self.records[slot.0] = Some(record);
@@ -356,6 +357,15 @@ impl ClassTables {
         self.epoch = Epoch::fresh();
     }
 
+    /// Records a change to the entry that a table of the class in `slot` holds
+    /// for `name`.
+    fn entry_changed(&mut self, slot: Slot, name: NameId) {
+        if name == self.uninit {
+            self.give_uninit_turns(slot);
+        }
+        self.search_changed();
+    }
+
     /// Records a change to which classes there are or to their superclasses.
     fn ancestry_changed(&mut self) {
         self.ancestry += 1;
@@ -394,6 +404,7 @@ impl ClassTables {
         if kind == ClassKind::Mixin {
             self.make_mixin(class);
         }
+        self.give_uninit_turn(slot);
         self.ancestry_changed();
     }
 
@@ -411,6 +422,7 @@ impl ClassTables {
         record.class_of = made_by;
         self.follow(slot, object);
         self.follow(slot, made_by);
+        self.give_uninit_turn(slot);
         self.ancestry_changed();
     }
 
@@ -429,6 +441,7 @@ impl ClassTables {
         self.forget_orders(slot);
         self.unsettle(slot);
         self.settle(slot, Some(superclass), metaclass);
+        self.give_uninit_turns(slot);
         self.ancestry_changed();
     }
 
@@ -549,6 +562,9 @@ impl ClassTables {
         self.record_mut(slot).superclasses.insert(at, mixin);
         self.get_mut(mixin).subclasses.push(class);
         self.follow(slot, mixin);
+        if self.has_uninit_behind(mixin) {
+            self.give_uninit_turns(slot);
+        }
         self.ancestry_changed();
         Ok(())
     }
@@ -570,9 +586,12 @@ impl ClassTables {
         };
         self.forget_orders(slot);
         self.record_mut(slot).superclasses.remove(at);
-        let mixin = self.get_mut(mixin);
-        remove_last(&mut mixin.subclasses, class);
-        remove_last(&mut mixin.followers, slot);
+        let record = self.get_mut(mixin);
+        remove_last(&mut record.subclasses, class);
+        remove_last(&mut record.followers, slot);
+        if self.has_uninit_behind(mixin) {
+            self.give_uninit_turns(slot);
+        }
         self.ancestry_changed();
         Ok(())
     }
@@ -676,7 +695,7 @@ impl ClassTables {
         };
         self.names.release(name);
         self.note_dropped(slot, entry);
-        self.search_changed();
+        self.entry_changed(slot, name);
         true
     }
 
@@ -692,12 +711,13 @@ impl ClassTables {
     }
 
     fn put_class_method(&mut self, class: ObjRef, name: &[u8], entry: OwnEntry) {
+        let slot = self.slot(class);
         let name = self.enter_name(name);
-        let table = &mut self.get_mut(class).class_methods;
+        let table = &mut self.record_mut(slot).class_methods;
         if table.insert(name, entry).is_some() {
             self.names.release(name);
         }
-        self.search_changed();
+        self.entry_changed(slot, name);
     }
 
     /// Gives `class` an entry of its own for each one in the table of the
@@ -726,14 +746,15 @@ impl ClassTables {
         class: ObjRef,
         entries: &[(N, Option<MethodId>)],
     ) {
+        let slot = self.slot(class);
         for (name, method) in entries {
             let name = self.enter_name(name.as_ref());
             let entry = method.map_or(OwnEntry::Hidden, OwnEntry::Method);
-            if self.get_mut(class).front.insert(name, entry).is_some() {
+            if self.record_mut(slot).front.insert(name, entry).is_some() {
                 self.names.release(name);
             }
+            self.entry_changed(slot, name);
         }
-        self.search_changed();
     }
 
     /// What the table of the instance methods of `class` holds for `name`.
@@ -797,22 +818,19 @@ impl ClassTables {
     /// Puts `entries`, whose names are counted for them, into the table of the
     /// instance methods of the class in `slot`.
     fn put(&mut self, slot: Slot, entries: &[(NameId, OwnEntry)]) {
-        let mut changed = false;
         self.record_mut(slot)
             .instance_methods
             .reserve(entries.len());
         for &(name, entry) in entries {
             let before = self.record_mut(slot).instance_methods.insert(name, entry);
-            changed |= before != Some(entry);
             if let Some(before) = before {
                 self.names.release(name);
-                if before != entry {
-                    self.note_dropped(slot, before);
+                if before == entry {
+                    continue;
                 }
+                self.note_dropped(slot, before);
             }
-        }
-        if changed {
-            self.search_changed();
+            self.entry_changed(slot, name);
         }
     }
 
@@ -1061,6 +1079,45 @@ impl ClassTables {
         self.names.holders(self.uninit) > 1 && self.search(&order.places, self.uninit).is_some()
     }
 
+    /// Whether a table behind `class` or behind its class object has an entry
+    /// for `UNINIT`.
+    fn has_uninit_behind(&self, class: ObjRef) -> bool {
+        let slot = self.slot(class);
+        let of_instances = self.tables_of(&self.instance_order(slot).places);
+        let of_class = self.tables_of(&self.class_order(slot).places);
+        let mut tables = of_instances.chain(of_class);
+        self.names.holders(self.uninit) > 1
+            && tables.any(|(_, table)| table.contains_key(&self.uninit))
+    }
+
+    /// Gives the class in `slot` its turn, if its class object finds a method
+    /// `UNINIT` for the first time.
+    fn give_uninit_turn(&mut self, slot: Slot) {
+        // `Object` is entered without a metaclass, but also before any method.
+        if self.names.holders(self.uninit) > 1
+            && self.record(slot).uninit_turn.is_none()
+            && self.finds_uninit(self.class_order(slot))
+        {
+            self.record_mut(slot).uninit_turn = Some(self.next_uninit_turn);
+            self.next_uninit_turn += 1;
+        }
+    }
+
+    /// [`Self::give_uninit_turn`] for a class and every one that follows it, after
+    /// a change to all of them at once (`env.invocation.uninit.classes`): the
+    /// class itself comes first, then its subclasses, the last one made first,
+    /// each with its own directly behind it.
+    fn give_uninit_turns(&mut self, slot: Slot) {
+        let mut waiting = vec![slot];
+        let mut met = HashSet::new();
+        while let Some(slot) = waiting.pop() {
+            if met.insert(slot) {
+                self.give_uninit_turn(slot);
+                waiting.extend_from_slice(&self.record(slot).followers);
+            }
+        }
+    }
+
     /// Whether the class object `class` finds a method `UNINIT` and hasn't got
     /// that message yet.
     pub fn owes_uninit(&self, class: ObjRef) -> bool {
@@ -1073,15 +1130,17 @@ impl ClassTables {
         self.get_mut(class).uninit_done = true;
     }
 
-    /// Every class for which [`Self::owes_uninit`] holds, and records them all
-    /// as done. The program is ending, so this need not be quick.
-    pub fn take_owed_uninits(&mut self) -> Vec<ObjRef> {
-        let mut owed: Vec<(u64, ObjRef)> = self
+    /// Every class for which [`Self::owes_uninit`] holds, in the order in which
+    /// they came to have the method, and records them all as done. The program
+    /// is ending, so this need not be quick. [`crate::ClassRegistry`] has the
+    /// order in which they get the message.
+    pub fn take_owed_by_turn(&mut self) -> Vec<ObjRef> {
+        let mut owed: Vec<(Option<u64>, ObjRef)> = self
             .all()
             .filter(|record| self.owes_uninit(record.class))
-            .map(|record| (record.serial, record.class))
+            .map(|record| (record.uninit_turn, record.class))
             .collect();
-        owed.sort_unstable_by_key(|&(serial, _)| serial);
+        owed.sort_unstable_by_key(|&(turn, _)| turn);
         for &(_, class) in &owed {
             self.uninit_done(class);
         }

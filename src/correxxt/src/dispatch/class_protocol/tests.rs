@@ -251,3 +251,24 @@ say c~id c~class~id c~hi c~greet c~subclass('D')~greet
 ";
     assert_eq!(printed(program), "C META META hello from C hello from D\n");
 }
+
+/// At the end of a program the objects come first. The classes follow by their
+/// places, also those that the program made while it ran.
+#[test]
+fn the_end_sends_uninit_to_objects_and_then_to_classes_by_place() {
+    let program = ".local~b = .k~subclass('B')
+.local~a = .k~subclass('A')
+.local~d = .k~mixinClass('D')
+.local~object = .z~new
+held_by_a_variable = .k~subclass('E')
+say 'main'
+::class k
+::method uninit class
+  say self~id
+::class c subclass k
+::class z
+::method uninit
+  say 'an object'
+";
+    assert_eq!(printed(program), "main\nan object\nD\nE\nK\nA\nB\nC\n");
+}

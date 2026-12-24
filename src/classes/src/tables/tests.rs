@@ -626,9 +626,111 @@ fn uninit_is_owed_once() {
     let last = w.sub(k);
     let done = w.sub(k);
     w.tables.uninit_done(done);
-    assert_eq!(w.tables.take_owed_uninits(), [k, below, by_meta, last]);
+    assert_eq!(w.tables.take_owed_by_turn(), [k, below, by_meta, last]);
     assert!(!w.tables.owes_uninit(k));
-    assert!(w.tables.take_owed_uninits().is_empty());
+    assert!(w.tables.take_owed_by_turn().is_empty());
+}
+
+/// Classes that get the method by one change stand in the order of the class
+/// itself, then its subclasses, the last one made first, each with its own
+/// behind it.
+#[test]
+fn a_class_gives_uninit_to_its_subclasses_after_itself() {
+    let mut w = World::new();
+    let ab = w.sub(w.object);
+    let (k, zz) = (w.sub(ab), w.sub(ab));
+    let (as_, be) = (w.sub(k), w.sub(k));
+    let (bv, ch) = (w.sub(zz), w.sub(zz));
+    let mx = w.mixin(w.object);
+    w.class_method(mx, "UNINIT");
+    w.tables.inherit(ab, mx, NONE).unwrap();
+    let after = w.sub(k);
+    assert_eq!(
+        w.tables.take_owed_by_turn(),
+        [mx, ab, zz, ch, bv, k, be, as_, after]
+    );
+
+    // One that had the method before keeps its turn, and its subclasses too.
+    let mut w = World::new();
+    let mx = w.mixin(w.object);
+    w.class_method(mx, "UNINIT");
+    let ab = w.sub(w.object);
+    let (k, zz) = (w.sub(ab), w.sub(ab));
+    let (as_, be) = (w.sub(k), w.sub(k));
+    w.tables.inherit(k, mx, NONE).unwrap();
+    w.tables.inherit(ab, mx, NONE).unwrap();
+    assert_eq!(w.tables.take_owed_by_turn(), [mx, k, be, as_, ab, zz]);
+}
+
+#[test]
+fn a_class_that_gets_uninit_back_keeps_its_first_turn() {
+    let mut w = World::new();
+    let mx = w.mixin(w.object);
+    w.class_method(mx, "UNINIT");
+    let (k, ab, zz) = (w.sub(w.object), w.sub(w.object), w.sub(w.object));
+    let below = w.sub(zz);
+    for class in [k, zz, ab] {
+        w.tables.inherit(class, mx, NONE).unwrap();
+    }
+    w.tables.uninherit(zz, mx).unwrap();
+    w.tables.uninherit(k, mx).unwrap();
+    assert!(!w.tables.owes_uninit(zz) && !w.tables.owes_uninit(below));
+    w.tables.inherit(zz, mx, NONE).unwrap();
+    // `k` has lost it for good.
+    assert_eq!(w.tables.take_owed_by_turn(), [mx, zz, below, ab]);
+}
+
+/// Every way in which a class object comes to find the method gives a turn.
+#[test]
+fn every_way_to_get_uninit_gives_a_turn() {
+    let mut w = World::new();
+    let hide = [("UNINIT", OwnEntry::Hidden)];
+    let meta = w.sub(w.class);
+    let (by_meta, hidden) = (
+        w.make(w.object, ClassKind::Regular, meta),
+        w.make(w.object, ClassKind::Regular, meta),
+    );
+    let (own, behind_meta) = (w.sub(w.object), w.sub(w.class));
+    let by_behind = w.make(w.object, ClassKind::Regular, behind_meta);
+    let placed = w.plain(w.class);
+    w.tables.hide_class_method(hidden, "UNINIT");
+    // A method for its instances alone gives the class no turn.
+    w.method(own, "UNINIT");
+
+    w.method(meta, "UNINIT");
+    let mix = w.mixin(w.class);
+    w.method(mix, "UNINIT");
+    w.tables.inherit(behind_meta, mix, NONE).unwrap();
+    let plain = w.plain(meta);
+    w.class_method(own, "UNINIT");
+    w.tables.place(placed, own, w.class);
+    w.tables.uninherit(behind_meta, mix).unwrap();
+    w.tables.define(behind_meta, &hide);
+    w.tables.inherit(behind_meta, mix, NONE).unwrap();
+    assert!(!w.tables.owes_uninit(by_behind));
+    w.tables.delete(behind_meta, "UNINIT");
+
+    // The class loses the mixin class that hides the method of the next one.
+    let (hiding, giving) = (w.mixin(w.object), w.mixin(w.object));
+    w.tables.hide_class_method(hiding, "UNINIT");
+    let uncovered = w.sub(w.object);
+    w.tables.inherit(uncovered, hiding, NONE).unwrap();
+    w.tables.inherit(uncovered, giving, NONE).unwrap();
+    w.class_method(giving, "UNINIT");
+    assert!(!w.tables.owes_uninit(uncovered));
+    w.tables.uninherit(uncovered, hiding).unwrap();
+    let front_meta = w.sub(w.class);
+    let by_front = w.make(w.object, ClassKind::Regular, front_meta);
+    let method = w.mint_method();
+    w.tables
+        .put_in_front(front_meta, &[("UNINIT", Some(method))]);
+    let after = w.make(w.object, ClassKind::Regular, meta);
+    assert_eq!(
+        w.tables.take_owed_by_turn(),
+        [
+            by_meta, by_behind, plain, own, placed, giving, uncovered, by_front, after
+        ]
+    );
 }
 
 /// The orders worked out from the words of the rules, with nothing kept.
@@ -686,9 +788,9 @@ fn every_view_follows_every_change() {
         seed = seed.wrapping_mul(69069).wrapping_add(12345);
         usize::try_from(seed >> 16).unwrap() % below
     };
-    let names = ["P", "Q", "R"];
-    let mut done = [0_usize; 12];
-    for _ in 0..60 {
+    let names = ["P", "Q", "UNINIT"];
+    let mut done = [0_usize; 15];
+    for _ in 0..100 {
         let mut w = World::new();
         let mut classes = vec![w.object, w.class];
         for step in 0..60 {
@@ -696,7 +798,7 @@ fn every_view_follows_every_change() {
             let y = classes[random(classes.len())];
             let z = classes[random(classes.len())];
             let name = names[random(3)];
-            let what = if step < 6 { 0 } else { random(12) };
+            let what = if step < 6 { 0 } else { random(15) };
             let changed = match what {
                 0 | 1 => {
                     let kind = [ClassKind::Mixin, ClassKind::Regular][random(3) / 2];
@@ -742,6 +844,18 @@ fn every_view_follows_every_change() {
                     w.tables.define(x, &[(name, OwnEntry::Hidden)]);
                     true
                 }
+                12 if w.tables.own_entry(x, name).is_some() => {
+                    w.tables.delete(x, name);
+                    true
+                }
+                13 => {
+                    w.class_method(x, name);
+                    true
+                }
+                14 => {
+                    w.tables.hide_class_method(x, name);
+                    true
+                }
                 _ => false,
             };
             if changed {
@@ -760,6 +874,10 @@ fn every_view_follows_every_change() {
                         by_the_rules::find(&w.tables, class, name)
                     );
                 }
+                assert!(
+                    !w.tables.owes_uninit(class) || w.tables.get(class).uninit_turn.is_some(),
+                    "a class that finds UNINIT has its turn since then"
+                );
             }
         }
     }

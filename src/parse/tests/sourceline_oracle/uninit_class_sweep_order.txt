@@ -1,7 +1,7 @@
 count 20
 /* When a program ends, each class object with a class method UNINIT is sent it
-   once. The order is not specified (r[env.invocation.uninit]), so the lines
-   are compared as a set. */
+   once, in the order of r[env.invocation.uninit.classes]: the classes are made
+   as C, B, A and D, and D goes first, then A, B and C. */
 say 'main'
 
 ::class c

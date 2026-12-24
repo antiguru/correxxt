@@ -1,12 +1,16 @@
 //! The classes with their names: [`ClassTables`], the ids and names that go
 //! with each class, and the lookup of a built-in class by its name.
 
+use crate::ending::place_at_end;
 use crate::tables::{ClassKind, ClassTables, OwnEntry};
 use correxxt_core::MethodId;
 use correxxt_core::NameMap;
 use correxxt_core::ObjRef;
 use std::collections::BTreeSet;
 use std::ops::{Deref, DerefMut};
+
+#[cfg(test)]
+mod tests;
 
 /// The classes of an interpreter. Everything about their methods and their
 /// places among each other is asked of the [`ClassTables`] it derefs to.
@@ -183,6 +187,16 @@ impl ClassRegistry {
         }
         self.by_name.retain(|_, class| !dead.contains(class));
         self.by_system_name.retain(|_, class| !dead.contains(class));
+    }
+
+    /// Every class for which [`ClassTables::owes_uninit`] holds, in the order in
+    /// which the end of a program sends them the message
+    /// (`env.invocation.uninit.classes`), and records them all as done.
+    pub fn take_owed_uninits(&mut self) -> Vec<ObjRef> {
+        let mut owed = self.tables.take_owed_by_turn();
+        // This sort keeps the order of classes with the same place.
+        owed.sort_by_key(|&class| place_at_end(self.id_string(class)));
+        owed
     }
 
     /// Whether `class` is `other` or a class behind it.
