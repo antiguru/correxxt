@@ -79,10 +79,9 @@ const STATE_BUDGET: u64 = 2_000_000;
 /// the parser, the automaton's builder and the tree's drop recurse once for
 /// each. Past it, compiling raises `SYNTAX 5` (Deviation 88): the depth is a
 /// limit of the implementation's stack, not of the pattern language, and
-/// ooRexx's own parser runs out of stack between 20000 and 50000 groups. The
-/// interpreter's stack holds about 340000 groups in a release build; the
-/// bound leaves room for the larger frames of a build with debug assertions.
-/// A build without optimisation holds fewer groups than the bound.
+/// ooRexx's own parser runs out of stack on shallower patterns. An optimised
+/// build's stack holds a pattern at the bound, also with debug assertions; one
+/// without optimisation runs out of stack below it.
 const MAX_NESTING: usize = 100_000;
 
 /// A compile error: its code (1 to 6) and the position `!POS` reports, or

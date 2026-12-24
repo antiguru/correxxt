@@ -675,8 +675,7 @@ fn a_pool_name_is_upcased_and_a_compound_one_is_refused() {
 }
 
 /// The names whose use takes the guard lock, as the oracle answers for each:
-/// those a variable can have, and symbols that start with a period and are not
-/// spelled like a number.
+/// those a variable can have, and environment symbols.
 // spec: native.calls.guard.names
 #[test]
 fn only_a_symbol_takes_the_guard_lock() {

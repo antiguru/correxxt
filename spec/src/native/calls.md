@@ -1471,14 +1471,17 @@ inner LIT
 ```
 
 r[native.calls.variables.symbols]
-An environment symbol, which starts with a period and is no number, names no
-variable: it reads as none, whatever the environment has under it, and setting
-or dropping it does nothing. Any other symbol that starts with a digit or a
-period, a single period included, reads as itself in upper case, and setting
-or dropping it does nothing either. A name that is no symbol reads as none.
+An environment symbol names no variable: it reads as none, whatever the
+environment has under it, and setting or dropping it does nothing. It is a
+symbol that starts with a period, unless it is a period alone, a
+[number](r:lex.symbols.number), or a number but for the digits missing before
+its `E`, after it or both, as `.E5`, `.5E` and `.E` are. Any other symbol that
+starts with a digit or a period reads as itself in upper case, and setting or
+dropping it does nothing either. A name that is no symbol reads as none.
 
 ```rexx
-do name over .array~of('.nil', '.true', '.foo', '..', '.5', '5', '1x', '.', 'a b')
+do name over .array~of('.nil', '.true', '.foo', '..', '.1E5V', '.5', '.E', '.e5', '.5E',,
+    '5', '1x', '.', 'a b')
   call fxsetvar name, 'new'
   call fxdropvar name
   say name fxgetvar(name)
@@ -1492,7 +1495,11 @@ say .nil .true
 .true (unset)
 .foo (unset)
 .. (unset)
+.1E5V (unset)
 .5 .5
+.E .E
+.e5 .E5
+.5E .5E
 5 5
 1x 1X
 . .
@@ -1501,12 +1508,12 @@ The NIL object 1
 ```
 
 r[native.calls.variables.pool]
-`RexxVariablePool` answers a request that names an environment symbol
-symbolically with `RXSHV_NEWV`. `RXSHV_SYFET` gives the string value of what
-the symbol names where the caller runs, and `RXSHV_SYSET` and `RXSHV_SYDRO` do
-nothing. For a request that names it directly, and for any request that names a
-number, another symbol that starts with a digit, or a single period, the answer
-is `RXSHV_BADN`.
+`RexxVariablePool` answers a request that names an [environment
+symbol](r:native.calls.variables.symbols) symbolically with `RXSHV_NEWV`.
+`RXSHV_SYFET` gives the string value of what the symbol names where the caller
+runs, and `RXSHV_SYSET` and `RXSHV_SYDRO` do nothing. For a request that names
+it directly, and for any request that names another symbol that starts with a
+digit or a period, the answer is `RXSHV_BADN`.
 
 r[native.calls.numeric]
 A routine may read the caller's NUMERIC DIGITS, FUZZ and FORM.
@@ -1704,16 +1711,13 @@ An object variable has the name of a simple variable or of a stem, a
 characters](r:lex.symbols.length). Under any other name, such as one with a
 tail, a blank or a character that no symbol has, nothing is set and none is
 read, and the use does not take the lock. An [environment
-symbol](r:lex.symbols.environment) names no object variable either, but its
-use takes the lock. A symbol that starts with a period and is [spelled like a
-number](r:lex.symbols.number), as `.5` is, does not take it, and neither do a
-period alone and a period with an `E` and only digits or nothing after it.
-Each line of the example shows a name, whether its use takes the lock, and
-what is read after the name was set.
+symbol](r:native.calls.variables.symbols) names no object variable either, but
+its use takes the lock. Each line of the example shows a name, whether its use
+takes the lock, and what is read after the name was set.
 
 ```rexx
 do name over .array~of('V', 'v', 'V.', 'V.A', 'V..', '1X', ' V', 'A B', 'A-B', '',,
-    '.', '.5', '.5E2', '.E', '.V', '.nil', '..', 'V'~copies(250), 'V'~copies(251))
+    '.', '.5', '.5E2', '.E', '.E5', '.5E', '.V', '.nil', '..', 'V'~copies(250), 'V'~copies(251))
   o = .n2zqgrn~new
   w = .n2zqwatchn~new(o)
   o~ops('vs', name, w, 'LOOK')
@@ -1759,6 +1763,8 @@ end
 [.5] free (unset)
 [.5E2] free (unset)
 [.E] free (unset)
+[.E5] free (unset)
+[.5E] free (unset)
 [.V] held (unset)
 [.nil] held (unset)
 [..] held (unset)

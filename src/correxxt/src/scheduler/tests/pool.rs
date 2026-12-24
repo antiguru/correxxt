@@ -173,6 +173,8 @@ pub(super) struct Shape {
     pub(super) fixed: bool,
     /// How many reservations the pool refuses first, as where the system refuses a thread.
     pub(super) refusals: usize,
+    /// How many strands may be set aside, where not the pool's own bound.
+    pub(super) strands: Option<usize>,
     pub(super) deadline: Duration,
     pub(super) library: (&'static [u8], fn() -> correxxt_api::load::Library),
     pub(super) interpreter_stack: usize,
@@ -186,6 +188,7 @@ pub(super) const SHAPE: Shape = Shape {
     bound: None,
     fixed: false,
     refusals: 0,
+    strands: None,
     deadline: Duration::from_secs(60),
     library: (b"pooltest", library),
     interpreter_stack: crate::INTERPRETER_STACK_BYTES,
@@ -273,6 +276,9 @@ pub(super) fn run_shaped(source: &str, shape: Shape) -> std::thread::Result<Ran>
                 crate::set_pool_fixed();
             }
             crate::set_pool_refusals(shape.refusals);
+            if let Some(strands) = shape.strands {
+                crate::set_pool_strands(strands);
+            }
             if let Some(path) = shape.panic_at_call_end {
                 crate::set_panic_at_call_end(path);
             }
@@ -734,18 +740,14 @@ fn a_blocking_call_in_a_callback_of_a_vacated_call_runs_the_others() {
     assert_eq!(MEETINGS[3].outcome(), (2, 0));
 }
 
-/// The exception of Deviation 235: a native call that blocks, made by a callback of main's
-/// vacated call, whose vacancy the thread that lent the baton for the callback serves. Main's
-/// pinned `AWAITTHENSEND` waits for a file a started writer writes, then sends `INNER`, which
+/// Runs, with at most `strands` strands set aside, a program in which a native call that blocks
+/// is made by a callback of main's vacated call. Main's pinned `AWAITTHENSEND` waits for a file a started writer writes, then sends `INNER`, which
 /// naps ten times; meanwhile the forcer, which waits for the naps under a guard so that the
 /// callback stops neither it nor a wait of its, runs a `GC('FORCE')` whose `UNINIT` waits for
-/// `INNER` to set a flag. Once a `NAP` has returned, `INNER` goes on only when the `UNINIT` has
-/// ended, its wait for the flag having run out.
-// spec: native.threads.blocking.deviation.235
-#[test]
-fn a_blocked_call_in_a_callback_its_lender_serves_returns_after_the_uninit() {
-    let path = awaited_file("lender-serves-uninit");
-    let ran = run(
+/// `INNER` to set a flag. Answers what it writes, the order of the four events.
+fn naps_beside_an_uninit(name: &str, strands: Option<usize>) -> String {
+    let path = awaited_file(name);
+    let ran = run_shaped(
         &format!(
             ".environment~log = .array~new\n\
              .environment~go = .false\n\
@@ -797,14 +799,96 @@ fn a_blocked_call_in_a_callback_its_lender_serves_returns_after_the_uninit() {
                end\n\
                .environment~log~append('uninit ends')\n"
         ),
-        None,
-    );
+        Shape { strands, ..SHAPE },
+    )
+    .expect("the run did not panic");
     let _ = std::fs::remove_file(&path);
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    ran.stdout()
+}
+
+/// A native call that blocks, made by a callback, has the others run on a thread of its own: once
+/// a `NAP` has returned, `INNER` goes on while the `UNINIT` still waits for it.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_blocked_call_in_a_callback_returns_while_an_uninit_runs() {
     assert_eq!(
-        ran.stdout(),
+        naps_beside_an_uninit("callback-beside-uninit", None),
+        "worker done\nuninit starts|inner goes on|uninit ends|GC returns\n"
+    );
+}
+
+/// The exception of Deviation 235, beyond the bound on strands: the thread that lent the baton for
+/// the callback serves the vacancy of the callback's call, so `INNER` goes on only when the
+/// `UNINIT` has ended, its wait for the flag having run out.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_blocked_call_in_a_callback_its_lender_serves_returns_after_the_uninit() {
+    assert_eq!(
+        naps_beside_an_uninit("lender-serves-uninit", Some(0)),
         "worker done\nuninit starts|uninit ends|GC returns|inner goes on\n"
     );
+}
+
+/// Once the run has ended, an activity whose wait was set aside with its strand stays where it is,
+/// as the interpreter has moved from where that strand's frames reach it. A callback served by the
+/// main thread waits, so that another thread serves the next one, `KEPT`, which waits too; the
+/// first then returns, main fails, and `KEPT` stays set aside. `LATE`, the callback of a call
+/// still in flight, posts what `KEPT` waits for and waits, so that its loop finds that one ready.
+// spec: native.threads.end
+#[test]
+fn a_wait_set_aside_as_the_run_ends_does_not_go_on_for_a_later_callback() {
+    let (now, late, on) = (
+        awaited_file("ends-now"),
+        awaited_file("ends-late"),
+        awaited_file("ends-went-on"),
+    );
+    let ran = run(
+        &format!(
+            ".environment~first = .EventSemaphore~new\n\
+             .environment~kept = .EventSemaphore~new\n\
+             .environment~waiting = 0\n\
+             address system 'echo x > {now}'\n\
+             first = .w~new~start('call', '{now}', 'FIRST')\n\
+             call waiting 1\n\
+             .w~new~start('call', '{now}', 'KEPT')\n\
+             call waiting 2\n\
+             .w~new~start('call', '{late}', 'LATE')\n\
+             .environment~first~post\n\
+             first~wait\n\
+             address system '(sleep 0.5; echo x > {late}) &'\n\
+             call syssleep 0.1\n\
+             call SysCreateMutexSem 'named'\n\
+             waiting:\n\
+               do 500 until .environment~waiting = arg(1)\n\
+                 call syssleep 0.01\n\
+               end\n\
+               return\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class w\n\
+             ::method call unguarded\n\
+               call AWAITTHENSEND arg(1), .k~new, arg(2)\n\
+             ::class k\n\
+             ::method first\n\
+               .environment~waiting += 1\n\
+               .environment~first~wait\n\
+             ::method kept\n\
+               .environment~waiting += 1\n\
+               .environment~kept~wait\n\
+               call lineout '{on}', 'went on'\n\
+             ::method late\n\
+               .environment~kept~post\n\
+               call syssleep 0.1\n\
+               call lineout '{on}', 'late'\n"
+        ),
+        None,
+    );
+    assert_eq!(ran.outcome.exit_code, 120, "{}", ran.stderr());
+    let lines = std::fs::read_to_string(&on);
+    for path in [now, late, on] {
+        let _ = std::fs::remove_file(path);
+    }
+    assert_eq!(lines.expect("LATE ran"), "late\n");
 }
 
 /// A native call that blocks, made by a callback of another native call whose vacancy a thread

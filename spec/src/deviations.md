@@ -148,9 +148,9 @@ where the wait provably never ends: while no native code from outside the
 interpreter can run, as [the rule of Deviation
 20](r:conc.activities.deviation.20) defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. One
-wait is refused at once even then: a wait in a callback of a library's call that
-only an activity the callback stopped while it ran a clause can end
-([rule](r:native.threads.blocking), #2080). A
+wait is refused at once even then: where no thread is left, a wait in a callback
+of a library's call that only the activity which the callback stopped can end
+([rule](r:native.threads.blocking)). A
 wait another process may end always goes on: for a line of a queue the API
 service holds, for a command's end, or for sockets without a timeout. Once it
 has waited five seconds with nothing else left to run, a line on stderr says
@@ -1569,18 +1569,18 @@ ooRexx aborts the process or hangs in these cases.
 ## 178. A message from an attached thread stops the activity it interrupts
 
 While a message that a thread attached to the interpreter sends runs, the
-activity that was running when it arrived, the main program or another, makes
-no progress in Rexx clauses. The message runs at that activity's next clause
+activity that was running when it arrived, the main program or another, makes no
+progress in Rexx clauses. The message runs at that activity's next clause
 boundary, or during a wait of the activity, such as `SysSleep`, a semaphore's
-`wait`, a guard or a message's `result`, or during a call it makes into a
-native library that is not built into the interpreter. The activity goes on
-only once the message has finished, even where its wait or its call ended
-first. A message that arrives while another runs is held until that one has
-returned, waits or calls into such a library, the earliest held first, and so
-is a call back into the interpreter that a routine of such a library makes
-then, among the messages in the order they arrive. One
-that arrives while another waits runs on top of it, and the earlier goes on
-only once the later has finished. A message the thread sends with
+`wait`, a guard or a message's `result`, or during a call it makes into a native
+library that is not built into the interpreter. The activity goes on only once
+the message has finished, even where its wait or its call ended first. A message
+that arrives while another runs is held until that one has returned, waits or
+calls into such a library, the earliest held first, and so is a call back into
+the interpreter that a routine of such a library makes then, among the messages
+in the order they arrive. A message that arrives while another waits runs on top
+of it, and the earlier goes on only once the later has finished; a library
+routine's call back runs beside it. A message the thread sends with
 `SendMessage` or one of its variants, whose method needs at its entry a guard
 lock that a stopped activity holds, waits for the lock as in ooRexx: nothing of
 the message has run yet, so the interpreter sends it again, in the place in the
@@ -1595,22 +1595,21 @@ has begun, a wait of it for something only a stopped activity can give never
 ends. Where it waits for a guard lock that such an activity holds and no other
 message does, or for the completion of a message whose send such an activity
 runs, directly or through a chain of such waits, the wait is refused at once as
-Deviation 14 refuses an
-inverted wait: the thread's send answers nothing, and the program, which runs
-on to its end, ends with exit code 120. Any other such wait, such as a `GUARD
-WHEN`, a semaphore's `wait` with no timeout, or a wait for a guard lock another
-message holds, goes on for ever. Once it has waited five seconds, and nothing
-else is left that could end it, a line on stderr says so and says how many
-seconds it has waited: no activity is ready, none is asleep but one a message
-stopped, no message is held or to be sent again, and no call is in flight but
-those the waiting messages run above. A stopped activity's sleep does not hold
-the line back, since the activity cannot go on when it wakes. A wait that
-another sleeping activity or a call in flight may still end is not reported
-until they are gone. A loop that polls for such a change runs for ever, and
-nothing is said. ooRexx runs each attached thread's messages on that thread,
-alongside the other activities, and each such program completes. Issue #681
-tracks doing the same. Holding a library routine's call back with the messages
-was ruled by the owner on 2026-12-11 (#765).
+Deviation 14 refuses an inverted wait: the thread's send answers nothing, and
+the program, which runs on to its end, ends with exit code 120. Any other such
+wait, such as a `GUARD WHEN`, a semaphore's `wait` with no timeout, or a wait
+for a guard lock another message holds, goes on for ever. Once it has waited
+five seconds, and nothing else is left that could end it, a line on stderr says
+so and says how many seconds it has waited: no activity is ready, none is asleep
+but one a message stopped, no message is held or to be sent again, and no call
+is in flight but those the waiting messages run above. A stopped activity's
+sleep does not hold the line back, since the activity cannot go on when it
+wakes. A wait that another sleeping activity or a call in flight may still end
+is not reported until they are gone. A loop that polls for such a change runs
+for ever, and nothing is said. ooRexx runs each attached thread's messages on
+that thread, alongside the other activities, and each such program completes.
+Issue #681 tracks doing the same. Holding a library routine's call back with the
+messages was ruled by the owner on 2026-12-11 (#765).
 
 ## 179. Withdrawn
 
@@ -2229,22 +2228,33 @@ UDPSocket](r:oosockets.udpsocket.peek.error). Withdrawn on 2026-12-21.
 
 ## 235. A blocked native call runs the others after a slice, and a callback's may return late
 
-While a call into a native library that is not built in, or a wait for an
-answer of the API service, keeps an activity off the interpreter, the other
-activities run on another thread only once it has done so for longer than a
-scheduling slice ([rule](r:native.threads.blocking.deviation.235)); a call
-that returns within the slice runs no other activity. ooRexx runs each
-activity on its own thread, so the others run throughout the call. Once the
-call has returned, its activity goes on as a ready activity does, also where
-the thread running the others is inside a nested construct, such as INTERPRET,
-a method that `run` runs or an `UNINIT` method that a collection runs; ooRexx
-lets it go on at once. A call made by a callback, where the thread that lent the
-baton for the callback runs the others, goes on only once that thread has left
-each nested construct it entered meanwhile (#2080); one there that waits for
-that activity waits until its wait ends some other way, or for ever. Ruled by
-the owner on 2026-12-16 (#1701). It held every call's activity back until such a
-construct ended, until the redesign that ruling called for narrowed it; the
-owner ruled on 2026-12-23 that it stays for calls made by a callback (#2080).
+While a call into a native library that is not built in, or a wait for an answer
+of the API service, keeps an activity off the interpreter, the other activities
+run on another thread only once it has done so for longer than a scheduling
+slice ([rule](r:native.threads.blocking.deviation.235)); a call that returns
+within the slice runs no other activity. ooRexx runs each activity on its own
+thread, so the others run throughout the call. Once the call has returned, its
+activity goes on as a ready activity does, also where the thread running the
+others is inside a nested construct, such as INTERPRET, a method that `run` runs
+or an `UNINIT` method that a collection runs; ooRexx lets it go on at once. At
+most 128 callbacks of such calls are under way at a time, 2 on a 32-bit
+platform, and no more than one for each 1.5 GiB of address space that the
+process may use. One more begins once another has returned, or after a second in
+which none has; one that a callback under way waits for, or that belongs to a
+call it made, begins at once. Once more than 256 are under way even so, 4 on a
+32-bit platform and fewer where the address space is limited, or where the
+system gives no further thread, a call made by a callback is served by the
+thread that waits for the callback. It then goes on only once that thread has
+left each nested construct it entered meanwhile; one there that waits for that
+activity waits until its wait ends some other way, or for ever. Each blocked
+call, and each thread that runs the others, takes 192 MiB of address space, so a
+few calls can use up what the process has: from about eight at once on a 32-bit
+platform, or 24 under a limit of 8 GiB, a call may raise SYNTAX 48.1, and a
+callback's wait for a guard lock may end the program with exit code 120 or last
+for ever. ooRexx begins every callback at once. Ruled by the owner on 2026-12-16
+(#1701). It held every call's activity back until such a construct ended, until
+the redesign that ruling called for narrowed it, and then every call a callback
+made, until the owner ruled on 2026-12-24 that those go on too (#2080).
 
 ## 236. A macro package that two activities load at once is installed once
 
@@ -2287,8 +2297,7 @@ a wait would be made with native code from outside the interpreter present and
 could keep the activity that runs the prologue from running; Deviation
 14 does not refuse a wait
 while such code is present, so the load could wait for ever. Ruled by the owner
-on 2026-12-17 (#1788); #2080 and #681, which let a buried activity run on,
-revisit it.
+on 2026-12-17 (#1788); #681, which lets a buried activity run on, revisits it.
 
 ## 239. An answer used as a truth value is read as an IF reads it
 

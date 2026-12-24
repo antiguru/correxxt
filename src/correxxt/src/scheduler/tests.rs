@@ -1423,6 +1423,7 @@ fn a_held_callback_runs_after_an_instance_halt() {
         thread: worker.thread().id(),
         base: None,
         room: None,
+        ends: false,
     }));
     interp.drain_completions(DrainAt::MidRun);
     assert_eq!(interp.activities.held.len(), 1);
@@ -1478,6 +1479,7 @@ fn a_pool_threads_recall_is_held_with_the_callbacks_in_arrival_order() {
             thread: worker.thread().id(),
             base: None,
             room: None,
+            ends: false,
         }));
         worker
     }
@@ -1570,6 +1572,7 @@ fn a_callback_lent_in_a_claimed_vacancy_does_not_hand_its_lender_a_nested_one() 
             thread,
             base: None,
             room: None,
+            ends: false,
         }));
     }
     let depth = baton.vacate(Island::of(&mut interp));
@@ -2981,6 +2984,7 @@ fn a_refused_recall_of_a_send_again_passes_its_lock_on() {
         thread: thread.thread().id(),
         base: None,
         room: None,
+        ends: false,
     };
     interp
         .activities
@@ -3030,6 +3034,7 @@ fn an_own_recall_held_for_a_guard_lock_is_not_served_in_a_claimed_vacancy() {
         thread: std::thread::current().id(),
         base: None,
         room: None,
+        ends: false,
     };
     interp
         .activities
