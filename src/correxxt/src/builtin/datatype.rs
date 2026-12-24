@@ -157,7 +157,7 @@ pub(crate) fn datatype_whole(interp: &mut Interp, value: ObjRef) -> Result<bool,
     };
     Ok(match number {
         Some(number) => {
-            let digits = interp.activation().settings.digits();
+            let digits = interp.numeric_settings().digits();
             interp.lostdigits_check_with(&number, |interp| interp.to_text(value).into_owned())?;
             number
                 .add(&Number::zero(), digits)

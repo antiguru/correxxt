@@ -2,7 +2,7 @@
 element: "Command environments"
 kind: concept
 rexxref: "General Concepts > Commands to External Environments > Environment; Useful Services > The RXQUEUE Filter"
-deviations: [11, 91, 93, 146, 147, 148, 149]
+deviations: [11, 91, 93, 146, 147, 148]
 ---
 
 # Command environments
@@ -746,9 +746,9 @@ at the first other character, which is read as usual. A `$` that no such name
 follows, one before a name longer than that, and one whose `{` no `}` closes
 straight after the name, is an ordinary character. A quote that nothing
 closes runs to the end of the string. Blanks are kept wherever they are, and a
-`~` is an ordinary character. A string without `=` sets nothing,
-and neither does one whose name is empty, `export =3` for one, which answers 0
-([the deviation rule](r:env.commands.deviation.149)). A string without `=` that
+`~` is an ordinary character. A string without `=` sets nothing.
+One whose name is empty, `export =3` for one, is run as any other string is
+([the rule for an empty name](r:env.commands.export.empty)). A string without `=` that
 holds a `|` or a `>` within double quotes or after a backslash is not done by
 the interpreter, but run as any other string is. `export` and `set` with no
 argument are run by the shell.
@@ -890,26 +890,25 @@ say '['value('A4ZQ_Z', , e)']'
 [w2]
 ```
 
-r[env.commands.deviation.149]
-An `export` or a `set` with an empty name changes nothing and answers 0. This is
-Deviation 149: ooRexx has the environment run the string, so that a shell
-answers what it says of such a command, 2 for the first one of the example where
-the shell is dash, and `PATH` 127.
+r[env.commands.export.empty]
+An `export` or a `set` whose name is empty is not done by the interpreter but
+run as any other string is. A shell answers what it says of such a command,
+and `PATH`, which finds no program named `export` or `set`, answers 127.
 
 ```rexx
 address system
 'export =3'
-say rc
-'set =3'
-say rc
+say rc \= 0
 address path 'export =3'
+say rc
+address path 'set =3'
 say rc
 ```
 
 ```output
-0
-0
-0
+1
+127
+127
 ```
 
 ## Redirection
