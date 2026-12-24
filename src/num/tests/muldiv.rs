@@ -182,7 +182,9 @@ fn an_even_quotient_is_checked_at_its_last_digit_that_is_not_zero() {
     assert_eq!(quotient("1E-999999991", "3", 9), Err(42));
 }
 
-/// DIGITS can admit an integer quotient that the exponent range does not.
+/// DIGITS can admit an integer quotient that the exponent range does not. Only a 64-bit host can
+/// give storage for three billion digits: on a 32-bit one the division is refused first, below.
+#[cfg(target_pointer_width = "64")]
 #[test]
 fn an_integer_quotient_above_the_range_is_an_overflow() {
     // The quotient itself is not written out: it would have a billion digits.
@@ -203,4 +205,19 @@ fn an_integer_quotient_above_the_range_is_an_overflow() {
     }
     assert_eq!(quotient("-8E999999999", "2"), Ok((-1, 1)));
     assert_eq!(quotient("1E999999998", "0.1"), Ok((1, 1)));
+}
+
+/// A 32-bit host has no storage for a quotient of three billion digits, more than `isize::MAX`
+/// bytes, so the same divisions are refused for the system's resources before their range is
+/// checked.
+#[cfg(target_pointer_width = "32")]
+#[test]
+fn three_billion_digits_are_more_than_a_32_bit_host_can_hold() {
+    for (a, b) in [("1E999999999", "0.1"), ("-8E999999999", "2")] {
+        assert_eq!(
+            n(a).div(&n(b), 3_000_000_000, DivOp::IntegerDivide),
+            Err(ArithError::SystemResources),
+            "{a} % {b}"
+        );
+    }
 }
