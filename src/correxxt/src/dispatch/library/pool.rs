@@ -457,7 +457,7 @@ impl Interp {
                     default,
                     tails,
                     ..
-                }) => {
+                }) if name.ends_with(b".") => {
                     // RXSHV tail order is assignment order
                     // (`r[class.stem.deviation.1]`).
                     let held: Vec<(Vec<u8>, ObjRef)> = tails

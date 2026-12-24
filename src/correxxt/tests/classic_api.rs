@@ -1587,13 +1587,17 @@ fn the_variable_pool_takes_a_stem_named_directly_as_its_empty_tail() {
 fn the_variable_pool_walk_answers_every_stem() {
     let output = run_pool_driver(
         "poolwalk",
-        "call walk; call held; exit\n\
+        "call walk; call held; call simple; exit\n\
          walk: procedure\n\
          a. = 'da'; a.1 = 'x'; b. = 'db'; c.2 = 'y'; d = e. f.3\n\
          say order(pool('n', ''))\n\
          return\n\
          held: procedure\n\
          o. = 'do'; o.4 = 'z'; p. = o.; q. = .stem~new('R.'); t. = q.; t.5 = 'w'; u. = .stem~new('V.')\n\
+         say order(pool('n', ''))\n\
+         return\n\
+         simple: procedure\n\
+         x = .stem~new('Z.'); x~put('v', 'K'); y = .stem~new('W.'); y[] = 'dw'; s. = x\n\
          say order(pool('n', ''))\n\
          return\n\
          order: return arg(1)~makeArray(' ')~sort~toString('L', ' ')\n\
@@ -1603,7 +1607,8 @@ fn the_variable_pool_walk_answers_every_stem() {
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
         "A.1=x A.=da B.=db B.=db C.2=y D=E. E.=E. F.3 F.=F.\n\
-         O.4=z O.=do O.=do P.4=z Q.5=w T.5=w U.=V.\n"
+         O.4=z O.=do O.=do P.4=z Q.5=w T.5=w U.=V.\n\
+         S.K=v X=Z. Y=dw\n"
     );
 }
 

@@ -1527,10 +1527,11 @@ variable that has no value gives the name it has in a program: the name of the
 stem object, then the tail.
 
 r[native.calls.variables.pool.next]
-`RXSHV_NEXTV` gives the default value of a stem, if it has one, under the name
-of the stem object, and then each tail that has a value under the name of the
-variable. When no tail has one, it gives the value of the stem under the name of
-the variable instead.
+For a stem variable, `RXSHV_NEXTV` gives the default value of the stem, if it
+has one, under the name of the stem object, and then each tail that has a value
+under the name of the variable. When no tail has one, it gives the value of the
+stem under the name of the variable instead. A simple variable that holds a stem
+object gives the string value of the stem.
 
 r[native.calls.numeric]
 A routine may read the caller's NUMERIC DIGITS, FUZZ and FORM.
