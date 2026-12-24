@@ -3,13 +3,14 @@ correxxt is licensed under MIT OR Apache-2.0.
 ooRexx (third_party/ooRexx, a pinned unmodified submodule) is not part of this
 repository's source, and built binaries contain none of its code. Its
 interpreter is the reference the tests compare against. A regular build does
-not read the submodule. correxxt-classes and correxxt-inventory build from
-checked-in tables of interface facts (class and method names, arities, error
-numbers and the names of the built-in functions), which `correxxt-upstream`
-derived from Setup.cpp, BuiltinFunctions.cpp and rexxmsg.xml when the pinned
-revision changed. The directive options table of the extracted documentation
-derives from DirectiveParser.cpp. The texts of the error messages are
-correxxt's own.
+not read the submodule. correxxt-inventory builds from checked-in tables of
+interface facts (error numbers and the names of the built-in functions), which
+`correxxt-upstream` derived from BuiltinFunctions.cpp and rexxmsg.xml when the
+pinned revision changed. The table of the built-in classes that
+correxxt-classes builds from holds what ooRexx answers when a program asks its
+classes for their methods, and which class's function a method runs here. The
+directive options table of the extracted documentation derives from
+DirectiveParser.cpp. The texts of the error messages are correxxt's own.
 
 ooTest and the ooRexx documentation are fetched by scripts/setup-third-party.sh
 and are not redistributed here.

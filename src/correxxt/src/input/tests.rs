@@ -118,6 +118,16 @@ fn a_byte_read_answers_what_is_there_without_waiting() {
     assert_eq!(input.read_bytes(1), Vec::<u8>::new());
 }
 
+/// A count beyond what memory holds answers what the input holds, as from a
+/// file, rather than ending the interpreter on the allocation.
+#[test]
+fn a_byte_read_beyond_memory_answers_what_is_there() {
+    let mut input = Input::new(ProgramInput::Bytes(b"abc".to_vec()));
+    assert_eq!(input.read_bytes(1), b"a".to_vec());
+    assert_eq!(input.read_bytes(usize::MAX), b"bc".to_vec());
+    assert_eq!(input.read_bytes(usize::MAX), Vec::<u8>::new());
+}
+
 /// A source that answers one byte per `read` and never reports the end,
 /// as a pipe with a writer still attached does.
 struct Dribble(u8);
@@ -461,7 +471,7 @@ fn spawn_failure_preserves_partial_input_and_requeues_other_posts() {
     });
     inbox.post(crate::scheduler::Posted::Input(b"partial".to_vec()));
     for _ in 0..2 {
-        assert!(interp.fill_stdin(true).is_err());
+        assert!(interp.fill_stdin(Need::Line).is_err());
         let Source::Stdin(stdin) = &interp.input.source else {
             panic!("stdin ownership changed")
         };
@@ -476,7 +486,10 @@ fn spawn_failure_preserves_partial_input_and_requeues_other_posts() {
         matches!(&posts[0], crate::scheduler::Posted::Output { bytes, .. } if bytes == b"other activity")
     );
     // Buffered reads still work after the failed request, without a worker.
-    assert_eq!(interp.input_bytes(7).expect("buffered bytes"), b"partial");
+    assert_eq!(
+        interp.input_bytes(7).expect("buffered bytes").as_deref(),
+        Some(&b"partial"[..])
+    );
     assert!(!interp.input.exhausted);
 }
 
@@ -569,21 +582,21 @@ fn stdin_long_line_search_scans_only_new_bytes() {
     let pieces = 128;
     for _ in 0..pieces {
         input.receive(vec![b'a'; STDIN_CHUNK]);
-        assert!(input.stdin_wants(true));
-        assert!(input.stdin_wants(true));
+        assert!(input.stdin_wants(Need::Line));
+        assert!(input.stdin_wants(Need::Line));
     }
     assert_eq!(input.read_bytes(2), b"aa");
     input.receive(b"\r".to_vec());
-    assert!(input.stdin_wants(true));
+    assert!(input.stdin_wants(Need::Line));
     input.receive(b"\nnext\nlast\r".to_vec());
-    assert!(!input.stdin_wants(true));
+    assert!(!input.stdin_wants(Need::Line));
     let line = input.read_line().expect("a complete line");
     assert_eq!(line.len(), pieces * STDIN_CHUNK - 2);
     assert!(line.iter().all(|byte| *byte == b'a'));
     assert_eq!(input.read_line().as_deref(), Some(&b"next"[..]));
-    assert!(input.stdin_wants(true));
+    assert!(input.stdin_wants(Need::Line));
     input.receive(Vec::new());
-    assert!(!input.stdin_wants(true));
+    assert!(!input.stdin_wants(Need::Line));
     assert_eq!(input.read_line().as_deref(), Some(&b"last\r"[..]));
     assert_eq!(input.read_line(), None);
     let Source::Stdin(stdin) = &input.source else {
