@@ -1807,8 +1807,12 @@ takes, after an EXIT was typed at its stop, the error is reported as the error
 of a line read at a stop is ([the rule for a line's
 error](r:env.debugging.input.error)), and the typed EXIT then ends the program
 with its value, also inside a block whose CATCH clause would take the error.
-A SIGNAL ON trap that takes the error goes first. After a typed RETURN or
-SIGNAL the error is raised as it would be without the stop.
+So does an error that a RAISE of SYNTAX without RETURN in the string raises,
+and an error in reading the string, though a SIGNAL ON trap would take them.
+A SIGNAL ON trap that takes any other error goes first. After a typed RETURN
+or SIGNAL the error is raised as it would be without the stop. In the second
+and third examples the trap takes neither the RAISE nor the string that can't
+be read, of which no clause runs.
 
 ```rexx
 .traceoutput~destination(.quiet~new)
@@ -1838,6 +1842,69 @@ say 'not reached'
 
 ```output rc=4
 text
+```
+
+```rexx
+.traceoutput~destination(.quiet~new)
+.debuginput~destination(.feed~new('exit 4'))
+signal on syntax name trapped
+trace ?a
+interpret 'say "raised"; raise syntax 40.1; say "more"'
+say 'not reached'
+exit
+trapped:
+  trace off
+  say 'trapped' rc
+  exit 1
+::class quiet
+::method lineout
+  return 0
+::class feed
+::attribute count class
+::method init
+  expose line
+  use arg line
+  .feed~count = 0
+::method linein
+  expose line
+  .feed~count += 1
+  if .feed~count = 1 then return line
+  return ''
+```
+
+```output rc=4
+raised
+```
+
+```rexx
+.traceoutput~destination(.quiet~new)
+.debuginput~destination(.feed~new('exit 4'))
+signal on syntax name trapped
+trace ?a
+interpret 'say "not read"; x = ('
+say 'not reached'
+exit
+trapped:
+  trace off
+  say 'trapped' rc
+  exit 1
+::class quiet
+::method lineout
+  return 0
+::class feed
+::attribute count class
+::method init
+  expose line
+  use arg line
+  .feed~count = 0
+::method linein
+  expose line
+  .feed~count += 1
+  if .feed~count = 1 then return line
+  return ''
+```
+
+```output rc=4
 ```
 
 r[env.debugging.input.sigl]

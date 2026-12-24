@@ -2548,6 +2548,9 @@ impl Interp {
         let saved_entry = self.enter_fragment(saved_line.is_some());
         // The string's clauses are code of their own for settling a failed
         // send, as an internal routine's are (`r[class.message.send.settled]`).
+        // A text that can't be read fails before it runs, and a typed EXIT
+        // goes before that error even where a trap would take it.
+        let unreadable = matches!(typed, Some(Flow::Exit(_))) && !self.fragment_reads(&text);
         let flow = pinned!(
             self,
             crate::pinning::PinKind::Interpret,
@@ -2626,7 +2629,7 @@ impl Interp {
             // of a line read at the stop, and a typed EXIT still ends the
             // program (`r[env.debugging.input.transfer.interpret.error]`).
             (Err(Failure::Raised(raised)), Some(exit @ Flow::Exit(_)))
-                if self.untrapped_syntax(&raised) =>
+                if unreadable || self.untrapped_syntax(&raised) =>
             {
                 self.report_debug_error(&raised);
                 Ok(exit)
@@ -2635,10 +2638,15 @@ impl Interp {
         }
     }
 
-    /// Whether `raised` is a `SYNTAX` error that no trap of the running code
-    /// takes. A CATCH clause does not count: the typed EXIT goes before it.
+    /// Whether `raised` is a `SYNTAX` error that the typed EXIT goes before:
+    /// one that no trap of the running code takes, or one that a RAISE without
+    /// RETURN raised, which the trap does not take before the typed EXIT
+    /// either. A CATCH clause does not count. An error in reading the text is
+    /// the other case (`fragment_reads`).
     fn untrapped_syntax(&self, raised: &crate::error::Raised) -> bool {
-        raised.condition == "SYNTAX" && self.trap_for(b"SYNTAX").is_none()
+        raised.condition == "SYNTAX"
+            && (raised.delivery.search != crate::error::Search::Here
+                || self.trap_for(b"SYNTAX").is_none())
     }
 
     /// Whether the code stopped at an `INTERPRET` clause is an internal
