@@ -239,13 +239,15 @@ fn array_end(
     want_item: bool,
 ) -> Result<Option<ObjRef>, Failure> {
     let receiver = store_of(interp, receiver)?;
-    let found = read_slots(interp, receiver, |slots| {
-        if take_last {
-            slots.iter().rposition(Option::is_some)
-        } else {
-            slots.iter().position(Option::is_some)
-        }
-    })?;
+    let found = if take_last {
+        last_item(interp, receiver)?.checked_sub(1)
+    } else if super::array_item_count(interp, receiver)? == 0 {
+        None
+    } else {
+        read_slots(interp, receiver, |slots| {
+            slots.iter().position(super::slot_is_occupied)
+        })?
+    };
     let Some(offset) = found else {
         return Ok(Some(ObjRef::NIL));
     };

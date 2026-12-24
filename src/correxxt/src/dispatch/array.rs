@@ -115,6 +115,8 @@ thread_local! {
     static SLOTS_COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// Slot-by-slot visits in collection searches on this thread.
     static SLOTS_VISITED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Reads of the cached last position through the collection helper.
+    static CACHED_LAST_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Adds `count` to [`SLOTS_COPIED`].
@@ -127,6 +129,11 @@ pub(super) fn note_slots_copied(count: usize) {
 #[cfg(test)]
 pub(crate) fn slots_copied() -> usize {
     SLOTS_COPIED.with(std::cell::Cell::get)
+}
+
+#[cfg(test)]
+pub(super) fn note_cached_last_read() {
+    CACHED_LAST_READS.with(|reads| reads.set(reads.get() + 1));
 }
 
 /// The occupancy test used when searching array slots. Count the slots

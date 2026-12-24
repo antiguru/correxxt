@@ -195,12 +195,15 @@ pub(super) fn ordered_pairs(
 /// `ArrayClass`'s `lastItem`: the 1-based index of the outermost occupied
 /// slot, or 0 for a collection holding nothing.
 pub(super) fn last_item(interp: &mut Interp, receiver: ObjRef) -> Result<usize, Failure> {
-    read_slots(interp, receiver, |slots| {
-        slots
-            .iter()
-            .rposition(Option::is_some)
-            .map_or(0, |last| last + 1)
-    })
+    let store = store_of(interp, receiver)?;
+    match interp.heap.get(store).map(|object| &object.body) {
+        Some(Body::Array { slots, .. }) => {
+            #[cfg(test)]
+            super::array::note_cached_last_read();
+            Ok(slots.last_item())
+        }
+        _ => Err(Raised::receiver_kind("Array").into()),
+    }
 }
 
 /// The index object for the flat 0-based `offset` of an array shaped
