@@ -158,3 +158,39 @@ syntax:
         ]
     );
 }
+
+/// A folded line breaks at a single blank, not at one of a run of blanks;
+/// an unbroken word can extend beyond the nominal line width.
+#[test]
+fn folded_lines_preserve_breaks() {
+    let answer = lines_of(
+        "folded",
+        r#"
+do body over 'word '~copies(30)'end', 'x'~copies(80)'  x', 'x'~copies(80)' y', 'abc '~copies(20)'  d', 'a'~copies(74)' b c d', 'a'~copies(73)' b c d'
+  text = body'0a'x
+  yaml = .Yaml~toYaml(text)
+  say yaml~makeArray~toString('L', '/')
+  say (.Yaml~new~parseString(yaml) == text)
+end
+"#,
+    );
+    let words = "word ".repeat(14) + "word";
+    let abc = "abc ".repeat(17) + "abc";
+    assert_eq!(
+        answer,
+        [
+            format!(">/  {words}/  {words}/  end"),
+            "1".into(),
+            format!(">/  {}  x", "x".repeat(80)),
+            "1".into(),
+            format!(">/  {}/  y", "x".repeat(80)),
+            "1".into(),
+            format!(">/  {abc}/  abc abc   d"),
+            "1".into(),
+            format!(">/  {}/  b c d", "a".repeat(74)),
+            "1".into(),
+            format!(">/  {}/  b c d", "a".repeat(73)),
+            "1".into(),
+        ]
+    );
+}

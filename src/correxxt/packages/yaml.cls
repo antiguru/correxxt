@@ -914,20 +914,23 @@ each: procedure
   use strict arg line, width
   width = max(width, 20)
   lines = .Array~new
-  do while line~length > width
-    at = breakBefore(line, width + 1)
-    if at = 0 then at = breakAfter(line, width + 1)
+  start = 1
+  /* Keep the unconsumed text in place: copying its suffix after every break
+     would copy a long line once for each of its pieces. */
+  do while line~length - start + 1 > width
+    at = breakBefore(line, start, start + width)
+    if at = 0 then at = breakAfter(line, start + width)
     if at = 0 then leave
-    lines~append(line~left(at - 1))
-    line = line~substr(at + 1)
+    lines~append(line~substr(start, at - start))
+    start = at + 1
   end
-  return lines~~append(line)
+  return lines~~append(line~substr(start))
 
 ::routine breakBefore
-  use strict arg line, at
+  use strict arg line, start, at
   do forever
-    at = line~lastPos(' ', at)
-    if at <= 1 then return 0
+    at = line~lastPos(' ', at, at - start + 1)
+    if at <= start then return 0
     if isBreak(line, at) then return at
     at -= 1
   end
