@@ -1153,7 +1153,7 @@
 <a href=#1153 id=1153 data-nosnippet>1153</a>        <span class="kw">if </span>plain {
 <a href=#1154 id=1154 data-nosnippet>1154</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
 <a href=#1155 id=1155 data-nosnippet>1155</a>        }
-<a href=#1156 id=1156 data-nosnippet>1156</a>        <span class="kw">let </span>text = <span class="self">self</span>.required_string_value(value)<span class="question-mark">?</span>;
+<a href=#1156 id=1156 data-nosnippet>1156</a>        <span class="kw">let </span>text = <span class="self">self</span>.number_string_value(value)<span class="question-mark">?</span>;
 <a href=#1157 id=1157 data-nosnippet>1157</a>        <span class="prelude-val">Ok</span>(<span class="self">self</span>.to_number(text).ok())
 <a href=#1158 id=1158 data-nosnippet>1158</a>    }
 <a href=#1159 id=1159 data-nosnippet>1159</a>
@@ -1169,7 +1169,7 @@
 <a href=#1169 id=1169 data-nosnippet>1169</a>        <span class="kw">if let </span><span class="prelude-val">Ok</span>(number) = <span class="self">self</span>.to_number(value) {
 <a href=#1170 id=1170 data-nosnippet>1170</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(number));
 <a href=#1171 id=1171 data-nosnippet>1171</a>        }
-<a href=#1172 id=1172 data-nosnippet>1172</a>        <span class="kw">let </span>text = <span class="self">self</span>.required_string_value(value)<span class="question-mark">?</span>;
+<a href=#1172 id=1172 data-nosnippet>1172</a>        <span class="kw">let </span>text = <span class="self">self</span>.number_string_value(value)<span class="question-mark">?</span>;
 <a href=#1173 id=1173 data-nosnippet>1173</a>        <span class="prelude-val">Ok</span>(<span class="self">self</span>.to_number(text).ok())
 <a href=#1174 id=1174 data-nosnippet>1174</a>    }
 <a href=#1175 id=1175 data-nosnippet>1175</a>

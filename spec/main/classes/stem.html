@@ -871,10 +871,11 @@ t~copy(1) =&gt; 93.902
 </code></pre>
 <div class="rule" id="r-class.stem.string"><a href="#r-class.stem.string">[class.stem.string]</a></div>
 <p>The string value of a stem is the string value of its default, and its name
-when it has no default (<a href="../expressions/variables.html#r-expr.variables.stem">the stem rule</a>); <code>string</code> and
-<code>say</code> use it, and a stem has no <code>makeString</code> of its own, so <code>makeString</code> is
+when it has no default (<a href="../expressions/variables.html#r-expr.variables.stem">the stem rule</a>); <code>string</code>
+uses it, and a stem has no <code>makeString</code> of its own, so <code>makeString</code> is
 passed on by <a href="#r-class.stem.unknown">the unknown rule</a> with the same answer.
-<code>STRING</code> and the fallback conversion in SAY follow <a href="#r-class.stem.deviation.81">Deviation
+Where a string is required, such as in SAY, a stem offers
+<a href="../conditions/nostring.html#r-cond.nostring.stem">NOSTRING</a>. <code>STRING</code> follows <a href="#r-class.stem.deviation.81">Deviation
 81</a> for a default with its own <code>STRING</code> method.
 <code>objectName</code> is that of <code>Object</code>, <code>a Stem</code>, and is not the string value.</p>
 <pre><code class="language-rexx">s = .stem~new('N.')
@@ -1095,10 +1096,11 @@ say s~length s~foo(1, 2)
 </code></pre>
 <div class="rule" id="r-class.stem.deviation.81"><a href="#r-class.stem.deviation.81">[class.stem.deviation.81]</a> <a class="deviation-link" href="../deviations.html#deviation-81">Deviation 81</a></div>
 <p>When a stem's default has its own <code>STRING</code> method, the stem's <code>STRING</code>
-sends it to the default. SAY uses that answer when it falls back to the
-stem's <code>STRING</code>. ooRexx uses the default's name in both cases. An unset
-compound variable reads the default object itself, so SAY sends that
-object's <code>STRING</code> on both interpreters. See <a href="../deviations.html#deviation-81">Deviation 81</a>.</p>
+sends it to the default. ooRexx answers the default's name. SAY of the stem
+itself shows the default's name on both interpreters
+(<a href="../conditions/nostring.html#r-cond.nostring.stem">NOSTRING</a>), and an unset compound variable reads the
+default object itself, so SAY sends that object's <code>STRING</code> on both. See
+<a href="../deviations.html#deviation-81">Deviation 81</a>.</p>
 <pre><code class="language-rexx">sample. = .example~new
 say sample.~string
 say sample.
@@ -1110,8 +1112,7 @@ say sample.1
 </code></pre>
 <pre><code class="language-output">STRING ran
 rendered
-STRING ran
-rendered
+an EXAMPLE
 STRING ran
 rendered
 </code></pre>

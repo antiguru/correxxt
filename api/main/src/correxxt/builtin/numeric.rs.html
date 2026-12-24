@@ -398,7 +398,7 @@
 <a href=#398 id=398 data-nosnippet>398</a>            }
 <a href=#399 id=399 data-nosnippet>399</a>            .into());
 <a href=#400 id=400 data-nosnippet>400</a>        };
-<a href=#401 id=401 data-nosnippet>401</a>        <span class="kw">let </span>candidate = interp.required_string_value(<span class="kw-2">*</span>candidate)<span class="question-mark">?</span>;
+<a href=#401 id=401 data-nosnippet>401</a>        <span class="kw">let </span>candidate = interp.number_string_value(<span class="kw-2">*</span>candidate)<span class="question-mark">?</span>;
 <a href=#402 id=402 data-nosnippet>402</a>        interp.roots.activity_mut().push_temp(candidate);
 <a href=#403 id=403 data-nosnippet>403</a>        <span class="kw">let </span>found = interp.to_text(candidate).into_owned();
 <a href=#404 id=404 data-nosnippet>404</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(number) = interp.to_number(candidate).ok() <span class="kw">else </span>{
@@ -500,7 +500,7 @@
 <a href=#500 id=500 data-nosnippet>500</a>    <span class="kw">let </span><span class="kw-2">mut </span>converted = std::borrow::Cow::Borrowed(rest);
 <a href=#501 id=501 data-nosnippet>501</a>    <span class="kw">for </span>(at, slot) <span class="kw">in </span>rest.iter().enumerate() {
 <a href=#502 id=502 data-nosnippet>502</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(value) = slot <span class="kw">else </span>{ <span class="kw">break </span>};
-<a href=#503 id=503 data-nosnippet>503</a>        <span class="kw">let </span>text = interp.required_string_value(<span class="kw-2">*</span>value)<span class="question-mark">?</span>;
+<a href=#503 id=503 data-nosnippet>503</a>        <span class="kw">let </span>text = interp.number_string_value(<span class="kw-2">*</span>value)<span class="question-mark">?</span>;
 <a href=#504 id=504 data-nosnippet>504</a>        interp.roots.activity_mut().push_temp(text);
 <a href=#505 id=505 data-nosnippet>505</a>        <span class="kw">if </span>text != <span class="kw-2">*</span>value {
 <a href=#506 id=506 data-nosnippet>506</a>            converted.to_mut()[at] = <span class="prelude-val">Some</span>(text);

@@ -177,7 +177,6 @@
 <pre><code>PARSE [UPPER | LOWER] [CASELESS] source [template_list]
 </code></pre>
 <p class="references">ANSI: 6.3.2.71, 8.3.17; rexxref: Keyword Instructions &gt; PARSE</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-77">D77</a></p>
 <p>PARSE takes a string from a source, cuts it up as a template says, and
 assigns the pieces to variables. This page specifies what the instruction
 adds to the parsing itself: the sources it can read, the keywords that choose
@@ -387,7 +386,8 @@ b cd
 <div class="rule" id="r-instr.parse.var"><a href="#r-instr.parse.var">[instr.parse.var]</a></div>
 <p>PARSE VAR names a variable, a simple symbol, a compound one or a stem, and
 parses its string value; the string value of a stem is
-<a href="../expressions/variables.html#r-expr.variables.stem">the stem rule's</a>. The variable is only read: it
+<a href="../expressions/variables.html#r-expr.variables.stem">the stem rule's</a>, and a stem offers
+<a href="#r-instr.parse.stem">NOSTRING</a> as it is read. The variable is only read: it
 changes only if it is also a target of the template, and the
 <a href="../parsing/index.html#r-parse.index.order">order of work</a> says that its old value is the one
 parsed. A variable with no value is treated like any other
@@ -494,13 +494,10 @@ parse value 1 + with a =&gt; 35.1
 parse value 1 =&gt; 38.3
 parse numeric a =&gt; 25.12
 </code></pre>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-instr.parse.deviation.77"><a href="#r-instr.parse.deviation.77">[instr.parse.deviation.77]</a> <a class="deviation-link" href="../deviations.html#deviation-77">Deviation 77</a></div>
-<p>The string value of a stem is its default value's, and
-<a href="../conditions/nostring.html#r-cond.nostring.raise">NOSTRING</a> is raised, with the default's description,
-only when the default has no string value, so a stem that holds compound
-variables and no default parses as its own name. ooRexx raises
-NOSTRING for every stem used as a source.</p>
+<div class="rule" id="r-instr.parse.stem"><a href="#r-instr.parse.stem">[instr.parse.stem]</a></div>
+<p>A stem that is the source of PARSE VAR offers
+<a href="../conditions/nostring.html#r-cond.nostring.stem">NOSTRING</a>, with its string representation as the
+description and as the text parsed where NOSTRING is not trapped.</p>
 <pre><code class="language-rexx">t.1 = 'only element'
 signal on nostring name ns
 parse var t. a b
@@ -508,7 +505,7 @@ say 'parsed' '[' || a || '][' || b || ']'
 exit
 ns: say 'nostring' condition('d')
 </code></pre>
-<pre><code class="language-output">parsed [T.][]
+<pre><code class="language-output">nostring T.
 </code></pre>
 <div class="rule" id="r-instr.parse.version.level"><a href="#r-instr.parse.version.level">[instr.parse.version.level]</a></div>
 <p>The language level that PARSE VERSION reads is <code>6.07</code>, the level correxxt

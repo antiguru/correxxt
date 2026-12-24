@@ -701,14 +701,10 @@ handler again when it returns; ruled by the owner on 2026-12-04 (#1310).</p>
 <p>The condition object of an INTERPRET that fails to translate names the
 running package. ooRexx names another package object.</p>
 <p class="deviation-uses">Stated in <a href="instructions/interpret.html#r-instr.interpret.deviation.76"><code>instr.interpret.deviation.76</code></a>.</p>
-<h2 id="deviation-77"><a class="header" href="#deviation-77">77. The string value of a stem</a></h2>
-<p>In every position that requires a string, a stem's string value is its
-default value's, and NOSTRING is raised, with the default's description, only
-when the default has no string value. ooRexx raises NOSTRING for every stem
-there. Where NOSTRING is not trapped, ooRexx uses the default's name, so a stem
-whose default is an Array reads as its items, one to a line, on correxxt and
-as <code>an Array</code> on ooRexx.</p>
-<p class="deviation-uses">Stated in <a href="conditions/nostring.html#r-cond.nostring.deviation.77"><code>cond.nostring.deviation.77</code></a>, <a href="instructions/parse.html#r-instr.parse.deviation.77"><code>instr.parse.deviation.77</code></a>.</p>
+<h2 id="deviation-77"><a class="header" href="#deviation-77">77. Withdrawn</a></h2>
+<p>A stem offers NOSTRING wherever a string is required, as ooRexx does
+(<a href="conditions/nostring.html#r-cond.nostring.stem">rule</a>). Withdrawn by the owner on 2026-12-24 (#2124).</p>
+<p class="deviation-uses">Cited in <a href="#deviation-81">Deviation 81</a>.</p>
 <h2 id="deviation-78"><a class="header" href="#deviation-78">78. Withdrawn</a></h2>
 <p>A collection finds the very object it stores without sending it <code>==</code>, as ooRexx
 does.</p>
@@ -727,11 +723,11 @@ a CHAROUT start named, or that a SEEK set, moved past the characters written.</p
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.80"><code>bif.stream.deviation.80</code></a>. Cited in <a href="builtins/index.html">Built-in functions</a>.</p>
 <h2 id="deviation-81"><a class="header" href="#deviation-81">81. A stem's STRING method</a></h2>
 <p>A stem's <a href="classes/stem.html#r-class.stem.deviation.81"><code>STRING</code></a> sends <code>STRING</code> to its default
-value. SAY uses that answer when it falls back to the stem's <code>STRING</code>.
-ooRexx uses the default's name in both cases. SAY on an unset compound
-variable converts the default object itself on both interpreters. A trace
-value line shows the default's name.</p>
-<p class="deviation-uses">Stated in <a href="classes/stem.html#r-class.stem.deviation.81"><code>class.stem.deviation.81</code></a>. Cited in <a href="conditions/nostring.html">NOSTRING</a>.</p>
+value. ooRexx answers the default's name. SAY of the stem shows the default's
+name on both interpreters, and SAY on an unset compound variable converts the
+default object itself on both. A trace value line shows the default's name.
+Narrowed on 2026-12-24, when <a href="#deviation-77">Deviation 77</a> was withdrawn (#2124).</p>
+<p class="deviation-uses">Stated in <a href="classes/stem.html#r-class.stem.deviation.81"><code>class.stem.deviation.81</code></a>.</p>
 <h2 id="deviation-82"><a class="header" href="#deviation-82">82. Closing LINEOUT on a FIFO</a></h2>
 <p>A LINEOUT that closes a FIFO consumes no input. ooRexx consumes a byte
 (<a href="builtins/lineout.html#r-bif.lineout.deviation.82">rule</a>).</p>

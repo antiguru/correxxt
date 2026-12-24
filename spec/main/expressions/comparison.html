@@ -372,6 +372,26 @@ caught:
 0 1
 NOSTRING object-name Stem
 </code></pre>
+<div class="rule" id="r-expr.comparison.stem.number"><a href="#r-expr.comparison.stem.number">[expr.comparison.stem.number]</a></div>
+<p>A comparison that is not strict, with a number on the left and a stem whose
+default is a number on the right, compares the two as numbers, and the stem
+offers no NOSTRING. A stem whose default is not a number offers NOSTRING as
+<a href="#r-expr.comparison.stem">the stem rule</a> says, and so does a stem on the right
+of a strict comparison or of one whose left operand is not a number.</p>
+<pre><code class="language-rexx">s. = 7
+u. = 'abc'
+signal on nostring name n
+say (7 = s.) ('7.0' = s.) (1e1 &gt; s.) (7 &lt;&gt; s.)
+x = 3 + 4
+say x = s.
+say 7 = u.
+exit
+n: say 'NOSTRING' condition('d')
+</code></pre>
+<pre><code class="language-output">1 1 1 0
+1
+NOSTRING abc
+</code></pre>
 <div class="rule" id="r-expr.comparison.deviation.122"><a href="#r-expr.comparison.deviation.122">[expr.comparison.deviation.122]</a> <a class="deviation-link" href="../deviations.html#deviation-122">Deviation 122</a></div>
 <p>A right operand that is not a string is converted once by every comparison
 operator, <a href="../conventions.html#r-conv.string.object">the conversion rule</a> applying to that one

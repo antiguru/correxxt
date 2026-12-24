@@ -1652,7 +1652,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the value of the variable the name gives, in any case, of the Rexx code the handler was called for, a compound name included, or <span class="tt">NULLOBJECT</span> where it has none. </p>
-<p>A constant symbol answers itself as a String (<span class="tt">.nil</span> gives the String <span class="tt">.NIL</span>), and a name that is no symbol answers <span class="tt">NULLOBJECT</span>. See <a href="../../spec/main/native/handlers.html#r-native.handlers.context">native.handlers.context</a>. </p>
+<p>A symbol that starts with a digit, a number and a single period answer themselves as a String. An environment symbol such as <span class="tt">.nil</span>, and a name that is no symbol, answer <span class="tt">NULLOBJECT</span>. See <a href="../../spec/main/native/handlers.html#r-native.handlers.context">native.handlers.context</a> and <a href="../../spec/main/native/calls.html#r-native.calls.variables.symbols">native.calls.variables.symbols</a>. </p>
 
 </div>
 </div>
