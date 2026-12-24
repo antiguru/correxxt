@@ -395,7 +395,7 @@ pub(crate) fn max_min_over(
             }
             .into());
         };
-        let candidate = interp.required_string_value(*candidate)?;
+        let candidate = interp.number_string_value(*candidate)?;
         interp.roots.activity_mut().push_temp(candidate);
         let found = interp.to_text(candidate).into_owned();
         let Some(number) = interp.to_number(candidate).ok() else {
@@ -497,7 +497,7 @@ fn convert_extreme_arguments<'a>(
     let mut converted = std::borrow::Cow::Borrowed(rest);
     for (at, slot) in rest.iter().enumerate() {
         let Some(value) = slot else { break };
-        let text = interp.required_string_value(*value)?;
+        let text = interp.number_string_value(*value)?;
         interp.roots.activity_mut().push_temp(text);
         if text != *value {
             converted.to_mut()[at] = Some(text);

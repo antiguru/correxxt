@@ -439,7 +439,7 @@ fn the_unconverted_truth_agrees_with_the_string_value() {
     let mut answered = 0;
     for value in values {
         let judged = interp
-            .truth_of_string_value(value, Raised::not_logical)
+            .truth_of_string_value(value, Raised::not_logical, true)
             .ok();
         if let Some(quick) = truth_without_conversion(value) {
             assert_eq!(Some(quick), judged, "{value:?}");

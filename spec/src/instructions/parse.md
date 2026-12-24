@@ -4,7 +4,6 @@ kind: instruction
 syntax: "PARSE [UPPER | LOWER] [CASELESS] source [template_list]"
 ansi: "6.3.2.71, 8.3.17"
 rexxref: "Keyword Instructions > PARSE"
-deviations: [77]
 ---
 
 # PARSE
@@ -255,7 +254,8 @@ b cd
 r[instr.parse.var]
 PARSE VAR names a variable, a simple symbol, a compound one or a stem, and
 parses its string value; the string value of a stem is
-[the stem rule's](r:expr.variables.stem). The variable is only read: it
+[the stem rule's](r:expr.variables.stem), and a stem offers
+[NOSTRING](r:instr.parse.stem) as it is read. The variable is only read: it
 changes only if it is also a target of the template, and the
 [order of work](r:parse.index.order) says that its old value is the one
 parsed. A variable with no value is treated like any other
@@ -384,14 +384,10 @@ parse value 1 => 38.3
 parse numeric a => 25.12
 ```
 
-## Deviations
-
-r[instr.parse.deviation.77]
-The string value of a stem is its default value's, and
-[NOSTRING](r:cond.nostring.raise) is raised, with the default's description,
-only when the default has no string value, so a stem that holds compound
-variables and no default parses as its own name. ooRexx raises
-NOSTRING for every stem used as a source.
+r[instr.parse.stem]
+A stem that is the source of PARSE VAR offers
+[NOSTRING](r:cond.nostring.stem), with its string representation as the
+description and as the text parsed where NOSTRING is not trapped.
 
 ```rexx
 t.1 = 'only element'
@@ -403,7 +399,7 @@ ns: say 'nostring' condition('d')
 ```
 
 ```output
-parsed [T.][]
+nostring T.
 ```
 
 r[instr.parse.version.level]
