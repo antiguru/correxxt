@@ -1105,3 +1105,45 @@ say yaml~left(1) (yaml~countStr('word') = {n}) yaml~length
         "text body bytes charged: {small} at 5000 words, {large} at 10000"
     );
 }
+
+#[test]
+fn mime_multipart_charges_text_linearly() {
+    let charged = |n| {
+        let source = format!(
+            r#"
+p = .mimepart~new
+p~addContent('one')
+p~addContent('.')
+m = .mimemultipart~new
+do {n}
+  m~addPart(p)
+end
+text = m~string
+parse var text 'boundary="' boundary '"'
+say text~countStr('MIME-Version: 1.0') text~countStr('--'boundary) text~countStr('one' || '0d0a'x || '..')
+say text~endsWith('--'boundary'--' || '0d0a'x)
+::requires 'mime.cls'
+"#
+        );
+        let (outcome, charged) = crate::run_program_inspected(source.into_bytes(), |_| {
+            CHARGED_TEXT_BYTES.with(std::cell::Cell::get)
+        });
+        assert_eq!(
+            outcome.exit_code,
+            0,
+            "{}",
+            String::from_utf8_lossy(&outcome.stderr)
+        );
+        assert_eq!(
+            outcome.stdout,
+            format!("{} {} {n}\n1\n", n + 1, n + 1).as_bytes()
+        );
+        charged.expect("the interpreter ran")
+    };
+    let small = charged(1000);
+    let large = charged(2000);
+    assert!(
+        large <= small * 3,
+        "text body bytes charged: {small} at 1000 parts, {large} at 2000"
+    );
+}
