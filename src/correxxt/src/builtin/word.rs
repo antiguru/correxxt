@@ -78,14 +78,15 @@ impl<'a> Words<'a> {
     }
 }
 
+/// Every word of `text`, in order, scanning only as far as the consumer asks.
+fn word_slice_iter(text: &[u8]) -> impl Iterator<Item = &[u8]> {
+    let mut scan = Words::new(text);
+    std::iter::from_fn(move || scan.step().then(|| &text[scan.word.clone()]))
+}
+
 /// Every word of `text`, in order.
 pub(crate) fn word_slices(text: &[u8]) -> Vec<&[u8]> {
-    let mut scan = Words::new(text);
-    let mut found = Vec::new();
-    while scan.step() {
-        found.push(&text[scan.word.clone()]);
-    }
-    found
+    word_slice_iter(text).collect()
 }
 
 /// `WORDS`'s body: how many words `text` holds.
@@ -247,7 +248,10 @@ pub(crate) fn caseless_wordpos_bytes(phrase: &[u8], string: &[u8], start: usize)
     wordpos_with(phrase, string, start, crate::builtin::string::caseless_eq)
 }
 
-/// The word search both spellings run, `matches` the only difference.
+/// The word search both spellings run, `matches` the only difference. The
+/// failure table records the longest proper prefix that is also a suffix of
+/// each prefix of the phrase (Knuth–Morris–Pratt). A mismatch resumes at that
+/// prefix, without restarting the input scan.
 fn wordpos_with(
     phrase: &[u8],
     string: &[u8],
@@ -255,23 +259,53 @@ fn wordpos_with(
     matches: impl Fn(&[u8], &[u8]) -> bool,
 ) -> usize {
     let needle = word_slices(phrase);
-    let haystack = word_slices(string);
-    // Both guards earn their place, and for different reasons. An empty phrase
-    // would otherwise match at every position, since the empty slice equals the
-    // empty needle -- the answer is 0. A phrase with more words than the string
-    // is what the subtraction below cannot survive. A `start` past the last
-    // candidate needs no guard of its own: the range is then simply empty.
-    if needle.is_empty() || needle.len() > haystack.len() {
-        0
-    } else {
-        (start..=haystack.len() - needle.len() + 1)
-            .find(|at| {
-                haystack[at - 1..at - 1 + needle.len()]
-                    .iter()
-                    .zip(&needle)
-                    .all(|(found, wanted)| matches(found, wanted))
-            })
-            .unwrap_or(0)
+    if needle.is_empty() {
+        return 0;
+    }
+    let mut haystack = word_slice_iter(string).enumerate().skip(start - 1);
+    if needle.len() == 1 {
+        return haystack
+            .find(|(_, word)| matches(word, needle[0]))
+            .map_or(0, |(at, _)| at + 1);
+    }
+
+    let mut prefix = Vec::with_capacity(needle.len());
+    prefix.push(0);
+    let mut matched = 0;
+    for word in &needle[1..] {
+        matched = advance_prefix(&needle, &prefix, matched, word, &matches);
+        prefix.push(matched);
+    }
+    let mut matched = 0;
+    for (at, word) in haystack {
+        matched = advance_prefix(&needle, &prefix, matched, word, &matches);
+        if matched == needle.len() {
+            return at + 2 - matched;
+        }
+    }
+    0
+}
+
+/// Extends a matched prefix by one word, falling back through shorter
+/// matching suffixes until the word matches or no prefix remains. Each
+/// fallback reduces `matched`; only one successful comparison per input
+/// word can increase it. Both building the table and searching therefore
+/// take linear numbers of word comparisons.
+fn advance_prefix(
+    needle: &[&[u8]],
+    prefix: &[usize],
+    mut matched: usize,
+    word: &[u8],
+    matches: &impl Fn(&[u8], &[u8]) -> bool,
+) -> usize {
+    loop {
+        if matches(word, needle[matched]) {
+            return matched + 1;
+        }
+        if matched == 0 {
+            return 0;
+        }
+        matched = prefix[matched - 1];
     }
 }
 
@@ -525,6 +559,105 @@ mod run_tests;
 #[cfg(test)]
 mod tests {
     use super::super::dispatch;
+
+    /// Near matches at every candidate start must not multiply the number of
+    /// comparisons by the length of the phrase.
+    #[test]
+    fn wordpos_repeated_prefix_has_linear_comparison_work() {
+        for (n, m) in [(4096, 128), (8192, 256)] {
+            let haystack = b"a ".repeat(n);
+            let mut needle = b"a ".repeat(m - 1);
+            needle.push(b'b');
+            for caseless in [false, true] {
+                if caseless {
+                    needle.make_ascii_uppercase();
+                }
+                let compared = std::cell::Cell::new(0);
+                let found = super::wordpos_with(&needle, &haystack, 1, |a, b| {
+                    compared.set(compared.get() + 1);
+                    if caseless {
+                        a.eq_ignore_ascii_case(b)
+                    } else {
+                        a == b
+                    }
+                });
+                assert_eq!(found, 0);
+                assert!(
+                    compared.get() <= 2 * (n + m),
+                    "{} word comparisons for {n} input and {m} needle words",
+                    compared.get()
+                );
+            }
+        }
+    }
+
+    /// Exhaustively compare small overlapping word sequences with the direct
+    /// candidate search, using nonuniform separators and non-ASCII bytes.
+    #[test]
+    fn wordpos_prefix_table_agrees_with_direct_search() {
+        let tokens: [&[u8]; 5] = [b"a", b"A", b"b", b"ab", b"\x80\x00"];
+        let mut texts = vec![Vec::new(), b"  \t ".to_vec()];
+        let mut level = vec![Vec::new()];
+        for _ in 0..4 {
+            level = level
+                .iter()
+                .flat_map(|prefix| {
+                    tokens.iter().map(move |token| {
+                        let mut text = prefix.clone();
+                        text.extend_from_slice(b" \t ");
+                        text.extend_from_slice(token);
+                        text
+                    })
+                })
+                .collect();
+            texts.extend(level.iter().cloned());
+        }
+        for phrase in &texts {
+            let needle = super::word_slices(phrase);
+            for subject in &texts {
+                let haystack = super::word_slices(subject);
+                for start in 1..=haystack.len() + 1 {
+                    for caseless in [false, true] {
+                        let matches = |a: &[u8], b: &[u8]| {
+                            if caseless {
+                                a.eq_ignore_ascii_case(b)
+                            } else {
+                                a == b
+                            }
+                        };
+                        let expected = if needle.is_empty() {
+                            0
+                        } else {
+                            haystack
+                                .windows(needle.len())
+                                .enumerate()
+                                .skip(start - 1)
+                                .find(|(_, candidate)| {
+                                    candidate.iter().zip(&needle).all(|(a, b)| matches(a, b))
+                                })
+                                .map_or(0, |(at, _)| at + 1)
+                        };
+                        assert_eq!(
+                            super::wordpos_with(phrase, subject, start, matches),
+                            expected,
+                            "{phrase:?} in {subject:?} from {start}, caseless={caseless}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Building the prefix table must also fall back through overlapping prefixes.
+    #[test]
+    fn wordpos_prefix_table_preserves_a_shorter_prefix_on_mismatch() {
+        let subject = b"a a b a a a b a a a a";
+        assert_eq!(super::wordpos_bytes(b"a a b a a a a", subject, 1), 5);
+        assert_eq!(
+            super::caseless_wordpos_bytes(b"A a B A a A a", subject, 1),
+            5
+        );
+    }
 
     /// The table answers what the scan answers, at every position and past
     /// the last word, and a string with too many words gets none.
