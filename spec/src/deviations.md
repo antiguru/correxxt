@@ -2725,3 +2725,12 @@ When a program has loaded more than 16 native libraries, their unloaders can run
 in another order than on ooRexx ([rule](r:native.loading.unload.deviation.273)).
 Up to 16 libraries unload in the order that ooRexx has. Each unloader still runs
 once. Ruled by the owner on 2026-12-24 (#2212).
+
+## 274. A CHARIN count larger than memory
+
+CHARIN with a count larger than the memory the interpreter can take answers the
+characters that the stream holds, as for any count past its end, on every kind
+of stream ([rule](r:bif.charin.deviation.274)). ooRexx raises
+`SYNTAX 5`, system resources exhausted, for such a count, on a named file as on
+standard input. correxxt builds the answer from what it reads, not from a
+buffer of the count. Ruled by the owner on 2026-12-24 (#2216).
