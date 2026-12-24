@@ -971,3 +971,101 @@ fn copies_fills_every_count_exactly() {
         assert_eq!(out, b"abc".repeat(count), "count {count}");
     }
 }
+
+/// Numbers that no result of a program can have as its length. Only where addresses have 32 bits
+/// are the smaller ones among them.
+fn unreachable_lengths() -> Vec<&'static [u8]> {
+    let mut lengths: Vec<&[u8]> = vec![b"123456789012345678"];
+    if cfg!(target_pointer_width = "32") {
+        lengths.extend([
+            b"2147483648".as_slice(),
+            b"4294967295",
+            b"4294967296",
+            b"4294967297",
+        ]);
+    }
+    lengths
+}
+
+/// `bif.substr.result`, `bif.insert.result`, `bif.overlay.result` and the others that write: a
+/// result as long as the program asks for or none, never a shorter one.
+#[test]
+fn a_result_is_never_shorter_than_its_length_asks() {
+    for n in unreachable_lengths() {
+        for (name, arguments) in [
+            (b"SUBSTR".as_slice(), &[b"a".as_slice(), b"1", n][..]),
+            (b"SUBSTR", &[b"a", b"1", n, b"x"]),
+            (b"SUBSTR", &[b"a", n, n]),
+            (b"OVERLAY", &[b"x", b"a", n]),
+            (b"OVERLAY", &[b"", b"a", n]),
+            (b"OVERLAY", &[b"x", b"a", b"1", n]),
+            (b"INSERT", &[b"x", b"a", n]),
+            (b"INSERT", &[b"", b"a", n]),
+            (b"INSERT", &[b"", b"", n]),
+            (b"INSERT", &[b"", b"", b"0", n]),
+            (b"COPIES", &[b"a", n]),
+            (b"COPIES", &[b"ab", n]),
+            (b"SPACE", &[b"a b", n]),
+            (b"LEFT", &[b"a", n]),
+            (b"RIGHT", &[b"a", n]),
+            (b"CENTER", &[b"a", n]),
+        ] {
+            let failure = call(
+                name,
+                &arguments.iter().map(|a| Some(*a)).collect::<Vec<_>>(),
+            )
+            .map(|result| result.len());
+            assert!(
+                matches!(&failure, Err(Failure::Raised(raised)) if (raised.number, raised.sub) == (5, 0)),
+                "{} {n:?}: {failure:?}",
+                String::from_utf8_lossy(name),
+            );
+        }
+        // A position or a length that only reads reaches past every string.
+        assert_eq!(answer(b"SUBSTR", &[b"abc", n]), b"");
+        assert_eq!(answer(b"SUBSTR", &[b"abc", n, b"2"]), b"  ");
+        assert_eq!(answer(b"DELSTR", &[b"abc", b"2", n]), b"a");
+        assert_eq!(answer(b"DELSTR", &[b"abc", n]), b"abc");
+        assert_eq!(answer(b"SPACE", &[b" a ", n]), b"a");
+        assert_eq!(answer(b"COPIES", &[b"", n]), b"");
+        assert_eq!(answer(b"POS", &[b"b", b"abc", b"1", n]), b"2");
+        assert_eq!(answer(b"LASTPOS", &[b"b", b"abc", n, n]), b"2");
+    }
+}
+
+/// The same for the calls that need a running program. A method refuses a number that no address
+/// holds, instead of the length of its result.
+#[test]
+fn a_program_gets_no_result_shorter_than_its_length_asks() {
+    for n in unreachable_lengths() {
+        let n = String::from_utf8_lossy(n);
+        for call in [
+            "format(1, n)",
+            "format(1, 1, n)",
+            "trunc(1, n)",
+            "d2x(1, n)",
+            "d2c(1, n)",
+            "'a'~substr(1, n)",
+            "'a'~overlay('x', n)",
+            "'a'~overlay('', n)",
+            "'a'~insert('', n)",
+            "'a'~copies(n)",
+            "'a b'~space(n)",
+            "'a'~left(n)",
+            "'a'~replaceAt('', n)",
+            ".mutablebuffer~new('a')~insert('', n)",
+            ".mutablebuffer~new('a')~overlay('', n)",
+            ".mutablebuffer~new('a')~replaceAt('', n)",
+            ".mutablebuffer~new('a b')~space(n)",
+        ] {
+            let program = format!("n = {n}\nsay length({call})\n").into_bytes();
+            let outcome = crate::run_program("/t.rex", program, crate::Invocation::none());
+            assert_eq!(outcome.stdout, b"", "{call} with {n}");
+            let error = outcome.error;
+            assert!(
+                matches!(error, Some(5 | 88 | 93)),
+                "{call} with {n}: {error:?}"
+            );
+        }
+    }
+}
