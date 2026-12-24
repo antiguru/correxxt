@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [49, 55, 57, 59, 74, 79, 80, 98, 100, 145, 167, 168, 171, 255, 265]
+deviations: [49, 55, 57, 59, 74, 79, 80, 98, 100, 145, 167, 168, 171, 255, 265, 272, 275, 276]
 ---
 
 # STREAM
@@ -813,12 +813,19 @@ character](r:bif.stream.deviation.79) wherever the write position is. A
 position that the system refuses for the file, such as one past the largest
 file its file system can hold, moves nothing: `SEEK` answers 0, leaves the
 state `ERROR` with the system's reason, and raises NOTREADY (Deviation 255).
-A stream that is not open is opened by `SEEK`; when it cannot be, `SEEK` answers 0,
-raises [NOTREADY](r:bif.index.stream.notready), leaves the state `ERROR`, and
-creates nothing. The characters written to the stream before a `SEEK` are in
+A stream that is not open is opened by `SEEK`, for reading and writing. A `SEEK`
+that opens it with neither `READ` nor `WRITE` sets the positions that the last
+`OPEN` of the stream gave it, and so only one after an `OPEN` for reading only or
+for writing only, and it sets both of a stream that had no `OPEN`. When the stream
+cannot be opened, `SEEK` answers 0, raises
+[NOTREADY](r:bif.index.stream.notready), leaves the state `ERROR`, and creates
+nothing. The characters written to the stream before a `SEEK` are in
 the file when it returns. On a stream that the program made for the standard
 output, when that is a file, a `SEEK` of the write position moves the place
-where all output of the program goes next. An offset that is not a whole number or is too large for 63
+where all output of the program goes next. So does a `SEEK` of the program's
+own standard output, when that is a file. That has a write position only: a
+command that names neither `READ` nor `WRITE` sets it, and a `+` or `-` counts
+from it. An offset that is not a whole number or is too large for 63
 bits, an option that is not one of these, a word given twice, `READ` with `WRITE`, `CHAR` with
 `LINE`, a second offset, and a second prefix raise `SYNTAX 93.0`, and a
 missing offset `SYNTAX 93.903`. A `SEEK` of a stream that is
@@ -1367,7 +1374,8 @@ program, and their state is `READY`. Their names are those of
 transient when it is a pipe, and the commands that need positions are not for
 a transient stream: a `SEEK` or `POSITION` of it raises `SYNTAX 93.958`.
 `OPEN` of a standard stream answers `READY:` whatever its options are, and the
-stream reads or writes the same input or output as before.
+stream reads or writes the same input or output as before ([Deviation
+276](r:bif.stream.deviation.276)).
 
 ```rexx
 say stream('stdin') stream('STDOUT:') stream('stderr') stream('stdin', 'd')
@@ -1408,8 +1416,8 @@ SIZE` and `QUERY DATETIME` answer for a file of that name, as for any other
 stream. Once opened, `QUERY SIZE` answers the byte count of the descriptor's
 regular file, or 0 when the descriptor does not refer to a regular file.
 Where reads and writes through a `HANDLE:` stream land relative to those
-through another stream on the same descriptor, what a `HANDLE:` stream does
-with a number that names no open descriptor, and which of the descriptors the
+through another stream on the same descriptor ([Deviation
+272](r:bif.stream.deviation.272)), what a `HANDLE:` stream does with a number that names no open descriptor, and which of the descriptors the
 interpreter holds for itself it reaches, are not specified.
 
 ```rexx
@@ -1906,7 +1914,9 @@ the position, and the next `CHAROUT` lands where the stream's earlier
 operations leave it, not at a position the program set: at the end of the file
 after an open or a read, and one character past the position that an earlier
 `SEEK` set. After either refusal it can also leave the state `NOTREADY:EOF`,
-depending on what the stream did before.
+depending on what the stream did before. A LINEOUT and a `SEEK` by line are
+refused in the same way for a record that would start at such a position; there
+ooRexx's `SEEK` answers the line and leaves the state `READY`.
 
 r[bif.stream.deviation.265]
 An instance may keep characters that a program writes to a stream and write
@@ -1924,3 +1934,93 @@ failure that `FLUSH` or a write has answered is not answered again. The stream
 that a [redirection](r:instr.address.with.stream) writes raises NOTREADY for
 such a failure too. ooRexx answers `READY:` or 0 in each case and raises
 nothing.
+
+r[bif.stream.deviation.272]
+Where two streams write to one open file, one of them a `HANDLE:n` stream, each
+counts only what was written through itself. A LINEOUT or CHAROUT that names a
+position goes by that count, so it can write over what the other stream has
+written. Which output stays is not specified. ooRexx loses output in this way
+too, but in some programs another part of it.
+
+```rexx
+f = 'spec-stream-dev272.tmp'
+call sysfiledelete f
+file = .stream~new(f)
+file~open('write replace')
+h = file~query('handle')
+s = .stream~new('HANDLE:'h)
+t = .stream~new('HANDLE:'h)
+s~lineOut('one')
+t~lineOut('two')
+s~lineOut('three')
+s~lineOut('four', 1)
+s~close
+t~close
+file~close
+text = .stream~new(f)
+kept = text~charIn(1, text~chars)
+text~close
+call sysfiledelete f
+do line over 'one', 'two', 'three', 'four'
+  say line kept~contains(line)
+end
+```
+
+```output
+one 0
+two 1
+three 0
+four 0
+```
+
+r[bif.stream.deviation.275]
+The first character of a record has a position that 63 bits hold. A LINEOUT or
+LINEIN of a line of records that would start beyond it, and a `SEEK` to such a
+line, read and write nothing, move nothing and raise
+[NOTREADY](r:bif.index.stream.notready). LINEOUT answers 1, LINEIN the null
+string and `SEEK` 0. A LINEOUT with no string [completes the
+record](r:bif.lineout.record) that the write position is inside of all the same.
+ooRexx goes to another place in the file instead. There it can read or write
+another record, and it reports nothing.
+
+```rexx
+f = 'spec-stream-dev275.tmp'
+call sysfiledelete f
+call charout f, 'abcdef'
+call stream f, 'c', 'close'
+s = .stream~new(f)
+x = s~open('both binary reclength 3')
+say s~lineout('XYZ', 6148914691236517206) s~state
+say '['s~linein(6148914691236517206)']' s~state s~query('position')
+say s~seek('6148914691236517206 line') s~state
+x = s~close
+say charin(f, 1, 9)
+call stream f, 'c', 'close'
+call sysfiledelete f
+```
+
+```output
+1 NOTREADY
+[] NOTREADY 1
+0 NOTREADY
+abcdef
+```
+
+r[bif.stream.deviation.276]
+What a program writes to its standard output or error stream after an `OPEN` of
+it stays, whatever the options are. ooRexx loses some of it when the program
+ends, unless `NOBUFFER` is among the options. It loses what no `FLUSH` or
+`CLOSE` of the stream came after, which is all of a short output and the end of
+a long one.
+
+```rexx
+say 'before'
+say stream('stdout', 'c', 'open write')
+say 'after'
+```
+
+```output
+before
+READY:
+after
+```

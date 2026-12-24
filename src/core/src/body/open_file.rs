@@ -204,6 +204,20 @@ impl OpenFile {
         Ok(())
     }
 
+    /// Whether the next write to standard output is the first of a buffered
+    /// stream, which moves the shared offset to where the stream's own writes
+    /// go on.
+    pub fn moves_at_next_write(&self) -> bool {
+        self.buffering == WriteBuffering::StandardFirstWrite
+    }
+
+    /// The descriptor as it stands, the writes still held, and the byte offset
+    /// at which the stream expects them to land: for looking at both without
+    /// writing any.
+    pub fn with_held(&mut self) -> (&mut std::fs::File, u64, &[u8]) {
+        (&mut self.file, self.held_at, &self.held)
+    }
+
     /// The descriptor as it stands, without the writes still held: for its
     /// type, its number and its size where held writes cannot matter.
     pub fn file(&self) -> &std::fs::File {

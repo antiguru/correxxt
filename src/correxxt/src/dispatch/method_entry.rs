@@ -220,6 +220,9 @@ impl Interp {
         let reserve_at_once = reserve_at_once && !callee.trace_mode.labels;
         callee.flags = crate::activation::ActivationFlags::method(guarded, reserve_at_once);
         self.push_boxed_activation(callee);
+        // A package-traced `>I>` comes before the method's first clause, which
+        // records the arguments its `STACKFRAME` reads: record them for it.
+        self.record_call_convention();
         self.trace_package_invocation_entry();
         if guarded && !reserve_at_once {
             self.reserve_for_method(crate::guards::GuardKey {
