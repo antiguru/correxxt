@@ -1342,12 +1342,13 @@ Widened by the owner on 2026-12-18 to the error of a later clause (#1942).
 
 ## 153. A damaged compiled image is refused
 
-An image that ends too early and one that has any changed byte of the decoded
-image after its `#!` line, up to its end, are refused with `3.903`, rc 253 (the
-image carries a SHA-256 digest of its name and source), and an encoded
-image whose base64 text does not decode whole is refused with `3.905`, rc 253.
-ooRexx ignores some changed header bytes and crashes on other changed header
-bytes.
+An image that ends too early, one that has bytes after its end, and one that
+has any changed byte of the decoded image after its `#!` line are refused with
+`3.903`, rc 253 (the image carries a SHA-256 digest of everything after its
+header), and an encoded image whose base64 text does not decode whole is
+refused with `3.905`, rc 253. ooRexx runs an image with bytes after its end and
+ignores those bytes, ignores some changed header bytes, and crashes on other
+changed header bytes.
 
 ## 154. An entry that SysFileTree cannot examine
 

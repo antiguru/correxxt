@@ -5,9 +5,9 @@
 //! `tests/compiled/cases` there. The three descriptors must agree, and the
 //! recorded block is the oracle's. A case's input is its words, one per
 //! line. Images this crate refuses are pinned against this crate alone:
-//! Deviation 153 (defect `compiled-image-truncated-crash`). The oracle
-//! crashes on a truncated image and on some changed header bytes, so no test
-//! here hands it an image that was cut or changed in its header.
+//! Deviation 153. The oracle crashes on some changed header bytes and runs
+//! an image with bytes after its end, so no test here hands it an image that
+//! was extended or changed in its header.
 
 #[path = "support/error_text.rs"]
 mod error_text;
@@ -638,8 +638,8 @@ fn an_opening_with_a_changed_byte_is_source() {
         }
         std::fs::remove_dir_all(&side.dir).expect("the directory is removed");
     }
-    // Deviation 153 (defect `compiled-image-truncated-crash`): a changed
-    // byte inside an image is tried on this crate alone, never on the oracle.
+    // Deviation 153: a changed byte inside an image is tried on this crate
+    // alone, never on the oracle.
     let side = Side::ours("changed-image");
     for (flags, offsets) in [(&[][..], 25..=29), (&["-e"][..], 25..=30)] {
         let image = hello(&side, flags);
@@ -699,48 +699,30 @@ fn both_interpreters_refuse_a_foreign_image_and_an_undecodable_line() {
     std::fs::remove_dir_all(&ours.dir).expect("the crate directory is removed");
 }
 
-// spec: env.invocation.rexxc.damaged
-/// An image runs as it does without the bytes after its end, in the binary
-/// form and in the encoded one, on both interpreters.
-#[test]
-fn an_image_with_bytes_after_its_end_runs() {
-    for side in [Side::oracle(), Side::ours("extended")] {
-        let binary = hello(&side, &[]);
-        let run = |name: &str, bytes: &[u8]| report(&side, name, bytes);
-        let mut extended = binary.clone();
-        extended.extend_from_slice(b"JUNK");
-        let first = binary.iter().position(|&b| b == b'\n').expect("a line") + 1;
-        let mut encoded = binary[..first].to_vec();
-        encoded.extend_from_slice(b"/**/@REXX@\n");
-        // The binary image without its first line, extended, as base64 text.
-        let mut inner = binary[first..].to_vec();
-        inner.extend_from_slice(b"JUNK");
-        encoded.extend_from_slice(&encode(&inner[..]));
-        for (name, bytes) in [("tail.rxo", extended), ("etail.rxo", encoded)] {
-            assert_eq!(
-                run(name, &bytes),
-                "rc> 4\nout> hello x\n",
-                "{name} on {}",
-                side.rexx.display()
-            );
-        }
-        std::fs::remove_dir_all(&side.dir).expect("the directory is removed");
-    }
-}
-
 // spec: env.invocation.deviation.153, env.invocation.rexxc.damaged
 /// Deviation 153: an image is checked as a whole. These run on this crate
-/// alone: the oracle ignores some changed header bytes and crashes on others
-/// and on a truncated image (defect `compiled-image-truncated-crash`), so it
-/// is never handed one.
+/// alone: the oracle runs an image with bytes after its end and ignores
+/// those bytes, and it ignores some changed header bytes and crashes on
+/// others, so it is never handed one.
 #[test]
-fn an_image_that_is_cut_or_changed_in_its_header_is_refused() {
+fn an_image_that_is_cut_extended_or_changed_in_its_header_is_refused() {
     let side = Side::ours("whole");
     let binary = hello(&side, &[]);
     let refusal = |name: &str, bytes: &[u8]| report(&side, name, bytes);
     assert_eq!(refusal("ok.rxo", &binary), "rc> 4\nout> hello x\n");
+    // Bytes after the end, in the binary form and in the encoded one.
+    let mut extended = binary.clone();
+    extended.extend_from_slice(b"JUNK");
+    assert_eq!(refusal("tail.rxo", &extended), refused("tail.rxo", 903));
     let first = binary.iter().position(|&b| b == b'\n').expect("a line") + 1;
-    // The text of a copy encoded as base64 runs.
+    let mut encoded = binary[..first].to_vec();
+    encoded.extend_from_slice(b"/**/@REXX@\n");
+    // The binary image without its first line, extended, as base64 text.
+    let mut inner = binary[first..].to_vec();
+    inner.extend_from_slice(b"JUNK");
+    encoded.extend_from_slice(&encode(&inner[..]));
+    assert_eq!(refusal("etail.rxo", &encoded), refused("etail.rxo", 903));
+    // The text of an unextended copy, built the same way, runs.
     let mut whole = binary[..first].to_vec();
     whole.extend_from_slice(b"/**/@REXX@\n");
     whole.extend_from_slice(&encode(&binary[first..]));

@@ -1,10 +1,9 @@
 //! The compiled program image `rexxc` writes: a `#!` line and a metadata header
 //! layout, with this build's own magic number and format version, then the
-//! SHA-256 digest of what follows, then the name of the routine the image
-//! holds, as a 4-byte little-endian length and its bytes, then the checked
-//! source, whose length the header gives. An image whose name and source do not
-//! give the digest is refused (r[env.invocation.rexxc.damaged]), so a damaged
-//! image does not run; bytes after the source are not read.
+//! SHA-256 digest of everything after it, then the name of the routine the
+//! image holds, as a 4-byte little-endian length and its bytes, then the
+//! checked source. An image whose bytes after the digest do not give it is
+//! refused (r[env.invocation.rexxc.damaged]), so a damaged image does not run.
 //! The digest is not keyed: it catches damage, and an image edited on purpose
 //! can carry a digest of its own. No compatibility is promised between
 //! versions of this crate.
@@ -213,8 +212,8 @@ fn restored(image: Restore, name: &[u8]) -> Result<ProgramSource, Raised> {
     }
 }
 
-/// The name and source behind a header this build writes, whose digest holds
-/// for the name and source the header's length covers.
+/// The name and source behind a header this build writes, with the source's
+/// length exact.
 fn image_source(image: &[u8]) -> Restore {
     let Some((header, rest)) = image.split_at_checked(HEADER_BYTES) else {
         return Restore::Rejected;
@@ -237,24 +236,20 @@ fn image_source(image: &[u8]) -> Restore {
     let Some((digest, rest)) = rest.split_at_checked(DIGEST_BYTES) else {
         return Restore::Rejected;
     };
-    let Some((name_length, after)) = rest.split_at_checked(NAME_LENGTH_BYTES) else {
+    if Sha256::digest(rest).as_slice() != digest {
+        return Restore::Rejected;
+    }
+    let Some((name_length, rest)) = rest.split_at_checked(NAME_LENGTH_BYTES) else {
         return Restore::Rejected;
     };
     let name_length = u32::from_le_bytes(name_length.try_into().expect("a 4-byte length field"));
-    // The image ends where its name and source do, as its header says: what
-    // follows is not read (r[env.invocation.rexxc.damaged]).
-    let (Ok(name_length), Ok(length)) = (usize::try_from(name_length), usize::try_from(length))
+    let Some((name, source)) = usize::try_from(name_length)
+        .ok()
+        .and_then(|name_length| rest.split_at_checked(name_length))
     else {
         return Restore::Rejected;
     };
-    let Some(end) = name_length
-        .checked_add(length)
-        .filter(|end| *end <= after.len())
-    else {
-        return Restore::Rejected;
-    };
-    let (name, source) = after[..end].split_at(name_length);
-    if Sha256::digest(&rest[..NAME_LENGTH_BYTES + end]).as_slice() != digest {
+    if u64::try_from(source.len()).ok() != Some(length) {
         return Restore::Rejected;
     }
     Restore::Compiled {
@@ -464,31 +459,6 @@ mod tests {
             encoded.push(b'\n');
         }
         assert_eq!(restore(&encoded), Restore::Rejected);
-    }
-
-    // spec: env.invocation.rexxc.damaged
-    /// Bytes after the end of an image are not read: the image restores to
-    /// what it holds without them, in the binary form and, once decoded, in
-    /// the encoded one.
-    #[test]
-    fn bytes_after_the_end_of_an_image_are_not_read() {
-        let image = write_image_for_level(SOURCE, NAME, false, V6_05);
-        let held = restore(&image);
-        assert_eq!(held, compiled(SOURCE, NAME));
-        for trailing in [&b"x"[..], b"\n", b"\0\0", &[b'z'; 100]] {
-            let mut longer = image.clone();
-            longer.extend_from_slice(trailing);
-            assert_eq!(restore(&longer), held, "{trailing:?}");
-            let mut decoded = image[SHEBANG.len()..].to_vec();
-            decoded.extend_from_slice(trailing);
-            let mut encoded = SHEBANG.to_vec();
-            encoded.extend_from_slice(ENCODED_TAG);
-            for line in encode_base64_bytes(&decoded).chunks(CHUNK) {
-                encoded.extend_from_slice(line);
-                encoded.push(b'\n');
-            }
-            assert_eq!(restore(&encoded), held, "encoded {trailing:?}");
-        }
     }
 
     #[test]
