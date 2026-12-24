@@ -822,7 +822,10 @@ cannot be opened, `SEEK` answers 0, raises
 nothing. The characters written to the stream before a `SEEK` are in
 the file when it returns. On a stream that the program made for the standard
 output, when that is a file, a `SEEK` of the write position moves the place
-where all output of the program goes next. An offset that is not a whole number or is too large for 63
+where all output of the program goes next. So does a `SEEK` of the program's
+own standard output, when that is a file. That has a write position only: a
+command that names neither `READ` nor `WRITE` sets it, and a `+` or `-` counts
+from it. An offset that is not a whole number or is too large for 63
 bits, an option that is not one of these, a word given twice, `READ` with `WRITE`, `CHAR` with
 `LINE`, a second offset, and a second prefix raise `SYNTAX 93.0`, and a
 missing offset `SYNTAX 93.903`. A `SEEK` of a stream that is

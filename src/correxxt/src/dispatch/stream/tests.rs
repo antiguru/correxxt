@@ -251,7 +251,8 @@ fn a_file_that_can_only_be_written_keeps_its_data() {
 /// standard output of its own, so a file stands for it.
 #[test]
 fn a_seek_of_standard_output_moves_what_is_written_next() {
-    use super::options::SeekOptions;
+    use super::opening::mode_for;
+    use super::options::{Access, SeekOptions};
     use super::seeking::seek_standard_output;
     use correxxt_core::OpenFile;
     use std::io::Write;
@@ -296,7 +297,7 @@ fn a_seek_of_standard_output_moves_what_is_written_next() {
             }
             let options = SeekOptions::parse(seek.as_bytes()).expect("the options are right");
             let offset = options.offset.expect("there is an offset");
-            let moved = seek_standard_output(&mut open, options, offset);
+            let moved = seek_standard_output(&mut open, mode_for(Access::Both), options, offset);
             assert_eq!(moved.ok(), *answer, "{seek}");
             open.write_standard_output(b"X").expect("a write");
             let next = left.find('Y').expect("every row has it") + 1;

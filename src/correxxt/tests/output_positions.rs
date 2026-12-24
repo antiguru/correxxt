@@ -430,6 +430,112 @@ fn what_a_handle_stream_writes_beside_another_one_stays() {
     }
 }
 
+/// A SEEK of the program's own output moves the place where that goes on (`r[bif.stream.seek]`),
+/// from where a `-` counts too, as nothing is read there.
+#[test]
+fn a_seek_of_the_programs_own_output_moves_it() {
+    check(&[
+        ("say 'AAA'; x = .stdout~seek('=1'); say 'CC'", "CC\n\n", ""),
+        (
+            "say 'AAA'; x = .stdout~seek('=1'); call lineout , 'CC'",
+            "CC\n\n",
+            "",
+        ),
+        (
+            "say 'AAA'; x = .stdout~seek('=1'); call charout , 'CC'",
+            "CCA\n",
+            "",
+        ),
+        ("say 'AAA'; x = .stdout~seek('-2'); say 'CC'", "AACC\n", ""),
+        (
+            "say 'AAA'; x = .stdout~seek('=6'); say 'CC'; say 'DD'",
+            "AAA\n\0CC\nDD\n",
+            "",
+        ),
+        (
+            "say 'AAAA'; x = .stdout~seek('=20'); say 'B'; call charout , 'X', 2
+call lineout , 'YYYYYY'",
+            "AXYYYYYY\n\0\0\0\0\0\0\0\0\0\0B\n",
+            "",
+        ),
+        (
+            "say 'AAAA'; call stream 'STDOUT', 'c', 'seek =20'; say 'B'; call charout , 'X', 2
+call lineout , 'YYYYYY'",
+            "AXYYYYYY\n\0\0\0\0\0\0\0\0\0\0B\n",
+            "",
+        ),
+        // One of the read position, or one that fails, moves nothing.
+        (
+            "say 'AAA'; x = .stdout~seek('1 read'); say 'CC'",
+            "AAA\nCC\n",
+            "",
+        ),
+        (
+            "say 'AAA'; a = .stdout~seek('-9') .stdout~state .stdout~seek('2') .stdout~state
+say 'CC'; .error~charOut(a .stdout~query('position write'))",
+            "ACC\n",
+            "0 NOTREADY 2 READY 5",
+        ),
+    ]);
+}
+
+/// After a SEEK that names neither position the lines of the program's own output are counted anew,
+/// from the end of the last one, unless a CHAROUT has written: then every line is the start, until
+/// one is written there.
+// spec: bif.index.stream.counted.seek
+#[test]
+fn a_line_after_a_seek_goes_by_the_last_line() {
+    let after_two = [
+        "CC\n\nBBB\n",
+        "AAA\nBBB\nCC\n",
+        "AAA\nBBB\nCC\n",
+        "AAA\nBBB\nCC\n",
+    ];
+    for (source, left) in [
+        (
+            "say 'AAA'; say 'BBB'; x = .stdout~seek('=1'); call lineout , 'CC', n",
+            after_two,
+        ),
+        (
+            "say 'AAA'; say 'BBB'; x = .stdout~seek('=1'); say 'CC'; call lineout , 'DD', n",
+            ["DD\n\nBBB\n", "CC\nDD\nB\n", "CC\nDD\nB\n", "CC\nDD\nB\n"],
+        ),
+        (
+            "say 'AAA'; call charout , 'BBB'; x = .stdout~seek('=1'); call lineout , 'DDD', n",
+            ["DDD\nBBB"; 4],
+        ),
+        (
+            "call charout , 'AAA'; x = .stdout~seek('=1'); say 'CCC'; call lineout , 'DDD', n",
+            ["DDD\n"; 4],
+        ),
+        (
+            "call charout , 'AAA'; x = .stdout~seek('=1'); call lineout , 'CCC', 1
+call lineout , 'DDD', n",
+            ["DDD\n", "CCC\nDDD\n", "CCC\nDDD\n", "CCC\nDDD\n"],
+        ),
+    ] {
+        check_lines(source, left);
+    }
+    check_outputs(&[
+        (
+            "say 'AAA'; x = .stdout~seek('=1'); call lineout , 'CCC', 2",
+            [
+                "AAA\nCCC\n",
+                "AAA\nold old\nCCC\n",
+                "old old old\nzz\nAAA\nCCC\n",
+            ],
+        ),
+        (
+            "x = .stdout~seek('=1'); call lineout , 'BBB', 2; call lineout , 'CCC', 2",
+            [
+                "BBB\nCCC\n",
+                "old old old\nCCC\n",
+                "old old old\nzz\nBBB\nCCC\n",
+            ],
+        ),
+    ]);
+}
+
 /// The end of the last line is known however much has been written, and however often what is held
 /// has been handed over since.
 #[test]

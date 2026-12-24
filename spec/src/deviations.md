@@ -460,8 +460,8 @@ A persistent stream keeps separate read and write positions as the reference
 manual describes, buffered or not: a write starts at the write position, and
 a relative SEEK moves from the position it names. ooRexx tracks a stale
 position on a buffered stream, so a write can land on bytes the program never
-named, and on an unbuffered stream its relative and from-the-end seeks land
-elsewhere. A relative SEEK that names neither position, on a stream open for
+named, and on an unbuffered stream, as the program's own standard output is, its
+relative and from-the-end seeks land elsewhere. A relative SEEK that names neither position, on a stream open for
 reading and writing, counts from the read position. ooRexx counts it from the
 position that the last read, write or SEEK used, and from the write position
 when there has been none since the stream was opened.
@@ -526,8 +526,9 @@ negative included.
 ## 59. An invalid SEEK
 
 A SEEK below position 1, or of a READ stream's write position, answers 0,
-raises NOTREADY and moves nothing. ooRexx answers a position it did not
-check.
+raises NOTREADY and moves nothing, on standard output too. ooRexx answers a
+position it did not check, or moves there: after a SEEK below position 1 on
+standard output, what the program writes next can go over what is in the file.
 
 ## 60. Ctrl-Z is data
 

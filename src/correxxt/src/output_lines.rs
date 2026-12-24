@@ -15,6 +15,13 @@ pub(crate) struct OutputLines {
     buffered: usize,
     /// Where it ends in the file, once it has been handed over and where the host can say.
     end: Option<u64>,
+    /// Whether a CHAROUT has written there.
+    characters: bool,
+    /// Whether a SEEK has had the lines counted anew, so that the count doesn't begin at the start
+    /// of the file.
+    moved: bool,
+    /// No line can be told from the count, until it begins at the start of the file again.
+    unknown: bool,
     /// Which parts of the output that hasn't been handed over `HANDLE:1` streams have written, in
     /// order.
     by_handles: Vec<Range<usize>>,
@@ -63,12 +70,41 @@ impl OutputLines {
         self.count = 0;
         self.buffered = 0;
         self.end = None;
+        self.moved = false;
+        self.unknown = false;
         0
     }
 
     /// Whether `line` is one after the last line, and not the start of the file.
     pub fn follows(&self, line: i64) -> bool {
-        self.count > 0 && line > self.count
+        let any = self.pending() || self.end.is_some();
+        any && !self.unknown && line > 1 && line > self.count
+    }
+
+    /// Notes that a CHAROUT has written.
+    pub fn wrote_characters(&mut self) {
+        self.characters = true;
+    }
+
+    /// Counts the lines anew from here, after a SEEK that names neither position. The end of the
+    /// last one stays the place of the line after it, unless a CHAROUT has written: then no line is
+    /// known.
+    pub fn count_anew(&mut self) {
+        self.count = 0;
+        self.moved = true;
+        self.unknown = self.characters;
+    }
+
+    /// Notes that a line has been found from the start of the file, as the next ones are again.
+    pub fn found_from_the_start(&mut self) {
+        self.moved = false;
+    }
+
+    /// After such a SEEK, the offset of the end of the last line and how many lines on from there
+    /// `line` begins, where it is one after the last line.
+    pub fn from_last_line(&self, line: i64) -> Option<(u64, u64)> {
+        let end = self.end.filter(|_| self.moved && self.follows(line))?;
+        Some((end, u64::try_from(line - self.count - 1).ok()?))
     }
 
     /// Notes that a `HANDLE:1` stream writes `part` of the output that hasn't been handed over.

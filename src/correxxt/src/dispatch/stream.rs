@@ -31,8 +31,8 @@ use correxxt_num::{DIGITS64, Number};
 use super::{Cleared, new_instance};
 use crate::error::Raised;
 use crate::lines::{
-    CHUNK, as_position, line_of, lines_after, memory_count, offset_of, read_from, seek_line,
-    size_of,
+    CHUNK, as_position, line_of, lines_after, memory_count, offset_of, read_from,
+    seek_forward_lines, seek_line, size_of,
 };
 use crate::output_lines::TakenOutput;
 use crate::{Failure, Interp};
@@ -1302,13 +1302,27 @@ fn standard_charout(
             return moving_output(interp, receiver, None, |interp| {
                 let options = SeekOptions::to_write(Unit::Char);
                 match seek_output(interp, receiver, options, start)? {
-                    Ok(_) => standard_write(interp, receiver, which, data, &residual),
+                    Ok(_) => write_characters(interp, receiver, which, data, &residual),
                     Err(status) => notready(interp, receiver, status, residual),
                 }
             });
         }
     }
-    standard_write(interp, receiver, which, data, &residual)
+    write_characters(interp, receiver, which, data, &residual)
+}
+
+/// Writes `data` to a standard stream for a CHAROUT.
+fn write_characters(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    which: StandardStream,
+    data: &[u8],
+    residual: &[u8],
+) -> Result<Option<ObjRef>, Failure> {
+    if which == StandardStream::Out && require(interp, receiver)?.local && !data.is_empty() {
+        interp.output_lines.wrote_characters();
+    }
+    standard_write(interp, receiver, which, data, residual)
 }
 
 /// `stream_lineout`: writes `data` and a newline, answering `0` on success and
@@ -1422,9 +1436,15 @@ fn standard_lineout(
         && query::owned_standard_output(interp, receiver)?
     {
         return moving_output(interp, receiver, Some(line), |interp| {
-            let mut moved = seek_output(interp, receiver, SeekOptions::to_write(Unit::Line), line)?;
+            let place = place_after_a_seek(interp, receiver, line)?;
+            let mut moved = match place {
+                Some(at) => seek_output(interp, receiver, SeekOptions::to_write(Unit::Char), at)?,
+                None => seek_output(interp, receiver, SeekOptions::to_write(Unit::Line), line)?,
+            };
             if moved == Err(StreamStatus::Error(NOT_FOR_READING)) {
                 moved = seek_unread_line(interp, receiver, line)?;
+            } else if place.is_none() && require(interp, receiver)?.local {
+                interp.output_lines.found_from_the_start();
             }
             match (moved, data) {
                 (Err(status), _) => notready(interp, receiver, status, b"1".to_vec()),
@@ -1434,6 +1454,32 @@ fn standard_lineout(
         });
     }
     write_output_line(interp, receiver, which, data.unwrap_or_default())
+}
+
+/// The write position of `line` on the program's own standard output, once a SEEK that names neither
+/// position has had its lines counted anew: that many lines on from the last one written, or right
+/// behind it where the file can't be read. `None` where the line is found from the start of the file.
+fn place_after_a_seek(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    line: i64,
+) -> Result<Option<i64>, Failure> {
+    if !require(interp, receiver)?.local {
+        return Ok(None);
+    }
+    interp.hand_over_stdout();
+    let Some((end, further)) = interp.output_lines.from_last_line(line) else {
+        return Ok(None);
+    };
+    let at = as_position(end).saturating_add(1);
+    let found = output_file().and_then(|mut file| {
+        use std::io::{Seek, SeekFrom};
+        let before = file.stream_position()?;
+        let found = seek_forward_lines(&mut file, at, further);
+        file.seek(SeekFrom::Start(before))?;
+        found
+    });
+    Ok(Some(found.map_or(at, |(_, place)| place)))
 }
 
 /// Writes `line` and a line end to a standard stream, and counts it where that is the output on a
@@ -1922,6 +1968,16 @@ pub(super) fn position(
             moving_output(interp, receiver, None, |interp| {
                 seek_output(interp, receiver, options, offset)
             })?
+        } else if query::owned_standard_output(interp, receiver)?
+            && require(interp, receiver)?.local
+        {
+            let moved = moving_output(interp, receiver, None, |interp| {
+                seek_output(interp, receiver, options, offset)
+            })?;
+            if moved.is_ok() && options.side.is_none() {
+                interp.output_lines.count_anew();
+            }
+            moved
         } else {
             // A stream with no file of its own there has no position to set.
             Err(StreamStatus::Error(libc::ESPIPE))
@@ -1967,7 +2023,9 @@ fn seek_output(
         return Ok(match output_file() {
             Ok(file) => {
                 let mut open = correxxt_core::OpenFile::standard_output(file, false);
-                seek_standard_output(&mut open, options, offset)
+                // Nothing is read there, so a command that names no position is for this one.
+                open.write_position = as_position(open.offset()).saturating_add(1);
+                seek_standard_output(&mut open, mode_for(Access::Write), options, offset)
             }
             Err(error) => Err(StreamStatus::Error(host_number(&error))),
         });
@@ -1975,7 +2033,7 @@ fn seek_output(
     let refused = ensure_owned_stdout_file(interp, receiver)?;
     let open = require_mut(interp, receiver)?.open.as_mut();
     Ok(match (refused, open) {
-        (None, Some(open)) => seek_standard_output(open, options, offset),
+        (None, Some(open)) => seek_standard_output(open, mode_for(Access::Both), options, offset),
         (refused, _) => Err(StreamStatus::Error(
             refused.as_ref().map_or(libc::EBADF, host_number),
         )),

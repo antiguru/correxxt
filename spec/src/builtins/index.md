@@ -1522,6 +1522,13 @@ last one ended, also after a SEEK, and it writes over what has been written
 behind that since. Any other line is the start of the file, from which the lines
 are counted anew.
 
+r[bif.index.stream.counted.seek]
+A `SEEK` of the program's own standard output that names neither `READ` nor
+`WRITE` has these lines counted anew, wherever it went: line 2 and any later
+line are then where the last line that was written before ended. If a CHAROUT
+has written to that output before, no line is known, and every line is the start
+of the file until a LINEOUT has written there.
+
 r[bif.index.stream.counted.own]
 A stream that the program makes for such a standard output has the lines of its
 own LINEOUTs alone. When a query of the write position's line has told the

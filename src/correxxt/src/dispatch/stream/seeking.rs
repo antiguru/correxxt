@@ -125,9 +125,10 @@ impl Seekable<'_> {
 /// [`Seekable::seek`] for a program's own stream on standard output that is a file. Its write
 /// position is the descriptor's offset, which all of the program's output shares, so what is
 /// written next lands there, whoever writes it. Where the write position isn't set, the offset
-/// stays as it was.
+/// stays as it was. `found` says which positions a command that names none sets.
 pub(super) fn seek_standard_output(
     open: &mut OpenFile,
+    found: OpenMode,
     options: SeekOptions,
     offset: i64,
 ) -> Result<i64, StreamStatus> {
@@ -140,7 +141,7 @@ pub(super) fn seek_standard_output(
         open: &mut *open,
         mode: mode_for(Access::Both),
         append_extent: 0,
-        found: mode_for(Access::Both),
+        found,
     };
     let moved = output.seek(options, offset);
     if moved.is_ok() && options.side != Some(Side::Read) {
