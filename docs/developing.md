@@ -58,7 +58,8 @@ holds what ooRexx's classes answer when a program asks them for their methods, a
 function a method runs. After a bump of ooRexx, three programs of `corpus/differential.txt` show
 where the classes answer differently: `builtin_class_names.rex`, `builtin_class_own_methods.rex` and
 `builtin_class_object_methods.rex`. Change the rows until they agree. A new method also needs its
-function in the list in `src/correxxt/src/dispatch.rs`.
+function in the list in `src/correxxt/src/dispatch.rs`. The last line of the first program names all
+classes in `.environment`, so a new class shows there. Add it to `builtin` in the three programs too.
 
 A third derived file, `corpus/docs/directive-options.txt`, is derived from `oodocs` and from the
 submodule's `parser/DirectiveParser.cpp`: `cargo run -p correxxt-extract --bin rexx-extract-docs`

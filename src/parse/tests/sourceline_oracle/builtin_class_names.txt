@@ -1,5 +1,6 @@
-count 42
-/* How the built-in classes are found, and their order among the subclasses of Object. */
+count 48
+/* How the built-in classes are found, their order among the subclasses of Object, and all classes in
+   .environment, where a class that is new in ooRexx shows. */
 do name over builtin()~~append('Integer')~~append('NumberString')
   say name '=>' .environment~hasIndex(name) .environment~hasIndex(name~upper) try("answer = value('.'object)~class~id", name) -
     try("answer = ('.'object)~class~id", name) .local~hasIndex(name) (.context~package~findClass(name) == .nil)
@@ -18,6 +19,11 @@ do c over .array~of(.string, .array, .set, .bag, .stem, .supplier, .message, .cl
   line = ''; do s over c~subclasses; line = line s~id; end
   say 'subclasses of' c~id '=>'line
 end
+names = .array~new
+do name over .environment~allIndexes
+  if .environment[name]~isA(.class) then names~append(name)
+end
+say 'classes in .environment =>' names~~sort~makeString('line', ' ')
 
 /* The built-in classes, the class of .RexxInfo last. */
 ::routine builtin
