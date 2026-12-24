@@ -49,14 +49,27 @@ pub(crate) fn pool_variable_name(name: &[u8]) -> Option<Vec<u8>> {
     matches!(classify(name), SymbolKind::Name | SymbolKind::Stem).then(|| name.to_ascii_uppercase())
 }
 
+/// Whether `name`, a constant symbol that is no number, is an environment
+/// symbol where native code names a variable
+/// (`r[native.calls.variables.symbols]`): it starts with a period and is not
+/// one of `.E`, `.E5` and `.5E`, a number but for the digits missing at its
+/// `E`, which reads as itself.
+fn is_environment_symbol(name: &[u8]) -> bool {
+    let Some(rest) = name.strip_prefix(b".") else {
+        return false;
+    };
+    let digits = rest.iter().take_while(|byte| byte.is_ascii_digit()).count();
+    !matches!(&rest[digits..], [b'E' | b'e', exponent @ ..] if exponent.iter().all(u8::is_ascii_digit))
+}
+
 /// Whether a use of the object variable `name` takes the guard lock of the
 /// running method's scope (`r[native.calls.guard.names]`): where a variable
-/// can have the name, and for a symbol that starts with a period and is not
-/// spelled like a number, for which there is no variable.
+/// can have the name, and for an environment symbol, for which there is no
+/// variable.
 pub(crate) fn name_takes_guard(name: &[u8]) -> bool {
     match classify(name) {
         SymbolKind::Name | SymbolKind::Stem => true,
-        SymbolKind::Literal => name.starts_with(b"."),
+        SymbolKind::Literal => is_environment_symbol(name),
         SymbolKind::Bad
         | SymbolKind::CompoundName
         | SymbolKind::LiteralDot
@@ -2021,7 +2034,7 @@ impl PooledCall {
                     held.call(native, contexts)
                 }));
                 let blocked = watch.is_some_and(crate::sim::native_watch::Watch::finish);
-                let ended = recalling.recall();
+                let ended = recalling.recall(true);
                 match completion {
                     Ok(completion) => (completion, ended, blocked),
                     // Unwound under the lend: the call's state drops on the
@@ -2072,7 +2085,7 @@ struct Recalling<'p> {
 
 impl<'p> Recalling<'p> {
     /// Recalls the baton and waits until it is lent.
-    fn recall(&self) -> Lent<'p> {
+    fn recall(&self, ends: bool) -> Lent<'p> {
         self.inbox.post(Posted::Recall(Recall {
             by: Recaller::Call {
                 activity: self.activity,
@@ -2081,6 +2094,7 @@ impl<'p> Recalling<'p> {
             thread: std::thread::current().id(),
             base: Some(self.base),
             room: None,
+            ends,
         }));
         crate::island::wait_served(self.baton, false).expect("a wait that is never closed")
     }
@@ -2198,6 +2212,7 @@ impl correxxt_api::values::Baton for Vacated {
             thread: std::thread::current().id(),
             base: Some(self.stack.0),
             room: Some(self.stack.1),
+            ends: false,
         };
         if let Some(vacancy) = self.vacancy.get() {
             match self.baton.take_vacancy(vacancy) {
@@ -2358,6 +2373,7 @@ impl Requester {
             thread: std::thread::current().id(),
             base: stack.map(|(top, _)| top),
             room: stack.map(|(_, size)| size - size / 4),
+            ends: false,
         })
     }
 
@@ -2374,6 +2390,7 @@ impl Requester {
             thread: std::thread::current().id(),
             base: None,
             room: None,
+            ends: false,
         }));
         if !posted {
             return None;
@@ -2391,7 +2408,7 @@ impl correxxt_api::values::Baton for Recalling<'_> {
         }
         #[cfg(test)]
         self.baton.count_take();
-        std::mem::forget(self.recall());
+        std::mem::forget(self.recall(false));
         true
     }
 

@@ -1,5 +1,6 @@
 //! Searching file contents and returning results in a stem or array.
 
+use correxxt_cast::CastTruncate;
 use correxxt_core::ObjRef;
 
 use super::{
@@ -21,7 +22,7 @@ pub(super) enum Found {
 }
 
 impl Found {
-    /// The argument at `position` as a stem handler resolves it: an
+    /// The argument at `position` as a place for results: an
     /// instance of `Array` itself, a stem, or a string naming a stem variable.
     /// 40.925 for anything else.
     pub(super) fn resolve(
@@ -37,7 +38,7 @@ impl Found {
         if interp.is_stem_object(value) {
             return Ok(Found::Stem(value));
         }
-        // `ResolveStemVariable` clears whatever the string conversion raised.
+        // An error in the conversion to a string is no error of the call.
         if let Ok(Some(text)) = interp.string_conversion(value) {
             let name = interp.to_text(text).into_owned();
             if let Some(stem) = interp.context_stem_named(&name) {
@@ -75,7 +76,7 @@ impl Found {
     }
 }
 
-/// The lines `LineReader` reads: each ends at a LF, which is dropped with one
+/// The lines of a file: each ends at a LF, which is dropped with one
 /// CR before it, and a last line with no LF ends at the end of the file.
 fn lines(contents: &[u8]) -> impl Iterator<Item = &[u8]> {
     let mut rest = contents;
@@ -94,7 +95,7 @@ fn lines(contents: &[u8]) -> impl Iterator<Item = &[u8]> {
     })
 }
 
-/// `mystrstr`: whether `needle` occurs in `line`, ASCII case folded when
+/// Whether `needle` occurs in `line`, ASCII case folded when
 /// `caseless`. An empty needle occurs nowhere.
 fn contains(line: &[u8], needle: &[u8], caseless: bool) -> bool {
     if needle.is_empty() || needle.len() > line.len() {
@@ -179,10 +180,6 @@ pub(crate) fn file_search(
     Ok(interp.text(b"0"))
 }
 
-/// `SysSearchPath(variable, file [, option])`: the qualified name of the first
-/// regular file called `file` along the directories the environment variable
-/// lists, the current directory first unless the option starts `N`. The null
-/// string where it is not found.
 pub(crate) fn search_path(
     interp: &mut Interp,
     _name: &'static [u8],
@@ -304,11 +301,7 @@ fn search_path_for_file(interp: &Interp, file: &[u8], path: &[u8], current_first
     Vec::new()
 }
 
-/// `SysTempFileName(template [, filler])`. Each filler
-/// character in the template becomes a digit, the first the lowest, from a
-/// random start counting up until the qualified name names nothing. The null
-/// string where the template has no filler or more than nine, or every name
-/// is taken.
+/// `SysTempFileName(template [, filler])`.
 pub(crate) fn temp_file_name(
     interp: &mut Interp,
     _name: &'static [u8],
@@ -334,38 +327,124 @@ pub(crate) fn temp_file_name(
     Ok(interp.text_built(name))
 }
 
-/// [`temp_file_name`]'s search.
+/// A name that nothing has, made of `template` with a digit for each `filler`
+/// (`util.systempfilename.*`), or an empty one where there is none. `template` ends before its first
+/// NUL already.
 fn unique_name(interp: &Interp, template: &[u8], filler: u8) -> Vec<u8> {
-    let places = template.iter().filter(|byte| **byte == filler).count();
-    if places == 0 || places > 9 {
+    let places: Vec<usize> = (0..template.len())
+        .filter(|at| template[*at] == filler)
+        .collect();
+    if !(1..=MOST_FILLERS).contains(&places.len()) {
         return Vec::new();
     }
-    let limit = 10u64.pow(u32::try_from(places).expect("nine at most"));
-    let start = super::random_name_seed() % limit;
-    let mut number = start;
-    let mut candidate = template.to_vec();
-    loop {
-        let mut rest = number;
-        for (at, byte) in template.iter().enumerate() {
-            if *byte == filler {
-                candidate[at] = b'0' + u8::try_from(rest % 10).expect("a digit");
-                rest /= 10;
+    // Digits in the name of a user decide which home directory the name is in.
+    let user = if template[0] == b'~' && filler != b'~' {
+        let end = template.iter().position(|byte| *byte == b'/');
+        places.partition_point(|at| end.is_none_or(|end| *at < end))
+    } else {
+        0
+    };
+    let (user, rest) = places.split_at(user);
+    let mut name = template.to_vec();
+    if user.is_empty() {
+        return free_name(interp, &mut name, rest).unwrap_or_default();
+    }
+    for digits in Digits::shuffled(user.len()).take(MOST_USERS) {
+        digits.put(&mut name, user);
+        if let Some(free) = free_name(interp, &mut name, rest) {
+            return free;
+        }
+    }
+    Vec::new()
+}
+
+/// The most fillers that a template has (`util.systempfilename.count`).
+const MOST_FILLERS: usize = 9;
+
+/// The most names of users that are looked up for one template. Each can be a question to a server.
+const MOST_USERS: usize = 1_000;
+
+/// The full name of `name` with digits at `places` that make it a free one. `None` when every such name is
+/// taken or names nothing.
+fn free_name(interp: &Interp, name: &mut [u8], places: &[usize]) -> Option<Vec<u8>> {
+    // A digit changes nothing in how a name is cleaned up, so two full names show where the digits stay.
+    // One before a `..` goes with its component.
+    let [mut full, other] = (*b"01").map(|digit| {
+        for at in places {
+            name[*at] = digit;
+        }
+        qualify_name(interp, name)
+    });
+    if full.is_empty() || full.len() != other.len() {
+        return None;
+    }
+    let places: Vec<usize> = (0..full.len())
+        .filter(|at| full[*at] != other[*at])
+        .collect();
+    for digits in Digits::shuffled(places.len()) {
+        digits.put(&mut full, &places);
+        match is_taken(&full) {
+            Some(false) => return Some(full),
+            Some(true) => {}
+            None => return None,
+        }
+    }
+    None
+}
+
+/// Whether the system has something of this name (`util.systempfilename.free`), `None` when it can't say.
+/// A name that it can't look up counts as free.
+#[cfg(unix)]
+fn is_taken(name: &[u8]) -> Option<bool> {
+    Some(rustix::fs::stat(name).is_ok())
+}
+
+/// Whether the system has something of this name, a link included, `None` when it can't say.
+#[cfg(windows)]
+fn is_taken(name: &[u8]) -> Option<bool> {
+    match std::fs::symlink_metadata(os_path(name)) {
+        Ok(_) => Some(true),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some(false),
+        Err(_) => None,
+    }
+}
+
+/// A choice of digits, as the number that they make.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct Digits(u64);
+
+impl Digits {
+    /// All choices of `count` digits, each once, from a random one on.
+    ///
+    /// The choices are numbers below a power of ten, and adding a step that shares no factor with ten
+    /// reaches each of them before the first comes again.
+    fn shuffled(count: usize) -> impl Iterator<Item = Digits> {
+        let choices: u64 = std::iter::repeat_n(10, count).product();
+        let first = super::random_name_seed() % choices;
+        let rest = (1..choices).scan((first, 0), move |(last, step), _| {
+            if *step == 0 {
+                // Most calls need only the first choice, and no step.
+                let random = super::random_name_seed();
+                let ends = [1, 3, 7, 9];
+                *step =
+                    random % choices / 10 * 10 + ends[usize::from(u8::cast_truncate(random >> 62))];
             }
-        }
-        let qualified = qualify_name(interp, &candidate);
-        #[cfg(unix)]
-        if rustix::fs::stat(qualified.as_slice()).is_err() {
-            return qualified;
-        }
-        #[cfg(windows)]
-        match std::fs::symlink_metadata(os_path(&qualified)) {
-            Ok(_) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return qualified,
-            Err(_) => return Vec::new(),
-        }
-        number = (number + 1) % limit;
-        if number == start {
-            return Vec::new();
+            *last = (*last + *step) % choices;
+            Some(*last)
+        });
+        std::iter::once(first).chain(rest).map(Digits)
+    }
+
+    /// Writes the digits into `name` at `places`, the last of the number at the first place.
+    fn put(self, name: &mut [u8], places: &[usize]) {
+        let mut left = self.0;
+        for at in places {
+            name[*at] = b'0' + u8::cast_truncate(left % 10);
+            left /= 10;
         }
     }
 }
+
+#[cfg(test)]
+#[path = "search/tests.rs"]
+mod tests;
