@@ -595,3 +595,45 @@ fn stdin_long_line_search_scans_only_new_bytes() {
         stdin.line_scan.scanned
     );
 }
+
+/// Repeated LINES queries against a fixed buffer must not count its whole
+/// remaining suffix at every read. The count follows mixed character and line
+/// reads, including a final line without a newline; a Normal query is O(1)
+/// even before the first exact count.
+#[test]
+fn fixed_input_line_count_scans_suffix_once() {
+    let rows = 2048;
+    let mut bytes = b"x\r\n".repeat(rows);
+    bytes.extend_from_slice(b"last\r");
+    let total = bytes.len();
+    let mut input = Input::new(ProgramInput::Bytes(bytes));
+    assert_eq!(input.remaining_lines(false), Some(1));
+    assert_eq!(
+        match &input.source {
+            Source::Bytes(memory) => memory.scanned,
+            _ => unreachable!(),
+        },
+        0
+    );
+    for row in 0..rows {
+        let left = u64::cast_from(rows - row + 1);
+        assert_eq!(input.remaining_lines(true), Some(left));
+        assert_eq!(input.remaining_lines(true), Some(left));
+        assert_eq!(input.remaining_lines(false), Some(1));
+        if row % 2 == 0 {
+            assert_eq!(input.read_bytes(3), b"x\r\n");
+        } else {
+            assert_eq!(input.read_line().as_deref(), Some(&b"x"[..]));
+        }
+    }
+    assert_eq!(input.remaining_lines(true), Some(1));
+    assert_eq!(input.read_bytes(2), b"la");
+    assert_eq!(input.remaining_lines(true), Some(1));
+    assert_eq!(input.read_line().as_deref(), Some(&b"st\r"[..]));
+    assert_eq!(input.remaining_lines(true), Some(0));
+    assert_eq!(input.remaining_lines(false), Some(0));
+    let Source::Bytes(memory) = &input.source else {
+        unreachable!();
+    };
+    assert_eq!(memory.scanned, total);
+}
