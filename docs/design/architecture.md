@@ -209,7 +209,11 @@ table, not guessed.
   has vacated the baton again for a call of its own, it runs in that vacancy instead
   (`Baton::take_vacancy`, `island::serve_above`). A thread whose own callback is not the next to
   serve, as one held for a guard lock another activity owns, frees the vacancy and waits until a
-  thread can be had to run that activity, or the call returns. System exit handlers and the
+  thread can be had to run that activity, or the call returns. A guarded method that asks for its
+  lock, or uses an object variable, while another activity holds the lock waits as a blocked call
+  does: its thread gives the baton back and sleeps until the lock is granted
+  (`Interp::reserve_call_guard`), except where the holder can run only after the call has ended,
+  whose wait is pinned. System exit handlers and the
   libraries built into the interpreter run on the baton.
 * **Attached activities.** A callback through an attached thread's context recalls the baton. The
   holder lends it at its running activity's next clause boundary, during that activity's wait, or

@@ -146,9 +146,11 @@ impl Host for FakeHost {
         }
     }
 
-    fn cself(&mut self) -> Option<POINTER> {
-        let buffer = self.cself?;
-        self.state(buffer)?.data_address()
+    fn cself(&mut self) -> Result<Option<POINTER>, Raised> {
+        let Some(buffer) = self.cself else {
+            return Ok(None);
+        };
+        Ok(self.state(buffer).and_then(|state| state.data_address()))
     }
 
     fn constants(&mut self) -> Constants<ObjRef> {
@@ -422,7 +424,7 @@ impl Surface for FakeHost {
     }
 
     fn object_cself(&mut self, _object: ObjRef, _scope: Option<ObjRef>) -> Option<POINTER> {
-        Host::cself(self)
+        Host::cself(self).ok().flatten()
     }
 
     /// `ECHO` answers its first argument and `COUNT` how many it was sent;

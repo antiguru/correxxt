@@ -497,12 +497,21 @@ pub(crate) struct Activities {
     set_apart: u64,
     /// How many lends for callbacks were made, on any strand.
     lends_made: u64,
+    /// The running activity, while the loop that ran it until it came to
+    /// rest picks the next one: its state is all in its record, so a callback
+    /// served meanwhile need not stop it ([`Interp::enter_recall`]).
+    parked_running: Option<ActivityId>,
+    /// The activities whose native call waits for a guard lock on its own
+    /// thread, off the baton, each with what ends the wait as it drops
+    /// ([`Interp::reserve_call_guard`]).
+    call_waits: Vec<(ActivityId, std::sync::mpsc::Sender<()>)>,
     /// The record of [`NOBODY`], while an activity runs.
     nobody: Option<Box<Idle>>,
     /// Whether the strand last put in force goes on because its activity
     /// was picked to run, rather than to pick again.
     resumed_woken: bool,
-    /// The failure a strand ended with, for the loop that goes on to answer.
+    /// The failure an activity's run on a strand no activity owns ended with,
+    /// for the next loop of an activity that picks to answer.
     strand_failure: Option<Failure>,
 }
 
@@ -623,7 +632,7 @@ const MAIN: ActivityId = ActivityId(0);
 /// thread's stack is an activity's, so its loop outlives each activity it
 /// runs. No table names it: its record, blank, is
 /// [`Activities::nobody`] while an activity runs.
-const NOBODY: ActivityId = ActivityId(u32::MAX);
+pub(crate) const NOBODY: ActivityId = ActivityId(u32::MAX);
 
 /// The Rust stack kept free below the deepest point
 /// [`Interp::stack_exhausted`] admits, for the work between two of its
@@ -711,6 +720,8 @@ impl Activities {
             parked: Vec::new(),
             set_apart: 0,
             lends_made: 0,
+            parked_running: None,
+            call_waits: Vec::new(),
             nobody: None,
             resumed_woken: false,
             strand_failure: None,
@@ -791,6 +802,32 @@ impl Activities {
             number: self.lends_made,
         });
         self.lends_made += 1;
+    }
+
+    /// How many lends for callbacks were made, on any strand.
+    pub(crate) fn lends_made(&self) -> u64 {
+        self.lends_made
+    }
+
+    /// Has the thread of `activity`'s native call wait on the answer, until
+    /// [`Activities::end_call_wait`].
+    pub(crate) fn begin_call_wait(
+        &mut self,
+        activity: ActivityId,
+    ) -> std::sync::mpsc::Receiver<()> {
+        let (ends, waits) = std::sync::mpsc::channel();
+        self.call_waits.push((activity, ends));
+        waits
+    }
+
+    /// Ends the wait of `activity`'s native call, answering whether it had
+    /// one.
+    pub(crate) fn end_call_wait(&mut self, activity: ActivityId) -> bool {
+        let at = (self.call_waits.iter()).position(|(waiting, _)| *waiting == activity);
+        at.is_some_and(|at| {
+            self.call_waits.swap_remove(at);
+            true
+        })
     }
 
     /// The strand in force and those set aside.
@@ -1690,6 +1727,49 @@ impl Interp {
             at = self.waited_on(next);
         }
         None
+    }
+
+    /// Whether the running activity's innermost native call, which calls back
+    /// for the guard lock `key`, may wait for it on its own thread once that
+    /// thread has given the baton back: every activity that gets the lock
+    /// first, and each it waits for in turn, can run while the call lasts.
+    /// One that a lend to an earlier callback stopped cannot, where the call
+    /// is made under that callback, nor one whose frames lie below the call
+    /// on its thread, nor any where a trace delivery keeps the kernel.
+    pub(crate) fn native_call_may_wait(&self, key: crate::guards::GuardKey) -> bool {
+        if self.delivery_keeps_the_kernel() {
+            return false;
+        }
+        let me = self.activities.running;
+        let frame = self.native_frame();
+        // The lend this callback runs in ends as it gives the baton back.
+        let outlasts = |lend: &&Lend| lend.lendee != me || lend.number < frame.lends;
+        let mut stopped: Vec<ActivityId> = (self.activities.strands())
+            .filter(|strand| {
+                let token = self.native_token();
+                (strand.vacancies.iter()).any(|call| call.activity == me && call.frame == token)
+            })
+            .flat_map(|strand| &strand.owners)
+            .filter(|(owner, below)| *owner != me && *below != Below::Free)
+            .map(|(owner, _)| *owner)
+            .collect();
+        stopped.push(me);
+        while let Some(lender) = (self.activities.strands())
+            .flat_map(|strand| &strand.lends)
+            .filter(outlasts)
+            .find(|lend| stopped.contains(&lend.lendee) && !stopped.contains(&lend.lender))
+            .map(|lend| lend.lender)
+        {
+            stopped.push(lender);
+        }
+        let ahead = self.activities.guards.owner(key);
+        !(ahead.into_iter())
+            .chain(self.activities.guards.queued(key))
+            .any(|ahead| {
+                std::iter::successors(Some(ahead), |at| self.waited_on(*at))
+                    .take(self.activities.idle.len())
+                    .any(|at| stopped.contains(&at))
+            })
     }
 
     /// Whether a wait for `reason` is refused at once: it waits on an activity
@@ -2969,6 +3049,10 @@ impl Interp {
             })
             .collect();
         for lendee in stopped {
+            if self.activities.end_call_wait(lendee) {
+                self.activities.guards.withdraw(lendee);
+                continue;
+            }
             self.activities.guards.keep_place(lendee);
             if let Some(record) = self.record_of(lendee) {
                 record.lock_to_lender = true;
@@ -3178,7 +3262,7 @@ impl Interp {
         {
             return None;
         }
-        let outgoing = self.activities.running;
+        let parked = self.activities.parked_running.take();
         // An embedding instance's root call counts as run below for every
         // lend, whoever calls back: only `Terminate` ends it, and its end
         // can satisfy no wait a callback's loop refuses, a wait on the
@@ -3211,6 +3295,18 @@ impl Interp {
                 .context_owner(address)
                 .or_else(|| self.file_attached(address)),
         };
+        // The callback of a call stops no activity whose state is all in its
+        // record: that one can go on in a loop above. An attached activity's
+        // callback stops it (Deviation 178).
+        if parked == Some(self.activities.running)
+            && named.is_some_and(|activity| {
+                (self.record(activity)).is_some_and(|record| !record.attached)
+            })
+            && named != parked
+        {
+            self.switch_to_nobody(false);
+        }
+        let outgoing = self.activities.running;
         // A callback for no activity runs as the one that ran last, which
         // where nobody runs is taken to be main.
         let activity = named
@@ -3598,13 +3694,17 @@ impl Interp {
                     Ok(None) => {}
                     Err(failure) => {
                         // The innermost loop that picks answers it, as where
-                        // it ran the activity itself.
-                        if let Some(at) = self.strand_that_picks() {
+                        // it ran the activity itself: at once, or once one
+                        // can go on.
+                        if self.activities.strand_failure.is_none() {
                             self.activities.strand_failure = Some(failure);
+                        } else {
+                            self.keep_late_failure(failure);
+                        }
+                        if let Some(at) = self.strand_that_picks() {
                             self.end_served(at, false, false);
                             return;
                         }
-                        self.keep_late_failure(failure);
                         failed = true;
                         continue;
                     }
@@ -3643,7 +3743,7 @@ impl Interp {
     fn pick_and_run(&mut self) -> Result<Option<(ActivityId, bool)>, Failure> {
         let mut ended = false;
         let answer = loop {
-            let picked = match self.next_runnable(NOBODY, 0) {
+            let picked = match self.next_runnable(NOBODY, 0, ended) {
                 Ok(picked) => picked,
                 Err(failure) => break Err(failure),
             };
@@ -4078,7 +4178,10 @@ impl Interp {
 
     /// The failures kept for the program's end, in order.
     pub(crate) fn take_late_failures(&mut self) -> Vec<(Failure, Vec<crate::FailureSite>)> {
-        std::mem::take(&mut self.activities.late_failures)
+        let undelivered = self.activities.strand_failure.take();
+        let mut failures = std::mem::take(&mut self.activities.late_failures);
+        failures.extend(undelivered);
+        failures
             .into_iter()
             .map(|failure| (failure, Vec::new()))
             .collect()
@@ -4196,7 +4299,7 @@ impl Interp {
             if self.activities.running == me && self.root_ended(me) {
                 return Ok(Waited::Woken);
             }
-            let woken = match self.next_runnable(me, level) {
+            let woken = match self.next_runnable(me, level, ended) {
                 Ok(woken) => woken,
                 Err(failure) => {
                     if self.activities.running != me {
@@ -4389,8 +4492,31 @@ impl Interp {
 
     /// The next ready activity the loop at `level` can run, or `me`; a buried
     /// activity is set aside. With none ready, this thread idles until the
-    /// earliest sleeper is due; the run's deadline passing first fails it.
+    /// earliest sleeper is due; the run's deadline passing first fails it, as
+    /// does a failure that a strand ended with ([`Activities::strand_failure`]).
+    /// The running activity, where it is not `me`, came to rest as it `ended`,
+    /// or else as it parked or its slice was over.
     fn next_runnable(
+        &mut self,
+        me: ActivityId,
+        level: usize,
+        ended: bool,
+    ) -> Result<Option<ActivityId>, Failure> {
+        if me != NOBODY
+            && let Some(failure) = self.activities.strand_failure.take()
+        {
+            return Err(failure);
+        }
+        let running = self.activities.running;
+        self.activities.parked_running = (running != me && !ended).then_some(running);
+        let picked = self.pick_runnable(me, level);
+        self.activities.parked_running = None;
+        picked
+    }
+
+    /// [`Interp::next_runnable`], once [`Activities::parked_running`] is set
+    /// and no strand's failure waits to be answered.
+    fn pick_runnable(
         &mut self,
         me: ActivityId,
         level: usize,

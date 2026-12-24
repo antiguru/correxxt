@@ -961,6 +961,95 @@ fn an_activity_a_callback_stopped_goes_on_in_its_own_callback() {
     );
 }
 
+/// A guarded library method sends its own object a guarded message after another activity took the
+/// object's lock. The message waits, and the activity, which was asleep as the message was sent,
+/// goes on beside it and gives the lock up.
+// spec: native.threads.blocking
+#[test]
+fn a_callback_waits_for_a_lock_that_a_sleeping_activity_holds() {
+    assert_eq!(
+        run("attach-tellself", "tellself.rex"),
+        ("tell\ndone\nheld\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// An activity that is asleep as a call's callback begins wakes and runs while a library call that
+/// the callback makes blocks.
+// spec: native.threads.blocking
+#[test]
+fn a_sleeping_activity_goes_on_while_a_callbacks_own_call_blocks() {
+    assert_eq!(
+        run("attach-sleeper", "sleeper.rex"),
+        (
+            "woke while the callback blocked: 1\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// An activity's refusal while a library call that a callback makes blocks reaches the main
+/// program, which waits for that activity's result: the program ends with it.
+#[test]
+fn a_refusal_beside_a_blocked_callback_ends_the_program() {
+    assert_eq!(
+        run_ours("attach-lostrefusal", "lostrefusal.rex"),
+        (
+            String::new(),
+            "correxxt: an entry-method assignment to \"ZZZ\" with no value is not implemented\n"
+                .to_owned(),
+            120
+        )
+    );
+}
+
+/// A guarded method of the extension takes its lock at its first use of an object variable or where
+/// it asks for it, holds it until it gives it up, and does not take it for a name no variable can
+/// have. The first message starts the program's second activity, while the call holds the lock.
+// spec: native.calls.guard
+#[test]
+fn a_guarded_library_method_takes_its_lock_at_its_first_use_of_a_variable() {
+    let held = |steps: &str| format!("{steps}: free held\n");
+    let uses: String = (["svs", "sps", "sds", "srs", "sSs", "scs", "s+s"].map(held)).concat();
+    assert_eq!(
+        run("attach-guarduse", "guarduse.rex"),
+        (
+            format!(
+                "vs-s: held free\n{uses}-svs: free held\nv-vs: free\n\
+                 names a variable cannot have: free\na declared CSELF: held\n"
+            ),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// A library method whose lock another activity holds runs until it uses an object variable, waits
+/// there and goes on once the lock is free, while other activities run.
+// spec: native.calls.guard
+#[test]
+fn a_library_method_waits_for_its_lock_where_it_uses_a_variable() {
+    assert_eq!(
+        run("attach-guardwait", "guardwait.rex"),
+        (
+            "second 1\nmain goes on\nfirst 7\nsecond 3\ndone\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// Three activities use one object's guarded library method from inside an `INTERPRET`, where the
+/// holder's messages sleep while the others wait: the holds take turns.
+// spec: native.calls.guard
+#[test]
+fn library_methods_that_wait_for_a_lock_take_turns() {
+    assert_eq!(
+        run("attach-guardturns", "guardturns.rex"),
+        ("done 1\n".to_owned(), String::new(), 0)
+    );
+}
+
 /// An attached thread's message arrives during the main program's call into the extension and makes
 /// a longer one, which other activities run during. The main program, whose call returns first, is
 /// not one of them until the message has ended. The oracle lets it go on at once, so it is not

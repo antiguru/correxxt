@@ -138,8 +138,8 @@ impl Host for Interpreter {
         }
     }
 
-    fn cself(&mut self) -> Option<POINTER> {
-        self.cself
+    fn cself(&mut self) -> Result<Option<POINTER>, Raised> {
+        Ok(self.cself)
     }
 
     fn constants(&mut self) -> Constants<ObjRef> {

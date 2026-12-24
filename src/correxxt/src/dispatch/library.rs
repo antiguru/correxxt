@@ -14,14 +14,16 @@ use correxxt_api::layout::POINTER;
 use correxxt_api::load::{CommandHandler, HeldMethod, HeldRoutine, Hook, Library};
 use correxxt_api::redirect::Redirector;
 use correxxt_api::values::{
-    Activation, CStringPool, Class, Constants, Conversion, Failure as Refused, Host, HostRef,
-    Numeric, Raised as Condition, TakeFor,
+    Activation, CStringPool, Class, Constants, Conversion, Failure as Refused, GuardReserve, Host,
+    HostRef, Numeric, Raised as Condition, TakeFor,
 };
 use correxxt_core::{BehaviourId, Body, Decoded, ObjRef};
 use correxxt_num::{DIGITS64, Number};
 
 use super::Resolution;
+use crate::builtin::datatype::{SymbolKind, classify};
 use crate::error::Raised;
+use crate::guards::{CallGuard, GuardKey};
 use crate::island::{InterpBaton, Islanded, Lent};
 use crate::run::Started;
 use crate::scheduler::{ActivityId, Posted, Recall, Recaller, Scheduler};
@@ -40,21 +42,74 @@ fn rendered(value: ObjRef) -> Option<Vec<u8>> {
 }
 
 /// The pool name an extension's spelling addresses, a simple or a stem name,
-/// or `None` for one the variable lookup answers nothing for: a constant
-/// symbol or a compound name. The write then does nothing, which is all the
-/// API can see of the refusal.
-fn pool_variable_name(name: &[u8]) -> Option<Vec<u8>> {
-    let first = *name.first()?;
-    if first.is_ascii_digit()
-        || first == b'.'
-        || crate::run::shape_of(name) == crate::run::NameShape::Compound
-    {
-        return None;
+/// or `None` for any other text: the variable lookup answers nothing for it,
+/// and a write does nothing, which is all the API can see of the refusal
+/// (`r[native.calls.method.names]`).
+pub(crate) fn pool_variable_name(name: &[u8]) -> Option<Vec<u8>> {
+    matches!(classify(name), SymbolKind::Name | SymbolKind::Stem).then(|| name.to_ascii_uppercase())
+}
+
+/// Whether a use of the object variable `name` takes the guard lock of the
+/// running method's scope (`r[native.calls.guard.names]`): where a variable
+/// can have the name, and for a symbol that starts with a period and is not
+/// spelled like a number, for which there is no variable.
+pub(crate) fn name_takes_guard(name: &[u8]) -> bool {
+    match classify(name) {
+        SymbolKind::Name | SymbolKind::Stem => true,
+        SymbolKind::Literal => name.starts_with(b"."),
+        SymbolKind::Bad
+        | SymbolKind::CompoundName
+        | SymbolKind::LiteralDot
+        | SymbolKind::Numeric => false,
     }
-    Some(name.to_ascii_uppercase())
 }
 
 impl Interp {
+    /// Whether a send to the guarded method `binding` runs takes the guard
+    /// lock `key` only once its call first uses an object variable
+    /// (`r[native.calls.guard]`): not where the method runs in Rust, whose
+    /// body uses them unseen, and not where another activity holds the lock
+    /// and the method declares a `CSELF`, whose conversion would wait for it
+    /// before the call, with the activity pinned.
+    pub(super) fn guards_on_use(&mut self, binding: &LibraryBinding, key: GuardKey) -> bool {
+        let Some(entry) = binding
+            .method
+            .and_then(|method| binding.library.method_at(method))
+        else {
+            return false;
+        };
+        if !entry.has_entry_point() {
+            return false;
+        }
+        let owner = self.activities.guards.owner(key);
+        owner.is_none_or(|owner| owner == self.running_activity())
+            || !self.declares_cself(&entry.held(), key)
+    }
+
+    /// Whether the library method `held` declares a `CSELF` argument, asked
+    /// of its stub in a native frame of its own for the lock `key`.
+    #[cold]
+    fn declares_cself(&mut self, held: &HeldMethod, key: GuardKey) -> bool {
+        use correxxt_api::values::{argument_type, code};
+        let thread = self.thread_context();
+        self.push_native_frame(key.object, key.scope, Some(key.object), b"", &[], None);
+        let frame = self.native_token();
+        let mut strings = CStringPool::new();
+        let activation = Activation::new(Conversion {
+            host: self.into(),
+            strings: &mut strings,
+        });
+        activation.set_frame(frame);
+        let signature = thread.enter(&activation, |contexts| {
+            invoke::held_signature(held, &contexts.method())
+        });
+        drop(activation);
+        self.pop_native_frame();
+        signature.is_ok_and(|types| {
+            (types.iter().skip(1)).any(|declared| argument_type(*declared) == code::CSELF)
+        })
+    }
+
     /// Runs `binding`'s procedure against `args` with `receiver` as its self,
     /// and answers what the extension returned, or `Entered` with the
     /// activity parked for the call's driver exit
@@ -64,8 +119,8 @@ impl Interp {
     /// The condition the extension raised, whatever converting an argument or
     /// the result refuses, and [`Loud`] for a conversion this crate has not
     /// written.
-    /// `reserved` says the send holds the method's guard lock, which the
-    /// call's frame then holds and releases where it still does.
+    /// `guard` is what the send has of the method's guard lock, which the
+    /// call's frame then has and releases where it still holds it.
     pub(super) fn run_library_method(
         &mut self,
         binding: &LibraryBinding,
@@ -73,7 +128,7 @@ impl Interp {
         receiver: ObjRef,
         name: &[u8],
         args: &[Option<ObjRef>],
-        reserved: bool,
+        guard: CallGuard,
     ) -> Result<Started<Option<ObjRef>>, Failure> {
         let owner = self.pool_owner(receiver)?;
         let Some(entry) = binding
@@ -85,7 +140,7 @@ impl Interp {
         if !entry.has_entry_point()
             && let Some(body) = crate::extensions::method_body(&binding.library, &entry.name)
         {
-            return self.run_rust_method(body, owner, resolution, receiver, name, args, reserved);
+            return self.run_rust_method(body, owner, resolution, receiver, name, args, guard);
         }
         let held = HeldCall::Method(entry.held(), resolution.method);
         let exits = self.leaves_driver();
@@ -93,13 +148,13 @@ impl Interp {
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let packaged = self.external_package_path(resolution.method).is_some();
         self.native_frame_mut().packaged = packaged;
-        self.native_frame_mut().reserved = reserved;
+        self.native_frame_mut().guard = guard;
         let Some((answered, pending)) =
             self.native_call(held, args, exits, receiver, resume_library_method)
         else {
             return Ok(Started::Entered);
         };
-        self.end_library_method(answered, pending, receiver, resolution.scope, packaged)
+        self.end_library_method(answered, pending, packaged)
             .map(Started::Ran)
     }
 
@@ -112,8 +167,6 @@ impl Interp {
         &mut self,
         answered: Result<Option<ObjRef>, Refused>,
         pending: Option<usize>,
-        receiver: ObjRef,
-        scope: ObjRef,
         packaged: bool,
     ) -> Result<Option<ObjRef>, Failure> {
         self.root_native_answer(&answered);
@@ -121,12 +174,7 @@ impl Interp {
         let popped = self.pop_native_frame();
         pin_leave!(self);
         self.collect_under_stress();
-        if popped.reserved {
-            self.release_guard(crate::guards::GuardKey {
-                object: receiver,
-                scope,
-            });
-        }
+        self.end_call_guard(popped.guard);
         let trapped = trapped?;
 
         // The condition first, because it is raised in the caller's frame once
@@ -381,13 +429,13 @@ impl Interp {
         receiver: ObjRef,
         name: &[u8],
         args: &[Option<ObjRef>],
-        reserved: bool,
+        guard: CallGuard,
     ) -> Result<Started<Option<ObjRef>>, Failure> {
         self.push_native_frame(owner, resolution.scope, Some(receiver), name, args, None);
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let packaged = self.external_package_path(resolution.method).is_some();
         self.native_frame_mut().packaged = packaged;
-        self.native_frame_mut().reserved = reserved;
+        self.native_frame_mut().guard = guard;
         // A failure is held on the frame as a callback's condition is, which
         // settles the sends it ended where the call returns.
         let answered = match body(self, receiver, resolution.scope, args) {
@@ -405,12 +453,7 @@ impl Interp {
         let mut popped = self.pop_native_frame();
         pin_leave!(self);
         self.collect_under_stress();
-        if popped.reserved {
-            self.release_guard(crate::guards::GuardKey {
-                object: receiver,
-                scope: resolution.scope,
-            });
-        }
+        self.end_call_guard(popped.guard);
         match popped.raise(self) {
             Some(failure) => {
                 self.reraise_in_caller(&failure);
@@ -768,12 +811,11 @@ impl Interp {
     /// what it holds for the native -- its handles' objects, kept strings and
     /// lent buffers -- until the completion is drained
     /// ([`Interp::end_abandoned_call`]).
-    pub(crate) fn abandon_native_call(&mut self, receiver: ObjRef) {
+    pub(crate) fn abandon_native_call(&mut self) {
         let Some(call) = self.activity.native_call.take() else {
             return;
         };
         self.end_root_call(call.frame());
-        let scope = self.native_frame().scope;
         let popped = if call.unstarted() {
             // No native body can still use kept objects or lent buffers.
             self.pop_native_frame()
@@ -783,12 +825,7 @@ impl Interp {
             self.activities.keep_abandoned(token, frame);
             popped
         };
-        if popped.reserved {
-            self.release_guard(crate::guards::GuardKey {
-                object: receiver,
-                scope,
-            });
-        }
+        self.end_call_guard(popped.guard);
     }
 
     /// Runs `library`'s `hook` in a native frame of its own, as
@@ -1265,7 +1302,7 @@ impl Interp {
 
     /// Pushes the frame of a native call: a method's when `receiver` is
     /// given, a routine's otherwise.
-    fn push_native_frame(
+    pub(crate) fn push_native_frame(
         &mut self,
         owner: ObjRef,
         scope: ObjRef,
@@ -1303,7 +1340,8 @@ impl Interp {
                 caller: None,
                 id: 0,
                 packaged: false,
-                reserved: false,
+                guard: CallGuard::Free,
+                lends: 0,
                 handler: false,
                 temps_floor: 0,
             })
@@ -1320,7 +1358,8 @@ impl Interp {
         frame.callerless = frame.caller.is_none_or(|id| self.below_api_base(id));
         frame.id = self.next_native_id();
         frame.packaged = false;
-        frame.reserved = false;
+        frame.guard = CallGuard::Free;
+        frame.lends = self.activities.lends_made();
         frame.handler = false;
         frame.temps_floor = self.roots.activity().temps_len();
         frame.name.extend_from_slice(name);
@@ -1409,7 +1448,7 @@ impl Interp {
         let answer = Popped {
             raised: frame.raised.take(),
             method: frame.method,
-            reserved: std::mem::take(&mut frame.reserved),
+            guard: std::mem::take(&mut frame.guard),
             additional: frame.additional.take(),
             result: frame.result.take(),
             rc: frame.rc.take(),
@@ -1584,8 +1623,8 @@ pub(crate) struct HandledCommand {
 struct Popped {
     raised: Option<Failure>,
     method: bool,
-    /// Whether the frame still held its method's guard lock.
-    reserved: bool,
+    /// What the frame still had of its method's guard lock.
+    guard: CallGuard,
     additional: Option<ObjRef>,
     result: Option<ObjRef>,
     /// The `RC` object the held condition was given, which goes on to a
@@ -1830,7 +1869,7 @@ fn resume_library_method(interp: &mut Interp, receiver: ObjRef) -> Result<Option
         return Err(Loud::scheduler_inconsistency("a method resumed from a routine's call").into());
     };
     drop(call);
-    let outcome = interp.end_library_method(answered, pending, receiver, scope, packaged);
+    let outcome = interp.end_library_method(answered, pending, packaged);
     if outcome.is_err() {
         let scope_name = interp.scope_id(scope);
         let reraised = std::mem::take(&mut interp.activity.native_reraise);
@@ -2478,11 +2517,22 @@ impl Host for Interp {
         }
     }
 
-    fn cself(&mut self) -> Option<POINTER> {
-        let frame = self.activity.native_handles.last()?;
+    fn cself(&mut self) -> Result<Option<POINTER>, Condition> {
+        if let GuardReserve::Refused = self.reserve_call_guard(Some(b"CSELF"), false) {
+            return Err(Condition);
+        }
+        let frame = self.native_frame();
         let (receiver, scope) = (frame.receiver, frame.scope);
         // the receiver's, from the running method's scope upwards.
-        correxxt_api::callbacks::Surface::object_cself(self, receiver, Some(scope))
+        Ok(correxxt_api::callbacks::Surface::object_cself(
+            self,
+            receiver,
+            Some(scope),
+        ))
+    }
+
+    fn reserve_guard(&mut self, variable: Option<&[u8]>, gives_back: bool) -> GuardReserve {
+        self.reserve_call_guard(variable, gives_back)
     }
 
     fn constants(&mut self) -> Constants<ObjRef> {
@@ -2490,13 +2540,14 @@ impl Host for Interp {
     }
 
     fn set_object_variable(&mut self, name: &[u8], value: Option<ObjRef>) {
-        let Some(frame) = self.activity.native_handles.last() else {
+        if self.activity.native_handles.is_empty() {
             return;
-        };
-        let (owner, scope) = (frame.owner, frame.scope);
+        }
         let Some(name) = pool_variable_name(name) else {
             return;
         };
+        let frame = self.native_frame();
+        let (owner, scope) = (frame.owner, frame.scope);
         let stem = crate::run::shape_of(&name) == crate::run::NameShape::Stem;
         match value {
             // `st. = value`'s rule: a stem is shared, anything else becomes a
@@ -2925,7 +2976,7 @@ impl Interp {
 
     /// Holds `failure` on the running native frame for the call to raise once
     /// the boundary has answered [`Refused::Raised`].
-    fn hold_native_condition(&mut self, failure: Failure) -> Condition {
+    pub(crate) fn hold_native_condition(&mut self, failure: Failure) -> Condition {
         let refused = match &failure {
             Failure::Raised(raised) => self.settle_failed_sends(raised).err(),
             _ => None,
@@ -3037,7 +3088,7 @@ impl Interp {
     /// As [`Interp::native_frame`].
     ///
     /// [`Activity::native_handles`]: crate::activity::Activity::native_handles
-    fn native_token(&self) -> u64 {
+    pub(crate) fn native_token(&self) -> u64 {
         let row = self.activity.native_handles.len() - 1;
         u64::cast_from(row) << 32 | u64::from(self.activity.native_handles[row].id)
     }
