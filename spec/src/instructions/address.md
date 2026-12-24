@@ -630,10 +630,10 @@ r[instr.address.with.shared]
 When the output and the error go to one target, its lines keep the order the
 command wrote them in, and `REPLACE` or `APPEND` of the output alone says
 whether its old contents stay. The option of the error is not used. One target
-is the same stem, the same object of `USING`, or a file of the same name,
-whether `STREAM` or a File object names it on either side. A link to the file is
-another name: the error's option then empties the file or keeps it, after the
-output's has.
+is the same stem, the same object of `USING`, or a file whose name qualifies to
+the same path, such as `f` and `./f`, whether `STREAM` or a File object names it
+on either side. A link to the file has a path of its own: the error's option
+then empties the file or keeps it, after the output's has.
 
 ```rexx
 f = 'spec-address-shared.tmp'
@@ -647,6 +647,9 @@ do error over '', 'append', 'replace'
   call fill
   interpret 'address system command with output append using (.File~new(f)) error' error 'stream (f)'
   call show 'File,' error
+  call fill
+  interpret 'address system command with output append stream (f) error' error 'stream ("./"f)'
+  call show 'path,' error
   call fill
   interpret 'address system command with output stream (f) error' error 'stream (f)'
   call show 'replace,' error
@@ -678,16 +681,19 @@ show:
 ```output
 append, : old|o1|e1|o2
 File, : old|o1|e1|o2
+path, : old|o1|e1|o2
 replace, : o1|e1|o2
 link, : e1
 stem, : 4 old o1 e1 o2
 append, append: old|o1|e1|o2
 File, append: old|o1|e1|o2
+path, append: old|o1|e1|o2
 replace, append: o1|e1|o2
 link, append: old|e1
 stem, append: 4 old o1 e1 o2
 append, replace: old|o1|e1|o2
 File, replace: old|o1|e1|o2
+path, replace: old|o1|e1|o2
 replace, replace: o1|e1|o2
 link, replace: e1
 stem, replace: 4 old o1 e1 o2
