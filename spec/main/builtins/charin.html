@@ -177,6 +177,7 @@
 <pre><code>CHARIN([name] [, [start] [, length]])
 </code></pre>
 <p class="references">ANSI: 9.7.1; rexxref: Functions &gt; Built-in Functions &gt; CHARIN (Character Input)</p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-274">D274</a></p>
 <p>CHARIN reads characters from a <a href="index.html#r-bif.index.stream.name">stream</a> and answers
 them as a string. It reads from the stream's read position, which a <code>start</code>
 argument can set first, and it reads as many characters as <code>length</code> asks
@@ -391,15 +392,38 @@ notready STDIN
 [] [] []
 </code></pre>
 <div class="rule" id="r-bif.charin.transient"><a href="#r-bif.charin.transient">[bif.charin.transient]</a></div>
-<p>On a <a href="index.html#r-bif.index.stream.transient">transient stream</a> that is not the standard
-input, such as a <a href="index.html#r-bif.index.stream.transient.named">named pipe</a>, CHARIN
-waits until the characters it asks for arrive or the input ends. A HALT that a
-signal asks for (<a href="../concurrency/halt.html#r-conc.halt.signal">the host's request</a>) ends the wait as a
-read that fails: CHARIN answers the null string, also when some of the
-characters had come, leaves the state <code>ERROR</code> with the system's reason for the
-interrupted read, and raises NOTREADY, and the HALT is taken at the end of the
-clause that waited. Another HALT does
-not end the wait, as <a href="chars.html#r-bif.chars.transient">CHARS</a> says.</p>
+<p>On a <a href="index.html#r-bif.index.stream.transient">transient stream</a>, such as a <a href="index.html#r-bif.index.stream.transient.named">named
+pipe</a> or the standard input when it is a
+pipe, CHARIN waits until the characters it asks for arrive or the input ends.
+Characters that have arrived already are answered at once when they make the
+count, and what came before the input ended is answered with NOTREADY. Each
+name of the standard input waits so: <code>stdin</code>, <code>HANDLE:0</code>, <code>.stdin</code>, <code>.input</code>, a
+Stream object made for it, also one opened NOBUFFER, and the method <code>charIn</code>. A
+HALT that a signal asks for (<a href="../concurrency/halt.html#r-conc.halt.signal">the host's request</a>) ends the
+wait as a read that fails: CHARIN answers the null string, also when some of
+the characters had come, leaves the state <code>ERROR</code> with the system's reason for
+the interrupted read, and raises NOTREADY, and the HALT is taken at the end of
+the clause that waited. Another HALT does not end the wait, as
+<a href="chars.html#r-bif.chars.transient">CHARS</a> says.</p>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-bif.charin.deviation.274"><a href="#r-bif.charin.deviation.274">[bif.charin.deviation.274]</a> <a class="deviation-link" href="../deviations.html#deviation-274">Deviation 274</a></div>
+<p>A <code>length</code> larger than the memory the interpreter can take is answered as one
+past the end of the data: CHARIN returns the characters that are left and raises NOTREADY, on a
+file as on standard input (<a href="../deviations.html#deviation-274">Deviation 274</a>). ooRexx raises <code>SYNTAX 5</code> there.</p>
+<pre><code class="language-rexx">f = 'spec-charin-memory.tmp'
+call sysfiledelete f
+call charout f, 'hello'
+call charout f
+signal on syntax
+say charin(f, 1, 99999999999) stream(f, 'd')
+call sysfiledelete f
+exit
+syntax:
+say 'SYNTAX' condition('o')~code
+call sysfiledelete f
+</code></pre>
+<pre><code class="language-output">hello NOTREADY:EOF
+</code></pre>
 
                     </main>
 

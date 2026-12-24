@@ -2543,6 +2543,14 @@ in another order than on ooRexx (<a href="native/loading.html#r-native.loading.u
 Up to 16 libraries unload in the order that ooRexx has. Each unloader still runs
 once. Ruled by the owner on 2026-12-24 (#2212).</p>
 <p class="deviation-uses">Stated in <a href="native/loading.html#r-native.loading.unload.deviation.273"><code>native.loading.unload.deviation.273</code></a>.</p>
+<h2 id="deviation-274"><a class="header" href="#deviation-274">274. A CHARIN count larger than memory</a></h2>
+<p>CHARIN with a count larger than the memory the interpreter can take answers the
+characters that the stream holds, as for any count past its end, on every kind
+of stream (<a href="builtins/charin.html#r-bif.charin.deviation.274">rule</a>). ooRexx raises
+<code>SYNTAX 5</code>, system resources exhausted, for such a count, on a named file as on
+standard input. correxxt builds the answer from what it reads, not from a
+buffer of the count. Ruled by the owner on 2026-12-24 (#2216).</p>
+<p class="deviation-uses">Stated in <a href="builtins/charin.html#r-bif.charin.deviation.274"><code>bif.charin.deviation.274</code></a>.</p>
 
                     </main>
 
