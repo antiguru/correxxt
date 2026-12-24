@@ -79,7 +79,7 @@ binary_id(=correxxt) & (
   | test(=dispatch::library::tests::a_programs_end_runs_its_librarys_unloader)
   | test(=dispatch::library::tests::a_registered_handler_answers_until_a_library_closes)
   | test(=dispatch::library::tests::dropping_the_libraries_closes_what_termination_left_open)
-  | test(=dispatch::library::tests::unloaders_run_in_the_oracles_table_order)
+  | test(=dispatch::library::tests::unloaders_run_in_the_order_of_the_oracle)
   | test(/^libraries::tests::/)
 )
 '''
@@ -246,7 +246,7 @@ not (
   | (binary_id(=correxxt) & test(=dispatch::library::tests::the_conversion_rows_answer_the_same_under_a_collection_at_every_allocation))
   | (binary_id(=correxxt) & test(=dispatch::library::tests::the_native_finaliser_answers_the_same_under_a_collection_at_every_allocation))
   | (binary_id(=correxxt) & test(=dispatch::library::tests::the_search_path_is_what_makes_the_name_resolve))
-  | (binary_id(=correxxt) & test(=dispatch::library::tests::unloaders_run_in_the_oracles_table_order))
+  | (binary_id(=correxxt) & test(=dispatch::library::tests::unloaders_run_in_the_order_of_the_oracle))
   | (binary_id(=correxxt) & test(=run::tests::routines::a_library_backed_routine_installs_and_runs_when_it_is_called))
   | (binary_id(=correxxt) & test(=run::tests::routines::a_routine_a_required_library_exports_runs_rather_than_answering_43_1))
   | (binary_id(=correxxt) & test(=run::tests::routines::an_extension_reading_the_instance_reaches_its_table))
