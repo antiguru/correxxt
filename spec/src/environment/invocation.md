@@ -362,6 +362,12 @@ say 'at most once:' (.environment~count <= 1)
 at most once: 1
 ```
 
+> At the end of a program with up to 20 classes that have a class method
+> `UNINIT`, correxxt sends it to them in the order that ooRexx mostly has.
+> With more of them, or after many objects with an `UNINIT`, the order of
+> ooRexx itself changes, even with the directory that the program is in. A
+> program should not rely on any order.
+
 r[env.invocation.end.uninit]
 An `EXIT`, or an error that no trap handles, in the `UNINIT` method of an
 object ends that method only, and an error there writes no report, whether the

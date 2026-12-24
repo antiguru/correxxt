@@ -645,7 +645,7 @@ fn a_class_objects_metaclass_and_its_class_are_separate_fields() {
 }
 
 /// The other half of the same install: a user class inherits `.Object`'s
-/// own instance methods through the flattened cascade, which is what a
+/// own instance methods through its subclass, which is what a
 /// send to one of its instances would resolve against. Had
 /// `install_class` recorded no superclass, this set would hold `BAR`
 /// alone.
@@ -666,12 +666,7 @@ fn a_method_directive_lands_in_the_classs_instance_dictionary() {
     let (mut interp, _program) =
         installed(b"say 'main ran'\n::class Foo\n::method bar\n  return 1\n");
     let id = installed_class(&interp, "FOO");
-    assert!(
-        interp
-            .classes()
-            .own_instance_method_names(id)
-            .contains("BAR")
-    );
+    assert!(interp.classes().own_method_names(id).contains("BAR"));
     assert!(!interp.classes().own_class_method_names(id).contains("BAR"));
 }
 
@@ -682,18 +677,12 @@ fn a_class_method_directive_lands_in_the_classs_class_dictionary() {
         installed(b"say 'main ran'\n::class Foo\n::method bar class\n  return 1\n");
     let id = installed_class(&interp, "FOO");
     assert!(interp.classes().own_class_method_names(id).contains("BAR"));
-    assert!(
-        !interp
-            .classes()
-            .own_instance_method_names(id)
-            .contains("BAR")
-    );
+    assert!(!interp.classes().own_method_names(id).contains("BAR"));
 }
 
-/// The `UNINIT` flags, **through the directive path** -- which is the
-/// half `correxxt-classes`' own graph-API test cannot reach.
+/// Which classes that a file declares answer `UNINIT` for their instances.
 #[test]
-fn the_uninit_flags_are_set_for_the_classes_a_file_declares() {
+fn the_classes_that_a_file_declares_answer_uninit() {
     let (mut interp, _program) = installed(
         b"say 'main ran'
               ::class Base
@@ -711,31 +700,22 @@ fn the_uninit_flags_are_set_for_the_classes_a_file_declares() {
     let plain = installed_class(&interp, "PLAIN");
     let plainkid = installed_class(&interp, "PLAINKID");
 
-    // The class that declares it, and the ones that reach it through the
-    // flattened behaviour the oracle's `checkUninit` reads.
-    assert!(interp.classes().has_uninit(base), "the declaring class");
-    assert!(interp.classes().has_uninit(kid), "its subclass");
+    // The class that declares it, and the ones that inherit it.
+    assert!(interp.classes().answers_uninit(base), "the declaring class");
+    assert!(interp.classes().answers_uninit(kid), "its subclass");
     assert!(
-        interp.classes().has_uninit(grandkid),
+        interp.classes().answers_uninit(grandkid),
         "and one generation further down"
     );
 
-    // The separate flag, propagated rather than looked up.
-    assert!(!interp.classes().parent_has_uninit(base));
-    assert!(interp.classes().parent_has_uninit(kid));
-    assert!(interp.classes().parent_has_uninit(grandkid));
-
-    // The negative rows: an ancestry with no UNINIT in it leaves both
-    // flags clear, so a build that set them unconditionally fails here.
-    assert!(!interp.classes().has_uninit(plain));
-    assert!(!interp.classes().has_uninit(plainkid));
-    assert!(!interp.classes().parent_has_uninit(plainkid));
+    // An ancestry with no UNINIT in it.
+    assert!(!interp.classes().answers_uninit(plain));
+    assert!(!interp.classes().answers_uninit(plainkid));
 }
 
-/// A class-side `::METHOD uninit CLASS` sets neither flag, and that is
-/// the oracle's answer rather than a gap.
+/// A `::METHOD uninit CLASS` is no `UNINIT` of the instances.
 #[test]
-fn a_class_side_uninit_sets_neither_flag() {
+fn a_class_side_uninit_is_none_of_the_instances() {
     let (mut interp, _program) = installed(
         b"say 'main ran'
               ::class K
@@ -744,8 +724,7 @@ fn a_class_side_uninit_sets_neither_flag() {
 ",
     );
     let id = installed_class(&interp, "K");
-    assert!(!interp.classes().has_uninit(id));
-    assert!(!interp.classes().parent_has_uninit(id));
+    assert!(!interp.classes().answers_uninit(id));
     assert!(
         interp
             .classes()
@@ -762,7 +741,7 @@ fn a_class_side_uninit_sets_neither_flag() {
 fn an_attribute_with_no_style_installs_both_accessor_names() {
     let (mut interp, _program) = installed(b"say 'main ran'\n::class Foo\n::attribute baz\n");
     let id = installed_class(&interp, "FOO");
-    let names = interp.classes().own_instance_method_names(id);
+    let names = interp.classes().own_method_names(id);
     assert!(names.contains("BAZ"));
     assert!(names.contains("BAZ="));
 }
@@ -774,7 +753,7 @@ fn an_attribute_with_no_style_installs_both_accessor_names() {
 fn an_attribute_get_installs_only_the_getter() {
     let (mut interp, _program) = installed(b"say 'main ran'\n::class Foo\n::attribute baz get\n");
     let id = installed_class(&interp, "FOO");
-    let names = interp.classes().own_instance_method_names(id);
+    let names = interp.classes().own_method_names(id);
     assert!(names.contains("BAZ"));
     assert!(!names.contains("BAZ="));
 }
@@ -786,7 +765,7 @@ fn a_method_attribute_installs_a_getter_and_a_setter() {
     let (mut interp, _program) =
         installed(b"say 'main ran'\n::class Foo\n::method baz attribute\n");
     let id = installed_class(&interp, "FOO");
-    let names = interp.classes().own_instance_method_names(id);
+    let names = interp.classes().own_method_names(id);
     assert!(names.contains("BAZ"));
     assert!(names.contains("BAZ="));
     assert_eq!(generated_kinds(&interp), vec!["Getter", "Setter"]);
@@ -934,7 +913,7 @@ fn every_class_the_library_declares_carries_the_rexx_defined_flag() {
             if !public.contains_key(name.as_slice()) {
                 non_public += 1;
             }
-            if !interp.classes().is_rexx_defined(id) {
+            if !interp.classes().is_library(id) {
                 open.push(String::from_utf8_lossy(&name).into_owned());
             }
         }

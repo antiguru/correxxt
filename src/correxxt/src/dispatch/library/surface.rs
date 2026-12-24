@@ -1443,7 +1443,7 @@ impl Interp {
         let class = self
             .native_class(id)
             .unwrap_or_else(|| unreachable!("{id} is a native class"));
-        let behaviour = self.classes().instance_behaviour_handle(class);
+        let behaviour = self.classes().instance_view(class);
         let object = self.alloc_with(
             BehaviourId::OBJECT,
             Body::Instance {

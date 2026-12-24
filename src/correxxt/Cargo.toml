@@ -37,7 +37,7 @@ correxxt-num.workspace = true
 correxxt-inventory.workspace = true
 
 # The class/method-dictionary model: `ClassRegistry` and
-# `ClassGraph`, what `::CLASS`/`::METHOD`/`::ATTRIBUTE` install a class and
+# `ClassTables`, what `::CLASS`/`::METHOD`/`::ATTRIBUTE` install a class and
 # its dictionaries into. This crate does not build a second representation
 # of the same thing.
 correxxt-classes.workspace = true

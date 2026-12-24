@@ -43,7 +43,7 @@ fn string_only_marks_exactly_the_primitives_string_defines() {
     let string = interp.classes().lookup("String").expect("String is native");
     let classes = interp.classes();
     let own: Vec<_> = classes
-        .own_instance_method_names(string)
+        .own_method_names(string)
         .iter()
         .filter_map(|name| classes.lookup_instance_method(string, name))
         .filter(|(definer, _)| *definer == string)
@@ -244,7 +244,7 @@ fn pointer(interp: &mut Interp, address: usize) -> ObjRef {
         .classes()
         .lookup("Pointer")
         .expect("Pointer is a native class");
-    let behaviour = interp.classes().instance_behaviour_handle(class);
+    let behaviour = interp.classes().instance_view(class);
     let body = Body::pointer(class, behaviour, std::ptr::without_provenance_mut(address));
     let object = interp.alloc_with(correxxt_core::BehaviourId::OBJECT, body);
     interp.roots.activity_mut().push_temp(object);
@@ -1107,7 +1107,7 @@ fn a_small_integer_receiver_takes_the_small_int_arm() {
 
     let string = interp.classes().lookup("String").expect("String is native");
     let string_behaviour = Behaviour::Instance {
-        methods: interp.classes().instance_behaviour_handle(string),
+        methods: interp.classes().instance_view(string),
         owner: string,
     };
     assert_eq!(
@@ -2697,7 +2697,7 @@ fn interp_awaiting_a_class_uninit() -> Interp {
 fn an_interlocked_termination_sweep_runs_nothing_and_consumes_nothing() {
     let mut fresh = interp_awaiting_a_class_uninit();
     assert_eq!(
-        fresh.classes().take_uninit_classes_in_sweep_order().len(),
+        fresh.classes().take_owed_uninits().len(),
         1,
         "the setup must really leave a class pending, or both arms below \
          are green over an empty registry"
@@ -2710,7 +2710,7 @@ fn an_interlocked_termination_sweep_runs_nothing_and_consumes_nothing() {
         "an interlocked sweep answers no loud refusal because it runs nothing"
     );
     assert_eq!(
-        held.classes().take_uninit_classes_in_sweep_order().len(),
+        held.classes().take_owed_uninits().len(),
         1,
         "an interlocked sweep must leave the class for the caller holding \
          the flag; an empty answer here means it swept anyway"
@@ -2719,9 +2719,7 @@ fn an_interlocked_termination_sweep_runs_nothing_and_consumes_nothing() {
     let mut free = interp_awaiting_a_class_uninit();
     assert!(free.run_termination_uninits().is_empty());
     assert!(
-        free.classes()
-            .take_uninit_classes_in_sweep_order()
-            .is_empty(),
+        free.classes().take_owed_uninits().is_empty(),
         "a sweep that is not interlocked consumes what it ran"
     );
 }
@@ -2756,7 +2754,7 @@ fn the_stack_margin_is_admitted_once() {
 #[test]
 fn an_uninit_readied_within_the_stack_margin_runs_after_it() {
     let mut interp = interp_awaiting_a_class_uninit();
-    let class = interp.classes().take_uninit_classes_in_sweep_order()[0];
+    let class = interp.classes().take_owed_uninits()[0];
     let probe = 0_u8;
     interp.measure_stack((&raw const probe).addr(), 64 << 20);
     let room = interp.stack_room;
@@ -2969,15 +2967,15 @@ fn a_primitive_behaviour_answers_the_base_class_messages_with_primitives() {
     let object = interp.classes().lookup("Object").expect("Object is native");
     let mut marked = Vec::new();
     for (name, class) in &native {
-        let handle = interp.classes().instance_behaviour_handle(*class);
+        let handle = interp.classes().instance_view(*class);
         let primitive = BASE_CLASS_MESSAGES.iter().all(|message| {
             interp
                 .classes()
-                .lookup_at(handle, message)
+                .find(handle, message)
                 .is_some_and(|(_, method)| interp.object_model().natives.get(method).is_some())
         });
         assert_eq!(
-            interp.classes().is_primitive_behaviour(handle),
+            interp.classes().is_direct(handle),
             primitive,
             "{name}'s instance behaviour is marked otherwise than its messages resolve"
         );
@@ -2987,7 +2985,7 @@ fn a_primitive_behaviour_answers_the_base_class_messages_with_primitives() {
             // answers false for.
             let (definer, _) = interp
                 .classes()
-                .lookup_at(handle, "HASHCODE")
+                .find(handle, "HASHCODE")
                 .expect("resolved above");
             assert!(
                 definer == object || name == "CLASS",
@@ -3008,9 +3006,9 @@ fn a_primitive_behaviour_answers_the_base_class_messages_with_primitives() {
     let library_class = interp
         .rexx_package_class(b"DATETIME")
         .expect("the library declares DateTime");
-    let handle = interp.classes().instance_behaviour_handle(library_class);
+    let handle = interp.classes().instance_view(library_class);
     assert!(
-        !interp.classes().is_primitive_behaviour(handle),
+        !interp.classes().is_direct(handle),
         "a class the Rexx-coded library declares is marked primitive"
     );
 }

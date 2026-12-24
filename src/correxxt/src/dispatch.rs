@@ -4,7 +4,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use correxxt_classes::{ClassKind, ClassRegistry, InheritRefusal, MethodId, MethodSlot};
+use correxxt_classes::{ClassKind, ClassRegistry, InheritRefusal, MethodId, OwnEntry};
 use correxxt_core::{
     BehaviourHandle, BehaviourId, Body, BufferState, Decoded, NativeState, ObjRef, Object,
     ObjectMethod, ObjectMethods,
@@ -179,11 +179,11 @@ use class_protocol::{
     compile_method_source_in, compile_routine_source, is_enhanced_instance, method_name_argument,
     method_source_lines, native_annotation, native_annotations, native_base_class,
     native_class_copy, native_class_default_name, native_class_inherit, native_define,
-    native_define_class_method, native_define_methods, native_delete, native_enhanced, native_id,
-    native_inherit_instance_methods, native_is_subclass_of, native_metaclass, native_method,
-    native_mixin_class_factory, native_new, native_new_class, native_package,
-    native_package_add_class, native_package_add_public_class, native_scope, native_subclass,
-    native_superclass, native_superclasses, native_uninherit, new_instance, scoped_method,
+    native_define_methods, native_delete, native_enhanced, native_id, native_is_subclass_of,
+    native_metaclass, native_method, native_mixin_class_factory, native_new, native_new_class,
+    native_package, native_package_add_class, native_package_add_public_class, native_scope,
+    native_subclass, native_superclass, native_superclasses, native_uninherit, new_instance,
+    scoped_method,
 };
 pub(crate) use class_protocol::{array_store, builds_in_place, charge_class, new_subclass};
 
@@ -1352,23 +1352,6 @@ static NATIVE_CLASS_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
     ),
 ];
 
-/// The two methods put on `.Class` for the image build, which are
-/// deleted before the image is saved.
-static SETUP_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
-    (
-        "Class",
-        "DEFINECLASSMETHOD",
-        Arity::Fixed(2),
-        native_define_class_method,
-    ),
-    (
-        "Class",
-        "INHERITINSTANCEMETHODS",
-        Arity::Fixed(1),
-        native_inherit_instance_methods,
-    ),
-];
-
 /// `~defaultName` for an array -- the article rule
 /// applied to `.Array`'s id.
 pub(crate) const ARRAY_DEFAULT_NAME: &[u8] = b"an Array";
@@ -1594,7 +1577,7 @@ struct PrimitiveBehaviours {
 impl PrimitiveBehaviours {
     /// Each class's current instance behaviour in `classes`.
     fn look_up(classes: &ClassRegistry, held: &HeldClasses, rexx_info: ObjRef) -> Self {
-        let pair = |class: ObjRef| (class, classes.instance_behaviour_handle(class));
+        let pair = |class: ObjRef| (class, classes.instance_view(class));
         PrimitiveBehaviours {
             string: pair(held.string),
             array: pair(held.array),
@@ -1614,30 +1597,16 @@ impl PrimitiveBehaviours {
 impl ObjectModel {
     /// What `class` keeps alive through the class graph, for the collector.
     pub(crate) fn class_references(&self, class: ObjRef, out: &mut Vec<ObjRef>) {
-        self.classes.class_references(class, out);
+        self.classes.references(class, out);
     }
 
     /// The native class set, plus the lookup from each implemented
     /// method's minted identity to its code.
-    fn bootstrap(mint: &mut dyn FnMut() -> ObjRef) -> ObjectModel {
-        ObjectModel::build(correxxt_classes::native_classes(mint), &[])
+    pub(crate) fn bootstrap(mint: &mut dyn FnMut() -> ObjRef) -> ObjectModel {
+        ObjectModel::build(correxxt_classes::native_classes(mint))
     }
 
-    /// [`ObjectModel::bootstrap`] with the two setup-only methods present --
-    /// the state the interpreter's own library runs in, and the one
-    /// `Interp::bootstrap_library` closes with
-    /// `correxxt_classes::remove_setup_methods`.
-    pub(crate) fn bootstrap_for_library(mint: &mut dyn FnMut() -> ObjRef) -> ObjectModel {
-        ObjectModel::build(
-            correxxt_classes::native_classes_for_bootstrap(mint),
-            SETUP_METHODS,
-        )
-    }
-
-    fn build(
-        mut classes: correxxt_classes::ClassRegistry,
-        extra: &[(&str, &str, Arity, NativeMethod)],
-    ) -> ObjectModel {
+    fn build(mut classes: correxxt_classes::ClassRegistry) -> ObjectModel {
         let mut natives = MethodRows::new();
         let held = HeldClasses::look_up(&classes);
         for (class_id, method_name, arity, body) in NATIVE_METHODS
@@ -1658,7 +1627,6 @@ impl ObjectModel {
             .chain(introspection::NATIVE_METHODS)
             .chain(context::NATIVE_METHODS)
             .chain(package::NATIVE_METHODS)
-            .chain(extra)
             .map(|(class_id, method_name, arity, run)| {
                 (class_id, method_name, arity, NativeBody::Run(*run))
             })
@@ -1788,8 +1756,7 @@ impl ObjectModel {
                     .unwrap_or_else(|| panic!("{name} is a native class"))
             })
             .collect();
-        let nil_behaviour =
-            classes.hiding_behaviour(held.object, &["COPY", "START", "OBJECTNAME="]);
+        let nil_behaviour = classes.view_without(held.object, &["COPY", "START", "OBJECTNAME="]);
         // Each native class whose instance behaviour answers every one of
         // `BASE_CLASS_MESSAGES` with a primitive is marked. A class that does
         // not understand one of them itself, as `Stem` and `VariableReference`
@@ -1807,7 +1774,7 @@ impl ObjectModel {
                     .is_some_and(|(_, method)| natives.get(method).is_some())
             });
             if primitive {
-                classes.set_primitive_instances(class);
+                classes.mark_direct(class);
             }
         }
         natives.seal();
@@ -2262,7 +2229,7 @@ impl Interp {
                 },
             },
         };
-        self.classes().is_primitive_behaviour(behaviour)
+        self.classes().is_direct(behaviour)
     }
 
     /// The id, for any receiver, of the
@@ -2483,7 +2450,7 @@ impl Interp {
             }
         };
         debug_assert!(
-            model.classes.instance_behaviour_handle(owner) == methods,
+            model.classes.instance_view(owner) == methods,
             "a native class's instance-behaviour handle changed after bootstrap"
         );
         Ok(Behaviour::Instance { methods, owner })
@@ -2719,18 +2686,17 @@ impl Interp {
         start_scope: Option<ObjRef>,
     ) -> Option<Resolution> {
         let (scope, method) = match (behaviour, start_scope) {
-            (Behaviour::Instance { methods, .. }, None) => {
-                self.classes().lookup_at(methods, name)?
-            }
+            (Behaviour::Instance { methods, .. }, None) => self.classes().find(methods, name)?,
             (Behaviour::Instance { methods, .. }, Some(start)) => {
-                self.classes().lookup_from_scope_at(methods, name, start)?
+                self.classes().find_from(methods, name, start)?
             }
             (Behaviour::ClassSide(class), None) => {
                 self.classes().lookup_class_method(class, name)?
             }
-            (Behaviour::ClassSide(class), Some(start)) => self
-                .classes()
-                .lookup_class_method_from_scope(class, name, start)?,
+            (Behaviour::ClassSide(class), Some(start)) => {
+                let classes = self.classes();
+                classes.find_from(classes.class_view(class), name, start)?
+            }
         };
         Some(Resolution { scope, method })
     }
@@ -2842,20 +2808,23 @@ impl Interp {
     /// that ends at `class` and that the interpreter's own library defines.
     pub(crate) fn library_scope_through(&mut self, receiver: ObjRef, class: ObjRef) -> ObjRef {
         let scopes = match self.receiver_behaviour(receiver) {
-            Ok(Behaviour::Instance { methods, .. }) => self.classes().scopes_at(methods).to_vec(),
-            Ok(Behaviour::ClassSide(owner)) => self.classes().class_scopes(owner).to_vec(),
+            Ok(Behaviour::Instance { methods, .. }) => self.classes().order(methods).to_vec(),
+            Ok(Behaviour::ClassSide(owner)) => {
+                let classes = self.classes();
+                classes.order(classes.class_view(owner)).to_vec()
+            }
             Err(_) => return class,
         };
         let Some(at) = scopes.iter().position(|scope| *scope == class) else {
             return class;
         };
-        // A scope sees past itself the scopes ahead of it in the list, so the
-        // classes after `class` are the more derived ones. The run stops at
+        // The classes in front of `class` are the more derived ones. The run stops at
         // the first class a program made, so a library mixin that a class of
         // the program inherits ahead of another class of the program does not
         // bring that other class into the search.
-        scopes[at..]
+        scopes[..=at]
             .iter()
+            .rev()
             .take_while(|scope| self.is_library_class(**scope))
             .last()
             .copied()
@@ -2875,7 +2844,7 @@ impl Interp {
         // registry's mark for it is what tells it apart.
         class != ObjRef::NIL
             && !self.class_packages.contains_key(&class)
-            && !self.classes().is_cloned(class)
+            && !self.classes().is_plain(class)
     }
 
     /// [`Interp::send_message`] with the search started at `scope`, a class
@@ -2915,10 +2884,11 @@ impl Interp {
     pub(crate) fn receiver_has_scope(&mut self, receiver: ObjRef, scope: ObjRef) -> bool {
         match self.receiver_behaviour(receiver) {
             Ok(Behaviour::Instance { methods, .. }) => {
-                self.classes().behaviour_has_scope(methods, scope)
+                self.classes().order(methods).contains(&scope)
             }
             Ok(Behaviour::ClassSide(class)) => {
-                self.classes().class_behaviour_has_scope(class, scope)
+                let classes = self.classes();
+                classes.order(classes.class_view(class)).contains(&scope)
             }
             Err(_) => false,
         }
@@ -3167,11 +3137,14 @@ impl Interp {
     fn super_scope_in(&mut self, behaviour: Behaviour, scope: ObjRef) -> Option<ObjRef> {
         match behaviour {
             Behaviour::Instance { owner, .. } if scope == ObjRef::NIL => Some(owner),
-            Behaviour::Instance { methods, .. } => self.classes().super_scope_at(methods, scope),
+            Behaviour::Instance { methods, .. } => self.classes().next_in_order(methods, scope),
             Behaviour::ClassSide(class) if scope == ObjRef::NIL => {
                 Some(self.classes().class_of(class))
             }
-            Behaviour::ClassSide(class) => self.classes().class_super_scope(class, scope),
+            Behaviour::ClassSide(class) => {
+                let classes = self.classes();
+                classes.next_in_order(classes.class_view(class), scope)
+            }
         }
     }
 
@@ -4504,7 +4477,7 @@ impl Interp {
         // measured, `class-uninit-at-driven-collection` printed its line
         // twice without it.
         if self.heap.is_class(object) {
-            self.classes().forget_uninit_class(object);
+            self.classes().uninit_done(object);
         }
         let caller = self.caller();
         let outcome = pinned!(
@@ -4547,7 +4520,7 @@ impl Interp {
         };
         let classes = &self.object_model().classes;
         match behaviour {
-            Behaviour::Instance { methods, .. } => classes.has_method_at(methods, name),
+            Behaviour::Instance { methods, .. } => classes.find(methods, name).is_some(),
             Behaviour::ClassSide(class) => classes.class_has_method(class, name),
         }
     }
@@ -4591,7 +4564,7 @@ impl Interp {
 
     /// The termination sweep: every live object still carrying the flag,
     /// then every class object with a class-side `UNINIT` in the
-    /// order [`ClassRegistry::take_uninit_classes_in_sweep_order`] gives,
+    /// order [`correxxt_classes::ClassRegistry::take_owed_uninits`] gives,
     /// and then the same again once.
     pub(crate) fn run_termination_uninits(&mut self) -> Vec<Loud> {
         if self.processing_uninits {
@@ -4600,12 +4573,18 @@ impl Interp {
         self.processing_uninits = true;
         let mut loud = Vec::new();
         for _ in 0..SWEEPS {
-            let flagged = self.heap.take_uninit_flagged();
+            // A class that a program made can be flagged too. It waits for its
+            // place among the classes, and nothing but this holds it until then.
+            let flagged = self.heap.take_uninit_flagged().into_iter();
+            let (waiting, flagged) =
+                flagged.partition(|&r| self.heap.is_class(r) && self.classes().owes_uninit(r));
+            let parked = self.roots.activity_mut().park(waiting);
             self.run_uninit_batch(flagged, &mut loud);
-            let classes = self.classes().take_uninit_classes_in_sweep_order();
+            let classes = self.classes().take_owed_uninits();
             for class in classes {
                 loud.extend(self.run_one_uninit(class));
             }
+            self.roots.activity_mut().release(parked);
         }
         self.uninit_ready.clear();
         self.processing_uninits = false;

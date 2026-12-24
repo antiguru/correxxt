@@ -2529,7 +2529,7 @@ impl Host for Interp {
 
     fn new_pointer(&mut self, value: POINTER) -> ObjRef {
         let class = self.object_model().held.pointer;
-        let behaviour = self.classes().instance_behaviour_handle(class);
+        let behaviour = self.classes().instance_view(class);
         let body = Body::pointer(class, behaviour, value);
         let object = self.alloc_with(BehaviourId::OBJECT, body);
         self.roots.activity_mut().push_temp(object);

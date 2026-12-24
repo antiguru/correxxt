@@ -311,12 +311,12 @@ impl Interp {
     ) -> Result<ObjRef, crate::error::Failure> {
         // A method set on an object with a `.nil` scope has no class to ask.
         let found = if self.heap.is_class(scope) {
-            self.classes().own_instance_slot(scope, name)
+            self.classes().own_entry(scope, name)
         } else {
             None
         };
         match found {
-            Some(correxxt_classes::MethodSlot::Defined { scope, method }) => {
+            Some(correxxt_classes::OwnEntry::Method(method)) => {
                 let record = crate::ExecutableRecord {
                     source: self.installed_executable_source(method),
                     installed: Some(method),
@@ -349,10 +349,8 @@ impl Interp {
             return Some(entry.executable);
         }
         if self.heap.is_class(scope)
-            && let Some(correxxt_classes::MethodSlot::Defined {
-                scope: defined,
-                method: found,
-            }) = self.classes().own_instance_slot(scope, name)
+            && let Some(correxxt_classes::OwnEntry::Method(found)) =
+                self.classes().own_entry(scope, name)
             && found == method
         {
             let record = crate::ExecutableRecord {
@@ -361,9 +359,7 @@ impl Interp {
                 routine: None,
                 owns_installed: false,
             };
-            return self
-                .method_object(defined, false, name, defined, record)
-                .ok();
+            return self.method_object(scope, false, name, scope, record).ok();
         }
         self.executable_objects
             .get(method)
@@ -396,8 +392,8 @@ impl Interp {
             return Ok(entry.executable);
         }
         if self.heap.is_class(scope)
-            && let Some(correxxt_classes::MethodSlot::Defined { scope, method }) =
-                self.classes().own_instance_slot(scope, name)
+            && let Some(correxxt_classes::OwnEntry::Method(method)) =
+                self.classes().own_entry(scope, name)
             && runs(self, method)
         {
             let record = crate::ExecutableRecord {
@@ -671,8 +667,8 @@ impl Interp {
     }
 
     /// The method identity `object` stands for, made its own first where its
-    /// class's dictionary entry shares the identity with another class's
-    /// (`InheritInstanceMethods`): one method object is kept per class there,
+    /// class's dictionary entry shares the identity with another class's,
+    /// which copied it: one method object is kept per class there,
     /// so a flag one of them is given leaves the others alone. The class's
     /// existing behaviours are repointed, so instances made before see the flag
     /// too.
@@ -701,15 +697,14 @@ impl Interp {
         };
         let owned = self.heap.is_class(scope)
             && matches!(
-                self.classes().own_instance_slot(scope, &name),
-                Some(correxxt_classes::MethodSlot::Defined { method: held, .. }) if held == method
+                self.classes().own_entry(scope, &name),
+                Some(correxxt_classes::OwnEntry::Method(held)) if held == method
             );
-        if !owned || !self.classes().held_elsewhere(method, scope) {
+        if !owned || !self.classes().is_held_by_another(method, scope) {
             return Some(method);
         }
         let copy = self.copy_method_identity(method);
-        self.classes()
-            .repoint_instance_method(scope, &name, method, copy);
+        self.classes().exchange(scope, &name, method, copy);
         let shared: Vec<ObjRef> = self
             .executable_sources
             .iter()
@@ -800,7 +795,7 @@ impl Interp {
         method
     }
 
-    /// `defineClassMethod`: the same shape as [`Interp::define_method_object`]
+    /// A class method: the same shape as [`Interp::define_method_object`]
     /// on the class side.
     pub(crate) fn define_class_method_object(
         &mut self,
@@ -820,22 +815,22 @@ impl Interp {
         class: ObjRef,
         entries: &[(Box<[u8]>, Option<ObjRef>)],
     ) -> Option<()> {
-        let mut installed: Vec<(&[u8], Option<correxxt_classes::MethodId>)> = Vec::new();
+        let mut installed: Vec<(&[u8], correxxt_classes::OwnEntry)> = Vec::new();
         let mut objects: Vec<(Box<[u8]>, ObjRef)> = Vec::new();
         let frame = self.roots.activity_mut().push_frame();
         for (name, source) in entries {
             let Some(source) = *source else {
-                installed.push((name, None));
+                installed.push((name, correxxt_classes::OwnEntry::Hidden));
                 continue;
             };
             let (object, _) = self.scoped_method(source, class)?;
             self.roots.activity_mut().push_temp(object);
             let (object, method) = self.scoped_method(object, class)?;
             self.roots.activity_mut().push_temp(object);
-            installed.push((name, Some(method)));
+            installed.push((name, correxxt_classes::OwnEntry::Method(method)));
             objects.push((name.clone(), object));
         }
-        self.classes().define_instance_methods(class, &installed);
+        self.classes().define(class, &installed);
         for (name, object) in objects {
             self.hold_method_object(class, false, &name, object);
         }
