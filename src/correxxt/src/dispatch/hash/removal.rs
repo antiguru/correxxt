@@ -166,7 +166,10 @@ pub(super) fn native_hash_remove_item(
         // search again, so the search ends whatever the comparisons do. A
         // match that a callback has removed or moved to a new table is skipped
         // (`r[class.table.deviation.33]`).
-        for position in entries(interp, &store)? {
+        // A position can only be filled once, so reading the original span
+        // lazily and skipping holes visits the same live candidates as a
+        // snapshot of their positions. Appends start beyond this span.
+        for position in 0..store.used {
             if index_at(interp, &store, position)?.is_none() {
                 continue;
             }
