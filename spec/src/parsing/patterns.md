@@ -468,9 +468,10 @@ ab|cdef
 r[parse.patterns.syntax]
 A template is checked when the program is read. A token that cannot be part of
 a template, such as `*`, `||`, `>>` or `>=`, raises `SYNTAX 38.1`. A sign,
-`=`, `>` or `<` followed by any token other than a number or an opening
-parenthesis, a comma or a symbol that does not start with a digit or a period
-among them, raises `SYNTAX 38.2`, and one that is the last token of the clause
+`=`, `>` or `<` followed by any token other than a symbol that starts with a
+digit or a period, or an opening parenthesis, raises `SYNTAX 38.2`, a comma and
+any other symbol among them. A symbol such as `.p` there gives the position by
+[its value](r:lex.symbols.environment). One of these characters that is the last token of the clause
 raises `SYNTAX 38.901`. (A `-` that ends a line is a
 [continuation](r:lex.clauses.continuation) and not a template token.) A
 program file that holds any of these does not run at all, and its exit code is
@@ -502,6 +503,7 @@ parse value 'abc' with u >
 ```
 
 ```rexx
+.local['P'] = 3
 call try 'u * v'
 call try 'u || v'
 call try 'u >> v'
@@ -512,6 +514,7 @@ call try 'u < , v'
 call try 'u 3 = v'
 call try 'u + (1) v'
 call try 'u >(1) v'
+call try '1 u + .p v'
 call try 'u +'
 call try 'u 3 ='
 call try 'u <'
@@ -536,6 +539,7 @@ e: say condition('o')~code '<=' arg(1)
 38.2 <= u 3 = v
 ok u + (1) v
 ok u >(1) v
+ok 1 u + .p v
 38.901 <= u +
 38.901 <= u 3 =
 38.901 <= u <

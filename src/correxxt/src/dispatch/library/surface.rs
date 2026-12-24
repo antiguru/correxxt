@@ -425,6 +425,8 @@ impl Surface for Interp {
         let upper = name.to_ascii_uppercase();
         match classify(&upper) {
             SymbolKind::Bad => None,
+            // An environment symbol names no variable.
+            SymbolKind::Literal if upper[0] == b'.' => None,
             // A constant symbol is its own value.
             SymbolKind::Numeric | SymbolKind::Literal => Some(self.text(&upper)),
             SymbolKind::LiteralDot => self.dot_variable(&upper).ok(),
@@ -530,9 +532,9 @@ impl Surface for Interp {
     }
 
     fn object_variable(&mut self, name: &[u8]) -> Option<ObjRef> {
+        let name = super::pool_variable_name(name)?;
         let frame = self.native_frame();
         let (owner, scope) = (frame.owner, frame.scope);
-        let name = super::pool_variable_name(name)?;
         if let Some(value) = self.pools_of(owner)?.get(scope, &name) {
             return Some(value);
         }
@@ -552,15 +554,15 @@ impl Surface for Interp {
     }
 
     fn guard_when_updated(&mut self, name: &[u8], on: bool) -> Option<ObjRef> {
-        let frame = self.native_frame();
-        if !frame.method {
+        if !self.native_frame().method {
             return None;
         }
-        let (owner, scope) = (frame.owner, frame.scope);
         let upper = name.to_ascii_uppercase();
         if !matches!(classify(&upper), SymbolKind::Name | SymbolKind::Stem) {
             return None;
         }
+        let frame = self.native_frame();
+        let (owner, scope) = (frame.owner, frame.scope);
         self.watch_variable(owner, scope, &upper);
         let waited = self
             .native_guard(on)
@@ -1443,7 +1445,7 @@ impl Interp {
         let class = self
             .native_class(id)
             .unwrap_or_else(|| unreachable!("{id} is a native class"));
-        let behaviour = self.classes().instance_behaviour_handle(class);
+        let behaviour = self.classes().instance_view(class);
         let object = self.alloc_with(
             BehaviourId::OBJECT,
             Body::Instance {

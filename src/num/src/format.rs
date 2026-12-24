@@ -15,11 +15,13 @@ pub enum FormatError {
     BeforeOversize { before: u32 },
     /// `expp` is too narrow to hold the exponent's digits. Error 93.941.
     ExponentOversize { width: u32 },
+    /// There is no room for a result of that length. Error 5.
+    NoRoom,
 }
 
 impl FormatError {
     pub fn code(self) -> u16 {
-        93
+        self.sub_code().0
     }
 
     /// The `(major, sub)` pair of this failure.
@@ -27,29 +29,32 @@ impl FormatError {
         match self {
             FormatError::BeforeOversize { .. } => (93, 942),
             FormatError::ExponentOversize { .. } => (93, 941),
+            FormatError::NoRoom => (5, 0),
         }
     }
 
-    /// The width that was too narrow.
-    pub fn width(self) -> u32 {
+    /// The width that was too narrow, where one was.
+    pub fn width(self) -> Option<u32> {
         match self {
             FormatError::BeforeOversize { before: width }
-            | FormatError::ExponentOversize { width } => width,
+            | FormatError::ExponentOversize { width } => Some(width),
+            FormatError::NoRoom => None,
         }
     }
 
     /// The substitution values, `given` being the operand's string value as the
     /// caller received it.
     pub fn additional(self, given: &str) -> Vec<String> {
-        vec![given.to_owned(), self.width().to_string()]
+        self.width()
+            .map_or_else(Vec::new, |width| vec![given.to_owned(), width.to_string()])
     }
 
     /// The message text, from the generated table.
     pub fn message(self, given: &str) -> String {
         let subs = self.additional(given);
         let refs: Vec<&str> = subs.iter().map(String::as_str).collect();
-        let (_, sub) = self.sub_code();
-        crate::error_text(93, sub, &refs)
+        let (major, sub) = self.sub_code();
+        crate::error_text(major, sub, &refs)
     }
 }
 
@@ -140,7 +145,8 @@ impl Number {
         fits(exponent)?;
         let layout = pad_to_before(plain_layout(Shape::of(&mantissa), after), before)?;
         let field = ExponentField::decide(exponent, expp);
-        let mut out = String::with_capacity(layout.len() + field.len());
+        let mut out =
+            with_room(layout.len().saturating_add(field.len())).ok_or(FormatError::NoRoom)?;
         emit_plain(&mut out, &mantissa, layout);
         field.push_to(&mut out);
         Ok(out)
@@ -169,6 +175,24 @@ impl Number {
         let truncated = truncate_to_places(&n, places);
         render_plain(&truncated, Some(places))
     }
+
+    /// [`trunc`](Self::trunc), or `None` where there is no room for a result
+    /// of that length.
+    pub fn checked_trunc(&self, digits: u64, places: u32) -> Option<String> {
+        let n = truncate_to_places(&self.round_to(digits), places);
+        let layout = plain_layout(Shape::of(&n), Some(places));
+        let mut out = with_room(layout.len())?;
+        emit_plain(&mut out, &n, layout);
+        Some(out)
+    }
+}
+
+/// An empty string with room for `len` bytes. `None` where the allocator
+/// refuses them, or no address space holds them.
+fn with_room(len: usize) -> Option<String> {
+    let mut out = String::new();
+    out.try_reserve_exact(len).ok()?;
+    Some(out)
 }
 
 /// The exponential trigger `format_with` compares against, with `expp`'s
@@ -434,11 +458,17 @@ impl PlainLayout {
     /// than added unconditionally: a value with no decimal part prints no
     /// point, and a count one byte over would be right by luck rather than by
     /// construction.
+    ///
+    /// Held at the largest `usize`, which nothing has room for: where that has
+    /// 32 bits, a call can ask for more.
     fn len(self) -> usize {
-        self.pad
-            + self.sign
-            + self.int_len
-            + self.dec.map_or(0, |(natural, extra)| 1 + natural + extra)
+        self.dec
+            .map_or(0, |(natural, extra)| {
+                natural.saturating_add(extra).saturating_add(1)
+            })
+            .saturating_add(self.int_len)
+            .saturating_add(self.pad)
+            .saturating_add(self.sign)
     }
 }
 

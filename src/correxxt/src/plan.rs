@@ -816,7 +816,7 @@ impl Plan {
             | ParseSource::Version => {}
         }
         for trigger in parse.template.iter().flatten() {
-            self.note_opt(&body.exprs, trigger.value.as_ref().copied(), symbols);
+            self.note_opt(&body.exprs, trigger.place.expression(), symbols);
             self.note_args(&body.exprs, body.args(&trigger.targets), symbols);
         }
     }

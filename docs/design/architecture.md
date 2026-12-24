@@ -30,7 +30,9 @@ All under `src/`, each in a directory named for the crate without its
 ## Parsing
 
 A hand-written scanner turns retained source bytes into tokens, a clause splitter cuts them at
-`;`, line ends and continuations, and a hand-written recursive-descent parser builds the AST.
+`;`, line ends and continuations, and a hand-written parser builds the AST, with a stack of open
+blocks for the instructions and operator precedence for the expressions. Neither recurses, so the
+nesting of a program costs no native stack.
 Keyword-ness is decided by position, never by the scanner, because Rexx has no reserved words.
 Blanks are significant (`f(x)` is a call, `f (x)` is abuttal), so the scanner reports them. The AST
 is plain owned Rust data, not heap objects: nothing in the language or the C API exposes code
@@ -209,7 +211,11 @@ table, not guessed.
   has vacated the baton again for a call of its own, it runs in that vacancy instead
   (`Baton::take_vacancy`, `island::serve_above`). A thread whose own callback is not the next to
   serve, as one held for a guard lock another activity owns, frees the vacancy and waits until a
-  thread can be had to run that activity, or the call returns. System exit handlers and the
+  thread can be had to run that activity, or the call returns. A guarded method that asks for its
+  lock, or uses an object variable, while another activity holds the lock waits as a blocked call
+  does: its thread gives the baton back and sleeps until the lock is granted
+  (`Interp::reserve_call_guard`), except where the holder can run only after the call has ended,
+  whose wait is pinned. System exit handlers and the
   libraries built into the interpreter run on the baton.
 * **Attached activities.** A callback through an attached thread's context recalls the baton. The
   holder lends it at its running activity's next clause boundary, during that activity's wait, or
@@ -379,7 +385,7 @@ only, with the reason beside its `cfg`.
 | D7 | a Rust API daemon with its own protocol; no wire compatibility with ooRexx's `rxapi` | no C++ at run time, and no shared daemon with ooRexx |
 | D8 | conformance ladder: differential corpus (L0), extracted assertions (L1), the ooTest framework boots (L2), the suite passes (L3) | the suite needs a nearly complete interpreter to run at all |
 | D9 | performance regressions judged by instruction counts against a pinned binary | instruction counts are deterministic; wall clock is not on this host |
-| D10 | hand-written recursive-descent parser over a hand-written scanner | measured faster, smaller and dependency-free against `chumsky` |
+| D10 | hand-written parser over a hand-written scanner: a stack of open blocks for the clauses, operator precedence for expressions | measured faster, smaller and dependency-free against `chumsky` |
 | D11 | RexxUtil routines are internal packages of the interpreter, not a loaded library | ooRexx resolves them as internal packages, after `::ROUTINE`s and before files |
 | D12 | the security manager has one check mechanism with hooks at each interception site | one mechanism, call sites added as subsystems land |
 | D13 | the AST is plain owned Rust data | nothing exposes code below Method, Routine and Package |
@@ -391,3 +397,4 @@ only, with the reason beside its `cfg`.
 | D-U4 | one frame arena per activity | frames stay LIFO within an activity while activities interleave |
 | D-U5 | the `jit` feature's generated code and its helpers are the `unsafe` of `correxxt/src/jit.rs` only; generated code touches the `jit::layout::Native` block, the register frame and the slot window, at offsets taken from those types | Cranelift-compiled loops behind one module, with the invariant stated and checked there |
 | D-U6 | `src/api/src/scan.rs` makes the one `sscanf(text, "0x%p", &pointer)` call that reads a `POINTERSTRING` argument | the host C library decides which spellings of a pointer read, as it does for ooRexx on that host |
+| D-U7 | `src/api/src/crypt.rs` hashes for `SysCrypt`: on Linux it loads the system's crypt library and calls its `crypt_r`, on macOS it calls `crypt` behind a lock | the system's library decides which settings make a hash, as it does for ooRexx on that system |

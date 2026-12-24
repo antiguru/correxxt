@@ -65,14 +65,21 @@ impl Settlement {
     pub(super) fn finish(
         self,
         interp: &mut Interp,
+        entry: &[u8],
         object: ObjRef,
         before: Vec<Option<(ObjRef, String)>>,
     ) {
         let collections = interp.heap.collections_performed() - self.collections;
         for (message, replacement) in self.messages.into_iter().zip(before) {
             let alive = interp.heap.peek(message).is_some();
-            let attached = interp.native_entry(message, crate::dispatch::MESSAGE_CONDITION);
-            let code = attached
+            let attached = interp.native_entry(message, entry);
+            let condition = match attached {
+                Some(record) if entry == crate::dispatch::MESSAGE_RECORD => {
+                    interp.condition_of_record(record).ok()
+                }
+                attached => attached,
+            };
+            let code = condition
                 .and_then(|condition| {
                     match directory_get(
                         interp,

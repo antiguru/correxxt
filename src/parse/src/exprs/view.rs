@@ -6,8 +6,9 @@
 use std::ops::Range;
 
 use crate::ast::PrefixOp;
+use crate::operator::Operator;
 use crate::selector::Selector;
-use crate::token::{Operator, SymbolId};
+use crate::symbols::SymbolId;
 
 use super::{CallTarget, EdgeRange, ExprId, Exprs, NodeKind};
 

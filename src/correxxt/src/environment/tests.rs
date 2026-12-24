@@ -28,9 +28,9 @@ fn a_repeated_package_local_miss_is_invalidated_by_a_write() {
 /// StringTable`.
 #[test]
 fn the_default_object_name_picks_its_article_by_the_ids_first_letter() {
-    assert_eq!(default_object_name("StringTable"), "a StringTable");
-    assert_eq!(default_object_name("Array"), "an Array");
-    assert_eq!(default_object_name("RexxContext"), "a RexxContext");
+    assert_eq!(default_object_name("StringTable"), b"a StringTable");
+    assert_eq!(default_object_name("Array"), b"an Array");
+    assert_eq!(default_object_name("RexxContext"), b"a RexxContext");
 }
 
 /// Every name the oracle's `.environment` and `.local` hold either
@@ -183,12 +183,12 @@ fn every_directory_method_answers_on_both_directories_as_on_a_copy() {
         .classes()
         .lookup("Directory")
         .expect("Directory is native");
-    let names = interp.classes().own_instance_method_names(class);
+    let names = interp.classes().own_method_names(class);
     assert!(
         names.contains("HASENTRY") && names.contains("[]="),
         "the registry's Directory table is not the one this test is about: {names:?}"
     );
-    let fresh = interp.classes().instance_behaviour_handle(class);
+    let fresh = interp.classes().instance_view(class);
     // `EMPTY` last, since it takes the contents out.
     let mut ordered: Vec<&String> = names.iter().filter(|name| *name != "EMPTY").collect();
     ordered.extend(names.iter().filter(|name| *name == "EMPTY"));
@@ -218,8 +218,8 @@ fn every_directory_method_answers_on_both_directories_as_on_a_copy() {
             };
             let behaviour = *behaviour;
             assert_eq!(
-                interp.classes().lookup_at(behaviour, name),
-                interp.classes().lookup_at(fresh, name),
+                interp.classes().find(behaviour, name),
+                interp.classes().find(fresh, name),
                 "{}~{name} resolves to a different method than a new Directory's",
                 String::from_utf8_lossy(dotted)
             );
@@ -837,7 +837,7 @@ fn a_package_table_that_cannot_be_made_fails() {
         .classes()
         .lookup("StringTable")
         .expect("StringTable is native");
-    interp.classes().make_abstract(string_table);
+    interp.classes().mark_abstract(string_table);
     assert!(matches!(
         interp.package_string_table_for_write(package, PackageTable::Routines),
         Err(Failure::Raised(_))

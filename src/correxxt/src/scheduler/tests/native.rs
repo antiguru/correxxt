@@ -682,19 +682,35 @@ fn completed_native_calls_repeat_independently_of_host_descheduling() {
     }
 }
 
-/// A guarded library method whose send waited for its guard runs once the
-/// guard is granted, from the wait's continuation, which is outside every
-/// driver: the call keeps the baton there.
+/// A guarded library method that declares a `CSELF` argument waits for its
+/// guard at its send and runs once the guard is granted, from the wait's
+/// continuation, which is outside every driver: the call keeps the baton
+/// there. One that declares none starts at once, off the baton.
+// spec: native.calls.guard
 #[test]
 fn a_guarded_library_method_runs_after_its_guard_wait() {
-    let source = "o = .k~new\nm = o~start('hold')\ncall SysSleep 0.05\nsay o~lib(5)\n\
-                  say m~result\n::class k\n::method hold\n  call SysSleep 0.2\n  return 'held'\n\
-                  ::method lib external \"LIBRARY orxmethod TestIntArg\"\n";
-    for invocation in [bounded(), switched()] {
-        let run = counted(source, false, invocation);
-        assert_eq!(run.outcome.exit_code, 0, "{}", run.stderr());
-        assert_eq!(run.stdout(), "5\nheld\n");
-        assert_eq!(run.exits, 0);
+    let source = |lib: &str, call: &str| {
+        format!(
+            "o = .k~new\no~setup(12345)\nm = o~start('hold')\ncall SysSleep 0.05\n\
+             say o~lib{call}\nsay m~completed\nsay m~result\n::class k\n\
+             ::method setup external \"LIBRARY orxmethod TestBufferInit\"\n\
+             ::method hold\n  call SysSleep 0.2\n  return 'held'\n\
+             ::method lib external \"LIBRARY orxmethod {lib}\"\n"
+        )
+    };
+    let waits = source("TestBufferCSelf", "");
+    let starts = source("TestIntArg", "(5)");
+    for (source, exits, expected) in [
+        (&waits, 0, "12345\n1\nheld\n"),
+        (&starts, 1, "5\n0\nheld\n"),
+    ] {
+        // Under the switching mode the call of SETUP leaves its driver too.
+        for (invocation, setup) in [(bounded(), 0), (switched(), 1)] {
+            let run = counted(source, false, invocation);
+            assert_eq!(run.outcome.exit_code, 0, "{}", run.stderr());
+            assert_eq!(run.stdout(), expected);
+            assert_eq!(run.exits, exits + setup, "{source}");
+        }
     }
 }
 
@@ -764,4 +780,40 @@ fn only_a_timed_out_native_watch_refuses_a_completed_call() {
             assert_eq!(run.stdout(), "2 idle\n");
         }
     }
+}
+
+/// A native call's wait for its method's guard lock, on its own thread, ends
+/// where the lock goes to an activity that runs on only once the call's
+/// callback has ended: the call gives its place up and asks again.
+// spec: native.threads.attach.deviation.178
+#[test]
+fn a_lock_granted_to_a_stopped_activity_ends_a_native_calls_wait() {
+    use crate::guards::{CallGuard, GuardKey};
+    use crate::scheduler::{ActivityId, MAIN};
+    use correxxt_api::values::GuardReserve;
+    let mut interp = Interp::new();
+    let key = GuardKey {
+        object: interp.text(b"the receiver of the method"),
+        scope: correxxt_core::ObjRef::NIL,
+    };
+    let (stopped, between, owner) = (ActivityId(5), ActivityId(6), ActivityId(7));
+    interp.guards_go_live(None);
+    interp.activities.guards.try_reserve(key, owner, None);
+    interp.activities.guards.enqueue(key, stopped);
+    // The strand holds the lend that stopped it below the one of this callback.
+    interp.activities.push_lend(stopped, between);
+    interp.activities.push_lend(ActivityId(8), MAIN);
+    interp.push_native_frame(key.object, key.scope, Some(key.object), b"M", &[], None);
+    interp.native_frame_mut().guard = CallGuard::OnUse;
+    let GuardReserve::Wait(waits) = interp.reserve_call_guard(Some(b"X"), true) else {
+        panic!("the call did not wait");
+    };
+    interp.release_guard(key);
+    assert_eq!(interp.activities.guards.owner(key), Some(stopped));
+    assert_eq!(interp.activities.guards.queued(key).count(), 0);
+    assert_eq!(
+        waits.try_recv(),
+        Err(std::sync::mpsc::TryRecvError::Disconnected),
+        "the call's thread still waits"
+    );
 }

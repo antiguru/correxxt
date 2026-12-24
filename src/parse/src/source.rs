@@ -9,23 +9,32 @@ use crate::feature::Features;
 /// into lines.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum SourceKind {
-    /// A whole program, from a file or a buffer
-    /// (`BufferProgramSource`).
+    /// A whole program, from a file or a buffer.
     Program,
-    /// The string an `INTERPRET` is about to run. Exactly one physical line:
-    /// The interpreter wraps the string in a one-element array, so nothing
-    /// inside it can start a second line.
+    /// The string that an INTERPRET runs: always one line, whatever it holds
+    /// (lex.characters.interpret).
     Interpret,
-    /// Source handed over as an array of lines, one element per physical line,
-    /// with no interpret adjustment, which is what a method body is compiled
-    /// from.
+    /// Source given as an array of lines, which no byte in them divides further.
     Lines,
+}
+
+/// What [`ProgramSource::parts`] shows of a source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct SourceParts<'s> {
+    pub(crate) text: &'s [u8],
+    /// The range of each line in `text`, without its line end.
+    pub(crate) lines: &'s [(usize, usize)],
+    pub(crate) kind: SourceKind,
+    /// The line that an `Interpret` source is numbered with.
+    pub(crate) interpret_line: usize,
+    pub(crate) traceable: bool,
+    pub(crate) image_name: Option<&'s [u8]>,
 }
 
 /// The retained text of one Rexx program, indexed by physical line.
 pub struct ProgramSource {
-    /// The program text. For a `Program`, truncated at the first Ctrl-Z (0x1A)
-    /// byte, if any -- see `new` for why.
+    /// The text. For a `Program` it ends before the first byte `'1A'x`, if there is
+    /// one (lex.characters.eof).
     text: Vec<u8>,
     /// Byte range of each physical line's content, in order, with any line
     /// terminator excluded. Index 0 holds line 1 (`SOURCELINE` is 1-based).
@@ -33,8 +42,8 @@ pub struct ProgramSource {
     /// binary search valid.
     lines: Vec<(usize, usize)>,
     kind: SourceKind,
-    /// For an `Interpret` source, the line of the clause running it, which
-    /// the interpreter numbers the whole string with.
+    /// For an `Interpret` source, the line of the clause that runs it, which error
+    /// messages name for every line of the string.
     interpret_line: usize,
     /// Whether a program may show this text. A program restored from a compiled
     /// image is parsed from the source the image holds and shows none of it: no
@@ -50,54 +59,23 @@ pub struct ProgramSource {
 }
 
 impl ProgramSource {
-    /// Builds the line index for `text`.
-    pub fn new(mut text: Vec<u8>, kind: SourceKind) -> Self {
-        if kind == SourceKind::Interpret {
-            let lines = vec![(0, text.len())];
-            return ProgramSource {
-                text,
-                lines,
-                kind,
-                interpret_line: 1,
-                traceable: true,
-                image_name: None,
-                features: Features::default(),
-            };
-        }
-
-        let scan_len = text.iter().position(|&b| b == 0x1a).unwrap_or(text.len());
-        text.truncate(scan_len);
-        let len = text.len();
-
-        let mut lines = Vec::new();
-        let mut pos = 0;
-        while pos < len {
-            let start = pos;
-            match text[pos..].iter().position(|&b| b == b'\r' || b == b'\n') {
-                None => {
-                    // No terminator: the remainder of the file is the last line.
-                    lines.push((start, len));
-                    pos = len;
+    /// The source `text`, with its lines as lex.characters.line-end,
+    /// lex.characters.eof and lex.characters.interpret divide it. An empty program
+    /// has no lines, and an empty `Interpret` text has one. A text of the kind `Lines` is
+    /// divided as a `Program` is: [`from_lines`](Self::from_lines) takes lines that are
+    /// given, and divides none of them. Its other fields are
+    /// those of [`from_lines`](Self::from_lines), but for `kind`.
+    pub fn new(text: Vec<u8>, kind: SourceKind) -> Self {
+        let mut text = text;
+        let lines = match kind {
+            SourceKind::Interpret => vec![(0, text.len())],
+            SourceKind::Program | SourceKind::Lines => {
+                if let Some(end) = text.iter().position(|&byte| byte == 0x1A) {
+                    text.truncate(end);
                 }
-                Some(rel) => {
-                    let delim = pos + rel;
-                    lines.push((start, delim));
-                    if text[delim] == b'\r' {
-                        let mut next = delim + 1;
-                        // Pair a CR with an immediately following LF into one
-                        // terminator; a lone CR (or a CR followed by anything
-                        // else) ends the line by itself.
-                        if next < len && text[next] == b'\n' {
-                            next += 1;
-                        }
-                        pos = next;
-                    } else {
-                        pos = delim + 1;
-                    }
-                }
+                line_index(&text)
             }
-        }
-
+        };
         ProgramSource {
             text,
             lines,
@@ -119,34 +97,19 @@ impl ProgramSource {
         source
     }
 
-    /// The name a compiled image gives the routine it holds, or `None` for a
-    /// source that is no image's.
-    /// Every field, for [`crate::image`] to write: the text, the line index,
-    /// the kind, the line an `INTERPRET` source is numbered with, whether it
-    /// is traceable and the image name.
-    #[allow(clippy::type_complexity)]
-    pub(crate) fn parts(
-        &self,
-    ) -> (
-        &[u8],
-        &[(usize, usize)],
-        SourceKind,
-        usize,
-        bool,
-        Option<&[u8]>,
-    ) {
-        (
-            &self.text,
-            &self.lines,
-            self.kind,
-            self.interpret_line,
-            self.traceable,
-            self.image_name.as_deref(),
-        )
+    /// Every field but the features.
+    pub(crate) fn parts(&self) -> SourceParts<'_> {
+        SourceParts {
+            text: &self.text,
+            lines: &self.lines,
+            kind: self.kind,
+            interpret_line: self.interpret_line,
+            traceable: self.traceable,
+            image_name: self.image_name.as_deref(),
+        }
     }
 
-    /// A source from what [`Self::parts`] answered for one, which
-    /// [`crate::image`] reads back.
+    /// A source from what [`Self::parts`] answered for one.
     pub(crate) fn from_parts(
         text: Vec<u8>,
         lines: Vec<(usize, usize)>,
@@ -179,6 +142,8 @@ impl ProgramSource {
         self.features
     }
 
+    /// The name a compiled image gives the routine it holds, or `None` for a
+    /// source that is no image's.
     pub fn image_name(&self) -> Option<&[u8]> {
         self.image_name.as_deref()
     }
@@ -228,9 +193,7 @@ impl ProgramSource {
         }
     }
 
-    /// What this source holds, which the scanner needs because a `#!` first
-    /// line is skipped in a program and is an invalid character in an
-    /// `INTERPRET`.
+    /// What this source holds.
     pub fn kind(&self) -> SourceKind {
         self.kind
     }
@@ -255,9 +218,7 @@ impl ProgramSource {
     }
 
     /// The number of physical lines, as `SOURCELINE()` with no argument reports
-    /// it. A completely empty program has zero lines (the line scan never runs
-    /// for an empty buffer, so the count stays 0). Empty `INTERPRET` text still
-    /// has its one line.
+    /// it.
     pub fn line_count(&self) -> usize {
         self.lines.len()
     }
@@ -276,45 +237,26 @@ impl ProgramSource {
         self.text.get(span)
     }
 
-    /// The bytes a clause span covers with the line terminators inside the
-    /// span removed, which is the text `TRACE` prints on a `*-*` line: a
-    /// continued clause's fragments are joined by dropping the terminator
-    /// between them and keeping every other byte, including the continuation
-    /// line's leading blanks and a terminating `;`.
+    /// The bytes that `span` covers without the line ends inside it, and every other
+    /// byte as it is: the text of a clause as TRACE shows it. `None` where
+    /// [`span_bytes`](Self::span_bytes) has none. Borrowed where the span lies within
+    /// one line, which almost every span does, and for an empty span.
     pub fn join_span(&self, span: Range<usize>) -> Option<Cow<'_, [u8]>> {
-        let bytes = self.text.get(span.clone())?;
-        // An empty span has nothing to drop. It is also the only span a
-        // zero-line source can produce, and there the line walk below has no
-        // line to visit and would answer an owned empty, breaking the
-        // borrowed/owned contract above.
-        if bytes.is_empty() {
-            return Some(Cow::Borrowed(bytes));
-        }
-        if let Some(line) = self.line_span(self.line_of(span.start))
-            && line.start <= span.start
-            && span.end <= line.end
-        {
-            return Some(Cow::Borrowed(bytes));
-        }
-        // A trim cannot do this: the bytes to drop are the terminators in the
-        // MIDDLE of the span, one per continuation, and everything around
-        // them stays. So the join walks the line index and keeps each line's
-        // intersection with the span, which is also what keeps the terminator
-        // rules (CRLF is one terminator, LF-CR is two) in this module instead
-        // of re-derived from the bytes by a second scanner.
-        let mut joined = Vec::new();
-        let mut n = self.line_of(span.start);
-        while let Some(line) = self.line_span(n) {
-            if line.start >= span.end {
-                break;
-            }
-            let start = line.start.max(span.start);
-            let end = line.end.min(span.end);
-            if start < end {
-                joined.extend_from_slice(&self.text[start..end]);
-            }
-            n += 1;
-        }
+        self.text.get(span.clone())?;
+        let first = self.line_of(span.start) - 1;
+        let mut pieces = self.lines[first.min(self.lines.len())..]
+            .iter()
+            .take_while(|&&(start, _)| start < span.end)
+            .map(|&(start, end)| {
+                let end = end.min(span.end);
+                &self.text[start.max(span.start).min(end)..end]
+            });
+        let piece = pieces.next().unwrap_or_default();
+        let Some(second) = pieces.next() else {
+            return Some(Cow::Borrowed(piece));
+        };
+        let mut joined = [piece, second].concat();
+        pieces.for_each(|piece| joined.extend_from_slice(piece));
         Some(Cow::Owned(joined))
     }
 
@@ -339,6 +281,27 @@ impl ProgramSource {
             .partition_point(|&(start, _)| start <= byte)
             .max(1)
     }
+}
+
+/// The range of every line in the text of a program, without its line end
+/// (lex.characters.line-end). The last line may have none, and there is no empty line
+/// after the last line end.
+fn line_index(text: &[u8]) -> Vec<(usize, usize)> {
+    let mut lines = Vec::new();
+    let mut start = 0;
+    while start < text.len() {
+        let length = text[start..]
+            .iter()
+            .position(|byte| matches!(byte, b'\n' | b'\r'))
+            .unwrap_or(text.len() - start);
+        let end = start + length;
+        lines.push((start, end));
+        start = match text[end..] {
+            [b'\r', b'\n', ..] => end + 2,
+            _ => end + 1,
+        };
+    }
+    lines
 }
 
 impl std::fmt::Debug for ProgramSource {

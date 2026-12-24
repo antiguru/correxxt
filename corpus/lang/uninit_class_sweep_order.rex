@@ -1,6 +1,6 @@
-/* The termination sweep runs class objects in the oracle's uninit table
-   iteration order, a bucket over the hash of the class's id string.
-   Declaration order here is C, B, A, D and the sweep runs D, A, B, C. */
+/* When a program ends, each class object with a class method UNINIT is sent it
+   once (r[env.invocation.uninit] fixes no order): the classes are made
+   as C, B, A and D, and D goes first, then A, B and C. */
 say 'main'
 
 ::class c

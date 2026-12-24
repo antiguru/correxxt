@@ -10,8 +10,6 @@ use crate::trace::{TraceMode, mode_from_setting};
 use crate::{Interp, ProgramId};
 use correxxt_core::ObjRef;
 
-/// The six conditions `::OPTIONS` can turn from a condition into a SYNTAX
-/// error, in `subDirectives[]` order.
 const ESCALATABLE: [&[u8]; 6] = [
     b"ERROR",
     b"FAILURE",
@@ -229,129 +227,141 @@ impl PackageOptions {
         self.syntax.raises(b"LOSTDIGITS")
     }
 
-    /// These settings written back as the `::OPTIONS` directive that would
-    /// produce them, which `Package~options` answers when sent no option
-    /// name.
+    /// These settings as an `::OPTIONS` directive (`class.package.options`), with `trace` as the
+    /// setting of TRACE.
     pub(crate) fn to_options_string(&self, trace: Option<TraceMode>) -> Vec<u8> {
-        let condition = |which: &[u8]| {
-            if self.syntax.raises(which) {
-                "SYNTAX"
-            } else {
-                "CONDITION"
-            }
-        };
-        format!(
-            "::OPTIONS DIGITS {} FORM {} FUZZ {} NUMERIC {} ERROR {} FAILURE {} LOSTDIGITS {} \
-NOSTRING {} NOTREADY {} NOVALUE {} {} TRACE {}",
-            self.numeric.digits(),
-            form_word(self.numeric.form()),
-            self.numeric.fuzz(),
-            if self.numeric_inherit {
-                "INHERIT"
-            } else {
-                "NOINHERIT"
-            },
-            condition(b"ERROR"),
-            condition(b"FAILURE"),
-            condition(b"LOSTDIGITS"),
-            condition(b"NOSTRING"),
-            condition(b"NOTREADY"),
-            condition(b"NOVALUE"),
-            if self.suppress_prolog {
-                "NOPROLOG"
-            } else {
-                "PROLOG"
-            },
-            trace.map_or("?n/a?", trace_word),
-        )
-        .into_bytes()
+        // Every option with its longest value, and numbers of twenty digits, take less.
+        let mut out = String::with_capacity(320);
+        for part in [
+            "::OPTIONS DIGITS ",
+            &self.numeric.digits().to_string(),
+            " FORM ",
+            self.form_word(),
+            " FUZZ ",
+            &self.numeric.fuzz().to_string(),
+            " NUMERIC ",
+            self.numeric_word(),
+            " ",
+        ] {
+            out.push_str(part);
+        }
+        self.write_conditions(&mut out);
+        for part in [" ", self.prolog_word(), " TRACE ", trace_word(trace)] {
+            out.push_str(part);
+        }
+        out.into_bytes()
     }
 
-    /// What `Package~options(name)` answers for `which`: the value a read
-    /// returns and a write returns as the previous one. `trace` is the
-    /// setting `TRACE` renders.
+    /// What `options(name)` answers for `which` (`class.package.options.names`,
+    /// `class.package.options.special`), with `trace` as the setting of TRACE.
     pub(crate) fn value_of(&self, which: OptionName, trace: Option<TraceMode>) -> Vec<u8> {
-        let condition = |which: &[u8]| {
-            if self.syntax.raises(which) {
-                "SYNTAX"
-            } else {
-                "CONDITION"
-            }
-        };
-        let text = match which {
+        let word = match which {
             OptionName::All => {
-                return ESCALATABLE
-                    .iter()
-                    .map(|name| format!("{} {}", String::from_utf8_lossy(name), condition(name)))
-                    .collect::<Vec<_>>()
-                    .join(" ")
-                    .into_bytes();
+                let mut out = String::new();
+                self.write_conditions(&mut out);
+                return out.into_bytes();
             }
             OptionName::Digits => return self.numeric.digits().to_string().into_bytes(),
             OptionName::Fuzz => return self.numeric.fuzz().to_string().into_bytes(),
-            OptionName::Condition(which) => condition(ESCALATABLE[which]),
-            OptionName::Form => form_word(self.numeric.form()),
-            OptionName::NumericInherit => {
-                if self.numeric_inherit {
-                    "INHERIT"
-                } else {
-                    "NOINHERIT"
-                }
-            }
-            OptionName::Prolog => {
-                if self.suppress_prolog {
-                    "NOPROLOG"
-                } else {
-                    "PROLOG"
-                }
-            }
             OptionName::Initial | OptionName::Reset | OptionName::SetOptions => {
                 return self.to_options_string(trace);
             }
-            OptionName::Trace => trace.map_or("?n/a?", trace_word),
             OptionName::Explicit => return self.explicit.to_text(),
+            OptionName::Condition(index) => condition_word(self.syntax.escalated[index]),
+            OptionName::Form => self.form_word(),
+            OptionName::NumericInherit => self.numeric_word(),
+            OptionName::Prolog => self.prolog_word(),
+            OptionName::Trace => trace_word(trace),
         };
-        text.as_bytes().to_vec()
+        word.as_bytes().to_vec()
     }
 
-    /// The setting switch's arms that take a value's first letter, as
-    /// `Package~options` does. `Err` is the list the 93.914 for any other
-    /// letter names.
+    /// Changes the setting `which` to the value that begins with `letter`, for the settings whose value
+    /// is a word (`class.package.options.settings`), but not TRACE. `Err` is the list of values that
+    /// the message of 93.914 names, such as `"N[oprolog] or P[rolog]"`.
     pub(crate) fn set_by_letter(
         &mut self,
         which: OptionName,
         letter: u8,
     ) -> Result<(), &'static str> {
-        let letter = letter.to_ascii_uppercase();
-        match which {
-            OptionName::All | OptionName::Condition(_) => {
-                if !matches!(letter, b'S' | b'C') {
-                    return Err("\"C[ondition] or S[yntax]\"");
-                }
-                let syntax = letter == b'S';
-                match which {
-                    OptionName::Condition(which) => self.syntax.escalated[which] = syntax,
-                    _ => self.syntax.escalated = [syntax; 6],
-                }
+        /// Whether `letter` begins `yes`, or `Err` where it doesn't begin `no` either.
+        fn chosen(letter: u8, yes: u8, no: u8, list: &'static str) -> Result<bool, &'static str> {
+            let letter = letter.to_ascii_uppercase();
+            if letter == yes {
+                Ok(true)
+            } else if letter == no {
+                Ok(false)
+            } else {
+                Err(list)
             }
-            OptionName::Form => match letter {
-                b'E' => self.numeric.set_form(Form::Engineering),
-                b'S' => self.numeric.set_form(Form::Scientific),
-                _ => return Err("\"E[ngineering] or S[cientific]\""),
-            },
-            OptionName::NumericInherit => match letter {
-                b'I' => self.numeric_inherit = true,
-                b'N' => self.numeric_inherit = false,
-                _ => return Err("\"I[nherit] or N[oInherit]\""),
-            },
-            OptionName::Prolog => match letter {
-                b'P' => self.suppress_prolog = false,
-                b'N' => self.suppress_prolog = true,
-                _ => return Err("\"N[oprolog] or P[rolog]\""),
-            },
-            _ => unreachable!("only the letter-valued options are set here"),
+        }
+        const CONDITION_VALUES: &str = "\"C[ondition] or S[yntax]\"";
+        match which {
+            OptionName::All => {
+                self.syntax.escalated = [chosen(letter, b'S', b'C', CONDITION_VALUES)?; 6];
+            }
+            OptionName::Condition(index) => {
+                self.syntax.escalated[index] = chosen(letter, b'S', b'C', CONDITION_VALUES)?;
+            }
+            OptionName::Form => {
+                let engineering = chosen(letter, b'E', b'S', "\"E[ngineering] or S[cientific]\"")?;
+                self.numeric.set_form(if engineering {
+                    Form::Engineering
+                } else {
+                    Form::Scientific
+                });
+            }
+            OptionName::NumericInherit => {
+                self.numeric_inherit = chosen(letter, b'I', b'N', "\"I[nherit] or N[oInherit]\"")?;
+            }
+            OptionName::Prolog => {
+                self.suppress_prolog = chosen(letter, b'N', b'P', "\"N[oprolog] or P[rolog]\"")?;
+            }
+            // The other options have no value that a letter chooses.
+            OptionName::Digits
+            | OptionName::Fuzz
+            | OptionName::Trace
+            | OptionName::Initial
+            | OptionName::Reset
+            | OptionName::SetOptions
+            | OptionName::Explicit => return Err("\"\""),
         }
         Ok(())
+    }
+
+    fn form_word(&self) -> &'static str {
+        match self.numeric.form() {
+            Form::Scientific => "SCIENTIFIC",
+            Form::Engineering => "ENGINEERING",
+        }
+    }
+
+    fn numeric_word(&self) -> &'static str {
+        if self.numeric_inherit {
+            "INHERIT"
+        } else {
+            "NOINHERIT"
+        }
+    }
+
+    fn prolog_word(&self) -> &'static str {
+        if self.suppress_prolog {
+            "NOPROLOG"
+        } else {
+            "PROLOG"
+        }
+    }
+
+    /// Appends each condition with its value, in the order of [`ESCALATABLE`].
+    fn write_conditions(&self, out: &mut String) {
+        for (index, (name, syntax)) in ESCALATABLE.iter().zip(self.syntax.escalated).enumerate() {
+            if index > 0 {
+                out.push(' ');
+            }
+            out.push_str(&String::from_utf8_lossy(name));
+            out.push(' ');
+            out.push_str(condition_word(syntax));
+        }
     }
 
     /// The package-settings override: every setting this package's own
@@ -392,13 +402,31 @@ NOSTRING {} NOTREADY {} NOVALUE {} {} TRACE {}",
         }
     }
 
-    /// `package->packageSettings = newSettings`: every setting `settings`
-    /// holds, and not which options this package's own directives named.
     pub(crate) fn take_settings(&mut self, settings: &PackageOptions) {
         *self = PackageOptions {
             explicit: self.explicit,
             ..settings.clone()
         };
+    }
+}
+
+fn condition_word(syntax: bool) -> &'static str {
+    if syntax { "SYNTAX" } else { "CONDITION" }
+}
+
+/// The name of a setting of TRACE (`class.package.options`). A question mark isn't part of it.
+fn trace_word(trace: Option<TraceMode>) -> &'static str {
+    match trace.map(|mode| mode.letter) {
+        Some(b'A') => "ALL",
+        Some(b'C') => "COMMANDS",
+        Some(b'E') => "ERROR",
+        Some(b'F') => "FAILURE",
+        Some(b'I') => "INTERMEDIATES",
+        Some(b'L') => "LABELS",
+        Some(b'N') => "NORMAL",
+        Some(b'O') => "OFF",
+        Some(b'R') => "RESULTS",
+        Some(_) | None => "?n/a?",
     }
 }
 
@@ -413,14 +441,11 @@ pub(crate) enum OptionName {
     Condition(usize),
     Form,
     Fuzz,
-    /// `I[nitialOptions]`.
     Initial,
     /// `NU[meric]`.
     NumericInherit,
     Prolog,
-    /// `R[esetOptions]`.
     Reset,
-    /// `S[etOptions]`, whose value is an `::OPTIONS` directive.
     SetOptions,
     Trace,
     /// `X`, the options the package's directives named.
@@ -428,64 +453,36 @@ pub(crate) enum OptionName {
 }
 
 impl OptionName {
-    /// The option `name` names, or `None` for one none of the arms accept.
+    /// The option that `name` names (`class.package.options.names`), or `None` where there is none.
     pub(crate) fn parse(name: &[u8]) -> Option<OptionName> {
-        let upper: Vec<u8> = name.to_ascii_uppercase();
-        Some(match (upper.first()?, upper.get(1), upper.get(2)) {
-            (b'A', _, _) => OptionName::All,
-            (b'D', _, _) => OptionName::Digits,
-            (b'E', _, _) => OptionName::Condition(0),
-            (b'F', Some(b'A'), _) => OptionName::Condition(1),
-            (b'F', Some(b'O'), _) => OptionName::Form,
-            (b'F', Some(b'U'), _) => OptionName::Fuzz,
-            (b'I', _, _) => OptionName::Initial,
-            (b'L', _, _) => OptionName::Condition(2),
-            (b'N', Some(b'U'), _) => OptionName::NumericInherit,
-            (b'N', Some(b'O'), Some(b'S')) => OptionName::Condition(3),
-            (b'N', Some(b'O'), Some(b'T')) => OptionName::Condition(4),
-            (b'N', Some(b'O'), Some(b'V')) => OptionName::Condition(5),
-            (b'P', _, _) => OptionName::Prolog,
-            (b'R', _, _) => OptionName::Reset,
-            (b'S', _, _) => OptionName::SetOptions,
-            (b'T', _, _) => OptionName::Trace,
-            (b'X', _, _) => OptionName::Explicit,
+        let letter = |at: usize| name.get(at).map_or(0, u8::to_ascii_uppercase);
+        Some(match (letter(0), letter(1), letter(2)) {
+            (b'A', ..) => OptionName::All,
+            (b'D', ..) => OptionName::Digits,
+            (b'E', ..) => OptionName::Condition(0),
+            (b'F', b'A', _) => OptionName::Condition(1),
+            (b'F', b'O', _) => OptionName::Form,
+            (b'F', b'U', _) => OptionName::Fuzz,
+            (b'I', ..) => OptionName::Initial,
+            (b'L', ..) => OptionName::Condition(2),
+            (b'N', b'O', b'S') => OptionName::Condition(3),
+            (b'N', b'O', b'T') => OptionName::Condition(4),
+            (b'N', b'O', b'V') => OptionName::Condition(5),
+            (b'N', b'U', _) => OptionName::NumericInherit,
+            (b'P', ..) => OptionName::Prolog,
+            (b'R', ..) => OptionName::Reset,
+            (b'S', ..) => OptionName::SetOptions,
+            (b'T', ..) => OptionName::Trace,
+            (b'X', ..) => OptionName::Explicit,
             _ => return None,
         })
     }
 }
 
-/// What `.Package~defaultOptions` writes keep: the statics `PackageClass`
-/// holds.
 #[derive(Default)]
 pub(crate) struct OptionWrites {
-    /// `psOverridePackageSettings`.
     pub(crate) defaults: PackageOptions,
-    /// `overrideCount`: a package compiled while it is not zero takes
-    /// [`OptionWrites::defaults`] and moves it one down.
     pub(crate) count: i64,
-}
-
-/// `NUMERIC FORM`'s two words, as `Package~options` writes them.
-fn form_word(form: Form) -> &'static str {
-    match form {
-        Form::Scientific => "SCIENTIFIC",
-        Form::Engineering => "ENGINEERING",
-    }
-}
-
-/// The word `Package~options` writes for one trace setting.
-fn trace_word(mode: TraceMode) -> &'static str {
-    match mode.letter {
-        b'A' => "ALL",
-        b'C' => "COMMANDS",
-        b'E' => "ERROR",
-        b'F' => "FAILURE",
-        b'I' => "INTERMEDIATES",
-        b'L' => "LABELS",
-        b'O' => "OFF",
-        b'R' => "RESULTS",
-        _ => "NORMAL",
-    }
 }
 
 impl Interp {
@@ -520,7 +517,7 @@ impl Interp {
 
     /// The package-settings override, which every compile of a package runs
     /// and an `INTERPRET` does not. A restored program is not compiled, so it
-    /// neither takes the defaults nor spends a count: measured, `rexx -o
+    /// neither takes the defaults nor spends a count: `rexx -o
     /// "digits 5"` on an image answers 9, and a source it requires 5.
     pub(crate) fn override_package_settings(&mut self, id: ProgramId) -> Result<(), Failure> {
         if self.option_writes.count == 0
@@ -578,6 +575,9 @@ impl Interp {
             .unwrap_or_default())
     }
 }
+
+#[cfg(test)]
+mod settings_tests;
 
 #[cfg(test)]
 mod tests {
@@ -671,9 +671,6 @@ mod tests {
         }
     }
 
-    /// `trapOff`'s own extra guard: a `NOVALUE` or `ANY` trap still in the
-    /// table after the removal leaves `NOVALUE`'s escalation alone, where
-    /// every other condition's is cleared regardless.
     #[test]
     fn a_remaining_novalue_trap_keeps_that_one_escalation() {
         let mut syntax = all_escalated();

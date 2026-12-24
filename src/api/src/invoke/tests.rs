@@ -223,8 +223,8 @@ impl Host for Interpreter {
         }
     }
 
-    fn cself(&mut self) -> Option<POINTER> {
-        None
+    fn cself(&mut self) -> Result<Option<POINTER>, Raised> {
+        Ok(None)
     }
 
     fn constants(&mut self) -> Constants<ObjRef> {

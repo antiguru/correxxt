@@ -1,3 +1,4 @@
+use super::trigger::numeric_step;
 use super::*;
 use crate::plan::Plan;
 use correxxt_parse::{CodeBody, ExprView, SymbolTable};
@@ -23,18 +24,15 @@ pub(crate) fn literal_writes(
     let mut writes = Vec::new();
     for trigger in &parse.template {
         let trigger = trigger.as_ref()?;
-        if trigger.kind == TriggerKind::End {
-            cursor.move_to_end();
-        } else {
-            let operand = match body.expr(trigger.value?).kind() {
+        if let Some(operand) = trigger.place.expression() {
+            let operand = match body.expr(operand).kind() {
                 ExprView::Literal(operand) => operand,
                 ExprView::Constant(id) => symbols.name(id).as_bytes(),
                 _ => return None,
             };
-            match trigger.kind {
-                TriggerKind::String => cursor.search(bytes, operand),
-                TriggerKind::Mixed => cursor.caseless_search(bytes, operand),
-                kind => {
+            match trigger.place {
+                TriggerPlace::Text(_) => cursor.find(bytes, operand, parse.caseless),
+                place => {
                     // Every one-digit position fits even NUMERIC DIGITS 1
                     // (r[parse.patterns.number]). Wider operands are checked
                     // against the settings in force when the clause runs.
@@ -42,23 +40,17 @@ pub(crate) fn literal_writes(
                     if !digit.is_ascii_digit() {
                         return None;
                     }
-                    let offset = usize::from(digit - b'0');
-                    match kind {
-                        TriggerKind::Plus => cursor.forward(offset),
-                        TriggerKind::Minus => cursor.backward(offset),
-                        TriggerKind::Absolute => cursor.absolute(offset),
-                        TriggerKind::PlusLength => cursor.forward_length(offset),
-                        TriggerKind::MinusLength => cursor.backward_length(offset),
-                        _ => return None,
-                    }
+                    cursor.go(numeric_step(place, usize::from(digit - b'0'))?);
                 }
             }
+        } else {
+            cursor.go(Step::Rest);
         }
         for (index, target) in trigger.targets.iter().enumerate() {
             let piece = if index + 1 == trigger.targets.len() {
-                cursor.remainder()
+                cursor.rest()
             } else {
-                cursor.next_word(bytes)
+                cursor.word(bytes)
             };
             let Some(target) = target else { continue };
             let id = body.expr(*target).variable()?;

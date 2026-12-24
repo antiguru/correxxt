@@ -19,7 +19,7 @@ fn enhanced_metaclass_nil_entry_keeps_its_registered_method_through_gc() {
     let selection = receiver_selection(&mut interp, receiver).expect("real receiver selection");
     assert!(matches!(selection, Selection::ClassSide(class) if class == receiver));
     assert!(interp.own_method_entry(receiver, b"PING").is_none());
-    let (scope, method) = lookup(&mut interp, selection, "PING").expect("enhanced entry");
+    let (scope, method) = lookup(&mut interp, selection, b"PING").expect("enhanced entry");
     assert_eq!(scope, ObjRef::NIL);
     let executable = *interp
         .executable_objects
@@ -31,7 +31,7 @@ fn enhanced_metaclass_nil_entry_keeps_its_registered_method_through_gc() {
         assert!(interp.heap.get(executable).is_some());
         assert_eq!(interp.executable_objects.get(method), Some(&executable));
         assert_eq!(
-            lookup(&mut interp, selection, "PING"),
+            lookup(&mut interp, selection, b"PING"),
             Some((scope, method))
         );
         assert_eq!(

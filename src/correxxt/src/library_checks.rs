@@ -34,7 +34,7 @@ pub(crate) struct LibraryClass {
     /// The class object, once a check has looked it up. The library package
     /// holds it for the interpreter's life.
     object: Option<ObjRef>,
-    /// The classes `inheritInstanceMethods` copied this class's instance
+    /// The classes `share_library_methods` copied this class's instance
     /// methods into, where they run in that class's scope.
     copies: Vec<ObjRef>,
 }
@@ -274,7 +274,37 @@ impl Interp {
         Some(found)
     }
 
-    /// Records that `inheritInstanceMethods` copied the instance methods of
+    /// Gives four built-in classes the instance methods of a class of the
+    /// library as methods of their own, so that no class more stands in their
+    /// orders: the set operations of `Set` (`class.set.operand`), `Bag`
+    /// (`class.bag.operand`) and `Relation` (`class.relation.operand`), and
+    /// the array readers of `Supplier` (`class.supplier.allitems`).
+    pub(crate) fn share_library_methods(&mut self) {
+        for (target, source) in [
+            ("SET", "SETMIXIN"),
+            ("BAG", "BAGMIXIN"),
+            ("RELATION", "MANYITEMMIXIN"),
+            ("SUPPLIER", "SUPPLIERMIXIN"),
+        ] {
+            let slot = self.library_checks.as_ref().and_then(|checks| {
+                checks
+                    .classes
+                    .iter()
+                    .position(|class| &*class.name == source.as_bytes())
+            });
+            let source = slot
+                .and_then(|slot| self.library_class_object(slot))
+                .unwrap_or_else(|| panic!("the library has the class {source}"));
+            let target = self
+                .classes()
+                .lookup(target)
+                .unwrap_or_else(|| panic!("{target} is a built-in class"));
+            self.classes().copy_methods(target, source);
+            self.note_library_copy(source, target);
+        }
+    }
+
+    /// Records that `share_library_methods` copied the instance methods of
     /// `source` into `target`, where they run in `target`'s scope: that scope
     /// is then the copied methods' own as well.
     pub(crate) fn note_library_copy(&mut self, source: ObjRef, target: ObjRef) {

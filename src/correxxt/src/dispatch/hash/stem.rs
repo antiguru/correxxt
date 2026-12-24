@@ -188,15 +188,37 @@ fn stem_refusal(interp: &mut Interp, receiver: ObjRef, method: &[u8]) -> Failure
     refusal_outside(interp, receiver, method, &["Stem"], "Stem")
 }
 
+/// A held tail, rather than the value a read would derive from a default.
+fn stem_held(interp: &Interp, receiver: ObjRef, tail: &[u8]) -> Option<ObjRef> {
+    if let Some(home) = exposed_tail(interp, receiver, tail) {
+        // Preserve the lookup of the exposed variable, including its default.
+        return interp.tail_value(home, tail);
+    }
+    match interp.heap.get(receiver).map(|object| &object.body) {
+        Some(Body::Stem { tails, .. }) => tails.get(tail).flatten(),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Slots inspected when producing an ordered snapshot of the live tails.
+    static STEM_SLOTS_SCANNED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Every tail that holds something, which is what `items` counts and
 /// `allIndexes` names, in assignment order (`r[class.stem.deviation.1]`).
 fn stem_live(interp: &Interp, receiver: ObjRef) -> Vec<(Vec<u8>, ObjRef)> {
     match interp.heap.get(receiver).map(|object| &object.body) {
-        Some(Body::Stem { tails, .. }) => tails
-            .in_order()
-            .into_iter()
-            .filter_map(|(name, value)| Some((name.to_vec(), value?)))
-            .collect(),
+        Some(Body::Stem { tails, .. }) => {
+            #[cfg(test)]
+            STEM_SLOTS_SCANNED.with(|scanned| scanned.set(scanned.get() + tails.slab_len()));
+            tails
+                .in_order()
+                .into_iter()
+                .filter_map(|(name, value)| Some((name.to_vec(), value?)))
+                .collect()
+        }
         _ => Vec::new(),
     }
 }
@@ -385,6 +407,14 @@ fn native_stem_supplier(
     super::collection::new_supplier(interp, items, indexes).map(Some)
 }
 
+/// Count the same locally held tails as the ordered snapshot, without making one.
+fn stem_live_count(interp: &Interp, receiver: ObjRef) -> usize {
+    match interp.heap.get(receiver).map(|object| &object.body) {
+        Some(Body::Stem { tails, .. }) => tails.live_count(),
+        _ => 0,
+    }
+}
+
 fn native_stem_items(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -392,7 +422,7 @@ fn native_stem_items(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let receiver = stem_of(interp, receiver, b"ITEMS")?;
-    let count = stem_live(interp, receiver).len();
+    let count = stem_live_count(interp, receiver);
     Ok(Some(interp.counted(count)))
 }
 
@@ -403,7 +433,7 @@ fn native_stem_is_empty(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let receiver = stem_of(interp, receiver, b"ISEMPTY")?;
-    let empty = stem_live(interp, receiver).is_empty();
+    let empty = stem_live_count(interp, receiver) == 0;
     Ok(Some(crate::eval::logical(empty)))
 }
 
@@ -439,12 +469,7 @@ fn native_stem_has_index(
         return Ok(Some(crate::eval::logical(true)));
     }
     let tail = stem_tail(interp, args)?;
-    let held = match exposed_tail(interp, receiver, &tail) {
-        Some(home) => interp.tail_value(home, &tail).is_some(),
-        None => stem_live(interp, receiver)
-            .into_iter()
-            .any(|(name, _)| name == tail),
-    };
+    let held = stem_held(interp, receiver, &tail).is_some();
     Ok(Some(crate::eval::logical(held)))
 }
 
@@ -520,13 +545,7 @@ fn native_stem_remove(
         return Ok(Some(value));
     }
     let tail = stem_tail(interp, args)?;
-    let held = match exposed_tail(interp, receiver, &tail) {
-        Some(home) => interp.tail_value(home, &tail),
-        None => stem_live(interp, receiver)
-            .into_iter()
-            .find(|(name, _)| *name == tail)
-            .map(|(_, value)| value),
-    };
+    let held = stem_held(interp, receiver, &tail);
     if held.is_some() {
         stem_write(interp, receiver, tail, None);
     }
@@ -620,3 +639,127 @@ pub(in crate::dispatch) const NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod
     ),
     ("Stem", "UNKNOWN", Arity::Fixed(2), native_stem_unknown),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run_with_scan_count(source: String) -> (String, usize) {
+        std::thread::Builder::new()
+            .stack_size(crate::INTERPRETER_STACK_BYTES)
+            .spawn(move || {
+                let before = STEM_SLOTS_SCANNED.with(std::cell::Cell::get);
+                let outcome = crate::execute_on(
+                    b"/t.rex",
+                    source.into_bytes(),
+                    false,
+                    crate::Invocation::none(),
+                    Some(crate::INTERPRETER_STACK_BYTES),
+                );
+                assert_eq!(
+                    outcome.exit_code,
+                    0,
+                    "{}",
+                    String::from_utf8_lossy(&outcome.stderr)
+                );
+                (
+                    String::from_utf8(outcome.stdout).expect("ASCII output"),
+                    STEM_SLOTS_SCANNED.with(std::cell::Cell::get) - before,
+                )
+            })
+            .expect("the interpreter thread")
+            .join()
+            .expect("the run did not panic")
+    }
+
+    #[test]
+    fn keyed_stem_methods_do_not_walk_the_stem() {
+        for n in [1024, 8192] {
+            let (output, scanned) = run_with_scan_count(format!(
+                r#"s = .stem~new('N.')
+s[] = 'dflt'
+do i = 1 to {n}
+  s[i] = i
+end
+s['a', 'b'] = .nil
+s['dropped'] = 'held'
+say s~remove('dropped')
+say s~hasIndex('a.b') s~hasIndex('a', 'b') s~hasIndex('A', 'b')
+say s~hasIndex('missing') s~hasIndex('dropped') s~hasIndex()
+say (s~remove('missing') == .nil) (s~remove('dropped') == .nil)
+say s~hasIndex({n}) s~remove({n}) s~hasIndex({n})
+say (s~remove('a','b') == .nil) s~hasIndex('a.b')
+say s~remove
+"#
+            ));
+            assert_eq!(
+                output,
+                format!("held\n1 1 0\n0 0 1\n1 1\n1 {n} 0\n1 0\ndflt\n")
+            );
+            assert_eq!(scanned, 0, "enumerated {scanned} slots with {n} tails");
+        }
+    }
+
+    #[test]
+    fn keyed_stem_methods_follow_an_exposed_tail() {
+        let (output, scanned) = run_with_scan_count(
+            r#"s.1 = 'held'
+call inner
+say s.~hasIndex(1)
+exit
+inner: procedure expose s.1
+say s.~hasIndex(1) s.~remove(1) s.~hasIndex(1)
+return
+"#
+            .to_owned(),
+        );
+        assert_eq!(output, "1 held 0\n0\n");
+        assert_eq!(scanned, 0);
+    }
+
+    #[test]
+    fn stem_count_queries_do_not_walk_live_or_dropped_tails() {
+        for n in [1024, 8192] {
+            let (output, scanned) = run_with_scan_count(format!(
+                r#"s = .stem~new('N.')
+s[] = 'dflt'
+do i = 1 to {n}
+  s[i] = .nil
+end
+say s~items s~isEmpty
+do i = 1 to {n}
+  ignored = s~remove(i)
+end
+say s~items s~isEmpty
+s[1] = .nil
+s[1] = 'again'
+say s~items s~isEmpty
+s~empty
+say s~items s~isEmpty s[1]
+"#
+            ));
+            assert_eq!(output, format!("{n} 0\n0 1\n1 0\n0 1 dflt\n"));
+            assert_eq!(scanned, 0, "enumerated {scanned} slots with {n} tails");
+        }
+    }
+
+    #[test]
+    fn stem_count_queries_do_not_count_exposure_placeholders() {
+        let (output, scanned) = run_with_scan_count(
+            r#"s.1 = 'held'
+call inner
+say s.~items s.~isEmpty
+exit
+inner: procedure expose s.1
+s.2 = .nil
+say s.~items s.~isEmpty s.~hasIndex(1)
+drop s.2
+say s.~items s.~isEmpty s.~hasIndex(1)
+return
+"#
+            .to_owned(),
+        );
+        assert_eq!(output, "1 0 1\n0 1 1\n1 0\n");
+        assert_eq!(scanned, 0);
+    }
+}

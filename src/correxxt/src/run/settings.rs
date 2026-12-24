@@ -117,8 +117,7 @@ impl Interp {
     /// -- measured, `trace value 5` raises 24.901 like `trace 5`, and `trace
     /// value 'R'` behaves exactly like `trace r`. A whole number is a skip
     /// count checked *before* trying it as a letter, matching
-    /// `correxxt-parse`'s own `trace` parser's order (`instruction.rs`'s
-    /// `whole_number` attempt precedes its `check_trace_setting` fallback).
+    /// the order in which `correxxt-parse` reads the operand of a TRACE.
     pub(crate) fn exec_trace_value(
         &mut self,
         code: &Code<'_>,
@@ -440,7 +439,7 @@ impl Interp {
         if let Some(identity) = &self.activation().method_identity {
             return Some(Announced::Method {
                 name: identity.name.to_vec(),
-                scope: self.class_id_text(identity.scope).as_bytes().to_vec(),
+                scope: self.class_id_text(identity.scope).to_vec(),
             });
         }
         // A program an embedding or the `rexx` command started announces
@@ -636,8 +635,7 @@ impl Interp {
             }
             NumericSetting::FormValue => {
                 // The parser only ever produces this with an expression: an
-                // explicit `VALUE` with none is 35.917 at parse time
-                // (`instruction.rs::numeric`), and the implicit spelling
+                // explicit `VALUE` with none is 35.917 at parse time, and the implicit spelling
                 // (`NUMERIC FORM (expr)`) only takes this branch once a token
                 // is already known to be there. Loud rather than a panic, on
                 // this crate's own rule against aborting on a shape the
@@ -697,7 +695,7 @@ impl Interp {
         // names the object and the parse below reads the conversion: `numeric
         // digits .K` with a class-side `makeString` returning `12` traces `>K>
         // "DIGITS" => "The K class"` and then answers `12` to `DIGITS()`.
-        let converted = self.required_string_value(value)?;
+        let converted = self.number_string_value(value)?;
         if converted != value {
             text.clear();
             text.extend_from_slice(&self.to_text(converted));

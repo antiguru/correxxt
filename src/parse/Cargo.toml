@@ -14,12 +14,8 @@ correxxt-cast.workspace = true
 # A hasher with no per-process seed.
 rustc-hash = "2.1.5"
 
-# `convert.rs` consults `Number::parse` for number ACCEPTANCE, so that "is this
-# text a Rexx number" has exactly one implementation in the workspace. The C++
-# layers it the same way: `LanguageParser` calls `RexxString::numberString()`
-# rather than implementing number syntax itself. The throwaway evaluator in
-# `src/expr/differential.rs` uses the arithmetic as well; the grammars do no
-# arithmetic of their own.
+# `convert.rs` asks it whether a text is a number, so that the workspace has one answer to
+# that. The grammar does no arithmetic of its own.
 correxxt-num.workspace = true
 
 # `error.rs` renders a `ParseError`'s message from the inventory's message

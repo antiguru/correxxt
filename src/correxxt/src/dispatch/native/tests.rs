@@ -13,7 +13,7 @@ fn bootstrap_directives() -> Vec<(PathBuf, correxxt_parse::Program)> {
     let parsed = correxxt_parse::parse_program(program.source.to_vec()).unwrap_or_else(|e| {
         panic!(
             "{}",
-            correxxt_lib::describe_parse_error(e.byte, e.code(), e.sub())
+            correxxt_lib::describe_parse_error(e.clause().start, e.code(), e.sub())
         )
     });
     vec![(PathBuf::from(program.name), parsed)]

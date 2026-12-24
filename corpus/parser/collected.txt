@@ -1,0 +1,1295 @@
+::attribute a guarded unguarded
+drop (.a)
+::class m1 mixinclass object%0A::class m2 mixinclass object%0A::class c inherit m1 m2
+drop (.5)
+::method m%0Ause local x%0Aguard on when a.1
+::resource d%0Athis is 'unmatched and /* unclosed%0A::END
+lab:%0Anop
+::options digits 123456789012345678
+nop%0A%0Aif 1 = 1 then nop%0A%0Alab:%0A%0Aelse nop
+use local
+if 1 = 1%0Anop
+drop a b c.
+do label a while 1%0Anop%0Aend
+do%0Anop%0Aend "x"
+::options form "scientific"
+::resource d; say 'x'%0Abody%0A::END
+trace 1234567890
+say 1
+do i = 1 to 3%0Aend
+::method m%0Aexpose a.%0Aparse value 1 with a.1%0Aguard on when a.1
+arg a
+call on error name lab x
+use strict arg a
+::junk
+guard on
+use arg a, b
+::constant c *5
+nop%0A%0Anop%0A%0Aif 1 = 1
+::requires "nosuch"
+select%0Awhen 1 then nop%0Aotherwise nop%0Aend
+if
+select case 1%0Awhen 1 then nop%0Awhen 2, 3 then nop%0Aotherwise nop%0Aend
+::constant c 5 6
+signal lab x
+nop%0A%0Aselect%0A%0Ado%0A%0Aend%0A%0Aend
+::requires x DELEGATE
+::attribute a class class
+if 1 then   %0Anop
+do i over x for 1 to 2%0Aend
+if(1) then nop
+numeric fuzz 1
+trace value
+nop%0A%0Aif 1 = 1 then nop%0A%0Aelse
+::options all syntax
+parse
+if 1 = 1%0Alab: nop
+::requires x DIGITS
+call off error x
+::requires x NOPROLOG
+use arg ..., a
+::attribute a get%0A::attribute b set
+use local .a
+::routine r public%0A  return 1
+signal "lab"%0Alab: nop
+::options notready syntax
+::class c LIBRARY
+::class c%0A::annotate class c k 1
+raise error 1 additional (1) array (2)
+do a.b = 1 to 2%0Aend
+::attribute "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+do forever while 1%0Aend
+do 1%0Aend
+trace '0.9999999999'
+::options error syntax
+::class c metaclass class
+::annotate
+::constant c 5%0A  return 1
+nop%0A%0Aselect%0A%0Aif 1 = 1 then nop%0A%0Aend
+::method m%0Aexpose a.%0Aaddress a.1%0Aguard on when a.1
+::options trace -1
+::routine r%0A  return 1
+nop%0A%0Ado label a%0A%0Anop%0A%0Aend
+address
+parse arg a.b
+do with item v over x%0Aend
+do%0A%0Anop%0A%0Anop%0A%0Anop
+::options digits "9.5"
+nop%0Anop%0Aif 1 = 1
+do i = 1 by 2 to 3%0Aend
+trace 1e-2
+do .5 = 1 to 2%0Aend
+parse upper lower arg a
+::resource
+trace 1e20
+forward to 1 to 2
+::requires x FUZZ
+::options nostring condition
+do i over x for 2 while 1%0Aend
+::requires
+::attribute 3
+drop "x"
+a += 1
+::attribute a
+parse arg +(x) a
+nop%0A%0Aif 1 = 1 then
+::attribute .a
+nop%0A::routine r external "LIBRARY x"
+::method m%0Aguard on
+nop 1
+::options numeric syntax
+forward
+::class
+if 1 then nop%0Aelse nop
+select%0Awhen 1 then nop%0Aotherwise say 2%0Aend
+select%0Awhen 1 = 1 then say 1%0Aotherwise say 2%0Aend
+call off error
+::requires x UNGUARDED
+call on any%0Aany: return
+address system with error using x
+/* Note: uses explicit || rather than abuttal. A symbol abutting a preceding%0A   string literal can be read as its hex/binary suffix -- say a"|"b parses%0A   "|"b as a binary literal and fails with error 15. */%0Aparse value "alpha beta gamma" with p1 p2 p3%0Asay p1 || "/" || p2 || "/" || p3%0Aparse value "2026-07-27" with yy "-" mm "-" dd%0Asay yy || ":" || mm || ":" || dd%0Aparse value "one two three four" with first rest%0Asay first || "[" || rest || "]"%0Aparse value "abcdef" with 3 mid 5 tail%0Asay mid || "," || tail%0Aparse upper value "MiXeD" with u%0Asay u%0Aparse value "a,b,c" with f1 "," f2 "," f3%0Asay f1 f2 f3
+parse arg "lit" a
+nop
+address system with
+::method m attribute external "junk"
+numeric "x"
+::routine r%0A  return%0A::annotate routine r k 1
+::class c junk
+::method m protected unprotected
+raise halt
+expose a%0A%0Anop
+select%0Awhen 1 = 1 then nop%0Aotherwise nop%0Aend
+::attribute a get set
+nop%0A%0Aselect%0A%0Awhen 1 = 1 then end
+drop a (v) b
+do forever x%0Aend
+then
+address system with using x
+signal on error label lab
+do%0Ado%0Ado%0Anop%0Aend%0Aend%0Aend
+::attribute a package
+do until 1%0Aend
+::requires x UNPROTECTED
+::method m abstract abstract
+::options lostdigits error
+::method m private%0A  return 1
+signal on novalue%0Anovalue: nop
+numeric form value 1
+nop%0A%0Aselect%0A%0Awhen 1 = 1 then%0A%0Aend
+::options novalue condition
+do label a label b%0Aend
+::attribute "1e+5"
+::requires x TRACE
+nop%0A%0Aif 1 = 1 then nop%0A%0Aelse%0A%0Aend
+call on user x%0Ax: return
+::options digits "9."
+::annotate "package"
+::options numeric inherit
+raise user x
+do i = 1 to 3 by 2 for 4%0Aend
+address system with output append
+::options novalue
+do with index 1 over x%0Aend
+::requires x FORM
+trace 123456789
+nop%0A%0Aloop forever%0A%0Alab:%0A%0Anop%0A%0Aend
+::annotate package "a" 1
+nop%0A%0Ado%0A%0Anop
+::requires x PACKAGE
+::annotate package a *
+::resource d junk%0Abody%0A::END
+::options digits "0009"
+::attribute a%0A  return 1
+if 1 = 1%0Athen nop
+raise error 1
+::constant c -.true
+trace zzz
+::class c%0A%0A%0A%0A::method m junk
+::routine r public private
+::annotate package a 1 b "x"
+nop%0A%0Ado%0A%0Anop%0A%0Aend 1
+::method m external "LIBRARY x"%0A  return 1
+::options digits " 9 "
+::method m%0Aexpose a.%0Anumeric digits a.1%0Aguard on when a.1
+parse linein a
+::requires x library
+::method m protected%0A  return 1
+::annotate package
+trace ??r
+code = "say 'interpreted'"%0Ainterpret code%0Av = 0%0Ainterpret "v = 6 * 7"%0Asay v%0Ado i = 1 to 3%0A  interpret "say 'loop" i "'"%0Aend
+::method m%0Aguard off when a
+raise any
+::method m class class
+procedure foo
+::requires x CONDITION
+::method m attribute external "junk"%0A  return 1
+::method m%0Aexpose a.1%0Aguard on when a.1
+::method m delegate 5%0A  return 1
+::method m%0Aexpose a.%0Aa.1~string%0Aguard on when a.1
+::method m%0Aexpose i%0Aguard on when a.i
+nop%0A%0Aif 1 = 1 then%0A%0Alab:%0A%0Anop
+call on nostring
+trace i%0Ax = 1 + 1%0Ay = x * 3%0Aif y > 5 then say "big"%0Atrace off%0Asay "done" y
+do label%0Aend
+parse arg >2 a
+procedure expose a
+::method m delegate p attribute
+do label a.%0Anop%0Aend a.
+::method m%0Aexpose a.%0Ado a.1 = 1 to 2%0Anop%0Aend%0Aguard on when a.1
+::requires x namespace a namespace b
+address system with input
+::attribute 3%0A  return 1
+use arg , b
+::method m%0Aexpose a.%0Aparse var a.1 x%0Aguard on when a.1
+top:%0Anop%0A::routine r%0Atop:%0Anop
+::options error condition
+nop;
+::method m%0A  return 1
+select "x"%0Aend
+use arg a.b
+use arg a =
+use arg a b
+::requires x METACLASS
+do%0Aif 1 = 1%0Athen nop%0Aend
+address system with output replace stream "f"
+::class c mixinclass object subclass object
+::class m mixinclass object%0A::class c inherit m
+do with index i x%0Aend
+::requires x EXTERNAL
+do i = 1 by 2 by 3%0Aend
+::attribute "a.e+5"
+guard off
+address value with input normal
+nop%0A%0Aselect%0A%0Awhen 1 = 1%0A%0A::routine r%0Anop
+use arg a
+use arg 1
+::options junk
+::options digits 1234567890123456789
+a.b = 2
+parse arg +()
+nop%0A%0Aselect case 1%0A%0Anop%0A%0Aend
+address "sys" "cmd"
+signal on syntax name oops%0Asay 1/0%0Aoops:%0Asay "trapped" rc condition("C")
+say(1)
+trace '999999999.4'
+trace '999999999.6'
+::attribute 3 abstract
+use foo
+call on user
+address value
+call on error name
+/* Keywords are not reserved words. Every instruction keyword is also a legal%0A   variable name, so a symbol is a keyword only by *position* -- first token of%0A   a clause that is not an assignment. A scanner that classifies keywords%0A   lexically cannot produce this program's output. */%0A%0A/* Each of these is an assignment, because the second token is `=`. */%0Aif = 2%0Ado = 3%0Asay = 4%0Aend = 5%0Aparse = 6%0Athen = 7%0Acall = 8%0Aselect = 9%0Awhen = 10%0Aotherwise = 11%0Areturn = 12%0Aexit = 13%0Asignal = 14%0Atrace = 15%0Anumeric = 16%0A%0Asay if do say end parse then%0Asay call select when otherwise%0Asay return exit signal trace numeric%0A%0A/* The same spelling as keyword and as variable in one clause. */%0Aif if = 2 then say "if-as-keyword saw if-as-variable =" if%0A                 else say "wrong branch"%0A%0A/* DO still loops while `do` holds a value. */%0Ado i = 1 to 2%0A  say "iteration" i "and do =" do%0Aend%0A%0A/* SELECT/WHEN/OTHERWISE while all three are variables. */%0Aselect%0A  when when = 10 then say "when-as-keyword saw when =" when%0A  otherwise say "otherwise"%0Aend%0A%0A/* A stem whose name is a keyword. */%0Aend. = 0%0Aend.1 = 7%0Asay "end.1 =" end.1%0A%0A/* Keyword as a compound tail, and as a function-call target spelling. */%0Astem. = 0%0Astem.if = 99%0Asay "stem.if =" stem.if%0A%0A/* PARSE using a variable named parse. */%0Aparse value "a b" with first second%0Asay "parsed" first second "while parse =" parse%0A%0A/* A label may also spell a keyword. */%0Acall trace_label%0Aexit 0%0A%0Atrace_label:%0A  say "called a label named trace_label; trace =" trace%0A  return
+::resource a%0Afirst%0A::END%0A::resource b%0Asecond%0A::END
+::annotate class
+::requires x library namespace ns
+use local a%0A%0Anop
+address system with output append stream "f"
+::resource d "end" x%0Abody%0A::END
+numeric
+raise syntax 1
+interpret
+::class c abstract abstract
+::requires x
+::attribute a delegate 5
+forward foo
+do 1 over x%0Aend
+::requires x ERROR
+::method m%0Aexpose a.%0Aguard on when a.1%0Asay a.1
+nop%0Aif 1 = 1 then say 1%0Anop
+::method m%0Aexpose a.%0Aguard on when a.1 & a.1
+::requires x METHOD
+do label a%0Anop%0Aend
+::attribute a get
+parse lower caseless arg a
+do label a%0Aend a
+signal
+drop (1)
+drop a
+drop .
+drop (
+drop 5
+nop%0A%0Aselect%0A%0Awhen 1 = 1 then nop%0A%0Aend 1
+address system with input stream
+do with index i item v over x for 2%0Aend
+nop%0A%0Aselect case 1%0A%0Aotherwise nop%0A%0Aend
+drop (v)
+::options all condition
+nop%0A%0Ado%0A%0Aif 1 = 1 then nop%0A%0Aelse%0A%0Aend%0A%0Aend
+::method m%0Aexpose a.%0Asay a.1%0Aguard on when a.1
+select label a%0Awhen 1 = 1 then nop%0Aotherwise nop%0Aend
+nop%0A%0Aselect case 1%0A%0Awhen 1 then nop
+leave
+::method m%0Aexpose a. b.%0Asay a.1%0Aguard on when a.1 & b.1
+::requires x FAILURE
+select%0Awhen 1 = 1%0Alab: nop%0Aend
+::class c public public
+::constant c (1+2
+guard on foo
+::requires x CONSTANT
+do label a.1%0Anop%0Aend a.1
+do with index .a over x%0Aend
+::requires x GUARDED
+::class c NAMESPACE
+do%0Ado%0Anop%0Aend%0Aend
+nop%0A%0Ado i = 1 to 3%0A%0Anop%0A%0Aend j
+nop%0A%0Ado i = 1 to 3%0A%0Anop%0A%0Aend i
+do i = 1 for 4 to 3 by 2%0Aend
+nop%0A%0Aif 1 = 1 then nop%0A%0Anop%0A%0Aelse
+address system with error normal error normal
+do with index i over x%0Aend
+::options digits 12 fuzz 3
+::method m abstract
+::class c;%0A::class d   
+nop%0A%0Aselect case 1%0A%0Awhen 1 then nop%0A%0Aend 1
+select%0Awhen 1 = 1%0A%0A%0Anop%0Aend
+nop%0A%0Ado label a%0A%0Anop%0A%0Aend a
+::options digits -1
+::method m unguarded%0A  return 1
+nop%0A%0Ado label a%0A%0Anop%0A%0Aend b
+do counter c%0Aend
+parse arg +x a
+::options failure syntax
+use arg a = 1
+::method m%0Aexpose a.%0Asignal on syntax name a.1%0Aguard on when a.1
+::resource d end stop%0Aline%0ASTOP
+::method m%0Aexpose a%0Aguard on when a & b
+nop%0A%0Aselect%0A%0Aend
+::options numeric
+trace '+ - 9'
+::method m attribute
+parse arg . a
+::method m delegate .p
+::attribute a get get
+call on error%0Aerror: return
+trace '+ 9'
+here: ; nop
+nop%0Ado%0Anop%0Aend%0Anop
+do with index i over x to 2%0Aend
+::constant c -.5
+parse version a
+select%0Awhen 1 = 1 then say 1%0Awhen 2 = 2 then say 2%0Aend%0Anop
+::class c abstract
+nop%0A%0Aif 1 = 1%0A%0A::routine r%0Anop
+::options notready condition
+::routine r external "LIBRARY x" external "LIBRARY y"
+use arg
+address system with foo
+select case 1%0Awhen 1 then nop%0Aend
+parse value "x" a
+::method m%0Aguard off
+parse arg 1 a
+::routine r external nostring
+::method m%0Aexpose a.%0Aselect label a.1%0Awhen 1 = 1 then nop%0Aend a.1%0Aguard on when a.1
+do counter "x" 3%0Aend
+::method m%0Alab:%0Aexpose a
+::method m%0Ause local a%0Anop
+::class c metaclass
+::method m external nostring
+::class c subclass object
+forward continue continue
+::method m subclass object
+select%0Awhen 1 = 1%0Athen: nop%0Aend
+procedure expose
+::method m external "junk"%0A  return 1
+select case%0Aend
+::class c metaclass class metaclass class
+::method .a attribute
+trace 1e8
+trace 1e9
+trace 1e2
+nop%0A%0Ado i over x%0A%0Anop
+trace 1.5
+::options digits "1e-2"
+if 1 = 1 then say 1
+::method m%0Aexpose a.%0Adrop a.1%0Aguard on when a.1
+a b c
+::attribute a get external "junk"
+nop%0A%0Aselect%0A%0Awhen 1 = 1 then nop%0A%0Aotherwise
+parse arg =5 a
+::resource d%0Afirst%0Asecond%0A::END
+address (e)
+::class c subclass rexx:object
+::class c inherit
+interpret "nop"
+nop%0A%0Aselect%0A%0Awhen 1 = 1 then%0A%0Ado%0A%0Awhen 2 = 2 then nop%0A%0Aend%0A%0Aend
+select%0Awhen 1 = 1 then nop%0Aend
+nop%0A%0Ado 3%0A%0Anop
+push
+::class c
+stem.if = 99
+::attribute a delegate p.
+raise error 1 return 2 exit 3
+do while 1%0Aend
+::requires x PROLOG
+::constant c "x"
+do label a%0Aleave a%0Aend a
+raise
+numeric foo
+::requires x library library
+use local 1
+use local a
+address system with input normal
+forward to 1
+forward to
+drop (v x
+::attribute "aB"
+raise foo
+select case 2%0Awhen 1 then nop%0Aend
+nop%0A%0Aselect label a%0A%0Awhen 1 = 1 then nop%0A%0Aotherwise nop%0A%0Aend b
+nop%0A%0Aselect label a%0A%0Awhen 1 = 1 then nop%0A%0Aotherwise nop%0A%0Aend a
+::attribute "a-b"
+::options fuzz -1
+if: nop
+::method m%0Ause local a%0Aguard on when self
+address system with output stream "f"
+parse arg a +3
+::method .a%0A  return 1
+select label%0Aend
+::constant c
+::constant c abc
+::options fuzz "-1"
+::constant c -1e
+::method m%0Aexpose a%0Anop
+parse arg a b +3 c
+::attribute "a b"
+nop%0A%0Aselect%0A%0Awhen 1 = 1 then nop%0A%0Aotherwise nop%0A%0Awhen 2 = 2 then nop%0A%0Aend
+do i = 1 to 3 by 2%0Aend
+::attribute a set external "LIBRARY x"%0A  return 1
+trace r x
+raise syntax
+::attribute a inherit x
+::routine r package
+select case 1%0Awhen 1 = 1, then nop%0Aend
+::requires x SUBCLASS
+parse upper arg a
+::resource d%0Abody%0A::END%0A::method m%0A  return 1
+trace +5
+trace -a
+trace -5
+::method m package%0A  return 1
+trace ''
+trace ?r
+nop%0A%0Ado%0A%0Awhen 1 = 1 then nop%0A%0Aend
+::class d%0A::constant c (1+2)
+::options numeric "inherit"
+::method m guarded unguarded
+::attribute 3 external "LIBRARY x"
+::options digits 12
+if 1 then nop%0Aelse say 2
+call on user "x"
+::class c guarded
+::method "abc"%0A  return 1
+call (e) 1
+::attribute a get abstract%0A  return 1
+::method m attribute%0A  return 1
+guard foo
+then = 7
+::routine r private%0A  return 1
+::class c%0A::method m class%0A  return 1
+guard 1
+::constant c -1e2
+select%0Awhen 1 = 1%0Anop%0Aend
+nop%0A%0Aif 1 = 1 then%0A%0A::routine r
+::method m%0Aexpose a%0Aguard on when a.1
+nop%0A%0Ado while 1%0A%0Anop
+::requires x SET
+parse arg +a. a
+::options fuzz 3
+::options fuzz 0
+::routine r external "REGISTERED x y"
+if then nop
+say
+say 1 2
+1 + 2
+use arg >a = 1
+::routine r external "LIBRARY x"%0A  return 1
+reply 1
+::method m%0Aexpose a.%0Asay a.%0Aguard on when a.1
+::method m%0Aexpose a.%0Aa.1%0Aguard on when a.1
+nop%0Aif 1 = 1%0Anop
+nop%0A%0Aloop%0A%0Anop
+numeric form
+::class c public private
+::routine r external "junk"%0A  return 1
+s = "Hello World"%0Asay length(s)%0Asay substr(s, 7, 5)%0Asay pos("World", s)%0Asay translate(s)%0Asay reverse(s)%0Asay word(s, 2) words(s)%0Asay left(s, 5)"|"right(s, 5)%0Asay strip("  pad  ")"|"%0Asay changestr("o", s, "0")%0Asay copies("ab", 3)%0Asay center("x", 7, "-")%0Asay abbrev("Hello", "Hel")%0Asay compare("abc", "abd")%0Asay verify("abc", "abc")%0Asay delstr(s, 6, 6)%0Asay countstr("l", s)%0Asay c2x("AB")%0Asay x2c("4142")%0Asay d2x(255)%0Asay x2d("FF")
+nop%0Aif 1 = 1,%0A   1 = 1
+address value 1 with input normal
+::routine r external "LIBRARY x"
+::options noprolog
+::class d%0A::constant c (1,2)
+::attribute 3 get
+forward arguments (1) array (2)
+::method m%0Aguard on when a
+::method m delegate p delegate q
+::method m%0Aexpose a.%0Ado label a.1%0Aleave a.1%0Aend a.1%0Aguard on when a.1
+address system with input foo
+raise novalue
+call on propagate
+::method m%0Aexpose i%0Asay a.i%0Aguard on when a.i
+select%0Awhen 1 = 1%0Athen nop%0Aend
+r =
+::class c%0A::constant k 1%0A::annotate constant k x 1
+::class c subclass rexx:
+trace 5 x
+nop%0A%0Aif 1 = 1 then nop%0A%0Alab:%0A%0Anop
+::method m%0Aexpose a.%0Ause arg a.1%0Aguard on when a.1
+parse arg q~x
+::options novalue syntax
+::class c mixinclass
+nop%0A%0Ado%0A%0A::routine r
+::attribute a set
+::attribute "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+then: nop
+nop%0A%0Ado%0A%0Alab:%0A%0Anop%0A%0Aend
+::options lostdigits condition
+select%0Awhen 1 = 1 then%0Aselect%0Awhen 2 = 2 then nop%0Aend%0Aend
+::options failure condition
+trace "?r"
+::requires x END
+::annotate package a -1
+::method m junk
+trace (e)
+do label 1%0Anop%0Aend 1
+nop%0A%0Aif 1 = 1 then%0A%0Aend
+signal lab%0Alab: nop
+::method m abstract external "LIBRARY x"
+nop%0A%0Ado%0A%0Aotherwise nop%0A%0Aend
+forward message "x" class .a arguments (1) continue
+::requires "x" namespace rexx
+::options failure error
+::options "digits" 9
+::requires x junk
+::method m external "LIBRARY x" abstract
+do v = 1 to 4%0A  select%0A    when v = 1 then say "one"%0A    when v = 2 then say "two"%0A    when v > 3 then say "big"%0A    otherwise say "other"%0A  end%0Aend%0Aselect case 2%0A  when 1 then say "c1"%0A  when 2 then say "c2"%0A  otherwise say "cn"%0Aend
+::options all error
+call on syntax
+nop%0A%0Aend
+::method m%0Aexpose a.%0Aguard on when a.1
+::method m%0Aexpose (a)%0Aguard on when a
+call f
+call 1
+::resource d end%0Abody%0A::END
+::attribute a external "junk"%0A  return 1
+::class c public
+::resource d end "%25%25"%0Abody%0A%25%25
+if 1 = 1, then nop
+::attribute a.
+::options digits
+::options digits 12 digits 5
+::requires x LOSTDIGITS
+parse arg -2 a
+::method m abstract%0A::method n%0A  return 1
+expose a%0A::method m%0Anop%0Aexpose b
+options "x"
+::constant c -5x
+do with over x%0Aend
+address system with error using (x)
+if 1 = 1 then say 1%0Aelse say 2%0Anop
+a ||= 'x'
+::class c mixinclass object
+::options form
+address system
+use strict arg a, b = 2
+::annotate public k 1
+trace '9 5'
+::class c private public
+::constant c 5
+::method m%0Aexpose a.%0Aa.1 = 1%0Aguard on when a.1
+nop%0A%0Aselect%0A%0Awhen 1 = 1 then nop%0A%0Aelse nop%0A%0Aend
+address system with output normal error normal
+select label a "x"%0Aend
+a. = 2
+nop%0A%0Aotherwise nop
+q~~append(1)
+if 1 = 1 then do%0Asay 1%0Aend%0Anop
+::constant
+nop%0Aif 1 = 1,%0A   1 = 1%0Anop
+nop%0A%0Aselect%0A%0Awhen 1 = 1 then nop%0A%0Aotherwise nop
+a == 1
+g = "global"%0Acall show 1, 2%0Acall exposed%0Asay "after" g%0Acall recurse 3%0Aexit 0%0A%0Ashow: procedure%0A  use arg a, b%0A  say "show" a b arg()%0A  return%0A%0Aexposed: procedure expose g%0A  say "exposed sees" g%0A  g = "changed"%0A  return%0A%0Arecurse: procedure%0A  use arg n%0A  if n = 0 then return 0%0A  say "depth" n%0A  return recurse(n - 1)
+call on novalue
+trace '99999999.6'
+::method m attribute attribute
+::method m%0Aexpose a.%0Ado label a.1%0Aiterate a.1%0Aend a.1%0Aguard on when a.1
+::options form engineering
+parse "x" a
+::resource d end stop%0Abody%0ASTOP
+::method m external "junk"
+use arg >a.b
+::
+::method m unprotected%0A  return 1
+::requires x CLASS
+::options trace
+call f 1, 2
+signal 1+1
+::method m%0Ause local b%0Aguard on when a
+interpret "x"
+::attribute a get delegate 5
+parse upper upper arg a
+::requires x MIXINCLASS
+leave "x"
+::options trace zzz
+do i over x for 1 for 2%0Aend
+::resource d public x%0Abody%0A::END
+select case 1%0Awhen , 1 = 1 then nop%0Aend
+raise error 1 return
+nop%0Aif 1 = 1%0A%0A%0Anop
+::resource d end "x" extra%0Abody%0Ax
+guard
+::options numeric noinherit
+::method m external "libraryx x"
+parse arg +
+parse arg a
+::method m%0Aexpose a%0Asay a%0Aguard on when a
+::attribute a abstract delegate p
+::method m external "REGISTERED x"
+select x%0Awhen 1 then nop%0Aend
+::options lostdigits syntax
+if 1 then nop
+guard on 1
+loop counter c%0Aend
+do label a counter c 3%0Aend a
+'abc'~length
+::class c subclass object mixinclass object
+exit 1
+::class c subclass object subclass object
+call on
+call ~x
+::requires "x" namespace "ns"
+raise propagate
+raise error 1 return 2
+do with item v item w over x%0Aend
+::method m%0Anop%0Aexpose a
+do a. = 1 to 2%0Aend
+nop%0A%0Aselect%0A%0Alab:%0A%0Awhen 1 = 1 then nop%0A%0Aend
+call +1
+call ,1
+::requires x PRIVATE
+raise user
+address system with output normal output normal
+select%0Awhen 1 then nop%0Aend
+nop%0A%0Aselect%0A%0Anop%0A%0Aend
+call on error name lab%0Alab: return
+::options form scientific
+::annotate package a -abc
+::options error error
+queue
+do while 1 until 2%0Aend
+::method m%0Aexpose a.%0Asay a.2%0Aguard on when a.1
+address system with input stem a.
+::constant c -abc
+expose a b
+select case 1%0Awhen then nop%0Aend
+do label loop%0Anop%0Aend loop
+parse arg (e) a
+:: "x"
+::method 3 attribute
+say~length
+::requires x ABSTRACT
+::method m abstract%0A%0A%0A%0A  return 1
+address system with 1
+pull a
+call
+::requires x NOSTRING
+::method m delegate p%0A  return 1
+::method m external "LIBRARY a b c"
+nop%0A%0Aselect label a%0A%0Awhen 1 = 1 then nop%0A%0Aend a
+nop%0A%0Aselect label a%0A%0Awhen 1 = 1 then nop%0A%0Aend b
+'echo hi'
+::attribute a set%0A  return 1
+::requires x INHERIT
+parse caseless caseless arg a
+::class c, public
+::method m%0Aexpose a.%0Adrop (a.1)%0Aguard on when a.1
+do i = 1 to 2 over x%0Aend
+::requires x ALL
+nop%0A%0Ado label a%0A%0Anop
+::method m%0Ause local x%0Asay a.1%0Aguard on when a.1
+trace '1.0000000001'
+if 1 = 1%0Athen: nop
+trace - 5
+forward array (1,2)
+::method m%0Aexpose a%0Aguard on when a
+::method m%0Aexpose a%0Aguard on when b
+do i = 1 to 3 while 1 until 2%0Aend
+address system with input stem a
+trace -"5"
+nop%0A%0Aexpose a
+::routine "r"%0A  return 1
+::routine
+::requires "x" namespace REXX
+call on error label lab
+select%0Awhen 1, 2 then nop%0Aend
+::method m%0Aexpose a.%0Asay a.1%0A::method n%0Aexpose a.%0Aguard on when a.1
+parse value "a b" with a b
+::attribute a%0A::method m attribute
+::method m external "LIBRARY"
+parse arg *3
+parse arg +3
+parse arg .a
+if = 2
+::attribute a get%0A  return 1
+::method m%0Aexpose a.%0Aif a.1 = 1 then nop%0Aguard on when a.1
+select%0Awhen 1 = 1 then nop%0Aotherwise%0Anop%0Aend
+nop%0A%0Aselect case 1%0A%0Awhen 1 then nop%0A%0Aotherwise nop%0A%0Awhen 2 then nop%0A%0Aend
+address system "cmd"
+do counter c 3%0Aend
+do i = 1 to 3 to 4%0Aend
+1 = 2
+parse var v a b
+::options
+::class c package
+select label "x"%0Aend
+::method m%0A  return%0A::annotate method m k 1
+nop%0A::routine r%0Aif 1 = 1 then say 1%0Anop
+::annotate package k 1
+::requires x SYNTAX
+drop .5
+drop (v
+::method m guarded%0A  return 1
+return
+parse arg +"x"
+use arg q~x
+expose a%0Aguard on when a
+select%0Awhen 1 = 1 then%0Awhen 2 = 2 then nop%0Aend
+iterate "x"
+::requires x NOVALUE
+::method m external ""
+::annotate package a -5x
+numeric digits
+use arg <a.
+::requires x PUBLIC
+::method m external "%09LIBRARY%09x"
+::method m%0Aexpose a.%0Acall a.1%0Aguard on when a.1
+::constant c -"5"
+nop%0A%0Aif 1 = 1 then end
+::constant c + 5
+::method m%0Aexpose a.%0Asignal a.1%0Aguard on when a.1
+::constant k 1
+do 1 = 1 to 2%0Aend
+options
+do i = 1 to 3%0Anop%0Aend
+leave a b
+::routine r junk
+parse pull a
+.a = 2
+do forever%0Aend
+raise error 1 foo
+address (e) with input normal
+trace results
+call on nomethod
+call "f" 1
+nop%0A:junk
+::method m external "  library   x  "
+nop%0A%0Aselect%0A%0Awhen 1 = 1 then nop%0A%0Aotherwise%0A%0Alab:%0A%0Anop%0A%0Aend
+nop%0A%0Aselect%0A%0Aelse nop%0A%0Aend
+guard on when 1
+use arg a, ...
+signal on syntax%0Asyntax: nop
+do%0Anop%0Aend a b
+::attribute a.b
+::class "c"
+q[1] += 2
+do .a = 1 to 2%0Aend
+numeric form (e)
+use arg >a, b
+select label a%0Awhen 1 then nop%0Aend a
+expose "x"
+::method 3%0A  return 1
+::method m delegate p abstract
+raise error 1 description "d" additional (1)
+do i over x%0Aend
+::options novalue "syntax"
+do = 3
+raise failure 1
+trace value 1
+::method
+do%0Aend
+do 3%0Aend
+expose a%0A::method m%0Aexpose b
+::options digits abc
+::method m delegate p
+call on foo
+trace 0
+trace 5
+trace i
+trace n
+trace o
+trace l
+trace c
+trace a
+trace f
+trace e
+trace r
+::method m delegate 5
+::options fuzz abc
+::method "m"%0A  return%0A::annotate method "m" k 1
+forward array 1
+select%0Awhen then nop%0Aend
+parse source a
+queue 1
+select%0Awhen , 1 = 1 then nop%0Aend
+call on lostdigits
+::method m external "LIBRARY foo"
+::attribute a junk
+::class c private
+::requires x PROTECTED
+::class c subclass "rexx:object"
+::resource d%0Abody%0A::END
+::method m abstract%0A  return 1
+signal value 1
+parse arg a, b
+nop%0A%0Aloop forever%0A%0Anop%0A%0Aend 1
+::constant c -5
+::method 3 attribute%0A  return 1
+do%0Anop%0Aend%0A::routine r%0Ado%0Anop%0Aend
+expose a
+f(1)
+do i = 1 to 3 while 1 x%0Aend
+::options novalue error
+select label a%0Awhen 1 = 1 then nop%0Aend
+::annotate package a
+procedure
+do i = 1 to 3%0A  say "to" i%0Aend%0Ado i = 10 to 1 by -4%0A  say "by" i%0Aend%0Ado 2%0A  say "count"%0Aend%0Ai = 0%0Ado while i < 2%0A  i = i + 1%0A  say "while" i%0Aend%0Ai = 5%0Ado until i >= 7%0A  i = i + 1%0A  say "until" i%0Aend%0Ado i = 1 to 5%0A  if i = 2 then iterate%0A  if i = 4 then leave%0A  say "ctl" i%0Aend%0Ado i over .array~of("x", "y")%0A  say "over" i%0Aend
+::options digits "+9"
+::options digits 0
+address value 1
+numeric digits 5
+trace
+::method m%0Aexpose a.%0Asay a.%0Aguard on when a.
+loop%0Aend
+signal (e)
+::requires x namespace ns library
+s. = "default"%0As.1 = "one"%0As.2 = "two"%0Asay s.1 s.2 s.3%0Ai = 2%0Asay s.i%0Aa.b.c = "nested"%0Asay a.b.c%0At. = 0%0Ado k = 1 to 3%0A  t.k = k * k%0Aend%0Ado k = 1 to 3%0A  say "t."k"="t.k%0Aend%0Adrop s.1%0Asay s.1%0Asay s.
+forward 1
+nop%0A%0Aelse nop
+raise error 1 array (1,2)
+::requires x ROUTINE
+push 1
+::attribute a set get
+::requires x NOTREADY
+::routine r external "REGISTERED a b c"
+parse var 1 a
+::resource d%0A::END
+use arg >a
+parse value with a
+address system "cmd" with input normal
+::attribute
+iterate
+::requires "nosuch" namespace ns
+q~append(1)
+::options nostring error
+::requires x ATTRIBUTE
+::options form value
+::method m%0Aexpose a.%0Ainterpret a.1%0Aguard on when a.1
+loop forever%0Aleave%0Aend
+do%0Anop%0A::routine r%0Aend
+::options digits 1E18
+::method m%0Aexpose a.%0Aguard on when a.1%0Aguard on when a.1
+do%0Anop%0Aend
+exit
+nop%0A%0Aselect%0A%0Awhen 1 = 1 then nop
+::options digits ""
+::method 3 attribute external "LIBRARY x"
+call off
+numeric form scientific x
+::options notready error
+::annotate junk k 1
+::method m%0Ause local a%0Aguard on when a
+::options trace r
+call ns:name 1
+::method m public protected unguarded%0A  return 1
+::routine r external "registered x"
+::class c%0A::attribute a get class private protected unguarded
+numeric digits 9%0Asay 1/3%0Anumeric digits 20%0Asay 1/3%0Asay 2**100%0Asay 1e10 + 1%0Anumeric form engineering%0Asay 12345678901 * 1%0Anumeric form scientific%0Asay 12345678901 * 1%0Asay 0.1 + 0.2%0Asay 7 // 3%0Asay 7 %25 3
+nop%0A%0Awhen 1 = 1 then nop
+::method m%0Aexpose a.%0Ado label a.1%0Anop%0Aend a.1%0Aguard on when a.1
+expose
+select case 2%0Awhen 1, 2 then nop%0Aend
+::attribute a public private
+if 1 = 1 then say 1%0Aelse do%0Asay 2%0Aend%0Anop
+::options digits "9.0"
+:: 5
+::routine r external "REGISTERED"
+nop%0A%0Ause local a
+return 1
+::attribute a protected unprotected
+signal on error name lab x
+use strict foo
+q[1] = 2
+::requires x GET
+parse arg <2 a
+call ns:
+nop%0A%0Aif 1 = 1 then nop%0A%0Aelse end
+::method m%0Anop%0Ause local a
+::requires x NUMERIC
+nop%0A%0Ado 3%0A%0Anop%0A%0Aend 1
+trace ' 9 '
+::attribute a get delegate 5%0A  return 1
+expose a.%0Aprocedure expose a.1%0Aguard on when a.1
+drop
+nop%0Anop%0Anop%0Aif 1 = 1%0Anop
+select%0Awhen 1 = 1, then nop%0Aend
+parse source src%0Aparse var src sys mode .%0Asay sys mode%0Asay sourceline(1)%0Asay sourceline()%0Asay arg()%0Asay arg(1, "o")%0Acall sub "given"%0Aexit 0%0Asub:%0A  say arg(1)%0A  say arg(1, "e")%0A  return
+if , 1 = 1 then nop
+trace '- 9'
+::routine r public public
+::constant c ()
+::routine r class
+reply
+::options prolog
+::attribute a%0A::annotate attribute a k 1
+if 1 = 1;%0Athen say "a"
+use local a.b
+numeric form engineering
+::attribute a abstract abstract
+select label a case 1%0Awhen 1 then nop%0Aend a
+::options digits 1e2
+parse caseless arg "lit" a
+a:%0Anop%0Aa:%0Anop
+if 1 = 1 then if 2 = 2 then say 1%0Aelse say 2%0Anop
+::attribute a get external "junk"%0A  return 1
+if 1 = 1
+/* Note: .integer is not an environment symbol -- Integer is internal and not%0A   exposed. .rexxinfo is an instance rather than a class, so it has no ~id. */%0Asay .array~id%0Asay .string~id%0Asay .directory~id%0Asay .stringtable~id%0Asay .identitytable~id%0Asay .table~id%0Asay .stem~id%0Asay .queue~id%0Asay .list~id%0Asay .set~id%0Asay .bag~id%0Asay .relation~id%0Asay .method~id%0Asay .routine~id%0Asay .package~id%0Asay .supplier~id%0Asay .message~id%0Asay .pointer~id%0Asay .buffer~id%0Asay .mutablebuffer~id%0Asay .comparable~id%0Asay .orderable~id%0Asay .monitor~id%0Asay .stackframe~id%0Asay .file~id%0Asay .object~id%0Asay .class~id%0Asay "1"~class~id%0Asay (1+1)~class~id%0Asay .nil~string%0Asay .true .false
+::attribute a delegate 5%0A  return 1
+::method m attribute abstract
+iterate a b
+nop%0A%0Aselect%0A%0Awhen 1 = 1 then
+address system with input normal input normal
+::method m delegate "p"
+parse foo a
+nop%0A%0Aif 1 = 1%0A%0Athen
+::attribute "3"
+::options nostring syntax
+numeric form scientific
+here: nop
+::method 3 attribute abstract
+nop%0A%0Aloop forever%0A%0Anop
+parse var
+end. = 0
+::class c subclass
+::method m external "LIBRARY foo bar"
+if 1 = 1   then    say "a"
+::method m public private
+numeric form foo
+::attribute a get delegate p%0A  return 1
+signal on propagate
+nop%0A%0Aselect%0A%0Awhen 1 = 1 then nop%0A%0Alab:%0A%0Awhen 2 = 2 then nop%0A%0Aend
+/* unclosed%0Asay 1
+say 1%0Asay 2 /* opened here%0Amore
+say 1,%0A/* unclosed
+say 1%0A/* a /* b */ still open
+say 'abc
+say "abc
+say 1%0Asay 2%0Asay 'abc
+say 1,%0A"abc
+b%C3%A4c = 2
+say 1%0Ax @ y
+z = $foo
+say c2x(' 41'x)
+say c2x(' 1010'b)
+say c2x('4g'x)
+say c2x('1012'b)
+say c2x('4 1'x)
+say c2x('101 01'b)
+say 1%0A::resource data%0Anever terminated
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx = 1
+r = )
+r = ]
+r = a[1]]
+r = 1 2 3)
+r = a b )
+r = (a))
+r = a +
+r = a ||
+r = a || || b
+r = a + * b
+r = **2
+r = ~a
+r = a %25%25 b
+r = a \(1 = 2)
+r = ()
+r = \
+r = (a
+r = ((a)
+r = f(a b
+r = a[
+r = a[1
+r = (a[1
+r = a~
+r = a~~
+r = a~b~
+r = .array~of(1,2)~[1]
+r = a[1)
+r = a(1]
+r = a [1]
+r = a[1] [2]
+r = a += 1
+::class c%0Anop
+::options digits 9%0Anop
+::requires "nosuch"%0Anop
+::annotate package k 1%0Anop
+::resource d%0Abody%0A::END%0Anop
+r = a:
+r = (a:)
+say "main"%0A::routine r%0Aif 1 = 1
+::routine r%0Asay )
+::class c%0Asay "trailing"
+::options digits 5%0Asay "trailing"
+::requires "x"%0Asay "trailing"
+::annotate package a 1%0Asay "trailing"
+::resource d%0Asome%0Adata%0A::END%0Asay "trailing"
+::constant c%0Asay "trailing"
+r = a~b:1
+r = a~b:1e5
+r = a~b:.
+r = a~b:'c'
+r = >a.b
+r = >1
+r = >"x"
+address x with input stream (1
+parse arg a (b
+r = >
+r = 1 +,%0A    (2
+x = a %00 b
+x = a %80 b
+x = a %F0%9F%98%80 b
+r = >'80'x
+r = >'&1'
+::resource '&1' end '&2'%0Aline
+say 1%0A%0Asay 2 /* open /* nested */%0Amore
+o = .object~new%0Acall o~string('x')
+a~b == 1
+a~b =
+a~b +=
+numeric form value
+trace -
+trace -;
+trace -(1)
+trace ?s
+forward 'x'
+forward class (1) class (2)
+forward class
+forward message 'a' message 'b'
+forward message
+forward arguments (1) arguments (2)
+forward arguments
+raise 1
+raise user 'x'
+raise halt 1
+raise halt description 'a' description 'b'
+raise halt description
+raise halt additional 'a' additional 'b'
+raise halt additional
+raise halt array 1
+use arg >
+use arg >1
+use arg >a b
+use arg (a)
+use arg a = 1 b
+use local 'a'
+call ns:'x'
+call ()
+signal value
+call on 1
+call on error name (x)
+drop ('a')
+parse var 'a'
+parse arg a ()
+parse arg a )
+do label == 1%0Aend
+do i == 1%0Aend
+do i =%0Aend
+do i = 1 to%0Aend
+do i = 1 by%0Aend
+do i = 1 for%0Aend
+do i over%0Aend
+do with index i over%0Aend
+do with index 'a' over x%0Aend
+do i over x for%0Aend
+do i over x for 1 by 2%0Aend
+do with index i over x for 1 to 2%0Aend
+address system with 'input'
+address system with input 'x'
+address system with input stem
+raise 'x'
+raise halt 'x'
+use arg >'a'
+call on 'x'
+do i = 1 to 2%0Aend j
+call foo bar(
+do i=1 to 2; signal on syntax name s1; s1: end
+nop%0A%0Aif 1 = 1%0A%0Athen%0A%0A::routine r
+::class c '&1'
+::requires x 'a"b'
+do%0A'%80':%0Anop%0Aend
+do label x%0Aend aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+call off junk
+signal off junk
+::class c inherit a +
+::attribute a external nostring
+::attribute a delegate "p"
+::annotate routine
+::annotate method
+::annotate attribute
+::annotate constant
+nop%0Aif 1 = 1 then lab: nop
+nop%0Aif 1 = 1 then nop%0Aelse lab: nop
+nop%0Aif 1 = 1 then lab: do%0Anop%0Aend
+nop%0Aselect%0Awhen 1 = 1 then lab: nop%0Aend
+nop%0Aselect%0Awhen 1 = 1 then nop%0Aotherwise lab: nop%0Aend
+nop%0Aselect case 1%0Awhen 1 then lab: nop%0Aend
+nop%0Aif 1 = 1%0Athen lab: nop
+nop%0Aif 1 = 1 then 'lab': nop
+nop%0Aif 1 = 1 then ,%0Alab: nop
+nop%0Aif 1 = 1 then lab:
+::attribute 'foo' class%0Asay hi
+::attribute a get class%0Aif
+::method m class%0Aif
+::method m class delegate 5
+::attribute a class external "LIBRARY x"
+::routine r%0A::attribute a class%0Asay hi
+::attribute a class
+/* The CLASS keyword on a member directive with no ::CLASS above it.%0A%0A   The message names ::METHOD whatever directive carried the keyword, and%0A   this file carries it on an ::ATTRIBUTE to say so. Not a duplicate: it is%0A   the other refusal the same check makes, and it fires on the first%0A   directive to reach it rather than on a second. */%0Asay 'prolog'%0A%0A::ATTRIBUTE p CLASS
+nop%0Aif 1 = 1 then: nop
+nop%0Aselect%0Awhen 1 = 1 then: nop%0Aend
+nop%0Aif 1 = 1 then nop%0Aelse: nop
+nop%0Aselect%0Awhen 1 = 1 then nop%0Aotherwise: nop%0Aend
+a: if 1 = 1 then b: nop
+'x': if 1 = 1 then b: nop
+nop%0Aa: ,%0Aif 1 = 1 then b: nop
+a: b: if 1 = 1 then c: nop
+a: select%0Awhen 1 = 1 then b: nop%0Aend
+say 1%0Asay (%0Asay `
+x = 1 + ;%0Asay 2%0Asay 3 %01
+say 1%0Asay (%0A/* never closed
+say (%0Asay "abc
+do i = 1 to 2%0A::resource r%0Aabc
+say 1%0A::routine r%0Asay (%0A::resource q%0Ax
+if 1%0Asay `
+say 1; say `; say (
+::routine r external "LIBRARY x"%0A::options digits 0
+::method m attribute external "LIBRARY x"%0A::options digits 0
+::class c%0A::method a%0A::method a%0A::routine r%0Asay (
+::class c%0A::method a%0A::method a%0Ax = 1 +
+::class c%0A::attribute a%0A::attribute a%0Asay hi
+::class c%0A::method m%0A::method m%0Aif
+::class c%0A::method a%0A::method a attribute%0Asay 1
+::routine r%0A::annotate routine nosuch a
+::resource a%0Ax%0A::END%0A::resource a%0Ay
+::routine q%0A::routine r external "LIBRARY x"%0A::routine q
+::routine r%0A::routine r%0Asay (
+::class c%0A::class c%0A::routine r external "LIBRARY x"
+::options fuzz 9%0A::routine r%0A::routine r
+::constant k 1%0A::constant k (1+2)%0Asay (
+::constant k 1%0A::constant k (1+2)
+::constant k (1+2)%0A::routine r%0A::routine r
+::class c%0A::constant k%0A::method k class
+::class c%0A::method k class%0A::constant k
+catch syntax
+do; if 1 then catch syntax; end
+do; if 1 then nop; else catch syntax; end
+do; catch any,; end
+do; catch potato; end
+do; catch syntax '1E1'; end
+do; catch syntax 42.0; end
+do; catch syntax ' 42 '; end
+do; catch syntax '0042'; end
+do; catch syntax '42.0000'; end
+do; catch syntax '42.0001'; end
+do; catch syntax '099.0999'; end
+do; catch syntax '100'; end
+do; catch syntax '42.'; end
+do; catch syntax '42.1.1'; end
+do; catch syntax '0'; end
+do; catch syntax '99.1000'; end
+do; catch syntax '001'; end
+do; catch syntax '99.999'; end
+do; catch syntax 42.1234; end
+do; catch any notready; end
+do; catch error 5 notready; end
+do; catch syntax notready; end
+do; catch error notready; end
+finally%0A say 1
+do; if 1 then finally; end
+select%0A when 1 then finally%0Aend
+do; if 1 then nop; else finally; end
+do%0A nop%0Afinally%0A nop%0Acatch syntax%0A nop%0Aend
+do%0A nop%0Afinally%0A nop%0Afinally%0A nop%0Aend
+do; nop; finally; nop; end; finally; nop
+do%0A nop%0Afinally%0A return%0Aend
+do%0A nop%0Afinally%0A exit 1%0Aend
+do%0A nop%0Afinally%0A signal x%0Aend%0Ax: nop
+do%0A nop%0Afinally%0A signal value "X"%0Aend%0Ax: nop
+do%0A nop%0Afinally%0A signal (x)%0Aend
+do%0A nop%0Afinally%0A raise user x return%0Aend
+do%0A nop%0Afinally%0A raise syntax 4 exit%0Aend
+do%0A nop%0Afinally%0A raise user x return 1/%0Aend
+do%0A nop%0Afinally%0A raise user x exit exit%0Aend
+do%0A nop%0Afinally%0A raise user x return 1 return 2%0Aend
+do%0A nop%0Afinally%0A raise user x,%0A  exit 1/%0Aend
+do%0A nop%0Afinally%0A return 1/%0Aend
+do%0A nop%0Afinally%0A exit 1/%0Aend
+nop%0Araise user x return 1/
+nop%0Araise user x exit exit
+do%0A nop%0Afinally%0A reply 1%0Aend
+::class t%0A::method m%0A do%0A  nop%0A finally%0A  reply%0A end
+::class t%0A::method m%0A do%0A  nop%0A finally%0A  forward to (self)%0A end
+loop i = 1 to 2%0A do%0A  nop%0A finally%0A  leave%0A end%0Aend
+loop i = 1 to 2%0A nop%0Afinally%0A leave%0Aend
+loop label l i = 1 to 2%0A nop%0Afinally%0A iterate l%0Aend
+do i = 1 to 2%0Afinally%0A leave i%0Aend
+do%0Afinally%0A leave%0Aend
+do%0Afinally%0A leave zz%0Aend
+do%0Afinally%0A do%0A  leave%0A end%0Aend
+loop i = 1 to 2%0A do%0A  nop%0A finally%0A  do j = 1 to 2%0A   iterate i%0A  end%0A end%0Aend
+do%0Afinally%0A loop 2%0A  nop%0A finally%0A  leave%0A end%0Aend
+do%0Afinally%0A loop label a 2%0A  do label a%0A   nop%0A  finally%0A   leave a%0A  end%0A end%0Aend
+do%0A nop%0Afinally%0A do i = 1 to 2%0A  if i = 2 then return%0A end%0Aend
+do%0A nop%0Afinally%0A do%0A  nop%0A catch syntax%0A  exit%0A end%0Aend
+do%0Afinally%0A if 1 then nop%0A else return%0Aend
+do%0Afinally%0A select%0A  return%0A end%0Aend
+loop%0Afinally%0A select%0A  when 1 then leave%0A end%0Aend
+loop%0Afinally%0A select%0A  when 1 then iterate%0A end%0Aend
+do%0A nop%0Afinally%0A return%0Ax: nop%0Aend
+do%0A nop%0Afinally%0A return
+do%0Afinally%0A x = 1; leave%0Aend
+interpret "do; nop; finally; return; end"
+::class t%0A::method m%0A do%0A  forward to (self)%0A finally%0A  nop%0A end
+::class t%0A::method m%0A do%0A  nop%0A catch syntax%0A  do%0A   forward to (self)%0A  end%0A finally%0A  nop%0A end
+::class t%0A::method m%0A select%0A  when 1 then forward to (self)%0A finally%0A  nop%0A end
+::class t%0A::method m%0A do%0A  forward to (self)%0A finally%0A  return%0A end
+::class t%0A::method m%0A do%0A  do%0A   forward to (self)%0A  finally%0A   nop%0A  end%0A finally%0A  nop%0A end
+::class t%0A::method m%0A do%0A  forward to (self)%0A  do%0A   forward to (self) message "x"%0A  end%0A  nop%0A finally%0A  nop%0A end
+do%0A forward to (.nil)%0Afinally%0A nop%0Aend
+::class t%0A::method m%0A forward to (self)%0A do%0A  nop%0A finally%0A  nop%0A end
+::class t%0A::method m%0A do%0A  forward continue to (self)%0A finally%0A  forward continue to (self) message "n"%0A end
+do%0Afinally%0A do label q%0A  iterate q%0A end%0Aend
+do%0Afinally%0A select label s%0A  when 1 then leave s%0A end%0Aend
+do%0Afinally%0A do i = 1 to 2%0A  leave i%0A end%0Aend
+do%0Afinally%0A loop 2%0A  nop%0A catch syntax%0A  leave%0A end%0Aend
+do%0A nop%0Afinally%0A loop j = 1 to 3%0A  if j = 2 then leave%0A end%0Aend
+do%0A nop%0Afinally%0A do label q%0A  leave q%0A end%0Aend
+do%0A nop%0Afinally%0A signal on syntax%0A signal off syntax%0A call on error%0A raise user x%0A interpret "return"%0Aend
+do%0A nop%0Acatch syntax%0A return%0Afinally%0A nop%0Aend
+select%0A when 1 then nop%0Afinally%0A say "f"%0Aend
+select%0A when 0 then nop%0A otherwise%0A  nop%0Afinally%0A nop%0Aend
+select case 1%0A when 1 then nop%0Acatch syntax%0A nop%0Afinally%0A nop%0Aend
+select%0A when 1 then nop%0A otherwise finally%0A say "f"%0Aend
+do; say 1; finally say "f"; end
+do%0Afinally%0Aend
+finally = 6; say finally
+signal finally%0Afinally: say "label"
+do%0A nop%0Afinally%0A signal on syntax name h%0A x = 1/0%0A h: say "h"%0Aend
+select%0A when 1 then nop%0Afinally%0A l: nop%0Aend
+select%0A when 1 then nop%0Acatch syntax%0A l: nop%0Aend
+select%0A when 0 then nop%0A otherwise%0A  nop%0Acatch syntax%0A l: nop%0Aend
+do%0A nop%0Afinally%0A nop
+select%0A when 1 then nop%0Afinally%0A nop
+loop 2%0Afinally%0A nop
+do label a%0A nop%0Afinally%0A nop%0Aend b
+select label s%0A when 1 then nop%0Afinally%0A nop%0Aend t
+select%0Afinally%0A nop%0Aend
+select%0A when 1 then nop%0Afinally%0A when 2 then nop%0Aend
+select%0A when 1 then nop%0Afinally%0A otherwise%0A nop%0Aend
+do%0A nop%0Afinally%0A else nop%0Aend
+throw
+say 1%0Athrow;
+throw "user"
+throw(x)
+throw foo
+throw any
+throw 1
+throw user
+throw user "x"
+throw user x foo
+throw halt 'x'
+throw user x return 1
+throw user x exit
+throw propagate return
+throw propagate propagate
+throw notready description "a" || "b"
+throw user x description
+throw propagate description
+throw user x additional
+throw user x description "a" description "b"
+throw user x array (1) additional (2)
+throw syntax 4 additional 3 additional 2
+throw user x array 1
+throw user x array
+throw syntax
+throw error
+throw failure -1
+throw user x
+throw halt
+throw propagate
+throw propagate description "d" additional (1)
+throw syntax 40.1 array ("F")
+throw syntax 42.3.1
+throw error 1 description "d" additional (1)
+throw failure (-1) array (1,2)
+throw user x description ("a" || "b")
+throw = 3; say throw
+signal throw%0Athrow: say "label"
+do%0A nop%0Afinally%0A throw user x%0Aend
+do%0A throw user x%0Acatch user x%0A throw propagate%0Aend

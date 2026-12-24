@@ -1531,7 +1531,7 @@ pub(super) fn replace_at_plan(
         replaced = contents - begin;
     }
     let kept = if begin > contents { begin } else { contents };
-    (replaced, kept - replaced + new_len)
+    (replaced, (kept - replaced).saturating_add(new_len))
 }
 
 /// [`replace_at_plan`]'s assembly: the front padded out to `begin`, then
@@ -1545,9 +1545,11 @@ pub(super) fn replace_at_bytes(
     replaced: usize,
     pad: u8,
 ) -> Result<(), Failure> {
+    let after = &bytes[(begin + replaced).min(bytes.len())..];
+    crate::builtin::reserve(out, begin.saturating_add(new.len() + after.len()))?;
     crate::builtin::string::substr_bytes(heap_limit, out, bytes, 0, Some(begin), pad)?;
     out.extend_from_slice(new);
-    out.extend_from_slice(&bytes[(begin + replaced).min(bytes.len())..]);
+    out.extend_from_slice(after);
     Ok(())
 }
 
@@ -1627,8 +1629,6 @@ fn buffer_replace_at(
     let held = buffer_state_mut(interp, receiver)?.bytes.len();
     let (replaced, final_length) = replace_at_plan(held, begin, length, new.len());
     let state = grow_buffer_to(interp, receiver, final_length)?;
-    out.try_reserve(final_length)
-        .map_err(|_| Failure::from(Raised::system_resources()))?;
     replace_at_bytes(
         heap_limit,
         &mut out,

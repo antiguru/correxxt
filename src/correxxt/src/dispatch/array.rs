@@ -16,6 +16,9 @@ pub(super) mod sort;
 // sort family.
 pub(super) mod surface;
 
+#[cfg(test)]
+mod complexity_tests;
+
 /// An array receiver's own slots, borrowed, or the refusal for a receiver that
 /// is not one.
 #[inline]
@@ -110,6 +113,10 @@ pub(super) fn array_slots_owned(
 thread_local! {
     /// How many array slots collection primitives have copied on this thread.
     static SLOTS_COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Slot-by-slot visits in collection searches on this thread.
+    static SLOTS_VISITED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Reads of the cached last position through the collection helper.
+    static CACHED_LAST_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Adds `count` to [`SLOTS_COPIED`].
@@ -122,6 +129,20 @@ pub(super) fn note_slots_copied(count: usize) {
 #[cfg(test)]
 pub(crate) fn slots_copied() -> usize {
     SLOTS_COPIED.with(std::cell::Cell::get)
+}
+
+#[cfg(test)]
+pub(super) fn note_cached_last_read() {
+    CACHED_LAST_READS.with(|reads| reads.set(reads.get() + 1));
+}
+
+/// The occupancy test used when searching array slots. Count the slots
+/// inspected in tests, including holes rather than just occupied slots.
+#[inline]
+fn slot_is_occupied(slot: &Option<ObjRef>) -> bool {
+    #[cfg(test)]
+    SLOTS_VISITED.with(|visited| visited.set(visited.get() + 1));
+    slot.is_some()
 }
 
 /// An array receiver's dimensions array as an owned copy, or the refusal
@@ -209,13 +230,11 @@ fn empty_array_slots(interp: &Interp, size: usize) -> Result<ArraySlots, Failure
     ArraySlots::empty(size).map_err(|_| Failure::from(Raised::system_resources()))
 }
 
-/// The bounds policy a subscript list is validated under -- `IndexAccess` and
-/// `IndexUpdate`.
+/// What an index is for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum IndexUse {
     /// `Array~at`: a subscript past the end answers `.nil`.
     Get,
-    /// `putRexx`: a subscript past the end grows the array.
     Put,
 }
 
@@ -231,31 +250,215 @@ impl IndexUse {
     }
 }
 
-/// The flattened 1-based slot `args` names in `receiver`, or `None` for a
-/// subscript out of bounds under [`IndexUse::Get`].
+/// The slot that the index `args` names in the array `receiver` (`class.array.indexes`), counted
+/// from 1. `None` for one that the array doesn't have, with [`IndexUse::Get`]. With
+/// [`IndexUse::Put`] the array grows to hold it.
 pub(super) fn array_position(
     interp: &mut Interp,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
     index_use: IndexUse,
 ) -> Result<Option<usize>, Failure> {
-    let spread;
-    let subscripts = match args {
-        [Some(only)] => match index_list(interp, *only, index_use.arg_position())? {
-            Some(list) => {
-                spread = list;
-                &spread[..]
-            }
-            None => args,
-        },
-        _ => args,
-    };
-    match array_dimensions(interp, receiver)? {
-        Some(dimensions) if dimensions.len() != 1 => {
-            multi_dimension_position(interp, receiver, subscripts, index_use, &dimensions)
-        }
-        _ => single_dimension_position(interp, receiver, subscripts, index_use),
+    if let Some(position) = plain_position(interp, receiver, args) {
+        return Ok(Some(position));
     }
+    let first = index_use.arg_position();
+    let list = match args {
+        [Some(only)] => index_list(interp, *only, first)?,
+        _ => None,
+    };
+    // Reading an index can run a method that takes the others out of the list.
+    for index in list.iter().flatten().flatten() {
+        interp.roots.activity_mut().push_temp(*index);
+    }
+    let indexes = list.as_deref().unwrap_or(args);
+    let store = collection_store(interp, receiver);
+    match index_use {
+        IndexUse::Get => position_for_reading(interp, store, indexes, first),
+        IndexUse::Put => position_for_writing(interp, store, indexes, first).map(Some),
+    }
+}
+
+/// [`array_position`] for indexes that are small numbers and name a slot that the array has.
+/// `None` leaves the call to the long way.
+#[inline]
+fn plain_position(interp: &Interp, receiver: ObjRef, indexes: &[Option<ObjRef>]) -> Option<usize> {
+    let (slots, dimensions) = interp.array_body(receiver)?;
+    if let ([Some(only)], None) = (indexes, dimensions) {
+        return small_index(*only).filter(|index| *index <= slots.len());
+    }
+    let sizes = dimensions.filter(|sizes| sizes.len() > 1 && sizes.len() == indexes.len())?;
+    let mut place = SlotPlace::default();
+    for (index, size) in indexes.iter().zip(sizes) {
+        let index = small_index((*index)?).filter(|index| index <= size)?;
+        place.step(index, *size);
+    }
+    Some(place.position())
+}
+
+/// The place of a slot in the list of slots, in which the first index runs fastest
+/// (`class.array.order`).
+struct SlotPlace {
+    before: usize,
+    stride: usize,
+}
+
+impl Default for SlotPlace {
+    fn default() -> SlotPlace {
+        SlotPlace {
+            before: 0,
+            stride: 1,
+        }
+    }
+}
+
+impl SlotPlace {
+    /// Takes in the next index, which is from 1 to the `size` of its dimension.
+    #[inline]
+    fn step(&mut self, index: usize, size: usize) {
+        // The product of the sizes fits, unless a dimension after these has no size, and then no
+        // index is in it.
+        self.before = self
+            .before
+            .wrapping_add((index - 1).wrapping_mul(self.stride));
+        self.stride = self.stride.wrapping_mul(size);
+    }
+
+    /// The position of the slot, from 1.
+    #[inline]
+    fn position(&self) -> usize {
+        self.before + 1
+    }
+}
+
+/// How many dimensions an array with this body has, or `None` where it takes them from the first
+/// index that is put.
+///
+/// An array that `new` made from an empty list of sizes has an empty list of dimensions, and one
+/// slot, the product of no sizes. It has 0 dimensions for good, so any index is one too many, and
+/// an index list without items names the slot.
+fn dimension_count(slots: &[Option<ObjRef>], dimensions: Option<&[usize]>) -> Option<usize> {
+    match dimensions {
+        Some(sizes) => Some(sizes.len()),
+        None if slots.is_empty() => None,
+        None => Some(1),
+    }
+}
+
+/// [`dimension_count`] of the array `store`. Raises the error of `given` indexes where they are
+/// too few or too many for it. `first` is the position of the first one.
+fn checked_dimension_count(
+    interp: &Interp,
+    store: ObjRef,
+    given: usize,
+    first: usize,
+) -> Result<Option<usize>, Failure> {
+    let Some((slots, dimensions)) = interp.array_body(store) else {
+        return Err(Raised::receiver_kind("Array").into());
+    };
+    let count = dimension_count(slots, dimensions);
+    match (count, given) {
+        (None | Some(1), 0) => Err(Raised::not_enough_method_arguments(first).into()),
+        (Some(count), _) if given < count => Err(Raised::not_enough_subscripts(count).into()),
+        (Some(count), _) if given > count => Err(Raised::too_many_subscripts(count).into()),
+        _ => Ok(count),
+    }
+}
+
+/// The only index of an array of one dimension, or of one that has none yet.
+fn single_index(
+    interp: &mut Interp,
+    index: Option<ObjRef>,
+    position: usize,
+) -> Result<usize, Failure> {
+    match index {
+        Some(index) => positive_index(interp, index, position),
+        None => Err(Raised::missing_method_argument(position).into()),
+    }
+}
+
+/// [`array_position`] for [`IndexUse::Get`].
+fn position_for_reading(
+    interp: &mut Interp,
+    store: ObjRef,
+    indexes: &[Option<ObjRef>],
+    first: usize,
+) -> Result<Option<usize>, Failure> {
+    let count = checked_dimension_count(interp, store, indexes.len(), first)?;
+    if let [only] = indexes {
+        let index = single_index(interp, *only, first)?;
+        return Ok((index <= array_slots(interp, store)?.len()).then_some(index));
+    }
+    if count.is_none() {
+        return Ok(None);
+    }
+    let sizes = array_dimensions(interp, store)?.unwrap_or_default();
+    let mut place = SlotPlace::default();
+    // The error of an omitted index names the position after it.
+    for ((index, size), position) in indexes.iter().zip(sizes).zip(first + 1..) {
+        let index = position_index(interp, *index, position)?;
+        match usize::try_from(index) {
+            Ok(index) if index <= size => place.step(index, size),
+            // The indexes after it aren't checked.
+            _ => return Ok(None),
+        }
+    }
+    Ok(Some(place.position()))
+}
+
+/// [`array_position`] for [`IndexUse::Put`]. Every index is read before the array changes.
+fn position_for_writing(
+    interp: &mut Interp,
+    store: ObjRef,
+    indexes: &[Option<ObjRef>],
+    first: usize,
+) -> Result<usize, Failure> {
+    let count = checked_dimension_count(interp, store, indexes.len(), first)?;
+    if let [only] = indexes {
+        let index = single_index(interp, *only, first)?;
+        // Reading the index can run a method that gives the array its dimensions.
+        checked_dimension_count(interp, store, 1, first)?;
+        if past_fixed_array_size(index) {
+            return Err(Raised::array_too_big(MAX_FIXED_ARRAY_SIZE).into());
+        }
+        if index > array_slots(interp, store)?.len() {
+            array_resize(interp, store, index)?;
+        }
+        return Ok(index);
+    }
+    let mut wanted = Vec::with_capacity(indexes.len());
+    // The error of an omitted index names the argument after it, but its place among the indexes
+    // where the array has no dimensions yet.
+    let first_position = if count.is_some() { first + 1 } else { 1 };
+    for (index, position) in indexes.iter().zip(first_position..) {
+        wanted.push(position_index(interp, *index, position)?);
+    }
+    checked_dimension_count(interp, store, indexes.len(), first)?;
+    let old = array_dimensions(interp, store)?;
+    let mut sizes = wanted.clone();
+    for (size, old) in sizes.iter_mut().zip(old.iter().flatten()) {
+        *size = u64::cast_from(*old).max(*size);
+    }
+    let (sizes, slot_count) = array_sizes(&sizes)?;
+    if old.as_ref() != Some(&sizes) {
+        array_reshape(interp, store, &sizes, slot_count, old.as_deref())?;
+    }
+    let mut place = SlotPlace::default();
+    for (index, size) in wanted.into_iter().zip(sizes) {
+        // An index is no larger than the size, which fits.
+        place.step(fixed_array_size(index)?, size);
+    }
+    Ok(place.position())
+}
+
+/// The dimensions `sizes` and their product, for an array that can be made.
+fn array_sizes(sizes: &[u64]) -> Result<(Vec<usize>, usize), Failure> {
+    let slot_count = sizes
+        .iter()
+        .try_fold(1, |count, size| grown_array_size(count, *size))?;
+    let slot_count = fixed_array_size(slot_count)?;
+    let sizes = sizes.iter().map(|size| fixed_array_size(*size));
+    Ok((sizes.collect::<Result<_, _>>()?, slot_count))
 }
 
 /// A lone `Array` argument read as the subscript list it stands for, or `None`
@@ -277,83 +480,6 @@ pub(super) fn index_list(
         return Err(Raised::missing_array_element(hole + 1).into());
     }
     Ok(Some(slots.to_vec()))
-}
-
-fn single_dimension_position(
-    interp: &mut Interp,
-    receiver: ObjRef,
-    subscripts: &[Option<ObjRef>],
-    index_use: IndexUse,
-) -> Result<Option<usize>, Failure> {
-    match subscripts {
-        [] => Err(Raised::not_enough_method_arguments(index_use.arg_position()).into()),
-        [Some(only)] => {
-            let position = positive_index(interp, *only, index_use.arg_position())?;
-            if position <= array_slots(interp, receiver)?.len() {
-                return Ok(Some(position));
-            }
-            match index_use {
-                IndexUse::Get => Ok(None),
-                IndexUse::Put if past_fixed_array_size(position) => {
-                    Err(Raised::array_too_big(MAX_FIXED_ARRAY_SIZE).into())
-                }
-                IndexUse::Put => {
-                    array_resize(interp, receiver, position)?;
-                    Ok(Some(position))
-                }
-            }
-        }
-        // [`index_list`] refuses a list with a hole, and an argument list of
-        // its own drops a trailing omission, so `~at(,)` arrives as no
-        // argument at all and is 93.901 above.
-        [None] => Err(Raised::missing_array_element(1).into()),
-        _ => {
-            if array_is_fixed_dimension(interp, receiver)? {
-                return Err(Raised::too_many_subscripts(1).into());
-            }
-            match index_use {
-                IndexUse::Get => Ok(None),
-                IndexUse::Put => {
-                    let dimensions = array_extend_multi(interp, receiver, subscripts)?;
-                    multi_dimension_position(interp, receiver, subscripts, index_use, &dimensions)
-                }
-            }
-        }
-    }
-}
-
-/// The offset takes the **first** subscript as the fastest-moving one.
-fn multi_dimension_position(
-    interp: &mut Interp,
-    receiver: ObjRef,
-    subscripts: &[Option<ObjRef>],
-    index_use: IndexUse,
-    dimensions: &[usize],
-) -> Result<Option<usize>, Failure> {
-    if subscripts.len() < dimensions.len() {
-        return Err(Raised::not_enough_subscripts(dimensions.len()).into());
-    }
-    if subscripts.len() > dimensions.len() {
-        return Err(Raised::too_many_subscripts(dimensions.len()).into());
-    }
-    let mut multiplier = 1;
-    let mut offset = 0;
-    for (at, (subscript, dimension)) in subscripts.iter().zip(dimensions).enumerate() {
-        let position = position_index(interp, *subscript, index_use.arg_position() + at + 1)?;
-        if position > u64::cast_from(*dimension) {
-            return match index_use {
-                IndexUse::Get => Ok(None),
-                IndexUse::Put => {
-                    let grown = array_extend_multi(interp, receiver, subscripts)?;
-                    multi_dimension_position(interp, receiver, subscripts, index_use, &grown)
-                }
-            };
-        }
-        let position = usize::try_from(position).expect("within a dimension");
-        offset += multiplier * (position - 1);
-        multiplier *= dimension;
-    }
-    Ok(Some(offset + 1))
 }
 
 /// A subscript converted at the argument precision rather than under the
@@ -495,39 +621,9 @@ fn array_resize(interp: &mut Interp, receiver: ObjRef, size: usize) -> Result<()
     Ok(())
 }
 
-/// Grow the receiver so that every subscript is within bounds, answering the
-/// shape it now has.
-fn array_extend_multi(
-    interp: &mut Interp,
-    receiver: ObjRef,
-    subscripts: &[Option<ObjRef>],
-) -> Result<Vec<usize>, Failure> {
-    let held = array_dimensions(interp, receiver)?;
-    let old = held.filter(|dimensions| dimensions.len() == subscripts.len());
-    let mut dimensions = Vec::with_capacity(subscripts.len());
-    let mut size = 1u64;
-    for (at, subscript) in subscripts.iter().enumerate() {
-        let position = position_index(interp, *subscript, at + 1)?;
-        let dimension = match &old {
-            Some(old) => position.max(u64::cast_from(old[at])),
-            None => position,
-        };
-        size = grown_array_size(size, dimension)?;
-        dimensions.push(dimension);
-    }
-    // Each dimension is at least 1, so none exceeds the product, and a target
-    // that addresses the product addresses each.
-    let size = fixed_array_size(size)?;
-    let dimensions = dimensions
-        .into_iter()
-        .map(fixed_array_size)
-        .collect::<Result<Vec<usize>, Failure>>()?;
-    array_reshape(interp, receiver, &dimensions, size, old.as_deref())?;
-    Ok(dimensions)
-}
-
-/// The element move array growth performs: each filled slot goes to the offset
-/// its multidimensional index has under `dimensions`.
+/// Gives the receiver the dimensions `dimensions`, whose product is `size`, and moves each item to
+/// the slot that its index has now. `old` holds the dimensions of the receiver until now, or `None`
+/// for one without items.
 fn array_reshape(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -649,37 +745,32 @@ pub(super) fn native_array_put(
     }
 }
 
-/// `Array~dimension([n])`: how many dimensions the array has, or the extent of
-/// dimension `n`, which is `0` for a dimension the array does not have.
+/// `Array~dimension([n])` (`class.array.dimension`).
 pub(super) fn native_array_dimension(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let size = array_slots(interp, receiver)?.len();
-    let dimensions = array_dimensions(interp, receiver)?;
-    let answer = match args.first().copied().flatten() {
-        None => match &dimensions {
-            Some(dimensions) => dimensions.len(),
-            None if size == 0 => 0,
-            None => 1,
-        },
-        Some(target) => {
-            let position = positive_index(interp, target, 1)?;
-            match &dimensions {
-                Some(dimensions) if dimensions.len() != 1 => {
-                    dimensions.get(position - 1).copied().unwrap_or(0)
-                }
-                _ if position == 1 => size,
-                _ => 0,
-            }
-        }
+    let wanted = match args.first().copied().flatten() {
+        Some(argument) => Some(positive_index(interp, argument, 1)?),
+        None => None,
+    };
+    let store = collection_store(interp, receiver);
+    let Some((slots, dimensions)) = interp.array_body(store) else {
+        return Err(Raised::receiver_kind("Array").into());
+    };
+    let count = dimension_count(slots, dimensions).unwrap_or(0);
+    let answer = match (wanted, dimensions) {
+        (None, _) => count,
+        (Some(wanted), _) if wanted > count => 0,
+        (Some(wanted), Some(sizes)) if count > 1 => sizes[wanted - 1],
+        _ => slots.len(),
     };
     Ok(Some(interp.counted(answer)))
 }
 
-/// `.Array~new([size])` and `.Array~new(dimension...)`.
+/// `.Array~new([size])` and `.Array~new(dimension...)` (`class.array.new`).
 pub(super) fn native_array_new(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -687,30 +778,44 @@ pub(super) fn native_array_new(
     args: &[Option<ObjRef>],
 ) -> Result<super::NativeStarted, Failure> {
     let class = class_receiver(interp, receiver)?;
-    let spread;
-    let body = match args {
-        [] => Body::array(Vec::new()),
-        [only] => match only.and_then(|value| interp.array_slots_of(value)) {
-            Some(slots) => {
-                let items = slots.iter().flatten().count();
-                spread = slots[..items].to_vec();
-                multidimensional_body(interp, &spread)?
-            }
-            None => {
-                let size = fixed_array_size(array_size_argument(interp, *only, 1)?)?;
-                Body::Array {
-                    slots: empty_array_slots(interp, size)?,
-                    // `newRexx`'s own `if (totalSize == 0)`, whose one entry
-                    // nothing reads: an explicit zero size fixes the shape,
-                    // and the entry is not the extent.
-                    dimensions: (size == 0).then(|| Box::from([0].as_slice())),
-                }
-            }
-        },
-        _ => multidimensional_body(interp, args)?,
+    let list = match args {
+        [Some(only)] => size_list(interp, *only),
+        _ => None,
     };
-    let object = array_of_class(interp, class, body)?;
+    // Reading a size can run a method that takes the others out of the list.
+    for size in list.iter().flatten().flatten() {
+        interp.roots.activity_mut().push_temp(*size);
+    }
+    let mut sizes = Vec::new();
+    for (size, position) in list.as_deref().unwrap_or(args).iter().zip(1..) {
+        sizes.push(array_size_argument(interp, *size, position)?);
+    }
+    let (dimensions, slot_count) = match sizes[..] {
+        [] if list.is_none() => (None, 0),
+        [size] => {
+            let (dimensions, slot_count) = array_sizes(&[size])?;
+            // With the list the array keeps its dimension when it has no slots. One that got its
+            // size as an argument of its own loses it with its last slot.
+            let kept = size == 0 || list.is_some();
+            (kept.then(|| dimensions.into()), slot_count)
+        }
+        _ => {
+            let (dimensions, slot_count) = array_sizes(&sizes)?;
+            (Some(dimensions.into()), slot_count)
+        }
+    };
+    let slots = empty_array_slots(interp, slot_count)?;
+    let object = array_of_class(interp, class, Body::Array { slots, dimensions })?;
     super::begin_init(interp, object, &[])
+}
+
+/// The sizes that the only argument of `new` holds where it is an array: as many of its first
+/// slots as it has items. An instance of a subclass is no such list.
+fn size_list(interp: &Interp, argument: ObjRef) -> Option<Vec<Option<ObjRef>>> {
+    match interp.heap.get(argument).map(|object| &object.body) {
+        Some(Body::Array { slots, .. }) => Some(slots[..slots.item_count()].to_vec()),
+        _ => None,
+    }
 }
 
 /// `body` as an object of `class`: a bare `Body::Array` for `.Array` itself,
@@ -743,33 +848,8 @@ pub(super) fn native_array_of(
     Ok(Some(object))
 }
 
-/// A body whose shape is `dimensions` and whose slots are all empty.
-fn multidimensional_body(
-    interp: &mut Interp,
-    dimensions: &[Option<ObjRef>],
-) -> Result<Body, Failure> {
-    let mut shape = Vec::with_capacity(dimensions.len());
-    let mut size = 1u64;
-    for (at, dimension) in dimensions.iter().enumerate() {
-        let extent = array_size_argument(interp, *dimension, at + 1)?;
-        size = grown_array_size(size, extent)?;
-        shape.push(extent);
-    }
-    let slots = empty_array_slots(interp, fixed_array_size(size)?)?;
-    // A zero extent leaves the product zero, so an extent can still be one the
-    // target does not address.
-    let shape = shape
-        .into_iter()
-        .map(fixed_array_size)
-        .collect::<Result<Box<[usize]>, Failure>>()?;
-    Ok(Body::Array {
-        slots,
-        dimensions: Some(shape),
-    })
-}
-
-/// A size check: a whole number of at least zero, with the fixed-array maximum
-/// as its upper bound, before the target's bound ([`fixed_array_size`]).
+/// The argument at `position` as a size: a whole number from zero up to [`MAX_FIXED_ARRAY_SIZE`],
+/// with the errors of `class.array.new`.
 fn array_size_argument(
     interp: &mut Interp,
     argument: Option<ObjRef>,
@@ -856,3 +936,6 @@ pub(super) fn native_array_make_string(
     let out = interp.array_string(&slots, &separator)?;
     Ok(Some(interp.text_built(out)))
 }
+
+#[cfg(test)]
+mod index_tests;

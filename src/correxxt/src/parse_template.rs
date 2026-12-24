@@ -5,25 +5,23 @@
 //! parse value 'abcdefghij' with p 5 q <2 r  ->  [abcd][cd]    [cdefghij]
 //! ```
 
+mod cursor;
 mod literal;
+mod search;
 mod trigger;
 mod walk;
 
 pub(crate) use literal::literal_writes;
 pub(crate) use walk::{HELD, STOPPING_WALK_REGISTERS, WALK_REGISTERS};
 
+use cursor::{Cursor, Step};
+
 use crate::error::{Failure, Raised};
 use crate::trace::TraceMode;
 use crate::version::{PLATFORM, VERSION};
 use crate::{Code, Interp, Loud};
 use correxxt_core::{Bytes, Decoded, InlineText, ObjRef};
-use correxxt_parse::{ExprView, Parse, ParseSource, ParseTrigger, TriggerKind};
-
-/// The two bytes `PARSE` treats as whitespace when carving a section into
-/// words: blank and tab, and nothing else.
-fn is_blank(byte: u8) -> bool {
-    byte == b' ' || byte == b'\t'
-}
+use correxxt_parse::{ExprView, Parse, ParseSource, ParseTrigger, TriggerPlace};
 
 /// `bytes` under `PARSE UPPER`'s or `PARSE LOWER`'s fold, in place: the
 /// ASCII letters alone change case, every other byte stays. The fold runs a
@@ -138,242 +136,6 @@ impl SourceText {
     }
 }
 
-/// The positions a template's triggers move over its parse string.
-pub(crate) struct Cursor {
-    length: usize,
-    /// The start of the section this trigger's targets are carved from.
-    start: usize,
-    /// One past its end.
-    end: usize,
-    /// Where the last match began. Every *relative* trigger measures from
-    /// here.
-    pattern_start: usize,
-    /// One past where the last match ended -- the same position for a numeric
-    /// trigger, `needle.len()` further on for a string one. Where the next
-    /// *section* and the next string search begin.
-    pattern_end: usize,
-    /// How far into `start..end` the word carving has got.
-    subcurrent: usize,
-    /// The number a rendered parse string was made from, which a piece
-    /// covering the whole string assigns; see `Interp::rendered_source`.
-    origin: Option<ObjRef>,
-}
-
-impl Cursor {
-    /// A fresh cursor over a parse string of `length` bytes, every position at
-    /// the origin.
-    pub(crate) fn new(length: usize) -> Cursor {
-        Cursor {
-            length,
-            start: 0,
-            end: 0,
-            pattern_start: 0,
-            pattern_end: 0,
-            subcurrent: 0,
-            origin: None,
-        }
-    }
-
-    /// The implicit trailing trigger: the section runs from the end of the
-    /// last match to the end of the string.
-    fn move_to_end(&mut self) {
-        self.start = self.pattern_end;
-        self.pattern_end = self.length;
-        self.pattern_start = self.length;
-        self.end = self.length;
-        self.subcurrent = self.start;
-    }
-
-    /// `+n`. Forward from the last match's start, **with the Rexx
-    /// no-movement rule**: if the new position is not past the old one the
-    /// section runs to the end of the string instead and the match position
-    /// does not move. Measured: `p +0 q` gives both the whole string.
-    fn forward(&mut self, offset: usize) {
-        self.start = self.pattern_start;
-        self.end = self.start.saturating_add(offset).min(self.length);
-        if self.end <= self.start {
-            self.end = self.length;
-            self.pattern_start = self.start;
-        } else {
-            self.pattern_start = self.end;
-        }
-        self.pattern_end = self.pattern_start;
-        self.subcurrent = self.start;
-    }
-
-    /// `>n`. The same movement as `+n` **without** the no-movement rule, so
-    /// the section is an exact slice and an offset of zero gives the null
-    /// string. Measured: `p >0 q` gives `p = ''`.
-    fn forward_length(&mut self, offset: usize) {
-        self.start = self.pattern_start;
-        self.end = self.start.saturating_add(offset).min(self.length);
-        self.pattern_start = self.end;
-        self.pattern_end = self.pattern_start;
-        self.subcurrent = self.start;
-    }
-
-    /// `=n`, and a bare numeric symbol. Column `n` is origin one, so a zero
-    /// and a one are the same position -- measured, `p 0 q` and `p 1 q` both
-    /// give the whole string twice.
-    fn absolute(&mut self, column: usize) {
-        let offset = column.saturating_sub(1);
-        self.start = self.pattern_end;
-        if offset <= self.start {
-            self.end = self.length;
-            self.pattern_start = offset;
-        } else {
-            self.end = offset.min(self.length);
-            self.pattern_start = self.end;
-        }
-        self.pattern_end = self.pattern_start;
-        self.subcurrent = self.start;
-    }
-
-    /// `-n`. The match position moves back, clamped at the origin, and the
-    /// section runs from the *old* match position to the end of the string.
-    /// So backward movement never assigns the null string -- measured, `p 5 q
-    /// -99 r` gives `r` the whole string.
-    fn backward(&mut self, offset: usize) {
-        self.start = self.pattern_start;
-        self.end = self.length;
-        self.pattern_start = self.pattern_start.saturating_sub(offset);
-        self.pattern_end = self.pattern_start;
-        self.subcurrent = self.start;
-    }
-
-    /// `<n`. The `n` bytes *ending at* the match position, clamped at the
-    /// origin. Not `-n` with a different sign: this is an exact slice and
-    /// `p <0 q` gives `p = ''`. The match position stays where it was, so
-    /// the next piece, and a search after it, begin there: `<n` is `-n`
-    /// followed by `+n`.
-    fn backward_length(&mut self, offset: usize) {
-        self.start = self.pattern_start.saturating_sub(offset);
-        self.end = self.pattern_start;
-        self.pattern_end = self.pattern_start;
-        self.subcurrent = self.start;
-    }
-
-    /// A literal or `(expr)` pattern. Searches from the end of the last
-    /// match, so searches are non-overlapping.
-    fn search(&mut self, string: &[u8], needle: &[u8]) {
-        self.match_at(find(string, needle, self.pattern_end, false), needle.len());
-    }
-
-    /// [`search`](Self::search) under `PARSE CASELESS`.
-    fn caseless_search(&mut self, string: &[u8], needle: &[u8]) {
-        self.match_at(find(string, needle, self.pattern_end, true), needle.len());
-    }
-
-    /// The half of a string search that is not the comparison: where the two
-    /// searches put the five positions once they know whether they matched.
-    fn match_at(&mut self, found: Option<usize>, needle_length: usize) {
-        self.start = self.pattern_end;
-        match found {
-            Some(at) => {
-                self.end = at;
-                self.pattern_start = at;
-                self.pattern_end = at + needle_length;
-            }
-            None => {
-                self.end = self.length;
-                self.pattern_start = self.length;
-                self.pattern_end = self.length;
-            }
-        }
-        self.subcurrent = self.start;
-    }
-
-    /// The next blank-delimited word of the current section, as a range into
-    /// `string`, or an empty range once the section is used up.
-    fn next_word(&mut self, string: &[u8]) -> std::ops::Range<usize> {
-        debug_assert_eq!(
-            string.len(),
-            self.length,
-            "the parse string changed length under the cursor"
-        );
-        if self.subcurrent >= self.end {
-            return 0..0;
-        }
-        // Scanned as slices, which carry their own bound, rather than by
-        // indexing `string` at each position.
-        let blanks = string[self.subcurrent..]
-            .iter()
-            .position(|&byte| !is_blank(byte))
-            .unwrap_or(self.length - self.subcurrent);
-        self.subcurrent += blanks;
-        if self.subcurrent >= self.end {
-            return 0..0;
-        }
-        let word_end = string[self.subcurrent..self.end]
-            .iter()
-            .position(|&byte| is_blank(byte));
-        match word_end {
-            // No blank before the section's end: the rest of the section is
-            // the word.
-            None => {
-                let word = self.subcurrent..self.end;
-                self.subcurrent = self.end;
-                word
-            }
-            // The terminating blank is consumed as well, so the next scan
-            // starts past it.
-            Some(length) => {
-                let at = self.subcurrent + length;
-                let word = self.subcurrent..at;
-                self.subcurrent = at + 1;
-                word
-            }
-        }
-    }
-
-    /// Everything left in the current section, leading blanks included -- what
-    /// the *last* target of a trigger gets. Measured: `p q r` on `'a  b  c'`
-    /// gives `r = ' c'`, so only the final target keeps them.
-    fn remainder(&mut self) -> std::ops::Range<usize> {
-        if self.subcurrent >= self.end {
-            return 0..0;
-        }
-        let rest = self.subcurrent..self.end;
-        self.subcurrent = self.end;
-        rest
-    }
-}
-
-/// The first offset at or after `from` where `needle` occurs in `haystack`,
-/// or `None`.
-fn find(haystack: &[u8], needle: &[u8], from: usize, caseless: bool) -> Option<usize> {
-    if needle.is_empty() || from > haystack.len() {
-        return None;
-    }
-    // Searched as one slice from `from` rather than by indexing `haystack` at
-    // each candidate offset: `windows` and `iter` both carry their own bound,
-    // where `&haystack[at..at + needle.len()]` is a range check per position.
-    let tail = &haystack[from..];
-    if needle.len() > tail.len() {
-        return None;
-    }
-    let at = match (needle, caseless) {
-        // A one-byte pattern is the common case and the one a byte scan can
-        // do without building a window per position -- `samples/rexxcps.rex`
-        // searches for a single `b` on four of its inner loop's clauses.
-        // `find_byte` is `builtin::string`'s own scan, a word at a time; its
-        // doc has the argument for why the lowest flagged byte is the first
-        // match, and the test that runs that argument rather than resting on
-        // it.
-        ([byte], false) => crate::builtin::string::find_byte(tail, *byte),
-        ([byte], true) => {
-            let folded = byte.to_ascii_lowercase();
-            tail.iter()
-                .position(|candidate| candidate.to_ascii_lowercase() == folded)
-        }
-        (_, false) => tail.windows(needle.len()).position(|w| w == needle),
-        (_, true) => tail
-            .windows(needle.len())
-            .position(|w| w.eq_ignore_ascii_case(needle)),
-    };
-    at.map(|at| at + from)
-}
-
 /// How many source buffers [`Interp::parse_buffers`] parks between `PARSE`
 /// instructions, and the widest one it will park.
 const PARSE_BUFFERS_KEPT: usize = 8;
@@ -480,7 +242,7 @@ impl Interp {
     }
 
     /// [`Interp::source_text`] under `UPPER` or `LOWER`. A string the fold
-    /// leaves as it is is read in place, which is ooRexx's answer as well:
+    /// leaves as it is is read in place:
     /// `parse upper var u b` over an already upper-case `u` leaves `b` and
     /// `u` one object.
     #[inline(never)]
@@ -557,12 +319,12 @@ impl Interp {
     ) -> (std::ops::Range<usize>, ObjRef) {
         let string = source.bytes(self);
         let piece = if last {
-            cursor.remainder()
+            cursor.rest()
         } else {
-            cursor.next_word(string)
+            cursor.word(string)
         };
         // **A piece that is the whole parse string is the parse string**,
-        // where that is an object: what ooRexx assigns too (`parse var a b`
+        // where that is an object (`parse var a b`
         // leaves `b` and `a` one object in an `IdentityTable`), and no copy.
         // Ahead of the inline test, so a short number keeps its identity as
         // a long one does.
@@ -622,7 +384,7 @@ impl Interp {
         // out of line so that it leaves this one's code as it was.
         if let ParseSource::Var(id) = parse.source
             && let [Some(trigger)] = parse.template.as_slice()
-            && trigger.kind == TriggerKind::End
+            && trigger.place == TriggerPlace::Rest
             && !(parse.upper || parse.lower)
         {
             let traced = self.traced_mode();
@@ -658,7 +420,7 @@ impl Interp {
                 self.give_source(spent);
                 continue;
             };
-            self.apply_trigger(code, trigger, &source, &mut cursor, indent)?;
+            self.apply_trigger(code, trigger, parse.caseless, &source, &mut cursor, indent)?;
             // A refused line of the pattern stops the clause before the
             // targets to its left are assigned.
             self.raise_refused_trace()?;
@@ -689,7 +451,7 @@ impl Interp {
     ///
     /// The carving repeats [`Interp::take_piece`]'s rather than calling it:
     /// a second caller stops that helper being inlined into the general walk,
-    /// and `bench/programs/parse.rex` measured +4.6% instructions for it.
+    /// and it would cost every other shape instructions.
     #[inline(never)]
     fn parse_var_words(
         &mut self,
@@ -710,14 +472,14 @@ impl Interp {
         let (source, origin) = self.source_text(converted, parse);
         let mut cursor = Cursor::new(source.len());
         cursor.origin = origin;
-        cursor.move_to_end();
+        cursor.go(Step::Rest);
         let last = trigger.targets.len().saturating_sub(1);
         for (index, target) in trigger.targets.iter().enumerate() {
             let string = source.bytes(self);
             let piece = if index == last {
-                cursor.remainder()
+                cursor.rest()
             } else {
-                cursor.next_word(string)
+                cursor.word(string)
             };
             // A `.` consumes its field and assigns nothing.
             let Some(target) = target else { continue };
@@ -790,7 +552,7 @@ impl Interp {
         let mut cursor = Cursor::new(source.len());
         cursor.origin = origin;
         if self.traced_mode().results {
-            let whole = self.copied_piece(&source, 0..cursor.length);
+            let whole = self.copied_piece(&source, 0..source.len());
             self.trace_result(indent, &whole);
             self.give_parse_buffer(whole);
             // A refused source line stops the clause before any target is
@@ -832,7 +594,7 @@ impl Interp {
             },
             // An ordinary variable read, with everything that implies: `>C>`
             // and `>V>` for a compound, and `NOVALUE` for an unset name --
-            // measured, `signal on novalue` traps on `parse var zzunset t`.
+            // `signal on novalue` traps on `parse var zzunset t`.
             ParseSource::Var(id) => {
                 let value = match evaluated {
                     // Rooted by the walk that read it.
@@ -891,7 +653,7 @@ impl Interp {
         Ok(match source {
             // The second word is the *calling context* rather than the call
             // depth, and it is the running activation's rather than this
-            // clause's: `crate::activation::CallType` carries the measured
+            // clause's: `crate::activation::CallType` carries the
             // table and is set where each activation is built.
             ParseSource::Source => {
                 let mut source = self.take_parse_buffer();
@@ -1043,11 +805,7 @@ impl Interp {
                     // promotes the instruction -- but `Plan::build` walks
                     // every instruction of the body and binds the names each
                     // one writes, `note_parse` included, so the answer exists
-                    // here and used to be recomputed from the name on every
-                    // firing. Measured on `samples/rexxcps.rex` before this
-                    // changed: of the `slot_of` calls that program makes,
-                    // 2,800,003 were `PARSE` targets and every one of them
-                    // resolved to the slot `by_symbol` already held.
+                    // here.
                     let target = code.body.expr(*target);
                     let bound = target
                         .variable()
@@ -1085,18 +843,18 @@ impl Interp {
                     }
                     // A refused line of this target, its `>=>` or its
                     // `>>>`, keeps this assignment and stops before the
-                    // next target, as ooRexx does.
+                    // next target.
                     self.raise_refused_trace()?;
                 }
                 // The `.` placeholder consumes a field and assigns nothing,
                 // and its own line is emitted **even when it consumed
-                // nothing** -- measured, `parse value 'one two' with p . q`
+                // nothing**: `parse value 'one two' with p . q`
                 // traces `>.>   ""` between `>=> P` and `>=> Q`.
                 None => {
                     let piece = if index == last {
-                        cursor.remainder()
+                        cursor.rest()
                     } else {
-                        cursor.next_word(source.bytes(self))
+                        cursor.word(source.bytes(self))
                     };
                     if traced.intermediates {
                         let shown = self.copied_piece(source, piece);

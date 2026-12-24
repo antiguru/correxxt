@@ -50,7 +50,7 @@ pub(super) fn cself_to_native(
         return Err(Failure::Signature);
     }
     Ok(Value::Pointer(
-        cx.host.cself().unwrap_or(std::ptr::null_mut()),
+        cx.host.cself()?.unwrap_or(std::ptr::null_mut()),
     ))
 }
 

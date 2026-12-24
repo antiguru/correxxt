@@ -125,9 +125,15 @@ and [ends](r:lex.index.read-first) with the exit code 221. A label inside a
 [SELECT](../instructions/select.md) body raises `SYNTAX 47.2`, `47.3` or
 `47.4` when the program is read, except a label that stands right after the
 instruction of a THEN with no ELSE in a DO, LOOP, OTHERWISE, CATCH or FINALLY
-body, which is read as a label of that body. A label in the text given to
-[INTERPRET](r:instr.interpret.labels) raises `SYNTAX 47.1`. A program that holds only labels has no clause to
-run, so it ends at once with no output and the exit code 0.
+body, which is read as a label of that body, and one right after an IF with no
+ELSE that is the instruction of a WHEN, where the next WHEN could stand. When
+the expression of that WHEN is false, control goes on after the label. An ELSE
+after such a label raises `SYNTAX 47.3`. The message of these errors names the
+first token since the last semicolon or line end before the label, and for that
+ELSE the ELSE. A label in the text given to
+[INTERPRET](r:instr.interpret.labels) raises `SYNTAX 47.1`. A program that
+holds only labels has no clause to run, so it ends at once with no output and
+the exit code 0.
 
 ```rexx
 go : /* c */ say 'a'
@@ -223,6 +229,39 @@ e: say condition('o')~code
 
 ```output
 47.1
+```
+
+```rexx
+select
+  when 1 then
+    if 1 then say 'a'
+  lab:
+  when 2 then say 'b'
+end
+call try 'do; if 1 then nop; a: nop; end'
+call try 'do; a: nop; end'
+call try 'select; when 1 then nop; a: when 2 then nop; end'
+call try 'select; when 1 then if 1 then nop; else nop; a: end'
+call try 'select; when 1 then if 1 then nop; a: else nop; end'
+call try 'if 1 then a: nop'
+exit
+try:
+  signal on syntax name e
+  r = .routine~new('test', arg(1))
+  say arg(1) '=> ok'
+  return
+e: say arg(1) '=>' condition('o')~code
+  return
+```
+
+```output
+a
+do; if 1 then nop; a: nop; end => ok
+do; a: nop; end => 47.2
+select; when 1 then nop; a: when 2 then nop; end => 47.4
+select; when 1 then if 1 then nop; else nop; a: end => 47.4
+select; when 1 then if 1 then nop; a: else nop; end => 47.3
+if 1 then a: nop => 47.3
 ```
 
 ## Continuation

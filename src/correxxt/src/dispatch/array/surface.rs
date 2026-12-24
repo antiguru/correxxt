@@ -4,8 +4,8 @@
 
 use super::collection::{
     append_slot, append_to_array_body, array_grow, array_of, array_splice, array_splice_slot,
-    dimensions_of, is_queue, item_argument, last_item, new_supplier, occupied, ordered_pairs,
-    position_in, queue_index, read_slots, same_item, slots_of, store_of, subscript_object,
+    dimensions_of, is_queue, item_argument, last_item, new_supplier, ordered_pairs, position_in,
+    queue_index, read_slots, same_item, slots_of, store_of, subscript_object,
 };
 use super::{
     Arity, BehaviourId, Body, Cleared, Failure, IndexUse, Interp, NativeMethod, ObjRef, Raised,
@@ -89,14 +89,7 @@ fn native_array_has_item(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let wanted = item_argument(args)?;
-    let search = |interp: &mut Interp| {
-        for (_, item) in ordered_pairs(interp, receiver)? {
-            if same_item(interp, wanted, item)? {
-                return Ok(Some(crate::eval::logical(true)));
-            }
-        }
-        Ok(Some(crate::eval::logical(false)))
-    };
+    let search = |interp: &mut Interp| array_search(interp, receiver, wanted, false);
     // An item not of a base class may compare through a Rexx `==`, and a
     // string's `==` may run an item's Rexx `REQUEST`.
     if interp.is_base_class(wanted) {
@@ -114,12 +107,66 @@ fn native_array_index(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let wanted = item_argument(args)?;
-    for (index, item) in ordered_pairs(interp, receiver)? {
-        if same_item(interp, wanted, item)? {
-            return Ok(Some(index));
+    array_search(interp, receiver, wanted, true)
+}
+
+/// Search without copying a slot or constructing an index while the next
+/// comparison is known not to enter Rexx. At the first comparison that
+/// could run user code, snapshot and root the pairs as before: equality or
+/// REQUEST may change the array or drop the only references to later items.
+fn array_search(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    wanted: ObjRef,
+    want_index: bool,
+) -> Result<Option<ObjRef>, Failure> {
+    let store = store_of(interp, receiver)?;
+    let plain_wanted = interp.plain_string(wanted);
+    let mut offset = 0;
+    let mut checked = 0;
+    loop {
+        let slots = array_slots(interp, store)?;
+        let Some(found) = slots[offset..]
+            .iter()
+            .position(super::slot_is_occupied)
+            .map(|relative| offset + relative)
+        else {
+            break;
+        };
+        let item = slots[found].expect("the search found an occupied slot");
+        // same_item answers true for identical handles before sending
+        // anything. With two plain strings or numbers, strict equality
+        // compares their renderings without converting through REQUEST.
+        // A plain wanted string alone is not proof: the right operand can
+        // be an object that converts to a string by running Rexx.
+        if wanted != item && !(plain_wanted && interp.plain_string(item)) {
+            for (index, item) in ordered_pairs(interp, store)?.into_iter().skip(checked) {
+                if same_item(interp, wanted, item)? {
+                    return Ok(Some(if want_index {
+                        index
+                    } else {
+                        crate::eval::logical(true)
+                    }));
+                }
+            }
+            break;
         }
+        if same_item(interp, wanted, item)? {
+            return Ok(Some(if want_index {
+                let dimensions = dimensions_of(interp, store)?;
+                subscript_object(interp, found, dimensions.as_deref())
+            } else {
+                crate::eval::logical(true)
+            }));
+        }
+        offset = found + 1;
+        checked += 1;
     }
-    Ok(Some(ObjRef::NIL))
+    Ok(Some(if want_index {
+        ObjRef::NIL
+    } else {
+        crate::eval::logical(false)
+    }))
 }
 
 /// `Array~hasIndex(index...)`: whether that slot holds an item. It takes any
@@ -217,14 +264,15 @@ fn clear_array_slot(interp: &mut Interp, receiver: ObjRef, offset: usize) -> Res
 
 // ---- Array's own surface ----
 
-/// The four methods that only work on a single-dimensional array.
+/// The four methods that only work on an array of one dimension, or of none yet. One made from an
+/// empty list of sizes never gets a dimension (`r[class.array.new.no-sizes]`).
 fn single_dimension_only(
     interp: &mut Interp,
     receiver: ObjRef,
     method: &str,
 ) -> Result<(), Failure> {
     let receiver = store_of(interp, receiver)?;
-    if dimensions_of(interp, receiver)?.is_some_and(|shape| shape.len() > 1) {
+    if dimensions_of(interp, receiver)?.is_some_and(|shape| shape.len() != 1) {
         return Err(Raised::single_dimension_only(method).into());
     }
     Ok(())
@@ -239,13 +287,15 @@ fn array_end(
     want_item: bool,
 ) -> Result<Option<ObjRef>, Failure> {
     let receiver = store_of(interp, receiver)?;
-    let found = read_slots(interp, receiver, |slots| {
-        if take_last {
-            slots.iter().rposition(Option::is_some)
-        } else {
-            slots.iter().position(Option::is_some)
-        }
-    })?;
+    let found = if take_last {
+        last_item(interp, receiver)?.checked_sub(1)
+    } else if super::array_item_count(interp, receiver)? == 0 {
+        None
+    } else {
+        read_slots(interp, receiver, |slots| {
+            slots.iter().position(super::slot_is_occupied)
+        })?
+    };
     let Some(offset) = found else {
         return Ok(Some(ObjRef::NIL));
     };
@@ -349,14 +399,19 @@ fn array_step(
             }
         }
     };
-    let offsets = occupied(interp, receiver)?;
+    // Positions are 1-based. A forward step starts at the slot just
+    // after it, and a backward step ends just before it. Borrow only that
+    // part of the store and stop at the first occupied slot.
+    let slots = array_slots(interp, receiver)?;
     let found = if forward {
-        offsets.into_iter().find(|offset| *offset + 1 > position)
+        let start = position.min(slots.len());
+        slots[start..]
+            .iter()
+            .position(super::slot_is_occupied)
+            .map(|offset| start + offset)
     } else {
-        offsets
-            .into_iter()
-            .rev()
-            .find(|offset| *offset + 1 < position)
+        let end = position.saturating_sub(1).min(slots.len());
+        slots[..end].iter().rposition(super::slot_is_occupied)
     };
     let Some(offset) = found else {
         return Ok(Some(ObjRef::NIL));
@@ -398,7 +453,7 @@ fn native_array_append(
     let at = if let Some(Body::Array { slots, dimensions }) =
         interp.heap.get(receiver).map(|object| &object.body)
     {
-        if dimensions.as_ref().is_some_and(|shape| shape.len() > 1) {
+        if dimensions.as_ref().is_some_and(|shape| shape.len() != 1) {
             return Err(Raised::single_dimension_only("APPEND").into());
         }
         append_to_array_body(interp, receiver, item, slots.last_item(), slots.len())?
@@ -604,12 +659,12 @@ fn native_array_dimensions(
 ) -> Result<Option<ObjRef>, Failure> {
     // **A single-dimensional array answers its SIZE, not the extent it was
     // fixed at.** For one, `dimensions` is `new_array(new_integer(size()))`,
-    // and only a multi-dimensional array reports the stored shape. Measured:
+    // and any other array reports the stored shape. Measured:
     // `.Array~new(0)~append('q')` then `~dimensions` is `1` -- and
     // `.Array~of()` the same -- where reading the fixed list answered the
     // stale `0`.
     let extents = match dimensions_of(interp, receiver)? {
-        Some(shape) if shape.len() > 1 => shape,
+        Some(shape) if shape.len() != 1 => shape,
         _ => vec![read_slots(interp, receiver, <[_]>::len)?],
     };
     let items = extents

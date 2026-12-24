@@ -147,7 +147,10 @@ thread and completes. The refusal comes once nothing else can run, and only
 where the wait provably never ends: while no native code from outside the
 interpreter can run, as [the rule of Deviation
 20](r:conc.activities.deviation.20) defines such code. Once such code is
-present, a thread it started may still end the wait, so the wait goes on. A
+present, a thread it started may still end the wait, so the wait goes on. One
+wait is refused at once even then: a wait in a callback of a library's call that
+only an activity the callback stopped while it ran a clause can end
+([rule](r:native.threads.blocking), #2080). A
 wait another process may end always goes on: for a line of a queue the API
 service holds, for a command's end, or for sockets without a timeout. Once it
 has waited five seconds with nothing else left to run, a line on stderr says
@@ -630,14 +633,10 @@ handler again when it returns; ruled by the owner on 2026-12-04 (#1310).
 The condition object of an INTERPRET that fails to translate names the
 running package. ooRexx names another package object.
 
-## 77. The string value of a stem
+## 77. Withdrawn
 
-In every position that requires a string, a stem's string value is its
-default value's, and NOSTRING is raised, with the default's description, only
-when the default has no string value. ooRexx raises NOSTRING for every stem
-there. Where NOSTRING is not trapped, ooRexx uses the default's name, so a stem
-whose default is an Array reads as its items, one to a line, on correxxt and
-as `an Array` on ooRexx.
+A stem offers NOSTRING wherever a string is required, as ooRexx does
+([rule](r:cond.nostring.stem)). Withdrawn by the owner on 2026-12-24 (#2124).
 
 ## 78. Withdrawn
 
@@ -662,10 +661,10 @@ The first SEEK of a transient stream that nothing has opened raises
 ## 81. A stem's STRING method
 
 A stem's [`STRING`](r:class.stem.deviation.81) sends `STRING` to its default
-value. SAY uses that answer when it falls back to the stem's `STRING`.
-ooRexx uses the default's name in both cases. SAY on an unset compound
-variable converts the default object itself on both interpreters. A trace
-value line shows the default's name.
+value. ooRexx answers the default's name. SAY of the stem shows the default's
+name on both interpreters, and SAY on an unset compound variable converts the
+default object itself on both. A trace value line shows the default's name.
+Narrowed on 2026-12-24, when Deviation 77 was withdrawn (#2124).
 
 ## 82. Closing LINEOUT on a FIFO
 
@@ -1289,15 +1288,11 @@ passed on. ooRexx also passes two descriptors that the interpreter itself
 keeps open, so that a command sees two more open descriptors than the three of
 the program.
 
-## 149. Environment variables set after `export` and `unset`
+## 149. An `export` or `set` with an empty name
 
-Every set that VALUE makes in the `ENVIRONMENT` is kept, whatever `export` and
-`unset` the interpreter did before, and `export` with an empty name changes
-nothing. ooRexx loses some sets of VALUE that follow in-process `export` and
-`unset` commands, which ones depending on what the program ran before for
-any variable (the second `unset` of a name among them), so that the variable
-has no value afterwards. For `export` with an empty name it stores an entry
-with no name.
+`export =3` and `set =3` change nothing and answer 0. ooRexx has the environment
+run the string, so that `sh` answers 2 for the first and `PATH` 127 for both
+([rule](r:env.commands.deviation.149)).
 
 ## 150. An INTERPRET in a line read at an interactive trace stop
 
@@ -2263,29 +2258,22 @@ different packages, and runs the prologue of one of them or of both. Loads of
 the name that do not overlap answer one package on both. Ruled by the
 owner on 2026-12-17 (#1757).
 
-## 237. A HALT during a forwarded command is taken in the method that forwards it
+## 237. A HALT inside a method correxxt writes in Rexx
 
-The classes of the interpreter that correxxt writes in Rexx behave as methods
-written in Rexx do in all that a program can see apart from their speed: the
-conditions they raise or leave untrapped, the HALT they take at their own
-clause boundaries, and the lines they add to a traceback. A HALT that a signal
-asks for while one of their methods runs is taken in that method and, where the
-method does not trap it, becomes `SYNTAX 4.1` in the code that sent the
-message. The method `command` of `NativeCommandHandler` is one of them
-([rule](r:class.nativecommandhandler.deviation.237)): a HALT that a signal asks
-for while it waits for the command it forwards ends that wait, and RC is `-4`,
-as for a command issued directly, but the HALT is taken in `command` and becomes
-`SYNTAX 4.1` in the handler that called it. The code that issued the command
-takes no HALT. So is the method `init` of the `CommandContext` that the
-interpreter makes for a command before it sends it to a handler written in
-Rexx: a HALT asked for while it runs becomes `SYNTAX 4.1` of the clause that
-issued the command. ooRexx's methods are native: the wait ends, RC is `0`, the
-handler sees nothing, and the code that issued the command takes the HALT, as
-it does for a command issued directly. A signal that comes while the clause that
-issues the command is evaluated, before any of these methods has been entered,
-asks for a HALT of the code that issued it in both: the forwarded command runs
-to its end, and that code takes the HALT afterwards. Ruled by the owner on
-2026-12-17 (#1799).
+Some methods of the interpreter's own classes are written in Rexx in correxxt,
+such as `lineOut` of a command's output stream and `register` of
+`CommandHandler`. A HALT that a signal asks for while one of them runs is taken
+in it, as in any method written in Rexx, and becomes `SYNTAX 4.1` in the code
+that sent the message ([rule](r:conc.halt.deviation.237)). ooRexx takes such a
+HALT in the calling code in some runs and as `SYNTAX 4.1` in others: with
+Ctrl-C after one second while a handler writes lines in a loop, ooRexx r14230's
+handler took the HALT in 3 runs of 6 and `SYNTAX 4.1` in the other 3, and
+correxxt's took `SYNTAX 4.1` in all 6. A HALT during the wait of a forwarded
+command, or while the interpreter makes a command's `CommandContext`, is the
+HALT of the code that issued the command in both
+([rule](r:class.nativecommandhandler.command.halt)); this Deviation covered
+those too until #2106. Ruled by the owner on 2026-12-17 (#1799), and narrowed
+on 2026-12-23 (#2106).
 
 ## 238. A package native code loads is answered before another activity's prologue ends
 
@@ -2692,6 +2680,13 @@ one that runs in the text of an INTERPRET, ooRexx keeps the level that the
 INTERPRET clause had, so the clauses from the label on stand as far to the
 right as the block that the INTERPRET stood in, although the block is no longer
 open. Ruled by the owner on 2026-12-23 (#2105).
+
+## 270. A sign after a number that ends with its E
+
+A symbol of a period, digits and an `E` with nothing after it, such as `.5E`,
+is a constant symbol wherever it stands ([rule](r:lex.symbols.deviation.270)).
+In ooRexx it is one too, except right before a sign that no digit follows:
+`.5E+a` looks up an entry of the environment named `5E` there and uses its value.
 
 ## 271. More than 65,535 arguments in one call
 

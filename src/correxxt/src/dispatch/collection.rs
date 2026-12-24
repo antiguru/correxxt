@@ -195,24 +195,28 @@ pub(super) fn ordered_pairs(
 /// `ArrayClass`'s `lastItem`: the 1-based index of the outermost occupied
 /// slot, or 0 for a collection holding nothing.
 pub(super) fn last_item(interp: &mut Interp, receiver: ObjRef) -> Result<usize, Failure> {
-    read_slots(interp, receiver, |slots| {
-        slots
-            .iter()
-            .rposition(Option::is_some)
-            .map_or(0, |last| last + 1)
-    })
+    let store = store_of(interp, receiver)?;
+    match interp.heap.get(store).map(|object| &object.body) {
+        Some(Body::Array { slots, .. }) => {
+            #[cfg(test)]
+            super::array::note_cached_last_read();
+            Ok(slots.last_item())
+        }
+        _ => Err(Raised::receiver_kind("Array").into()),
+    }
 }
 
 /// The index object for the flat 0-based `offset` of an array shaped
 /// `dimensions`: the 1-based position for a single dimension, and an `Array`
-/// of coordinates for more than one. The first coordinate moves fastest, as
+/// of coordinates for any other number, an empty one for none
+/// (`r[class.array.new.no-sizes]`). The first coordinate moves fastest, as
 /// [`array_position`] flattens it.
 pub(super) fn subscript_object(
     interp: &mut Interp,
     offset: usize,
     dimensions: Option<&[usize]>,
 ) -> ObjRef {
-    let Some(shape) = dimensions.filter(|shape| shape.len() > 1) else {
+    let Some(shape) = dimensions.filter(|shape| shape.len() != 1) else {
         return interp.counted(offset + 1);
     };
     let mut coordinates = vec![None; shape.len()];
@@ -276,19 +280,6 @@ fn pool_variable(interp: &Interp, owner: ObjRef, scope: ObjRef, name: &[u8]) -> 
         Some(Body::Instance { pools, .. }) => pools.get(scope, name),
         _ => None,
     }
-}
-
-/// The 0-based offsets of `receiver`'s occupied slots.
-pub(super) fn occupied(interp: &mut Interp, receiver: ObjRef) -> Result<Vec<usize>, Failure> {
-    let receiver = store_of(interp, receiver)?;
-    let offsets: Vec<usize> = array_slots(interp, receiver)?
-        .iter()
-        .enumerate()
-        .filter_map(|(offset, slot)| slot.map(|_| offset))
-        .collect();
-    #[cfg(test)]
-    super::array::note_slots_copied(offsets.len());
-    Ok(offsets)
 }
 
 /// `append`'s body without the message send: writes `item` past the last

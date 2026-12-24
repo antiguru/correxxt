@@ -685,6 +685,33 @@ RexxMethod1(RexxObjectPtr, FxObjGet, CSTRING, name)
     return value == NULLOBJECT ? context->String("(unset)") : value;
 }
 
+// Does what each character of `steps` says: `s` sends `message` to `target`, `v` gets the object
+// variable `name`, `+` asks for the lock of the method's scope and `-` gives it up.
+// Serves r[native.calls.guard].
+RexxMethod4(CSTRING, FxSteps, CSTRING, steps, CSTRING, name, RexxObjectPtr, target, CSTRING,
+            message)
+{
+    for (const char *step = steps; *step != '\0'; step++)
+    {
+        switch (*step)
+        {
+        case 's':
+            context->SendMessage0(target, message);
+            break;
+        case 'v':
+            context->GetObjectVariable(name);
+            break;
+        case '+':
+            context->SetGuardOn();
+            break;
+        case '-':
+            context->SetGuardOff();
+            break;
+        }
+    }
+    return "done";
+}
+
 // Throws the condition `name`; the call does not return.
 // Serves r[native.calls.throw].
 RexxMethod1(CSTRING, FxMethodThrow, CSTRING, name)
@@ -778,6 +805,7 @@ static RexxMethodEntry fixtureMethods[] =
     REXX_METHOD(FxScope, FxScope),
     REXX_METHOD(FxObjSet, FxObjSet),
     REXX_METHOD(FxObjGet, FxObjGet),
+    REXX_METHOD(FxSteps, FxSteps),
     REXX_METHOD(FxMethodRaise, FxMethodRaise),
     REXX_METHOD(FxMethodThrow, FxMethodThrow),
     REXX_LAST_METHOD()

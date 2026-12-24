@@ -1,87 +1,98 @@
-//! The text conversions both grammars need, built from the runtime services the
-//! parsers reach into rather than from either parser.
+//! What the text of a value stands for, where reading a program has to know it: a
+//! number, a setting of TRACE or an error code.
 
 use correxxt_num::Number;
-// The precision `::OPTIONS DIGITS` and `::OPTIONS FUZZ` convert under, which is
-// `ARGUMENT_DIGITS` and belongs to the numeric layer along with everything else
-// about numbers here.
-pub(crate) use correxxt_num::ARGUMENT_DIGITS;
 
-/// The number `text` denotes, or `None` if it denotes none.
-fn number(text: &[u8]) -> Option<Number> {
-    Number::parse(std::str::from_utf8(text).ok()?)
-}
-
-/// Whether `text` is a Rexx number at all, without asking what its value is.
+/// Whether `text` is a number (num.index.form).
 pub(crate) fn is_number(text: &[u8]) -> bool {
-    number(text).is_some()
+    Number::parse_bytes(text).is_some()
 }
 
-/// The value of `text` as a whole number under `digits` precision, or `None` if
-/// it has none.
+/// The value of `text` when it is a number that is whole at `digits` digits
+/// (num.limits.whole), and `None` when it isn't one or doesn't fit an `i64`.
 pub(crate) fn whole_number(text: &[u8], digits: usize) -> Option<i64> {
-    number(text)?.whole_value(digits)
+    Number::parse_bytes(text)?.whole_value(digits)
 }
 
-/// Whether `text` is a usable `TRACE` option string.
-pub(crate) fn check_trace_setting(text: &[u8]) -> Result<(), ()> {
-    for &byte in text {
-        if byte == b'?' {
-            continue;
+/// Whether `text` is a setting that TRACE and `::OPTIONS TRACE` take
+/// (bif.trace.letter, bif.trace.prefix).
+pub(crate) fn is_trace_setting(text: &[u8]) -> bool {
+    let letter = text.iter().find(|&&byte| byte != b'?');
+    // Question marks alone keep the letter that is set, and the null string is `N`.
+    letter.is_none_or(|letter| b"ACEFILNOR".contains(&letter.to_ascii_uppercase()))
+}
+
+/// The error that the number of a SYNTAX condition names, as 1000 times its major
+/// number plus its subcode, and `None` when `text` names none.
+///
+/// The parts before and after the first point are two whole numbers (instr.raise.number),
+/// and each may be written in any form that a number has: `40.+1` and `40. 1` are 40.1,
+/// and `40..0` and `40.-0` are 40.0.
+pub fn syntax_code(text: &[u8]) -> Option<u64> {
+    let part = |text| u64::try_from(whole_number(text, CODE_DIGITS)?).ok();
+    let mut parts = text.splitn(2, |&byte| byte == b'.');
+    let major = parts.next().and_then(part)?;
+    let sub = parts.next().map_or(Some(0), part)?;
+    ((1..=99).contains(&major) && sub <= 999).then_some(major * 1000 + sub)
+}
+
+/// The digits at which the parts of an error code have to be whole.
+const CODE_DIGITS: usize = 9;
+
+/// Whether `text` is a code that `CATCH SYNTAX` takes as a literal (instr.catch.code):
+/// a major number from 1 to 99 in up to three digits, which may be followed by a point
+/// and a subcode from 1 to 999 in up to four digits.
+pub(crate) fn is_catch_code(text: &[u8]) -> bool {
+    /// The value of 1 to `most` digits.
+    fn digits(text: &[u8], most: usize) -> Option<u32> {
+        if text.is_empty() || text.len() > most || !text.iter().all(u8::is_ascii_digit) {
+            return None;
         }
-        return match byte.to_ascii_uppercase() {
-            b'A' | b'C' | b'L' | b'E' | b'F' | b'N' | b'O' | b'R' | b'I' => Ok(()),
-            _ => Err(()),
-        };
+        str::from_utf8(text).ok()?.parse().ok()
     }
-    Ok(())
+    let mut parts = text.splitn(2, |&byte| byte == b'.');
+    let major = parts.next().and_then(|major| digits(major, 3));
+    let sub = parts.next().map(|sub| digits(sub, 4));
+    major.is_some_and(|major| (1..=99).contains(&major))
+        && sub.is_none_or(|sub| sub.is_some_and(|sub| (1..=999).contains(&sub)))
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
 
-/// The error code, `major * 1000 + sub`, that the argument of `RAISE SYNTAX`
-/// names, or `None` where the argument is not a valid error number.
-pub fn syntax_code(text: &[u8]) -> Option<u64> {
-    /// One half of the argument as a Rexx number, then a
-    /// whole-number check. `None` for anything that is not a whole number.
-    fn whole(text: &str) -> Option<i64> {
-        Number::parse(text)?.whole_value(
-            usize::try_from(correxxt_num::DEFAULT_DIGITS).expect("DEFAULT_DIGITS is 9"),
-        )
-    }
-
-    let text = String::from_utf8_lossy(text);
-    let (major, sub) = match text.split_once('.') {
-        // A decimal point with an empty tail is rejected rather than read as
-        // zero: `'40.'` is 33.904 where `40` is the `(40, 0)` entry.
-        Some((_, "")) => return None,
-        Some((major, sub)) => (whole(major), whole(sub)),
-        None => (whole(text.as_ref()), Some(0)),
-    };
-    let (Some(major), Some(sub)) = (major, sub) else {
-        return None;
-    };
-    if !(1..=99).contains(&major) || !(0..=999).contains(&sub) {
-        return None;
-    }
-    // Both bounds are checked above, so neither narrowing can lose anything.
-    Some(major.unsigned_abs() * 1000 + sub.unsigned_abs())
-}
-
-/// A CATCH SYNTAX matcher is a decimal major with an optional nonzero minor.
-pub(crate) fn valid_catch_syntax_number(text: &[u8]) -> bool {
-    fn component(text: &[u8], max_digits: usize, max_value: u16) -> bool {
-        if text.is_empty() || text.len() > max_digits || !text.iter().all(u8::is_ascii_digit) {
-            return false;
+    #[test]
+    fn the_subcode_is_whole_however_it_is_written() {
+        // instr.raise.number
+        for (text, code) in [
+            ("40", 40_000),
+            ("40..0", 40_000),
+            ("40..00", 40_000),
+            ("1..0", 1_000),
+            ("40.+0", 40_000),
+            ("40.-0", 40_000),
+            ("40.-00", 40_000),
+            ("40.-0.0", 40_000),
+            ("40.- 0", 40_000),
+            ("40.+1", 40_001),
+            ("40. 1", 40_001),
+        ] {
+            assert_eq!(syntax_code(text.as_bytes()), Some(code), "{text}");
         }
-        let value = text
-            .iter()
-            .fold(0, |value, digit| value * 10 + u16::from(digit - b'0'));
-        (1..=max_value).contains(&value)
+        for text in [
+            "40..1", "40..5", "40.-1", "40.", "40. ", "40.1.2", "-40.0", "0.0", "40.1000", "100.1",
+        ] {
+            assert_eq!(syntax_code(text.as_bytes()), None, "{text}");
+        }
     }
 
-    let mut parts = text.splitn(2, |&byte| byte == b'.');
-    let major = parts.next().expect("split always yields a first part");
-    component(major, 3, 99) && parts.next().is_none_or(|minor| component(minor, 4, 999))
+    #[test]
+    fn a_catch_code_has_up_to_three_digits_and_four_after_the_point() {
+        for text in ["099", "040", "40.0001"] {
+            assert!(is_catch_code(text.as_bytes()), "{text}");
+        }
+        for text in ["0040", "1000", "0040.1", "40.00001", "99.9999"] {
+            assert!(!is_catch_code(text.as_bytes()), "{text}");
+        }
+    }
 }

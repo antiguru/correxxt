@@ -265,6 +265,11 @@ Ruled by the owner on 2026-12-03 (#1164). `docs/user-guide.md` states the promis
 * **A `POINTERSTRING` argument is read by the host's `sscanf`** (2026-12-08, #1183). The one
   `unsafe` call this needs is granted to `src/api/src/scan.rs` (D-U6), so a pointer string reads
   as ooRexx reads it on the same host, rather than as one measured C library does.
+* **`SysCrypt` calls the system's `crypt_r`** (2026-12-23, #2107), from the system's crypt library,
+  loaded together with `rxunixsys`, rather than hashing in Rust, so a setting makes a hash where
+  ooRexx makes one on the same system. macOS has `crypt` but no `crypt_r`, so `SysCrypt` calls `crypt`
+  there, behind a lock. Moritz ruled on both, and the `unsafe` this needs is granted to
+  `src/api/src/crypt.rs` (D-U7).
 
 ## Interactive RAISE and FINALLY (#1525)
 

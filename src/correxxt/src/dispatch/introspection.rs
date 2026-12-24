@@ -92,7 +92,7 @@ fn methods(
         Some(ObjRef::NIL) => Some(class),
         other => other,
     };
-    let handle = interp.classes().instance_behaviour_handle(class);
+    let handle = interp.classes().instance_view(class);
     let selection = Selection::Behaviour(handle);
     let entries = behaviour_entries(interp, selection, scope);
     supplier_of(interp, selection, class, entries)
@@ -140,7 +140,7 @@ fn instance_method(
     }
     let selection = receiver_selection(interp, receiver)?;
     let owner = interp.class_of_value(receiver).unwrap_or(ObjRef::NIL);
-    let Some((scope, method)) = lookup(interp, selection, &String::from_utf8_lossy(&name)) else {
+    let Some((scope, method)) = lookup(interp, selection, &name) else {
         return Ok(Some(ObjRef::NIL));
     };
     Ok(Some(method_object_for(
@@ -183,9 +183,9 @@ fn receiver_selection(interp: &mut Interp, receiver: ObjRef) -> Result<Selection
 }
 
 /// One name's scope and method in `selection`.
-fn lookup(interp: &mut Interp, selection: Selection, name: &str) -> Option<(ObjRef, MethodId)> {
+fn lookup(interp: &mut Interp, selection: Selection, name: &[u8]) -> Option<(ObjRef, MethodId)> {
     match selection {
-        Selection::Behaviour(handle) => interp.classes().lookup_at(handle, name),
+        Selection::Behaviour(handle) => interp.classes().find(handle, name),
         Selection::ClassSide(class) => interp.classes().lookup_class_method(class, name),
     }
 }
@@ -207,14 +207,17 @@ fn behaviour_entries(
     scope: Option<ObjRef>,
 ) -> Vec<Listed> {
     let entries = match selection {
-        Selection::Behaviour(handle) => interp.classes().defined_entries_at(handle),
-        Selection::ClassSide(class) => interp.classes().class_defined_entries(class),
+        Selection::Behaviour(handle) => interp.classes().methods_of(handle),
+        Selection::ClassSide(class) => {
+            let classes = interp.classes();
+            classes.methods_of(classes.class_view(class))
+        }
     };
     entries
         .into_iter()
         .filter(|(_, found, _)| scope.is_none_or(|wanted| wanted == *found))
         .map(|(name, scope, method)| Listed {
-            name: name.into_bytes(),
+            name,
             scope,
             method,
             object: None,

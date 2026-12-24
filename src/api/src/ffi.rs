@@ -1712,7 +1712,7 @@ pub(crate) struct Reached<'a> {
     /// Its activity abandoned its call while it ran ([`Activation::live`]),
     /// so nothing of the host's may be read for it.
     abandoned: bool,
-    _held: crate::values::BatonHold<'a>,
+    held: crate::values::BatonHold<'a>,
 }
 
 impl<'a> Reached<'a> {
@@ -1720,7 +1720,7 @@ impl<'a> Reached<'a> {
         Reached {
             activation,
             abandoned: false,
-            _held: held,
+            held,
         }
     }
 
@@ -1807,6 +1807,36 @@ unsafe fn activation_of<'a, C: CallLinked>(context: *mut C) -> Option<Reached<'a
             None
         }
         Addressed::Refused => None,
+    }
+}
+
+/// [`activation_of`] once the call holds its guard lock for a use of the
+/// object variable `variable`, or, for `None`, in any case
+/// ([`crate::values::Host::reserve_guard`]). A thread that is to wait for
+/// the lock waits here with the baton given back, as native code that blocks
+/// does. `None` as well where the wait was refused, or the activity abandoned
+/// its call meanwhile.
+///
+/// # Safety
+/// As [`addressed`].
+unsafe fn guarded_activation_of<'a>(
+    context: *mut RexxMethodContext_,
+    variable: Option<&[u8]>,
+) -> Option<Reached<'a>> {
+    loop {
+        // SAFETY: as `addressed`.
+        let reached = unsafe { activation_of(context) }?;
+        let gives_back = reached.held.took();
+        let reserve = (reached.conversion().host).reserve_guard(variable, gives_back);
+        match reserve {
+            crate::values::GuardReserve::Ready => return Some(reached),
+            crate::values::GuardReserve::Refused => return None,
+            crate::values::GuardReserve::Wait(granted) => {
+                drop(reached);
+                // The host closes the channel, and sends nothing.
+                let _ = granted.recv();
+            }
+        }
     }
 }
 
@@ -2298,9 +2328,10 @@ unsafe extern "C" fn set_object_variable(
     // SAFETY: the caller guarantees the context and the name, and
     // `invoke::method` holds no conversion state across the call the context
     // was handed to.
-    let (Some(activation), Some(name)) =
-        (unsafe { activation_of(context) }, unsafe { name_of(name) })
-    else {
+    let name = unsafe { name_of(name) };
+    // SAFETY: as above.
+    let reached = unsafe { guarded_activation_of(context, Some(name.unwrap_or_default())) };
+    let (Some(activation), Some(name)) = (reached, name) else {
         return;
     };
     activation.set_object_variable(name, value);
@@ -2310,9 +2341,10 @@ unsafe extern "C" fn set_object_variable(
 /// As [`set_object_variable`].
 unsafe extern "C" fn drop_object_variable(context: *mut RexxMethodContext_, name: CSTRING) {
     // SAFETY: as `set_object_variable`.
-    let (Some(activation), Some(name)) =
-        (unsafe { activation_of(context) }, unsafe { name_of(name) })
-    else {
+    let name = unsafe { name_of(name) };
+    // SAFETY: as `set_object_variable`.
+    let reached = unsafe { guarded_activation_of(context, Some(name.unwrap_or_default())) };
+    let (Some(activation), Some(name)) = (reached, name) else {
         return;
     };
     activation.drop_object_variable(name);
@@ -3596,7 +3628,7 @@ unsafe extern "C" fn object_to_cself_scoped(
 /// As [`set_object_variable`].
 unsafe extern "C" fn get_cself(context: *mut RexxMethodContext_) -> POINTER {
     // SAFETY: as `set_object_variable`.
-    let Some(activation) = (unsafe { activation_of(context) }) else {
+    let Some(activation) = (unsafe { guarded_activation_of(context, Some(b"CSELF")) }) else {
         return std::ptr::null_mut();
     };
     activation.cself()
@@ -4259,7 +4291,8 @@ mod collections {
 /// and a `VariableReference` through the thread table.
 mod variables {
     use super::{
-        ContextVariables, Room, activation_of, innermost_activation, name_of, variables_of,
+        ContextVariables, Room, activation_of, guarded_activation_of, innermost_activation,
+        name_of, variables_of,
     };
     use crate::layout::{
         CSTRING, RexxCallContext_, RexxDirectoryObject, RexxMethodContext_, RexxObjectPtr,
@@ -4364,9 +4397,10 @@ mod variables {
         name: CSTRING,
     ) -> RexxObjectPtr {
         // SAFETY: as `set_object_variable`.
-        let (Some(activation), name) =
-            (unsafe { activation_of(context) }, unsafe { name_of(name) })
-        else {
+        let name = unsafe { name_of(name) };
+        // SAFETY: as above.
+        let reached = unsafe { guarded_activation_of(context, Some(name.unwrap_or_default())) };
+        let Some(activation) = reached else {
             return std::ptr::null_mut();
         };
         name.map_or(std::ptr::null_mut(), |name| {
@@ -4381,9 +4415,10 @@ mod variables {
         name: CSTRING,
     ) -> RexxVariableReferenceObject {
         // SAFETY: as `set_object_variable`.
-        let (Some(activation), name) =
-            (unsafe { activation_of(context) }, unsafe { name_of(name) })
-        else {
+        let name = unsafe { name_of(name) };
+        // SAFETY: as above.
+        let reached = unsafe { guarded_activation_of(context, Some(name.unwrap_or_default())) };
+        let Some(activation) = reached else {
             return std::ptr::null_mut();
         };
         name.map_or(std::ptr::null_mut(), |name| {
@@ -4401,7 +4436,7 @@ mod variables {
     /// As [`super::set_object_variable`].
     pub(super) unsafe extern "C" fn set_guard_on(context: *mut RexxMethodContext_) {
         // SAFETY: as `set_object_variable`.
-        if let Some(activation) = unsafe { activation_of(context) } {
+        if let Some(activation) = unsafe { guarded_activation_of(context, None) } {
             activation.set_guard("MethodContextInterface.SetGuardOn", true);
         }
     }
@@ -4422,9 +4457,10 @@ mod variables {
         name: CSTRING,
     ) -> RexxObjectPtr {
         // SAFETY: as `set_object_variable`.
-        let (Some(activation), Some(name)) =
-            (unsafe { activation_of(context) }, unsafe { name_of(name) })
-        else {
+        let name = unsafe { name_of(name) };
+        // SAFETY: as above.
+        let reached = unsafe { guarded_activation_of(context, Some(name.unwrap_or_default())) };
+        let (Some(activation), Some(name)) = (reached, name) else {
             return std::ptr::null_mut();
         };
         activation.guard_when_updated("MethodContextInterface.SetGuardOnWhenUpdated", name, true)
@@ -4437,9 +4473,10 @@ mod variables {
         name: CSTRING,
     ) -> RexxObjectPtr {
         // SAFETY: as `set_object_variable`.
-        let (Some(activation), Some(name)) =
-            (unsafe { activation_of(context) }, unsafe { name_of(name) })
-        else {
+        let name = unsafe { name_of(name) };
+        // SAFETY: as above.
+        let reached = unsafe { guarded_activation_of(context, Some(name.unwrap_or_default())) };
+        let (Some(activation), Some(name)) = (reached, name) else {
             return std::ptr::null_mut();
         };
         activation.guard_when_updated("MethodContextInterface.SetGuardOffWhenUpdated", name, false)

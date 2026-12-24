@@ -3,29 +3,27 @@ use crate::version::{
     BIT_WIDTH, BUILD_DATE, LANGUAGE_LEVEL, MAJOR_VERSION, MODIFICATION, RELEASE, VERSION_NUMBER,
 };
 
-/// The measured oracle answers for one template, as `(template, pieces)`.
-/// Every row was taken from the oracle; the driver below replays only the *movement*,
-/// so a row here is a claim about [`Cursor`] alone.
+/// The pieces that a template gives, for a test of [`Cursor`] alone.
 fn pieces(source: &str, template: &[Trigger]) -> Vec<String> {
     let string = source.as_bytes();
     let mut cursor = Cursor::new(string.len());
     let mut out = Vec::new();
     for step in template {
         match step {
-            Trigger::End => cursor.move_to_end(),
-            Trigger::Plus(n) => cursor.forward(*n),
-            Trigger::Minus(n) => cursor.backward(*n),
-            Trigger::Absolute(n) => cursor.absolute(*n),
-            Trigger::PlusLength(n) => cursor.forward_length(*n),
-            Trigger::MinusLength(n) => cursor.backward_length(*n),
-            Trigger::Search(needle) => cursor.search(string, needle.as_bytes()),
-            Trigger::Caseless(needle) => cursor.caseless_search(string, needle.as_bytes()),
+            Trigger::End => cursor.go(Step::Rest),
+            Trigger::Plus(n) => cursor.go(Step::Forward(*n)),
+            Trigger::Minus(n) => cursor.go(Step::Backward(*n)),
+            Trigger::Absolute(n) => cursor.go(Step::At(*n)),
+            Trigger::PlusLength(n) => cursor.go(Step::LengthForward(*n)),
+            Trigger::MinusLength(n) => cursor.go(Step::LengthBackward(*n)),
+            Trigger::Search(needle) => cursor.find(string, needle.as_bytes(), false),
+            Trigger::Caseless(needle) => cursor.find(string, needle.as_bytes(), true),
             Trigger::Targets(count) => {
                 for index in 0..*count {
                     let piece = if index + 1 == *count {
-                        cursor.remainder()
+                        cursor.rest()
                     } else {
-                        cursor.next_word(string)
+                        cursor.word(string)
                     };
                     out.push(String::from_utf8_lossy(&string[piece]).into_owned());
                 }
@@ -302,12 +300,12 @@ fn caseless_folds_ascii_letters_only() {
     // themselves.
     let string = [b'a', 0xc9, b'b'];
     let mut high = Cursor::new(string.len());
-    high.caseless_search(&string, &[0xe9]);
-    let piece = high.remainder();
+    high.find(&string, &[0xe9], true);
+    let piece = high.rest();
     assert_eq!(string[piece], [b'a', 0xc9, b'b']);
     let mut same = Cursor::new(string.len());
-    same.caseless_search(&string, &[0xc9]);
-    let piece = same.remainder();
+    same.find(&string, &[0xc9], true);
+    let piece = same.rest();
     assert_eq!(string[piece], [b'a']);
 }
 
@@ -322,7 +320,7 @@ fn word_carving_keeps_leading_blanks_only_on_the_last_target() {
     assert_eq!(pieces("a\tb", &[End, Targets(2)]), ["a", "b"]);
 }
 
-/// Every `TriggerKind` reaches the [`Cursor`] operation that belongs to
+/// Every `TriggerPlace` reaches the [`Cursor`] operation that belongs to
 /// it, and every source reaches its own string -- run through
 /// `run_program`, so the `step` arm and [`Interp::apply_trigger`]'s own
 /// dispatch are inside what is being tested.
@@ -439,7 +437,7 @@ fn a_late_parse_arg_template_survives_collection() {
 /// **The last template writes over the compound it is reading**, and the
 /// object was built inside `fill` so no live register still holds it:
 /// from the second target on, the walk's own temporary is what keeps it.
-/// Measured with every root on the path deleted -- `Interp::source_text`'s,
+/// With every root on the path deleted -- `Interp::source_text`'s,
 /// the `PARSE VAR` arm's and `required_string_value`'s -- the stress run
 /// sweeps the source between two of this template's targets and
 /// `SourceText::bytes` panics here. Any one of them left in place keeps it
@@ -509,8 +507,7 @@ fn source_and_version_carry_their_own_strings() {
     assert_eq!(outcome.stdout, expected);
 }
 
-/// The `RexxInfo` fields reassemble into [`VERSION`] exactly as the oracle
-/// assembles it.
+/// The `RexxInfo` fields reassemble into [`VERSION`].
 #[test]
 fn the_version_fields_reassemble_into_the_constant() {
     let mut rebuilt = b"REXX-ooRexx_".to_vec();
@@ -535,8 +532,7 @@ fn the_version_fields_reassemble_into_the_constant() {
     assert_eq!(
         BIT_WIDTH,
         (size_of::<*const ()>() * 8).to_string().as_bytes(),
-        "`__REXX64__` in Version.cpp:73 and `sizeof(void *) * 8` in \
-         RexxInfo::getArchitecture are the same fact, so a VERSION whose \
+        "the width is one fact, so a VERSION whose \
          width disagrees with this build would make `RexxInfo~architecture` \
          and `RexxInfo~name` contradict each other"
     );
@@ -544,7 +540,7 @@ fn the_version_fields_reassemble_into_the_constant() {
 
 /// A fractional, non-numeric or negative positional operand is 26.4, and
 /// the conversion is bounded by the **active** `NUMERIC DIGITS` rather
-/// than by a fixed width -- measured, `numeric digits 2` makes `+(100)`
+/// than by a fixed width: `numeric digits 2` makes `+(100)`
 /// fail where the default 9 digits accept it.
 #[test]
 fn a_positional_operand_must_be_a_whole_number_within_the_active_digits() {

@@ -21,7 +21,7 @@ correxxt-core.workspace = true
 # The numeric conversions, each named for what it keeps.
 correxxt-cast.workspace = true
 
-# `dlopen`/`dlsym` provider for `load.rs`; `rustix` does not wrap either.
+# `dlopen`/`dlsym` provider for `load.rs` and `crypt.rs`; `rustix` does not wrap either.
 libloading = "0.9.1"
 
 # Read the CLI companion's identity without executing its library initializers.
