@@ -1248,9 +1248,8 @@ fn dispatch_held_message(
     clear_completion(interp, message);
     interp.validate_scope_override(send.receiver, send.scope)?;
     // The method can change the message that it runs for, which then holds these no longer.
-    let mut held = Vec::new();
-    send.object_roots(&mut held);
-    for object in held {
+    let objects = [Some(send.receiver), send.scope, send.caller.receiver()];
+    for &object in objects.iter().chain(&send.args).flatten() {
         interp.roots.activity_mut().push_temp(object);
     }
     interp.set_notify_message(Some(message));
@@ -1310,9 +1309,17 @@ pub(super) fn record_held(
 fn clear_completion(interp: &mut Interp, message: ObjRef) {
     interp.message_outcomes.remove(&message);
     interp.unnotified_messages.remove(&message);
-    interp.remove_native_entry(message, MESSAGE_RESULT);
-    interp.remove_native_entry(message, MESSAGE_CONDITION);
-    interp.remove_native_entry(message, MESSAGE_RECORD);
+    let entries = [MESSAGE_RESULT, MESSAGE_CONDITION, MESSAGE_RECORD];
+    // One look at the heap serves all three for a message of the class `Message` itself.
+    if let Some(Body::Native(native)) = interp.heap.get_mut(message).map(|held| &mut held.body) {
+        for entry in entries {
+            native.remove_entry(entry);
+        }
+    } else {
+        for entry in entries {
+            interp.remove_native_entry(message, entry);
+        }
+    }
 }
 
 /// `start(target, argument...)` of a `Message` (`class.message.start`).

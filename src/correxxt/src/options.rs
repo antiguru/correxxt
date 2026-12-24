@@ -278,7 +278,7 @@ impl PackageOptions {
 
     /// Changes the setting `which` to the value that begins with `letter`, for the settings whose value
     /// is a word (`class.package.options.settings`), but not TRACE. `Err` is the list of values that
-    /// the message of 93.914 names, such as `"P[rolog] or N[oprolog]"`.
+    /// the message of 93.914 names, such as `"N[oprolog] or P[rolog]"`.
     pub(crate) fn set_by_letter(
         &mut self,
         which: OptionName,
@@ -304,7 +304,7 @@ impl PackageOptions {
                 self.syntax.escalated[index] = chosen(letter, b'S', b'C', CONDITION_VALUES)?;
             }
             OptionName::Form => {
-                let engineering = chosen(letter, b'E', b'S', "\"S[cientific] or E[ngineering]\"")?;
+                let engineering = chosen(letter, b'E', b'S', "\"E[ngineering] or S[cientific]\"")?;
                 self.numeric.set_form(if engineering {
                     Form::Engineering
                 } else {
@@ -312,10 +312,10 @@ impl PackageOptions {
                 });
             }
             OptionName::NumericInherit => {
-                self.numeric_inherit = chosen(letter, b'I', b'N', "\"I[nherit] or N[oinherit]\"")?;
+                self.numeric_inherit = chosen(letter, b'I', b'N', "\"I[nherit] or N[oInherit]\"")?;
             }
             OptionName::Prolog => {
-                self.suppress_prolog = chosen(letter, b'N', b'P', "\"P[rolog] or N[oprolog]\"")?;
+                self.suppress_prolog = chosen(letter, b'N', b'P', "\"N[oprolog] or P[rolog]\"")?;
             }
             // The other options have no value that a letter chooses.
             OptionName::Digits

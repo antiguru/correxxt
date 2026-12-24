@@ -108,9 +108,9 @@ fn a_refused_letter_names_the_values_and_changes_nothing() {
     for (which, list) in [
         (OptionName::All, "\"C[ondition] or S[yntax]\""),
         (OptionName::Condition(3), "\"C[ondition] or S[yntax]\""),
-        (OptionName::Form, "\"S[cientific] or E[ngineering]\""),
-        (OptionName::NumericInherit, "\"I[nherit] or N[oinherit]\""),
-        (OptionName::Prolog, "\"P[rolog] or N[oprolog]\""),
+        (OptionName::Form, "\"E[ngineering] or S[cientific]\""),
+        (OptionName::NumericInherit, "\"I[nherit] or N[oInherit]\""),
+        (OptionName::Prolog, "\"N[oprolog] or P[rolog]\""),
     ] {
         for letter in *b"x 0\xe9" {
             let mut options = PackageOptions::default();
@@ -165,4 +165,30 @@ fn a_trace_setting_is_written_in_full() {
     }
     assert_eq!(text(options.value_of(OptionName::Trace, None)), "?n/a?");
     assert!(text(options.to_options_string(None)).ends_with(" PROLOG TRACE ?n/a?"));
+}
+
+/// `Package~options` puts the list of the values into the details of 93.914, spelled as the
+/// setting has them.
+#[test]
+fn the_details_of_a_refused_value_list_the_values() {
+    let source = b"\
+package = .package~new('p', 'nop')
+do name over 'form', 'prolog', 'numeric', 'all'
+  call refused name
+end
+exit
+refused: signal on syntax
+  x = package~options(arg(1), 'x')
+  return
+syntax: say condition('o')~code condition('o')~additional[2]
+  return
+";
+    let outcome = crate::run_program("/t.rex", source.to_vec(), crate::Invocation::none());
+    assert_eq!(
+        text(outcome.stdout),
+        "93.914 \"E[ngineering] or S[cientific]\"\n\
+         93.914 \"N[oprolog] or P[rolog]\"\n\
+         93.914 \"I[nherit] or N[oInherit]\"\n\
+         93.914 \"C[ondition] or S[yntax]\"\n"
+    );
 }
