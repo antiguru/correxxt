@@ -278,19 +278,6 @@ fn pool_variable(interp: &Interp, owner: ObjRef, scope: ObjRef, name: &[u8]) -> 
     }
 }
 
-/// The 0-based offsets of `receiver`'s occupied slots.
-pub(super) fn occupied(interp: &mut Interp, receiver: ObjRef) -> Result<Vec<usize>, Failure> {
-    let receiver = store_of(interp, receiver)?;
-    let offsets: Vec<usize> = array_slots(interp, receiver)?
-        .iter()
-        .enumerate()
-        .filter_map(|(offset, slot)| slot.map(|_| offset))
-        .collect();
-    #[cfg(test)]
-    super::array::note_slots_copied(offsets.len());
-    Ok(offsets)
-}
-
 /// `append`'s body without the message send: writes `item` past the last
 /// item, growing to fit, and answers the 1-based index it landed on.
 pub(super) fn append_slot(

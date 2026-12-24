@@ -16,6 +16,9 @@ pub(super) mod sort;
 // sort family.
 pub(super) mod surface;
 
+#[cfg(test)]
+mod complexity_tests;
+
 /// An array receiver's own slots, borrowed, or the refusal for a receiver that
 /// is not one.
 #[inline]
@@ -110,6 +113,8 @@ pub(super) fn array_slots_owned(
 thread_local! {
     /// How many array slots collection primitives have copied on this thread.
     static SLOTS_COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Slot-by-slot visits in collection searches on this thread.
+    static SLOTS_VISITED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Adds `count` to [`SLOTS_COPIED`].
@@ -122,6 +127,15 @@ pub(super) fn note_slots_copied(count: usize) {
 #[cfg(test)]
 pub(crate) fn slots_copied() -> usize {
     SLOTS_COPIED.with(std::cell::Cell::get)
+}
+
+/// The occupancy test used when searching array slots. Count the slots
+/// inspected in tests, including holes rather than just occupied slots.
+#[inline]
+fn slot_is_occupied(slot: &Option<ObjRef>) -> bool {
+    #[cfg(test)]
+    SLOTS_VISITED.with(|visited| visited.set(visited.get() + 1));
+    slot.is_some()
 }
 
 /// An array receiver's dimensions array as an owned copy, or the refusal
