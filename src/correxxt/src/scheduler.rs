@@ -3754,11 +3754,18 @@ impl Interp {
             .or_else(|| (parked.iter()).rposition(|parked| parked.resume == activity))
     }
 
-    /// Whether frames of `activity` lie on a strand set aside that goes on
-    /// once it is picked.
+    /// Whether the innermost frames of `activity` lie on a strand set aside,
+    /// which goes on once it is picked. Where it waits in a loop of the strand
+    /// in force from frames below that loop, they lie there: a strand set
+    /// aside may hold older ones, as that of its native call does while a
+    /// callback of the call waits.
     fn pinned_elsewhere(&self, activity: ActivityId) -> bool {
-        self.parked_for(activity)
-            .is_some_and(|at| self.activities.parked[at].pinned)
+        let waits_here = (self.activities.strand.owners.iter())
+            .any(|&(owner, below)| owner == activity && below == Below::Buried);
+        !waits_here
+            && self
+                .parked_for(activity)
+                .is_some_and(|at| self.activities.parked[at].pinned)
     }
 
     /// For the strand set aside that `activity` goes on with, whether it
@@ -4200,10 +4207,6 @@ impl Interp {
                 }
             };
             match woken {
-                Some(ready) if ready != me && ready == self.activities.running => {
-                    // The activity whose slice ended, with nothing else this
-                    // loop can run, runs on.
-                }
                 Some(ready)
                     if (ready != me || self.pinned_elsewhere(me))
                         && self.resumes_a_strand(ready) =>
@@ -4212,6 +4215,12 @@ impl Interp {
                         return Ok(Waited::Woken);
                     }
                     continue;
+                }
+                Some(ready) if ready != me && ready == self.activities.running => {
+                    // The activity whose slice ended, with nothing else this
+                    // loop can run, runs on. One a callback stopped runs again as
+                    // that lend ends, and its frames may lie on another strand:
+                    // the arm above has handed it a turn there.
                 }
                 Some(ready) if ready != me => {
                     if buried {
