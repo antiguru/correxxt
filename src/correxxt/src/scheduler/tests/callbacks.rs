@@ -307,41 +307,32 @@ fn two_activities_in_native_calls_with_interleaved_callbacks() {
     assert_eq!(threads[1], threads[3]);
 }
 
-/// A recall that arrives while another call's callback runs, and that a
-/// clause boundary of that callback serves, runs on top of it, and its own
-/// callback's wait for the one it interrupted is refused as an inverted wait.
-/// B waits in `AWAITTHENSEND` for the file that A's first callback writes
-/// before it spins until B's recall is served on top of it, which is the only
-/// way the spin ends. Whether such a wait should instead run the interrupted
-/// activity, whose run goes on only once the recall's lend returns, is an
-/// open scheduling question; until it is settled the wait is refused.
+/// A recall that arrives while another call's callback runs is served beside
+/// it: its own callback's wait for that one lets it run on. B waits in
+/// `AWAITTHENSEND` for the file that A's first callback writes before it spins
+/// until B's callback has begun, which then waits until A's arrives.
 #[test]
-fn a_wait_for_a_callback_a_boundary_recall_interrupted_is_refused_as_inverted() {
+fn a_callback_waits_for_one_that_ran_as_it_began() {
     let path = std::env::temp_dir().join(format!("rexx-boundary-recall-{}", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let ran = run(&format!(
-        "m = .meet~new\nb = .t~new~start('waits', .side~new(m, 'B'))\n\
+        ".environment~begun = 0\nm = .meet~new\nb = .t~new~start('waits', .side~new(m, 'B'))\n\
          a = .t~new~start('sends', .side~new(m, 'A'))\nsay a~result b~result\n\
          ::requires 'callbacktest' LIBRARY\n\
          ::class t\n::method sends\n  use arg side\n  return SENDTWICE(side, 'FIRST', 'SECOND')\n\
          ::method waits\n  use arg side\n  return AWAITTHENSEND('{path}', side, 'FIRST')\n\
          ::class side\n::method init\n  expose m who\n  use arg m, who\n\
          ::method first\n  expose m who\n  if who == 'A' then do\n    \
-         call lineout '{path}', 'go'\n    call lineout '{path}'\n    do forever\n    end\n  \
-         end\n  m~arrive\n  return who'1'\n\
+         call lineout '{path}', 'go'\n    call lineout '{path}'\n    do until .environment~begun = 1\n    end\n  \
+         end\n  else .environment~begun = 1\n  m~arrive\n  return who'1'\n\
          ::method second\n  expose who\n  return who'2'\n\
          ::class meet\n::method init\n  expose n\n  n = 0\n\
          ::method arrive\n  expose n\n  n += 1\n  guard on when n >= 2\n",
         path = path.display()
     ));
     let _ = std::fs::remove_file(&path);
-    assert_eq!(ran.outcome.exit_code, 120, "{}", ran.stderr());
-    assert_eq!(ran.stdout(), "");
-    assert_eq!(
-        ran.stderr(),
-        "correxxt: a pinned wait for a guard's WHEN that only an activity pinned below it \
-         can end is not implemented\n"
-    );
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "A2 B1\n");
 }
 
 /// A recall served while the activity that ran last is parked in its own
@@ -383,36 +374,66 @@ fn a_wait_above_a_recall_served_while_the_last_activity_parks_is_refused_as_unen
     );
 }
 
-/// A wait above a recall served at a clause boundary of an activity that is
-/// mid-run is refused as an inverted wait even where nothing, the
-/// interrupted activity included, could end it: the text is a best guess
-/// that does not ask what the wait is for. B's `SIGNALAWAITSEND` writes one
-/// file once it is in flight and sends only once the other exists, which
-/// main writes before it spins without parking, and stream output runs on
-/// the baton, so main never parks once B can send: only a clause boundary of
-/// main's spin can serve B's recall. B's callback waits for a message
-/// nothing sends.
-#[test]
-fn a_wait_nothing_can_end_above_a_boundary_recall_is_refused_as_inverted() {
+/// Runs, with at most `strands` strands set aside, a program whose main
+/// activity spins, in an `INTERPRET`, as a callback begins that waits for a
+/// message nothing sends. B's `SIGNALAWAITSEND` writes one file once it is in
+/// flight and sends only once the other exists, which main writes before it
+/// spins without parking, and stream output runs on the baton, so main never
+/// parks once B can send: only the end of a slice of main's spin can serve
+/// B's recall. The spin is a `DO` with `until`; B's callback sets `BEGUN`.
+fn spins_as_a_callback_begins(name: &str, until: &str, strands: Option<usize>) -> Ran {
     let dir = std::env::temp_dir();
     let id = std::process::id();
-    let entered = dir.join(format!("rexx-spin-recall-entered-{id}"));
-    let signal = dir.join(format!("rexx-spin-recall-{id}"));
+    let entered = dir.join(format!("rexx-spin-recall-{name}-entered-{id}"));
+    let signal = dir.join(format!("rexx-spin-recall-{name}-{id}"));
     let _ = std::fs::remove_file(&entered);
     let _ = std::fs::remove_file(&signal);
-    let ran = run(&format!(
-        "b = .t~new~start('waits', .side~new)\n\
-         do while stream('{entered}', 'c', 'query exists') == ''\n  call SysSleep 0.01\nend\n\
-         call lineout '{signal}', 'go'\ndo forever\nend\n\
-         ::requires 'callbacktest' LIBRARY\n\
-         ::class t\n::method waits\n  use arg side\n  \
-         return SIGNALAWAITSEND('{entered}', '{signal}', side, 'FIRST')\n\
-         ::class side\n::method first\n  return .message~new('abc', 'length')~result\n",
-        entered = entered.display(),
-        signal = signal.display()
-    ));
+    let ran = run_shaped(
+        &format!(
+            ".environment~begun = 0\nb = .t~new~start('waits', .side~new)\n\
+             do while stream('{entered}', 'c', 'query exists') == ''\n  call SysSleep 0.01\nend\n\
+             call lineout '{signal}', 'go'\n\
+             interpret 'do {until}; end'\nsay 'main goes on'\n\
+             ::requires 'callbacktest' LIBRARY\n\
+             ::class t\n::method waits\n  use arg side\n  \
+             return SIGNALAWAITSEND('{entered}', '{signal}', side, 'FIRST')\n\
+             ::class side\n::method first\n  .environment~begun = 1\n  \
+             return .message~new('abc', 'length')~result\n",
+            entered = entered.display(),
+            signal = signal.display()
+        ),
+        Shape {
+            strands,
+            library: (b"callbacktest", library),
+            ..SHAPE
+        },
+    )
+    .expect("the run did not panic");
     let _ = std::fs::remove_file(&entered);
     let _ = std::fs::remove_file(&signal);
+    ran
+}
+
+/// A callback that begins while another activity runs clauses does not stop
+/// that activity, and its own wait is refused only once nothing is left to run.
+#[test]
+fn an_activity_that_ran_as_a_callback_began_goes_on() {
+    let ran = spins_as_a_callback_begins("beside", "until .environment~begun = 1", None);
+    assert_eq!(ran.outcome.exit_code, 120, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main goes on\n");
+    assert_eq!(
+        ran.stderr(),
+        "correxxt: a wait that nothing left to run can end is not implemented\n"
+    );
+}
+
+/// Where no strand can start for the callback, it runs above the activity and
+/// stops it, and its wait is refused as an inverted one even where the
+/// stopped activity could not end it: the text is a best guess that does not
+/// ask what the wait is for.
+#[test]
+fn a_callback_that_gets_no_strand_stops_the_activity_that_ran() {
+    let ran = spins_as_a_callback_begins("above", "forever", Some(0));
     assert_eq!(ran.outcome.exit_code, 120, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "");
     assert_eq!(

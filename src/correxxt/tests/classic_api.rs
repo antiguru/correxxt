@@ -1481,7 +1481,7 @@ fn the_variable_pool_answers_environment_symbols_as_unassigned() {
         &[(
             "names.rex",
             ".local~mine = 'local'\n\
-             do name over .array~of('.NIL', '.true', '.Mine', '.none', '.line', '..', '.5', '1X', '.')\n\
+             do name over .array~of('.NIL', '.true', '.Mine', '.none', '.line', '..', '.5', '.E', '.E5', '.5E', '1X', '.')\n\
              say name '|' pool('F', name) '|' pool('S', name) '|' pool('D', name) '|' pool('F', name)\n\
              say '  ' pool('f', name) '|' pool('s', name) '|' pool('d', name)\nend\n\
              say .mine .nil\n\
@@ -1505,7 +1505,7 @@ fn the_variable_pool_answers_environment_symbols_as_unassigned() {
         )
         .expect("a String takes writes");
     }
-    for name in [".5", "1X", "."] {
+    for name in [".5", ".E", ".E5", ".5E", "1X", "."] {
         writeln!(
             expected,
             "{name} | 8/8  | 8/8 | 8/8  | 8/8 \n   8/8  | 8/8 | 8/8 "
