@@ -1069,3 +1069,38 @@ fn a_program_gets_no_result_shorter_than_its_length_asks() {
         }
     }
 }
+
+/// A result that is just longer than a 32-bit address space holds, or whose room has to be found
+/// in one piece, is refused and doesn't end the interpreter. Each of these is longer than its
+/// argument. Where addresses have 64 bits, the heap's limit refuses it.
+#[test]
+fn a_result_just_too_long_raises_error_5() {
+    for call in [
+        "format(1.5, 2, 2147483645)",
+        "format(1.5, 2147483645, 2)",
+        "format(1.5, 1200000000, 1200000000)",
+        "format(1e10, 2147483640, , 3, 2)",
+        "1.5~format(2, 2147483645)",
+        "trunc(-1.5, 2147483645)",
+        "12345.5~trunc(2147483645)",
+        "insert('abc', 'x', 2147483645)",
+        "'abc'~replaceAt('xyz', 2147483645)",
+        ".mutablebuffer~new('abc')~replaceAt('xyz', 2147483645)",
+        "insert('x', 'abc', 1, 2147483645)",
+        "overlay('abc', 'x', 2147483645)",
+        "space('a b c', 1073741823)",
+        "copies('abc', 715827883)",
+    ] {
+        let program = format!("say length({call})\n").into_bytes();
+        let mut invocation = crate::Invocation::none();
+        if cfg!(not(target_pointer_width = "32")) {
+            invocation = invocation.with_heap_limit(1_000_000_000);
+        }
+        let outcome = crate::run_program("/t.rex", program, invocation);
+        assert_eq!(
+            (outcome.error, &outcome.stdout[..]),
+            (Some(5), &b""[..]),
+            "{call}"
+        );
+    }
+}

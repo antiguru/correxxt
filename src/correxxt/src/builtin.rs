@@ -1150,7 +1150,7 @@ fn refuse_held(len: usize) -> Result<(), Raised> {
 }
 
 /// Room for `additional` more bytes in `out`, or 5.0.
-fn reserve(out: &mut Vec<u8>, additional: usize) -> Result<(), Raised> {
+pub(crate) fn reserve(out: &mut Vec<u8>, additional: usize) -> Result<(), Raised> {
     refuse_held(additional)?;
     out.try_reserve(additional)
         .map_err(|_| Raised::system_resources())

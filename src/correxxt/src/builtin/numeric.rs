@@ -193,7 +193,10 @@ pub(crate) fn trunc_of(
     let Numeric { digits, .. } = current(interp);
     let value = rounded_target(value.clone(), digits)?;
     let places = padding_width(interp.heap_limit, places.unwrap_or(0))?;
-    Ok(interp.integer_text(value.trunc(digits, places).into_bytes(), digits))
+    let answer = value
+        .checked_trunc(digits, places)
+        .ok_or_else(Raised::system_resources)?;
+    Ok(interp.integer_text(answer.into_bytes(), digits))
 }
 
 /// `FORMAT(number, before, after, expp, expt)`.
