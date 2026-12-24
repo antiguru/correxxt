@@ -27,7 +27,7 @@ impl Interp {
     /// `directory_lookup` answers, and it is reused rather than reopened so the
     /// seam still has one read chokepoint. An owed entry answers `None`.
     ///
-    /// `.local` only: measured, stream resolution and the say output both
+    /// `.local` only: stream resolution and the say output both
     /// read `.local` and never `.environment`.
     pub(crate) fn local_route(&mut self, name: &[u8]) -> Result<Option<ObjRef>, Failure> {
         match self.directory_lookup(&[EnvScope::Local], name, &env_seam::Access::Direct)? {
@@ -91,9 +91,8 @@ impl Interp {
     /// whether it is delivered or written straight to the buffer, and the
     /// direct write is the one that runs no Rexx. That matters twice over.
     /// Delivering re-enters the interpreter mid-clause, which perturbs the
-    /// argument stack, `PROCEDURE` permission and a `SELECT`'s own search --
-    /// measured, all three. And it is not cheap: measured, delivering every
-    /// `SAY` costs 16,360 instructions a line, which is `sayloop` at 9.63x.
+    /// argument stack, `PROCEDURE` permission and a `SELECT`'s own search.
+    /// And it is not cheap: delivering every `SAY` costs 16,360 instructions a line.
     pub(crate) fn route_ends_at(&mut self, route: ObjRef, terminal: Option<ObjRef>) -> bool {
         let Some(terminal) = terminal else {
             return false;
@@ -143,8 +142,7 @@ impl Interp {
     /// `start` is where the line begins in the buffer: a `.STDERR` `CHAROUT`
     /// leaves an unterminated fragment there, so the line cannot be found by
     /// scanning back for a newline. A route that cannot take the line leaves it
-    /// on stdout, which is `corpus/oracle-crashes.txt` entry 11's licensed
-    /// answer for a route the reference run dies on.
+    /// on stdout.
     ///
     /// Code that shows no source traces nothing through here
     /// ([`Interp::untraceable_code`]).
@@ -186,7 +184,7 @@ impl Interp {
         let Some(class) = self.rexx_package_class(b"TRACEOBJECT") else {
             return false;
         };
-        // Only the line end the formatter appended: measured, a traced clause
+        // Only the line end the formatter appended: a traced clause
         // ending in `'0a'x` is delivered with it.
         let mut line = self.trace.split_off(start);
         let ended = line.last() == Some(&b'\n');
@@ -199,12 +197,13 @@ impl Interp {
         // delivery because `NEW`, each `PUT` and the `LINEOUT` all run Rexx
         // clauses. A clause boundary clears the shared argument stack, so
         // delivering on the caller's own stack wipes the arguments an
-        // enclosing call has already pushed: measured, `zz = length('abcd')`
+        // enclosing call has already pushed: `zz = length('abcd')`
         // under `trace i` refuses with `call_op_off_its_node`, where a call
         // with no arguments is untouched.
         // The permission a traced clause holds for `PROCEDURE` is the
-        // activity's, and the clauses the delivery runs spend it: measured,
-        // `p: procedure` under `trace i` with a Rexx destination was 17.1.
+        // activity's, and the clauses the delivery runs would spend it, so
+        // that `p: procedure` under `trace i` with a Rexx destination raised
+        // 17.1.
         let permitted = (
             self.activity.procedure_permitted,
             self.activity.region_procedure_permitted,
@@ -304,8 +303,8 @@ impl Interp {
     }
 
     /// Raises now the refusal of a trace line this activation just wrote, so
-    /// that the clause stops where the refused line stands: what ooRexx does
-    /// once a destination's `LINEOUT` raises.
+    /// that the clause stops where the refused line stands, once a
+    /// destination's `LINEOUT` raises.
     #[inline]
     pub(crate) fn raise_refused_trace(&mut self) -> Result<(), Failure> {
         if !self.activity.pending_traps.is_empty()
@@ -317,11 +316,9 @@ impl Interp {
     }
 
     /// The failed `LINEOUT` of a trace delivery: a condition the destination
-    /// raised leaves the line on stdout, as ooRexx does since r13424 (SF
-    /// #2149), and the failure is raised in the traced activation at its
+    /// raised leaves the line on stdout, and the failure is raised in the traced activation at its
     /// clause's end; a refusal of this crate's writes no line. With no activation running the
-    /// line is all there is, as `corpus/oracle-crashes.txt` entry 11 licenses
-    /// (oracle defect).
+    /// line is all there is.
     /// A refusal is never dropped: an activation that ends before a clause end
     /// raises it passes it to its caller ([`Interp::carry_trace_refusals`]).
     #[cold]
@@ -511,43 +508,16 @@ impl Interp {
                 ))));
             };
             self.roots.activity_mut().push_temp(object);
-            let traced = self.text(line);
-            self.trace_object_put(object, b"TRACELINE", traced)?;
-            let interpreter = self.counted(1);
-            self.trace_object_put(object, b"INTERPRETER", interpreter)?;
-            let thread = self.counted(usize::cast_from(thread));
-            self.trace_object_put(object, b"THREAD", thread)?;
-            let invocation = self.counted(usize::cast_from(invocation));
-            self.trace_object_put(object, b"INVOCATION", invocation)?;
-            let stack_frame = match frame {
-                Some(frame) => self.frame_table(Some(frame))?,
-                None => ObjRef::NIL,
+            let traced = Traced {
+                thread,
+                invocation,
+                frame,
+                caller,
+                method,
+                waiting,
+                variable,
             };
-            self.trace_object_put(object, b"STACKFRAME", stack_frame)?;
-            if let Some(caller) = caller {
-                let table = match caller {
-                    CallerFrame::Of(frame) => self.frame_table(Some(frame))?,
-                    CallerFrame::Spawner => self.spawner_table()?,
-                };
-                self.trace_object_put(object, b"CALLERSTACKFRAME", table)?;
-            }
-            if let Some((key, guarded, reserved)) = method {
-                let pool = self.activities.guards.pool_number(key);
-                let pool = self.counted(usize::cast_from(pool));
-                self.trace_object_put(object, b"ATTRIBUTEPOOL", pool)?;
-                self.trace_object_put(object, b"ISGUARDED", crate::eval::logical(guarded))?;
-                let count = self.guard_count(key);
-                let count = self.counted(usize::cast_from(count));
-                self.trace_object_put(object, b"SCOPELOCKCOUNT", count)?;
-                self.trace_object_put(object, b"HASSCOPELOCK", crate::eval::logical(reserved))?;
-                self.trace_object_put(object, b"RECEIVER", key.object)?;
-                if let Some(waiting) = waiting {
-                    self.trace_object_put(object, b"ISWAITING", crate::eval::logical(waiting))?;
-                }
-            }
-            if let Some(variable) = variable {
-                self.trace_object_variable(object, variable)?;
-            }
+            self.fill_trace_object(object, line, &traced)?;
             let caller_ref = self.caller();
             let notify = self
                 .send_message(class, b"NOTIFY", None, &[], caller_ref)?
@@ -648,16 +618,88 @@ impl Interp {
         Ok(Delivered::Sent)
     }
 
-    /// The `VARIABLE` entry of a `>V>` or `>=>` line's `TraceObject`: a
-    /// `StringTable` of `NAME`, `VALUE` and `ASSIGNMENT`.
-    fn trace_object_variable(
+    /// Puts the entries of `line` into `object`, its new `TraceObject`
+    /// (`class.traceobject.entries`). `ISWAITING` is there where [`Traced::waiting`] says so.
+    fn fill_trace_object(
         &mut self,
         object: ObjRef,
-        variable: crate::trace::TracedVariable,
+        line: &[u8],
+        traced: &Traced,
     ) -> Result<(), Failure> {
+        // An override of PUT runs between the entries.
+        if let Some(value) = traced.variable.as_ref().and_then(|variable| variable.value) {
+            self.roots.activity_mut().push_temp(value);
+        }
+        let interpreter = self.counted(1);
+        self.trace_object_put(object, b"INTERPRETER", interpreter)?;
+        let invocation = self.counted(usize::cast_from(traced.invocation));
+        self.trace_object_put(object, b"INVOCATION", invocation)?;
+        let thread = self.counted(usize::cast_from(traced.thread));
+        self.trace_object_put(object, b"THREAD", thread)?;
+        let text = self.text(line);
+        self.trace_object_put(object, b"TRACELINE", text)?;
+        let frame = match traced.frame {
+            Some(frame) => self.frame_table(Some(frame))?,
+            None => ObjRef::NIL,
+        };
+        self.trace_object_put(object, b"STACKFRAME", frame)?;
+        if let Some(caller) = &traced.caller {
+            let frame = match caller {
+                CallerFrame::Of(frame) => self.frame_table(Some(*frame))?,
+                CallerFrame::Spawner => self.spawner_table()?,
+            };
+            self.trace_object_put(object, b"CALLERSTACKFRAME", frame)?;
+        }
+        if let Some((key, guarded, reserved)) = traced.method {
+            let pool = self.activities.guards.pool_number(key);
+            let pool = self.counted(usize::cast_from(pool));
+            self.trace_object_put(object, b"ATTRIBUTEPOOL", pool)?;
+            let locks = self.counted(usize::cast_from(self.guard_count(key)));
+            self.trace_object_put(object, b"SCOPELOCKCOUNT", locks)?;
+            self.trace_object_put(object, b"HASSCOPELOCK", crate::eval::logical(reserved))?;
+            self.trace_object_put(object, b"ISGUARDED", crate::eval::logical(guarded))?;
+            self.trace_object_put(object, b"RECEIVER", key.object)?;
+        }
+        if let Some(waiting) = traced.waiting {
+            self.trace_object_put(object, b"ISWAITING", crate::eval::logical(waiting))?;
+        }
+        if let Some(variable) = &traced.variable {
+            let table = self.variable_table(variable)?;
+            self.trace_object_put(object, b"VARIABLE", table)?;
+        }
+        Ok(())
+    }
+
+    /// A new `StringTable` that describes the level of `frame`, a `StackFrame` and its executable,
+    /// with the entries of `STACKFRAME` (`class.traceobject.entries`). It is empty for `None`.
+    fn frame_table(&mut self, frame: Option<(ObjRef, ObjRef)>) -> Result<ObjRef, Failure> {
         let table = crate::dispatch::hash::new_string_table(self)?;
         self.roots.activity_mut().push_temp(table);
-        self.trace_object_put(object, b"VARIABLE", table)?;
+        if let Some((frame, executable)) = frame {
+            for name in [
+                b"ARGUMENTS".as_slice(),
+                b"INVOCATION",
+                b"LINE",
+                b"NAME",
+                b"TARGET",
+                b"TRACELINE",
+                b"TYPE",
+            ] {
+                self.frame_entry_into(table, frame, name)?;
+            }
+            crate::dispatch::hash::directory_put(self, table, b"EXECUTABLE", executable)?;
+        }
+        Ok(table)
+    }
+
+    /// A new `StringTable` that describes the variable that a line shows, with the entries of
+    /// `VARIABLE` (`class.traceobject.entries`).
+    fn variable_table(
+        &mut self,
+        variable: &crate::trace::TracedVariable,
+    ) -> Result<ObjRef, Failure> {
+        let table = crate::dispatch::hash::new_string_table(self)?;
+        self.roots.activity_mut().push_temp(table);
         let name = match &variable.name {
             Some(name) => self.text(name),
             None => ObjRef::NIL,
@@ -666,17 +708,13 @@ impl Interp {
         crate::dispatch::hash::directory_put(self, table, b"NAME", name)?;
         let value = variable.value.unwrap_or(ObjRef::NIL);
         crate::dispatch::hash::directory_put(self, table, b"VALUE", value)?;
-        crate::dispatch::hash::directory_put(
-            self,
-            table,
-            b"ASSIGNMENT",
-            crate::eval::logical(variable.assignment),
-        )
+        let assignment = crate::eval::logical(variable.assignment);
+        crate::dispatch::hash::directory_put(self, table, b"ASSIGNMENT", assignment)?;
+        Ok(table)
     }
 
     /// `PUT` of `value` under `name` on the `TraceObject` being built. A
-    /// `StringTable` keeps its entries in a bucket table, so the put goes
-    /// through the message; `t[i] = v` sends `t~"[]="(v, i)`, so the value
+    /// `StringTable` takes the put through the message; `t[i] = v` sends `t~"[]="(v, i)`, so the value
     /// leads.
     fn trace_object_put(
         &mut self,
@@ -708,28 +746,6 @@ impl Interp {
         };
         self.roots.activity_mut().push_temp(executable);
         Ok((frame, executable))
-    }
-
-    /// A `StringTable` of `frame`'s entries, empty for none.
-    fn frame_table(&mut self, frame: Option<(ObjRef, ObjRef)>) -> Result<ObjRef, Failure> {
-        let table = crate::dispatch::hash::new_string_table(self)?;
-        self.roots.activity_mut().push_temp(table);
-        let Some((frame, executable)) = frame else {
-            return Ok(table);
-        };
-        for name in [
-            b"ARGUMENTS".as_slice(),
-            b"INVOCATION",
-            b"LINE",
-            b"NAME",
-            b"TRACELINE",
-            b"TYPE",
-        ] {
-            self.frame_entry_into(table, frame, name)?;
-        }
-        crate::dispatch::hash::directory_put(self, table, b"EXECUTABLE", executable)?;
-        self.frame_entry_into(table, frame, b"TARGET")?;
-        Ok(table)
     }
 
     /// What `frame` answers to `name`, put in `table` under `name`.
@@ -776,6 +792,26 @@ impl Interp {
     }
 }
 
+/// What a line of trace says about the code it comes from, for its `TraceObject`.
+struct Traced {
+    /// The number of the activity (`class.rexxcontext.numbers`).
+    thread: u32,
+    /// The number of the invocation.
+    invocation: u32,
+    /// The `StackFrame` of the traced code and its executable, as
+    /// [`Interp::frame_record`] answers them. `None` where no code runs.
+    frame: Option<(ObjRef, ObjRef)>,
+    /// Where the code that called the traced one is, for a `>I>` line.
+    caller: Option<CallerFrame>,
+    /// The object and the scope of a traced method, whether the method is guarded, and whether it
+    /// has the scope for itself.
+    method: Option<(crate::guards::GuardKey, bool, bool)>,
+    /// Whether the method waits for its scope, where the line is one that says so.
+    waiting: Option<bool>,
+    /// The variable that a `>V>` or `>=>` line shows.
+    variable: Option<crate::trace::TracedVariable>,
+}
+
 /// Where a `>I>` line's `CALLERSTACKFRAME` comes from.
 enum CallerFrame {
     /// The level below the traced one.
@@ -783,3 +819,6 @@ enum CallerFrame {
     /// None below it: the frame that started this activity.
     Spawner,
 }
+
+#[cfg(test)]
+mod tests;

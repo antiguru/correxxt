@@ -2595,8 +2595,9 @@ what the directive [`::OPTIONS`](r:dir.options.condition) gives; `Prolog`,
 `Prolog` or `Noprolog`; and `Trace`, one of the settings of
 [the trace rule](r:dir.options.trace). The answer for an option is the string
 of its setting in upper case, `INHERIT`, `NOINHERIT`, `CONDITION`, `SYNTAX`,
-`PROLOG` or `NOPROLOG`, and the full name of a trace setting; a number is a
-decimal string. The second argument raises an error when it is not an
+`PROLOG` or `NOPROLOG`, and for a trace setting `ALL`, `COMMANDS`, `ERROR`,
+`FAILURE`, `INTERMEDIATES`, `LABELS`, `NORMAL`, `OFF` or `RESULTS`; a number is
+a decimal string. The second argument raises an error when it is not an
 acceptable value: `SYNTAX 88.908` for the null string, `88.909` for `.nil`,
 `93.905` for a `Digits` value that is not a whole number, `93.907` when it is
 a whole number that is less than 1, `93.906` for a `Fuzz` value that is not a
