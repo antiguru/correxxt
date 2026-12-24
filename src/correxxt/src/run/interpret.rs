@@ -20,23 +20,13 @@ impl Interp {
     /// off the stack before the fragment runs: a nested `INTERPRET` keeps a
     /// frame of [`Interp::run_fragment`] for each level.
     #[inline(never)]
-    /// The source of `text` as an `INTERPRET` string, read with the features
-    /// of the package the running code belongs to, and nothing of the string's
-    /// own (`docs/design/experimental.md`).
-    fn fragment_source(&self, text: Vec<u8>) -> correxxt_parse::ProgramSource {
-        let features = self.activation().program.features;
-        correxxt_parse::ProgramSource::interpret(text, self.activity.clause_state.line())
-            .with_features(features)
-    }
-
-    /// Whether `text` reads as an `INTERPRET` string, so that running it gets
-    /// past the reading.
-    pub(super) fn fragment_reads(&self, text: &[u8]) -> bool {
-        correxxt_parse::fragment_from(self.fragment_source(text.to_vec())).is_ok()
-    }
-
     fn prepare_fragment(&mut self, text: Vec<u8>) -> Result<Box<PreparedFragment>, Failure> {
-        let source = self.fragment_source(text);
+        // Read with the features of the package the running code belongs to,
+        // and nothing of the string's own (`docs/design/experimental.md`).
+        let features = self.activation().program.features;
+        let source =
+            correxxt_parse::ProgramSource::interpret(text, self.activity.clause_state.line())
+                .with_features(features);
         let fragment: Rc<Fragment> = match correxxt_parse::fragment_from(source) {
             Ok(fragment) => Rc::new(fragment),
             Err(rejected) => return Err(self.raise_parse_failure(&rejected, None)),

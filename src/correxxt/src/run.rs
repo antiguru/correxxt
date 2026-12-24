@@ -2548,9 +2548,6 @@ impl Interp {
         let saved_entry = self.enter_fragment(saved_line.is_some());
         // The string's clauses are code of their own for settling a failed
         // send, as an internal routine's are (`r[class.message.send.settled]`).
-        // A text that can't be read fails before it runs, and a typed EXIT
-        // goes before that error even where a trap would take it.
-        let unreadable = matches!(typed, Some(Flow::Exit(_))) && !self.fragment_reads(&text);
         let flow = pinned!(
             self,
             crate::pinning::PinKind::Interpret,
@@ -2629,23 +2626,31 @@ impl Interp {
             // of a line read at the stop, and a typed EXIT still ends the
             // program (`r[env.debugging.input.transfer.interpret.error]`).
             (Err(Failure::Raised(raised)), Some(exit @ Flow::Exit(_)))
-                if unreadable || self.untrapped_syntax(&raised) =>
+                if self.untrapped_syntax(&raised) =>
             {
                 self.report_debug_error(&raised);
                 Ok(exit)
+            }
+            // The mark of an error in reading the text is this clause's alone,
+            // so it does not reach an INTERPRET that runs this one.
+            (Err(Failure::Raised(mut raised)), _) if raised.delivery.marks.unread_text() => {
+                raised.delivery.marks.clear_unread_text();
+                Err(Failure::Raised(raised))
             }
             (flow, _) => flow,
         }
     }
 
     /// Whether `raised` is a `SYNTAX` error that the typed EXIT goes before:
-    /// one that no trap of the running code takes, or one that a RAISE without
-    /// RETURN raised, which the trap does not take before the typed EXIT
-    /// either. A CATCH clause does not count. An error in reading the text is
-    /// the other case (`fragment_reads`).
+    /// one that no trap of the running code takes, and, though a trap would
+    /// take them, one that a RAISE without RETURN raised and the error of
+    /// reading the text. A CATCH clause does not count.
+    #[cold]
+    #[inline(never)]
     fn untrapped_syntax(&self, raised: &crate::error::Raised) -> bool {
         raised.condition == "SYNTAX"
             && (raised.delivery.search != crate::error::Search::Here
+                || raised.delivery.marks.unread_text()
                 || self.trap_for(b"SYNTAX").is_none())
     }
 
@@ -3413,7 +3418,10 @@ impl Interp {
                 rejected.error.line(source)
             }
         };
-        let (raised, text) = Raised::parse_failure(&rejected.error, source, line);
+        let (mut raised, text) = Raised::parse_failure(&rejected.error, source, line);
+        if source.kind() == correxxt_parse::SourceKind::Interpret {
+            raised.delivery.marks.set_unread_text();
+        }
         self.untranslated_origin(source, line, name);
         self.raise_translation_failure(raised, line, text, name)
     }
