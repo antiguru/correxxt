@@ -988,6 +988,63 @@ fn a_sleeping_activity_goes_on_while_a_callbacks_own_call_blocks() {
     );
 }
 
+/// Two activities whose callbacks send a guarded message to one object, whose method makes a
+/// library call that blocks: the call of the first goes on once it has returned, while the callback
+/// of the second waits for the lock.
+// spec: native.threads.blocking
+#[test]
+fn two_callbacks_share_a_guarded_method_that_calls_the_library() {
+    assert_eq!(
+        run("attach-callbackpair", "callbackpair.rex"),
+        ("done done\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// A callback waits for a lock that the main program holds while it runs clauses, as the callback
+/// begins and after: the main program goes on and gives the lock up.
+// spec: native.threads.blocking
+#[test]
+fn a_callback_waits_for_a_lock_that_a_running_activity_holds() {
+    assert_eq!(
+        run("attach-callbackbusy", "callbackbusy.rex"),
+        ("held\nquick\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// A callback waits for a lock whose holder is in a library call made in a nested construct, while
+/// the main program is in one too: the holder goes on once its call has returned.
+// spec: native.threads.blocking
+#[test]
+fn a_callback_waits_for_a_lock_held_across_a_library_call() {
+    assert_eq!(
+        run("attach-callbackincall", "callbackincall.rex"),
+        ("held quick\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// A second callback begins while the first waits for a lock, and waits for the same one: the first
+/// gets the lock first and goes on, while the second still waits.
+// spec: native.threads.blocking
+#[test]
+fn two_callbacks_wait_in_turn_for_one_lock() {
+    assert_eq!(
+        run("attach-callbackqueue", "callbackqueue.rex"),
+        ("held first second\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// A callback that comes at the same time as one of the lock's holder, which makes calls that call
+/// back at once, waits for the lock, and the holder goes on; in 40 rounds, as the two rarely come
+/// together.
+// spec: native.threads.blocking
+#[test]
+fn a_callback_served_with_one_of_the_lock_holders_own_waits_for_the_lock() {
+    assert_eq!(
+        run("attach-callbackbatch", "callbackbatch.rex"),
+        ("done\n".to_owned(), String::new(), 0)
+    );
+}
+
 /// An activity's refusal while a library call that a callback makes blocks reaches the main
 /// program, which waits for that activity's result: the program ends with it.
 #[test]
@@ -1511,9 +1568,8 @@ fn a_callback_waiting_for_a_result_the_main_program_gives_is_refused() {
     );
 }
 
-/// A started activity's call into the extension calls a routine back through its own call's
-/// context while the main program runs Rexx clauses until a flag is set, so the callback
-/// interrupts the main program. The routine waits on an event semaphore that a thread of the
+/// A thread of the extension attaches and sends a message while the main program runs Rexx clauses
+/// until a flag is set, so the callback stops the main program. The method waits on an event semaphore that a thread of the
 /// extension attaches and posts a second later. The wait is inverted, but with an external library
 /// loaded it goes on (Deviation 14), and the post ends it before stderr would say that it waits.
 /// The oracle prints the same.
@@ -1550,8 +1606,8 @@ fn an_inverted_wait_that_goes_on_is_reported_and_a_later_post_ends_it() {
     );
 }
 
-/// [`an_inverted_wait_that_goes_on_is_reported_and_a_later_post_ends_it`] with the routine called
-/// back waiting for a command that another process ends twelve seconds in, or for a connection
+/// [`an_inverted_wait_that_goes_on_is_reported_and_a_later_post_ends_it`] with the method
+/// waiting for a command that another process ends twelve seconds in, or for a connection
 /// another process makes then to a listening socket, with no timeout. The wait is on something
 /// outside the process, so it goes on (Deviation 14); after five seconds stderr says that the
 /// callback waits while the main program it stopped makes no progress, and the other process then
@@ -1588,12 +1644,12 @@ fn a_callbacks_outside_wait_is_reported_and_the_other_process_ends_it() {
     }
 }
 
-/// A routine called back as in
+/// The method of a message sent as in
 /// [`an_inverted_wait_above_an_interrupted_activity_goes_on_with_a_library_loaded`] waits on an
 /// event semaphore nothing posts, while the main program runs Rexx clauses for ever. The inverted
 /// wait goes on and is reported, and fifteen seconds in a thread of the extension attaches and
 /// sends a message that calls `Halt` through the instance: the HALT still ends the wait, the
-/// routine traps it, and the main program traps its own. The oracle leaves such a wait waiting for
+/// method traps it, and the main program traps its own. The oracle leaves such a wait waiting for
 /// ever (Deviation 10), so it is not asked.
 // spec: conc.locks.deviation.14, conc.halt.signal
 #[test]
@@ -1611,7 +1667,7 @@ fn a_halt_ends_an_inverted_wait_that_goes_on() {
     );
 }
 
-/// The waits [`an_inverted_wait_that_goes_on_is_reported_and_a_later_post_ends_it`]'s routine
+/// The waits [`an_inverted_wait_that_goes_on_is_reported_and_a_later_post_ends_it`]'s method
 /// makes in place of its event semaphore's, each of which a thread of the extension wakes `STEAL`
 /// milliseconds in with nothing for it to take, so that it re-tests and waits again, and another
 /// thread ends `GIVE` milliseconds in. Each is `(program, what the stall line names, stdout)`:
@@ -2264,22 +2320,20 @@ fn a_callback_wait_is_not_reported_as_stalling_the_instances_root_call() {
 }
 
 /// A thread of an embedding host attaches and calls a routine that runs Rexx clauses for two
-/// seconds and then waits on an event semaphore nothing posts. Meanwhile the thread that created
-/// the instance calls a routine that waits on a second event semaphore, which the attached thread
-/// posts only once its call answers. The host's call is held, then runs on top of the other's
-/// wait, and its own wait can only end through the activity it stopped. After five seconds stderr
-/// says so, as it does for an attached thread's message (#1460), and the run waits until it is
-/// killed.
-// spec: native.threads.attach.deviation.178
+/// seconds and then waits a second. Meanwhile the thread that created the instance calls a routine
+/// that waits on an event semaphore, which the attached thread posts only once its call answers.
+/// The host's call is held while the other runs clauses, then runs beside the other's wait without
+/// stopping it: the attached thread's call answers, and its post ends the host's wait.
+// spec: native.threads.blocking
 #[test]
-fn the_hosts_held_call_waiting_on_an_activity_it_stopped_is_reported() {
-    let (stdout, stderr, status) = run_driver_for("hostwait", &["held"], "20");
-    assert_eq!((stdout.as_str(), status), ("", KILLED), "stderr: {stderr}");
-    assert_stalled(
-        &stderr,
-        "a callback",
-        "a semaphore",
-        "activity 1, which it stopped",
+fn the_hosts_held_call_runs_beside_the_activity_that_answers_it() {
+    assert_eq!(
+        run_driver("hostwait", &["held"]),
+        (
+            "thread routine 0\nroutine posted\nterminated\n".to_owned(),
+            String::new(),
+            0
+        )
     );
 }
 
