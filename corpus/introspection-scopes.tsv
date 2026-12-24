@@ -5,14 +5,13 @@
 #
 # class<TAB>method<TAB>arm<TAB>scope<TAB>kind<TAB>arity
 #
-# `scope` is the oracle's own answer to `receiver~instanceMethod(NAME)~scope~id`
-# -- the behaviour after every InheritInstanceMethods copy, RemoveMethod and
-# HideMethod, which is why no file scan can produce this column. The receivers
-# are corpus/introspection-receivers.tsv, one probe program per (class, arm).
+# `scope` is the oracle's own answer to `receiver~instanceMethod(NAME)~scope~id`.
+# The receivers are corpus/introspection-receivers.tsv, one probe program per
+# (class, arm).
 #
-# `arity` is the native method table's argument operand
-# (src/classes/data/classes.tsv): a number is a MAXIMUM, `any`
-# stands for a counted argument list with no maximum in the table.
+# `kind` is `native` for a method of src/classes/data/builtin-classes.tsv.
+# `arity` is the most arguments that a native one takes, as the oracle's
+# condition for more says, and `any` where a send of twenty raises none.
 #
 # Pointer's and Buffer's INSTANCE arm is deliberately absent: class-set.txt
 # gives them no construction expression, because the reference says instances
@@ -92,18 +91,18 @@ Object	instanceMethods	instance	Object	native	1
 Object	isA	instance	Object	native	1
 Object	isInstanceOf	instance	Object	native	1
 Object	isNil	instance	Object	native	0
-Object	new	class	Object	native	any
+Object	new	class	Object	native	0
 Object	objectName	instance	Object	native	0
 Object	objectName=	instance	Object	native	1
 Object	request	instance	Object	native	1
 Object	run	instance	Object	native	any
 Object	send	instance	Object	native	any
 Object	sendWith	instance	Object	native	2
-Object	setMethod	instance	Object	native	3
+Object	setMethod	instance	Object	native	any
 Object	start	instance	Object	native	any
 Object	startWith	instance	Object	native	2
 Object	string	instance	Object	native	0
-Object	unsetMethod	instance	Object	native	1
+Object	unsetMethod	instance	Object	native	any
 Object	||	instance	Object	native	1
 Package	addClass	instance	Package	native	2
 Package	addPackage	instance	Package	native	2
@@ -210,5 +209,5 @@ StackFrame	string	instance	StackFrame	native	0
 StackFrame	target	instance	StackFrame	native	0
 StackFrame	traceLine	instance	StackFrame	native	0
 StackFrame	type	instance	StackFrame	native	0
-WeakReference	new	class	WeakReference	native	any
+WeakReference	new	class	WeakReference	native	0
 WeakReference	value	instance	WeakReference	native	0

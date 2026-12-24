@@ -10,10 +10,9 @@ use super::{
     replace_at_plan, space_arguments, starts_with, strip_arguments, substr_arguments,
     translate_arguments, verify_arguments, wordpos_arguments,
 };
-use super::{
-    BehaviourId, Body, INIT, refuse_method_argument, usize_or_refuse, whole_method_argument,
-};
+use super::{BehaviourId, Body, INIT, refuse_method_argument, whole_method_argument};
 use crate::builtin::convert;
+use crate::builtin::extent;
 use crate::builtin::numeric;
 use crate::error::Raised;
 use correxxt_parse::Operator;
@@ -474,8 +473,7 @@ fn native_string_subwords(
     let count = super::optional_length_argument(interp, args, 1)?.unwrap_or(usize::MAX);
     let words: Vec<Vec<u8>> = {
         let bytes = interp.to_text(receiver);
-        crate::builtin::word::word_slices(&bytes)
-            .into_iter()
+        crate::builtin::word::word_slice_iter(&bytes)
             .skip(position - 1)
             .take(count)
             .map(<[u8]>::to_vec)
@@ -1957,9 +1955,7 @@ pub(super) fn native_string_upper(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let start = match whole_method_argument(interp, args, 0, Raised::invalid_position)? {
-        Some(value) if value > 0 => {
-            usize_or_refuse(interp, args, 0, value, Raised::invalid_position)?
-        }
+        Some(value) if value > 0 => extent(value),
         Some(_) => {
             return Err(refuse_method_argument(
                 interp,
@@ -1972,9 +1968,7 @@ pub(super) fn native_string_upper(
     } - 1;
     let text = interp.to_text(receiver).into_owned();
     let range = match whole_method_argument(interp, args, 1, Raised::invalid_length)? {
-        Some(value) if value >= 0 => {
-            usize_or_refuse(interp, args, 1, value, Raised::invalid_length)?
-        }
+        Some(value) if value >= 0 => extent(value),
         Some(_) => {
             return Err(refuse_method_argument(
                 interp,

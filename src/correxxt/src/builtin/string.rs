@@ -12,7 +12,7 @@ use correxxt_core::{INLINE_TEXT, ObjRef};
 
 use super::{
     Args, arg, buffer, count_of, length_of, optional_string, pad_byte, position_of,
-    required_render, required_string, reserve, whole_number,
+    required_render, required_string, whole_number,
 };
 use crate::Interp;
 use crate::error::{Failure, Raised};
@@ -57,6 +57,12 @@ fn option_letter(
 /// `len` copies of `byte`, appended.
 fn push_pad(out: &mut Vec<u8>, byte: u8, len: usize) {
     out.resize(out.len() + len, byte);
+}
+
+/// Room for `additional` more bytes in `out`, or 5.1.
+fn reserve(out: &mut Vec<u8>, additional: usize) -> Result<(), Raised> {
+    out.try_reserve(additional)
+        .map_err(|_| Raised::system_resources())
 }
 
 /// The argument at 1-based `position` itself where it is a string object, for
@@ -502,8 +508,8 @@ pub(crate) fn delstr(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result
 /// Appends to `out` what `INSERT` and `OVERLAY` make of three strings (`bif.insert.result`,
 /// `bif.overlay.result`): the first `start` characters of `target`, `new` in exactly `length`
 /// characters, and the characters of `target` from the offset `resume`. `pad` fills up the first
-/// two. A result longer than `heap_limit` raises 5.0.
-fn splice_bytes(
+/// two. A result longer than `heap_limit`, or than a string can be, raises 5.0.
+pub(crate) fn splice_bytes(
     heap_limit: Option<usize>,
     out: &mut Vec<u8>,
     (target, start, resume): (&[u8], usize, usize),
@@ -692,14 +698,29 @@ pub(crate) fn strip(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result<
 /// `String~strip`.
 pub(crate) fn strip_bytes<'a>(string: &'a [u8], option: u8, set: Option<&[u8]>) -> &'a [u8] {
     let set = set.unwrap_or(DEFAULT_STRIP_SET);
+    let mut probes = 0;
+    let mut members = None;
+    // The common case is a short strip set or an immediate non-member.
+    // Defer indexing long sets until the scan actually does enough lookups.
+    let mut contains = |byte| {
+        if use_byte_table(set.len(), string.len()) && probes >= TABLE_SCAN_LIMIT {
+            let members = members.get_or_insert_with(|| membership_table(set));
+            note_table_work(1);
+            members[usize::from(byte)]
+        } else {
+            probes += 1;
+            note_table_work(set.len());
+            in_set(byte, set)
+        }
+    };
     let mut kept = string;
     if option == b'L' || option == b'B' {
-        while kept.first().is_some_and(|&byte| in_set(byte, set)) {
+        while kept.first().is_some_and(|&byte| contains(byte)) {
             kept = &kept[1..];
         }
     }
     if option == b'T' || option == b'B' {
-        while kept.last().is_some_and(|&byte| in_set(byte, set)) {
+        while kept.last().is_some_and(|&byte| contains(byte)) {
             kept = &kept[..kept.len() - 1];
         }
     }
@@ -1144,6 +1165,24 @@ fn take_table_work() -> usize {
     TABLE_WORK.with(|work| work.replace(0))
 }
 
+/// A membership table for the byte values in a reference set.
+fn membership_table(reference: &[u8]) -> [bool; 256] {
+    let mut members = [false; 256];
+    let mut remaining = members.len();
+    for &byte in reference {
+        note_table_work(1);
+        let member = &mut members[usize::from(byte)];
+        if !*member {
+            *member = true;
+            remaining -= 1;
+            if remaining == 0 {
+                break;
+            }
+        }
+    }
+    members
+}
+
 /// An entry for each possible byte, including identity entries for bytes
 /// absent from the input table. Duplicate input bytes use the *first* entry
 /// (and the pad if its corresponding output position is absent).
@@ -1273,19 +1312,7 @@ pub(crate) fn verify_bytes(
         if in_set(window[0], reference) == matching {
             return start + 1;
         }
-        let mut members = [false; 256];
-        let mut remaining = members.len();
-        for &byte in reference {
-            note_table_work(1);
-            let member = &mut members[usize::from(byte)];
-            if !*member {
-                *member = true;
-                remaining -= 1;
-                if remaining == 0 {
-                    break;
-                }
-            }
-        }
+        let members = membership_table(reference);
         return window[1..]
             .iter()
             .position(|&byte| {
@@ -1383,6 +1410,9 @@ pub(crate) fn case_shift_bytes(
         }
     }
 }
+
+#[cfg(test)]
+mod length_tests;
 
 #[cfg(test)]
 mod part_tests;

@@ -1,12 +1,13 @@
 //! The native `~new` methods no class's own module holds, the capacity
 //! `~init`, and `Pointer`'s and `WeakReference`'s methods.
 
+use super::method_arguments::named_option_argument;
 use super::{
     Arity, ArrayArgument, Body, Cleared, Failure, Interp, Loud, MESSAGE_ARGUMENTS, MESSAGE_NAME,
     MESSAGE_SCOPE, MESSAGE_TARGET, NativeMethod, ObjRef, Raised, SourceTaker, array_argument,
     class_receiver, compile_method_source_in, compile_routine_source, decode_message_name, hash,
-    native, native_new, new_instance, option_method_argument, optional_length_argument,
-    required_string_argument, required_string_named_argument,
+    native, native_new, new_instance, optional_length_argument, required_string_argument,
+    required_string_named_argument,
 };
 
 /// `Pointer`'s and `WeakReference`'s instance methods. Chained into
@@ -93,9 +94,8 @@ pub(super) fn native_message_new(
     let (name, scope) = decode_message_name(interp, args[1])?;
     let arguments = match args.get(2) {
         None => Vec::new(),
-        Some(None) => return Err(Raised::missing_named_argument("argument style").into()),
-        Some(Some(_)) => match option_method_argument(interp, args, 2, "AI")? {
-            Some(b'A') => {
+        Some(_) => match named_option_argument(interp, args, 2, "AI", "argument style")? {
+            b'A' => {
                 if args.len() < 4 {
                     return Err(Raised::not_enough_method_arguments(4).into());
                 }
@@ -408,8 +408,7 @@ fn external_specification(descriptor: &[u8], name: &[u8]) -> Option<(Vec<u8>, Ve
     Some((library, entry))
 }
 
-/// The `name` argument `Method` and `Routine` share:
-/// `stringArgument(pgmname, "name")`.
+/// The `name` argument that `Method` and `Routine` share.
 fn executable_name_argument(
     interp: &mut Interp,
     args: &[Option<ObjRef>],

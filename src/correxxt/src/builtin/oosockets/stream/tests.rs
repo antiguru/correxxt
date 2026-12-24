@@ -196,3 +196,51 @@ fn an_unclosed_unix_server_removes_its_file_at_the_end() {
     assert_eq!(rendered(&outcome), "rc> 0\nout> 1\n");
     assert!(!path.exists(), "{} is still there", path.display());
 }
+
+/// A peer sending a long line in pieces need not make each read attempt (or
+/// line-readiness query) start the search over. Character reads and buffer
+/// compaction preserve the marker, and a peek does not consume it.
+#[test]
+fn socket_long_line_search_scans_only_new_bytes() {
+    use super::{Connection, READ_PIECE, Want, take, take_at_end};
+
+    let mut socket = Connection::new_unconnected();
+    let pieces = 128;
+    let piece = READ_PIECE / 32;
+    for _ in 0..pieces {
+        socket.input.extend(std::iter::repeat_n(b'a', piece));
+        assert_eq!(take(&mut socket, Want::Line), None);
+        assert_eq!(socket.newline(), None);
+    }
+
+    // Consume most of the prefix, forcing compaction. It all lacked a LF.
+    let drop_count = (pieces - 2) * piece;
+    assert_eq!(
+        take(&mut socket, Want::Chars(drop_count)).unwrap().len(),
+        drop_count
+    );
+    assert_eq!(socket.start, 0);
+    socket.input.extend_from_slice(b"\r");
+    assert_eq!(take(&mut socket, Want::Line), None);
+    socket.input.extend_from_slice(b"\nnext\nlast\r");
+    assert_eq!(socket.newline(), Some(2 * piece + 1));
+    assert_eq!(take(&mut socket, Want::Peek(1)), Some(b"a".to_vec()));
+    let line = take(&mut socket, Want::Line).unwrap();
+    assert_eq!(line.len(), 2 * piece);
+    assert!(line.iter().all(|byte| *byte == b'a'));
+
+    // The byte read crosses the cached LF, not just its scanned prefix.
+    assert_eq!(socket.newline(), Some(4));
+    assert_eq!(take(&mut socket, Want::Chars(5)), Some(b"next\n".to_vec()));
+    assert_eq!(take(&mut socket, Want::Line), None);
+    assert_eq!(
+        take_at_end(&mut socket, Want::Line),
+        (b"last\r".to_vec(), false)
+    );
+    assert_eq!(socket.newline(), None);
+    assert!(
+        socket.line_scan.scanned <= pieces * piece + 20,
+        "{} bytes scanned",
+        socket.line_scan.scanned
+    );
+}

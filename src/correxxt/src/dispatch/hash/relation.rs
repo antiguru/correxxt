@@ -60,6 +60,45 @@ fn slots_for(
     Ok((store, found))
 }
 
+/// Candidates for an item search: a keyed lookup must first complete its
+/// index comparisons, but an unindexed lookup can walk the saved table's
+/// original used span without collecting a list of every live position.
+enum ItemCandidates {
+    Selected(std::vec::IntoIter<usize>),
+    Span(std::ops::Range<usize>),
+}
+
+impl Iterator for ItemCandidates {
+    type Item = usize;
+
+    fn next(&mut self) -> Option<usize> {
+        match self {
+            Self::Selected(selected) => selected.next(),
+            Self::Span(span) => span.next(),
+        }
+    }
+}
+
+fn item_candidates(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    under: Option<ObjRef>,
+) -> Result<(super::Store, ItemCandidates), Failure> {
+    match under {
+        Some(index) => {
+            let (store, selected) = slots_for(interp, receiver, index)?;
+            Ok((store, ItemCandidates::Selected(selected.into_iter())))
+        }
+        None => {
+            let store = store_of(interp, receiver)?;
+            // A position in a table is never filled a second time, and
+            // appends start at the saved used count. The item loop already
+            // skips holes, including those a callback may have left.
+            Ok((store, ItemCandidates::Span(0..store.used)))
+        }
+    }
+}
+
 /// The oldest live entry under `index`, with the store it belongs to: the
 /// search a `Bag` makes, whose item is its index, so one match is the answer.
 ///
@@ -306,15 +345,7 @@ fn native_relation_has_item(
         let found = first_slot_for(interp, receiver, wanted)?.1.is_some();
         return Ok(Some(crate::eval::logical(found)));
     }
-    let under = supplied_index;
-    let (store, candidates) = match under {
-        Some(index) => slots_for(interp, receiver, index)?,
-        None => {
-            let store = store_of(interp, receiver)?;
-            let all = super::entries(interp, &store)?;
-            (store, all)
-        }
-    };
+    let (store, candidates) = item_candidates(interp, receiver, supplied_index)?;
     // The active lookup keeps its hash store through growth. This table is
     // actually read after callbacks, even if a rebuild detached it from the
     // receiver. EMPTY clears it in place.
@@ -367,15 +398,7 @@ fn native_relation_remove_item(
         };
         return Ok(Some(removed.unwrap_or(ObjRef::NIL)));
     }
-    let under = supplied_index;
-    let (store, candidates) = match under {
-        Some(index) => slots_for(interp, receiver, index)?,
-        None => {
-            let store = store_of(interp, receiver)?;
-            let all = super::entries(interp, &store)?;
-            (store, all)
-        }
-    };
+    let (store, candidates) = item_candidates(interp, receiver, supplied_index)?;
     // Keep the saved table's identity live across replacement callbacks.
     interp.roots.activity_mut().push_temp(store.table);
     // One pass over the candidates the search began with, each compared at
@@ -456,6 +479,181 @@ pub(in crate::dispatch) const NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod
 #[cfg(test)]
 mod tests {
     use super::UNIQUE_CANDIDATES;
+
+    #[test]
+    fn unindexed_item_search_does_not_snapshot_all_positions() {
+        fn run(n: usize) -> usize {
+            let source = format!(
+                r#"
+r = .relation~new
+t = .table~new
+r~put('needle', 'first')
+t~put('needle', 'first')
+do i = 1 to {n}
+  r~put('rest', i)
+  t~put('rest', i)
+end
+say r~hasItem('needle') r~removeItem('needle') r~items
+say t~removeItem('needle') t~items
+"#
+            );
+            let (outcome, slots) = std::thread::Builder::new()
+                .stack_size(crate::INTERPRETER_STACK_BYTES)
+                .spawn(move || {
+                    let outcome = crate::execute_on(
+                        b"/t.rex",
+                        source.into_bytes(),
+                        false,
+                        crate::Invocation::none(),
+                        Some(crate::INTERPRETER_STACK_BYTES),
+                    );
+                    (
+                        outcome,
+                        super::super::ENTRY_SNAPSHOT_SLOTS.with(std::cell::Cell::get),
+                    )
+                })
+                .expect("the interpreter thread")
+                .join()
+                .expect("the run did not panic");
+            assert_eq!(
+                outcome.exit_code,
+                0,
+                "{}",
+                String::from_utf8_lossy(&outcome.stderr)
+            );
+            assert_eq!(
+                outcome.stdout,
+                format!("1 needle {n}\nneedle {n}\n").as_bytes()
+            );
+            slots
+        }
+        // Any incidental small snapshots at interpreter startup are shared
+        // by the two programs. The old searches add 3 * (n + 1) visits.
+        assert_eq!(run(128), run(8192));
+    }
+
+    #[test]
+    fn unindexed_item_search_leaves_callback_appends_outside_saved_span() {
+        let source = r#"
+do class over .relation, .table
+  t = class~new
+  t~put('first', 1)
+  t~put('second', 2)
+  q = .wanted~new(t)
+  say (t~removeItem(q) == .nil) q~calls t~items
+end
+r = .relation~new
+r~put('first', 1)
+r~put('second', 2)
+q = .wanted~new(r)
+say r~hasItem(q) q~calls r~items
+exit
+::class wanted
+::attribute calls
+::method init
+  expose target calls
+  use arg target
+  calls = 0
+::method '=='
+  expose target calls
+  use arg other
+  calls += 1
+  if calls = 1 then target~put('later', 3)
+  return other == 'later'
+"#;
+        let outcome = std::thread::Builder::new()
+            .stack_size(crate::INTERPRETER_STACK_BYTES)
+            .spawn(move || {
+                crate::execute_on(
+                    b"/t.rex",
+                    source.as_bytes().to_vec(),
+                    true,
+                    crate::Invocation::none(),
+                    Some(crate::INTERPRETER_STACK_BYTES),
+                )
+            })
+            .expect("the interpreter thread")
+            .join()
+            .expect("the run did not panic");
+        assert_eq!(
+            outcome.exit_code,
+            0,
+            "{}",
+            String::from_utf8_lossy(&outcome.stderr)
+        );
+        assert_eq!(outcome.stdout, b"1 2 3\n1 2 3\n0 2 3\n");
+    }
+
+    #[test]
+    fn remove_all_unlinks_collision_chain_once() {
+        for n in [128, 256, 512] {
+            // Each key hashes to the same code; the oldest half of the
+            // chain is not equal to the key whose entries are removed.
+            let source = format!(
+                r#"
+r = .relation~new
+keep = .key~new('keep')
+gone = .key~new('gone')
+do i = 1 to {n}
+  r~put(i, keep)
+end
+do i = 1 to {n}
+  r~put(i, gone)
+end
+r~put('tail', keep)
+removed = r~removeAll(gone)
+say removed~items removed~firstItem removed~lastItem
+r~put('new', keep)
+left = r~allAt(keep)
+say left~items left~firstItem left~lastItem left[left~items-1]
+say r~hasIndex(gone) r~items
+exit
+::class key
+::attribute n
+::method init
+  expose n
+  use arg n
+::method hashCode
+  return 'same-hash'
+::method '=='
+  expose n
+  use arg other
+  return n == other~n
+"#
+            );
+            let (outcome, visits) = std::thread::Builder::new()
+                .stack_size(crate::INTERPRETER_STACK_BYTES)
+                .spawn(move || {
+                    let before = super::super::REMOVE_CHAIN_VISITS.with(std::cell::Cell::get);
+                    let outcome = crate::execute_on(
+                        b"/t.rex",
+                        source.into_bytes(),
+                        false,
+                        crate::Invocation::none(),
+                        Some(crate::INTERPRETER_STACK_BYTES),
+                    );
+                    (
+                        outcome,
+                        super::super::REMOVE_CHAIN_VISITS.with(std::cell::Cell::get) - before,
+                    )
+                })
+                .expect("the interpreter thread")
+                .join()
+                .expect("the run did not panic");
+            assert_eq!(
+                outcome.exit_code,
+                0,
+                "{}",
+                String::from_utf8_lossy(&outcome.stderr)
+            );
+            assert_eq!(
+                outcome.stdout,
+                format!("{n} 1 {n}\n{} 1 new tail\n0 {}\n", n + 2, n + 2).as_bytes()
+            );
+            // Old repeated predecessor scans alone cost n*n.
+            assert_eq!(visits, 2 * n + 1);
+        }
+    }
 
     #[test]
     fn unique_indexes_compare_only_candidates_of_the_same_hash() {
