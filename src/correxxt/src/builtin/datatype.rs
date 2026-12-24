@@ -292,14 +292,17 @@ pub(crate) fn var(interp: &mut Interp, _name: &[u8], args: Args<'_>) -> Result<O
 /// every other constant shape.
 fn literal_value(interp: &mut Interp, upper: &[u8]) -> Result<ObjRef, Failure> {
     match upper {
-        [b'.', rest @ ..] if !numeric_after_period(rest) => interp.dot_variable(upper),
+        [b'.', rest @ ..] if !rest.is_empty() && !numeric_after_period(rest) => {
+            interp.dot_variable(upper)
+        }
         _ => Ok(interp.text(upper)),
     }
 }
 
 /// Whether `rest`, what follows the period of a name, is digits, then maybe an
 /// `E`, a sign and digits, as in `.12`, `.1E+5` and `.E1`, which VALUE answers
-/// as they are rather than as entries of the environment (`bif.value.get`).
+/// as they are rather than as entries of the environment (`bif.value.get.period`). A
+/// period alone is answered as it is too.
 fn numeric_after_period(rest: &[u8]) -> bool {
     let digits = rest.iter().take_while(|byte| byte.is_ascii_digit()).count();
     match &rest[digits..] {
