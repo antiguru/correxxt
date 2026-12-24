@@ -21,6 +21,7 @@ use correxxt_core::{BehaviourId, Body, Decoded, ObjRef};
 use correxxt_num::{DIGITS64, Number};
 
 use super::Resolution;
+use crate::builtin::datatype::{SymbolKind, classify};
 use crate::error::Raised;
 use crate::guards::{CallGuard, GuardKey};
 use crate::island::{InterpBaton, Islanded, Lent};
@@ -41,18 +42,26 @@ fn rendered(value: ObjRef) -> Option<Vec<u8>> {
 }
 
 /// The pool name an extension's spelling addresses, a simple or a stem name,
-/// or `None` for one the variable lookup answers nothing for: a constant
-/// symbol or a compound name. The write then does nothing, which is all the
-/// API can see of the refusal.
+/// or `None` for any other text: the variable lookup answers nothing for it,
+/// and a write does nothing, which is all the API can see of the refusal
+/// (`r[native.calls.method.names]`).
 pub(crate) fn pool_variable_name(name: &[u8]) -> Option<Vec<u8>> {
-    let first = *name.first()?;
-    if first.is_ascii_digit()
-        || first == b'.'
-        || crate::run::shape_of(name) == crate::run::NameShape::Compound
-    {
-        return None;
+    matches!(classify(name), SymbolKind::Name | SymbolKind::Stem).then(|| name.to_ascii_uppercase())
+}
+
+/// Whether a use of the object variable `name` takes the guard lock of the
+/// running method's scope (`r[native.calls.guard.names]`): where a variable
+/// can have the name, and for a symbol that starts with a period and is not
+/// spelled like a number, for which there is no variable.
+pub(crate) fn name_takes_guard(name: &[u8]) -> bool {
+    match classify(name) {
+        SymbolKind::Name | SymbolKind::Stem => true,
+        SymbolKind::Literal => name.starts_with(b"."),
+        SymbolKind::Bad
+        | SymbolKind::CompoundName
+        | SymbolKind::LiteralDot
+        | SymbolKind::Numeric => false,
     }
-    Some(name.to_ascii_uppercase())
 }
 
 impl Interp {

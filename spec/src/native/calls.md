@@ -1598,16 +1598,16 @@ r[native.calls.guard]
 A guarded native method does not take the lock of its scope as it starts, as
 [a Rexx method does](r:conc.locks.default), but when it first uses an object
 variable, and waits then while another activity holds the lock. It uses one
-where it sets, gets or drops the variable or asks for a reference to it, by a
-name that a simple variable or a stem can have, where it asks for its `CSELF`,
-and, before its code runs, where it declares a `CSELF` argument. A native
-method, guarded or not, also takes the lock where it asks for it, as `GUARD
-ON` does. It holds the lock until it ends or gives it up; once it has given
-the lock up, using an object variable does not take it again. An unguarded
-method uses object variables without the lock. Each trial of the example
-starts a guarded method of the object on another activity from every message
-the native method sends, and says whether that method could run before the
-message ended.
+where it sets, gets or drops the variable or asks for a reference to it, with
+[certain names only](r:native.calls.guard.names), where it asks for its
+`CSELF`, and, before its code runs, where it declares a `CSELF` argument. A
+native method, guarded or not, also takes the lock where it asks for it, as
+`GUARD ON` does. It holds the lock until it ends or gives it up; once it has
+given the lock up, using an object variable does not take it again. An
+unguarded method uses object variables without the lock. Each trial of the
+example starts a guarded method of the object on another activity from every
+message the native method sends, and says whether that method could run before
+the message ended.
 
 ```rexx
 call trial 'ops', 'svs'
@@ -1657,6 +1657,74 @@ ops -svs: free held
 loose svs: free free
 loose s+s: free held
 loose +s-s: held free
+```
+
+r[native.calls.guard.names]
+An object variable has the name of a simple variable or of a stem, a
+[symbol](r:lex.symbols.kinds) in lower or upper case and of at most [250
+characters](r:lex.symbols.length). Under any other name, such as one with a
+tail, a blank or a character that no symbol has, nothing is set and none is
+read, and the use does not take the lock. An [environment
+symbol](r:lex.symbols.environment) names no object variable either, but its
+use takes the lock. A symbol that starts with a period and is [spelled like a
+number](r:lex.symbols.number), as `.5` is, does not take it, and neither do a
+period alone and a period with an `E` and only digits or nothing after it.
+Each line of the example shows a name, whether its use takes the lock, and
+what is read after the name was set.
+
+```rexx
+do name over .array~of('V', 'v', 'V.', 'V.A', 'V..', '1X', ' V', 'A B', 'A-B', '',,
+    '.', '.5', '.5E2', '.E', '.V', '.nil', '..', 'V'~copies(250), 'V'~copies(251))
+  o = .n2zqgrn~new
+  w = .n2zqwatchn~new(o)
+  o~ops('vs', name, w, 'LOOK')
+  o~set(name, 1)
+  shown = name
+  if length(name) > 9 then shown = length(name) 'characters'
+  say '['shown']' w~seen o~get(name)
+end
+::requires 'specfixture' LIBRARY
+::class n2zqgrn
+::method ops external "LIBRARY specfixture FxSteps"
+::method set external "LIBRARY specfixture FxObjSet"
+::method get external "LIBRARY specfixture FxObjGet"
+::method probe
+  return 1
+::class n2zqwatchn
+::attribute seen get
+::method init
+  expose o
+  use arg o
+::method look unguarded
+  expose o seen
+  m = .message~new(o, 'PROBE')
+  m~start
+  do 20 until m~completed
+    call SysSleep 0.005
+  end
+  seen = word('held free', 1 + m~completed)
+```
+
+```output
+[V] held 1
+[v] held 1
+[V.] held 1
+[V.A] free (unset)
+[V..] free (unset)
+[1X] free (unset)
+[ V] free (unset)
+[A B] free (unset)
+[A-B] free (unset)
+[] free (unset)
+[.] free (unset)
+[.5] free (unset)
+[.5E2] free (unset)
+[.E] free (unset)
+[.V] held (unset)
+[.nil] held (unset)
+[..] held (unset)
+[250 characters] held 1
+[251 characters] free (unset)
 ```
 
 ## Deviations

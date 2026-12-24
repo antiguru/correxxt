@@ -1026,9 +1026,8 @@ impl Interp {
             CallGuard::Held(_) => return GuardReserve::Ready,
             CallGuard::Free if variable.is_some() => return GuardReserve::Ready,
             CallGuard::OnUse
-                if variable.is_some_and(|name| {
-                    crate::dispatch::library::pool_variable_name(name).is_none()
-                }) =>
+                if variable
+                    .is_some_and(|name| !crate::dispatch::library::name_takes_guard(name)) =>
             {
                 return GuardReserve::Ready;
             }

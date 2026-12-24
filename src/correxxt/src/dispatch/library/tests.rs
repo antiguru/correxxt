@@ -5,7 +5,9 @@ use correxxt_api::values::Failure as Refused;
 
 use correxxt_num::Number;
 
-use super::{double_literal, double_of, double_text, percent_g, pool_variable_name};
+use super::{
+    double_literal, double_of, double_text, name_takes_guard, percent_g, pool_variable_name,
+};
 use crate::{Failure, Interp, LibraryLoad};
 
 /// This worktree's own `build/lib`, not the oracle checkout's: a second
@@ -670,6 +672,32 @@ fn a_pool_name_is_upcased_and_a_compound_one_is_refused() {
     assert_eq!(pool_variable_name(b"."), None);
     assert_eq!(pool_variable_name(b"st.q"), None);
     assert_eq!(pool_variable_name(b"1x"), None);
+}
+
+/// The names whose use takes the guard lock, as the oracle answers for each:
+/// those a variable can have, and symbols that start with a period and are not
+/// spelled like a number.
+// spec: native.calls.guard.names
+#[test]
+fn only_a_symbol_takes_the_guard_lock() {
+    let longest = [b'V'; 250];
+    let too_long = [b'V'; 251];
+    let taken = [
+        "V", "v", "V1", "!V", "_", "?", "E", "V.", "v.", ".V", ".v", ".nil", "..", "...", ".V.",
+        ".V.W", "..1", ".1.", ".1.2", ".1V", ".1E.", ".1E5V", ".EV", ".EE",
+    ];
+    let free = [
+        "", "1", "1X", "1E5", "1E+5", "1E5V", "V.W", "V..", "V.1", ".", ".1", ".12", ".E", ".e",
+        ".E1", ".1E", ".1E5", ".1E+5", ".1e5", " V", "V ", "V W", "a-b", "V+1", "+1", "V$", "$V",
+        "V. ", ". ", ".-", ".$", "\u{fc}", "V\u{fc}", ".\u{fc}", "V\t",
+    ];
+    for name in taken.map(str::as_bytes).into_iter().chain([&longest[..]]) {
+        assert!(name_takes_guard(name), "{}", name.escape_ascii());
+    }
+    for name in free.map(str::as_bytes).into_iter().chain([&too_long[..]]) {
+        assert!(!name_takes_guard(name), "{}", name.escape_ascii());
+        assert_eq!(pool_variable_name(name), None, "{}", name.escape_ascii());
+    }
 }
 
 /// The cases [`unloaders_run_in_the_oracles_table_order`] reads.
