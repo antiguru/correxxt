@@ -556,6 +556,40 @@ fn the_oracle_refuses_this_crates_images_as_another_versions() {
 }
 
 // spec: env.invocation.rexxc.damaged
+/// An image followed by more bytes runs as it does without them, in the
+/// binary form, and one cut short is refused with 3.903 and status 253.
+#[test]
+fn bytes_after_an_image_do_not_stop_it_running() {
+    let dir = scratch("image-with-trailing-bytes");
+    std::fs::write(dir.join("p.rex"), "say 'ran'\nexit 3\n").expect("the program");
+    let written = command(Path::new(env!("CARGO_BIN_EXE_rexxc")), &dir, false)
+        .args(["p.rex", "b.rxo", "-s"])
+        .output()
+        .expect("rexxc starts");
+    assert_eq!(written.status.code(), Some(0));
+    let bytes = std::fs::read(dir.join("b.rxo")).expect("the image");
+    let rexx = Path::new(env!("CARGO_BIN_EXE_rexx"));
+    let mut longer = bytes.clone();
+    longer.extend_from_slice(b"xx");
+    let cut = &bytes[..bytes.len() - 1];
+    for (image, expected) in [
+        (&longer[..], "rc> 3\nout> ran\n"),
+        (cut, "rc> 253\nerr> Error 3:\nerr> Error 3.903:\n"),
+    ] {
+        std::fs::write(dir.join("t.rxo"), image).expect("the changed image");
+        let ran = command(rexx, &dir, false)
+            .arg("t.rxo")
+            .output()
+            .expect("rexx starts");
+        assert_eq!(
+            render(&dir, &ran.stdout, &ran.stderr, ran.status.code(), false),
+            expected
+        );
+    }
+    std::fs::remove_dir_all(&dir).expect("the directory is removed");
+}
+
+// spec: env.invocation.rexxc.damaged
 /// An image with one byte of its source changed after `rexxc` wrote it is
 /// refused with 3.903 and status 253 before any of its code runs, in the binary
 /// and in the encoded form, where the unchanged image runs.

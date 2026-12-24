@@ -180,7 +180,7 @@ impl Surface for Interp {
             Ok(answer) => answer.filter(|answer| *answer != ObjRef::NIL),
             // A directory that cannot be read, as one whose `init` has not
             // reached the collection class's own, raises its error in the
-            // caller (r[class.mapcollection.init.early]).
+            // caller (r[class.collection.init.early]).
             Err(failure) => {
                 self.hold_native_condition(failure);
                 None

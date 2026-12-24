@@ -667,7 +667,7 @@ pub(super) fn native_new_class(
 }
 
 /// `Object~new` for a collection class whose contents its own `INIT` sets up
-/// (r[class.mapcollection.init.early]).
+/// (r[class.collection.init.early]).
 pub(super) fn native_collection_new(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -707,7 +707,7 @@ pub(super) fn begin_init(
 /// [`begin_init`] for a collection, which is listed in
 /// [`Interp::init_pending`] while its `INIT` runs, so that a method that needs
 /// the contents the collection class's own `INIT` sets up refuses an object
-/// that `INIT` has not reached (r[class.mapcollection.init.early]).
+/// that `INIT` has not reached (r[class.collection.init.early]).
 pub(super) fn begin_collection_init(
     interp: &mut Interp,
     object: ObjRef,

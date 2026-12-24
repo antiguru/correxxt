@@ -1739,7 +1739,7 @@ struct Interp {
     init_memos: [Option<dispatch::SendMemo>; dispatch::INIT_MEMOS],
     /// The collections whose `INIT` is running and has not yet reached the
     /// `INIT` of the collection class they inherit from, which sets their
-    /// contents up (r[class.mapcollection.init.early]). Compared by identity
+    /// contents up (r[class.collection.init.early]). Compared by identity
     /// only, and each is dropped when its `INIT` send ends.
     init_pending: Vec<ObjRef>,
     /// Whether any package's local directory has been built, which is the

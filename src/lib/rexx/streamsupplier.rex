@@ -86,14 +86,6 @@ ended:
   if closing then stream~close
   return
 
-/* r[class.supplier.supplier], r[class.supplier.deviation.135]: the receiver
-   itself, once its own `init` has run. */
-::method supplier
-  expose valid
-  if \var('VALID') then raise syntax 98.901 array (self~defaultName)
-  if arg() > 0 then raise syntax 93.902 array (0)
-  return self
-
 /* Whether the read position of a stream is inside a line, not at its start. */
 ::method correxxt_mid_line private external 'LIBRARY REXX correxxt_stream_mid_line'
 

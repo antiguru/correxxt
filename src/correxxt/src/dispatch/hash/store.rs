@@ -711,7 +711,7 @@ pub(super) fn keep_capacity(interp: &mut Interp, receiver: ObjRef, capacity: usi
 
 /// The refusal of a receiver whose `INIT` is running and has not reached the
 /// collection class's own, which is what binds the contents
-/// (r[class.mapcollection.init.early]).
+/// (r[class.collection.init.early]).
 pub(super) fn refuse_unreached(
     interp: &mut Interp,
     receiver: ObjRef,

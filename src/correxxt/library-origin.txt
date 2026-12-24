@@ -968,7 +968,6 @@ STREAMSUPPLIER.instance.INDEX replacement:streamsupplier.rex
 STREAMSUPPLIER.instance.INIT replacement:streamsupplier.rex
 STREAMSUPPLIER.instance.ITEM replacement:streamsupplier.rex
 STREAMSUPPLIER.instance.NEXT replacement:streamsupplier.rex
-STREAMSUPPLIER.instance.SUPPLIER replacement:streamsupplier.rex
 STRING.instance. native
 STRING.instance.  native
 STRING.instance.% native
@@ -1129,7 +1128,6 @@ STRINGTABLE.class.NEW native
 SUPPLIER.instance.ALLINDEXES same-as:SUPPLIERMIXIN.instance.ALLINDEXES
 SUPPLIER.instance.ALLITEMS same-as:SUPPLIERMIXIN.instance.ALLITEMS
 SUPPLIER.instance.AVAILABLE native
-SUPPLIER.instance.CORREXXT_CHECK entry:correxxt_supplier_check
 SUPPLIER.instance.CORREXXT_COLLECTED entry:correxxt_supplier_collected
 SUPPLIER.instance.GETARRAYS same-as:SUPPLIERMIXIN.instance.GETARRAYS
 SUPPLIER.instance.INDEX native
@@ -1140,7 +1138,6 @@ SUPPLIER.instance.SUPPLIER same-as:SUPPLIERMIXIN.instance.SUPPLIER
 SUPPLIER.class.NEW native
 SUPPLIERMIXIN.instance.ALLINDEXES replacement:supplier.rex
 SUPPLIERMIXIN.instance.ALLITEMS replacement:supplier.rex
-SUPPLIERMIXIN.instance.CORREXXT_CHECK same-as:SUPPLIER.instance.CORREXXT_CHECK
 SUPPLIERMIXIN.instance.CORREXXT_COLLECTED same-as:SUPPLIER.instance.CORREXXT_COLLECTED
 SUPPLIERMIXIN.instance.GETARRAYS replacement:supplier.rex
 SUPPLIERMIXIN.instance.SUPPLIER replacement:supplier.rex

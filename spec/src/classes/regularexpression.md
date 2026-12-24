@@ -39,8 +39,10 @@ mixin class ([the hierarchy rule](r:class.index.hierarchy)). `new` makes an
 instance of the class that received it, so a subclass makes instances of
 itself, and sends `init` the arguments of `new` ([the new
 rule](r:class.index.new)). A subclass that declares its own `init` forwards to
-this one, which holds the pattern. Until `parse`, `match` or `pos` has run,
-`position` answers the string `!POS`, also after a pattern was given to `new`.
+this one, which holds the pattern; an instance whose `init` never reached it
+raises `SYNTAX 98.901` from `parse`, `match` and `pos`. Until `parse`, `match`
+or `pos` has run, `position` answers the string `!POS`, also after a pattern
+was given to `new`.
 
 ```rexx
 re = .RegularExpression~new('ab')
@@ -51,6 +53,18 @@ re~match('ab')
 say re~position
 t = .tagged~new('x*', 'first')
 say t~class~id t~tag t~match('xxx') t~position
+do name over 'parse', 'match', 'pos'
+  say name tryit(name)
+end
+exit
+tryit:
+  signal on syntax name bad
+  .bare~new~send(arg(1), 'a')
+  return 'no error'
+bad: return condition('o')~code
+::class bare subclass RegularExpression
+::method init
+  nop
 ::class tagged subclass RegularExpression
 ::method init
   expose tag
@@ -68,6 +82,9 @@ RegularExpression Object 0
 !POS
 2
 TAGGED first 1 3
+parse 98.901
+match 98.901
+pos 98.901
 ```
 
 r[class.regularexpression.new]
