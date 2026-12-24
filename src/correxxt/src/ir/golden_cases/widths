@@ -1,8 +1,8 @@
 # a body at a body-wide width compiles, and one past it is refused
 # Each width of the whole body is compared once with the finished compile:
-# the op stream with the loop conditions, the constants, and the arithmetic,
-# send and call sites. A body at the width renders its chunk; a body one past
-# it answers the width it passed, which raises SYNTAX 5 when it is entered.
+# the op stream with the loop conditions, the constants, and the arithmetic
+# and send sites. A body at the width renders its chunk; a body one past it
+# answers the width it passed, which raises SYNTAX 5 when it is entered.
 compile ops=6
 zz = 'a'; zz = 'b'
 ----
@@ -67,20 +67,6 @@ compile send_sites=1
 zz = x~a; zz = x~b
 ----
 refused: SendSites
-
-compile call_sites=1
-zz = f()
-----
-0: CallingClause index=0 end=3
-1: CallArgs node=1 site=0 argc=0 dst=0
-2: Store index=0 at=0 src=0
-registers: 1
-consts:
-
-compile call_sites=1
-zz = f(); zz = g()
-----
-refused: CallSites
 
 # a loop condition counts against the op stream's width
 # A `WHILE` condition's ops live outside the stream, in the chunk's condition

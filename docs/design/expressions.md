@@ -345,8 +345,10 @@ never reaches. So the widths (`ir/widths.rs`) split by what they bound
   (`r[instr.catch.covers]`): its CATCH clauses catch the 5, and its `END` is not refused. An `IF`
   or `WHEN` whose condition does not fit refuses only its own clause.
 * **A width of the whole body refuses the body before it runs.** These are the op stream, the
-  instructions, the constant table, and the arithmetic, send and call sites, each counted over the
-  body. They raise `SYNTAX 5` when the body is entered, in the activation that enters it, before
+  instructions, the constant table, and the arithmetic and send sites, each counted over the
+  body. Call ops have no width: one past the 65,535 indices of the call sites takes no site and
+  resolves its target at each call, so a body with more calls than that runs, as in ooRexx. The
+  widths raise `SYNTAX 5` when the body is entered, in the activation that enters it, before
   any clause of the body runs, as a syntax error in an external routine is raised at the `CALL`
   that reaches it: the caller's `SIGNAL ON SYNTAX` traps it. For an `INTERPRET` string it is
   raised at the `INTERPRET` instruction, where the running body's trap sees it. A main program that

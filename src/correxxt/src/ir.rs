@@ -822,19 +822,21 @@ impl Calls {
     }
 
     /// Reserves the slot for one call op, answering the index it carries. It
-    /// never fails: `compile` compares the count with [`Widths::call_sites`]
-    /// once the body is compiled, and a site past the `u16` indices answers
-    /// [`UNCACHED_CALL`], in a chunk that check refuses.
+    /// never fails: a call op past the `u16` indices answers [`UNCACHED_CALL`]
+    /// and takes no slot, so it resolves its target at each call, as with
+    /// [`CALL_SITE_CACHE`] off.
     fn reserve(&mut self) -> u16 {
         let at = self.next;
         self.next += 1;
-        if CALL_SITE_CACHE {
+        let site = u16::try_from(at).unwrap_or(UNCACHED_CALL);
+        if CALL_SITE_CACHE && site != UNCACHED_CALL {
             self.slots.push(CallSite::new());
         }
-        u16::try_from(at).unwrap_or(UNCACHED_CALL)
+        site
     }
 
-    /// How many call ops have taken a slot.
+    /// How many call ops have reserved a site.
+    #[cfg(test)]
     fn len(&self) -> usize {
         self.next
     }

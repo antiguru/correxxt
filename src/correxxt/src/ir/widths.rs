@@ -29,8 +29,6 @@ pub(crate) enum Width {
     ArithmeticSites,
     /// The sends of one body: [`Widths::send_sites`].
     SendSites,
-    /// The call ops of one body: [`Widths::call_sites`].
-    CallSites,
 }
 
 impl Width {
@@ -44,8 +42,7 @@ impl Width {
             | Width::Instructions
             | Width::Constants
             | Width::ArithmeticSites
-            | Width::SendSites
-            | Width::CallSites => false,
+            | Width::SendSites => false,
         }
     }
 }
@@ -58,20 +55,18 @@ pub(crate) struct Widths {
     pub(crate) constants: u32,
     pub(crate) arithmetic_sites: u32,
     pub(crate) send_sites: u32,
-    pub(crate) call_sites: u16,
 }
 
 impl Widths {
-    /// The widths the op payloads hold. A register or call site index is a
-    /// `u16` and `u16::MAX` is never handed out: it is `Op::ARG_OMITTED` for a
-    /// register and the uncached call for a site.
+    /// The widths the op payloads hold. A register index is a `u16` and
+    /// `u16::MAX` is never handed out: it is `Op::ARG_OMITTED`. Call ops have
+    /// no width: those past the `u16` site indices run uncached.
     pub(crate) const REAL: Widths = Widths {
         registers: u16::MAX,
         ops: u32::MAX,
         constants: u32::MAX,
         arithmetic_sites: u32::MAX,
         send_sites: u32::MAX,
-        call_sites: u16::MAX,
     };
 
     /// The widths in force on this thread.
@@ -89,7 +84,7 @@ impl Widths {
     }
 
     /// Sets the width `key` names (`registers`, `ops`, `constants`,
-    /// `arithmetic_sites`, `send_sites` or `call_sites`) to `value`, and
+    /// `arithmetic_sites` or `send_sites`) to `value`, and
     /// answers whether `key` names one. A value past the field's type panics.
     #[cfg(test)]
     pub(crate) fn set(&mut self, key: &str, value: u64) -> bool {
@@ -102,7 +97,6 @@ impl Widths {
             "constants" => self.constants = fits(key, value),
             "arithmetic_sites" => self.arithmetic_sites = fits(key, value),
             "send_sites" => self.send_sites = fits(key, value),
-            "call_sites" => self.call_sites = fits(key, value),
             _ => return false,
         }
         true
