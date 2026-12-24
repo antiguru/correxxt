@@ -352,18 +352,23 @@ sel 1 0 1 1
 [stderr]
 
 # SockSelect with an entry that is not a number, or a negative one: -1 with
-# errno ENOTSOCK, and the stems as they were.
+# errno ENOTSOCK, and the stems as they were; a timeout that is no number is
+# refused before the entries are read.
 program
 w.0 = 2; w.1 = 1; w.2 = 'z'
 say SockSelect(, 'w.', , 0) errno w.0 w.1 w.2
 w.2 = -1
 say SockSelect(, 'w.', , 0) errno w.0 w.1 w.2
+signal on syntax
+call SockSelect , 'w.', , 'x'
+syntax: say condition('o')~code
 ::requires 'rxsock' LIBRARY
 ----
 rc 0
 [stdout]
 -1 ENOTSOCK 2 1 z
 -1 ENOTSOCK 2 1 -1
+88.921
 [stderr]
 
 # Host lookups that do not depend on the host's names: a numeric name is
