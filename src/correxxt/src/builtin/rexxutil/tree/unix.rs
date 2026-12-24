@@ -148,7 +148,8 @@ impl Search<'_> {
     }
 
     /// The entries of `directory` that match or may have to be searched, in the order that the system has
-    /// them in.
+    /// them in. A name that the system gives twice, because the directory changes while it is read, is
+    /// here twice.
     fn entries(&self, directory: &mut Dir) -> Vec<Entry> {
         let mut entries: Vec<Entry> = Vec::new();
         while let Some(Ok(read)) = directory.read() {
