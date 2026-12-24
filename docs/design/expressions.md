@@ -252,9 +252,9 @@ forbids it. What the arena changes is that nothing invites it:
   hands out children as views, still offers the tree shape; step 5 removes it.
 * Every derived trait and the image codec are over flat vectors, so no derive generates
   recursion.
-* Small-thread tests run long chains through the parser, the compiler, the driver, the renderer,
-  the scans and the differential evaluator (see [Testing](#testing)). A new pass that recurses
-  over expressions and is reached by ordinary programs fails them.
+* Small-thread tests run long chains through the parser, the compiler, the driver, the renderer
+  and the scans (see [Testing](#testing)). A new pass that recurses over expressions and is reached
+  by ordinary programs fails them.
 
 ## Consumers
 
@@ -460,12 +460,6 @@ offsets, in three loops of the forms above:
 
 The buffer is allocated once at the root's length, and the work is linear in the output.
 
-### The differential test
-
-`expr/differential.rs` evaluates generated expressions with a value-stack loop over the range and
-compares them with values recorded from ooRexx. It is a model of the language that checks the
-parser's shape and evaluation order, not an engine that runs programs.
-
 ### The image
 
 The image (`src/parse/src/image.rs`, layout `RXPARSED`) writes a body's arena as its vectors, each
@@ -546,8 +540,9 @@ names moves.
   `a_long_prefix_chain_parses_on_a_default_stack_thread` and
   `a_long_guard_condition_parses_on_a_default_stack_thread`. In `exprs/tests.rs`,
   `a_long_chain_clones_compares_formats_and_drops_on_a_small_thread` and
-  `a_long_chain_and_a_deep_nesting_render_on_a_small_thread`; in `expr/differential.rs`,
-  `the_differential_evaluator_runs_a_long_chain_on_a_small_thread`.
+  `a_long_chain_and_a_deep_nesting_render_on_a_small_thread`.
+* **Precedence and grouping.** `src/correxxt/tests/precedence.rs` compares the value or error of
+  4,240 generated expressions with those recorded from ooRexx in `corpus/expr/precedence.tsv`.
 * **The invariants.** `every_body_of_the_corpus_and_the_library_passes_the_validator`, and in
   `exprs/tests.rs` one test per way to break an invariant (a moved `first`, a gap between children,
   a root left out or passed twice, a broken `parent` or `position`, a misplaced `Omitted`, a span or

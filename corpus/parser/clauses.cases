@@ -2560,3 +2560,18 @@ do
   -- comment
 %%% rejected 14.2 line 4
 %%% shows nop
+%%% case label-with-its-semicolon-in-a-loop
+%%% about instr.trace.text: the clause of a label ends with the semicolon that follows it
+%%% program
+do; lab:; end
+%%% rejected 47.2 line 1
+%%% shows lab:;
+%%% case label-with-its-semicolon-in-a-select
+%%% about instr.trace.text: the same for a label that is a string
+%%% program
+select
+  when 1 then nop
+  's':;
+end
+%%% rejected 47.4 line 3
+%%% shows 's':;
