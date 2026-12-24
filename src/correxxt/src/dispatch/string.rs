@@ -474,8 +474,7 @@ fn native_string_subwords(
     let count = super::optional_length_argument(interp, args, 1)?.unwrap_or(usize::MAX);
     let words: Vec<Vec<u8>> = {
         let bytes = interp.to_text(receiver);
-        crate::builtin::word::word_slices(&bytes)
-            .into_iter()
+        crate::builtin::word::word_slice_iter(&bytes)
             .skip(position - 1)
             .take(count)
             .map(<[u8]>::to_vec)

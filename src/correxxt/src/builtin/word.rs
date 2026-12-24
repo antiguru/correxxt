@@ -78,10 +78,22 @@ impl<'a> Words<'a> {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Words visited by the slice iterator, including skipped words.
+    static WORD_SLICES_VISITED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Every word of `text`, in order, scanning only as far as the consumer asks.
-fn word_slice_iter(text: &[u8]) -> impl Iterator<Item = &[u8]> {
+pub(crate) fn word_slice_iter(text: &[u8]) -> impl Iterator<Item = &[u8]> {
     let mut scan = Words::new(text);
-    std::iter::from_fn(move || scan.step().then(|| &text[scan.word.clone()]))
+    std::iter::from_fn(move || {
+        scan.step().then(|| {
+            #[cfg(test)]
+            WORD_SLICES_VISITED.with(|count| count.set(count.get() + 1));
+            &text[scan.word.clone()]
+        })
+    })
 }
 
 /// Every word of `text`, in order.
@@ -657,6 +669,45 @@ mod tests {
             super::caseless_wordpos_bytes(b"A a B A a A a", subject, 1),
             5
         );
+    }
+
+    /// Exercise both public entry points: taking a bounded word prefix
+    /// needs neither a traversal nor a temporary slice for every remaining
+    /// word, even when the requested position is not 1 or count is zero.
+    #[test]
+    fn subwords_visits_only_the_requested_prefix() {
+        for n in [4096, 8192] {
+            let source = format!(
+                "s = 'first second third ' || copies('rest ', {n})\n\
+                 b = .mutablebuffer~new(s)\n\
+                 say s~subWords(1, 1)~at(1)\n\
+                 a = b~subWords(2, 2)\n\
+                 say a~items a~at(1) a~at(2)\n\
+                 say s~subWords(3, 0)~items b~subWords(3, 0)~items\n"
+            );
+            let (output, visited) = std::thread::Builder::new()
+                .stack_size(crate::INTERPRETER_STACK_BYTES)
+                .spawn(move || {
+                    let outcome = crate::execute_on(
+                        b"/word-slices.rex",
+                        source.into_bytes(),
+                        false,
+                        crate::Invocation::none(),
+                        Some(crate::INTERPRETER_STACK_BYTES),
+                    );
+                    assert_eq!(outcome.exit_code, 0, "{:?}", outcome.stderr);
+                    assert!(outcome.stderr.is_empty());
+                    (
+                        outcome.stdout,
+                        super::WORD_SLICES_VISITED.with(std::cell::Cell::get),
+                    )
+                })
+                .expect("interpreter thread")
+                .join()
+                .expect("the run did not panic");
+            assert_eq!(output, b"first\n2 second third\n0 0\n");
+            assert_eq!(visited, 4, "word slices visited for {n} trailing words");
+        }
     }
 
     /// The table answers what the scan answers, at every position and past

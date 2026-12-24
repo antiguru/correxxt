@@ -1012,8 +1012,7 @@ fn native_mutable_buffer_subwords(
     let position = optional_position_argument(interp, args, 0)?.unwrap_or(1);
     let count = optional_length_argument(interp, args, 1)?.unwrap_or(usize::MAX);
     let state = buffer_state(interp, receiver)?;
-    let words: Vec<Vec<u8>> = crate::builtin::word::word_slices(&state.bytes)
-        .into_iter()
+    let words: Vec<Vec<u8>> = crate::builtin::word::word_slice_iter(&state.bytes)
         .skip(position - 1)
         .take(count)
         .map(<[u8]>::to_vec)
