@@ -1516,7 +1516,8 @@ pub(super) fn delword_arguments(
 }
 
 /// How much of the receiver `replaceAt` overwrites, and how long the answer
-/// is: `(replaced, final_length)`.
+/// is: `(replaced, final_length)`. A length that a `usize` can't hold stays at
+/// its end, where there is no room for it either.
 pub(super) fn replace_at_plan(
     contents: usize,
     begin: usize,
@@ -1534,7 +1535,8 @@ pub(super) fn replace_at_plan(
 }
 
 /// [`replace_at_plan`]'s assembly: the front padded out to `begin`, then
-/// `new`, then whatever the replacement did not cover.
+/// `new`, then whatever the replacement did not cover. An answer longer than
+/// `heap_limit`, or than a string can be, raises 5.0.
 pub(super) fn replace_at_bytes(
     heap_limit: Option<usize>,
     out: &mut Vec<u8>,
@@ -1544,11 +1546,9 @@ pub(super) fn replace_at_bytes(
     replaced: usize,
     pad: u8,
 ) -> Result<(), Failure> {
-    let after = &bytes[(begin + replaced).min(bytes.len())..];
-    crate::builtin::reserve(out, begin.saturating_add(new.len() + after.len()))?;
-    crate::builtin::string::substr_bytes(heap_limit, out, bytes, 0, Some(begin), pad)?;
-    out.extend_from_slice(new);
-    out.extend_from_slice(after);
+    let resume = begin.saturating_add(replaced);
+    let new = (new, new.len());
+    crate::builtin::string::splice_bytes(heap_limit, out, (bytes, begin, resume), new, pad)?;
     Ok(())
 }
 

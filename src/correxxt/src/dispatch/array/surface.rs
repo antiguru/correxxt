@@ -297,8 +297,8 @@ fn clear_array_slot(interp: &mut Interp, receiver: ObjRef, offset: usize) -> Res
 
 // ---- Array's own surface ----
 
-/// The four methods that only work on an array of one dimension, or of none yet. One made from an
-/// empty list of sizes never gets a dimension (`r[class.array.new.no-sizes]`).
+/// Refuses `append`, `insert`, `delete` and `section` with 93.954 on an array that has several
+/// dimensions, or none for good (`r[class.array.new.no-sizes]`).
 fn single_dimension_only(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -692,7 +692,8 @@ fn native_array_dimensions(
 ) -> Result<Option<ObjRef>, Failure> {
     // **A single-dimensional array answers its SIZE, not the extent it was
     // fixed at.** For one, `dimensions` is `new_array(new_integer(size()))`,
-    // and any other array reports the stored shape. Measured:
+    // and only an array of several dimensions, or of none for good, reports
+    // the stored shape. Measured:
     // `.Array~new(0)~append('q')` then `~dimensions` is `1` -- and
     // `.Array~of()` the same -- where reading the fixed list answered the
     // stale `0`.

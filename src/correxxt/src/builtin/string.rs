@@ -12,7 +12,7 @@ use correxxt_core::{INLINE_TEXT, ObjRef};
 
 use super::{
     Args, arg, buffer, count_of, length_of, optional_string, pad_byte, position_of,
-    required_render, required_string, reserve, whole_number,
+    required_render, required_string, whole_number,
 };
 use crate::Interp;
 use crate::error::{Failure, Raised};
@@ -57,6 +57,12 @@ fn option_letter(
 /// `len` copies of `byte`, appended.
 fn push_pad(out: &mut Vec<u8>, byte: u8, len: usize) {
     out.resize(out.len() + len, byte);
+}
+
+/// Room for `additional` more bytes in `out`, or 5.1.
+fn reserve(out: &mut Vec<u8>, additional: usize) -> Result<(), Raised> {
+    out.try_reserve(additional)
+        .map_err(|_| Raised::system_resources())
 }
 
 /// The argument at 1-based `position` itself where it is a string object, for
@@ -502,8 +508,8 @@ pub(crate) fn delstr(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result
 /// Appends to `out` what `INSERT` and `OVERLAY` make of three strings (`bif.insert.result`,
 /// `bif.overlay.result`): the first `start` characters of `target`, `new` in exactly `length`
 /// characters, and the characters of `target` from the offset `resume`. `pad` fills up the first
-/// two. A result longer than `heap_limit` raises 5.0.
-fn splice_bytes(
+/// two. A result longer than `heap_limit`, or than a string can be, raises 5.0.
+pub(crate) fn splice_bytes(
     heap_limit: Option<usize>,
     out: &mut Vec<u8>,
     (target, start, resume): (&[u8], usize, usize),
@@ -1404,6 +1410,9 @@ pub(crate) fn case_shift_bytes(
         }
     }
 }
+
+#[cfg(test)]
+mod length_tests;
 
 #[cfg(test)]
 mod part_tests;
