@@ -939,6 +939,28 @@ fn a_callback_served_during_a_call_waits_for_a_guard_the_caller_holds() {
     );
 }
 
+/// Two activities call the extension from inside an `INTERPRET` at the same time, and each call then
+/// calls a routine that sleeps. Each routine goes on once its sleep is over, above the call that
+/// made it, and both calls return.
+#[test]
+fn a_callback_of_a_call_made_inside_an_interpret_ends_its_wait() {
+    assert_eq!(
+        run("attach-pausewait", "pausewait.rex"),
+        ("slept slept\ndone\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// Two activities' calls into the extension run a routine each, on two threads, and one post ends
+/// both waits. The first routine, which stopped the second activity, returns first. The second
+/// activity then goes on in its routine, on the other thread, and not in the call it was stopped in.
+#[test]
+fn an_activity_a_callback_stopped_goes_on_in_its_own_callback() {
+    assert_eq!(
+        run("attach-release", "release.rex"),
+        ("both released\ndone\n".to_owned(), String::new(), 0)
+    );
+}
+
 /// An attached thread's message arrives during the main program's call into the extension and makes
 /// a longer one, which other activities run during. The main program, whose call returns first, is
 /// not one of them until the message has ended. The oracle lets it go on at once, so it is not
