@@ -208,9 +208,9 @@
 <a href=#208 id=208 data-nosnippet>208</a>
 <a href=#209 id=209 data-nosnippet>209</a><span class="doccomment">/// The index object for the flat 0-based `offset` of an array shaped
 <a href=#210 id=210 data-nosnippet>210</a>/// `dimensions`: the 1-based position for a single dimension, and an `Array`
-<a href=#211 id=211 data-nosnippet>211</a>/// of coordinates for any other number, an empty one for none
-<a href=#212 id=212 data-nosnippet>212</a>/// (`r[class.array.new.no-sizes]`). The first coordinate moves fastest, as
-<a href=#213 id=213 data-nosnippet>213</a>/// [`array_position`] flattens it.
+<a href=#211 id=211 data-nosnippet>211</a>/// of coordinates otherwise, one for each dimension, so without an item for an
+<a href=#212 id=212 data-nosnippet>212</a>/// array that has none for good (`r[class.array.new.no-sizes]`). The first
+<a href=#213 id=213 data-nosnippet>213</a>/// coordinate moves fastest, as [`array_position`] flattens it.
 <a href=#214 id=214 data-nosnippet>214</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>subscript_object(
 <a href=#215 id=215 data-nosnippet>215</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
 <a href=#216 id=216 data-nosnippet>216</a>    offset: usize,

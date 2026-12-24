@@ -1162,83 +1162,67 @@
 <a href=#1162 id=1162 data-nosnippet>1162</a>        .expect(<span class="string">"made from an errno"</span>)
 <a href=#1163 id=1163 data-nosnippet>1163</a>}
 <a href=#1164 id=1164 data-nosnippet>1164</a>
-<a href=#1165 id=1165 data-nosnippet>1165</a><span class="doccomment">/// A whole number at least zero as a length, position or count. Where the
-<a href=#1166 id=1166 data-nosnippet>1166</a>/// target's `usize` is narrower than the number, it is held at `isize::MAX`,
-<a href=#1167 id=1167 data-nosnippet>1167</a>/// which no string or allocation reaches: a length or position that large
-<a href=#1168 id=1168 data-nosnippet>1168</a>/// reaches past every string, as the number itself does on a 64-bit target,
-<a href=#1169 id=1169 data-nosnippet>1169</a>/// and two of them still add without overflow.
-<a href=#1170 id=1170 data-nosnippet>1170</a></span><span class="attr">#[inline]
-<a href=#1171 id=1171 data-nosnippet>1171</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>extent(value: i64) -&gt; usize {
-<a href=#1172 id=1172 data-nosnippet>1172</a>    <span class="macro">debug_assert!</span>(value &gt;= <span class="number">0</span>, <span class="string">"an extent is at least zero"</span>);
-<a href=#1173 id=1173 data-nosnippet>1173</a>    usize::try_from(value).map_or(isize::MAX.unsigned_abs(), |value| {
-<a href=#1174 id=1174 data-nosnippet>1174</a>        value.min(isize::MAX.unsigned_abs())
-<a href=#1175 id=1175 data-nosnippet>1175</a>    })
-<a href=#1176 id=1176 data-nosnippet>1176</a>}
-<a href=#1177 id=1177 data-nosnippet>1177</a>
-<a href=#1178 id=1178 data-nosnippet>1178</a><span class="doccomment">/// A converted argument used as a position: strictly positive, or the
-<a href=#1179 id=1179 data-nosnippet>1179</a>/// builtin's own 40.14 (`r[conv.position.check]`).
-<a href=#1180 id=1180 data-nosnippet>1180</a></span><span class="attr">#[inline]
-<a href=#1181 id=1181 data-nosnippet>1181</a></span><span class="kw">fn </span>position_of(name: <span class="kw-2">&amp;</span>[u8], position: usize, value: i64) -&gt; <span class="prelude-ty">Result</span>&lt;usize, Failure&gt; {
-<a href=#1182 id=1182 data-nosnippet>1182</a>    <span class="kw">match </span>(value &gt; <span class="number">0</span>).then(|| extent(value)) {
-<a href=#1183 id=1183 data-nosnippet>1183</a>        <span class="prelude-val">Some</span>(at) =&gt; <span class="prelude-val">Ok</span>(at),
-<a href=#1184 id=1184 data-nosnippet>1184</a>        <span class="kw">_ </span>=&gt; {
-<a href=#1185 id=1185 data-nosnippet>1185</a>            <span class="prelude-val">Err</span>(Raised::argument_not_positive(name, position, value.to_string().as_bytes()).into())
-<a href=#1186 id=1186 data-nosnippet>1186</a>        }
-<a href=#1187 id=1187 data-nosnippet>1187</a>    }
-<a href=#1188 id=1188 data-nosnippet>1188</a>}
-<a href=#1189 id=1189 data-nosnippet>1189</a>
-<a href=#1190 id=1190 data-nosnippet>1190</a><span class="doccomment">/// A converted argument used as a repetition or replacement count: zero or
-<a href=#1191 id=1191 data-nosnippet>1191</a>/// positive, or the builtin's own 40.13 (`r[conv.length.check]`).
-<a href=#1192 id=1192 data-nosnippet>1192</a></span><span class="attr">#[inline]
-<a href=#1193 id=1193 data-nosnippet>1193</a></span><span class="kw">fn </span>count_of(name: <span class="kw-2">&amp;</span>[u8], position: usize, value: i64) -&gt; <span class="prelude-ty">Result</span>&lt;usize, Failure&gt; {
-<a href=#1194 id=1194 data-nosnippet>1194</a>    length_of(name, position, value)
-<a href=#1195 id=1195 data-nosnippet>1195</a>}
-<a href=#1196 id=1196 data-nosnippet>1196</a>
-<a href=#1197 id=1197 data-nosnippet>1197</a><span class="comment">// ---- building results ----
-<a href=#1198 id=1198 data-nosnippet>1198</a>
-<a href=#1199 id=1199 data-nosnippet>1199</a></span><span class="doccomment">/// Refuses a result of `len` bytes with 5.0 where [`extent`] may have held one of the numbers it
-<a href=#1200 id=1200 data-nosnippet>1200</a>/// comes from, since it is then shorter than the program asked for. An allocator with 32-bit
-<a href=#1201 id=1201 data-nosnippet>1201</a>/// addresses may grant it. One less counts too, which is the offset of a position that was held.
-<a href=#1202 id=1202 data-nosnippet>1202</a></span><span class="kw">fn </span>refuse_held(len: usize) -&gt; <span class="prelude-ty">Result</span>&lt;(), Raised&gt; {
-<a href=#1203 id=1203 data-nosnippet>1203</a>    <span class="kw">if </span>len &gt;= isize::MAX.unsigned_abs() - <span class="number">1 </span>{
-<a href=#1204 id=1204 data-nosnippet>1204</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::system_resources());
-<a href=#1205 id=1205 data-nosnippet>1205</a>    }
-<a href=#1206 id=1206 data-nosnippet>1206</a>    <span class="prelude-val">Ok</span>(())
+<a href=#1165 id=1165 data-nosnippet>1165</a><span class="doccomment">/// Longer than any string, whose length is at most `isize::MAX`, and so is the
+<a href=#1166 id=1166 data-nosnippet>1166</a>/// 0-based offset of this position.
+<a href=#1167 id=1167 data-nosnippet>1167</a></span><span class="kw">const </span>PAST_EVERY_STRING: usize = isize::MAX.unsigned_abs() + <span class="number">2</span>;
+<a href=#1168 id=1168 data-nosnippet>1168</a>
+<a href=#1169 id=1169 data-nosnippet>1169</a><span class="doccomment">/// A whole number at least zero as a length, position or count, held at
+<a href=#1170 id=1170 data-nosnippet>1170</a>/// [`PAST_EVERY_STRING`]. What only reads a string finds nothing there, as at
+<a href=#1171 id=1171 data-nosnippet>1171</a>/// the number itself, and there is no room for a result that long. The sum of
+<a href=#1172 id=1172 data-nosnippet>1172</a>/// two of them can overflow a `usize`.
+<a href=#1173 id=1173 data-nosnippet>1173</a></span><span class="attr">#[inline]
+<a href=#1174 id=1174 data-nosnippet>1174</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>extent(value: i64) -&gt; usize {
+<a href=#1175 id=1175 data-nosnippet>1175</a>    <span class="macro">debug_assert!</span>(value &gt;= <span class="number">0</span>, <span class="string">"an extent is at least zero"</span>);
+<a href=#1176 id=1176 data-nosnippet>1176</a>    usize::try_from(value).map_or(PAST_EVERY_STRING, |value| value.min(PAST_EVERY_STRING))
+<a href=#1177 id=1177 data-nosnippet>1177</a>}
+<a href=#1178 id=1178 data-nosnippet>1178</a>
+<a href=#1179 id=1179 data-nosnippet>1179</a><span class="doccomment">/// A converted argument used as a position: strictly positive, or the
+<a href=#1180 id=1180 data-nosnippet>1180</a>/// builtin's own 40.14 (`r[conv.position.check]`).
+<a href=#1181 id=1181 data-nosnippet>1181</a></span><span class="attr">#[inline]
+<a href=#1182 id=1182 data-nosnippet>1182</a></span><span class="kw">fn </span>position_of(name: <span class="kw-2">&amp;</span>[u8], position: usize, value: i64) -&gt; <span class="prelude-ty">Result</span>&lt;usize, Failure&gt; {
+<a href=#1183 id=1183 data-nosnippet>1183</a>    <span class="kw">match </span>(value &gt; <span class="number">0</span>).then(|| extent(value)) {
+<a href=#1184 id=1184 data-nosnippet>1184</a>        <span class="prelude-val">Some</span>(at) =&gt; <span class="prelude-val">Ok</span>(at),
+<a href=#1185 id=1185 data-nosnippet>1185</a>        <span class="kw">_ </span>=&gt; {
+<a href=#1186 id=1186 data-nosnippet>1186</a>            <span class="prelude-val">Err</span>(Raised::argument_not_positive(name, position, value.to_string().as_bytes()).into())
+<a href=#1187 id=1187 data-nosnippet>1187</a>        }
+<a href=#1188 id=1188 data-nosnippet>1188</a>    }
+<a href=#1189 id=1189 data-nosnippet>1189</a>}
+<a href=#1190 id=1190 data-nosnippet>1190</a>
+<a href=#1191 id=1191 data-nosnippet>1191</a><span class="doccomment">/// A converted argument used as a repetition or replacement count: zero or
+<a href=#1192 id=1192 data-nosnippet>1192</a>/// positive, or the builtin's own 40.13 (`r[conv.length.check]`).
+<a href=#1193 id=1193 data-nosnippet>1193</a></span><span class="attr">#[inline]
+<a href=#1194 id=1194 data-nosnippet>1194</a></span><span class="kw">fn </span>count_of(name: <span class="kw-2">&amp;</span>[u8], position: usize, value: i64) -&gt; <span class="prelude-ty">Result</span>&lt;usize, Failure&gt; {
+<a href=#1195 id=1195 data-nosnippet>1195</a>    length_of(name, position, value)
+<a href=#1196 id=1196 data-nosnippet>1196</a>}
+<a href=#1197 id=1197 data-nosnippet>1197</a>
+<a href=#1198 id=1198 data-nosnippet>1198</a><span class="comment">// ---- building results ----
+<a href=#1199 id=1199 data-nosnippet>1199</a>
+<a href=#1200 id=1200 data-nosnippet>1200</a></span><span class="doccomment">/// A result buffer of exactly `len` bytes' capacity, or the condition raised
+<a href=#1201 id=1201 data-nosnippet>1201</a>/// when the allocator refuses.
+<a href=#1202 id=1202 data-nosnippet>1202</a></span><span class="kw">fn </span>fresh_buffer(len: usize) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, Failure&gt; {
+<a href=#1203 id=1203 data-nosnippet>1203</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = Vec::new();
+<a href=#1204 id=1204 data-nosnippet>1204</a>    out.try_reserve_exact(len)
+<a href=#1205 id=1205 data-nosnippet>1205</a>        .map_err(|<span class="kw">_</span>| Failure::from(Raised::system_resources()))<span class="question-mark">?</span>;
+<a href=#1206 id=1206 data-nosnippet>1206</a>    <span class="prelude-val">Ok</span>(out)
 <a href=#1207 id=1207 data-nosnippet>1207</a>}
 <a href=#1208 id=1208 data-nosnippet>1208</a>
-<a href=#1209 id=1209 data-nosnippet>1209</a><span class="doccomment">/// Room for `additional` more bytes in `out`, or 5.0.
-<a href=#1210 id=1210 data-nosnippet>1210</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>reserve(out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;, additional: usize) -&gt; <span class="prelude-ty">Result</span>&lt;(), Raised&gt; {
-<a href=#1211 id=1211 data-nosnippet>1211</a>    refuse_held(additional)<span class="question-mark">?</span>;
-<a href=#1212 id=1212 data-nosnippet>1212</a>    out.try_reserve(additional)
-<a href=#1213 id=1213 data-nosnippet>1213</a>        .map_err(|<span class="kw">_</span>| Raised::system_resources())
-<a href=#1214 id=1214 data-nosnippet>1214</a>}
-<a href=#1215 id=1215 data-nosnippet>1215</a>
-<a href=#1216 id=1216 data-nosnippet>1216</a><span class="doccomment">/// A result buffer of exactly `len` bytes' capacity, or the condition raised
-<a href=#1217 id=1217 data-nosnippet>1217</a>/// when the allocator refuses.
-<a href=#1218 id=1218 data-nosnippet>1218</a></span><span class="kw">fn </span>fresh_buffer(len: usize) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, Failure&gt; {
-<a href=#1219 id=1219 data-nosnippet>1219</a>    refuse_held(len)<span class="question-mark">?</span>;
-<a href=#1220 id=1220 data-nosnippet>1220</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = Vec::new();
-<a href=#1221 id=1221 data-nosnippet>1221</a>    out.try_reserve_exact(len)
+<a href=#1209 id=1209 data-nosnippet>1209</a><span class="doccomment">/// **`try_reserve`, not `try_reserve_exact`, and the difference is the whole
+<a href=#1210 id=1210 data-nosnippet>1210</a>/// point of lending the buffer.** An exact reservation resizes the shared
+<a href=#1211 id=1211 data-nosnippet>1211</a>/// buffer to precisely one call's need, so two callers wanting different
+<a href=#1212 id=1212 data-nosnippet>1212</a>/// lengths reallocate on every alternation and the lending buys nothing:
+<a href=#1213 id=1213 data-nosnippet>1213</a>/// measured on `bench/programs/strings.rex`, whose loop asks `changestr` for
+<a href=#1214 id=1214 data-nosnippet>1214</a>/// 43 bytes and then joins 46, the buffer was reallocated twice per iteration
+<a href=#1215 id=1215 data-nosnippet>1215</a>/// and that was the whole of what the program still allocated. Growing
+<a href=#1216 id=1216 data-nosnippet>1216</a>/// amortised lets the capacity settle at the longest result a program asks
+<a href=#1217 id=1217 data-nosnippet>1217</a>/// for and stay there.
+<a href=#1218 id=1218 data-nosnippet>1218</a></span><span class="kw">fn </span>buffer(interp: <span class="kw-2">&amp;</span>Interp, len: usize) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, Failure&gt; {
+<a href=#1219 id=1219 data-nosnippet>1219</a>    interp.admit_bytes(len)<span class="question-mark">?</span>;
+<a href=#1220 id=1220 data-nosnippet>1220</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = interp.take_result_buffer();
+<a href=#1221 id=1221 data-nosnippet>1221</a>    out.try_reserve(len)
 <a href=#1222 id=1222 data-nosnippet>1222</a>        .map_err(|<span class="kw">_</span>| Failure::from(Raised::system_resources()))<span class="question-mark">?</span>;
 <a href=#1223 id=1223 data-nosnippet>1223</a>    <span class="prelude-val">Ok</span>(out)
 <a href=#1224 id=1224 data-nosnippet>1224</a>}
 <a href=#1225 id=1225 data-nosnippet>1225</a>
-<a href=#1226 id=1226 data-nosnippet>1226</a><span class="doccomment">/// **`try_reserve`, not `try_reserve_exact`, and the difference is the whole
-<a href=#1227 id=1227 data-nosnippet>1227</a>/// point of lending the buffer.** An exact reservation resizes the shared
-<a href=#1228 id=1228 data-nosnippet>1228</a>/// buffer to precisely one call's need, so two callers wanting different
-<a href=#1229 id=1229 data-nosnippet>1229</a>/// lengths reallocate on every alternation and the lending buys nothing:
-<a href=#1230 id=1230 data-nosnippet>1230</a>/// measured on `bench/programs/strings.rex`, whose loop asks `changestr` for
-<a href=#1231 id=1231 data-nosnippet>1231</a>/// 43 bytes and then joins 46, the buffer was reallocated twice per iteration
-<a href=#1232 id=1232 data-nosnippet>1232</a>/// and that was the whole of what the program still allocated. Growing
-<a href=#1233 id=1233 data-nosnippet>1233</a>/// amortised lets the capacity settle at the longest result a program asks
-<a href=#1234 id=1234 data-nosnippet>1234</a>/// for and stay there.
-<a href=#1235 id=1235 data-nosnippet>1235</a></span><span class="kw">fn </span>buffer(interp: <span class="kw-2">&amp;</span>Interp, len: usize) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, Failure&gt; {
-<a href=#1236 id=1236 data-nosnippet>1236</a>    interp.admit_bytes(len)<span class="question-mark">?</span>;
-<a href=#1237 id=1237 data-nosnippet>1237</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = interp.take_result_buffer();
-<a href=#1238 id=1238 data-nosnippet>1238</a>    reserve(<span class="kw-2">&amp;mut </span>out, len)<span class="question-mark">?</span>;
-<a href=#1239 id=1239 data-nosnippet>1239</a>    <span class="prelude-val">Ok</span>(out)
-<a href=#1240 id=1240 data-nosnippet>1240</a>}
-<a href=#1241 id=1241 data-nosnippet>1241</a>
-<a href=#1242 id=1242 data-nosnippet>1242</a><span class="attr">#[cfg(test)]
-<a href=#1243 id=1243 data-nosnippet>1243</a></span><span class="kw">mod </span>tests;
+<a href=#1226 id=1226 data-nosnippet>1226</a><span class="attr">#[cfg(test)]
+<a href=#1227 id=1227 data-nosnippet>1227</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

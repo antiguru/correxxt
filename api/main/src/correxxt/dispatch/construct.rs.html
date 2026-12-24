@@ -1,101 +1,101 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `src/correxxt/src/dispatch/construct.rs`."><title>construct.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-203241e4.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="correxxt" data-themes="" data-resource-suffix="" data-rustdoc-version="1.100.1 (20ddd0171 2026-11-25)" data-channel="1.100.1" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../static.files/src-script-813739b1.js"></script><script defer src="../../../src-files.js"></script><script defer src="../../../static.files/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">correxxt/dispatch/</div>construct.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! The native `~new` methods no class's own module holds, the capacity
 <a href=#2 id=2 data-nosnippet>2</a>//! `~init`, and `Pointer`'s and `WeakReference`'s methods.
 <a href=#3 id=3 data-nosnippet>3</a>
-<a href=#4 id=4 data-nosnippet>4</a></span><span class="kw">use super</span>::{
-<a href=#5 id=5 data-nosnippet>5</a>    Arity, ArrayArgument, Body, Cleared, Failure, Interp, Loud, MESSAGE_ARGUMENTS, MESSAGE_NAME,
-<a href=#6 id=6 data-nosnippet>6</a>    MESSAGE_SCOPE, MESSAGE_TARGET, NativeMethod, ObjRef, Raised, SourceTaker, array_argument,
-<a href=#7 id=7 data-nosnippet>7</a>    class_receiver, compile_method_source_in, compile_routine_source, decode_message_name, hash,
-<a href=#8 id=8 data-nosnippet>8</a>    native, native_new, new_instance, option_method_argument, optional_length_argument,
-<a href=#9 id=9 data-nosnippet>9</a>    required_string_argument, required_string_named_argument,
-<a href=#10 id=10 data-nosnippet>10</a>};
-<a href=#11 id=11 data-nosnippet>11</a>
-<a href=#12 id=12 data-nosnippet>12</a><span class="doccomment">/// `Pointer`'s and `WeakReference`'s instance methods. Chained into
-<a href=#13 id=13 data-nosnippet>13</a>/// `ObjectModel::build` beside [`super::NATIVE_METHODS`].
-<a href=#14 id=14 data-nosnippet>14</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">static </span>NATIVE_METHODS: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str, Arity, NativeMethod)] = <span class="kw-2">&amp;</span>[
-<a href=#15 id=15 data-nosnippet>15</a>    <span class="comment">// `=` and `==` name one function and `\\=` and `\\==` name the other, each
-<a href=#16 id=16 data-nosnippet>16</a>    // a row rather than a second implementation for the reason `Object`'s
-<a href=#17 id=17 data-nosnippet>17</a>    // pairs give.
-<a href=#18 id=18 data-nosnippet>18</a>    </span>(<span class="string">"Pointer"</span>, <span class="string">"="</span>, Arity::Fixed(<span class="number">1</span>), native_pointer_equal),
-<a href=#19 id=19 data-nosnippet>19</a>    (<span class="string">"Pointer"</span>, <span class="string">"=="</span>, Arity::Fixed(<span class="number">1</span>), native_pointer_equal),
-<a href=#20 id=20 data-nosnippet>20</a>    (<span class="string">"Pointer"</span>, <span class="string">"\\="</span>, Arity::Fixed(<span class="number">1</span>), native_pointer_not_equal),
-<a href=#21 id=21 data-nosnippet>21</a>    (<span class="string">"Pointer"</span>, <span class="string">"\\=="</span>, Arity::Fixed(<span class="number">1</span>), native_pointer_not_equal),
-<a href=#22 id=22 data-nosnippet>22</a>    (<span class="string">"Pointer"</span>, <span class="string">"ISNULL"</span>, Arity::Fixed(<span class="number">0</span>), native_pointer_is_null),
-<a href=#23 id=23 data-nosnippet>23</a>    <span class="comment">// `WeakReference`'s `Value` is bound with no arguments.
-<a href=#24 id=24 data-nosnippet>24</a>    </span>(
-<a href=#25 id=25 data-nosnippet>25</a>        <span class="string">"WeakReference"</span>,
-<a href=#26 id=26 data-nosnippet>26</a>        <span class="string">"VALUE"</span>,
-<a href=#27 id=27 data-nosnippet>27</a>        Arity::Fixed(<span class="number">0</span>),
-<a href=#28 id=28 data-nosnippet>28</a>        native_weak_reference_value,
-<a href=#29 id=29 data-nosnippet>29</a>    ),
-<a href=#30 id=30 data-nosnippet>30</a>];
-<a href=#31 id=31 data-nosnippet>31</a>
-<a href=#32 id=32 data-nosnippet>32</a><span class="doccomment">/// `StringTable~new` and `Directory~new`: an empty hash collection, each of
-<a href=#33 id=33 data-nosnippet>33</a>/// which allocates and then sends `INIT` with the whole argument list.
-<a href=#34 id=34 data-nosnippet>34</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_hash_collection_new(
-<a href=#35 id=35 data-nosnippet>35</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#36 id=36 data-nosnippet>36</a>    cleared: Cleared,
-<a href=#37 id=37 data-nosnippet>37</a>    receiver: ObjRef,
-<a href=#38 id=38 data-nosnippet>38</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#39 id=39 data-nosnippet>39</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">super</span>::NativeStarted, Failure&gt; {
-<a href=#40 id=40 data-nosnippet>40</a>    <span class="comment">// **A `Directory` a program makes is a collection, not the environment.**
-<a href=#41 id=41 data-nosnippet>41</a>    // `NativeObject`'s map holds its keys already uppercased, by its callers,
-<a href=#42 id=42 data-nosnippet>42</a>    // and a `.Directory~new` does not: measured, `d['lower'] = 1` leaves
-<a href=#43 id=43 data-nosnippet>43</a>    // `allIndexes` reading `lower` and `d['LOWER']` answering `.nil`. So a
-<a href=#44 id=44 data-nosnippet>44</a>    // collection gets the object-keyed store with a string-key protocol on
-<a href=#45 id=45 data-nosnippet>45</a>    // top.
-<a href=#46 id=46 data-nosnippet>46</a>    </span>hash::native_hash_new(interp, cleared, receiver, args)
-<a href=#47 id=47 data-nosnippet>47</a>}
-<a href=#48 id=48 data-nosnippet>48</a>
-<a href=#49 id=49 data-nosnippet>49</a><span class="doccomment">/// `Directory~new`: the hash body above for `.Directory` itself, and
-<a href=#50 id=50 data-nosnippet>50</a>/// [`native_new`]'s plain instance for a subclass.
-<a href=#51 id=51 data-nosnippet>51</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_directory_new(
-<a href=#52 id=52 data-nosnippet>52</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#53 id=53 data-nosnippet>53</a>    cleared: Cleared,
-<a href=#54 id=54 data-nosnippet>54</a>    receiver: ObjRef,
-<a href=#55 id=55 data-nosnippet>55</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#56 id=56 data-nosnippet>56</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">super</span>::NativeStarted, Failure&gt; {
-<a href=#57 id=57 data-nosnippet>57</a>    <span class="kw">let </span>class = class_receiver(interp, receiver)<span class="question-mark">?</span>;
-<a href=#58 id=58 data-nosnippet>58</a>    <span class="kw">if </span>class == interp.object_model().held.directory {
-<a href=#59 id=59 data-nosnippet>59</a>        native_hash_collection_new(interp, cleared, receiver, args)
-<a href=#60 id=60 data-nosnippet>60</a>    } <span class="kw">else </span>{
-<a href=#61 id=61 data-nosnippet>61</a>        native_new(interp, cleared, receiver, args)
-<a href=#62 id=62 data-nosnippet>62</a>    }
-<a href=#63 id=63 data-nosnippet>63</a>}
-<a href=#64 id=64 data-nosnippet>64</a>
-<a href=#65 id=65 data-nosnippet>65</a><span class="doccomment">/// A hash collection's `~init(size)`: the store sized for the initial-size
-<a href=#66 id=66 data-nosnippet>66</a>/// argument.
-<a href=#67 id=67 data-nosnippet>67</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_capacity_init(
-<a href=#68 id=68 data-nosnippet>68</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#69 id=69 data-nosnippet>69</a>    _cleared: Cleared,
-<a href=#70 id=70 data-nosnippet>70</a>    receiver: ObjRef,
-<a href=#71 id=71 data-nosnippet>71</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#72 id=72 data-nosnippet>72</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#73 id=73 data-nosnippet>73</a>    <span class="kw">let </span>capacity = optional_length_argument(interp, args, <span class="number">0</span>)<span class="question-mark">?</span>.unwrap_or(<span class="number">0</span>);
-<a href=#74 id=74 data-nosnippet>74</a>    hash::initialize_store(interp, receiver, capacity)<span class="question-mark">?</span>;
-<a href=#75 id=75 data-nosnippet>75</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)
-<a href=#76 id=76 data-nosnippet>76</a>}
-<a href=#77 id=77 data-nosnippet>77</a>
-<a href=#78 id=78 data-nosnippet>78</a><span class="doccomment">/// `Message~new(target, message, ...)`: a message object whose send has not
-<a href=#79 id=79 data-nosnippet>79</a>/// been made.
-<a href=#80 id=80 data-nosnippet>80</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_message_new(
-<a href=#81 id=81 data-nosnippet>81</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#82 id=82 data-nosnippet>82</a>    _cleared: Cleared,
-<a href=#83 id=83 data-nosnippet>83</a>    receiver: ObjRef,
-<a href=#84 id=84 data-nosnippet>84</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#85 id=85 data-nosnippet>85</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">super</span>::NativeStarted, Failure&gt; {
-<a href=#86 id=86 data-nosnippet>86</a>    <span class="kw">let </span>class = class_receiver(interp, receiver)<span class="question-mark">?</span>;
-<a href=#87 id=87 data-nosnippet>87</a>    <span class="kw">if </span>args.len() &lt; <span class="number">2 </span>{
-<a href=#88 id=88 data-nosnippet>88</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::not_enough_method_arguments(<span class="number">2</span>).into());
-<a href=#89 id=89 data-nosnippet>89</a>    }
-<a href=#90 id=90 data-nosnippet>90</a>    <span class="kw">if </span>args[<span class="number">0</span>].is_none() {
-<a href=#91 id=91 data-nosnippet>91</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_named_argument(<span class="string">"message target"</span>).into());
-<a href=#92 id=92 data-nosnippet>92</a>    }
-<a href=#93 id=93 data-nosnippet>93</a>    <span class="kw">let </span>(name, scope) = decode_message_name(interp, args[<span class="number">1</span>])<span class="question-mark">?</span>;
-<a href=#94 id=94 data-nosnippet>94</a>    <span class="kw">let </span>arguments = <span class="kw">match </span>args.get(<span class="number">2</span>) {
-<a href=#95 id=95 data-nosnippet>95</a>        <span class="prelude-val">None </span>=&gt; Vec::new(),
-<a href=#96 id=96 data-nosnippet>96</a>        <span class="prelude-val">Some</span>(<span class="prelude-val">None</span>) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_named_argument(<span class="string">"argument style"</span>).into()),
-<a href=#97 id=97 data-nosnippet>97</a>        <span class="prelude-val">Some</span>(<span class="prelude-val">Some</span>(<span class="kw">_</span>)) =&gt; <span class="kw">match </span>option_method_argument(interp, args, <span class="number">2</span>, <span class="string">"AI"</span>)<span class="question-mark">? </span>{
-<a href=#98 id=98 data-nosnippet>98</a>            <span class="prelude-val">Some</span>(<span class="string">b'A'</span>) =&gt; {
+<a href=#4 id=4 data-nosnippet>4</a></span><span class="kw">use </span><span class="kw">super</span>::method_arguments::named_option_argument;
+<a href=#5 id=5 data-nosnippet>5</a><span class="kw">use super</span>::{
+<a href=#6 id=6 data-nosnippet>6</a>    Arity, ArrayArgument, Body, Cleared, Failure, Interp, Loud, MESSAGE_ARGUMENTS, MESSAGE_NAME,
+<a href=#7 id=7 data-nosnippet>7</a>    MESSAGE_SCOPE, MESSAGE_TARGET, NativeMethod, ObjRef, Raised, SourceTaker, array_argument,
+<a href=#8 id=8 data-nosnippet>8</a>    class_receiver, compile_method_source_in, compile_routine_source, decode_message_name, hash,
+<a href=#9 id=9 data-nosnippet>9</a>    native, native_new, new_instance, optional_length_argument, required_string_argument,
+<a href=#10 id=10 data-nosnippet>10</a>    required_string_named_argument,
+<a href=#11 id=11 data-nosnippet>11</a>};
+<a href=#12 id=12 data-nosnippet>12</a>
+<a href=#13 id=13 data-nosnippet>13</a><span class="doccomment">/// `Pointer`'s and `WeakReference`'s instance methods. Chained into
+<a href=#14 id=14 data-nosnippet>14</a>/// `ObjectModel::build` beside [`super::NATIVE_METHODS`].
+<a href=#15 id=15 data-nosnippet>15</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">static </span>NATIVE_METHODS: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str, Arity, NativeMethod)] = <span class="kw-2">&amp;</span>[
+<a href=#16 id=16 data-nosnippet>16</a>    <span class="comment">// `=` and `==` name one function and `\\=` and `\\==` name the other, each
+<a href=#17 id=17 data-nosnippet>17</a>    // a row rather than a second implementation for the reason `Object`'s
+<a href=#18 id=18 data-nosnippet>18</a>    // pairs give.
+<a href=#19 id=19 data-nosnippet>19</a>    </span>(<span class="string">"Pointer"</span>, <span class="string">"="</span>, Arity::Fixed(<span class="number">1</span>), native_pointer_equal),
+<a href=#20 id=20 data-nosnippet>20</a>    (<span class="string">"Pointer"</span>, <span class="string">"=="</span>, Arity::Fixed(<span class="number">1</span>), native_pointer_equal),
+<a href=#21 id=21 data-nosnippet>21</a>    (<span class="string">"Pointer"</span>, <span class="string">"\\="</span>, Arity::Fixed(<span class="number">1</span>), native_pointer_not_equal),
+<a href=#22 id=22 data-nosnippet>22</a>    (<span class="string">"Pointer"</span>, <span class="string">"\\=="</span>, Arity::Fixed(<span class="number">1</span>), native_pointer_not_equal),
+<a href=#23 id=23 data-nosnippet>23</a>    (<span class="string">"Pointer"</span>, <span class="string">"ISNULL"</span>, Arity::Fixed(<span class="number">0</span>), native_pointer_is_null),
+<a href=#24 id=24 data-nosnippet>24</a>    <span class="comment">// `WeakReference`'s `Value` is bound with no arguments.
+<a href=#25 id=25 data-nosnippet>25</a>    </span>(
+<a href=#26 id=26 data-nosnippet>26</a>        <span class="string">"WeakReference"</span>,
+<a href=#27 id=27 data-nosnippet>27</a>        <span class="string">"VALUE"</span>,
+<a href=#28 id=28 data-nosnippet>28</a>        Arity::Fixed(<span class="number">0</span>),
+<a href=#29 id=29 data-nosnippet>29</a>        native_weak_reference_value,
+<a href=#30 id=30 data-nosnippet>30</a>    ),
+<a href=#31 id=31 data-nosnippet>31</a>];
+<a href=#32 id=32 data-nosnippet>32</a>
+<a href=#33 id=33 data-nosnippet>33</a><span class="doccomment">/// `StringTable~new` and `Directory~new`: an empty hash collection, each of
+<a href=#34 id=34 data-nosnippet>34</a>/// which allocates and then sends `INIT` with the whole argument list.
+<a href=#35 id=35 data-nosnippet>35</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_hash_collection_new(
+<a href=#36 id=36 data-nosnippet>36</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#37 id=37 data-nosnippet>37</a>    cleared: Cleared,
+<a href=#38 id=38 data-nosnippet>38</a>    receiver: ObjRef,
+<a href=#39 id=39 data-nosnippet>39</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#40 id=40 data-nosnippet>40</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">super</span>::NativeStarted, Failure&gt; {
+<a href=#41 id=41 data-nosnippet>41</a>    <span class="comment">// **A `Directory` a program makes is a collection, not the environment.**
+<a href=#42 id=42 data-nosnippet>42</a>    // `NativeObject`'s map holds its keys already uppercased, by its callers,
+<a href=#43 id=43 data-nosnippet>43</a>    // and a `.Directory~new` does not: measured, `d['lower'] = 1` leaves
+<a href=#44 id=44 data-nosnippet>44</a>    // `allIndexes` reading `lower` and `d['LOWER']` answering `.nil`. So a
+<a href=#45 id=45 data-nosnippet>45</a>    // collection gets the object-keyed store with a string-key protocol on
+<a href=#46 id=46 data-nosnippet>46</a>    // top.
+<a href=#47 id=47 data-nosnippet>47</a>    </span>hash::native_hash_new(interp, cleared, receiver, args)
+<a href=#48 id=48 data-nosnippet>48</a>}
+<a href=#49 id=49 data-nosnippet>49</a>
+<a href=#50 id=50 data-nosnippet>50</a><span class="doccomment">/// `Directory~new`: the hash body above for `.Directory` itself, and
+<a href=#51 id=51 data-nosnippet>51</a>/// [`native_new`]'s plain instance for a subclass.
+<a href=#52 id=52 data-nosnippet>52</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_directory_new(
+<a href=#53 id=53 data-nosnippet>53</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#54 id=54 data-nosnippet>54</a>    cleared: Cleared,
+<a href=#55 id=55 data-nosnippet>55</a>    receiver: ObjRef,
+<a href=#56 id=56 data-nosnippet>56</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#57 id=57 data-nosnippet>57</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">super</span>::NativeStarted, Failure&gt; {
+<a href=#58 id=58 data-nosnippet>58</a>    <span class="kw">let </span>class = class_receiver(interp, receiver)<span class="question-mark">?</span>;
+<a href=#59 id=59 data-nosnippet>59</a>    <span class="kw">if </span>class == interp.object_model().held.directory {
+<a href=#60 id=60 data-nosnippet>60</a>        native_hash_collection_new(interp, cleared, receiver, args)
+<a href=#61 id=61 data-nosnippet>61</a>    } <span class="kw">else </span>{
+<a href=#62 id=62 data-nosnippet>62</a>        native_new(interp, cleared, receiver, args)
+<a href=#63 id=63 data-nosnippet>63</a>    }
+<a href=#64 id=64 data-nosnippet>64</a>}
+<a href=#65 id=65 data-nosnippet>65</a>
+<a href=#66 id=66 data-nosnippet>66</a><span class="doccomment">/// A hash collection's `~init(size)`: the store sized for the initial-size
+<a href=#67 id=67 data-nosnippet>67</a>/// argument.
+<a href=#68 id=68 data-nosnippet>68</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_capacity_init(
+<a href=#69 id=69 data-nosnippet>69</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#70 id=70 data-nosnippet>70</a>    _cleared: Cleared,
+<a href=#71 id=71 data-nosnippet>71</a>    receiver: ObjRef,
+<a href=#72 id=72 data-nosnippet>72</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#73 id=73 data-nosnippet>73</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#74 id=74 data-nosnippet>74</a>    <span class="kw">let </span>capacity = optional_length_argument(interp, args, <span class="number">0</span>)<span class="question-mark">?</span>.unwrap_or(<span class="number">0</span>);
+<a href=#75 id=75 data-nosnippet>75</a>    hash::initialize_store(interp, receiver, capacity)<span class="question-mark">?</span>;
+<a href=#76 id=76 data-nosnippet>76</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)
+<a href=#77 id=77 data-nosnippet>77</a>}
+<a href=#78 id=78 data-nosnippet>78</a>
+<a href=#79 id=79 data-nosnippet>79</a><span class="doccomment">/// `Message~new(target, message, ...)`: a message object whose send has not
+<a href=#80 id=80 data-nosnippet>80</a>/// been made.
+<a href=#81 id=81 data-nosnippet>81</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_message_new(
+<a href=#82 id=82 data-nosnippet>82</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#83 id=83 data-nosnippet>83</a>    _cleared: Cleared,
+<a href=#84 id=84 data-nosnippet>84</a>    receiver: ObjRef,
+<a href=#85 id=85 data-nosnippet>85</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#86 id=86 data-nosnippet>86</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">super</span>::NativeStarted, Failure&gt; {
+<a href=#87 id=87 data-nosnippet>87</a>    <span class="kw">let </span>class = class_receiver(interp, receiver)<span class="question-mark">?</span>;
+<a href=#88 id=88 data-nosnippet>88</a>    <span class="kw">if </span>args.len() &lt; <span class="number">2 </span>{
+<a href=#89 id=89 data-nosnippet>89</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::not_enough_method_arguments(<span class="number">2</span>).into());
+<a href=#90 id=90 data-nosnippet>90</a>    }
+<a href=#91 id=91 data-nosnippet>91</a>    <span class="kw">if </span>args[<span class="number">0</span>].is_none() {
+<a href=#92 id=92 data-nosnippet>92</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_named_argument(<span class="string">"message target"</span>).into());
+<a href=#93 id=93 data-nosnippet>93</a>    }
+<a href=#94 id=94 data-nosnippet>94</a>    <span class="kw">let </span>(name, scope) = decode_message_name(interp, args[<span class="number">1</span>])<span class="question-mark">?</span>;
+<a href=#95 id=95 data-nosnippet>95</a>    <span class="kw">let </span>arguments = <span class="kw">match </span>args.get(<span class="number">2</span>) {
+<a href=#96 id=96 data-nosnippet>96</a>        <span class="prelude-val">None </span>=&gt; Vec::new(),
+<a href=#97 id=97 data-nosnippet>97</a>        <span class="prelude-val">Some</span>(<span class="kw">_</span>) =&gt; <span class="kw">match </span>named_option_argument(interp, args, <span class="number">2</span>, <span class="string">"AI"</span>, <span class="string">"argument style"</span>)<span class="question-mark">? </span>{
+<a href=#98 id=98 data-nosnippet>98</a>            <span class="string">b'A' </span>=&gt; {
 <a href=#99 id=99 data-nosnippet>99</a>                <span class="kw">if </span>args.len() &lt; <span class="number">4 </span>{
 <a href=#100 id=100 data-nosnippet>100</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::not_enough_method_arguments(<span class="number">4</span>).into());
 <a href=#101 id=101 data-nosnippet>101</a>                }
@@ -408,206 +408,205 @@
 <a href=#408 id=408 data-nosnippet>408</a>    <span class="prelude-val">Some</span>((library, entry))
 <a href=#409 id=409 data-nosnippet>409</a>}
 <a href=#410 id=410 data-nosnippet>410</a>
-<a href=#411 id=411 data-nosnippet>411</a><span class="doccomment">/// The `name` argument `Method` and `Routine` share:
-<a href=#412 id=412 data-nosnippet>412</a>/// `stringArgument(pgmname, "name")`.
-<a href=#413 id=413 data-nosnippet>413</a></span><span class="kw">fn </span>executable_name_argument(
-<a href=#414 id=414 data-nosnippet>414</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#415 id=415 data-nosnippet>415</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#416 id=416 data-nosnippet>416</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#417 id=417 data-nosnippet>417</a>    <span class="kw">match </span>args.first().copied().flatten() {
-<a href=#418 id=418 data-nosnippet>418</a>        <span class="prelude-val">Some</span>(name) =&gt; required_string_named_argument(interp, name, <span class="string">"name"</span>),
-<a href=#419 id=419 data-nosnippet>419</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Err</span>(Raised::missing_named_argument(<span class="string">"name"</span>).into()),
-<a href=#420 id=420 data-nosnippet>420</a>    }
-<a href=#421 id=421 data-nosnippet>421</a>}
-<a href=#422 id=422 data-nosnippet>422</a>
-<a href=#423 id=423 data-nosnippet>423</a><span class="doccomment">/// `String~new(value, ...)`: a string carrying `value`'s own bytes.
-<a href=#424 id=424 data-nosnippet>424</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_string_new(
-<a href=#425 id=425 data-nosnippet>425</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#426 id=426 data-nosnippet>426</a>    _cleared: Cleared,
-<a href=#427 id=427 data-nosnippet>427</a>    receiver: ObjRef,
-<a href=#428 id=428 data-nosnippet>428</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#429 id=429 data-nosnippet>429</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">super</span>::NativeStarted, Failure&gt; {
-<a href=#430 id=430 data-nosnippet>430</a>    <span class="kw">let </span>class = class_receiver(interp, receiver)<span class="question-mark">?</span>;
-<a href=#431 id=431 data-nosnippet>431</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(<span class="prelude-val">Some</span>(value)) = args.first().copied() <span class="kw">else </span>{
-<a href=#432 id=432 data-nosnippet>432</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_method_argument(<span class="number">1</span>).into());
-<a href=#433 id=433 data-nosnippet>433</a>    };
-<a href=#434 id=434 data-nosnippet>434</a>    <span class="kw">let </span>text = required_string_argument(interp, value, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#435 id=435 data-nosnippet>435</a>    <span class="kw">if </span>class != interp.object_model().held.string {
-<a href=#436 id=436 data-nosnippet>436</a>        <span class="kw">let </span>bytes: Box&lt;[u8]&gt; = interp.to_text(text).into();
-<a href=#437 id=437 data-nosnippet>437</a>        <span class="kw">let </span>held = bytes.len();
-<a href=#438 id=438 data-nosnippet>438</a>        <span class="kw">let </span>object = new_instance(interp, class)<span class="question-mark">?</span>;
-<a href=#439 id=439 data-nosnippet>439</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(correxxt_core::Object {
-<a href=#440 id=440 data-nosnippet>440</a>            body: Body::Instance { native, .. },
-<a href=#441 id=441 data-nosnippet>441</a>            ..
-<a href=#442 id=442 data-nosnippet>442</a>        }) = interp.heap.get_mut(object)
-<a href=#443 id=443 data-nosnippet>443</a>        <span class="kw">else </span>{
-<a href=#444 id=444 data-nosnippet>444</a>            <span class="macro">unreachable!</span>(<span class="string">"new_instance allocates a Body::Instance"</span>)
-<a href=#445 id=445 data-nosnippet>445</a>        };
-<a href=#446 id=446 data-nosnippet>446</a>        <span class="kw-2">*</span>native = <span class="prelude-val">Some</span>(Box::new(correxxt_core::NativeState::Text(bytes)));
-<a href=#447 id=447 data-nosnippet>447</a>        interp.charge_unheld(held);
-<a href=#448 id=448 data-nosnippet>448</a>        <span class="kw">return </span><span class="kw">super</span>::begin_init(interp, object, <span class="kw-2">&amp;</span>args[<span class="number">1</span>..]);
-<a href=#449 id=449 data-nosnippet>449</a>    }
-<a href=#450 id=450 data-nosnippet>450</a>    <span class="kw">let </span>bytes = interp.to_text(text).to_vec();
-<a href=#451 id=451 data-nosnippet>451</a>    <span class="kw">let </span>object = interp.text_built(bytes);
-<a href=#452 id=452 data-nosnippet>452</a>    interp.roots.activity_mut().push_temp(object);
-<a href=#453 id=453 data-nosnippet>453</a>    <span class="kw">super</span>::begin_init(interp, object, <span class="kw-2">&amp;</span>args[<span class="number">1</span>..])
-<a href=#454 id=454 data-nosnippet>454</a>}
-<a href=#455 id=455 data-nosnippet>455</a>
-<a href=#456 id=456 data-nosnippet>456</a><span class="doccomment">/// `Stem~new(name, ...)`: a stem object whose name is the optional argument.
-<a href=#457 id=457 data-nosnippet>457</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_stem_new(
-<a href=#458 id=458 data-nosnippet>458</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#459 id=459 data-nosnippet>459</a>    _cleared: Cleared,
-<a href=#460 id=460 data-nosnippet>460</a>    receiver: ObjRef,
-<a href=#461 id=461 data-nosnippet>461</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#462 id=462 data-nosnippet>462</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">super</span>::NativeStarted, Failure&gt; {
-<a href=#463 id=463 data-nosnippet>463</a>    <span class="kw">let </span>class = class_receiver(interp, receiver)<span class="question-mark">?</span>;
-<a href=#464 id=464 data-nosnippet>464</a>    <span class="kw">let </span>name = <span class="kw">match </span>args.first().copied().flatten() {
-<a href=#465 id=465 data-nosnippet>465</a>        <span class="prelude-val">Some</span>(value) =&gt; {
-<a href=#466 id=466 data-nosnippet>466</a>            <span class="kw">let </span>text = required_string_argument(interp, value, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#467 id=467 data-nosnippet>467</a>            interp.to_text(text).into_owned()
-<a href=#468 id=468 data-nosnippet>468</a>        }
-<a href=#469 id=469 data-nosnippet>469</a>        <span class="prelude-val">None </span>=&gt; Vec::new(),
-<a href=#470 id=470 data-nosnippet>470</a>    };
-<a href=#471 id=471 data-nosnippet>471</a>    <span class="kw">let </span>stem_class = interp.object_model().held.stem;
-<a href=#472 id=472 data-nosnippet>472</a>    <span class="kw">let </span>object = interp.alloc_with(
-<a href=#473 id=473 data-nosnippet>473</a>        correxxt_core::BehaviourId::STEM,
-<a href=#474 id=474 data-nosnippet>474</a>        Body::Stem {
-<a href=#475 id=475 data-nosnippet>475</a>            name: name.into(),
-<a href=#476 id=476 data-nosnippet>476</a>            default: <span class="prelude-val">None</span>,
-<a href=#477 id=477 data-nosnippet>477</a>            tails: correxxt_core::Tails::new(),
-<a href=#478 id=478 data-nosnippet>478</a>            exposed: <span class="prelude-val">None</span>,
-<a href=#479 id=479 data-nosnippet>479</a>        },
-<a href=#480 id=480 data-nosnippet>480</a>    );
-<a href=#481 id=481 data-nosnippet>481</a>    interp.roots.activity_mut().push_temp(object);
-<a href=#482 id=482 data-nosnippet>482</a>    <span class="kw">let </span>object = <span class="kw">if </span>class == stem_class {
-<a href=#483 id=483 data-nosnippet>483</a>        object
-<a href=#484 id=484 data-nosnippet>484</a>    } <span class="kw">else </span>{
-<a href=#485 id=485 data-nosnippet>485</a>        <span class="kw">let </span>instance = new_instance(interp, class)<span class="question-mark">?</span>;
-<a href=#486 id=486 data-nosnippet>486</a>        interp.set_pool_variable(instance, stem_class, <span class="kw">super</span>::hash::stem::STEM_STORE, object);
-<a href=#487 id=487 data-nosnippet>487</a>        instance
-<a href=#488 id=488 data-nosnippet>488</a>    };
-<a href=#489 id=489 data-nosnippet>489</a>    <span class="kw">let </span>rest = args.get(<span class="number">1</span>..).unwrap_or_default();
-<a href=#490 id=490 data-nosnippet>490</a>    <span class="kw">super</span>::begin_init(interp, object, rest)
-<a href=#491 id=491 data-nosnippet>491</a>}
-<a href=#492 id=492 data-nosnippet>492</a>
-<a href=#493 id=493 data-nosnippet>493</a><span class="doccomment">/// `Pointer~new` and `Buffer~new`: the raise that is their whole body.
-<a href=#494 id=494 data-nosnippet>494</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_unsupported_new(
-<a href=#495 id=495 data-nosnippet>495</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#496 id=496 data-nosnippet>496</a>    _cleared: Cleared,
-<a href=#497 id=497 data-nosnippet>497</a>    receiver: ObjRef,
-<a href=#498 id=498 data-nosnippet>498</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#499 id=499 data-nosnippet>499</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#500 id=500 data-nosnippet>500</a>    <span class="kw">let </span>class = class_receiver(interp, receiver)<span class="question-mark">?</span>;
-<a href=#501 id=501 data-nosnippet>501</a>    <span class="kw">let </span>id = interp.class_id_text(class).to_vec();
-<a href=#502 id=502 data-nosnippet>502</a>    <span class="prelude-val">Err</span>(Raised::unsupported_new_method(<span class="kw-2">&amp;</span>id).into())
-<a href=#503 id=503 data-nosnippet>503</a>}
-<a href=#504 id=504 data-nosnippet>504</a>
-<a href=#505 id=505 data-nosnippet>505</a><span class="doccomment">/// The address a `.Pointer` holds, or `None` for anything else.
-<a href=#506 id=506 data-nosnippet>506</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>pointer_address(interp: <span class="kw-2">&amp;</span>Interp, value: ObjRef) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">*mut </span>std::ffi::c_void&gt; {
-<a href=#507 id=507 data-nosnippet>507</a>    <span class="kw">match </span><span class="kw-2">&amp;</span>interp.heap.get(value)<span class="question-mark">?</span>.body {
-<a href=#508 id=508 data-nosnippet>508</a>        Body::Instance {
-<a href=#509 id=509 data-nosnippet>509</a>            native: <span class="prelude-val">Some</span>(state),
-<a href=#510 id=510 data-nosnippet>510</a>            ..
-<a href=#511 id=511 data-nosnippet>511</a>        } =&gt; state.pointer(),
-<a href=#512 id=512 data-nosnippet>512</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#513 id=513 data-nosnippet>513</a>    }
-<a href=#514 id=514 data-nosnippet>514</a>}
-<a href=#515 id=515 data-nosnippet>515</a>
-<a href=#516 id=516 data-nosnippet>516</a><span class="doccomment">/// Anything that is not a `.Pointer` compares unequal, and two `.Pointer`s
-<a href=#517 id=517 data-nosnippet>517</a>/// compare on their addresses.
-<a href=#518 id=518 data-nosnippet>518</a></span><span class="kw">fn </span>pointers_are_equal(
-<a href=#519 id=519 data-nosnippet>519</a>    interp: <span class="kw-2">&amp;</span>Interp,
-<a href=#520 id=520 data-nosnippet>520</a>    receiver: ObjRef,
-<a href=#521 id=521 data-nosnippet>521</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#522 id=522 data-nosnippet>522</a>) -&gt; <span class="prelude-ty">Result</span>&lt;bool, Failure&gt; {
-<a href=#523 id=523 data-nosnippet>523</a>    <span class="kw">let </span>other = args
-<a href=#524 id=524 data-nosnippet>524</a>        .first()
-<a href=#525 id=525 data-nosnippet>525</a>        .copied()
-<a href=#526 id=526 data-nosnippet>526</a>        .flatten()
-<a href=#527 id=527 data-nosnippet>527</a>        .ok_or_else(|| Failure::from(Raised::missing_method_argument(<span class="number">1</span>)))<span class="question-mark">?</span>;
-<a href=#528 id=528 data-nosnippet>528</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(other) = pointer_address(interp, other) <span class="kw">else </span>{
-<a href=#529 id=529 data-nosnippet>529</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">false</span>);
-<a href=#530 id=530 data-nosnippet>530</a>    };
-<a href=#531 id=531 data-nosnippet>531</a>    <span class="prelude-val">Ok</span>(pointer_address(interp, receiver) == <span class="prelude-val">Some</span>(other))
-<a href=#532 id=532 data-nosnippet>532</a>}
-<a href=#533 id=533 data-nosnippet>533</a>
-<a href=#534 id=534 data-nosnippet>534</a><span class="kw">fn </span>native_pointer_equal(
-<a href=#535 id=535 data-nosnippet>535</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#536 id=536 data-nosnippet>536</a>    _cleared: Cleared,
-<a href=#537 id=537 data-nosnippet>537</a>    receiver: ObjRef,
-<a href=#538 id=538 data-nosnippet>538</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#539 id=539 data-nosnippet>539</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#540 id=540 data-nosnippet>540</a>    <span class="kw">let </span>equal = pointers_are_equal(interp, receiver, args)<span class="question-mark">?</span>;
-<a href=#541 id=541 data-nosnippet>541</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">crate</span>::eval::logical(equal)))
-<a href=#542 id=542 data-nosnippet>542</a>}
-<a href=#543 id=543 data-nosnippet>543</a>
-<a href=#544 id=544 data-nosnippet>544</a><span class="kw">fn </span>native_pointer_not_equal(
-<a href=#545 id=545 data-nosnippet>545</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#546 id=546 data-nosnippet>546</a>    _cleared: Cleared,
-<a href=#547 id=547 data-nosnippet>547</a>    receiver: ObjRef,
-<a href=#548 id=548 data-nosnippet>548</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#549 id=549 data-nosnippet>549</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#550 id=550 data-nosnippet>550</a>    <span class="kw">let </span>equal = pointers_are_equal(interp, receiver, args)<span class="question-mark">?</span>;
-<a href=#551 id=551 data-nosnippet>551</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">crate</span>::eval::logical(!equal)))
-<a href=#552 id=552 data-nosnippet>552</a>}
-<a href=#553 id=553 data-nosnippet>553</a>
-<a href=#554 id=554 data-nosnippet>554</a><span class="kw">fn </span>native_pointer_is_null(
-<a href=#555 id=555 data-nosnippet>555</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#556 id=556 data-nosnippet>556</a>    _cleared: Cleared,
-<a href=#557 id=557 data-nosnippet>557</a>    receiver: ObjRef,
-<a href=#558 id=558 data-nosnippet>558</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#559 id=559 data-nosnippet>559</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#560 id=560 data-nosnippet>560</a>    <span class="kw">let </span>null = pointer_address(interp, receiver).is_none_or(|address| address.is_null());
-<a href=#561 id=561 data-nosnippet>561</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">crate</span>::eval::logical(null)))
-<a href=#562 id=562 data-nosnippet>562</a>}
-<a href=#563 id=563 data-nosnippet>563</a>
-<a href=#564 id=564 data-nosnippet>564</a><span class="doccomment">/// The entry `WeakReference`'s scope pool binds the referent cell to, in the
-<a href=#565 id=565 data-nosnippet>565</a>/// position [`super::object_protocol::COLLECTION_STORES`]' entries are in.
-<a href=#566 id=566 data-nosnippet>566</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">const </span>WEAK_REFERENT: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"REFERENT"</span>;
-<a href=#567 id=567 data-nosnippet>567</a>
-<a href=#568 id=568 data-nosnippet>568</a><span class="doccomment">/// The cell `WEAK_REFERENT` holds: a `Body::WeakRef` allocated for `referent`.
-<a href=#569 id=569 data-nosnippet>569</a></span><span class="kw">fn </span>weak_referent_cell(interp: <span class="kw-2">&amp;mut </span>Interp, referent: ObjRef) -&gt; ObjRef {
-<a href=#570 id=570 data-nosnippet>570</a>    <span class="kw">let </span>cell = interp.alloc_with(correxxt_core::BehaviourId::OBJECT, Body::WeakRef(referent));
-<a href=#571 id=571 data-nosnippet>571</a>    interp.roots.activity_mut().push_temp(cell);
-<a href=#572 id=572 data-nosnippet>572</a>    cell
-<a href=#573 id=573 data-nosnippet>573</a>}
-<a href=#574 id=574 data-nosnippet>574</a>
-<a href=#575 id=575 data-nosnippet>575</a><span class="doccomment">/// `WeakReference~new(value, ...)`: a reference that does not keep `value`
-<a href=#576 id=576 data-nosnippet>576</a>/// alive.
-<a href=#577 id=577 data-nosnippet>577</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_weak_reference_new(
-<a href=#578 id=578 data-nosnippet>578</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#579 id=579 data-nosnippet>579</a>    _cleared: Cleared,
-<a href=#580 id=580 data-nosnippet>580</a>    receiver: ObjRef,
-<a href=#581 id=581 data-nosnippet>581</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#582 id=582 data-nosnippet>582</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">super</span>::NativeStarted, Failure&gt; {
-<a href=#583 id=583 data-nosnippet>583</a>    <span class="kw">let </span>class = class_receiver(interp, receiver)<span class="question-mark">?</span>;
-<a href=#584 id=584 data-nosnippet>584</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(referent) = args.first().copied().flatten() <span class="kw">else </span>{
-<a href=#585 id=585 data-nosnippet>585</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_method_argument(<span class="number">1</span>).into());
-<a href=#586 id=586 data-nosnippet>586</a>    };
-<a href=#587 id=587 data-nosnippet>587</a>    <span class="kw">let </span>scope = interp.object_model().held.weak_reference;
-<a href=#588 id=588 data-nosnippet>588</a>    <span class="kw">let </span>object = new_instance(interp, class)<span class="question-mark">?</span>;
-<a href=#589 id=589 data-nosnippet>589</a>    <span class="kw">let </span>cell = weak_referent_cell(interp, referent);
-<a href=#590 id=590 data-nosnippet>590</a>    interp.set_pool_variable(object, scope, WEAK_REFERENT, cell);
-<a href=#591 id=591 data-nosnippet>591</a>    <span class="kw">let </span>rest: Vec&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;&gt; = args.iter().skip(<span class="number">1</span>).copied().collect();
-<a href=#592 id=592 data-nosnippet>592</a>    <span class="kw">super</span>::begin_init(interp, object, <span class="kw-2">&amp;</span>rest)
-<a href=#593 id=593 data-nosnippet>593</a>}
-<a href=#594 id=594 data-nosnippet>594</a>
-<a href=#595 id=595 data-nosnippet>595</a><span class="doccomment">/// `WeakReference~value`: the referent, or `.nil` once the collector has
-<a href=#596 id=596 data-nosnippet>596</a>/// cleared it.
-<a href=#597 id=597 data-nosnippet>597</a></span><span class="kw">fn </span>native_weak_reference_value(
-<a href=#598 id=598 data-nosnippet>598</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#599 id=599 data-nosnippet>599</a>    _cleared: Cleared,
-<a href=#600 id=600 data-nosnippet>600</a>    receiver: ObjRef,
-<a href=#601 id=601 data-nosnippet>601</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#602 id=602 data-nosnippet>602</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#603 id=603 data-nosnippet>603</a>    <span class="kw">let </span>scope = interp.object_model().held.weak_reference;
-<a href=#604 id=604 data-nosnippet>604</a>    <span class="kw">let </span>cell = interp
-<a href=#605 id=605 data-nosnippet>605</a>        .pools_of(receiver)
-<a href=#606 id=606 data-nosnippet>606</a>        .and_then(|pools| pools.get(scope, WEAK_REFERENT));
-<a href=#607 id=607 data-nosnippet>607</a>    <span class="kw">let </span>referent = <span class="kw">match </span>cell.and_then(|cell| interp.heap.get(cell).map(|object| <span class="kw-2">&amp;</span>object.body)) {
-<a href=#608 id=608 data-nosnippet>608</a>        <span class="prelude-val">Some</span>(Body::WeakRef(referent)) =&gt; <span class="kw-2">*</span>referent,
-<a href=#609 id=609 data-nosnippet>609</a>        <span class="kw">_ </span>=&gt; ObjRef::NIL,
-<a href=#610 id=610 data-nosnippet>610</a>    };
-<a href=#611 id=611 data-nosnippet>611</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(referent))
-<a href=#612 id=612 data-nosnippet>612</a>}
+<a href=#411 id=411 data-nosnippet>411</a><span class="doccomment">/// The `name` argument that `Method` and `Routine` share.
+<a href=#412 id=412 data-nosnippet>412</a></span><span class="kw">fn </span>executable_name_argument(
+<a href=#413 id=413 data-nosnippet>413</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#414 id=414 data-nosnippet>414</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#415 id=415 data-nosnippet>415</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#416 id=416 data-nosnippet>416</a>    <span class="kw">match </span>args.first().copied().flatten() {
+<a href=#417 id=417 data-nosnippet>417</a>        <span class="prelude-val">Some</span>(name) =&gt; required_string_named_argument(interp, name, <span class="string">"name"</span>),
+<a href=#418 id=418 data-nosnippet>418</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Err</span>(Raised::missing_named_argument(<span class="string">"name"</span>).into()),
+<a href=#419 id=419 data-nosnippet>419</a>    }
+<a href=#420 id=420 data-nosnippet>420</a>}
+<a href=#421 id=421 data-nosnippet>421</a>
+<a href=#422 id=422 data-nosnippet>422</a><span class="doccomment">/// `String~new(value, ...)`: a string carrying `value`'s own bytes.
+<a href=#423 id=423 data-nosnippet>423</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_string_new(
+<a href=#424 id=424 data-nosnippet>424</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#425 id=425 data-nosnippet>425</a>    _cleared: Cleared,
+<a href=#426 id=426 data-nosnippet>426</a>    receiver: ObjRef,
+<a href=#427 id=427 data-nosnippet>427</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#428 id=428 data-nosnippet>428</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">super</span>::NativeStarted, Failure&gt; {
+<a href=#429 id=429 data-nosnippet>429</a>    <span class="kw">let </span>class = class_receiver(interp, receiver)<span class="question-mark">?</span>;
+<a href=#430 id=430 data-nosnippet>430</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(<span class="prelude-val">Some</span>(value)) = args.first().copied() <span class="kw">else </span>{
+<a href=#431 id=431 data-nosnippet>431</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_method_argument(<span class="number">1</span>).into());
+<a href=#432 id=432 data-nosnippet>432</a>    };
+<a href=#433 id=433 data-nosnippet>433</a>    <span class="kw">let </span>text = required_string_argument(interp, value, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#434 id=434 data-nosnippet>434</a>    <span class="kw">if </span>class != interp.object_model().held.string {
+<a href=#435 id=435 data-nosnippet>435</a>        <span class="kw">let </span>bytes: Box&lt;[u8]&gt; = interp.to_text(text).into();
+<a href=#436 id=436 data-nosnippet>436</a>        <span class="kw">let </span>held = bytes.len();
+<a href=#437 id=437 data-nosnippet>437</a>        <span class="kw">let </span>object = new_instance(interp, class)<span class="question-mark">?</span>;
+<a href=#438 id=438 data-nosnippet>438</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(correxxt_core::Object {
+<a href=#439 id=439 data-nosnippet>439</a>            body: Body::Instance { native, .. },
+<a href=#440 id=440 data-nosnippet>440</a>            ..
+<a href=#441 id=441 data-nosnippet>441</a>        }) = interp.heap.get_mut(object)
+<a href=#442 id=442 data-nosnippet>442</a>        <span class="kw">else </span>{
+<a href=#443 id=443 data-nosnippet>443</a>            <span class="macro">unreachable!</span>(<span class="string">"new_instance allocates a Body::Instance"</span>)
+<a href=#444 id=444 data-nosnippet>444</a>        };
+<a href=#445 id=445 data-nosnippet>445</a>        <span class="kw-2">*</span>native = <span class="prelude-val">Some</span>(Box::new(correxxt_core::NativeState::Text(bytes)));
+<a href=#446 id=446 data-nosnippet>446</a>        interp.charge_unheld(held);
+<a href=#447 id=447 data-nosnippet>447</a>        <span class="kw">return </span><span class="kw">super</span>::begin_init(interp, object, <span class="kw-2">&amp;</span>args[<span class="number">1</span>..]);
+<a href=#448 id=448 data-nosnippet>448</a>    }
+<a href=#449 id=449 data-nosnippet>449</a>    <span class="kw">let </span>bytes = interp.to_text(text).to_vec();
+<a href=#450 id=450 data-nosnippet>450</a>    <span class="kw">let </span>object = interp.text_built(bytes);
+<a href=#451 id=451 data-nosnippet>451</a>    interp.roots.activity_mut().push_temp(object);
+<a href=#452 id=452 data-nosnippet>452</a>    <span class="kw">super</span>::begin_init(interp, object, <span class="kw-2">&amp;</span>args[<span class="number">1</span>..])
+<a href=#453 id=453 data-nosnippet>453</a>}
+<a href=#454 id=454 data-nosnippet>454</a>
+<a href=#455 id=455 data-nosnippet>455</a><span class="doccomment">/// `Stem~new(name, ...)`: a stem object whose name is the optional argument.
+<a href=#456 id=456 data-nosnippet>456</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_stem_new(
+<a href=#457 id=457 data-nosnippet>457</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#458 id=458 data-nosnippet>458</a>    _cleared: Cleared,
+<a href=#459 id=459 data-nosnippet>459</a>    receiver: ObjRef,
+<a href=#460 id=460 data-nosnippet>460</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#461 id=461 data-nosnippet>461</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">super</span>::NativeStarted, Failure&gt; {
+<a href=#462 id=462 data-nosnippet>462</a>    <span class="kw">let </span>class = class_receiver(interp, receiver)<span class="question-mark">?</span>;
+<a href=#463 id=463 data-nosnippet>463</a>    <span class="kw">let </span>name = <span class="kw">match </span>args.first().copied().flatten() {
+<a href=#464 id=464 data-nosnippet>464</a>        <span class="prelude-val">Some</span>(value) =&gt; {
+<a href=#465 id=465 data-nosnippet>465</a>            <span class="kw">let </span>text = required_string_argument(interp, value, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#466 id=466 data-nosnippet>466</a>            interp.to_text(text).into_owned()
+<a href=#467 id=467 data-nosnippet>467</a>        }
+<a href=#468 id=468 data-nosnippet>468</a>        <span class="prelude-val">None </span>=&gt; Vec::new(),
+<a href=#469 id=469 data-nosnippet>469</a>    };
+<a href=#470 id=470 data-nosnippet>470</a>    <span class="kw">let </span>stem_class = interp.object_model().held.stem;
+<a href=#471 id=471 data-nosnippet>471</a>    <span class="kw">let </span>object = interp.alloc_with(
+<a href=#472 id=472 data-nosnippet>472</a>        correxxt_core::BehaviourId::STEM,
+<a href=#473 id=473 data-nosnippet>473</a>        Body::Stem {
+<a href=#474 id=474 data-nosnippet>474</a>            name: name.into(),
+<a href=#475 id=475 data-nosnippet>475</a>            default: <span class="prelude-val">None</span>,
+<a href=#476 id=476 data-nosnippet>476</a>            tails: correxxt_core::Tails::new(),
+<a href=#477 id=477 data-nosnippet>477</a>            exposed: <span class="prelude-val">None</span>,
+<a href=#478 id=478 data-nosnippet>478</a>        },
+<a href=#479 id=479 data-nosnippet>479</a>    );
+<a href=#480 id=480 data-nosnippet>480</a>    interp.roots.activity_mut().push_temp(object);
+<a href=#481 id=481 data-nosnippet>481</a>    <span class="kw">let </span>object = <span class="kw">if </span>class == stem_class {
+<a href=#482 id=482 data-nosnippet>482</a>        object
+<a href=#483 id=483 data-nosnippet>483</a>    } <span class="kw">else </span>{
+<a href=#484 id=484 data-nosnippet>484</a>        <span class="kw">let </span>instance = new_instance(interp, class)<span class="question-mark">?</span>;
+<a href=#485 id=485 data-nosnippet>485</a>        interp.set_pool_variable(instance, stem_class, <span class="kw">super</span>::hash::stem::STEM_STORE, object);
+<a href=#486 id=486 data-nosnippet>486</a>        instance
+<a href=#487 id=487 data-nosnippet>487</a>    };
+<a href=#488 id=488 data-nosnippet>488</a>    <span class="kw">let </span>rest = args.get(<span class="number">1</span>..).unwrap_or_default();
+<a href=#489 id=489 data-nosnippet>489</a>    <span class="kw">super</span>::begin_init(interp, object, rest)
+<a href=#490 id=490 data-nosnippet>490</a>}
+<a href=#491 id=491 data-nosnippet>491</a>
+<a href=#492 id=492 data-nosnippet>492</a><span class="doccomment">/// `Pointer~new` and `Buffer~new`: the raise that is their whole body.
+<a href=#493 id=493 data-nosnippet>493</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_unsupported_new(
+<a href=#494 id=494 data-nosnippet>494</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#495 id=495 data-nosnippet>495</a>    _cleared: Cleared,
+<a href=#496 id=496 data-nosnippet>496</a>    receiver: ObjRef,
+<a href=#497 id=497 data-nosnippet>497</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#498 id=498 data-nosnippet>498</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#499 id=499 data-nosnippet>499</a>    <span class="kw">let </span>class = class_receiver(interp, receiver)<span class="question-mark">?</span>;
+<a href=#500 id=500 data-nosnippet>500</a>    <span class="kw">let </span>id = interp.class_id_text(class).to_vec();
+<a href=#501 id=501 data-nosnippet>501</a>    <span class="prelude-val">Err</span>(Raised::unsupported_new_method(<span class="kw-2">&amp;</span>id).into())
+<a href=#502 id=502 data-nosnippet>502</a>}
+<a href=#503 id=503 data-nosnippet>503</a>
+<a href=#504 id=504 data-nosnippet>504</a><span class="doccomment">/// The address a `.Pointer` holds, or `None` for anything else.
+<a href=#505 id=505 data-nosnippet>505</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>pointer_address(interp: <span class="kw-2">&amp;</span>Interp, value: ObjRef) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">*mut </span>std::ffi::c_void&gt; {
+<a href=#506 id=506 data-nosnippet>506</a>    <span class="kw">match </span><span class="kw-2">&amp;</span>interp.heap.get(value)<span class="question-mark">?</span>.body {
+<a href=#507 id=507 data-nosnippet>507</a>        Body::Instance {
+<a href=#508 id=508 data-nosnippet>508</a>            native: <span class="prelude-val">Some</span>(state),
+<a href=#509 id=509 data-nosnippet>509</a>            ..
+<a href=#510 id=510 data-nosnippet>510</a>        } =&gt; state.pointer(),
+<a href=#511 id=511 data-nosnippet>511</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#512 id=512 data-nosnippet>512</a>    }
+<a href=#513 id=513 data-nosnippet>513</a>}
+<a href=#514 id=514 data-nosnippet>514</a>
+<a href=#515 id=515 data-nosnippet>515</a><span class="doccomment">/// Anything that is not a `.Pointer` compares unequal, and two `.Pointer`s
+<a href=#516 id=516 data-nosnippet>516</a>/// compare on their addresses.
+<a href=#517 id=517 data-nosnippet>517</a></span><span class="kw">fn </span>pointers_are_equal(
+<a href=#518 id=518 data-nosnippet>518</a>    interp: <span class="kw-2">&amp;</span>Interp,
+<a href=#519 id=519 data-nosnippet>519</a>    receiver: ObjRef,
+<a href=#520 id=520 data-nosnippet>520</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#521 id=521 data-nosnippet>521</a>) -&gt; <span class="prelude-ty">Result</span>&lt;bool, Failure&gt; {
+<a href=#522 id=522 data-nosnippet>522</a>    <span class="kw">let </span>other = args
+<a href=#523 id=523 data-nosnippet>523</a>        .first()
+<a href=#524 id=524 data-nosnippet>524</a>        .copied()
+<a href=#525 id=525 data-nosnippet>525</a>        .flatten()
+<a href=#526 id=526 data-nosnippet>526</a>        .ok_or_else(|| Failure::from(Raised::missing_method_argument(<span class="number">1</span>)))<span class="question-mark">?</span>;
+<a href=#527 id=527 data-nosnippet>527</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(other) = pointer_address(interp, other) <span class="kw">else </span>{
+<a href=#528 id=528 data-nosnippet>528</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">false</span>);
+<a href=#529 id=529 data-nosnippet>529</a>    };
+<a href=#530 id=530 data-nosnippet>530</a>    <span class="prelude-val">Ok</span>(pointer_address(interp, receiver) == <span class="prelude-val">Some</span>(other))
+<a href=#531 id=531 data-nosnippet>531</a>}
+<a href=#532 id=532 data-nosnippet>532</a>
+<a href=#533 id=533 data-nosnippet>533</a><span class="kw">fn </span>native_pointer_equal(
+<a href=#534 id=534 data-nosnippet>534</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#535 id=535 data-nosnippet>535</a>    _cleared: Cleared,
+<a href=#536 id=536 data-nosnippet>536</a>    receiver: ObjRef,
+<a href=#537 id=537 data-nosnippet>537</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#538 id=538 data-nosnippet>538</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#539 id=539 data-nosnippet>539</a>    <span class="kw">let </span>equal = pointers_are_equal(interp, receiver, args)<span class="question-mark">?</span>;
+<a href=#540 id=540 data-nosnippet>540</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">crate</span>::eval::logical(equal)))
+<a href=#541 id=541 data-nosnippet>541</a>}
+<a href=#542 id=542 data-nosnippet>542</a>
+<a href=#543 id=543 data-nosnippet>543</a><span class="kw">fn </span>native_pointer_not_equal(
+<a href=#544 id=544 data-nosnippet>544</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#545 id=545 data-nosnippet>545</a>    _cleared: Cleared,
+<a href=#546 id=546 data-nosnippet>546</a>    receiver: ObjRef,
+<a href=#547 id=547 data-nosnippet>547</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#548 id=548 data-nosnippet>548</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#549 id=549 data-nosnippet>549</a>    <span class="kw">let </span>equal = pointers_are_equal(interp, receiver, args)<span class="question-mark">?</span>;
+<a href=#550 id=550 data-nosnippet>550</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">crate</span>::eval::logical(!equal)))
+<a href=#551 id=551 data-nosnippet>551</a>}
+<a href=#552 id=552 data-nosnippet>552</a>
+<a href=#553 id=553 data-nosnippet>553</a><span class="kw">fn </span>native_pointer_is_null(
+<a href=#554 id=554 data-nosnippet>554</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#555 id=555 data-nosnippet>555</a>    _cleared: Cleared,
+<a href=#556 id=556 data-nosnippet>556</a>    receiver: ObjRef,
+<a href=#557 id=557 data-nosnippet>557</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#558 id=558 data-nosnippet>558</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#559 id=559 data-nosnippet>559</a>    <span class="kw">let </span>null = pointer_address(interp, receiver).is_none_or(|address| address.is_null());
+<a href=#560 id=560 data-nosnippet>560</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">crate</span>::eval::logical(null)))
+<a href=#561 id=561 data-nosnippet>561</a>}
+<a href=#562 id=562 data-nosnippet>562</a>
+<a href=#563 id=563 data-nosnippet>563</a><span class="doccomment">/// The entry `WeakReference`'s scope pool binds the referent cell to, in the
+<a href=#564 id=564 data-nosnippet>564</a>/// position [`super::object_protocol::COLLECTION_STORES`]' entries are in.
+<a href=#565 id=565 data-nosnippet>565</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">const </span>WEAK_REFERENT: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"REFERENT"</span>;
+<a href=#566 id=566 data-nosnippet>566</a>
+<a href=#567 id=567 data-nosnippet>567</a><span class="doccomment">/// The cell `WEAK_REFERENT` holds: a `Body::WeakRef` allocated for `referent`.
+<a href=#568 id=568 data-nosnippet>568</a></span><span class="kw">fn </span>weak_referent_cell(interp: <span class="kw-2">&amp;mut </span>Interp, referent: ObjRef) -&gt; ObjRef {
+<a href=#569 id=569 data-nosnippet>569</a>    <span class="kw">let </span>cell = interp.alloc_with(correxxt_core::BehaviourId::OBJECT, Body::WeakRef(referent));
+<a href=#570 id=570 data-nosnippet>570</a>    interp.roots.activity_mut().push_temp(cell);
+<a href=#571 id=571 data-nosnippet>571</a>    cell
+<a href=#572 id=572 data-nosnippet>572</a>}
+<a href=#573 id=573 data-nosnippet>573</a>
+<a href=#574 id=574 data-nosnippet>574</a><span class="doccomment">/// `WeakReference~new(value, ...)`: a reference that does not keep `value`
+<a href=#575 id=575 data-nosnippet>575</a>/// alive.
+<a href=#576 id=576 data-nosnippet>576</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>native_weak_reference_new(
+<a href=#577 id=577 data-nosnippet>577</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#578 id=578 data-nosnippet>578</a>    _cleared: Cleared,
+<a href=#579 id=579 data-nosnippet>579</a>    receiver: ObjRef,
+<a href=#580 id=580 data-nosnippet>580</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#581 id=581 data-nosnippet>581</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">super</span>::NativeStarted, Failure&gt; {
+<a href=#582 id=582 data-nosnippet>582</a>    <span class="kw">let </span>class = class_receiver(interp, receiver)<span class="question-mark">?</span>;
+<a href=#583 id=583 data-nosnippet>583</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(referent) = args.first().copied().flatten() <span class="kw">else </span>{
+<a href=#584 id=584 data-nosnippet>584</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_method_argument(<span class="number">1</span>).into());
+<a href=#585 id=585 data-nosnippet>585</a>    };
+<a href=#586 id=586 data-nosnippet>586</a>    <span class="kw">let </span>scope = interp.object_model().held.weak_reference;
+<a href=#587 id=587 data-nosnippet>587</a>    <span class="kw">let </span>object = new_instance(interp, class)<span class="question-mark">?</span>;
+<a href=#588 id=588 data-nosnippet>588</a>    <span class="kw">let </span>cell = weak_referent_cell(interp, referent);
+<a href=#589 id=589 data-nosnippet>589</a>    interp.set_pool_variable(object, scope, WEAK_REFERENT, cell);
+<a href=#590 id=590 data-nosnippet>590</a>    <span class="kw">let </span>rest: Vec&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;&gt; = args.iter().skip(<span class="number">1</span>).copied().collect();
+<a href=#591 id=591 data-nosnippet>591</a>    <span class="kw">super</span>::begin_init(interp, object, <span class="kw-2">&amp;</span>rest)
+<a href=#592 id=592 data-nosnippet>592</a>}
+<a href=#593 id=593 data-nosnippet>593</a>
+<a href=#594 id=594 data-nosnippet>594</a><span class="doccomment">/// `WeakReference~value`: the referent, or `.nil` once the collector has
+<a href=#595 id=595 data-nosnippet>595</a>/// cleared it.
+<a href=#596 id=596 data-nosnippet>596</a></span><span class="kw">fn </span>native_weak_reference_value(
+<a href=#597 id=597 data-nosnippet>597</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#598 id=598 data-nosnippet>598</a>    _cleared: Cleared,
+<a href=#599 id=599 data-nosnippet>599</a>    receiver: ObjRef,
+<a href=#600 id=600 data-nosnippet>600</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#601 id=601 data-nosnippet>601</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#602 id=602 data-nosnippet>602</a>    <span class="kw">let </span>scope = interp.object_model().held.weak_reference;
+<a href=#603 id=603 data-nosnippet>603</a>    <span class="kw">let </span>cell = interp
+<a href=#604 id=604 data-nosnippet>604</a>        .pools_of(receiver)
+<a href=#605 id=605 data-nosnippet>605</a>        .and_then(|pools| pools.get(scope, WEAK_REFERENT));
+<a href=#606 id=606 data-nosnippet>606</a>    <span class="kw">let </span>referent = <span class="kw">match </span>cell.and_then(|cell| interp.heap.get(cell).map(|object| <span class="kw-2">&amp;</span>object.body)) {
+<a href=#607 id=607 data-nosnippet>607</a>        <span class="prelude-val">Some</span>(Body::WeakRef(referent)) =&gt; <span class="kw-2">*</span>referent,
+<a href=#608 id=608 data-nosnippet>608</a>        <span class="kw">_ </span>=&gt; ObjRef::NIL,
+<a href=#609 id=609 data-nosnippet>609</a>    };
+<a href=#610 id=610 data-nosnippet>610</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(referent))
+<a href=#611 id=611 data-nosnippet>611</a>}
 </code></pre></div></section></main></body></html>

@@ -1516,39 +1516,39 @@
 <a href=#1516 id=1516 data-nosnippet>1516</a>}
 <a href=#1517 id=1517 data-nosnippet>1517</a>
 <a href=#1518 id=1518 data-nosnippet>1518</a><span class="doccomment">/// How much of the receiver `replaceAt` overwrites, and how long the answer
-<a href=#1519 id=1519 data-nosnippet>1519</a>/// is: `(replaced, final_length)`.
-<a href=#1520 id=1520 data-nosnippet>1520</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>replace_at_plan(
-<a href=#1521 id=1521 data-nosnippet>1521</a>    contents: usize,
-<a href=#1522 id=1522 data-nosnippet>1522</a>    begin: usize,
-<a href=#1523 id=1523 data-nosnippet>1523</a>    length: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#1524 id=1524 data-nosnippet>1524</a>    new_len: usize,
-<a href=#1525 id=1525 data-nosnippet>1525</a>) -&gt; (usize, usize) {
-<a href=#1526 id=1526 data-nosnippet>1526</a>    <span class="kw">let </span><span class="kw-2">mut </span>replaced = length.unwrap_or(new_len);
-<a href=#1527 id=1527 data-nosnippet>1527</a>    <span class="kw">if </span>begin &gt; contents {
-<a href=#1528 id=1528 data-nosnippet>1528</a>        replaced = <span class="number">0</span>;
-<a href=#1529 id=1529 data-nosnippet>1529</a>    } <span class="kw">else if </span>begin.saturating_add(replaced) &gt; contents {
-<a href=#1530 id=1530 data-nosnippet>1530</a>        replaced = contents - begin;
-<a href=#1531 id=1531 data-nosnippet>1531</a>    }
-<a href=#1532 id=1532 data-nosnippet>1532</a>    <span class="kw">let </span>kept = <span class="kw">if </span>begin &gt; contents { begin } <span class="kw">else </span>{ contents };
-<a href=#1533 id=1533 data-nosnippet>1533</a>    (replaced, (kept - replaced).saturating_add(new_len))
-<a href=#1534 id=1534 data-nosnippet>1534</a>}
-<a href=#1535 id=1535 data-nosnippet>1535</a>
-<a href=#1536 id=1536 data-nosnippet>1536</a><span class="doccomment">/// [`replace_at_plan`]'s assembly: the front padded out to `begin`, then
-<a href=#1537 id=1537 data-nosnippet>1537</a>/// `new`, then whatever the replacement did not cover.
-<a href=#1538 id=1538 data-nosnippet>1538</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>replace_at_bytes(
-<a href=#1539 id=1539 data-nosnippet>1539</a>    heap_limit: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#1540 id=1540 data-nosnippet>1540</a>    out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;,
-<a href=#1541 id=1541 data-nosnippet>1541</a>    bytes: <span class="kw-2">&amp;</span>[u8],
-<a href=#1542 id=1542 data-nosnippet>1542</a>    new: <span class="kw-2">&amp;</span>[u8],
-<a href=#1543 id=1543 data-nosnippet>1543</a>    begin: usize,
-<a href=#1544 id=1544 data-nosnippet>1544</a>    replaced: usize,
-<a href=#1545 id=1545 data-nosnippet>1545</a>    pad: u8,
-<a href=#1546 id=1546 data-nosnippet>1546</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
-<a href=#1547 id=1547 data-nosnippet>1547</a>    <span class="kw">let </span>after = <span class="kw-2">&amp;</span>bytes[(begin + replaced).min(bytes.len())..];
-<a href=#1548 id=1548 data-nosnippet>1548</a>    <span class="kw">crate</span>::builtin::reserve(out, begin.saturating_add(new.len() + after.len()))<span class="question-mark">?</span>;
-<a href=#1549 id=1549 data-nosnippet>1549</a>    <span class="kw">crate</span>::builtin::string::substr_bytes(heap_limit, out, bytes, <span class="number">0</span>, <span class="prelude-val">Some</span>(begin), pad)<span class="question-mark">?</span>;
-<a href=#1550 id=1550 data-nosnippet>1550</a>    out.extend_from_slice(new);
-<a href=#1551 id=1551 data-nosnippet>1551</a>    out.extend_from_slice(after);
+<a href=#1519 id=1519 data-nosnippet>1519</a>/// is: `(replaced, final_length)`. A length that a `usize` can't hold stays at
+<a href=#1520 id=1520 data-nosnippet>1520</a>/// its end, where there is no room for it either.
+<a href=#1521 id=1521 data-nosnippet>1521</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>replace_at_plan(
+<a href=#1522 id=1522 data-nosnippet>1522</a>    contents: usize,
+<a href=#1523 id=1523 data-nosnippet>1523</a>    begin: usize,
+<a href=#1524 id=1524 data-nosnippet>1524</a>    length: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#1525 id=1525 data-nosnippet>1525</a>    new_len: usize,
+<a href=#1526 id=1526 data-nosnippet>1526</a>) -&gt; (usize, usize) {
+<a href=#1527 id=1527 data-nosnippet>1527</a>    <span class="kw">let </span><span class="kw-2">mut </span>replaced = length.unwrap_or(new_len);
+<a href=#1528 id=1528 data-nosnippet>1528</a>    <span class="kw">if </span>begin &gt; contents {
+<a href=#1529 id=1529 data-nosnippet>1529</a>        replaced = <span class="number">0</span>;
+<a href=#1530 id=1530 data-nosnippet>1530</a>    } <span class="kw">else if </span>begin.saturating_add(replaced) &gt; contents {
+<a href=#1531 id=1531 data-nosnippet>1531</a>        replaced = contents - begin;
+<a href=#1532 id=1532 data-nosnippet>1532</a>    }
+<a href=#1533 id=1533 data-nosnippet>1533</a>    <span class="kw">let </span>kept = <span class="kw">if </span>begin &gt; contents { begin } <span class="kw">else </span>{ contents };
+<a href=#1534 id=1534 data-nosnippet>1534</a>    (replaced, (kept - replaced).saturating_add(new_len))
+<a href=#1535 id=1535 data-nosnippet>1535</a>}
+<a href=#1536 id=1536 data-nosnippet>1536</a>
+<a href=#1537 id=1537 data-nosnippet>1537</a><span class="doccomment">/// [`replace_at_plan`]'s assembly: the front padded out to `begin`, then
+<a href=#1538 id=1538 data-nosnippet>1538</a>/// `new`, then whatever the replacement did not cover. An answer longer than
+<a href=#1539 id=1539 data-nosnippet>1539</a>/// `heap_limit`, or than a string can be, raises 5.0.
+<a href=#1540 id=1540 data-nosnippet>1540</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>replace_at_bytes(
+<a href=#1541 id=1541 data-nosnippet>1541</a>    heap_limit: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#1542 id=1542 data-nosnippet>1542</a>    out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;,
+<a href=#1543 id=1543 data-nosnippet>1543</a>    bytes: <span class="kw-2">&amp;</span>[u8],
+<a href=#1544 id=1544 data-nosnippet>1544</a>    new: <span class="kw-2">&amp;</span>[u8],
+<a href=#1545 id=1545 data-nosnippet>1545</a>    begin: usize,
+<a href=#1546 id=1546 data-nosnippet>1546</a>    replaced: usize,
+<a href=#1547 id=1547 data-nosnippet>1547</a>    pad: u8,
+<a href=#1548 id=1548 data-nosnippet>1548</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
+<a href=#1549 id=1549 data-nosnippet>1549</a>    <span class="kw">let </span>resume = begin.saturating_add(replaced);
+<a href=#1550 id=1550 data-nosnippet>1550</a>    <span class="kw">let </span>new = (new, new.len());
+<a href=#1551 id=1551 data-nosnippet>1551</a>    <span class="kw">crate</span>::builtin::string::splice_bytes(heap_limit, out, (bytes, begin, resume), new, pad)<span class="question-mark">?</span>;
 <a href=#1552 id=1552 data-nosnippet>1552</a>    <span class="prelude-val">Ok</span>(())
 <a href=#1553 id=1553 data-nosnippet>1553</a>}
 <a href=#1554 id=1554 data-nosnippet>1554</a>
