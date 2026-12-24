@@ -210,7 +210,7 @@
 <a href=#210 id=210 data-nosnippet>210</a>/// `allIndexes` names, in assignment order (`r[class.stem.deviation.1]`).
 <a href=#211 id=211 data-nosnippet>211</a></span><span class="kw">fn </span>stem_live(interp: <span class="kw-2">&amp;</span>Interp, receiver: ObjRef) -&gt; Vec&lt;(Vec&lt;u8&gt;, ObjRef)&gt; {
 <a href=#212 id=212 data-nosnippet>212</a>    <span class="kw">match </span>interp.heap.get(receiver).map(|object| <span class="kw-2">&amp;</span>object.body) {
-<a href=#213 id=213 data-nosnippet>213</a>        <span class="prelude-val">Some</span>(Body::Stem { tails, .. }) =&gt; {
+<a href=#213 id=213 data-nosnippet>213</a>        <span class="prelude-val">Some</span>(Body::Stem { tails, .. }) <span class="kw">if </span>tails.live_count() != <span class="number">0 </span>=&gt; {
 <a href=#214 id=214 data-nosnippet>214</a>            <span class="attr">#[cfg(test)]
 <a href=#215 id=215 data-nosnippet>215</a>            </span>STEM_SLOTS_SCANNED.with(|scanned| scanned.set(scanned.get() + tails.slab_len()));
 <a href=#216 id=216 data-nosnippet>216</a>            tails
@@ -473,294 +473,427 @@
 <a href=#473 id=473 data-nosnippet>473</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">crate</span>::eval::logical(held)))
 <a href=#474 id=474 data-nosnippet>474</a>}
 <a href=#475 id=475 data-nosnippet>475</a>
-<a href=#476 id=476 data-nosnippet>476</a><span class="kw">fn </span>native_stem_has_item(
-<a href=#477 id=477 data-nosnippet>477</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#478 id=478 data-nosnippet>478</a>    _cleared: Cleared,
-<a href=#479 id=479 data-nosnippet>479</a>    receiver: ObjRef,
-<a href=#480 id=480 data-nosnippet>480</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#481 id=481 data-nosnippet>481</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#482 id=482 data-nosnippet>482</a>    <span class="kw">let </span>receiver = stem_of(interp, receiver, <span class="string">b"HASITEM"</span>)<span class="question-mark">?</span>;
-<a href=#483 id=483 data-nosnippet>483</a>    <span class="comment">// Required, as every other class's: a missing item is 93.903 (`r[class.stem.hasitem]`).
-<a href=#484 id=484 data-nosnippet>484</a>    </span><span class="kw">let </span>wanted = <span class="kw">super</span>::collection::item_argument(args)<span class="question-mark">?</span>;
-<a href=#485 id=485 data-nosnippet>485</a>    <span class="kw">for </span>(<span class="kw">_</span>, value) <span class="kw">in </span>stem_live(interp, receiver) {
-<a href=#486 id=486 data-nosnippet>486</a>        <span class="kw">if </span><span class="kw">super</span>::collection::same_item(interp, wanted, value)<span class="question-mark">? </span>{
-<a href=#487 id=487 data-nosnippet>487</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">crate</span>::eval::logical(<span class="bool-val">true</span>)));
-<a href=#488 id=488 data-nosnippet>488</a>        }
-<a href=#489 id=489 data-nosnippet>489</a>    }
-<a href=#490 id=490 data-nosnippet>490</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">crate</span>::eval::logical(<span class="bool-val">false</span>)))
-<a href=#491 id=491 data-nosnippet>491</a>}
-<a href=#492 id=492 data-nosnippet>492</a>
-<a href=#493 id=493 data-nosnippet>493</a><span class="kw">fn </span>native_stem_index(
-<a href=#494 id=494 data-nosnippet>494</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#495 id=495 data-nosnippet>495</a>    _cleared: Cleared,
-<a href=#496 id=496 data-nosnippet>496</a>    receiver: ObjRef,
-<a href=#497 id=497 data-nosnippet>497</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#498 id=498 data-nosnippet>498</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#499 id=499 data-nosnippet>499</a>    <span class="kw">let </span>receiver = stem_of(interp, receiver, <span class="string">b"INDEX"</span>)<span class="question-mark">?</span>;
-<a href=#500 id=500 data-nosnippet>500</a>    <span class="comment">// Required: a missing item is 93.903 (`r[class.stem.hasitem]`).
-<a href=#501 id=501 data-nosnippet>501</a>    </span><span class="kw">let </span>wanted = <span class="kw">super</span>::collection::item_argument(args)<span class="question-mark">?</span>;
-<a href=#502 id=502 data-nosnippet>502</a>    <span class="kw">for </span>(name, value) <span class="kw">in </span>stem_live(interp, receiver) {
-<a href=#503 id=503 data-nosnippet>503</a>        <span class="kw">if </span><span class="kw">super</span>::collection::same_item(interp, wanted, value)<span class="question-mark">? </span>{
-<a href=#504 id=504 data-nosnippet>504</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text_built(name)));
-<a href=#505 id=505 data-nosnippet>505</a>        }
-<a href=#506 id=506 data-nosnippet>506</a>    }
-<a href=#507 id=507 data-nosnippet>507</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(ObjRef::NIL))
-<a href=#508 id=508 data-nosnippet>508</a>}
-<a href=#509 id=509 data-nosnippet>509</a>
-<a href=#510 id=510 data-nosnippet>510</a><span class="doccomment">/// Writes one tail, `None` dropping it.
-<a href=#511 id=511 data-nosnippet>511</a></span><span class="kw">fn </span>stem_write(interp: <span class="kw-2">&amp;mut </span>Interp, receiver: ObjRef, tail: Vec&lt;u8&gt;, value: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;) {
-<a href=#512 id=512 data-nosnippet>512</a>    <span class="kw">let </span>home = exposed_tail(interp, receiver, <span class="kw-2">&amp;</span>tail).unwrap_or(receiver);
-<a href=#513 id=513 data-nosnippet>513</a>    interp.set_tail(home, <span class="kw-2">&amp;</span>tail, value);
-<a href=#514 id=514 data-nosnippet>514</a>}
-<a href=#515 id=515 data-nosnippet>515</a>
-<a href=#516 id=516 data-nosnippet>516</a><span class="doccomment">/// `remove(tail)`: drops the tail and answers what it held, or `.nil`.
-<a href=#517 id=517 data-nosnippet>517</a></span><span class="kw">fn </span>native_stem_remove(
-<a href=#518 id=518 data-nosnippet>518</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#519 id=519 data-nosnippet>519</a>    _cleared: Cleared,
-<a href=#520 id=520 data-nosnippet>520</a>    receiver: ObjRef,
-<a href=#521 id=521 data-nosnippet>521</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#522 id=522 data-nosnippet>522</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#523 id=523 data-nosnippet>523</a>    <span class="kw">let </span>receiver = stem_of(interp, receiver, <span class="string">b"REMOVE"</span>)<span class="question-mark">?</span>;
-<a href=#524 id=524 data-nosnippet>524</a>    <span class="comment">// No subscripts names the stem's value: `Stem~remove` answers it and makes
-<a href=#525 id=525 data-nosnippet>525</a>    // the stem's name its value, which an unset tail of a stem that had a
-<a href=#526 id=526 data-nosnippet>526</a>    // value then reads as. `obj~remove('ZZ')` answers `.nil`.
-<a href=#527 id=527 data-nosnippet>527</a>    </span><span class="kw">if </span>args.is_empty() {
-<a href=#528 id=528 data-nosnippet>528</a>        <span class="kw">let </span>value = stem_value(interp, receiver);
-<a href=#529 id=529 data-nosnippet>529</a>        <span class="kw">let </span>name = <span class="kw">match </span>interp.heap.get(receiver).map(|object| <span class="kw-2">&amp;</span>object.body) {
-<a href=#530 id=530 data-nosnippet>530</a>            <span class="prelude-val">Some</span>(Body::Stem {
-<a href=#531 id=531 data-nosnippet>531</a>                name,
-<a href=#532 id=532 data-nosnippet>532</a>                default: <span class="prelude-val">Some</span>(<span class="kw">_</span>),
-<a href=#533 id=533 data-nosnippet>533</a>                ..
-<a href=#534 id=534 data-nosnippet>534</a>            }) =&gt; name.to_vec(),
-<a href=#535 id=535 data-nosnippet>535</a>            <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(value)),
-<a href=#536 id=536 data-nosnippet>536</a>        };
-<a href=#537 id=537 data-nosnippet>537</a>        interp.roots.activity_mut().push_temp(value);
-<a href=#538 id=538 data-nosnippet>538</a>        <span class="kw">let </span>name = interp.text_built(name);
-<a href=#539 id=539 data-nosnippet>539</a>        interp.roots.activity_mut().push_temp(name);
-<a href=#540 id=540 data-nosnippet>540</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(Body::Stem { default, .. }) =
-<a href=#541 id=541 data-nosnippet>541</a>            interp.heap.get_mut(receiver).map(|held| <span class="kw-2">&amp;mut </span>held.body)
-<a href=#542 id=542 data-nosnippet>542</a>        {
-<a href=#543 id=543 data-nosnippet>543</a>            <span class="kw-2">*</span>default = <span class="prelude-val">Some</span>(name);
-<a href=#544 id=544 data-nosnippet>544</a>        }
-<a href=#545 id=545 data-nosnippet>545</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(value));
-<a href=#546 id=546 data-nosnippet>546</a>    }
-<a href=#547 id=547 data-nosnippet>547</a>    <span class="kw">let </span>tail = stem_tail(interp, args)<span class="question-mark">?</span>;
-<a href=#548 id=548 data-nosnippet>548</a>    <span class="kw">let </span>held = stem_held(interp, receiver, <span class="kw-2">&amp;</span>tail);
-<a href=#549 id=549 data-nosnippet>549</a>    <span class="kw">if </span>held.is_some() {
-<a href=#550 id=550 data-nosnippet>550</a>        stem_write(interp, receiver, tail, <span class="prelude-val">None</span>);
-<a href=#551 id=551 data-nosnippet>551</a>    }
-<a href=#552 id=552 data-nosnippet>552</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(held.unwrap_or(ObjRef::NIL)))
-<a href=#553 id=553 data-nosnippet>553</a>}
-<a href=#554 id=554 data-nosnippet>554</a>
-<a href=#555 id=555 data-nosnippet>555</a><span class="kw">fn </span>native_stem_remove_item(
-<a href=#556 id=556 data-nosnippet>556</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#557 id=557 data-nosnippet>557</a>    _cleared: Cleared,
-<a href=#558 id=558 data-nosnippet>558</a>    receiver: ObjRef,
-<a href=#559 id=559 data-nosnippet>559</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#560 id=560 data-nosnippet>560</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#561 id=561 data-nosnippet>561</a>    <span class="kw">let </span>receiver = stem_of(interp, receiver, <span class="string">b"REMOVEITEM"</span>)<span class="question-mark">?</span>;
-<a href=#562 id=562 data-nosnippet>562</a>    <span class="kw">let </span>wanted = <span class="kw">super</span>::collection::item_argument(args)<span class="question-mark">?</span>;
-<a href=#563 id=563 data-nosnippet>563</a>    <span class="kw">for </span>(name, value) <span class="kw">in </span>stem_live(interp, receiver) {
-<a href=#564 id=564 data-nosnippet>564</a>        <span class="kw">if </span><span class="kw">super</span>::collection::same_item(interp, wanted, value)<span class="question-mark">? </span>{
-<a href=#565 id=565 data-nosnippet>565</a>            stem_write(interp, receiver, name, <span class="prelude-val">None</span>);
-<a href=#566 id=566 data-nosnippet>566</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(value));
-<a href=#567 id=567 data-nosnippet>567</a>        }
-<a href=#568 id=568 data-nosnippet>568</a>    }
-<a href=#569 id=569 data-nosnippet>569</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(ObjRef::NIL))
-<a href=#570 id=570 data-nosnippet>570</a>}
-<a href=#571 id=571 data-nosnippet>571</a>
-<a href=#572 id=572 data-nosnippet>572</a><span class="doccomment">/// `empty`: drops every tail and **keeps the default** -- measured, `u. = 5`
-<a href=#573 id=573 data-nosnippet>573</a>/// with one tail set answers `items` 0 after `empty` and `u~at('K')` still
-<a href=#574 id=574 data-nosnippet>574</a>/// answers `5`.
-<a href=#575 id=575 data-nosnippet>575</a></span><span class="kw">fn </span>native_stem_empty(
-<a href=#576 id=576 data-nosnippet>576</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#577 id=577 data-nosnippet>577</a>    _cleared: Cleared,
-<a href=#578 id=578 data-nosnippet>578</a>    receiver: ObjRef,
-<a href=#579 id=579 data-nosnippet>579</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#580 id=580 data-nosnippet>580</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#581 id=581 data-nosnippet>581</a>    <span class="kw">let </span>store = stem_of(interp, receiver, <span class="string">b"EMPTY"</span>)<span class="question-mark">?</span>;
-<a href=#582 id=582 data-nosnippet>582</a>    <span class="comment">// **Deleted, not dropped.** A tombstone reads as the tail's own derived
-<a href=#583 id=583 data-nosnippet>583</a>    // name; `empty` leaves the tails never-assigned, so they read as the stem's
-<a href=#584 id=584 data-nosnippet>584</a>    // default. So `u. = 5` with one tail set answers `items` 0 after `empty`
-<a href=#585 id=585 data-nosnippet>585</a>    // and `u~at('K')` still answers `5`, where writing tombstones answered
-<a href=#586 id=586 data-nosnippet>586</a>    // `U.K`.
-<a href=#587 id=587 data-nosnippet>587</a>    </span>interp.detach_exposed_tails(store);
-<a href=#588 id=588 data-nosnippet>588</a>    <span class="kw">let </span>default = <span class="kw">match </span>interp.heap.get(store).map(|object| <span class="kw-2">&amp;</span>object.body) {
-<a href=#589 id=589 data-nosnippet>589</a>        <span class="prelude-val">Some</span>(Body::Stem { default, .. }) =&gt; <span class="kw-2">*</span>default,
-<a href=#590 id=590 data-nosnippet>590</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#591 id=591 data-nosnippet>591</a>    };
-<a href=#592 id=592 data-nosnippet>592</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(Body::Stem { tails, exposed, .. }) =
-<a href=#593 id=593 data-nosnippet>593</a>        interp.heap.get_mut(store).map(|held| <span class="kw-2">&amp;mut </span>held.body)
-<a href=#594 id=594 data-nosnippet>594</a>    {
-<a href=#595 id=595 data-nosnippet>595</a>        tails.clear();
-<a href=#596 id=596 data-nosnippet>596</a>        <span class="kw-2">*</span>exposed = <span class="prelude-val">None</span>;
-<a href=#597 id=597 data-nosnippet>597</a>    }
-<a href=#598 id=598 data-nosnippet>598</a>    <span class="kw">let _ </span>= default;
-<a href=#599 id=599 data-nosnippet>599</a>    <span class="comment">// Answers the receiver, as `Array~empty` and `List~empty` do -- measured,
-<a href=#600 id=600 data-nosnippet>600</a>    // `(obj~empty == obj)` is `1`.
-<a href=#601 id=601 data-nosnippet>601</a>    </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(receiver))
-<a href=#602 id=602 data-nosnippet>602</a>}
-<a href=#603 id=603 data-nosnippet>603</a>
-<a href=#604 id=604 data-nosnippet>604</a><span class="doccomment">/// `Stem`'s primitive methods, chained into `ObjectModel::build` beside
-<a href=#605 id=605 data-nosnippet>605</a>/// [`super::NATIVE_METHODS`].
-<a href=#606 id=606 data-nosnippet>606</a></span><span class="kw">pub</span>(<span class="kw">in </span><span class="kw">crate</span>::dispatch) <span class="kw">const </span>NATIVE_METHODS: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str, Arity, NativeMethod)] = <span class="kw-2">&amp;</span>[
-<a href=#607 id=607 data-nosnippet>607</a>    (<span class="string">"Stem"</span>, <span class="string">"AT"</span>, Arity::Counted, native_stem_at),
-<a href=#608 id=608 data-nosnippet>608</a>    (<span class="string">"Stem"</span>, <span class="string">"[]"</span>, Arity::Counted, native_stem_at),
-<a href=#609 id=609 data-nosnippet>609</a>    (<span class="string">"Stem"</span>, <span class="string">"PUT"</span>, Arity::Counted, native_stem_put),
-<a href=#610 id=610 data-nosnippet>610</a>    (<span class="string">"Stem"</span>, <span class="string">"[]="</span>, Arity::Counted, native_stem_put),
-<a href=#611 id=611 data-nosnippet>611</a>    (<span class="string">"Stem"</span>, <span class="string">"ITEMS"</span>, Arity::Fixed(<span class="number">0</span>), native_stem_items),
-<a href=#612 id=612 data-nosnippet>612</a>    (
-<a href=#613 id=613 data-nosnippet>613</a>        <span class="string">"Stem"</span>,
-<a href=#614 id=614 data-nosnippet>614</a>        <span class="string">"ALLINDEXES"</span>,
-<a href=#615 id=615 data-nosnippet>615</a>        Arity::Fixed(<span class="number">0</span>),
-<a href=#616 id=616 data-nosnippet>616</a>        native_stem_all_indexes,
-<a href=#617 id=617 data-nosnippet>617</a>    ),
-<a href=#618 id=618 data-nosnippet>618</a>    (<span class="string">"Stem"</span>, <span class="string">"ALLITEMS"</span>, Arity::Fixed(<span class="number">0</span>), native_stem_all_items),
-<a href=#619 id=619 data-nosnippet>619</a>    (<span class="string">"Stem"</span>, <span class="string">"MAKEARRAY"</span>, Arity::Fixed(<span class="number">0</span>), native_stem_make_array),
-<a href=#620 id=620 data-nosnippet>620</a>    (<span class="string">"Stem"</span>, <span class="string">"SUPPLIER"</span>, Arity::Fixed(<span class="number">0</span>), native_stem_supplier),
-<a href=#621 id=621 data-nosnippet>621</a>    (<span class="string">"Stem"</span>, <span class="string">"ISEMPTY"</span>, Arity::Fixed(<span class="number">0</span>), native_stem_is_empty),
-<a href=#622 id=622 data-nosnippet>622</a>    (<span class="string">"Stem"</span>, <span class="string">"HASINDEX"</span>, Arity::Counted, native_stem_has_index),
-<a href=#623 id=623 data-nosnippet>623</a>    (<span class="string">"Stem"</span>, <span class="string">"HASITEM"</span>, Arity::Fixed(<span class="number">1</span>), native_stem_has_item),
-<a href=#624 id=624 data-nosnippet>624</a>    (<span class="string">"Stem"</span>, <span class="string">"INDEX"</span>, Arity::Fixed(<span class="number">1</span>), native_stem_index),
-<a href=#625 id=625 data-nosnippet>625</a>    (<span class="string">"Stem"</span>, <span class="string">"REMOVE"</span>, Arity::Counted, native_stem_remove),
-<a href=#626 id=626 data-nosnippet>626</a>    (
-<a href=#627 id=627 data-nosnippet>627</a>        <span class="string">"Stem"</span>,
-<a href=#628 id=628 data-nosnippet>628</a>        <span class="string">"REMOVEITEM"</span>,
-<a href=#629 id=629 data-nosnippet>629</a>        Arity::Fixed(<span class="number">1</span>),
-<a href=#630 id=630 data-nosnippet>630</a>        native_stem_remove_item,
-<a href=#631 id=631 data-nosnippet>631</a>    ),
-<a href=#632 id=632 data-nosnippet>632</a>    (<span class="string">"Stem"</span>, <span class="string">"EMPTY"</span>, Arity::Fixed(<span class="number">0</span>), native_stem_empty),
-<a href=#633 id=633 data-nosnippet>633</a>    (<span class="string">"Stem"</span>, <span class="string">"REQUEST"</span>, Arity::Fixed(<span class="number">1</span>), native_stem_request),
-<a href=#634 id=634 data-nosnippet>634</a>    (
-<a href=#635 id=635 data-nosnippet>635</a>        <span class="string">"Stem"</span>,
-<a href=#636 id=636 data-nosnippet>636</a>        <span class="string">"TODIRECTORY"</span>,
-<a href=#637 id=637 data-nosnippet>637</a>        Arity::Fixed(<span class="number">0</span>),
-<a href=#638 id=638 data-nosnippet>638</a>        native_stem_to_directory,
-<a href=#639 id=639 data-nosnippet>639</a>    ),
-<a href=#640 id=640 data-nosnippet>640</a>    (<span class="string">"Stem"</span>, <span class="string">"UNKNOWN"</span>, Arity::Fixed(<span class="number">2</span>), native_stem_unknown),
-<a href=#641 id=641 data-nosnippet>641</a>];
-<a href=#642 id=642 data-nosnippet>642</a>
-<a href=#643 id=643 data-nosnippet>643</a><span class="attr">#[cfg(test)]
-<a href=#644 id=644 data-nosnippet>644</a></span><span class="kw">mod </span>tests {
-<a href=#645 id=645 data-nosnippet>645</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
-<a href=#646 id=646 data-nosnippet>646</a>
-<a href=#647 id=647 data-nosnippet>647</a>    <span class="kw">fn </span>run_with_scan_count(source: String) -&gt; (String, usize) {
-<a href=#648 id=648 data-nosnippet>648</a>        std::thread::Builder::new()
-<a href=#649 id=649 data-nosnippet>649</a>            .stack_size(<span class="kw">crate</span>::INTERPRETER_STACK_BYTES)
-<a href=#650 id=650 data-nosnippet>650</a>            .spawn(<span class="kw">move </span>|| {
-<a href=#651 id=651 data-nosnippet>651</a>                <span class="kw">let </span>before = STEM_SLOTS_SCANNED.with(std::cell::Cell::get);
-<a href=#652 id=652 data-nosnippet>652</a>                <span class="kw">let </span>outcome = <span class="kw">crate</span>::execute_on(
-<a href=#653 id=653 data-nosnippet>653</a>                    <span class="string">b"/t.rex"</span>,
-<a href=#654 id=654 data-nosnippet>654</a>                    source.into_bytes(),
-<a href=#655 id=655 data-nosnippet>655</a>                    <span class="bool-val">false</span>,
-<a href=#656 id=656 data-nosnippet>656</a>                    <span class="kw">crate</span>::Invocation::none(),
-<a href=#657 id=657 data-nosnippet>657</a>                    <span class="prelude-val">Some</span>(<span class="kw">crate</span>::INTERPRETER_STACK_BYTES),
-<a href=#658 id=658 data-nosnippet>658</a>                );
-<a href=#659 id=659 data-nosnippet>659</a>                <span class="macro">assert_eq!</span>(
-<a href=#660 id=660 data-nosnippet>660</a>                    outcome.exit_code,
-<a href=#661 id=661 data-nosnippet>661</a>                    <span class="number">0</span>,
-<a href=#662 id=662 data-nosnippet>662</a>                    <span class="string">"{}"</span>,
-<a href=#663 id=663 data-nosnippet>663</a>                    String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stderr)
-<a href=#664 id=664 data-nosnippet>664</a>                );
-<a href=#665 id=665 data-nosnippet>665</a>                (
-<a href=#666 id=666 data-nosnippet>666</a>                    String::from_utf8(outcome.stdout).expect(<span class="string">"ASCII output"</span>),
-<a href=#667 id=667 data-nosnippet>667</a>                    STEM_SLOTS_SCANNED.with(std::cell::Cell::get) - before,
-<a href=#668 id=668 data-nosnippet>668</a>                )
-<a href=#669 id=669 data-nosnippet>669</a>            })
-<a href=#670 id=670 data-nosnippet>670</a>            .expect(<span class="string">"the interpreter thread"</span>)
-<a href=#671 id=671 data-nosnippet>671</a>            .join()
-<a href=#672 id=672 data-nosnippet>672</a>            .expect(<span class="string">"the run did not panic"</span>)
-<a href=#673 id=673 data-nosnippet>673</a>    }
-<a href=#674 id=674 data-nosnippet>674</a>
-<a href=#675 id=675 data-nosnippet>675</a>    <span class="attr">#[test]
-<a href=#676 id=676 data-nosnippet>676</a>    </span><span class="kw">fn </span>keyed_stem_methods_do_not_walk_the_stem() {
-<a href=#677 id=677 data-nosnippet>677</a>        <span class="kw">for </span>n <span class="kw">in </span>[<span class="number">1024</span>, <span class="number">8192</span>] {
-<a href=#678 id=678 data-nosnippet>678</a>            <span class="kw">let </span>(output, scanned) = run_with_scan_count(<span class="macro">format!</span>(
-<a href=#679 id=679 data-nosnippet>679</a>                <span class="string">r#"s = .stem~new('N.')
-<a href=#680 id=680 data-nosnippet>680</a>s[] = 'dflt'
-<a href=#681 id=681 data-nosnippet>681</a>do i = 1 to {n}
-<a href=#682 id=682 data-nosnippet>682</a>  s[i] = i
-<a href=#683 id=683 data-nosnippet>683</a>end
-<a href=#684 id=684 data-nosnippet>684</a>s['a', 'b'] = .nil
-<a href=#685 id=685 data-nosnippet>685</a>s['dropped'] = 'held'
-<a href=#686 id=686 data-nosnippet>686</a>say s~remove('dropped')
-<a href=#687 id=687 data-nosnippet>687</a>say s~hasIndex('a.b') s~hasIndex('a', 'b') s~hasIndex('A', 'b')
-<a href=#688 id=688 data-nosnippet>688</a>say s~hasIndex('missing') s~hasIndex('dropped') s~hasIndex()
-<a href=#689 id=689 data-nosnippet>689</a>say (s~remove('missing') == .nil) (s~remove('dropped') == .nil)
-<a href=#690 id=690 data-nosnippet>690</a>say s~hasIndex({n}) s~remove({n}) s~hasIndex({n})
-<a href=#691 id=691 data-nosnippet>691</a>say (s~remove('a','b') == .nil) s~hasIndex('a.b')
-<a href=#692 id=692 data-nosnippet>692</a>say s~remove
-<a href=#693 id=693 data-nosnippet>693</a>"#
-<a href=#694 id=694 data-nosnippet>694</a>            </span>));
-<a href=#695 id=695 data-nosnippet>695</a>            <span class="macro">assert_eq!</span>(
-<a href=#696 id=696 data-nosnippet>696</a>                output,
-<a href=#697 id=697 data-nosnippet>697</a>                <span class="macro">format!</span>(<span class="string">"held\n1 1 0\n0 0 1\n1 1\n1 {n} 0\n1 0\ndflt\n"</span>)
-<a href=#698 id=698 data-nosnippet>698</a>            );
-<a href=#699 id=699 data-nosnippet>699</a>            <span class="macro">assert_eq!</span>(scanned, <span class="number">0</span>, <span class="string">"enumerated {scanned} slots with {n} tails"</span>);
-<a href=#700 id=700 data-nosnippet>700</a>        }
-<a href=#701 id=701 data-nosnippet>701</a>    }
-<a href=#702 id=702 data-nosnippet>702</a>
-<a href=#703 id=703 data-nosnippet>703</a>    <span class="attr">#[test]
-<a href=#704 id=704 data-nosnippet>704</a>    </span><span class="kw">fn </span>keyed_stem_methods_follow_an_exposed_tail() {
-<a href=#705 id=705 data-nosnippet>705</a>        <span class="kw">let </span>(output, scanned) = run_with_scan_count(
-<a href=#706 id=706 data-nosnippet>706</a>            <span class="string">r#"s.1 = 'held'
-<a href=#707 id=707 data-nosnippet>707</a>call inner
-<a href=#708 id=708 data-nosnippet>708</a>say s.~hasIndex(1)
-<a href=#709 id=709 data-nosnippet>709</a>exit
-<a href=#710 id=710 data-nosnippet>710</a>inner: procedure expose s.1
-<a href=#711 id=711 data-nosnippet>711</a>say s.~hasIndex(1) s.~remove(1) s.~hasIndex(1)
-<a href=#712 id=712 data-nosnippet>712</a>return
-<a href=#713 id=713 data-nosnippet>713</a>"#
-<a href=#714 id=714 data-nosnippet>714</a>            </span>.to_owned(),
-<a href=#715 id=715 data-nosnippet>715</a>        );
-<a href=#716 id=716 data-nosnippet>716</a>        <span class="macro">assert_eq!</span>(output, <span class="string">"1 held 0\n0\n"</span>);
-<a href=#717 id=717 data-nosnippet>717</a>        <span class="macro">assert_eq!</span>(scanned, <span class="number">0</span>);
-<a href=#718 id=718 data-nosnippet>718</a>    }
-<a href=#719 id=719 data-nosnippet>719</a>
-<a href=#720 id=720 data-nosnippet>720</a>    <span class="attr">#[test]
-<a href=#721 id=721 data-nosnippet>721</a>    </span><span class="kw">fn </span>stem_count_queries_do_not_walk_live_or_dropped_tails() {
-<a href=#722 id=722 data-nosnippet>722</a>        <span class="kw">for </span>n <span class="kw">in </span>[<span class="number">1024</span>, <span class="number">8192</span>] {
-<a href=#723 id=723 data-nosnippet>723</a>            <span class="kw">let </span>(output, scanned) = run_with_scan_count(<span class="macro">format!</span>(
-<a href=#724 id=724 data-nosnippet>724</a>                <span class="string">r#"s = .stem~new('N.')
-<a href=#725 id=725 data-nosnippet>725</a>s[] = 'dflt'
-<a href=#726 id=726 data-nosnippet>726</a>do i = 1 to {n}
-<a href=#727 id=727 data-nosnippet>727</a>  s[i] = .nil
-<a href=#728 id=728 data-nosnippet>728</a>end
-<a href=#729 id=729 data-nosnippet>729</a>say s~items s~isEmpty
-<a href=#730 id=730 data-nosnippet>730</a>do i = 1 to {n}
-<a href=#731 id=731 data-nosnippet>731</a>  ignored = s~remove(i)
-<a href=#732 id=732 data-nosnippet>732</a>end
-<a href=#733 id=733 data-nosnippet>733</a>say s~items s~isEmpty
-<a href=#734 id=734 data-nosnippet>734</a>s[1] = .nil
-<a href=#735 id=735 data-nosnippet>735</a>s[1] = 'again'
-<a href=#736 id=736 data-nosnippet>736</a>say s~items s~isEmpty
-<a href=#737 id=737 data-nosnippet>737</a>s~empty
-<a href=#738 id=738 data-nosnippet>738</a>say s~items s~isEmpty s[1]
+<a href=#476 id=476 data-nosnippet>476</a><span class="doccomment">/// Whether any locally held tail has the given value, in assignment order.
+<a href=#477 id=477 data-nosnippet>477</a>/// A primitive prefix needs neither the names nor a snapshot. Before a
+<a href=#478 id=478 data-nosnippet>478</a>/// comparison may send Rexx (including REQUEST on the right), hold the
+<a href=#479 id=479 data-nosnippet>479</a>/// remaining values as the old ordered snapshot did; the callback may
+<a href=#480 id=480 data-nosnippet>480</a>/// overwrite or drop tails, including the only reference to a later value.
+<a href=#481 id=481 data-nosnippet>481</a></span><span class="kw">fn </span>stem_has_item(interp: <span class="kw-2">&amp;mut </span>Interp, receiver: ObjRef, wanted: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;bool, Failure&gt; {
+<a href=#482 id=482 data-nosnippet>482</a>    <span class="kw">if </span>stem_live_count(interp, receiver) == <span class="number">0 </span>{
+<a href=#483 id=483 data-nosnippet>483</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">false</span>);
+<a href=#484 id=484 data-nosnippet>484</a>    }
+<a href=#485 id=485 data-nosnippet>485</a>    <span class="kw">let </span>length = <span class="kw">match </span>interp.heap.get(receiver).map(|object| <span class="kw-2">&amp;</span>object.body) {
+<a href=#486 id=486 data-nosnippet>486</a>        <span class="prelude-val">Some</span>(Body::Stem { tails, .. }) =&gt; tails.slab_len(),
+<a href=#487 id=487 data-nosnippet>487</a>        <span class="kw">_ </span>=&gt; <span class="number">0</span>,
+<a href=#488 id=488 data-nosnippet>488</a>    };
+<a href=#489 id=489 data-nosnippet>489</a>    <span class="kw">let </span>plain_wanted = interp.plain_string(wanted);
+<a href=#490 id=490 data-nosnippet>490</a>    <span class="kw">let </span><span class="kw-2">mut </span>ordinal = <span class="number">0</span>;
+<a href=#491 id=491 data-nosnippet>491</a>    <span class="kw">while </span>ordinal &lt; length {
+<a href=#492 id=492 data-nosnippet>492</a>        <span class="kw">let </span>value = <span class="kw">match </span>interp.heap.get(receiver).map(|object| <span class="kw-2">&amp;</span>object.body) {
+<a href=#493 id=493 data-nosnippet>493</a>            <span class="prelude-val">Some</span>(Body::Stem { tails, .. }) =&gt; tails.value_at(ordinal),
+<a href=#494 id=494 data-nosnippet>494</a>            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#495 id=495 data-nosnippet>495</a>        };
+<a href=#496 id=496 data-nosnippet>496</a>        <span class="attr">#[cfg(test)]
+<a href=#497 id=497 data-nosnippet>497</a>        </span>STEM_SLOTS_SCANNED.with(|scanned| scanned.set(scanned.get() + <span class="number">1</span>));
+<a href=#498 id=498 data-nosnippet>498</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(item) = value <span class="kw">else </span>{
+<a href=#499 id=499 data-nosnippet>499</a>            ordinal += <span class="number">1</span>;
+<a href=#500 id=500 data-nosnippet>500</a>            <span class="kw">continue</span>;
+<a href=#501 id=501 data-nosnippet>501</a>        };
+<a href=#502 id=502 data-nosnippet>502</a>        <span class="kw">if </span>wanted != item &amp;&amp; !(plain_wanted &amp;&amp; interp.plain_string(item)) {
+<a href=#503 id=503 data-nosnippet>503</a>            <span class="kw">let </span>remaining: Vec&lt;<span class="kw">_</span>&gt; = <span class="kw">match </span>interp.heap.get(receiver).map(|object| <span class="kw-2">&amp;</span>object.body) {
+<a href=#504 id=504 data-nosnippet>504</a>                <span class="prelude-val">Some</span>(Body::Stem { tails, .. }) =&gt; {
+<a href=#505 id=505 data-nosnippet>505</a>                    <span class="attr">#[cfg(test)]
+<a href=#506 id=506 data-nosnippet>506</a>                    </span>STEM_SLOTS_SCANNED
+<a href=#507 id=507 data-nosnippet>507</a>                        .with(|scanned| scanned.set(scanned.get() + length - ordinal));
+<a href=#508 id=508 data-nosnippet>508</a>                    (ordinal..length)
+<a href=#509 id=509 data-nosnippet>509</a>                        .filter_map(|at| tails.value_at(at))
+<a href=#510 id=510 data-nosnippet>510</a>                        .collect()
+<a href=#511 id=511 data-nosnippet>511</a>                }
+<a href=#512 id=512 data-nosnippet>512</a>                <span class="kw">_ </span>=&gt; Vec::new(),
+<a href=#513 id=513 data-nosnippet>513</a>            };
+<a href=#514 id=514 data-nosnippet>514</a>            <span class="kw">for </span><span class="kw-2">&amp;</span>value <span class="kw">in </span><span class="kw-2">&amp;</span>remaining {
+<a href=#515 id=515 data-nosnippet>515</a>                interp.roots.activity_mut().push_temp(value);
+<a href=#516 id=516 data-nosnippet>516</a>            }
+<a href=#517 id=517 data-nosnippet>517</a>            <span class="kw">for </span>value <span class="kw">in </span>remaining {
+<a href=#518 id=518 data-nosnippet>518</a>                <span class="kw">if </span><span class="kw">super</span>::collection::same_item(interp, wanted, value)<span class="question-mark">? </span>{
+<a href=#519 id=519 data-nosnippet>519</a>                    <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">true</span>);
+<a href=#520 id=520 data-nosnippet>520</a>                }
+<a href=#521 id=521 data-nosnippet>521</a>            }
+<a href=#522 id=522 data-nosnippet>522</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">false</span>);
+<a href=#523 id=523 data-nosnippet>523</a>        }
+<a href=#524 id=524 data-nosnippet>524</a>        <span class="kw">if </span><span class="kw">super</span>::collection::same_item(interp, wanted, item)<span class="question-mark">? </span>{
+<a href=#525 id=525 data-nosnippet>525</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">true</span>);
+<a href=#526 id=526 data-nosnippet>526</a>        }
+<a href=#527 id=527 data-nosnippet>527</a>        ordinal += <span class="number">1</span>;
+<a href=#528 id=528 data-nosnippet>528</a>    }
+<a href=#529 id=529 data-nosnippet>529</a>    <span class="prelude-val">Ok</span>(<span class="bool-val">false</span>)
+<a href=#530 id=530 data-nosnippet>530</a>}
+<a href=#531 id=531 data-nosnippet>531</a>
+<a href=#532 id=532 data-nosnippet>532</a><span class="kw">fn </span>native_stem_has_item(
+<a href=#533 id=533 data-nosnippet>533</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#534 id=534 data-nosnippet>534</a>    _cleared: Cleared,
+<a href=#535 id=535 data-nosnippet>535</a>    receiver: ObjRef,
+<a href=#536 id=536 data-nosnippet>536</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#537 id=537 data-nosnippet>537</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#538 id=538 data-nosnippet>538</a>    <span class="kw">let </span>receiver = stem_of(interp, receiver, <span class="string">b"HASITEM"</span>)<span class="question-mark">?</span>;
+<a href=#539 id=539 data-nosnippet>539</a>    <span class="comment">// Required, as every other class's: a missing item is 93.903 (`r[class.stem.hasitem]`).
+<a href=#540 id=540 data-nosnippet>540</a>    </span><span class="kw">let </span>wanted = <span class="kw">super</span>::collection::item_argument(args)<span class="question-mark">?</span>;
+<a href=#541 id=541 data-nosnippet>541</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">crate</span>::eval::logical(stem_has_item(
+<a href=#542 id=542 data-nosnippet>542</a>        interp, receiver, wanted,
+<a href=#543 id=543 data-nosnippet>543</a>    )<span class="question-mark">?</span>)))
+<a href=#544 id=544 data-nosnippet>544</a>}
+<a href=#545 id=545 data-nosnippet>545</a>
+<a href=#546 id=546 data-nosnippet>546</a><span class="kw">fn </span>native_stem_index(
+<a href=#547 id=547 data-nosnippet>547</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#548 id=548 data-nosnippet>548</a>    _cleared: Cleared,
+<a href=#549 id=549 data-nosnippet>549</a>    receiver: ObjRef,
+<a href=#550 id=550 data-nosnippet>550</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#551 id=551 data-nosnippet>551</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#552 id=552 data-nosnippet>552</a>    <span class="kw">let </span>receiver = stem_of(interp, receiver, <span class="string">b"INDEX"</span>)<span class="question-mark">?</span>;
+<a href=#553 id=553 data-nosnippet>553</a>    <span class="comment">// Required: a missing item is 93.903 (`r[class.stem.hasitem]`).
+<a href=#554 id=554 data-nosnippet>554</a>    </span><span class="kw">let </span>wanted = <span class="kw">super</span>::collection::item_argument(args)<span class="question-mark">?</span>;
+<a href=#555 id=555 data-nosnippet>555</a>    <span class="kw">for </span>(name, value) <span class="kw">in </span>stem_live(interp, receiver) {
+<a href=#556 id=556 data-nosnippet>556</a>        <span class="kw">if </span><span class="kw">super</span>::collection::same_item(interp, wanted, value)<span class="question-mark">? </span>{
+<a href=#557 id=557 data-nosnippet>557</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text_built(name)));
+<a href=#558 id=558 data-nosnippet>558</a>        }
+<a href=#559 id=559 data-nosnippet>559</a>    }
+<a href=#560 id=560 data-nosnippet>560</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(ObjRef::NIL))
+<a href=#561 id=561 data-nosnippet>561</a>}
+<a href=#562 id=562 data-nosnippet>562</a>
+<a href=#563 id=563 data-nosnippet>563</a><span class="doccomment">/// Writes one tail, `None` dropping it.
+<a href=#564 id=564 data-nosnippet>564</a></span><span class="kw">fn </span>stem_write(interp: <span class="kw-2">&amp;mut </span>Interp, receiver: ObjRef, tail: Vec&lt;u8&gt;, value: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;) {
+<a href=#565 id=565 data-nosnippet>565</a>    <span class="kw">let </span>home = exposed_tail(interp, receiver, <span class="kw-2">&amp;</span>tail).unwrap_or(receiver);
+<a href=#566 id=566 data-nosnippet>566</a>    interp.set_tail(home, <span class="kw-2">&amp;</span>tail, value);
+<a href=#567 id=567 data-nosnippet>567</a>}
+<a href=#568 id=568 data-nosnippet>568</a>
+<a href=#569 id=569 data-nosnippet>569</a><span class="doccomment">/// `remove(tail)`: drops the tail and answers what it held, or `.nil`.
+<a href=#570 id=570 data-nosnippet>570</a></span><span class="kw">fn </span>native_stem_remove(
+<a href=#571 id=571 data-nosnippet>571</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#572 id=572 data-nosnippet>572</a>    _cleared: Cleared,
+<a href=#573 id=573 data-nosnippet>573</a>    receiver: ObjRef,
+<a href=#574 id=574 data-nosnippet>574</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#575 id=575 data-nosnippet>575</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#576 id=576 data-nosnippet>576</a>    <span class="kw">let </span>receiver = stem_of(interp, receiver, <span class="string">b"REMOVE"</span>)<span class="question-mark">?</span>;
+<a href=#577 id=577 data-nosnippet>577</a>    <span class="comment">// No subscripts names the stem's value: `Stem~remove` answers it and makes
+<a href=#578 id=578 data-nosnippet>578</a>    // the stem's name its value, which an unset tail of a stem that had a
+<a href=#579 id=579 data-nosnippet>579</a>    // value then reads as. `obj~remove('ZZ')` answers `.nil`.
+<a href=#580 id=580 data-nosnippet>580</a>    </span><span class="kw">if </span>args.is_empty() {
+<a href=#581 id=581 data-nosnippet>581</a>        <span class="kw">let </span>value = stem_value(interp, receiver);
+<a href=#582 id=582 data-nosnippet>582</a>        <span class="kw">let </span>name = <span class="kw">match </span>interp.heap.get(receiver).map(|object| <span class="kw-2">&amp;</span>object.body) {
+<a href=#583 id=583 data-nosnippet>583</a>            <span class="prelude-val">Some</span>(Body::Stem {
+<a href=#584 id=584 data-nosnippet>584</a>                name,
+<a href=#585 id=585 data-nosnippet>585</a>                default: <span class="prelude-val">Some</span>(<span class="kw">_</span>),
+<a href=#586 id=586 data-nosnippet>586</a>                ..
+<a href=#587 id=587 data-nosnippet>587</a>            }) =&gt; name.to_vec(),
+<a href=#588 id=588 data-nosnippet>588</a>            <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(value)),
+<a href=#589 id=589 data-nosnippet>589</a>        };
+<a href=#590 id=590 data-nosnippet>590</a>        interp.roots.activity_mut().push_temp(value);
+<a href=#591 id=591 data-nosnippet>591</a>        <span class="kw">let </span>name = interp.text_built(name);
+<a href=#592 id=592 data-nosnippet>592</a>        interp.roots.activity_mut().push_temp(name);
+<a href=#593 id=593 data-nosnippet>593</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(Body::Stem { default, .. }) =
+<a href=#594 id=594 data-nosnippet>594</a>            interp.heap.get_mut(receiver).map(|held| <span class="kw-2">&amp;mut </span>held.body)
+<a href=#595 id=595 data-nosnippet>595</a>        {
+<a href=#596 id=596 data-nosnippet>596</a>            <span class="kw-2">*</span>default = <span class="prelude-val">Some</span>(name);
+<a href=#597 id=597 data-nosnippet>597</a>        }
+<a href=#598 id=598 data-nosnippet>598</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(value));
+<a href=#599 id=599 data-nosnippet>599</a>    }
+<a href=#600 id=600 data-nosnippet>600</a>    <span class="kw">let </span>tail = stem_tail(interp, args)<span class="question-mark">?</span>;
+<a href=#601 id=601 data-nosnippet>601</a>    <span class="kw">let </span>held = stem_held(interp, receiver, <span class="kw-2">&amp;</span>tail);
+<a href=#602 id=602 data-nosnippet>602</a>    <span class="kw">if </span>held.is_some() {
+<a href=#603 id=603 data-nosnippet>603</a>        stem_write(interp, receiver, tail, <span class="prelude-val">None</span>);
+<a href=#604 id=604 data-nosnippet>604</a>    }
+<a href=#605 id=605 data-nosnippet>605</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(held.unwrap_or(ObjRef::NIL)))
+<a href=#606 id=606 data-nosnippet>606</a>}
+<a href=#607 id=607 data-nosnippet>607</a>
+<a href=#608 id=608 data-nosnippet>608</a><span class="kw">fn </span>native_stem_remove_item(
+<a href=#609 id=609 data-nosnippet>609</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#610 id=610 data-nosnippet>610</a>    _cleared: Cleared,
+<a href=#611 id=611 data-nosnippet>611</a>    receiver: ObjRef,
+<a href=#612 id=612 data-nosnippet>612</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#613 id=613 data-nosnippet>613</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#614 id=614 data-nosnippet>614</a>    <span class="kw">let </span>receiver = stem_of(interp, receiver, <span class="string">b"REMOVEITEM"</span>)<span class="question-mark">?</span>;
+<a href=#615 id=615 data-nosnippet>615</a>    <span class="kw">let </span>wanted = <span class="kw">super</span>::collection::item_argument(args)<span class="question-mark">?</span>;
+<a href=#616 id=616 data-nosnippet>616</a>    <span class="kw">for </span>(name, value) <span class="kw">in </span>stem_live(interp, receiver) {
+<a href=#617 id=617 data-nosnippet>617</a>        <span class="kw">if </span><span class="kw">super</span>::collection::same_item(interp, wanted, value)<span class="question-mark">? </span>{
+<a href=#618 id=618 data-nosnippet>618</a>            stem_write(interp, receiver, name, <span class="prelude-val">None</span>);
+<a href=#619 id=619 data-nosnippet>619</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(value));
+<a href=#620 id=620 data-nosnippet>620</a>        }
+<a href=#621 id=621 data-nosnippet>621</a>    }
+<a href=#622 id=622 data-nosnippet>622</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(ObjRef::NIL))
+<a href=#623 id=623 data-nosnippet>623</a>}
+<a href=#624 id=624 data-nosnippet>624</a>
+<a href=#625 id=625 data-nosnippet>625</a><span class="doccomment">/// `empty`: drops every tail and **keeps the default** -- measured, `u. = 5`
+<a href=#626 id=626 data-nosnippet>626</a>/// with one tail set answers `items` 0 after `empty` and `u~at('K')` still
+<a href=#627 id=627 data-nosnippet>627</a>/// answers `5`.
+<a href=#628 id=628 data-nosnippet>628</a></span><span class="kw">fn </span>native_stem_empty(
+<a href=#629 id=629 data-nosnippet>629</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#630 id=630 data-nosnippet>630</a>    _cleared: Cleared,
+<a href=#631 id=631 data-nosnippet>631</a>    receiver: ObjRef,
+<a href=#632 id=632 data-nosnippet>632</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#633 id=633 data-nosnippet>633</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#634 id=634 data-nosnippet>634</a>    <span class="kw">let </span>store = stem_of(interp, receiver, <span class="string">b"EMPTY"</span>)<span class="question-mark">?</span>;
+<a href=#635 id=635 data-nosnippet>635</a>    <span class="comment">// **Deleted, not dropped.** A tombstone reads as the tail's own derived
+<a href=#636 id=636 data-nosnippet>636</a>    // name; `empty` leaves the tails never-assigned, so they read as the stem's
+<a href=#637 id=637 data-nosnippet>637</a>    // default. So `u. = 5` with one tail set answers `items` 0 after `empty`
+<a href=#638 id=638 data-nosnippet>638</a>    // and `u~at('K')` still answers `5`, where writing tombstones answered
+<a href=#639 id=639 data-nosnippet>639</a>    // `U.K`.
+<a href=#640 id=640 data-nosnippet>640</a>    </span>interp.detach_exposed_tails(store);
+<a href=#641 id=641 data-nosnippet>641</a>    <span class="kw">let </span>default = <span class="kw">match </span>interp.heap.get(store).map(|object| <span class="kw-2">&amp;</span>object.body) {
+<a href=#642 id=642 data-nosnippet>642</a>        <span class="prelude-val">Some</span>(Body::Stem { default, .. }) =&gt; <span class="kw-2">*</span>default,
+<a href=#643 id=643 data-nosnippet>643</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#644 id=644 data-nosnippet>644</a>    };
+<a href=#645 id=645 data-nosnippet>645</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(Body::Stem { tails, exposed, .. }) =
+<a href=#646 id=646 data-nosnippet>646</a>        interp.heap.get_mut(store).map(|held| <span class="kw-2">&amp;mut </span>held.body)
+<a href=#647 id=647 data-nosnippet>647</a>    {
+<a href=#648 id=648 data-nosnippet>648</a>        tails.clear();
+<a href=#649 id=649 data-nosnippet>649</a>        <span class="kw-2">*</span>exposed = <span class="prelude-val">None</span>;
+<a href=#650 id=650 data-nosnippet>650</a>    }
+<a href=#651 id=651 data-nosnippet>651</a>    <span class="kw">let _ </span>= default;
+<a href=#652 id=652 data-nosnippet>652</a>    <span class="comment">// Answers the receiver, as `Array~empty` and `List~empty` do -- measured,
+<a href=#653 id=653 data-nosnippet>653</a>    // `(obj~empty == obj)` is `1`.
+<a href=#654 id=654 data-nosnippet>654</a>    </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(receiver))
+<a href=#655 id=655 data-nosnippet>655</a>}
+<a href=#656 id=656 data-nosnippet>656</a>
+<a href=#657 id=657 data-nosnippet>657</a><span class="doccomment">/// `Stem`'s primitive methods, chained into `ObjectModel::build` beside
+<a href=#658 id=658 data-nosnippet>658</a>/// [`super::NATIVE_METHODS`].
+<a href=#659 id=659 data-nosnippet>659</a></span><span class="kw">pub</span>(<span class="kw">in </span><span class="kw">crate</span>::dispatch) <span class="kw">const </span>NATIVE_METHODS: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str, Arity, NativeMethod)] = <span class="kw-2">&amp;</span>[
+<a href=#660 id=660 data-nosnippet>660</a>    (<span class="string">"Stem"</span>, <span class="string">"AT"</span>, Arity::Counted, native_stem_at),
+<a href=#661 id=661 data-nosnippet>661</a>    (<span class="string">"Stem"</span>, <span class="string">"[]"</span>, Arity::Counted, native_stem_at),
+<a href=#662 id=662 data-nosnippet>662</a>    (<span class="string">"Stem"</span>, <span class="string">"PUT"</span>, Arity::Counted, native_stem_put),
+<a href=#663 id=663 data-nosnippet>663</a>    (<span class="string">"Stem"</span>, <span class="string">"[]="</span>, Arity::Counted, native_stem_put),
+<a href=#664 id=664 data-nosnippet>664</a>    (<span class="string">"Stem"</span>, <span class="string">"ITEMS"</span>, Arity::Fixed(<span class="number">0</span>), native_stem_items),
+<a href=#665 id=665 data-nosnippet>665</a>    (
+<a href=#666 id=666 data-nosnippet>666</a>        <span class="string">"Stem"</span>,
+<a href=#667 id=667 data-nosnippet>667</a>        <span class="string">"ALLINDEXES"</span>,
+<a href=#668 id=668 data-nosnippet>668</a>        Arity::Fixed(<span class="number">0</span>),
+<a href=#669 id=669 data-nosnippet>669</a>        native_stem_all_indexes,
+<a href=#670 id=670 data-nosnippet>670</a>    ),
+<a href=#671 id=671 data-nosnippet>671</a>    (<span class="string">"Stem"</span>, <span class="string">"ALLITEMS"</span>, Arity::Fixed(<span class="number">0</span>), native_stem_all_items),
+<a href=#672 id=672 data-nosnippet>672</a>    (<span class="string">"Stem"</span>, <span class="string">"MAKEARRAY"</span>, Arity::Fixed(<span class="number">0</span>), native_stem_make_array),
+<a href=#673 id=673 data-nosnippet>673</a>    (<span class="string">"Stem"</span>, <span class="string">"SUPPLIER"</span>, Arity::Fixed(<span class="number">0</span>), native_stem_supplier),
+<a href=#674 id=674 data-nosnippet>674</a>    (<span class="string">"Stem"</span>, <span class="string">"ISEMPTY"</span>, Arity::Fixed(<span class="number">0</span>), native_stem_is_empty),
+<a href=#675 id=675 data-nosnippet>675</a>    (<span class="string">"Stem"</span>, <span class="string">"HASINDEX"</span>, Arity::Counted, native_stem_has_index),
+<a href=#676 id=676 data-nosnippet>676</a>    (<span class="string">"Stem"</span>, <span class="string">"HASITEM"</span>, Arity::Fixed(<span class="number">1</span>), native_stem_has_item),
+<a href=#677 id=677 data-nosnippet>677</a>    (<span class="string">"Stem"</span>, <span class="string">"INDEX"</span>, Arity::Fixed(<span class="number">1</span>), native_stem_index),
+<a href=#678 id=678 data-nosnippet>678</a>    (<span class="string">"Stem"</span>, <span class="string">"REMOVE"</span>, Arity::Counted, native_stem_remove),
+<a href=#679 id=679 data-nosnippet>679</a>    (
+<a href=#680 id=680 data-nosnippet>680</a>        <span class="string">"Stem"</span>,
+<a href=#681 id=681 data-nosnippet>681</a>        <span class="string">"REMOVEITEM"</span>,
+<a href=#682 id=682 data-nosnippet>682</a>        Arity::Fixed(<span class="number">1</span>),
+<a href=#683 id=683 data-nosnippet>683</a>        native_stem_remove_item,
+<a href=#684 id=684 data-nosnippet>684</a>    ),
+<a href=#685 id=685 data-nosnippet>685</a>    (<span class="string">"Stem"</span>, <span class="string">"EMPTY"</span>, Arity::Fixed(<span class="number">0</span>), native_stem_empty),
+<a href=#686 id=686 data-nosnippet>686</a>    (<span class="string">"Stem"</span>, <span class="string">"REQUEST"</span>, Arity::Fixed(<span class="number">1</span>), native_stem_request),
+<a href=#687 id=687 data-nosnippet>687</a>    (
+<a href=#688 id=688 data-nosnippet>688</a>        <span class="string">"Stem"</span>,
+<a href=#689 id=689 data-nosnippet>689</a>        <span class="string">"TODIRECTORY"</span>,
+<a href=#690 id=690 data-nosnippet>690</a>        Arity::Fixed(<span class="number">0</span>),
+<a href=#691 id=691 data-nosnippet>691</a>        native_stem_to_directory,
+<a href=#692 id=692 data-nosnippet>692</a>    ),
+<a href=#693 id=693 data-nosnippet>693</a>    (<span class="string">"Stem"</span>, <span class="string">"UNKNOWN"</span>, Arity::Fixed(<span class="number">2</span>), native_stem_unknown),
+<a href=#694 id=694 data-nosnippet>694</a>];
+<a href=#695 id=695 data-nosnippet>695</a>
+<a href=#696 id=696 data-nosnippet>696</a><span class="attr">#[cfg(test)]
+<a href=#697 id=697 data-nosnippet>697</a></span><span class="kw">mod </span>tests {
+<a href=#698 id=698 data-nosnippet>698</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#699 id=699 data-nosnippet>699</a>
+<a href=#700 id=700 data-nosnippet>700</a>    <span class="kw">fn </span>run_with_scan_count(source: String) -&gt; (String, usize) {
+<a href=#701 id=701 data-nosnippet>701</a>        std::thread::Builder::new()
+<a href=#702 id=702 data-nosnippet>702</a>            .stack_size(<span class="kw">crate</span>::INTERPRETER_STACK_BYTES)
+<a href=#703 id=703 data-nosnippet>703</a>            .spawn(<span class="kw">move </span>|| {
+<a href=#704 id=704 data-nosnippet>704</a>                <span class="kw">let </span>before = STEM_SLOTS_SCANNED.with(std::cell::Cell::get);
+<a href=#705 id=705 data-nosnippet>705</a>                <span class="kw">let </span>outcome = <span class="kw">crate</span>::execute_on(
+<a href=#706 id=706 data-nosnippet>706</a>                    <span class="string">b"/t.rex"</span>,
+<a href=#707 id=707 data-nosnippet>707</a>                    source.into_bytes(),
+<a href=#708 id=708 data-nosnippet>708</a>                    <span class="bool-val">false</span>,
+<a href=#709 id=709 data-nosnippet>709</a>                    <span class="kw">crate</span>::Invocation::none(),
+<a href=#710 id=710 data-nosnippet>710</a>                    <span class="prelude-val">Some</span>(<span class="kw">crate</span>::INTERPRETER_STACK_BYTES),
+<a href=#711 id=711 data-nosnippet>711</a>                );
+<a href=#712 id=712 data-nosnippet>712</a>                <span class="macro">assert_eq!</span>(
+<a href=#713 id=713 data-nosnippet>713</a>                    outcome.exit_code,
+<a href=#714 id=714 data-nosnippet>714</a>                    <span class="number">0</span>,
+<a href=#715 id=715 data-nosnippet>715</a>                    <span class="string">"{}"</span>,
+<a href=#716 id=716 data-nosnippet>716</a>                    String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stderr)
+<a href=#717 id=717 data-nosnippet>717</a>                );
+<a href=#718 id=718 data-nosnippet>718</a>                (
+<a href=#719 id=719 data-nosnippet>719</a>                    String::from_utf8(outcome.stdout).expect(<span class="string">"ASCII output"</span>),
+<a href=#720 id=720 data-nosnippet>720</a>                    STEM_SLOTS_SCANNED.with(std::cell::Cell::get) - before,
+<a href=#721 id=721 data-nosnippet>721</a>                )
+<a href=#722 id=722 data-nosnippet>722</a>            })
+<a href=#723 id=723 data-nosnippet>723</a>            .expect(<span class="string">"the interpreter thread"</span>)
+<a href=#724 id=724 data-nosnippet>724</a>            .join()
+<a href=#725 id=725 data-nosnippet>725</a>            .expect(<span class="string">"the run did not panic"</span>)
+<a href=#726 id=726 data-nosnippet>726</a>    }
+<a href=#727 id=727 data-nosnippet>727</a>
+<a href=#728 id=728 data-nosnippet>728</a>    <span class="attr">#[test]
+<a href=#729 id=729 data-nosnippet>729</a>    </span><span class="kw">fn </span>stem_has_item_matching_prefix_does_not_snapshot_tails() {
+<a href=#730 id=730 data-nosnippet>730</a>        <span class="kw">for </span>n <span class="kw">in </span>[<span class="number">1024</span>, <span class="number">8192</span>] {
+<a href=#731 id=731 data-nosnippet>731</a>            <span class="kw">let </span>(output, scanned) = run_with_scan_count(<span class="macro">format!</span>(
+<a href=#732 id=732 data-nosnippet>732</a>                <span class="string">r#"s = .stem~new('N.')
+<a href=#733 id=733 data-nosnippet>733</a>s['first'] = 'needle'
+<a href=#734 id=734 data-nosnippet>734</a>s['second'] = '2'
+<a href=#735 id=735 data-nosnippet>735</a>do i = 1 to {n}
+<a href=#736 id=736 data-nosnippet>736</a>  s[i] = 'rest'
+<a href=#737 id=737 data-nosnippet>737</a>end
+<a href=#738 id=738 data-nosnippet>738</a>say s~hasItem('needle') s~hasItem(2)
 <a href=#739 id=739 data-nosnippet>739</a>"#
 <a href=#740 id=740 data-nosnippet>740</a>            </span>));
-<a href=#741 id=741 data-nosnippet>741</a>            <span class="macro">assert_eq!</span>(output, <span class="macro">format!</span>(<span class="string">"{n} 0\n0 1\n1 0\n0 1 dflt\n"</span>));
-<a href=#742 id=742 data-nosnippet>742</a>            <span class="macro">assert_eq!</span>(scanned, <span class="number">0</span>, <span class="string">"enumerated {scanned} slots with {n} tails"</span>);
+<a href=#741 id=741 data-nosnippet>741</a>            <span class="macro">assert_eq!</span>(output, <span class="string">"1 1\n"</span>);
+<a href=#742 id=742 data-nosnippet>742</a>            <span class="macro">assert_eq!</span>(scanned, <span class="number">3</span>);
 <a href=#743 id=743 data-nosnippet>743</a>        }
 <a href=#744 id=744 data-nosnippet>744</a>    }
 <a href=#745 id=745 data-nosnippet>745</a>
 <a href=#746 id=746 data-nosnippet>746</a>    <span class="attr">#[test]
-<a href=#747 id=747 data-nosnippet>747</a>    </span><span class="kw">fn </span>stem_count_queries_do_not_count_exposure_placeholders() {
-<a href=#748 id=748 data-nosnippet>748</a>        <span class="kw">let </span>(output, scanned) = run_with_scan_count(
-<a href=#749 id=749 data-nosnippet>749</a>            <span class="string">r#"s.1 = 'held'
-<a href=#750 id=750 data-nosnippet>750</a>call inner
-<a href=#751 id=751 data-nosnippet>751</a>say s.~items s.~isEmpty
-<a href=#752 id=752 data-nosnippet>752</a>exit
-<a href=#753 id=753 data-nosnippet>753</a>inner: procedure expose s.1
-<a href=#754 id=754 data-nosnippet>754</a>s.2 = .nil
-<a href=#755 id=755 data-nosnippet>755</a>say s.~items s.~isEmpty s.~hasIndex(1)
-<a href=#756 id=756 data-nosnippet>756</a>drop s.2
-<a href=#757 id=757 data-nosnippet>757</a>say s.~items s.~isEmpty s.~hasIndex(1)
-<a href=#758 id=758 data-nosnippet>758</a>return
-<a href=#759 id=759 data-nosnippet>759</a>"#
-<a href=#760 id=760 data-nosnippet>760</a>            </span>.to_owned(),
-<a href=#761 id=761 data-nosnippet>761</a>        );
-<a href=#762 id=762 data-nosnippet>762</a>        <span class="macro">assert_eq!</span>(output, <span class="string">"1 0 1\n0 1 1\n1 0\n"</span>);
-<a href=#763 id=763 data-nosnippet>763</a>        <span class="macro">assert_eq!</span>(scanned, <span class="number">0</span>);
-<a href=#764 id=764 data-nosnippet>764</a>    }
-<a href=#765 id=765 data-nosnippet>765</a>}
+<a href=#747 id=747 data-nosnippet>747</a>    </span><span class="kw">fn </span>stem_has_item_keeps_callback_snapshot_and_roots() {
+<a href=#748 id=748 data-nosnippet>748</a>        <span class="kw">let </span>source = <span class="string">r#"s = .stem~new('S.')
+<a href=#749 id=749 data-nosnippet>749</a>s['first'] = 'prefix'
+<a href=#750 id=750 data-nosnippet>750</a>s['second'] = .converting~new(s)
+<a href=#751 id=751 data-nosnippet>751</a>s['last'] = 'needle' || copies('x', 40)
+<a href=#752 id=752 data-nosnippet>752</a>say s~hasItem('needle' || copies('x', 40)) s~items
+<a href=#753 id=753 data-nosnippet>753</a>exit
+<a href=#754 id=754 data-nosnippet>754</a>::class converting
+<a href=#755 id=755 data-nosnippet>755</a>::method init
+<a href=#756 id=756 data-nosnippet>756</a>  expose target
+<a href=#757 id=757 data-nosnippet>757</a>  use arg target
+<a href=#758 id=758 data-nosnippet>758</a>::method request
+<a href=#759 id=759 data-nosnippet>759</a>  expose target
+<a href=#760 id=760 data-nosnippet>760</a>  target~empty
+<a href=#761 id=761 data-nosnippet>761</a>  do 50; junk = copies('y', 64); end
+<a href=#762 id=762 data-nosnippet>762</a>  return 'miss'
+<a href=#763 id=763 data-nosnippet>763</a>"#</span>;
+<a href=#764 id=764 data-nosnippet>764</a>        <span class="kw">let </span>outcome = std::thread::Builder::new()
+<a href=#765 id=765 data-nosnippet>765</a>            .stack_size(<span class="kw">crate</span>::INTERPRETER_STACK_BYTES)
+<a href=#766 id=766 data-nosnippet>766</a>            .spawn(<span class="kw">move </span>|| {
+<a href=#767 id=767 data-nosnippet>767</a>                <span class="kw">crate</span>::execute_on(
+<a href=#768 id=768 data-nosnippet>768</a>                    <span class="string">b"/t.rex"</span>,
+<a href=#769 id=769 data-nosnippet>769</a>                    source.as_bytes().to_vec(),
+<a href=#770 id=770 data-nosnippet>770</a>                    <span class="bool-val">true</span>,
+<a href=#771 id=771 data-nosnippet>771</a>                    <span class="kw">crate</span>::Invocation::none(),
+<a href=#772 id=772 data-nosnippet>772</a>                    <span class="prelude-val">Some</span>(<span class="kw">crate</span>::INTERPRETER_STACK_BYTES),
+<a href=#773 id=773 data-nosnippet>773</a>                )
+<a href=#774 id=774 data-nosnippet>774</a>            })
+<a href=#775 id=775 data-nosnippet>775</a>            .expect(<span class="string">"interpreter thread"</span>)
+<a href=#776 id=776 data-nosnippet>776</a>            .join()
+<a href=#777 id=777 data-nosnippet>777</a>            .expect(<span class="string">"the run did not panic"</span>);
+<a href=#778 id=778 data-nosnippet>778</a>        <span class="macro">assert_eq!</span>(
+<a href=#779 id=779 data-nosnippet>779</a>            outcome.exit_code,
+<a href=#780 id=780 data-nosnippet>780</a>            <span class="number">0</span>,
+<a href=#781 id=781 data-nosnippet>781</a>            <span class="string">"{}"</span>,
+<a href=#782 id=782 data-nosnippet>782</a>            String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stderr)
+<a href=#783 id=783 data-nosnippet>783</a>        );
+<a href=#784 id=784 data-nosnippet>784</a>        <span class="macro">assert_eq!</span>(outcome.stdout, <span class="string">b"1 0\n"</span>);
+<a href=#785 id=785 data-nosnippet>785</a>    }
+<a href=#786 id=786 data-nosnippet>786</a>
+<a href=#787 id=787 data-nosnippet>787</a>    <span class="attr">#[test]
+<a href=#788 id=788 data-nosnippet>788</a>    </span><span class="kw">fn </span>stem_empty_enumeration_does_not_walk_tombstones() {
+<a href=#789 id=789 data-nosnippet>789</a>        <span class="kw">for </span>n <span class="kw">in </span>[<span class="number">1024</span>, <span class="number">8192</span>] {
+<a href=#790 id=790 data-nosnippet>790</a>            <span class="kw">let </span>(output, scanned) = run_with_scan_count(<span class="macro">format!</span>(
+<a href=#791 id=791 data-nosnippet>791</a>                <span class="string">r#"s = .stem~new('N.')
+<a href=#792 id=792 data-nosnippet>792</a>s[] = 'default'
+<a href=#793 id=793 data-nosnippet>793</a>do i = 1 to {n}
+<a href=#794 id=794 data-nosnippet>794</a>  s[i] = i
+<a href=#795 id=795 data-nosnippet>795</a>  ignored = s~remove(i)
+<a href=#796 id=796 data-nosnippet>796</a>end
+<a href=#797 id=797 data-nosnippet>797</a>say s~allIndexes~items s~allItems~items s~makeArray~items
+<a href=#798 id=798 data-nosnippet>798</a>say s~supplier~available s~toDirectory~items s~hasItem('default')
+<a href=#799 id=799 data-nosnippet>799</a>say (s~index('default') == .nil) (s~removeItem('default') == .nil)
+<a href=#800 id=800 data-nosnippet>800</a>say s[1] s['never']
+<a href=#801 id=801 data-nosnippet>801</a>"#
+<a href=#802 id=802 data-nosnippet>802</a>            </span>));
+<a href=#803 id=803 data-nosnippet>803</a>            <span class="macro">assert_eq!</span>(output, <span class="string">"0 0 0\n0 0 0\n1 1\nN.1 default\n"</span>);
+<a href=#804 id=804 data-nosnippet>804</a>            <span class="macro">assert_eq!</span>(scanned, <span class="number">0</span>);
+<a href=#805 id=805 data-nosnippet>805</a>        }
+<a href=#806 id=806 data-nosnippet>806</a>    }
+<a href=#807 id=807 data-nosnippet>807</a>
+<a href=#808 id=808 data-nosnippet>808</a>    <span class="attr">#[test]
+<a href=#809 id=809 data-nosnippet>809</a>    </span><span class="kw">fn </span>keyed_stem_methods_do_not_walk_the_stem() {
+<a href=#810 id=810 data-nosnippet>810</a>        <span class="kw">for </span>n <span class="kw">in </span>[<span class="number">1024</span>, <span class="number">8192</span>] {
+<a href=#811 id=811 data-nosnippet>811</a>            <span class="kw">let </span>(output, scanned) = run_with_scan_count(<span class="macro">format!</span>(
+<a href=#812 id=812 data-nosnippet>812</a>                <span class="string">r#"s = .stem~new('N.')
+<a href=#813 id=813 data-nosnippet>813</a>s[] = 'dflt'
+<a href=#814 id=814 data-nosnippet>814</a>do i = 1 to {n}
+<a href=#815 id=815 data-nosnippet>815</a>  s[i] = i
+<a href=#816 id=816 data-nosnippet>816</a>end
+<a href=#817 id=817 data-nosnippet>817</a>s['a', 'b'] = .nil
+<a href=#818 id=818 data-nosnippet>818</a>s['dropped'] = 'held'
+<a href=#819 id=819 data-nosnippet>819</a>say s~remove('dropped')
+<a href=#820 id=820 data-nosnippet>820</a>say s~hasIndex('a.b') s~hasIndex('a', 'b') s~hasIndex('A', 'b')
+<a href=#821 id=821 data-nosnippet>821</a>say s~hasIndex('missing') s~hasIndex('dropped') s~hasIndex()
+<a href=#822 id=822 data-nosnippet>822</a>say (s~remove('missing') == .nil) (s~remove('dropped') == .nil)
+<a href=#823 id=823 data-nosnippet>823</a>say s~hasIndex({n}) s~remove({n}) s~hasIndex({n})
+<a href=#824 id=824 data-nosnippet>824</a>say (s~remove('a','b') == .nil) s~hasIndex('a.b')
+<a href=#825 id=825 data-nosnippet>825</a>say s~remove
+<a href=#826 id=826 data-nosnippet>826</a>"#
+<a href=#827 id=827 data-nosnippet>827</a>            </span>));
+<a href=#828 id=828 data-nosnippet>828</a>            <span class="macro">assert_eq!</span>(
+<a href=#829 id=829 data-nosnippet>829</a>                output,
+<a href=#830 id=830 data-nosnippet>830</a>                <span class="macro">format!</span>(<span class="string">"held\n1 1 0\n0 0 1\n1 1\n1 {n} 0\n1 0\ndflt\n"</span>)
+<a href=#831 id=831 data-nosnippet>831</a>            );
+<a href=#832 id=832 data-nosnippet>832</a>            <span class="macro">assert_eq!</span>(scanned, <span class="number">0</span>, <span class="string">"enumerated {scanned} slots with {n} tails"</span>);
+<a href=#833 id=833 data-nosnippet>833</a>        }
+<a href=#834 id=834 data-nosnippet>834</a>    }
+<a href=#835 id=835 data-nosnippet>835</a>
+<a href=#836 id=836 data-nosnippet>836</a>    <span class="attr">#[test]
+<a href=#837 id=837 data-nosnippet>837</a>    </span><span class="kw">fn </span>keyed_stem_methods_follow_an_exposed_tail() {
+<a href=#838 id=838 data-nosnippet>838</a>        <span class="kw">let </span>(output, scanned) = run_with_scan_count(
+<a href=#839 id=839 data-nosnippet>839</a>            <span class="string">r#"s.1 = 'held'
+<a href=#840 id=840 data-nosnippet>840</a>call inner
+<a href=#841 id=841 data-nosnippet>841</a>say s.~hasIndex(1)
+<a href=#842 id=842 data-nosnippet>842</a>exit
+<a href=#843 id=843 data-nosnippet>843</a>inner: procedure expose s.1
+<a href=#844 id=844 data-nosnippet>844</a>say s.~hasIndex(1) s.~remove(1) s.~hasIndex(1)
+<a href=#845 id=845 data-nosnippet>845</a>return
+<a href=#846 id=846 data-nosnippet>846</a>"#
+<a href=#847 id=847 data-nosnippet>847</a>            </span>.to_owned(),
+<a href=#848 id=848 data-nosnippet>848</a>        );
+<a href=#849 id=849 data-nosnippet>849</a>        <span class="macro">assert_eq!</span>(output, <span class="string">"1 held 0\n0\n"</span>);
+<a href=#850 id=850 data-nosnippet>850</a>        <span class="macro">assert_eq!</span>(scanned, <span class="number">0</span>);
+<a href=#851 id=851 data-nosnippet>851</a>    }
+<a href=#852 id=852 data-nosnippet>852</a>
+<a href=#853 id=853 data-nosnippet>853</a>    <span class="attr">#[test]
+<a href=#854 id=854 data-nosnippet>854</a>    </span><span class="kw">fn </span>stem_count_queries_do_not_walk_live_or_dropped_tails() {
+<a href=#855 id=855 data-nosnippet>855</a>        <span class="kw">for </span>n <span class="kw">in </span>[<span class="number">1024</span>, <span class="number">8192</span>] {
+<a href=#856 id=856 data-nosnippet>856</a>            <span class="kw">let </span>(output, scanned) = run_with_scan_count(<span class="macro">format!</span>(
+<a href=#857 id=857 data-nosnippet>857</a>                <span class="string">r#"s = .stem~new('N.')
+<a href=#858 id=858 data-nosnippet>858</a>s[] = 'dflt'
+<a href=#859 id=859 data-nosnippet>859</a>do i = 1 to {n}
+<a href=#860 id=860 data-nosnippet>860</a>  s[i] = .nil
+<a href=#861 id=861 data-nosnippet>861</a>end
+<a href=#862 id=862 data-nosnippet>862</a>say s~items s~isEmpty
+<a href=#863 id=863 data-nosnippet>863</a>do i = 1 to {n}
+<a href=#864 id=864 data-nosnippet>864</a>  ignored = s~remove(i)
+<a href=#865 id=865 data-nosnippet>865</a>end
+<a href=#866 id=866 data-nosnippet>866</a>say s~items s~isEmpty
+<a href=#867 id=867 data-nosnippet>867</a>s[1] = .nil
+<a href=#868 id=868 data-nosnippet>868</a>s[1] = 'again'
+<a href=#869 id=869 data-nosnippet>869</a>say s~items s~isEmpty
+<a href=#870 id=870 data-nosnippet>870</a>s~empty
+<a href=#871 id=871 data-nosnippet>871</a>say s~items s~isEmpty s[1]
+<a href=#872 id=872 data-nosnippet>872</a>"#
+<a href=#873 id=873 data-nosnippet>873</a>            </span>));
+<a href=#874 id=874 data-nosnippet>874</a>            <span class="macro">assert_eq!</span>(output, <span class="macro">format!</span>(<span class="string">"{n} 0\n0 1\n1 0\n0 1 dflt\n"</span>));
+<a href=#875 id=875 data-nosnippet>875</a>            <span class="macro">assert_eq!</span>(scanned, <span class="number">0</span>, <span class="string">"enumerated {scanned} slots with {n} tails"</span>);
+<a href=#876 id=876 data-nosnippet>876</a>        }
+<a href=#877 id=877 data-nosnippet>877</a>    }
+<a href=#878 id=878 data-nosnippet>878</a>
+<a href=#879 id=879 data-nosnippet>879</a>    <span class="attr">#[test]
+<a href=#880 id=880 data-nosnippet>880</a>    </span><span class="kw">fn </span>stem_count_queries_do_not_count_exposure_placeholders() {
+<a href=#881 id=881 data-nosnippet>881</a>        <span class="kw">let </span>(output, scanned) = run_with_scan_count(
+<a href=#882 id=882 data-nosnippet>882</a>            <span class="string">r#"s.1 = 'held'
+<a href=#883 id=883 data-nosnippet>883</a>call inner
+<a href=#884 id=884 data-nosnippet>884</a>say s.~items s.~isEmpty
+<a href=#885 id=885 data-nosnippet>885</a>exit
+<a href=#886 id=886 data-nosnippet>886</a>inner: procedure expose s.1
+<a href=#887 id=887 data-nosnippet>887</a>s.2 = .nil
+<a href=#888 id=888 data-nosnippet>888</a>say s.~items s.~isEmpty s.~hasIndex(1)
+<a href=#889 id=889 data-nosnippet>889</a>drop s.2
+<a href=#890 id=890 data-nosnippet>890</a>say s.~items s.~isEmpty s.~hasIndex(1)
+<a href=#891 id=891 data-nosnippet>891</a>return
+<a href=#892 id=892 data-nosnippet>892</a>"#
+<a href=#893 id=893 data-nosnippet>893</a>            </span>.to_owned(),
+<a href=#894 id=894 data-nosnippet>894</a>        );
+<a href=#895 id=895 data-nosnippet>895</a>        <span class="macro">assert_eq!</span>(output, <span class="string">"1 0 1\n0 1 1\n1 0\n"</span>);
+<a href=#896 id=896 data-nosnippet>896</a>        <span class="macro">assert_eq!</span>(scanned, <span class="number">0</span>);
+<a href=#897 id=897 data-nosnippet>897</a>    }
+<a href=#898 id=898 data-nosnippet>898</a>}
 </code></pre></div></section></main></body></html>

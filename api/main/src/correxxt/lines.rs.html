@@ -1,384 +1,489 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `src/correxxt/src/lines.rs`."><title>lines.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-203241e4.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="correxxt" data-themes="" data-resource-suffix="" data-rustdoc-version="1.100.1 (20ddd0171 2026-11-25)" data-channel="1.100.1" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">correxxt/</div>lines.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Line positions of a text file: the line walkers and the line mark and
 <a href=#2 id=2 data-nosnippet>2</a>//! count on an [`correxxt_core::OpenFile`], shared by the stream class and the
-<a href=#3 id=3 data-nosnippet>3</a>//! file console.
+<a href=#3 id=3 data-nosnippet>3</a>//! file console. Also the incremental line search of live inputs.
 <a href=#4 id=4 data-nosnippet>4</a>
 <a href=#5 id=5 data-nosnippet>5</a>/// How much of a file one read asks the system for.
 <a href=#6 id=6 data-nosnippet>6</a></span><span class="kw">use </span>correxxt_cast::CastFrom;
 <a href=#7 id=7 data-nosnippet>7</a>
 <a href=#8 id=8 data-nosnippet>8</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>CHUNK: usize = <span class="number">4096</span>;
 <a href=#9 id=9 data-nosnippet>9</a>
-<a href=#10 id=10 data-nosnippet>10</a><span class="doccomment">/// A validated positive argument as a character position. The validator
-<a href=#11 id=11 data-nosnippet>11</a>/// answers `u64` because it rejects zero and everything below it; the
-<a href=#12 id=12 data-nosnippet>12</a>/// positions it feeds are signed because a later seek can drive them
-<a href=#13 id=13 data-nosnippet>13</a>/// negative.
-<a href=#14 id=14 data-nosnippet>14</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>as_position(value: u64) -&gt; i64 {
-<a href=#15 id=15 data-nosnippet>15</a>    i64::try_from(value).unwrap_or(i64::MAX)
-<a href=#16 id=16 data-nosnippet>16</a>}
-<a href=#17 id=17 data-nosnippet>17</a>
-<a href=#18 id=18 data-nosnippet>18</a><span class="doccomment">/// A count of things held in memory -- bytes read or written, or the lines
-<a href=#19 id=19 data-nosnippet>19</a>/// among them -- as a position offset. A count in memory is at most
-<a href=#20 id=20 data-nosnippet>20</a>/// `isize::MAX`, which an `i64` holds on every target.
-<a href=#21 id=21 data-nosnippet>21</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>memory_count(count: usize) -&gt; i64 {
-<a href=#22 id=22 data-nosnippet>22</a>    i64::try_from(count).expect(<span class="string">"a count in memory is at most isize::MAX"</span>)
-<a href=#23 id=23 data-nosnippet>23</a>}
-<a href=#24 id=24 data-nosnippet>24</a>
-<a href=#25 id=25 data-nosnippet>25</a><span class="doccomment">/// A logical character position as a file offset. A position below 1 is not a
-<a href=#26 id=26 data-nosnippet>26</a>/// legal offset -- a `SEEK` can drive one negative and `lseek` fails there --
-<a href=#27 id=27 data-nosnippet>27</a>/// so it clamps, and the read or write then finds nothing.
-<a href=#28 id=28 data-nosnippet>28</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>offset_of(position: i64) -&gt; u64 {
-<a href=#29 id=29 data-nosnippet>29</a>    u64::try_from(position).unwrap_or(<span class="number">0</span>)
-<a href=#30 id=30 data-nosnippet>30</a>}
-<a href=#31 id=31 data-nosnippet>31</a>
-<a href=#32 id=32 data-nosnippet>32</a><span class="kw">fn </span>seek_to_position(file: <span class="kw-2">&amp;mut </span><span class="kw">impl </span>std::io::Seek, position: u64) -&gt; std::io::Result&lt;()&gt; {
-<a href=#33 id=33 data-nosnippet>33</a>    file.seek(std::io::SeekFrom::Start(position.saturating_sub(<span class="number">1</span>)))<span class="question-mark">?</span>;
-<a href=#34 id=34 data-nosnippet>34</a>    <span class="prelude-val">Ok</span>(())
-<a href=#35 id=35 data-nosnippet>35</a>}
-<a href=#36 id=36 data-nosnippet>36</a>
-<a href=#37 id=37 data-nosnippet>37</a><span class="doccomment">/// Bytes from `position` (1-based), stopping at the end of the file.
-<a href=#38 id=38 data-nosnippet>38</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>read_from(
-<a href=#39 id=39 data-nosnippet>39</a>    file: <span class="kw-2">&amp;mut </span>std::fs::File,
-<a href=#40 id=40 data-nosnippet>40</a>    position: u64,
-<a href=#41 id=41 data-nosnippet>41</a>    len: usize,
-<a href=#42 id=42 data-nosnippet>42</a>) -&gt; std::io::Result&lt;Vec&lt;u8&gt;&gt; {
-<a href=#43 id=43 data-nosnippet>43</a>    <span class="kw">use </span>std::io::Read;
-<a href=#44 id=44 data-nosnippet>44</a>    seek_to_position(file, position)<span class="question-mark">?</span>;
-<a href=#45 id=45 data-nosnippet>45</a>    <span class="comment">// Grown as bytes arrive, so a count past the end allocates no more than
-<a href=#46 id=46 data-nosnippet>46</a>    // the file holds.
-<a href=#47 id=47 data-nosnippet>47</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>out = Vec::new();
-<a href=#48 id=48 data-nosnippet>48</a>    file.take(u64::try_from(len).unwrap_or(u64::MAX))
-<a href=#49 id=49 data-nosnippet>49</a>        .read_to_end(<span class="kw-2">&amp;mut </span>out)<span class="question-mark">?</span>;
-<a href=#50 id=50 data-nosnippet>50</a>    <span class="prelude-val">Ok</span>(out)
-<a href=#51 id=51 data-nosnippet>51</a>}
-<a href=#52 id=52 data-nosnippet>52</a>
-<a href=#53 id=53 data-nosnippet>53</a><span class="doccomment">/// Read into a bounded window at a 1-based position, returning the bytes filled.
-<a href=#54 id=54 data-nosnippet>54</a>/// Retry interruptions and keep reading after a positive short read.
-<a href=#55 id=55 data-nosnippet>55</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>read_into(
-<a href=#56 id=56 data-nosnippet>56</a>    file: <span class="kw-2">&amp;mut </span>(<span class="kw">impl </span>std::io::Read + std::io::Seek),
-<a href=#57 id=57 data-nosnippet>57</a>    position: u64,
-<a href=#58 id=58 data-nosnippet>58</a>    buffer: <span class="kw-2">&amp;mut </span>[u8],
-<a href=#59 id=59 data-nosnippet>59</a>) -&gt; std::io::Result&lt;usize&gt; {
-<a href=#60 id=60 data-nosnippet>60</a>    <span class="kw">use </span>std::io::ErrorKind;
-<a href=#61 id=61 data-nosnippet>61</a>    seek_to_position(file, position)<span class="question-mark">?</span>;
-<a href=#62 id=62 data-nosnippet>62</a>    <span class="kw">let </span><span class="kw-2">mut </span>filled = <span class="number">0</span>;
-<a href=#63 id=63 data-nosnippet>63</a>    <span class="kw">while </span>filled &lt; buffer.len() {
-<a href=#64 id=64 data-nosnippet>64</a>        <span class="kw">match </span>file.read(<span class="kw-2">&amp;mut </span>buffer[filled..]) {
-<a href=#65 id=65 data-nosnippet>65</a>            <span class="prelude-val">Ok</span>(<span class="number">0</span>) =&gt; <span class="kw">break</span>,
-<a href=#66 id=66 data-nosnippet>66</a>            <span class="prelude-val">Ok</span>(count) =&gt; filled += count,
-<a href=#67 id=67 data-nosnippet>67</a>            <span class="prelude-val">Err</span>(error) <span class="kw">if </span>error.kind() == ErrorKind::Interrupted =&gt; <span class="kw">continue</span>,
-<a href=#68 id=68 data-nosnippet>68</a>            <span class="prelude-val">Err</span>(error) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(error),
-<a href=#69 id=69 data-nosnippet>69</a>        }
-<a href=#70 id=70 data-nosnippet>70</a>    }
-<a href=#71 id=71 data-nosnippet>71</a>    <span class="prelude-val">Ok</span>(filled)
+<a href=#10 id=10 data-nosnippet>10</a><span class="doccomment">/// Full-file debug oracles are expensive even with a cached mark: re-running
+<a href=#11 id=11 data-nosnippet>11</a>/// them on every query makes a linear walk quadratic. Keep the checks on
+<a href=#12 id=12 data-nosnippet>12</a>/// small files, where exhaustive validation costs at most this much per query.
+<a href=#13 id=13 data-nosnippet>13</a></span><span class="kw">const </span>DEBUG_CHECK_BYTES: u64 = <span class="number">64 </span>* <span class="number">1024</span>;
+<a href=#14 id=14 data-nosnippet>14</a>
+<a href=#15 id=15 data-nosnippet>15</a><span class="attr">#[cfg(test)]
+<a href=#16 id=16 data-nosnippet>16</a></span><span class="macro">thread_local!</span> {
+<a href=#17 id=17 data-nosnippet>17</a>    <span class="kw">static </span>FILE_READ_BYTES: std::cell::Cell&lt;usize&gt; = <span class="kw">const </span>{ std::cell::Cell::new(<span class="number">0</span>) };
+<a href=#18 id=18 data-nosnippet>18</a>}
+<a href=#19 id=19 data-nosnippet>19</a>
+<a href=#20 id=20 data-nosnippet>20</a><span class="doccomment">/// A search for the first newline in an unread byte buffer. The prefix
+<a href=#21 id=21 data-nosnippet>21</a>/// before `next` contains no newline; appending bytes does not invalidate it.
+<a href=#22 id=22 data-nosnippet>22</a>/// The owner must call `consume` whenever it removes a prefix.
+<a href=#23 id=23 data-nosnippet>23</a></span><span class="attr">#[derive(Debug, Default)]
+<a href=#24 id=24 data-nosnippet>24</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>LineScan {
+<a href=#25 id=25 data-nosnippet>25</a>    next: usize,
+<a href=#26 id=26 data-nosnippet>26</a>    <span class="attr">#[cfg(test)]
+<a href=#27 id=27 data-nosnippet>27</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) scanned: usize,
+<a href=#28 id=28 data-nosnippet>28</a>}
+<a href=#29 id=29 data-nosnippet>29</a>
+<a href=#30 id=30 data-nosnippet>30</a><span class="kw">impl </span>LineScan {
+<a href=#31 id=31 data-nosnippet>31</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>find(<span class="kw-2">&amp;mut </span><span class="self">self</span>, unread: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
+<a href=#32 id=32 data-nosnippet>32</a>        <span class="kw">let </span>tail = <span class="kw-2">&amp;</span>unread[<span class="self">self</span>.next..];
+<a href=#33 id=33 data-nosnippet>33</a>        <span class="kw">let </span>found = tail.iter().position(|byte| <span class="kw-2">*</span>byte == <span class="string">b'\n'</span>);
+<a href=#34 id=34 data-nosnippet>34</a>        <span class="attr">#[cfg(test)]
+<a href=#35 id=35 data-nosnippet>35</a>        </span>{
+<a href=#36 id=36 data-nosnippet>36</a>            <span class="self">self</span>.scanned += found.map_or(tail.len(), |at| at + <span class="number">1</span>);
+<a href=#37 id=37 data-nosnippet>37</a>        }
+<a href=#38 id=38 data-nosnippet>38</a>        <span class="self">self</span>.next += found.unwrap_or(tail.len());
+<a href=#39 id=39 data-nosnippet>39</a>        found.map(|<span class="kw">_</span>| <span class="self">self</span>.next)
+<a href=#40 id=40 data-nosnippet>40</a>    }
+<a href=#41 id=41 data-nosnippet>41</a>
+<a href=#42 id=42 data-nosnippet>42</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>consume(<span class="kw-2">&amp;mut </span><span class="self">self</span>, count: usize) {
+<a href=#43 id=43 data-nosnippet>43</a>        <span class="self">self</span>.next = <span class="self">self</span>.next.saturating_sub(count);
+<a href=#44 id=44 data-nosnippet>44</a>    }
+<a href=#45 id=45 data-nosnippet>45</a>}
+<a href=#46 id=46 data-nosnippet>46</a>
+<a href=#47 id=47 data-nosnippet>47</a><span class="doccomment">/// A validated positive argument as a character position. The validator
+<a href=#48 id=48 data-nosnippet>48</a>/// answers `u64` because it rejects zero and everything below it; the
+<a href=#49 id=49 data-nosnippet>49</a>/// positions it feeds are signed because a later seek can drive them
+<a href=#50 id=50 data-nosnippet>50</a>/// negative.
+<a href=#51 id=51 data-nosnippet>51</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>as_position(value: u64) -&gt; i64 {
+<a href=#52 id=52 data-nosnippet>52</a>    i64::try_from(value).unwrap_or(i64::MAX)
+<a href=#53 id=53 data-nosnippet>53</a>}
+<a href=#54 id=54 data-nosnippet>54</a>
+<a href=#55 id=55 data-nosnippet>55</a><span class="doccomment">/// A count of things held in memory -- bytes read or written, or the lines
+<a href=#56 id=56 data-nosnippet>56</a>/// among them -- as a position offset. A count in memory is at most
+<a href=#57 id=57 data-nosnippet>57</a>/// `isize::MAX`, which an `i64` holds on every target.
+<a href=#58 id=58 data-nosnippet>58</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>memory_count(count: usize) -&gt; i64 {
+<a href=#59 id=59 data-nosnippet>59</a>    i64::try_from(count).expect(<span class="string">"a count in memory is at most isize::MAX"</span>)
+<a href=#60 id=60 data-nosnippet>60</a>}
+<a href=#61 id=61 data-nosnippet>61</a>
+<a href=#62 id=62 data-nosnippet>62</a><span class="doccomment">/// A logical character position as a file offset. A position below 1 is not a
+<a href=#63 id=63 data-nosnippet>63</a>/// legal offset -- a `SEEK` can drive one negative and `lseek` fails there --
+<a href=#64 id=64 data-nosnippet>64</a>/// so it clamps, and the read or write then finds nothing.
+<a href=#65 id=65 data-nosnippet>65</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>offset_of(position: i64) -&gt; u64 {
+<a href=#66 id=66 data-nosnippet>66</a>    u64::try_from(position).unwrap_or(<span class="number">0</span>)
+<a href=#67 id=67 data-nosnippet>67</a>}
+<a href=#68 id=68 data-nosnippet>68</a>
+<a href=#69 id=69 data-nosnippet>69</a><span class="kw">fn </span>seek_to_position(file: <span class="kw-2">&amp;mut </span><span class="kw">impl </span>std::io::Seek, position: u64) -&gt; std::io::Result&lt;()&gt; {
+<a href=#70 id=70 data-nosnippet>70</a>    file.seek(std::io::SeekFrom::Start(position.saturating_sub(<span class="number">1</span>)))<span class="question-mark">?</span>;
+<a href=#71 id=71 data-nosnippet>71</a>    <span class="prelude-val">Ok</span>(())
 <a href=#72 id=72 data-nosnippet>72</a>}
 <a href=#73 id=73 data-nosnippet>73</a>
-<a href=#74 id=74 data-nosnippet>74</a><span class="doccomment">/// The lines from `position` to the end, counted as follows: an unterminated
-<a href=#75 id=75 data-nosnippet>75</a>/// final line counts.
-<a href=#76 id=76 data-nosnippet>76</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>count_lines_from(file: <span class="kw-2">&amp;mut </span>std::fs::File, position: u64) -&gt; std::io::Result&lt;u64&gt; {
-<a href=#77 id=77 data-nosnippet>77</a>    <span class="kw">let </span><span class="kw-2">mut </span>count = <span class="number">0</span>;
-<a href=#78 id=78 data-nosnippet>78</a>    <span class="kw">let </span><span class="kw-2">mut </span>at = position;
-<a href=#79 id=79 data-nosnippet>79</a>    <span class="kw">loop </span>{
-<a href=#80 id=80 data-nosnippet>80</a>        <span class="kw">let </span>chunk = read_from(file, at, CHUNK)<span class="question-mark">?</span>;
-<a href=#81 id=81 data-nosnippet>81</a>        <span class="kw">if </span>chunk.is_empty() {
-<a href=#82 id=82 data-nosnippet>82</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(count);
-<a href=#83 id=83 data-nosnippet>83</a>        }
-<a href=#84 id=84 data-nosnippet>84</a>        count += u64::cast_from(chunk.iter().filter(|byte| <span class="kw-2">**</span>byte == <span class="string">b'\n'</span>).count());
-<a href=#85 id=85 data-nosnippet>85</a>        at += u64::cast_from(chunk.len());
-<a href=#86 id=86 data-nosnippet>86</a>        <span class="kw">if </span>chunk.len() &lt; CHUNK {
-<a href=#87 id=87 data-nosnippet>87</a>            <span class="comment">// A tail with no newline after the last one is a line of its own.
-<a href=#88 id=88 data-nosnippet>88</a>            </span><span class="kw">if </span>chunk.last() != <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b'\n'</span>) {
-<a href=#89 id=89 data-nosnippet>89</a>                count += <span class="number">1</span>;
-<a href=#90 id=90 data-nosnippet>90</a>            }
-<a href=#91 id=91 data-nosnippet>91</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(count);
-<a href=#92 id=92 data-nosnippet>92</a>        }
-<a href=#93 id=93 data-nosnippet>93</a>    }
-<a href=#94 id=94 data-nosnippet>94</a>}
-<a href=#95 id=95 data-nosnippet>95</a>
-<a href=#96 id=96 data-nosnippet>96</a><span class="doccomment">/// The file's size, or 0 when it cannot be stat'd.
-<a href=#97 id=97 data-nosnippet>97</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>size_of(file: <span class="kw-2">&amp;</span>std::fs::File) -&gt; u64 {
-<a href=#98 id=98 data-nosnippet>98</a>    file.metadata().map_or(<span class="number">0</span>, |meta| meta.len())
-<a href=#99 id=99 data-nosnippet>99</a>}
-<a href=#100 id=100 data-nosnippet>100</a>
-<a href=#101 id=101 data-nosnippet>101</a><span class="doccomment">/// The lines a stream holds, for a `&lt;n` line seek: an unterminated last line
-<a href=#102 id=102 data-nosnippet>102</a>/// counts, and on a record stream a partial last record does. Like every walk
-<a href=#103 id=103 data-nosnippet>103</a>/// here it writes the stream's held writes first, whether or not it reads,
-<a href=#104 id=104 data-nosnippet>104</a>/// so a debug build's checks move nothing a release build does not.
-<a href=#105 id=105 data-nosnippet>105</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>line_count(
-<a href=#106 id=106 data-nosnippet>106</a>    open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile,
-<a href=#107 id=107 data-nosnippet>107</a>    record_length: u64,
-<a href=#108 id=108 data-nosnippet>108</a>) -&gt; std::io::Result&lt;u64&gt; {
-<a href=#109 id=109 data-nosnippet>109</a>    open.flushed();
-<a href=#110 id=110 data-nosnippet>110</a>    <span class="kw">if </span>record_length &gt; <span class="number">0 </span>{
-<a href=#111 id=111 data-nosnippet>111</a>        <span class="kw">let </span>size = size_of(open.flushed());
-<a href=#112 id=112 data-nosnippet>112</a>        <span class="kw">let </span>whole = size.checked_div(record_length).unwrap_or(<span class="number">0</span>);
-<a href=#113 id=113 data-nosnippet>113</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(whole + u64::from(!size.is_multiple_of(record_length)));
-<a href=#114 id=114 data-nosnippet>114</a>    }
-<a href=#115 id=115 data-nosnippet>115</a>    <span class="comment">// Another stream or process may have written and flushed the file since
-<a href=#116 id=116 data-nosnippet>116</a>    // the count and the mark were made; a file of another size is counted
-<a href=#117 id=117 data-nosnippet>117</a>    // again from its start.
-<a href=#118 id=118 data-nosnippet>118</a>    </span><span class="kw">let </span>size = size_of(open.flushed());
-<a href=#119 id=119 data-nosnippet>119</a>    <span class="kw">if </span>open
-<a href=#120 id=120 data-nosnippet>120</a>        .line_total_size()
-<a href=#121 id=121 data-nosnippet>121</a>        .is_some_and(|counted| counted != size)
-<a href=#122 id=122 data-nosnippet>122</a>    {
-<a href=#123 id=123 data-nosnippet>123</a>        open.drop_line_total();
-<a href=#124 id=124 data-nosnippet>124</a>        open.line_total_digest = <span class="prelude-val">None</span>;
-<a href=#125 id=125 data-nosnippet>125</a>        open.set_line_mark(<span class="prelude-val">None</span>);
-<a href=#126 id=126 data-nosnippet>126</a>        open.line_mark_digest = <span class="prelude-val">None</span>;
-<a href=#127 id=127 data-nosnippet>127</a>    }
-<a href=#128 id=128 data-nosnippet>128</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(total) = open.line_total() {
-<a href=#129 id=129 data-nosnippet>129</a>        <span class="kw">if </span><span class="macro">cfg!</span>(debug_assertions) &amp;&amp; total_intact(open) {
-<a href=#130 id=130 data-nosnippet>130</a>            <span class="macro">assert_eq!</span>(
-<a href=#131 id=131 data-nosnippet>131</a>                <span class="prelude-val">Some</span>(total),
-<a href=#132 id=132 data-nosnippet>132</a>                count_lines_from(open.flushed(), <span class="number">1</span>).ok(),
-<a href=#133 id=133 data-nosnippet>133</a>                <span class="string">"the cached line count"
-<a href=#134 id=134 data-nosnippet>134</a>            </span>);
-<a href=#135 id=135 data-nosnippet>135</a>        }
-<a href=#136 id=136 data-nosnippet>136</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(total);
-<a href=#137 id=137 data-nosnippet>137</a>    }
-<a href=#138 id=138 data-nosnippet>138</a>    <span class="kw">let </span>total = count_lines_from(open.flushed(), <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#139 id=139 data-nosnippet>139</a>    open.set_line_total(total, size);
-<a href=#140 id=140 data-nosnippet>140</a>    <span class="kw">if </span><span class="macro">cfg!</span>(debug_assertions) {
-<a href=#141 id=141 data-nosnippet>141</a>        <span class="kw">let </span>end = as_position(size_of(open.flushed())) + <span class="number">1</span>;
-<a href=#142 id=142 data-nosnippet>142</a>        open.line_total_digest = digest_before(open.flushed(), end);
-<a href=#143 id=143 data-nosnippet>143</a>    }
-<a href=#144 id=144 data-nosnippet>144</a>    <span class="prelude-val">Ok</span>(total)
-<a href=#145 id=145 data-nosnippet>145</a>}
-<a href=#146 id=146 data-nosnippet>146</a>
-<a href=#147 id=147 data-nosnippet>147</a><span class="doccomment">/// Debug builds: a digest of the bytes before character `upto`.
-<a href=#148 id=148 data-nosnippet>148</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>digest_before(file: <span class="kw-2">&amp;mut </span>std::fs::File, upto: i64) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
-<a href=#149 id=149 data-nosnippet>149</a>    <span class="kw">use </span>std::hash::{Hash, Hasher};
-<a href=#150 id=150 data-nosnippet>150</a>    <span class="kw">let </span>bytes = read_from(file, <span class="number">1</span>, usize::try_from(upto - <span class="number">1</span>).ok()<span class="question-mark">?</span>).ok()<span class="question-mark">?</span>;
-<a href=#151 id=151 data-nosnippet>151</a>    <span class="kw">let </span><span class="kw-2">mut </span>hasher = std::collections::hash_map::DefaultHasher::new();
-<a href=#152 id=152 data-nosnippet>152</a>    bytes.hash(<span class="kw-2">&amp;mut </span>hasher);
-<a href=#153 id=153 data-nosnippet>153</a>    <span class="prelude-val">Some</span>(hasher.finish())
-<a href=#154 id=154 data-nosnippet>154</a>}
-<a href=#155 id=155 data-nosnippet>155</a>
-<a href=#156 id=156 data-nosnippet>156</a><span class="doccomment">/// Debug builds: whether the bytes the line mark was counted over are as
-<a href=#157 id=157 data-nosnippet>157</a>/// they were.
-<a href=#158 id=158 data-nosnippet>158</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>mark_intact(open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile) -&gt; bool {
-<a href=#159 id=159 data-nosnippet>159</a>    <span class="kw">match </span>(open.line_mark(), open.line_mark_digest) {
-<a href=#160 id=160 data-nosnippet>160</a>        (<span class="prelude-val">Some</span>((mark, <span class="kw">_</span>)), <span class="prelude-val">Some</span>(digest)) =&gt; digest_before(open.flushed(), mark) == <span class="prelude-val">Some</span>(digest),
-<a href=#161 id=161 data-nosnippet>161</a>        <span class="kw">_ </span>=&gt; <span class="bool-val">false</span>,
-<a href=#162 id=162 data-nosnippet>162</a>    }
-<a href=#163 id=163 data-nosnippet>163</a>}
-<a href=#164 id=164 data-nosnippet>164</a>
-<a href=#165 id=165 data-nosnippet>165</a><span class="doccomment">/// Debug builds: whether the file the line count was counted over is as it
-<a href=#166 id=166 data-nosnippet>166</a>/// was.
-<a href=#167 id=167 data-nosnippet>167</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>total_intact(open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile) -&gt; bool {
-<a href=#168 id=168 data-nosnippet>168</a>    <span class="kw">let </span>end = as_position(size_of(open.flushed())) + <span class="number">1</span>;
-<a href=#169 id=169 data-nosnippet>169</a>    open.line_total_digest.is_some() &amp;&amp; digest_before(open.flushed(), end) == open.line_total_digest
-<a href=#170 id=170 data-nosnippet>170</a>}
-<a href=#171 id=171 data-nosnippet>171</a>
-<a href=#172 id=172 data-nosnippet>172</a><span class="doccomment">/// Sets the line mark. In a debug build its digest is kept only when the
-<a href=#173 id=173 data-nosnippet>173</a>/// line was counted from bytes known unchanged, so a mark built on a stale
-<a href=#174 id=174 data-nosnippet>174</a>/// one is never checked.
-<a href=#175 id=175 data-nosnippet>175</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>set_mark(
-<a href=#176 id=176 data-nosnippet>176</a>    open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile,
-<a href=#177 id=177 data-nosnippet>177</a>    position: i64,
-<a href=#178 id=178 data-nosnippet>178</a>    line: i64,
-<a href=#179 id=179 data-nosnippet>179</a>    trusted: bool,
-<a href=#180 id=180 data-nosnippet>180</a>) {
-<a href=#181 id=181 data-nosnippet>181</a>    open.set_line_mark(<span class="prelude-val">Some</span>((position, line)));
-<a href=#182 id=182 data-nosnippet>182</a>    open.line_mark_digest = <span class="kw">if </span><span class="macro">cfg!</span>(debug_assertions) &amp;&amp; trusted {
-<a href=#183 id=183 data-nosnippet>183</a>        digest_before(open.flushed(), position)
-<a href=#184 id=184 data-nosnippet>184</a>    } <span class="kw">else </span>{
-<a href=#185 id=185 data-nosnippet>185</a>        <span class="prelude-val">None
-<a href=#186 id=186 data-nosnippet>186</a>    </span>};
-<a href=#187 id=187 data-nosnippet>187</a>}
-<a href=#188 id=188 data-nosnippet>188</a>
-<a href=#189 id=189 data-nosnippet>189</a><span class="doccomment">/// The lines of a text stream from `position` on, which is not past its end:
-<a href=#190 id=190 data-nosnippet>190</a>/// the stream's lines less those before the one `position` lies in.
-<a href=#191 id=191 data-nosnippet>191</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>lines_after(
-<a href=#192 id=192 data-nosnippet>192</a>    open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile,
-<a href=#193 id=193 data-nosnippet>193</a>    position: i64,
-<a href=#194 id=194 data-nosnippet>194</a>) -&gt; std::io::Result&lt;u64&gt; {
-<a href=#195 id=195 data-nosnippet>195</a>    <span class="kw">let </span>total = line_count(open, <span class="number">0</span>)<span class="question-mark">?</span>;
-<a href=#196 id=196 data-nosnippet>196</a>    <span class="kw">let </span>before = u64::try_from(line_of(open, position, <span class="number">0</span>)<span class="question-mark">? </span>- <span class="number">1</span>).unwrap_or(<span class="number">0</span>);
-<a href=#197 id=197 data-nosnippet>197</a>    <span class="kw">let </span>answer = total.saturating_sub(before);
-<a href=#198 id=198 data-nosnippet>198</a>    <span class="kw">if </span><span class="macro">cfg!</span>(debug_assertions) &amp;&amp; total_intact(open) &amp;&amp; mark_intact(open) {
-<a href=#199 id=199 data-nosnippet>199</a>        <span class="macro">assert_eq!</span>(
-<a href=#200 id=200 data-nosnippet>200</a>            <span class="prelude-val">Some</span>(answer),
-<a href=#201 id=201 data-nosnippet>201</a>            count_lines_from(open.flushed(), offset_of(position)).ok(),
-<a href=#202 id=202 data-nosnippet>202</a>            <span class="string">"the lines after a position, from the cached count"
-<a href=#203 id=203 data-nosnippet>203</a>        </span>);
-<a href=#204 id=204 data-nosnippet>204</a>    }
-<a href=#205 id=205 data-nosnippet>205</a>    <span class="prelude-val">Ok</span>(answer)
+<a href=#74 id=74 data-nosnippet>74</a><span class="doccomment">/// Bytes from `position` (1-based), stopping at the end of the file.
+<a href=#75 id=75 data-nosnippet>75</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>read_from(
+<a href=#76 id=76 data-nosnippet>76</a>    file: <span class="kw-2">&amp;mut </span>std::fs::File,
+<a href=#77 id=77 data-nosnippet>77</a>    position: u64,
+<a href=#78 id=78 data-nosnippet>78</a>    len: usize,
+<a href=#79 id=79 data-nosnippet>79</a>) -&gt; std::io::Result&lt;Vec&lt;u8&gt;&gt; {
+<a href=#80 id=80 data-nosnippet>80</a>    <span class="kw">use </span>std::io::Read;
+<a href=#81 id=81 data-nosnippet>81</a>    seek_to_position(file, position)<span class="question-mark">?</span>;
+<a href=#82 id=82 data-nosnippet>82</a>    <span class="comment">// Grown as bytes arrive, so a count past the end allocates no more than
+<a href=#83 id=83 data-nosnippet>83</a>    // the file holds.
+<a href=#84 id=84 data-nosnippet>84</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>out = Vec::new();
+<a href=#85 id=85 data-nosnippet>85</a>    file.take(u64::try_from(len).unwrap_or(u64::MAX))
+<a href=#86 id=86 data-nosnippet>86</a>        .read_to_end(<span class="kw-2">&amp;mut </span>out)<span class="question-mark">?</span>;
+<a href=#87 id=87 data-nosnippet>87</a>    <span class="attr">#[cfg(test)]
+<a href=#88 id=88 data-nosnippet>88</a>    </span>FILE_READ_BYTES.with(|bytes| bytes.set(bytes.get() + out.len()));
+<a href=#89 id=89 data-nosnippet>89</a>    <span class="prelude-val">Ok</span>(out)
+<a href=#90 id=90 data-nosnippet>90</a>}
+<a href=#91 id=91 data-nosnippet>91</a>
+<a href=#92 id=92 data-nosnippet>92</a><span class="doccomment">/// Read into a bounded window at a 1-based position, returning the bytes filled.
+<a href=#93 id=93 data-nosnippet>93</a>/// Retry interruptions and keep reading after a positive short read.
+<a href=#94 id=94 data-nosnippet>94</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>read_into(
+<a href=#95 id=95 data-nosnippet>95</a>    file: <span class="kw-2">&amp;mut </span>(<span class="kw">impl </span>std::io::Read + std::io::Seek),
+<a href=#96 id=96 data-nosnippet>96</a>    position: u64,
+<a href=#97 id=97 data-nosnippet>97</a>    buffer: <span class="kw-2">&amp;mut </span>[u8],
+<a href=#98 id=98 data-nosnippet>98</a>) -&gt; std::io::Result&lt;usize&gt; {
+<a href=#99 id=99 data-nosnippet>99</a>    <span class="kw">use </span>std::io::ErrorKind;
+<a href=#100 id=100 data-nosnippet>100</a>    seek_to_position(file, position)<span class="question-mark">?</span>;
+<a href=#101 id=101 data-nosnippet>101</a>    <span class="kw">let </span><span class="kw-2">mut </span>filled = <span class="number">0</span>;
+<a href=#102 id=102 data-nosnippet>102</a>    <span class="kw">while </span>filled &lt; buffer.len() {
+<a href=#103 id=103 data-nosnippet>103</a>        <span class="kw">match </span>file.read(<span class="kw-2">&amp;mut </span>buffer[filled..]) {
+<a href=#104 id=104 data-nosnippet>104</a>            <span class="prelude-val">Ok</span>(<span class="number">0</span>) =&gt; <span class="kw">break</span>,
+<a href=#105 id=105 data-nosnippet>105</a>            <span class="prelude-val">Ok</span>(count) =&gt; filled += count,
+<a href=#106 id=106 data-nosnippet>106</a>            <span class="prelude-val">Err</span>(error) <span class="kw">if </span>error.kind() == ErrorKind::Interrupted =&gt; <span class="kw">continue</span>,
+<a href=#107 id=107 data-nosnippet>107</a>            <span class="prelude-val">Err</span>(error) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(error),
+<a href=#108 id=108 data-nosnippet>108</a>        }
+<a href=#109 id=109 data-nosnippet>109</a>    }
+<a href=#110 id=110 data-nosnippet>110</a>    <span class="prelude-val">Ok</span>(filled)
+<a href=#111 id=111 data-nosnippet>111</a>}
+<a href=#112 id=112 data-nosnippet>112</a>
+<a href=#113 id=113 data-nosnippet>113</a><span class="doccomment">/// The lines from `position` to the end, counted as follows: an unterminated
+<a href=#114 id=114 data-nosnippet>114</a>/// final line counts.
+<a href=#115 id=115 data-nosnippet>115</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>count_lines_from(file: <span class="kw-2">&amp;mut </span>std::fs::File, position: u64) -&gt; std::io::Result&lt;u64&gt; {
+<a href=#116 id=116 data-nosnippet>116</a>    <span class="kw">let </span><span class="kw-2">mut </span>count = <span class="number">0</span>;
+<a href=#117 id=117 data-nosnippet>117</a>    <span class="kw">let </span><span class="kw-2">mut </span>at = position;
+<a href=#118 id=118 data-nosnippet>118</a>    <span class="kw">loop </span>{
+<a href=#119 id=119 data-nosnippet>119</a>        <span class="kw">let </span>chunk = read_from(file, at, CHUNK)<span class="question-mark">?</span>;
+<a href=#120 id=120 data-nosnippet>120</a>        <span class="kw">if </span>chunk.is_empty() {
+<a href=#121 id=121 data-nosnippet>121</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(count);
+<a href=#122 id=122 data-nosnippet>122</a>        }
+<a href=#123 id=123 data-nosnippet>123</a>        count += u64::cast_from(chunk.iter().filter(|byte| <span class="kw-2">**</span>byte == <span class="string">b'\n'</span>).count());
+<a href=#124 id=124 data-nosnippet>124</a>        at += u64::cast_from(chunk.len());
+<a href=#125 id=125 data-nosnippet>125</a>        <span class="kw">if </span>chunk.len() &lt; CHUNK {
+<a href=#126 id=126 data-nosnippet>126</a>            <span class="comment">// A tail with no newline after the last one is a line of its own.
+<a href=#127 id=127 data-nosnippet>127</a>            </span><span class="kw">if </span>chunk.last() != <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b'\n'</span>) {
+<a href=#128 id=128 data-nosnippet>128</a>                count += <span class="number">1</span>;
+<a href=#129 id=129 data-nosnippet>129</a>            }
+<a href=#130 id=130 data-nosnippet>130</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(count);
+<a href=#131 id=131 data-nosnippet>131</a>        }
+<a href=#132 id=132 data-nosnippet>132</a>    }
+<a href=#133 id=133 data-nosnippet>133</a>}
+<a href=#134 id=134 data-nosnippet>134</a>
+<a href=#135 id=135 data-nosnippet>135</a><span class="doccomment">/// The file's size, or 0 when it cannot be stat'd.
+<a href=#136 id=136 data-nosnippet>136</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>size_of(file: <span class="kw-2">&amp;</span>std::fs::File) -&gt; u64 {
+<a href=#137 id=137 data-nosnippet>137</a>    file.metadata().map_or(<span class="number">0</span>, |meta| meta.len())
+<a href=#138 id=138 data-nosnippet>138</a>}
+<a href=#139 id=139 data-nosnippet>139</a>
+<a href=#140 id=140 data-nosnippet>140</a><span class="doccomment">/// The lines a stream holds, for a `&lt;n` line seek: an unterminated last line
+<a href=#141 id=141 data-nosnippet>141</a>/// counts, and on a record stream a partial last record does. Like every walk
+<a href=#142 id=142 data-nosnippet>142</a>/// here it writes the stream's held writes first, whether or not it reads,
+<a href=#143 id=143 data-nosnippet>143</a>/// so a debug build's checks move nothing a release build does not.
+<a href=#144 id=144 data-nosnippet>144</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>line_count(
+<a href=#145 id=145 data-nosnippet>145</a>    open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile,
+<a href=#146 id=146 data-nosnippet>146</a>    record_length: u64,
+<a href=#147 id=147 data-nosnippet>147</a>) -&gt; std::io::Result&lt;u64&gt; {
+<a href=#148 id=148 data-nosnippet>148</a>    open.flushed();
+<a href=#149 id=149 data-nosnippet>149</a>    <span class="kw">if </span>record_length &gt; <span class="number">0 </span>{
+<a href=#150 id=150 data-nosnippet>150</a>        <span class="kw">let </span>size = size_of(open.flushed());
+<a href=#151 id=151 data-nosnippet>151</a>        <span class="kw">let </span>whole = size.checked_div(record_length).unwrap_or(<span class="number">0</span>);
+<a href=#152 id=152 data-nosnippet>152</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(whole + u64::from(!size.is_multiple_of(record_length)));
+<a href=#153 id=153 data-nosnippet>153</a>    }
+<a href=#154 id=154 data-nosnippet>154</a>    <span class="comment">// Another stream or process may have written and flushed the file since
+<a href=#155 id=155 data-nosnippet>155</a>    // the count and the mark were made; a file of another size is counted
+<a href=#156 id=156 data-nosnippet>156</a>    // again from its start.
+<a href=#157 id=157 data-nosnippet>157</a>    </span><span class="kw">let </span>size = size_of(open.flushed());
+<a href=#158 id=158 data-nosnippet>158</a>    <span class="kw">if </span>open
+<a href=#159 id=159 data-nosnippet>159</a>        .line_total_size()
+<a href=#160 id=160 data-nosnippet>160</a>        .is_some_and(|counted| counted != size)
+<a href=#161 id=161 data-nosnippet>161</a>    {
+<a href=#162 id=162 data-nosnippet>162</a>        open.drop_line_total();
+<a href=#163 id=163 data-nosnippet>163</a>        open.line_total_digest = <span class="prelude-val">None</span>;
+<a href=#164 id=164 data-nosnippet>164</a>        open.set_line_mark(<span class="prelude-val">None</span>);
+<a href=#165 id=165 data-nosnippet>165</a>        open.line_mark_digest = <span class="prelude-val">None</span>;
+<a href=#166 id=166 data-nosnippet>166</a>    }
+<a href=#167 id=167 data-nosnippet>167</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(total) = open.line_total() {
+<a href=#168 id=168 data-nosnippet>168</a>        <span class="kw">if </span><span class="macro">cfg!</span>(debug_assertions) &amp;&amp; total_intact(open) {
+<a href=#169 id=169 data-nosnippet>169</a>            <span class="macro">assert_eq!</span>(
+<a href=#170 id=170 data-nosnippet>170</a>                <span class="prelude-val">Some</span>(total),
+<a href=#171 id=171 data-nosnippet>171</a>                count_lines_from(open.flushed(), <span class="number">1</span>).ok(),
+<a href=#172 id=172 data-nosnippet>172</a>                <span class="string">"the cached line count"
+<a href=#173 id=173 data-nosnippet>173</a>            </span>);
+<a href=#174 id=174 data-nosnippet>174</a>        }
+<a href=#175 id=175 data-nosnippet>175</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(total);
+<a href=#176 id=176 data-nosnippet>176</a>    }
+<a href=#177 id=177 data-nosnippet>177</a>    <span class="kw">let </span>total = count_lines_from(open.flushed(), <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#178 id=178 data-nosnippet>178</a>    open.set_line_total(total, size);
+<a href=#179 id=179 data-nosnippet>179</a>    <span class="kw">if </span><span class="macro">cfg!</span>(debug_assertions) {
+<a href=#180 id=180 data-nosnippet>180</a>        <span class="kw">let </span>end = as_position(size_of(open.flushed())) + <span class="number">1</span>;
+<a href=#181 id=181 data-nosnippet>181</a>        open.line_total_digest = digest_before(open.flushed(), end);
+<a href=#182 id=182 data-nosnippet>182</a>    }
+<a href=#183 id=183 data-nosnippet>183</a>    <span class="prelude-val">Ok</span>(total)
+<a href=#184 id=184 data-nosnippet>184</a>}
+<a href=#185 id=185 data-nosnippet>185</a>
+<a href=#186 id=186 data-nosnippet>186</a><span class="doccomment">/// Debug builds: a digest of the bytes before character `upto`.
+<a href=#187 id=187 data-nosnippet>187</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>digest_before(file: <span class="kw-2">&amp;mut </span>std::fs::File, upto: i64) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
+<a href=#188 id=188 data-nosnippet>188</a>    <span class="kw">use </span>std::hash::{Hash, Hasher};
+<a href=#189 id=189 data-nosnippet>189</a>    <span class="kw">let </span>len = u64::try_from(upto - <span class="number">1</span>).ok()<span class="question-mark">?</span>;
+<a href=#190 id=190 data-nosnippet>190</a>    <span class="kw">if </span>len &gt; DEBUG_CHECK_BYTES {
+<a href=#191 id=191 data-nosnippet>191</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#192 id=192 data-nosnippet>192</a>    }
+<a href=#193 id=193 data-nosnippet>193</a>    <span class="kw">let </span>bytes = read_from(file, <span class="number">1</span>, usize::try_from(len).ok()<span class="question-mark">?</span>).ok()<span class="question-mark">?</span>;
+<a href=#194 id=194 data-nosnippet>194</a>    <span class="kw">let </span><span class="kw-2">mut </span>hasher = std::collections::hash_map::DefaultHasher::new();
+<a href=#195 id=195 data-nosnippet>195</a>    bytes.hash(<span class="kw-2">&amp;mut </span>hasher);
+<a href=#196 id=196 data-nosnippet>196</a>    <span class="prelude-val">Some</span>(hasher.finish())
+<a href=#197 id=197 data-nosnippet>197</a>}
+<a href=#198 id=198 data-nosnippet>198</a>
+<a href=#199 id=199 data-nosnippet>199</a><span class="doccomment">/// Debug builds: whether the bytes the line mark was counted over are as
+<a href=#200 id=200 data-nosnippet>200</a>/// they were.
+<a href=#201 id=201 data-nosnippet>201</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>mark_intact(open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile) -&gt; bool {
+<a href=#202 id=202 data-nosnippet>202</a>    <span class="kw">match </span>(open.line_mark(), open.line_mark_digest) {
+<a href=#203 id=203 data-nosnippet>203</a>        (<span class="prelude-val">Some</span>((mark, <span class="kw">_</span>)), <span class="prelude-val">Some</span>(digest)) =&gt; digest_before(open.flushed(), mark) == <span class="prelude-val">Some</span>(digest),
+<a href=#204 id=204 data-nosnippet>204</a>        <span class="kw">_ </span>=&gt; <span class="bool-val">false</span>,
+<a href=#205 id=205 data-nosnippet>205</a>    }
 <a href=#206 id=206 data-nosnippet>206</a>}
 <a href=#207 id=207 data-nosnippet>207</a>
-<a href=#208 id=208 data-nosnippet>208</a><span class="doccomment">/// The position that line `line` of a stream of records starts at, or `None` where 63 bits don't
-<a href=#209 id=209 data-nosnippet>209</a>/// hold it.
-<a href=#210 id=210 data-nosnippet>210</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>record_start(line: i64, record_length: u64) -&gt; <span class="prelude-ty">Option</span>&lt;i64&gt; {
-<a href=#211 id=211 data-nosnippet>211</a>    <span class="kw">let </span>before = (line.max(<span class="number">1</span>) - <span class="number">1</span>).checked_mul(as_position(record_length))<span class="question-mark">?</span>;
-<a href=#212 id=212 data-nosnippet>212</a>    before.checked_add(<span class="number">1</span>)
-<a href=#213 id=213 data-nosnippet>213</a>}
-<a href=#214 id=214 data-nosnippet>214</a>
-<a href=#215 id=215 data-nosnippet>215</a><span class="doccomment">/// The start of line `target` and the line reached: past the last line end of
-<a href=#216 id=216 data-nosnippet>216</a>/// a text stream, the end of the stream on the line after the last line end.
-<a href=#217 id=217 data-nosnippet>217</a>/// Line ends are counted from the start every time (rexxref
-<a href=#218 id=218 data-nosnippet>218</a>/// iostrms.xml:476-490). A record stream's line n is character `(n - 1) *
-<a href=#219 id=219 data-nosnippet>219</a>/// reclength + 1` (iostrms.xml:465-472), and a caller refuses a line without a
-<a href=#220 id=220 data-nosnippet>220</a>/// [`record_start`] first.
-<a href=#221 id=221 data-nosnippet>221</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>seek_line(
+<a href=#208 id=208 data-nosnippet>208</a><span class="doccomment">/// Debug builds: whether the file the line count was counted over is as it
+<a href=#209 id=209 data-nosnippet>209</a>/// was.
+<a href=#210 id=210 data-nosnippet>210</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>total_intact(open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile) -&gt; bool {
+<a href=#211 id=211 data-nosnippet>211</a>    <span class="kw">let </span>size = size_of(open.flushed());
+<a href=#212 id=212 data-nosnippet>212</a>    <span class="kw">let </span>end = as_position(size) + <span class="number">1</span>;
+<a href=#213 id=213 data-nosnippet>213</a>    size &lt;= DEBUG_CHECK_BYTES
+<a href=#214 id=214 data-nosnippet>214</a>        &amp;&amp; open.line_total_digest.is_some()
+<a href=#215 id=215 data-nosnippet>215</a>        &amp;&amp; digest_before(open.flushed(), end) == open.line_total_digest
+<a href=#216 id=216 data-nosnippet>216</a>}
+<a href=#217 id=217 data-nosnippet>217</a>
+<a href=#218 id=218 data-nosnippet>218</a><span class="doccomment">/// Sets the line mark. In a debug build its digest is kept only when the
+<a href=#219 id=219 data-nosnippet>219</a>/// line was counted from bytes known unchanged, so a mark built on a stale
+<a href=#220 id=220 data-nosnippet>220</a>/// one is never checked.
+<a href=#221 id=221 data-nosnippet>221</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>set_mark(
 <a href=#222 id=222 data-nosnippet>222</a>    open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile,
-<a href=#223 id=223 data-nosnippet>223</a>    target: i64,
-<a href=#224 id=224 data-nosnippet>224</a>    record_length: u64,
-<a href=#225 id=225 data-nosnippet>225</a>) -&gt; (u64, i64) {
-<a href=#226 id=226 data-nosnippet>226</a>    open.flushed();
-<a href=#227 id=227 data-nosnippet>227</a>    <span class="kw">if </span>target &lt;= <span class="number">1 </span>{
-<a href=#228 id=228 data-nosnippet>228</a>        <span class="kw">return </span>(<span class="number">1</span>, <span class="number">1</span>);
-<a href=#229 id=229 data-nosnippet>229</a>    }
-<a href=#230 id=230 data-nosnippet>230</a>    <span class="kw">let </span>line = u64::try_from(target).unwrap_or(<span class="number">1</span>);
-<a href=#231 id=231 data-nosnippet>231</a>    <span class="kw">if </span>record_length &gt; <span class="number">0 </span>{
-<a href=#232 id=232 data-nosnippet>232</a>        <span class="kw">return </span>(
-<a href=#233 id=233 data-nosnippet>233</a>            line,
-<a href=#234 id=234 data-nosnippet>234</a>            record_start(target, record_length).unwrap_or(i64::MAX),
-<a href=#235 id=235 data-nosnippet>235</a>        );
-<a href=#236 id=236 data-nosnippet>236</a>    }
-<a href=#237 id=237 data-nosnippet>237</a>    <span class="comment">// Line ends are passed from the mark when it lies on an earlier line.
-<a href=#238 id=238 data-nosnippet>238</a>    </span><span class="kw">let </span>(from, from_line) = <span class="kw">match </span>open.line_mark() {
-<a href=#239 id=239 data-nosnippet>239</a>        <span class="prelude-val">Some</span>((mark, mark_line)) <span class="kw">if </span>mark_line &lt; target =&gt; {
-<a href=#240 id=240 data-nosnippet>240</a>            (mark, u64::try_from(mark_line).unwrap_or(<span class="number">1</span>))
-<a href=#241 id=241 data-nosnippet>241</a>        }
-<a href=#242 id=242 data-nosnippet>242</a>        <span class="kw">_ </span>=&gt; (<span class="number">1</span>, <span class="number">1</span>),
-<a href=#243 id=243 data-nosnippet>243</a>    };
-<a href=#244 id=244 data-nosnippet>244</a>    <span class="kw">let </span>trusted = <span class="macro">cfg!</span>(debug_assertions) &amp;&amp; (from == <span class="number">1 </span>|| mark_intact(open));
-<a href=#245 id=245 data-nosnippet>245</a>    <span class="kw">let </span>(moved, at) =
-<a href=#246 id=246 data-nosnippet>246</a>        seek_forward_lines(open.flushed(), from, line - from_line).unwrap_or((<span class="number">0</span>, from));
-<a href=#247 id=247 data-nosnippet>247</a>    <span class="kw">let </span>reached = from_line + moved;
-<a href=#248 id=248 data-nosnippet>248</a>    <span class="kw">if </span>trusted {
-<a href=#249 id=249 data-nosnippet>249</a>        <span class="macro">assert_eq!</span>(
-<a href=#250 id=250 data-nosnippet>250</a>            <span class="prelude-val">Some</span>((reached - <span class="number">1</span>, at)),
-<a href=#251 id=251 data-nosnippet>251</a>            seek_forward_lines(open.flushed(), <span class="number">1</span>, line - <span class="number">1</span>).ok(),
-<a href=#252 id=252 data-nosnippet>252</a>            <span class="string">"a line walk from the mark"
-<a href=#253 id=253 data-nosnippet>253</a>        </span>);
-<a href=#254 id=254 data-nosnippet>254</a>    }
-<a href=#255 id=255 data-nosnippet>255</a>    set_mark(open, at, as_position(reached), trusted);
-<a href=#256 id=256 data-nosnippet>256</a>    (reached, at)
-<a href=#257 id=257 data-nosnippet>257</a>}
-<a href=#258 id=258 data-nosnippet>258</a>
-<a href=#259 id=259 data-nosnippet>259</a><span class="doccomment">/// Moves forward over up to `count` line ends from `position`, answering how
-<a href=#260 id=260 data-nosnippet>260</a>/// many it passed and the position after the last one, or the end of the file
-<a href=#261 id=261 data-nosnippet>261</a>/// when it ran out.
-<a href=#262 id=262 data-nosnippet>262</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>seek_forward_lines(
-<a href=#263 id=263 data-nosnippet>263</a>    file: <span class="kw-2">&amp;mut </span>std::fs::File,
-<a href=#264 id=264 data-nosnippet>264</a>    position: i64,
-<a href=#265 id=265 data-nosnippet>265</a>    count: u64,
-<a href=#266 id=266 data-nosnippet>266</a>) -&gt; std::io::Result&lt;(u64, i64)&gt; {
-<a href=#267 id=267 data-nosnippet>267</a>    <span class="kw">let </span><span class="kw-2">mut </span>moved = <span class="number">0</span>;
-<a href=#268 id=268 data-nosnippet>268</a>    <span class="kw">let </span><span class="kw-2">mut </span>at = position;
-<a href=#269 id=269 data-nosnippet>269</a>    <span class="kw">while </span>moved &lt; count {
-<a href=#270 id=270 data-nosnippet>270</a>        <span class="kw">let </span>chunk = read_from(file, offset_of(at), CHUNK)<span class="question-mark">?</span>;
-<a href=#271 id=271 data-nosnippet>271</a>        <span class="kw">if </span>chunk.is_empty() {
-<a href=#272 id=272 data-nosnippet>272</a>            <span class="kw">break</span>;
-<a href=#273 id=273 data-nosnippet>273</a>        }
-<a href=#274 id=274 data-nosnippet>274</a>        <span class="kw">for </span>(index, byte) <span class="kw">in </span>chunk.iter().enumerate() {
-<a href=#275 id=275 data-nosnippet>275</a>            <span class="kw">if </span><span class="kw-2">*</span>byte == <span class="string">b'\n' </span>{
-<a href=#276 id=276 data-nosnippet>276</a>                moved += <span class="number">1</span>;
-<a href=#277 id=277 data-nosnippet>277</a>                <span class="kw">if </span>moved == count {
-<a href=#278 id=278 data-nosnippet>278</a>                    <span class="kw">return </span><span class="prelude-val">Ok</span>((moved, at + memory_count(index) + <span class="number">1</span>));
-<a href=#279 id=279 data-nosnippet>279</a>                }
-<a href=#280 id=280 data-nosnippet>280</a>            }
-<a href=#281 id=281 data-nosnippet>281</a>        }
-<a href=#282 id=282 data-nosnippet>282</a>        at += memory_count(chunk.len());
-<a href=#283 id=283 data-nosnippet>283</a>    }
-<a href=#284 id=284 data-nosnippet>284</a>    <span class="prelude-val">Ok</span>((moved, at))
-<a href=#285 id=285 data-nosnippet>285</a>}
-<a href=#286 id=286 data-nosnippet>286</a>
-<a href=#287 id=287 data-nosnippet>287</a><span class="doccomment">/// The line character `position` lies in: one more than the line ends before
-<a href=#288 id=288 data-nosnippet>288</a>/// it (rexxref iostrms.xml:476-483), or on a record stream the record holding
-<a href=#289 id=289 data-nosnippet>289</a>/// it.
-<a href=#290 id=290 data-nosnippet>290</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>line_of(
-<a href=#291 id=291 data-nosnippet>291</a>    open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile,
-<a href=#292 id=292 data-nosnippet>292</a>    position: i64,
-<a href=#293 id=293 data-nosnippet>293</a>    record_length: u64,
-<a href=#294 id=294 data-nosnippet>294</a>) -&gt; std::io::Result&lt;i64&gt; {
-<a href=#295 id=295 data-nosnippet>295</a>    open.flushed();
-<a href=#296 id=296 data-nosnippet>296</a>    <span class="kw">if </span>record_length &gt; <span class="number">0 </span>{
-<a href=#297 id=297 data-nosnippet>297</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>((position.max(<span class="number">1</span>) - <span class="number">1</span>) / as_position(record_length) + <span class="number">1</span>);
-<a href=#298 id=298 data-nosnippet>298</a>    }
-<a href=#299 id=299 data-nosnippet>299</a>    <span class="kw">let </span>position = position.clamp(<span class="number">1</span>, as_position(size_of(open.flushed())) + <span class="number">1</span>);
-<a href=#300 id=300 data-nosnippet>300</a>    <span class="kw">let </span>(from, from_line) = <span class="kw">match </span>open.line_mark() {
-<a href=#301 id=301 data-nosnippet>301</a>        <span class="prelude-val">Some</span>((mark, mark_line)) <span class="kw">if </span>mark &lt;= position =&gt; (mark, mark_line),
-<a href=#302 id=302 data-nosnippet>302</a>        <span class="kw">_ </span>=&gt; (<span class="number">1</span>, <span class="number">1</span>),
-<a href=#303 id=303 data-nosnippet>303</a>    };
-<a href=#304 id=304 data-nosnippet>304</a>    <span class="kw">let </span>trusted = <span class="macro">cfg!</span>(debug_assertions) &amp;&amp; (from == <span class="number">1 </span>|| mark_intact(open));
-<a href=#305 id=305 data-nosnippet>305</a>    <span class="kw">let </span>line = from_line + line_ends_between(open.flushed(), from, position)<span class="question-mark">?</span>;
-<a href=#306 id=306 data-nosnippet>306</a>    <span class="kw">if </span>trusted {
-<a href=#307 id=307 data-nosnippet>307</a>        <span class="macro">assert_eq!</span>(
-<a href=#308 id=308 data-nosnippet>308</a>            line,
-<a href=#309 id=309 data-nosnippet>309</a>            <span class="number">1 </span>+ line_ends_between(open.flushed(), <span class="number">1</span>, position)<span class="question-mark">?</span>,
-<a href=#310 id=310 data-nosnippet>310</a>            <span class="string">"a line counted from the mark"
-<a href=#311 id=311 data-nosnippet>311</a>        </span>);
-<a href=#312 id=312 data-nosnippet>312</a>    }
-<a href=#313 id=313 data-nosnippet>313</a>    set_mark(open, position, line, trusted);
-<a href=#314 id=314 data-nosnippet>314</a>    <span class="prelude-val">Ok</span>(line)
-<a href=#315 id=315 data-nosnippet>315</a>}
-<a href=#316 id=316 data-nosnippet>316</a>
-<a href=#317 id=317 data-nosnippet>317</a><span class="doccomment">/// The line ends at character positions `from` up to, not including, `to`.
-<a href=#318 id=318 data-nosnippet>318</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>line_ends_between(
-<a href=#319 id=319 data-nosnippet>319</a>    file: <span class="kw-2">&amp;mut </span>std::fs::File,
-<a href=#320 id=320 data-nosnippet>320</a>    from: i64,
-<a href=#321 id=321 data-nosnippet>321</a>    to: i64,
-<a href=#322 id=322 data-nosnippet>322</a>) -&gt; std::io::Result&lt;i64&gt; {
-<a href=#323 id=323 data-nosnippet>323</a>    <span class="kw">let </span>end = offset_of(to);
-<a href=#324 id=324 data-nosnippet>324</a>    <span class="kw">let </span><span class="kw-2">mut </span>count = <span class="number">0</span>;
-<a href=#325 id=325 data-nosnippet>325</a>    <span class="kw">let </span><span class="kw-2">mut </span>at = offset_of(from);
-<a href=#326 id=326 data-nosnippet>326</a>    <span class="kw">while </span>at &lt; end {
-<a href=#327 id=327 data-nosnippet>327</a>        <span class="kw">let </span>want = usize::try_from((end - at).min(u64::cast_from(CHUNK))).unwrap_or(CHUNK);
-<a href=#328 id=328 data-nosnippet>328</a>        <span class="kw">let </span>chunk = read_from(file, at, want)<span class="question-mark">?</span>;
-<a href=#329 id=329 data-nosnippet>329</a>        <span class="kw">if </span>chunk.is_empty() {
-<a href=#330 id=330 data-nosnippet>330</a>            <span class="kw">break</span>;
-<a href=#331 id=331 data-nosnippet>331</a>        }
-<a href=#332 id=332 data-nosnippet>332</a>        count += memory_count(chunk.iter().filter(|byte| <span class="kw-2">**</span>byte == <span class="string">b'\n'</span>).count());
-<a href=#333 id=333 data-nosnippet>333</a>        at += u64::cast_from(chunk.len());
-<a href=#334 id=334 data-nosnippet>334</a>    }
-<a href=#335 id=335 data-nosnippet>335</a>    <span class="prelude-val">Ok</span>(count)
-<a href=#336 id=336 data-nosnippet>336</a>}
-<a href=#337 id=337 data-nosnippet>337</a>
-<a href=#338 id=338 data-nosnippet>338</a><span class="attr">#[cfg(test)]
-<a href=#339 id=339 data-nosnippet>339</a></span><span class="kw">mod </span>tests {
-<a href=#340 id=340 data-nosnippet>340</a>    <span class="kw">use </span>std::io::{<span class="self">self</span>, ErrorKind, Read, Seek, SeekFrom};
-<a href=#341 id=341 data-nosnippet>341</a>
-<a href=#342 id=342 data-nosnippet>342</a>    <span class="kw">use </span><span class="kw">super</span>::read_into;
-<a href=#343 id=343 data-nosnippet>343</a>
-<a href=#344 id=344 data-nosnippet>344</a>    <span class="doccomment">/// A real EOF (not a positive short read or EINTR) ends a partial window.
-<a href=#345 id=345 data-nosnippet>345</a>    </span><span class="attr">#[test]
-<a href=#346 id=346 data-nosnippet>346</a>    </span><span class="kw">fn </span>a_positioned_read_fills_across_short_reads_and_interrupts() {
-<a href=#347 id=347 data-nosnippet>347</a>        <span class="kw">struct </span>Scripted(usize);
-<a href=#348 id=348 data-nosnippet>348</a>
-<a href=#349 id=349 data-nosnippet>349</a>        <span class="kw">impl </span>Seek <span class="kw">for </span>Scripted {
-<a href=#350 id=350 data-nosnippet>350</a>            <span class="kw">fn </span>seek(<span class="kw-2">&amp;mut </span><span class="self">self</span>, from: SeekFrom) -&gt; io::Result&lt;u64&gt; {
-<a href=#351 id=351 data-nosnippet>351</a>                <span class="macro">assert_eq!</span>(from, SeekFrom::Start(<span class="number">2</span>));
-<a href=#352 id=352 data-nosnippet>352</a>                <span class="macro">assert_eq!</span>(<span class="self">self</span>.<span class="number">0</span>, <span class="number">0</span>);
-<a href=#353 id=353 data-nosnippet>353</a>                <span class="self">self</span>.<span class="number">0 </span>= <span class="number">1</span>;
-<a href=#354 id=354 data-nosnippet>354</a>                <span class="prelude-val">Ok</span>(<span class="number">2</span>)
-<a href=#355 id=355 data-nosnippet>355</a>            }
-<a href=#356 id=356 data-nosnippet>356</a>        }
-<a href=#357 id=357 data-nosnippet>357</a>
-<a href=#358 id=358 data-nosnippet>358</a>        <span class="kw">impl </span>Read <span class="kw">for </span>Scripted {
-<a href=#359 id=359 data-nosnippet>359</a>            <span class="kw">fn </span>read(<span class="kw-2">&amp;mut </span><span class="self">self</span>, dst: <span class="kw-2">&amp;mut </span>[u8]) -&gt; io::Result&lt;usize&gt; {
-<a href=#360 id=360 data-nosnippet>360</a>                <span class="self">self</span>.<span class="number">0 </span>+= <span class="number">1</span>;
-<a href=#361 id=361 data-nosnippet>361</a>                <span class="kw">match </span><span class="self">self</span>.<span class="number">0 </span>{
-<a href=#362 id=362 data-nosnippet>362</a>                    <span class="number">2 </span>| <span class="number">4 </span>=&gt; <span class="prelude-val">Err</span>(ErrorKind::Interrupted.into()),
-<a href=#363 id=363 data-nosnippet>363</a>                    <span class="number">3 </span>=&gt; {
-<a href=#364 id=364 data-nosnippet>364</a>                        dst[..<span class="number">2</span>].copy_from_slice(<span class="string">b"ab"</span>);
-<a href=#365 id=365 data-nosnippet>365</a>                        <span class="prelude-val">Ok</span>(<span class="number">2</span>)
-<a href=#366 id=366 data-nosnippet>366</a>                    }
-<a href=#367 id=367 data-nosnippet>367</a>                    <span class="number">5 </span>=&gt; {
-<a href=#368 id=368 data-nosnippet>368</a>                        dst[<span class="number">0</span>] = <span class="string">b'c'</span>;
-<a href=#369 id=369 data-nosnippet>369</a>                        <span class="prelude-val">Ok</span>(<span class="number">1</span>)
-<a href=#370 id=370 data-nosnippet>370</a>                    }
-<a href=#371 id=371 data-nosnippet>371</a>                    <span class="number">6 </span>=&gt; <span class="prelude-val">Ok</span>(<span class="number">0</span>),
-<a href=#372 id=372 data-nosnippet>372</a>                    <span class="kw">_ </span>=&gt; <span class="macro">panic!</span>(<span class="string">"read after EOF"</span>),
-<a href=#373 id=373 data-nosnippet>373</a>                }
-<a href=#374 id=374 data-nosnippet>374</a>            }
-<a href=#375 id=375 data-nosnippet>375</a>        }
-<a href=#376 id=376 data-nosnippet>376</a>
-<a href=#377 id=377 data-nosnippet>377</a>        <span class="kw">let </span><span class="kw-2">mut </span>file = Scripted(<span class="number">0</span>);
-<a href=#378 id=378 data-nosnippet>378</a>        <span class="kw">let </span><span class="kw-2">mut </span>chunk = [<span class="string">b'!'</span>; <span class="number">5</span>];
-<a href=#379 id=379 data-nosnippet>379</a>        <span class="macro">assert_eq!</span>(read_into(<span class="kw-2">&amp;mut </span>file, <span class="number">3</span>, <span class="kw-2">&amp;mut </span>chunk).unwrap(), <span class="number">3</span>);
-<a href=#380 id=380 data-nosnippet>380</a>        <span class="macro">assert_eq!</span>(<span class="kw-2">&amp;</span>chunk, <span class="string">b"abc!!"</span>);
-<a href=#381 id=381 data-nosnippet>381</a>        <span class="macro">assert_eq!</span>(file.<span class="number">0</span>, <span class="number">6</span>);
-<a href=#382 id=382 data-nosnippet>382</a>    }
-<a href=#383 id=383 data-nosnippet>383</a>}
+<a href=#223 id=223 data-nosnippet>223</a>    position: i64,
+<a href=#224 id=224 data-nosnippet>224</a>    line: i64,
+<a href=#225 id=225 data-nosnippet>225</a>    trusted: bool,
+<a href=#226 id=226 data-nosnippet>226</a>) {
+<a href=#227 id=227 data-nosnippet>227</a>    open.set_line_mark(<span class="prelude-val">Some</span>((position, line)));
+<a href=#228 id=228 data-nosnippet>228</a>    open.line_mark_digest = <span class="kw">if </span><span class="macro">cfg!</span>(debug_assertions) &amp;&amp; trusted {
+<a href=#229 id=229 data-nosnippet>229</a>        digest_before(open.flushed(), position)
+<a href=#230 id=230 data-nosnippet>230</a>    } <span class="kw">else </span>{
+<a href=#231 id=231 data-nosnippet>231</a>        <span class="prelude-val">None
+<a href=#232 id=232 data-nosnippet>232</a>    </span>};
+<a href=#233 id=233 data-nosnippet>233</a>}
+<a href=#234 id=234 data-nosnippet>234</a>
+<a href=#235 id=235 data-nosnippet>235</a><span class="doccomment">/// The lines of a text stream from `position` on, which is not past its end:
+<a href=#236 id=236 data-nosnippet>236</a>/// the stream's lines less those before the one `position` lies in.
+<a href=#237 id=237 data-nosnippet>237</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>lines_after(
+<a href=#238 id=238 data-nosnippet>238</a>    open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile,
+<a href=#239 id=239 data-nosnippet>239</a>    position: i64,
+<a href=#240 id=240 data-nosnippet>240</a>) -&gt; std::io::Result&lt;u64&gt; {
+<a href=#241 id=241 data-nosnippet>241</a>    <span class="kw">let </span>total = line_count(open, <span class="number">0</span>)<span class="question-mark">?</span>;
+<a href=#242 id=242 data-nosnippet>242</a>    <span class="kw">let </span>before = u64::try_from(line_of(open, position, <span class="number">0</span>)<span class="question-mark">? </span>- <span class="number">1</span>).unwrap_or(<span class="number">0</span>);
+<a href=#243 id=243 data-nosnippet>243</a>    <span class="kw">let </span>answer = total.saturating_sub(before);
+<a href=#244 id=244 data-nosnippet>244</a>    <span class="kw">if </span><span class="macro">cfg!</span>(debug_assertions) &amp;&amp; total_intact(open) &amp;&amp; mark_intact(open) {
+<a href=#245 id=245 data-nosnippet>245</a>        <span class="macro">assert_eq!</span>(
+<a href=#246 id=246 data-nosnippet>246</a>            <span class="prelude-val">Some</span>(answer),
+<a href=#247 id=247 data-nosnippet>247</a>            count_lines_from(open.flushed(), offset_of(position)).ok(),
+<a href=#248 id=248 data-nosnippet>248</a>            <span class="string">"the lines after a position, from the cached count"
+<a href=#249 id=249 data-nosnippet>249</a>        </span>);
+<a href=#250 id=250 data-nosnippet>250</a>    }
+<a href=#251 id=251 data-nosnippet>251</a>    <span class="prelude-val">Ok</span>(answer)
+<a href=#252 id=252 data-nosnippet>252</a>}
+<a href=#253 id=253 data-nosnippet>253</a>
+<a href=#254 id=254 data-nosnippet>254</a><span class="doccomment">/// The position that line `line` of a stream of records starts at, or `None` where 63 bits don't
+<a href=#255 id=255 data-nosnippet>255</a>/// hold it.
+<a href=#256 id=256 data-nosnippet>256</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>record_start(line: i64, record_length: u64) -&gt; <span class="prelude-ty">Option</span>&lt;i64&gt; {
+<a href=#257 id=257 data-nosnippet>257</a>    <span class="kw">let </span>before = (line.max(<span class="number">1</span>) - <span class="number">1</span>).checked_mul(as_position(record_length))<span class="question-mark">?</span>;
+<a href=#258 id=258 data-nosnippet>258</a>    before.checked_add(<span class="number">1</span>)
+<a href=#259 id=259 data-nosnippet>259</a>}
+<a href=#260 id=260 data-nosnippet>260</a>
+<a href=#261 id=261 data-nosnippet>261</a><span class="doccomment">/// The start of line `target` and the line reached: past the last line end of
+<a href=#262 id=262 data-nosnippet>262</a>/// a text stream, the end of the stream on the line after the last line end.
+<a href=#263 id=263 data-nosnippet>263</a>/// Line ends are counted from the start every time (rexxref
+<a href=#264 id=264 data-nosnippet>264</a>/// iostrms.xml:476-490). A record stream's line n is character `(n - 1) *
+<a href=#265 id=265 data-nosnippet>265</a>/// reclength + 1` (iostrms.xml:465-472), and a caller refuses a line without a
+<a href=#266 id=266 data-nosnippet>266</a>/// [`record_start`] first.
+<a href=#267 id=267 data-nosnippet>267</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>seek_line(
+<a href=#268 id=268 data-nosnippet>268</a>    open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile,
+<a href=#269 id=269 data-nosnippet>269</a>    target: i64,
+<a href=#270 id=270 data-nosnippet>270</a>    record_length: u64,
+<a href=#271 id=271 data-nosnippet>271</a>) -&gt; (u64, i64) {
+<a href=#272 id=272 data-nosnippet>272</a>    open.flushed();
+<a href=#273 id=273 data-nosnippet>273</a>    <span class="kw">if </span>target &lt;= <span class="number">1 </span>{
+<a href=#274 id=274 data-nosnippet>274</a>        <span class="kw">return </span>(<span class="number">1</span>, <span class="number">1</span>);
+<a href=#275 id=275 data-nosnippet>275</a>    }
+<a href=#276 id=276 data-nosnippet>276</a>    <span class="kw">let </span>line = u64::try_from(target).unwrap_or(<span class="number">1</span>);
+<a href=#277 id=277 data-nosnippet>277</a>    <span class="kw">if </span>record_length &gt; <span class="number">0 </span>{
+<a href=#278 id=278 data-nosnippet>278</a>        <span class="kw">return </span>(
+<a href=#279 id=279 data-nosnippet>279</a>            line,
+<a href=#280 id=280 data-nosnippet>280</a>            record_start(target, record_length).unwrap_or(i64::MAX),
+<a href=#281 id=281 data-nosnippet>281</a>        );
+<a href=#282 id=282 data-nosnippet>282</a>    }
+<a href=#283 id=283 data-nosnippet>283</a>    <span class="comment">// Line ends are passed from the mark when it lies on an earlier line.
+<a href=#284 id=284 data-nosnippet>284</a>    </span><span class="kw">let </span>(from, from_line) = <span class="kw">match </span>open.line_mark() {
+<a href=#285 id=285 data-nosnippet>285</a>        <span class="prelude-val">Some</span>((mark, mark_line)) <span class="kw">if </span>mark_line &lt; target =&gt; {
+<a href=#286 id=286 data-nosnippet>286</a>            (mark, u64::try_from(mark_line).unwrap_or(<span class="number">1</span>))
+<a href=#287 id=287 data-nosnippet>287</a>        }
+<a href=#288 id=288 data-nosnippet>288</a>        <span class="kw">_ </span>=&gt; (<span class="number">1</span>, <span class="number">1</span>),
+<a href=#289 id=289 data-nosnippet>289</a>    };
+<a href=#290 id=290 data-nosnippet>290</a>    <span class="kw">let </span>trusted = <span class="macro">cfg!</span>(debug_assertions)
+<a href=#291 id=291 data-nosnippet>291</a>        &amp;&amp; size_of(open.flushed()) &lt;= DEBUG_CHECK_BYTES
+<a href=#292 id=292 data-nosnippet>292</a>        &amp;&amp; (from == <span class="number">1 </span>|| mark_intact(open));
+<a href=#293 id=293 data-nosnippet>293</a>    <span class="kw">let </span>(moved, at) =
+<a href=#294 id=294 data-nosnippet>294</a>        seek_forward_lines(open.flushed(), from, line - from_line).unwrap_or((<span class="number">0</span>, from));
+<a href=#295 id=295 data-nosnippet>295</a>    <span class="kw">let </span>reached = from_line + moved;
+<a href=#296 id=296 data-nosnippet>296</a>    <span class="kw">if </span>trusted {
+<a href=#297 id=297 data-nosnippet>297</a>        <span class="macro">assert_eq!</span>(
+<a href=#298 id=298 data-nosnippet>298</a>            <span class="prelude-val">Some</span>((reached - <span class="number">1</span>, at)),
+<a href=#299 id=299 data-nosnippet>299</a>            seek_forward_lines(open.flushed(), <span class="number">1</span>, line - <span class="number">1</span>).ok(),
+<a href=#300 id=300 data-nosnippet>300</a>            <span class="string">"a line walk from the mark"
+<a href=#301 id=301 data-nosnippet>301</a>        </span>);
+<a href=#302 id=302 data-nosnippet>302</a>    }
+<a href=#303 id=303 data-nosnippet>303</a>    set_mark(open, at, as_position(reached), trusted);
+<a href=#304 id=304 data-nosnippet>304</a>    (reached, at)
+<a href=#305 id=305 data-nosnippet>305</a>}
+<a href=#306 id=306 data-nosnippet>306</a>
+<a href=#307 id=307 data-nosnippet>307</a><span class="doccomment">/// Moves forward over up to `count` line ends from `position`, answering how
+<a href=#308 id=308 data-nosnippet>308</a>/// many it passed and the position after the last one, or the end of the file
+<a href=#309 id=309 data-nosnippet>309</a>/// when it ran out.
+<a href=#310 id=310 data-nosnippet>310</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>seek_forward_lines(
+<a href=#311 id=311 data-nosnippet>311</a>    file: <span class="kw-2">&amp;mut </span>std::fs::File,
+<a href=#312 id=312 data-nosnippet>312</a>    position: i64,
+<a href=#313 id=313 data-nosnippet>313</a>    count: u64,
+<a href=#314 id=314 data-nosnippet>314</a>) -&gt; std::io::Result&lt;(u64, i64)&gt; {
+<a href=#315 id=315 data-nosnippet>315</a>    <span class="kw">let </span><span class="kw-2">mut </span>moved = <span class="number">0</span>;
+<a href=#316 id=316 data-nosnippet>316</a>    <span class="kw">let </span><span class="kw-2">mut </span>at = position;
+<a href=#317 id=317 data-nosnippet>317</a>    <span class="kw">while </span>moved &lt; count {
+<a href=#318 id=318 data-nosnippet>318</a>        <span class="kw">let </span>chunk = read_from(file, offset_of(at), CHUNK)<span class="question-mark">?</span>;
+<a href=#319 id=319 data-nosnippet>319</a>        <span class="kw">if </span>chunk.is_empty() {
+<a href=#320 id=320 data-nosnippet>320</a>            <span class="kw">break</span>;
+<a href=#321 id=321 data-nosnippet>321</a>        }
+<a href=#322 id=322 data-nosnippet>322</a>        <span class="kw">for </span>(index, byte) <span class="kw">in </span>chunk.iter().enumerate() {
+<a href=#323 id=323 data-nosnippet>323</a>            <span class="kw">if </span><span class="kw-2">*</span>byte == <span class="string">b'\n' </span>{
+<a href=#324 id=324 data-nosnippet>324</a>                moved += <span class="number">1</span>;
+<a href=#325 id=325 data-nosnippet>325</a>                <span class="kw">if </span>moved == count {
+<a href=#326 id=326 data-nosnippet>326</a>                    <span class="kw">return </span><span class="prelude-val">Ok</span>((moved, at + memory_count(index) + <span class="number">1</span>));
+<a href=#327 id=327 data-nosnippet>327</a>                }
+<a href=#328 id=328 data-nosnippet>328</a>            }
+<a href=#329 id=329 data-nosnippet>329</a>        }
+<a href=#330 id=330 data-nosnippet>330</a>        at += memory_count(chunk.len());
+<a href=#331 id=331 data-nosnippet>331</a>    }
+<a href=#332 id=332 data-nosnippet>332</a>    <span class="prelude-val">Ok</span>((moved, at))
+<a href=#333 id=333 data-nosnippet>333</a>}
+<a href=#334 id=334 data-nosnippet>334</a>
+<a href=#335 id=335 data-nosnippet>335</a><span class="doccomment">/// The line character `position` lies in: one more than the line ends before
+<a href=#336 id=336 data-nosnippet>336</a>/// it (rexxref iostrms.xml:476-483), or on a record stream the record holding
+<a href=#337 id=337 data-nosnippet>337</a>/// it.
+<a href=#338 id=338 data-nosnippet>338</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>line_of(
+<a href=#339 id=339 data-nosnippet>339</a>    open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile,
+<a href=#340 id=340 data-nosnippet>340</a>    position: i64,
+<a href=#341 id=341 data-nosnippet>341</a>    record_length: u64,
+<a href=#342 id=342 data-nosnippet>342</a>) -&gt; std::io::Result&lt;i64&gt; {
+<a href=#343 id=343 data-nosnippet>343</a>    open.flushed();
+<a href=#344 id=344 data-nosnippet>344</a>    <span class="kw">if </span>record_length &gt; <span class="number">0 </span>{
+<a href=#345 id=345 data-nosnippet>345</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>((position.max(<span class="number">1</span>) - <span class="number">1</span>) / as_position(record_length) + <span class="number">1</span>);
+<a href=#346 id=346 data-nosnippet>346</a>    }
+<a href=#347 id=347 data-nosnippet>347</a>    <span class="kw">let </span>size = size_of(open.flushed());
+<a href=#348 id=348 data-nosnippet>348</a>    <span class="kw">let </span>position = position.clamp(<span class="number">1</span>, as_position(size) + <span class="number">1</span>);
+<a href=#349 id=349 data-nosnippet>349</a>    <span class="kw">let </span>(from, from_line) = <span class="kw">match </span>open.line_mark() {
+<a href=#350 id=350 data-nosnippet>350</a>        <span class="prelude-val">Some</span>((mark, mark_line)) <span class="kw">if </span>mark &lt;= position =&gt; (mark, mark_line),
+<a href=#351 id=351 data-nosnippet>351</a>        <span class="kw">_ </span>=&gt; (<span class="number">1</span>, <span class="number">1</span>),
+<a href=#352 id=352 data-nosnippet>352</a>    };
+<a href=#353 id=353 data-nosnippet>353</a>    <span class="kw">let </span>trusted =
+<a href=#354 id=354 data-nosnippet>354</a>        <span class="macro">cfg!</span>(debug_assertions) &amp;&amp; size &lt;= DEBUG_CHECK_BYTES &amp;&amp; (from == <span class="number">1 </span>|| mark_intact(open));
+<a href=#355 id=355 data-nosnippet>355</a>    <span class="kw">let </span>line = from_line + line_ends_between(open.flushed(), from, position)<span class="question-mark">?</span>;
+<a href=#356 id=356 data-nosnippet>356</a>    <span class="kw">if </span>trusted {
+<a href=#357 id=357 data-nosnippet>357</a>        <span class="macro">assert_eq!</span>(
+<a href=#358 id=358 data-nosnippet>358</a>            line,
+<a href=#359 id=359 data-nosnippet>359</a>            <span class="number">1 </span>+ line_ends_between(open.flushed(), <span class="number">1</span>, position)<span class="question-mark">?</span>,
+<a href=#360 id=360 data-nosnippet>360</a>            <span class="string">"a line counted from the mark"
+<a href=#361 id=361 data-nosnippet>361</a>        </span>);
+<a href=#362 id=362 data-nosnippet>362</a>    }
+<a href=#363 id=363 data-nosnippet>363</a>    set_mark(open, position, line, trusted);
+<a href=#364 id=364 data-nosnippet>364</a>    <span class="prelude-val">Ok</span>(line)
+<a href=#365 id=365 data-nosnippet>365</a>}
+<a href=#366 id=366 data-nosnippet>366</a>
+<a href=#367 id=367 data-nosnippet>367</a><span class="doccomment">/// The line ends at character positions `from` up to, not including, `to`.
+<a href=#368 id=368 data-nosnippet>368</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>line_ends_between(
+<a href=#369 id=369 data-nosnippet>369</a>    file: <span class="kw-2">&amp;mut </span>std::fs::File,
+<a href=#370 id=370 data-nosnippet>370</a>    from: i64,
+<a href=#371 id=371 data-nosnippet>371</a>    to: i64,
+<a href=#372 id=372 data-nosnippet>372</a>) -&gt; std::io::Result&lt;i64&gt; {
+<a href=#373 id=373 data-nosnippet>373</a>    <span class="kw">let </span>end = offset_of(to);
+<a href=#374 id=374 data-nosnippet>374</a>    <span class="kw">let </span><span class="kw-2">mut </span>count = <span class="number">0</span>;
+<a href=#375 id=375 data-nosnippet>375</a>    <span class="kw">let </span><span class="kw-2">mut </span>at = offset_of(from);
+<a href=#376 id=376 data-nosnippet>376</a>    <span class="kw">while </span>at &lt; end {
+<a href=#377 id=377 data-nosnippet>377</a>        <span class="kw">let </span>want = usize::try_from((end - at).min(u64::cast_from(CHUNK))).unwrap_or(CHUNK);
+<a href=#378 id=378 data-nosnippet>378</a>        <span class="kw">let </span>chunk = read_from(file, at, want)<span class="question-mark">?</span>;
+<a href=#379 id=379 data-nosnippet>379</a>        <span class="kw">if </span>chunk.is_empty() {
+<a href=#380 id=380 data-nosnippet>380</a>            <span class="kw">break</span>;
+<a href=#381 id=381 data-nosnippet>381</a>        }
+<a href=#382 id=382 data-nosnippet>382</a>        count += memory_count(chunk.iter().filter(|byte| <span class="kw-2">**</span>byte == <span class="string">b'\n'</span>).count());
+<a href=#383 id=383 data-nosnippet>383</a>        at += u64::cast_from(chunk.len());
+<a href=#384 id=384 data-nosnippet>384</a>    }
+<a href=#385 id=385 data-nosnippet>385</a>    <span class="prelude-val">Ok</span>(count)
+<a href=#386 id=386 data-nosnippet>386</a>}
+<a href=#387 id=387 data-nosnippet>387</a>
+<a href=#388 id=388 data-nosnippet>388</a><span class="attr">#[cfg(test)]
+<a href=#389 id=389 data-nosnippet>389</a></span><span class="kw">mod </span>tests {
+<a href=#390 id=390 data-nosnippet>390</a>    <span class="kw">use </span>std::io::{<span class="self">self</span>, ErrorKind, Read, Seek, SeekFrom};
+<a href=#391 id=391 data-nosnippet>391</a>
+<a href=#392 id=392 data-nosnippet>392</a>    <span class="kw">use </span><span class="kw">super</span>::read_into;
+<a href=#393 id=393 data-nosnippet>393</a>
+<a href=#394 id=394 data-nosnippet>394</a>    <span class="doccomment">/// A real EOF (not a positive short read or EINTR) ends a partial window.
+<a href=#395 id=395 data-nosnippet>395</a>    </span><span class="attr">#[test]
+<a href=#396 id=396 data-nosnippet>396</a>    </span><span class="kw">fn </span>a_positioned_read_fills_across_short_reads_and_interrupts() {
+<a href=#397 id=397 data-nosnippet>397</a>        <span class="kw">struct </span>Scripted(usize);
+<a href=#398 id=398 data-nosnippet>398</a>
+<a href=#399 id=399 data-nosnippet>399</a>        <span class="kw">impl </span>Seek <span class="kw">for </span>Scripted {
+<a href=#400 id=400 data-nosnippet>400</a>            <span class="kw">fn </span>seek(<span class="kw-2">&amp;mut </span><span class="self">self</span>, from: SeekFrom) -&gt; io::Result&lt;u64&gt; {
+<a href=#401 id=401 data-nosnippet>401</a>                <span class="macro">assert_eq!</span>(from, SeekFrom::Start(<span class="number">2</span>));
+<a href=#402 id=402 data-nosnippet>402</a>                <span class="macro">assert_eq!</span>(<span class="self">self</span>.<span class="number">0</span>, <span class="number">0</span>);
+<a href=#403 id=403 data-nosnippet>403</a>                <span class="self">self</span>.<span class="number">0 </span>= <span class="number">1</span>;
+<a href=#404 id=404 data-nosnippet>404</a>                <span class="prelude-val">Ok</span>(<span class="number">2</span>)
+<a href=#405 id=405 data-nosnippet>405</a>            }
+<a href=#406 id=406 data-nosnippet>406</a>        }
+<a href=#407 id=407 data-nosnippet>407</a>
+<a href=#408 id=408 data-nosnippet>408</a>        <span class="kw">impl </span>Read <span class="kw">for </span>Scripted {
+<a href=#409 id=409 data-nosnippet>409</a>            <span class="kw">fn </span>read(<span class="kw-2">&amp;mut </span><span class="self">self</span>, dst: <span class="kw-2">&amp;mut </span>[u8]) -&gt; io::Result&lt;usize&gt; {
+<a href=#410 id=410 data-nosnippet>410</a>                <span class="self">self</span>.<span class="number">0 </span>+= <span class="number">1</span>;
+<a href=#411 id=411 data-nosnippet>411</a>                <span class="kw">match </span><span class="self">self</span>.<span class="number">0 </span>{
+<a href=#412 id=412 data-nosnippet>412</a>                    <span class="number">2 </span>| <span class="number">4 </span>=&gt; <span class="prelude-val">Err</span>(ErrorKind::Interrupted.into()),
+<a href=#413 id=413 data-nosnippet>413</a>                    <span class="number">3 </span>=&gt; {
+<a href=#414 id=414 data-nosnippet>414</a>                        dst[..<span class="number">2</span>].copy_from_slice(<span class="string">b"ab"</span>);
+<a href=#415 id=415 data-nosnippet>415</a>                        <span class="prelude-val">Ok</span>(<span class="number">2</span>)
+<a href=#416 id=416 data-nosnippet>416</a>                    }
+<a href=#417 id=417 data-nosnippet>417</a>                    <span class="number">5 </span>=&gt; {
+<a href=#418 id=418 data-nosnippet>418</a>                        dst[<span class="number">0</span>] = <span class="string">b'c'</span>;
+<a href=#419 id=419 data-nosnippet>419</a>                        <span class="prelude-val">Ok</span>(<span class="number">1</span>)
+<a href=#420 id=420 data-nosnippet>420</a>                    }
+<a href=#421 id=421 data-nosnippet>421</a>                    <span class="number">6 </span>=&gt; <span class="prelude-val">Ok</span>(<span class="number">0</span>),
+<a href=#422 id=422 data-nosnippet>422</a>                    <span class="kw">_ </span>=&gt; <span class="macro">panic!</span>(<span class="string">"read after EOF"</span>),
+<a href=#423 id=423 data-nosnippet>423</a>                }
+<a href=#424 id=424 data-nosnippet>424</a>            }
+<a href=#425 id=425 data-nosnippet>425</a>        }
+<a href=#426 id=426 data-nosnippet>426</a>
+<a href=#427 id=427 data-nosnippet>427</a>        <span class="kw">let </span><span class="kw-2">mut </span>file = Scripted(<span class="number">0</span>);
+<a href=#428 id=428 data-nosnippet>428</a>        <span class="kw">let </span><span class="kw-2">mut </span>chunk = [<span class="string">b'!'</span>; <span class="number">5</span>];
+<a href=#429 id=429 data-nosnippet>429</a>        <span class="macro">assert_eq!</span>(read_into(<span class="kw-2">&amp;mut </span>file, <span class="number">3</span>, <span class="kw-2">&amp;mut </span>chunk).unwrap(), <span class="number">3</span>);
+<a href=#430 id=430 data-nosnippet>430</a>        <span class="macro">assert_eq!</span>(<span class="kw-2">&amp;</span>chunk, <span class="string">b"abc!!"</span>);
+<a href=#431 id=431 data-nosnippet>431</a>        <span class="macro">assert_eq!</span>(file.<span class="number">0</span>, <span class="number">6</span>);
+<a href=#432 id=432 data-nosnippet>432</a>    }
+<a href=#433 id=433 data-nosnippet>433</a>
+<a href=#434 id=434 data-nosnippet>434</a>    <span class="doccomment">/// Full-file debug verification may not repeat after every cached count
+<a href=#435 id=435 data-nosnippet>435</a>    /// or line position. The first count reads the file, and each subsequent
+<a href=#436 id=436 data-nosnippet>436</a>    /// query reads only the bytes between the old and new marks.
+<a href=#437 id=437 data-nosnippet>437</a>    </span><span class="attr">#[test]
+<a href=#438 id=438 data-nosnippet>438</a>    </span><span class="kw">fn </span>debug_line_checks_do_not_rescan_large_files() {
+<a href=#439 id=439 data-nosnippet>439</a>        <span class="kw">use super</span>::{FILE_READ_BYTES, lines_after};
+<a href=#440 id=440 data-nosnippet>440</a>
+<a href=#441 id=441 data-nosnippet>441</a>        <span class="kw">let </span>path =
+<a href=#442 id=442 data-nosnippet>442</a>            std::env::temp_dir().join(<span class="macro">format!</span>(<span class="string">"correxxt-line-count-work-{}"</span>, std::process::id()));
+<a href=#443 id=443 data-nosnippet>443</a>        <span class="kw">let </span>rows = <span class="number">65536</span>;
+<a href=#444 id=444 data-nosnippet>444</a>        <span class="kw">let </span>contents = <span class="string">b"x\n"</span>.repeat(rows);
+<a href=#445 id=445 data-nosnippet>445</a>        std::fs::write(<span class="kw-2">&amp;</span>path, <span class="kw-2">&amp;</span>contents).unwrap();
+<a href=#446 id=446 data-nosnippet>446</a>        <span class="kw">let </span>file = std::fs::File::open(<span class="kw-2">&amp;</span>path).unwrap();
+<a href=#447 id=447 data-nosnippet>447</a>        <span class="kw">let </span><span class="kw-2">mut </span>open = correxxt_core::OpenFile::new(file, <span class="number">1</span>, <span class="bool-val">false</span>, <span class="bool-val">false</span>);
+<a href=#448 id=448 data-nosnippet>448</a>        FILE_READ_BYTES.with(|bytes| bytes.set(<span class="number">0</span>));
+<a href=#449 id=449 data-nosnippet>449</a>        <span class="kw">for </span>row <span class="kw">in </span><span class="number">0</span>..<span class="number">128 </span>{
+<a href=#450 id=450 data-nosnippet>450</a>            <span class="kw">let </span>at = i64::try_from(row * <span class="number">2 </span>+ <span class="number">1</span>).unwrap();
+<a href=#451 id=451 data-nosnippet>451</a>            <span class="macro">assert_eq!</span>(
+<a href=#452 id=452 data-nosnippet>452</a>                lines_after(<span class="kw-2">&amp;mut </span>open, at).unwrap(),
+<a href=#453 id=453 data-nosnippet>453</a>                u64::try_from(rows - row).unwrap()
+<a href=#454 id=454 data-nosnippet>454</a>            );
+<a href=#455 id=455 data-nosnippet>455</a>        }
+<a href=#456 id=456 data-nosnippet>456</a>        <span class="kw">let </span>read = FILE_READ_BYTES.with(std::cell::Cell::get);
+<a href=#457 id=457 data-nosnippet>457</a>        <span class="macro">assert!</span>(
+<a href=#458 id=458 data-nosnippet>458</a>            read &lt;= contents.len() + <span class="number">256</span>,
+<a href=#459 id=459 data-nosnippet>459</a>            <span class="string">"{read} bytes read from a {}-byte file"</span>,
+<a href=#460 id=460 data-nosnippet>460</a>            contents.len()
+<a href=#461 id=461 data-nosnippet>461</a>        );
+<a href=#462 id=462 data-nosnippet>462</a>        drop(open);
+<a href=#463 id=463 data-nosnippet>463</a>        std::fs::remove_file(path).unwrap();
+<a href=#464 id=464 data-nosnippet>464</a>    }
+<a href=#465 id=465 data-nosnippet>465</a>
+<a href=#466 id=466 data-nosnippet>466</a>    <span class="doccomment">/// The debug oracle still checks full digests for small files and leaves
+<a href=#467 id=467 data-nosnippet>467</a>    /// them unknown when another writer changes the bytes.
+<a href=#468 id=468 data-nosnippet>468</a>    </span><span class="attr">#[cfg(debug_assertions)]
+<a href=#469 id=469 data-nosnippet>469</a>    #[test]
+<a href=#470 id=470 data-nosnippet>470</a>    </span><span class="kw">fn </span>small_file_line_digests_remain_checked() {
+<a href=#471 id=471 data-nosnippet>471</a>        <span class="kw">use super</span>::{line_count, line_of, mark_intact, total_intact};
+<a href=#472 id=472 data-nosnippet>472</a>
+<a href=#473 id=473 data-nosnippet>473</a>        <span class="kw">let </span>path =
+<a href=#474 id=474 data-nosnippet>474</a>            std::env::temp_dir().join(<span class="macro">format!</span>(<span class="string">"correxxt-line-count-digest-{}"</span>, std::process::id()));
+<a href=#475 id=475 data-nosnippet>475</a>        std::fs::write(<span class="kw-2">&amp;</span>path, <span class="string">b"a\nb\n"</span>).unwrap();
+<a href=#476 id=476 data-nosnippet>476</a>        <span class="kw">let </span>file = std::fs::File::open(<span class="kw-2">&amp;</span>path).unwrap();
+<a href=#477 id=477 data-nosnippet>477</a>        <span class="kw">let </span><span class="kw-2">mut </span>open = correxxt_core::OpenFile::new(file, <span class="number">1</span>, <span class="bool-val">false</span>, <span class="bool-val">false</span>);
+<a href=#478 id=478 data-nosnippet>478</a>        <span class="macro">assert_eq!</span>(line_count(<span class="kw-2">&amp;mut </span>open, <span class="number">0</span>).unwrap(), <span class="number">2</span>);
+<a href=#479 id=479 data-nosnippet>479</a>        <span class="macro">assert_eq!</span>(line_of(<span class="kw-2">&amp;mut </span>open, <span class="number">3</span>, <span class="number">0</span>).unwrap(), <span class="number">2</span>);
+<a href=#480 id=480 data-nosnippet>480</a>        <span class="macro">assert!</span>(mark_intact(<span class="kw-2">&amp;mut </span>open));
+<a href=#481 id=481 data-nosnippet>481</a>        <span class="macro">assert!</span>(total_intact(<span class="kw-2">&amp;mut </span>open));
+<a href=#482 id=482 data-nosnippet>482</a>        std::fs::write(<span class="kw-2">&amp;</span>path, <span class="string">b"xxyy"</span>).unwrap();
+<a href=#483 id=483 data-nosnippet>483</a>        <span class="macro">assert!</span>(!mark_intact(<span class="kw-2">&amp;mut </span>open));
+<a href=#484 id=484 data-nosnippet>484</a>        <span class="macro">assert!</span>(!total_intact(<span class="kw-2">&amp;mut </span>open));
+<a href=#485 id=485 data-nosnippet>485</a>        drop(open);
+<a href=#486 id=486 data-nosnippet>486</a>        std::fs::remove_file(path).unwrap();
+<a href=#487 id=487 data-nosnippet>487</a>    }
+<a href=#488 id=488 data-nosnippet>488</a>}
 </code></pre></div></section></main></body></html>
