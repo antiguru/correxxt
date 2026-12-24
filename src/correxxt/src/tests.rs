@@ -1982,3 +1982,61 @@ fn a_deep_failures_report_roots_its_levels_a_linear_number_of_times() {
         "{shallow} objects rooted for 250 levels, {deep} for 1000"
     );
 }
+
+/// A started message whose method is a built-in method runs under the default
+/// NUMERIC settings (`r[class.message.start.settings]`), as the oracle does:
+/// arithmetic, conversions and comparisons of a number, the `W` test of
+/// `DATATYPE`, and the item comparisons of `INDEX`, `HASITEM`, `REMOVEITEM`
+/// and `ALLINDEX`, by `start`, `startWith` and a message object's `start` and
+/// `reply`, also while the starter traps LOSTDIGITS. An error the method
+/// raises is kept for `result`.
+#[test]
+fn a_started_builtin_method_runs_under_the_default_numeric_settings() {
+    let outcome = run_program(
+        "/w/s.rex",
+        b"numeric digits 20\n\
+          r = ''\n\
+          do m over .array~of('abs', 'ceiling', 'floor', 'round', 'sign', 'trunc', 'format')\n\
+            r = r (-65.5)~start(m)~result\n\
+          end\n\
+          say r 65~start('d2x')~result 65~start('d2c')~result 'A'~start('c2d')~result '41'~start('x2d')~result\n\
+          r = ''\n\
+          do m over .array~of('modulo', 'max', 'min', '+', '-', '*', '/', '%', '//', '**', '=', '<', '==')\n\
+            r = r 7~start(m, 3)~result\n\
+          end\n\
+          say r\n\
+          say 7~startWith('/', .array~of(3))~result .message~new(7, '/', 'I', 3)~reply~result\n\
+          m = .message~new(2, '**', 'A', .array~of(40)); m~start; say m~result\n\
+          a = .array~of(3, 1, 2); l = .list~of(3, 1, 2); q = .queue~of(3, 1, 2)\n\
+          say a~start('index', 1)~result a~start('hasItem', 2)~result a~start('removeItem', 3)~result a~items\n\
+          say l~start('index', 1)~result l~start('hasItem', 2)~result l~start('removeItem', 3)~result l~items\n\
+          say q~start('index', 1)~result q~start('hasItem', 2)~result q~start('removeItem', 3)~result q~items\n\
+          say .bag~of(1, 2, 1)~start('allIndex', 1)~result~items\n\
+          say 1234567890.5~start('datatype', 'W')~result 3.5~start('datatype', 'W')~result\n\
+          signal on lostdigits name ld\n\
+          say 12345678901~start('+', 1)~result 12345678901~start('datatype', 'W')~result \
+          .message~new(12345678901, '*', 'I', 2)~reply~result\n\
+          signal on syntax name e\n\
+          x = 1~start('/', 0)~result\n\
+          e: say 'SYNTAX' condition('o')~code\n\
+          exit\nld: say 'LOSTDIGITS'\n"
+            .to_vec(),
+        crate::Invocation::none(),
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        " 65.5 -65 -66 -66 -1 -65 -65.5 41 A 65 65\n\
+          \x201 7 3 10 4 21 2.33333333 2 1 343 0 0 0\n\
+          2.33333333 2.33333333\n\
+          1.09951163E+12\n\
+          2 1 3 2\n\
+          1 1 3 2\n\
+          2 1 3 2\n\
+          2\n\
+          0 0\n\
+          1.23456789E+10 0 2.46913578E+10\n\
+          SYNTAX 42.3\n"
+    );
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    assert!(stderr.contains("Error 42.3:"), "{stderr}");
+}
