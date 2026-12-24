@@ -1147,3 +1147,87 @@ say text~endsWith('--'boundary'--' || '0d0a'x)
         "text body bytes charged: {small} at 1000 parts, {large} at 2000"
     );
 }
+
+#[test]
+fn mime_part_lines_charge_text_linearly() {
+    let charged = |n| {
+        let source = format!(
+            r#"
+p = .mimepart~new
+line = 'abcdefgh'~copies(8)
+do {n}
+  p~addContent(line)
+end
+q = p~copy
+q~addContent('.')
+expected = copies(line || '0d0a'x, {n})
+say (p~content == expected) (q~content == expected || '..' || '0d0a'x)
+p~addContent('three')
+say (q~content == expected || '..' || '0d0a'x) (p~content == expected || 'three' || '0d0a'x)
+say p~content~class~id
+::requires 'mime.cls'
+"#
+        );
+        let (outcome, charged) = crate::run_program_inspected(source.into_bytes(), |_| {
+            CHARGED_TEXT_BYTES.with(std::cell::Cell::get)
+        });
+        assert_eq!(
+            outcome.exit_code,
+            0,
+            "{}",
+            String::from_utf8_lossy(&outcome.stderr)
+        );
+        assert_eq!(outcome.stdout, b"1 1\n1 1\nString\n");
+        charged.expect("the interpreter ran")
+    };
+    let small = charged(1000);
+    let large = charged(2000);
+    assert!(
+        large <= small * 3,
+        "text body bytes charged: {small} at 1000 lines, {large} at 2000"
+    );
+}
+
+#[test]
+fn mime_part_uses_previous_content_across_reentrant_crlf() {
+    let source = br#"
+r = .reentrant~new
+r~addContent('one')
+say r~content~c2x
+r~addContent('two')
+say r~content~c2x
+s = .custom~new
+s~addContent('three')
+say s~content s~string~changeStr('0d0a'x,'|')
+t = .emptyInit~new
+say t~content
+t~addContent('one')
+say t~content~c2x
+::class reentrant subclass mimepart
+::method crlf
+ expose depth
+ if depth == 1 then return '0d0a'x
+ depth = 1
+ self~addContent('inside')
+ depth = 0
+ return '0d0a'x
+::class custom subclass mimepart
+::method content
+ return 'overridden'
+::class emptyInit subclass mimepart
+::method init
+ return
+::requires 'mime.cls'
+"#;
+    let (outcome, _) = crate::run_program_inspected(source.to_vec(), |_| ());
+    assert_eq!(
+        outcome.exit_code,
+        0,
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    assert_eq!(
+        outcome.stdout,
+        b"6F6E650D0A\n6F6E650D0A74776F0D0A\noverridden MIME-Version: 1.0|Content-Type: text/plain||three||\nCONTENT\n434F4E54454E546F6E650D0A\n"
+    );
+}
