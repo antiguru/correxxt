@@ -2719,6 +2719,13 @@ its compiled code, and would free each argument's register once it is pushed,
 which the compiled code's calls of built-in functions read at the call. Ruled
 by the owner on 2026-12-23.
 
+## 273. The order of the unloaders of more than 16 libraries
+
+When a program has loaded more than 16 native libraries, their unloaders can run
+in another order than on ooRexx ([rule](r:native.loading.unload.deviation.273)).
+Up to 16 libraries unload in the order that ooRexx has. Each unloader still runs
+once. Ruled by the owner on 2026-12-24 (#2212).
+
 ## 274. A CHARIN count larger than memory
 
 CHARIN with a count larger than the memory the interpreter can take answers the

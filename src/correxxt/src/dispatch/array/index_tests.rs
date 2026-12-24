@@ -222,3 +222,31 @@ fn an_array_without_a_dimension_stays_one() {
          0 0 0 0 0 x\n93.954 1 0\n"
     );
 }
+
+/// The messages on an array made from no sizes (`class.array.new.no-sizes`) that change its form
+/// or answer an index, where it is empty, holds an item, and is emptied again.
+#[test]
+fn an_array_without_a_dimension_answers_as_one_when_it_is_copied_or_emptied() {
+    let source = "a = .array~new(.array~new); call show a\n\
+         a~fill('f'); call show a\n\
+         b = a~copy; a~empty; call show a; call show b\n\
+         call show .sub~new(.array~new)~~fill('f')\n\
+         say try('r = a~union(.array~of(1))', a) try('r = a~union(.array~of(1))', b)\n\
+         exit\n\
+         show: procedure; use arg a\n\
+         do code over 'a~append(1)', 'a~insert(1, .nil)', 'a~delete(1)', 'a~section(1, 1)'\n\
+           call charout , try(code, a)' '\n\
+         end\n\
+         say a~size a~dimension a~items a~dimensions~items a~allIndexes~items\n\
+         do index over a~first, a~last, a~index('f')\n\
+           if index~isNil then call charout , 'none '\n\
+           else call charout , index~class~id index~size index~dimension a[index]' '\n\
+         end\n\
+         say; return\n\
+         ::class sub subclass array\n";
+    let refused = "93.954 ".repeat(4);
+    let empty = format!("{refused}1 0 0 0 0\nnone none none \n");
+    let full = format!("{refused}1 0 1 0 1\n{}\n", "Array 0 0 f ".repeat(3));
+    let expected = format!("{empty}{full}{empty}{full}{full}93.954 93.954\n");
+    assert_eq!(output(source), expected);
+}

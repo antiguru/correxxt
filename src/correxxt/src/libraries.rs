@@ -11,6 +11,7 @@ use std::sync::{Condvar, LazyLock, Mutex, MutexGuard};
 use std::thread::ThreadId;
 
 use correxxt_api::load::{Library, Unload};
+use correxxt_classes::place_at_end;
 
 /// Every library name that has loaded, with the library it loaded.
 ///
@@ -61,9 +62,6 @@ pub(crate) struct Libraries {
 struct Round {
     /// The instances live.
     live: usize,
-    /// The names asked for, as the package table holds them, which is the
-    /// order the unloaders run in.
-    order: PackageTable,
     /// Every library loaded, in the order it loaded.
     loaded: Vec<Loaded>,
     /// The threads running the unloaders of a round that has ended, one entry
@@ -73,6 +71,18 @@ struct Round {
     waits: Vec<Wait>,
     /// The number the next entry of `loaded` is known by.
     next: u64,
+}
+
+impl Round {
+    /// The libraries loaded, in the order their unloaders run in: by the places
+    /// of their names ([`place_at_end`]), and those with the same place in the
+    /// order they loaded. No rule fixes this order (`native.loading.unload`).
+    fn in_unload_order(&self) -> Vec<&Loaded> {
+        let mut loaded: Vec<&Loaded> = self.loaded.iter().collect();
+        // This sort keeps the order of libraries with the same place.
+        loaded.sort_by_key(|loaded| place_at_end(&loaded.name));
+        loaded
+    }
 }
 
 /// A thread waiting for hooks that other threads run.
@@ -101,7 +111,6 @@ struct Loaded {
 static ROUND: LazyLock<Mutex<Round>> = LazyLock::new(|| {
     Mutex::new(Round {
         live: 0,
-        order: PackageTable::new(),
         loaded: Vec::new(),
         unloading: Vec::new(),
         waits: Vec::new(),
@@ -285,17 +294,15 @@ impl Unloading {
         let round = round();
         let mut batch = Vec::new();
         let thread = std::thread::current().id();
-        for name in round.order.names() {
-            for loaded in &round.loaded {
-                // A library still loading on another thread is left in the
-                // round to the instance that thread loads it for, which an
-                // unloader created and which outlives this termination: its
-                // own termination unloads it once the loader has returned.
-                let loading_elsewhere = loaded.loading.is_some_and(|holder| holder != thread);
-                if loaded.name == name && !loading_elsewhere && !self.walked.contains(&loaded.id) {
-                    self.walked.push(loaded.id);
-                    batch.push((loaded.name.clone(), loaded.unload.clone()));
-                }
+        for loaded in round.in_unload_order() {
+            // A library still loading on another thread is left in the
+            // round to the instance that thread loads it for, which an
+            // unloader created and which outlives this termination: its
+            // own termination unloads it once the loader has returned.
+            let loading_elsewhere = loaded.loading.is_some_and(|holder| holder != thread);
+            if !loading_elsewhere && !self.walked.contains(&loaded.id) {
+                self.walked.push(loaded.id);
+                batch.push((loaded.name.clone(), loaded.unload.clone()));
             }
         }
         batch
@@ -315,17 +322,15 @@ impl Unloading {
             let thread = std::thread::current().id();
             let mut batch = Vec::new();
             let mut holders = Vec::new();
-            for name in round.order.names() {
-                for loaded in &round.loaded {
-                    if loaded.name != name || self.walked.contains(&loaded.id) {
-                        continue;
-                    }
-                    match loaded.loading {
-                        Some(holder) if holder != thread => holders.push(holder),
-                        _ => {
-                            self.walked.push(loaded.id);
-                            batch.push((loaded.name.clone(), loaded.unload.clone()));
-                        }
+            for loaded in round.in_unload_order() {
+                if self.walked.contains(&loaded.id) {
+                    continue;
+                }
+                match loaded.loading {
+                    Some(holder) if holder != thread => holders.push(holder),
+                    _ => {
+                        self.walked.push(loaded.id);
+                        batch.push((loaded.name.clone(), loaded.unload.clone()));
                     }
                 }
             }
@@ -381,7 +386,6 @@ impl Unloading {
         round.loaded.retain(|loaded| !walked.contains(&loaded.id));
         if round.live == 0 {
             round.loaded.clear();
-            round.order = PackageTable::new();
         }
     }
 }
@@ -481,7 +485,6 @@ impl Libraries {
                 .iter()
                 .find(|loaded| loaded.name == name && loaded.identity == identity)
                 .map(|known| known.unload.clone());
-            round.order.put(name);
             match known {
                 Some(unload) => {
                     library.share_mapping(&unload);
@@ -506,16 +509,6 @@ impl Libraries {
         self.loaded.push(name.to_vec());
         self.held.insert(name.to_vec(), Rc::clone(&library));
         Ok((library, loading))
-    }
-
-    /// Records an ask for `name` that loaded nothing, which the table sees as a
-    /// put and then a remove.
-    pub(crate) fn missed(&self, name: &[u8]) {
-        let mut round = round();
-        if !round.order.contains(name) {
-            round.order.put(name);
-            round.order.remove(name);
-        }
     }
 
     /// Ends this interpreter's count as a live instance. Where it was the
@@ -634,155 +627,6 @@ impl Drop for Libraries {
             }
         }
     }
-}
-
-/// The names in the package string table, laid out as its hash contents lay
-/// them out, which is what fixes the order the table iterates in: bucket by
-/// bucket, each bucket's chain in the order it was built.
-struct PackageTable {
-    buckets: usize,
-    names: Vec<Option<Vec<u8>>>,
-    next: Vec<Option<usize>>,
-    /// The head of the free chain, which runs through the overflow half.
-    free: Option<usize>,
-}
-
-impl PackageTable {
-    /// The table built at startup: the default size, holding the two internal
-    /// packages under the names `REXX` and `REXXUTIL`, which is spelled
-    /// `rexxutil`.
-    fn new() -> PackageTable {
-        let mut table = PackageTable::with_buckets(bucket_size(DEFAULT_TABLE_SIZE));
-        table.put(b"REXX");
-        table.put(b"rexxutil");
-        table
-    }
-
-    fn with_buckets(buckets: usize) -> PackageTable {
-        let total = buckets * 2;
-        PackageTable {
-            buckets,
-            names: vec![None; total],
-            next: (0..total)
-                .map(|slot| (slot >= buckets && slot + 1 < total).then_some(slot + 1))
-                .collect(),
-            free: Some(buckets),
-        }
-    }
-
-    fn bucket(&self, name: &[u8]) -> usize {
-        let buckets = u64::try_from(self.buckets).expect("a bucket count fits a u64");
-        usize::try_from(string_hash(name) % buckets).expect("a bucket fits a usize")
-    }
-
-    fn contains(&self, name: &[u8]) -> bool {
-        self.names().any(|held| held == name)
-    }
-
-    /// Adds a name as a hash collection does: expands first where the free chain is empty,
-    /// then appends to the end of the chain.
-    fn put(&mut self, name: &[u8]) {
-        if self.free.is_none() {
-            // `expandContents(capacity() * 2)`, whose capacity is the total.
-            let mut larger = PackageTable::with_buckets(bucket_size(self.buckets * 4));
-            for held in self.names() {
-                larger.put(held);
-            }
-            *self = larger;
-        }
-        let mut at = self.bucket(name);
-        if self.names[at].is_none() {
-            self.names[at] = Some(name.to_vec());
-            self.next[at] = None;
-            return;
-        }
-        loop {
-            if self.names[at].as_deref() == Some(name) {
-                return;
-            }
-            match self.next[at] {
-                Some(next) => at = next,
-                None => break,
-            }
-        }
-        let slot = self.free.expect("an expanded table has a free slot");
-        self.free = self.next[slot];
-        self.names[slot] = Some(name.to_vec());
-        self.next[slot] = None;
-        self.next[at] = Some(slot);
-    }
-
-    fn remove(&mut self, name: &[u8]) {
-        let mut at = self.bucket(name);
-        let mut previous = None;
-        loop {
-            match self.names[at].as_deref() {
-                None => return,
-                Some(held) if held == name => break,
-                Some(_) => {}
-            }
-            previous = Some(at);
-            match self.next[at] {
-                Some(next) => at = next,
-                None => return,
-            }
-        }
-        match previous {
-            None => match self.next[at] {
-                None => self.names[at] = None,
-                Some(next) => {
-                    self.names[at] = self.names[next].take();
-                    self.next[at] = self.next[next];
-                    self.release(next);
-                }
-            },
-            Some(previous) => {
-                self.next[previous] = self.next[at];
-                self.names[at] = None;
-                self.release(at);
-            }
-        }
-    }
-
-    /// `returnToFreeChain`: the slot becomes the head of the free chain.
-    fn release(&mut self, slot: usize) {
-        self.next[slot] = self.free;
-        self.free = Some(slot);
-    }
-
-    fn names(&self) -> impl Iterator<Item = &[u8]> {
-        (0..self.buckets).flat_map(move |bucket| {
-            let mut at = Some(bucket);
-            std::iter::from_fn(move || {
-                let slot = at?;
-                let name = self.names[slot].as_deref()?;
-                at = self.next[slot];
-                Some(name)
-            })
-        })
-    }
-}
-
-const DEFAULT_TABLE_SIZE: usize = 17;
-
-const MINIMUM_BUCKET_SIZE: usize = 17;
-
-/// The bucket size for `capacity`, below the table sizes this can reach.
-fn bucket_size(capacity: usize) -> usize {
-    let capacity = capacity.max(MINIMUM_BUCKET_SIZE);
-    if capacity.is_multiple_of(2) {
-        capacity + 1
-    } else {
-        capacity
-    }
-}
-
-/// The string hash, over `char`, which is signed on this platform.
-fn string_hash(name: &[u8]) -> u64 {
-    name.iter().fold(0, |hash: u64, byte| {
-        hash.wrapping_mul(31)
-            .wrapping_add_signed(i64::from(i8::from_ne_bytes([*byte])))
-    })
 }
 
 /// The round is the process's, so a test whose assertions read it, such as
@@ -1041,6 +885,70 @@ mod tests {
         assert!(matches!(unloading.finish(), super::Finish::Done));
     }
 
+    /// Loads a library for each of `names`, in this order.
+    fn load(libraries: &mut Libraries, names: &str) {
+        for name in names.split_whitespace() {
+            let library = Box::new(correxxt_api::load::hooks_only(None, None));
+            let (_, loading) = libraries
+                .hold(name.as_bytes(), library)
+                .unwrap_or_else(|_| panic!("no other thread loads it"));
+            assert!(loading.is_some(), "{name} is loaded once");
+        }
+    }
+
+    fn names(batch: Vec<(Vec<u8>, correxxt_api::load::Unload)>) -> String {
+        let names: Vec<Vec<u8>> = batch.into_iter().map(|(name, _)| name).collect();
+        String::from_utf8(names.join(&b' ')).expect("the names are text")
+    }
+
+    /// The unloaders run by the places of the names of their libraries. The last
+    /// program has more than 16 libraries, and many of its names have the same
+    /// place.
+    // spec: native.loading.unload.deviation.273
+    #[test]
+    fn libraries_are_unloaded_by_the_places_of_their_names() {
+        let _round = super::round_gate::exclusive();
+        for (loaded, unloaded) in [
+            ("forgeb forgea forgec forged", "forgea forgeb forgec forged"),
+            ("forged forgec forgea forgeb", "forgea forgeb forgec forged"),
+            (
+                "uryooq ufzq uutzfd ujecrz vaal vabo vaca vacr vadd vadu vaeg vaex \
+                 vafj utm uuxtuf uqc ubg vagm vahp vaib vais vaje vajv",
+                "vaal vabo vaca vacr vadd vadu vaeg vaex vafj vagm vahp vaib vais \
+                 vaje vajv uuxtuf ufzq uutzfd uryooq ujecrz ubg uqc utm",
+            ),
+        ] {
+            let mut libraries = Libraries::new();
+            load(&mut libraries, loaded);
+            let mut unloading = libraries.end().expect("the only live instance is the last");
+            assert_eq!(names(unloading.next()), unloaded);
+            assert!(unloading.next().is_empty());
+        }
+    }
+
+    /// The libraries that the walk's end takes, because other threads loaded
+    /// them meanwhile, have the same order among themselves.
+    #[test]
+    fn libraries_taken_at_the_end_of_the_walk_go_by_the_places_of_their_names() {
+        let _round = super::round_gate::exclusive();
+        let mut libraries = Libraries::new();
+        load(&mut libraries, "forged");
+        let mut unloading = libraries.end().expect("the only live instance is the last");
+        for name in ["forgeb", "forgec", "forgea"] {
+            let library = correxxt_api::load::hooks_only(None, None);
+            push_loading_elsewhere(name.as_bytes(), &library);
+        }
+        assert_eq!(names(unloading.next()), "forged");
+        for loaded in &mut super::round().loaded {
+            loaded.loading = None;
+        }
+        let super::Finish::More(more) = unloading.finish() else {
+            panic!("the walk's end left the libraries to no instance");
+        };
+        assert_eq!(names(more), "forgea forgeb forgec");
+        assert!(matches!(unloading.finish(), super::Finish::Done));
+    }
+
     /// Records in the round a load of `library` as `name` whose loader another
     /// thread runs, and answers that thread.
     fn push_loading_elsewhere(
@@ -1051,7 +959,6 @@ mod tests {
             .join()
             .expect("the thread returns its id");
         let mut round = super::round();
-        round.order.put(name);
         let id = round.next;
         round.next += 1;
         round.loaded.push(super::Loaded {
@@ -1062,27 +969,5 @@ mod tests {
             loading: Some(other),
         });
         other
-    }
-
-    /// The internal packages' keys, in the order the table iterates them; a
-    /// miss on `REXXUTIL` leaves them as they were.
-    ///
-    /// The table is the process's, so this needs a round no other live
-    /// interpreter is in, which [`super::round_gate`] gives it.
-    #[test]
-    fn the_table_starts_with_the_internal_packages_keys() {
-        let _round = super::round_gate::exclusive();
-        let libraries = Libraries::new();
-        let names = || {
-            super::round()
-                .order
-                .names()
-                .map(<[u8]>::to_vec)
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(names(), [b"rexxutil".to_vec(), b"REXX".to_vec()]);
-        libraries.missed(b"REXXUTIL");
-        assert_eq!(names(), [b"rexxutil".to_vec(), b"REXX".to_vec()]);
-        assert!(!super::round().order.contains(b"REXXUTIL"));
     }
 }
