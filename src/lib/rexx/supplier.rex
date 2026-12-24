@@ -40,7 +40,7 @@
 ::method correxxt_collected private external 'LIBRARY REXX correxxt_supplier_collected'
 
 /* r[class.supplier.supplier]: the receiver itself, whether or not it is set up
-   (r[class.supplier.deviation.135]). */
+   (r[class.supplier.uninitialised]). */
 ::method supplier
   if arg() > 0 then raise syntax 93.902 array (0)
   return self

@@ -3209,11 +3209,11 @@ not send `init` to its superclass, by `self~init:super` or `FORWARD`, makes a
 stream that is not set up, and every instance method of the class other than
 `init` that it is sent raises `SYNTAX 98.901`, `state`, `description`,
 `qualify`, `string`, `query`, `lineIn`, `lines`, `close` and the others among
-them. ooRexx ends the interpreter with a segmentation fault on `state`,
-`description`, `qualify` and `query` of such a stream, answers the internal
-name `STREAM_NAME` from `string`, raises `SYNTAX 48.1` from `lineIn` and
-`lines`, and answers no value from `close`; the example is not run against it.
-Each line of the example is trapped, so that every line runs.
+them. ooRexx raises `SYNTAX 48.1` from `state`, `description`, `qualify`,
+`query`, `lineIn`, `lines`, `lineOut`, `arrayIn` and `supplier`, answers the
+internal name `STREAM_NAME` from `string`, and answers no value from `close`;
+the example is not run against it. Each line of the example is trapped, so that
+every line runs.
 
 ```rexx
 o = .lazy~new('spec-stream-dev135-zq.tmp')

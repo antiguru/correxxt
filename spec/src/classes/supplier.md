@@ -66,7 +66,8 @@ the arrays are read and checked by [`init`](r:class.supplier.init), whatever
 the class. A subclass that declares its own `init` forwards to the `init` of
 `Supplier` with the two arrays; an instance whose `init` never reached that
 method raises `SYNTAX 98.901` from `allIndexes`, `allItems`, `available`,
-`index`, `item` and `next` ([Deviation 135](r:class.supplier.deviation.135)).
+`index`, `item` and `next` ([the rule](r:class.supplier.uninitialised),
+[Deviation 135](r:class.supplier.deviation.135)).
 
 ```rexx
 s = .supplier~new(.array~of('a', 'b'), .array~of(10, 20))
@@ -792,27 +793,63 @@ bad: say arg(1) '=>' condition('o')~code
 s~init(.ans~new, .array~of(1)) => 98.913
 ```
 
+r[class.supplier.uninitialised]
+A class that a program declares as a subclass of `Supplier`, whose `init` does
+not send `init` to its superclass, by `self~init:super` or `FORWARD`, makes a
+supplier that is not set up. `allIndexes`, `allItems`, `available`, `index`,
+`item` and `next` raise `SYNTAX 98.901` when they are the first of them sent to
+it, and `supplier` answers the receiver ([the supplier
+rule](r:class.supplier.supplier)), so that a subclass that supplies its own
+`available`, `item`, `index` and `next` drives a loop without the arrays. Each
+line of the example uses a new object.
+
+```rexx
+call try ".lazy~new~available"
+call try ".lazy~new~allIndexes"
+call try ".lazy~new~allItems"
+call try ".lazy~new~index"
+call try ".lazy~new~item"
+call try ".lazy~new~next"
+call try ".lazy~new~supplier~class~id"
+exit
+try:
+  signal on syntax name bad
+  interpret 'x =' arg(1)
+  say arg(1) '=> no error'
+  return
+bad: say arg(1) '=>' condition('o')~code
+  return
+::class lazy subclass supplier
+::method init
+  nop
+```
+
+```output
+.lazy~new~available => 98.901
+.lazy~new~allIndexes => 98.901
+.lazy~new~allItems => 98.901
+.lazy~new~index => 98.901
+.lazy~new~item => 98.901
+.lazy~new~next => 98.901
+.lazy~new~supplier~class~id => no error
+```
+
 r[class.supplier.deviation.135]
-A class that a program declares as a subclass of `Supplier` or
-`StreamSupplier`, whose `init` does not send `init` to its superclass, by
-`self~init:super` or `FORWARD`, makes a supplier that is not set up, and every
-instance method of the class other than `init` sent to it raises `SYNTAX
-98.901`: `allIndexes`, `allItems`, `available`, `index`, `item` and `next`.
-`supplier` answers the receiver ([the supplier rule](r:class.supplier.supplier)),
-so that a subclass that supplies its own `available`, `item`, `index` and
-`next` drives a loop without the arrays. ooRexx ends the interpreter with a
-segmentation fault on `available` of such a `Supplier`; the examples are not
-run against it. The second example makes the same of a `StreamSupplier`.
+Every `allItems` and `allIndexes` sent to a supplier that is not set up raises
+`SYNTAX 98.901`, however many were sent before. ooRexx raises it from the
+first of them only, and answers an empty array to a later `allItems` or
+`allIndexes`. A `StreamSupplier` whose `init` does not send `init` to its
+superclass raises `SYNTAX 98.901` from `allIndexes`, `allItems`, `available`,
+`index`, `item` and `next`, and answers itself to `supplier`. ooRexx answers
+`available` of it without an error and raises `SYNTAX 34.3` from `allIndexes`
+and `allItems` and `SYNTAX 34.901` from `index`, `item` and `next`. The example
+is not run against ooRexx.
 
 ```rexx
 o = .lazy~new
-call try "o~available"
-call try "o~allIndexes"
 call try "o~allItems"
-call try "o~index"
-call try "o~item"
-call try "o~next"
-call try "o~supplier"
+call try "o~allItems"
+call try "o~allIndexes"
 exit
 try:
   signal on syntax name bad
@@ -827,28 +864,23 @@ bad: say arg(1) '=>' condition('o')~code
 ```
 
 ```output
-o~available => 98.901
-o~allIndexes => 98.901
 o~allItems => 98.901
-o~index => 98.901
-o~item => 98.901
-o~next => 98.901
-o~supplier => no error
+o~allItems => 98.901
+o~allIndexes => 98.901
 ```
 
 ```rexx
-o = .lazier~new
-call try "o~available"
-call try "o~allIndexes"
-call try "o~allItems"
-call try "o~index"
-call try "o~item"
-call try "o~next"
-call try "o~supplier"
+call try ".lazier~new~available"
+call try ".lazier~new~allIndexes"
+call try ".lazier~new~allItems"
+call try ".lazier~new~index"
+call try ".lazier~new~item"
+call try ".lazier~new~next"
+call try ".lazier~new~supplier~class~id"
 exit
 try:
   signal on syntax name bad
-  interpret arg(1)
+  interpret 'x =' arg(1)
   say arg(1) '=> no error'
   return
 bad: say arg(1) '=>' condition('o')~code
@@ -859,13 +891,13 @@ bad: say arg(1) '=>' condition('o')~code
 ```
 
 ```output
-o~available => 98.901
-o~allIndexes => 98.901
-o~allItems => 98.901
-o~index => 98.901
-o~item => 98.901
-o~next => 98.901
-o~supplier => no error
+.lazier~new~available => 98.901
+.lazier~new~allIndexes => 98.901
+.lazier~new~allItems => 98.901
+.lazier~new~index => 98.901
+.lazier~new~item => 98.901
+.lazier~new~next => 98.901
+.lazier~new~supplier~class~id => no error
 ```
 
 r[class.supplier.deviation.138]

@@ -1176,12 +1176,24 @@ A class that a program declares as a subclass of `Alarm`, `Ticker`,
 `RexxQueue`, `Supplier`, `StreamSupplier` or `Stream`, whose `init` does not
 send `init` to its superclass, makes an object that is not set up, and every
 instance method of the class other than `init` that the object is sent raises
-`SYNTAX 98.901`. ooRexx answers `triggered` of such an alarm with the string
-`TRIGGERED` and raises `SYNTAX 34.902` from its `cancel`, answers the readers
-of such a ticker without an error and raises `SYNTAX 88.914` from its
-`cancel`, and its `empty` of such a `RexxQueue` and its `available` of such a
-`Supplier` end the interpreter with a segmentation fault, as do the `state`,
-`description`, `qualify` and `query` of such a `Stream`.
+`SYNTAX 98.901`, but for `supplier` of a `Supplier` or `StreamSupplier`, which
+answers the receiver. ooRexx differs as follows.
+
+* `Alarm`: `attachment`, `canceled`, `cancelled` and `scheduledTime` answer
+  without an error, `triggered` answers the string `TRIGGERED`, and `cancel`
+  raises `SYNTAX 34.902`.
+* `Ticker`: `attachment`, `canceled`, `cancelled` and `interval` answer
+  without an error, and `cancel` raises `SYNTAX 88.914`.
+* `RexxQueue`: `delete` answers `9`, and `get` and `set` answer `NAMED_QUEUE`,
+  without an error. The other methods raise `SYNTAX 98.901` as correxxt does.
+* `Supplier`: the first `allItems` or `allIndexes` raises `SYNTAX 98.901`, as
+  in correxxt, and a later one of either answers an empty array. The other
+  methods raise `SYNTAX 98.901` as correxxt does.
+* `StreamSupplier`: `available` answers without an error, `allIndexes` and
+  `allItems` raise `SYNTAX 34.3`, and `index`, `item` and `next` raise `SYNTAX
+  34.901`.
+* `Stream`: `string` answers `STREAM_NAME`, `close` answers no value, and the
+  other methods raise `SYNTAX 48.1`.
 
 ## 136. A copy of a MutexSemaphore is free
 

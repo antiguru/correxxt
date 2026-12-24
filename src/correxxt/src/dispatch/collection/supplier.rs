@@ -112,7 +112,7 @@ fn supplier_state(
     };
     let (Some(items), Some(indexes), Some(position)) = found else {
         // An instance of a subclass whose `init` never reached `Supplier`'s
-        // has no state yet (r[class.supplier.deviation.135]); a receiver that
+        // has no state yet (r[class.supplier.uninitialised]); a receiver that
         // is no supplier at all is a borrowed method.
         let supplier = interp.class_of_value(receiver);
         if supplier.is_some_and(|class| interp.classes().is_a(class, scope)) {
