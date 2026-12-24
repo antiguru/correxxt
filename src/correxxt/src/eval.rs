@@ -447,7 +447,7 @@ impl Interp {
         if let Some(dyadic) = dyadic
             && let Some(operand) = small_int_operand(value)
         {
-            let digits = self.activation().settings.digits();
+            let digits = self.numeric_settings().digits();
             if let Some(result) = small_int_arith(dyadic, 0, operand, digits) {
                 return Ok(result);
             }
@@ -476,8 +476,8 @@ impl Interp {
                     }
                 };
                 self.lostdigits_check(&number, value)?;
-                let digits = self.activation().settings.digits();
-                let form = self.activation().settings.form();
+                let digits = self.numeric_settings().digits();
+                let form = self.numeric_settings().form();
                 let result = if op == PrefixOp::Plus {
                     Number::zero().add(&number, digits)
                 } else {
@@ -513,7 +513,7 @@ impl Interp {
         left_value: ObjRef,
         right_value: ObjRef,
     ) -> Option<ObjRef> {
-        let digits = self.activation().settings.digits();
+        let digits = self.numeric_settings().digits();
         // **The tagged pair is tested first and on its own**, exactly as it
         // was before the spelled operand was admitted. Reading a spelled one
         // costs a scan of its bytes, and a clause whose operands are both
@@ -562,8 +562,8 @@ impl Interp {
         left_value: ObjRef,
         right_value: ObjRef,
     ) -> Result<ObjRef, Failure> {
-        let digits = self.activation().settings.digits();
-        let form = self.activation().settings.form();
+        let digits = self.numeric_settings().digits();
+        let form = self.numeric_settings().form();
 
         // **An addition, subtraction, multiplication, `%` or `//` of two
         // short numbers on their scaled mantissas**, where `Scaled` answers
@@ -1007,8 +1007,8 @@ impl Interp {
         // shared borrows taken together. `to_number` hands back an owned
         // `Number`, so nothing here outlives its own statement, and the
         // operand copies the old order forced are gone.
-        let digits = self.activation().settings.digits();
-        let fuzz = self.activation().settings.fuzz();
+        let digits = self.numeric_settings().digits();
+        let fuzz = self.numeric_settings().fuzz();
         // **Two tagged small integers answer this comparison themselves**,
         // where the general path renders both operands to text first --
         // measured with `heaptrack` on `samples/rexxcps.rex`, that rendering

@@ -416,7 +416,7 @@ const OVERFLOW_SPACE: usize = 2;
 
 /// The `NUMERIC DIGITS` in force at the call.
 fn current_digits(interp: &Interp) -> u64 {
-    interp.activation().settings.digits()
+    interp.numeric_settings().digits()
 }
 
 /// Multiplies a little-endian base-`radix` accumulator by `factor` and adds
