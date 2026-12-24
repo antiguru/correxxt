@@ -256,6 +256,31 @@ caught:
 NOSTRING object-name Stem
 ```
 
+r[expr.comparison.stem.number]
+A comparison that is not strict, with a number on the left and a stem whose
+default is a number on the right, compares the two as numbers, and the stem
+offers no NOSTRING. A stem whose default is not a number offers NOSTRING as
+[the stem rule](r:expr.comparison.stem) says, and so does a stem on the right
+of a strict comparison or of one whose left operand is not a number.
+
+```rexx
+s. = 7
+u. = 'abc'
+signal on nostring name n
+say (7 = s.) ('7.0' = s.) (1e1 > s.) (7 <> s.)
+x = 3 + 4
+say x = s.
+say 7 = u.
+exit
+n: say 'NOSTRING' condition('d')
+```
+
+```output
+1 1 1 0
+1
+NOSTRING abc
+```
+
 r[expr.comparison.deviation.122]
 A right operand that is not a string is converted once by every comparison
 operator, [the conversion rule](r:conv.string.object) applying to that one

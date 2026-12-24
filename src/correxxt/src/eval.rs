@@ -1451,6 +1451,9 @@ impl Interp {
             if right == ObjRef::NIL {
                 return Ok(logical(is_inequality(op)));
             }
+            if !is_strict_compare(op) && self.heap.is_live_stem(right) {
+                return self.compare_with_stem(op, left, right);
+            }
             let right = self.comparison_string_value(right)?;
             return self.compare_values(op, left, right);
         }
@@ -1466,6 +1469,28 @@ impl Interp {
             Operator::And | Operator::Or | Operator::Xor => self.logical_values(op, left, right),
             op => Err(Loud::binary_operator(op).into()),
         }
+    }
+
+    /// A comparison that is not strict, with a stem on the right. A number on
+    /// the left compares with a stem whose default is a number as numbers, and
+    /// the stem offers no NOSTRING (r[expr.comparison.stem.number]); anything
+    /// else compares as [`Interp::comparison_string_value`] reads the stem.
+    #[cold]
+    #[inline(never)]
+    fn compare_with_stem(
+        &mut self,
+        op: Operator,
+        left: ObjRef,
+        right: ObjRef,
+    ) -> Result<ObjRef, Failure> {
+        if self.to_number(left).is_ok() {
+            let read = self.number_string_value(right)?;
+            if self.to_number(read).is_ok() {
+                return self.compare_values(op, left, read);
+            }
+        }
+        let right = self.comparison_string_value(right)?;
+        self.compare_values(op, left, right)
     }
 
     /// Roots and traces one comma-list element before its truth test.
