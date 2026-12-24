@@ -42,8 +42,8 @@ pub fn zone_pinned_environment(overrides: &[(String, String)]) -> Vec<(Vec<u8>, 
 /// that a list is only real if the oracle completes the send.
 pub mod arity;
 
-/// The oracle's per-scope native method tables, joined onto the oracle's own scope
-/// answer by both `collection_scopes.rs` and `introspection_scopes.rs`.
+/// Which methods of the built-in classes are written in Rust, and how many arguments one takes, for
+/// `collection_scopes.rs` and `introspection_scopes.rs`.
 pub mod native_table;
 
 /// Running a program through the oracle and comparing the three

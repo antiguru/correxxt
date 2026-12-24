@@ -5,13 +5,11 @@
 #
 # class<TAB>method<TAB>arm<TAB>scope<TAB>kind<TAB>arity
 #
-# `scope` is the oracle's own answer to `receiver~instanceMethod(NAME)~scope~id`
-# -- the behaviour after every InheritInstanceMethods copy, RemoveMethod and
-# HideMethod, which is why no file scan can produce this column.
+# `scope` is the oracle's own answer to `receiver~instanceMethod(NAME)~scope~id`.
 #
-# `arity` is the native method table's argument operand
-# (src/classes/data/classes.tsv): a number is a MAXIMUM, `any`
-# stands for a counted argument list with no maximum in the table.
+# `kind` is `native` for a method of src/classes/data/builtin-classes.tsv.
+# `arity` is the most arguments that a native one takes, as the oracle's
+# condition for more says, and `any` where a send of twenty raises none.
 #
 # RexxQueue is deliberately absent: it is the external data queue.
 Array	[]	instance	Array	native	any
@@ -78,7 +76,7 @@ Bag	intersection	instance	Bag	rexx	--
 Bag	isEmpty	instance	Bag	native	0
 Bag	items	instance	Bag	native	1
 Bag	makeArray	instance	Bag	native	0
-Bag	new	class	Bag	native	any
+Bag	new	class	Bag	native	1
 Bag	of	class	Bag	native	any
 Bag	put	instance	Bag	native	2
 Bag	putAll	instance	Bag	rexx	--
@@ -116,7 +114,7 @@ CircularQueue	last	instance	Queue	native	0
 CircularQueue	lastItem	instance	Queue	native	0
 CircularQueue	makeArray	instance	CircularQueue	rexx	--
 CircularQueue	makeString	instance	CircularQueue	rexx	--
-CircularQueue	new	class	Queue	native	any
+CircularQueue	new	class	Queue	native	1
 CircularQueue	next	instance	Queue	native	any
 CircularQueue	of	class	CircularQueue	rexx	--
 CircularQueue	peek	instance	Queue	native	0
@@ -157,7 +155,7 @@ Directory	intersection	instance	Collection	rexx	--
 Directory	isEmpty	instance	Directory	native	0
 Directory	items	instance	Directory	native	0
 Directory	makeArray	instance	Directory	native	0
-Directory	new	class	Directory	native	any
+Directory	new	class	Directory	native	1
 Directory	of	class	MapCollection	rexx	--
 Directory	put	instance	Directory	native	2
 Directory	putAll	instance	MapCollection	rexx	--
@@ -188,7 +186,7 @@ IdentityTable	intersection	instance	Collection	rexx	--
 IdentityTable	isEmpty	instance	IdentityTable	native	0
 IdentityTable	items	instance	IdentityTable	native	0
 IdentityTable	makeArray	instance	IdentityTable	native	0
-IdentityTable	new	class	IdentityTable	native	any
+IdentityTable	new	class	IdentityTable	native	1
 IdentityTable	of	class	MapCollection	rexx	--
 IdentityTable	put	instance	IdentityTable	native	2
 IdentityTable	putAll	instance	MapCollection	rexx	--
@@ -222,7 +220,7 @@ List	items	instance	List	native	0
 List	last	instance	List	native	0
 List	lastItem	instance	List	native	0
 List	makeArray	instance	List	native	0
-List	new	class	List	native	any
+List	new	class	List	native	1
 List	next	instance	List	native	1
 List	of	class	List	native	any
 List	previous	instance	List	native	1
@@ -261,7 +259,7 @@ Properties	items	instance	Directory	native	0
 Properties	load	class	Properties	rexx	--
 Properties	load	instance	Properties	rexx	--
 Properties	makeArray	instance	Directory	native	0
-Properties	new	class	Directory	native	any
+Properties	new	class	Directory	native	1
 Properties	of	class	MapCollection	rexx	--
 Properties	put	instance	Properties	rexx	--
 Properties	putAll	instance	MapCollection	rexx	--
@@ -304,7 +302,7 @@ Queue	items	instance	Queue	native	0
 Queue	last	instance	Queue	native	0
 Queue	lastItem	instance	Queue	native	0
 Queue	makeArray	instance	Queue	native	0
-Queue	new	class	Queue	native	any
+Queue	new	class	Queue	native	1
 Queue	next	instance	Queue	native	any
 Queue	of	class	Queue	native	any
 Queue	peek	instance	Queue	native	0
@@ -343,7 +341,7 @@ Relation	intersection	instance	Relation	rexx	--
 Relation	isEmpty	instance	Relation	native	0
 Relation	items	instance	Relation	native	1
 Relation	makeArray	instance	Relation	native	0
-Relation	new	class	Relation	native	any
+Relation	new	class	Relation	native	1
 Relation	of	class	MapCollection	rexx	--
 Relation	put	instance	Relation	native	2
 Relation	putAll	instance	MapCollection	rexx	--
@@ -371,7 +369,7 @@ Set	intersection	instance	Set	rexx	--
 Set	isEmpty	instance	Set	native	0
 Set	items	instance	Set	native	0
 Set	makeArray	instance	Set	native	0
-Set	new	class	Set	native	any
+Set	new	class	Set	native	1
 Set	of	class	Set	native	any
 Set	put	instance	Set	native	2
 Set	putAll	instance	Set	rexx	--
@@ -428,7 +426,7 @@ StringTable	intersection	instance	Collection	rexx	--
 StringTable	isEmpty	instance	StringTable	native	0
 StringTable	items	instance	StringTable	native	0
 StringTable	makeArray	instance	StringTable	native	0
-StringTable	new	class	StringTable	native	any
+StringTable	new	class	StringTable	native	1
 StringTable	of	class	MapCollection	rexx	--
 StringTable	put	instance	StringTable	native	2
 StringTable	putAll	instance	MapCollection	rexx	--
@@ -446,7 +444,7 @@ Supplier	allItems	instance	Supplier	rexx	--
 Supplier	available	instance	Supplier	native	0
 Supplier	index	instance	Supplier	native	0
 Supplier	item	instance	Supplier	native	0
-Supplier	new	class	Supplier	native	any
+Supplier	new	class	Supplier	native	2
 Supplier	next	instance	Supplier	native	0
 Supplier	supplier	instance	Supplier	rexx	--
 Table	[]	instance	Table	native	1
@@ -465,7 +463,7 @@ Table	intersection	instance	Collection	rexx	--
 Table	isEmpty	instance	Table	native	0
 Table	items	instance	Table	native	0
 Table	makeArray	instance	Table	native	0
-Table	new	class	Table	native	any
+Table	new	class	Table	native	1
 Table	of	class	MapCollection	rexx	--
 Table	put	instance	Table	native	2
 Table	putAll	instance	MapCollection	rexx	--

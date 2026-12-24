@@ -11,6 +11,6 @@ mod tables;
 
 pub use correxxt_core::{BehaviourHandle, MethodId};
 pub use ending::place_at_end;
-pub use native_classes::{Deferral, deferred_classes, native_classes, setup_class_names};
+pub use native_classes::native_classes;
 pub use registry::ClassRegistry;
 pub use tables::{ClassKind, ClassTables, Epoch, InheritRefusal, OwnEntry};

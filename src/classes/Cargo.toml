@@ -12,9 +12,5 @@ description = "Class and method-dictionary model for correxxt"
 # heap, `Object` or dispatch, only the identity type a class is keyed by.
 correxxt-core.workspace = true
 
-[build-dependencies]
-# Reads `data/classes.tsv`.
-correxxt-upstream.workspace = true
-
 [lints]
 workspace = true

@@ -1,6 +1,6 @@
 //! `corpus/collection-scopes.tsv`: which scope defines each documented
 //! collection method, whether that scope's body is native or Rexx, and for a
-//! native body the native-table arity operand.
+//! native body the most arguments that it takes.
 
 #![expect(
     clippy::disallowed_methods,
@@ -9,7 +9,7 @@
 
 mod support;
 
-use support::native_table::native_arities;
+use support::native_table::{MOST_ARGUMENTS, native_methods};
 
 use std::collections::HashMap;
 use std::fs;
@@ -118,7 +118,7 @@ fn documented(corpus: &Path) -> Vec<(String, String, String)> {
 
 // ---- the oracle's answer for the scope column ----
 
-/// One Rexx program that prints `class TAB method TAB arm TAB scope` per row.
+/// One Rexx program that prints `class TAB method TAB arm TAB scope TAB arity` per row.
 fn scope_probe(rows: &[(String, String, String)], built: &HashMap<String, String>) -> String {
     let mut text = String::new();
     let mut classes: Vec<&String> = built.keys().collect();
@@ -151,9 +151,10 @@ fn scope_probe(rows: &[(String, String, String)], built: &HashMap<String, String
          \x20 m = recv~instanceMethod(translate(nm))\n\
          \x20 if m == .nil then s = \"NOMETHOD\"\n\
          \x20 else s = m~scope~id\n\
-         \x20 say cls || \"09\"x || nm || \"09\"x || arm || \"09\"x || s\n\
+         \x20 say cls || \"09\"x || nm || \"09\"x || arm || \"09\"x || s || \"09\"x || most(recv, nm)\n\
          \x20 return\n",
     );
+    text.push_str(MOST_ARGUMENTS);
     text
 }
 
@@ -165,7 +166,7 @@ fn quoted(value: &str) -> String {
 fn oracle_scopes(
     rows: &[(String, String, String)],
     built: &HashMap<String, String>,
-) -> HashMap<(String, String, String), String> {
+) -> HashMap<(String, String, String), (String, String)> {
     let dir = tempdir();
     let path = dir.join("collection_scopes.rex");
     fs::write(&path, scope_probe(rows, built)).expect("probe is writable");
@@ -180,14 +181,14 @@ fn oracle_scopes(
     let mut scopes = HashMap::new();
     for line in stdout.lines() {
         let parts: Vec<&str> = line.split('\t').collect();
-        assert_eq!(parts.len(), 4, "the probe printed {line:?}");
+        assert_eq!(parts.len(), 5, "the probe printed {line:?}");
         scopes.insert(
             (
                 parts[0].to_string(),
                 parts[1].to_string(),
                 parts[2].to_string(),
             ),
-            parts[3].to_string(),
+            (parts[3].to_string(), parts[4].to_string()),
         );
     }
     scopes
@@ -214,22 +215,19 @@ fn derived() -> Vec<Scoped> {
     let corpus = corpus_root();
     let rows = documented(&corpus);
     let scopes = oracle_scopes(&rows, &constructions(&corpus));
-    let (instance, class) = native_arities();
+    let native = native_methods();
     let mut out = Vec::new();
     for (class_name, method, arm) in rows {
         let key = (class_name.clone(), method.clone(), arm.clone());
-        let scope = scopes
+        let (scope, most) = scopes
             .get(&key)
             .unwrap_or_else(|| panic!("the probe printed no line for {key:?}"))
             .clone();
-        let tables = if arm == "class" { &class } else { &instance };
-        let native = tables
-            .get(&scope)
-            .and_then(|table| table.get(&method.to_uppercase()));
-        let (kind, arity) = match native {
-            Some(arity) => ("native", arity.clone()),
-            None => ("rexx", NO_EVIDENCE.to_string()),
-        };
+        let (kind, arity) =
+            match native.contains(&(scope.clone(), arm.clone(), method.to_uppercase())) {
+                true => ("native", most),
+                false => ("rexx", NO_EVIDENCE.to_string()),
+            };
         out.push(Scoped {
             class: class_name,
             method,
@@ -271,13 +269,11 @@ const HEADER: &str = "\
 #
 # class<TAB>method<TAB>arm<TAB>scope<TAB>kind<TAB>arity
 #
-# `scope` is the oracle's own answer to `receiver~instanceMethod(NAME)~scope~id`
-# -- the behaviour after every InheritInstanceMethods copy, RemoveMethod and
-# HideMethod, which is why no file scan can produce this column.
+# `scope` is the oracle's own answer to `receiver~instanceMethod(NAME)~scope~id`.
 #
-# `arity` is the native method table's argument operand
-# (src/classes/data/classes.tsv): a number is a MAXIMUM, `any`
-# stands for a counted argument list with no maximum in the table.
+# `kind` is `native` for a method of src/classes/data/builtin-classes.tsv.
+# `arity` is the most arguments that a native one takes, as the oracle's
+# condition for more says, and `any` where a send of twenty raises none.
 #
 # RexxQueue is deliberately absent: it is the external data queue.
 ";
@@ -286,7 +282,7 @@ fn refreshing() -> bool {
     matches!(std::env::var(REFRESH_ENV), Ok(value) if !value.is_empty() && value != "0")
 }
 
-/// The committed table is what the oracle and its native class table say together.
+/// The committed table is what the oracle and the table of the built-in classes say together.
 #[test]
 fn the_table_matches_the_interpreter() {
     let derived = derived();
