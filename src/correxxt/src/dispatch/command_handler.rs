@@ -6,9 +6,9 @@
 use correxxt_api::callbacks::Surface;
 use correxxt_core::ObjRef;
 
+use super::context::local_variables;
 use super::string::subclass_text;
 use super::{Cleared, class_protocol::new_instance, hash, required_string_argument};
-use crate::activation::ActivationId;
 use crate::builtin::datatype::{SymbolKind, classify};
 use crate::command::{COMMAND_ENDED, NATIVE_AT};
 use crate::error::Raised;
@@ -81,9 +81,6 @@ pub(crate) fn new_identity(interp: &mut Interp) -> ObjRef {
 }
 
 impl Interp {
-    /// A `.NativeCommandHandler` with `NAME` set to `name`, made as
-    /// `CommandHandler::getRexxObject` makes one: its private `NEW` run
-    /// directly, so no `INIT`.
     pub(crate) fn native_handler_object(
         &mut self,
         name: &[u8],
@@ -102,26 +99,6 @@ impl Interp {
         self.roots.activity_mut().push_temp(index);
         self.set_pool_variable(object, class, NATIVE_AT, index);
         Ok(object)
-    }
-
-    /// The variable retriever for `name` run against `issuer`: `serve` with
-    /// that activation swapped in as the running one, or 93.985 for a name
-    /// that is not a variable's.
-    fn in_issuer<R>(
-        &mut self,
-        issuer: ActivationId,
-        name: &[u8],
-        serve: impl FnOnce(&mut Interp, &[u8]) -> R,
-    ) -> Result<R, Failure> {
-        let upper = name.to_ascii_uppercase();
-        if !matches!(
-            classify(&upper),
-            SymbolKind::Name | SymbolKind::Stem | SymbolKind::CompoundName
-        ) {
-            return Err(Raised::invalid_variable_name(name).into());
-        }
-        self.in_activation(issuer, |interp| serve(interp, &upper))
-            .ok_or_else(|| Raised::command_context_unusable(COMMAND_ENDED).into())
     }
 }
 
@@ -260,86 +237,93 @@ pub(super) fn check(
     Ok(Some(interp.text(b"0")))
 }
 
-/// `cmdcontext_getVar(name)`: the caller's variable, or `.nil` where it has
-/// no value.
+/// Argument 1, the name of a variable (`class.commandcontext.name`), or 93.985 for a text that is
+/// none.
+fn variable_name(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<Vec<u8>, Failure> {
+    let name = string_argument(interp, args, 0)?;
+    match classify(&name.to_ascii_uppercase()) {
+        SymbolKind::Name | SymbolKind::Stem | SymbolKind::CompoundName => Ok(name),
+        _ => Err(Raised::invalid_variable_name(&name).into()),
+    }
+}
+
+/// Runs `body` with the code that sent the receiver's command as the running one, so that `body`
+/// works on that code's variables.
+fn in_sender<R>(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    body: impl FnOnce(&mut Interp) -> R,
+) -> Result<R, Failure> {
+    let at = live(interp, receiver)?;
+    let sender = interp.command_issuer(at);
+    interp
+        .in_activation(sender, body)
+        .ok_or_else(|| Raised::command_context_unusable(COMMAND_ENDED).into())
+}
+
+/// `!getvar(name)`: the object that the caller's variable holds, or `.nil` where it has no value.
 pub(super) fn get_var(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Answer {
-    let name = string_argument(interp, args, 0)?;
-    let at = live(interp, receiver)?;
-    let issuer = interp.command_issuer(at);
-    let value = interp.in_issuer(issuer, &name, |interp, upper| {
-        Surface::context_variable(interp, upper)
-    })?;
-    or_nil(value)
+    let name = variable_name(interp, args)?;
+    or_nil(in_sender(interp, receiver, |interp| {
+        interp.context_variable(&name)
+    })?)
 }
 
-/// `cmdcontext_hasVar(name)`: whether the caller's variable has a value.
+/// `!hasvar(name)`: whether the caller's variable has a value (`class.commandcontext.hasvar`).
 pub(super) fn has_var(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Answer {
-    let name = string_argument(interp, args, 0)?;
-    let at = live(interp, receiver)?;
-    let issuer = interp.command_issuer(at);
-    let value = interp.in_issuer(issuer, &name, |interp, upper| {
-        Surface::context_variable(interp, upper)
-    })?;
+    let name = variable_name(interp, args)?;
+    let value = in_sender(interp, receiver, |interp| interp.context_variable(&name))?;
     flag(interp, value.is_some())
 }
 
-/// `cmdcontext_setVar(name, value)`: assigns the caller's variable, a
-/// compound's tail resolved in the caller.
+/// `!setvar(name, value)`: assigns the caller's variable (`class.commandcontext.setvar`). Answers
+/// nothing.
 pub(super) fn set_var(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Answer {
-    let name = string_argument(interp, args, 0)?;
+    let name = variable_name(interp, args)?;
     let value = object_argument(args, 1)?;
-    let at = live(interp, receiver)?;
-    let issuer = interp.command_issuer(at);
-    interp.in_issuer(issuer, &name, |interp, upper| {
-        Surface::set_context_variable(interp, upper, value);
+    in_sender(interp, receiver, |interp| {
+        interp.set_context_variable(&name, value);
     })?;
     Ok(None)
 }
 
-/// `cmdcontext_dropVar(name)`: drops the caller's variable.
+/// `!dropvar(name)`: drops the caller's variable (`class.commandcontext.dropvar`). Answers nothing.
 pub(super) fn drop_var(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Answer {
-    let name = string_argument(interp, args, 0)?;
-    let at = live(interp, receiver)?;
-    let issuer = interp.command_issuer(at);
-    interp.in_issuer(issuer, &name, |interp, upper| {
-        Surface::drop_context_variable(interp, upper);
+    let name = variable_name(interp, args)?;
+    in_sender(interp, receiver, |interp| {
+        interp.drop_context_variable(&name);
     })?;
     Ok(None)
 }
 
-/// `cmdcontext_variables`: a `Directory` of the caller's variables.
+/// `variables`: a new directory of the caller's variables (`class.commandcontext.variables`).
 pub(super) fn variables(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Answer {
-    let at = live(interp, receiver)?;
-    let issuer = interp.command_issuer(at);
-    interp
-        .in_activation(issuer, |interp| super::context::local_variables(interp, 0))
-        .unwrap_or_else(|| Err(Raised::command_context_unusable(COMMAND_ENDED).into()))
-        .map(Some)
+    in_sender(interp, receiver, |interp| local_variables(interp, 0))?.map(Some)
 }
 
 /// `cmdcontext_forward(target, command)`: the command sent to the native

@@ -284,14 +284,15 @@ impl Interp {
                 }
                 // `>C>`, here rather than in `echo_symbol_read_line`, so that
                 // the tail is resolved once per reference -- that function's
-                // own doc comment has the reason.
-                if self.tracing_intermediates() {
-                    let tag = code.symbols.name(id).as_bytes().to_vec();
+                // own doc comment has the reason. It is written once the read
+                // is known not to raise: a read that raises `NOVALUE`, or
+                // 98.986 under `::OPTIONS NOVALUE SYNTAX`, writes none
+                // (`r[instr.trace.compound.raised]`).
+                let printed = self.tracing_intermediates().then(|| {
                     let mut printed = stem_name.to_vec();
                     printed.extend_from_slice(&key);
-                    let indent = self.activity.clause_state.current_value_indent;
-                    self.trace_compound_name(indent, &tag, &printed);
-                }
+                    printed
+                });
                 let (value, novalue, held) = self.stem_get_holding(stem_name, stem_at, &key);
                 // Held only untraced, so that a traced write resolves and
                 // prints its own name the way it always has.
@@ -308,6 +309,11 @@ impl Interp {
                 if let Err(failure) = self.novalue_check(novalue, value) {
                     self.shared_key_for = None;
                     return Err(failure);
+                }
+                if let Some(printed) = printed {
+                    let tag = code.symbols.name(id).as_bytes().to_vec();
+                    let indent = self.activity.clause_state.current_value_indent;
+                    self.trace_compound_name(indent, &tag, &printed);
                 }
                 Ok(value)
             }

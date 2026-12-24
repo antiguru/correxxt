@@ -2,7 +2,7 @@
 element: "Halt and program end"
 kind: concept
 rexxref: "Concurrency; Builtin Classes > Fundamental Classes > Message Class > halt; Objects and Classes > Object Destruction and Uninitialization"
-deviations: [10, 12, 21, 162, 245, 246]
+deviations: [10, 12, 21, 162, 237, 245, 246]
 ---
 
 # Halt and program end
@@ -1163,9 +1163,10 @@ rule](r:bif.linein.transient)). The first such
 wait that the activity begins after the HALT was asked for and before it takes
 it, in the call it was running then, ends at once in the same way. The HALT
 ends the wait for a command too, and RC is then `-4`; for a command that a
-handler written in Rexx forwards, that wait is in the method `command` of
-`NativeCommandHandler`, which is written in Rexx and takes the HALT itself
-([Deviation 237](r:class.nativecommandhandler.deviation.237)). SIGINT and
+handler written in Rexx forwards, `-4` is also what the method `command` of
+`NativeCommandHandler` answers the handler, and the code that issued the
+command takes the HALT ([the rule](r:class.nativecommandhandler.command.halt)).
+ooRexx's RC for a forwarded command changes from run to run. SIGINT and
 SIGTERM halt the program with `4.1` even when SIGHUP is ignored, as under
 `nohup`; ooRexx installs no handler then and the signal ends it, and no
 example tests that. A wait for the result or the end of a message, or for the lock of an object, is
@@ -1310,6 +1311,22 @@ the sleep ended with HALT
 > its flag: the wait for its result is not one that the signal ended. In
 > ooRexx that program writes its first line and then waits for ever for the
 > result of the first message.
+
+r[conc.halt.deviation.237]
+Some methods of the interpreter's own classes are written in Rexx in correxxt,
+such as `lineOut` of the stream that a [`CommandContext`](r:class.commandcontext.output)
+gives a handler for a command's output, and `register` of `CommandHandler`.
+A HALT that a signal asks for while one of them runs is taken at one of its
+clause boundaries, as in any method written in Rexx, and since the method does
+not trap it, it becomes `SYNTAX 4.1` in the code that sent the message
+(Deviation 237). With Ctrl-C while a handler writes its command's output a line
+at a time, ooRexx's handler takes the HALT in its own code in some runs and as
+`SYNTAX 4.1` in others; correxxt's takes `SYNTAX 4.1` in nearly every run,
+since nearly all of the time is spent inside `lineOut`. A HALT during the wait
+of a forwarded command, or while the interpreter makes the `CommandContext` of
+a command, is the HALT of the code that issued the command in both ([the
+rule](r:class.nativecommandhandler.command.halt)). No example tests this rule,
+since where the signal comes depends on timing.
 
 r[conc.halt.deviation.12]
 A HALT that a signal asks for while the program waits for a command whose

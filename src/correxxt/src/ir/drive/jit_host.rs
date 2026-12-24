@@ -2033,7 +2033,7 @@ impl Driven<'_, '_> {
             && !activity.procedure_permitted
             && !activity.region_procedure_permitted
             && activity.value_buffer.is_empty()
-            && activation.clock_stale
+            && activation.clock.moment().is_none()
             && !activation.trace_entry.steps()
     }
 }

@@ -80,13 +80,15 @@ These trees are read-only and under their own licences: never modify them. **Cle
 service, `rxqueue`, `rxsubcom`, `librexxapi` and the extension libraries are written from
 behaviour descriptions, public headers (`api/`), `oodocs`, ooTest and running ooRexx, never from
 reading ooRexx's `rexxapi/`, `utilities/` or `extensions/` sources, and ooRexx is never traced or
-disassembled. Nothing in correxxt copies ooRexx source or documentation text. Error message texts
-are correxxt's own data, written to the rules in
-`src/inventory/messages/STYLE.md`. A text is written fresh unless it is ANSI's
-text for the code, one of the canonical phrases with only names filled in, or the plain statement
-anyone given only the meaning of the code would write nearly word for word: a subject, then `must`,
-`must not`, `is` or `expected`, then an object, with no adverb, no parenthetical remark, no second
-clause and no turn of phrase peculiar to ooRexx.
+disassembled. Its `interpreter/` sources may be read to find out what ooRexx does. What is learned
+goes into the specification as behaviour, and whoever has read a part of `interpreter/` doesn't
+write that part of correxxt: someone who hasn't read it does. Nothing in correxxt copies ooRexx
+source or documentation text. Error message texts are correxxt's own data, written to the rules in
+`src/inventory/messages/STYLE.md`. A text is written fresh unless it is ANSI's text for the code,
+one of the canonical phrases with only names filled in, or the plain statement anyone given only the
+meaning of the code would write nearly word for word: a subject, then `must`, `must not`, `is` or
+`expected`, then an object, with no adverb, no parenthetical remark, no second clause and no turn of
+phrase peculiar to ooRexx.
 
 No text under ooRexx's licence enters the repository, recorded runs included: a recorded oracle
 run keeps the code of an error line, not the text after it. No tool in the repository compares
@@ -233,9 +235,9 @@ Run both interpreters only under a memory cap; a runaway program takes the machi
 systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 COMMAND
 ```
 
-`ulimit -v` also works, but it caps address space, not memory used: correxxt reserves a 512 MiB
-interpreter stack before running anything, so under the same `ulimit -v` it has 512 MiB less to
-allocate than ooRexx.
+`ulimit -v` also works, but it caps address space, not memory used: correxxt reserves a 192 MiB
+interpreter stack before running anything, so under the same `ulimit -v` it has 192 MiB less to
+allocate than ooRexx, and as much less again for each thread of its pool.
 
 macOS has neither: there is no `systemd-run`, and it refuses a `ulimit -v` below what a process
 has already reserved. There, `scripts/rss-cap.sh` stands in for the cap: it runs a command, sums

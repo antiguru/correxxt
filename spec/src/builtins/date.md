@@ -120,8 +120,10 @@ Four options write a whole number. B writes the number of days from 1 January
 number divided by 7 is 0 for a Monday and 6 for a Sunday. D writes the number
 of the day in its year, from 1. F writes the number of microseconds from the
 start of 1 January 0001 to the start of the day, and T the number of seconds
-from the start of 1 January 1970, negative before it. A number is written with
-no sign unless it is negative, no leading zero, point or exponent, however
+from the start of 1 January 1970, negative before it. Where the date is itself
+read from a count F or T, F and T write [the moment that it
+names](r:bif.date.in.number) and not the start of its day. A number is written
+with no sign unless it is negative, no leading zero, point or exponent, however
 many digits it has: the setting of NUMERIC DIGITS plays no part. Arithmetic on
 such a number is subject to NUMERIC DIGITS like any other.
 
@@ -257,21 +259,24 @@ any form of a number, such as `5`, ` 5 `, `+5`, `5.0` and `5e0`, and NUMERIC
 DIGITS does not apply. A string whose value is a whole number is read as that
 number, however many leading or trailing zeros it has, and the number must be
 in the range given below. A string whose value is not a whole number raises
-`SYNTAX 40.19` when it has at most nine significant digits for B, or at most
-18 for F and T, its significant digits being those from the first digit that
-is not 0 to the last digit that is not 0. This book does not specify whether a
+`SYNTAX 40.19` when it has at most nine significant digits for B, or at most 18
+for F and T, its significant digits being those from the first digit that is
+not 0 to the last digit that is not 0. This book does not specify whether a
 string with more significant digits, whose value is not a whole number, is
 accepted, nor what it then reads as. B must be from 0 to 3652058, F from 0 to
 315537897599999999, and T from -62135596800 to 253402300799, which are 1
 January 0001 to 31 December 9999. A count of F or T that falls inside a day
-reads as that day. The informat D is read in the same way, [as the day of the
-current year](r:bif.date.in.day).
+reads as that day, and the options F and T keep its time of day too. T from a
+count F is rounded down to a whole second, before 1970 as well. The informat D
+is read in the same way, [as the day of the current year](r:bif.date.in.day).
 
 ```rexx
 say date('S', '5', 'B') date('S', ' 5 ', 'B') date('S', '+5', 'B') date('S', '5.0', 'B'),
     date('S', '5e0', 'B') date('S', '000005', 'B')
 say date('S', '0', 'B') date('S', '3652058', 'B')
 say date('S', '86399999999', 'F') date('S', '86400000000', 'F') date('S', '63845193600000000', 'F')
+say date('F', '86400000001', 'F') date('T', '86400000001', 'F') date('F', '86399', 'T') date('T', '-1', 'T')
+say date('T', '62135596799999999', 'F') date('F', '-1', 'T') date('T', '86399999999', 'F')
 say date('S', '-1', 'T') date('S', '86399', 'T') date('S', '86400', 'T') date('S', '1709643909', 'T')
 say date('S', '5.' || copies('0', 30), 'B') date('S', copies('0', 30) || '5', 'B') date('S', '5000e-3', 'B')
 numeric digits 3
@@ -315,6 +320,8 @@ g: say condition('o')~code
 00010106 00010106 00010106 00010106 00010106 00010106
 00010101 99991231
 00010101 00010102 20240305
+86400000001 -62135510400 62135683199000000 -1
+-1 62135596799000000 -62135510401
 19691231 19700101 19700102 20240305
 00010106 00010106 00010106
 20240305 20240305
@@ -623,20 +630,21 @@ h: say condition('o')~code
 ## The checks
 
 r[bif.date.order]
-A call can fail these checks: the [argument count](r:bif.index.call.count); a
-missing `string` that an `informat` or `isep` needs
-([40.5](r:bif.index.dt.convert)); an `osep` with an `option` that [does not
-apply it](r:bif.date.sep.in.informat); the form of `osep`; an `isep` with an
-`informat` that does not apply it; the form of `isep`
-([40.43](r:bif.date.sep.char)); the letter of `informat`; the string itself
-(`40.19`, or `40.44` with an `isep`); and the letter of `option`. A call that
-fails more than one of these checks raises the error of one of them, as [the
-precedence rule](r:conv.error.precedence) says.
+A call that has more than one fault raises the error of the first of these
+checks that it fails: the [argument count](r:bif.index.call.count); an `option`
+that is the null string (`40.904`); a missing `string` that an `informat` or
+`isep` needs ([40.5](r:bif.index.dt.convert)); an `informat` that is the null
+string (`40.904`); an `osep` with an `option` that [does not apply
+it](r:bif.date.sep.in.informat), a letter of no format among them (`40.44`); the
+form of `osep` ([40.43](r:bif.date.sep.char)); an `isep` with an `informat` that
+is B, D, F, L, M, T or W (`40.44`); the form of `isep` (`40.43`); the letter of
+`informat` (`40.904`); the string itself (`40.19`, or `40.44` with an `isep`);
+and the letter of `option` (`40.904`).
 
 ```rexx
 signal on syntax name a
 say date('S', 'junk', 'Q', , 'ab')
-a: say wordpos(condition('o')~code, '40.43 40.904 40.19 40.44') > 0
+a: say condition('o')~code
 signal on syntax name b
 say date('X', '1 Jan 2000')
 b: say condition('o')~code
@@ -646,9 +654,42 @@ c: say condition('o')~code
 ```
 
 ```output
-1
+40.43
 40.904
 40.4
+```
+
+```rexx
+call try "date('', , 'N')"
+call try "date('S', , '')"
+call try "date('S', 'junk', '', 'ab')"
+call try "date('B', 'junk', 'Q', 'ab')"
+call try "date('S', 'junk', 'Q', 'ab')"
+call try "date('S', 'junk', 'B', , 'ab')"
+call try "date('S', 'junk', 'Q', , 'ab')"
+call try "date('S', 'junk', 'Q', , '-')"
+call try "date('X', 'junk', 'N')"
+call try "date('X', '1 Jan 2000', 'N')"
+exit
+try:
+  signal on syntax name e
+  interpret 'say' arg(1)
+  return
+e: say condition('o')~code '<=' arg(1)
+  return
+```
+
+```output
+40.904 <= date('', , 'N')
+40.5 <= date('S', , '')
+40.904 <= date('S', 'junk', '', 'ab')
+40.44 <= date('B', 'junk', 'Q', 'ab')
+40.43 <= date('S', 'junk', 'Q', 'ab')
+40.44 <= date('S', 'junk', 'B', , 'ab')
+40.43 <= date('S', 'junk', 'Q', , 'ab')
+40.904 <= date('S', 'junk', 'Q', , '-')
+40.19 <= date('X', 'junk', 'N')
+40.904 <= date('X', '1 Jan 2000', 'N')
 ```
 
 > **Note.** The ANSI draft (9.8.1) has neither separators nor the options F,

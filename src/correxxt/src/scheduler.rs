@@ -495,6 +495,8 @@ pub(crate) struct Activities {
     parked: Vec<ParkedStrand>,
     /// How many strands were set aside, which numbers each.
     set_apart: u64,
+    /// How many lends for callbacks were made, on any strand.
+    lends_made: u64,
     /// The record of [`NOBODY`], while an activity runs.
     nobody: Option<Box<Idle>>,
     /// Whether the strand last put in force goes on because its activity
@@ -583,6 +585,8 @@ struct Lend {
     lender: ActivityId,
     lendee: ActivityId,
     waiting: bool,
+    /// How many lends of any strand were made before it.
+    number: u64,
 }
 
 /// A callback's wait that only an activity a lend stopped may end, or a
@@ -706,6 +710,7 @@ impl Activities {
             strand: Strand::default(),
             parked: Vec::new(),
             set_apart: 0,
+            lends_made: 0,
             nobody: None,
             resumed_woken: false,
             strand_failure: None,
@@ -767,6 +772,25 @@ impl Activities {
         } else {
             self.idle[activity.index()] = Some(idle);
         }
+    }
+
+    /// Every activity that is not running, with its handle.
+    pub(crate) fn idle_activities(&self) -> impl Iterator<Item = (ActivityId, &Activity)> {
+        (0..)
+            .zip(&self.idle)
+            .filter_map(|(index, idle)| Some((ActivityId(index), &idle.as_ref()?.activity)))
+    }
+
+    /// Records on the strand in force a lend for a callback of `lendee`, which
+    /// runs and stops `lender`.
+    fn push_lend(&mut self, lender: ActivityId, lendee: ActivityId) {
+        self.strand.lends.push(Lend {
+            lender,
+            lendee,
+            waiting: false,
+            number: self.lends_made,
+        });
+        self.lends_made += 1;
     }
 
     /// The strand in force and those set aside.
@@ -3210,11 +3234,7 @@ impl Interp {
                 DrainAt::Stopped => Below::Buried,
             };
             self.activities.strand.owners.push((stopped, below));
-            self.activities.strand.lends.push(Lend {
-                lender: stopped,
-                lendee: activity,
-                waiting: false,
-            });
+            self.activities.push_lend(stopped, activity);
         }
         // An attached activity runs nothing between its callbacks, so what a
         // callback rooted as a temporary is dropped once it gives the baton
@@ -3377,11 +3397,7 @@ impl Interp {
     pub(crate) fn pretend_callback_runs(&mut self, running: bool) {
         if running {
             let activity = self.activities.running;
-            self.activities.strand.lends.push(Lend {
-                lender: activity,
-                lendee: activity,
-                waiting: false,
-            });
+            self.activities.push_lend(activity, activity);
         } else {
             self.activities.strand.lends.pop();
         }
@@ -3512,7 +3528,7 @@ impl Interp {
     /// which the caller gives back as it was handed. Either way the
     /// interpreter is not this thread's to touch afterwards.
     pub(crate) fn serve_vacancy(&mut self, base: usize, room: usize) -> bool {
-        let Some(vacancy) = self.activities.strand.vacancies.last_mut() else {
+        let Some(vacancy) = self.activities.strand.vacancies.last() else {
             return false;
         };
         let caller = self.activities.running;
@@ -3520,16 +3536,36 @@ impl Interp {
             vacancy.activity == caller,
             "a vacancy served with another activity running than its call's"
         );
-        vacancy.served = true;
         let (frame, thread) = (vacancy.frame, vacancy.thread);
-        self.activities.in_flight += 1;
+        self.begin_strand_above(caller, frame, thread);
+        self.run_unowned(base, room);
+        true
+    }
+
+    /// Begins the strand of the thread that serves the innermost vacancy,
+    /// which `caller`'s call in the native frame `frame` made on `thread`,
+    /// whose strand is set aside. The caller is ready at once where the
+    /// call's return has been filed already, as by a callback that ran in the
+    /// vacancy before this thread was handed it.
+    fn begin_strand_above(
+        &mut self,
+        caller: ActivityId,
+        frame: u64,
+        thread: std::thread::ThreadId,
+    ) {
         self.switch_to_nobody(false);
         self.activities.put_back(0);
         let below = std::mem::take(&mut self.activities.strand);
         self.park_strand(below, thread, caller, Some(frame));
         self.activities.strand.serves = Some((caller, frame));
-        self.run_unowned(base, room);
-        true
+        let vacancy = (self.activities.vacancy_mut(caller, frame))
+            .expect("the strand just set aside has the vacancy");
+        vacancy.served = true;
+        if vacancy.returned {
+            self.activities.make_ready(caller);
+        } else {
+            self.activities.in_flight += 1;
+        }
     }
 
     /// Has [`NOBODY`] running in place of the running activity, which has
@@ -3653,7 +3689,7 @@ impl Interp {
     /// its lend made ([`crate::island::serve_handed`]).
     fn goes_on_after_this(&self, activity: ActivityId) -> bool {
         self.strand_resumed_with(activity, Some(std::thread::current().id())) == Some(true)
-            && !(self.activities.strand.lends.iter()).any(|lend| lend.lender == activity)
+            && !self.stopped_by_a_lend(activity)
     }
 
     /// Where the strand set aside last is whose loop picks again once it is
@@ -3691,11 +3727,22 @@ impl Interp {
     /// Whether a strand set aside goes on once `activity` is picked to run:
     /// its frames lie on that strand's thread, and the strand of a vacated
     /// call goes on only once the call has returned. An activity that a lend
-    /// for a callback on the strand in force stopped goes on only once that
-    /// lend has ended (`r[native.threads.attach.deviation.178]`).
+    /// for a callback stopped goes on only once that lend has ended
+    /// (`r[native.threads.attach.deviation.178]`).
     fn resumes_a_strand(&self, activity: ActivityId) -> bool {
-        self.strand_resumed_by(activity) == Some(true)
-            && !(self.activities.strand.lends.iter()).any(|lend| lend.lender == activity)
+        self.strand_resumed_by(activity) == Some(true) && !self.stopped_by_a_lend(activity)
+    }
+
+    /// Whether a lend for a callback stopped `activity`, on any strand: the
+    /// callback's own native call may have another strand in force meanwhile.
+    /// Of the lends `activity` takes part in, the last decides: a callback of
+    /// its own that a later lend runs is not stopped by the earlier one.
+    fn stopped_by_a_lend(&self, activity: ActivityId) -> bool {
+        (self.activities.strands())
+            .flat_map(|strand| &strand.lends)
+            .filter(|lend| lend.lender == activity || lend.lendee == activity)
+            .max_by_key(|lend| lend.number)
+            .is_some_and(|lend| lend.lender == activity)
     }
 
     /// Where the strand set aside is that goes on once `activity` is picked:
@@ -5611,15 +5658,17 @@ fn halt_owes_a_wait(activity: &Activity) -> bool {
         .any(|pending| pending.request && pending.wakes && pending.activation == here)
 }
 
-/// Queues a halt request for `target`'s running activation: `None` where it
-/// has none, `Some(false)` where one is already queued, else `Some(true)`.
+/// Queues a halt request for `target`'s running activation, or for the code
+/// that issued the command it hands to a handler ([`halt_target`]): `None`
+/// where it has none, `Some(false)` where one is already queued, else
+/// `Some(true)`.
 fn request_halt(
     target: &mut Activity,
     description: Option<Vec<u8>>,
     description_is_nil: bool,
     polled: bool,
 ) -> Option<bool> {
-    let activation = target.running.as_ref()?.id;
+    let (activation, fragment_depth) = halt_target(target)?;
     if target.pending_traps.iter().any(|pending| pending.request) {
         return Some(false);
     }
@@ -5633,10 +5682,21 @@ fn request_halt(
         request: true,
         polled,
         wakes: false,
-        fragment_depth: target.fragment_depth,
+        fragment_depth,
         trace_failure: None,
     });
     Some(true)
+}
+
+/// The activation a halt asked of `activity` is queued for, with the
+/// [`Activity::fragment_depth`] it is queued at: its running one, or the code
+/// that issued a command while the command is handed to a handler
+/// ([`Activity::halt_owner`]).
+fn halt_target(activity: &Activity) -> Option<(crate::activation::ActivationId, usize)> {
+    if let Some(owner) = activity.halt_owner {
+        return Some(owner);
+    }
+    Some((activity.running.as_ref()?.id, activity.fragment_depth))
 }
 
 #[cfg(test)]

@@ -72,7 +72,7 @@ use crate::selector::SelectorTable;
 use crate::token::ParseCtx;
 
 /// Stack size used to test parsing at [`MAX_EXPR_DEPTH`].
-pub const PARSER_STACK_BYTES: usize = 512 * 1024 * 1024;
+pub const PARSER_STACK_BYTES: usize = 192 * 1024 * 1024;
 
 /// Runs `work` on a fresh thread with [`PARSER_STACK_BYTES`] of stack and
 /// waits for it to finish. The closure can borrow its inputs from the caller.

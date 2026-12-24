@@ -1745,9 +1745,9 @@ impl Interp {
             {
                 self.trace_clause(line, flat.do_indent, &text);
             }
-            // The clock is stale after the pass boundary. Only an `UNTIL` or a `WHILE` re-evaluates an
-            // expression here, so a plain loop's pass skips the store.
-            self.activation_mut().clock_stale = true;
+            // The test at the end of a pass has a moment of its own. Only an `UNTIL` or a `WHILE`
+            // evaluates an expression here, so a plain loop's pass skips the store.
+            self.activation_mut().clock.begin_clause();
             if flat.test.streamed() {
                 return self.hand_test_to_region(flat, counted);
             }
@@ -1908,7 +1908,7 @@ impl Interp {
             self.enter_clause_index(end_index);
         }
         if !matches!(blame, HeaderClause::Do) {
-            self.activation_mut().clock_stale = true;
+            self.activation_mut().clock.begin_clause();
         }
         let entry = self.enter_clause(header_line, counted);
         let site = &flat.iterate_site;
@@ -2260,7 +2260,7 @@ impl Interp {
         // `UNTIL` store). The first test belongs to the `DO` clause and
         // shares its reading.
         if !matches!(blame, HeaderClause::Do) {
-            self.activation_mut().clock_stale = true;
+            self.activation_mut().clock.begin_clause();
         }
         let entry = self.enter_clause(header_line, counted);
         let defers = self.header_defers_boundary(blame);

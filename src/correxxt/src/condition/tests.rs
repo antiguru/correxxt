@@ -130,3 +130,92 @@ fn truth_array_conversion(parts: usize) {
     assert_eq!(stressed.stderr, plain.stderr);
     assert_eq!(stressed.exit_code, plain.exit_code);
 }
+
+/// The condition objects of nested messages that one error ended share the
+/// frame of a level the error had left, and nothing else that a program can
+/// change but what the raise supplied: a change to one shows in no other, and
+/// `result` raises a condition made from the changed one. It is the same where
+/// the frames the messages share were collected between two settlements.
+// spec: class.message.errorcondition.fixed
+#[test]
+fn the_condition_objects_of_nested_messages_share_only_left_frames() {
+    let text = br#".local~messages = .array~new
+do
+  .t~new~run(3)
+catch raised = syntax
+  nop
+end
+m = .messages
+/* Which of the objects that two messages' conditions name are one object. */
+do i = 1 to m~items - 1
+  a = m[i]~errorCondition
+  b = m[i + 1]~errorCondition
+  say (a == b) (a == raised) (a~additional == b~additional) (a~stackFrames == b~stackFrames) (a~traceback == b~traceback)
+  same = ''
+  at = 0
+  shared = ''
+  context = ''
+  text = ''
+  do f over a~stackFrames~makeArray; at = at + 1
+    g = b~stackFrames~makeArray[at]
+    same = same || (f == g)
+    shared = shared || (f~arguments == g~arguments)
+    context = context || (f~context == g~context)
+    text = text || (f~traceLine~identityHash == g~traceLine~identityHash)
+  end
+  say same shared context text
+end
+c = m[2]~errorCondition
+c~traceback~append('added')
+c~stackFrames~firstItem~arguments[1] = 'changed'
+do f over c~stackFrames
+  f~arguments[2] = 'changed'
+end
+c~put('put', 'X')
+do e over m
+  c = e~errorCondition
+  line = c~traceback~items c~hasIndex('X')
+  do f over c~stackFrames
+    line = line f~arguments~items':'f~arguments~toString('l', ',')
+  end
+  say line
+end
+do e over m
+  do
+    e~result
+  catch c = syntax
+    say c~traceback~items c~hasIndex('X') c~stackFrames~items
+  end
+end
+exit
+::class t
+::method run
+  use arg n
+  if n = 0 then raise syntax 93.900 array ('failed')
+  m = .message~new(self, 'run', 'I', n - 1)
+  .messages~append(m)
+  interpret 'm~send'
+"#
+    .to_vec();
+    let name = "/tmp/nested_message_conditions.rex";
+    let plain = crate::run_program(name, text.clone(), crate::Invocation::none());
+    assert_eq!(
+        String::from_utf8_lossy(&plain.stdout),
+        "0 0 1 0 0\n\
+         11111100000 11111100000 11111111011 11111100000\n\
+         0 0 1 0 0\n\
+         11100000000 11100000000 11111011011 11100000000\n\
+         11 0 2:changed,changed 1:changed 1:changed 2:1,changed 1:changed 1:changed 1:2 0: 0: 1:3 0:\n\
+         12 1 2:changed,changed 1:changed 1:changed 2:1,changed 1:changed 1:changed 2:2,changed 1:changed 1:changed 2:3,changed 1:changed\n\
+         11 0 2:changed,changed 1:changed 1:changed 1:1 0: 0: 1:2 0: 0: 1:3 0:\n\
+         11 0 11\n\
+         12 1 11\n\
+         11 0 11\n",
+        "{}",
+        String::from_utf8_lossy(&plain.stderr)
+    );
+    let swept = crate::run_program_collect_every_alloc(name, text, crate::Invocation::none());
+    assert_eq!(swept.exit_code, plain.exit_code);
+    assert_eq!(swept.stdout, plain.stdout);
+    assert!(swept.collections > 0, "the stress mode did not collect");
+}
