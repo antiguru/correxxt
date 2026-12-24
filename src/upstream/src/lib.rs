@@ -12,7 +12,6 @@
 //! maps the other parts.
 
 pub mod builtins;
-pub mod classes;
 pub mod errors;
 pub mod messages;
 

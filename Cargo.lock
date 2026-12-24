@@ -262,7 +262,6 @@ dependencies = [
  "correxxt-parse",
  "correxxt-rxapi",
  "correxxt-spec",
- "correxxt-upstream",
  "cranelift-codegen",
  "cranelift-frontend",
  "cranelift-jit",
@@ -347,7 +346,6 @@ name = "correxxt-classes"
 version = "0.1.0"
 dependencies = [
  "correxxt-core",
- "correxxt-upstream",
 ]
 
 [[package]]

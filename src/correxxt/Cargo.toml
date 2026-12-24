@@ -255,10 +255,6 @@ correxxt-oracle = { path = "../oracle" }
 correxxt-capi = { path = "../capi" }
 correxxt-capi-rxapi = { path = "../capi-rxapi" }
 
-# The native class table's reader, which `tests/support/native_table.rs` joins onto the oracle's
-# scope answers. Test-only.
-correxxt-upstream = { path = "../upstream" }
-
 # Case tables as data files rather than `const` arrays in Rust sources, for
 # tables. Test-only.
 # `default-features = false` drops its `async` feature, which is the whole of

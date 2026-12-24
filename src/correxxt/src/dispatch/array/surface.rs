@@ -218,17 +218,50 @@ fn native_array_remove_item(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let wanted = item_argument(args)?;
-    let slots = slots_of(interp, receiver)?;
-    for (offset, slot) in slots.iter().enumerate() {
-        let Some(item) = *slot else { continue };
-        if same_item(interp, wanted, item)? {
-            if is_queue(interp, receiver) {
-                array_splice(interp, receiver, offset, None)?;
-            } else {
-                clear_array_slot(interp, receiver, offset)?;
+    let store = store_of(interp, receiver)?;
+    let plain_wanted = interp.plain_string(wanted);
+    let mut offset = 0;
+    let found = loop {
+        let slots = array_slots(interp, store)?;
+        let Some(found) = slots[offset..]
+            .iter()
+            .position(super::slot_is_occupied)
+            .map(|relative| offset + relative)
+        else {
+            break None;
+        };
+        let item = slots[found].expect("the search found an occupied slot");
+        // As array_search does, keep the fast path only for comparisons
+        // which cannot send Rexx messages. Preserve the raw offsets of
+        // the snapshot: a callback may rearrange the receiver.
+        if wanted != item && !(plain_wanted && interp.plain_string(item)) {
+            let slots = slots_of(interp, receiver)?;
+            for item in slots[found..].iter().flatten() {
+                interp.roots.activity_mut().push_temp(*item);
             }
-            return Ok(Some(item));
+            let mut matched = None;
+            for (offset, &slot) in slots.iter().enumerate().skip(found) {
+                if let Some(item) = slot
+                    && same_item(interp, wanted, item)?
+                {
+                    matched = Some((offset, item));
+                    break;
+                }
+            }
+            break matched;
         }
+        if same_item(interp, wanted, item)? {
+            break Some((found, item));
+        }
+        offset = found + 1;
+    };
+    if let Some((offset, item)) = found {
+        if is_queue(interp, receiver) {
+            array_splice(interp, receiver, offset, None)?;
+        } else {
+            clear_array_slot(interp, receiver, offset)?;
+        }
+        return Ok(Some(item));
     }
     Ok(Some(ObjRef::NIL))
 }
@@ -264,8 +297,8 @@ fn clear_array_slot(interp: &mut Interp, receiver: ObjRef, offset: usize) -> Res
 
 // ---- Array's own surface ----
 
-/// The four methods that only work on an array of one dimension, or of none yet. One made from an
-/// empty list of sizes never gets a dimension (`r[class.array.new.no-sizes]`).
+/// Refuses `append`, `insert`, `delete` and `section` with 93.954 on an array that has several
+/// dimensions, or none for good (`r[class.array.new.no-sizes]`).
 fn single_dimension_only(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -659,7 +692,8 @@ fn native_array_dimensions(
 ) -> Result<Option<ObjRef>, Failure> {
     // **A single-dimensional array answers its SIZE, not the extent it was
     // fixed at.** For one, `dimensions` is `new_array(new_integer(size()))`,
-    // and any other array reports the stored shape. Measured:
+    // and only an array of several dimensions, or of none for good, reports
+    // the stored shape. Measured:
     // `.Array~new(0)~append('q')` then `~dimensions` is `1` -- and
     // `.Array~of()` the same -- where reading the fixed list answered the
     // stale `0`.

@@ -3149,3 +3149,96 @@ fn a_started_built_in_method_reports_its_error_with_no_program_or_line() {
         .collect();
     assert_eq!(numbers, ["Error 93", "Error 93.901"], "{report}");
 }
+
+/// The timer post looks up each sleeper at most once while preserving the
+/// waiters' park order, even when the sleeper heap is in a different order.
+/// A remaining whole day changes only its own deadline, preserving the
+/// remainder. A stale waiter is not readied.
+#[test]
+fn timer_post_visits_each_sleeper_once() {
+    use super::{ActivityId, TIMER_DAY, TIMER_POST_VISITS, Timer, TimerWaiter};
+    use correxxt_core::ObjRef;
+    use std::cmp::Reverse;
+    use std::collections::{BinaryHeap, VecDeque};
+    use std::time::{Duration, Instant};
+
+    const N: u32 = 1024;
+    let now = Instant::now();
+    let extra = Duration::from_secs(1);
+    let remainder = Duration::from_millis(50);
+    let end = now + TIMER_DAY + extra;
+    let mut timer = Timer::default();
+    let mut sleepers = BinaryHeap::new();
+    let mut ready = VecDeque::from([ActivityId(0)]);
+    let mut cancelled = Vec::new();
+    for i in 1..=N {
+        timer.waiters.push(TimerWaiter {
+            activity: ActivityId(i),
+            order: u64::from(i),
+            receiver: ObjRef::NIL,
+            scope: ObjRef::NIL,
+            days_end: if i % 3 == 0 { now } else { end },
+        });
+        // Wake multiples of 2 by cancellation, multiples of 3 because
+        // their whole days are already over. Deliberately vary their
+        // original deadlines to make heap and park order disagree.
+        cancelled.push(i % 2 == 0);
+        let days_end = timer.waiters.last().unwrap().days_end;
+        sleepers.push(Reverse((
+            days_end + remainder + Duration::from_nanos(u64::from(N - i)),
+            u64::from(i),
+            ActivityId(i),
+        )));
+        // One non-timer sleeper for every timer waiter.
+        sleepers.push(Reverse((end, u64::from(N + i), ActivityId(N + i))));
+    }
+    // A stale waiter has no corresponding sleeper.
+    timer.waiters.push(TimerWaiter {
+        activity: ActivityId(2 * N + 1),
+        order: u64::from(2 * N + 1),
+        receiver: ObjRef::NIL,
+        scope: ObjRef::NIL,
+        days_end: now,
+    });
+    cancelled.push(false);
+
+    TIMER_POST_VISITS.with(|visits| visits.set(0));
+    timer.post(&mut sleepers, &mut ready, &cancelled, now);
+    assert_eq!(
+        ready.into_iter().collect::<Vec<_>>(),
+        std::iter::once(ActivityId(0))
+            .chain((1..=N).filter(|i| i % 2 == 0 || i % 3 == 0).map(ActivityId))
+            .collect::<Vec<_>>()
+    );
+    assert!(timer.cancelled);
+    assert!(!timer.posted);
+    let waiting: Vec<_> = (1..=N).filter(|i| i % 2 != 0 && i % 3 != 0).collect();
+    assert_eq!(
+        timer.waiters.iter().map(|w| w.activity).collect::<Vec<_>>(),
+        waiting.iter().copied().map(ActivityId).collect::<Vec<_>>()
+    );
+    assert!(
+        timer
+            .waiters
+            .iter()
+            .all(|waiter| waiter.days_end == now + TIMER_DAY)
+    );
+    let mut expected = (1..=N)
+        .map(|i| Reverse((end, u64::from(N + i), ActivityId(N + i))))
+        .collect::<Vec<_>>();
+    expected.extend(waiting.iter().map(|&i| {
+        Reverse((
+            now + TIMER_DAY + remainder + Duration::from_nanos(u64::from(N - i)),
+            u64::from(i),
+            ActivityId(i),
+        ))
+    }));
+    assert_eq!(
+        sleepers.into_sorted_vec(),
+        BinaryHeap::from(expected).into_sorted_vec()
+    );
+    assert_eq!(
+        TIMER_POST_VISITS.with(std::cell::Cell::get),
+        2 * usize::try_from(N).unwrap()
+    );
+}

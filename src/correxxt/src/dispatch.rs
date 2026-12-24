@@ -168,9 +168,9 @@ use buffer::{
 mod method_arguments;
 mod method_entry;
 use method_arguments::{
-    named_string_argument, option_method_argument, optional_length_argument,
-    optional_position_argument, pad_method_argument, refuse_method_argument,
-    required_position_argument, string_method_argument, usize_or_refuse, whole_method_argument,
+    named_string_argument, optional_length_argument, optional_position_argument,
+    pad_method_argument, refuse_method_argument, required_position_argument,
+    string_method_argument, whole_method_argument,
 };
 
 // `Class`'s own methods: its readers, the mutators, the class factory.
@@ -302,9 +302,7 @@ enum NativeBody {
 /// `DEFAULTNAME` of an item's own.
 const RENDERING_METHODS: &[(&str, &str)] = &[("Array", "MAKESTRING"), ("Array", "TOSTRING")];
 
-/// The collection primitives that compare or hash an argument
-/// (`equalValue`, `isEqual` and `hash` in `ArrayClass`, `ListContents`,
-/// `HashContents`, `StemClass` and `DirectoryClass`), which a `==` or
+/// The collection primitives that compare or hash an argument, which a `==` or
 /// `HASHCODE` of the argument's own runs under. `Table~at` and `~[]` take
 /// their level in `hash::hash_at`, whose row `Directory` shares.
 const COMPARED_METHODS: &[(&str, &str)] = &[
@@ -818,10 +816,6 @@ static NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
         native_array_make_string,
     ),
     ("Array", "SIZE", Arity::Fixed(0), native_array_size),
-    // `Bag`'s `init`: the creation-size handler, in `Bag`'s own dictionary,
-    // the same one `IdentityTable` declares. A donation puts the method in the
-    // receiving class's own dictionary, which is what the scope in the
-    // traceback says, so each donee needs a row of its own here.
     ("Bag", "INIT", Arity::Fixed(1), native_capacity_init),
     // `Object`'s `init`, bound to `.Class` under this name. It is a no-op by
     // default, there to be overridden as a fill-in. Every class object answers
@@ -906,21 +900,10 @@ static NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
     // `Directory`'s own row: the `init` it inherits from the hash
     // collections, since it declares none of its own.
     ("Directory", "INIT", Arity::Fixed(1), native_capacity_init),
-    // The hash collections' lookup under both of its names and
-    // their store, donated to `Directory` out of
-    // `StringTable`, which takes them from `IdentityTable`'s own rows. The donation puts
-    // them in `Directory`'s **own** dictionary, which is what the scope in the
-    // traceback says: measured, `.environment~at()` shows a built-in method line
-    // for AT with scope Directory, not `IdentityTable`.
     ("Directory", "[]", Arity::Fixed(1), native_hash_bracket_at),
-    // The store under its second name, donated from
-    // `IdentityTable` and so the same function with
     ("Directory", "[]=", Arity::Fixed(2), native_hash_bracket_put),
     ("Directory", "AT", Arity::Fixed(1), native_hash_at),
     ("Directory", "PUT", Arity::Fixed(2), native_hash_put),
-    // The string-keyed `unknown`, `StringTable`'s own row
-    // and donated to `Directory` by the same donation.
-    // is reached by sending its name.
     ("Directory", "UNKNOWN", Arity::Fixed(2), native_hash_unknown),
     (
         "EventSemaphore",
@@ -1100,8 +1083,6 @@ static NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
     ),
     ("Package", "LOCAL", Arity::Fixed(0), native_package_local),
     ("Package", "NAME", Arity::Fixed(0), native_package_name),
-    // `Relation`'s `init`: the creation-size handler, donated from
-    // `IdentityTable`.
     ("Relation", "INIT", Arity::Fixed(1), native_capacity_init),
     ("Routine", "ANNOTATION", Arity::Fixed(1), native_annotation),
     (
@@ -1110,7 +1091,6 @@ static NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
         Arity::Fixed(0),
         native_annotations,
     ),
-    // The same donation at `Set`.
     ("Set", "INIT", Arity::Fixed(1), native_capacity_init),
     ("String", "LENGTH", Arity::Fixed(0), native_length),
     (
@@ -1129,11 +1109,6 @@ static NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
     // Declared at count 0.
     ("String", "SIGN", Arity::Fixed(0), native_string_sign),
     ("String", "UPPER", Arity::Fixed(2), native_string_upper),
-    // `.methods`, `.routines` and `.resources`. The same functions the
-    // `Directory` rows above name, because the code is the same, reached
-    // through the same donation: `StringTable` takes `[]`, `At` and `Put` from
-    // `IdentityTable` and declares `Unknown` itself, and `Directory` then
-    // takes that whole set from `StringTable`.
     ("StringTable", "[]", Arity::Fixed(1), native_hash_bracket_at),
     (
         "StringTable",
@@ -1142,9 +1117,6 @@ static NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
         native_hash_bracket_put,
     ),
     ("StringTable", "AT", Arity::Fixed(1), native_hash_at),
-    // The creation-size `init`, which `~new` sends and which validates the
-    // initial-size argument, in `StringTable`'s own dictionary, donated from
-    // `IdentityTable`.
     ("StringTable", "INIT", Arity::Fixed(1), native_capacity_init),
     ("StringTable", "PUT", Arity::Fixed(2), native_hash_put),
     (
@@ -1153,10 +1125,8 @@ static NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
         Arity::Fixed(2),
         native_hash_unknown,
     ),
-    // `Supplier~init`, which is where
-    // `.Supplier~new`'s refusal comes from: the two arrays are required and
-    // the allocation above it is not what raises.
-    // The same donation at `Table`.
+    // `Supplier~init`, where the refusal of `.Supplier~new` comes from: the two
+    // arrays are required.
     ("Table", "INIT", Arity::Fixed(1), native_capacity_init),
     // `VariableReference`'s own rows, the
     // whole of what its class defines beyond `Object`'s.
@@ -1433,9 +1403,8 @@ impl Frameless {
 }
 
 /// The classes whose primitive `UNKNOWN` runs without a level of its own,
-/// each as `.NAME` or the kernel directory resolves it, valid while the class
-/// registry's ancestry stamp is `stamp`: only a define or an expunge changes
-/// what a name resolves to, and both move the stamp.
+/// valid while the class registry's ancestry stamp is `stamp`: only a define or
+/// an expunge changes what a name resolves to, and both move the stamp.
 #[derive(Clone, Copy)]
 pub(crate) struct FramelessClasses {
     stamp: u64,
@@ -1646,11 +1615,8 @@ impl ObjectModel {
                     }),
             )
         {
-            // **The kernel directory as well as the environment one**, since
-            // `RexxInfo` is registered only in the former: `ClassRegistry`'s
-            // two tables are disjoint, so the fallback cannot reach a
-            // different class than the row names, and a name in neither still
-            // panics.
+            // `RexxInfo` is a class that `.NAME` doesn't find, so the names of
+            // those classes are asked too. A name in neither table still panics.
             let class = classes
                 .lookup(class_id)
                 .or_else(|| classes.system_lookup(class_id))
@@ -1717,7 +1683,7 @@ impl ObjectModel {
                     }),
             )
         {
-            // The kernel directory too, as in the loop above, for `RexxInfo`.
+            // The classes that `.NAME` doesn't find too, as in the loop above.
             let class = classes
                 .lookup(class_id)
                 .or_else(|| classes.system_lookup(class_id))
@@ -1748,7 +1714,7 @@ impl ObjectModel {
         }
         let rexx_info = classes
             .system_lookup("RexxInfo")
-            .expect("RexxInfo is a native class in the kernel directory");
+            .expect("RexxInfo is a built-in class");
         let store_holders = hash::STORE_HOLDERS
             .iter()
             .map(|name| {
@@ -1999,8 +1965,7 @@ impl Caller {
     }
 }
 
-/// One method's access scope and protection, as `MethodClass`'s own flags
-/// carry them.
+/// One method's access scope and protection.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub(crate) struct AccessScope {
     /// `PRIVATE` or `PACKAGE`. `Access::Default` or `Access::Public` for a
@@ -2018,8 +1983,7 @@ pub(crate) struct AccessScope {
 pub(crate) enum Miss {
     /// The receiver's behaviour answers no method of that name -- 97.1.
     NoMethod,
-    /// The method is `PRIVATE` and `checkPrivate` refused this caller --
-    /// 97.2.
+    /// The method is `PRIVATE` and this caller may not send it -- 97.2.
     Private,
     /// The method is `PACKAGE` and the caller is in another package -- 97.3.
     PackageScope,
@@ -2372,10 +2336,6 @@ impl Interp {
                     {
                         Ok(Primitive::Context)
                     }
-                    // `.RexxInfo`. Its class is in the registry's kernel
-                    // directory rather than the environment one, which
-                    // changes nothing about the behaviour a send resolves
-                    // against -- the position `.Package` above is in.
                     Body::Native(native)
                         if self.object_model.as_ref().map(|model| model.rexx_info)
                             == Some(native.class()) =>
@@ -3018,8 +2978,8 @@ impl Interp {
     }
 
     /// Mints a method identity that runs what `template` runs, with its
-    /// access scope and guard: the identity a copy made by `Method~newScope`
-    /// is installed under, so the copy's own flags stay its own.
+    /// access scope and guard. A copy of a method is installed under it, so the
+    /// copy's own flags stay its own.
     pub(crate) fn copy_method_identity(&mut self, template: MethodId) -> MethodId {
         let method = self.classes().mint_method_id();
         let natives = &mut self.object_model().natives;
@@ -3114,7 +3074,7 @@ impl Interp {
         }
     }
 
-    /// `isOfClassType(Class, value)`: whether the value is a class object.
+    /// Whether the value is a class object.
     pub(crate) fn is_class_object(&self, value: ObjRef) -> bool {
         matches!(self.receiver_kind(value), Ok(Primitive::Class(_)))
     }
@@ -4929,10 +4889,9 @@ impl Interp {
         forwarded
     }
 
-    /// The primitive `UNKNOWN` a send the receiver does not understand runs
-    /// without a level of its own: `processUnknown` calls it directly for a
-    /// `Stem`, a `VariableReference`, and a `Directory` or `StringTable` of
-    /// the base class.
+    /// The primitive `UNKNOWN` that a send the receiver does not understand runs
+    /// without a level of its own: that of a `Stem`, a `VariableReference`, and a
+    /// `Directory` or `StringTable` of the base class.
     fn frameless_unknown(
         &mut self,
         resolution: Resolution,
@@ -4999,7 +4958,7 @@ impl Interp {
             .trap_or_catch_for(b"NOMETHOD", crate::ir::drive::RaisedCode::None)
             .is_some_and(|trap| !trap.call)
         {
-            // The receiver is the condition's `ADDITIONAL` (`reportNomethod`).
+            // The receiver is the condition's `ADDITIONAL`.
             self.activity.pending_additional = Some(receiver);
             Raised::nomethod(report, name).into()
         } else {
@@ -5381,7 +5340,7 @@ fn native_reference_unknown(
     reference_unknown(interp, receiver, args)
 }
 
-/// [`native_reference_unknown`]'s work, which `processUnknown` also runs without a send.
+/// [`native_reference_unknown`]'s work, which a send that finds no method also runs.
 fn reference_unknown(
     interp: &mut Interp,
     receiver: ObjRef,
