@@ -116673,6 +116673,22 @@ symbol</a> symbolically with <code>RXSHV_NEWV</code>.
 runs, and <code>RXSHV_SYSET</code> and <code>RXSHV_SYDRO</code> do nothing. For a request that names
 it directly, and for any request that names another symbol that starts with a
 digit or a period, the answer is <code>RXSHV_BADN</code>.</p>
+<div class="rule" id="r-native.calls.variables.pool.stems"><a href="native/calls.html#r-native.calls.variables.pool.stems">[native.calls.variables.pool.stems]</a></div>
+<p>A <code>RexxVariablePool</code> request that names a stem symbolically, as <code>S.</code>, is for the
+stem itself. <code>RXSHV_SYFET</code> gives its default value, or the name of the stem
+object that <code>S.</code> holds when there is none, and the answer is <code>RXSHV_NEWV</code> only
+where no use has created the stem yet. Named directly, <code>S.</code> is the compound
+variable whose tail is the null string, so <code>RXSHV_SET</code> and <code>RXSHV_DROPV</code> change
+neither the default value nor another tail. A request that names a stem or one
+of its tails creates the stem, as any other use does. A fetch of a compound
+variable that has no value gives the name it has in a program: the name of the
+stem object, then the tail.</p>
+<div class="rule" id="r-native.calls.variables.pool.next"><a href="native/calls.html#r-native.calls.variables.pool.next">[native.calls.variables.pool.next]</a></div>
+<p>For a stem variable, <code>RXSHV_NEXTV</code> gives the default value of the stem, if it
+has one, under the name of the stem object, and then each tail that has a value
+under the name of the variable. When no tail has one, it gives the value of the
+stem under the name of the variable instead. A simple variable that holds a stem
+object gives the string value of the stem.</p>
 <div class="rule" id="r-native.calls.numeric"><a href="native/calls.html#r-native.calls.numeric">[native.calls.numeric]</a></div>
 <p>A routine may read the caller's NUMERIC DIGITS, FUZZ and FORM.</p>
 <pre><code class="language-rexx">say fxnumeric()
