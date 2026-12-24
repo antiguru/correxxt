@@ -27,7 +27,7 @@ fn fmt(
 }
 
 fn trunc(s: &str, digits: u64, places: u32) -> String {
-    n(s).trunc(digits, places)
+    n(s).trunc(digits, places).expect("room for the result")
 }
 
 #[test]
@@ -691,7 +691,7 @@ fn trunc_rounds_to_current_digits_before_truncating_decimals() {
 
 #[test]
 fn trunc_defaults_places_to_zero() {
-    assert_eq!(n("3.99").trunc(9, 0), trunc("3.99", 9, 0));
+    assert_eq!(n("3.99").trunc(9, 0), Ok(trunc("3.99", 9, 0)));
 }
 
 // The next three allocate 2.1 GB, 3.0 GB and 2.1 GB respectively, and
@@ -707,7 +707,8 @@ fn trunc_defaults_places_to_zero() {
 #[test]
 #[ignore = "allocates 2.1 GB; run with --ignored"]
 fn trunc_of_two_billion_places() {
-    assert_eq!(n("1").trunc(9, 2_147_483_648).len(), 2_147_483_650);
+    let answer = trunc("1", 9, 2_147_483_648);
+    assert_eq!(answer.len(), 2_147_483_650);
 }
 
 #[test]

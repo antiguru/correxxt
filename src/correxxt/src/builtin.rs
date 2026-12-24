@@ -1162,17 +1162,18 @@ pub(crate) fn errno_number(error: nix::errno::Errno) -> i32 {
         .expect("made from an errno")
 }
 
-/// A whole number at least zero as a length, position or count. Where the
-/// target's `usize` is narrower than the number, it is held at `isize::MAX`,
-/// which no string or allocation reaches: a length or position that large
-/// reaches past every string, as the number itself does on a 64-bit target,
-/// and two of them still add without overflow.
+/// Longer than any string, whose length is at most `isize::MAX`, and so is the
+/// 0-based offset of this position.
+const PAST_EVERY_STRING: usize = isize::MAX.unsigned_abs() + 2;
+
+/// A whole number at least zero as a length, position or count, held at
+/// [`PAST_EVERY_STRING`]. What only reads a string finds nothing there, as at
+/// the number itself, and there is no room for a result that long. The sum of
+/// two of them can overflow a `usize`.
 #[inline]
 pub(crate) fn extent(value: i64) -> usize {
     debug_assert!(value >= 0, "an extent is at least zero");
-    usize::try_from(value).map_or(isize::MAX.unsigned_abs(), |value| {
-        value.min(isize::MAX.unsigned_abs())
-    })
+    usize::try_from(value).map_or(PAST_EVERY_STRING, |value| value.min(PAST_EVERY_STRING))
 }
 
 /// A converted argument used as a position: strictly positive, or the
@@ -1196,27 +1197,9 @@ fn count_of(name: &[u8], position: usize, value: i64) -> Result<usize, Failure> 
 
 // ---- building results ----
 
-/// Refuses a result of `len` bytes with 5.0 where [`extent`] may have held one of the numbers it
-/// comes from, since it is then shorter than the program asked for. An allocator with 32-bit
-/// addresses may grant it. One less counts too, which is the offset of a position that was held.
-fn refuse_held(len: usize) -> Result<(), Raised> {
-    if len >= isize::MAX.unsigned_abs() - 1 {
-        return Err(Raised::system_resources());
-    }
-    Ok(())
-}
-
-/// Room for `additional` more bytes in `out`, or 5.0.
-pub(crate) fn reserve(out: &mut Vec<u8>, additional: usize) -> Result<(), Raised> {
-    refuse_held(additional)?;
-    out.try_reserve(additional)
-        .map_err(|_| Raised::system_resources())
-}
-
 /// A result buffer of exactly `len` bytes' capacity, or the condition raised
 /// when the allocator refuses.
 fn fresh_buffer(len: usize) -> Result<Vec<u8>, Failure> {
-    refuse_held(len)?;
     let mut out = Vec::new();
     out.try_reserve_exact(len)
         .map_err(|_| Failure::from(Raised::system_resources()))?;
@@ -1235,7 +1218,8 @@ fn fresh_buffer(len: usize) -> Result<Vec<u8>, Failure> {
 fn buffer(interp: &Interp, len: usize) -> Result<Vec<u8>, Failure> {
     interp.admit_bytes(len)?;
     let mut out = interp.take_result_buffer();
-    reserve(&mut out, len)?;
+    out.try_reserve(len)
+        .map_err(|_| Failure::from(Raised::system_resources()))?;
     Ok(out)
 }
 

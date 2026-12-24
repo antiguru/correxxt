@@ -36,7 +36,10 @@ fn main() {
             // the calling context rather than the parse failure.
             None => "<E93>".to_string(),
             Some(n) => match f[1] {
-                "TRUNC" => n.trunc(digits, arg(f[3]).unwrap_or(0)),
+                "TRUNC" => match n.trunc(digits, arg(f[3]).unwrap_or(0)) {
+                    Ok(v) => v,
+                    Err(e) => format!("<E{}>", e.code()),
+                },
                 "FORMAT" => {
                     match n.format_with(digits, form, arg(f[3]), arg(f[4]), arg(f[5]), arg(f[6])) {
                         Ok(v) => v,

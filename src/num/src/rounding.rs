@@ -15,17 +15,17 @@ enum Toward {
 impl Number {
     /// Implements `~FLOOR`: the largest integer not exceeding this value.
     pub fn floor(&self, digits: u64) -> String {
-        self.to_integer(digits, Toward::Lower).trunc(digits, 0)
+        self.to_integer(digits, Toward::Lower).trunc_whole(digits)
     }
 
     /// Implements `~CEILING`: the smallest integer not below this value.
     pub fn ceiling(&self, digits: u64) -> String {
-        self.to_integer(digits, Toward::Higher).trunc(digits, 0)
+        self.to_integer(digits, Toward::Higher).trunc_whole(digits)
     }
 
     /// Implements `~ROUND`: the nearest integer, halves away from zero.
     pub fn round(&self, digits: u64) -> String {
-        self.to_integer(digits, Toward::Nearest).trunc(digits, 0)
+        self.to_integer(digits, Toward::Nearest).trunc_whole(digits)
     }
 
     /// Whether this value is a whole number at `digits` precision.

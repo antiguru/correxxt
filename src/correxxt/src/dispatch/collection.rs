@@ -208,9 +208,9 @@ pub(super) fn last_item(interp: &mut Interp, receiver: ObjRef) -> Result<usize, 
 
 /// The index object for the flat 0-based `offset` of an array shaped
 /// `dimensions`: the 1-based position for a single dimension, and an `Array`
-/// of coordinates for any other number, an empty one for none
-/// (`r[class.array.new.no-sizes]`). The first coordinate moves fastest, as
-/// [`array_position`] flattens it.
+/// of coordinates otherwise, one for each dimension, so without an item for an
+/// array that has none for good (`r[class.array.new.no-sizes]`). The first
+/// coordinate moves fastest, as [`array_position`] flattens it.
 pub(super) fn subscript_object(
     interp: &mut Interp,
     offset: usize,

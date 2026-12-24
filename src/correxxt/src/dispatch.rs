@@ -168,9 +168,9 @@ use buffer::{
 mod method_arguments;
 mod method_entry;
 use method_arguments::{
-    named_string_argument, option_method_argument, optional_length_argument,
-    optional_position_argument, pad_method_argument, refuse_method_argument,
-    required_position_argument, string_method_argument, usize_or_refuse, whole_method_argument,
+    named_string_argument, optional_length_argument, optional_position_argument,
+    pad_method_argument, refuse_method_argument, required_position_argument,
+    string_method_argument, whole_method_argument,
 };
 
 // `Class`'s own methods: its readers, the mutators, the class factory.
