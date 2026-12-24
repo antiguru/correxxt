@@ -277,3 +277,34 @@ fn large_tables_are_traversed_once_not_for_each_input_byte() {
         assert!(work > 0 && work <= 3 * (m + n), "verify M {m}/{n}: {work}");
     }
 }
+
+#[test]
+fn split_long_separator_is_linear_and_preserves_empty_pieces() {
+    use super::split_slices;
+    for (n, m) in [(4096, 128), (8192, 256), (16384, 4096)] {
+        let text = vec![b'a'; n];
+        let mut separator = vec![b'a'; m];
+        separator[m - 2] = b'b';
+        search::take_work();
+        assert_eq!(split_slices(&text, &separator), vec![text.as_slice()]);
+        let work = search::take_work();
+        assert!(work > 0 && work <= 16 * (n + m), "split {n}/{m}: {work}");
+
+        let text = separator.repeat(4);
+        assert_eq!(split_slices(&text, &separator), vec![&[][..]; 4]);
+        let text = [
+            &b"head"[..],
+            separator.as_slice(),
+            separator.as_slice(),
+            b"tail",
+        ]
+        .concat();
+        assert_eq!(
+            split_slices(&text, &separator),
+            vec![&b"head"[..], b"", b"tail"]
+        );
+    }
+    assert_eq!(split_slices(b"ab", b""), vec![&b"a"[..], b"b"]);
+    assert!(split_slices(b"", b",").is_empty());
+    assert_eq!(split_slices(b",a,,", b","), vec![&b""[..], b"a", b""]);
+}
