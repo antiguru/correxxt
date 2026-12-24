@@ -6,11 +6,22 @@ use crate::{Invocation, run_program, run_program_collect_every_alloc};
 /// where each stop reads the next of `lines`. The destination of the trace writes the notice as
 /// `notice` and a clause after `>`, and leaves out all else.
 fn stops(body: &str, lines: &[&str]) -> String {
+    output(program(body, lines))
+}
+
+/// The same for the program compiled, which runs without its source.
+fn stops_compiled(body: &str, lines: &[&str]) -> String {
+    let source = program(body, lines);
+    output(crate::compiled::write_image(&source, b"/t.rex", false))
+}
+
+/// The program that [`stops`] runs.
+fn program(body: &str, lines: &[&str]) -> Vec<u8> {
     let lines: Vec<String> = lines
         .iter()
         .map(|line| format!("'{}'", line.replace('\'', "''")))
         .collect();
-    let source = format!(
+    format!(
         "\
 .local~lines = .array~of({})
 .debugInput~destination(.typed~new); .traceOutput~destination(.shown~new)
@@ -28,9 +39,14 @@ exit
   return 0
 ",
         lines.join(", ")
-    );
-    let plain = run_program("/t.rex", source.clone().into_bytes(), Invocation::none());
-    let swept = run_program_collect_every_alloc("/t.rex", source.into_bytes(), Invocation::none());
+    )
+    .into_bytes()
+}
+
+/// What `program` writes, which is the same with a collection at every allocation.
+fn output(program: Vec<u8>) -> String {
+    let plain = run_program("/t.rex", program.clone(), Invocation::none());
+    let swept = run_program_collect_every_alloc("/t.rex", program, Invocation::none());
     let stdout = String::from_utf8_lossy(&plain.stdout).into_owned();
     assert_eq!(String::from_utf8_lossy(&swept.stdout), stdout);
     assert_eq!(swept.exit_code, plain.exit_code);
@@ -151,6 +167,67 @@ read \n\
 > exit
 "
     );
+}
+
+/// The clauses of a compiled program show nothing and have no stop, but `TRACE n` counts those
+/// that would have one: here `say 'a'`, the assignment and the INTERPRET.
+#[test]
+fn a_count_takes_in_the_clauses_without_their_source() {
+    let body =
+        "interpret 'trace ?a; say 1; say 2'; say 'a'; x = 3\ninterpret 'say x; say 4; say 5'";
+    let start = "> say 1;\n1\nnotice\n";
+    for (count, rest) in [
+        (
+            4,
+            "> say 2\n2\na\n> say x;\n3\nread nothing\n> say 4;\n4\nread nothing\n> say 5\n5\nread nothing\n",
+        ),
+        (
+            5,
+            "> say 2\n2\na\n> say x;\n3\n> say 4;\n4\nread nothing\n> say 5\n5\nread nothing\n",
+        ),
+        (
+            -4,
+            "2\na\n> say x;\n3\nread nothing\n> say 4;\n4\nread nothing\n> say 5\n5\nread nothing\n",
+        ),
+        (
+            -5,
+            "2\na\n3\n> say 4;\n4\nread nothing\n> say 5\n5\nread nothing\n",
+        ),
+        (-7, "2\na\n3\n4\n5\n"),
+    ] {
+        let line = format!("trace {count}");
+        assert_eq!(
+            stops_compiled(body, &[&line]),
+            format!("{start}read {line}\n{rest}")
+        );
+    }
+}
+
+/// The stop that a TRACE before a SIGNAL leaves out is the one that the clause at the label would
+/// have, in a compiled program too. `TRACE n` counts from the clause after it.
+#[test]
+fn a_trace_before_a_signal_leaves_out_a_clause_without_its_source() {
+    let body = "\
+interpret 'trace ?a; nop; say 0'; say 'not reached'
+there: say 1
+interpret 'say 3; say 4'";
+    for (line, rest) in [
+        (
+            "trace ?a; signal there",
+            "1\n> say 3;\n3\nread nothing\n> say 4\n4\nread nothing\n",
+        ),
+        (
+            "trace 3; signal there",
+            "1\n> say 3;\n3\n> say 4\n4\nread nothing\n",
+        ),
+        ("trace -3; signal there", "1\n3\n> say 4\n4\nread nothing\n"),
+        ("trace -4; signal there", "1\n3\n4\n"),
+    ] {
+        assert_eq!(
+            stops_compiled(body, &[line]),
+            format!("> nop;\nnotice\nread {line}\n{rest}")
+        );
+    }
 }
 
 /// `env.debugging.notice`: once for each time that interactive trace is turned on.

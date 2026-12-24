@@ -373,11 +373,8 @@ impl Interp {
         if self.activity.reading_debug_input || self.silenced() {
             return Ok(Pause::Go);
         }
-        if self.take_debug_bypass() || self.leave_out_stop() {
-            return Ok(Pause::Go);
-        }
-        // The clauses of code without its source don't stop, but the stops to leave out count them.
-        if self.untraceable_code() {
+        // Code without its source has nothing to stop at, but its clauses count as stops left out.
+        if self.take_debug_bypass() || self.leave_out_stop() || self.untraceable_code() {
             return Ok(Pause::Go);
         }
         let first = !std::mem::replace(&mut self.activation_mut().debug.prompt_issued, true);
