@@ -336,7 +336,8 @@ r[instr.select.body]
 Between the SELECT and its OTHERWISE or END, the only clauses are WHEN
 clauses with their instruction, and null clauses. A label there raises
 `SYNTAX 47.4` when the program is read, as [the label
-rule](r:lex.clauses.label) says. The instruction after a THEN
+rule](r:lex.clauses.label) says, which also names the one place where a label
+may stand. The instruction after a THEN
 is one instruction, which may be a DO group, an IF or another SELECT, so a
 second instruction raises `SYNTAX 7.2` when the program is read. In an IF in
 the instruction, an ELSE that follows pairs with that IF, as [the ELSE

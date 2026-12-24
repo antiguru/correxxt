@@ -16,8 +16,8 @@
 use std::ops::Range;
 
 use correxxt_parse::{
-    CodeBody, DirectiveKind, InstructionKind, ProgramSource, SourceKind, SymbolClass, Tag, Token,
-    TokenKind, program_from, scan_to_error,
+    CodeBody, DirectiveKind, InstructionKind, ProgramSource, SourceKind, SymbolKind, Token,
+    TokenKind, Tokens, keywords, program_from,
 };
 
 #[cfg(target_arch = "wasm32")]
@@ -91,23 +91,43 @@ pub fn encoded(text: &[u8]) -> Vec<u32> {
 /// in no span.
 pub fn highlight(text: &[u8]) -> Vec<Span> {
     let source = ProgramSource::new(text.to_vec(), SourceKind::Program);
-    let (scanned, error) = scan_to_error(&source);
-    let mut spans: Vec<Span> = Vec::with_capacity(scanned.tokens.len());
+    let scanned = Tokens::scan(&source, &mut keywords::symbols());
+    let tokens = scanned.tokens();
+    let mut spans: Vec<Span> = Vec::with_capacity(tokens.len());
+    // The data of the resources, which holds no comment and no semicolon.
+    let mut data = scanned
+        .clauses()
+        .filter_map(|clause| {
+            let lines = clause.data_lines()?;
+            let start = source.line_span(lines.start)?.start;
+            Some(start..source.line_span(lines.end)?.start)
+        })
+        .peekable();
     let mut last = 0;
-    for token in &scanned.tokens {
-        comments(text, last..token.span.start, &mut spans);
-        if let Some(class) = token_class(token) {
-            spans.push(Span {
-                range: token.span.clone(),
-                class,
-            });
+    for token in tokens {
+        if let Some(data) = data.next_if(|data| data.start < token.start()) {
+            gap(text, last..data.start, &mut spans);
+            last = data.end;
         }
-        last = last.max(token.span.end);
+        gap(text, last..token.start(), &mut spans);
+        spans.push(Span {
+            range: token.range(),
+            class: token_class(token, text),
+        });
+        last = token.end();
     }
     // After a scanner error the rest is the failing clause and what follows
     // it, which is left unclassed: only the clauses before the error show.
-    if error.is_none() {
-        comments(text, last..text.len(), &mut spans);
+    match scanned.fault() {
+        None => gap(text, last..text.len(), &mut spans),
+        // The semicolon that ends the last clause before the error.
+        Some(_) => {
+            let end = scanned
+                .clauses()
+                .last()
+                .map_or(last, |clause| clause.range().end);
+            gap(text, last..end.max(last), &mut spans);
+        }
     }
     if let Ok(program) = program_from(ProgramSource::new(text.to_vec(), SourceKind::Program)) {
         let mut marks = Vec::new();
@@ -125,41 +145,45 @@ pub fn highlight(text: &[u8]) -> Vec<Span> {
             }
         }
         for (clause, class) in marks {
-            mark(&scanned.tokens, &mut spans, &clause, class);
+            mark(tokens, &mut spans, &clause, class);
         }
     }
     spans
 }
 
-/// The class of `token` as the scanner gives it, or `None` for one with no
-/// text of its own, such as a clause end at a line's end.
-fn token_class(token: &Token) -> Option<Class> {
-    if token.span.is_empty() {
-        return None;
-    }
-    Some(match &token.kind {
-        TokenKind::Symbol { class, .. } => match class {
-            SymbolClass::Constant => Class::Constant,
-            SymbolClass::DotSymbol => Class::Environment,
-            SymbolClass::Dummy => Class::Operator,
-            SymbolClass::Variable | SymbolClass::Stem | SymbolClass::Compound => Class::Variable,
-        },
-        TokenKind::Literal { .. } => Class::String,
-        TokenKind::Blank => return None,
+/// The class of `token`, a token of `text`, as the scanner gives it.
+fn token_class(token: &Token, text: &[u8]) -> Class {
+    match token.kind() {
+        // The placeholder of a template.
+        TokenKind::Symbol(SymbolKind::Constant) if text.get(token.range()) == Some(b".") => {
+            Class::Operator
+        }
+        TokenKind::Symbol(SymbolKind::Constant) => Class::Constant,
+        TokenKind::Symbol(SymbolKind::Environment) => Class::Environment,
+        TokenKind::Symbol(_) => Class::Variable,
+        TokenKind::String => Class::String,
         _ => Class::Operator,
-    })
+    }
 }
 
-/// Each comment in `gap`, the text of `text` between two tokens: a `/*`
-/// comment to its matching `*/`, nested ones counted, and a `--` comment to
-/// its line's end, less trailing blanks.
-fn comments(text: &[u8], gap: Range<usize>, spans: &mut Vec<Span>) {
+/// Each comment and each semicolon in `gap`, the text of `text` between two
+/// tokens: a `/*` comment to its matching `*/`, nested ones counted, and a
+/// `--` comment to its line's end, less trailing blanks.
+fn gap(text: &[u8], gap: Range<usize>, spans: &mut Vec<Span>) {
     let Some(bytes) = text.get(gap.clone()) else {
         return;
     };
     let mut at = 0;
-    while at + 1 < bytes.len() {
+    while at < bytes.len() {
         let rest = &bytes[at..];
+        if rest[0] == b';' {
+            spans.push(Span {
+                range: gap.start + at..gap.start + at + 1,
+                class: Class::Operator,
+            });
+            at += 1;
+            continue;
+        }
         let end = if rest.starts_with(b"/*") {
             let mut depth = 0_usize;
             let mut end = at;
@@ -217,30 +241,20 @@ fn body_marks(body: &CodeBody, marks: &mut Vec<(Range<usize>, Class)>) {
 /// Gives the first word of `clause` the class `class`: its first symbol, or,
 /// for a directive, its `::` and the symbol after it.
 fn mark(tokens: &[Token], spans: &mut [Span], clause: &Range<usize>, class: Class) {
-    let first = tokens.partition_point(|token| token.span.start < clause.start);
-    let words: Vec<&Token> = tokens[first..]
-        .iter()
-        .take_while(|token| token.span.start < clause.end)
-        .filter(|token| !token.span.is_empty())
-        .take(2)
-        .collect();
-    let marked: &[&Token] = match (class, words.as_slice()) {
-        (Class::Directive, [colons, name])
-            if colons.kind.tag() == Tag::DColon && name.kind.tag() == Tag::Symbol =>
+    let first = tokens.partition_point(|token| token.start() < clause.start);
+    let words = match (class, &tokens[first..]) {
+        (Class::Directive, [colons, name, ..])
+            if colons.kind() == TokenKind::DoubleColon && name.symbol().is_some() =>
         {
-            &words[..2]
+            2
         }
-        (Class::Keyword, [word, ..]) | (Class::Label, [word, ..])
-            if word.kind.tag() == Tag::Symbol =>
-        {
-            &words[..1]
-        }
-        _ => &[],
+        (Class::Keyword | Class::Label, [word, ..]) if word.symbol().is_some() => 1,
+        _ => 0,
     };
-    for token in marked {
-        let at = spans.partition_point(|span| span.range.start < token.span.start);
+    for token in &tokens[first..first + words] {
+        let at = spans.partition_point(|span| span.range.start < token.start());
         if let Some(span) = spans.get_mut(at)
-            && span.range == token.span
+            && span.range == token.range()
         {
             span.class = class;
         }
@@ -309,6 +323,26 @@ mod tests {
                 ("r", Class::Variable),
                 ("return", Class::Keyword),
                 ("1", Class::Constant),
+            ]
+        );
+    }
+
+    #[test]
+    fn semicolons_are_operators_except_in_the_data_of_a_resource() {
+        assert_eq!(
+            classes("nop; ; nop\n::resource a\nx; /* y */\n::END\n::class c; "),
+            vec![
+                ("nop", Class::Keyword),
+                (";", Class::Operator),
+                (";", Class::Operator),
+                ("nop", Class::Keyword),
+                ("::", Class::Directive),
+                ("resource", Class::Directive),
+                ("a", Class::Variable),
+                ("::", Class::Directive),
+                ("class", Class::Directive),
+                ("c", Class::Variable),
+                (";", Class::Operator),
             ]
         );
     }

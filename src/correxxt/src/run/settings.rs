@@ -117,8 +117,7 @@ impl Interp {
     /// -- measured, `trace value 5` raises 24.901 like `trace 5`, and `trace
     /// value 'R'` behaves exactly like `trace r`. A whole number is a skip
     /// count checked *before* trying it as a letter, matching
-    /// `correxxt-parse`'s own `trace` parser's order (`instruction.rs`'s
-    /// `whole_number` attempt precedes its `check_trace_setting` fallback).
+    /// the order in which `correxxt-parse` reads the operand of a TRACE.
     pub(crate) fn exec_trace_value(
         &mut self,
         code: &Code<'_>,
@@ -636,8 +635,7 @@ impl Interp {
             }
             NumericSetting::FormValue => {
                 // The parser only ever produces this with an expression: an
-                // explicit `VALUE` with none is 35.917 at parse time
-                // (`instruction.rs::numeric`), and the implicit spelling
+                // explicit `VALUE` with none is 35.917 at parse time, and the implicit spelling
                 // (`NUMERIC FORM (expr)`) only takes this branch once a token
                 // is already known to be there. Loud rather than a panic, on
                 // this crate's own rule against aborting on a shape the

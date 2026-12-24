@@ -17,7 +17,7 @@ use crate::trace::TraceMode;
 use crate::version::{PLATFORM, VERSION};
 use crate::{Code, Interp, Loud};
 use correxxt_core::{Bytes, Decoded, InlineText, ObjRef};
-use correxxt_parse::{ExprView, Parse, ParseSource, ParseTrigger, TriggerKind};
+use correxxt_parse::{ExprView, Parse, ParseSource, ParseTrigger, TriggerPlace};
 
 /// The two bytes `PARSE` treats as whitespace when carving a section into
 /// words: blank and tab, and nothing else.
@@ -622,7 +622,7 @@ impl Interp {
         // out of line so that it leaves this one's code as it was.
         if let ParseSource::Var(id) = parse.source
             && let [Some(trigger)] = parse.template.as_slice()
-            && trigger.kind == TriggerKind::End
+            && trigger.place == TriggerPlace::Rest
             && !(parse.upper || parse.lower)
         {
             let traced = self.traced_mode();
@@ -658,7 +658,7 @@ impl Interp {
                 self.give_source(spent);
                 continue;
             };
-            self.apply_trigger(code, trigger, &source, &mut cursor, indent)?;
+            self.apply_trigger(code, trigger, parse.caseless, &source, &mut cursor, indent)?;
             // A refused line of the pattern stops the clause before the
             // targets to its left are assigned.
             self.raise_refused_trace()?;

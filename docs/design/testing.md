@@ -213,6 +213,21 @@ run decides its verdict. Every group uses one API service, in a fresh private di
 temporary directory, which the script stops and removes when it ends. The script also runs locally,
 with the environment overrides listed in its header.
 
+## The programs for the parser
+
+`corpus/parser/` holds what reading a program must answer. 241 programs stand there with their
+output, errors and trace, and `scripts/parser_tests/cases.py` runs them. Two million small programs
+are not stored: `scripts/parser_tests/check.py` makes them by rule and from a seed, and compares a
+checksum of the answers to every 400 of them with `corpus/parser/checksums.txt`. Where one differs,
+the script builds the commit that last wrote the checksums, runs those programs with both
+interpreters and prints the ones that changed. The BSF4ooRexx job, which has a release build, runs
+the longer programs and a sample of the small ones on every change, and the `Parser nightly`
+workflow runs all of them on `main` once a night and on a change to the parser.
+
+The checksums say that an answer changed, not that it was right. When they were first written, every
+answer was compared with ooRexx's, and the differences were those of the Deviations. After a wanted
+change, look at the programs that the script prints before `check.py record` writes them anew.
+
 ## The ooSQLite examples
 
 The `ooSQLite nightly` workflow runs `scripts/run-oosqlite.sh` on `main` once a night. It exports

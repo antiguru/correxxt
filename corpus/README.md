@@ -150,9 +150,9 @@ against the oracle in `src/correxxt/tests/input_oracle.rs`, which drives the
   notation thresholds, comparison, operators, error numbers. All are in
   `differential.txt`.
 * `expr/` -- not a `rexx-diff` corpus. `precedence.tsv` is a table of generated
-  expressions with the value or error number the oracle gave for each, read by
-  `correxxt-parse`'s differential test so that `cargo test` needs no built C++
-  interpreter. Its own header records how it was generated and what the columns
+  expressions with the value or error number the oracle gave for each, which
+  `correxxt`'s `tests/precedence.rs` compares, so that `cargo test` needs no built
+  C++ interpreter. Its own header records how it was generated and what the columns
   mean.
 * `errors/` -- not a `rexx-diff` corpus either. `parse-errors.tsv` holds one row
   per program with the answer `build/bin/rexxc` gave for it: the major number,

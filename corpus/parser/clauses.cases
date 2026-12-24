@@ -1,0 +1,2577 @@
+%%% case null-clauses-between-parts
+%%% about lex.clauses.null, instr.if.then
+%%% program
+if 1;;
+;
+/* c */ ; then ; ; -- d
+
+;say 'a' ;;; else ;
+;; say 'b'
+select ;; ; when 0 ;; then ;; nop;;; when 1; ;then;say 'c';; otherwise;;; end;;
+%%% runs 0
+a
+c
+%%% trace
+     1 *-* if 1
+       >L>   "1"
+       >>>   "1"
+     3 *-*   then
+     5 *-*     say 'a' ;
+       >L>       "a"
+       >>>       "a"
+     7 *-* select ;
+     7 *-*   when 0 
+       >L>     "0"
+       >>>     "0"
+     7 *-*   when 1
+       >L>     "1"
+       >>>     "1"
+     7 *-*     then
+     7 *-*       say 'c';
+       >L>         "c"
+       >>>         "c"
+%%% case implied-semicolons
+%%% about lex.clauses.implied, instr.trace.text
+%%% program
+if 1 then if 0 then nop; else say 'x'
+if 0 then say 1; else if 1 then say 'y'; else say 'z'
+select; when 1 then select; when 0 then nop; otherwise say 'in' ; say 'in2'; end; otherwise nop; end
+%%% runs 0
+x
+y
+in
+in2
+%%% trace
+     1 *-* if 1 
+       >L>   "1"
+       >>>   "1"
+     1 *-*   then
+     1 *-*     if 0 
+       >L>       "0"
+       >>>       "0"
+     1 *-*       else
+     1 *-*         say 'x'
+       >L>           "x"
+       >>>           "x"
+     2 *-* if 0 
+       >L>   "0"
+       >>>   "0"
+     2 *-*   else
+     2 *-*     if 1 
+       >L>       "1"
+       >>>       "1"
+     2 *-*       then
+     2 *-*         say 'y';
+       >L>           "y"
+       >>>           "y"
+     3 *-* select;
+     3 *-*   when 1 
+       >L>     "1"
+       >>>     "1"
+     3 *-*     then
+     3 *-*       select;
+     3 *-*         when 0 
+       >L>           "0"
+       >>>           "0"
+     3 *-*         otherwise
+     3 *-*           say 'in' ;
+       >L>             "in"
+       >>>             "in"
+     3 *-*           say 'in2';
+       >L>             "in2"
+       >>>             "in2"
+     3 *-*       end;
+%%% case then-on-other-lines
+%%% about instr.if.then, instr.trace.text
+%%% program
+if 1 = 1 /* c */
+  /* d */ then
+  say 'a'
+if 0
+then
+  say 'b'
+else
+  say 'c'
+if 0 then nop
+   else say 'd'
+%%% runs 0
+a
+c
+d
+%%% trace
+     1 *-* if 1 = 1 /* c */
+       >L>   "1"
+       >L>   "1"
+       >O>   "=" => "1"
+       >>>   "1"
+     2 *-*   then
+     3 *-*     say 'a'
+       >L>       "a"
+       >>>       "a"
+     4 *-* if 0
+       >L>   "0"
+       >>>   "0"
+     7 *-*   else
+     8 *-*     say 'c'
+       >L>       "c"
+       >>>       "c"
+     9 *-* if 0 
+       >L>   "0"
+       >>>   "0"
+    10 *-*   else
+    10 *-*     say 'd'
+       >L>       "d"
+       >>>       "d"
+%%% case then-glued
+%%% about lex.clauses.implied: THEN is a symbol of its own after a string, a parenthesis or a comment
+%%% program
+x = 1
+if x='1'then say'a'
+if (x)then say(2)
+if "1"then'abc'~length
+else(4)~length
+if x=1/**/then/**/say/**/5
+%%% runs 213
+a
+2
+%%% errors
+     5 *-* else(4)~length
+Error 43 running p.rex line 5:
+Error 43.1:
+%%% trace
+     1 *-* x = 1
+       >L>   "1"
+       >>>   "1"
+       >=>   X <= "1"
+     2 *-* if x='1'
+       >V>   X => "1"
+       >L>   "1"
+       >O>   "=" => "1"
+       >>>   "1"
+     2 *-*   then
+     2 *-*     say'a'
+       >L>       "a"
+       >>>       "a"
+     3 *-* if (x)
+       >V>   X => "1"
+       >>>   "1"
+     3 *-*   then
+     3 *-*     say(2)
+       >L>       "2"
+       >>>       "2"
+     4 *-* if "1"
+       >L>   "1"
+       >>>   "1"
+     4 *-*   then
+     4 *-*     'abc'~length
+       >L>       "abc"
+       >M>       "LENGTH" => "3"
+     5 *-* else(4)~length
+       >L>   "4"
+       >A>   "4"
+     5 *-* else(4)~length
+Error 43 running p.rex line 5:
+Error 43.1:
+%%% case then-as-part-of-a-symbol
+%%% about lex.symbols.chars
+%%% program
+x = 1
+if x = 1then say 'a'
+nop
+%%% rejected 18.1 line 3
+%%% shows nop
+%%% case keywords-as-variables
+%%% about lex.clauses.assignment, lex.clauses.kinds
+%%% program
+if = 1; then = 0; else = 3; do = 4; end = 5; when = 6; select = 7; say = 8; call = 9; to = 10; by = 11; while = 12
+if if then say else do end when
+else = else + 1; say else
+do do = 1 to 2; say do; end do
+if (then) then nop; else else = 7
+say else say call
+do to = 1 to 1 + 1 by 1; say to; end to
+do while = 1 while (while) < 3; say while; end
+x = while; say x
+%%% runs 0
+3 4 5 6
+4
+1
+2
+7 8 9
+1
+2
+1
+2
+3
+%%% trace
+     1 *-* if = 1;
+       >L>   "1"
+       >>>   "1"
+       >=>   IF <= "1"
+     1 *-* then = 0;
+       >L>   "0"
+       >>>   "0"
+       >=>   THEN <= "0"
+     1 *-* else = 3;
+       >L>   "3"
+       >>>   "3"
+       >=>   ELSE <= "3"
+     1 *-* do = 4;
+       >L>   "4"
+       >>>   "4"
+       >=>   DO <= "4"
+     1 *-* end = 5;
+       >L>   "5"
+       >>>   "5"
+       >=>   END <= "5"
+     1 *-* when = 6;
+       >L>   "6"
+       >>>   "6"
+       >=>   WHEN <= "6"
+     1 *-* select = 7;
+       >L>   "7"
+       >>>   "7"
+       >=>   SELECT <= "7"
+     1 *-* say = 8;
+       >L>   "8"
+       >>>   "8"
+       >=>   SAY <= "8"
+     1 *-* call = 9;
+       >L>   "9"
+       >>>   "9"
+       >=>   CALL <= "9"
+     1 *-* to = 10;
+       >L>   "10"
+       >>>   "10"
+       >=>   TO <= "10"
+     1 *-* by = 11;
+       >L>   "11"
+       >>>   "11"
+       >=>   BY <= "11"
+     1 *-* while = 12
+       >L>   "12"
+       >>>   "12"
+       >=>   WHILE <= "12"
+     2 *-* if if 
+       >V>   IF => "1"
+       >>>   "1"
+     2 *-*   then
+     2 *-*     say else do end when
+       >V>       ELSE => "3"
+       >V>       DO => "4"
+       >O>       " " => "3 4"
+       >V>       END => "5"
+       >O>       " " => "3 4 5"
+       >V>       WHEN => "6"
+       >O>       " " => "3 4 5 6"
+       >>>       "3 4 5 6"
+     3 *-* else = else + 1;
+       >V>   ELSE => "3"
+       >L>   "1"
+       >O>   "+" => "4"
+       >>>   "4"
+       >=>   ELSE <= "4"
+     3 *-* say else
+       >V>   ELSE => "4"
+       >>>   "4"
+     4 *-* do do = 1 to 2;
+       >L>   "1"
+       >L>   "2"
+       >K>   "TO" => "2"
+       >=>   DO <= "1"
+     4 *-*   say do;
+       >V>     DO => "1"
+       >>>     "1"
+     4 *-* end do
+     4 *-* do do = 1 to 2;
+       >V>     DO => "1"
+       >>>     "1"
+       >>>     "2"
+       >=>     DO <= "2"
+     4 *-*   say do;
+       >V>     DO => "2"
+       >>>     "2"
+     4 *-* end do
+     4 *-* do do = 1 to 2;
+       >V>     DO => "2"
+       >>>     "2"
+       >>>     "3"
+       >=>     DO <= "3"
+     5 *-* if (then) 
+       >V>   THEN => "0"
+       >>>   "0"
+     5 *-*   else
+     5 *-*     else = 7
+       >L>       "7"
+       >>>       "7"
+       >=>       ELSE <= "7"
+     6 *-* say else say call
+       >V>   ELSE => "7"
+       >V>   SAY => "8"
+       >O>   " " => "7 8"
+       >V>   CALL => "9"
+       >O>   " " => "7 8 9"
+       >>>   "7 8 9"
+     7 *-* do to = 1 to 1 + 1 by 1;
+       >L>   "1"
+       >L>   "1"
+       >L>   "1"
+       >O>   "+" => "2"
+       >K>   "TO" => "2"
+       >L>   "1"
+       >K>   "BY" => "1"
+       >=>   TO <= "1"
+     7 *-*   say to;
+       >V>     TO => "1"
+       >>>     "1"
+     7 *-* end to
+     7 *-* do to = 1 to 1 + 1 by 1;
+       >V>     TO => "1"
+       >>>     "1"
+       >>>     "2"
+       >=>     TO <= "2"
+     7 *-*   say to;
+       >V>     TO => "2"
+       >>>     "2"
+     7 *-* end to
+     7 *-* do to = 1 to 1 + 1 by 1;
+       >V>     TO => "2"
+       >>>     "2"
+       >>>     "3"
+       >=>     TO <= "3"
+     8 *-* do while = 1 while (while) < 3;
+       >L>   "1"
+       >=>   WHILE <= "1"
+       >V>     WHILE => "1"
+       >L>     "3"
+       >O>     "<" => "1"
+       >K>     "WHILE" => "1"
+     8 *-*   say while;
+       >V>     WHILE => "1"
+       >>>     "1"
+     8 *-* end
+     8 *-* do while = 1 while (while) < 3;
+       >V>     WHILE => "1"
+       >>>     "1"
+       >>>     "2"
+       >=>     WHILE <= "2"
+       >V>     WHILE => "2"
+       >L>     "3"
+       >O>     "<" => "1"
+       >K>     "WHILE" => "1"
+     8 *-*   say while;
+       >V>     WHILE => "2"
+       >>>     "2"
+     8 *-* end
+     8 *-* do while = 1 while (while) < 3;
+       >V>     WHILE => "2"
+       >>>     "2"
+       >>>     "3"
+       >=>     WHILE <= "3"
+       >V>     WHILE => "3"
+       >L>     "3"
+       >O>     "<" => "0"
+       >K>     "WHILE" => "0"
+     9 *-* x = while;
+       >V>   WHILE => "3"
+       >>>   "3"
+       >=>   X <= "3"
+     9 *-* say x
+       >V>   X => "3"
+       >>>   "3"
+%%% case keyword-not-first
+%%% about lex.clauses.kinds
+%%% program
+say say; say nop + 0
+exit
+%%% runs 215
+SAY
+%%% errors
+     1 *-* say nop + 0
+Error 41 running p.rex line 1:
+Error 41.1:
+%%% trace
+     1 *-* say say;
+       >V>   SAY => "SAY"
+       >>>   "SAY"
+     1 *-* say nop + 0
+       >V>   NOP => "NOP"
+       >L>   "0"
+     1 *-* say nop + 0
+Error 41 running p.rex line 1:
+Error 41.1:
+%%% case keyword-with-parenthesis
+%%% about lex.clauses.keyword, expr.terms.call
+%%% program
+address nosuch
+signal on failure
+say('a')
+nop
+say (1)(2)
+drop(x)
+abs(-1)
+failure: say condition('d') sigl
+drop: return
+%%% runs 0
+a
+12
+1 7
+%%% errors
+     7 *-* abs(-1)
+       >>>   "1"
+       +++   "RC(30)"
+%%% trace
+     1 *-* address nosuch
+     2 *-* signal on failure
+     3 *-* say('a')
+       >L>   "a"
+       >>>   "a"
+     4 *-* nop
+     5 *-* say (1)(2)
+       >L>   "1"
+       >L>   "2"
+       >O>   "" => "12"
+       >>>   "12"
+     6 *-* drop(x)
+       >V>   X => "X"
+     7 *-* abs(-1)
+       >L>   "1"
+       >P>   "-" => "-1"
+       >A>   "-1"
+       >F>   ABS => "1"
+       >>>   "1"
+       +++   "RC(30)"
+     8 *-* failure:
+     8 *-* say condition('d') sigl
+       >L>   "d"
+       >A>   "d"
+       >F>   CONDITION => "1"
+       >V>   SIGL => "7"
+       >O>   " " => "1 7"
+       >>>   "1 7"
+     9 *-* drop:
+     9 *-* return
+%%% case assignments
+%%% about instr.assignment
+%%% program
+a=1;b =2;c= 3;d	=	4
+a.=0;a.b=5;a.b.c.=6;a.1=7;a..1=8
+say a b c d a.b a.2.3. a.1 a..1 a.zz
+s = 'x'; s ||= 1 2; s||='y'; say s
+n = 7; n//=4; n**=2; n%=2; say n
+n /= 8; say n; n -=-1; say n; n *= 2 + 1; say n
+%%% runs 0
+1 2 3 4 5 6 7 8 0
+x1 2y
+4
+0.5
+1.5
+4.5
+%%% trace
+     1 *-* a=1;
+       >L>   "1"
+       >>>   "1"
+       >=>   A <= "1"
+     1 *-* b =2;
+       >L>   "2"
+       >>>   "2"
+       >=>   B <= "2"
+     1 *-* c= 3;
+       >L>   "3"
+       >>>   "3"
+       >=>   C <= "3"
+     1 *-* d%09=%094
+       >L>   "4"
+       >>>   "4"
+       >=>   D <= "4"
+     2 *-* a.=0;
+       >L>   "0"
+       >>>   "0"
+       >=>   A. <= "0"
+     2 *-* a.b=5;
+       >L>   "5"
+       >>>   "5"
+       >C>   A.B => "A.2"
+       >=>   A.B <= "5"
+     2 *-* a.b.c.=6;
+       >L>   "6"
+       >>>   "6"
+       >C>   A.B.C. => "A.2.3."
+       >=>   A.B.C. <= "6"
+     2 *-* a.1=7;
+       >L>   "7"
+       >>>   "7"
+       >C>   A.1 => "A.1"
+       >=>   A.1 <= "7"
+     2 *-* a..1=8
+       >L>   "8"
+       >>>   "8"
+       >C>   A..1 => "A..1"
+       >=>   A..1 <= "8"
+     3 *-* say a b c d a.b a.2.3. a.1 a..1 a.zz
+       >V>   A => "1"
+       >V>   B => "2"
+       >O>   " " => "1 2"
+       >V>   C => "3"
+       >O>   " " => "1 2 3"
+       >V>   D => "4"
+       >O>   " " => "1 2 3 4"
+       >C>   A.B => "A.2"
+       >V>   A.B => "5"
+       >O>   " " => "1 2 3 4 5"
+       >C>   A.2.3. => "A.2.3."
+       >V>   A.2.3. => "6"
+       >O>   " " => "1 2 3 4 5 6"
+       >C>   A.1 => "A.1"
+       >V>   A.1 => "7"
+       >O>   " " => "1 2 3 4 5 6 7"
+       >C>   A..1 => "A..1"
+       >V>   A..1 => "8"
+       >O>   " " => "1 2 3 4 5 6 7 8"
+       >C>   A.ZZ => "A.ZZ"
+       >V>   A.ZZ => "0"
+       >O>   " " => "1 2 3 4 5 6 7 8 0"
+       >>>   "1 2 3 4 5 6 7 8 0"
+     4 *-* s = 'x';
+       >L>   "x"
+       >>>   "x"
+       >=>   S <= "x"
+     4 *-* s ||= 1 2;
+       >V>   S => "x"
+       >L>   "1"
+       >L>   "2"
+       >O>   " " => "1 2"
+       >O>   "||" => "x1 2"
+       >>>   "x1 2"
+       >=>   S <= "x1 2"
+     4 *-* s||='y';
+       >V>   S => "x1 2"
+       >L>   "y"
+       >O>   "||" => "x1 2y"
+       >>>   "x1 2y"
+       >=>   S <= "x1 2y"
+     4 *-* say s
+       >V>   S => "x1 2y"
+       >>>   "x1 2y"
+     5 *-* n = 7;
+       >L>   "7"
+       >>>   "7"
+       >=>   N <= "7"
+     5 *-* n//=4;
+       >V>   N => "7"
+       >L>   "4"
+       >O>   "//" => "3"
+       >>>   "3"
+       >=>   N <= "3"
+     5 *-* n**=2;
+       >V>   N => "3"
+       >L>   "2"
+       >O>   "**" => "9"
+       >>>   "9"
+       >=>   N <= "9"
+     5 *-* n%25=2;
+       >V>   N => "9"
+       >L>   "2"
+       >O>   "%25" => "4"
+       >>>   "4"
+       >=>   N <= "4"
+     5 *-* say n
+       >V>   N => "4"
+       >>>   "4"
+     6 *-* n /= 8;
+       >V>   N => "4"
+       >L>   "8"
+       >O>   "/" => "0.5"
+       >>>   "0.5"
+       >=>   N <= "0.5"
+     6 *-* say n;
+       >V>   N => "0.5"
+       >>>   "0.5"
+     6 *-* n -=-1;
+       >V>   N => "0.5"
+       >L>   "1"
+       >P>   "-" => "-1"
+       >O>   "-" => "1.5"
+       >>>   "1.5"
+       >=>   N <= "1.5"
+     6 *-* say n;
+       >V>   N => "1.5"
+       >>>   "1.5"
+     6 *-* n *= 2 + 1;
+       >V>   N => "1.5"
+       >L>   "2"
+       >L>   "1"
+       >O>   "+" => "3"
+       >O>   "*" => "4.5"
+       >>>   "4.5"
+       >=>   N <= "4.5"
+     6 *-* say n
+       >V>   N => "4.5"
+       >>>   "4.5"
+%%% case assignment-operators-apart
+%%% about lex.operators.gap
+%%% program
+x = 5
+x + /* c */ = 1; say x
+x / / = 4; say x
+x * * = 3; say x
+x | | = 'a'; say x
+x = 1; x & & = 1; say x
+x | = 1; say x
+x &,
+= 0; say x
+%%% runs 0
+6
+2
+8
+8a
+0
+1
+0
+%%% trace
+     1 *-* x = 5
+       >L>   "5"
+       >>>   "5"
+       >=>   X <= "5"
+     2 *-* x + /* c */ = 1;
+       >V>   X => "5"
+       >L>   "1"
+       >O>   "+" => "6"
+       >>>   "6"
+       >=>   X <= "6"
+     2 *-* say x
+       >V>   X => "6"
+       >>>   "6"
+     3 *-* x / / = 4;
+       >V>   X => "6"
+       >L>   "4"
+       >O>   "//" => "2"
+       >>>   "2"
+       >=>   X <= "2"
+     3 *-* say x
+       >V>   X => "2"
+       >>>   "2"
+     4 *-* x * * = 3;
+       >V>   X => "2"
+       >L>   "3"
+       >O>   "**" => "8"
+       >>>   "8"
+       >=>   X <= "8"
+     4 *-* say x
+       >V>   X => "8"
+       >>>   "8"
+     5 *-* x | | = 'a';
+       >V>   X => "8"
+       >L>   "a"
+       >O>   "||" => "8a"
+       >>>   "8a"
+       >=>   X <= "8a"
+     5 *-* say x
+       >V>   X => "8a"
+       >>>   "8a"
+     6 *-* x = 1;
+       >L>   "1"
+       >>>   "1"
+       >=>   X <= "1"
+     6 *-* x & & = 1;
+       >V>   X => "1"
+       >L>   "1"
+       >O>   "&&" => "0"
+       >>>   "0"
+       >=>   X <= "0"
+     6 *-* say x
+       >V>   X => "0"
+       >>>   "0"
+     7 *-* x | = 1;
+       >V>   X => "0"
+       >L>   "1"
+       >O>   "|" => "1"
+       >>>   "1"
+       >=>   X <= "1"
+     7 *-* say x
+       >V>   X => "1"
+       >>>   "1"
+     8 *-* x &,= 0;
+       >V>   X => "1"
+       >L>   "0"
+       >O>   "&" => "0"
+       >>>   "0"
+       >=>   X <= "0"
+     9 *-* say x
+       >V>   X => "0"
+       >>>   "0"
+%%% case assignment-to-message
+%%% about instr.message.assign
+%%% program
+a = .array~of(1, 2, 3)
+a[2] = 5; a[1] += 9; a[3] ||= 'x'
+say a[1] a[2] a[3]
+d = .directory~new
+d~x = 1; d~x += 2; d~'y z' = 'q'; d['K'] = 7
+say d~x d~'y z' d['K']
+d~a = .array~new; d~a[3] = 'deep'; say d~a[3]
+(d)~w = 8; say d~w
+%%% runs 0
+10 5 3x
+3 q 7
+deep
+8
+%%% trace
+     1 *-* a = .array~of(1, 2, 3)
+       >E>   .ARRAY => "The Array class"
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >L>   "3"
+       >A>   "3"
+       >M>   "OF" => "an Array"
+       >>>   "an Array"
+       >=>   A <= "an Array"
+     2 *-* a[2] = 5;
+       >V>   A => "an Array"
+       >L>   "5"
+       >A>   "5"
+       >L>   "2"
+       >A>   "2"
+     2 *-* a[1] += 9;
+       >V>   A => "an Array"
+       >V>   A => "an Array"
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "1"
+       >L>   "9"
+       >O>   "+" => "10"
+       >A>   "10"
+       >L>   "1"
+       >A>   "1"
+     2 *-* a[3] ||= 'x'
+       >V>   A => "an Array"
+       >V>   A => "an Array"
+       >L>   "3"
+       >A>   "3"
+       >M>   "[]" => "3"
+       >L>   "x"
+       >O>   "||" => "3x"
+       >A>   "3x"
+       >L>   "3"
+       >A>   "3"
+     3 *-* say a[1] a[2] a[3]
+       >V>   A => "an Array"
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "10"
+       >V>   A => "an Array"
+       >L>   "2"
+       >A>   "2"
+       >M>   "[]" => "5"
+       >O>   " " => "10 5"
+       >V>   A => "an Array"
+       >L>   "3"
+       >A>   "3"
+       >M>   "[]" => "3x"
+       >O>   " " => "10 5 3x"
+       >>>   "10 5 3x"
+     4 *-* d = .directory~new
+       >E>   .DIRECTORY => "The Directory class"
+       >M>   "NEW" => "a Directory"
+       >>>   "a Directory"
+       >=>   D <= "a Directory"
+     5 *-* d~x = 1;
+       >V>   D => "a Directory"
+       >L>   "1"
+       >A>   "1"
+     5 *-* d~x += 2;
+       >V>   D => "a Directory"
+       >V>   D => "a Directory"
+       >M>   "X" => "1"
+       >L>   "2"
+       >O>   "+" => "3"
+       >A>   "3"
+     5 *-* d~'y z' = 'q';
+       >V>   D => "a Directory"
+       >L>   "q"
+       >A>   "q"
+     5 *-* d['K'] = 7
+       >V>   D => "a Directory"
+       >L>   "7"
+       >A>   "7"
+       >L>   "K"
+       >A>   "K"
+     6 *-* say d~x d~'y z' d['K']
+       >V>   D => "a Directory"
+       >M>   "X" => "3"
+       >V>   D => "a Directory"
+       >M>   "Y Z" => "q"
+       >O>   " " => "3 q"
+       >V>   D => "a Directory"
+       >L>   "K"
+       >A>   "K"
+       >M>   "[]" => "7"
+       >O>   " " => "3 q 7"
+       >>>   "3 q 7"
+     7 *-* d~a = .array~new;
+       >V>   D => "a Directory"
+       >E>   .ARRAY => "The Array class"
+       >M>   "NEW" => "an Array"
+       >A>   "an Array"
+     7 *-* d~a[3] = 'deep';
+       >V>   D => "a Directory"
+       >M>   "A" => "an Array"
+       >L>   "deep"
+       >A>   "deep"
+       >L>   "3"
+       >A>   "3"
+     7 *-* say d~a[3]
+       >V>   D => "a Directory"
+       >M>   "A" => "an Array"
+       >L>   "3"
+       >A>   "3"
+       >M>   "[]" => "deep"
+       >>>   "deep"
+     8 *-* (d)~w = 8;
+       >V>   D => "a Directory"
+       >L>   "8"
+       >A>   "8"
+     8 *-* say d~w
+       >V>   D => "a Directory"
+       >M>   "W" => "8"
+       >>>   "8"
+%%% case assignment-to-message-traced-arguments
+%%% about the order in which the parts are evaluated
+%%% program
+a = .array~of(1, 2, 3)
+a[f(2)] += f(5)
+say a[2]
+a~put(f(9), f(1))~put
+exit
+f: say 'f' arg(1); return arg(1)
+%%% runs 165
+f 2
+f 5
+f 2
+7
+f 9
+f 1
+%%% errors
+     4 *-* a~put(f(9), f(1))~put
+Error 91 running p.rex line 4:
+Error 91.999:
+%%% trace
+     1 *-* a = .array~of(1, 2, 3)
+       >E>   .ARRAY => "The Array class"
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >L>   "3"
+       >A>   "3"
+       >M>   "OF" => "an Array"
+       >>>   "an Array"
+       >=>   A <= "an Array"
+     2 *-* a[f(2)] += f(5)
+       >V>   A => "an Array"
+       >V>   A => "an Array"
+       >L>   "2"
+       >A>   "2"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "2"
+       >O>     " " => "f 2"
+       >>>     "f 2"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "2"
+       >>>     "2"
+       >F>   F => "2"
+       >A>   "2"
+       >M>   "[]" => "2"
+       >L>   "5"
+       >A>   "5"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "5"
+       >O>     " " => "f 5"
+       >>>     "f 5"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "5"
+       >>>     "5"
+       >F>   F => "5"
+       >O>   "+" => "7"
+       >A>   "7"
+       >L>   "2"
+       >A>   "2"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "2"
+       >O>     " " => "f 2"
+       >>>     "f 2"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "2"
+       >>>     "2"
+       >F>   F => "2"
+       >A>   "2"
+     3 *-* say a[2]
+       >V>   A => "an Array"
+       >L>   "2"
+       >A>   "2"
+       >M>   "[]" => "7"
+       >>>   "7"
+     4 *-* a~put(f(9), f(1))~put
+       >V>   A => "an Array"
+       >L>   "9"
+       >A>   "9"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "9"
+       >O>     " " => "f 9"
+       >>>     "f 9"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "9"
+       >>>     "9"
+       >F>   F => "9"
+       >A>   "9"
+       >L>   "1"
+       >A>   "1"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >O>     " " => "f 1"
+       >>>     "f 1"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >>>     "1"
+       >F>   F => "1"
+       >A>   "1"
+     4 *-* a~put(f(9), f(1))~put
+Error 91 running p.rex line 4:
+Error 91.999:
+%%% case message-clauses
+%%% about instr.message.clause
+%%% program
+o = .t~new
+o~m
+o~~m~m
+o~m(1, , 3)
+o~m()
+o~'M'(2)
+(o)~m; "abc"~length
+.t~new~m ; o ~ m
+o~m:.t
+say result
+exit
+::class t
+::method m
+  say 'm' arg() arg(1)
+%%% runs 0
+m 0 
+m 0 
+m 0 
+m 3 1
+m 0 
+m 1 2
+m 0 
+m 0 
+m 0 
+m 0 
+RESULT
+%%% trace
+     1 *-* o = .t~new
+       >E>   .T => "The T class"
+       >M>   "NEW" => "a T"
+       >>>   "a T"
+       >=>   O <= "a T"
+     2 *-* o~m
+       >V>   O => "a T"
+       >I>
+    14 *-* say 'm' arg() arg(1)
+       >L>   "m"
+       >F>   ARG => "0"
+       >O>   " " => "m 0"
+       >L>   "1"
+       >A>   "1"
+       >F>   ARG => ""
+       >O>   " " => "m 0 "
+       >>>   "m 0 "
+       <I<
+     3 *-* o~~m~m
+       >V>   O => "a T"
+       >I>
+    14 *-* say 'm' arg() arg(1)
+       >L>   "m"
+       >F>   ARG => "0"
+       >O>   " " => "m 0"
+       >L>   "1"
+       >A>   "1"
+       >F>   ARG => ""
+       >O>   " " => "m 0 "
+       >>>   "m 0 "
+       <I<
+       >M>   "M" => "a T"
+       >I>
+    14 *-* say 'm' arg() arg(1)
+       >L>   "m"
+       >F>   ARG => "0"
+       >O>   " " => "m 0"
+       >L>   "1"
+       >A>   "1"
+       >F>   ARG => ""
+       >O>   " " => "m 0 "
+       >>>   "m 0 "
+       <I<
+     4 *-* o~m(1, , 3)
+       >V>   O => "a T"
+       >L>   "1"
+       >A>   "1"
+       >A>   ""
+       >L>   "3"
+       >A>   "3"
+       >I>
+    14 *-* say 'm' arg() arg(1)
+       >L>   "m"
+       >F>   ARG => "3"
+       >O>   " " => "m 3"
+       >L>   "1"
+       >A>   "1"
+       >F>   ARG => "1"
+       >O>   " " => "m 3 1"
+       >>>   "m 3 1"
+       <I<
+     5 *-* o~m()
+       >V>   O => "a T"
+       >I>
+    14 *-* say 'm' arg() arg(1)
+       >L>   "m"
+       >F>   ARG => "0"
+       >O>   " " => "m 0"
+       >L>   "1"
+       >A>   "1"
+       >F>   ARG => ""
+       >O>   " " => "m 0 "
+       >>>   "m 0 "
+       <I<
+     6 *-* o~'M'(2)
+       >V>   O => "a T"
+       >L>   "2"
+       >A>   "2"
+       >I>
+    14 *-* say 'm' arg() arg(1)
+       >L>   "m"
+       >F>   ARG => "1"
+       >O>   " " => "m 1"
+       >L>   "1"
+       >A>   "1"
+       >F>   ARG => "2"
+       >O>   " " => "m 1 2"
+       >>>   "m 1 2"
+       <I<
+     7 *-* (o)~m;
+       >V>   O => "a T"
+       >I>
+    14 *-* say 'm' arg() arg(1)
+       >L>   "m"
+       >F>   ARG => "0"
+       >O>   " " => "m 0"
+       >L>   "1"
+       >A>   "1"
+       >F>   ARG => ""
+       >O>   " " => "m 0 "
+       >>>   "m 0 "
+       <I<
+     7 *-* "abc"~length
+       >L>   "abc"
+       >M>   "LENGTH" => "3"
+     8 *-* .t~new~m ;
+       >E>   .T => "The T class"
+       >M>   "NEW" => "a T"
+       >I>
+    14 *-* say 'm' arg() arg(1)
+       >L>   "m"
+       >F>   ARG => "0"
+       >O>   " " => "m 0"
+       >L>   "1"
+       >A>   "1"
+       >F>   ARG => ""
+       >O>   " " => "m 0 "
+       >>>   "m 0 "
+       <I<
+     8 *-* o ~ m
+       >V>   O => "a T"
+       >I>
+    14 *-* say 'm' arg() arg(1)
+       >L>   "m"
+       >F>   ARG => "0"
+       >O>   " " => "m 0"
+       >L>   "1"
+       >A>   "1"
+       >F>   ARG => ""
+       >O>   " " => "m 0 "
+       >>>   "m 0 "
+       <I<
+     9 *-* o~m:.t
+       >V>   O => "a T"
+       >E>   .T => "The T class"
+       >I>
+    14 *-* say 'm' arg() arg(1)
+       >L>   "m"
+       >F>   ARG => "0"
+       >O>   " " => "m 0"
+       >L>   "1"
+       >A>   "1"
+       >F>   ARG => ""
+       >O>   " " => "m 0 "
+       >>>   "m 0 "
+       <I<
+    10 *-* say result
+       >V>   RESULT => "RESULT"
+       >>>   "RESULT"
+    11 *-* exit
+%%% case command-clauses
+%%% about lex.clauses.command, instr.address.command
+%%% program
+address nosuch
+call on failure
+a = 'cmd'
+a
+'str' 1 + 1
+(a)
+a a
+a.b
+.env
+12
+a~length + 1
+f(1) 2
+exit
+f: return arg(1)
+failure: say 'cmd:' condition('d'); return
+%%% runs 0
+cmd: cmd
+cmd: str 2
+cmd: cmd
+cmd: cmd cmd
+cmd: A.B
+cmd: .ENV
+cmd: 12
+cmd: 4
+cmd: 1 2
+%%% errors
+     4 *-* a
+       >>>   "cmd"
+       +++   "RC(30)"
+     5 *-* 'str' 1 + 1
+       >>>   "str 2"
+       +++   "RC(30)"
+     6 *-* (a)
+       >>>   "cmd"
+       +++   "RC(30)"
+     7 *-* a a
+       >>>   "cmd cmd"
+       +++   "RC(30)"
+     8 *-* a.b
+       >>>   "A.B"
+       +++   "RC(30)"
+     9 *-* .env
+       >>>   ".ENV"
+       +++   "RC(30)"
+    10 *-* 12
+       >>>   "12"
+       +++   "RC(30)"
+    11 *-* a~length + 1
+       >>>   "4"
+       +++   "RC(30)"
+    12 *-* f(1) 2
+       >>>   "1 2"
+       +++   "RC(30)"
+%%% trace
+     1 *-* address nosuch
+     2 *-* call on failure
+     3 *-* a = 'cmd'
+       >L>   "cmd"
+       >>>   "cmd"
+       >=>   A <= "cmd"
+     4 *-* a
+       >V>   A => "cmd"
+       >>>   "cmd"
+       +++   "RC(30)"
+    15 *-*   failure:
+    15 *-*   say 'cmd:' condition('d');
+       >L>     "cmd:"
+       >L>     "d"
+       >A>     "d"
+       >F>     CONDITION => "cmd"
+       >O>     " " => "cmd: cmd"
+       >>>     "cmd: cmd"
+    15 *-*   return
+     5 *-* 'str' 1 + 1
+       >L>   "str"
+       >L>   "1"
+       >L>   "1"
+       >O>   "+" => "2"
+       >O>   " " => "str 2"
+       >>>   "str 2"
+       +++   "RC(30)"
+    15 *-*   failure:
+    15 *-*   say 'cmd:' condition('d');
+       >L>     "cmd:"
+       >L>     "d"
+       >A>     "d"
+       >F>     CONDITION => "str 2"
+       >O>     " " => "cmd: str 2"
+       >>>     "cmd: str 2"
+    15 *-*   return
+     6 *-* (a)
+       >V>   A => "cmd"
+       >>>   "cmd"
+       +++   "RC(30)"
+    15 *-*   failure:
+    15 *-*   say 'cmd:' condition('d');
+       >L>     "cmd:"
+       >L>     "d"
+       >A>     "d"
+       >F>     CONDITION => "cmd"
+       >O>     " " => "cmd: cmd"
+       >>>     "cmd: cmd"
+    15 *-*   return
+     7 *-* a a
+       >V>   A => "cmd"
+       >V>   A => "cmd"
+       >O>   " " => "cmd cmd"
+       >>>   "cmd cmd"
+       +++   "RC(30)"
+    15 *-*   failure:
+    15 *-*   say 'cmd:' condition('d');
+       >L>     "cmd:"
+       >L>     "d"
+       >A>     "d"
+       >F>     CONDITION => "cmd cmd"
+       >O>     " " => "cmd: cmd cmd"
+       >>>     "cmd: cmd cmd"
+    15 *-*   return
+     8 *-* a.b
+       >C>   A.B => "A.B"
+       >V>   A.B => "A.B"
+       >>>   "A.B"
+       +++   "RC(30)"
+    15 *-*   failure:
+    15 *-*   say 'cmd:' condition('d');
+       >L>     "cmd:"
+       >L>     "d"
+       >A>     "d"
+       >F>     CONDITION => "A.B"
+       >O>     " " => "cmd: A.B"
+       >>>     "cmd: A.B"
+    15 *-*   return
+     9 *-* .env
+       >E>   .ENV => ".ENV"
+       >>>   ".ENV"
+       +++   "RC(30)"
+    15 *-*   failure:
+    15 *-*   say 'cmd:' condition('d');
+       >L>     "cmd:"
+       >L>     "d"
+       >A>     "d"
+       >F>     CONDITION => ".ENV"
+       >O>     " " => "cmd: .ENV"
+       >>>     "cmd: .ENV"
+    15 *-*   return
+    10 *-* 12
+       >L>   "12"
+       >>>   "12"
+       +++   "RC(30)"
+    15 *-*   failure:
+    15 *-*   say 'cmd:' condition('d');
+       >L>     "cmd:"
+       >L>     "d"
+       >A>     "d"
+       >F>     CONDITION => "12"
+       >O>     " " => "cmd: 12"
+       >>>     "cmd: 12"
+    15 *-*   return
+    11 *-* a~length + 1
+       >V>   A => "cmd"
+       >M>   "LENGTH" => "3"
+       >L>   "1"
+       >O>   "+" => "4"
+       >>>   "4"
+       +++   "RC(30)"
+    15 *-*   failure:
+    15 *-*   say 'cmd:' condition('d');
+       >L>     "cmd:"
+       >L>     "d"
+       >A>     "d"
+       >F>     CONDITION => "4"
+       >O>     " " => "cmd: 4"
+       >>>     "cmd: 4"
+    15 *-*   return
+    12 *-* f(1) 2
+       >L>   "1"
+       >A>   "1"
+    14 *-*   f:
+    14 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >>>     "1"
+       >F>   F => "1"
+       >L>   "2"
+       >O>   " " => "1 2"
+       >>>   "1 2"
+       +++   "RC(30)"
+    15 *-*   failure:
+    15 *-*   say 'cmd:' condition('d');
+       >L>     "cmd:"
+       >L>     "d"
+       >A>     "d"
+       >F>     CONDITION => "1 2"
+       >O>     " " => "cmd: 1 2"
+       >>>     "cmd: 1 2"
+    15 *-*   return
+    13 *-* exit
+%%% case labels-many-reached
+%%% about lex.clauses.label
+%%% program
+n = 0
+a: "b": c.d: 1: .e: n = n + 1; if n < 6 then signal value word('A b C.D 1 .E', n)
+say n
+%%% runs 0
+6
+%%% trace
+     1 *-* n = 0
+       >L>   "0"
+       >>>   "0"
+       >=>   N <= "0"
+     2 *-* a:
+     2 *-* "b":
+     2 *-* c.d:
+     2 *-* 1:
+     2 *-* .e:
+     2 *-* n = n + 1;
+       >V>   N => "0"
+       >L>   "1"
+       >O>   "+" => "1"
+       >>>   "1"
+       >=>   N <= "1"
+     2 *-* if n < 6 
+       >V>   N => "1"
+       >L>   "6"
+       >O>   "<" => "1"
+       >>>   "1"
+     2 *-*   then
+     2 *-*     signal value word('A b C.D 1 .E', n)
+       >L>       "A b C.D 1 .E"
+       >A>       "A b C.D 1 .E"
+       >V>       N => "1"
+       >A>       "1"
+       >F>       WORD => "A"
+       >K>       "VALUE" => "A"
+     2 *-* a:
+     2 *-* "b":
+     2 *-* c.d:
+     2 *-* 1:
+     2 *-* .e:
+     2 *-* n = n + 1;
+       >V>   N => "1"
+       >L>   "1"
+       >O>   "+" => "2"
+       >>>   "2"
+       >=>   N <= "2"
+     2 *-* if n < 6 
+       >V>   N => "2"
+       >L>   "6"
+       >O>   "<" => "1"
+       >>>   "1"
+     2 *-*   then
+     2 *-*     signal value word('A b C.D 1 .E', n)
+       >L>       "A b C.D 1 .E"
+       >A>       "A b C.D 1 .E"
+       >V>       N => "2"
+       >A>       "2"
+       >F>       WORD => "b"
+       >K>       "VALUE" => "b"
+     2 *-* "b":
+     2 *-* c.d:
+     2 *-* 1:
+     2 *-* .e:
+     2 *-* n = n + 1;
+       >V>   N => "2"
+       >L>   "1"
+       >O>   "+" => "3"
+       >>>   "3"
+       >=>   N <= "3"
+     2 *-* if n < 6 
+       >V>   N => "3"
+       >L>   "6"
+       >O>   "<" => "1"
+       >>>   "1"
+     2 *-*   then
+     2 *-*     signal value word('A b C.D 1 .E', n)
+       >L>       "A b C.D 1 .E"
+       >A>       "A b C.D 1 .E"
+       >V>       N => "3"
+       >A>       "3"
+       >F>       WORD => "C.D"
+       >K>       "VALUE" => "C.D"
+     2 *-* c.d:
+     2 *-* 1:
+     2 *-* .e:
+     2 *-* n = n + 1;
+       >V>   N => "3"
+       >L>   "1"
+       >O>   "+" => "4"
+       >>>   "4"
+       >=>   N <= "4"
+     2 *-* if n < 6 
+       >V>   N => "4"
+       >L>   "6"
+       >O>   "<" => "1"
+       >>>   "1"
+     2 *-*   then
+     2 *-*     signal value word('A b C.D 1 .E', n)
+       >L>       "A b C.D 1 .E"
+       >A>       "A b C.D 1 .E"
+       >V>       N => "4"
+       >A>       "4"
+       >F>       WORD => "1"
+       >K>       "VALUE" => "1"
+     2 *-* 1:
+     2 *-* .e:
+     2 *-* n = n + 1;
+       >V>   N => "4"
+       >L>   "1"
+       >O>   "+" => "5"
+       >>>   "5"
+       >=>   N <= "5"
+     2 *-* if n < 6 
+       >V>   N => "5"
+       >L>   "6"
+       >O>   "<" => "1"
+       >>>   "1"
+     2 *-*   then
+     2 *-*     signal value word('A b C.D 1 .E', n)
+       >L>       "A b C.D 1 .E"
+       >A>       "A b C.D 1 .E"
+       >V>       N => "5"
+       >A>       "5"
+       >F>       WORD => ".E"
+       >K>       "VALUE" => ".E"
+     2 *-* .e:
+     2 *-* n = n + 1;
+       >V>   N => "5"
+       >L>   "1"
+       >O>   "+" => "6"
+       >>>   "6"
+       >=>   N <= "6"
+     2 *-* if n < 6 
+       >V>   N => "6"
+       >L>   "6"
+       >O>   "<" => "0"
+       >>>   "0"
+     3 *-* say n
+       >V>   N => "6"
+       >>>   "6"
+%%% case labels-then-directive
+%%% about dir.index.directive
+%%% program
+nop
+a: ::routine r
+%%% rejected 35.1 line 2
+%%% shows a: ::routine r
+%%% case label-only-program
+%%% about lex.clauses.label
+%%% program
+a:
+b: ;c:
+%%% runs 0
+%%% trace
+     1 *-* a:
+     2 *-* b:
+     2 *-* c:
+%%% case label-without-name
+%%% about lex.operators.special
+%%% program
+: nop
+%%% rejected 35.1 line 1
+%%% shows : nop
+%%% case label-double-colon-late
+%%% about dir.index.directive
+%%% program
+say 1 :: 2
+%%% rejected 35.1 line 1
+%%% shows say 1 :: 2
+%%% case label-in-parentheses
+%%% about lex.clauses.label
+%%% program
+(a): nop
+%%% rejected 35.1 line 1
+%%% shows (a): nop
+%%% case label-after-symbol
+%%% about a colon after a name inside an expression names a namespace; the missing namespace is an error when the clause runs
+%%% program
+a b: nop
+%%% runs 158
+%%% errors
+     1 *-* a b: nop
+Error 98 running p.rex line 1:
+Error 98.987:
+%%% trace
+     1 *-* a b: nop
+       >V>   A => "A"
+     1 *-* a b: nop
+Error 98 running p.rex line 1:
+Error 98.987:
+%%% case colon-qualifies
+%%% about a colon after a name inside an expression names a namespace
+%%% program
+say rexx:object~id rexx : string~id
+%%% runs 0
+Object String
+%%% trace
+     1 *-* say rexx:object~id rexx : string~id
+       >N>   REXX:OBJECT => "The Object class"
+       >M>   "ID" => "Object"
+       >N>   REXX:STRING => "The String class"
+       >M>   "ID" => "String"
+       >O>   " " => "Object String"
+       >>>   "Object String"
+%%% case label-spelled-as-keyword
+%%% about lex.clauses.label: the colon comes before any other reading
+%%% program
+if: say 'if'
+then: else: end: do: say 'do'
+call say
+exit
+say: say 'say'; return
+%%% runs 0
+if
+do
+say
+%%% trace
+     1 *-* if:
+     1 *-* say 'if'
+       >L>   "if"
+       >>>   "if"
+     2 *-* then:
+     2 *-* else:
+     2 *-* end:
+     2 *-* do:
+     2 *-* say 'do'
+       >L>   "do"
+       >>>   "do"
+     3 *-* call say
+     5 *-*   say:
+     5 *-*   say 'say';
+       >L>     "say"
+       >>>     "say"
+     5 *-*   return
+     4 *-* exit
+%%% case if-list-and-parentheses
+%%% about instr.if.list
+%%% program
+if 1, 1 = 1, (1) then say 'a'
+if (1, 1)~items = 2 then say 'c'
+if f(1, 2) then say 'd'
+exit
+f: return arg() = 2
+%%% runs 0
+a
+c
+d
+%%% trace
+     1 *-* if 1, 1 = 1, (1) 
+       >L>   "1"
+       >>>   "1"
+       >L>   "1"
+       >L>   "1"
+       >O>   "=" => "1"
+       >>>   "1"
+       >L>   "1"
+       >>>   "1"
+       >>>   "1"
+     1 *-*   then
+     1 *-*     say 'a'
+       >L>       "a"
+       >>>       "a"
+     2 *-* if (1, 1)~items = 2 
+       >L>   "1"
+       >A>   "1"
+       >L>   "1"
+       >A>   "1"
+       >>>   "an Array"
+       >M>   "ITEMS" => "2"
+       >L>   "2"
+       >O>   "=" => "1"
+       >>>   "1"
+     2 *-*   then
+     2 *-*     say 'c'
+       >L>       "c"
+       >>>       "c"
+     3 *-* if f(1, 2) 
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+     5 *-*   f:
+     5 *-*   return arg() = 2
+       >F>     ARG => "2"
+       >L>     "2"
+       >O>     "=" => "1"
+       >>>     "1"
+       >F>   F => "1"
+       >>>   "1"
+     3 *-*   then
+     3 *-*     say 'd'
+       >L>       "d"
+       >>>       "d"
+     4 *-* exit
+%%% case if-list-over-lines
+%%% about instr.if.list, lex.clauses.continuation.comma
+%%% program
+if 1,,
+ 1 then say 'b'
+%%% runs 0
+b
+%%% trace
+     1 *-* if 1,, 1 
+       >L>   "1"
+       >>>   "1"
+       >L>   "1"
+       >>>   "1"
+       >>>   "1"
+     2 *-*   then
+     2 *-*     say 'b'
+       >L>       "b"
+       >>>       "b"
+%%% case nested-if-else
+%%% about instr.if.else, instr.trace.indent
+%%% program
+do i = 1 to 3
+  if i > 1 then
+    if i > 2 then say 'big'
+    else say 'mid'
+  else say 'small'
+end
+%%% runs 0
+small
+mid
+big
+%%% trace
+     1 *-* do i = 1 to 3
+       >L>   "1"
+       >L>   "3"
+       >K>   "TO" => "3"
+       >=>   I <= "1"
+     2 *-*   if i > 1 
+       >V>     I => "1"
+       >L>     "1"
+       >O>     ">" => "0"
+       >>>     "0"
+     5 *-*     else
+     5 *-*       say 'small'
+       >L>         "small"
+       >>>         "small"
+     6 *-* end
+     1 *-* do i = 1 to 3
+       >V>     I => "1"
+       >>>     "1"
+       >>>     "2"
+       >=>     I <= "2"
+     2 *-*   if i > 1 
+       >V>     I => "2"
+       >L>     "1"
+       >O>     ">" => "1"
+       >>>     "1"
+     2 *-*     then
+     3 *-*       if i > 2 
+       >V>         I => "2"
+       >L>         "2"
+       >O>         ">" => "0"
+       >>>         "0"
+     4 *-*         else
+     4 *-*           say 'mid'
+       >L>             "mid"
+       >>>             "mid"
+     6 *-* end
+     1 *-* do i = 1 to 3
+       >V>     I => "2"
+       >>>     "2"
+       >>>     "3"
+       >=>     I <= "3"
+     2 *-*   if i > 1 
+       >V>     I => "3"
+       >L>     "1"
+       >O>     ">" => "1"
+       >>>     "1"
+     2 *-*     then
+     3 *-*       if i > 2 
+       >V>         I => "3"
+       >L>         "2"
+       >O>         ">" => "1"
+       >>>         "1"
+     3 *-*         then
+     3 *-*           say 'big'
+       >L>             "big"
+       >>>             "big"
+     6 *-* end
+     1 *-* do i = 1 to 3
+       >V>     I => "3"
+       >>>     "3"
+       >>>     "4"
+       >=>     I <= "4"
+%%% case else-after-blocks
+%%% about instr.if.else
+%%% program
+if 0 then do; say 1; end
+else do; say 2; end
+if 0 then select; when 1 then nop; end; else say 3
+if 1 then loop 1; say 4; end; else say 5
+%%% runs 0
+2
+3
+4
+%%% trace
+     1 *-* if 0 
+       >L>   "0"
+       >>>   "0"
+     2 *-*   else
+     2 *-*     do;
+     2 *-*       say 2;
+       >L>         "2"
+       >>>         "2"
+     2 *-*     end
+     3 *-* if 0 
+       >L>   "0"
+       >>>   "0"
+     3 *-*   else
+     3 *-*     say 3
+       >L>       "3"
+       >>>       "3"
+     4 *-* if 1 
+       >L>   "1"
+       >>>   "1"
+     4 *-*   then
+     4 *-*     loop 1;
+       >L>       "1"
+       >K>       "FOR" => "1"
+     4 *-*       say 4;
+       >L>         "4"
+       >>>         "4"
+     4 *-*     end;
+     4 *-*     loop 1;
+%%% case select-forms
+%%% about instr.select.run, instr.trace.indent
+%%% program
+x = 3
+select
+  when x = 1 then say 'one'
+  when x = 2,
+   | x = 3
+  then
+    say 'two or three'
+  otherwise
+    say 'none'
+end
+select label s case x
+  when 1, 2 then say 'a'
+  when 3 then do
+    say 'b'; leave s
+    say 'not'
+  end
+end s
+select
+  when 0 then nop
+  otherwise
+end
+%%% runs 0
+two or three
+b
+%%% trace
+     1 *-* x = 3
+       >L>   "3"
+       >>>   "3"
+       >=>   X <= "3"
+     2 *-* select
+     3 *-*   when x = 1 
+       >V>     X => "3"
+       >L>     "1"
+       >O>     "=" => "0"
+       >>>     "0"
+     4 *-*   when x = 2,   | x = 3
+       >V>     X => "3"
+       >L>     "2"
+       >O>     "=" => "0"
+       >V>     X => "3"
+       >L>     "3"
+       >O>     "=" => "1"
+       >O>     "|" => "1"
+       >>>     "1"
+     6 *-*     then
+     7 *-*       say 'two or three'
+       >L>         "two or three"
+       >>>         "two or three"
+    11 *-* select label s case x
+       >V>   X => "3"
+       >K>   "CASE" => "3"
+    12 *-*   when 1, 2 
+       >L>     "1"
+       >>>     "1"
+       >>>     "0"
+       >L>     "2"
+       >>>     "2"
+       >>>     "0"
+    13 *-*   when 3 
+       >L>     "3"
+       >>>     "3"
+       >>>     "1"
+    13 *-*     then
+    13 *-*       do
+    14 *-*         say 'b';
+       >L>           "b"
+       >>>           "b"
+    14 *-*         leave s
+    18 *-* select
+    19 *-*   when 0 
+       >L>     "0"
+       >>>     "0"
+    20 *-*   otherwise
+    21 *-* end
+%%% case select-case-over-lines
+%%% about instr.select.case
+%%% program
+select case 'b'
+  when 'a',,
+       'b' then say 'hit'
+end
+%%% runs 0
+hit
+%%% trace
+     1 *-* select case 'b'
+       >L>   "b"
+       >K>   "CASE" => "b"
+     2 *-*   when 'a',,       'b' 
+       >L>     "a"
+       >>>     "a"
+       >>>     "0"
+       >L>     "b"
+       >>>     "b"
+       >>>     "1"
+     3 *-*     then
+     3 *-*       say 'hit'
+       >L>         "hit"
+       >>>         "hit"
+%%% case do-forms
+%%% about instr.do, instr.trace.indent
+%%% program
+do; say 'simple'; end
+do 2; say 'count'; end
+do i = 3 to 1 by -1; say i; end i
+do i = 1 for 2 to 9; say i; end
+q = 0
+do while q < 1; say 'w'; q = q + 1; end
+do until 1; say 'u'; end
+do forever; leave; end
+loop; leave; end
+loop i over 1, 2; say 'o' i; end
+loop with index i item v over .array~of('p', 'q'); say i v; end
+do counter c label l 3; if c = 2 then iterate l; say c; end l
+do 0; say 'never'; end
+%%% runs 0
+simple
+count
+count
+3
+2
+1
+1
+2
+w
+u
+o 1
+o 2
+1 p
+2 q
+1
+3
+%%% trace
+     1 *-* do;
+     1 *-*   say 'simple';
+       >L>     "simple"
+       >>>     "simple"
+     1 *-* end
+     2 *-* do 2;
+       >L>   "2"
+       >K>   "FOR" => "2"
+     2 *-*   say 'count';
+       >L>     "count"
+       >>>     "count"
+     2 *-* end
+     2 *-* do 2;
+     2 *-*   say 'count';
+       >L>     "count"
+       >>>     "count"
+     2 *-* end
+     2 *-* do 2;
+     3 *-* do i = 3 to 1 by -1;
+       >L>   "3"
+       >L>   "1"
+       >K>   "TO" => "1"
+       >L>   "1"
+       >P>   "-" => "-1"
+       >K>   "BY" => "-1"
+       >=>   I <= "3"
+     3 *-*   say i;
+       >V>     I => "3"
+       >>>     "3"
+     3 *-* end i
+     3 *-* do i = 3 to 1 by -1;
+       >V>     I => "3"
+       >>>     "3"
+       >>>     "2"
+       >=>     I <= "2"
+     3 *-*   say i;
+       >V>     I => "2"
+       >>>     "2"
+     3 *-* end i
+     3 *-* do i = 3 to 1 by -1;
+       >V>     I => "2"
+       >>>     "2"
+       >>>     "1"
+       >=>     I <= "1"
+     3 *-*   say i;
+       >V>     I => "1"
+       >>>     "1"
+     3 *-* end i
+     3 *-* do i = 3 to 1 by -1;
+       >V>     I => "1"
+       >>>     "1"
+       >>>     "0"
+       >=>     I <= "0"
+     4 *-* do i = 1 for 2 to 9;
+       >L>   "1"
+       >L>   "2"
+       >K>   "FOR" => "2"
+       >L>   "9"
+       >K>   "TO" => "9"
+       >=>   I <= "1"
+     4 *-*   say i;
+       >V>     I => "1"
+       >>>     "1"
+     4 *-* end
+     4 *-* do i = 1 for 2 to 9;
+       >V>     I => "1"
+       >>>     "1"
+       >>>     "2"
+       >=>     I <= "2"
+     4 *-*   say i;
+       >V>     I => "2"
+       >>>     "2"
+     4 *-* end
+     4 *-* do i = 1 for 2 to 9;
+       >V>     I => "2"
+       >>>     "2"
+       >>>     "3"
+       >=>     I <= "3"
+     5 *-* q = 0
+       >L>   "0"
+       >>>   "0"
+       >=>   Q <= "0"
+     6 *-* do while q < 1;
+       >V>     Q => "0"
+       >L>     "1"
+       >O>     "<" => "1"
+       >K>     "WHILE" => "1"
+     6 *-*   say 'w';
+       >L>     "w"
+       >>>     "w"
+     6 *-*   q = q + 1;
+       >V>     Q => "0"
+       >L>     "1"
+       >O>     "+" => "1"
+       >>>     "1"
+       >=>     Q <= "1"
+     6 *-* end
+     6 *-* do while q < 1;
+       >V>     Q => "1"
+       >L>     "1"
+       >O>     "<" => "0"
+       >K>     "WHILE" => "0"
+     7 *-* do until 1;
+     7 *-*   say 'u';
+       >L>     "u"
+       >>>     "u"
+     7 *-* end
+     7 *-* do until 1;
+       >L>     "1"
+       >K>     "UNTIL" => "1"
+     8 *-* do forever;
+     8 *-*   leave;
+     9 *-* loop;
+     9 *-*   leave;
+    10 *-* loop i over 1, 2;
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >>>   "an Array"
+       >K>   "OVER" => "an Array"
+       >=>     I <= "1"
+    10 *-*   say 'o' i;
+       >L>     "o"
+       >V>     I => "1"
+       >O>     " " => "o 1"
+       >>>     "o 1"
+    10 *-* end
+    10 *-* loop i over 1, 2;
+       >=>     I <= "2"
+    10 *-*   say 'o' i;
+       >L>     "o"
+       >V>     I => "2"
+       >O>     " " => "o 2"
+       >>>     "o 2"
+    10 *-* end
+    10 *-* loop i over 1, 2;
+    11 *-* loop with index i item v over .array~of('p', 'q');
+       >E>   .ARRAY => "The Array class"
+       >L>   "p"
+       >A>   "p"
+       >L>   "q"
+       >A>   "q"
+       >M>   "OF" => "an Array"
+       >K>   "WITH" => "an Array"
+       >=>     I <= "1"
+       >=>     V <= "p"
+    11 *-*   say i v;
+       >V>     I => "1"
+       >V>     V => "p"
+       >O>     " " => "1 p"
+       >>>     "1 p"
+    11 *-* end
+    11 *-* loop with index i item v over .array~of('p', 'q');
+       >=>     I <= "2"
+       >=>     V <= "q"
+    11 *-*   say i v;
+       >V>     I => "2"
+       >V>     V => "q"
+       >O>     " " => "2 q"
+       >>>     "2 q"
+    11 *-* end
+    11 *-* loop with index i item v over .array~of('p', 'q');
+    12 *-* do counter c label l 3;
+       >=>   C <= "0"
+       >K>   "COUNTER" => "0"
+       >L>   "3"
+       >K>   "FOR" => "3"
+       >=>     C <= "1"
+       >K>     "COUNTER" => "1"
+    12 *-*   if c = 2 
+       >V>     C => "1"
+       >L>     "2"
+       >O>     "=" => "0"
+       >>>     "0"
+    12 *-*   say c;
+       >V>     C => "1"
+       >>>     "1"
+    12 *-* end l
+    12 *-* do counter c label l 3;
+       >=>     C <= "2"
+       >K>     "COUNTER" => "2"
+    12 *-*   if c = 2 
+       >V>     C => "2"
+       >L>     "2"
+       >O>     "=" => "1"
+       >>>     "1"
+    12 *-*     then
+    12 *-*       iterate l;
+    12 *-* do counter c label l 3;
+       >=>     C <= "3"
+       >K>     "COUNTER" => "3"
+    12 *-*   if c = 2 
+       >V>     C => "3"
+       >L>     "2"
+       >O>     "=" => "0"
+       >>>     "0"
+    12 *-*   say c;
+       >V>     C => "3"
+       >>>     "3"
+    12 *-* end l
+    12 *-* do counter c label l 3;
+    13 *-* do 0;
+       >L>   "0"
+       >K>   "FOR" => "0"
+%%% case do-header-over-lines
+%%% about lex.clauses.continuation
+%%% program
+do i = 1,
+  to 3,
+  by 2 /* c
+  */ while i < 9 -- d
+  say i
+end,
+ i
+%%% runs 0
+1
+3
+%%% trace
+     1 *-* do i = 1,  to 3,  by 2 /* c  */ while i < 9 -- d
+       >L>   "1"
+       >L>   "3"
+       >K>   "TO" => "3"
+       >L>   "2"
+       >K>   "BY" => "2"
+       >=>   I <= "1"
+       >V>     I => "1"
+       >L>     "9"
+       >O>     "<" => "1"
+       >K>     "WHILE" => "1"
+     5 *-*   say i
+       >V>     I => "1"
+       >>>     "1"
+     6 *-* end, i
+     1 *-* do i = 1,  to 3,  by 2 /* c  */ while i < 9 -- d
+       >V>     I => "1"
+       >>>     "1"
+       >>>     "3"
+       >=>     I <= "3"
+       >V>     I => "3"
+       >L>     "9"
+       >O>     "<" => "1"
+       >K>     "WHILE" => "1"
+     5 *-*   say i
+       >V>     I => "3"
+       >>>     "3"
+     6 *-* end, i
+     1 *-* do i = 1,  to 3,  by 2 /* c  */ while i < 9 -- d
+       >V>     I => "3"
+       >>>     "3"
+       >>>     "5"
+       >=>     I <= "5"
+%%% case do-control-order
+%%% about instr.do.control: the expressions are evaluated in the order written
+%%% program
+do i = f(1) by f(2) for f(3) to f(9); end
+say i
+do i = f(1) to f(4) by f(2) for f(5); end
+say i
+exit
+f: say 'f' arg(1); return arg(1)
+%%% runs 0
+f 1
+f 2
+f 3
+f 9
+7
+f 1
+f 4
+f 2
+f 5
+5
+%%% trace
+     1 *-* do i = f(1) by f(2) for f(3) to f(9);
+       >L>   "1"
+       >A>   "1"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >O>     " " => "f 1"
+       >>>     "f 1"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >>>     "1"
+       >F>   F => "1"
+       >L>   "2"
+       >A>   "2"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "2"
+       >O>     " " => "f 2"
+       >>>     "f 2"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "2"
+       >>>     "2"
+       >F>   F => "2"
+       >K>   "BY" => "2"
+       >L>   "3"
+       >A>   "3"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "3"
+       >O>     " " => "f 3"
+       >>>     "f 3"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "3"
+       >>>     "3"
+       >F>   F => "3"
+       >K>   "FOR" => "3"
+       >L>   "9"
+       >A>   "9"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "9"
+       >O>     " " => "f 9"
+       >>>     "f 9"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "9"
+       >>>     "9"
+       >F>   F => "9"
+       >K>   "TO" => "9"
+       >=>   I <= "1"
+     1 *-* end
+     1 *-* do i = f(1) by f(2) for f(3) to f(9);
+       >V>     I => "1"
+       >>>     "1"
+       >>>     "3"
+       >=>     I <= "3"
+     1 *-* end
+     1 *-* do i = f(1) by f(2) for f(3) to f(9);
+       >V>     I => "3"
+       >>>     "3"
+       >>>     "5"
+       >=>     I <= "5"
+     1 *-* end
+     1 *-* do i = f(1) by f(2) for f(3) to f(9);
+       >V>     I => "5"
+       >>>     "5"
+       >>>     "7"
+       >=>     I <= "7"
+     2 *-* say i
+       >V>   I => "7"
+       >>>   "7"
+     3 *-* do i = f(1) to f(4) by f(2) for f(5);
+       >L>   "1"
+       >A>   "1"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >O>     " " => "f 1"
+       >>>     "f 1"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >>>     "1"
+       >F>   F => "1"
+       >L>   "4"
+       >A>   "4"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "4"
+       >O>     " " => "f 4"
+       >>>     "f 4"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "4"
+       >>>     "4"
+       >F>   F => "4"
+       >K>   "TO" => "4"
+       >L>   "2"
+       >A>   "2"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "2"
+       >O>     " " => "f 2"
+       >>>     "f 2"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "2"
+       >>>     "2"
+       >F>   F => "2"
+       >K>   "BY" => "2"
+       >L>   "5"
+       >A>   "5"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "5"
+       >O>     " " => "f 5"
+       >>>     "f 5"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "5"
+       >>>     "5"
+       >F>   F => "5"
+       >K>   "FOR" => "5"
+       >=>   I <= "1"
+     3 *-* end
+     3 *-* do i = f(1) to f(4) by f(2) for f(5);
+       >V>     I => "1"
+       >>>     "1"
+       >>>     "3"
+       >=>     I <= "3"
+     3 *-* end
+     3 *-* do i = f(1) to f(4) by f(2) for f(5);
+       >V>     I => "3"
+       >>>     "3"
+       >>>     "5"
+       >=>     I <= "5"
+     4 *-* say i
+       >V>   I => "5"
+       >>>   "5"
+     5 *-* exit
+%%% case do-keywords-in-parentheses
+%%% about the words end an expression only outside parentheses and only as whole symbols
+%%% program
+to = 2; by = 1; for = 3; while = 1
+do i = (to) to (to + 1) by (by) for (for) while (while); say i; end
+do i = 1 to f(to, by); say 'b' i; end
+to. = 2; do i = 1 to to.; say 'c' i; end
+exit
+f: return arg(2)
+%%% runs 0
+2
+3
+b 1
+c 1
+c 2
+%%% trace
+     1 *-* to = 2;
+       >L>   "2"
+       >>>   "2"
+       >=>   TO <= "2"
+     1 *-* by = 1;
+       >L>   "1"
+       >>>   "1"
+       >=>   BY <= "1"
+     1 *-* for = 3;
+       >L>   "3"
+       >>>   "3"
+       >=>   FOR <= "3"
+     1 *-* while = 1
+       >L>   "1"
+       >>>   "1"
+       >=>   WHILE <= "1"
+     2 *-* do i = (to) to (to + 1) by (by) for (for) while (while);
+       >V>   TO => "2"
+       >V>   TO => "2"
+       >L>   "1"
+       >O>   "+" => "3"
+       >K>   "TO" => "3"
+       >V>   BY => "1"
+       >K>   "BY" => "1"
+       >V>   FOR => "3"
+       >K>   "FOR" => "3"
+       >=>   I <= "2"
+       >V>     WHILE => "1"
+       >K>     "WHILE" => "1"
+     2 *-*   say i;
+       >V>     I => "2"
+       >>>     "2"
+     2 *-* end
+     2 *-* do i = (to) to (to + 1) by (by) for (for) while (while);
+       >V>     I => "2"
+       >>>     "2"
+       >>>     "3"
+       >=>     I <= "3"
+       >V>     WHILE => "1"
+       >K>     "WHILE" => "1"
+     2 *-*   say i;
+       >V>     I => "3"
+       >>>     "3"
+     2 *-* end
+     2 *-* do i = (to) to (to + 1) by (by) for (for) while (while);
+       >V>     I => "3"
+       >>>     "3"
+       >>>     "4"
+       >=>     I <= "4"
+     3 *-* do i = 1 to f(to, by);
+       >L>   "1"
+       >V>   TO => "2"
+       >A>   "2"
+       >V>   BY => "1"
+       >A>   "1"
+     6 *-*   f:
+     6 *-*   return arg(2)
+       >L>     "2"
+       >A>     "2"
+       >F>     ARG => "1"
+       >>>     "1"
+       >F>   F => "1"
+       >K>   "TO" => "1"
+       >=>   I <= "1"
+     3 *-*   say 'b' i;
+       >L>     "b"
+       >V>     I => "1"
+       >O>     " " => "b 1"
+       >>>     "b 1"
+     3 *-* end
+     3 *-* do i = 1 to f(to, by);
+       >V>     I => "1"
+       >>>     "1"
+       >>>     "2"
+       >=>     I <= "2"
+     4 *-* to. = 2;
+       >L>   "2"
+       >>>   "2"
+       >=>   TO. <= "2"
+     4 *-* do i = 1 to to.;
+       >L>   "1"
+       >V>   TO. => "2"
+       >K>   "TO" => "2"
+       >=>   I <= "1"
+     4 *-*   say 'c' i;
+       >L>     "c"
+       >V>     I => "1"
+       >O>     " " => "c 1"
+       >>>     "c 1"
+     4 *-* end
+     4 *-* do i = 1 to to.;
+       >V>     I => "1"
+       >>>     "1"
+       >>>     "2"
+       >=>     I <= "2"
+     4 *-*   say 'c' i;
+       >L>     "c"
+       >V>     I => "2"
+       >O>     " " => "c 2"
+       >>>     "c 2"
+     4 *-* end
+     4 *-* do i = 1 to to.;
+       >V>     I => "2"
+       >>>     "2"
+       >>>     "3"
+       >=>     I <= "3"
+     5 *-* exit
+%%% case end-names
+%%% about instr.do.end
+%%% program
+do i = 1 to 1; do j = 1 to 1; say i j; end J; end I
+do label Outer; do; nop; end; end OUTER
+do a.b = 1 to 1; end A.b
+%%% runs 0
+1 1
+%%% trace
+     1 *-* do i = 1 to 1;
+       >L>   "1"
+       >L>   "1"
+       >K>   "TO" => "1"
+       >=>   I <= "1"
+     1 *-*   do j = 1 to 1;
+       >L>     "1"
+       >L>     "1"
+       >K>     "TO" => "1"
+       >=>     J <= "1"
+     1 *-*     say i j;
+       >V>       I => "1"
+       >V>       J => "1"
+       >O>       " " => "1 1"
+       >>>       "1 1"
+     1 *-*   end J;
+     1 *-*   do j = 1 to 1;
+       >V>       J => "1"
+       >>>       "1"
+       >>>       "2"
+       >=>       J <= "2"
+     1 *-* end I
+     1 *-* do i = 1 to 1;
+       >V>     I => "1"
+       >>>     "1"
+       >>>     "2"
+       >=>     I <= "2"
+     2 *-* do label Outer;
+     2 *-*   do;
+     2 *-*     nop;
+     2 *-*   end;
+     2 *-* end OUTER
+     3 *-* do a.b = 1 to 1;
+       >L>   "1"
+       >L>   "1"
+       >K>   "TO" => "1"
+       >C>   A.B => "A.B"
+       >=>   A.B <= "1"
+     3 *-* end A.b
+     3 *-* do a.b = 1 to 1;
+       >C>     A.B => "A.B"
+       >V>     A.B => "1"
+       >>>     "1"
+       >>>     "2"
+       >C>     A.B => "A.B"
+       >=>     A.B <= "2"
+%%% case end-of-an-unclosed-block
+%%% about the line named is that of the last clause
+%%% program
+nop
+do i = 1 to 3
+  say i
+%%% rejected 14.5 line 3
+%%% shows say i
+%%% case unclosed-block-inside
+%%% about the innermost open block is reported
+%%% program
+do
+  if 1 then
+  select
+    when 1 then nop
+  -- comment
+%%% rejected 14.2 line 4
+%%% shows nop
+%%% case label-with-its-semicolon-in-a-loop
+%%% about instr.trace.text: the clause of a label ends with the semicolon that follows it
+%%% program
+do; lab:; end
+%%% rejected 47.2 line 1
+%%% shows lab:;
+%%% case label-with-its-semicolon-in-a-select
+%%% about instr.trace.text: the same for a label that is a string
+%%% program
+select
+  when 1 then nop
+  's':;
+end
+%%% rejected 47.4 line 3
+%%% shows 's':;

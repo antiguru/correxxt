@@ -5,8 +5,9 @@
 mod rex_files;
 
 use crate::ast::PrefixOp;
+use crate::operator::Operator;
 use crate::selector::SelectorTable;
-use crate::token::{Operator, SymbolId};
+use crate::symbols::SymbolId;
 
 use super::{Bounds, CallTarget, ExprId, Exprs, Inconsistent, NodeKind};
 use rex_files::rex_files_under;
@@ -695,20 +696,17 @@ fn an_omitted_node_outside_an_argument_position_is_misplaced() {
 /// A `CATCH` variable is a root of its instruction.
 #[test]
 fn a_catch_variable_is_a_root() {
-    crate::with_parser_stack(|| {
-        let program = crate::parse_program(b"do\n  nop\ncatch err = syntax\n  nop\nend\n".to_vec())
-            .expect("a CATCH with a variable parses");
-        let mut found = Vec::new();
-        for instruction in &program.main.instructions {
-            if matches!(instruction.kind, crate::InstructionKind::Catch(_)) {
-                instruction
-                    .kind
-                    .for_each_root(&mut |expr| found.push(program.main.expr(expr).span()));
-            }
+    let program = crate::parse_program(b"do\n  nop\ncatch err = syntax\n  nop\nend\n".to_vec())
+        .expect("a CATCH with a variable parses");
+    let mut found = Vec::new();
+    for instruction in &program.main.instructions {
+        if matches!(instruction.kind, crate::InstructionKind::Catch(_)) {
+            instruction
+                .kind
+                .for_each_root(&mut |expr| found.push(program.main.expr(expr).span()));
         }
-        assert_eq!(found.len(), 1, "the CATCH variable is the one root");
-    })
-    .expect("the parser thread spawns");
+    }
+    assert_eq!(found.len(), 1, "the CATCH variable is the one root");
 }
 
 #[test]
@@ -886,7 +884,7 @@ fn a_long_chain_and_a_deep_nesting_render_on_a_small_thread() {
         .stack_size(64 * 1024)
         .spawn(|| {
             let n = 200_000;
-            let symbols = crate::token::SymbolTable::default();
+            let symbols = crate::symbols::SymbolTable::default();
             let plus = |left, right| NodeKind::Binary {
                 op: Operator::Plus,
                 left,
@@ -1105,7 +1103,7 @@ fn check_program(program: &crate::Program) -> usize {
     use crate::ast::{CodeBody, DirectiveKind};
 
     let bounds = Bounds {
-        text: program.source.parts().0.len(),
+        text: program.source.parts().text.len(),
         symbols: program.symbols.len(),
     };
     let body = |body: &CodeBody| {
@@ -1137,24 +1135,21 @@ fn check_program(program: &crate::Program) -> usize {
 
 #[test]
 fn every_body_of_the_corpus_and_the_library_passes_the_validator() {
-    crate::with_parser_stack(|| {
-        let corpus = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus");
-        let mut nodes = 0;
-        for path in rex_files_under(&corpus) {
-            let text = std::fs::read(&path).expect("a readable corpus file");
-            let Ok(program) = crate::parse_program(text) else {
-                continue;
-            };
-            nodes += check_program(&program);
-        }
-        let library = crate::parse_known_program(correxxt_lib::LIBRARY.source.to_vec())
-            .expect("the library parses");
-        let library_nodes = check_program(&library);
-        assert!(library_nodes > 0, "the library holds expressions");
-        nodes += library_nodes;
-        assert!(nodes > 100_000, "checked only {nodes} nodes");
-    })
-    .expect("the parser thread spawns");
+    let corpus = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus");
+    let mut nodes = 0;
+    for path in rex_files_under(&corpus) {
+        let text = std::fs::read(&path).expect("a readable corpus file");
+        let Ok(program) = crate::parse_program(text) else {
+            continue;
+        };
+        nodes += check_program(&program);
+    }
+    let library = crate::parse_known_program(correxxt_lib::LIBRARY.source.to_vec())
+        .expect("the library parses");
+    let library_nodes = check_program(&library);
+    assert!(library_nodes > 0, "the library holds expressions");
+    nodes += library_nodes;
+    assert!(nodes > 100_000, "checked only {nodes} nodes");
 }
 
 /// The name of `kind`'s variant.

@@ -27,9 +27,9 @@ use correxxt_core::{
 };
 use correxxt_num::{ArithError, CompareOp, Form, Number, SettingsError, compare_decoded};
 use correxxt_parse::{
-    CodeBody, ConditionTrap, ControlExpr, DirectiveKind, EndStyle, ExprRef, ExprView, Forward,
-    Fragment, Guard, Instruction, InstructionKind, Loop, LoopConditional, LoopKind, NumericSetting,
-    ProgramSource, Raise, SymbolId, Trace, Use, UseTarget, VariableRef,
+    CodeBody, ConditionTrap, DirectiveKind, ExprRef, ExprView, Forward, Fragment, Guard,
+    Instruction, InstructionKind, Loop, LoopConditional, LoopKind, NumericSetting, ProgramSource,
+    Raise, SymbolId, Trace, Use, UseTarget, VariableRef,
 };
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -897,7 +897,7 @@ impl Interp {
             // flat list -- see `run_bounded`'s doc comment for why that is
             // not optional. `false_target`'s own doc comment: "the ELSE if
             // there is one, otherwise the instruction after the THEN
-            // branch" -- confirmed by tracing `block.rs` by hand, it is the
+            // branch". It is the
             // `Else` instruction's own index when there is one, landing
             // *on* it rather than past it.
 
@@ -972,29 +972,22 @@ impl Interp {
                 Box::new(self.leave_origin(code, index, source, instruction)),
             )),
 
-            // `END`. `Select`'s two non-7.3 closings (`OTHERWISE` present)
-            // are reached only by that `OTHERWISE`'s own ordinary body
-            // fallthrough and do nothing. `EndStyle::Select`'s own doc
-            // comment: "Reaching this END at run time is error 7.3, because
-            // every WHEN was false" -- `Select`'s own arm sends every other
-            // path around this instruction.
-            InstructionKind::End { closes, .. } => {
-                let closes = closes
-                    .as_ref()
-                    .expect("an End's closes is only None while its body is still being assembled");
-                if let Some(flow) = self.end_guarded_block(code, closes.block, index, source)? {
+            // The END of a SELECT without an OTHERWISE is reached only when no
+            // WHEN was true, which is error 7.3 (r[instr.select.none]). Every
+            // other END is where its block ends.
+            InstructionKind::End { block, .. } => {
+                let block = block.expect("a parsed END has its block");
+                if let Some(flow) = self.end_guarded_block(code, block, index, source)? {
                     return Ok(flow);
                 }
-                if let Some(failure) = self.closed_block_raises(code, source, closes.block, index) {
+                if let Some(failure) = self.closed_block_raises(code, source, block, index) {
                     return Err(failure);
                 }
-                match closes.style {
-                    EndStyle::Select => Err(raised_select_no_when().into()),
-                    EndStyle::Otherwise
-                    | EndStyle::LabeledOtherwise
-                    | EndStyle::Do
-                    | EndStyle::LabeledDo
-                    | EndStyle::Loop => Ok(Flow::Next),
+                match code.body.instructions[block].kind {
+                    InstructionKind::Select {
+                        otherwise: None, ..
+                    } => Err(raised_select_no_when().into()),
+                    _ => Ok(Flow::Next),
                 }
             }
 
@@ -4098,7 +4091,7 @@ fn split_indirect_words(text: &[u8]) -> impl Iterator<Item = &[u8]> {
 }
 
 /// One legal symbol character, by the scanner's own character table
-/// (`scanner.rs`'s `is_symbol_char`: `! . ? _ 0-9 A-Z a-z`, ASCII only --
+/// (`correxxt-parse`'s `character.rs`: `! . ? _ 0-9 A-Z a-z`, ASCII only --
 /// `SymbolTable::intern`'s own doc says a non-ASCII byte cannot be part of a
 /// symbol at all).
 fn is_symbol_byte(b: u8) -> bool {

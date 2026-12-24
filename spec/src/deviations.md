@@ -2680,3 +2680,10 @@ one that runs in the text of an INTERPRET, ooRexx keeps the level that the
 INTERPRET clause had, so the clauses from the label on stand as far to the
 right as the block that the INTERPRET stood in, although the block is no longer
 open. Ruled by the owner on 2026-12-23 (#2105).
+
+## 270. A sign after a number that ends with its E
+
+A symbol of a period, digits and an `E` with nothing after it, such as `.5E`,
+is a constant symbol wherever it stands ([rule](r:lex.symbols.deviation.270)).
+In ooRexx it is one too, except right before a sign that no digit follows:
+`.5E+a` looks up an entry of the environment named `5E` there and uses its value.

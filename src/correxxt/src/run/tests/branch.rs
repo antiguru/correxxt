@@ -67,7 +67,7 @@ fn if_then_with_no_else_falls_through_on_false() {
     );
 }
 
-/// The `ast.rs`/`block.rs`-derived discriminating case: an `IF`/`ELSE
+/// The case that tells the targets apart: an `IF`/`ELSE
 /// IF`/`ELSE` chain (no `DO`) where each link's
 /// `false_target` is the next link's own condition and the whole
 /// chain's resume point sits after all of them. Run once per branch so

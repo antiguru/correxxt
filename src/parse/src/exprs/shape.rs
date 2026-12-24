@@ -14,7 +14,8 @@
 use std::fmt::Write as _;
 
 use crate::ast::{PrefixOp, Tail, compound_parts};
-use crate::token::{Operator, SymbolTable};
+use crate::operator::Operator;
+use crate::symbols::SymbolTable;
 
 use super::{CallTarget, ExprId, Exprs, NodeKind, children};
 

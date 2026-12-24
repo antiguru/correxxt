@@ -1,0 +1,2246 @@
+%%% case interpret-errors
+%%% about instr.interpret.whole: code, line, clause and traceback of a fault in the text
+%%% program
+do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+  call try t
+end
+exit
+try:
+  signal on syntax
+  interpret arg(1)
+  say 'ok' arg(1); return
+syntax: o = condition('o'); say o~code o~position sigl; do l over o~traceback; say l; end; return
+%%% runs 0
+35.1 7 7
+     7 *-* say 1 +
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+37.2 7 7
+     7 *-* say )
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+47.1 7 7
+     7 *-* x:
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+6.2 7 7
+     7 *-* say 'a
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+6.1 7 7
+     7 *-* /* x
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+14.1 7 7
+     7 *-* do
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+18.1 7 7
+     7 *-* if 1
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+99.914 7 7
+     7 *-* ::routine r
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+10.1 7 7
+     7 *-* end
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+99.908 7 7
+     7 *-* expose a
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+99.915 7 7
+     7 *-* use local a
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+13.1 7 7
+     7 *-* say 1 #
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+15.5 7 7
+     7 *-* say '1 1'x
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+99.924 7 7
+     7 *-* reply 1
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+14.3 7 7
+     7 *-* if 1 then
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+14.2 7 7
+     7 *-* nop
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+25.12 7 7
+     7 *-* parse foo x
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+31.2 7 7
+     7 *-* 1a = 5
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+36.901 7 7
+     7 *-* x = (1
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+37.2 7 7
+     7 *-* x = 1)
+     7 *-*     interpret arg(1)
+     2 *-*   call try t
+%%% trace
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >L>   "say 1 +"
+       >A>   "say 1 +"
+       >L>   "nop; say )"
+       >A>   "nop; say )"
+       >L>   "x:"
+       >A>   "x:"
+       >L>   "say 'a"
+       >A>   "say 'a"
+       >L>   "/* x"
+       >A>   "/* x"
+       >L>   "do"
+       >A>   "do"
+       >L>   "if 1"
+       >A>   "if 1"
+       >L>   "nop; ::routine r"
+       >A>   "nop; ::routine r"
+       >L>   "end"
+       >A>   "end"
+       >L>   "expose a"
+       >A>   "expose a"
+       >L>   "use local a"
+       >A>   "use local a"
+       >L>   "say 1 #"
+       >A>   "say 1 #"
+       >L>   "say '1 1'x"
+       >A>   "say '1 1'x"
+       >L>   "reply 1"
+       >A>   "reply 1"
+       >L>   "if 1 then"
+       >A>   "if 1 then"
+       >L>   "select; when 1 then nop"
+       >A>   "select; when 1 then nop"
+       >L>   "parse foo x"
+       >A>   "parse foo x"
+       >L>   "1a = 5"
+       >A>   "1a = 5"
+       >L>   "x = (1"
+       >A>   "x = (1"
+       >L>   "x = 1)"
+       >A>   "x = 1)"
+       >>>   "an Array"
+       >K>   "OVER" => "an Array"
+       >=>     T <= "say 1 +"
+     2 *-*   call try t
+       >V>     T => "say 1 +"
+       >A>     "say 1 +"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "say 1 +"
+       >>>       "say 1 +"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "35.1"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "35.1 7"
+       >V>   SIGL => "7"
+       >O>   " " => "35.1 7 7"
+       >>>   "35.1 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* say 1 +"
+     9 *-*   say l;
+       >V>     L => "     7 *-* say 1 +"
+       >>>     "     7 *-* say 1 +"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "nop; say )"
+     2 *-*   call try t
+       >V>     T => "nop; say )"
+       >A>     "nop; say )"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "nop; say )"
+       >>>       "nop; say )"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "37.2"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "37.2 7"
+       >V>   SIGL => "7"
+       >O>   " " => "37.2 7 7"
+       >>>   "37.2 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* say )"
+     9 *-*   say l;
+       >V>     L => "     7 *-* say )"
+       >>>     "     7 *-* say )"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "x:"
+     2 *-*   call try t
+       >V>     T => "x:"
+       >A>     "x:"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "x:"
+       >>>       "x:"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "47.1"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "47.1 7"
+       >V>   SIGL => "7"
+       >O>   " " => "47.1 7 7"
+       >>>   "47.1 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* x:"
+     9 *-*   say l;
+       >V>     L => "     7 *-* x:"
+       >>>     "     7 *-* x:"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "say 'a"
+     2 *-*   call try t
+       >V>     T => "say 'a"
+       >A>     "say 'a"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "say 'a"
+       >>>       "say 'a"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "6.2"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "6.2 7"
+       >V>   SIGL => "7"
+       >O>   " " => "6.2 7 7"
+       >>>   "6.2 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* say 'a"
+     9 *-*   say l;
+       >V>     L => "     7 *-* say 'a"
+       >>>     "     7 *-* say 'a"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "/* x"
+     2 *-*   call try t
+       >V>     T => "/* x"
+       >A>     "/* x"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "/* x"
+       >>>       "/* x"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "6.1"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "6.1 7"
+       >V>   SIGL => "7"
+       >O>   " " => "6.1 7 7"
+       >>>   "6.1 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* /* x"
+     9 *-*   say l;
+       >V>     L => "     7 *-* /* x"
+       >>>     "     7 *-* /* x"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "do"
+     2 *-*   call try t
+       >V>     T => "do"
+       >A>     "do"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "do"
+       >>>       "do"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "14.1"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "14.1 7"
+       >V>   SIGL => "7"
+       >O>   " " => "14.1 7 7"
+       >>>   "14.1 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* do"
+     9 *-*   say l;
+       >V>     L => "     7 *-* do"
+       >>>     "     7 *-* do"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "if 1"
+     2 *-*   call try t
+       >V>     T => "if 1"
+       >A>     "if 1"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "if 1"
+       >>>       "if 1"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "18.1"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "18.1 7"
+       >V>   SIGL => "7"
+       >O>   " " => "18.1 7 7"
+       >>>   "18.1 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* if 1"
+     9 *-*   say l;
+       >V>     L => "     7 *-* if 1"
+       >>>     "     7 *-* if 1"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "nop; ::routine r"
+     2 *-*   call try t
+       >V>     T => "nop; ::routine r"
+       >A>     "nop; ::routine r"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "nop; ::routine r"
+       >>>       "nop; ::routine r"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "99.914"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "99.914 7"
+       >V>   SIGL => "7"
+       >O>   " " => "99.914 7 7"
+       >>>   "99.914 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* ::routine r"
+     9 *-*   say l;
+       >V>     L => "     7 *-* ::routine r"
+       >>>     "     7 *-* ::routine r"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "end"
+     2 *-*   call try t
+       >V>     T => "end"
+       >A>     "end"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "end"
+       >>>       "end"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "10.1"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "10.1 7"
+       >V>   SIGL => "7"
+       >O>   " " => "10.1 7 7"
+       >>>   "10.1 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* end"
+     9 *-*   say l;
+       >V>     L => "     7 *-* end"
+       >>>     "     7 *-* end"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "expose a"
+     2 *-*   call try t
+       >V>     T => "expose a"
+       >A>     "expose a"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "expose a"
+       >>>       "expose a"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "99.908"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "99.908 7"
+       >V>   SIGL => "7"
+       >O>   " " => "99.908 7 7"
+       >>>   "99.908 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* expose a"
+     9 *-*   say l;
+       >V>     L => "     7 *-* expose a"
+       >>>     "     7 *-* expose a"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "use local a"
+     2 *-*   call try t
+       >V>     T => "use local a"
+       >A>     "use local a"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "use local a"
+       >>>       "use local a"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "99.915"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "99.915 7"
+       >V>   SIGL => "7"
+       >O>   " " => "99.915 7 7"
+       >>>   "99.915 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* use local a"
+     9 *-*   say l;
+       >V>     L => "     7 *-* use local a"
+       >>>     "     7 *-* use local a"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "say 1 #"
+     2 *-*   call try t
+       >V>     T => "say 1 #"
+       >A>     "say 1 #"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "say 1 #"
+       >>>       "say 1 #"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "13.1"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "13.1 7"
+       >V>   SIGL => "7"
+       >O>   " " => "13.1 7 7"
+       >>>   "13.1 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* say 1 #"
+     9 *-*   say l;
+       >V>     L => "     7 *-* say 1 #"
+       >>>     "     7 *-* say 1 #"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "say '1 1'x"
+     2 *-*   call try t
+       >V>     T => "say '1 1'x"
+       >A>     "say '1 1'x"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "say '1 1'x"
+       >>>       "say '1 1'x"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "15.5"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "15.5 7"
+       >V>   SIGL => "7"
+       >O>   " " => "15.5 7 7"
+       >>>   "15.5 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* say '1 1'x"
+     9 *-*   say l;
+       >V>     L => "     7 *-* say '1 1'x"
+       >>>     "     7 *-* say '1 1'x"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "reply 1"
+     2 *-*   call try t
+       >V>     T => "reply 1"
+       >A>     "reply 1"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "reply 1"
+       >>>       "reply 1"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "99.924"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "99.924 7"
+       >V>   SIGL => "7"
+       >O>   " " => "99.924 7 7"
+       >>>   "99.924 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* reply 1"
+     9 *-*   say l;
+       >V>     L => "     7 *-* reply 1"
+       >>>     "     7 *-* reply 1"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "if 1 then"
+     2 *-*   call try t
+       >V>     T => "if 1 then"
+       >A>     "if 1 then"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "if 1 then"
+       >>>       "if 1 then"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "14.3"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "14.3 7"
+       >V>   SIGL => "7"
+       >O>   " " => "14.3 7 7"
+       >>>   "14.3 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* if 1 then"
+     9 *-*   say l;
+       >V>     L => "     7 *-* if 1 then"
+       >>>     "     7 *-* if 1 then"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "select; when 1 then nop"
+     2 *-*   call try t
+       >V>     T => "select; when 1 then nop"
+       >A>     "select; when 1 then nop"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "select; when 1 then nop"
+       >>>       "select; when 1 then nop"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "14.2"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "14.2 7"
+       >V>   SIGL => "7"
+       >O>   " " => "14.2 7 7"
+       >>>   "14.2 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* nop"
+     9 *-*   say l;
+       >V>     L => "     7 *-* nop"
+       >>>     "     7 *-* nop"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "parse foo x"
+     2 *-*   call try t
+       >V>     T => "parse foo x"
+       >A>     "parse foo x"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "parse foo x"
+       >>>       "parse foo x"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "25.12"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "25.12 7"
+       >V>   SIGL => "7"
+       >O>   " " => "25.12 7 7"
+       >>>   "25.12 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* parse foo x"
+     9 *-*   say l;
+       >V>     L => "     7 *-* parse foo x"
+       >>>     "     7 *-* parse foo x"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "1a = 5"
+     2 *-*   call try t
+       >V>     T => "1a = 5"
+       >A>     "1a = 5"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "1a = 5"
+       >>>       "1a = 5"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "31.2"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "31.2 7"
+       >V>   SIGL => "7"
+       >O>   " " => "31.2 7 7"
+       >>>   "31.2 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* 1a = 5"
+     9 *-*   say l;
+       >V>     L => "     7 *-* 1a = 5"
+       >>>     "     7 *-* 1a = 5"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "x = (1"
+     2 *-*   call try t
+       >V>     T => "x = (1"
+       >A>     "x = (1"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "x = (1"
+       >>>       "x = (1"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "36.901"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "36.901 7"
+       >V>   SIGL => "7"
+       >O>   " " => "36.901 7 7"
+       >>>   "36.901 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* x = (1"
+     9 *-*   say l;
+       >V>     L => "     7 *-* x = (1"
+       >>>     "     7 *-* x = (1"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+       >=>     T <= "x = 1)"
+     2 *-*   call try t
+       >V>     T => "x = 1)"
+       >A>     "x = 1)"
+     5 *-*     try:
+     6 *-*     signal on syntax
+     7 *-*     interpret arg(1)
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "x = 1)"
+       >>>       "x = 1)"
+     9 *-* syntax:
+     9 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     9 *-* say o~code o~position sigl;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "37.2"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "7"
+       >O>   " " => "37.2 7"
+       >V>   SIGL => "7"
+       >O>   " " => "37.2 7 7"
+       >>>   "37.2 7 7"
+     9 *-* do l over o~traceback;
+       >V>   O => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     L <= "     7 *-* x = 1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-* x = 1)"
+       >>>     "     7 *-* x = 1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     7 *-*     interpret arg(1)"
+     9 *-*   say l;
+       >V>     L => "     7 *-*     interpret arg(1)"
+       >>>     "     7 *-*     interpret arg(1)"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+       >=>     L <= "     2 *-*   call try t"
+     9 *-*   say l;
+       >V>     L => "     2 *-*   call try t"
+       >>>     "     2 *-*   call try t"
+     9 *-* end;
+     9 *-* do l over o~traceback;
+     9 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1 +', 'nop; say )', 'x:', "say 'a", '/* x', 'do', 'if 1', 'nop; ::routine r', 'end', 'expose a', 'use local a', 'say 1 #', "say '1 1'x", 'reply 1', 'if 1 then', 'select; when 1 then nop', 'parse foo x', '1a = 5', 'x = (1', 'x = 1)'
+     4 *-* exit
+%%% case interpret-has-no-lines
+%%% about instr.interpret.lines, instr.trace.line
+%%% program
+x = 5
+
+interpret 'say .line; a = 1,', '2; say a~class~id; if a[1] then say "yes" ; else say "no"; do 2; say x; end'
+%%% runs 243
+%%% errors
+     3 *-* a = 1,
+
+     3 *-* interpret 'say .line; a = 1,', '2; say a~class~id; if a[1] then say "yes" ; else say "no"; do 2; say x; end'
+Error 13 running p.rex line 3:
+Error 13.1:
+" ('0A'X).
+%%% trace
+     1 *-* x = 5
+       >L>   "5"
+       >>>   "5"
+       >=>   X <= "5"
+     3 *-* interpret 'say .line; a = 1,', '2; say a~class~id; if a[1] then say "yes" ; else say "no"; do 2; say x; end'
+       >L>   "say .line; a = 1,"
+       >A>   "say .line; a = 1,"
+       >L>   "2; say a~class~id; if a[1] then say "yes" ; else say "no"; do 2; say x; end"
+       >A>   "2; say a~class~id; if a[1] then say "yes" ; else say "no"; do 2; say x; end"
+       >>>   "an Array"
+       >>>   "say .line; a = 1,
+2; say a~class~id; if a[1] then say "yes" ; else say "no"; do 2; say x; end"
+     3 *-* a = 1,
+
+     3 *-* interpret 'say .line; a = 1,', '2; say a~class~id; if a[1] then say "yes" ; else say "no"; do 2; say x; end'
+Error 13 running p.rex line 3:
+Error 13.1:
+" ('0A'X).
+%%% case interpret-comma-at-the-end
+%%% about instr.interpret.lines
+%%% program
+interpret 'say 1,'
+interpret 'say 2 -'
+interpret 'say 3 --'
+interpret 'say 4 /* */'
+interpret ',say 5'
+%%% runs 0
+1
+2
+3
+4
+%%% errors
+/bin/sh: 1: SAY: not found
+     5 *-* ,say 5
+       >>>   "SAY 5"
+       +++   "RC(127)"
+%%% trace
+     1 *-* interpret 'say 1,'
+       >L>   "say 1,"
+       >>>   "say 1,"
+     1 *-* say 1,
+       >L>   "1"
+       >>>   "1"
+     2 *-* interpret 'say 2 -'
+       >L>   "say 2 -"
+       >>>   "say 2 -"
+     2 *-* say 2 -
+       >L>   "2"
+       >>>   "2"
+     3 *-* interpret 'say 3 --'
+       >L>   "say 3 --"
+       >>>   "say 3 --"
+     3 *-* say 3 --
+       >L>   "3"
+       >>>   "3"
+     4 *-* interpret 'say 4 /* */'
+       >L>   "say 4 /* */"
+       >>>   "say 4 /* */"
+     4 *-* say 4 /* */
+       >L>   "4"
+       >>>   "4"
+     5 *-* interpret ',say 5'
+       >L>   ",say 5"
+       >>>   ",say 5"
+     5 *-* ,say 5
+       >V>   SAY => "SAY"
+       >L>   "5"
+       >O>   " " => "SAY 5"
+       >A>   "SAY 5"
+       >>>   "an Array"
+       >>>   "SAY 5"
+/bin/sh: 1: SAY: not found
+       +++   "RC(127)"
+%%% case interpret-comma-at-the-end-ok
+%%% about instr.interpret.lines
+%%% program
+interpret 'say 1,'
+interpret 'say 2 -'
+interpret 'say 3 --'
+interpret 'say 4 /* */'
+%%% runs 0
+1
+2
+3
+4
+%%% trace
+     1 *-* interpret 'say 1,'
+       >L>   "say 1,"
+       >>>   "say 1,"
+     1 *-* say 1,
+       >L>   "1"
+       >>>   "1"
+     2 *-* interpret 'say 2 -'
+       >L>   "say 2 -"
+       >>>   "say 2 -"
+     2 *-* say 2 -
+       >L>   "2"
+       >>>   "2"
+     3 *-* interpret 'say 3 --'
+       >L>   "say 3 --"
+       >>>   "say 3 --"
+     3 *-* say 3 --
+       >L>   "3"
+       >>>   "3"
+     4 *-* interpret 'say 4 /* */'
+       >L>   "say 4 /* */"
+       >>>   "say 4 /* */"
+     4 *-* say 4 /* */
+       >L>   "4"
+       >>>   "4"
+%%% case interpret-nested
+%%% about instr.interpret.run
+%%% program
+interpret 'interpret "interpret ''say 1; x = 2''"; say x'
+interpret "if 1 then interpret 'say ""a""'"
+%%% runs 0
+1
+2
+a
+%%% trace
+     1 *-* interpret 'interpret "interpret ''say 1; x = 2''"; say x'
+       >L>   "interpret "interpret 'say 1; x = 2'"; say x"
+       >>>   "interpret "interpret 'say 1; x = 2'"; say x"
+     1 *-* interpret "interpret 'say 1; x = 2'";
+       >L>   "interpret 'say 1; x = 2'"
+       >>>   "interpret 'say 1; x = 2'"
+     1 *-* interpret 'say 1; x = 2'
+       >L>   "say 1; x = 2"
+       >>>   "say 1; x = 2"
+     1 *-* say 1;
+       >L>   "1"
+       >>>   "1"
+     1 *-* x = 2
+       >L>   "2"
+       >>>   "2"
+       >=>   X <= "2"
+     1 *-* say x
+       >V>   X => "2"
+       >>>   "2"
+     2 *-* interpret "if 1 then interpret 'say ""a""'"
+       >L>   "if 1 then interpret 'say "a"'"
+       >>>   "if 1 then interpret 'say "a"'"
+     2 *-* if 1 
+       >L>   "1"
+       >>>   "1"
+     2 *-*   then
+     2 *-*     interpret 'say "a"'
+       >L>       "say "a""
+       >>>       "say "a""
+     2 *-*     say "a"
+       >L>       "a"
+       >>>       "a"
+%%% case interpret-of-control
+%%% about instr.interpret.transfer
+%%% program
+do i = 1 to 2
+  interpret 'if i = 2 then signal out; say i; do j = 1 to 5; if j = 2 then leave; say j; end'
+end
+out: say 'out' sigl
+interpret 'call sub 1; say result'
+exit
+sub: interpret 'return arg(1) + 1'
+%%% runs 0
+1
+1
+out 2
+2
+%%% trace
+     1 *-* do i = 1 to 2
+       >L>   "1"
+       >L>   "2"
+       >K>   "TO" => "2"
+       >=>   I <= "1"
+     2 *-*   interpret 'if i = 2 then signal out; say i; do j = 1 to 5; if j = 2 then leave; say j; end'
+       >L>     "if i = 2 then signal out; say i; do j = 1 to 5; if j = 2 then leave; say j; end"
+       >>>     "if i = 2 then signal out; say i; do j = 1 to 5; if j = 2 then leave; say j; end"
+     2 *-*   if i = 2 
+       >V>     I => "1"
+       >L>     "2"
+       >O>     "=" => "0"
+       >>>     "0"
+     2 *-*   say i;
+       >V>     I => "1"
+       >>>     "1"
+     2 *-*   do j = 1 to 5;
+       >L>     "1"
+       >L>     "5"
+       >K>     "TO" => "5"
+       >=>     J <= "1"
+     2 *-*     if j = 2 
+       >V>       J => "1"
+       >L>       "2"
+       >O>       "=" => "0"
+       >>>       "0"
+     2 *-*     say j;
+       >V>       J => "1"
+       >>>       "1"
+     2 *-*   end
+     2 *-*   do j = 1 to 5;
+       >V>       J => "1"
+       >>>       "1"
+       >>>       "2"
+       >=>       J <= "2"
+     2 *-*     if j = 2 
+       >V>       J => "2"
+       >L>       "2"
+       >O>       "=" => "1"
+       >>>       "1"
+     2 *-*       then
+     2 *-*         leave;
+     3 *-* end
+     1 *-* do i = 1 to 2
+       >V>     I => "1"
+       >>>     "1"
+       >>>     "2"
+       >=>     I <= "2"
+     2 *-*   interpret 'if i = 2 then signal out; say i; do j = 1 to 5; if j = 2 then leave; say j; end'
+       >L>     "if i = 2 then signal out; say i; do j = 1 to 5; if j = 2 then leave; say j; end"
+       >>>     "if i = 2 then signal out; say i; do j = 1 to 5; if j = 2 then leave; say j; end"
+     2 *-*   if i = 2 
+       >V>     I => "2"
+       >L>     "2"
+       >O>     "=" => "1"
+       >>>     "1"
+     2 *-*     then
+     2 *-*       signal out;
+     4 *-* out:
+     4 *-* say 'out' sigl
+       >L>   "out"
+       >V>   SIGL => "2"
+       >O>   " " => "out 2"
+       >>>   "out 2"
+     5 *-* interpret 'call sub 1; say result'
+       >L>   "call sub 1; say result"
+       >>>   "call sub 1; say result"
+     5 *-* call sub 1;
+       >L>   "1"
+       >A>   "1"
+     7 *-*   sub:
+     7 *-*   interpret 'return arg(1) + 1'
+       >L>     "return arg(1) + 1"
+       >>>     "return arg(1) + 1"
+     7 *-*   return arg(1) + 1
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >L>     "1"
+       >O>     "+" => "2"
+       >>>     "2"
+       >>>   "2"
+     5 *-* say result
+       >V>   RESULT => "2"
+       >>>   "2"
+     6 *-* exit
+%%% case interpret-procedure
+%%% about instr.procedure
+%%% program
+call p
+exit
+p: signal on syntax
+interpret 'procedure'
+return
+syntax: say condition('o')~code
+%%% runs 0
+17.1
+%%% trace
+     1 *-* call p
+     3 *-*   p:
+     3 *-*   signal on syntax
+     4 *-*   interpret 'procedure'
+       >L>     "procedure"
+       >>>     "procedure"
+     4 *-*   procedure
+     6 *-* syntax:
+     6 *-* say condition('o')~code
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "CODE" => "17.1"
+       >>>   "17.1"
+%%% case interpret-catch-and-throw
+%%% about instr.catch, instr.throw
+%%% program
+do; interpret 'throw syntax 40.900; catch syntax'; catch c = syntax; say c~code; end
+interpret 'do; x = 1/0; catch c = syntax; say c~code; finally; say "f"; end'
+%%% runs 0
+10.8
+42.3
+f
+%%% trace
+     1 *-* do;
+     1 *-*   interpret 'throw syntax 40.900; catch syntax';
+       >L>     "throw syntax 40.900; catch syntax"
+       >>>     "throw syntax 40.900; catch syntax"
+     1 *-* catch c = syntax;
+       >=>     C <= "a Directory"
+     1 *-*   say c~code;
+       >V>     C => "a Directory"
+       >M>     "CODE" => "10.8"
+       >>>     "10.8"
+     1 *-* end
+     2 *-* interpret 'do; x = 1/0; catch c = syntax; say c~code; finally; say "f"; end'
+       >L>   "do; x = 1/0; catch c = syntax; say c~code; finally; say "f"; end"
+       >>>   "do; x = 1/0; catch c = syntax; say c~code; finally; say "f"; end"
+     2 *-* do;
+     2 *-*   x = 1/0;
+       >L>     "1"
+       >L>     "0"
+     2 *-* catch c = syntax;
+       >=>     C <= "a Directory"
+     2 *-*   say c~code;
+       >V>     C => "a Directory"
+       >M>     "CODE" => "42.3"
+       >>>     "42.3"
+     2 *-* finally
+     2 *-*   say "f";
+       >L>     "f"
+       >>>     "f"
+     2 *-* end
+%%% case interpret-first-byte-hash
+%%% about lex.comments.shebang
+%%% program
+do t over '#!', '#', ' #!x'
+  call s t
+end
+exit
+s: signal on syntax; interpret arg(1); say 'ok'; return
+syntax: say condition('o')~code; return
+%%% runs 0
+13.1
+13.1
+13.1
+%%% trace
+     1 *-* do t over '#!', '#', ' #!x'
+       >L>   "#!"
+       >A>   "#!"
+       >L>   "#"
+       >A>   "#"
+       >L>   " #!x"
+       >A>   " #!x"
+       >>>   "an Array"
+       >K>   "OVER" => "an Array"
+       >=>     T <= "#!"
+     2 *-*   call s t
+       >V>     T => "#!"
+       >A>     "#!"
+     5 *-*     s:
+     5 *-*     signal on syntax;
+     5 *-*     interpret arg(1);
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "#!"
+       >>>       "#!"
+     6 *-* syntax:
+     6 *-* say condition('o')~code;
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "CODE" => "13.1"
+       >>>   "13.1"
+     6 *-* return
+     3 *-* end
+     1 *-* do t over '#!', '#', ' #!x'
+       >=>     T <= "#"
+     2 *-*   call s t
+       >V>     T => "#"
+       >A>     "#"
+     5 *-*     s:
+     5 *-*     signal on syntax;
+     5 *-*     interpret arg(1);
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "#"
+       >>>       "#"
+     6 *-* syntax:
+     6 *-* say condition('o')~code;
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "CODE" => "13.1"
+       >>>   "13.1"
+     6 *-* return
+     3 *-* end
+     1 *-* do t over '#!', '#', ' #!x'
+       >=>     T <= " #!x"
+     2 *-*   call s t
+       >V>     T => " #!x"
+       >A>     " #!x"
+     5 *-*     s:
+     5 *-*     signal on syntax;
+     5 *-*     interpret arg(1);
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => " #!x"
+       >>>       " #!x"
+     6 *-* syntax:
+     6 *-* say condition('o')~code;
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "CODE" => "13.1"
+       >>>   "13.1"
+     6 *-* return
+     3 *-* end
+     1 *-* do t over '#!', '#', ' #!x'
+     4 *-* exit
+%%% case interpret-with-control-bytes
+%%% about lex.characters.interpret
+%%% program
+do t over 'say 1' || '0a'x, 'say 1; ' || '0d'x, 'nop ' || '1a'x, "say c2x('" || '0a0d1a00'x || "')", '/*' || '0a'x || '*/ say 2', 'nop -- ' || '0a'x 'say 3', '09'x || 'say 4'
+  call s t
+end
+exit
+s: signal on syntax; interpret arg(1); return
+syntax: say condition('o')~code; return
+%%% runs 0
+13.1
+13.1
+13.1
+0A0D1A00
+2
+4
+%%% trace
+     1 *-* do t over 'say 1' || '0a'x, 'say 1; ' || '0d'x, 'nop ' || '1a'x, "say c2x('" || '0a0d1a00'x || "')", '/*' || '0a'x || '*/ say 2', 'nop -- ' || '0a'x 'say 3', '09'x || 'say 4'
+       >L>   "say 1"
+       >L>   "
+"
+       >O>   "||" => "say 1
+"
+       >A>   "say 1
+"
+       >L>   "say 1; "
+       >L>   "%0D"
+       >O>   "||" => "say 1; %0D"
+       >A>   "say 1; %0D"
+       >L>   "nop "
+       >L>   "?"
+       >O>   "||" => "nop ?"
+       >A>   "nop ?"
+       >L>   "say c2x('"
+       >L>   "
+%0D??"
+       >O>   "||" => "say c2x('
+%0D??"
+       >L>   "')"
+       >O>   "||" => "say c2x('
+%0D??')"
+       >A>   "say c2x('
+%0D??')"
+       >L>   "/*"
+       >L>   "
+"
+       >O>   "||" => "/*
+"
+       >L>   "*/ say 2"
+       >O>   "||" => "/*
+*/ say 2"
+       >A>   "/*
+*/ say 2"
+       >L>   "nop -- "
+       >L>   "
+"
+       >O>   "||" => "nop -- 
+"
+       >L>   "say 3"
+       >O>   " " => "nop -- 
+ say 3"
+       >A>   "nop -- 
+ say 3"
+       >L>   "%09"
+       >L>   "say 4"
+       >O>   "||" => "%09say 4"
+       >A>   "%09say 4"
+       >>>   "an Array"
+       >K>   "OVER" => "an Array"
+       >=>     T <= "say 1
+"
+     2 *-*   call s t
+       >V>     T => "say 1
+"
+       >A>     "say 1
+"
+     5 *-*     s:
+     5 *-*     signal on syntax;
+     5 *-*     interpret arg(1);
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "say 1
+"
+       >>>       "say 1
+"
+     6 *-* syntax:
+     6 *-* say condition('o')~code;
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "CODE" => "13.1"
+       >>>   "13.1"
+     6 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1' || '0a'x, 'say 1; ' || '0d'x, 'nop ' || '1a'x, "say c2x('" || '0a0d1a00'x || "')", '/*' || '0a'x || '*/ say 2', 'nop -- ' || '0a'x 'say 3', '09'x || 'say 4'
+       >=>     T <= "say 1; %0D"
+     2 *-*   call s t
+       >V>     T => "say 1; %0D"
+       >A>     "say 1; %0D"
+     5 *-*     s:
+     5 *-*     signal on syntax;
+     5 *-*     interpret arg(1);
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "say 1; %0D"
+       >>>       "say 1; %0D"
+     6 *-* syntax:
+     6 *-* say condition('o')~code;
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "CODE" => "13.1"
+       >>>   "13.1"
+     6 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1' || '0a'x, 'say 1; ' || '0d'x, 'nop ' || '1a'x, "say c2x('" || '0a0d1a00'x || "')", '/*' || '0a'x || '*/ say 2', 'nop -- ' || '0a'x 'say 3', '09'x || 'say 4'
+       >=>     T <= "nop ?"
+     2 *-*   call s t
+       >V>     T => "nop ?"
+       >A>     "nop ?"
+     5 *-*     s:
+     5 *-*     signal on syntax;
+     5 *-*     interpret arg(1);
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "nop ?"
+       >>>       "nop ?"
+     6 *-* syntax:
+     6 *-* say condition('o')~code;
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "CODE" => "13.1"
+       >>>   "13.1"
+     6 *-* return
+     3 *-* end
+     1 *-* do t over 'say 1' || '0a'x, 'say 1; ' || '0d'x, 'nop ' || '1a'x, "say c2x('" || '0a0d1a00'x || "')", '/*' || '0a'x || '*/ say 2', 'nop -- ' || '0a'x 'say 3', '09'x || 'say 4'
+       >=>     T <= "say c2x('
+%0D??')"
+     2 *-*   call s t
+       >V>     T => "say c2x('
+%0D??')"
+       >A>     "say c2x('
+%0D??')"
+     5 *-*     s:
+     5 *-*     signal on syntax;
+     5 *-*     interpret arg(1);
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "say c2x('
+%0D??')"
+       >>>       "say c2x('
+%0D??')"
+     5 *-*     say c2x('
+%0D??')
+       >L>       "
+%0D??"
+       >A>       "
+%0D??"
+       >F>       C2X => "0A0D1A00"
+       >>>       "0A0D1A00"
+     5 *-*     return
+     3 *-* end
+     1 *-* do t over 'say 1' || '0a'x, 'say 1; ' || '0d'x, 'nop ' || '1a'x, "say c2x('" || '0a0d1a00'x || "')", '/*' || '0a'x || '*/ say 2', 'nop -- ' || '0a'x 'say 3', '09'x || 'say 4'
+       >=>     T <= "/*
+*/ say 2"
+     2 *-*   call s t
+       >V>     T => "/*
+*/ say 2"
+       >A>     "/*
+*/ say 2"
+     5 *-*     s:
+     5 *-*     signal on syntax;
+     5 *-*     interpret arg(1);
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "/*
+*/ say 2"
+       >>>       "/*
+*/ say 2"
+     5 *-*     say 2
+       >L>       "2"
+       >>>       "2"
+     5 *-*     return
+     3 *-* end
+     1 *-* do t over 'say 1' || '0a'x, 'say 1; ' || '0d'x, 'nop ' || '1a'x, "say c2x('" || '0a0d1a00'x || "')", '/*' || '0a'x || '*/ say 2', 'nop -- ' || '0a'x 'say 3', '09'x || 'say 4'
+       >=>     T <= "nop -- 
+ say 3"
+     2 *-*   call s t
+       >V>     T => "nop -- 
+ say 3"
+       >A>     "nop -- 
+ say 3"
+     5 *-*     s:
+     5 *-*     signal on syntax;
+     5 *-*     interpret arg(1);
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "nop -- 
+ say 3"
+       >>>       "nop -- 
+ say 3"
+     5 *-*     nop -- 
+ say 3
+     5 *-*     return
+     3 *-* end
+     1 *-* do t over 'say 1' || '0a'x, 'say 1; ' || '0d'x, 'nop ' || '1a'x, "say c2x('" || '0a0d1a00'x || "')", '/*' || '0a'x || '*/ say 2', 'nop -- ' || '0a'x 'say 3', '09'x || 'say 4'
+       >=>     T <= "%09say 4"
+     2 *-*   call s t
+       >V>     T => "%09say 4"
+       >A>     "%09say 4"
+     5 *-*     s:
+     5 *-*     signal on syntax;
+     5 *-*     interpret arg(1);
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "%09say 4"
+       >>>       "%09say 4"
+     5 *-*     say 4
+       >L>       "4"
+       >>>       "4"
+     5 *-*     return
+     3 *-* end
+     1 *-* do t over 'say 1' || '0a'x, 'say 1; ' || '0d'x, 'nop ' || '1a'x, "say c2x('" || '0a0d1a00'x || "')", '/*' || '0a'x || '*/ say 2', 'nop -- ' || '0a'x 'say 3', '09'x || 'say 4'
+     4 *-* exit
+%%% case routine-from-lines
+%%% about class.routine.new: each item is one line
+%%% program
+r = .routine~new('n', .array~of('x = 1,', ' + 1', 'return x .line sourceline()'))
+say r~call
+do s over .array~of('nop', 'say )'), .array~of('nop', '', "x = 'a"), .array~of('do', 'nop', ''), .array~of('a', '::foo'), .array~of('nop' || '0a'x), .array~new, .array~of('#! say )', 'return 9'), .array~of('nop', '#!')
+  call try s
+end
+exit
+try: signal on syntax; r = .routine~new('n', arg(1)); r~call; if var('result') then say 'ok' result; else say 'ok'; return
+syntax: o = condition('o'); say o~code o~position; return
+%%% runs 0
+2 3 3
+37.2 2
+6.2 3
+14.1 2
+99.916 2
+13.1 1
+ok
+ok 9
+13.1 2
+%%% trace
+     1 *-* r = .routine~new('n', .array~of('x = 1,', ' + 1', 'return x .line sourceline()'))
+       >E>   .ROUTINE => "The Routine class"
+       >L>   "n"
+       >A>   "n"
+       >E>   .ARRAY => "The Array class"
+       >L>   "x = 1,"
+       >A>   "x = 1,"
+       >L>   " + 1"
+       >A>   " + 1"
+       >L>   "return x .line sourceline()"
+       >A>   "return x .line sourceline()"
+       >M>   "OF" => "an Array"
+       >A>   "an Array"
+       >M>   "NEW" => "a Routine"
+       >>>   "a Routine"
+       >=>   R <= "a Routine"
+     2 *-* say r~call
+       >V>   R => "a Routine"
+       >M>   "CALL" => "2 3 3"
+       >>>   "2 3 3"
+     3 *-* do s over .array~of('nop', 'say )'), .array~of('nop', '', "x = 'a"), .array~of('do', 'nop', ''), .array~of('a', '::foo'), .array~of('nop' || '0a'x), .array~new, .array~of('#! say )', 'return 9'), .array~of('nop', '#!')
+       >E>   .ARRAY => "The Array class"
+       >L>   "nop"
+       >A>   "nop"
+       >L>   "say )"
+       >A>   "say )"
+       >M>   "OF" => "an Array"
+       >A>   "an Array"
+       >E>   .ARRAY => "The Array class"
+       >L>   "nop"
+       >A>   "nop"
+       >L>   ""
+       >A>   ""
+       >L>   "x = 'a"
+       >A>   "x = 'a"
+       >M>   "OF" => "an Array"
+       >A>   "an Array"
+       >E>   .ARRAY => "The Array class"
+       >L>   "do"
+       >A>   "do"
+       >L>   "nop"
+       >A>   "nop"
+       >L>   ""
+       >A>   ""
+       >M>   "OF" => "an Array"
+       >A>   "an Array"
+       >E>   .ARRAY => "The Array class"
+       >L>   "a"
+       >A>   "a"
+       >L>   "::foo"
+       >A>   "::foo"
+       >M>   "OF" => "an Array"
+       >A>   "an Array"
+       >E>   .ARRAY => "The Array class"
+       >L>   "nop"
+       >L>   "
+"
+       >O>   "||" => "nop
+"
+       >A>   "nop
+"
+       >M>   "OF" => "an Array"
+       >A>   "an Array"
+       >E>   .ARRAY => "The Array class"
+       >M>   "NEW" => "an Array"
+       >A>   "an Array"
+       >E>   .ARRAY => "The Array class"
+       >L>   "#! say )"
+       >A>   "#! say )"
+       >L>   "return 9"
+       >A>   "return 9"
+       >M>   "OF" => "an Array"
+       >A>   "an Array"
+       >E>   .ARRAY => "The Array class"
+       >L>   "nop"
+       >A>   "nop"
+       >L>   "#!"
+       >A>   "#!"
+       >M>   "OF" => "an Array"
+       >A>   "an Array"
+       >>>   "an Array"
+       >K>   "OVER" => "an Array"
+       >=>     S <= "an Array"
+     4 *-*   call try s
+       >V>     S => "an Array"
+       >A>     "an Array"
+     7 *-*     try:
+     7 *-*     signal on syntax;
+     7 *-*     r = .routine~new('n', arg(1));
+       >E>       .ROUTINE => "The Routine class"
+       >L>       "n"
+       >A>       "n"
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "an Array"
+       >A>       "an Array"
+     8 *-* syntax:
+     8 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     8 *-* say o~code o~position;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "37.2"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "2"
+       >O>   " " => "37.2 2"
+       >>>   "37.2 2"
+     8 *-* return
+     5 *-* end
+     3 *-* do s over .array~of('nop', 'say )'), .array~of('nop', '', "x = 'a"), .array~of('do', 'nop', ''), .array~of('a', '::foo'), .array~of('nop' || '0a'x), .array~new, .array~of('#! say )', 'return 9'), .array~of('nop', '#!')
+       >=>     S <= "an Array"
+     4 *-*   call try s
+       >V>     S => "an Array"
+       >A>     "an Array"
+     7 *-*     try:
+     7 *-*     signal on syntax;
+     7 *-*     r = .routine~new('n', arg(1));
+       >E>       .ROUTINE => "The Routine class"
+       >L>       "n"
+       >A>       "n"
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "an Array"
+       >A>       "an Array"
+     8 *-* syntax:
+     8 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     8 *-* say o~code o~position;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "6.2"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "3"
+       >O>   " " => "6.2 3"
+       >>>   "6.2 3"
+     8 *-* return
+     5 *-* end
+     3 *-* do s over .array~of('nop', 'say )'), .array~of('nop', '', "x = 'a"), .array~of('do', 'nop', ''), .array~of('a', '::foo'), .array~of('nop' || '0a'x), .array~new, .array~of('#! say )', 'return 9'), .array~of('nop', '#!')
+       >=>     S <= "an Array"
+     4 *-*   call try s
+       >V>     S => "an Array"
+       >A>     "an Array"
+     7 *-*     try:
+     7 *-*     signal on syntax;
+     7 *-*     r = .routine~new('n', arg(1));
+       >E>       .ROUTINE => "The Routine class"
+       >L>       "n"
+       >A>       "n"
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "an Array"
+       >A>       "an Array"
+     8 *-* syntax:
+     8 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     8 *-* say o~code o~position;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "14.1"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "2"
+       >O>   " " => "14.1 2"
+       >>>   "14.1 2"
+     8 *-* return
+     5 *-* end
+     3 *-* do s over .array~of('nop', 'say )'), .array~of('nop', '', "x = 'a"), .array~of('do', 'nop', ''), .array~of('a', '::foo'), .array~of('nop' || '0a'x), .array~new, .array~of('#! say )', 'return 9'), .array~of('nop', '#!')
+       >=>     S <= "an Array"
+     4 *-*   call try s
+       >V>     S => "an Array"
+       >A>     "an Array"
+     7 *-*     try:
+     7 *-*     signal on syntax;
+     7 *-*     r = .routine~new('n', arg(1));
+       >E>       .ROUTINE => "The Routine class"
+       >L>       "n"
+       >A>       "n"
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "an Array"
+       >A>       "an Array"
+     8 *-* syntax:
+     8 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     8 *-* say o~code o~position;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "99.916"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "2"
+       >O>   " " => "99.916 2"
+       >>>   "99.916 2"
+     8 *-* return
+     5 *-* end
+     3 *-* do s over .array~of('nop', 'say )'), .array~of('nop', '', "x = 'a"), .array~of('do', 'nop', ''), .array~of('a', '::foo'), .array~of('nop' || '0a'x), .array~new, .array~of('#! say )', 'return 9'), .array~of('nop', '#!')
+       >=>     S <= "an Array"
+     4 *-*   call try s
+       >V>     S => "an Array"
+       >A>     "an Array"
+     7 *-*     try:
+     7 *-*     signal on syntax;
+     7 *-*     r = .routine~new('n', arg(1));
+       >E>       .ROUTINE => "The Routine class"
+       >L>       "n"
+       >A>       "n"
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "an Array"
+       >A>       "an Array"
+     8 *-* syntax:
+     8 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     8 *-* say o~code o~position;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "13.1"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "1"
+       >O>   " " => "13.1 1"
+       >>>   "13.1 1"
+     8 *-* return
+     5 *-* end
+     3 *-* do s over .array~of('nop', 'say )'), .array~of('nop', '', "x = 'a"), .array~of('do', 'nop', ''), .array~of('a', '::foo'), .array~of('nop' || '0a'x), .array~new, .array~of('#! say )', 'return 9'), .array~of('nop', '#!')
+       >=>     S <= "an Array"
+     4 *-*   call try s
+       >V>     S => "an Array"
+       >A>     "an Array"
+     7 *-*     try:
+     7 *-*     signal on syntax;
+     7 *-*     r = .routine~new('n', arg(1));
+       >E>       .ROUTINE => "The Routine class"
+       >L>       "n"
+       >A>       "n"
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "an Array"
+       >A>       "an Array"
+       >M>       "NEW" => "a Routine"
+       >>>       "a Routine"
+       >=>       R <= "a Routine"
+     7 *-*     r~call;
+       >V>       R => "a Routine"
+     7 *-*     if var('result') 
+       >L>       "result"
+       >A>       "result"
+       >F>       VAR => "0"
+       >>>       "0"
+     7 *-*       else
+     7 *-*         say 'ok';
+       >L>           "ok"
+       >>>           "ok"
+     7 *-*     return
+     5 *-* end
+     3 *-* do s over .array~of('nop', 'say )'), .array~of('nop', '', "x = 'a"), .array~of('do', 'nop', ''), .array~of('a', '::foo'), .array~of('nop' || '0a'x), .array~new, .array~of('#! say )', 'return 9'), .array~of('nop', '#!')
+       >=>     S <= "an Array"
+     4 *-*   call try s
+       >V>     S => "an Array"
+       >A>     "an Array"
+     7 *-*     try:
+     7 *-*     signal on syntax;
+     7 *-*     r = .routine~new('n', arg(1));
+       >E>       .ROUTINE => "The Routine class"
+       >L>       "n"
+       >A>       "n"
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "an Array"
+       >A>       "an Array"
+       >M>       "NEW" => "a Routine"
+       >>>       "a Routine"
+       >=>       R <= "a Routine"
+     7 *-*     r~call;
+       >V>       R => "a Routine"
+       >M>       "CALL" => "9"
+     7 *-*     if var('result') 
+       >L>       "result"
+       >A>       "result"
+       >F>       VAR => "1"
+       >>>       "1"
+     7 *-*       then
+     7 *-*         say 'ok' result;
+       >L>           "ok"
+       >V>           RESULT => "9"
+       >O>           " " => "ok 9"
+       >>>           "ok 9"
+     7 *-*     return
+     5 *-* end
+     3 *-* do s over .array~of('nop', 'say )'), .array~of('nop', '', "x = 'a"), .array~of('do', 'nop', ''), .array~of('a', '::foo'), .array~of('nop' || '0a'x), .array~new, .array~of('#! say )', 'return 9'), .array~of('nop', '#!')
+       >=>     S <= "an Array"
+     4 *-*   call try s
+       >V>     S => "an Array"
+       >A>     "an Array"
+     7 *-*     try:
+     7 *-*     signal on syntax;
+     7 *-*     r = .routine~new('n', arg(1));
+       >E>       .ROUTINE => "The Routine class"
+       >L>       "n"
+       >A>       "n"
+       >L>       "1"
+       >A>       "1"
+       >F>       ARG => "an Array"
+       >A>       "an Array"
+     8 *-* syntax:
+     8 *-* o = condition('o');
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >>>   "a Directory"
+       >=>   O <= "a Directory"
+     8 *-* say o~code o~position;
+       >V>   O => "a Directory"
+       >M>   "CODE" => "13.1"
+       >V>   O => "a Directory"
+       >M>   "POSITION" => "2"
+       >O>   " " => "13.1 2"
+       >>>   "13.1 2"
+     8 *-* return
+     5 *-* end
+     3 *-* do s over .array~of('nop', 'say )'), .array~of('nop', '', "x = 'a"), .array~of('do', 'nop', ''), .array~of('a', '::foo'), .array~of('nop' || '0a'x), .array~new, .array~of('#! say )', 'return 9'), .array~of('nop', '#!')
+     6 *-* exit
+%%% case method-from-source
+%%% about class.method.new
+%%% program
+m = .method~new('m', .array~of('expose a', 'use arg a', 'return a + 1'))
+.c~define('M', m); say .c~new~m(4)
+signal on syntax
+m = .method~new('m', .array~of('nop', 'expose a'))
+syntax: say condition('o')~code condition('o')~position
+::class c
+%%% runs 0
+5
+99.907 2
+%%% trace
+     1 *-* m = .method~new('m', .array~of('expose a', 'use arg a', 'return a + 1'))
+       >E>   .METHOD => "The Method class"
+       >L>   "m"
+       >A>   "m"
+       >E>   .ARRAY => "The Array class"
+       >L>   "expose a"
+       >A>   "expose a"
+       >L>   "use arg a"
+       >A>   "use arg a"
+       >L>   "return a + 1"
+       >A>   "return a + 1"
+       >M>   "OF" => "an Array"
+       >A>   "an Array"
+       >M>   "NEW" => "a Method"
+       >>>   "a Method"
+       >=>   M <= "a Method"
+     2 *-* .c~define('M', m);
+       >E>   .C => "The C class"
+       >L>   "M"
+       >A>   "M"
+       >V>   M => "a Method"
+       >A>   "a Method"
+     2 *-* say .c~new~m(4)
+       >E>   .C => "The C class"
+       >M>   "NEW" => "a C"
+       >L>   "4"
+       >A>   "4"
+       >M>   "M" => "5"
+       >>>   "5"
+     3 *-* signal on syntax
+     4 *-* m = .method~new('m', .array~of('nop', 'expose a'))
+       >E>   .METHOD => "The Method class"
+       >L>   "m"
+       >A>   "m"
+       >E>   .ARRAY => "The Array class"
+       >L>   "nop"
+       >A>   "nop"
+       >L>   "expose a"
+       >A>   "expose a"
+       >M>   "OF" => "an Array"
+       >A>   "an Array"
+     5 *-* syntax:
+     5 *-* say condition('o')~code condition('o')~position
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "CODE" => "99.907"
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "POSITION" => "2"
+       >O>   " " => "99.907 2"
+       >>>   "99.907 2"

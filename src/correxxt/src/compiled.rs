@@ -9,7 +9,7 @@
 //! versions of this crate.
 
 use correxxt_inventory::errors::{E3_903, E3_905};
-use correxxt_parse::{ProgramSource, RequiredLanguageLevel, SourceKind};
+use correxxt_parse::{LanguageLevel, ProgramSource, SourceKind};
 use sha2::{Digest, Sha256};
 
 use crate::builtin::convert::{base64_digit, encode_base64_bytes};
@@ -71,16 +71,16 @@ pub enum Restore {
 
 /// The number a header records for `level`: its discriminant, the release
 /// as ooRexx numbers it.
-fn level_code(level: RequiredLanguageLevel) -> u32 {
+fn level_code(level: LanguageLevel) -> u32 {
     match level {
-        RequiredLanguageLevel::V6_05 => 60500,
-        RequiredLanguageLevel::V6_06 => 60600,
-        RequiredLanguageLevel::V6_07 => 60700,
+        LanguageLevel::V6_05 => 60500,
+        LanguageLevel::V6_06 => 60600,
+        LanguageLevel::V6_07 => 60700,
     }
 }
 
 /// The header this build writes, up to its source length field.
-fn header_prefix(level: RequiredLanguageLevel) -> [u8; LENGTH_AT] {
+fn header_prefix(level: LanguageLevel) -> [u8; LENGTH_AT] {
     let mut header = [0u8; LENGTH_AT];
     header[..TAG.len()].copy_from_slice(TAG);
     header[16..18].copy_from_slice(&MAGIC.to_le_bytes());
@@ -98,18 +98,14 @@ fn header_prefix(level: RequiredLanguageLevel) -> [u8; LENGTH_AT] {
 /// image in lines of `CHUNK` digits. # Panics If `name` is longer than a
 /// `u32` counts.
 pub fn write_image(source: &[u8], name: &[u8], encode: bool) -> Vec<u8> {
-    let required_level = correxxt_parse::with_parser_stack(|| {
-        correxxt_parse::program_from_with_language_level(ProgramSource::new(
-            source.to_vec(),
-            SourceKind::Program,
-        ))
-        .ok()
-        .map(|(_, level)| level)
-    });
+    let required_level = correxxt_parse::program_from_with_language_level(ProgramSource::new(
+        source.to_vec(),
+        SourceKind::Program,
+    ));
     let level = match required_level {
-        Ok(Some(level)) => level,
+        Ok((_, level)) => level,
         // Direct callers have always been able to package arbitrary bytes.
-        _ => RequiredLanguageLevel::V6_06,
+        Err(_) => LanguageLevel::V6_06,
     };
     write_image_for_level(source, name, encode, level)
 }
@@ -118,7 +114,7 @@ pub(crate) fn write_image_for_level(
     source: &[u8],
     name: &[u8],
     encode: bool,
-    level: RequiredLanguageLevel,
+    level: LanguageLevel,
 ) -> Vec<u8> {
     let mut body = Vec::with_capacity(NAME_LENGTH_BYTES + name.len() + source.len());
     let name_length = u32::try_from(name.len()).expect("a program name fits a u32");
@@ -224,9 +220,9 @@ fn image_source(image: &[u8]) -> Restore {
     // 6.05 features. Every level's header has the same layout and integrity
     // checks.
     if [
-        RequiredLanguageLevel::V6_05,
-        RequiredLanguageLevel::V6_06,
-        RequiredLanguageLevel::V6_07,
+        LanguageLevel::V6_05,
+        LanguageLevel::V6_06,
+        LanguageLevel::V6_07,
     ]
     .into_iter()
     .all(|level| prefix != header_prefix(level))
@@ -318,7 +314,7 @@ fn decode(text: &[u8]) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use RequiredLanguageLevel::{V6_05, V6_06, V6_07};
+    use LanguageLevel::{V6_05, V6_06, V6_07};
 
     const SOURCE: &[u8] = b"say 'hello'\n::routine r\nreturn 1\n";
 

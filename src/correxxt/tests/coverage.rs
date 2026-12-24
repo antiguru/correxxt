@@ -1,4 +1,4 @@
-//! Every `InstructionKind`, `NodeKind`, `LoopKind`, `PrefixOp`, `EndStyle`,
+//! Every `InstructionKind`, `NodeKind`, `LoopKind`, `PrefixOp`,
 //! `Trace` and `Operator` variant is either constructed by a program in
 //! `corpus/differential.txt`, or is unreachable. The
 //! differential half -- those programs agree with the oracle -- is
@@ -9,16 +9,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use correxxt_parse::{
-    CodeBody, DirectiveKind, EndTarget, Instruction, InstructionKind, Node, NodeKind, Program,
-    parse_program,
+    CodeBody, DirectiveKind, Instruction, InstructionKind, Node, NodeKind, Program, parse_program,
 };
 
 #[path = "variant_tags.rs"]
 mod variant_tags;
 use variant_tags::{
-    Coverage, END_STYLE_TAGS, INSTRUCTION_TAGS, LOOP_TAGS, NODE_TAGS, OPERATOR_TAGS,
-    PREFIX_OP_TAGS, TRACE_TAGS, end_style_tag, instruction_tag, loop_tag, node_tag, operator_tag,
-    prefix_op_tag, trace_tag,
+    Coverage, INSTRUCTION_TAGS, LOOP_TAGS, NODE_TAGS, OPERATOR_TAGS, PREFIX_OP_TAGS, TRACE_TAGS,
+    instruction_tag, loop_tag, node_tag, operator_tag, prefix_op_tag, trace_tag,
 };
 
 // ---------------------------------------------------------------------------
@@ -277,7 +275,6 @@ fn every_in_scope_variant_is_witnessed_by_the_corpus_list() {
     let mut nodes = Coverage::new("NodeKind", NODE_TAGS);
     let mut loops = Coverage::new("LoopKind", LOOP_TAGS);
     let mut prefix_ops = Coverage::new("PrefixOp", PREFIX_OP_TAGS);
-    let mut end_styles = Coverage::new("EndStyle", END_STYLE_TAGS);
     let mut traces = Coverage::new("Trace", TRACE_TAGS);
     let mut operators = Coverage::new("Operator", OPERATOR_TAGS);
 
@@ -324,12 +321,6 @@ fn every_in_scope_variant_is_witnessed_by_the_corpus_list() {
                 InstructionKind::Do(l) | InstructionKind::Loop(l) => {
                     loops.seen.insert(loop_tag(&l.kind).0);
                 }
-                InstructionKind::End {
-                    closes: Some(EndTarget { style, .. }),
-                    ..
-                } => {
-                    end_styles.seen.insert(end_style_tag(style).0);
-                }
                 InstructionKind::Trace(t) => {
                     traces.seen.insert(trace_tag(t).0);
                 }
@@ -363,7 +354,6 @@ fn every_in_scope_variant_is_witnessed_by_the_corpus_list() {
         &nodes,
         &loops,
         &prefix_ops,
-        &end_styles,
         &traces,
         &operators,
     ] {

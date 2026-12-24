@@ -61,7 +61,8 @@ r[instr.if.then]
 THEN may begin a later clause than the expression. Any number of null clauses
 may stand between the expression and THEN, so a line end, a semicolon, blank
 lines and comments there do not end the IF, and a THEN on the next line
-belongs to the IF above it. The same holds for the WHEN of a
+belongs to the IF above it. A label is no null clause: one in place of the THEN
+raises `SYNTAX 18.1`, in the text of INTERPRET too. The same holds for the WHEN of a
 [SELECT](r:instr.select.run). The null clauses after THEN are the subject of
 [the rule for branches](r:instr.if.branch).
 
@@ -74,6 +75,9 @@ if 1 /* c */
 
   /* c2 */
 then say 'd'
+signal on syntax name e
+interpret 'if 1; lab: then say "e"'
+e: say condition('o')~code
 ```
 
 ```output
@@ -81,6 +85,7 @@ a
 b
 c
 d
+18.1
 ```
 
 ## The value

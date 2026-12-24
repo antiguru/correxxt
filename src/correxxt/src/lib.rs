@@ -1072,14 +1072,6 @@ impl Loud {
         }
     }
 
-    /// A `PARSE` template trigger that needs an operand and has none -- a
-    /// parser guarantee, never a program error.
-    fn parse_trigger_operand() -> Loud {
-        Loud {
-            message: "a PARSE template trigger carries no position operand".to_string(),
-        }
-    }
-
     /// An activation's body selector named something that is not a routine
     /// body -- an internal inconsistency, never a program error.
     #[cold]
@@ -3241,8 +3233,11 @@ impl Interp {
             // program's, and `the_library_program_passes_the_declaration_checks`
             // fails on it first.
             Err(error) => {
-                let site =
-                    correxxt_lib::describe_parse_error(error.byte, error.code(), error.sub());
+                let site = correxxt_lib::describe_parse_error(
+                    error.clause().start,
+                    error.code(),
+                    error.sub(),
+                );
                 return Err(Loud::library_source(&site).into());
             }
         };
@@ -4919,7 +4914,7 @@ pub fn translate_program_with_image(
     let path = path.to_vec();
     on_interpreter_thread(move || {
         let image_source = encode.map(|encode| (text.clone(), encode));
-        let required_level = std::cell::Cell::new(correxxt_parse::RequiredLanguageLevel::V6_06);
+        let required_level = std::cell::Cell::new(correxxt_parse::LanguageLevel::V6_06);
         let (outcome, interp) = execute_kept(
             &path,
             text,
@@ -5276,7 +5271,7 @@ enum Entry<'a> {
     /// Runs it with `Heap::collect` after every allocation.
     CollectEveryAlloc,
     /// Translates it and runs none of it.
-    Translate(Option<&'a std::cell::Cell<correxxt_parse::RequiredLanguageLevel>>),
+    Translate(Option<&'a std::cell::Cell<correxxt_parse::LanguageLevel>>),
 }
 
 /// Everything that happens on the interpreter thread: parse, run, report.

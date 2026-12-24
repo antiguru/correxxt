@@ -19,29 +19,30 @@ use correxxt_cast::{CastFrom, CastTruncate};
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use crate::Program;
 use crate::ast::*;
 use crate::exprs::{
     BytesRange, CallTarget, EdgeRange, ExprId, Exprs, Inconsistent, Node, NodeKind,
 };
 use crate::feature::Features;
+use crate::operator::Operator;
+use crate::program::Program;
 use crate::selector::{Selector, SelectorTable};
-use crate::source::{ProgramSource, SourceKind};
-use crate::token::{Operator, SymbolId, SymbolTable};
+use crate::source::{ProgramSource, SourceKind, SourceParts};
+use crate::symbols::{SymbolId, SymbolTable};
 
 /// What an image starts with.
 const MAGIC: &[u8; 8] = b"RXPARSED";
 
 /// The layout this module writes and reads. A change to what any type below
 /// writes changes it.
-const FORMAT: u32 = 6;
+const FORMAT: u32 = 7;
 
 /// `program`, which was parsed from its own source text, as an image.
 pub fn program_image(program: &Program) -> Vec<u8> {
     let mut out = Writer(Vec::new());
     out.0.extend_from_slice(MAGIC);
     out.0.extend_from_slice(&FORMAT.to_le_bytes());
-    let (text, ..) = program.source.parts();
+    let text = program.source.parts().text;
     out.0.extend_from_slice(&fingerprint(text).to_le_bytes());
     out.usize(text.len());
     program.source.put(&mut out);
@@ -466,7 +467,14 @@ impl Image for SymbolTable {
 /// Everything but the text, which the reader holds.
 impl Image for ProgramSource {
     fn put(&self, out: &mut Writer) {
-        let (_, lines, kind, interpret_line, traceable, image_name) = self.parts();
+        let SourceParts {
+            text: _,
+            lines,
+            kind,
+            interpret_line,
+            traceable,
+            image_name,
+        } = self.parts();
         out.usize(lines.len());
         for &(start, end) in lines {
             out.usize(start);
@@ -652,17 +660,6 @@ image_struct!(CodeBody {
     exprs
 });
 
-image_enum!(EndStyle {
-    0 => Do,
-    1 => LabeledDo,
-    2 => Loop,
-    3 => Select,
-    4 => Otherwise,
-    5 => LabeledOtherwise,
-});
-
-image_struct!(EndTarget { block, style });
-
 image_struct!(Instruction { kind, clause_span });
 
 image_enum!(InstructionKind {
@@ -681,7 +678,7 @@ image_enum!(InstructionKind {
     12 => Otherwise,
     13 => Leave { name },
     14 => Iterate { name },
-    15 => End { name, closes },
+    15 => End { name, block },
     16 => Drop { variables },
     17 => Expose { variables },
     18 => Parse(parse),
@@ -752,14 +749,7 @@ image_struct!(Controlled {
     initial,
     to,
     by,
-    for_count,
-    order
-});
-
-image_enum!(ControlExpr {
-    0 => To,
-    1 => By,
-    2 => For,
+    for_count
 });
 
 image_struct!(LoopConditional { until, condition });
@@ -782,21 +772,16 @@ image_enum!(ParseSource {
     6 => Value(value),
 });
 
-image_struct!(ParseTrigger {
-    kind,
-    value,
-    targets
-});
+image_struct!(ParseTrigger { targets, place });
 
-image_enum!(TriggerKind {
-    0 => End,
-    1 => Plus,
-    2 => Minus,
-    3 => Absolute,
-    4 => MinusLength,
-    5 => PlusLength,
-    6 => String,
-    7 => Mixed,
+image_enum!(TriggerPlace {
+    0 => Rest,
+    1 => Text(value),
+    2 => At(value),
+    3 => Forward(value),
+    4 => Backward(value),
+    5 => LengthForward(value),
+    6 => LengthBackward(value),
 });
 
 image_enum!(Call {

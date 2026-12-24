@@ -354,6 +354,14 @@ jobs:
         run: >
           cargo build --locked --release
           -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi
+      - name: Programs for the parser
+        # The longer programs, and a sample of the small ones: `parser-nightly.yml` runs them all.
+        # Where a checksum differs, the script builds the interpreter of the commit that last wrote
+        # the checksums and prints the programs whose answers changed.
+        run: |
+          ulimit -v 8388608
+          python3 scripts/parser_tests/cases.py target/release/rexx
+          python3 scripts/parser_tests/check.py check target/release/rexx --sample 40
       - name: Stable build refuses the experimental option
         # The shipped default build's gate, checked end to end: the archive above is the
         # nightly build, so only this binary shows that a stable build rejects the option.
