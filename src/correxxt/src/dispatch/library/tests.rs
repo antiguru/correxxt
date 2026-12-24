@@ -700,7 +700,7 @@ fn only_a_symbol_takes_the_guard_lock() {
     }
 }
 
-/// The cases [`unloaders_run_in_the_oracles_table_order`] reads.
+/// The cases [`unloaders_run_in_the_order_of_the_oracle`] reads.
 const UNLOAD_ORDER_CASES: &str = "tests/unload_order_cases";
 
 /// The order an interpreter holds its libraries in for termination after the
@@ -725,7 +725,7 @@ fn unload_order(input: &str) -> String {
 }
 
 #[test]
-fn unloaders_run_in_the_oracles_table_order() {
+fn unloaders_run_in_the_order_of_the_oracle() {
     let _round = crate::libraries::round_gate::exclusive();
     let mut cases = 0;
     datadriven::walk(UNLOAD_ORDER_CASES, |file| {
