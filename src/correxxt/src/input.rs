@@ -62,6 +62,16 @@ struct Stdin {
     reading: bool,
 }
 
+/// What a read of standard input waits for before it answers.
+#[derive(Clone, Copy)]
+enum Need {
+    /// A whole line, for LINEIN and PULL.
+    Line,
+    /// This many bytes, for CHARIN: a count is answered whole, or with what
+    /// came before the input ended (`r[bif.charin.transient]`).
+    Bytes(usize),
+}
+
 /// How much one read of standard input asks for: `std`'s own buffer size,
 /// which a read of at least that size bypasses.
 const STDIN_CHUNK: usize = 8 * 1024;
@@ -315,14 +325,14 @@ impl Input {
     }
 
     /// Whether standard input needs a chunk more before the next read can
-    /// answer: a whole line where `line`, else any byte.
-    fn stdin_wants(&self, line: bool) -> bool {
+    /// answer what `need` asks for.
+    fn stdin_wants(&self, need: Need) -> bool {
         let Source::Stdin(stdin) = &self.source else {
             return false;
         };
-        let ready = match line {
-            true => stdin.buffered.contains(&b'\n'),
-            false => !stdin.buffered.is_empty(),
+        let ready = match need {
+            Need::Line => stdin.buffered.contains(&b'\n'),
+            Need::Bytes(wanted) => stdin.buffered.len() >= wanted,
         };
         !ready && !stdin.ended
     }
@@ -422,11 +432,9 @@ impl Input {
         Some(line)
     }
 
-    /// Up to `wanted` bytes, answering what is **already there** rather than
-    /// waiting for the rest. For example, `.stdin~charin(,50)` against a pipe
-    /// carrying six bytes and still open answers those six immediately, so
-    /// filling the request would hang the interpreter on a live descriptor.
-    /// Empty once there is nothing left.
+    /// Up to `wanted` bytes of what is buffered or readable; standard input
+    /// from a pipe has been filled to the count, or to its end, before this
+    /// runs ([`Interp::fill_stdin`]). Empty once there is nothing left.
     fn read_bytes(&mut self, wanted: usize) -> Vec<u8> {
         let mut buffer = vec![0u8; wanted];
         let read = match &mut self.source {
@@ -657,7 +665,7 @@ impl Interp {
     /// second.
     pub(crate) fn input_line(&mut self) -> Result<Option<Vec<u8>>, Failure> {
         self.hand_over_before_read();
-        if !self.fill_stdin(true)? {
+        if !self.fill_stdin(Need::Line)? {
             return Ok(None);
         }
         Ok(self.input.read_line())
@@ -669,24 +677,30 @@ impl Interp {
         self.input.is_live()
     }
 
-    /// Up to `wanted` bytes of `.input`, for `.STDIN~CHARIN`.
-    pub(crate) fn input_bytes(&mut self, wanted: usize) -> Result<Vec<u8>, Failure> {
+    /// Up to `wanted` bytes of `.input`, for `.STDIN~CHARIN`: from a pipe it
+    /// waits until all of them have come or the input has ended. `None` where
+    /// a halt ended the wait, as an interrupted read: what had come of the
+    /// count is dropped (`r[bif.charin.transient]`).
+    pub(crate) fn input_bytes(&mut self, wanted: usize) -> Result<Option<Vec<u8>>, Failure> {
         self.hand_over_before_read();
-        if !self.fill_stdin(false)? {
-            return Ok(Vec::new());
+        if !self.fill_stdin(Need::Bytes(wanted))? {
+            if let Source::Stdin(stdin) = &mut self.input.source {
+                stdin.buffered.clear();
+            }
+            return Ok(None);
         }
-        Ok(self.input.read_bytes(wanted))
+        Ok(Some(self.input.read_bytes(wanted)))
     }
 
-    /// Reads standard input until it holds a line where `line`, else a byte, or
-    /// has ended: each chunk off the baton, with this thread idle until it is
+    /// Reads standard input until it holds what `need` asks for, or has
+    /// ended: each chunk off the baton, with this thread idle until it is
     /// posted or a signal's halt arrives. A halt abandons the wait, whose chunk
     /// is filed when it comes, and answers `false`: the read answers nothing,
     /// as an interrupted read does. Other posts wait for the next drain, held
     /// here so that an idle waits for a new post.
-    fn fill_stdin(&mut self, line: bool) -> Result<bool, Failure> {
+    fn fill_stdin(&mut self, need: Need) -> Result<bool, Failure> {
         let mut kept = std::collections::VecDeque::new();
-        let filled = self.fill_stdin_keeping(line, &mut kept);
+        let filled = self.fill_stdin_keeping(need, &mut kept);
         self.timer.requeue(kept);
         if matches!(filled, Ok(true)) {
             self.input.reading_stdin();
@@ -696,10 +710,10 @@ impl Interp {
 
     fn fill_stdin_keeping(
         &mut self,
-        line: bool,
+        need: Need,
         kept: &mut std::collections::VecDeque<crate::scheduler::Posted>,
     ) -> Result<bool, Failure> {
-        while self.input.stdin_wants(line) {
+        while self.input.stdin_wants(need) {
             if self.input.start_stdin_read() {
                 let worker = match self.pool.reserve() {
                     Ok(Some(worker)) => worker,

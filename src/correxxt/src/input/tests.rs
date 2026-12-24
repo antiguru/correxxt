@@ -461,7 +461,7 @@ fn spawn_failure_preserves_partial_input_and_requeues_other_posts() {
     });
     inbox.post(crate::scheduler::Posted::Input(b"partial".to_vec()));
     for _ in 0..2 {
-        assert!(interp.fill_stdin(true).is_err());
+        assert!(interp.fill_stdin(Need::Line).is_err());
         let Source::Stdin(stdin) = &interp.input.source else {
             panic!("stdin ownership changed")
         };
@@ -476,7 +476,10 @@ fn spawn_failure_preserves_partial_input_and_requeues_other_posts() {
         matches!(&posts[0], crate::scheduler::Posted::Output { bytes, .. } if bytes == b"other activity")
     );
     // Buffered reads still work after the failed request, without a worker.
-    assert_eq!(interp.input_bytes(7).expect("buffered bytes"), b"partial");
+    assert_eq!(
+        interp.input_bytes(7).expect("buffered bytes").as_deref(),
+        Some(&b"partial"[..])
+    );
     assert!(!interp.input.exhausted);
 }
 

@@ -269,12 +269,16 @@ notready STDIN
 ```
 
 r[bif.charin.transient]
-On a [transient stream](r:bif.index.stream.transient) that is not the standard
-input, such as a [named pipe](r:bif.index.stream.transient.named), CHARIN
-waits until the characters it asks for arrive or the input ends. A HALT that a
-signal asks for ([the host's request](r:conc.halt.signal)) ends the wait as a
-read that fails: CHARIN answers the null string, also when some of the
-characters had come, leaves the state `ERROR` with the system's reason for the
-interrupted read, and raises NOTREADY, and the HALT is taken at the end of the
-clause that waited. Another HALT does
-not end the wait, as [CHARS](r:bif.chars.transient) says.
+On a [transient stream](r:bif.index.stream.transient), such as a [named
+pipe](r:bif.index.stream.transient.named) or the standard input when it is a
+pipe, CHARIN waits until the characters it asks for arrive or the input ends.
+Characters that have arrived already are answered at once when they make the
+count, and what came before the input ended is answered with NOTREADY. Each
+name of the standard input waits so: `stdin`, `HANDLE:0`, `.stdin`, `.input`, a
+Stream object made for it, also one opened NOBUFFER, and the method `charIn`. A
+HALT that a signal asks for ([the host's request](r:conc.halt.signal)) ends the
+wait as a read that fails: CHARIN answers the null string, also when some of
+the characters had come, leaves the state `ERROR` with the system's reason for
+the interrupted read, and raises NOTREADY, and the HALT is taken at the end of
+the clause that waited. Another HALT does not end the wait, as
+[CHARS](r:bif.chars.transient) says.

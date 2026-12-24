@@ -857,7 +857,16 @@ pub(super) fn charin(
         if wanted == 0 {
             return Ok(Some(interp.text(b"")));
         }
-        let read = interp.input_bytes(wanted)?;
+        let Some(read) = interp.input_bytes(wanted)? else {
+            // A HALT that a signal asks for ended the wait as a read that
+            // fails (`r[bif.charin.transient]`).
+            return notready(
+                interp,
+                receiver,
+                StreamStatus::Error(libc::EINTR),
+                Vec::new(),
+            );
+        };
         // Asking for 50 of six bytes answers all six and leaves
         // `NOTREADY:EOF`, asking for exactly six stays `READY:`, and a further
         // ask reads past the end, which is `NOTREADY:EOF` too
