@@ -10,6 +10,13 @@ use correxxt_core::{
 use correxxt_num::{Form, Number, Scaled};
 use std::borrow::Cow;
 
+#[cfg(test)]
+thread_local! {
+    /// Text body bytes charged on this interpreter thread, including text
+    /// bodies that have since been collected.
+    static CHARGED_TEXT_BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// What an operand is, as far as a comparison can tell without a [`Number`]
 /// built: see [`Interp::quick_operand`].
 pub(crate) enum QuickOperand {
@@ -140,6 +147,8 @@ impl Interp {
     #[inline]
     pub(crate) fn charge_text(&mut self, len: usize) {
         if len > INLINE_BYTES {
+            #[cfg(test)]
+            CHARGED_TEXT_BYTES.with(|count| count.set(count.get() + len));
             self.charge_body_bytes(len);
         }
     }

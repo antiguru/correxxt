@@ -1042,3 +1042,34 @@ fn a_native_renders_its_string_value_as_to_text_does() {
     let rendered = interp.render(object);
     assert_eq!(rendered.text(&interp), b"the string value");
 }
+
+#[test]
+fn yaml_xml_entities_charge_text_linearly() {
+    let charged = |n| {
+        let source = format!(
+            r#"
+text = '<yaml><document><scalar type="str">'copies('a&amp;', {n})'</scalar></document></yaml>'
+value = .Yaml~new~parseXml(text)
+say (value == copies('a&', {n})) value~length
+::requires 'yaml.cls'
+"#
+        );
+        let (outcome, charged) = crate::run_program_inspected(source.into_bytes(), |_| {
+            CHARGED_TEXT_BYTES.with(std::cell::Cell::get)
+        });
+        assert_eq!(
+            outcome.exit_code,
+            0,
+            "{}",
+            String::from_utf8_lossy(&outcome.stderr)
+        );
+        assert_eq!(outcome.stdout, format!("1 {}\n", 2 * n).as_bytes());
+        charged.expect("the interpreter ran")
+    };
+    let small = charged(1000);
+    let large = charged(2000);
+    assert!(
+        large <= small * 3,
+        "text body bytes charged: {small} at 1000 entities, {large} at 2000"
+    );
+}
