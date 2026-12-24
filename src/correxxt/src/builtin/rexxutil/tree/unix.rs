@@ -21,7 +21,8 @@ const EVERY_ENTRY: &[u8] = b"*";
 /// (`util.sysfiletree.*`). The two attribute masks have no effect here.
 ///
 /// One directory is open at a time, and those still to be searched wait in a list, so neither the depth
-/// nor the width of a tree uses up open files or the stack.
+/// nor the width of a tree uses up open files or the stack. The matches in a directory come in the order
+/// that the system has them in, and after them those in each directory in it, in the same order.
 pub(super) fn find(
     interp: &Interp,
     spec: &[u8],
@@ -120,6 +121,7 @@ impl Search<'_> {
             return;
         };
         let entries = self.entries(&mut directory);
+        let others = waiting.len();
         for entry in entries {
             let mut is_directory = match entry.kind {
                 FileType::Directory => Some(true),
@@ -141,10 +143,12 @@ impl Search<'_> {
                 waiting.push(full_name(path, &entry.name));
             }
         }
+        // The last one is searched next.
+        waiting[others..].reverse();
     }
 
-    /// The entries of `directory` that match or may have to be searched. Each name comes once, also when
-    /// the directory changes while it is read.
+    /// The entries of `directory` that match or may have to be searched, in the order that the system has
+    /// them in.
     fn entries(&self, directory: &mut Dir) -> Vec<Entry> {
         let mut entries: Vec<Entry> = Vec::new();
         while let Some(Ok(read)) = directory.read() {
@@ -167,8 +171,6 @@ impl Search<'_> {
                 });
             }
         }
-        entries.sort_unstable_by(|one, other| one.name.cmp(&other.name));
-        entries.dedup_by(|one, other| one.name == other.name);
         entries
     }
 

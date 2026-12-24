@@ -140,3 +140,39 @@ fn a_wide_tree_leaves_no_directory_open() {
     );
     assert_eq!(String::from_utf8_lossy(&answer), "3000 1\n");
 }
+
+/// The specification leaves the order open, but a program that prints a listing shows it: a directory
+/// is listed as the system lists it, and then the directories in it, each with all that is below it.
+#[test]
+fn matches_come_in_the_order_of_the_system() {
+    fn listed(path: &std::path::Path, into: &mut Vec<PathBuf>) {
+        let entries: Vec<PathBuf> = fs::read_dir(path)
+            .expect("a directory")
+            .map(|entry| entry.expect("an entry").path())
+            .collect();
+        into.extend_from_slice(&entries);
+        for entry in entries.iter().filter(|entry| entry.is_dir()) {
+            listed(entry, into);
+        }
+    }
+    let scratch = Scratch::new();
+    for directory in ["", "q", "b", "b/z", "b/a", "m", "m/c"] {
+        let directory = scratch.0.join(directory);
+        fs::create_dir_all(&directory).expect("a directory");
+        for name in ["k", "d", "x", "a1", "t", "g"] {
+            fs::write(directory.join(name), "").expect("a file");
+        }
+    }
+    let mut expected = Vec::new();
+    listed(&scratch.0, &mut expected);
+    let expected: Vec<&std::ffi::OsStr> = expected
+        .iter()
+        .map(|path| path.strip_prefix(&scratch.0).expect("below it").as_os_str())
+        .collect();
+    let printed = scratch.printed(
+        "call SysFileTree '*', 'f.', 'BSO'\n\
+         do i = 1 to f.0; say f.i~substr(directory()~length + 2); end\n",
+    );
+    let printed = String::from_utf8(printed).expect("ASCII");
+    assert_eq!(printed.lines().collect::<Vec<_>>(), expected);
+}
