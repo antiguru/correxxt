@@ -23,6 +23,9 @@ static size_t walk(PRXSTRING answer)
             length += snprintf(answer->strptr + length, answer->strlength - length, "%.*s=%.*s ",
                                (int)block.shvname.strlength, name,
                                (int)block.shvvalue.strlength, value);
+        // An answer that doesn't fit is an empty one, which no walk expects.
+        if (length >= answer->strlength)
+            return 0;
     } while (code == RXSHV_OK);
     return length;
 }
