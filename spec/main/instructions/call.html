@@ -177,6 +177,7 @@
 <pre><code>CALL {name | namespace:name | (expression)} [argument] [, [argument]]... | CALL ON condition [NAME label] | CALL OFF condition
 </code></pre>
 <p class="references">ANSI: 6.3.2.37, 8.3.4; rexxref: Keyword Instructions &gt; CALL</p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-271">D271</a></p>
 <p>CALL runs a routine as a subroutine and goes on with the clause after it when
 the routine returns. The routine is an internal one, which is a label of the
 same program, a built-in function, or an external routine, and the name of the
@@ -240,6 +241,34 @@ return
 1 [1] [] present 1 0
 2 [1 2] [3] present 1 1
 1 [A B] [] present 1 0
+</code></pre>
+<div class="rule" id="r-instr.call.args.deviation.271"><a href="#r-instr.call.args.deviation.271">[instr.call.args.deviation.271]</a> <a class="deviation-link" href="../deviations.html#deviation-271">Deviation 271</a></div>
+<p>A clause that holds more than 65,535 values at once while it runs raises
+<code>SYNTAX 5</code> when it runs (<a href="../deviations.html#deviation-271">Deviation 271</a>). So does a call or a function call with
+more than 65,535 arguments, and a parenthesized list with more than 65,535
+items. A message reaches the limit with more than 65,534 arguments, as its
+receiver is one of the values, and so does a built-in method such as
+<code>.array~of</code>. The <code>ARRAY</code> of a <code>RAISE</code> reaches it with more than 65,534 items,
+with one fewer for its description and for a value of <code>RETURN</code> or <code>EXIT</code>, and
+two fewer for the code of <code>ERROR</code>, <code>FAILURE</code> or <code>SYNTAX</code>. A <code>USE ARG</code> reaches
+it with more than 65,535 targets, with or without defaults. Other values that
+the clause holds at the same time, such as the left operand of an expression
+that the call is part of, lower each limit by one apiece. A <code>PARSE ARG</code> raises
+<code>SYNTAX 5</code> with more than 32,768 comma-separated templates. A <code>SYNTAX</code> trap of
+the code that runs the clause takes the condition. ooRexx runs such a call. An
+Array of arguments passed by <code>callWith</code>, <code>sendWith</code> or <code>startWith</code>, or to a
+<code>Message</code>, has no such limit.</p>
+<pre><code class="language-rexx">signal on syntax
+do n over 65535, 65536
+  interpret 'call r' copies('1,', n - 1) || '1'
+  say n 'arguments: the call answered' result
+end
+exit
+r: return arg()
+syntax: say 'SYNTAX' condition('o')~code
+</code></pre>
+<pre><code class="language-output">65535 arguments: the call answered 65535
+SYNTAX 5.0
 </code></pre>
 <h2 id="which-routine"><a class="header" href="#which-routine">Which routine</a></h2>
 <div class="rule" id="r-instr.call.search"><a href="#r-instr.call.search">[instr.call.search]</a></div>

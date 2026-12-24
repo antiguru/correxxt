@@ -2517,6 +2517,26 @@ is a constant symbol wherever it stands (<a href="lexical/symbols.html#r-lex.sym
 In ooRexx it is one too, except right before a sign that no digit follows:
 <code>.5E+a</code> looks up an entry of the environment named <code>5E</code> there and uses its value.</p>
 <p class="deviation-uses">Stated in <a href="lexical/symbols.html#r-lex.symbols.deviation.270"><code>lex.symbols.deviation.270</code></a>.</p>
+<h2 id="deviation-271"><a class="header" href="#deviation-271">271. More than 65,535 arguments in one call</a></h2>
+<p>A clause that holds more than 65,535 values at once while it runs raises
+<code>SYNTAX 5</code>, system resources exhausted, when it runs: a call, a function call
+or a parenthesized list with more than 65,535 arguments or items, a message
+with more than 65,534 arguments, the <code>ARRAY</code> of a <code>RAISE</code> with more than 65,534
+items, or fewer where the <code>RAISE</code> also gives a code, a description or a value
+for <code>RETURN</code> or <code>EXIT</code>, a <code>USE ARG</code> with more than 65,535 targets, and fewer
+where the clause holds other values beside them, and a <code>PARSE ARG</code> with more
+than 32,768 comma-separated templates (<a href="instructions/call.html#r-instr.call.args.deviation.271">rule</a>).
+ooRexx runs them: it takes a million arguments in one call. An Array of
+arguments passed by <code>callWith</code>, <code>sendWith</code> or <code>startWith</code>, or to a <code>Message</code>,
+has no such limit. correxxt compiles a clause to operations whose register
+numbers and argument counts are 16 bits wide, and a width of the compiled form
+that runs out raises <code>SYNTAX 5</code> (<code>docs/design/expressions.md</code>, decided on
+2026-11-23 in #609). Lifting the limit would widen the argument count of every
+operation that calls, sends or builds a list, in the interpreter's loop and in
+its compiled code, and would free each argument's register once it is pushed,
+which the compiled code's calls of built-in functions read at the call. Ruled
+by the owner on 2026-12-23.</p>
+<p class="deviation-uses">Stated in <a href="instructions/call.html#r-instr.call.args.deviation.271"><code>instr.call.args.deviation.271</code></a>.</p>
 
                     </main>
 
