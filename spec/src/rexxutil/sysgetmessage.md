@@ -125,14 +125,17 @@ interpreter's own catalog. Any other `filename` names a Unix message catalog,
 as `gencat` makes it. A name with a slash in it is the path of the file, taken
 from the current directory when it does not start with a slash. A name with no
 slash is searched for along the environment variable `NLSPATH`, a list of
-patterns separated by colons, in which `%N` stands for the name, and `%L` and
-`%l` stand for the locale that `LANG` names when the call is made, and for its
-language part. Which other places the system searches when no pattern names a
-file is not specified. Any other name, `REXX.CAT`, `./rexx.cat` and the null
-string included, is looked for as the name of a Unix catalog. A catalog that
-is not found, and a message that the catalog does not have, are not errors:
-the call answers [a text for each](r:util.sysgetmessage.answer), and so is
-[a damaged catalog](r:util.sysgetmessage.damaged).
+patterns separated by colons, in which `%N` stands for the name, `%L` for the
+locale that `LANG` names when the call is made, or `C` where it names none,
+`%l`, `%t` and `%c` for the language, the territory and the codeset of that
+locale, and `%%` for a `%`. A pattern with another letter after a `%` names no
+file, an empty pattern is the name alone, and the first file that can be opened
+counts. Which other places the system searches when no pattern names a file is
+not specified. Any other name, `REXX.CAT`, `./rexx.cat` and the null string
+included, is looked for as the name of a Unix catalog. A catalog that is not
+found, and a message that the catalog does not have, are not errors: the call
+answers [a text for each](r:util.sysgetmessage.answer), and so is [a damaged
+catalog](r:util.sysgetmessage.damaged).
 
 ```rexx
 say (SysGetMessage(100, 'rexx.cat', 'c6zqa', 'c6zqb', 'c6zqc') == SysGetMessage(100, , 'c6zqa', 'c6zqb', 'c6zqc'))

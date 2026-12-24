@@ -130,11 +130,25 @@ fn cd_reads_home() {
          call directory '/tmp'; 'cd ~/\"bin\"/..'; say rc directory()\n\
          call value 'HOME', .nil, e; call directory '/tmp'; 'cd ~/usr 2>/dev/null'; say directory()\n",
     );
+    let tmp = canonical_tmp();
     assert_eq!(
         printed,
-        "cd -> 2 /tmp\ncd ~ -> 0 /\ncd ~/ -> 0 /\ncd ~/usr -> 0 /usr\ncd ~ /usr -> 0 /\n\
-         0 /usr\n0 /usr\n/tmp\n"
+        format!(
+            "cd -> 2 {tmp}\ncd ~ -> 0 /\ncd ~/ -> 0 /\ncd ~/usr -> 0 /usr\ncd ~ /usr -> 0 /\n\
+             0 /usr\n0 /usr\n{tmp}\n"
+        )
     );
+}
+
+/// `/tmp` as the current directory reads it, which is the directory a link
+/// names: `/private/tmp` on macOS, where `/tmp` is a link.
+#[cfg(unix)]
+fn canonical_tmp() -> String {
+    std::fs::canonicalize("/tmp")
+        .expect("/tmp exists")
+        .to_str()
+        .expect("a text")
+        .to_string()
 }
 
 /// A `~` that the value of `HOME` begins with is an ordinary character for a `cd` with no argument:
@@ -177,9 +191,10 @@ fn a_word_needs_a_blank_and_an_argument() {
          'export' || t || 'HOME=/x'; say value('HOME', , e)\n\
          'export HOME \"|\"' || ' 2>/dev/null'; say value('HOME', , e)\n\
          'unset HOME'; say '['value('HOME', , e)']'\n");
+    let tmp = canonical_tmp();
     assert_eq!(
         printed,
-        "/usr\n/usr\n/tmp\n/usr\n/usr\n/usr\n/usr\n/usr\n[]\n"
+        format!("/usr\n/usr\n{tmp}\n/usr\n/usr\n/usr\n/usr\n/usr\n[]\n")
     );
 }
 
@@ -238,5 +253,23 @@ fn unset_with_only_blanks_removes_nothing() {
         "[unset ] 0 kept\n[unset   ] 0 kept\n[  unset  ] 0 kept\n[unset] 127 kept\n\
          [  unset] 127 kept\n[unset\t] 127 kept\n[unset ;] 127 kept\n[set] 127 kept\n\
          [set  ] 127 kept\n[export] 127 kept\n[export  ] 127 kept\n"
+    );
+}
+
+/// A name that is empty leaves the string to the environment (`env.commands.export.empty`):
+/// `PATH`, which finds no such program, answers 127 however the string is spaced or what follows
+/// the `=`.
+#[cfg(unix)]
+#[test]
+fn an_empty_name_is_left_to_the_environment() {
+    let printed = run(
+        "e = 'ENVIRONMENT'; x = value('PATH', '/a4zq_none', e); address path\n\
+         do c over 'export =3', 'set =3', 'export =', '  set   =a b'\n\
+           c; say '['c']' rc\n\
+         end\n",
+    );
+    assert_eq!(
+        printed,
+        "[export =3] 127\n[set =3] 127\n[export =] 127\n[  set   =a b] 127\n"
     );
 }

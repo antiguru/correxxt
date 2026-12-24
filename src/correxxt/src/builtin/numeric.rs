@@ -30,7 +30,7 @@ struct Numeric {
 }
 
 fn current(interp: &Interp) -> Numeric {
-    let settings = &interp.activation().settings;
+    let settings = interp.numeric_settings();
     Numeric {
         digits: settings.digits(),
         fuzz: settings.fuzz(),
