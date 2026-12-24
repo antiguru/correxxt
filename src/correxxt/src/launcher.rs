@@ -244,10 +244,14 @@ pub fn short_code(outcome: &Outcome) -> i16 {
     whole_code(number, crate::DEFAULT_DIGITS)
 }
 
+/// How many significant digits the value of a program in a file is rounded to before it is read
+/// as a whole number (`instr.exit.code`).
+const FILE_CODE_DIGITS: usize = 20;
+
 /// The value of a program in a file that ends with `number`, or with what is no number
 /// (`instr.exit.code`).
 pub(crate) fn file_code(number: Option<&Number>) -> i32 {
-    whole_code(number, correxxt_num::ARGUMENT_DIGITS)
+    whole_code(number, FILE_CODE_DIGITS)
 }
 
 /// `number` rounded to `digits` digits, or 0 where that is no whole number that `T` holds.
