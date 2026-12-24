@@ -308,3 +308,30 @@ fn split_long_separator_is_linear_and_preserves_empty_pieces() {
     assert!(split_slices(b"", b",").is_empty());
     assert_eq!(split_slices(b",a,,", b","), vec![&b""[..], b"a", b""]);
 }
+
+#[test]
+fn strip_long_set_visits_only_a_bounded_number_of_table_entries() {
+    use super::strip_bytes;
+    for (n, m) in [(4096, 256), (8192, 512), (16384, 4096)] {
+        let mut set = vec![b'a'; m];
+        set[m - 1] = b'b';
+        let text = [vec![b'b'; n], b"keep".to_vec(), vec![b'b'; n]].concat();
+        take_table_work();
+        assert_eq!(strip_bytes(&text, b'B', Some(&set)), b"keep");
+        let work = take_table_work();
+        assert!(
+            work > 0 && work <= 18 * m + 2 * n + 2,
+            "strip {n}/{m}: {work}"
+        );
+        assert_eq!(strip_bytes(&text, b'L', Some(&set)), &text[n..]);
+        assert_eq!(strip_bytes(&text, b'T', Some(&set)), &text[..n + 4]);
+        take_table_work();
+        let text = [b"keep".as_slice(), &text[..n], b"keep"].concat();
+        assert_eq!(strip_bytes(&text, b'B', Some(&set)), text);
+        assert_eq!(take_table_work(), 2 * m, "no index for an immediate miss");
+    }
+    let set: Vec<_> = (0u8..=255).collect();
+    assert_eq!(strip_bytes(&set.repeat(2), b'B', Some(&set)), b"");
+    assert_eq!(strip_bytes(b"\0\t abc\t", b'B', Some(b"\0\t ")), b"abc");
+    assert_eq!(strip_bytes(b" abc ", b'B', Some(b"")), b" abc ");
+}
