@@ -1708,6 +1708,99 @@ probe signal lab result from lab
 probe say 1; return 8 result 8
 ```
 
+r[env.debugging.input.transfer.interpret]
+At the stop that follows an INTERPRET clause, before the first clause of its
+string, a line that runs EXIT, RETURN or SIGNAL carries it out once the string
+has run, because the clause ends there: the clauses of the string run first,
+and a transfer that one of them carries out goes first and the line's is
+dropped. An EXIT typed where the code stopped is an internal routine, or the
+string of another INTERPRET, ends the program at once, without the string. In
+the example the string of each `body` sets `a` before the typed `signal lab`
+or `return 7` is carried out, a `return 5` in the string goes first, and the
+`exit 4` typed in the internal routine `inner` skips the string.
+
+```rexx
+.traceoutput~destination(.quiet~new)
+call probe 'signal lab', 'say "text"; a = 1'
+call probe 'return 7', 'say "text"; a = 2'
+call probe 'return 7', 'say "text"; return 5'
+.debuginput~destination(.feed~new('exit 4'))
+call inner
+say 'not reached'
+exit
+probe: procedure
+  .debuginput~destination(.feed~new(arg(1)))
+  call body arg(2)
+  say 'probe' arg(1) 'result' result
+  return
+body:
+  a = 0
+  trace ?a
+  interpret arg(1)
+  say 'after the text' a
+  return 'normal'
+lab: say 'at lab' a
+  return 'from lab'
+inner:
+  trace ?a
+  interpret 'say "skipped"'
+  return
+::class quiet
+::method lineout
+  return 0
+::class feed
+::attribute count class
+::method init
+  expose line
+  use arg line
+  .feed~count = 0
+::method linein
+  expose line
+  .feed~count += 1
+  if .feed~count = 1 then return line
+  return ''
+```
+
+```output rc=4
+text
+at lab 1
+probe signal lab result from lab
+text
+probe return 7 result 7
+text
+probe return 7 result 5
+```
+
+r[env.debugging.input.transfer.interpret.nested]
+An EXIT typed at the stop of an INTERPRET clause in the string of another
+INTERPRET ends the program without the inner string, too.
+
+```rexx
+.traceoutput~destination(.quiet~new)
+.debuginput~destination(.feed~new('exit 4'))
+say 'start'
+interpret 'trace ?a; interpret ''say "skipped"''; say "not reached"'
+say 'not reached'
+::class quiet
+::method lineout
+  return 0
+::class feed
+::attribute count class
+::method init
+  expose line
+  use arg line
+  .feed~count = 0
+::method linein
+  expose line
+  .feed~count += 1
+  if .feed~count = 1 then return line
+  return ''
+```
+
+```output rc=4
+start
+```
+
 r[env.debugging.input.sigl]
 A line is run at the line of the clause that the stop follows, so a routine
 that a `CALL` in it enters reads that line in `SIGL`. In the example `SIGL`

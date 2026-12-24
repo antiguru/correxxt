@@ -2486,11 +2486,20 @@ impl Interp {
         //      3 *-* nop
         // ```
         self.trace_result(self.activity.clause_state.current_value_indent, &text);
-        match self.debug_pause_instruction()? {
-            interpret::Pause::Go => {}
+        // A transfer typed at the pause waits for the text, and a transfer in
+        // the text goes first, but for an EXIT typed in an internal routine or
+        // in the text of another INTERPRET, which ends the program at once
+        // (`r[env.debugging.input.transfer.interpret]`).
+        let typed = match self.debug_pause_instruction()? {
+            interpret::Pause::Go => None,
             interpret::Pause::Again => return Ok(Flow::Goto(index)),
-            interpret::Pause::Transfer(flow) => return Ok(flow),
-        }
+            interpret::Pause::Transfer(flow @ Flow::Exit(_))
+                if self.exit_typed_leaves_at_once() =>
+            {
+                return Ok(flow);
+            }
+            interpret::Pause::Transfer(flow) => Some(flow),
+        };
         // **Nested fragments are bounded by the stack, as calls are.** A
         // fragment runs on this activation, so no activation count grows, and
         // `Op::ExecWith` hands over a value read from a register, so no
@@ -2611,7 +2620,23 @@ impl Interp {
         self.activity.clause_state.current_value_indent = base_indent;
         self.activity.activation_indent = saved_base;
         self.activity.clause_line_override = saved_line;
-        self.settle_text_sends(flow)
+        match (self.settle_text_sends(flow), typed) {
+            (Ok(Flow::Next), Some(typed)) => Ok(typed),
+            (flow, _) => flow,
+        }
+    }
+
+    /// Whether the code stopped at an `INTERPRET` clause is an internal
+    /// routine or the text of another `INTERPRET`, where an EXIT typed at the
+    /// stop does not wait for the clause's text.
+    fn exit_typed_leaves_at_once(&self) -> bool {
+        let activation = self.activation();
+        activation.entry == crate::activation::Entry::InternalCall
+            || self
+                .activity
+                .fragments
+                .last()
+                .is_some_and(|level| level.owner == activation.id)
     }
 
     /// `OPTIONS`'s work after its expression, from its value: the string
