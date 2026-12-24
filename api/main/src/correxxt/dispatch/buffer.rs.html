@@ -1531,7 +1531,7 @@
 <a href=#1531 id=1531 data-nosnippet>1531</a>        replaced = contents - begin;
 <a href=#1532 id=1532 data-nosnippet>1532</a>    }
 <a href=#1533 id=1533 data-nosnippet>1533</a>    <span class="kw">let </span>kept = <span class="kw">if </span>begin &gt; contents { begin } <span class="kw">else </span>{ contents };
-<a href=#1534 id=1534 data-nosnippet>1534</a>    (replaced, kept - replaced + new_len)
+<a href=#1534 id=1534 data-nosnippet>1534</a>    (replaced, (kept - replaced).saturating_add(new_len))
 <a href=#1535 id=1535 data-nosnippet>1535</a>}
 <a href=#1536 id=1536 data-nosnippet>1536</a>
 <a href=#1537 id=1537 data-nosnippet>1537</a><span class="doccomment">/// [`replace_at_plan`]'s assembly: the front padded out to `begin`, then
@@ -1545,90 +1545,90 @@
 <a href=#1545 id=1545 data-nosnippet>1545</a>    replaced: usize,
 <a href=#1546 id=1546 data-nosnippet>1546</a>    pad: u8,
 <a href=#1547 id=1547 data-nosnippet>1547</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
-<a href=#1548 id=1548 data-nosnippet>1548</a>    <span class="kw">crate</span>::builtin::string::substr_bytes(heap_limit, out, bytes, <span class="number">0</span>, <span class="prelude-val">Some</span>(begin), pad)<span class="question-mark">?</span>;
-<a href=#1549 id=1549 data-nosnippet>1549</a>    out.extend_from_slice(new);
-<a href=#1550 id=1550 data-nosnippet>1550</a>    out.extend_from_slice(<span class="kw-2">&amp;</span>bytes[(begin + replaced).min(bytes.len())..]);
-<a href=#1551 id=1551 data-nosnippet>1551</a>    <span class="prelude-val">Ok</span>(())
-<a href=#1552 id=1552 data-nosnippet>1552</a>}
-<a href=#1553 id=1553 data-nosnippet>1553</a>
-<a href=#1554 id=1554 data-nosnippet>1554</a><span class="doccomment">/// The position is a 0-based count defaulting to 0, a position past the
-<a href=#1555 id=1555 data-nosnippet>1555</a>/// contents pads the gap, and the length pads the insertion; answers the
-<a href=#1556 id=1556 data-nosnippet>1556</a>/// receiver.
-<a href=#1557 id=1557 data-nosnippet>1557</a></span><span class="kw">fn </span>native_mutable_buffer_insert(
-<a href=#1558 id=1558 data-nosnippet>1558</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1559 id=1559 data-nosnippet>1559</a>    _cleared: Cleared,
-<a href=#1560 id=1560 data-nosnippet>1560</a>    receiver: ObjRef,
-<a href=#1561 id=1561 data-nosnippet>1561</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#1562 id=1562 data-nosnippet>1562</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#1563 id=1563 data-nosnippet>1563</a>    <span class="kw">let </span>heap_limit = interp.heap_limit;
-<a href=#1564 id=1564 data-nosnippet>1564</a>    <span class="kw">let </span>(new, begin, length, pad) = insert_arguments(interp, args)<span class="question-mark">?</span>;
-<a href=#1565 id=1565 data-nosnippet>1565</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = interp.take_result_buffer();
-<a href=#1566 id=1566 data-nosnippet>1566</a>    <span class="kw">let </span>held = buffer_state_mut(interp, receiver)<span class="question-mark">?</span>.bytes.len();
-<a href=#1567 id=1567 data-nosnippet>1567</a>    <span class="kw">let </span>insert_length = length.unwrap_or(new.len());
-<a href=#1568 id=1568 data-nosnippet>1568</a>    <span class="kw">let </span>added = insert_length.saturating_add(begin.saturating_sub(held));
-<a href=#1569 id=1569 data-nosnippet>1569</a>    <span class="kw">let </span>state = grow_buffer(interp, receiver, added)<span class="question-mark">?</span>;
-<a href=#1570 id=1570 data-nosnippet>1570</a>    <span class="kw">crate</span>::builtin::string::insert_bytes(
-<a href=#1571 id=1571 data-nosnippet>1571</a>        heap_limit,
-<a href=#1572 id=1572 data-nosnippet>1572</a>        <span class="kw-2">&amp;mut </span>out,
-<a href=#1573 id=1573 data-nosnippet>1573</a>        <span class="kw-2">&amp;</span>state.bytes,
-<a href=#1574 id=1574 data-nosnippet>1574</a>        <span class="kw-2">&amp;</span>new,
-<a href=#1575 id=1575 data-nosnippet>1575</a>        begin,
-<a href=#1576 id=1576 data-nosnippet>1576</a>        length,
-<a href=#1577 id=1577 data-nosnippet>1577</a>        pad,
-<a href=#1578 id=1578 data-nosnippet>1578</a>    )<span class="question-mark">?</span>;
-<a href=#1579 id=1579 data-nosnippet>1579</a>    replace_buffer_contents(state, <span class="kw-2">&amp;</span>out);
-<a href=#1580 id=1580 data-nosnippet>1580</a>    interp.give_result_buffer(out);
-<a href=#1581 id=1581 data-nosnippet>1581</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(receiver))
-<a href=#1582 id=1582 data-nosnippet>1582</a>}
-<a href=#1583 id=1583 data-nosnippet>1583</a>
-<a href=#1584 id=1584 data-nosnippet>1584</a><span class="doccomment">/// The position is 1-based and defaults to 1, and the capacity is raised to
-<a href=#1585 id=1585 data-nosnippet>1585</a>/// the position plus the overlay length rather than to the result's length;
-<a href=#1586 id=1586 data-nosnippet>1586</a>/// answers the receiver.
-<a href=#1587 id=1587 data-nosnippet>1587</a></span><span class="kw">fn </span>native_mutable_buffer_overlay(
-<a href=#1588 id=1588 data-nosnippet>1588</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1589 id=1589 data-nosnippet>1589</a>    _cleared: Cleared,
-<a href=#1590 id=1590 data-nosnippet>1590</a>    receiver: ObjRef,
-<a href=#1591 id=1591 data-nosnippet>1591</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#1592 id=1592 data-nosnippet>1592</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#1593 id=1593 data-nosnippet>1593</a>    <span class="kw">let </span>heap_limit = interp.heap_limit;
-<a href=#1594 id=1594 data-nosnippet>1594</a>    <span class="kw">let </span>(new, begin, length, pad) = overlay_arguments(interp, args)<span class="question-mark">?</span>;
-<a href=#1595 id=1595 data-nosnippet>1595</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = interp.take_result_buffer();
-<a href=#1596 id=1596 data-nosnippet>1596</a>    <span class="kw">let </span>overlay_length = length.unwrap_or(new.len());
-<a href=#1597 id=1597 data-nosnippet>1597</a>    <span class="kw">let </span>needed = begin.saturating_add(overlay_length);
-<a href=#1598 id=1598 data-nosnippet>1598</a>    <span class="kw">let </span>state = grow_buffer_to(interp, receiver, needed)<span class="question-mark">?</span>;
-<a href=#1599 id=1599 data-nosnippet>1599</a>    <span class="kw">crate</span>::builtin::string::overlay_bytes(
-<a href=#1600 id=1600 data-nosnippet>1600</a>        heap_limit,
-<a href=#1601 id=1601 data-nosnippet>1601</a>        <span class="kw-2">&amp;mut </span>out,
-<a href=#1602 id=1602 data-nosnippet>1602</a>        <span class="kw-2">&amp;</span>state.bytes,
-<a href=#1603 id=1603 data-nosnippet>1603</a>        <span class="kw-2">&amp;</span>new,
-<a href=#1604 id=1604 data-nosnippet>1604</a>        begin,
-<a href=#1605 id=1605 data-nosnippet>1605</a>        length,
-<a href=#1606 id=1606 data-nosnippet>1606</a>        pad,
-<a href=#1607 id=1607 data-nosnippet>1607</a>    )<span class="question-mark">?</span>;
-<a href=#1608 id=1608 data-nosnippet>1608</a>    replace_buffer_contents(state, <span class="kw-2">&amp;</span>out);
-<a href=#1609 id=1609 data-nosnippet>1609</a>    interp.give_result_buffer(out);
-<a href=#1610 id=1610 data-nosnippet>1610</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(receiver))
-<a href=#1611 id=1611 data-nosnippet>1611</a>}
-<a href=#1612 id=1612 data-nosnippet>1612</a>
-<a href=#1613 id=1613 data-nosnippet>1613</a><span class="doccomment">/// The range from the 1-based position is excised and the replacement spliced
-<a href=#1614 id=1614 data-nosnippet>1614</a>/// in whole, so the contents shift where the two lengths differ; answers the
-<a href=#1615 id=1615 data-nosnippet>1615</a>/// receiver.
-<a href=#1616 id=1616 data-nosnippet>1616</a></span><span class="kw">fn </span>buffer_replace_at(
-<a href=#1617 id=1617 data-nosnippet>1617</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1618 id=1618 data-nosnippet>1618</a>    receiver: ObjRef,
-<a href=#1619 id=1619 data-nosnippet>1619</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#1620 id=1620 data-nosnippet>1620</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#1621 id=1621 data-nosnippet>1621</a>    <span class="kw">let </span>heap_limit = interp.heap_limit;
-<a href=#1622 id=1622 data-nosnippet>1622</a>    <span class="kw">let </span>new = named_string_argument(interp, args, <span class="number">0</span>, <span class="string">"new"</span>)<span class="question-mark">?</span>;
-<a href=#1623 id=1623 data-nosnippet>1623</a>    <span class="kw">let </span>begin = named_position_argument(interp, args, <span class="number">1</span>, <span class="string">"position"</span>)<span class="question-mark">? </span>- <span class="number">1</span>;
-<a href=#1624 id=1624 data-nosnippet>1624</a>    <span class="kw">let </span>length = optional_named_length_argument(interp, args, <span class="number">2</span>, <span class="string">"length"</span>)<span class="question-mark">?</span>;
-<a href=#1625 id=1625 data-nosnippet>1625</a>    <span class="kw">let </span>pad = named_pad_argument(interp, args, <span class="number">3</span>, <span class="string">"pad"</span>)<span class="question-mark">?</span>.unwrap_or(<span class="string">b' '</span>);
-<a href=#1626 id=1626 data-nosnippet>1626</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = interp.take_result_buffer();
-<a href=#1627 id=1627 data-nosnippet>1627</a>    <span class="kw">let </span>held = buffer_state_mut(interp, receiver)<span class="question-mark">?</span>.bytes.len();
-<a href=#1628 id=1628 data-nosnippet>1628</a>    <span class="kw">let </span>(replaced, final_length) = replace_at_plan(held, begin, length, new.len());
-<a href=#1629 id=1629 data-nosnippet>1629</a>    <span class="kw">let </span>state = grow_buffer_to(interp, receiver, final_length)<span class="question-mark">?</span>;
-<a href=#1630 id=1630 data-nosnippet>1630</a>    out.try_reserve(final_length)
-<a href=#1631 id=1631 data-nosnippet>1631</a>        .map_err(|<span class="kw">_</span>| Failure::from(Raised::system_resources()))<span class="question-mark">?</span>;
+<a href=#1548 id=1548 data-nosnippet>1548</a>    <span class="kw">let </span>after = <span class="kw-2">&amp;</span>bytes[(begin + replaced).min(bytes.len())..];
+<a href=#1549 id=1549 data-nosnippet>1549</a>    <span class="kw">crate</span>::builtin::reserve(out, begin.saturating_add(new.len() + after.len()))<span class="question-mark">?</span>;
+<a href=#1550 id=1550 data-nosnippet>1550</a>    <span class="kw">crate</span>::builtin::string::substr_bytes(heap_limit, out, bytes, <span class="number">0</span>, <span class="prelude-val">Some</span>(begin), pad)<span class="question-mark">?</span>;
+<a href=#1551 id=1551 data-nosnippet>1551</a>    out.extend_from_slice(new);
+<a href=#1552 id=1552 data-nosnippet>1552</a>    out.extend_from_slice(after);
+<a href=#1553 id=1553 data-nosnippet>1553</a>    <span class="prelude-val">Ok</span>(())
+<a href=#1554 id=1554 data-nosnippet>1554</a>}
+<a href=#1555 id=1555 data-nosnippet>1555</a>
+<a href=#1556 id=1556 data-nosnippet>1556</a><span class="doccomment">/// The position is a 0-based count defaulting to 0, a position past the
+<a href=#1557 id=1557 data-nosnippet>1557</a>/// contents pads the gap, and the length pads the insertion; answers the
+<a href=#1558 id=1558 data-nosnippet>1558</a>/// receiver.
+<a href=#1559 id=1559 data-nosnippet>1559</a></span><span class="kw">fn </span>native_mutable_buffer_insert(
+<a href=#1560 id=1560 data-nosnippet>1560</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1561 id=1561 data-nosnippet>1561</a>    _cleared: Cleared,
+<a href=#1562 id=1562 data-nosnippet>1562</a>    receiver: ObjRef,
+<a href=#1563 id=1563 data-nosnippet>1563</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#1564 id=1564 data-nosnippet>1564</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#1565 id=1565 data-nosnippet>1565</a>    <span class="kw">let </span>heap_limit = interp.heap_limit;
+<a href=#1566 id=1566 data-nosnippet>1566</a>    <span class="kw">let </span>(new, begin, length, pad) = insert_arguments(interp, args)<span class="question-mark">?</span>;
+<a href=#1567 id=1567 data-nosnippet>1567</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = interp.take_result_buffer();
+<a href=#1568 id=1568 data-nosnippet>1568</a>    <span class="kw">let </span>held = buffer_state_mut(interp, receiver)<span class="question-mark">?</span>.bytes.len();
+<a href=#1569 id=1569 data-nosnippet>1569</a>    <span class="kw">let </span>insert_length = length.unwrap_or(new.len());
+<a href=#1570 id=1570 data-nosnippet>1570</a>    <span class="kw">let </span>added = insert_length.saturating_add(begin.saturating_sub(held));
+<a href=#1571 id=1571 data-nosnippet>1571</a>    <span class="kw">let </span>state = grow_buffer(interp, receiver, added)<span class="question-mark">?</span>;
+<a href=#1572 id=1572 data-nosnippet>1572</a>    <span class="kw">crate</span>::builtin::string::insert_bytes(
+<a href=#1573 id=1573 data-nosnippet>1573</a>        heap_limit,
+<a href=#1574 id=1574 data-nosnippet>1574</a>        <span class="kw-2">&amp;mut </span>out,
+<a href=#1575 id=1575 data-nosnippet>1575</a>        <span class="kw-2">&amp;</span>state.bytes,
+<a href=#1576 id=1576 data-nosnippet>1576</a>        <span class="kw-2">&amp;</span>new,
+<a href=#1577 id=1577 data-nosnippet>1577</a>        begin,
+<a href=#1578 id=1578 data-nosnippet>1578</a>        length,
+<a href=#1579 id=1579 data-nosnippet>1579</a>        pad,
+<a href=#1580 id=1580 data-nosnippet>1580</a>    )<span class="question-mark">?</span>;
+<a href=#1581 id=1581 data-nosnippet>1581</a>    replace_buffer_contents(state, <span class="kw-2">&amp;</span>out);
+<a href=#1582 id=1582 data-nosnippet>1582</a>    interp.give_result_buffer(out);
+<a href=#1583 id=1583 data-nosnippet>1583</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(receiver))
+<a href=#1584 id=1584 data-nosnippet>1584</a>}
+<a href=#1585 id=1585 data-nosnippet>1585</a>
+<a href=#1586 id=1586 data-nosnippet>1586</a><span class="doccomment">/// The position is 1-based and defaults to 1, and the capacity is raised to
+<a href=#1587 id=1587 data-nosnippet>1587</a>/// the position plus the overlay length rather than to the result's length;
+<a href=#1588 id=1588 data-nosnippet>1588</a>/// answers the receiver.
+<a href=#1589 id=1589 data-nosnippet>1589</a></span><span class="kw">fn </span>native_mutable_buffer_overlay(
+<a href=#1590 id=1590 data-nosnippet>1590</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1591 id=1591 data-nosnippet>1591</a>    _cleared: Cleared,
+<a href=#1592 id=1592 data-nosnippet>1592</a>    receiver: ObjRef,
+<a href=#1593 id=1593 data-nosnippet>1593</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#1594 id=1594 data-nosnippet>1594</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#1595 id=1595 data-nosnippet>1595</a>    <span class="kw">let </span>heap_limit = interp.heap_limit;
+<a href=#1596 id=1596 data-nosnippet>1596</a>    <span class="kw">let </span>(new, begin, length, pad) = overlay_arguments(interp, args)<span class="question-mark">?</span>;
+<a href=#1597 id=1597 data-nosnippet>1597</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = interp.take_result_buffer();
+<a href=#1598 id=1598 data-nosnippet>1598</a>    <span class="kw">let </span>overlay_length = length.unwrap_or(new.len());
+<a href=#1599 id=1599 data-nosnippet>1599</a>    <span class="kw">let </span>needed = begin.saturating_add(overlay_length);
+<a href=#1600 id=1600 data-nosnippet>1600</a>    <span class="kw">let </span>state = grow_buffer_to(interp, receiver, needed)<span class="question-mark">?</span>;
+<a href=#1601 id=1601 data-nosnippet>1601</a>    <span class="kw">crate</span>::builtin::string::overlay_bytes(
+<a href=#1602 id=1602 data-nosnippet>1602</a>        heap_limit,
+<a href=#1603 id=1603 data-nosnippet>1603</a>        <span class="kw-2">&amp;mut </span>out,
+<a href=#1604 id=1604 data-nosnippet>1604</a>        <span class="kw-2">&amp;</span>state.bytes,
+<a href=#1605 id=1605 data-nosnippet>1605</a>        <span class="kw-2">&amp;</span>new,
+<a href=#1606 id=1606 data-nosnippet>1606</a>        begin,
+<a href=#1607 id=1607 data-nosnippet>1607</a>        length,
+<a href=#1608 id=1608 data-nosnippet>1608</a>        pad,
+<a href=#1609 id=1609 data-nosnippet>1609</a>    )<span class="question-mark">?</span>;
+<a href=#1610 id=1610 data-nosnippet>1610</a>    replace_buffer_contents(state, <span class="kw-2">&amp;</span>out);
+<a href=#1611 id=1611 data-nosnippet>1611</a>    interp.give_result_buffer(out);
+<a href=#1612 id=1612 data-nosnippet>1612</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(receiver))
+<a href=#1613 id=1613 data-nosnippet>1613</a>}
+<a href=#1614 id=1614 data-nosnippet>1614</a>
+<a href=#1615 id=1615 data-nosnippet>1615</a><span class="doccomment">/// The range from the 1-based position is excised and the replacement spliced
+<a href=#1616 id=1616 data-nosnippet>1616</a>/// in whole, so the contents shift where the two lengths differ; answers the
+<a href=#1617 id=1617 data-nosnippet>1617</a>/// receiver.
+<a href=#1618 id=1618 data-nosnippet>1618</a></span><span class="kw">fn </span>buffer_replace_at(
+<a href=#1619 id=1619 data-nosnippet>1619</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1620 id=1620 data-nosnippet>1620</a>    receiver: ObjRef,
+<a href=#1621 id=1621 data-nosnippet>1621</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#1622 id=1622 data-nosnippet>1622</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#1623 id=1623 data-nosnippet>1623</a>    <span class="kw">let </span>heap_limit = interp.heap_limit;
+<a href=#1624 id=1624 data-nosnippet>1624</a>    <span class="kw">let </span>new = named_string_argument(interp, args, <span class="number">0</span>, <span class="string">"new"</span>)<span class="question-mark">?</span>;
+<a href=#1625 id=1625 data-nosnippet>1625</a>    <span class="kw">let </span>begin = named_position_argument(interp, args, <span class="number">1</span>, <span class="string">"position"</span>)<span class="question-mark">? </span>- <span class="number">1</span>;
+<a href=#1626 id=1626 data-nosnippet>1626</a>    <span class="kw">let </span>length = optional_named_length_argument(interp, args, <span class="number">2</span>, <span class="string">"length"</span>)<span class="question-mark">?</span>;
+<a href=#1627 id=1627 data-nosnippet>1627</a>    <span class="kw">let </span>pad = named_pad_argument(interp, args, <span class="number">3</span>, <span class="string">"pad"</span>)<span class="question-mark">?</span>.unwrap_or(<span class="string">b' '</span>);
+<a href=#1628 id=1628 data-nosnippet>1628</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = interp.take_result_buffer();
+<a href=#1629 id=1629 data-nosnippet>1629</a>    <span class="kw">let </span>held = buffer_state_mut(interp, receiver)<span class="question-mark">?</span>.bytes.len();
+<a href=#1630 id=1630 data-nosnippet>1630</a>    <span class="kw">let </span>(replaced, final_length) = replace_at_plan(held, begin, length, new.len());
+<a href=#1631 id=1631 data-nosnippet>1631</a>    <span class="kw">let </span>state = grow_buffer_to(interp, receiver, final_length)<span class="question-mark">?</span>;
 <a href=#1632 id=1632 data-nosnippet>1632</a>    replace_at_bytes(
 <a href=#1633 id=1633 data-nosnippet>1633</a>        heap_limit,
 <a href=#1634 id=1634 data-nosnippet>1634</a>        <span class="kw-2">&amp;mut </span>out,

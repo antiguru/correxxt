@@ -1139,32 +1139,49 @@
 <a href=#1139 id=1139 data-nosnippet>1139</a>
 <a href=#1140 id=1140 data-nosnippet>1140</a><span class="comment">// ---- building results ----
 <a href=#1141 id=1141 data-nosnippet>1141</a>
-<a href=#1142 id=1142 data-nosnippet>1142</a></span><span class="doccomment">/// A result buffer of exactly `len` bytes' capacity, or the condition raised
-<a href=#1143 id=1143 data-nosnippet>1143</a>/// when the allocator refuses.
-<a href=#1144 id=1144 data-nosnippet>1144</a></span><span class="kw">fn </span>fresh_buffer(len: usize) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, Failure&gt; {
-<a href=#1145 id=1145 data-nosnippet>1145</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = Vec::new();
-<a href=#1146 id=1146 data-nosnippet>1146</a>    out.try_reserve_exact(len)
-<a href=#1147 id=1147 data-nosnippet>1147</a>        .map_err(|<span class="kw">_</span>| Failure::from(Raised::system_resources()))<span class="question-mark">?</span>;
-<a href=#1148 id=1148 data-nosnippet>1148</a>    <span class="prelude-val">Ok</span>(out)
-<a href=#1149 id=1149 data-nosnippet>1149</a>}
-<a href=#1150 id=1150 data-nosnippet>1150</a>
-<a href=#1151 id=1151 data-nosnippet>1151</a><span class="doccomment">/// **`try_reserve`, not `try_reserve_exact`, and the difference is the whole
-<a href=#1152 id=1152 data-nosnippet>1152</a>/// point of lending the buffer.** An exact reservation resizes the shared
-<a href=#1153 id=1153 data-nosnippet>1153</a>/// buffer to precisely one call's need, so two callers wanting different
-<a href=#1154 id=1154 data-nosnippet>1154</a>/// lengths reallocate on every alternation and the lending buys nothing:
-<a href=#1155 id=1155 data-nosnippet>1155</a>/// measured on `bench/programs/strings.rex`, whose loop asks `changestr` for
-<a href=#1156 id=1156 data-nosnippet>1156</a>/// 43 bytes and then joins 46, the buffer was reallocated twice per iteration
-<a href=#1157 id=1157 data-nosnippet>1157</a>/// and that was the whole of what the program still allocated. Growing
-<a href=#1158 id=1158 data-nosnippet>1158</a>/// amortised lets the capacity settle at the longest result a program asks
-<a href=#1159 id=1159 data-nosnippet>1159</a>/// for and stay there.
-<a href=#1160 id=1160 data-nosnippet>1160</a></span><span class="kw">fn </span>buffer(interp: <span class="kw-2">&amp;</span>Interp, len: usize) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, Failure&gt; {
-<a href=#1161 id=1161 data-nosnippet>1161</a>    interp.admit_bytes(len)<span class="question-mark">?</span>;
-<a href=#1162 id=1162 data-nosnippet>1162</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = interp.take_result_buffer();
-<a href=#1163 id=1163 data-nosnippet>1163</a>    out.try_reserve(len)
-<a href=#1164 id=1164 data-nosnippet>1164</a>        .map_err(|<span class="kw">_</span>| Failure::from(Raised::system_resources()))<span class="question-mark">?</span>;
-<a href=#1165 id=1165 data-nosnippet>1165</a>    <span class="prelude-val">Ok</span>(out)
-<a href=#1166 id=1166 data-nosnippet>1166</a>}
-<a href=#1167 id=1167 data-nosnippet>1167</a>
-<a href=#1168 id=1168 data-nosnippet>1168</a><span class="attr">#[cfg(test)]
-<a href=#1169 id=1169 data-nosnippet>1169</a></span><span class="kw">mod </span>tests;
+<a href=#1142 id=1142 data-nosnippet>1142</a></span><span class="doccomment">/// Refuses a result of `len` bytes with 5.0 where [`extent`] may have held one of the numbers it
+<a href=#1143 id=1143 data-nosnippet>1143</a>/// comes from, since it is then shorter than the program asked for. An allocator with 32-bit
+<a href=#1144 id=1144 data-nosnippet>1144</a>/// addresses may grant it. One less counts too, which is the offset of a position that was held.
+<a href=#1145 id=1145 data-nosnippet>1145</a></span><span class="kw">fn </span>refuse_held(len: usize) -&gt; <span class="prelude-ty">Result</span>&lt;(), Raised&gt; {
+<a href=#1146 id=1146 data-nosnippet>1146</a>    <span class="kw">if </span>len &gt;= isize::MAX.unsigned_abs() - <span class="number">1 </span>{
+<a href=#1147 id=1147 data-nosnippet>1147</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::system_resources());
+<a href=#1148 id=1148 data-nosnippet>1148</a>    }
+<a href=#1149 id=1149 data-nosnippet>1149</a>    <span class="prelude-val">Ok</span>(())
+<a href=#1150 id=1150 data-nosnippet>1150</a>}
+<a href=#1151 id=1151 data-nosnippet>1151</a>
+<a href=#1152 id=1152 data-nosnippet>1152</a><span class="doccomment">/// Room for `additional` more bytes in `out`, or 5.0.
+<a href=#1153 id=1153 data-nosnippet>1153</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>reserve(out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;, additional: usize) -&gt; <span class="prelude-ty">Result</span>&lt;(), Raised&gt; {
+<a href=#1154 id=1154 data-nosnippet>1154</a>    refuse_held(additional)<span class="question-mark">?</span>;
+<a href=#1155 id=1155 data-nosnippet>1155</a>    out.try_reserve(additional)
+<a href=#1156 id=1156 data-nosnippet>1156</a>        .map_err(|<span class="kw">_</span>| Raised::system_resources())
+<a href=#1157 id=1157 data-nosnippet>1157</a>}
+<a href=#1158 id=1158 data-nosnippet>1158</a>
+<a href=#1159 id=1159 data-nosnippet>1159</a><span class="doccomment">/// A result buffer of exactly `len` bytes' capacity, or the condition raised
+<a href=#1160 id=1160 data-nosnippet>1160</a>/// when the allocator refuses.
+<a href=#1161 id=1161 data-nosnippet>1161</a></span><span class="kw">fn </span>fresh_buffer(len: usize) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, Failure&gt; {
+<a href=#1162 id=1162 data-nosnippet>1162</a>    refuse_held(len)<span class="question-mark">?</span>;
+<a href=#1163 id=1163 data-nosnippet>1163</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = Vec::new();
+<a href=#1164 id=1164 data-nosnippet>1164</a>    out.try_reserve_exact(len)
+<a href=#1165 id=1165 data-nosnippet>1165</a>        .map_err(|<span class="kw">_</span>| Failure::from(Raised::system_resources()))<span class="question-mark">?</span>;
+<a href=#1166 id=1166 data-nosnippet>1166</a>    <span class="prelude-val">Ok</span>(out)
+<a href=#1167 id=1167 data-nosnippet>1167</a>}
+<a href=#1168 id=1168 data-nosnippet>1168</a>
+<a href=#1169 id=1169 data-nosnippet>1169</a><span class="doccomment">/// **`try_reserve`, not `try_reserve_exact`, and the difference is the whole
+<a href=#1170 id=1170 data-nosnippet>1170</a>/// point of lending the buffer.** An exact reservation resizes the shared
+<a href=#1171 id=1171 data-nosnippet>1171</a>/// buffer to precisely one call's need, so two callers wanting different
+<a href=#1172 id=1172 data-nosnippet>1172</a>/// lengths reallocate on every alternation and the lending buys nothing:
+<a href=#1173 id=1173 data-nosnippet>1173</a>/// measured on `bench/programs/strings.rex`, whose loop asks `changestr` for
+<a href=#1174 id=1174 data-nosnippet>1174</a>/// 43 bytes and then joins 46, the buffer was reallocated twice per iteration
+<a href=#1175 id=1175 data-nosnippet>1175</a>/// and that was the whole of what the program still allocated. Growing
+<a href=#1176 id=1176 data-nosnippet>1176</a>/// amortised lets the capacity settle at the longest result a program asks
+<a href=#1177 id=1177 data-nosnippet>1177</a>/// for and stay there.
+<a href=#1178 id=1178 data-nosnippet>1178</a></span><span class="kw">fn </span>buffer(interp: <span class="kw-2">&amp;</span>Interp, len: usize) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, Failure&gt; {
+<a href=#1179 id=1179 data-nosnippet>1179</a>    interp.admit_bytes(len)<span class="question-mark">?</span>;
+<a href=#1180 id=1180 data-nosnippet>1180</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = interp.take_result_buffer();
+<a href=#1181 id=1181 data-nosnippet>1181</a>    reserve(<span class="kw-2">&amp;mut </span>out, len)<span class="question-mark">?</span>;
+<a href=#1182 id=1182 data-nosnippet>1182</a>    <span class="prelude-val">Ok</span>(out)
+<a href=#1183 id=1183 data-nosnippet>1183</a>}
+<a href=#1184 id=1184 data-nosnippet>1184</a>
+<a href=#1185 id=1185 data-nosnippet>1185</a><span class="attr">#[cfg(test)]
+<a href=#1186 id=1186 data-nosnippet>1186</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>
