@@ -274,31 +274,33 @@ impl Interp {
         Some(found)
     }
 
-    /// Gives four built-in classes the instance methods of a class of the
-    /// library as methods of their own, so that no class more stands in their
-    /// orders: the set operations of `Set` (`class.set.operand`), `Bag`
-    /// (`class.bag.operand`) and `Relation` (`class.relation.operand`), and
-    /// the array readers of `Supplier` (`class.supplier.allitems`).
+    /// Gives four built-in classes the instance methods of a class of the library as methods of
+    /// their own: `Set` those of `SetMixin`, `Bag` those of `BagMixin`, `Relation` those of
+    /// `ManyItemMixin` and `Supplier` those of `SupplierMixin`.
+    ///
+    /// # Panics
+    ///
+    /// Where one of the eight classes isn't there.
     pub(crate) fn share_library_methods(&mut self) {
         for (target, source) in [
-            ("SET", "SETMIXIN"),
-            ("BAG", "BAGMIXIN"),
-            ("RELATION", "MANYITEMMIXIN"),
-            ("SUPPLIER", "SUPPLIERMIXIN"),
+            ("Set", "SETMIXIN"),
+            ("Bag", "BAGMIXIN"),
+            ("Relation", "MANYITEMMIXIN"),
+            ("Supplier", "SUPPLIERMIXIN"),
         ] {
-            let slot = self.library_checks.as_ref().and_then(|checks| {
-                checks
-                    .classes
-                    .iter()
-                    .position(|class| &*class.name == source.as_bytes())
-            });
-            let source = slot
+            let library = self
+                .library_checks
+                .iter()
+                .flat_map(|checks| &checks.classes);
+            let source = library
+                .map(|class| &*class.name)
+                .position(|name| name == source.as_bytes())
                 .and_then(|slot| self.library_class_object(slot))
-                .unwrap_or_else(|| panic!("the library has the class {source}"));
+                .unwrap_or_else(|| panic!("the library has no class {source}"));
             let target = self
                 .classes()
                 .lookup(target)
-                .unwrap_or_else(|| panic!("{target} is a built-in class"));
+                .unwrap_or_else(|| panic!("no built-in class {target}"));
             self.classes().copy_methods(target, source);
             self.note_library_copy(source, target);
         }

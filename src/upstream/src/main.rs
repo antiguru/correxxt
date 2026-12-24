@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use correxxt_upstream::{builtins, classes, difference, errors};
+use correxxt_upstream::{builtins, difference, errors};
 
 /// One checked-in table: where it lives (relative to the `src` directory)
 /// and how to derive its text from the source tree.
@@ -16,12 +16,6 @@ struct Table {
 }
 
 const TABLES: &[Table] = &[
-    Table {
-        path: "classes/data/classes.tsv",
-        derive: |upstream, sha| {
-            classes::Table::parse(&read(upstream, "interpreter/memory/Setup.cpp")).to_tsv(sha)
-        },
-    },
     Table {
         path: "inventory/data/errors.tsv",
         derive: |upstream, sha| {
