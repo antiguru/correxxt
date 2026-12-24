@@ -31,8 +31,8 @@ use correxxt_num::{DIGITS64, Number};
 use super::{Cleared, new_instance};
 use crate::error::Raised;
 use crate::lines::{
-    CHUNK, as_position, line_of, lines_after, memory_count, offset_of, read_from, record_start,
-    seek_line, size_of,
+    CHUNK, as_position, line_of, lines_after, memory_count, offset_of, read_from, seek_line,
+    size_of,
 };
 use crate::output_lines::TakenOutput;
 use crate::{Failure, Interp};
@@ -997,9 +997,8 @@ pub(super) fn linein(
         }
         if let Some(line) = line
             && !write_only(interp, receiver)?
-            && !seek_to_line(interp, receiver, line)?
         {
-            return notready(interp, receiver, StreamStatus::NotReady, Vec::new());
+            seek_to_line(interp, receiver, line)?;
         }
     }
     if count == 0 {
@@ -1195,9 +1194,8 @@ pub(super) fn arrayin(
     Ok(None)
 }
 
-/// Moves the read position to the start of `line`. `false`, with nothing moved, for a record that
-/// starts beyond 63 bits.
-fn seek_to_line(interp: &mut Interp, receiver: ObjRef, line: i64) -> Result<bool, Failure> {
+/// Moves the read position to the start of `line`.
+fn seek_to_line(interp: &mut Interp, receiver: ObjRef, line: i64) -> Result<(), Failure> {
     let state = require_mut(interp, receiver)?;
     let record_length = if state.mode.record_based {
         state.mode.record_length
@@ -1205,7 +1203,7 @@ fn seek_to_line(interp: &mut Interp, receiver: ObjRef, line: i64) -> Result<bool
         0
     };
     let Some(open) = state.open.as_mut() else {
-        return Ok(true);
+        return Ok(());
     };
     // The same rule `SEEK` follows, reached by naming a line instead:
     // `.Stream~new('/dev/null')~supplier` raises this, because
@@ -1215,12 +1213,9 @@ fn seek_to_line(interp: &mut Interp, receiver: ObjRef, line: i64) -> Result<bool
         return Err(Raised::transient_positioning().into());
     }
     let target = as_position(positive(line)?);
-    if record_start(target, record_length).is_none() {
-        return Ok(false);
-    }
     let (_, at) = seek_line(open, target, record_length);
     open.read_position = at;
-    Ok(true)
+    Ok(())
 }
 
 /// `stream_charout`: writes `data` at `start` or the write position and
@@ -1384,17 +1379,7 @@ pub(super) fn lineout(
             return Err(Raised::transient_positioning().into());
         }
         let line = as_position(positive(line)?);
-        if record_start(line, record_length).is_none() {
-            return notready(interp, receiver, StreamStatus::NotReady, b"1".to_vec());
-        }
         let (_, at) = seek_line(open, line, record_length);
-        // A start that the host refuses writes nothing either, where holding the bytes would lose
-        // them at the flush.
-        if record_length > 0
-            && let Some(errno) = refused_position(open, at)
-        {
-            return notready(interp, receiver, StreamStatus::Error(errno), b"1".to_vec());
-        }
         if within_append_extent(extent, at) {
             return notready(interp, receiver, StreamStatus::NotReady, b"1".to_vec());
         }
