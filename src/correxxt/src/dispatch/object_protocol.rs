@@ -782,6 +782,10 @@ fn duplicate_collection_stores(interp: &mut Interp, copy: ObjRef) {
                 let table = table.clone();
                 interp.alloc_charged(BehaviourId::OBJECT, Body::Hash(table))
             }
+            Some(body @ Body::Array { .. }) => {
+                let body = body.clone();
+                interp.alloc_charged(BehaviourId::ARRAY, body)
+            }
             _ => {
                 let Some(slots) = interp.array_slots_of(held) else {
                     continue;

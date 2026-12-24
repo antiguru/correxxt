@@ -175,11 +175,9 @@ pub(super) const MAX_FIXED_ARRAY_SIZE: u64 = 100_000_000_000_000_000;
 /// The product of `size` and `extent`, or 93.959 past [`MAX_FIXED_ARRAY_SIZE`].
 /// Both are the language's numbers, not yet bounded by what the target
 /// addresses, so that a product past the limit is told from one the target
-/// cannot hold ([`fixed_array_size`]).
+/// cannot hold ([`fixed_array_size`]). Only the product is bounded: an extent
+/// past the limit beside an earlier extent of 0 makes an array of no slots.
 fn grown_array_size(size: u64, extent: u64) -> Result<u64, Failure> {
-    if extent > MAX_FIXED_ARRAY_SIZE {
-        return Err(Raised::array_too_big(MAX_FIXED_ARRAY_SIZE).into());
-    }
     size.checked_mul(extent)
         .filter(|size| *size <= MAX_FIXED_ARRAY_SIZE)
         .ok_or_else(|| Failure::from(Raised::array_too_big(MAX_FIXED_ARRAY_SIZE)))
@@ -848,8 +846,8 @@ pub(super) fn native_array_of(
     Ok(Some(object))
 }
 
-/// The argument at `position` as a size: a whole number from zero up to [`MAX_FIXED_ARRAY_SIZE`],
-/// with the errors of `class.array.new`.
+/// The argument at `position` as a size: a whole number from zero, with the errors of
+/// `class.array.new`. The product of the sizes is bounded, not each size ([`array_sizes`]).
 fn array_size_argument(
     interp: &mut Interp,
     argument: Option<ObjRef>,
@@ -862,8 +860,7 @@ fn array_size_argument(
         .and_then(|number| number.whole_value(correxxt_num::ARGUMENT_DIGITS))
         .and_then(|whole| u64::try_from(whole).ok());
     match size {
-        Some(size) if size <= MAX_FIXED_ARRAY_SIZE => Ok(size),
-        Some(_) => Err(Raised::array_too_big(MAX_FIXED_ARRAY_SIZE).into()),
+        Some(size) => Ok(size),
         None => {
             let found = interp.error_name_text(value)?;
             Err(Raised::argument_not_non_negative(position, &found).into())

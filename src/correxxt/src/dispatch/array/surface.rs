@@ -705,7 +705,14 @@ fn same_class_array(
         return Err(crate::Raised::receiver_kind("Array").into());
     }
     let before = body.held_bytes();
+    let shape = match body {
+        Body::Array { dimensions, .. } => dimensions.take(),
+        _ => None,
+    };
     *body = Body::array(slots);
+    if let Body::Array { dimensions, .. } = body {
+        *dimensions = shape;
+    }
     let after = body.held_bytes();
     interp.charge_growth(after.saturating_sub(before));
     interp.heap.release_body_bytes(before.saturating_sub(after));
