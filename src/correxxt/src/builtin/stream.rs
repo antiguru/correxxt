@@ -29,7 +29,9 @@ fn send_to_stream(
         Some(value) => interp.to_text(value).into_owned(),
         None => Vec::new(),
     };
-    let stream = interp.resolve_stream(&name, input, added)?;
+    let Some(stream) = interp.resolve_stream(&name, input, added)? else {
+        return Ok(missing_standard_stream(interp, args, &name, message));
+    };
     interp.roots.activity_mut().push_temp(stream);
     // **Guarded**: `values_from` slices from its argument, so asking for the
     // tail of a call that wrote no positions at all panics rather than
@@ -49,6 +51,37 @@ fn send_to_stream(
         interp.activity.builtin_answered_nothing = true;
         Failure::from(Raised::no_data_returned(message))
     })
+}
+
+/// What `message` answers for a standard stream whose entry `.local` does not
+/// hold (r[env.objects.missing]): a read finds nothing, and a write goes
+/// to the standard output, or to the standard error for `STDERR`, as `SAY`
+/// does without its entry.
+fn missing_standard_stream(
+    interp: &mut Interp,
+    args: Args<'_>,
+    name: &[u8],
+    message: &[u8],
+) -> ObjRef {
+    let line = match message {
+        b"LINEOUT" => true,
+        b"CHAROUT" => false,
+        b"CHARS" => return interp.counted(0),
+        _ => return interp.text(b""),
+    };
+    if let Some(value) = arg(args, 2) {
+        let mut bytes = interp.to_text(value).into_owned();
+        if line {
+            bytes.push(b'\n');
+        }
+        let bare = name.strip_suffix(b":").unwrap_or(name);
+        if bare.eq_ignore_ascii_case(b"STDERR") {
+            interp.write_err(&bytes);
+        } else {
+            interp.write_out(&bytes);
+        }
+    }
+    interp.counted(0)
 }
 
 /// The arguments at `positions` that the builtin declares as
@@ -169,7 +202,14 @@ fn send_to_queue(
     message: &[u8],
     argument: Option<ObjRef>,
 ) -> Result<ObjRef, Failure> {
-    let queue = interp.local_route(b"STDQUE")?.unwrap_or(ObjRef::NIL);
+    // Without the entry the queue is empty and takes nothing
+    // (r[env.objects.missing]).
+    let Some(queue) = interp.local_route(b"STDQUE")? else {
+        return Ok(match message {
+            b"LINEIN" => interp.text(b""),
+            _ => interp.counted(0),
+        });
+    };
     let caller = interp.caller();
     let arguments: &[Option<ObjRef>] = match argument {
         Some(_) => &[argument],
@@ -296,7 +336,9 @@ pub(crate) fn lines(
         Some(value) => interp.to_text(value).into_owned(),
         None => Vec::new(),
     };
-    let stream = interp.resolve_stream(&stream_name, true, true)?;
+    let Some(stream) = interp.resolve_stream(&stream_name, true, true)? else {
+        return Ok(interp.counted(0));
+    };
     interp.roots.activity_mut().push_temp(stream);
     // The option goes out as written, and `NORMAL` where it was omitted.
     let argument = match arg(args, 2) {
@@ -373,7 +415,12 @@ pub(crate) fn stream(
     // The direction is unreachable here and measured so: `stream('')` and
     // `stream('','S')` are both 40.27 above, so the empty name never gets
     // this far and no default stream is ever chosen for `STREAM`.
-    let stream = interp.resolve_stream(&stream_name, true, touches)?;
+    // A standard stream that `.local` does not hold is asked through a new
+    // `Stream` of that name, which no table keeps (r[env.objects.missing]).
+    let stream = match interp.resolve_stream(&stream_name, true, touches)? {
+        Some(stream) => stream,
+        None => interp.new_stream_object(&stream_name)?,
+    };
     interp.roots.activity_mut().push_temp(stream);
     let caller = interp.caller();
     let answer = match letter {

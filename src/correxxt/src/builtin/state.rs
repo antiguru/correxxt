@@ -94,9 +94,9 @@ pub(crate) fn queued(
     {
         return Ok(interp.text(size.to_string().as_bytes()));
     }
+    // Without the entry the queue is empty (r[env.objects.missing]).
     let Some(queue) = interp.local_route(b"STDQUE")? else {
-        let count = interp.queue.len();
-        return Ok(interp.text(count.to_string().as_bytes()));
+        return Ok(interp.counted(0));
     };
     let caller = interp.caller();
     let answer = pinned!(

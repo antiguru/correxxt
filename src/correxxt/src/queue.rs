@@ -601,20 +601,17 @@ mod tests {
         program
     }
 
-    /// The running interpreter writes into its queue: runs the three
-    /// `PUSH`/`QUEUE` clauses through `Interp::run_activation` and inspects
-    /// the queue afterward, since the type-level tests above cannot see
-    /// whether `Interp::queue_evaluated` ever calls `Queue::push`/`Queue::queue`.
+    /// An interpreter with no `.local` entry `STDQUE`, as `Interp::new` builds
+    /// it, runs `PUSH` and `QUEUE` without writing its queue
+    /// (`r[env.objects.missing]`): the queue is reached only through that
+    /// entry.
     #[test]
-    fn push_and_queue_actually_write_into_the_running_interpreters_queue() {
+    fn push_and_queue_without_the_stdque_entry_write_nothing() {
         let mut interp = Interp::new();
         let program = parse_program(b"push \"a\"\nqueue \"b\"\npush \"c\"\n".to_vec())
             .expect("test program parses");
         activate(&mut interp, program);
         interp.run_activation().expect("push/queue never fail");
-        assert_eq!(
-            interp.queue.lines,
-            VecDeque::from([b"c".to_vec(), b"a".to_vec(), b"b".to_vec()])
-        );
+        assert_eq!(interp.queue.lines, VecDeque::<Vec<u8>>::new());
     }
 }

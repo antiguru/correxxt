@@ -2256,12 +2256,8 @@ impl Interp {
         if self.exits.is_some() && self.push_exit(&line, keyword == QueueKeyword::Push)? {
             return Ok(());
         }
+        // Without the entry the line goes nowhere (r[env.objects.missing]).
         let Some(queue) = self.local_route(b"STDQUE")? else {
-            match keyword {
-                QueueKeyword::Push => self.queue.push(line),
-                QueueKeyword::Queue => self.queue.queue(line),
-            }
-            self.queue_line_added();
             return Ok(());
         };
         let message: &[u8] = match keyword {
@@ -4187,29 +4183,27 @@ impl Interp {
     /// builtin passes it except `STATE`, `DESCRIPTION` and a `STREAM` command
     /// that is not OPEN, CLOSE or SEEK, which is why `stream(n,'S')` on an
     /// unknown name leaves nothing behind.
+    ///
+    /// `None` is a standard stream whose entry `.local` does not hold: each
+    /// builtin answers that itself (r[env.objects.missing]).
     pub(crate) fn resolve_stream(
         &mut self,
         name: &[u8],
         input: bool,
         added: bool,
-    ) -> Result<ObjRef, Failure> {
-        if let Some(standard) = standard_stream_name(name, input) {
-            // **The entry of `.local`, not the symbol**: a class of that name
-            // or a package's `local` entry changes what `.OUTPUT` finds and
-            // not where the builtins write. A `.local` without the entry
-            // falls back to the symbol.
-            let entry = standard.strip_prefix(b".").unwrap_or(standard);
-            return match self.local_route(entry)? {
-                Some(found) => Ok(found),
-                None => self.dot_variable(standard),
-            };
+    ) -> Result<Option<ObjRef>, Failure> {
+        if let Some(entry) = standard_stream_name(name, input) {
+            // **The entry of `.local`, not the symbol**: a class of that name,
+            // a package's `local` entry or an `.environment` entry changes what
+            // `.OUTPUT` finds and not where the builtins write.
+            return self.local_route(entry);
         }
         let qualified = crate::builtin::platform::qualify_name(self, name);
         if let Some(found) = self
             .stream_table()
             .and_then(|table| table.get(qualified.as_slice()))
         {
-            return Ok(found.object());
+            return Ok(Some(found.object()));
         }
         // **The manager sees the qualified name, and only a table miss.**
         // `.Stream~new` reaches none of this, so a program that builds its
@@ -4221,8 +4215,19 @@ impl Interp {
                     StreamEntry::Replacement(replacement),
                 );
             }
-            return Ok(replacement);
+            return Ok(Some(replacement));
         }
+        let built = self.new_stream_object(name)?;
+        if added && let Some(table) = self.stream_table_mut() {
+            table
+                .get_or_insert_with(Box::default)
+                .insert(qualified.into_boxed_slice(), StreamEntry::Opened(built));
+        }
+        Ok(Some(built))
+    }
+
+    /// `.Stream~new(name)`, with the name as written, in no table.
+    pub(crate) fn new_stream_object(&mut self, name: &[u8]) -> Result<ObjRef, Failure> {
         let Some(class) = self.rexx_package_class(b"STREAM") else {
             // Only before the stream class library has installed, which is the
             // library bootstrap's own step.
@@ -4231,18 +4236,12 @@ impl Interp {
         let argument = self.text(name);
         self.roots.activity_mut().push_temp(argument);
         let caller = self.caller();
-        let built = pinned!(
+        pinned!(
             self,
             crate::pinning::PinKind::StreamWrapper,
             self.send_message(class, b"NEW", None, &[Some(argument)], caller)
         )?
-        .ok_or_else(|| Failure::from(Raised::no_result(b"NEW")))?;
-        if added && let Some(table) = self.stream_table_mut() {
-            table
-                .get_or_insert_with(Box::default)
-                .insert(qualified.into_boxed_slice(), StreamEntry::Opened(built));
-        }
-        Ok(built)
+        .ok_or_else(|| Failure::from(Raised::no_result(b"NEW")))
     }
 }
 
@@ -4418,16 +4417,16 @@ fn standard_stream_name(name: &[u8], input: bool) -> Option<&'static [u8]> {
     // `linein()` reads `l1` and `chars()` answers 9, while `charout( ,'W')`
     // writes `W` to stdout.
     if bare.is_empty() {
-        return Some(if input { b".INPUT" } else { b".OUTPUT" });
+        return Some(if input { b"INPUT" } else { b"OUTPUT" });
     }
     if bare.eq_ignore_ascii_case(b"STDIN") {
-        return Some(b".INPUT");
+        return Some(b"INPUT");
     }
     if bare.eq_ignore_ascii_case(b"STDOUT") {
-        return Some(b".OUTPUT");
+        return Some(b"OUTPUT");
     }
     if bare.eq_ignore_ascii_case(b"STDERR") {
-        return Some(b".ERROR");
+        return Some(b"ERROR");
     }
     None
 }
