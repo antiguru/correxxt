@@ -6,6 +6,7 @@
 use correxxt_inventory::errors::expand;
 use std::collections::BTreeSet;
 use std::ffi::OsString;
+use std::fmt::Write as _;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -1466,6 +1467,53 @@ fn a_native_operator_that_assigns_the_tail_variable_moves_the_write() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+}
+
+/// `RexxVariablePool` requests that name environment symbols: named symbolically, a fetch
+/// answers `RXSHV_NEWV` with the string value of what the symbol names, `.context`-like names
+/// included, and a set and a drop answer the same and change nothing; named directly, and for a
+/// number, `RXSHV_BADN`. Measured on the oracle (r14230) with the same driver.
+// spec: native.calls.variables.pool
+#[test]
+fn the_variable_pool_answers_environment_symbols_as_unassigned() {
+    let output = run_driver(
+        "poolnames",
+        &[(
+            "names.rex",
+            ".local~mine = 'local'\n\
+             do name over .array~of('.NIL', '.true', '.Mine', '.none', '.line', '..', '.5', '1X', '.')\n\
+             say name '|' pool('F', name) '|' pool('S', name) '|' pool('D', name) '|' pool('F', name)\n\
+             say '  ' pool('f', name) '|' pool('s', name) '|' pool('d', name)\nend\n\
+             say .mine .nil\n\
+             ::requires 'poolnames' LIBRARY\n",
+        )],
+        &["names.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    let mut expected = String::new();
+    for (name, value) in [
+        (".NIL", "The NIL object"),
+        (".true", "1"),
+        (".Mine", "local"),
+        (".none", ".NONE"),
+        (".line", "3"),
+        ("..", ".."),
+    ] {
+        writeln!(
+            expected,
+            "{name} | 1/1 {value} | 1/1 | 1/1  | 1/1 {value}\n   8/8  | 8/8 | 8/8 "
+        )
+        .expect("a String takes writes");
+    }
+    for name in [".5", "1X", "."] {
+        writeln!(
+            expected,
+            "{name} | 8/8  | 8/8 | 8/8  | 8/8 \n   8/8  | 8/8 | 8/8 "
+        )
+        .expect("a String takes writes");
+    }
+    expected.push_str("local The NIL object\n");
+    assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
 }
 
 /// A C program's stdio output and the output of the programs it runs with `RexxStart` land in
