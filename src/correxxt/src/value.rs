@@ -1153,7 +1153,7 @@ impl Interp {
         if plain {
             return Ok(None);
         }
-        let text = self.required_string_value(value)?;
+        let text = self.number_string_value(value)?;
         Ok(self.to_number(text).ok())
     }
 
@@ -1169,7 +1169,7 @@ impl Interp {
         if let Ok(number) = self.to_number(value) {
             return Ok(Some(number));
         }
-        let text = self.required_string_value(value)?;
+        let text = self.number_string_value(value)?;
         Ok(self.to_number(text).ok())
     }
 

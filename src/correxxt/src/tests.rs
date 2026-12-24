@@ -1802,11 +1802,12 @@ fn a_references_nostring_syntax_names_its_values_string() {
     );
 }
 
-/// When conversion reads the stem's default, a NOSTRING from it names the
-/// stem with its `STRING` answer. A comparison offers NOSTRING directly
-/// for the stem with the default's object rendering.
+/// A stem where a string is required offers NOSTRING for the stem, with its
+/// default's object rendering, whatever the default is; arithmetic reads it
+/// through its default, and a default with no number of its own is the one
+/// that fails.
 #[test]
-fn a_stems_string_value_is_its_defaults_and_nostring_names_the_stem() {
+fn a_stem_where_a_string_is_required_offers_nostring_for_the_stem() {
     assert_eq!(
         clean_stdout(
             "/w/s.rex",
@@ -1827,12 +1828,52 @@ fn a_stems_string_value_is_its_defaults_and_nostring_names_the_stem() {
               ::class nstr\n::method string; return 'NSTR'\n\
               ::class kmake\n::method makestring; return 'KM'\n::method string; return 'KS'\n"
         ),
-        "s. 7 \ns. 1\ns. <7>\ns. 7\ns. 8\ns. NOSTRING 7 Stem\n\
-         t. one|two \nt. 7\nt. <one|two>\nt. one|two\nt. SYNTAX 41.1\n\
-         t. NOSTRING an Array Stem\n\
-         v. NOSTRING NSTR Stem\nv. NOSTRING NSTR Stem\nv. NOSTRING NSTR Stem\n\
-         v. NOSTRING NSTR Stem\nv. NOSTRING NSTR Stem\nv. NOSTRING a NSTR Stem\n\
-         k. KM \nk. 2\nk. <KM>\nk. KM\nk. SYNTAX 41.1\nk. NOSTRING a KMAKE Stem\n"
+        "s. NOSTRING 7 Stem\ns. NOSTRING 7 Stem\ns. NOSTRING 7 Stem\ns. NOSTRING 7 Stem\n\
+         s. 8\ns. NOSTRING 7 Stem\n\
+         t. NOSTRING an Array Stem\nt. NOSTRING an Array Stem\nt. NOSTRING an Array Stem\n\
+         t. NOSTRING an Array Stem\nt. SYNTAX 41.1\nt. NOSTRING an Array Stem\n\
+         v. NOSTRING a NSTR Stem\nv. NOSTRING a NSTR Stem\nv. NOSTRING a NSTR Stem\n\
+         v. NOSTRING a NSTR Stem\nv. NOSTRING NSTR Stem\nv. NOSTRING a NSTR Stem\n\
+         k. NOSTRING a KMAKE Stem\nk. NOSTRING a KMAKE Stem\nk. NOSTRING a KMAKE Stem\n\
+         k. NOSTRING a KMAKE Stem\nk. SYNTAX 41.1\nk. NOSTRING a KMAKE Stem\n"
+    );
+}
+
+/// A stem read as a number, by a method's whole-number argument or by
+/// arithmetic, is read through its default, whose `makeString` answers, and
+/// offers no NOSTRING of its own, even with a trap set.
+#[test]
+fn a_stem_read_as_a_number_offers_no_nostring() {
+    assert_eq!(
+        clean_stdout(
+            "/w/n.rex",
+            b"t. = .key~new\nsignal on nostring name n\n\
+              say 'abcdefgh'~left(t.) 'abcdefgh'~substr(t.) 'x'~copies(t.)\n\
+              say 1.23456789~trunc(t.) 'abcdefgh'~delstr(t.) 255~d2x(t.)\n\
+              say 'a b c d e f g h'~word(t.) .array~new(t.)~size (1 + t.)\n\
+              say 'abcdefgh'~pos('h', t.) 5~max(t.) 9~min(t.)\n\
+              exit\nn: say 'NOSTRING' condition('d')\n\
+              ::class key\n::method makestring; return '7'\n"
+        ),
+        "abcdefg gh xxxxxxx\n1.2345678 abcdef 00000FF\ng 7 8\n8 7 7\n"
+    );
+}
+
+/// The length arguments of the `POS`, `LASTPOS` and `VERIFY` functions and both
+/// arguments of `BEEP` read a stem as a number too, as the oracle does.
+#[test]
+fn a_stem_as_a_functions_length_or_beep_argument_offers_no_nostring() {
+    assert_eq!(
+        // What BEEP writes for the sound itself is not what this checks.
+        clean_stdout(
+            "/w/l.rex",
+            b"l. = 3; f. = 440; d. = 1\nsignal on nostring name n\n\
+              say pos('a', 'banana', 1, l.) lastpos('a', 'banana', 6, l.) \
+              verify('abc', 'ab', 'N', 1, l.)\n\
+              say '['beep(f., d.)']'\nexit\nn: say 'NOSTRING' condition('d')\n"
+        )
+        .replace('\u{7}', ""),
+        "2 6 3\n[]\n"
     );
 }
 

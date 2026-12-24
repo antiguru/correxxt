@@ -633,14 +633,10 @@ handler again when it returns; ruled by the owner on 2026-12-04 (#1310).
 The condition object of an INTERPRET that fails to translate names the
 running package. ooRexx names another package object.
 
-## 77. The string value of a stem
+## 77. Withdrawn
 
-In every position that requires a string, a stem's string value is its
-default value's, and NOSTRING is raised, with the default's description, only
-when the default has no string value. ooRexx raises NOSTRING for every stem
-there. Where NOSTRING is not trapped, ooRexx uses the default's name, so a stem
-whose default is an Array reads as its items, one to a line, on correxxt and
-as `an Array` on ooRexx.
+A stem offers NOSTRING wherever a string is required, as ooRexx does
+([rule](r:cond.nostring.stem)). Withdrawn by the owner on 2026-12-24 (#2124).
 
 ## 78. Withdrawn
 
@@ -665,10 +661,10 @@ The first SEEK of a transient stream that nothing has opened raises
 ## 81. A stem's STRING method
 
 A stem's [`STRING`](r:class.stem.deviation.81) sends `STRING` to its default
-value. SAY uses that answer when it falls back to the stem's `STRING`.
-ooRexx uses the default's name in both cases. SAY on an unset compound
-variable converts the default object itself on both interpreters. A trace
-value line shows the default's name.
+value. ooRexx answers the default's name. SAY of the stem shows the default's
+name on both interpreters, and SAY on an unset compound variable converts the
+default object itself on both. A trace value line shows the default's name.
+Narrowed on 2026-12-24, when Deviation 77 was withdrawn (#2124).
 
 ## 82. Closing LINEOUT on a FIFO
 

@@ -911,6 +911,63 @@ pub(crate) fn raw_argument_positions(name: &'static [u8]) -> &'static [usize] {
 /// second builtin joining it is one row rather than a second branch.
 static RAW_ARGUMENT_POSITIONS: &[(&[u8], &[usize])] = &[(b"ERRORTEXT", &[2]), (b"VALUE", &[2])];
 
+/// Whether `name` reads its argument at 1-based `position` as a whole number,
+/// where a stem is read through its default and offers no NOSTRING of its own
+/// (r[cond.nostring.stem.number]). Measured position by position.
+pub(crate) fn reads_a_whole_number(name: &[u8], position: usize) -> bool {
+    match WHOLE_NUMBER_POSITIONS.iter().find(|(row, _)| *row == name) {
+        // `MAX` and `MIN` read every number after the first one this way.
+        Some((b"MAX" | b"MIN", _)) => position >= 2,
+        Some((_, positions)) => positions.contains(&position),
+        None => false,
+    }
+}
+
+/// The rows [`reads_a_whole_number`] answers from.
+static WHOLE_NUMBER_POSITIONS: &[(&[u8], &[usize])] = &[
+    (b"ABBREV", &[3]),
+    (b"ARG", &[1]),
+    (b"BEEP", &[1, 2]),
+    (b"C2D", &[2]),
+    (b"CENTER", &[2]),
+    (b"CENTRE", &[2]),
+    (b"CHANGESTR", &[4]),
+    (b"CHARIN", &[2, 3]),
+    (b"CHAROUT", &[3]),
+    (b"COPIES", &[2]),
+    (b"D2C", &[2]),
+    (b"D2X", &[2]),
+    (b"DELSTR", &[2, 3]),
+    (b"DELWORD", &[2, 3]),
+    (b"ERRORTEXT", &[1]),
+    (b"FORMAT", &[2, 3, 4, 5]),
+    (b"INSERT", &[3, 4]),
+    (b"LASTPOS", &[3, 4]),
+    (b"LEFT", &[2]),
+    (b"LINEIN", &[2, 3]),
+    (b"LINEOUT", &[3]),
+    (b"LOWER", &[2, 3]),
+    (b"MAX", &[]),
+    (b"MIN", &[]),
+    (b"OVERLAY", &[3, 4]),
+    (b"POS", &[3, 4]),
+    (b"RANDOM", &[1, 2, 3]),
+    (b"RIGHT", &[2]),
+    (b"SOURCELINE", &[1]),
+    (b"SPACE", &[2]),
+    (b"SUBSTR", &[2, 3]),
+    (b"SUBWORD", &[2, 3]),
+    (b"TRANSLATE", &[5, 6]),
+    (b"TRUNC", &[2]),
+    (b"UPPER", &[2, 3]),
+    (b"VERIFY", &[4, 5]),
+    (b"WORD", &[2]),
+    (b"WORDINDEX", &[2]),
+    (b"WORDLENGTH", &[2]),
+    (b"WORDPOS", &[3]),
+    (b"X2D", &[2]),
+];
+
 /// One builtin call's arguments, in each of the readings a builtin needs of
 /// them.
 #[derive(Copy, Clone)]

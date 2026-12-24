@@ -697,7 +697,7 @@ impl Interp {
         // names the object and the parse below reads the conversion: `numeric
         // digits .K` with a class-side `makeString` returning `12` traces `>K>
         // "DIGITS" => "The K class"` and then answers `12` to `DIGITS()`.
-        let converted = self.required_string_value(value)?;
+        let converted = self.number_string_value(value)?;
         if converted != value {
             text.clear();
             text.extend_from_slice(&self.to_text(converted));

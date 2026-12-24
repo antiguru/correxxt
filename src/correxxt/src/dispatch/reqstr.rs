@@ -72,6 +72,46 @@ impl Interp {
         if matches!(value.decode(), Decoded::SmallInt(_) | Decoded::Text(_)) {
             return Ok(value);
         }
+        // A stem is the one value that takes another way here, and asking is
+        // one inlined look at the value's slot.
+        if self.heap.is_live_stem(value) {
+            return self.required_string_of_stem(value);
+        }
+        self.required_string_protocol(value)
+    }
+
+    /// [`Interp::required_string_value`] of a stem, out of line so that the
+    /// test above is all that its callers carry.
+    ///
+    /// **A stem offers NOSTRING wherever a string is required**
+    /// (r[cond.nostring.stem]), with its string representation as the
+    /// description and as the replacement. A stem whose chain of defaults
+    /// loops keeps the protocol's conversion, which runs out of stack as any
+    /// loop does.
+    #[inline(never)]
+    fn required_string_of_stem(&mut self, value: ObjRef) -> Result<ObjRef, Failure> {
+        if matches!(self.chain_end(value), Referent::Cycle) {
+            return self.required_string_protocol(value);
+        }
+        let readable = self.stem_string_value_text(value)?;
+        self.fallback_string_value(value, readable)
+    }
+
+    /// [`Interp::required_string_value`] of a value read as a number or a
+    /// truth value, where a stem is read through its default and offers no
+    /// NOSTRING of its own (r[cond.nostring.stem.number]).
+    #[inline]
+    pub(crate) fn number_string_value(&mut self, value: ObjRef) -> Result<ObjRef, Failure> {
+        if matches!(value.decode(), Decoded::SmallInt(_) | Decoded::Text(_)) {
+            return Ok(value);
+        }
+        self.required_string_protocol(value)
+    }
+
+    /// The protocol's own conversion of a value that is not an inline string
+    /// or number, and not a stem read as a string.
+    #[inline]
+    fn required_string_protocol(&mut self, value: ObjRef) -> Result<ObjRef, Failure> {
         if self.reqstr_armed {
             // **A heap string or number is its own string value as much as an
             // inline one is** -- the same `classify_string_conversion` arm
@@ -198,6 +238,13 @@ impl Interp {
             self.string_value_text(value)?
         };
         self.fallback_string_value(value, readable)
+    }
+
+    /// Whether `value` is a stem whose chain of defaults and references ends
+    /// rather than looping.
+    #[inline]
+    pub(crate) fn is_acyclic_stem(&self, value: ObjRef) -> bool {
+        self.heap.is_live_stem(value) && !matches!(self.chain_end(value), Referent::Cycle)
     }
 
     /// Offers NOSTRING before returning the readable replacement.
@@ -368,6 +415,9 @@ impl Interp {
             converted.push(match argument {
                 None => None,
                 Some(value) if raw.contains(&position) => Some(*value),
+                Some(value) if crate::builtin::reads_a_whole_number(name, position) => {
+                    Some(self.number_string_value(*value)?)
+                }
                 Some(value) => Some(self.required_string_value(*value)?),
             });
         }

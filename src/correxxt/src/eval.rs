@@ -496,7 +496,7 @@ impl Interp {
                 if let Some(kind) = self.operator_operand_gap(value) {
                     return Err(Loud::operator_operand(op.spelling(), kind).into());
                 }
-                let holds = self.truth(value, Raised::not_logical)?;
+                let holds = self.operand_truth(value, Raised::not_logical)?;
                 logical(!holds)
             }
         };
@@ -596,7 +596,7 @@ impl Interp {
         // rather than the conversion when the converted string is not numeric:
         // `'2' + .K` with a class-side `makeString` returning `'xx'` is 41.1
         // with `The K class` as its item.
-        let converted = self.required_string_value(right_value)?;
+        let converted = self.number_string_value(right_value)?;
 
         let result = if op == Operator::Power {
             let exponent = match self.to_number(converted) {
@@ -1173,7 +1173,9 @@ impl Interp {
         if let Some(kind) = self.operator_operand_gap(left_value) {
             return Err(Loud::operator_operand(op.spelling(), kind).into());
         }
-        let left_bool = self.truth(left_value, Raised::not_logical)?;
+        // The left operand is the receiver, read as a truth value; the right
+        // is the argument, whose string the receiver requires.
+        let left_bool = self.operand_truth(left_value, Raised::not_logical)?;
         let right_bool = self.truth(right_value, Raised::not_logical)?;
 
         let holds = match op {
@@ -1449,8 +1451,16 @@ impl Interp {
             if right == ObjRef::NIL {
                 return Ok(logical(is_inequality(op)));
             }
+            if !is_strict_compare(op) && self.heap.is_live_stem(right) {
+                return self.compare_with_stem(op, left, right);
+            }
             let right = self.comparison_string_value(right)?;
             return self.compare_values(op, left, right);
+        }
+        // A stem on the left is converted as the required string it is, so it
+        // offers NOSTRING as it does on the right (r[cond.nostring.stem]).
+        if is_concatenation(op) && self.is_acyclic_stem(left) {
+            return self.concat_reference(op, left, right);
         }
         let right = self.required_string_value(right)?;
         match op {
@@ -1459,6 +1469,28 @@ impl Interp {
             Operator::And | Operator::Or | Operator::Xor => self.logical_values(op, left, right),
             op => Err(Loud::binary_operator(op).into()),
         }
+    }
+
+    /// A comparison that is not strict, with a stem on the right. A number on
+    /// the left compares with a stem whose default is a number as numbers, and
+    /// the stem offers no NOSTRING (r[expr.comparison.stem.number]); anything
+    /// else compares as [`Interp::comparison_string_value`] reads the stem.
+    #[cold]
+    #[inline(never)]
+    fn compare_with_stem(
+        &mut self,
+        op: Operator,
+        left: ObjRef,
+        right: ObjRef,
+    ) -> Result<ObjRef, Failure> {
+        if self.to_number(left).is_ok() {
+            let read = self.number_string_value(right)?;
+            if self.to_number(read).is_ok() {
+                return self.compare_values(op, left, read);
+            }
+        }
+        let right = self.comparison_string_value(right)?;
+        self.compare_values(op, left, right)
     }
 
     /// Roots and traces one comma-list element before its truth test.
@@ -1581,7 +1613,21 @@ impl Interp {
     ) -> Result<bool, Failure> {
         match truth_without_conversion(value) {
             Some(holds) => Ok(holds),
-            None => self.truth_of_string_value(value, raise),
+            None => self.truth_of_string_value(value, raise, true),
+        }
+    }
+
+    /// [`Interp::truth`] of an operator's receiver, where a stem is read
+    /// through its default without a NOSTRING of its own
+    /// (r[cond.nostring.stem.number]).
+    pub(crate) fn operand_truth(
+        &mut self,
+        value: ObjRef,
+        raise: fn(&[u8]) -> Raised,
+    ) -> Result<bool, Failure> {
+        match truth_without_conversion(value) {
+            Some(holds) => Ok(holds),
+            None => self.truth_of_string_value(value, raise, false),
         }
     }
 
@@ -1590,10 +1636,14 @@ impl Interp {
         &mut self,
         value: ObjRef,
         raise: fn(&[u8]) -> Raised,
+        required: bool,
     ) -> Result<bool, Failure> {
         let frame = self.roots.activity_mut().push_frame();
         self.roots.activity_mut().push_temp(value);
-        let string = self.required_string_value(value)?;
+        let string = match required {
+            true => self.required_string_value(value)?,
+            false => self.number_string_value(value)?,
+        };
         let text = self.to_text(string);
         let holds = match logical_value(&text) {
             Some(holds) => holds,
