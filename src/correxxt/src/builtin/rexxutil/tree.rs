@@ -107,11 +107,11 @@ fn checked_options(
         #[cfg(unix)]
         caseless: false,
     };
-    if let Some(options) = options {
-        if c_string(options).is_empty() {
+    if let Some(options) = options.map(c_string) {
+        if options.is_empty() {
             return Err(Raised::routine_null_argument(ROUTINE, 3).into());
         }
-        for letter in c_string(options) {
+        for letter in options {
             match letter.to_ascii_uppercase() {
                 b'B' => (checked.files, checked.directories) = (true, true),
                 b'D' => (checked.files, checked.directories) = (false, true),

@@ -54,3 +54,15 @@ fn an_unresolved_tilde_with_a_nested_path_looks_in_the_root() {
     assert_eq!(outcome.exit_code, 0);
     assert_eq!(String::from_utf8_lossy(&outcome.stdout), "1 1 1 1 0\n");
 }
+
+/// The message about the options names them as far as they are read, up to a NUL.
+#[test]
+fn a_refused_option_is_named_up_to_a_nul() {
+    let source = b"signal on syntax\n\
+        call SysFileTree '/', 'a.', 'X' || '00'x || 'Z'\n\
+        syntax: say condition('o')~code condition('a')~toString(, ' ')~c2x\n";
+    let outcome = crate::run_program("/t.rex", source.to_vec(), crate::Invocation::none());
+    let text = String::from_utf8_lossy(&outcome.stdout).into_owned();
+    assert!(text.starts_with("40.928 "), "{text}");
+    assert!(text.trim_end().ends_with("2058"), "{text}");
+}

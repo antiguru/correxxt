@@ -169,6 +169,8 @@ fn a_pattern_is_filled_from_the_locale() {
     for (lang, path) in [
         ("de_CH.UTF-8", "n|de_CH.UTF-8|de|CH|UTF-8|%"),
         ("de", "n|de|de|||%"),
+        ("de_", "n|de_|de|||%"),
+        ("de.", "n|de.|de|||%"),
         ("de.A_B.C", "n|de.A_B.C|de||A_B.C|%"),
         ("de_CH@x.Y@z", "n|de_CH@x.Y@z|de|CH@x|Y@z|%"),
         ("de@euro", "n|de@euro|de@euro|||%"),
