@@ -1,11 +1,38 @@
 //! Line positions of a text file: the line walkers and the line mark and
 //! count on an [`correxxt_core::OpenFile`], shared by the stream class and the
-//! file console.
+//! file console. Also the incremental line search of live inputs.
 
 /// How much of a file one read asks the system for.
 use correxxt_cast::CastFrom;
 
 pub(crate) const CHUNK: usize = 4096;
+
+/// A search for the first newline in an unread byte buffer. The prefix
+/// before `next` contains no newline; appending bytes does not invalidate it.
+/// The owner must call `consume` whenever it removes a prefix.
+#[derive(Debug, Default)]
+pub(crate) struct LineScan {
+    next: usize,
+    #[cfg(test)]
+    pub(crate) scanned: usize,
+}
+
+impl LineScan {
+    pub(crate) fn find(&mut self, unread: &[u8]) -> Option<usize> {
+        let tail = &unread[self.next..];
+        let found = tail.iter().position(|byte| *byte == b'\n');
+        #[cfg(test)]
+        {
+            self.scanned += found.map_or(tail.len(), |at| at + 1);
+        }
+        self.next += found.unwrap_or(tail.len());
+        found.map(|_| self.next)
+    }
+
+    pub(crate) fn consume(&mut self, count: usize) {
+        self.next = self.next.saturating_sub(count);
+    }
+}
 
 /// A validated positive argument as a character position. The validator
 /// answers `u64` because it rejects zero and everything below it; the
