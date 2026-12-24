@@ -176,7 +176,8 @@ impl Interp {
     /// What `name` names: symbolically, upper-cased with its tail's symbols
     /// replaced by their values, as `VALUE` reads a name; directly, as
     /// spelled, its stem part an upper-case symbol and its tail taken as it
-    /// stands. `None` for a name that is no variable's.
+    /// stands, so that a stem's own name is its empty tail. `None` for a name
+    /// that is no variable's.
     fn pool_target(&mut self, name: &[u8], symbolic: bool) -> Option<Target> {
         if name.is_empty() || name.len() > LONGEST_NAME {
             return None;
@@ -208,7 +209,6 @@ impl Interp {
         }
         match (classify(head), tail) {
             (SymbolKind::Name, None) => Some(Target::Simple(head.to_vec())),
-            (SymbolKind::Stem, Some([])) => Some(Target::Stem(head.to_vec())),
             (SymbolKind::Stem, Some(tail)) => Some(Target::Compound {
                 stem: head.to_vec(),
                 key: tail.to_vec(),
@@ -236,6 +236,13 @@ impl Interp {
         }
     }
 
+    /// Whether any use has created the stem variable `name`.
+    fn stem_exists(&mut self, name: &[u8]) -> bool {
+        let slot = self.slot_of(name);
+        let frame = self.activation().frame;
+        self.variable(frame, slot).is_some()
+    }
+
     /// Whether the compound `stem` `key` holds a value of its own or the
     /// stem's default.
     fn compound_value(&mut self, stem: &[u8], key: &[u8]) -> Option<ObjRef> {
@@ -246,38 +253,37 @@ impl Interp {
     }
 
     fn pool_fetch(&mut self, target: Target) -> PoolAnswer {
-        let (found, name) = match target {
+        let (new, value) = match target {
             Target::Environment(name) => {
                 let found = self.dot_variable(&name);
                 let value = self.held(found).and_then(|value| {
                     self.roots.activity_mut().push_temp(value);
                     self.pool_text(value)
                 });
-                return PoolAnswer::Served { new: true, value };
+                (true, value)
             }
             Target::Simple(name) => {
                 let slot = self.slot_of(&name);
                 let frame = self.activation().frame;
-                (self.variable(frame, slot), name)
+                match self.variable(frame, slot) {
+                    Some(value) => (false, self.pool_text(value)),
+                    None => (true, Some(name)),
+                }
             }
-            Target::Stem(name) => (self.stem_default(&name), name),
+            // Reading creates the stem, as any use of it does; so does reading
+            // a tail of it.
+            Target::Stem(name) => {
+                let new = !self.stem_exists(&name);
+                let stem = self.read_stem(&name);
+                (new, self.pool_text(stem))
+            }
             Target::Compound { stem, key } => {
-                let found = self.compound_value(&stem, &key);
-                let mut name = stem;
-                name.extend_from_slice(&key);
-                (found, name)
+                let (value, novalue) = self.stem_get(&stem, &key);
+                self.roots.activity_mut().push_temp(value);
+                (novalue == crate::Novalue::Unset, self.pool_text(value))
             }
         };
-        match found {
-            Some(value) => PoolAnswer::Served {
-                new: false,
-                value: self.pool_text(value),
-            },
-            None => PoolAnswer::Served {
-                new: true,
-                value: Some(name),
-            },
-        }
+        PoolAnswer::Served { new, value }
     }
 
     fn pool_set(&mut self, target: Target, value: &[u8]) -> PoolAnswer {
@@ -293,7 +299,7 @@ impl Interp {
                 existed
             }
             Target::Stem(name) => {
-                let existed = self.stem_default(&name).is_some();
+                let existed = self.stem_exists(&name);
                 self.stem_assign(&name, object);
                 existed
             }
@@ -320,7 +326,7 @@ impl Interp {
                 existed
             }
             Target::Stem(name) => {
-                let existed = self.stem_default(&name).is_some();
+                let existed = self.stem_exists(&name);
                 self.stem_drop(&name);
                 existed
             }
@@ -430,10 +436,11 @@ impl Interp {
         }
     }
 
-    /// Every variable of the running activation as `RXSHV_NEXTV` answers it. A
-    /// stem answers its default under its own name where it has one, then each
-    /// tail holding a value; a stem with a default and no such tail is answered
-    /// twice.
+    /// Every variable of the running activation as `RXSHV_NEXTV` answers it
+    /// (`r[native.calls.variables.pool.next]`). A stem variable answers the
+    /// default of the stem it holds, under that stem's name, where it has one;
+    /// then each tail holding a value, or, with no such tail, its own name and
+    /// the stem's value.
     pub(crate) fn pool_variables(&mut self) -> Vec<(Vec<u8>, Vec<u8>)> {
         let entries = match crate::dispatch::context::local_variable_entries(self, 0) {
             Ok(entries) => entries,
@@ -445,7 +452,12 @@ impl Interp {
         let mut answered = Vec::new();
         for (name, value) in entries {
             let stem = match self.heap.get(value).map(|object| &object.body) {
-                Some(Body::Stem { default, tails, .. }) => {
+                Some(Body::Stem {
+                    name: held_name,
+                    default,
+                    tails,
+                    ..
+                }) if name.ends_with(b".") => {
                     // RXSHV tail order is assignment order
                     // (`r[class.stem.deviation.1]`).
                     let held: Vec<(Vec<u8>, ObjRef)> = tails
@@ -453,11 +465,11 @@ impl Interp {
                         .into_iter()
                         .filter_map(|(tail, value)| Some((tail.to_vec(), value?)))
                         .collect();
-                    Some((*default, held))
+                    Some((held_name.to_vec(), *default, held))
                 }
                 _ => None,
             };
-            let Some((default, tails)) = stem else {
+            let Some((held_name, default, tails)) = stem else {
                 if let Some(text) = self.pool_text(value) {
                     answered.push((name, text));
                 }
@@ -465,7 +477,7 @@ impl Interp {
             };
             let default = default.and_then(|default| self.pool_text(default));
             if let Some(text) = &default {
-                answered.push((name.clone(), text.clone()));
+                answered.push((held_name.clone(), text.clone()));
             }
             let lone = tails.is_empty();
             for (tail, value) in tails {
@@ -475,8 +487,8 @@ impl Interp {
                     answered.push((compound, text));
                 }
             }
-            if lone && let Some(text) = default {
-                answered.push((name, text));
+            if lone {
+                answered.push((name, default.unwrap_or(held_name)));
             }
         }
         answered

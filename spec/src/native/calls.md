@@ -1515,6 +1515,24 @@ runs, and `RXSHV_SYSET` and `RXSHV_SYDRO` do nothing. For a request that names
 it directly, and for any request that names another symbol that starts with a
 digit or a period, the answer is `RXSHV_BADN`.
 
+r[native.calls.variables.pool.stems]
+A `RexxVariablePool` request that names a stem symbolically, as `S.`, is for the
+stem itself. `RXSHV_SYFET` gives its default value, or the name of the stem
+object that `S.` holds when there is none, and the answer is `RXSHV_NEWV` only
+where no use has created the stem yet. Named directly, `S.` is the compound
+variable whose tail is the null string, so `RXSHV_SET` and `RXSHV_DROPV` change
+neither the default value nor another tail. A request that names a stem or one
+of its tails creates the stem, as any other use does. A fetch of a compound
+variable that has no value gives the name it has in a program: the name of the
+stem object, then the tail.
+
+r[native.calls.variables.pool.next]
+For a stem variable, `RXSHV_NEXTV` gives the default value of the stem, if it
+has one, under the name of the stem object, and then each tail that has a value
+under the name of the variable. When no tail has one, it gives the value of the
+stem under the name of the variable instead. A simple variable that holds a stem
+object gives the string value of the stem.
+
 r[native.calls.numeric]
 A routine may read the caller's NUMERIC DIGITS, FUZZ and FORM.
 

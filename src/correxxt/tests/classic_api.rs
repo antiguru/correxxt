@@ -1516,6 +1516,108 @@ fn the_variable_pool_answers_environment_symbols_as_unassigned() {
     assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
 }
 
+/// `RexxVariablePool` requests that name a stem. Named symbolically it is the stem itself, whose
+/// value is its default or its name, and which is new only where no use has created it; named
+/// directly it is the tail with the empty name. Any of them creates the stem. Measured on the
+/// oracle (r14230) with the same driver.
+// spec: native.calls.variables.pool.stems
+#[test]
+fn the_variable_pool_takes_a_stem_named_directly_as_its_empty_tail() {
+    let output = run_pool_driver(
+        "poolstems",
+        "do how over .array~of('unused', 'tail', 'default', 'dropped', 'other')\n\
+           do op over .array~of('F', 'S', 'D', 'f', 's', 'd'); call one how, op; end\n\
+         end\n\
+         exit\n\
+         one: procedure\n\
+         use arg how, op\n\
+         select case how\n\
+         when 'tail' then s.k = 'kv'\n\
+         when 'default' then s. = 'dv'\n\
+         when 'dropped' then do; s. = 'dv'; drop s.; end\n\
+         when 'other' then s. = .stem~new('O.')\n\
+         otherwise nop\n\
+         end\n\
+         say how op pool(op, 'S.') '|' symbol('S.') s. '<'s.['']'>' s.k '|' pool('F', 'S.') '|' pool('F', 'S.K')\n\
+         return\n\
+         ::requires 'poolnames' LIBRARY\n",
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "unused F 1/1 S. | VAR S. <S.> S.K | 0/0 S. | 1/1 S.K\n\
+         unused S 1/1 | VAR new <new> new | 0/0 new | 0/0 new\n\
+         unused D 1/1  | VAR S. <S.> S.K | 0/0 S. | 1/1 S.K\n\
+         unused f 1/1 S. | VAR S. <S.> S.K | 0/0 S. | 1/1 S.K\n\
+         unused s 1/1 | VAR S. <new> S.K | 0/0 S. | 1/1 S.K\n\
+         unused d 1/1  | VAR S. <S.> S.K | 0/0 S. | 1/1 S.K\n\
+         tail F 0/0 S. | VAR S. <S.> kv | 0/0 S. | 0/0 kv\n\
+         tail S 0/0 | VAR new <new> new | 0/0 new | 0/0 new\n\
+         tail D 0/0  | VAR S. <S.> S.K | 0/0 S. | 1/1 S.K\n\
+         tail f 1/1 S. | VAR S. <S.> kv | 0/0 S. | 0/0 kv\n\
+         tail s 1/1 | VAR S. <new> kv | 0/0 S. | 0/0 kv\n\
+         tail d 1/1  | VAR S. <S.> kv | 0/0 S. | 0/0 kv\n\
+         default F 0/0 dv | VAR dv <dv> dv | 0/0 dv | 0/0 dv\n\
+         default S 0/0 | VAR new <new> new | 0/0 new | 0/0 new\n\
+         default D 0/0  | VAR S. <S.> S.K | 0/0 S. | 1/1 S.K\n\
+         default f 0/0 dv | VAR dv <dv> dv | 0/0 dv | 0/0 dv\n\
+         default s 0/0 | VAR dv <new> dv | 0/0 dv | 0/0 dv\n\
+         default d 0/0  | VAR dv <S.> dv | 0/0 dv | 0/0 dv\n\
+         dropped F 0/0 S. | VAR S. <S.> S.K | 0/0 S. | 1/1 S.K\n\
+         dropped S 0/0 | VAR new <new> new | 0/0 new | 0/0 new\n\
+         dropped D 0/0  | VAR S. <S.> S.K | 0/0 S. | 1/1 S.K\n\
+         dropped f 1/1 S. | VAR S. <S.> S.K | 0/0 S. | 1/1 S.K\n\
+         dropped s 1/1 | VAR S. <new> S.K | 0/0 S. | 1/1 S.K\n\
+         dropped d 1/1  | VAR S. <S.> S.K | 0/0 S. | 1/1 S.K\n\
+         other F 0/0 O. | VAR O. <O.> O.K | 0/0 O. | 1/1 O.K\n\
+         other S 0/0 | VAR new <new> new | 0/0 new | 0/0 new\n\
+         other D 0/0  | VAR S. <S.> S.K | 0/0 S. | 1/1 S.K\n\
+         other f 1/1 O. | VAR O. <O.> O.K | 0/0 O. | 1/1 O.K\n\
+         other s 1/1 | VAR O. <new> O.K | 0/0 O. | 1/1 O.K\n\
+         other d 1/1  | VAR O. <O.> O.K | 0/0 O. | 1/1 O.K\n"
+    );
+}
+
+/// An `RXSHV_NEXTV` walk over stems answers a default under the name of the stem that the
+/// variable holds, then the tails, or, with no tail, the stem's value under the variable's name:
+/// a stem that a program only read is one of these. Measured on the oracle (r14230) with the same
+/// driver, the answers put in order.
+// spec: native.calls.variables.pool.next
+#[test]
+fn the_variable_pool_walk_answers_every_stem() {
+    let output = run_pool_driver(
+        "poolwalk",
+        "call walk; call held; call simple; exit\n\
+         walk: procedure\n\
+         a. = 'da'; a.1 = 'x'; b. = 'db'; c.2 = 'y'; d = e. f.3\n\
+         say order(pool('n', ''))\n\
+         return\n\
+         held: procedure\n\
+         o. = 'do'; o.4 = 'z'; p. = o.; q. = .stem~new('R.'); t. = q.; t.5 = 'w'; u. = .stem~new('V.')\n\
+         say order(pool('n', ''))\n\
+         return\n\
+         simple: procedure\n\
+         x = .stem~new('Z.'); x~put('v', 'K'); y = .stem~new('W.'); y[] = 'dw'; s. = x\n\
+         say order(pool('n', ''))\n\
+         return\n\
+         order: return arg(1)~makeArray(' ')~sort~toString('L', ' ')\n\
+         ::requires 'poolnames' LIBRARY\n",
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "A.1=x A.=da B.=db B.=db C.2=y D=E. E.=E. F.3 F.=F.\n\
+         O.4=z O.=do O.=do P.4=z Q.5=w T.5=w U.=V.\n\
+         S.K=v X=Z. Y=dw\n"
+    );
+}
+
+/// Runs `program` under the driver `poolnames`, built and run as `name`.
+fn run_pool_driver(name: &str, program: &str) -> std::process::Output {
+    let binary = driver_linked("poolnames", name, &["-lrexx", "-lrexxapi"]);
+    run_binary(&binary, name, &[("program.rex", program)], &["program.rex"])
+}
+
 /// A C program's stdio output and the output of the programs it runs with `RexxStart` land in
 /// the order they were written, with standard output and error sent to files, where stdio holds
 /// the C program's lines back until something flushes them. Measured on the oracle with the same
