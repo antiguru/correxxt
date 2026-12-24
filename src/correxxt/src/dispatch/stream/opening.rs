@@ -41,7 +41,8 @@ fn open_for_reading(path: &Path) -> Result<File> {
 
 /// Opens `path` as an OPEN with these options does (`bif.stream.open.result`,
 /// `bif.stream.open.mode`). A file for writing only is opened for reading too where it allows that,
-/// because the line of a position is counted in it.
+/// because the line of a position is counted in it. One that can't be read keeps its data, also
+/// with REPLACE.
 pub(super) fn open_as_asked(
     path: &Path,
     access: Access,
@@ -57,7 +58,7 @@ pub(super) fn open_as_asked(
         .append(existing == Some(Existing::Append))
         .truncate(existing == Some(Existing::Replace));
     match host.open(path) {
-        Err(_) if access == Access::Write => host.read(false).open(path),
+        Err(_) if access == Access::Write => host.read(false).truncate(false).open(path),
         opened => opened,
     }
 }
@@ -80,6 +81,34 @@ pub(super) fn open_unasked(path: &Path, for_write: bool) -> Result<(File, OpenMo
         return Ok((file, mode_for(Access::Write)));
     }
     Ok((open_for_reading(path)?, mode_for(Access::Read)))
+}
+
+/// Opens the file behind `file` once more, for reading and with an offset of its own.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub(super) fn reopen_for_reading(file: &File) -> Result<File> {
+    use std::os::fd::AsRawFd;
+    File::open(format!("/proc/self/fd/{}", file.as_raw_fd()))
+}
+
+/// Opens the file behind `file` once more, for reading and with an offset of its own. Another file
+/// may have its name since, which is no answer.
+#[cfg(target_vendor = "apple")]
+pub(super) fn reopen_for_reading(file: &File) -> Result<File> {
+    use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::fs::MetadataExt;
+    let path = rustix::fs::getpath(file)?;
+    let reader = File::open(std::ffi::OsStr::from_bytes(path.to_bytes()))?;
+    let (wanted, found) = (file.metadata()?, reader.metadata()?);
+    if (wanted.dev(), wanted.ino()) != (found.dev(), found.ino()) {
+        return Err(Error::from_raw_os_error(libc::ENOENT));
+    }
+    Ok(reader)
+}
+
+/// This host has no way to open the file behind a file once more.
+#[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
+pub(super) fn reopen_for_reading(_file: &File) -> Result<File> {
+    Err(std::io::ErrorKind::Unsupported.into())
 }
 
 /// A file that a stream is about to have open.

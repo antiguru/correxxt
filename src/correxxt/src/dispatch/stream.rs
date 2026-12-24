@@ -20,7 +20,7 @@ use correxxt_cast::CastFrom;
 use opening::{Opened, host_number, mode_for, open_as_asked, open_unasked};
 use options::{Access, OpenOptions, Records, SeekOptions, names_nobuffer};
 use read::{read_at, read_line_from, transient_has_data};
-use seeking::Seekable;
+use seeking::{Seekable, seek_standard_output};
 
 use correxxt_core::{
     Body, Decoded, NativeState, ObjRef, STREAM_BUFFER, StandardStream, StreamState, StreamStatus,
@@ -1745,21 +1745,30 @@ pub(super) fn position(
 
     let moved = if let Some(which) = standard_opened(interp, receiver)? {
         refuse_transient_position(interp, which, true)?;
-        if which != StandardStream::In {
-            // Standard output and error have no position to set, on a file either.
-            let status = StreamStatus::Error(libc::ESPIPE);
-            return notready(interp, receiver, status, b"0".to_vec());
+        if which == StandardStream::In {
+            let Some(open) = interp.input_file() else {
+                return Err(Raised::transient_positioning().into());
+            };
+            let mut input = Seekable {
+                open,
+                mode: mode_for(Access::Read),
+                append_extent: 0,
+                just_opened: false,
+            };
+            input.seek(options, offset)
+        } else if owned_stdout_alias(interp, receiver)? {
+            interp.hand_over_stdout();
+            let refused = ensure_owned_stdout_file(interp, receiver)?;
+            match (refused, require_mut(interp, receiver)?.open.as_mut()) {
+                (None, Some(open)) => seek_standard_output(open, options, offset),
+                (refused, _) => Err(StreamStatus::Error(
+                    refused.as_ref().map_or(libc::EBADF, host_number),
+                )),
+            }
+        } else {
+            // A stream with no file of its own there has no position to set.
+            Err(StreamStatus::Error(libc::ESPIPE))
         }
-        let Some(open) = interp.input_file() else {
-            return Err(Raised::transient_positioning().into());
-        };
-        let mut input = Seekable {
-            open,
-            mode: mode_for(Access::Read),
-            append_extent: 0,
-            just_opened: false,
-        };
-        input.seek(options, offset)
     } else {
         let just_opened = require(interp, receiver)?.open.is_none();
         if !ensure_open(interp, receiver, false, b"0")? {

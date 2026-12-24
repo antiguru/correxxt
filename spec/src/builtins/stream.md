@@ -404,7 +404,9 @@ start or line that a write gives; see [Deviation
 79](r:bif.stream.deviation.79). A position at the end of that data, or past
 it, is allowed, but a write still goes after the last character. On a file
 that the stream can only write, see [Deviation 74](r:bif.stream.deviation.74).
-`REPLACE` empties the file and begins the write position at its start. An
+`REPLACE` empties the file and begins the write position at its start; a file
+that is opened for writing only, and that allows writing and no reading, keeps
+its data, and the write position is after the last character. An
 option may be shortened as far as to `REA`, `W`, `BO`, `AP` and `REP`, and its
 case does not matter. A word that is given twice, two of `READ`, `WRITE` and
 `BOTH`, `READ` with `APPEND` or `REPLACE`, and `APPEND` with `REPLACE` raise
@@ -813,7 +815,10 @@ file its file system can hold, moves nothing: `SEEK` answers 0, leaves the
 state `ERROR` with the system's reason, and raises NOTREADY (Deviation 255).
 A stream that is not open is opened by `SEEK`; when it cannot be, `SEEK` answers 0,
 raises [NOTREADY](r:bif.index.stream.notready), leaves the state `ERROR`, and
-creates nothing. An offset that is not a whole number or is too large for 63
+creates nothing. The characters written to the stream before a `SEEK` are in
+the file when it returns. On a stream that the program made for the standard
+output, when that is a file, a `SEEK` of the write position moves the place
+where all output of the program goes next. An offset that is not a whole number or is too large for 63
 bits, an option that is not one of these, a word given twice, `READ` with `WRITE`, `CHAR` with
 `LINE`, a second offset, and a second prefix raise `SYNTAX 93.0`, and a
 missing offset `SYNTAX 93.903`. A `SEEK` of a stream that is
@@ -942,6 +947,20 @@ call sysfiledelete f
 3 3 3
 9 9 8
 93.0
+```
+
+```rexx
+f = 'spec-stream-seekwrites.tmp'
+call sysfiledelete f
+s = .stream~new(f)
+say s~open('write replace') s~charout('data') s~seek('1 write') .stream~new(f)~query('size')
+say s~close
+call sysfiledelete f
+```
+
+```output
+READY: 0 1 4
+READY:
 ```
 
 r[bif.stream.seek.line]

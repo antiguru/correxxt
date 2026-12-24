@@ -3,6 +3,7 @@
 use super::options::{PositionQuery, Side, Unit};
 use super::*;
 use crate::builtin::rexxutil::timezone::program_zone;
+use crate::lines::line_ends_between;
 use correxxt_cast::CastFrom;
 
 /// `query_exists`: the qualified name when it names a file, and the null string
@@ -355,9 +356,13 @@ pub(in crate::dispatch) fn query_position(
     let shares_offset = owned_stdout_alias(interp, receiver)?;
     if owned_standard_output(interp, receiver)? {
         if !shares_offset {
-            let at = output_position(interp, query);
-            let answer = at.map_or(Vec::new(), |at| at.to_string().into_bytes());
-            return Ok(Some(interp.text_built(answer)));
+            return match output_position(interp, query) {
+                Ok(at) => {
+                    let answer = at.map_or(Vec::new(), |at| at.to_string().into_bytes());
+                    Ok(Some(interp.text_built(answer)))
+                }
+                Err(error) => uncounted(interp, receiver, &error),
+            };
         }
         interp.hand_over_stdout();
         if let Some(error) = ensure_owned_stdout_file(interp, receiver)? {
@@ -395,49 +400,67 @@ pub(in crate::dispatch) fn query_position(
                 // A stream for reading only has no write position, and so no line of it
                 // (`bif.stream.deviation.57`).
                 Unit::Line if position == 0 => 0,
-                Unit::Line => match line_at(open, position, record_length, shares_offset) {
-                    Ok(line) => line,
-                    Err(error) => {
-                        let number = error.raw_os_error().unwrap_or(0);
-                        let mut answer = b"ERROR:".to_vec();
-                        append_stream_errno(&mut answer, number);
-                        return notready(interp, receiver, StreamStatus::Error(number), answer);
+                Unit::Line => {
+                    let line = if shares_offset {
+                        line_of_output(open.flushed(), position)
+                    } else {
+                        line_of(open, position, record_length)
+                    };
+                    match line {
+                        Ok(line) => line,
+                        Err(error) => return uncounted(interp, receiver, &error),
                     }
-                },
+                }
             }
         }
     };
     Ok(Some(interp.text_built(at.to_string().into_bytes())))
 }
 
-/// The line that `position` is in, as [`line_of`] counts it. Where the program's other output
-/// `shares_offset` with the stream, the reads of the count leave the descriptor's offset as it was,
-/// or that output would land where they ended.
-fn line_at(
-    open: &mut correxxt_core::OpenFile,
-    position: i64,
-    record_length: u64,
-    shares_offset: bool,
-) -> std::io::Result<i64> {
+/// The line that `position` of standard output's file is in: one more than the line ends before it
+/// (`bif.stream.query.position`). All of the program's output shares the offset of `file`, so the
+/// count leaves it as it was.
+pub(super) fn line_of_output(file: &mut std::fs::File, position: i64) -> std::io::Result<i64> {
     use std::io::{Seek, SeekFrom};
-    if !shares_offset {
-        return line_of(open, position, record_length);
+    // Standard output is mostly open for writing only, which its file needn't be.
+    if let Ok(mut reader) = opening::reopen_for_reading(file) {
+        return Ok(1 + line_ends_between(&mut reader, 1, position)?);
     }
-    let offset = open.flushed().stream_position()?;
-    let line = line_of(open, position, record_length);
-    open.flushed().seek(SeekFrom::Start(offset))?;
-    line
+    let offset = file.stream_position()?;
+    let line_ends = line_ends_between(file, 1, position);
+    file.seek(SeekFrom::Start(offset))?;
+    Ok(1 + line_ends?)
 }
 
 /// What `query` asks of standard output on a file, for a stream that has no file of its own there.
-/// Nothing is read from it, so its read position stays 1, and its lines aren't counted.
-fn output_position(interp: &mut Interp, query: PositionQuery) -> Option<u64> {
-    match query {
+/// Nothing is read from it, so its read position stays 1.
+fn output_position(interp: &mut Interp, query: PositionQuery) -> std::io::Result<Option<i64>> {
+    let at = match query {
         PositionQuery::Host => standard_output_position(interp, true),
-        PositionQuery::Own(_, Unit::Line) => None,
         PositionQuery::Own(Some(Side::Write), Unit::Char) => {
             standard_output_position(interp, false)
         }
-        PositionQuery::Own(_, Unit::Char) => Some(1),
-    }
+        PositionQuery::Own(Some(Side::Write), Unit::Line) => {
+            interp.hand_over_stdout();
+            let Some(at) = standard_output_position(interp, false) else {
+                return Ok(None);
+            };
+            return line_of_output(&mut descriptor_file(1)?, as_position(at)).map(Some);
+        }
+        PositionQuery::Own(Some(Side::Read) | None, _) => Some(1),
+    };
+    Ok(at.map(as_position))
+}
+
+/// The answer of a query whose count of lines failed: the error, which is the stream's then, with
+/// NOTREADY raised.
+fn uncounted(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    error: &std::io::Error,
+) -> Result<Option<ObjRef>, Failure> {
+    let number = error.raw_os_error().unwrap_or(0);
+    let mut answer = b"ERROR:".to_vec();
+    append_stream_errno(&mut answer, number);
+    notready(interp, receiver, StreamStatus::Error(number), answer)
 }

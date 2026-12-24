@@ -2,9 +2,12 @@
 
 use correxxt_core::{OpenFile, OpenMode, StreamStatus};
 
-use super::options::{Origin, SeekOptions, Side, Unit};
+use super::opening::mode_for;
+use super::options::{Access, Origin, SeekOptions, Side, Unit};
 use super::{refused_position, within_append_extent};
-use crate::lines::{as_position, line_count, line_of, read_from, record_start, seek_line};
+use crate::lines::{
+    as_position, line_count, line_of, offset_of, read_from, record_start, seek_line,
+};
 
 /// A stream as a SEEK finds it.
 pub(super) struct Seekable<'a> {
@@ -25,8 +28,10 @@ struct Sides {
 impl Seekable<'_> {
     /// Sets the positions that `options` name to the place `offset` leads to, and answers the new
     /// position, or the line of it. Where that fails nothing moves, and the error is the state
-    /// that the stream is left in (`bif.stream.seek`, `bif.stream.seek.line`).
+    /// that the stream is left in (`bif.stream.seek`, `bif.stream.seek.line`). Either way the file
+    /// has all that was written to the stream before.
     pub fn seek(&mut self, options: SeekOptions, offset: i64) -> Result<i64, StreamStatus> {
+        self.open.flushed();
         let sides = self.sides(options.side)?;
         let from = if sides.read {
             self.open.read_position
@@ -114,6 +119,37 @@ impl Seekable<'_> {
         }
         Ok((reached, at))
     }
+}
+
+/// [`Seekable::seek`] for a program's own stream on standard output that is a file. Its write
+/// position is the descriptor's offset, which all of the program's output shares, so what is
+/// written next lands there, whoever writes it. Where the write position isn't set, the offset
+/// stays as it was.
+pub(super) fn seek_standard_output(
+    open: &mut OpenFile,
+    options: SeekOptions,
+    offset: i64,
+) -> Result<i64, StreamStatus> {
+    use std::io::{Seek, SeekFrom};
+    let before = open.flushed().stream_position().map_err(unreadable)?;
+    // Others write to the file too, so nothing counted before holds.
+    open.set_line_mark(None);
+    open.drop_line_total();
+    let mut output = Seekable {
+        open: &mut *open,
+        mode: mode_for(Access::Both),
+        append_extent: 0,
+        just_opened: false,
+    };
+    let moved = output.seek(options, offset);
+    if moved.is_ok() && options.side != Some(Side::Read) {
+        let next = offset_of(open.write_position).saturating_sub(1);
+        open.move_standard_output(next).map_err(unreadable)?;
+    } else {
+        let back = open.flushed().seek(SeekFrom::Start(before));
+        back.map_err(unreadable)?;
+    }
+    moved
 }
 
 /// The place `offset` leads to: from the first, from `current`, or back from what `end` answers.

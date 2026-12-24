@@ -2,10 +2,18 @@
 
 use crate::{Invocation, run_program, run_program_collect_every_alloc};
 
+/// A path for `test` that no other call answers, also in another run of the tests.
+fn own_path(test: &str) -> std::path::PathBuf {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static CALLS: AtomicUsize = AtomicUsize::new(0);
+    let call = CALLS.fetch_add(1, Ordering::Relaxed);
+    std::env::temp_dir().join(format!("rexx-stream-{}-{call}-{test}", std::process::id()))
+}
+
 /// What `source` prints. In it, `f` is the name of a file of `test`'s own, which isn't there when
 /// the program starts and goes when it has ended.
 fn printed(test: &str, source: &str) -> String {
-    let path = std::env::temp_dir().join(format!("rexx-stream-{}-{test}", std::process::id()));
+    let path = own_path(test);
     let _ = std::fs::remove_file(&path);
     let text = format!("f = '{}'\n{source}", path.display()).into_bytes();
     let once = run_program("/t.rex", text.clone(), Invocation::none());
@@ -96,7 +104,7 @@ notready: o = condition('o')
 #[test]
 fn a_count_of_lines_that_fails_is_an_error() {
     use std::os::fd::AsRawFd;
-    let path = std::env::temp_dir().join(format!("rexx-stream-{}-count", std::process::id()));
+    let path = own_path("count");
     std::fs::write(&path, "one\ntwo\nthree").expect("the file is written");
     let writing = std::fs::OpenOptions::new()
         .append(true)
@@ -145,7 +153,7 @@ address system 'rm' f
 #[test]
 fn a_record_beyond_63_bits_is_refused() {
     let out = printed(
-        "far-record",
+        "refused-record",
         "do line over 6148914691236517207, 6148914691236517206, 9223372036854775807
   call sysfiledelete f; call charout f, 'abcdef'; call stream f, 'c', 'close'
   s = .stream~new(f); s~open('both binary reclength 3'); s~linein
@@ -163,4 +171,147 @@ notready: hit = 1; return
         out,
         "1 NOTREADY 1 7\n[] NOTREADY 1 4 def\nabcdef\n".repeat(3)
     );
+}
+
+/// What was written before a SEEK is in the file when it returns, whether or not it moved
+/// anything, so that another stream or a command finds it there.
+#[test]
+fn a_seek_leaves_what_was_written_in_the_file() {
+    let out = printed(
+        "seek-writes",
+        "s = .stream~new(f)
+say s~open('write replace') s~lineout('data') s~seek('1 write') .stream~new(f)~query('size')
+say s~charout('late', 6) s~seek(0) .stream~new(f)~query('size')
+s~close
+",
+    );
+    assert_eq!(out, "READY: 0 1 5\n0 0 9\n");
+}
+
+/// REPLACE leaves the data of a file that can be written and not read, and the write position is
+/// after it.
+#[cfg(unix)]
+#[test]
+fn a_file_that_can_only_be_written_keeps_its_data() {
+    use std::os::unix::fs::PermissionsExt;
+    let path = own_path("write-only");
+    std::fs::write(&path, "abcdef").expect("the file is written");
+    let allow = |mode| std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode));
+    allow(0o200).expect("the file is ours");
+    // Root reads the file all the same, so there REPLACE empties it.
+    let unreadable = std::fs::File::open(&path).is_err();
+    let out = run_program(
+        "/t.rex",
+        format!(
+            "s = .stream~new('{}')\nsay s~open('write replace') s~query('position write')\n\
+             say s~charout('X') s~close\n",
+            path.display()
+        )
+        .into_bytes(),
+        Invocation::none(),
+    );
+    allow(0o600).expect("the file is ours");
+    let left = std::fs::read(&path).expect("the file can be read now");
+    let _ = std::fs::remove_file(&path);
+    let (position, data) = if unreadable {
+        ("READY: 7\n0 READY:\n", b"abcdefX".as_slice())
+    } else {
+        ("READY: 1\n0 READY:\n", b"X".as_slice())
+    };
+    assert_eq!(String::from_utf8_lossy(&out.stdout), position);
+    assert_eq!(left, data);
+}
+
+/// A SEEK of a program's own stream on standard output moves the offset that all of the program's
+/// output shares, and one of the read position, or one that fails, leaves it. A program here has no
+/// standard output of its own, so a file stands for it.
+#[test]
+fn a_seek_of_standard_output_moves_what_is_written_next() {
+    use super::options::SeekOptions;
+    use super::seeking::seek_standard_output;
+    use correxxt_core::OpenFile;
+    use std::io::Write;
+
+    let path = own_path("stdout");
+    // The seek, its answer, and what the stream's `X` and another writer's `Y` leave of `ab`, a
+    // line end and `cd`.
+    let after_own = [
+        ("1 write", Some(1), "XY\ncd"),
+        ("2", Some(2), "aXYcd"),
+        ("-1 write", Some(5), "ab\ncXY"),
+        ("9 write", Some(9), "ab\ncd\0\0\0XY"),
+        ("2 write line", Some(2), "ab\nXY"),
+        ("1 read", Some(1), "ab\ncdXY"),
+        ("2 read line", Some(2), "ab\ncdXY"),
+        ("0 write", None, "ab\ncdXY"),
+        ("<9", None, "ab\ncdXY"),
+    ];
+    // The same where the other writer wrote the data, and the stream nothing yet.
+    let after_other = [
+        ("1 write", Some(1), "XY\ncd"),
+        ("2", Some(2), "aXYcd"),
+        ("<0 write", Some(6), "ab\ncdXY"),
+    ];
+    // A buffered stream that has written nothing starts at 1 unless a SEEK moves it.
+    let unmoved = [("1 read", Some(1), "ab\ncdXY"), ("0", None, "ab\ncdXY")];
+    let check = |own: bool, buffered: bool, rows: &[(&str, Option<i64>, &str)]| {
+        for (seek, answer, left) in rows {
+            let file = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .open(&path)
+                .expect("the file opens");
+            let mut other = file.try_clone().expect("the descriptor is duplicated");
+            let mut open = OpenFile::standard_output(file, buffered);
+            if own {
+                open.write_standard_output(b"ab\ncd").expect("a write");
+            } else {
+                other.write_all(b"ab\ncd").expect("a write");
+            }
+            let options = SeekOptions::parse(seek.as_bytes()).expect("the options are right");
+            let offset = options.offset.expect("there is an offset");
+            let moved = seek_standard_output(&mut open, options, offset);
+            assert_eq!(moved.ok(), *answer, "{seek}");
+            open.write_standard_output(b"X").expect("a write");
+            let next = left.find('Y').expect("every row has it") + 1;
+            assert_eq!(
+                open.write_position,
+                crate::lines::memory_count(next),
+                "{seek}"
+            );
+            open.flush().expect("a flush");
+            other.write_all(b"Y").expect("a write");
+            let file = std::fs::read_to_string(&path).expect("the file is text");
+            assert_eq!(file, *left, "{seek}, own: {own}, buffered: {buffered}");
+        }
+    };
+    for buffered in [false, true] {
+        check(true, buffered, &after_own);
+        check(false, buffered, &after_other);
+    }
+    check(false, false, &unmoved);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// The lines of standard output are counted though its file is open for writing only, and the
+/// offset that the program's output shares stays (`r[bif.stream.query.position]`).
+#[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
+#[test]
+fn the_lines_of_standard_output_are_counted_in_its_file() {
+    use super::query::line_of_output;
+    use std::io::{Seek, Write};
+
+    let path = own_path("output-lines");
+    let mut file = std::fs::File::create(&path).expect("the file opens");
+    file.write_all(b"one\ntwo\nabc").expect("a write");
+    let line = |file: &mut std::fs::File, position| {
+        line_of_output(file, position).expect("the lines are counted")
+    };
+    assert_eq!(line(&mut file, 1), 1);
+    assert_eq!(line(&mut file, 5), 2);
+    assert_eq!(line(&mut file, 12), 3);
+    assert_eq!(file.stream_position().expect("a position"), 11);
+    let _ = std::fs::remove_file(&path);
 }

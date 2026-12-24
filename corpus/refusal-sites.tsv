@@ -375,4 +375,5 @@ Raised	use_local_outside_method	body	src/correxxt/src/error.rs	off-send-surface	
 Loud	value_region_missing	ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	variable_reference_not_uninitialised	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	variable_reference_omitted	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	wrong_option	send	src/correxxt/src/dispatch/stream/options.rs	agrees	yes	93.0	.stream~new('f')~open('x'); stream('f', 'c', 'seek 1 2') and 'query position bogus' (r[bif.stream.open.mode], r[bif.stream.seek], r[bif.stream.query.position])
 Raised	x2d_result_too_large	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
