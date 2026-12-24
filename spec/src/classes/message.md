@@ -2860,8 +2860,8 @@ say .message~new(t, 'show')~sendWith(t, b)
 r[class.message.deviation.116]
 A target of a started message whose `messageComplete` raises an error is sent
 `messageComplete` once for that message, and no target after it is sent it.
-ooRexx sends the target that raised the error `messageComplete` three times in
-all, and none after it. The example counts the sends to the failing target after
+Where the message ended without an error, ooRexx sends the target that raised
+the error `messageComplete` a second time, and none after it. The example counts the sends to the failing target after
 the error has been recorded, and gives the activity that runs the notifications
 time to send any further one.
 

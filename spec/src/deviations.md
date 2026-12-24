@@ -990,8 +990,9 @@ A request('ARRAY') answer that is neither an array nor .nil: correxxt raises
 ## 116. A failing notification target is sent messageComplete once
 
 When a `messageComplete` sent to a notification target of a started message
-raises an error, that target is not sent `messageComplete` again. ooRexx sends
-it to that target three times in all.
+raises an error, that target is not sent `messageComplete` again. When the
+message itself ended without an error, ooRexx sends it to that target a second
+time; when the message ended with an error, ooRexx too sends it once.
 
 ## 117. delete ends a hiding at once
 
