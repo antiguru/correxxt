@@ -769,14 +769,9 @@ impl Number {
         (length, exponent, carry) = self.integer_digits(digits)?;
 
         // The point now sits left of the first digit, so the value is whatever
-        // the carry contributed and nothing else. The sign is NOT applied here:
-        // the value is `carry ? 1 : 0` with no sign factor. It is unobservable
-        // through the only caller that can reach it, because a numeric `TRACE`
-        // is rejected at RUN time with error 24.901, "Numeric TRACE requests
-        // are valid only from interactive debugging", whatever value the parse
-        // produced.
+        // the carry contributed, with the number's sign.
         if -exponent >= length {
-            return Some(i64::from(carry));
+            return Some(i64::from(carry) * sign);
         }
 
         let converted = if exponent < 0 {
@@ -834,11 +829,10 @@ impl Number {
     /// The value as an `i64` under `digits` precision, or `None` where it has
     /// none.
     ///
-    /// Two answers are not arithmetic's: a value whose digits all round away
-    /// into a carry is `1` whatever its sign (`-0.999999999999999999999` is
-    /// `1`), and the overflow test can miss a wrap
-    /// (`wrapping_unsigned_value`), so `21000000000000000000` is
-    /// `2553255926290448384`.
+    /// A value whose digits all round away into a carry keeps its sign
+    /// (`-0.999999999999999999999` is `-1`). One answer is not arithmetic's:
+    /// the overflow test can miss a wrap (`wrapping_unsigned_value`), so
+    /// `21000000000000000000` is `2553255926290448384`.
     pub fn int64_value(&self, digits: usize) -> Option<i64> {
         if self.is_zero() {
             return Some(0);
@@ -859,7 +853,8 @@ impl Number {
         }
         let (length, exponent, carry) = self.integer_digits(digits)?;
         if -exponent >= length {
-            return Some(i64::from(carry));
+            let number = i64::from(carry);
+            return Some(if self.negative { -number } else { number });
         }
         let number = if exponent < 0 {
             wrapping_unsigned_value(&self.digits, length + exponent, carry, 0, magnitude)?

@@ -435,7 +435,8 @@ r[conv.whole.digits]
 On a 64-bit host, which is what correxxt targets, the value of a
 whole-number argument is its number rounded to 18 significant digits; when
 the first digit dropped is 5 or more, the magnitude rounds up, otherwise
-down. The caller's NUMERIC DIGITS setting plays no part. If the rounded
+down, and the sign is kept, so a number between -1 and 0 can round to -1.
+The caller's NUMERIC DIGITS setting plays no part. If the rounded
 value has a fractional part other than zero, or its magnitude is 10\*\*18 or
 more, the argument raises `SYNTAX 40.12`; otherwise its value is that
 integer. (The reference manual gives 9 digits for 32-bit hosts; this book
@@ -457,6 +458,10 @@ c: say condition('o')~code
 signal on syntax name d
 say word('a b', '999999999999999999.5')
 d: say condition('o')~code
+signal on syntax name e
+say left('abc', '-0.9999999999999999999')
+e: say condition('o')~code
+say left('abc', '0.9999999999999999999')
 ```
 
 ```output
@@ -466,6 +471,8 @@ b a
 40.12
 40.12
 40.12
+40.13
+a
 ```
 
 ## Builtins that run as String methods

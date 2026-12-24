@@ -118,11 +118,11 @@ fn a_negative_whole_number_keeps_its_sign() {
     assert_eq!(whole("-999999999.4", TRACE_DIGITS), Some(-999_999_999));
 }
 
-/// The one path that does NOT apply the sign, reproduced from the C++ as written.
+/// A value whose every digit rounds away into a carry keeps its sign.
 #[test]
-fn the_carry_only_path_drops_the_sign_as_the_cpp_does() {
+fn the_carry_only_path_keeps_the_sign() {
     assert_eq!(whole("0.9999999999", TRACE_DIGITS), Some(1));
-    assert_eq!(whole("-0.9999999999", TRACE_DIGITS), Some(1));
+    assert_eq!(whole("-0.9999999999", TRACE_DIGITS), Some(-1));
     // Its companion, where the carry did not happen, is zero either way, so the
     // sign is invisible there and this row is not evidence of anything but
     // consistency.
