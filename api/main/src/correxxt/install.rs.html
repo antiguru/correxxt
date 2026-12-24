@@ -1506,7 +1506,7 @@
 <a href=#1506 id=1506 data-nosnippet>1506</a>        // every class in the image is interpreter-defined, so `.Alarm~inherit(.Comparable)`
 <a href=#1507 id=1507 data-nosnippet>1507</a>        // is refused with 98.985, the same refusal `.Array~inherit()` gets.
 <a href=#1508 id=1508 data-nosnippet>1508</a>        </span><span class="kw">if </span><span class="self">self</span>.library_bootstrap {
-<a href=#1509 id=1509 data-nosnippet>1509</a>            <span class="self">self</span>.classes().set_rexx_defined(id);
+<a href=#1509 id=1509 data-nosnippet>1509</a>            <span class="self">self</span>.classes().mark_library(id);
 <a href=#1510 id=1510 data-nosnippet>1510</a>        }
 <a href=#1511 id=1511 data-nosnippet>1511</a>        <span class="prelude-val">Ok</span>(id)
 <a href=#1512 id=1512 data-nosnippet>1512</a>    }
@@ -1587,89 +1587,89 @@
 <a href=#1587 id=1587 data-nosnippet>1587</a>        // them into the class method dictionary before it builds either
 <a href=#1588 id=1588 data-nosnippet>1588</a>        // behaviour and therefore before it sends `INIT`
 <a href=#1589 id=1589 data-nosnippet>1589</a>        </span><span class="self">self</span>.install_class_members(program_id, program, id, attached, <span class="bool-val">true</span>);
-<a href=#1590 id=1590 data-nosnippet>1590</a>        <span class="comment">// `subclass` ends with these, in this order: the uninit check, the `INIT`
-<a href=#1591 id=1591 data-nosnippet>1591</a>        // send, then the parent's `UNINIT` propagation. Reading a finished parent
-<a href=#1592 id=1592 data-nosnippet>1592</a>        // is what `order` buys: a class is constructed after every class it names.
-<a href=#1593 id=1593 data-nosnippet>1593</a>        </span><span class="self">self</span>.classes().check_uninit(id);
-<a href=#1594 id=1594 data-nosnippet>1594</a>        <span class="self">self</span>.send_directive_message(program_id, program, id, dispatch::INIT, directive)<span class="question-mark">?</span>;
-<a href=#1595 id=1595 data-nosnippet>1595</a>        <span class="self">self</span>.classes().refresh_parent_has_uninit(id);
-<a href=#1596 id=1596 data-nosnippet>1596</a>        <span class="comment">// The package's own installed-class table, which is what `.NAME`
-<a href=#1597 id=1597 data-nosnippet>1597</a>        // resolution reads first -- see `environment/identities.rs`'s
-<a href=#1598 id=1598 data-nosnippet>1598</a>        // `record_package_class` for why the registry's flat table is not that.
-<a href=#1599 id=1599 data-nosnippet>1599</a>        // **Entered only once the class's creation, `INIT` included, is
-<a href=#1600 id=1600 data-nosnippet>1600</a>        // complete**, so inside its own `INIT` the symbol is still its own
-<a href=#1601 id=1601 data-nosnippet>1601</a>        // text, as the classes declared later are (the spec's installation
-<a href=#1602 id=1602 data-nosnippet>1602</a>        // rule). The directive's own public flag is passed when the installed
-<a href=#1603 id=1603 data-nosnippet>1603</a>        // class is added, which files a public class in both of the package's
-<a href=#1604 id=1604 data-nosnippet>1604</a>        // tables and every other class in one. That is the difference
-<a href=#1605 id=1605 data-nosnippet>1605</a>        // `~publicClasses` reads back.
-<a href=#1606 id=1606 data-nosnippet>1606</a>        </span><span class="self">self</span>.record_package_class(program_id, <span class="kw-2">&amp;</span>class.name, id, class.access == Access::Public)<span class="question-mark">?</span>;
-<a href=#1607 id=1607 data-nosnippet>1607</a>        <span class="kw">for </span>target <span class="kw">in </span><span class="kw-2">&amp;</span>class.inherit {
-<a href=#1608 id=1608 data-nosnippet>1608</a>            <span class="kw">let </span>mixin = <span class="self">self</span>.resolve_class_target(
-<a href=#1609 id=1609 data-nosnippet>1609</a>                program_id,
-<a href=#1610 id=1610 data-nosnippet>1610</a>                program,
-<a href=#1611 id=1611 data-nosnippet>1611</a>                directive,
-<a href=#1612 id=1612 data-nosnippet>1612</a>                target,
-<a href=#1613 id=1613 data-nosnippet>1613</a>                <span class="kw-2">&amp;</span>file_classes,
-<a href=#1614 id=1614 data-nosnippet>1614</a>                Raised::class_not_found,
-<a href=#1615 id=1615 data-nosnippet>1615</a>            )<span class="question-mark">?</span>;
-<a href=#1616 id=1616 data-nosnippet>1616</a>            <span class="self">self</span>.inherit_mixin(program_id, program, directive, id, mixin)<span class="question-mark">?</span>;
+<a href=#1590 id=1590 data-nosnippet>1590</a>        <span class="self">self</span>.send_directive_message(program_id, program, id, dispatch::INIT, directive)<span class="question-mark">?</span>;
+<a href=#1591 id=1591 data-nosnippet>1591</a>        <span class="comment">// The package's own installed-class table, which is what `.NAME`
+<a href=#1592 id=1592 data-nosnippet>1592</a>        // resolution reads first -- see `environment/identities.rs`'s
+<a href=#1593 id=1593 data-nosnippet>1593</a>        // `record_package_class` for why the registry's flat table is not that.
+<a href=#1594 id=1594 data-nosnippet>1594</a>        // **Entered only once the class's creation, `INIT` included, is
+<a href=#1595 id=1595 data-nosnippet>1595</a>        // complete**, so inside its own `INIT` the symbol is still its own
+<a href=#1596 id=1596 data-nosnippet>1596</a>        // text, as the classes declared later are (the spec's installation
+<a href=#1597 id=1597 data-nosnippet>1597</a>        // rule). The directive's own public flag is passed when the installed
+<a href=#1598 id=1598 data-nosnippet>1598</a>        // class is added, which files a public class in both of the package's
+<a href=#1599 id=1599 data-nosnippet>1599</a>        // tables and every other class in one. That is the difference
+<a href=#1600 id=1600 data-nosnippet>1600</a>        // `~publicClasses` reads back.
+<a href=#1601 id=1601 data-nosnippet>1601</a>        </span><span class="self">self</span>.record_package_class(program_id, <span class="kw-2">&amp;</span>class.name, id, class.access == Access::Public)<span class="question-mark">?</span>;
+<a href=#1602 id=1602 data-nosnippet>1602</a>        <span class="kw">for </span>target <span class="kw">in </span><span class="kw-2">&amp;</span>class.inherit {
+<a href=#1603 id=1603 data-nosnippet>1603</a>            <span class="kw">let </span>mixin = <span class="self">self</span>.resolve_class_target(
+<a href=#1604 id=1604 data-nosnippet>1604</a>                program_id,
+<a href=#1605 id=1605 data-nosnippet>1605</a>                program,
+<a href=#1606 id=1606 data-nosnippet>1606</a>                directive,
+<a href=#1607 id=1607 data-nosnippet>1607</a>                target,
+<a href=#1608 id=1608 data-nosnippet>1608</a>                <span class="kw-2">&amp;</span>file_classes,
+<a href=#1609 id=1609 data-nosnippet>1609</a>                Raised::class_not_found,
+<a href=#1610 id=1610 data-nosnippet>1610</a>            )<span class="question-mark">?</span>;
+<a href=#1611 id=1611 data-nosnippet>1611</a>            <span class="self">self</span>.inherit_mixin(program_id, program, directive, id, mixin)<span class="question-mark">?</span>;
+<a href=#1612 id=1612 data-nosnippet>1612</a>        }
+<a href=#1613 id=1613 data-nosnippet>1613</a>        <span class="self">self</span>.install_class_members(program_id, program, id, attached, <span class="bool-val">false</span>);
+<a href=#1614 id=1614 data-nosnippet>1614</a>        <span class="comment">// Charged once its own methods count toward its behaviours' weight.
+<a href=#1615 id=1615 data-nosnippet>1615</a>        </span><span class="kw">if </span>!<span class="self">self</span>.library_bootstrap {
+<a href=#1616 id=1616 data-nosnippet>1616</a>            dispatch::charge_class(<span class="self">self</span>, id);
 <a href=#1617 id=1617 data-nosnippet>1617</a>        }
-<a href=#1618 id=1618 data-nosnippet>1618</a>        <span class="self">self</span>.install_class_members(program_id, program, id, attached, <span class="bool-val">false</span>);
-<a href=#1619 id=1619 data-nosnippet>1619</a>        <span class="comment">// Charged once its own methods count toward its behaviours' weight.
-<a href=#1620 id=1620 data-nosnippet>1620</a>        </span><span class="kw">if </span>!<span class="self">self</span>.library_bootstrap {
-<a href=#1621 id=1621 data-nosnippet>1621</a>            dispatch::charge_class(<span class="self">self</span>, id);
-<a href=#1622 id=1622 data-nosnippet>1622</a>        }
-<a href=#1623 id=1623 data-nosnippet>1623</a>        <span class="comment">// A metaclass cannot be made abstract, and any other class takes the
-<a href=#1624 id=1624 data-nosnippet>1624</a>        // keyword by setting the flag `~new`'s `checkAbstract` reads.
-<a href=#1625 id=1625 data-nosnippet>1625</a>        </span><span class="kw">if </span>class.abstract_ {
-<a href=#1626 id=1626 data-nosnippet>1626</a>            <span class="kw">if </span><span class="self">self</span>.classes().is_metaclass(id) {
-<a href=#1627 id=1627 data-nosnippet>1627</a>                <span class="kw">let </span>class_id = <span class="self">self</span>.class_id_text(id).to_vec();
-<a href=#1628 id=1628 data-nosnippet>1628</a>                <span class="self">self</span>.blame_directive(program_id, program, directive);
-<a href=#1629 id=1629 data-nosnippet>1629</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::abstract_metaclass(<span class="kw-2">&amp;</span>class_id).into());
-<a href=#1630 id=1630 data-nosnippet>1630</a>            }
-<a href=#1631 id=1631 data-nosnippet>1631</a>            <span class="self">self</span>.classes().make_abstract(id);
-<a href=#1632 id=1632 data-nosnippet>1632</a>        }
-<a href=#1633 id=1633 data-nosnippet>1633</a>        <span class="prelude-val">Ok</span>(id)
-<a href=#1634 id=1634 data-nosnippet>1634</a>    }
-<a href=#1635 id=1635 data-nosnippet>1635</a>
-<a href=#1636 id=1636 data-nosnippet>1636</a>    <span class="doccomment">/// One side of a class's own members: the `::METHOD` and `::ATTRIBUTE`
-<a href=#1637 id=1637 data-nosnippet>1637</a>    /// directives whose `CLASS` keyword matches `class_side`, and every
-<a href=#1638 id=1638 data-nosnippet>1638</a>    /// `::CONSTANT`, which installs on both.
-<a href=#1639 id=1639 data-nosnippet>1639</a>    </span><span class="kw">fn </span>install_class_members(
-<a href=#1640 id=1640 data-nosnippet>1640</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#1641 id=1641 data-nosnippet>1641</a>        program_id: ProgramId,
-<a href=#1642 id=1642 data-nosnippet>1642</a>        program: <span class="kw-2">&amp;</span>Rc&lt;Program&gt;,
-<a href=#1643 id=1643 data-nosnippet>1643</a>        class: ObjRef,
-<a href=#1644 id=1644 data-nosnippet>1644</a>        attached: <span class="kw-2">&amp;</span>[usize],
-<a href=#1645 id=1645 data-nosnippet>1645</a>        class_side: bool,
-<a href=#1646 id=1646 data-nosnippet>1646</a>    ) {
-<a href=#1647 id=1647 data-nosnippet>1647</a>        <span class="comment">// No code runs while a class's members install, so nothing can tell the
-<a href=#1648 id=1648 data-nosnippet>1648</a>        // instance side's defines made one by one from made together.
-<a href=#1649 id=1649 data-nosnippet>1649</a>        </span><span class="kw">let </span>outer = <span class="kw">if </span>class_side {
-<a href=#1650 id=1650 data-nosnippet>1650</a>            <span class="prelude-val">None
-<a href=#1651 id=1651 data-nosnippet>1651</a>        </span>} <span class="kw">else </span>{
-<a href=#1652 id=1652 data-nosnippet>1652</a>            <span class="self">self</span>.instance_installs.replace(Vec::new())
-<a href=#1653 id=1653 data-nosnippet>1653</a>        };
-<a href=#1654 id=1654 data-nosnippet>1654</a>        <span class="macro">debug_assert!</span>(outer.is_none(), <span class="string">"class members install one class at a time"</span>);
-<a href=#1655 id=1655 data-nosnippet>1655</a>        <span class="kw">for </span><span class="kw-2">&amp;</span>index <span class="kw">in </span>attached {
-<a href=#1656 id=1656 data-nosnippet>1656</a>            <span class="kw">match </span><span class="kw-2">&amp;</span>program.directives[index].kind {
-<a href=#1657 id=1657 data-nosnippet>1657</a>                DirectiveKind::Method(method) <span class="kw">if </span>method.class_method == class_side =&gt; {
-<a href=#1658 id=1658 data-nosnippet>1658</a>                    <span class="self">self</span>.install_method(program_id, index, class, method);
-<a href=#1659 id=1659 data-nosnippet>1659</a>                }
-<a href=#1660 id=1660 data-nosnippet>1660</a>                DirectiveKind::Attribute(attribute) <span class="kw">if </span>attribute.class_method == class_side =&gt; {
-<a href=#1661 id=1661 data-nosnippet>1661</a>                    <span class="self">self</span>.install_attribute(program_id, index, class, attribute);
-<a href=#1662 id=1662 data-nosnippet>1662</a>                }
-<a href=#1663 id=1663 data-nosnippet>1663</a>                DirectiveKind::Constant(constant) =&gt; {
-<a href=#1664 id=1664 data-nosnippet>1664</a>                    <span class="self">self</span>.install_constant(program_id, index, class, constant, class_side);
-<a href=#1665 id=1665 data-nosnippet>1665</a>                }
-<a href=#1666 id=1666 data-nosnippet>1666</a>                <span class="kw">_ </span>=&gt; {}
-<a href=#1667 id=1667 data-nosnippet>1667</a>            }
-<a href=#1668 id=1668 data-nosnippet>1668</a>        }
-<a href=#1669 id=1669 data-nosnippet>1669</a>        <span class="kw">if </span>!class_side {
-<a href=#1670 id=1670 data-nosnippet>1670</a>            <span class="kw">let </span>installs = <span class="self">self</span>.instance_installs.take().unwrap_or_default();
-<a href=#1671 id=1671 data-nosnippet>1671</a>            <span class="self">self</span>.classes()
-<a href=#1672 id=1672 data-nosnippet>1672</a>                .define_instance_methods_in_turn(class, <span class="kw-2">&amp;</span>installs);
+<a href=#1618 id=1618 data-nosnippet>1618</a>        <span class="comment">// A metaclass cannot be made abstract, and any other class takes the
+<a href=#1619 id=1619 data-nosnippet>1619</a>        // keyword by setting the flag `~new`'s `checkAbstract` reads.
+<a href=#1620 id=1620 data-nosnippet>1620</a>        </span><span class="kw">if </span>class.abstract_ {
+<a href=#1621 id=1621 data-nosnippet>1621</a>            <span class="kw">if </span><span class="self">self</span>.classes().is_metaclass(id) {
+<a href=#1622 id=1622 data-nosnippet>1622</a>                <span class="kw">let </span>class_id = <span class="self">self</span>.class_id_text(id).to_vec();
+<a href=#1623 id=1623 data-nosnippet>1623</a>                <span class="self">self</span>.blame_directive(program_id, program, directive);
+<a href=#1624 id=1624 data-nosnippet>1624</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::abstract_metaclass(<span class="kw-2">&amp;</span>class_id).into());
+<a href=#1625 id=1625 data-nosnippet>1625</a>            }
+<a href=#1626 id=1626 data-nosnippet>1626</a>            <span class="self">self</span>.classes().mark_abstract(id);
+<a href=#1627 id=1627 data-nosnippet>1627</a>        }
+<a href=#1628 id=1628 data-nosnippet>1628</a>        <span class="prelude-val">Ok</span>(id)
+<a href=#1629 id=1629 data-nosnippet>1629</a>    }
+<a href=#1630 id=1630 data-nosnippet>1630</a>
+<a href=#1631 id=1631 data-nosnippet>1631</a>    <span class="doccomment">/// One side of a class's own members: the `::METHOD` and `::ATTRIBUTE`
+<a href=#1632 id=1632 data-nosnippet>1632</a>    /// directives whose `CLASS` keyword matches `class_side`, and every
+<a href=#1633 id=1633 data-nosnippet>1633</a>    /// `::CONSTANT`, which installs on both.
+<a href=#1634 id=1634 data-nosnippet>1634</a>    </span><span class="kw">fn </span>install_class_members(
+<a href=#1635 id=1635 data-nosnippet>1635</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#1636 id=1636 data-nosnippet>1636</a>        program_id: ProgramId,
+<a href=#1637 id=1637 data-nosnippet>1637</a>        program: <span class="kw-2">&amp;</span>Rc&lt;Program&gt;,
+<a href=#1638 id=1638 data-nosnippet>1638</a>        class: ObjRef,
+<a href=#1639 id=1639 data-nosnippet>1639</a>        attached: <span class="kw-2">&amp;</span>[usize],
+<a href=#1640 id=1640 data-nosnippet>1640</a>        class_side: bool,
+<a href=#1641 id=1641 data-nosnippet>1641</a>    ) {
+<a href=#1642 id=1642 data-nosnippet>1642</a>        <span class="comment">// No code runs while a class's members install, so nothing can tell the
+<a href=#1643 id=1643 data-nosnippet>1643</a>        // instance side's defines made one by one from made together.
+<a href=#1644 id=1644 data-nosnippet>1644</a>        </span><span class="kw">let </span>outer = <span class="kw">if </span>class_side {
+<a href=#1645 id=1645 data-nosnippet>1645</a>            <span class="prelude-val">None
+<a href=#1646 id=1646 data-nosnippet>1646</a>        </span>} <span class="kw">else </span>{
+<a href=#1647 id=1647 data-nosnippet>1647</a>            <span class="self">self</span>.instance_installs.replace(Vec::new())
+<a href=#1648 id=1648 data-nosnippet>1648</a>        };
+<a href=#1649 id=1649 data-nosnippet>1649</a>        <span class="macro">debug_assert!</span>(outer.is_none(), <span class="string">"class members install one class at a time"</span>);
+<a href=#1650 id=1650 data-nosnippet>1650</a>        <span class="kw">for </span><span class="kw-2">&amp;</span>index <span class="kw">in </span>attached {
+<a href=#1651 id=1651 data-nosnippet>1651</a>            <span class="kw">match </span><span class="kw-2">&amp;</span>program.directives[index].kind {
+<a href=#1652 id=1652 data-nosnippet>1652</a>                DirectiveKind::Method(method) <span class="kw">if </span>method.class_method == class_side =&gt; {
+<a href=#1653 id=1653 data-nosnippet>1653</a>                    <span class="self">self</span>.install_method(program_id, index, class, method);
+<a href=#1654 id=1654 data-nosnippet>1654</a>                }
+<a href=#1655 id=1655 data-nosnippet>1655</a>                DirectiveKind::Attribute(attribute) <span class="kw">if </span>attribute.class_method == class_side =&gt; {
+<a href=#1656 id=1656 data-nosnippet>1656</a>                    <span class="self">self</span>.install_attribute(program_id, index, class, attribute);
+<a href=#1657 id=1657 data-nosnippet>1657</a>                }
+<a href=#1658 id=1658 data-nosnippet>1658</a>                DirectiveKind::Constant(constant) =&gt; {
+<a href=#1659 id=1659 data-nosnippet>1659</a>                    <span class="self">self</span>.install_constant(program_id, index, class, constant, class_side);
+<a href=#1660 id=1660 data-nosnippet>1660</a>                }
+<a href=#1661 id=1661 data-nosnippet>1661</a>                <span class="kw">_ </span>=&gt; {}
+<a href=#1662 id=1662 data-nosnippet>1662</a>            }
+<a href=#1663 id=1663 data-nosnippet>1663</a>        }
+<a href=#1664 id=1664 data-nosnippet>1664</a>        <span class="kw">if </span>!class_side {
+<a href=#1665 id=1665 data-nosnippet>1665</a>            <span class="kw">let </span>installs: Vec&lt;<span class="kw">_</span>&gt; = <span class="self">self
+<a href=#1666 id=1666 data-nosnippet>1666</a>                </span>.instance_installs
+<a href=#1667 id=1667 data-nosnippet>1667</a>                .take()
+<a href=#1668 id=1668 data-nosnippet>1668</a>                .unwrap_or_default()
+<a href=#1669 id=1669 data-nosnippet>1669</a>                .into_iter()
+<a href=#1670 id=1670 data-nosnippet>1670</a>                .map(|(name, method)| (name, correxxt_classes::OwnEntry::Method(method)))
+<a href=#1671 id=1671 data-nosnippet>1671</a>                .collect();
+<a href=#1672 id=1672 data-nosnippet>1672</a>            <span class="self">self</span>.classes().define(class, <span class="kw-2">&amp;</span>installs);
 <a href=#1673 id=1673 data-nosnippet>1673</a>        }
 <a href=#1674 id=1674 data-nosnippet>1674</a>    }
 <a href=#1675 id=1675 data-nosnippet>1675</a>
@@ -1747,7 +1747,7 @@
 <a href=#1747 id=1747 data-nosnippet>1747</a>        class: ObjRef,
 <a href=#1748 id=1748 data-nosnippet>1748</a>        mixin: ObjRef,
 <a href=#1749 id=1749 data-nosnippet>1749</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
-<a href=#1750 id=1750 data-nosnippet>1750</a>        <span class="kw">let </span><span class="prelude-val">Err</span>(refusal) = <span class="self">self</span>.classes().inherit(class, mixin) <span class="kw">else </span>{
+<a href=#1750 id=1750 data-nosnippet>1750</a>        <span class="kw">let </span><span class="prelude-val">Err</span>(refusal) = <span class="self">self</span>.classes().inherit(class, mixin, <span class="prelude-val">None</span>) <span class="kw">else </span>{
 <a href=#1751 id=1751 data-nosnippet>1751</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(());
 <a href=#1752 id=1752 data-nosnippet>1752</a>        };
 <a href=#1753 id=1753 data-nosnippet>1753</a>        <span class="comment">// `Interp::class_default_name` borrows out of the registry, so the

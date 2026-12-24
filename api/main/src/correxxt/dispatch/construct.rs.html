@@ -188,7 +188,7 @@
 <a href=#188 id=188 data-nosnippet>188</a>        <span class="kw">let </span>id = interp.classes().id_string(class).to_vec();
 <a href=#189 id=189 data-nosnippet>189</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::abstract_class(<span class="kw-2">&amp;</span>id).into());
 <a href=#190 id=190 data-nosnippet>190</a>    }
-<a href=#191 id=191 data-nosnippet>191</a>    <span class="kw">let </span>behaviour = interp.classes().instance_behaviour_handle(class);
+<a href=#191 id=191 data-nosnippet>191</a>    <span class="kw">let </span>behaviour = interp.classes().instance_view(class);
 <a href=#192 id=192 data-nosnippet>192</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(held) = interp.heap.get_mut(object) <span class="kw">else </span>{
 <a href=#193 id=193 data-nosnippet>193</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Loud::unknown_receiver(<span class="string">"a value whose object is no longer live"</span>).into());
 <a href=#194 id=194 data-nosnippet>194</a>    };
@@ -226,7 +226,7 @@
 <a href=#226 id=226 data-nosnippet>226</a>    <span class="comment">// See `Interp::reqstr_armed`, which `new_instance` arms for the same
 <a href=#227 id=227 data-nosnippet>227</a>    // reason.
 <a href=#228 id=228 data-nosnippet>228</a>    </span>interp.reqstr_armed = <span class="bool-val">true</span>;
-<a href=#229 id=229 data-nosnippet>229</a>    <span class="kw">if </span>interp.classes().has_uninit(class) {
+<a href=#229 id=229 data-nosnippet>229</a>    <span class="kw">if </span>interp.classes().answers_uninit(class) {
 <a href=#230 id=230 data-nosnippet>230</a>        interp.heap.set_uninit(object);
 <a href=#231 id=231 data-nosnippet>231</a>    }
 <a href=#232 id=232 data-nosnippet>232</a>    <span class="prelude-val">Ok</span>(())

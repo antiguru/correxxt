@@ -58,7 +58,7 @@
 <a href=#58 id=58 data-nosnippet>58</a>    };
 <a href=#59 id=59 data-nosnippet>59</a>    <span class="kw">let </span>classes = <span class="kw-2">&amp;</span>interp.object_model().classes;
 <a href=#60 id=60 data-nosnippet>60</a>    <span class="kw">let </span>answers = <span class="kw">match </span>behaviour {
-<a href=#61 id=61 data-nosnippet>61</a>        Behaviour::Instance { methods, .. } =&gt; classes.has_method_at(methods, <span class="kw-2">&amp;</span>name),
+<a href=#61 id=61 data-nosnippet>61</a>        Behaviour::Instance { methods, .. } =&gt; classes.find(methods, <span class="kw-2">&amp;</span>name).is_some(),
 <a href=#62 id=62 data-nosnippet>62</a>        Behaviour::ClassSide(class) =&gt; classes.class_has_method(class, <span class="kw-2">&amp;</span>name),
 <a href=#63 id=63 data-nosnippet>63</a>    };
 <a href=#64 id=64 data-nosnippet>64</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">crate</span>::eval::logical(answers)))

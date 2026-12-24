@@ -446,7 +446,8 @@ READY: UNKNOWN
 a directory that does not exist, cannot be opened, and the stream is then not
 open: its state is <code>UNKNOWN</code>. With no option the stream is opened for reading
 and writing, and the <code>OPEN</code> of a file that does not allow both fails, where a
-read alone would open it. A file that does not exist is created by <code>OPEN</code>,
+read alone would open it. <a href="#r-bif.stream.open.mode">Opened for writing only</a>, a
+file that allows writing and no reading is opened. A file that does not exist is created by <code>OPEN</code>,
 unless it is opened for reading only. Opened for reading only, it creates
 nothing and opens whatever is there by the name but a directory, a named pipe
 (a FIFO) and a character device among them. What follows <code>OPEN</code> is a list of
@@ -517,7 +518,9 @@ start or line that a write gives; see <a href="#r-bif.stream.deviation.79">Devia
 79</a>. A position at the end of that data, or past
 it, is allowed, but a write still goes after the last character. On a file
 that the stream can only write, see <a href="#r-bif.stream.deviation.74">Deviation 74</a>.
-<code>REPLACE</code> empties the file and begins the write position at its start. An
+<code>REPLACE</code> empties the file and begins the write position at its start; a file
+that is opened for writing only, and that allows writing and no reading, keeps
+its data, and the write position is after the last character. An
 option may be shortened as far as to <code>REA</code>, <code>W</code>, <code>BO</code>, <code>AP</code> and <code>REP</code>, and its
 case does not matter. A word that is given twice, two of <code>READ</code>, <code>WRITE</code> and
 <code>BOTH</code>, <code>READ</code> with <code>APPEND</code> or <code>REPLACE</code>, and <code>APPEND</code> with <code>REPLACE</code> raise
@@ -860,7 +863,10 @@ for a position counted from the start of the data, 1 being its first
 character; <code>&lt;</code> for a position counted back from the end, <code>&lt;0</code> being the one
 past the last character; <code>+</code> and <code>-</code> for a position counted forward or back
 from the read position with <code>READ</code>, and from the write position with <code>WRITE</code>
-(see <a href="#r-bif.stream.deviation.49">Deviation 49</a>). <code>READ</code> sets the read
+(see <a href="#r-bif.stream.deviation.49">Deviation 49</a>). A prefix is a word by itself,
+also where no whitespace is around it: it may stand anywhere among the options,
+after the offset too, and it ends the word before it, so that <code>read=3</code>,
+<code>3 read =</code> and <code>= 3 read</code> are the same. <code>READ</code> sets the read
 position, <code>WRITE</code> the write position, and when neither is given a stream open
 for reading and writing has both set to the answer, and a <code>+</code> or <code>-</code> then
 counts from the read position (see <a href="#r-bif.stream.deviation.49">Deviation 49</a>).
@@ -875,7 +881,10 @@ file its file system can hold, moves nothing: <code>SEEK</code> answers 0, leave
 state <code>ERROR</code> with the system's reason, and raises NOTREADY (<a href="../deviations.html#deviation-255">Deviation 255</a>).
 A stream that is not open is opened by <code>SEEK</code>; when it cannot be, <code>SEEK</code> answers 0,
 raises <a href="index.html#r-bif.index.stream.notready">NOTREADY</a>, leaves the state <code>ERROR</code>, and
-creates nothing. An offset that is not a whole number or is too large for 63
+creates nothing. The characters written to the stream before a <code>SEEK</code> are in
+the file when it returns. On a stream that the program made for the standard
+output, when that is a file, a <code>SEEK</code> of the write position moves the place
+where all output of the program goes next. An offset that is not a whole number or is too large for 63
 bits, an option that is not one of these, a word given twice, <code>READ</code> with <code>WRITE</code>, <code>CHAR</code> with
 <code>LINE</code>, a second offset, and a second prefix raise <code>SYNTAX 93.0</code>, and a
 missing offset <code>SYNTAX 93.903</code>. A <code>SEEK</code> of a stream that is
@@ -978,6 +987,31 @@ stream(f, 'c', 'seek 1.5')                       =&gt; 93.0
 stream(f, 'c', 'seek 9223372036854775808')       =&gt; 93.0
 stream(f, 'c', 'seek 2 bogus')                   =&gt; 93.0
 stream('/dev/null', 'c', 'open') stream('/dev/nu =&gt; 93.958
+</code></pre>
+<pre><code class="language-rexx">f = 'spec-stream-seekprefix.tmp'
+call sysfiledelete f
+call charout f, '0123456789'
+say stream(f, 'c', 'seek read=3') stream(f, 'c', 'seek 3 read =') stream(f, 'c', 'seek = 3 read')
+say stream(f, 'c', 'seek 2 read &lt;') stream(f, 'c', 'seek read&lt;2') stream(f, 'c', 'seek 1 read-')
+signal on syntax name a
+say stream(f, 'c', 'seek 3read')
+a: say condition('o')~code
+call stream f, 'c', 'close'
+call sysfiledelete f
+</code></pre>
+<pre><code class="language-output">3 3 3
+9 9 8
+93.0
+</code></pre>
+<pre><code class="language-rexx">f = 'spec-stream-seekwrites.tmp'
+call sysfiledelete f
+s = .stream~new(f)
+say s~open('write replace') s~charout('data') s~seek('1 write') .stream~new(f)~query('size')
+say s~close
+call sysfiledelete f
+</code></pre>
+<pre><code class="language-output">READY: 0 1 4
+READY:
 </code></pre>
 <div class="rule" id="r-bif.stream.seek.line"><a href="#r-bif.stream.seek.line">[bif.stream.seek.line]</a></div>
 <p>With <code>LINE</code>, the offset counts <a href="index.html#r-bif.index.stream.line-end">lines</a> and not
@@ -1323,7 +1357,9 @@ READY: 1
 program, and their state is <code>READY</code>. Their names are those of
 <a href="index.html#r-bif.index.stream.std">the standard names</a>. The standard input is
 transient when it is a pipe, and the commands that need positions are not for
-a transient stream: a <code>SEEK</code> or <code>POSITION</code> of it raises <code>SYNTAX 93.958</code>.</p>
+a transient stream: a <code>SEEK</code> or <code>POSITION</code> of it raises <code>SYNTAX 93.958</code>.
+<code>OPEN</code> of a standard stream answers <code>READY:</code> whatever its options are, and the
+stream reads or writes the same input or output as before.</p>
 <pre><code class="language-rexx">say stream('stdin') stream('STDOUT:') stream('stderr') stream('stdin', 'd')
 signal on syntax name a
 say stream('stdin', 'c', 'seek 1')
@@ -1331,6 +1367,10 @@ a: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">READY READY READY READY:
 93.958
+</code></pre>
+<pre><code class="language-rexx">say stream('stdin', 'c', 'open') stream('stdin', 'c', 'open read write nosuch') stream('stdin')
+</code></pre>
+<pre><code class="language-output">READY: READY: READY
 </code></pre>
 <div class="rule" id="r-bif.stream.handle"><a href="#r-bif.stream.handle">[bif.stream.handle]</a></div>
 <p>A stream named <code>HANDLE:n</code>, in any case, reads and writes the open descriptor

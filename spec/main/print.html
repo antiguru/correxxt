@@ -35782,7 +35782,8 @@ unknown took M
 </code></pre>
 <div class="rule" id="r-class.methods.hidden"><a href="classes/methods.html#r-class.methods.hidden">[class.methods.hidden]</a></div>
 <p>A name can be hidden instead of given a method: the search stops at it, and the
-name counts as not found. <code>define</code> with no method, an item <code>.nil</code> in the
+name counts as not found, except for a search that starts at a class
+(<a href="classes/methods.html#r-class.methods.scoped">the scope of a message</a>). <code>define</code> with no method, an item <code>.nil</code> in the
 collection that <code>defineMethods</code> or <code>enhanced</code> receives, and, for the object's
 own methods, <code>setMethod</code> with no method leave a mark in the table. <code>define</code> with
 <code>.nil</code> as the method hides the name as well, but the table then holds no entry
@@ -36053,10 +36054,11 @@ hiding mark, plain: 97.1
 <p><code>enhanced</code> answers a new object of the receiving class that has, in addition
 to the class's methods, the methods of the collection it receives, whose
 indexes are the names and whose items are method objects, strings or arrays,
-or <code>.nil</code> to hide a name. It sends the message <code>new</code> to the receiving class
-with the arguments that follow the collection, so a class method <code>new</code> of the
-class runs and <code>init</code> receives those arguments, and it gives the object that
-<code>new</code> answers the added methods. Its class is the receiving class. The
+or <code>.nil</code> to hide a name. It sends the message <code>new</code> with the arguments that
+follow the collection, so a class method <code>new</code> of the class runs and <code>init</code>
+receives those arguments, and the object has the added methods from the start
+(<a href="classes/class.html#r-class.class.enhanced.class">the class rule</a>). Its class is the receiving
+class. The
 added methods are the object's own methods, so they are found before the
 class's, and <code>unsetMethod</code> leaves them: after a <code>setMethod</code> has replaced one,
 <code>unsetMethod</code> brings the added method back. The object follows the later
@@ -36337,9 +36339,11 @@ object's class and is found ahead of that table's own entry when the search
 starts at that class, as <a href="classes/methods.html#r-class.methods.object.scope">the scope rule</a> says.
 The search begins with the table of the named class and goes on through the
 classes that follow it in the order of the object's class, whichever class the
-sending method belongs to. It ends as
-<a href="classes/methods.html#r-class.methods.search">the search rule</a> says, and a name that is not found
-goes to <code>UNKNOWN</code> through the plain search for that name, and without one
+sending method belongs to. It ends at the first method, as
+<a href="classes/methods.html#r-class.methods.search">the search rule</a> says, but passes over a mark that
+<a href="classes/methods.html#r-class.methods.hidden">hides the name</a>: the object <code>.nil</code> hides some methods of
+<code>Object</code>, such as <code>copy</code>, and a message to it that starts at <code>Object</code> finds
+them. A name that is not found goes to <code>UNKNOWN</code> through the plain search for that name, and without one
 raises NOMETHOD, <code>SYNTAX 97.1</code> when untrapped. A scoped message can be sent
 from any code, and the object need not be <code>SELF</code>.</p>
 <blockquote>
@@ -36423,6 +36427,32 @@ say o~hello:"MID"
 </code></pre>
 <pre><code class="language-output rc=236"></code></pre>
 <p class="example-status">No output. Exit code 236.</p>
+<pre><code class="language-rexx">.mid~define('m')
+.mid~define('n', .nil)
+o = .leaf~new
+say o~hasMethod('m') o~hasMethod('n')
+say o~m:.leaf o~m:.mid o~n:.leaf o~n:.mid o~up
+::class base
+::method m
+  return 'base m'
+::method n
+  return 'base n'
+::class mid subclass base
+::class leaf subclass mid
+::method up
+  return self~m:super
+</code></pre>
+<pre><code class="language-output">0 0
+base m base m base n base n base m
+</code></pre>
+<pre><code class="language-rexx">say .nil~hasMethod('copy') .nil~copy:.object
+signal on syntax name e
+say .nil~copy
+e: say condition('o')~code
+</code></pre>
+<pre><code class="language-output">0 The NIL object
+97.1
+</code></pre>
 <div class="rule" id="r-class.methods.scoped.send"><a href="classes/methods.html#r-class.methods.scoped.send">[class.methods.scoped.send]</a></div>
 <p>The message name that <code>send</code> and <code>sendWith</code> receive may be an array of two
 items instead of a string: the name, and a class that starts the search the
@@ -36788,9 +36818,13 @@ new class: sbase later2 mxm later3
 </code></pre>
 <div class="rule" id="r-class.methods.class-side.roles"><a href="classes/methods.html#r-class.methods.class-side.roles">[class.methods.class-side.roles]</a></div>
 <p>A class that stands in a class-side order both as a metaclass and as a class
-with class methods occupies one place, the last one, and stands there for its
-class methods only; its instance methods are not found there (<code>97.1</code> in the
-example). In the example, <code>T</code> is both the superclass and the metaclass of <code>W</code>.</p>
+with class methods occupies one place, the last one, and stands there for what
+that place is: for its class methods where it is reached as a superclass or an
+inherited class, and for its instance methods where it is a metaclass or stands
+behind one. The other methods are not found there (<code>97.1</code> in the example). <code>Object</code> and <code>Class</code> are different, as
+<a href="classes/methods.html#r-class.methods.class-side.root">the root rule</a> says. In the example, <code>T</code> is both the superclass and the metaclass of <code>W</code>. In
+the second example, <code>T</code> is the superclass of <code>W</code> and the metaclass of its mixin
+class <code>MX</code>, which comes later in the order.</p>
 <pre><code class="language-rexx">say .w~who
 signal on syntax name e
 say .w~instmeth
@@ -36806,6 +36840,52 @@ e: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">class method of t
 97.1
+</code></pre>
+<pre><code class="language-rexx">say .w~who
+signal on syntax name e
+say .w~classmeth
+e: say condition('o')~code
+::class t mixinclass class
+::method who
+  return 'instance method of t'
+::method who class
+  return 'class method of t'
+::method classmeth class
+  return 'class only'
+::class mx mixinclass object metaclass t
+::class w subclass t inherit mx
+</code></pre>
+<pre><code class="language-output">instance method of t
+97.1
+</code></pre>
+<div class="rule" id="r-class.methods.class-side.root"><a href="classes/methods.html#r-class.methods.class-side.root">[class.methods.class-side.root]</a></div>
+<p><code>Object</code> stands in every class-side order for its class methods and for its
+instance methods. <code>Class</code>, which is its own metaclass, does so too where its
+last place in the order is one that it has as a superclass. In the class-side
+order of <code>Object</code> itself <code>Class</code> comes first, for its instance methods. The
+class method <code>new</code> that makes classes belongs to <code>Class</code>. A metaclass that
+inherits a mixin class based on <code>Object</code> has <code>Class</code> last as the metaclass of
+that mixin class, so it finds the <code>new</code> of <code>Object</code> in its place and can't make
+a class: <code>subclass</code>, <code>mixinClass</code> and a directive that name it raise <code>SYNTAX 93.902</code>. In the example, <code>N</code> inherits such a mixin class, and <code>M</code> inherits one
+based on <code>Class</code>.</p>
+<pre><code class="language-rexx">say .object~instanceMethod('subclass')~scope~id .object~instanceMethod('new')~scope~id
+say .k~instanceMethod('new')~scope~id .k~instanceMethod('copy')~scope~id
+say .m~instanceMethod('new')~scope~id .n~instanceMethod('new')~scope~id
+say .k~subclass('S', .m)~class~id
+signal on syntax name e
+say .k~subclass('S', .n)~class~id
+e: say condition('o')~code
+::class k
+::class mo mixinclass object
+::class mc mixinclass class
+::class m subclass class inherit mc
+::class n subclass class inherit mo
+</code></pre>
+<pre><code class="language-output">Class Object
+Object Class
+Class Object
+M
+93.902
 </code></pre>
 <h2 id="deviations-31"><a class="header" href="#deviations-31">Deviations</a></h2>
 <div class="rule" id="r-class.methods.deviation.32"><a href="classes/methods.html#r-class.methods.deviation.32">[class.methods.deviation.32]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-32">Deviation 32</a></div>
@@ -39500,7 +39580,8 @@ that declares the metaclass. <code>new</code> sends the new class the message <c
 the arguments that follow the id, in order, and answers the class. The class
 answers no <code>new</code> of its own: a message <code>new</code> to it raises <code>SYNTAX 97.1</code>, but a
 subclass of it, made with <code>subclass</code>, has the <code>new</code> of every class. The id is
-required (<code>SYNTAX 93.901</code>, none), <code>.nil</code> and an object with no string value
+required (<code>SYNTAX 93.901</code> when there is no argument, and <code>88.901</code> when the id is
+left out and another argument follows), <code>.nil</code> and an object with no string value
 raise <code>88.909</code>, and the arguments after the id are those of <code>init</code>, so <code>Class</code>
 itself, whose <code>init</code> takes none, raises <code>93.902</code> for one.</p>
 <pre><code class="language-rexx">f = .class~new('Foo')
@@ -39516,6 +39597,7 @@ say m~extra '|' .class~new('')~id '|' .class~new(12)~id '|',
 say (.class~new('P')~package == .array~package),
   (.meta~new('P')~package == .context~package)
 call try '.class~new'
+call try '.class~new(, 1)'
 call try '.class~new(.nil)'
 call try '.class~new(.object~new)'
 call try '.class~new("Foo", 1)'
@@ -39544,6 +39626,7 @@ Qux META 2 1 2 META
 0   |  | 12 | MadeId
 1 1
 .class~new =&gt; 93.901
+.class~new(, 1) =&gt; 88.901
 .class~new(.nil) =&gt; 88.909
 .class~new(.object~new) =&gt; 88.909
 .class~new("Foo", 1) =&gt; 93.902
@@ -40027,8 +40110,12 @@ bad: say arg(1) '=&gt;' condition('o')~code
 <p><code>metaClass</code> answers the metaclass of the class: the class that its <code>METACLASS</code>
 option or the metaclass argument of <code>subclass</code> or <code>mixinClass</code> named, or, for
 a class that the class method <code>new</code> of a metaclass made, that metaclass;
-otherwise the metaclass of its superclass, otherwise <code>Class</code>. It is the class
-that <code>subclass</code> and <code>mixinClass</code> use for a new class when they get no
+otherwise the metaclass of its superclass, otherwise <code>Class</code>. A class whose
+superclass is a metaclass is different: <code>metaClass</code> answers that superclass,
+whatever class was named, and <a href="classes/object.html#r-class.object.class"><code>class</code></a> answers the one
+that was named, otherwise the metaclass of the superclass
+(<a href="classes/class.html#r-class.class.metaclass.subclass">the metaclass subclass rule</a>). It is the
+class that <code>subclass</code> and <code>mixinClass</code> use for a new class when they get no
 metaclass, and the instance methods of that metaclass are the class methods
 the class has (<a href="classes/methods.html#r-class.methods.class-side">the class-side rule</a>). The method
 takes no argument.</p>
@@ -40062,6 +40149,36 @@ META
 .plain~metaclass(1) =&gt; 93.902
 </code></pre>
 <h3 id="methods-and-annotations-of-the-class"><a class="header" href="#methods-and-annotations-of-the-class">Methods and annotations of the class</a></h3>
+<div class="rule" id="r-class.class.metaclass.subclass"><a href="classes/class.html#r-class.class.metaclass.subclass">[class.class.metaclass.subclass]</a></div>
+<p>A subclass or mixin class of <code>Class</code> or of another metaclass has its superclass
+as its metaclass. A class that <code>METACLASS</code> or the metaclass argument names is
+still the one that receives <code>new</code> and that <code>class</code> answers, but its instance
+methods are no class methods of the new class. In the example <code>T</code> names <code>N</code> and
+has the metaclass <code>M</code>. The instance methods of <code>M</code> are no class methods of <code>T</code>
+either, because <code>M</code> stands in the class-side order of <code>T</code> as its superclass
+(<a href="classes/methods.html#r-class.methods.class-side.roles">the roles rule</a>).</p>
+<pre><code class="language-rexx">say .t~metaClass~id .t~class~id .t~isMetaclass
+say .t~hasMethod('fromM') .t~hasMethod('fromN')
+say .u~metaClass~id .u~class~id
+say .k~metaClass~id .k~class~id .k~hasMethod('fromM') .k~hasMethod('fromT')
+::class m subclass class
+::method fromM
+::class n subclass class
+::method new class
+  say 'new' arg(1)
+  forward class (super)
+::method fromN
+::class t subclass m metaclass n
+::method fromT
+::class u subclass m
+::class k metaclass t
+</code></pre>
+<pre><code class="language-output">new T
+M N 1
+0 0
+M Class
+T T 1 1
+</code></pre>
 <div class="rule" id="r-class.class.method"><a href="classes/class.html#r-class.class.method">[class.class.method]</a></div>
 <p><code>method</code> answers the method object that the class's own table holds for the
 name, taken in upper case. The tables of the superclasses and mixin classes
@@ -40692,7 +40809,8 @@ put at the end of the list. How that changes the order of the class, and so the
 search, is specified by <a href="classes/methods.html#r-class.methods.order.change">the change rule</a>. An
 argument that is no mixin class, <code>.nil</code> and a string among them, raises <code>SYNTAX 98.942</code>, and so does a class that is not a mixin class. A mixin class that is
 already inherited, or that is an ancestor of the class or has the class among
-its ancestors, raises <code>98.944</code>. A mixin class whose base class is not the
+its ancestors, raises <code>98.944</code>. The metaclass of a class and the ancestors of
+that metaclass count as ancestors of the class here, on both sides. A mixin class whose base class is not the
 superclass of the class or one of its ancestors raises <code>98.943</code>. A second
 argument that is not in the list of superclasses, <code>.nil</code> included, raises
 <code>98.945</code>. The first argument is required (<code>88.901</code>) and a third raises
@@ -40772,6 +40890,27 @@ m3 before m2: M3 M2 PLAIN M1
 .c2~inherit(.m5) =&gt; no error
 .c2~inherit(.mstr) =&gt; 98.943
 .string~inherit(.m5) =&gt; 98.985
+</code></pre>
+<pre><code class="language-rexx">call try '.k~inherit(.mc)'
+call try '.plain~inherit(.mc)'
+call try '.meta~inherit(.mo)'
+exit
+try:
+  signal on syntax name e
+  interpret arg(1)
+  say arg(1) '=&gt; ok'
+  return
+e: say arg(1) '=&gt;' condition('o')~code
+  return
+::class mc mixinclass class
+::class meta subclass class inherit mc
+::class k metaclass meta
+::class plain
+::class mo mixinclass object metaclass meta
+</code></pre>
+<pre><code class="language-output">.k~inherit(.mc) =&gt; 98.944
+.plain~inherit(.mc) =&gt; 98.943
+.meta~inherit(.mo) =&gt; 98.944
 </code></pre>
 <div class="rule" id="r-class.class.uninherit"><a href="classes/class.html#r-class.class.uninherit">[class.class.uninherit]</a></div>
 <p><code>uninherit</code> takes a mixin class out of the class's list of superclasses, and
@@ -40856,12 +40995,13 @@ receiver, as <a href="classes/class.html#r-class.class.metaclass"><code>metaClas
 <code>.nil</code> and a class that is no metaclass included, raises <code>SYNTAX 99.927</code>. The
 third argument is a collection of class methods, given as <code>defineMethods</code> takes
 its argument, and the new class gets them as class methods of its own, which
-its subclasses inherit as they inherit any class method. The new class is not a
+its subclasses inherit as they inherit any class method. An item <code>.nil</code> hides
+the name for the new class (<a href="classes/class.html#r-class.class.subclass.hidden">the rule</a>). The new class is not a
 mixin class and not abstract, whatever the receiver is, and it has no package.
 A fourth argument raises <code>93.902</code>. A call that fails more than one check, the
 number of arguments among them, raises the error of one of them, as <a href="classes/../conventions.html#r-conv.error.precedence">the
-precedence rule</a> says. When an error is raised, the
-receiver has no new subclass. The method does not check whether the receiver
+precedence rule</a> says. A call that fails leaves the
+receiver as <a href="classes/class.html#r-class.class.subclass.failed">the rule on failures</a> says. The method does not check whether the receiver
 may have subclasses, so a subclass of a library class is made like any other.</p>
 <pre><code class="language-rexx">s = .k~subclass('Sub One')
 say s~id s~class~id s~superclass~id s~queryMixinClass s~isAbstract
@@ -40927,16 +41067,45 @@ MyString
 .k~subclass("X", .class, .directory~new, 1) =&gt; 93.902
 .k~cm =&gt; 97.1
 </code></pre>
+<div class="rule" id="r-class.class.subclass.hidden"><a href="classes/class.html#r-class.class.subclass.hidden">[class.class.subclass.hidden]</a></div>
+<p>An item <code>.nil</code> in the third argument of <code>subclass</code> or <code>mixinClass</code> hides a
+class method that the new class would inherit, as <code>define</code> with no method hides
+an instance method (<a href="classes/methods.html#r-class.methods.hidden">the hidden-name rule</a>).</p>
+<pre><code class="language-rexx">c = .k~subclass('S', , .table~new~~put(.nil, 'CM'))
+say .k~hasMethod('cm') c~hasMethod('cm')
+signal on syntax name e
+say c~cm
+e: say condition('o')~code
+::class k
+::method cm class
+  return 'cm'
+</code></pre>
+<pre><code class="language-output">1 0
+97.1
+</code></pre>
 <div class="rule" id="r-class.class.subclass.failed"><a href="classes/class.html#r-class.class.subclass.failed">[class.class.subclass.failed]</a></div>
-<p>A <code>subclass</code> that raises an error, whichever check raised it, leaves the
-receiver with no new subclass. In the example a class method of the third
-argument is no method.</p>
+<p>A <code>subclass</code> that raises an error before it sends the new class its second
+<code>init</code> leaves the receiver with no new subclass. When that <code>init</code> raises the
+error, <code>subclass</code> answers nothing, but the class stays among the subclasses of
+the receiver as long as it exists. In the first example a class method of the
+third argument is no method, and in the second the <code>init</code> of the receiver
+raises an error.</p>
 <pre><code class="language-rexx">signal on syntax name d
 x = .k~subclass('X', , .array~of('return 1', .object~new))
 d: say condition('o')~code .k~subclasses~items
 ::class k
 </code></pre>
 <pre><code class="language-output">93.974 0
+</code></pre>
+<pre><code class="language-rexx">signal on syntax name d
+x = .k~subclass('X')
+d: say condition('o')~code .k~subclasses~items
+::class k
+::method init class
+  if self~id == 'X' then raise syntax 93.900 array('no')
+  self~init:super
+</code></pre>
+<pre><code class="language-output">93.900 1
 </code></pre>
 <div class="rule" id="r-class.class.subclass.failed.supplier"><a href="classes/class.html#r-class.class.subclass.failed.supplier">[class.class.subclass.failed.supplier]</a></div>
 <p>A <code>subclass</code> whose third argument's <code>supplier</code> raises leaves the receiver with
@@ -41116,9 +41285,10 @@ whether that method object is the item itself or a copy, or what scope the
 item answers afterwards. The items are made into methods before <code>new</code> is sent,
 so an error in one sends no <code>new</code>; the arguments after it are the arguments of
 the new object. The method sends the collection the message <code>supplier</code>, with
-no argument, and then sends the receiver the message <code>new</code> with the remaining
-arguments, so that the class method <code>new</code> that the class declares runs and
-<code>init</code> gets those arguments. The answer of <code>supplier</code> is read as <a href="classes/class.html#r-class.class.definemethods.sends">the
+no argument, and then sends the message <code>new</code>, with the remaining arguments, to
+a class made for the call (<a href="classes/class.html#r-class.class.enhanced.class">the class rule</a>), so
+that the class method <code>new</code> that the receiver declares runs and <code>init</code> gets
+those arguments. The answer of <code>supplier</code> is read as <a href="classes/class.html#r-class.class.definemethods.sends">the
 <code>defineMethods</code> sends rule</a> says: a
 <code>Supplier</code> directly, and any other object raises <code>SYNTAX 98.994</code> (<a href="classes/class.html#r-class.class.methods-supplier">the
 supplier rule</a>). The object that <code>new</code> answers gets the
@@ -41198,8 +41368,10 @@ e The NIL object
 </code></pre>
 <div class="rule" id="r-class.class.enhanced.sends"><a href="classes/class.html#r-class.class.enhanced.sends">[class.class.enhanced.sends]</a></div>
 <p><code>enhanced</code> sends the collection <code>supplier</code> once, with no argument, before it
-sends <code>new</code> to the receiver, and <code>new</code> is sent once. The <code>new</code> of the class
-sends <code>init</code> as it always does; <code>enhanced</code> itself sends nothing else.</p>
+sends <code>new</code>, and <code>new</code> is sent once. The <code>new</code> of the class sends <code>init</code> as it
+always does. Before all of these come the messages that make the class
+(<a href="classes/class.html#r-class.class.enhanced.class">the class rule</a>); <code>enhanced</code> itself sends
+nothing else.</p>
 <pre><code class="language-rexx">o = .k~enhanced(.sp~new, 1)
 say 'enhanced:' o~class~id
 d = .directory~new
@@ -41225,6 +41397,48 @@ new sent 1
 init sent 1
 enhanced: K
 93.974
+</code></pre>
+<div class="rule" id="r-class.class.enhanced.class"><a href="classes/class.html#r-class.class.enhanced.class">[class.class.enhanced.class]</a></div>
+<p>The class to which <code>enhanced</code> sends <code>new</code> is made for the call, as
+<a href="classes/class.html#r-class.class.subclass"><code>subclass</code></a> makes one: the receiver is its superclass,
+its id is <code>Enhanced Subclass</code>, its metaclass is the receiver's, and the
+messages of <a href="classes/class.html#r-class.class.subclass.sends">the sends rule</a> are sent for it, so
+a class method <code>init</code> of the receiver runs. It is made before the collection
+receives <code>supplier</code>. The new object already has the added methods while <code>new</code>
+and <code>init</code> run: <code>init</code> can send them, and an <code>INIT</code> among them runs in place of
+the class's own, which it reaches through its superclass. During that time
+<code>class</code> answers the class made for the call, and a class method <code>new</code> has that
+class as <code>SELF</code>. Once <code>new</code> has answered the object, <code>class</code> answers the
+receiver. It is not specified whether <code>subclasses</code> of the receiver lists the
+class, what an instance that a program makes from it by itself answers, or what
+a change that a program makes to it does.</p>
+<pre><code class="language-rexx">t = .table~new
+t['HELP'] = 'return "help"'
+o = .k~enhanced(t, 1)
+say o~class~id
+t['INIT'] = 'say "added init" arg(); forward class (super)'
+o = .k~enhanced(t, 1, 2)
+say o~class~id
+::class k
+::method init class
+  say 'class init' self~id self~superclass~id
+  forward class (super)
+::method new class
+  say 'new' self~id self~superclass~id
+  forward class (super)
+::method init
+  say 'init' self~class~id self~help arg()
+</code></pre>
+<pre><code class="language-output">class init K Object
+class init Enhanced Subclass K
+new Enhanced Subclass K
+init Enhanced Subclass help 1
+K
+class init Enhanced Subclass K
+new Enhanced Subclass K
+added init 2
+init Enhanced Subclass help 2
+K
 </code></pre>
 <div class="rule" id="r-class.class.methods-supplier"><a href="classes/class.html#r-class.class.methods-supplier">[class.class.methods-supplier]</a></div>
 <p>When <code>subclass</code>, <code>mixinclass</code>, <code>defineMethods</code> or <code>enhanced</code> takes the methods
@@ -103014,6 +103228,13 @@ say 'at most once:' (.environment~count &lt;= 1)
 </code></pre>
 <pre><code class="language-output">at most once: 1
 </code></pre>
+<blockquote>
+<p>At the end of a program with up to 20 classes that have a class method
+<code>UNINIT</code>, correxxt sends it to them in the order that ooRexx mostly has.
+With more of them, or after many objects with an <code>UNINIT</code>, the order of
+ooRexx itself changes, even with the directory that the program is in. A
+program should not rely on any order.</p>
+</blockquote>
 <div class="rule" id="r-env.invocation.end.uninit"><a href="environment/invocation.html#r-env.invocation.end.uninit">[env.invocation.end.uninit]</a></div>
 <p>An <code>EXIT</code>, or an error that no trap handles, in the <code>UNINIT</code> method of an
 object ends that method only, and an error there writes no report, whether the
@@ -153356,7 +153577,8 @@ READY: UNKNOWN
 a directory that does not exist, cannot be opened, and the stream is then not
 open: its state is <code>UNKNOWN</code>. With no option the stream is opened for reading
 and writing, and the <code>OPEN</code> of a file that does not allow both fails, where a
-read alone would open it. A file that does not exist is created by <code>OPEN</code>,
+read alone would open it. <a href="builtins/stream.html#r-bif.stream.open.mode">Opened for writing only</a>, a
+file that allows writing and no reading is opened. A file that does not exist is created by <code>OPEN</code>,
 unless it is opened for reading only. Opened for reading only, it creates
 nothing and opens whatever is there by the name but a directory, a named pipe
 (a FIFO) and a character device among them. What follows <code>OPEN</code> is a list of
@@ -153427,7 +153649,9 @@ start or line that a write gives; see <a href="builtins/stream.html#r-bif.stream
 79</a>. A position at the end of that data, or past
 it, is allowed, but a write still goes after the last character. On a file
 that the stream can only write, see <a href="builtins/stream.html#r-bif.stream.deviation.74">Deviation 74</a>.
-<code>REPLACE</code> empties the file and begins the write position at its start. An
+<code>REPLACE</code> empties the file and begins the write position at its start; a file
+that is opened for writing only, and that allows writing and no reading, keeps
+its data, and the write position is after the last character. An
 option may be shortened as far as to <code>REA</code>, <code>W</code>, <code>BO</code>, <code>AP</code> and <code>REP</code>, and its
 case does not matter. A word that is given twice, two of <code>READ</code>, <code>WRITE</code> and
 <code>BOTH</code>, <code>READ</code> with <code>APPEND</code> or <code>REPLACE</code>, and <code>APPEND</code> with <code>REPLACE</code> raise
@@ -153770,7 +153994,10 @@ for a position counted from the start of the data, 1 being its first
 character; <code>&lt;</code> for a position counted back from the end, <code>&lt;0</code> being the one
 past the last character; <code>+</code> and <code>-</code> for a position counted forward or back
 from the read position with <code>READ</code>, and from the write position with <code>WRITE</code>
-(see <a href="builtins/stream.html#r-bif.stream.deviation.49">Deviation 49</a>). <code>READ</code> sets the read
+(see <a href="builtins/stream.html#r-bif.stream.deviation.49">Deviation 49</a>). A prefix is a word by itself,
+also where no whitespace is around it: it may stand anywhere among the options,
+after the offset too, and it ends the word before it, so that <code>read=3</code>,
+<code>3 read =</code> and <code>= 3 read</code> are the same. <code>READ</code> sets the read
 position, <code>WRITE</code> the write position, and when neither is given a stream open
 for reading and writing has both set to the answer, and a <code>+</code> or <code>-</code> then
 counts from the read position (see <a href="builtins/stream.html#r-bif.stream.deviation.49">Deviation 49</a>).
@@ -153785,7 +154012,10 @@ file its file system can hold, moves nothing: <code>SEEK</code> answers 0, leave
 state <code>ERROR</code> with the system's reason, and raises NOTREADY (<a href="builtins/../deviations.html#deviation-255">Deviation 255</a>).
 A stream that is not open is opened by <code>SEEK</code>; when it cannot be, <code>SEEK</code> answers 0,
 raises <a href="builtins/index.html#r-bif.index.stream.notready">NOTREADY</a>, leaves the state <code>ERROR</code>, and
-creates nothing. An offset that is not a whole number or is too large for 63
+creates nothing. The characters written to the stream before a <code>SEEK</code> are in
+the file when it returns. On a stream that the program made for the standard
+output, when that is a file, a <code>SEEK</code> of the write position moves the place
+where all output of the program goes next. An offset that is not a whole number or is too large for 63
 bits, an option that is not one of these, a word given twice, <code>READ</code> with <code>WRITE</code>, <code>CHAR</code> with
 <code>LINE</code>, a second offset, and a second prefix raise <code>SYNTAX 93.0</code>, and a
 missing offset <code>SYNTAX 93.903</code>. A <code>SEEK</code> of a stream that is
@@ -153888,6 +154118,31 @@ stream(f, 'c', 'seek 1.5')                       =&gt; 93.0
 stream(f, 'c', 'seek 9223372036854775808')       =&gt; 93.0
 stream(f, 'c', 'seek 2 bogus')                   =&gt; 93.0
 stream('/dev/null', 'c', 'open') stream('/dev/nu =&gt; 93.958
+</code></pre>
+<pre><code class="language-rexx">f = 'spec-stream-seekprefix.tmp'
+call sysfiledelete f
+call charout f, '0123456789'
+say stream(f, 'c', 'seek read=3') stream(f, 'c', 'seek 3 read =') stream(f, 'c', 'seek = 3 read')
+say stream(f, 'c', 'seek 2 read &lt;') stream(f, 'c', 'seek read&lt;2') stream(f, 'c', 'seek 1 read-')
+signal on syntax name a
+say stream(f, 'c', 'seek 3read')
+a: say condition('o')~code
+call stream f, 'c', 'close'
+call sysfiledelete f
+</code></pre>
+<pre><code class="language-output">3 3 3
+9 9 8
+93.0
+</code></pre>
+<pre><code class="language-rexx">f = 'spec-stream-seekwrites.tmp'
+call sysfiledelete f
+s = .stream~new(f)
+say s~open('write replace') s~charout('data') s~seek('1 write') .stream~new(f)~query('size')
+say s~close
+call sysfiledelete f
+</code></pre>
+<pre><code class="language-output">READY: 0 1 4
+READY:
 </code></pre>
 <div class="rule" id="r-bif.stream.seek.line"><a href="builtins/stream.html#r-bif.stream.seek.line">[bif.stream.seek.line]</a></div>
 <p>With <code>LINE</code>, the offset counts <a href="builtins/index.html#r-bif.index.stream.line-end">lines</a> and not
@@ -154233,7 +154488,9 @@ READY: 1
 program, and their state is <code>READY</code>. Their names are those of
 <a href="builtins/index.html#r-bif.index.stream.std">the standard names</a>. The standard input is
 transient when it is a pipe, and the commands that need positions are not for
-a transient stream: a <code>SEEK</code> or <code>POSITION</code> of it raises <code>SYNTAX 93.958</code>.</p>
+a transient stream: a <code>SEEK</code> or <code>POSITION</code> of it raises <code>SYNTAX 93.958</code>.
+<code>OPEN</code> of a standard stream answers <code>READY:</code> whatever its options are, and the
+stream reads or writes the same input or output as before.</p>
 <pre><code class="language-rexx">say stream('stdin') stream('STDOUT:') stream('stderr') stream('stdin', 'd')
 signal on syntax name a
 say stream('stdin', 'c', 'seek 1')
@@ -154241,6 +154498,10 @@ a: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">READY READY READY READY:
 93.958
+</code></pre>
+<pre><code class="language-rexx">say stream('stdin', 'c', 'open') stream('stdin', 'c', 'open read write nosuch') stream('stdin')
+</code></pre>
+<pre><code class="language-output">READY: READY: READY
 </code></pre>
 <div class="rule" id="r-bif.stream.handle"><a href="builtins/stream.html#r-bif.stream.handle">[bif.stream.handle]</a></div>
 <p>A stream named <code>HANDLE:n</code>, in any case, reads and writes the open descriptor

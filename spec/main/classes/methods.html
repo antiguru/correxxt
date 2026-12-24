@@ -702,7 +702,8 @@ unknown took M
 </code></pre>
 <div class="rule" id="r-class.methods.hidden"><a href="#r-class.methods.hidden">[class.methods.hidden]</a></div>
 <p>A name can be hidden instead of given a method: the search stops at it, and the
-name counts as not found. <code>define</code> with no method, an item <code>.nil</code> in the
+name counts as not found, except for a search that starts at a class
+(<a href="#r-class.methods.scoped">the scope of a message</a>). <code>define</code> with no method, an item <code>.nil</code> in the
 collection that <code>defineMethods</code> or <code>enhanced</code> receives, and, for the object's
 own methods, <code>setMethod</code> with no method leave a mark in the table. <code>define</code> with
 <code>.nil</code> as the method hides the name as well, but the table then holds no entry
@@ -973,10 +974,11 @@ hiding mark, plain: 97.1
 <p><code>enhanced</code> answers a new object of the receiving class that has, in addition
 to the class's methods, the methods of the collection it receives, whose
 indexes are the names and whose items are method objects, strings or arrays,
-or <code>.nil</code> to hide a name. It sends the message <code>new</code> to the receiving class
-with the arguments that follow the collection, so a class method <code>new</code> of the
-class runs and <code>init</code> receives those arguments, and it gives the object that
-<code>new</code> answers the added methods. Its class is the receiving class. The
+or <code>.nil</code> to hide a name. It sends the message <code>new</code> with the arguments that
+follow the collection, so a class method <code>new</code> of the class runs and <code>init</code>
+receives those arguments, and the object has the added methods from the start
+(<a href="class.html#r-class.class.enhanced.class">the class rule</a>). Its class is the receiving
+class. The
 added methods are the object's own methods, so they are found before the
 class's, and <code>unsetMethod</code> leaves them: after a <code>setMethod</code> has replaced one,
 <code>unsetMethod</code> brings the added method back. The object follows the later
@@ -1257,9 +1259,11 @@ object's class and is found ahead of that table's own entry when the search
 starts at that class, as <a href="#r-class.methods.object.scope">the scope rule</a> says.
 The search begins with the table of the named class and goes on through the
 classes that follow it in the order of the object's class, whichever class the
-sending method belongs to. It ends as
-<a href="#r-class.methods.search">the search rule</a> says, and a name that is not found
-goes to <code>UNKNOWN</code> through the plain search for that name, and without one
+sending method belongs to. It ends at the first method, as
+<a href="#r-class.methods.search">the search rule</a> says, but passes over a mark that
+<a href="#r-class.methods.hidden">hides the name</a>: the object <code>.nil</code> hides some methods of
+<code>Object</code>, such as <code>copy</code>, and a message to it that starts at <code>Object</code> finds
+them. A name that is not found goes to <code>UNKNOWN</code> through the plain search for that name, and without one
 raises NOMETHOD, <code>SYNTAX 97.1</code> when untrapped. A scoped message can be sent
 from any code, and the object need not be <code>SELF</code>.</p>
 <blockquote>
@@ -1343,6 +1347,32 @@ say o~hello:"MID"
 </code></pre>
 <pre><code class="language-output rc=236"></code></pre>
 <p class="example-status">No output. Exit code 236.</p>
+<pre><code class="language-rexx">.mid~define('m')
+.mid~define('n', .nil)
+o = .leaf~new
+say o~hasMethod('m') o~hasMethod('n')
+say o~m:.leaf o~m:.mid o~n:.leaf o~n:.mid o~up
+::class base
+::method m
+  return 'base m'
+::method n
+  return 'base n'
+::class mid subclass base
+::class leaf subclass mid
+::method up
+  return self~m:super
+</code></pre>
+<pre><code class="language-output">0 0
+base m base m base n base n base m
+</code></pre>
+<pre><code class="language-rexx">say .nil~hasMethod('copy') .nil~copy:.object
+signal on syntax name e
+say .nil~copy
+e: say condition('o')~code
+</code></pre>
+<pre><code class="language-output">0 The NIL object
+97.1
+</code></pre>
 <div class="rule" id="r-class.methods.scoped.send"><a href="#r-class.methods.scoped.send">[class.methods.scoped.send]</a></div>
 <p>The message name that <code>send</code> and <code>sendWith</code> receive may be an array of two
 items instead of a string: the name, and a class that starts the search the
@@ -1708,9 +1738,13 @@ new class: sbase later2 mxm later3
 </code></pre>
 <div class="rule" id="r-class.methods.class-side.roles"><a href="#r-class.methods.class-side.roles">[class.methods.class-side.roles]</a></div>
 <p>A class that stands in a class-side order both as a metaclass and as a class
-with class methods occupies one place, the last one, and stands there for its
-class methods only; its instance methods are not found there (<code>97.1</code> in the
-example). In the example, <code>T</code> is both the superclass and the metaclass of <code>W</code>.</p>
+with class methods occupies one place, the last one, and stands there for what
+that place is: for its class methods where it is reached as a superclass or an
+inherited class, and for its instance methods where it is a metaclass or stands
+behind one. The other methods are not found there (<code>97.1</code> in the example). <code>Object</code> and <code>Class</code> are different, as
+<a href="#r-class.methods.class-side.root">the root rule</a> says. In the example, <code>T</code> is both the superclass and the metaclass of <code>W</code>. In
+the second example, <code>T</code> is the superclass of <code>W</code> and the metaclass of its mixin
+class <code>MX</code>, which comes later in the order.</p>
 <pre><code class="language-rexx">say .w~who
 signal on syntax name e
 say .w~instmeth
@@ -1726,6 +1760,52 @@ e: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">class method of t
 97.1
+</code></pre>
+<pre><code class="language-rexx">say .w~who
+signal on syntax name e
+say .w~classmeth
+e: say condition('o')~code
+::class t mixinclass class
+::method who
+  return 'instance method of t'
+::method who class
+  return 'class method of t'
+::method classmeth class
+  return 'class only'
+::class mx mixinclass object metaclass t
+::class w subclass t inherit mx
+</code></pre>
+<pre><code class="language-output">instance method of t
+97.1
+</code></pre>
+<div class="rule" id="r-class.methods.class-side.root"><a href="#r-class.methods.class-side.root">[class.methods.class-side.root]</a></div>
+<p><code>Object</code> stands in every class-side order for its class methods and for its
+instance methods. <code>Class</code>, which is its own metaclass, does so too where its
+last place in the order is one that it has as a superclass. In the class-side
+order of <code>Object</code> itself <code>Class</code> comes first, for its instance methods. The
+class method <code>new</code> that makes classes belongs to <code>Class</code>. A metaclass that
+inherits a mixin class based on <code>Object</code> has <code>Class</code> last as the metaclass of
+that mixin class, so it finds the <code>new</code> of <code>Object</code> in its place and can't make
+a class: <code>subclass</code>, <code>mixinClass</code> and a directive that name it raise <code>SYNTAX 93.902</code>. In the example, <code>N</code> inherits such a mixin class, and <code>M</code> inherits one
+based on <code>Class</code>.</p>
+<pre><code class="language-rexx">say .object~instanceMethod('subclass')~scope~id .object~instanceMethod('new')~scope~id
+say .k~instanceMethod('new')~scope~id .k~instanceMethod('copy')~scope~id
+say .m~instanceMethod('new')~scope~id .n~instanceMethod('new')~scope~id
+say .k~subclass('S', .m)~class~id
+signal on syntax name e
+say .k~subclass('S', .n)~class~id
+e: say condition('o')~code
+::class k
+::class mo mixinclass object
+::class mc mixinclass class
+::class m subclass class inherit mc
+::class n subclass class inherit mo
+</code></pre>
+<pre><code class="language-output">Class Object
+Object Class
+Class Object
+M
+93.902
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-class.methods.deviation.32"><a href="#r-class.methods.deviation.32">[class.methods.deviation.32]</a> <a class="deviation-link" href="../deviations.html#deviation-32">Deviation 32</a></div>

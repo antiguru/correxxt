@@ -1443,7 +1443,7 @@
 <a href=#1443 id=1443 data-nosnippet>1443</a>        <span class="kw">let </span>class = <span class="self">self
 <a href=#1444 id=1444 data-nosnippet>1444</a>            </span>.native_class(id)
 <a href=#1445 id=1445 data-nosnippet>1445</a>            .unwrap_or_else(|| <span class="macro">unreachable!</span>(<span class="string">"{id} is a native class"</span>));
-<a href=#1446 id=1446 data-nosnippet>1446</a>        <span class="kw">let </span>behaviour = <span class="self">self</span>.classes().instance_behaviour_handle(class);
+<a href=#1446 id=1446 data-nosnippet>1446</a>        <span class="kw">let </span>behaviour = <span class="self">self</span>.classes().instance_view(class);
 <a href=#1447 id=1447 data-nosnippet>1447</a>        <span class="kw">let </span>object = <span class="self">self</span>.alloc_with(
 <a href=#1448 id=1448 data-nosnippet>1448</a>            BehaviourId::OBJECT,
 <a href=#1449 id=1449 data-nosnippet>1449</a>            Body::Instance {
