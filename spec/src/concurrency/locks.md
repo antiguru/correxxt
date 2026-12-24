@@ -938,7 +938,10 @@ that must go on, and the program ends normally. The refusal comes once nothing
 else can run, and only where the wait provably never ends: while no native code
 from outside the interpreter can run, as [the rule of Deviation
 20](r:conc.activities.deviation.20) defines such code. Once such code is
-present, a thread it started may still end the wait, so the wait goes on. A
+present, a thread it started may still end the wait, so the wait goes on. One
+wait is refused at once even then: a wait in a callback of a library's call that
+only an activity the callback stopped while it ran a clause can end
+([rule](r:native.threads.blocking)). A
 wait that another process may end always goes on: one for a line of a queue that
 the API service holds, a named queue or the session queue once a command has
 started, as another process may add the line; one for a command's end, as

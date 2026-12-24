@@ -72,7 +72,8 @@ activities a turn ([the rule of Deviation
 14](r:conc.locks.trace.deviation.14)). It holds as well for a call made by a
 callback of a call that has blocked and has the others run on another thread,
 with a known limit: an activity that was running as that callback began, rather
-than waiting, stays stopped until the callback returns (#2080). Where the
+than waiting, stays stopped until the callback returns (#2080), and a wait of
+the callback that only that activity can end is refused, exit code 120. Where the
 system refuses a thread to run the others on, a callback that another thread
 makes while the call blocks runs on that thread, and a callback of the blocked
 call itself, made while that callback waits in a native call of its own, runs

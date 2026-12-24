@@ -147,7 +147,10 @@ thread and completes. The refusal comes once nothing else can run, and only
 where the wait provably never ends: while no native code from outside the
 interpreter can run, as [the rule of Deviation
 20](r:conc.activities.deviation.20) defines such code. Once such code is
-present, a thread it started may still end the wait, so the wait goes on. A
+present, a thread it started may still end the wait, so the wait goes on. One
+wait is refused at once even then: a wait in a callback of a library's call that
+only an activity the callback stopped while it ran a clause can end
+([rule](r:native.threads.blocking), #2080). A
 wait another process may end always goes on: for a line of a queue the API
 service holds, for a command's end, or for sockets without a timeout. Once it
 has waited five seconds with nothing else left to run, a line on stderr says
