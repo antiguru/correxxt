@@ -49,14 +49,27 @@ pub(crate) fn pool_variable_name(name: &[u8]) -> Option<Vec<u8>> {
     matches!(classify(name), SymbolKind::Name | SymbolKind::Stem).then(|| name.to_ascii_uppercase())
 }
 
+/// Whether `name`, a constant symbol that is no number, is an environment
+/// symbol where native code names a variable
+/// (`r[native.calls.variables.symbols]`): it starts with a period and is not
+/// one of `.E`, `.E5` and `.5E`, a number but for the digits missing at its
+/// `E`, which reads as itself.
+fn is_environment_symbol(name: &[u8]) -> bool {
+    let Some(rest) = name.strip_prefix(b".") else {
+        return false;
+    };
+    let digits = rest.iter().take_while(|byte| byte.is_ascii_digit()).count();
+    !matches!(&rest[digits..], [b'E' | b'e', exponent @ ..] if exponent.iter().all(u8::is_ascii_digit))
+}
+
 /// Whether a use of the object variable `name` takes the guard lock of the
 /// running method's scope (`r[native.calls.guard.names]`): where a variable
-/// can have the name, and for a symbol that starts with a period and is not
-/// spelled like a number, for which there is no variable.
+/// can have the name, and for an environment symbol, for which there is no
+/// variable.
 pub(crate) fn name_takes_guard(name: &[u8]) -> bool {
     match classify(name) {
         SymbolKind::Name | SymbolKind::Stem => true,
-        SymbolKind::Literal => name.starts_with(b"."),
+        SymbolKind::Literal => is_environment_symbol(name),
         SymbolKind::Bad
         | SymbolKind::CompoundName
         | SymbolKind::LiteralDot
