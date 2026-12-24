@@ -208,14 +208,15 @@ pub(super) fn last_item(interp: &mut Interp, receiver: ObjRef) -> Result<usize, 
 
 /// The index object for the flat 0-based `offset` of an array shaped
 /// `dimensions`: the 1-based position for a single dimension, and an `Array`
-/// of coordinates for more than one. The first coordinate moves fastest, as
+/// of coordinates for any other number, an empty one for none
+/// (`r[class.array.new.no-sizes]`). The first coordinate moves fastest, as
 /// [`array_position`] flattens it.
 pub(super) fn subscript_object(
     interp: &mut Interp,
     offset: usize,
     dimensions: Option<&[usize]>,
 ) -> ObjRef {
-    let Some(shape) = dimensions.filter(|shape| shape.len() > 1) else {
+    let Some(shape) = dimensions.filter(|shape| shape.len() != 1) else {
         return interp.counted(offset + 1);
     };
     let mut coordinates = vec![None; shape.len()];

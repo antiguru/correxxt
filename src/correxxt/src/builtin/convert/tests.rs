@@ -558,10 +558,10 @@ fn decimals_are_significant_relative_to_the_precision() {
     assert_eq!(answer(b"D2X", &[b"\t12\t"]), b"C");
 }
 
-/// The scan `D2X`/`D2C` split their argument with accepts every text the
-/// crate's own number parser does.
+/// The reading of `D2X`'s and `D2C`'s argument finds a whole number in a text
+/// exactly where the crate's own number parser does.
 #[test]
-fn a_scan_takes_apart_every_text_the_number_parser_accepts() {
+fn whole_numbers_are_those_of_the_number_parser() {
     let subjects: &[&[u8]] = &[
         b"",
         b"0",
@@ -603,21 +603,21 @@ fn a_scan_takes_apart_every_text_the_number_parser_accepts() {
     let mut parsed_count = 0usize;
     for subject in subjects {
         let value = interp.text(subject);
-        let parsed = interp.to_number(value).is_ok();
-        let scanned = super::scan_decimal(subject).is_some();
-        assert!(
-            scanned || !parsed,
-            "{:?} is a number the scan cannot take apart",
+        let Ok(number) = interp.to_number(value) else {
+            continue;
+        };
+        parsed_count += 1;
+        let read = super::whole_number_written(subject, 9).expect("memory");
+        assert_eq!(
+            read.is_some(),
+            number.whole_value(9).is_some(),
+            "{:?}",
             String::from_utf8_lossy(subject)
         );
-        parsed_count += usize::from(parsed);
     }
 
-    // Without this line the assertion above is satisfied by a parser that
-    // accepts nothing: `!parsed` is then true for every subject and the
-    // loop asserts an implication with a false antecedent every time,
-    // staying green while the thing it exists to check is entirely
-    // broken. The count is what makes the antecedent real. It is exact
+    // Without this line the loop asserts nothing for a parser that accepts
+    // nothing. The count is exact
     // rather than a floor because `subjects` is a literal in this same
     // function, so the number cannot move without someone editing the
     // list directly above it.

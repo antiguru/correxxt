@@ -1139,9 +1139,27 @@ fn count_of(name: &[u8], position: usize, value: i64) -> Result<usize, Failure> 
 
 // ---- building results ----
 
+/// Refuses a result of `len` bytes with 5.0 where [`extent`] may have held one of the numbers it
+/// comes from, since it is then shorter than the program asked for. An allocator with 32-bit
+/// addresses may grant it. One less counts too, which is the offset of a position that was held.
+fn refuse_held(len: usize) -> Result<(), Raised> {
+    if len >= isize::MAX.unsigned_abs() - 1 {
+        return Err(Raised::system_resources());
+    }
+    Ok(())
+}
+
+/// Room for `additional` more bytes in `out`, or 5.0.
+pub(crate) fn reserve(out: &mut Vec<u8>, additional: usize) -> Result<(), Raised> {
+    refuse_held(additional)?;
+    out.try_reserve(additional)
+        .map_err(|_| Raised::system_resources())
+}
+
 /// A result buffer of exactly `len` bytes' capacity, or the condition raised
 /// when the allocator refuses.
 fn fresh_buffer(len: usize) -> Result<Vec<u8>, Failure> {
+    refuse_held(len)?;
     let mut out = Vec::new();
     out.try_reserve_exact(len)
         .map_err(|_| Failure::from(Raised::system_resources()))?;
@@ -1160,8 +1178,7 @@ fn fresh_buffer(len: usize) -> Result<Vec<u8>, Failure> {
 fn buffer(interp: &Interp, len: usize) -> Result<Vec<u8>, Failure> {
     interp.admit_bytes(len)?;
     let mut out = interp.take_result_buffer();
-    out.try_reserve(len)
-        .map_err(|_| Failure::from(Raised::system_resources()))?;
+    reserve(&mut out, len)?;
     Ok(out)
 }
 
