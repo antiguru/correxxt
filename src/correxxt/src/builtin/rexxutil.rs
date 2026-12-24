@@ -498,7 +498,8 @@ pub(crate) fn close_sem(
 
 /// `SysWaitEventSem(handle [, timeout])` and `SysRequestMutexSem(handle [,
 /// timeout])`, one body: a timeout of zero waits for ever, one below zero
-/// answers `0` at once and takes nothing, and one above zero tries now and
+/// answers `0` at once and takes nothing (`6` for a handle that names no
+/// semaphore, as any other timeout does), and one above zero tries now and
 /// every `SEM_POLL` while the timeout lasts, answering `121` one `SEM_POLL`
 /// after its last try where nothing was taken.
 pub(crate) fn wait_sem(
@@ -509,13 +510,23 @@ pub(crate) fn wait_sem(
     if args.len() > 2 {
         return Err(Raised::too_many_internal_arguments(2).into());
     }
-    let handle = handle_argument(interp, args, kind_of_routine(name))?;
+    let (number, exact) = handle_number(interp, args)?;
+    let kind = kind_of_routine(name);
+    let handle = if exact && kind.owns(number) {
+        number
+    } else {
+        NO_HANDLE
+    };
     let timeout = match args.get(1).copied().flatten() {
         None => 0,
         Some(value) => int_argument(interp, value, 2)?,
     };
+    // A negative timeout waits for nothing: it answers whether the number
+    // names an open semaphore of either kind, however it is written.
     if timeout < 0 {
-        return Ok(answer(interp, 0));
+        let open = number != NO_HANDLE && interp.counting_value(number).is_some();
+        let code = if open { 0 } else { INVALID_HANDLE };
+        return Ok(answer(interp, code));
     }
     match interp.take_counting(handle) {
         None => return Ok(answer(interp, INVALID_HANDLE)),
@@ -582,6 +593,17 @@ fn handle_argument(
     args: &[Option<ObjRef>],
     kind: HandleKind,
 ) -> Result<u64, Failure> {
+    let (handle, exact) = handle_number(interp, args)?;
+    Ok(if exact && kind.owns(handle) {
+        handle
+    } else {
+        NO_HANDLE
+    })
+}
+
+/// The handle argument as the number it is, of either kind of semaphore, and
+/// whether it is written as that number is.
+fn handle_number(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<(u64, bool), Failure> {
     let Some(Some(value)) = args.first().copied() else {
         return Err(Raised::missing_internal_argument("1").into());
     };
@@ -599,11 +621,7 @@ fn handle_argument(
         outside_range(1, 0, u64::MAX.into(), &found)
     })?;
     let exact = interp.to_text(source).as_ref() == handle.to_string().as_bytes();
-    Ok(if exact && kind.owns(handle) {
-        handle
-    } else {
-        NO_HANDLE
-    })
+    Ok((handle, exact))
 }
 
 /// The string an object argument that a number is read from stands for: a

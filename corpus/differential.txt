@@ -1616,3 +1616,6 @@ lang/write_position_after_buffered_read.rex
 lang/standard_entries_missing.rex
 lang/message_condition_after_unwind.rex
 lang/library_raise_object_ends_send.rex
+lang/builtin_class_names.rex
+lang/builtin_class_object_methods.rex
+lang/builtin_class_own_methods.rex

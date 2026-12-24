@@ -94,9 +94,10 @@ to the next.
 | `FxInstance` | none | the interpreter instance the calling activity is given, written as an address |
 | `FxHaltAll` | none | asks the interpreter to halt every activity |
 | `FxHaltThis` | none | asks the interpreter to halt the calling activity |
-| `FxAddHandler` | a name | adds the fixture's command handler as the environment of that name: the command `rc N` answers `N`, `text S` answers `S`, `none` answers nothing, `error N` and `failure N` raise that condition with the return code `N`, `var S` sets the program's variable `CMDVAR` to `S` and answers `0`, `address` answers the environment's name, `throw NAME` throws the condition `NAME` with the description `from the handler`, `object NAME` raises a condition from the Directory that is the entry `NAME` of `.local`, and any other command raises FAILURE with `-1` |
+| `FxInterrupt` | a number of milliseconds | sends SIGINT to its own process and answers `0` that many milliseconds later |
+| `FxAddHandler` | a name | adds the fixture's command handler as the environment of that name: the command `rc N` answers `N`, `text S` answers `S`, `none` answers nothing, `interrupt N` sends SIGINT to its own process and answers `0` after `N` milliseconds, `error N` and `failure N` raise that condition with the return code `N`, `var S` sets the program's variable `CMDVAR` to `S` and answers `0`, `address` answers the environment's name, `throw NAME` throws the condition `NAME` with the description `from the handler`, `object NAME` raises a condition from the Directory that is the entry `NAME` of `.local`, and any other command raises FAILURE with `-1` |
 | `FxTwin`, `FXTWIN` | none | `first row` and `second row`: two rows whose names differ only in case |
-| `FxClassicJoin`, `FxClassicFail`, `FxClassicNone` | strings | the classic functions below, as rows of the package |
+| `FxClassicJoin`, `FxClassicFail`, `FxClassicNone`, `FxClassicInterrupt` | strings | the classic functions below, as rows of the package |
 
 and these methods:
 
@@ -110,6 +111,7 @@ and these methods:
 | `FxSteps` | a string of steps, a variable name, an object and a message name | does what each character of the string says, `s` sends the message to the object, `v` gets the object variable of that name, `+` asks for [the lock](calls.md) of the method's scope and `-` gives it up; answers `done` |
 | `FxMethodRaise` | a message | raises `SYNTAX 93.900` with it, and answers `returned` |
 | `FxMethodThrow` | a condition name | throws the condition; the call does not return |
+| `FxMethodInterrupt` | a number of milliseconds | as `FxInterrupt` |
 
 A loader runs when the library is loaded, and adds 1 to the entry
 `SPECFIXTURE.LOADS` of `.local`, which it creates with the value 1.
@@ -118,8 +120,8 @@ A loader runs when the library is loaded, and adds 1 to the entry
 `FxClassicJoin` answers the name it was called by, a colon, the number of its
 arguments, a colon, and its arguments separated by commas, with an omitted
 argument written `()`; `FXCLASSICUPPER` is the same function under a name in
-capitals; `FxClassicFail` refuses every call; and `FxClassicNone` answers no
-result.
+capitals; `FxClassicFail` refuses every call; `FxClassicNone` answers no
+result; and `FxClassicInterrupt` does as `FxInterrupt`.
 
 `specnewer` has a package entry that asks for an interpreter newer than any
 there is, with the one routine `FxNewer`. Its loader would set

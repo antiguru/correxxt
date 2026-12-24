@@ -289,6 +289,7 @@ mod environment;
 // directives leave on its own package, and which every activation of that
 // package's code starts from.
 mod options;
+mod output_lines;
 use options::PackageOptions;
 
 // The `rexx` and `rexxc` command lines' library half.
@@ -2090,6 +2091,8 @@ struct Interp {
     /// The output sink. `SAY` writes here and `Outcome::stdout` is what it
     /// becomes.
     out: Vec<u8>,
+    /// The lines among what has been written there.
+    output_lines: output_lines::OutputLines,
     /// The trace sink, which becomes `Outcome::stderr`.
     trace: Vec<u8>,
     /// The length past which `out` is handed to the stdout sink after a
@@ -2995,6 +2998,7 @@ impl Interp {
             kept_carried_limit: 4096,
             special_methods: method_rows::MethodRows::new(),
             out: Vec::new(),
+            output_lines: Default::default(),
             trace: Vec::new(),
             say_bound: usize::MAX,
             out_bound: usize::MAX,
@@ -3791,6 +3795,7 @@ impl Interp {
         self.out.reserve(line.len() + 1);
         self.out.extend_from_slice(line);
         self.out.push(b'\n');
+        self.output_lines.wrote(self.out.len());
         if self.out.len() > self.say_bound {
             self.hand_over_stdout();
         }
@@ -4208,6 +4213,7 @@ impl Interp {
             kept_carried_limit: _,
             special_methods: _,
             out: _,
+            output_lines: _,
             trace: _,
             say_bound: _,
             out_bound: _,

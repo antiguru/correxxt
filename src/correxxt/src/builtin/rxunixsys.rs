@@ -813,8 +813,6 @@ pub(crate) fn crypt(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjR
     } else {
         hash()
     };
-    // A signal that came meanwhile asks for a HALT at the end of this clause.
-    interp.serve_signal_now();
     match hashed {
         Crypted::Hash(answer) => Ok(string(interp, &answer)),
         Crypted::Refused { answer, errno } => {

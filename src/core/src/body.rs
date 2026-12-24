@@ -599,10 +599,30 @@ pub struct StreamState {
     /// Set for `.local`'s `.STDIN`, `.STDOUT` and `.STDERR`, which write
     /// through the interpreter's own buffers and never own a descriptor.
     pub local: bool,
-    /// The size of the file when an APPEND open opened it, and 0 for any
-    /// other open: the write position cannot move to a byte within it
-    /// (rexxref funct.xml, STREAM OPEN APPEND).
-    pub append_extent: u64,
+    /// What few streams have, behind a thin pointer that keeps the state at
+    /// its size.
+    rare: Option<Box<RareStreamState>>,
+}
+
+/// The part of a stream's state that few streams have.
+#[derive(Debug, Default)]
+struct RareStreamState {
+    append_extent: u64,
+    line_outs: LineOuts,
+}
+
+/// The lines that a stream on standard output has written with LINEOUT, one
+/// after the other.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct LineOuts {
+    /// How many there are, from the start of the file.
+    pub count: i64,
+    /// The write position after the last of them, or 0 on a stream that has no
+    /// position of its own.
+    pub end: i64,
+    /// Whether a query has told the program that `count` lines end before
+    /// `end`, which needn't be the last LINEOUT's then.
+    pub told: bool,
 }
 
 /// Measured by callgrind, a state eight bytes larger cost `intcall` +5.8%
@@ -631,7 +651,7 @@ impl Clone for StreamState {
             open: None,
             mode: OpenMode::default(),
             local: false,
-            append_extent: 0,
+            rare: None,
         }
     }
 }
@@ -649,8 +669,35 @@ impl StreamState {
             open: None,
             mode: OpenMode::default(),
             local: false,
-            append_extent: 0,
+            rare: None,
         }
+    }
+
+    /// The size of the file when an APPEND open opened it, and 0 for any
+    /// other open: the write position cannot move to a byte within it
+    /// (rexxref funct.xml, STREAM OPEN APPEND).
+    pub fn append_extent(&self) -> u64 {
+        self.rare.as_ref().map_or(0, |rare| rare.append_extent)
+    }
+
+    /// Sets what [`StreamState::append_extent`] answers.
+    pub fn set_append_extent(&mut self, extent: u64) {
+        if extent != 0 || self.rare.is_some() {
+            self.rare.get_or_insert_default().append_extent = extent;
+        }
+    }
+
+    /// The lines that the stream has written with LINEOUT, where it is one on
+    /// standard output.
+    pub fn line_outs(&self) -> LineOuts {
+        self.rare
+            .as_ref()
+            .map_or_else(LineOuts::default, |rare| rare.line_outs)
+    }
+
+    /// Sets what [`StreamState::line_outs`] answers.
+    pub fn set_line_outs(&mut self, lines: LineOuts) {
+        self.rare.get_or_insert_default().line_outs = lines;
     }
 
     /// `state`'s own word, which `~state` answers and `~description` opens

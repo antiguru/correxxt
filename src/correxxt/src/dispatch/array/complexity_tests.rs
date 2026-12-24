@@ -165,3 +165,48 @@ exit
     );
     assert_eq!(output, "1 0\n1 0\n2 0\n3 0\n");
 }
+
+#[test]
+fn remove_item_early_match_does_not_copy_array() {
+    for n in [4096, 8192] {
+        let source = format!(
+            "a = .array~new({n})\n\
+             a~fill('rest')\n\
+             do 32; a[1] = 'needle'; say a~removeItem('needle') a~hasIndex(1); end\n\
+             say a~items a[{n}]\n"
+        );
+        let (output, copied, visited, _) = run(source);
+        assert_eq!(
+            output,
+            "needle 0\n".repeat(32) + &format!("{} rest\n", n - 1)
+        );
+        assert_eq!(copied, 0, "array slots copied at size {n}");
+        assert_eq!(visited, 32, "only the first slot per call");
+    }
+}
+
+#[test]
+fn remove_item_falls_back_to_original_slot_offsets() {
+    let (output, _, _, _) = run_with_gc(
+        r#"a = .array~of('prefix')
+a~append(.converting~new(a))
+a~append('needle' || copies('x', 40))
+say a~removeItem('needle' || copies('x', 40))~length a~items
+q = .queue~of('first', 'second', 'third')
+say q~removeItem('second') q~items q[2]
+exit
+::class converting
+::method init
+  expose target
+  use arg target
+::method request
+  expose target
+  target~empty
+  do 50; junk = copies('y', 64); end
+  return 'miss'
+"#
+        .to_owned(),
+        true,
+    );
+    assert_eq!(output, "46 0\nsecond 2 third\n");
+}

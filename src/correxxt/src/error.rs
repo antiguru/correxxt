@@ -2285,18 +2285,15 @@ impl From<ArithError> for Raised {
 }
 
 impl Raised {
-    /// A `correxxt-num` `FORMAT` failure as raised for the operand whose
-    /// string value is `given`, or 5.0 where there is no room for the result.
+    /// A `correxxt-num` `FORMAT` or `TRUNC` failure as raised for the operand
+    /// whose string value is `given`.
     pub(crate) fn format_oversize(error: FormatError, given: &[u8]) -> Raised {
-        let Some(width) = error.width() else {
-            return Raised::system_resources();
-        };
         let (number, sub) = error.sub_code();
-        Raised::syntax(
-            number,
-            sub,
-            vec![given.to_vec(), width.to_string().into_bytes()],
-        )
+        let additional = match error.width() {
+            Some(width) => vec![given.to_vec(), width.to_string().into_bytes()],
+            None => Vec::new(),
+        };
+        Raised::syntax(number, sub, additional)
     }
 }
 

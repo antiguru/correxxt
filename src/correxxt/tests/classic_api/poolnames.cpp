@@ -1,8 +1,34 @@
 // A classic routine that answers one RexxVariablePool request of its caller's variables: the code
-// of the request, a letter and a name in, the return code, shvret and the value fetched out.
+// of the request, a letter and a name in, the return code, shvret and the value fetched out. The
+// letter n walks all of them with RXSHV_NEXTV instead and answers name=value for each.
 #include <stdio.h>
 #include <string.h>
 #include "oorexxapi.h"
+
+static size_t walk(PRXSTRING answer)
+{
+    size_t length = 0;
+    int code;
+    do {
+        char name[64], value[64];
+        SHVBLOCK block;
+        memset(&block, 0, sizeof block);
+        block.shvcode = RXSHV_NEXTV;
+        block.shvname.strptr = name;
+        block.shvname.strlength = block.shvnamelen = sizeof name;
+        block.shvvalue.strptr = value;
+        block.shvvalue.strlength = block.shvvaluelen = sizeof value;
+        code = RexxVariablePool(&block);
+        if (code == RXSHV_OK)
+            length += snprintf(answer->strptr + length, answer->strlength - length, "%.*s=%.*s ",
+                               (int)block.shvname.strlength, name,
+                               (int)block.shvvalue.strlength, value);
+        // An answer that doesn't fit is an empty one, which no walk expects.
+        if (length >= answer->strlength)
+            return 0;
+    } while (code == RXSHV_OK);
+    return length;
+}
 
 static size_t REXXENTRY Pool(const char *, size_t, PCONSTRXSTRING arguments, const char *,
                              PRXSTRING answer)
@@ -11,6 +37,10 @@ static size_t REXXENTRY Pool(const char *, size_t, PCONSTRXSTRING arguments, con
         { 'f', RXSHV_FETCH }, { 'F', RXSHV_SYFET }, { 's', RXSHV_SET },
         { 'S', RXSHV_SYSET }, { 'd', RXSHV_DROPV }, { 'D', RXSHV_SYDRO },
     };
+    if (arguments[0].strptr[0] == 'n') {
+        answer->strlength = walk(answer);
+        return 0;
+    }
     char fetched[64] = "";
     SHVBLOCK block;
     memset(&block, 0, sizeof block);

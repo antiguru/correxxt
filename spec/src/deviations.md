@@ -458,11 +458,12 @@ upstream bug #2290.
 
 A persistent stream keeps separate read and write positions as the reference
 manual describes, buffered or not: a relative SEEK moves from the position it
-names. On an unbuffered stream, the relative and from-the-end seeks of ooRexx
-land elsewhere. A relative SEEK that names neither position, on a stream open for
-reading and writing, counts from the read position. ooRexx counts it from the
-position that the last read, write or SEEK used, and from the write position
-when there has been none since the stream was opened.
+names. On an unbuffered stream, as the program's own standard output is, the
+relative and from-the-end seeks of ooRexx land elsewhere. A relative SEEK that
+names neither position, on a stream open for reading and writing, counts from
+the read position. ooRexx counts it from the position that the last read, write
+or SEEK used, and from the write position when there has been none since the
+stream was opened.
 
 ## 50. Withdrawn
 
@@ -527,8 +528,9 @@ negative included.
 ## 59. An invalid SEEK
 
 A SEEK below position 1, or of a READ stream's write position, answers 0,
-raises NOTREADY and moves nothing. ooRexx answers a position it did not
-check.
+raises NOTREADY and moves nothing, on standard output too. ooRexx answers a
+position it did not check, or moves there: after a SEEK below position 1 on
+standard output, what the program writes next can go over what is in the file.
 
 ## 60. Ctrl-Z is data
 
@@ -2524,6 +2526,9 @@ same, but after the `SEEK` it answers -1 for the position, and the next
 the file after an open or a read, and one character past the position that an
 earlier `SEEK` set. After either refusal it can also leave the state
 `NOTREADY:EOF` instead of `ERROR`, depending on what the stream did before.
+A `LINEOUT` and a `SEEK` by line are refused in the same way for a record that
+would start at such a position; there ooRexx's `SEEK` answers the line and
+leaves the state `READY`.
 Ruled by the owner on 2026-12-21 (#1955).
 
 ## 257. A queue time on Windows is a whole SYSTEMTIME
@@ -2644,6 +2649,10 @@ says of an error, and raise nothing. A refused account answers -1 and not 0. The
 of a listing needs no line end. A doubled quote in the reply to `PWD` stands for a quote
 in the name (RFC 959, appendix II). Ruled by the owner on 2026-12-23 (#2083).
 
+In active mode the port for the data is a free one
+([rule](r:pkg.rxftp.mode.deviation.263)). ooRexx's class takes the port after its own
+without a look at whether it is free, and answers -1 when another connection has it.
+
 ## 264. The methods of CommandContext are guarded alike
 
 `isRedirected`, `isValid` and `variables` of `CommandContext` are guarded on
@@ -2704,3 +2713,66 @@ A symbol of a period, digits and an `E` with nothing after it, such as `.5E`,
 is a constant symbol wherever it stands ([rule](r:lex.symbols.deviation.270)).
 In ooRexx it is one too, except right before a sign that no digit follows:
 `.5E+a` looks up an entry of the environment named `5E` there and uses its value.
+
+## 271. More than 65,535 arguments in one call
+
+A clause that holds more than 65,535 values at once while it runs raises
+`SYNTAX 5`, system resources exhausted, when it runs: a call, a function call
+or a parenthesized list with more than 65,535 arguments or items, a message
+with more than 65,534 arguments, the `ARRAY` of a `RAISE` with more than 65,534
+items, or fewer where the `RAISE` also gives a code, a description or a value
+for `RETURN` or `EXIT`, a `USE ARG` with more than 65,535 targets, and fewer
+where the clause holds other values beside them, and a `PARSE ARG` with more
+than 32,768 comma-separated templates ([rule](r:instr.call.args.deviation.271)).
+ooRexx runs them: it takes a million arguments in one call. An Array of
+arguments passed by `callWith`, `sendWith` or `startWith`, or to a `Message`,
+has no such limit. correxxt compiles a clause to operations whose register
+numbers and argument counts are 16 bits wide, and a width of the compiled form
+that runs out raises `SYNTAX 5` (`docs/design/expressions.md`, decided on
+2026-11-23 in #609). Lifting the limit would widen the argument count of every
+operation that calls, sends or builds a list, in the interpreter's loop and in
+its compiled code, and would free each argument's register once it is pushed,
+which the compiled code's calls of built-in functions read at the call. Ruled
+by the owner on 2026-12-23.
+
+## 272. Which output of two streams on one file stays
+
+When a program writes to one open file through two streams, one of them a
+`HANDLE:n` stream, a write at a named position can go over what the other stream
+has written ([rule](r:bif.stream.deviation.272)). That happens on ooRexx too, but
+in some programs other output is lost than on correxxt. An example is a program
+that is run with its standard output redirected to a file, and writes there
+through `HANDLE:1` and a stream named `stdout`, and then at line 1 again. Ruled
+by the owner on 2026-12-24 (#2213).
+
+## 273. The order of the unloaders of more than 16 libraries
+
+When a program has loaded more than 16 native libraries, their unloaders can run
+in another order than on ooRexx ([rule](r:native.loading.unload.deviation.273)).
+Up to 16 libraries unload in the order that ooRexx has. Each unloader still runs
+once. Ruled by the owner on 2026-12-24 (#2212).
+
+## 274. A CHARIN count larger than memory
+
+CHARIN with a count larger than the memory the interpreter can take answers the
+characters that the stream holds, as for any count past its end, on every kind
+of stream ([rule](r:bif.charin.deviation.274)). ooRexx raises
+`SYNTAX 5`, system resources exhausted, for such a count, on a named file as on
+standard input. correxxt builds the answer from what it reads, not from a
+buffer of the count. Ruled by the owner on 2026-12-24 (#2216).
+
+## 275. A record that starts beyond 63 bits
+
+A `LINEOUT`, `LINEIN` or `SEEK` of a line of records whose start 63 bits do not
+hold raises NOTREADY and leaves the data and the positions as they were
+([rule](r:bif.stream.deviation.275)). ooRexx goes to another place in the file,
+where it can read another record or write over the data, and it reports nothing.
+Ruled by the owner on 2026-12-24 (#2213).
+
+## 276. An OPEN of the standard output loses nothing
+
+After an `OPEN` of the standard output or error stream, all that the program
+writes there stays ([rule](r:bif.stream.deviation.276)). Without `NOBUFFER`,
+ooRexx loses what was written after the last `FLUSH` or `CLOSE` of the stream
+when the program ends: all of a short output, and the end of a long one. Ruled
+by the owner on 2026-12-24 (#2213).

@@ -4,6 +4,7 @@ kind: instruction
 syntax: "CALL {name | namespace:name | (expression)} [argument] [, [argument]]... | CALL ON condition [NAME label] | CALL OFF condition"
 ansi: "6.3.2.37, 8.3.4"
 rexxref: "Keyword Instructions > CALL"
+deviations: [271]
 ---
 
 # CALL
@@ -82,6 +83,39 @@ return
 1 [1] [] present 1 0
 2 [1 2] [3] present 1 1
 1 [A B] [] present 1 0
+```
+
+r[instr.call.args.deviation.271]
+A clause that holds more than 65,535 values at once while it runs raises
+`SYNTAX 5` when it runs (Deviation 271). So does a call or a function call with
+more than 65,535 arguments, and a parenthesized list with more than 65,535
+items. A message reaches the limit with more than 65,534 arguments, as its
+receiver is one of the values, and so does a built-in method such as
+`.array~of`. The `ARRAY` of a `RAISE` reaches it with more than 65,534 items,
+with one fewer for its description and for a value of `RETURN` or `EXIT`, and
+two fewer for the code of `ERROR`, `FAILURE` or `SYNTAX`. A `USE ARG` reaches
+it with more than 65,535 targets, with or without defaults. Other values that
+the clause holds at the same time, such as the left operand of an expression
+that the call is part of, lower each limit by one apiece. A `PARSE ARG` raises
+`SYNTAX 5` with more than 32,768 comma-separated templates. A `SYNTAX` trap of
+the code that runs the clause takes the condition. ooRexx runs such a call. An
+Array of arguments passed by `callWith`, `sendWith` or `startWith`, or to a
+`Message`, has no such limit.
+
+```rexx
+signal on syntax
+do n over 65535, 65536
+  interpret 'call r' copies('1,', n - 1) || '1'
+  say n 'arguments: the call answered' result
+end
+exit
+r: return arg()
+syntax: say 'SYNTAX' condition('o')~code
+```
+
+```output
+65535 arguments: the call answered 65535
+SYNTAX 5.0
 ```
 
 ## Which routine

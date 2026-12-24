@@ -180,6 +180,13 @@ impl OpenFile {
         Ok(())
     }
 
+    /// The descriptor as it stands, the writes still held, and the byte offset
+    /// at which the stream expects them to land: for looking at both without
+    /// writing any.
+    pub fn with_held(&mut self) -> (&mut std::fs::File, u64, &[u8]) {
+        (&mut self.file, self.held_at, &self.held)
+    }
+
     /// The descriptor as it stands, without the writes still held: for its
     /// type, its number and its size where held writes cannot matter.
     pub fn file(&self) -> &std::fs::File {

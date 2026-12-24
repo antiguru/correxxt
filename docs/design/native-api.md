@@ -167,7 +167,8 @@ Raising and throwing differ, as in ooRexx:
   current directory loads where the loader finds none.
 * The package entry is the exported `RexxGetPackage`. A `requiredVersion` above the interpreter's
   raises 98.982. Routines and methods are registered from its tables; its `loader` hook runs after
-  registration, and `unloader` hooks run at termination in ooRexx's table order.
+  registration, and `unloader` hooks run at termination in the order of
+  `place_at_end`, which is ooRexx's with up to 16 libraries.
 * A library is loaded for the process: the instances live at one time share one load of each
   file, its `loader` runs at the first, and the last instance to be terminated runs each
   library's `unloader` and closes it. A library whose `loader` another thread still runs when

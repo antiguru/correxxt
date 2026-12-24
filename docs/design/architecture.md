@@ -47,7 +47,7 @@ There is one engine. A code body compiles lazily, on first entry, into a `Chunk`
 stream of 16-byte `Op`s over a register file. Chunks are cached keyed by body and by the trace
 setting they were compiled under; a change of trace setting recompiles. Every instruction compiles
 unless it passes an index width of the compiled form, which raises `SYNTAX 5`: a width of the body
-(its ops, instructions, constants, or arithmetic, send or call sites) when the body is entered, a
+(its ops, instructions, constants, or arithmetic or send sites) when the body is entered, a
 width of one clause (the registers live at once, the arguments of one call, the entries of one
 `PARSE` template) when that clause runs (`expressions.md`, "Where Error 5 is raised"). The one
 loud refusal left is a compiler defect: an op naming a register outside its chunk, or a body
@@ -153,105 +153,147 @@ table, not guessed.
   interpreter (a Deviation; ooRexx's is per process).
 * **Activities are continuations**: a chain of activations with register frames, in an arena of
   their own. Switching between them is a pointer swap.
-* **The baton.** Exactly one thread touches an interpreter's state at a time: the baton holder.
-  The baton is released only at a driver exit, around native calls and blocking operations, where
-  the releasing thread holds no interpreter value. The off-baton operation posts a typed completion
-  to the interpreter's inbox, and the activity finishes it when it next runs. A C callback from off
-  the baton requests it, or is delegated to the holder. A thread that waits for the baton in the
-  middle of a run keeps a `&mut Interp` in each Rust frame of that run, and threads may take turns
-  with it in any order: `Interp` holds a `PhantomPinned`, so its `&mut` claims no exclusive access,
-  and a wait takes `&mut Interp`, so no other borrow into the interpreter outlives one
-  (`src/correxxt/src/island.rs`).
-* **Pinning.** An activity with Rust frames between the scheduler and its driver (a native
-  re-entry, a sort comparator, a trap handler, `INTERPRET`) is pinned: only its own stack can go
-  on with it. Its wait runs a nested scheduler loop there. Where another activity is ready, that
-  loop has a pool thread begin a strand of the baton for the others (`Interp::start_strand`) and
-  waits for its turn, so that no frames of theirs come to lie above its own; it goes on as soon as
-  a loop picks its activity. A thread that hands its turn on, and a pool thread whose strand has
-  ended, watch for what comes next for some microseconds before they block (`sync::Watch`), as two
-  activities that wait for each other come back sooner than the system wakes a thread. Each such
-  wait costs a thread for as long as it lasts, up to
-  `Pool::strand_bound`. Beyond them, or where the pool gives no thread, the loop runs the
-  others on its own stack, and an activity set aside below it waits until its wait has ended. A
-  wait that inverts that nesting is refused loudly until an external native library has loaded or
+* **The baton.** Exactly one thread touches an interpreter's state at a time: the baton holder. The
+  baton is released only at a driver exit, around native calls and blocking operations, where the
+  releasing thread holds no interpreter value. The off-baton operation posts a typed completion to
+  the interpreter's inbox, and the activity finishes it when it next runs.
+
+  A C callback from off the baton requests it, or is delegated to the holder.
+
+  A thread that waits for the baton in the middle of a run keeps a `&mut Interp` in each Rust frame
+  of that run, and threads may take turns with it in any order: `Interp` holds a `PhantomPinned`, so
+  its `&mut` claims no exclusive access, and a wait takes `&mut Interp`, so no other borrow into the
+  interpreter outlives one (`src/correxxt/src/island.rs`).
+* **Pinning.** An activity with Rust frames between the scheduler and its driver (a native re-entry,
+  a sort comparator, a trap handler, `INTERPRET`) is pinned: only its own stack can go on with it.
+
+  Its wait runs a nested scheduler loop there. Where another activity is ready, that loop has a pool
+  thread begin a strand of the baton for the others (`Interp::start_strand`) and waits for its turn,
+  so that no frames of theirs come to lie above its own; it goes on as soon as a loop picks its
+  activity.
+
+  A thread that hands its turn on, and a pool thread whose strand has ended, watch for what comes
+  next for some microseconds before they block (`sync::Watch`), as two activities that wait for each
+  other come back sooner than the system wakes a thread.
+
+  Each such wait costs a thread for as long as it lasts, up to `Pool::strand_bound`. Beyond them, or
+  where the pool gives no thread, the loop runs the others on its own stack, and an activity set
+  aside below it waits until its wait has ended.
+
+  A wait that inverts that nesting is refused loudly until an external native library has loaded or
   an outside host runs the program; after that it goes on, as **Waits nothing can end** says
   (Deviation 14).
 * **External calls give up the baton.** Outside the simulation mode, a call into an external
   library, or a classic handler, that runs on its activity's thread runs with the baton vacated. So
   does every wait for an answer of the API service where another activity is alive
   (`Interp::api_request`), except the move of the session queue's lines to the service as a command
-  starts, which stays on the baton so that no other activity sees the queue half moved. Where
-  another activity is alive as the call starts, or once a callback of it starts one
+  starts, which stays on the baton so that no other activity sees the queue half moved.
+
+  Where another activity is alive as the call starts, or once a callback of it starts one
   (`Interp::watch_vacancies_awaiting_others`), and the call is not made in a trace delivery that
   holds a guard (`Interp::delivery_keeps_the_kernel`), the timer thread hands the vacancy to a pool
   thread once the call has blocked for a slice (`island::serve_late`), which runs the scheduler
-  until the call returns. A vacancy the timer finds busy, as where a callback has taken it back,
-  keeps its watch for the thread that frees it to file again, so it is watched again a slice after
-  it is free; one for which the pool gives no thread is watched again a slice later; and a timer
-  entry keeps one watch per vacancy still on the stack.
+  until the call returns.
+
+  A vacancy the timer finds busy, as where a callback has taken it back, keeps its watch for the
+  thread that frees it to file again, so it is watched again a slice after it is free; one for which
+  the pool gives no thread is watched again a slice later; and a timer entry keeps one watch per
+  vacancy still on the stack.
+
   A call that returns within the slice costs no thread. A call made by a callback gets a thread of
   its own too, so callback recursion whose calls block takes a thread a level, up to
   `Pool::strand_bound` callbacks under way. Beyond it, or where the pool gives none, the thread that
   lent the baton for the callback, which waits for it anyway, serves the call
-  (`Baton::lend_serving`, `Interp::start_vacancy_server`), and what it runs lies above the
-  activity it stopped. A callback of a call stops no activity but one that delivers a trace line
-  (`Interp::enter_recall`): one that comes in the middle of a run ends the running activity's
-  slice, and one that comes to a loop whose activity waits from Rust frames below it is left to a
-  strand of its own (`Activities::leaves_callbacks`), so that the activity can go on and give up
-  what the callback waits for. So that such a strand is left for each callback that waits, one that
-  comes while half as many as `Pool::strand_bound` are under way is held back until one of them
-  returns, unless one of them waits for it, or for a second if none returns (`Interp::holds_back`).
-  An attached activity's callback stops the one it interrupts
-  (Deviation 178). A vacancy handed to a server begins a strand of the baton (`baton.rs`), and the
-  scheduler's state on the Rust stack below it, the loops' owners and set aside activities,
-  vacancies, lends and recalls, waits as a strand set aside with it (`scheduler::Strand`). The
-  server runs a loop that no activity owns (`Interp::serve_vacancy`), since the activity that made
-  the call can end before the server does. Once the call has returned and a loop nested on the
-  server picks its activity, that loop hands the calling thread a turn (`Interp::take_turn`), even
-  inside a nested construct, and the two threads take turns at their loops' picks. The server's
-  own loop hands the baton on for good: it ends the strand once it picks an activity whose frames
-  lie on another, or once none is ready and another strand's loop can wait for the next. Before
-  the slice, or without another activity, the first thread that calls back from elsewhere
+  (`Baton::lend_serving`, `Interp::start_vacancy_server`), and what it runs lies above the activity
+  it stopped.
+
+  A callback of a call stops no activity but one that delivers a trace line
+  (`Interp::enter_recall`): one that comes in the middle of a run ends the running activity's slice,
+  and one that comes to a loop whose activity waits from Rust frames below it is left to a strand of
+  its own (`Activities::leaves_callbacks`), so that the activity can go on and give up what the
+  callback waits for.
+
+  So that such a strand is left for each callback that waits, one that comes while half as many as
+  `Pool::strand_bound` are under way is held back until one of them returns, unless one of them
+  waits for it, or for a second if none returns (`Interp::holds_back`).
+
+  An attached activity's callback stops the one it interrupts (Deviation 178).
+
+  A vacancy handed to a server begins a strand of the baton (`baton.rs`), and the scheduler's state
+  on the Rust stack below it, the loops' owners and set aside activities, vacancies, lends and
+  recalls, waits as a strand set aside with it (`scheduler::Strand`). The server runs a loop that no
+  activity owns (`Interp::serve_vacancy`), since the activity that made the call can end before the
+  server does.
+
+  Once the call has returned and a loop nested on the server picks its activity, that loop hands the
+  calling thread a turn (`Interp::take_turn`), even inside a nested construct, and the two threads
+  take turns at their loops' picks.
+
+  The server's own loop hands the baton on for good: it ends the strand once it picks an activity
+  whose frames lie on another, or once none is ready and another strand's loop can wait for the
+  next.
+
+  Before the slice, or without another activity, the first thread that calls back from elsewhere
   meanwhile starts one, and a call nobody calls back from starts none, so a program with one
-  activity pays nothing. A thread that calls back and finds the pool gives it none runs its
-  callback in the vacancy itself, as a callback takes a free baton (`Interp::serve_own_recall`),
-  and frees the vacancy once the callback returns, so a blocked call that waits for that callback
-  does not wait for itself. A callback of the blocked call that arrives meanwhile waits for that
-  callback as for a kernel lock, except that where the callback has vacated the baton again for a
-  call of its own, it runs in that vacancy instead (`Baton::take_vacancy`, `island::serve_above`).
+  activity pays nothing.
+
+  A thread that calls back and finds the pool gives it none runs its callback in the vacancy itself,
+  as a callback takes a free baton (`Interp::serve_own_recall`), and frees the vacancy once the
+  callback returns, so a blocked call that waits for that callback does not wait for itself. A
+  callback of the blocked call that arrives meanwhile waits for that callback as for a kernel lock,
+  except that where the callback has vacated the baton again for a call of its own, it runs in that
+  vacancy instead (`Baton::take_vacancy`, `island::serve_above`).
+
   A thread whose own callback is not the next to serve, as one held for a guard lock another
-  activity owns, frees the vacancy and waits until a thread can be had to run that activity, or
-  the call returns. A guarded method that asks for its lock, or uses an object variable, while
-  another activity holds the lock waits as a blocked call does: its thread gives the baton back
-  and sleeps until the lock is granted (`Interp::reserve_call_guard`), except where the holder can
-  run only after the call has ended, whose wait is pinned. System exit handlers and the libraries
-  built into the interpreter run on the baton.
+  activity owns, frees the vacancy and waits until a thread can be had to run that activity, or the
+  call returns.
+
+  A guarded method that asks for its lock, or uses an object variable, while another activity holds
+  the lock waits as a blocked call does: its thread gives the baton back and sleeps until the lock
+  is granted (`Interp::reserve_call_guard`), except where the holder can run only after the call has
+  ended, whose wait is pinned.
+
+  System exit handlers and the libraries built into the interpreter run on the baton.
 * **Attached activities.** A callback through an attached thread's context recalls the baton. The
   holder lends it at its running activity's next clause boundary, during that activity's wait, or
   during its call into an external library, and the callback's Rexx code runs on the attached
   thread's stack. The interrupted activity makes no progress in Rexx clauses until the callback's
-  member finishes (Deviation 178). A callback that arrives while another runs Rexx clauses is held
-  until that one returns, waits or calls an external library, the earliest first. A send whose
-  method needs at its entry a guard lock that a stopped activity holds gives the baton back and is
-  sent again in the place in the lock's queue that its wait took when it began. A wait of a running
-  callback that only a stopped activity can end is refused where that is provable, and otherwise
-  goes on, with a line on stderr once it has waited five seconds and nothing else can end it.
+  member finishes (Deviation 178).
+
+  A callback that arrives while another runs Rexx clauses is held until that one returns, waits or
+  calls an external library, the earliest first.
+
+  A send whose method needs at its entry a guard lock that a stopped activity holds gives the baton
+  back and is sent again in the place in the lock's queue that its wait took when it began.
+
+  A wait of a running callback that only a stopped activity can end is refused where that is
+  provable, and otherwise goes on, with a line on stderr once it has waited five seconds and nothing
+  else can end it.
 * **Waits nothing can end.** Where nothing is ready, asleep or in flight, the scheduler refuses the
   wait (Deviation 20), while no external native library has loaded and no outside host runs the
-  program. Once either holds, the switch stays off for the rest of the run, and the scheduler waits
-  for a post instead, since a thread such code started may attach later and end the wait. An
-  inverted wait, which waits above an activity set aside for want of a thread or interrupted by a
-  recall, follows the same switch (Deviation 14): where it goes on, the stall watch writes its line on stderr once it
-  has waited five seconds and nothing else can run, naming the activity it keeps from running,
-  and a HALT still ends it. A trace line's delivery runs on an activity of its own, which holds
-  what the activity that wrote the line holds and runs before any other; one that holds a guard
-  and spins inside a nested construct with another activity ready follows the switch too: refused
-  after a bound of slices while it is on, and otherwise going on with one line on stderr. A wait on a message the waiting activity itself
-  runs, and any wait in the simulation mode, are refused whatever was loaded.
+  program.
+
+  Once either holds, the switch stays off for the rest of the run, and the scheduler waits for a
+  post instead, since a thread such code started may attach later and end the wait.
+
+  An inverted wait, which waits above an activity set aside for want of a thread or interrupted by a
+  recall, follows the same switch (Deviation 14): where it goes on, the stall watch writes its line
+  on stderr once it has waited five seconds and nothing else can run, naming the activity it keeps
+  from running, and a HALT still ends it.
+
+  A trace line's delivery runs on an activity of its own, which holds what the activity that wrote
+  the line holds and runs before any other; one that holds a guard and spins inside a nested
+  construct with another activity ready follows the switch too: refused after a bound of slices
+  while it is on, and otherwise going on with one line on stderr.
+
+  A wait on a message the waiting activity itself runs, and any wait in the simulation mode, are
+  refused whatever was loaded.
 * **Scheduling** is round-robin: a ready queue in arrival order, timed sleepers in a deadline heap,
   FIFO guard waiters. A timer thread sets the slice bit every 24 ms; the switch happens at the next
-  clause boundary. HALT, trace toggles and raises from elsewhere set request bits that the target
-  applies at its next clause boundary; nobody touches another activity's frames.
+  clause boundary.
+
+  HALT, trace toggles and raises from elsewhere set request bits that the target applies at its next
+  clause boundary; nobody touches another activity's frames.
 * **Signals.** SIGINT and SIGTERM handlers are installed where the action is the default or ignored,
   as ooRexx does, and SIGHUP's only where it is the default; none replaces a handler that is set. A
   handler sets an atomic and writes a byte to a self-pipe; the timer thread turns that into HALT in
