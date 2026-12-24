@@ -34,6 +34,7 @@ use crate::lines::{
     CHUNK, as_position, line_of, lines_after, memory_count, offset_of, read_from, record_start,
     seek_line, size_of,
 };
+use crate::output_lines::TakenOutput;
 use crate::{Failure, Interp};
 
 /// The stream's state. One that `init` never set up raises 98.901 (`class.stream.deviation.135`),
@@ -696,6 +697,16 @@ fn standard_write(
         );
     }
     if owned_stdout_alias(interp, receiver)? {
+        // The first buffered write moves the shared offset.
+        let state = require(interp, receiver)?;
+        let moves = match &state.open {
+            Some(open) => open.moves_at_next_write(),
+            None => !state.mode.nobuffer,
+        };
+        let taken = match moves && !bytes.is_empty() {
+            true => interp.take_from_handles(false),
+            false => TakenOutput::default(),
+        };
         // Preserve writes issued to the local sink before this alias touches
         // the shared descriptor, including its first buffered-write seek.
         interp.hand_over_stdout();
@@ -708,6 +719,7 @@ fn standard_write(
                 .write_standard_output(bytes)
                 .err(),
         };
+        interp.put_back(&taken, true);
         if let Some(error) = error {
             return notready(
                 interp,
@@ -725,8 +737,13 @@ fn standard_write(
         // A descriptor the sinks could not write is the stream's error from
         // then on, and so is one the hand-over this write makes finds.
         let sink = usize::from(which == StandardStream::Err);
+        let by_handle = state.handle.is_some();
         if interp.sink_errors[sink].is_none() {
-            emit(interp, which, bytes);
+            if by_handle && which == StandardStream::Out {
+                interp.write_out_by_handle(bytes);
+            } else {
+                emit(interp, which, bytes);
+            }
         }
         if let Some(errno) = interp.sink_errors[sink] {
             return notready(
@@ -1225,23 +1242,7 @@ pub(super) fn charout(
         return close_for_write(interp, receiver, b"0");
     }
     if let Some(which) = standard_opened(interp, receiver)? {
-        let data = data.unwrap_or_default();
-        let residual = data.len().to_string().into_bytes();
-        // The standard input refuses every write, so a start is never looked
-        // at: it fails with NOTREADY, not with a positioning error.
-        if which != StandardStream::In {
-            refuse_transient_position(interp, which, start.is_some())?;
-            start.map(positive).transpose()?;
-            // Of the standard streams only the output has a write position to set.
-            if let Some(start) = start
-                && query::owned_standard_output(interp, receiver)?
-                && let Err(status) =
-                    seek_output(interp, receiver, SeekOptions::to_write(Unit::Char), start)?
-            {
-                return notready(interp, receiver, status, residual);
-            }
-        }
-        return standard_write(interp, receiver, which, &data, &residual);
+        return standard_charout(interp, receiver, which, &data.unwrap_or_default(), start);
     }
     let residual = data.as_ref().map_or(0, Vec::len).to_string().into_bytes();
     if !begin_write(interp, receiver, &residual)? {
@@ -1285,6 +1286,36 @@ pub(super) fn charout(
     }
 }
 
+/// [`charout`] to a standard stream.
+fn standard_charout(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    which: StandardStream,
+    data: &[u8],
+    start: Option<i64>,
+) -> Result<Option<ObjRef>, Failure> {
+    let residual = data.len().to_string().into_bytes();
+    // The standard input refuses every write, so a start is never looked
+    // at: it fails with NOTREADY, not with a positioning error.
+    if which != StandardStream::In {
+        refuse_transient_position(interp, which, start.is_some())?;
+        start.map(positive).transpose()?;
+        // Of the standard streams only the output has a write position to set.
+        if let Some(start) = start
+            && query::owned_standard_output(interp, receiver)?
+        {
+            return moving_output(interp, receiver, None, |interp| {
+                let options = SeekOptions::to_write(Unit::Char);
+                match seek_output(interp, receiver, options, start)? {
+                    Ok(_) => standard_write(interp, receiver, which, data, &residual),
+                    Err(status) => notready(interp, receiver, status, residual),
+                }
+            });
+        }
+    }
+    standard_write(interp, receiver, which, data, &residual)
+}
+
 /// `stream_lineout`: writes `data` and a newline, answering `0` on success and
 /// `1` on failure. With neither argument it closes the stream.
 pub(super) fn lineout(
@@ -1309,29 +1340,7 @@ pub(super) fn lineout(
         return close_for_write(interp, receiver, b"1");
     }
     if let Some(which) = standard_opened(interp, receiver)? {
-        refuse_transient_position(interp, which, line.is_some())?;
-        line.map(positive).transpose()?;
-        if let Some(line) = line
-            && query::owned_standard_output(interp, receiver)?
-        {
-            let mut moved = seek_output(interp, receiver, SeekOptions::to_write(Unit::Line), line)?;
-            if moved == Err(StreamStatus::Error(NOT_FOR_READING)) {
-                moved = seek_unread_line(interp, receiver, line)?;
-            }
-            if let Err(status) = moved {
-                return notready(interp, receiver, status, b"1".to_vec());
-            }
-            if data.is_none() {
-                return Ok(Some(interp.text(b"0")));
-            }
-        }
-        let mut bytes = data.unwrap_or_default();
-        bytes.push(b'\n');
-        let answer = standard_write(interp, receiver, which, &bytes, b"1")?;
-        if query::owned_standard_output(interp, receiver)? {
-            count_line_out(require_mut(interp, receiver)?);
-        }
-        return Ok(answer);
+        return standard_lineout(interp, receiver, which, data, line);
     }
     if !begin_write(interp, receiver, b"1")? {
         return Ok(Some(interp.text(b"1")));
@@ -1414,28 +1423,128 @@ pub(super) fn lineout(
     }
 }
 
-/// Counts the line that a LINEOUT has just written to standard output, unless the write failed.
+/// [`lineout`] to a standard stream.
+fn standard_lineout(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    which: StandardStream,
+    data: Option<Vec<u8>>,
+    line: Option<i64>,
+) -> Result<Option<ObjRef>, Failure> {
+    refuse_transient_position(interp, which, line.is_some())?;
+    line.map(positive).transpose()?;
+    if let Some(line) = line
+        && query::owned_standard_output(interp, receiver)?
+    {
+        return moving_output(interp, receiver, Some(line), |interp| {
+            let mut moved = seek_output(interp, receiver, SeekOptions::to_write(Unit::Line), line)?;
+            if moved == Err(StreamStatus::Error(NOT_FOR_READING)) {
+                moved = seek_unread_line(interp, receiver, line)?;
+            }
+            match (moved, data) {
+                (Err(status), _) => notready(interp, receiver, status, b"1".to_vec()),
+                (Ok(_), None) => Ok(Some(interp.text(b"0"))),
+                (Ok(_), Some(data)) => write_output_line(interp, receiver, which, data),
+            }
+        });
+    }
+    write_output_line(interp, receiver, which, data.unwrap_or_default())
+}
+
+/// Writes `line` and a line end to a standard stream, and counts it where that is the output on a
+/// file.
+fn write_output_line(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    which: StandardStream,
+    mut line: Vec<u8>,
+) -> Result<Option<ObjRef>, Failure> {
+    line.push(b'\n');
+    let to_file = query::owned_standard_output(interp, receiver)?;
+    let local = require(interp, receiver)?.local;
+    if to_file && local && interp.sink_errors[0].is_none() {
+        let end = interp.out.len() + line.len();
+        interp.output_lines.wrote(end);
+    }
+    let answer = standard_write(interp, receiver, which, &line, b"1")?;
+    if to_file && !local {
+        count_line_out(require_mut(interp, receiver)?);
+    }
+    Ok(answer)
+}
+
+/// Runs `act`, which moves the write position of standard output on a file, for `receiver`, and may
+/// write there: to `line`, or to a character for `None`.
+///
+/// What `HANDLE:1` streams have written and not handed over yet would be written over, as the other
+/// streams don't count it. So it goes behind what `act` writes, with what came after it. A
+/// `HANDLE:1` stream itself writes over its own output, but not where another stream has written
+/// since.
+fn moving_output<T>(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    line: Option<i64>,
+    act: impl FnOnce(&mut Interp) -> Result<T, Failure>,
+) -> Result<T, Failure> {
+    let state = require(interp, receiver)?;
+    let local = state.local;
+    let mut taken = TakenOutput::default();
+    if state.handle.is_none() {
+        let follows = local && line.is_some_and(|line| interp.output_lines.follows(line));
+        taken = interp.take_from_handles(follows);
+    } else if interp.handles_are_followed()
+        && line.is_none_or(|line| !follows_line_outs(state, line))
+    {
+        taken = interp.take_from_handles(false);
+    }
+    let answer = act(interp);
+    // A LINEOUT of the program's own output with a line has counted a line of its own by now.
+    interp.put_back(&taken, !local || line.is_none());
+    answer
+}
+
+/// Whether `line` is one after those that a stream that the program made for standard output has
+/// written there with LINEOUT, or after the one that a query has told the program.
+fn follows_line_outs(state: &StreamState, line: i64) -> bool {
+    let written = state.line_outs();
+    line > 1 && line > written.count && (written.count > 0 || written.told)
+}
+
+/// Counts the line that a LINEOUT of a stream that the program made for standard output has just
+/// written there, unless the write failed.
 fn count_line_out(state: &mut StreamState) {
     if state.status == StreamStatus::Ready {
         let count = state.line_outs().count.saturating_add(1);
         let end = state.open.as_ref().map_or(0, |open| open.write_position);
-        state.set_line_outs(LineOuts { count, end });
+        state.set_line_outs(LineOuts {
+            count,
+            end,
+            told: false,
+        });
     }
 }
 
 /// Sets the write position of standard output to `line` where the file is open for writing only, so
-/// that no line can be found in it. A line after those that the stream itself has written with
-/// LINEOUT is where the last of them ended, and any other one the start of the file, from where
-/// they are counted anew (`bif.index.stream.transient`).
+/// that no line can be found in it. A line after those that have been written is where the last of
+/// them ended, and any other one the start of the file, from where they are counted anew
+/// (`bif.index.stream.transient`). The program's own standard output has the lines of every SAY and
+/// LINEOUT to it, and a stream that the program made only those of its own LINEOUTs.
 fn seek_unread_line(
     interp: &mut Interp,
     receiver: ObjRef,
     line: i64,
 ) -> Result<Result<i64, StreamStatus>, Failure> {
-    let written = require(interp, receiver)?.line_outs();
-    let start = if written.count > 0 && line > written.count {
-        if written.end == 0 {
-            // The stream has no position but the place that the output has reached.
+    let state = require(interp, receiver)?;
+    let written = state.line_outs();
+    let start = if state.local {
+        interp.hand_over_stdout();
+        as_position(interp.output_lines.place(line)).saturating_add(1)
+    } else if follows_line_outs(state, line) {
+        let at = state.open.as_ref().map_or(0, |open| open.write_position);
+        if written.end == 0 || written.told && written.end == at {
+            // The place that the output has reached. It is all the position that a stream with no
+            // file of its own has, and what the stream has written lies before it where a query has
+            // told its position.
             return Ok(Ok(line));
         }
         written.end
@@ -1825,7 +1934,9 @@ pub(super) fn position(
             };
             input.seek(options, offset)
         } else if owned_stdout_alias(interp, receiver)? {
-            seek_output(interp, receiver, options, offset)?
+            moving_output(interp, receiver, None, |interp| {
+                seek_output(interp, receiver, options, offset)
+            })?
         } else {
             // A stream with no file of its own there has no position to set.
             Err(StreamStatus::Error(libc::ESPIPE))

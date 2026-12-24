@@ -771,6 +771,14 @@ impl Interp {
             if let Err(error) = (sinks.stdout)(&self.out) {
                 self.sink_errors[0] = Some(error.raw_os_error().unwrap_or(0));
             }
+            if self.output_lines.pending() {
+                let reached = self
+                    .output_is_a_file()
+                    .then(crate::output_lines::output_offset)
+                    .flatten();
+                self.output_lines.handed_over(self.out.len(), reached);
+            }
+            self.output_lines.nothing_held();
             self.out.clear();
         }
     }

@@ -626,6 +626,9 @@ pub struct LineOuts {
     /// The write position after the last of them, or 0 on a stream that has no
     /// position of its own.
     pub end: i64,
+    /// Whether a query has told the program that `count` lines end before
+    /// `end`, which needn't be the last LINEOUT's then.
+    pub told: bool,
 }
 
 /// Measured by callgrind, a state eight bytes larger cost `intcall` +5.8%

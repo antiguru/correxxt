@@ -79,6 +79,17 @@ fn check_outputs(rows: &[(&str, [&str; 3])]) {
     }
 }
 
+/// Runs `source`, begun as in [`check`], for each line `n` from 1 to 5, with a file by `>`. `left` is
+/// what the file holds for line 1, 2 and 3, and for lines 4 and 5.
+fn check_lines(source: &str, left: [&str; 4]) {
+    for (n, left) in (1..=5).zip(left.into_iter().chain([left[3]])) {
+        let source = format!("n = {n}; s = .stream~new('stdout')\n{source}\n");
+        let (file, error) = left_by(&source, Output::Emptied, "");
+        assert_eq!(file, left, "{source}said: {error}");
+        assert_eq!(error, "", "{source}");
+    }
+}
+
 /// A SEEK of the write position moves the place that all output goes to (`r[bif.stream.seek]`).
 #[test]
 fn a_seek_moves_where_the_output_goes() {
@@ -168,7 +179,7 @@ fn a_line_is_where_lineout_writes() {
 /// one the start, from where they are counted anew (`r[bif.index.stream.transient]`).
 #[test]
 fn a_line_past_those_written_follows_them_in_an_output_that_cannot_be_read() {
-    // `n` in a program is the line, from 1 to 5. The file for line 1, for line 2, and for the rest.
+    // The file for line 1, for line 2, and for the rest.
     let rows = [
         (
             "s~lineOut('one'); s~lineOut('two'); s~lineOut('X', n); s~lineOut('Y')",
@@ -212,14 +223,224 @@ s~lineOut('Y')",
             ["X\nY\ntwo\n", "X\nY\ntwo\n", "one\ntwo\nX\nY\n"],
         ),
     ];
-    for (source, left) in rows {
-        for (n, left) in (1..=5).zip(left.into_iter().chain([left[2]; 2])) {
-            let source = format!("n = {n}; s = .stream~new('stdout')\n{source}\n");
+    for (source, [first, second, rest]) in rows {
+        check_lines(source, [first, second, rest, rest]);
+    }
+}
+
+/// SAY, `.stdout`, `.output`, and CHAROUT and LINEOUT that name no other stream write to one output
+/// in a file by `>`. Its lines are those that a SAY or a LINEOUT has written, whatever a line holds,
+/// and what else is written there is no line (`r[bif.index.stream.transient]`).
+#[test]
+fn a_line_of_the_programs_own_output_counts_what_say_and_lineout_wrote() {
+    let after_two = ["C\nB\n", "C\nB\n", "A\nB\nC\n", "A\nB\nC\n"];
+    for lineout in [
+        "call lineout , 'C', n",
+        ".stdout~lineOut('C', n)",
+        ".output~lineOut('C', n)",
+        "call lineout 'stdout', 'C', n",
+        "call lineout 'STDOUT:', 'C', n",
+        "x = .stdout~seek('1 write'); call lineout , 'C', n",
+        "call lineout , , n; say 'C'",
+    ] {
+        check_lines(&format!("say 'A'; say 'B'; {lineout}"), after_two);
+    }
+    for (source, left) in [
+        (
+            "call lineout , 'A'; say 'B'; say 'D'; call lineout , 'C', n",
+            ["C\nB\nD\n", "C\nB\nD\n", "C\nB\nD\n", "A\nB\nD\nC\n"],
+        ),
+        (
+            "say 'A'; say 'B'; call lineout , 'C'||'0a'x||'D'; call lineout , 'E', n",
+            [
+                "E\nB\nC\nD\n",
+                "E\nB\nC\nD\n",
+                "E\nB\nC\nD\n",
+                "A\nB\nC\nD\nE\n",
+            ],
+        ),
+        (
+            "say 'A'; say 'B'; call lineout , 'C', 1; call lineout , 'D', n",
+            ["D\nB\n", "C\nD\n", "C\nD\n", "C\nD\n"],
+        ),
+        (
+            "call charout , 'A'||'0a'x||'B'||'0a'x; call lineout , 'C', n",
+            ["C\nB\n"; 4],
+        ),
+        (
+            "say 'A'; call charout , 'B'; call lineout , 'C', n",
+            ["C\nB", "A\nC\n", "A\nC\n", "A\nC\n"],
+        ),
+        (
+            "call charout , 'A'; say 'B'; call lineout , 'C', n",
+            ["C\n\n", "AB\nC\n", "AB\nC\n", "AB\nC\n"],
+        ),
+        (
+            "say 'A'; say 'B'; say 'E'; call charout , 'x', 1; call lineout , 'D', n",
+            ["D\nB\nE\n", "D\nB\nE\n", "D\nB\nE\n", "x\nB\nE\nD\n"],
+        ),
+        (
+            "address system 'echo A'; say 'B'; call lineout , 'C', n",
+            ["C\nB\n", "A\nB\nC\n", "A\nB\nC\n", "A\nB\nC\n"],
+        ),
+        (
+            "say 'A'; address system 'echo B'; call lineout , 'C', n",
+            ["C\nB\n", "A\nC\n", "A\nC\n", "A\nC\n"],
+        ),
+        // A stream that the program makes has other lines than its own output has.
+        (
+            "say 'A'; say 'B'; x = .stream~new('HANDLE:1')~lineOut('C', n)",
+            ["C\nB\n"; 4],
+        ),
+        (
+            "call lineout , 'A'; x = s~seek('1 write'); call lineout , 'C', n",
+            ["C\n", "A\nC\n", "A\nC\n", "A\nC\n"],
+        ),
+        (
+            "call lineout , 'AAA'; s~charOut(, 3); call lineout , 'C', n",
+            ["C\nA\n", "AAA\nC\n", "AAA\nC\n", "AAA\nC\n"],
+        ),
+    ] {
+        check_lines(source, left);
+    }
+}
+
+/// A query of the line that a stream writes next changes nothing about where its output goes, and a
+/// line after the one that it answered is where the output then stands.
+#[test]
+fn a_query_of_the_write_line_leaves_what_is_held() {
+    for (source, left) in [
+        (
+            "s~lineOut('AAA'); x = s~query('position write line'); call lineout , 'CCC', n",
+            ["CCC\nAAA\n"; 4],
+        ),
+        (
+            "s~lineOut('AAA', 2); x = s~query('position write line'); call lineout , 'CCC', n",
+            ["CCC\nAAA\n"; 4],
+        ),
+        (
+            "s~lineOut('AAA'); x = s~query('position write line'); call charout , 'CCC', 1",
+            ["CCCAAA\n"; 4],
+        ),
+        (
+            "s~charOut('AAA'); x = s~query('position write line'); call lineout , 'CCC', n",
+            ["CCC\nAAA"; 4],
+        ),
+        (
+            "s~charOut('AAA', 1); x = s~query('position write line'); call charout , 'CCC', 1",
+            ["CCCAAA"; 4],
+        ),
+        (
+            "s~charOut('AAA'); x = s~query('position write line'); s~lineOut('CCC', n)",
+            ["CCC\n", "AAACCC\n", "AAACCC\n", "AAACCC\n"],
+        ),
+        (
+            "s~charOut('AAA'); say 'BBB'; x = s~query('position write line'); s~lineOut('CCC', n + 1)",
+            ["BBB\nAAACCC\n"; 4],
+        ),
+    ] {
+        check_lines(source, left);
+    }
+    check(&[(
+        "s~lineOut('one'); s~charOut('two'||'0a'x||'three'); a = s~query('position write line')
+s~lineOut('four'); .error~charOut(a s~query('position write line'))",
+        "one\ntwo\nthreefour\n",
+        "3 4",
+    )]);
+}
+
+/// What a `HANDLE:1` stream writes isn't written over by another stream on standard output that
+/// goes back in the file, nor by that stream's first write.
+#[test]
+fn what_a_handle_stream_writes_beside_another_one_stays() {
+    // What has to be in the file for each `n`, in an order that is left open.
+    let rows: [(&str, [&[&str]; 4]); 9] = [
+        (
+            "s~lineOut('one'); t~lineOut('two'); s~lineOut('X', n)",
+            [
+                &["two", "X"],
+                &["one", "two", "X"],
+                &["one", "two", "X"],
+                &["one", "two", "X"],
+            ],
+        ),
+        (
+            "s~lineOut('one'); call lineout 'HANDLE:1', 'two'; s~lineOut('X', n)",
+            [
+                &["two", "X"],
+                &["one", "two", "X"],
+                &["one", "two", "X"],
+                &["one", "two", "X"],
+            ],
+        ),
+        (
+            "s~lineOut('one'); call charout 'HANDLE:1', 'two'; s~lineOut('X', n)",
+            [
+                &["two", "X"],
+                &["one", "two", "X"],
+                &["one", "two", "X"],
+                &["one", "two", "X"],
+            ],
+        ),
+        (
+            "s~lineOut('AAA'); t~lineOut('BBB'); call lineout , 'CCC', 2",
+            [&["AAA", "BBB", "CCC"]; 4],
+        ),
+        (
+            "t~lineOut('AAA'); t~lineOut('BBB', 1); s~lineOut('CCC')",
+            [&["BBB", "CCC"]; 4],
+        ),
+        (
+            "say 'AAA'; t~lineOut('BBB', 1); s~lineOut('CCC')",
+            [&["BBB", "CCC"]; 4],
+        ),
+        (
+            "s = .stdout; s~lineOut('one'); t~lineOut('two'); s~lineOut('X', n + 1)",
+            [&["one", "two", "X"]; 4],
+        ),
+        (
+            "s = .stdout; t~lineOut('zero'); s~lineOut('one'); t~lineOut('two'); s~lineOut('X', n + 1)",
+            [&["zero", "one", "two", "X"]; 4],
+        ),
+        (
+            "t~lineOut('one'); say 'two'; t~lineOut('X', n)",
+            [
+                &["one", "X"],
+                &["one", "two", "X"],
+                &["one", "two", "X"],
+                &["one", "two", "X"],
+            ],
+        ),
+    ];
+    for (source, kept) in rows {
+        for (n, kept) in (1..=4).zip(kept) {
+            let source = format!(
+                "n = {n}; s = .stream~new('stdout'); t = .stream~new('HANDLE:1')\n{source}\n"
+            );
             let (file, error) = left_by(&source, Output::Emptied, "");
-            assert_eq!(file, left, "{source}said: {error}");
             assert_eq!(error, "", "{source}");
+            for text in kept {
+                assert!(file.contains(text), "{text} in {file:?} of {source}");
+            }
         }
     }
+}
+
+/// The end of the last line is known however much has been written, and however often what is held
+/// has been handed over since.
+#[test]
+fn a_line_of_a_long_output_follows_the_last_one() {
+    let lines = "0123456789\n".repeat(20_000);
+    let source = "do 20000; say '0123456789'; end; call charout , copies('x', 200000)
+call lineout , 'C', 20001; call lineout , 'D', 20002; call charout , 'E'";
+    let (file, error) = left_by(source, Output::Emptied, "");
+    assert_eq!(error, "");
+    assert!(
+        file.starts_with(&format!("{lines}C\nD\nExxx")),
+        "{} characters",
+        file.len()
+    );
+    assert_eq!(file.len(), lines.len() + 200_000);
 }
 
 /// The write line is counted in the file, and what is written next follows what was there
