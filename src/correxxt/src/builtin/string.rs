@@ -692,14 +692,29 @@ pub(crate) fn strip(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result<
 /// `String~strip`.
 pub(crate) fn strip_bytes<'a>(string: &'a [u8], option: u8, set: Option<&[u8]>) -> &'a [u8] {
     let set = set.unwrap_or(DEFAULT_STRIP_SET);
+    let mut probes = 0;
+    let mut members = None;
+    // The common case is a short strip set or an immediate non-member.
+    // Defer indexing long sets until the scan actually does enough lookups.
+    let mut contains = |byte| {
+        if use_byte_table(set.len(), string.len()) && probes >= TABLE_SCAN_LIMIT {
+            let members = members.get_or_insert_with(|| membership_table(set));
+            note_table_work(1);
+            members[usize::from(byte)]
+        } else {
+            probes += 1;
+            note_table_work(set.len());
+            in_set(byte, set)
+        }
+    };
     let mut kept = string;
     if option == b'L' || option == b'B' {
-        while kept.first().is_some_and(|&byte| in_set(byte, set)) {
+        while kept.first().is_some_and(|&byte| contains(byte)) {
             kept = &kept[1..];
         }
     }
     if option == b'T' || option == b'B' {
-        while kept.last().is_some_and(|&byte| in_set(byte, set)) {
+        while kept.last().is_some_and(|&byte| contains(byte)) {
             kept = &kept[..kept.len() - 1];
         }
     }
@@ -1144,6 +1159,24 @@ fn take_table_work() -> usize {
     TABLE_WORK.with(|work| work.replace(0))
 }
 
+/// A membership table for the byte values in a reference set.
+fn membership_table(reference: &[u8]) -> [bool; 256] {
+    let mut members = [false; 256];
+    let mut remaining = members.len();
+    for &byte in reference {
+        note_table_work(1);
+        let member = &mut members[usize::from(byte)];
+        if !*member {
+            *member = true;
+            remaining -= 1;
+            if remaining == 0 {
+                break;
+            }
+        }
+    }
+    members
+}
+
 /// An entry for each possible byte, including identity entries for bytes
 /// absent from the input table. Duplicate input bytes use the *first* entry
 /// (and the pad if its corresponding output position is absent).
@@ -1273,19 +1306,7 @@ pub(crate) fn verify_bytes(
         if in_set(window[0], reference) == matching {
             return start + 1;
         }
-        let mut members = [false; 256];
-        let mut remaining = members.len();
-        for &byte in reference {
-            note_table_work(1);
-            let member = &mut members[usize::from(byte)];
-            if !*member {
-                *member = true;
-                remaining -= 1;
-                if remaining == 0 {
-                    break;
-                }
-            }
-        }
+        let members = membership_table(reference);
         return window[1..]
             .iter()
             .position(|&byte| {
