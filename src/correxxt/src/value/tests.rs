@@ -1073,3 +1073,35 @@ say (value == copies('a&', {n})) value~length
         "text body bytes charged: {small} at 1000 entities, {large} at 2000"
     );
 }
+
+#[test]
+fn yaml_folded_lines_charge_text_linearly() {
+    let charged = |n| {
+        let source = format!(
+            r#"
+body = copies('word ', {n})'end' || '0a'x
+yaml = .Yaml~toYaml(body)
+say yaml~left(1) (yaml~countStr('word') = {n}) yaml~length
+::requires 'yaml.cls'
+"#
+        );
+        let (outcome, charged) = crate::run_program_inspected(source.into_bytes(), |_| {
+            CHARGED_TEXT_BYTES.with(std::cell::Cell::get)
+        });
+        assert_eq!(
+            outcome.exit_code,
+            0,
+            "{}",
+            String::from_utf8_lossy(&outcome.stderr)
+        );
+        let expected_len = 5 * n + 4 + 2 + 2 * (n / 15 + 1);
+        assert_eq!(outcome.stdout, format!("> 1 {expected_len}\n").as_bytes());
+        charged.expect("the interpreter ran")
+    };
+    let small = charged(5000);
+    let large = charged(10000);
+    assert!(
+        large <= small * 3,
+        "text body bytes charged: {small} at 5000 words, {large} at 10000"
+    );
+}
