@@ -2581,6 +2581,28 @@ ooRexx loses what was written after the last <code>FLUSH</code> or <code>CLOSE</
 when the program ends: all of a short output, and the end of a long one. Ruled
 by the owner on 2026-12-24 (#2213).</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.276"><code>bif.stream.deviation.276</code></a>.</p>
+<h2 id="deviation-277"><a class="header" href="#deviation-277">277. rexxc says that a full disk took the output</a></h2>
+<p><code>rexxc</code> whose output file cannot be written, as on a full disk or to
+<code>/dev/full</code>, ends with the error <code>3.902</code> and the status 253
+(<a href="environment/invocation.html#r-env.invocation.deviation.277">rule</a>). ooRexx says nothing and ends with 0,
+though the file holds nothing of the image. Ruled by the owner on 2026-12-24.</p>
+<p class="deviation-uses">Stated in <a href="environment/invocation.html#r-env.invocation.deviation.277"><code>env.invocation.deviation.277</code></a>.</p>
+<h2 id="deviation-278"><a class="header" href="#deviation-278">278. The trace setting <code>?</code> of a package</a></h2>
+<p><code>options('Trace', '?')</code> of a package answers the setting before it and sets
+the package to NORMAL, which a later <code>options('Trace')</code> answers
+(<a href="classes/package.html#r-class.package.options.deviation.278">rule</a>). ooRexx sets the same untraced
+setting, so that code of the package then runs untraced on both, but
+<code>options('Trace')</code> answers it as <code>?n/a?</code>. Ruled by the owner on 2026-12-24.</p>
+<p class="deviation-uses">Stated in <a href="classes/package.html#r-class.package.options.deviation.278"><code>class.package.options.deviation.278</code></a>.</p>
+<h2 id="deviation-279"><a class="header" href="#deviation-279">279. A damaged catalog that NLSPATH finds</a></h2>
+<p>A damaged catalog is told apart however it was found: one that <code>NLSPATH</code> finds
+for a name with no slash answers the text for a damaged catalog, as one named
+by its path does (<a href="rexxutil/sysgetmessage.html#r-util.sysgetmessage.deviation.279">rule</a>). ooRexx tells a
+damaged catalog apart only for a name with a slash. For one that <code>NLSPATH</code>
+finds, it answers the message it reads there, says that the catalog or the
+message is not found, or ends, depending on the damage. Ruled by the owner on
+2026-12-24.</p>
+<p class="deviation-uses">Stated in <a href="rexxutil/sysgetmessage.html#r-util.sysgetmessage.deviation.279"><code>util.sysgetmessage.deviation.279</code></a>.</p>
 
                     </main>
 

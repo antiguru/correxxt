@@ -46500,7 +46500,7 @@ say p~findRoutine('Q')~source~items p~findRoutine('Q')~source~items
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="package"><a class="header" href="#package">Package</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Fundamental Classes &gt; Package Class; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; new (Class Method); Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; defaultOptions (Class Method); Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; addClass; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; addPackage; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; addPublicClass; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; addPublicRoutine; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; addRoutine; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; annotation; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; annotations; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; classes; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; definedMethods; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; digits; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; findClass; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; findNamespace; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; findProgram; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; findPublicClass; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; findPublicRoutine; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; findRoutine; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; form; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; fuzz; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; importedClasses; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; importedPackages; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; importedRoutines; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; loadLibrary; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; loadPackage; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; local; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; name; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; namespaces; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; options; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; prolog; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; publicClasses; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; publicRoutines; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; resource; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; resources; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; routines; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; setSecurityManager; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; source; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; sourceLine; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; sourceSize; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; trace</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-41">D41</a>, <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-112">D112</a>, <a href="classes/../deviations.html#deviation-118">D118</a></p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-41">D41</a>, <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-112">D112</a>, <a href="classes/../deviations.html#deviation-118">D118</a>, <a href="classes/../deviations.html#deviation-278">D278</a></p>
 <p>A <code>Package</code> object is a unit of code that the interpreter loads: the program
 that a user runs, a file that <code>::REQUIRES</code> loads, a source that <code>new</code> is
 given. It holds the source text, the classes, routines and unattached methods
@@ -49150,6 +49150,20 @@ say p~source[1]
 <pre><code class="language-output">request ARRAY
 answered
 say "answered"
+</code></pre>
+<div class="rule" id="r-class.package.options.deviation.278"><a href="classes/package.html#r-class.package.options.deviation.278">[class.package.options.deviation.278]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-278">Deviation 278</a></div>
+<p><code>options('Trace', '?')</code> answers the trace setting before it and sets NORMAL,
+which <code>options('Trace')</code> answers after it, and code of the package then runs
+untraced. ooRexx sets the same untraced setting but <code>options('Trace')</code> answers
+it as <code>?n/a?</code> until another setting replaces it (<a href="classes/../deviations.html#deviation-278">Deviation 278</a>).</p>
+<pre><code class="language-rexx">p = .package~new('n', 'return 1')
+say p~options('Trace', 'R') p~options('Trace')
+say p~options('Trace', '?') p~options('Trace')
+say p~options('Trace', 'A') p~options('Trace')
+</code></pre>
+<pre><code class="language-output">NORMAL RESULTS
+RESULTS NORMAL
+NORMAL ALL
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="message"><a class="header" href="#message">Message</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Fundamental Classes &gt; Message Class; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; new (Class Method); Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; arguments; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; completed; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; errorCondition; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; halt; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; hasError; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; hasResult; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; messageComplete; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; messageName; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; notify; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; reply; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; replyWith; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; result; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; send; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; sendWith; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; start; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; startWith; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; target; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; triggered; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; wait; Builtin Classes &gt; Utility Classes &gt; AlarmNotification Class &gt; cancel</p>
@@ -103305,7 +103319,7 @@ end
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="invocation"><a class="header" href="#invocation">Invocation</a></h1>
 <p class="references">rexxref: Rexx Runtime Objects &gt; The SYSCARGS Array (.SYSCARGS); Rexx Runtime Objects &gt; The Local Directory (.LOCAL); Useful Services &gt; Distributing Programs without Source</p>
-<p class="deviations">Deviations: <a href="environment/../deviations.html#deviation-41">D41</a>, <a href="environment/../deviations.html#deviation-96">D96</a>, <a href="environment/../deviations.html#deviation-141">D141</a>, <a href="environment/../deviations.html#deviation-153">D153</a></p>
+<p class="deviations">Deviations: <a href="environment/../deviations.html#deviation-41">D41</a>, <a href="environment/../deviations.html#deviation-96">D96</a>, <a href="environment/../deviations.html#deviation-141">D141</a>, <a href="environment/../deviations.html#deviation-153">D153</a>, <a href="environment/../deviations.html#deviation-277">D277</a></p>
 <p>A program is started by the command <code>rexx</code>, which reads the words after its
 name, finds the program, runs it, and ends with a status. This page specifies
 what the command does with its words, what a program sees of how it was
@@ -103966,6 +103980,11 @@ between groups is <code>3.903</code>. ooRexx runs an image that has bytes after 
 ignores some changed header bytes and crashes on others, and crashes on an
 image that ends too early (<a href="environment/../deviations.html#deviation-153">Deviation
 153</a>).</p>
+<div class="rule" id="r-env.invocation.deviation.277"><a href="environment/invocation.html#r-env.invocation.deviation.277">[env.invocation.deviation.277]</a> <a class="deviation-link" href="environment/../deviations.html#deviation-277">Deviation 277</a></div>
+<p>An output file of <code>rexxc</code> that cannot be written, as on a full disk or to
+<code>/dev/full</code>, gives the error <code>3.902</code> and the status 253, as <a href="environment/invocation.html#r-env.invocation.rexxc.output">the output
+rule</a> says. ooRexx writes no report and ends
+with 0, though the file holds nothing of the image (<a href="environment/../deviations.html#deviation-277">Deviation 277</a>).</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="search"><a class="header" href="#search">Search</a></h1>
 <p class="references">rexxref: Functions &gt; Search Order; Functions &gt; Search Order &gt; Locating External Rexx Files; Directives &gt; ::REQUIRES</p>
 <p class="deviations">Deviations: <a href="environment/../deviations.html#deviation-236">D236</a>, <a href="environment/../deviations.html#deviation-238">D238</a></p>
@@ -127651,6 +127670,7 @@ test that runs a program on a pseudo-terminal cites it.</p>
 <pre><code>SysGetMessage(num [, filename [, str]...])
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysGetMessage (Unix-like systems only)</p>
+<p class="deviations">Deviations: <a href="rexxutil/../deviations.html#deviation-279">D279</a></p>
 <p>SysGetMessage answers a message from a message catalog, with the places in it
 for inserts filled with the strings that the call gives. The catalog is either
 the interpreter's own, which holds the messages of the interpreter, or a Unix
@@ -127921,6 +127941,31 @@ first [A] [] %s
 1
 first [A] [] %s
 1
+1
+</code></pre>
+<h2 id="deviations-94"><a class="header" href="#deviations-94">Deviations</a></h2>
+<div class="rule" id="r-util.sysgetmessage.deviation.279"><a href="rexxutil/sysgetmessage.html#r-util.sysgetmessage.deviation.279">[util.sysgetmessage.deviation.279]</a> <a class="deviation-link" href="rexxutil/../deviations.html#deviation-279">Deviation 279</a></div>
+<p><a href="rexxutil/sysgetmessage.html#r-util.sysgetmessage.damaged">The damaged-catalog rule</a> holds for a catalog
+that <code>NLSPATH</code> finds for a name with no slash as for one named by its path:
+the call answers the text that says the catalog is damaged. ooRexx tells a
+damaged catalog apart only for a name with a slash. For one that <code>NLSPATH</code>
+finds, it answers the message it reads there, says that the catalog or the
+message is not found, or ends, depending on the damage (<a href="rexxutil/../deviations.html#deviation-279">Deviation 279</a>).</p>
+<pre><code class="language-rexx">call lineout 'c7zqdmg.msg', '$set 1'
+call lineout 'c7zqdmg.msg', '1 first'
+call lineout 'c7zqdmg.msg'
+address system 'gencat c7zqdmg.cat c7zqdmg.msg'
+call value 'NLSPATH', directory()'/%N', 'ENVIRONMENT'
+say SysGetMessage(1, 'c7zqdmg.cat')
+s = .stream~new('c7zqdmg.cat'); sound = s~charin(1, s~chars); s~close
+call SysFileDelete 'c7zqdmg.cat'
+call charout 'c7zqdmg.cat', sound || 'x'
+call charout 'c7zqdmg.cat'
+say (SysGetMessage(1, 'c7zqdmg.cat') == SysGetMessage(1, './c7zqdmg.cat'))
+call SysFileDelete 'c7zqdmg.msg'
+call SysFileDelete 'c7zqdmg.cat'
+</code></pre>
+<pre><code class="language-output">first
 1
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="sysgetmessagex"><a class="header" href="#sysgetmessagex">SysGetMessageX</a></h1>
@@ -129495,7 +129540,7 @@ call SysFileDelete 'c1zqf1'
 0 -1 2
 -1 17 -1 20
 </code></pre>
-<h2 id="deviations-94"><a class="header" href="#deviations-94">Deviations</a></h2>
+<h2 id="deviations-95"><a class="header" href="#deviations-95">Deviations</a></h2>
 <div class="rule" id="r-rxunixsys.index.deviation.164"><a href="rxunixsys/index.html#r-rxunixsys.index.deviation.164">[rxunixsys.index.deviation.164]</a> <a class="deviation-link" href="rxunixsys/../deviations.html#deviation-164">Deviation 164</a></div>
 <p>The error number belongs to the activity that made the call: each activity has
 its own, which is <code>0</code> until a call of the library fails on it. A call of the
@@ -130736,7 +130781,7 @@ say SysClose('-1') SysGeterrno()
 <pre><code class="language-output">-1 9
 -1 9
 </code></pre>
-<h2 id="deviations-95"><a class="header" href="#deviations-95">Deviations</a></h2>
+<h2 id="deviations-96"><a class="header" href="#deviations-96">Deviations</a></h2>
 <div class="rule" id="r-rxunixsys.sysclose.deviation.92"><a href="rxunixsys/sysclose.html#r-rxunixsys.sysclose.deviation.92">[rxunixsys.sysclose.deviation.92]</a> <a class="deviation-link" href="rxunixsys/../deviations.html#deviation-92">Deviation 92</a></div>
 <p>The interpreter's own descriptors, such as those of the streams a program has
 open, are numbered 1000 or above. They are not the program's to close:
@@ -130875,7 +130920,7 @@ e: say condition('o')~code
 40.1
 40.1
 </code></pre>
-<h2 id="deviations-96"><a class="header" href="#deviations-96">Deviations</a></h2>
+<h2 id="deviations-97"><a class="header" href="#deviations-97">Deviations</a></h2>
 <div class="rule" id="r-rxunixsys.sysgetgrnam.deviation.88"><a href="rxunixsys/sysgetgrnam.html#r-rxunixsys.sysgetgrnam.deviation.88">[rxunixsys.sysgetgrnam.deviation.88]</a> <a class="deviation-link" href="rxunixsys/../deviations.html#deviation-88">Deviation 88</a></div>
 <p>A group that does not exist raises <code>SYNTAX 40.1</code>, where ooRexx crashes
 (<a href="rxunixsys/../deviations.html#deviation-88">Deviation 88</a>).</p>
@@ -130924,7 +130969,7 @@ e: say condition('o')~code
 40.1
 88.907
 </code></pre>
-<h2 id="deviations-97"><a class="header" href="#deviations-97">Deviations</a></h2>
+<h2 id="deviations-98"><a class="header" href="#deviations-98">Deviations</a></h2>
 <div class="rule" id="r-rxunixsys.sysgetgrgid.deviation.88"><a href="rxunixsys/sysgetgrgid.html#r-rxunixsys.sysgetgrgid.deviation.88">[rxunixsys.sysgetgrgid.deviation.88]</a> <a class="deviation-link" href="rxunixsys/../deviations.html#deviation-88">Deviation 88</a></div>
 <p>A group that does not exist raises <code>SYNTAX 40.1</code>, where ooRexx crashes
 (<a href="rxunixsys/../deviations.html#deviation-88">Deviation 88</a>).</p>
@@ -131285,7 +131330,7 @@ call sysfiledelete 'c1zqs1.rex'
 [RxSOCK Error: first]
 [RxSOCK Error: ]
 </code></pre>
-<h2 id="deviations-98"><a class="header" href="#deviations-98">Deviations</a></h2>
+<h2 id="deviations-99"><a class="header" href="#deviations-99">Deviations</a></h2>
 <div class="rule" id="r-rxsock.index.deviation.164"><a href="rxsock/index.html#r-rxsock.index.deviation.164">[rxsock.index.deviation.164]</a> <a class="deviation-link" href="rxsock/../deviations.html#deviation-164">Deviation 164</a></div>
 <p>The number that <code>SockSock_Errno()</code> answers belongs to the activity that made
 the call: each activity has its own, which is <code>0</code> until a call of the library
@@ -131875,7 +131920,7 @@ or receive lets the interpreter run another activity that can supply the
 connection or data. The exception set of <code>SockSelect</code> reports TCP
 out-of-band data. A receive on a nonblocking socket without data answers
 <code>-1</code> with <code>EWOULDBLOCK</code>.</p>
-<h2 id="deviations-99"><a class="header" href="#deviations-99">Deviations</a></h2>
+<h2 id="deviations-100"><a class="header" href="#deviations-100">Deviations</a></h2>
 <div class="rule" id="r-rxsock.sockets.deviation.204"><a href="rxsock/sockets.html#r-rxsock.sockets.deviation.204">[rxsock.sockets.deviation.204]</a> <a class="deviation-link" href="rxsock/../deviations.html#deviation-204">Deviation 204</a></div>
 <p>A call that waits on a socket, <code>SockAccept</code>, <code>SockConnect</code>, <code>SockRecv</code>,
 <code>SockRecvFrom</code>, <code>SockSend</code>, <code>SockSendTo</code> or <code>SockSelect</code>, lets another activity
@@ -132336,7 +132381,7 @@ HOSTINFO 127.0.0.1
 93.901
 93.901
 </code></pre>
-<h2 id="deviations-100"><a class="header" href="#deviations-100">Deviations</a></h2>
+<h2 id="deviations-101"><a class="header" href="#deviations-101">Deviations</a></h2>
 <div class="rule" id="r-rxsock.socket.deviation.215"><a href="rxsock/socket.html#r-rxsock.socket.deviation.215">[rxsock.socket.deviation.215]</a> <a class="deviation-link" href="rxsock/../deviations.html#deviation-215">Deviation 215</a></div>
 <p>An assignment to the <code>address</code>, <code>port</code> or <code>family</code> attribute of an
 <code>InetAddress</code> that raises a condition leaves the attribute's value as it was.
@@ -132841,7 +132886,7 @@ show: procedure
 &gt;
 1 0
 </code></pre>
-<h2 id="deviations-101"><a class="header" href="#deviations-101">Deviations</a></h2>
+<h2 id="deviations-102"><a class="header" href="#deviations-102">Deviations</a></h2>
 <div class="rule" id="r-rxsock.mime.deviation.218"><a href="rxsock/mime.html#r-rxsock.mime.deviation.218">[rxsock.mime.deviation.218]</a> <a class="deviation-link" href="rxsock/../deviations.html#deviation-218">Deviation 218</a></div>
 <p><code>.mimemultipart~new</code> with a type makes a multipart of that type, as the rxsock
 book says. ooRexx takes no argument and raises <code>SYNTAX 93.902</code>, and prints
@@ -133230,7 +133275,7 @@ QUIT
 EHLO name / MAIL FROM:&lt;me@example.com&gt; / DATA / From: &lt;me@example.com&gt; / Subject: Hi / text / . / QUIT
 0
 </code></pre>
-<h2 id="deviations-102"><a class="header" href="#deviations-102">Deviations</a></h2>
+<h2 id="deviations-103"><a class="header" href="#deviations-103">Deviations</a></h2>
 <div class="rule" id="r-rxsock.smtp.deviation.216"><a href="rxsock/smtp.html#r-rxsock.smtp.deviation.216">[rxsock.smtp.deviation.216]</a> <a class="deviation-link" href="rxsock/../deviations.html#deviation-216">Deviation 216</a></div>
 <p><code>smtperrno</code> is the null string from <code>.smtp~new</code> until <code>connect</code> or <code>send</code> has
 had a reply to a command. ooRexx leaves it unset, so that it answers its own
@@ -133938,7 +133983,7 @@ bad: say condition("o")~code
 88.916
 88.916
 </code></pre>
-<h2 id="deviations-103"><a class="header" href="#deviations-103">Deviations</a></h2>
+<h2 id="deviations-104"><a class="header" href="#deviations-104">Deviations</a></h2>
 <div class="rule" id="r-oosockets.network.deviation.222"><a href="oosockets/network.html#r-oosockets.network.deviation.222">[oosockets.network.deviation.222]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-222">Deviation 222</a></div>
 <p><code>resolve</code> raises <code>SYNTAX 88.908</code> for a host that is the null string, as every
 method of the package does for an empty host. ooRexx looks the null string up
@@ -134526,7 +134571,7 @@ say .Network~lookup("example.test", 6)[1]~data
 </code></pre>
 <pre><code class="language-output">\# 48 076578616D706C65047465737400076578616D706C650474657374000000000100000002000000030000000400000005
 </code></pre>
-<h2 id="deviations-104"><a class="header" href="#deviations-104">Deviations</a></h2>
+<h2 id="deviations-105"><a class="header" href="#deviations-105">Deviations</a></h2>
 <div class="rule" id="r-oosockets.dns.deviation.223"><a href="oosockets/dns.html#r-oosockets.dns.deviation.223">[oosockets.dns.deviation.223]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-223">Deviation 223</a></div>
 <p>A method of the package that takes no arguments raises <code>SYNTAX 93.902</code> when
 given one, as <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.223">the TCPSocket rule</a> has
@@ -135350,7 +135395,7 @@ c~close; srv~close
 <pre><code class="language-output">0 []
 The NIL object 0 0
 </code></pre>
-<h2 id="deviations-105"><a class="header" href="#deviations-105">Deviations</a></h2>
+<h2 id="deviations-106"><a class="header" href="#deviations-106">Deviations</a></h2>
 <div class="rule" id="r-oosockets.tcpsocket.deviation.223"><a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.223">[oosockets.tcpsocket.deviation.223]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-223">Deviation 223</a></div>
 <p>A method of the package that takes no arguments, such as <code>close</code>, <code>flush</code>,
 <code>description</code> or <code>localAddress</code>, raises <code>SYNTAX 93.902</code> when given one, on
@@ -136126,7 +136171,7 @@ caught: return
 <pre><code class="language-output">NOTREADY:TIMEOUT 0.3
 READY:
 </code></pre>
-<h2 id="deviations-106"><a class="header" href="#deviations-106">Deviations</a></h2>
+<h2 id="deviations-107"><a class="header" href="#deviations-107">Deviations</a></h2>
 <div class="rule" id="r-oosockets.options.deviation.229"><a href="oosockets/options.html#r-oosockets.options.deviation.229">[oosockets.options.deviation.229]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-229">Deviation 229</a></div>
 <p><code>SO_LINGER</code> takes seconds with a fraction, as <code>linger</code> does, so that the value
 it reads after <code>linger</code> was set to a fraction can be set again. ooRexx takes
@@ -136648,7 +136693,7 @@ say u~close
 1
 READY:
 </code></pre>
-<h2 id="deviations-107"><a class="header" href="#deviations-107">Deviations</a></h2>
+<h2 id="deviations-108"><a class="header" href="#deviations-108">Deviations</a></h2>
 <div class="rule" id="r-oosockets.udpsocket.deviation.223"><a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.223">[oosockets.udpsocket.deviation.223]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-223">Deviation 223</a></div>
 <p>A method of the package that takes no arguments raises <code>SYNTAX 93.902</code> when
 given one, as <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.223">the TCPSocket rule</a> has
@@ -137334,7 +137379,7 @@ library is unspecified, as <a href="oosockets/../conventions.html#r-conv.error.t
 <pre><code class="language-output no-oracle">1
 </code></pre>
 <p class="example-status">Not run on the oracle.</p>
-<h2 id="deviations-108"><a class="header" href="#deviations-108">Deviations</a></h2>
+<h2 id="deviations-109"><a class="header" href="#deviations-109">Deviations</a></h2>
 <div class="rule" id="r-oosockets.tlsoptions.deviation.223"><a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.deviation.223">[oosockets.tlsoptions.deviation.223]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-223">Deviation 223</a></div>
 <p>A method of the package that takes no arguments raises <code>SYNTAX 93.902</code> when
 given one, as <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.223">the TCPSocket rule</a> has
@@ -138108,7 +138153,7 @@ exit
 48.4 data arrived before the TLS handshake
 UNKNOWN:
 </code></pre>
-<h2 id="deviations-109"><a class="header" href="#deviations-109">Deviations</a></h2>
+<h2 id="deviations-110"><a class="header" href="#deviations-110">Deviations</a></h2>
 <div class="rule" id="r-oosockets.tlssocket.deviation.251"><a href="oosockets/tlssocket.html#r-oosockets.tlssocket.deviation.251">[oosockets.tlssocket.deviation.251]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-251">Deviation 251</a></div>
 <p>A name that is no host name or address, such as <code>""</code> or <code>127.1</code>, is refused
 before any handshake: <code>startTLS</code> raises <code>SYNTAX 48.4</code> with <code>not a host name or address</code> and the place <code>TLS</code>, and closes the socket, as a failed <code>startTLS</code>
@@ -138421,7 +138466,7 @@ bye
 0 in clear
 bye
 </code></pre>
-<h2 id="deviations-110"><a class="header" href="#deviations-110">Deviations</a></h2>
+<h2 id="deviations-111"><a class="header" href="#deviations-111">Deviations</a></h2>
 <div class="rule" id="r-oosockets.tlsserversocket.deviation.252"><a href="oosockets/tlsserversocket.html#r-oosockets.tlsserversocket.deviation.252">[oosockets.tlsserversocket.deviation.252]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-252">Deviation 252</a></div>
 <p>After a handshake of <a href="oosockets/tlsserversocket.html#r-oosockets.tlsserversocket.accept"><code>accept</code>'s</a> has
 failed, every later read of the socket fails as the first did, at once: it
@@ -139146,7 +139191,7 @@ syntax: say condition('o')~code
 ,"01234"
 93.948
 </code></pre>
-<h2 id="deviations-111"><a class="header" href="#deviations-111">Deviations</a></h2>
+<h2 id="deviations-112"><a class="header" href="#deviations-112">Deviations</a></h2>
 <div class="rule" id="r-pkg.csvstream.deviation.261"><a href="packages/csvstream.html#r-pkg.csvstream.deviation.261">[pkg.csvstream.deviation.261]</a> <a class="deviation-link" href="packages/../deviations.html#deviation-261">Deviation 261</a></div>
 <p>What <code>csvLineOut</code> and the header write is CSV that <code>csvLineIn</code> and other programs
 read, and valid CSV does not make the state <code>ERROR</code>. ooRexx writes a value that
@@ -143969,7 +144014,7 @@ say abs('-1.235') abs('1.235') abs('-1.2349') abs('9996') abs('-0.9995')
 </code></pre>
 <pre><code class="language-output">1.24 1.24 1.23 1.00E+4 1.00
 </code></pre>
-<h2 id="deviations-112"><a class="header" href="#deviations-112">Deviations</a></h2>
+<h2 id="deviations-113"><a class="header" href="#deviations-113">Deviations</a></h2>
 <div class="rule" id="r-bif.abs.deviation.4"><a href="builtins/abs.html#r-bif.abs.deviation.4">[bif.abs.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of ABS is the same object as
 another string of equal value: as <code>number</code> itself, when the call leaves it
@@ -144606,7 +144651,7 @@ say b2x(101) b2x(1111) b2x(0) b2x(0001)
 </code></pre>
 <pre><code class="language-output">5 F 0 1
 </code></pre>
-<h2 id="deviations-113"><a class="header" href="#deviations-113">Deviations</a></h2>
+<h2 id="deviations-114"><a class="header" href="#deviations-114">Deviations</a></h2>
 <div class="rule" id="r-bif.b2x.deviation.4"><a href="builtins/b2x.html#r-bif.b2x.deviation.4">[bif.b2x.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of B2X is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
@@ -144863,7 +144908,7 @@ say bitand('abc', , 'ff'x) c2x(bitand('abc', , '00'x))
 <pre><code class="language-output">616263 610000
 abc 000000
 </code></pre>
-<h2 id="deviations-114"><a class="header" href="#deviations-114">Deviations</a></h2>
+<h2 id="deviations-115"><a class="header" href="#deviations-115">Deviations</a></h2>
 <div class="rule" id="r-bif.bitand.deviation.4"><a href="builtins/bitand.html#r-bif.bitand.deviation.4">[bif.bitand.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of BITAND is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.bit.deviation.4">the shared
@@ -144923,7 +144968,7 @@ say bitor('abc', , '00'x) c2x(bitor('abc', , 'ff'x))
 <pre><code class="language-output">616263 61FFFF
 abc FFFFFF
 </code></pre>
-<h2 id="deviations-115"><a class="header" href="#deviations-115">Deviations</a></h2>
+<h2 id="deviations-116"><a class="header" href="#deviations-116">Deviations</a></h2>
 <div class="rule" id="r-bif.bitor.deviation.4"><a href="builtins/bitor.html#r-bif.bitor.deviation.4">[bif.bitor.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of BITOR is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.bit.deviation.4">the shared
@@ -144987,7 +145032,7 @@ say c2x(bitxor('a0'x, , 'ff'x)) c2x(bitxor('abc', 'a', 'ff'x))
 <pre><code class="language-output">000000000000 1 1
 5F 009D9C
 </code></pre>
-<h2 id="deviations-116"><a class="header" href="#deviations-116">Deviations</a></h2>
+<h2 id="deviations-117"><a class="header" href="#deviations-117">Deviations</a></h2>
 <div class="rule" id="r-bif.bitxor.deviation.4"><a href="builtins/bitxor.html#r-bif.bitxor.deviation.4">[bif.bitxor.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of BITXOR is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.bit.deviation.4">the shared
@@ -145123,7 +145168,7 @@ c: say condition('o')~code
 40.13
 93.936
 </code></pre>
-<h2 id="deviations-117"><a class="header" href="#deviations-117">Deviations</a></h2>
+<h2 id="deviations-118"><a class="header" href="#deviations-118">Deviations</a></h2>
 <div class="rule" id="r-bif.c2d.deviation.4"><a href="builtins/c2d.html#r-bif.c2d.deviation.4">[bif.c2d.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of C2D is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
@@ -145193,7 +145238,7 @@ say (x2c(c2x(s)) == s) (x2c(c2x('')) == '')
 </code></pre>
 <pre><code class="language-output">1 1
 </code></pre>
-<h2 id="deviations-118"><a class="header" href="#deviations-118">Deviations</a></h2>
+<h2 id="deviations-119"><a class="header" href="#deviations-119">Deviations</a></h2>
 <div class="rule" id="r-bif.c2x.deviation.4"><a href="builtins/c2x.html#r-bif.c2x.deviation.4">[bif.c2x.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of C2X is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
@@ -145324,7 +145369,7 @@ characters and <code>'00'x</code> are characters like any other, in <code>string
 <p><strong>Note.</strong> Whether, when and with which code CENTER fails for a <code>length</code>
 whose result cannot be held in memory is not specified.</p>
 </blockquote>
-<h2 id="deviations-119"><a class="header" href="#deviations-119">Deviations</a></h2>
+<h2 id="deviations-120"><a class="header" href="#deviations-120">Deviations</a></h2>
 <div class="rule" id="r-bif.center.deviation.4"><a href="builtins/center.html#r-bif.center.deviation.4">[bif.center.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of CENTER is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -145494,7 +145539,7 @@ occurrence, searching from the end of the previous one, which gives the
 rules above for the call without <code>count</code>. The <code>count</code> argument and its
 checks follow ooRexx.</p>
 </blockquote>
-<h2 id="deviations-120"><a class="header" href="#deviations-120">Deviations</a></h2>
+<h2 id="deviations-121"><a class="header" href="#deviations-121">Deviations</a></h2>
 <div class="rule" id="r-bif.changestr.deviation.4"><a href="builtins/changestr.html#r-bif.changestr.deviation.4">[bif.changestr.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of CHANGESTR is the same object
 as another string of equal value: as <code>haystack</code> itself, when the call replaces
@@ -145740,7 +145785,7 @@ the characters had come, leaves the state <code>ERROR</code> with the system's r
 the interrupted read, and raises NOTREADY, and the HALT is taken at the end of
 the clause that waited. Another HALT does not end the wait, as
 <a href="builtins/chars.html#r-bif.chars.transient">CHARS</a> says.</p>
-<h2 id="deviations-121"><a class="header" href="#deviations-121">Deviations</a></h2>
+<h2 id="deviations-122"><a class="header" href="#deviations-122">Deviations</a></h2>
 <div class="rule" id="r-bif.charin.deviation.274"><a href="builtins/charin.html#r-bif.charin.deviation.274">[bif.charin.deviation.274]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-274">Deviation 274</a></div>
 <p>A <code>length</code> larger than the memory the interpreter can take is answered as one
 past the end of the data: CHARIN returns the characters that are left and raises NOTREADY, on a
@@ -145944,7 +145989,7 @@ say charout('STDERR', 'x')
 93.958
 0
 </code></pre>
-<h2 id="deviations-122"><a class="header" href="#deviations-122">Deviations</a></h2>
+<h2 id="deviations-123"><a class="header" href="#deviations-123">Deviations</a></h2>
 <div class="rule" id="r-bif.charout.deviation.60"><a href="builtins/charout.html#r-bif.charout.deviation.60">[bif.charout.deviation.60]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-60">Deviation 60</a></div>
 <p>A <code>'1a'x</code> at the end of a stream is data like any other character: a write
 without a <code>start</code> goes after it, and a write at its position replaces it.
@@ -146594,7 +146639,7 @@ ooRexx adds <code>A</code>, <code>O</code> and <code>R</code>, and correxxt foll
 chapter lists every condition, the information each carries, and the traps
 that catch them.</p>
 </blockquote>
-<h2 id="deviations-123"><a class="header" href="#deviations-123">Deviations</a></h2>
+<h2 id="deviations-124"><a class="header" href="#deviations-124">Deviations</a></h2>
 <div class="rule" id="r-bif.condition.deviation.106"><a href="builtins/condition.html#r-bif.condition.deviation.106">[bif.condition.deviation.106]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-106">Deviation 106</a></div>
 <p>In the routine of a CALL trap, the option <code>S</code> of CONDITION answers the state
 of the trap that caught the condition, also after the routine has changed the
@@ -146737,7 +146782,7 @@ whitespace, control characters and <code>'00'x</code> are characters like any ot
 <p><strong>Note.</strong> Whether, when and with which code COPIES fails for a count whose
 result cannot be held in memory is not specified.</p>
 </blockquote>
-<h2 id="deviations-124"><a class="header" href="#deviations-124">Deviations</a></h2>
+<h2 id="deviations-125"><a class="header" href="#deviations-125">Deviations</a></h2>
 <div class="rule" id="r-bif.copies.deviation.4"><a href="builtins/copies.html#r-bif.copies.deviation.4">[bif.copies.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of COPIES is the same object as
 another string of equal value: as <code>string</code> itself, when the call leaves it
@@ -146956,7 +147001,7 @@ say c2d(d2c(127, 1), 1) c2d(d2c(-128, 1), 1) c2d(d2c(128, 1), 1)
 <pre><code class="language-output">300 0 65535 300 -300
 127 -128 -128
 </code></pre>
-<h2 id="deviations-125"><a class="header" href="#deviations-125">Deviations</a></h2>
+<h2 id="deviations-126"><a class="header" href="#deviations-126">Deviations</a></h2>
 <div class="rule" id="r-bif.d2c.deviation.4"><a href="builtins/d2c.html#r-bif.d2c.deviation.4">[bif.d2c.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of D2C is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
@@ -147105,7 +147150,7 @@ say x2d(d2x(7, 1), 1) x2d(d2x(-8, 1), 1) x2d(d2x(8, 1), 1)
 <pre><code class="language-output">300 0 65535 300 -300
 7 -8 -8
 </code></pre>
-<h2 id="deviations-126"><a class="header" href="#deviations-126">Deviations</a></h2>
+<h2 id="deviations-127"><a class="header" href="#deviations-127">Deviations</a></h2>
 <div class="rule" id="r-bif.d2x.deviation.4"><a href="builtins/d2x.html#r-bif.d2x.deviation.4">[bif.d2x.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of D2X is the same object as
 another string of equal value, as
@@ -147969,7 +148014,7 @@ e: say condition('o')~code '&lt;=' arg(1)
 <p><strong>Note.</strong> The ANSI draft (9.8.1) has neither separators nor the options F,
 I, L and T.</p>
 </blockquote>
-<h2 id="deviations-127"><a class="header" href="#deviations-127">Deviations</a></h2>
+<h2 id="deviations-128"><a class="header" href="#deviations-128">Deviations</a></h2>
 <div class="rule" id="r-bif.date.deviation.165"><a href="builtins/date.html#r-bif.date.deviation.165">[bif.date.deviation.165]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-165">Deviation 165</a></div>
 <p>A 0 byte as the first character of <code>option</code> or of <code>informat</code> is a character
 that is no letter, like any other: it names nothing, and it is refused as the
@@ -148094,7 +148139,7 @@ copies every byte it keeps unchanged: whitespace, control characters and
 </code></pre>
 <pre><code class="language-output">610962 C3
 </code></pre>
-<h2 id="deviations-128"><a class="header" href="#deviations-128">Deviations</a></h2>
+<h2 id="deviations-129"><a class="header" href="#deviations-129">Deviations</a></h2>
 <div class="rule" id="r-bif.delstr.deviation.4"><a href="builtins/delstr.html#r-bif.delstr.deviation.4">[bif.delstr.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of DELSTR is the same object as
 another string of equal value: as <code>string</code> itself, when the call deletes
@@ -148233,7 +148278,7 @@ the same as the number of them, however large it is.</p>
 </code></pre>
 <pre><code class="language-output">[a d] [a ] [a ]
 </code></pre>
-<h2 id="deviations-129"><a class="header" href="#deviations-129">Deviations</a></h2>
+<h2 id="deviations-130"><a class="header" href="#deviations-130">Deviations</a></h2>
 <div class="rule" id="r-bif.delword.deviation.4"><a href="builtins/delword.html#r-bif.delword.deviation.4">[bif.delword.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of DELWORD is the same object as
 another string of equal value: as <code>string</code> itself, when the call deletes
@@ -149690,7 +149735,7 @@ carry out of the integer part does not make the number scientific:
 point against a fixed limit, as the <a href="builtins/index.html#r-bif.index.num.sci">note on the writing
 rule</a> says.</p>
 </blockquote>
-<h2 id="deviations-130"><a class="header" href="#deviations-130">Deviations</a></h2>
+<h2 id="deviations-131"><a class="header" href="#deviations-131">Deviations</a></h2>
 <div class="rule" id="r-bif.format.deviation.4"><a href="builtins/format.html#r-bif.format.deviation.4">[bif.format.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of FORMAT is the same object as
 another string of equal value: as <code>number</code> itself, when the call leaves it
@@ -150139,7 +150184,7 @@ when <code>n</code> is at least <code>LENGTH(target) + 1</code>; read literally 
 from inside the builtin where this page, like ooRexx, pads (see the note on
 <a href="builtins/substr.html">SUBSTR</a>).</p>
 </blockquote>
-<h2 id="deviations-131"><a class="header" href="#deviations-131">Deviations</a></h2>
+<h2 id="deviations-132"><a class="header" href="#deviations-132">Deviations</a></h2>
 <div class="rule" id="r-bif.insert.deviation.4"><a href="builtins/insert.html#r-bif.insert.deviation.4">[bif.insert.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of INSERT is the same object as
 another string of equal value: as <code>target</code> itself, when the call returns all
@@ -150446,7 +150491,7 @@ a: say condition('o')~code
 <p><strong>Note.</strong> Whether, when and with which code LEFT fails for a <code>length</code>
 whose result cannot be held in memory is not specified.</p>
 </blockquote>
-<h2 id="deviations-132"><a class="header" href="#deviations-132">Deviations</a></h2>
+<h2 id="deviations-133"><a class="header" href="#deviations-133">Deviations</a></h2>
 <div class="rule" id="r-bif.left.deviation.4"><a href="builtins/left.html#r-bif.left.deviation.4">[bif.left.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of LEFT is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -151128,7 +151173,7 @@ charout [aYXdQ   ]
 close [ZYXdQ   ]
 refused 93.907 READY: [abX efgh]
 </code></pre>
-<h2 id="deviations-133"><a class="header" href="#deviations-133">Deviations</a></h2>
+<h2 id="deviations-134"><a class="header" href="#deviations-134">Deviations</a></h2>
 <div class="rule" id="r-bif.lineout.deviation.56"><a href="builtins/lineout.html#r-bif.lineout.deviation.56">[bif.lineout.deviation.56]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-56">Deviation 56</a></div>
 <p>A <code>line</code> counts from the start of the data, as <a href="builtins/lineout.html#r-bif.lineout.line">the line
 rule</a> says, by the line ends that are there, whichever
@@ -151340,7 +151385,7 @@ address system 'rm -f' f
 <pre><code class="language-output">1 one 1 1 two
 0 0 0
 </code></pre>
-<h2 id="deviations-134"><a class="header" href="#deviations-134">Deviations</a></h2>
+<h2 id="deviations-135"><a class="header" href="#deviations-135">Deviations</a></h2>
 <div class="rule" id="r-bif.lines.deviation.58"><a href="builtins/lines.html#r-bif.lines.deviation.58">[bif.lines.deviation.58]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-58">Deviation 58</a></div>
 <p>With the option <code>C</code>, LINES answers the lines that remain after the read
 position, whatever was done to the stream before. ooRexx's count can be
@@ -151468,7 +151513,7 @@ for every <code>n</code> that passes its check.</p>
 </code></pre>
 <pre><code class="language-output">[] []
 </code></pre>
-<h2 id="deviations-135"><a class="header" href="#deviations-135">Deviations</a></h2>
+<h2 id="deviations-136"><a class="header" href="#deviations-136">Deviations</a></h2>
 <div class="rule" id="r-bif.lower.deviation.4"><a href="builtins/lower.html#r-bif.lower.deviation.4">[bif.lower.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of LOWER is the same object as
 another string of equal value: as <code>string</code> itself, when no character of it
@@ -151595,7 +151640,7 @@ say max(1.04, 1.01) max(1.01, 1.04)
 1.09 1.09
 1.04 1.04
 </code></pre>
-<h2 id="deviations-136"><a class="header" href="#deviations-136">Deviations</a></h2>
+<h2 id="deviations-137"><a class="header" href="#deviations-137">Deviations</a></h2>
 <div class="rule" id="r-bif.max.deviation.44"><a href="builtins/max.html#r-bif.max.deviation.44">[bif.max.deviation.44]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-44">Deviation 44</a></div>
 <p>MAX rounds a whole number to NUMERIC DIGITS digits as it does any other
 number, in the function form and in the method form, with or without
@@ -151732,7 +151777,7 @@ say min(1.04, 1.01) min(1.01, 1.04)
 1.04 1.04
 1.01 1.01
 </code></pre>
-<h2 id="deviations-137"><a class="header" href="#deviations-137">Deviations</a></h2>
+<h2 id="deviations-138"><a class="header" href="#deviations-138">Deviations</a></h2>
 <div class="rule" id="r-bif.min.deviation.44"><a href="builtins/min.html#r-bif.min.deviation.44">[bif.min.deviation.44]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-44">Deviation 44</a></div>
 <p>MIN rounds a whole number to NUMERIC DIGITS digits as it does any other
 number, in the function form and in the method form, with or without
@@ -151938,7 +151983,7 @@ negative when <code>n + length</code> is at least <code>LENGTH(target) + 2</code
 it would raise from inside the builtin where this page, like ooRexx, pads
 (see the note on <a href="builtins/substr.html">SUBSTR</a>).</p>
 </blockquote>
-<h2 id="deviations-138"><a class="header" href="#deviations-138">Deviations</a></h2>
+<h2 id="deviations-139"><a class="header" href="#deviations-139">Deviations</a></h2>
 <div class="rule" id="r-bif.overlay.deviation.4"><a href="builtins/overlay.html#r-bif.overlay.deviation.4">[bif.overlay.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of OVERLAY is the same object as
 another string of equal value: as <code>target</code> itself, when the call returns all
@@ -152726,7 +152771,7 @@ say reverse(1/3)
 putting each character in front of those before it, which gives the string
 above.</p>
 </blockquote>
-<h2 id="deviations-139"><a class="header" href="#deviations-139">Deviations</a></h2>
+<h2 id="deviations-140"><a class="header" href="#deviations-140">Deviations</a></h2>
 <div class="rule" id="r-bif.reverse.deviation.4"><a href="builtins/reverse.html#r-bif.reverse.deviation.4">[bif.reverse.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of REVERSE is the same object as
 another string of equal value: as <code>string</code> itself, when the reversal leaves it
@@ -152859,7 +152904,7 @@ a: say condition('o')~code
 <p><strong>Note.</strong> Whether, when and with which code RIGHT fails for a <code>length</code>
 whose result cannot be held in memory is not specified.</p>
 </blockquote>
-<h2 id="deviations-140"><a class="header" href="#deviations-140">Deviations</a></h2>
+<h2 id="deviations-141"><a class="header" href="#deviations-141">Deviations</a></h2>
 <div class="rule" id="r-bif.right.deviation.4"><a href="builtins/right.html#r-bif.right.deviation.4">[bif.right.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of RIGHT is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -153696,7 +153741,7 @@ SESSION C4ZQRXQNS C4ZQRXQNS
 1 1
 </code></pre>
 <p class="example-status">Not run on the oracle.</p>
-<h2 id="deviations-141"><a class="header" href="#deviations-141">Deviations</a></h2>
+<h2 id="deviations-142"><a class="header" href="#deviations-142">Deviations</a></h2>
 <div class="rule" id="r-bif.rxqueue.session.deviation.241"><a href="builtins/rxqueue.html#r-bif.rxqueue.session.deviation.241">[bif.rxqueue.session.deviation.241]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-241">Deviation 241</a></div>
 <p>The queue <code>SESSION</code> works without a service (<a href="builtins/../deviations.html#deviation-241">Deviation
 241</a>): when the service cannot be reached, the queue is kept
@@ -154256,7 +154301,7 @@ specify. The ANSI draft (9.3.19) defines SPACE through <code>COPIES</code> and
 <code>SUBWORD</code>, with the same answers, and checks <code>n</code> for a value below 0 under
 the same error 40.13.</p>
 </blockquote>
-<h2 id="deviations-142"><a class="header" href="#deviations-142">Deviations</a></h2>
+<h2 id="deviations-143"><a class="header" href="#deviations-143">Deviations</a></h2>
 <div class="rule" id="r-bif.space.deviation.4"><a href="builtins/space.html#r-bif.space.deviation.4">[bif.space.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of SPACE is the same object as
 another string of equal value: as <code>string</code> itself, when it is already in the
@@ -155529,7 +155574,7 @@ say charin('HANDLE:2', , 0)'|' stream('HANDLE:2', 'd')
 READY: UNKNOWN:
 | READY:
 </code></pre>
-<h2 id="deviations-143"><a class="header" href="#deviations-143">Deviations</a></h2>
+<h2 id="deviations-144"><a class="header" href="#deviations-144">Deviations</a></h2>
 <div class="rule" id="r-bif.stream.deviation.49"><a href="builtins/stream.html#r-bif.stream.deviation.49">[bif.stream.deviation.49]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-49">Deviation 49</a></div>
 <p>On a stream open for reading and writing, a relative <code>SEEK</code> with <code>READ</code> moves
 from the read position, and one with <code>WRITE</code> from the write position, whatever
@@ -156160,7 +156205,7 @@ the two are independent of each other.</p>
 </code></pre>
 <pre><code class="language-output">[a  ] [a] [a]
 </code></pre>
-<h2 id="deviations-144"><a class="header" href="#deviations-144">Deviations</a></h2>
+<h2 id="deviations-145"><a class="header" href="#deviations-145">Deviations</a></h2>
 <div class="rule" id="r-bif.strip.deviation.4"><a href="builtins/strip.html#r-bif.strip.deviation.4">[bif.strip.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of STRIP is the same object as
 another string of equal value: as <code>string</code> itself, when nothing is stripped,
@@ -156282,7 +156327,7 @@ and copies every byte unchanged: whitespace, control characters and
 </code></pre>
 <pre><code class="language-output">00096200
 </code></pre>
-<h2 id="deviations-145"><a class="header" href="#deviations-145">Deviations</a></h2>
+<h2 id="deviations-146"><a class="header" href="#deviations-146">Deviations</a></h2>
 <div class="rule" id="r-bif.substr.deviation.4"><a href="builtins/substr.html#r-bif.substr.deviation.4">[bif.substr.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of SUBSTR is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -156393,7 +156438,7 @@ of the last selected word.</p>
 </code></pre>
 <pre><code class="language-output">610A62 610D
 </code></pre>
-<h2 id="deviations-146"><a class="header" href="#deviations-146">Deviations</a></h2>
+<h2 id="deviations-147"><a class="header" href="#deviations-147">Deviations</a></h2>
 <div class="rule" id="r-bif.subword.deviation.4"><a href="builtins/subword.html#r-bif.subword.deviation.4">[bif.subword.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of SUBWORD is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -157188,7 +157233,7 @@ e: say condition('o')~code '&lt;=' arg(1)
 40.904 &lt;= time('X', 'junk', 'Q')
 40.19 &lt;= time('X', 'junk', 'N')
 </code></pre>
-<h2 id="deviations-147"><a class="header" href="#deviations-147">Deviations</a></h2>
+<h2 id="deviations-148"><a class="header" href="#deviations-148">Deviations</a></h2>
 <div class="rule" id="r-bif.time.deviation.165"><a href="builtins/time.html#r-bif.time.deviation.165">[bif.time.deviation.165]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-165">Deviation 165</a></div>
 <p>A 0 byte as the first character of <code>option</code> or of <code>informat</code> is a character
 that is no letter, like any other: it names nothing, and it is refused as the
@@ -157629,7 +157674,7 @@ any other character, in <code>string</code>, in both tables and as <code>pad</co
 </code></pre>
 <pre><code class="language-output">610920 6100
 </code></pre>
-<h2 id="deviations-148"><a class="header" href="#deviations-148">Deviations</a></h2>
+<h2 id="deviations-149"><a class="header" href="#deviations-149">Deviations</a></h2>
 <div class="rule" id="r-bif.translate.deviation.4"><a href="builtins/translate.html#r-bif.translate.deviation.4">[bif.translate.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of TRANSLATE is the same object
 as another string of equal value: as <code>string</code> itself, when no character of it
@@ -157756,7 +157801,7 @@ negative zero.</p>
 <p><strong>Note.</strong> The ANSI draft (9.4.6) raises the same <code>SYNTAX 40.13</code> for a
 negative <code>n</code>.</p>
 </blockquote>
-<h2 id="deviations-149"><a class="header" href="#deviations-149">Deviations</a></h2>
+<h2 id="deviations-150"><a class="header" href="#deviations-150">Deviations</a></h2>
 <div class="rule" id="r-bif.trunc.deviation.4"><a href="builtins/trunc.html#r-bif.trunc.deviation.4">[bif.trunc.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of TRUNC is the same object as
 another string of equal value: as <code>number</code> itself, when the call leaves it
@@ -157879,7 +157924,7 @@ for every <code>n</code> that passes its check.</p>
 </code></pre>
 <pre><code class="language-output">[] []
 </code></pre>
-<h2 id="deviations-150"><a class="header" href="#deviations-150">Deviations</a></h2>
+<h2 id="deviations-151"><a class="header" href="#deviations-151">Deviations</a></h2>
 <div class="rule" id="r-bif.upper.deviation.4"><a href="builtins/upper.html#r-bif.upper.deviation.4">[bif.upper.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of UPPER is the same object as
 another string of equal value: as <code>string</code> itself, when no character of it
@@ -158706,7 +158751,7 @@ end of the word as anywhere else in it.</p>
 </code></pre>
 <pre><code class="language-output">780D 710A72
 </code></pre>
-<h2 id="deviations-151"><a class="header" href="#deviations-151">Deviations</a></h2>
+<h2 id="deviations-152"><a class="header" href="#deviations-152">Deviations</a></h2>
 <div class="rule" id="r-bif.word.deviation.4"><a href="builtins/word.html#r-bif.word.deviation.4">[bif.word.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of WORD is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -159139,7 +159184,7 @@ letters in capitals and its whitespace removed.</p>
 </code></pre>
 <pre><code class="language-output">A5F 00FF []
 </code></pre>
-<h2 id="deviations-152"><a class="header" href="#deviations-152">Deviations</a></h2>
+<h2 id="deviations-153"><a class="header" href="#deviations-153">Deviations</a></h2>
 <div class="rule" id="r-bif.x2b.deviation.4"><a href="builtins/x2b.html#r-bif.x2b.deviation.4">[bif.x2b.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of X2B is the same object as
 another string of equal value, as
@@ -159245,7 +159290,7 @@ When the number is odd, it has a <code>0</code> on its left as well.</p>
 </code></pre>
 <pre><code class="language-output">A5F0 00FF 0A5F []
 </code></pre>
-<h2 id="deviations-153"><a class="header" href="#deviations-153">Deviations</a></h2>
+<h2 id="deviations-154"><a class="header" href="#deviations-154">Deviations</a></h2>
 <div class="rule" id="r-bif.x2c.deviation.4"><a href="builtins/x2c.html#r-bif.x2c.deviation.4">[bif.x2c.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of X2C is the same object as
 another string of equal value, as
@@ -159475,7 +159520,7 @@ its leading zeros and its whitespace removed, its letters in capitals, and
 </code></pre>
 <pre><code class="language-output">FF AB12 0 0
 </code></pre>
-<h2 id="deviations-154"><a class="header" href="#deviations-154">Deviations</a></h2>
+<h2 id="deviations-155"><a class="header" href="#deviations-155">Deviations</a></h2>
 <div class="rule" id="r-bif.x2d.deviation.4"><a href="builtins/x2d.html#r-bif.x2d.deviation.4">[bif.x2d.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of X2D is the same object as
 another string of equal value, as
@@ -159715,7 +159760,7 @@ or highest character. It has no class names and no further groups; those are
 ooRexx's, and so is <code>SYNTAX 40.28</code> for an argument that starts a group and
 is neither one character long nor a class name.</p>
 </blockquote>
-<h2 id="deviations-155"><a class="header" href="#deviations-155">Deviations</a></h2>
+<h2 id="deviations-156"><a class="header" href="#deviations-156">Deviations</a></h2>
 <div class="rule" id="r-bif.xrange.deviation.4"><a href="builtins/xrange.html#r-bif.xrange.deviation.4">[bif.xrange.deviation.4]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-4">Deviation 4</a></div>
 <p>correxxt does not specify whether the answer of XRANGE is the same object as
 another string of equal value, such as the literal <code>'a'</code> beside the answer of
@@ -159838,7 +159883,7 @@ C3A4
 41U
 41U
 </code></pre>
-<h2 id="deviations-156"><a class="header" href="#deviations-156">Deviations</a></h2>
+<h2 id="deviations-157"><a class="header" href="#deviations-157">Deviations</a></h2>
 <div class="rule" id="r-exp.index.deviation.186"><a href="experimental/index.html#r-exp.index.deviation.186">[exp.index.deviation.186]</a> <a class="deviation-link" href="experimental/../deviations.html#deviation-186">Deviation 186</a></div>
 <p>On a nightly build, <code>::OPTIONS EXPERIMENTAL</code> with the name of a feature is
 accepted, and the package means what the page of the feature says. ooRexx
@@ -159966,7 +160011,7 @@ D7FF =&gt; ok
 E000 =&gt; ok
 41 110000 =&gt; 15.0
 </code></pre>
-<div style="break-before: page; page-break-before: always;"></div><h1 id="deviations-157"><a class="header" href="#deviations-157">Deviations</a></h1>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="deviations-158"><a class="header" href="#deviations-158">Deviations</a></h1>
 <p>A Deviation is a declared difference between correxxt and ooRexx. Every
 example on which the two answer differently belongs to one; any other
 difference is a defect. Each entry says what correxxt does and how ooRexx
@@ -162374,6 +162419,28 @@ ooRexx loses what was written after the last <code>FLUSH</code> or <code>CLOSE</
 when the program ends: all of a short output, and the end of a long one. Ruled
 by the owner on 2026-12-24 (#2213).</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.276"><code>bif.stream.deviation.276</code></a>.</p>
+<h2 id="deviation-277"><a class="header" href="#deviation-277">277. rexxc says that a full disk took the output</a></h2>
+<p><code>rexxc</code> whose output file cannot be written, as on a full disk or to
+<code>/dev/full</code>, ends with the error <code>3.902</code> and the status 253
+(<a href="environment/invocation.html#r-env.invocation.deviation.277">rule</a>). ooRexx says nothing and ends with 0,
+though the file holds nothing of the image. Ruled by the owner on 2026-12-24.</p>
+<p class="deviation-uses">Stated in <a href="environment/invocation.html#r-env.invocation.deviation.277"><code>env.invocation.deviation.277</code></a>.</p>
+<h2 id="deviation-278"><a class="header" href="#deviation-278">278. The trace setting <code>?</code> of a package</a></h2>
+<p><code>options('Trace', '?')</code> of a package answers the setting before it and sets
+the package to NORMAL, which a later <code>options('Trace')</code> answers
+(<a href="classes/package.html#r-class.package.options.deviation.278">rule</a>). ooRexx sets the same untraced
+setting, so that code of the package then runs untraced on both, but
+<code>options('Trace')</code> answers it as <code>?n/a?</code>. Ruled by the owner on 2026-12-24.</p>
+<p class="deviation-uses">Stated in <a href="classes/package.html#r-class.package.options.deviation.278"><code>class.package.options.deviation.278</code></a>.</p>
+<h2 id="deviation-279"><a class="header" href="#deviation-279">279. A damaged catalog that NLSPATH finds</a></h2>
+<p>A damaged catalog is told apart however it was found: one that <code>NLSPATH</code> finds
+for a name with no slash answers the text for a damaged catalog, as one named
+by its path does (<a href="rexxutil/sysgetmessage.html#r-util.sysgetmessage.deviation.279">rule</a>). ooRexx tells a
+damaged catalog apart only for a name with a slash. For one that <code>NLSPATH</code>
+finds, it answers the message it reads there, says that the catalog or the
+message is not found, or ends, depending on the damage. Ruled by the owner on
+2026-12-24.</p>
+<p class="deviation-uses">Stated in <a href="rexxutil/sysgetmessage.html#r-util.sysgetmessage.deviation.279"><code>util.sysgetmessage.deviation.279</code></a>.</p>
 
                     </main>
 

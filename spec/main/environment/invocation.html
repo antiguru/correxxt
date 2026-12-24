@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="invocation"><a class="header" href="#invocation">Invocation</a></h1>
 <p class="references">rexxref: Rexx Runtime Objects &gt; The SYSCARGS Array (.SYSCARGS); Rexx Runtime Objects &gt; The Local Directory (.LOCAL); Useful Services &gt; Distributing Programs without Source</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-41">D41</a>, <a href="../deviations.html#deviation-96">D96</a>, <a href="../deviations.html#deviation-141">D141</a>, <a href="../deviations.html#deviation-153">D153</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-41">D41</a>, <a href="../deviations.html#deviation-96">D96</a>, <a href="../deviations.html#deviation-141">D141</a>, <a href="../deviations.html#deviation-153">D153</a>, <a href="../deviations.html#deviation-277">D277</a></p>
 <p>A program is started by the command <code>rexx</code>, which reads the words after its
 name, finds the program, runs it, and ends with a status. This page specifies
 what the command does with its words, what a program sees of how it was
@@ -836,6 +836,11 @@ between groups is <code>3.903</code>. ooRexx runs an image that has bytes after 
 ignores some changed header bytes and crashes on others, and crashes on an
 image that ends too early (<a href="../deviations.html#deviation-153">Deviation
 153</a>).</p>
+<div class="rule" id="r-env.invocation.deviation.277"><a href="#r-env.invocation.deviation.277">[env.invocation.deviation.277]</a> <a class="deviation-link" href="../deviations.html#deviation-277">Deviation 277</a></div>
+<p>An output file of <code>rexxc</code> that cannot be written, as on a full disk or to
+<code>/dev/full</code>, gives the error <code>3.902</code> and the status 253, as <a href="#r-env.invocation.rexxc.output">the output
+rule</a> says. ooRexx writes no report and ends
+with 0, though the file holds nothing of the image (<a href="../deviations.html#deviation-277">Deviation 277</a>).</p>
 
                     </main>
 
