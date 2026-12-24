@@ -74,11 +74,12 @@ struct Round {
 }
 
 impl Round {
-    /// The libraries loaded, in the order their unloaders run in, which goes
-    /// by [`place_at_end`] and, for those of one place, by when they loaded.
-    /// No rule fixes it (`r[native.loading.unload]`).
+    /// The libraries loaded, in the order their unloaders run in: by the places
+    /// of their names ([`place_at_end`]), and those with the same place in the
+    /// order they loaded. No rule fixes this order (`native.loading.unload`).
     fn in_unload_order(&self) -> Vec<&Loaded> {
         let mut loaded: Vec<&Loaded> = self.loaded.iter().collect();
+        // This sort keeps the order of libraries with the same place.
         loaded.sort_by_key(|loaded| place_at_end(&loaded.name));
         loaded
     }
@@ -881,6 +882,68 @@ mod tests {
             panic!("the walk's end did not take the library once its loader returned");
         };
         assert!(late.is_unloaded_by(&more[0].1));
+        assert!(matches!(unloading.finish(), super::Finish::Done));
+    }
+
+    /// Loads a library for each of `names`, in this order.
+    fn load(libraries: &mut Libraries, names: &str) {
+        for name in names.split_whitespace() {
+            let library = Box::new(correxxt_api::load::hooks_only(None, None));
+            let (_, loading) = libraries
+                .hold(name.as_bytes(), library)
+                .unwrap_or_else(|_| panic!("no other thread loads it"));
+            assert!(loading.is_some(), "{name} is loaded once");
+        }
+    }
+
+    fn names(batch: Vec<(Vec<u8>, correxxt_api::load::Unload)>) -> String {
+        let names: Vec<Vec<u8>> = batch.into_iter().map(|(name, _)| name).collect();
+        String::from_utf8(names.join(&b' ')).expect("the names are text")
+    }
+
+    /// The unloaders run by the places of the names of their libraries. In the
+    /// last program many names have the same place.
+    #[test]
+    fn libraries_are_unloaded_by_the_places_of_their_names() {
+        let _round = super::round_gate::exclusive();
+        for (loaded, unloaded) in [
+            ("forgeb forgea forgec forged", "forgea forgeb forgec forged"),
+            ("forged forgec forgea forgeb", "forgea forgeb forgec forged"),
+            (
+                "uryooq ufzq uutzfd ujecrz vaal vabo vaca vacr vadd vadu vaeg vaex \
+                 vafj utm uuxtuf uqc ubg vagm vahp vaib vais vaje vajv",
+                "vaal vabo vaca vacr vadd vadu vaeg vaex vafj vagm vahp vaib vais \
+                 vaje vajv uuxtuf ufzq uutzfd uryooq ujecrz ubg uqc utm",
+            ),
+        ] {
+            let mut libraries = Libraries::new();
+            load(&mut libraries, loaded);
+            let mut unloading = libraries.end().expect("the only live instance is the last");
+            assert_eq!(names(unloading.next()), unloaded);
+            assert!(unloading.next().is_empty());
+        }
+    }
+
+    /// The libraries that the walk's end takes, because other threads loaded
+    /// them meanwhile, have the same order among themselves.
+    #[test]
+    fn libraries_taken_at_the_end_of_the_walk_go_by_the_places_of_their_names() {
+        let _round = super::round_gate::exclusive();
+        let mut libraries = Libraries::new();
+        load(&mut libraries, "forged");
+        let mut unloading = libraries.end().expect("the only live instance is the last");
+        for name in ["forgeb", "forgec", "forgea"] {
+            let library = correxxt_api::load::hooks_only(None, None);
+            push_loading_elsewhere(name.as_bytes(), &library);
+        }
+        assert_eq!(names(unloading.next()), "forged");
+        for loaded in &mut super::round().loaded {
+            loaded.loading = None;
+        }
+        let super::Finish::More(more) = unloading.finish() else {
+            panic!("the walk's end left the libraries to no instance");
+        };
+        assert_eq!(names(more), "forgea forgeb forgec");
         assert!(matches!(unloading.finish(), super::Finish::Done));
     }
 
