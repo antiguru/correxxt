@@ -2,6 +2,7 @@
 element: "Loading"
 kind: concept
 rexxref: "Directives > ::ROUTINE; Functions > Built-in Functions > RXFUNCADD"
+deviations: [273]
 ---
 
 # Loading
@@ -340,12 +341,18 @@ programs in one process through the `correxxt` Rust crate runs each as an
 instance of the process, and they share one round of loads. The process holds
 one copy of a library and of its static storage, as [the shared-load
 rule](r:native.loading.shared) says, so a library is loaded once for all of
-them, and its unloader runs at the end of whichever of them ends last.
+them, and its unloader runs at the end of whichever of them ends last. No rule
+fixes the order in which one termination runs the unloaders of several libraries.
 
 > **Note.** For example, the host of the [shared-load
 > example](r:native.loading.shared) terminates the first instance and then the
 > second. The test library prints `unloader` once, while the second instance
 > is terminated.
+
+r[native.loading.unload.deviation.273]
+When one termination runs the unloaders of more than 16 libraries, their order
+can differ from the one that ooRexx has. With up to 16 it is the same. A library
+should not rely on either.
 
 r[native.loading.again]
 The last live instance of a process stays live until the unloaders its

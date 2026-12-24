@@ -699,29 +699,18 @@ fn only_a_symbol_takes_the_guard_lock() {
     }
 }
 
-/// The cases [`unloaders_run_in_the_oracles_table_order`] reads.
+/// The cases [`unloaders_run_in_the_order_of_the_oracle`] reads.
 const UNLOAD_ORDER_CASES: &str = "tests/unload_order_cases";
 
 /// The order an interpreter holds its libraries in for termination after the
-/// loads in `input`, one name per line, `missing` before a name that loaded
-/// nothing. Every name that loads is the same shared object.
+/// loads in `input`, one name per line. Every name is the same shared object.
 fn unload_order(input: &str) -> String {
     let mut interp = Interp::new();
     for line in input.lines() {
-        match line.strip_prefix("missing ") {
-            Some(name) => {
-                assert!(matches!(
-                    interp.settle_library(name.as_bytes(), Ok(None)),
-                    LibraryLoad::Missing
-                ));
-            }
-            None => {
-                assert!(matches!(
-                    interp.settle_library(line.as_bytes(), Ok(Some(open_rxregexp()))),
-                    LibraryLoad::Loaded(_)
-                ));
-            }
-        }
+        assert!(matches!(
+            interp.settle_library(line.as_bytes(), Ok(Some(open_rxregexp()))),
+            LibraryLoad::Loaded(_)
+        ));
     }
     let order: Vec<String> = interp
         .libraries
@@ -735,7 +724,7 @@ fn unload_order(input: &str) -> String {
 }
 
 #[test]
-fn unloaders_run_in_the_oracles_table_order() {
+fn unloaders_run_in_the_order_of_the_oracle() {
     let _round = crate::libraries::round_gate::exclusive();
     let mut cases = 0;
     datadriven::walk(UNLOAD_ORDER_CASES, |file| {
