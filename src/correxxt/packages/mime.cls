@@ -31,30 +31,60 @@
 ::attribute id
 ::attribute description
 ::attribute disposition
-::attribute content get
+/* Keep a materialized prefix and an immutable chain of later lines. A copy
+   of the part can share both safely; adding a line never changes an existing
+   chain. Materialize only when a string is requested. */
+::method content
+  expose content pending
+  use strict arg
+  /* A subclass may omit INIT: the old getter then read CONTENT as an
+     uninitialized variable. Do not try to walk an uninitialized chain. */
+  if symbol('PENDING') \== 'VAR' then return content
+  if pending == .nil then return content
+  pieces = .Array~new
+  node = pending
+  do while node \== .nil
+    pieces~append(node[1])
+    node = node[2]
+  end
+  buffer = .MutableBuffer~new(content)
+  do i = pieces~items to 1 by -1
+    buffer~append(pieces[i])
+  end
+  content = buffer~string
+  pending = .nil
+  return content
 
 ::method init
-  expose type encoding id description disposition content
+  expose type encoding id description disposition content pending
   use strict arg type = 'text/plain'
   encoding = ''
   id = ''
   description = ''
   disposition = ''
   content = ''
+  pending = .nil
 
 /* A line that is exactly a period is stored doubled, as SMTP's DATA needs.  */
 ::method addContent
-  expose content
+  expose content pending
   use strict arg line
   if line == '.' then line = '..'
-  content = content || line || self~crlf
+  /* The previous content is read before line's string coercion and CRLF.
+     Those sends may run code, so keep the snapshot the old join used. */
+  oldContent = content
+  oldPending = .nil
+  if symbol('PENDING') == 'VAR' then oldPending = pending
+  piece = '' || line || self~crlf
+  content = oldContent
+  pending = .Array~of(piece, oldPending)
 
 ::method string
-  expose type content
+  expose type
   text = 'MIME-Version: 1.0' || self~crlf
   if type \== '' then
     text = text || 'Content-Type:' type || self~crlf
-  return text || headers(self) || self~crlf || content || self~crlf
+  return text || headers(self) || self~crlf || self~content:.mimepart || self~crlf
 
 
 ::class mimemultipart public
@@ -94,7 +124,10 @@
   text = text || 'Content-Type:' type || '; boundary="' || boundary || '"' || self~crlf
   text = text || headers(self) || self~crlf
   if parts~items = 0 then return text
+  /* Append each part once rather than repeatedly joining the growing prefix.
+     Keep the concatenations of each part, including their string coercions. */
+  buffer = .MutableBuffer~new(text)
   do part over parts
-    text = text || '--' || boundary || self~crlf || part~string || self~crlf
+    buffer~append('--' || boundary || self~crlf || part~string || self~crlf)
   end
-  return text || '--' || boundary || '--' || self~crlf
+  return buffer~append('--' || boundary || '--' || self~crlf)~string

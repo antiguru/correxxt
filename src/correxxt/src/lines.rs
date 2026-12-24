@@ -1,11 +1,48 @@
 //! Line positions of a text file: the line walkers and the line mark and
 //! count on an [`correxxt_core::OpenFile`], shared by the stream class and the
-//! file console.
+//! file console. Also the incremental line search of live inputs.
 
 /// How much of a file one read asks the system for.
 use correxxt_cast::CastFrom;
 
 pub(crate) const CHUNK: usize = 4096;
+
+/// Full-file debug oracles are expensive even with a cached mark: re-running
+/// them on every query makes a linear walk quadratic. Keep the checks on
+/// small files, where exhaustive validation costs at most this much per query.
+const DEBUG_CHECK_BYTES: u64 = 64 * 1024;
+
+#[cfg(test)]
+thread_local! {
+    static FILE_READ_BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// A search for the first newline in an unread byte buffer. The prefix
+/// before `next` contains no newline; appending bytes does not invalidate it.
+/// The owner must call `consume` whenever it removes a prefix.
+#[derive(Debug, Default)]
+pub(crate) struct LineScan {
+    next: usize,
+    #[cfg(test)]
+    pub(crate) scanned: usize,
+}
+
+impl LineScan {
+    pub(crate) fn find(&mut self, unread: &[u8]) -> Option<usize> {
+        let tail = &unread[self.next..];
+        let found = tail.iter().position(|byte| *byte == b'\n');
+        #[cfg(test)]
+        {
+            self.scanned += found.map_or(tail.len(), |at| at + 1);
+        }
+        self.next += found.unwrap_or(tail.len());
+        found.map(|_| self.next)
+    }
+
+    pub(crate) fn consume(&mut self, count: usize) {
+        self.next = self.next.saturating_sub(count);
+    }
+}
 
 /// A validated positive argument as a character position. The validator
 /// answers `u64` because it rejects zero and everything below it; the
@@ -47,6 +84,8 @@ pub(crate) fn read_from(
     let mut out = Vec::new();
     file.take(u64::try_from(len).unwrap_or(u64::MAX))
         .read_to_end(&mut out)?;
+    #[cfg(test)]
+    FILE_READ_BYTES.with(|bytes| bytes.set(bytes.get() + out.len()));
     Ok(out)
 }
 
@@ -147,7 +186,11 @@ pub(crate) fn line_count(
 /// Debug builds: a digest of the bytes before character `upto`.
 pub(crate) fn digest_before(file: &mut std::fs::File, upto: i64) -> Option<u64> {
     use std::hash::{Hash, Hasher};
-    let bytes = read_from(file, 1, usize::try_from(upto - 1).ok()?).ok()?;
+    let len = u64::try_from(upto - 1).ok()?;
+    if len > DEBUG_CHECK_BYTES {
+        return None;
+    }
+    let bytes = read_from(file, 1, usize::try_from(len).ok()?).ok()?;
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     bytes.hash(&mut hasher);
     Some(hasher.finish())
@@ -165,8 +208,11 @@ pub(crate) fn mark_intact(open: &mut correxxt_core::OpenFile) -> bool {
 /// Debug builds: whether the file the line count was counted over is as it
 /// was.
 pub(crate) fn total_intact(open: &mut correxxt_core::OpenFile) -> bool {
-    let end = as_position(size_of(open.flushed())) + 1;
-    open.line_total_digest.is_some() && digest_before(open.flushed(), end) == open.line_total_digest
+    let size = size_of(open.flushed());
+    let end = as_position(size) + 1;
+    size <= DEBUG_CHECK_BYTES
+        && open.line_total_digest.is_some()
+        && digest_before(open.flushed(), end) == open.line_total_digest
 }
 
 /// Sets the line mark. In a debug build its digest is kept only when the
@@ -231,7 +277,9 @@ pub(crate) fn seek_line(open: &mut correxxt_core::OpenFile, target: i64) -> (u64
         }
         _ => (1, 1),
     };
-    let trusted = cfg!(debug_assertions) && (from == 1 || mark_intact(open));
+    let trusted = cfg!(debug_assertions)
+        && size_of(open.flushed()) <= DEBUG_CHECK_BYTES
+        && (from == 1 || mark_intact(open));
     let (moved, at) =
         seek_forward_lines(open.flushed(), from, line - from_line).unwrap_or((0, from));
     let reached = from_line + moved;
@@ -286,12 +334,14 @@ pub(crate) fn line_of(
     if record_length > 0 {
         return Ok((position.max(1) - 1) / as_position(record_length) + 1);
     }
-    let position = position.clamp(1, as_position(size_of(open.flushed())) + 1);
+    let size = size_of(open.flushed());
+    let position = position.clamp(1, as_position(size) + 1);
     let (from, from_line) = match open.line_mark() {
         Some((mark, mark_line)) if mark <= position => (mark, mark_line),
         _ => (1, 1),
     };
-    let trusted = cfg!(debug_assertions) && (from == 1 || mark_intact(open));
+    let trusted =
+        cfg!(debug_assertions) && size <= DEBUG_CHECK_BYTES && (from == 1 || mark_intact(open));
     let line = from_line + line_ends_between(open.flushed(), from, position)?;
     if trusted {
         assert_eq!(
@@ -369,5 +419,60 @@ mod tests {
         assert_eq!(read_into(&mut file, 3, &mut chunk).unwrap(), 3);
         assert_eq!(&chunk, b"abc!!");
         assert_eq!(file.0, 6);
+    }
+
+    /// Full-file debug verification may not repeat after every cached count
+    /// or line position. The first count reads the file, and each subsequent
+    /// query reads only the bytes between the old and new marks.
+    #[test]
+    fn debug_line_checks_do_not_rescan_large_files() {
+        use super::{FILE_READ_BYTES, lines_after};
+
+        let path =
+            std::env::temp_dir().join(format!("correxxt-line-count-work-{}", std::process::id()));
+        let rows = 65536;
+        let contents = b"x\n".repeat(rows);
+        std::fs::write(&path, &contents).unwrap();
+        let file = std::fs::File::open(&path).unwrap();
+        let mut open = correxxt_core::OpenFile::new(file, 1, false, false);
+        FILE_READ_BYTES.with(|bytes| bytes.set(0));
+        for row in 0..128 {
+            let at = i64::try_from(row * 2 + 1).unwrap();
+            assert_eq!(
+                lines_after(&mut open, at).unwrap(),
+                u64::try_from(rows - row).unwrap()
+            );
+        }
+        let read = FILE_READ_BYTES.with(std::cell::Cell::get);
+        assert!(
+            read <= contents.len() + 256,
+            "{read} bytes read from a {}-byte file",
+            contents.len()
+        );
+        drop(open);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    /// The debug oracle still checks full digests for small files and leaves
+    /// them unknown when another writer changes the bytes.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn small_file_line_digests_remain_checked() {
+        use super::{line_count, line_of, mark_intact, total_intact};
+
+        let path =
+            std::env::temp_dir().join(format!("correxxt-line-count-digest-{}", std::process::id()));
+        std::fs::write(&path, b"a\nb\n").unwrap();
+        let file = std::fs::File::open(&path).unwrap();
+        let mut open = correxxt_core::OpenFile::new(file, 1, false, false);
+        assert_eq!(line_count(&mut open, 0).unwrap(), 2);
+        assert_eq!(line_of(&mut open, 3, 0).unwrap(), 2);
+        assert!(mark_intact(&mut open));
+        assert!(total_intact(&mut open));
+        std::fs::write(&path, b"xxyy").unwrap();
+        assert!(!mark_intact(&mut open));
+        assert!(!total_intact(&mut open));
+        drop(open);
+        std::fs::remove_file(path).unwrap();
     }
 }
