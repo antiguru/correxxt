@@ -2658,8 +2658,14 @@ failure of a write that the stream held and raises NOTREADY
 nothing, so a program that fills a disk loses lines and is told that all went
 well. Only `FLUSH` reports the failure there. A `SysFileMove` to another file
 system that cannot write the whole file removes the part it wrote
-([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. Ruled by the
-owner on 2026-12-23 (#2096).
+([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. When the last
+write of a copy is cut short, `SysFileMove` and `SysFileCopy` answer the system's
+number ([rule](r:util.sysfilecopy.deviation.265)). ooRexx answers 0 for both, and
+its `SysFileMove` has then deleted the source. `rexxc` reports an output that it
+cannot write whole and keeps an existing file as it was
+([rule](r:env.invocation.deviation.265)), where ooRexx ends with the status 0 and
+leaves the start of the image. Ruled by the owner on 2026-12-23 (#2096), and on
+2026-12-24 for the copy and `rexxc`.
 
 ## 266. A negative fraction that rounds to -1 keeps its sign as an exponent
 

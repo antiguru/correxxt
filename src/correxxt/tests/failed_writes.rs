@@ -261,12 +261,38 @@ fn the_close_of_a_standard_output_stream_reports_a_refused_write() {
     );
 }
 
-/// `SysFileCopy` answers why it could not copy all of a file.
+/// Each write that fails raises `NOTREADY`, so a command that writes more than
+/// the stream holds at once raises it more than once.
+// spec: bif.stream.deviation.265
+#[test]
+fn a_redirection_reports_each_write_that_fails() {
+    let dir = scratch("redirect-each");
+    let answer = dir.rexx(
+        "call on notready name nr\n\
+         told = 0\n\
+         lines = .array~new\n\
+         do 1000; lines~append(copies('d', 99)); end\n\
+         address system 'cat' with input using (lines) output stream 't'\n\
+         say (told > 1)\n\
+         exit\n\
+         nr: told = told + 1\n\
+         return\n",
+    );
+    assert_eq!(answer, "1\n");
+}
+
+/// `SysFileCopy` answers why it could not copy all of a file, whether the write
+/// that is cut short is its last or not, and keeps the part it wrote.
+// spec: util.sysfilecopy.deviation.265
 #[test]
 fn a_copy_that_does_not_fit_is_refused() {
     let dir = scratch("copy");
-    fs::write(dir.join("from"), vec![b'x'; LIMIT + 1]).expect("the source");
-    assert_eq!(dir.rexx("say SysFileCopy('from', 'to')\n"), "27\n");
+    for size in [LIMIT + 1, 100 * LIMIT] {
+        let _ = fs::remove_file(dir.join("to"));
+        fs::write(dir.join("from"), vec![b'x'; size]).expect("the source");
+        assert_eq!(dir.rexx("say SysFileCopy('from', 'to')\n"), "27\n");
+        assert_eq!(fs::read(dir.join("to")).expect("the part").len(), LIMIT);
+    }
     fs::write(dir.join("from"), vec![b'x'; LIMIT]).expect("the source");
     assert_eq!(dir.rexx("say SysFileCopy('from', 'to')\n"), "0\n");
     assert_eq!(fs::read(dir.join("to")).expect("the copy").len(), LIMIT);
@@ -324,7 +350,7 @@ fn assert_unwritable(output: &Output, name: &str) {
 /// An output that does not fit leaves an existing file as it was, whether it
 /// is shorter than the part that fits or longer than the image's part that
 /// does, and leaves no file where there was none.
-// spec: env.invocation.rexxc.output
+// spec: env.invocation.rexxc.output, env.invocation.deviation.265
 #[test]
 fn an_output_that_does_not_fit_leaves_the_file_as_it_was() {
     let dir = scratch("rexxc-full");
