@@ -2236,3 +2236,24 @@ description ended with rc 0, 1 of 1 each, and HALT raised its own condition.
 This crate ends the same program with `Error 40.1`, the object as its one
 value, rc 216 (`r[class.commandcontext.raise.syntax]`). Cause not
 investigated; no upstream ticket.
+
+## 81. `.Yaml~toYaml` of an Array that contains itself
+
+    -- reduced from the spec example of Deviation 260: a collection that holds itself
+    all = .Array~of('a')
+    all~append(all)
+    say 'writing'
+    text = .Yaml~toYaml(all)
+    say 'written' text~length
+    ::requires "yaml.cls"
+
+Effect: SIGSEGV, rc 139, 3 of 3 from fresh `0700` directories on an r14327
+build under `memcap 2G`, `ulimit -v 1048576` and `timeout -s KILL 20`, each with
+its own `XDG_RUNTIME_DIR` and `REXX_API_DIR` and the oracle's `bin` on `PATH`
+and its library directory on `LD_LIBRARY_PATH`. `writing` is the only output;
+`written` is never reached, and nothing is written to stderr by the oracle.
+
+This crate writes the Array with an anchor and an alias for the inner
+reference, `&id001`, `- a`, `- *id001`, so the program ends with rc 0 and
+`written 20` (Deviation 260, `r[pkg.yaml.deviation.260]`). Cause not
+investigated; no upstream ticket.
