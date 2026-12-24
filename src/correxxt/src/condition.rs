@@ -1,11 +1,14 @@
 //! The condition object a trap holds, whose copy `CONDITION('O')` answers: the
 //! Directory with the entries the raised condition's own kind carries.
 
+pub(crate) mod deferred;
+
 use correxxt_cast::CastFrom;
 use correxxt_core::ObjRef;
 
 use crate::Interp;
 use crate::dispatch::context::LiveLevel;
+use crate::dispatch::{MESSAGE_CONDITION, MESSAGE_RECORD};
 use crate::error::{Failure, FailureSite, FailureSites, Raised};
 use crate::plan::Package;
 
@@ -196,13 +199,16 @@ impl Interp {
         #[cfg(test)]
         let settlement = settlement_observer::Settlement::start(self);
         let frame = self.roots.activity_mut().push_frame();
-        let object = self.settlement_object(raised);
+        let (entry, object) = match self.defers_settlement() {
+            true => (MESSAGE_RECORD, self.settlement_record(raised)),
+            false => (MESSAGE_CONDITION, self.settlement_object(raised)),
+        };
         let attached = object.map(|object| {
             #[cfg(test)]
             let before = settlement.before_attach(self);
-            self.attach_condition(object);
+            self.give_failed_sends(entry, object);
             #[cfg(test)]
-            settlement.finish(self, object, before);
+            settlement.finish(self, entry, object, before);
         });
         if attached.is_err() {
             self.forget_own_failed_sends();
@@ -267,9 +273,16 @@ impl Interp {
         }
     }
 
-    /// What `Message~error` answers for every message whose send the
+    /// What `Message~errorCondition` answers for every message whose send the
     /// condition behind `object` ended.
     pub(crate) fn attach_condition(&mut self, object: ObjRef) {
+        self.give_failed_sends(MESSAGE_CONDITION, object);
+    }
+
+    /// Completes the activity's failed sends with `object`, their condition
+    /// object ([`MESSAGE_CONDITION`]) or what it is built from
+    /// ([`MESSAGE_RECORD`]), in place of what an earlier failure gave them.
+    fn give_failed_sends(&mut self, entry: &[u8], object: ObjRef) {
         self.complete_failed_sends();
         let frame = self.roots.activity_mut().push_frame();
         let own = std::mem::take(&mut self.activity.failed_sends);
@@ -277,7 +290,9 @@ impl Interp {
             self.roots.activity_mut().push_temp(message);
         }
         for message in own {
-            self.set_native_entry(message, crate::dispatch::MESSAGE_CONDITION, object);
+            // A record comes before a condition object.
+            self.remove_native_entry(message, MESSAGE_RECORD);
+            self.set_native_entry(message, entry, object);
         }
         self.roots.activity_mut().pop_frame(frame);
     }
@@ -685,17 +700,24 @@ impl Interp {
         unwound: Option<&Unwound<'_>>,
     ) -> Result<ObjRef, Failure> {
         self.within_stack_margin(|interp| {
-            interp.build_condition_object_in_room(raised, call, native, unwound)
+            interp.build_condition_object_in_room(raised, call, native, unwound, None)
         })
     }
 
+    /// Builds it from `stack` where one is given, a stack that has unwound
+    /// since, and from the running one where none is.
     fn build_condition_object_in_room(
         &mut self,
         raised: &Raised,
         call: Option<bool>,
         native: bool,
         unwound: Option<&Unwound<'_>>,
+        stack: Option<&deferred::Stack>,
     ) -> Result<ObjRef, Failure> {
+        let (running, line) = match stack {
+            Some(stack) => (stack.program, stack.line),
+            None => (self.running_program(), self.activity.clause_state.line()),
+        };
         let frame = self.roots.activity_mut().push_frame();
         let supplied = self.activity.pending_entries.take();
         if let Some(supplied) = supplied {
@@ -703,7 +725,7 @@ impl Interp {
         }
 
         let syntax = raised.condition == "SYNTAX";
-        let (frames, traceback, frame_line) = self.condition_frames(native, unwound)?;
+        let (frames, traceback, frame_line) = self.condition_frames(native, unwound, stack)?;
         // r[native.calls.condition-object.frames]: the Directory's own lists,
         // and, for a condition neither `SYNTAX` nor thrown, its own place.
         let kept_frames = supplied.and_then(|supplied| self.supplied_condition_frames(supplied));
@@ -737,14 +759,14 @@ impl Interp {
         let unwound_origin = unwound.and_then(|unwound| unwound.origin);
         let origin = unwound_origin
             .map(|(package, _)| package)
-            .or_else(|| self.running_program().map(Package::Program))
+            .or_else(|| running.map(Package::Program))
             .map_or(Package::Rexx, |package| self.reported_package(package));
         // A failure that never had a Rexx level (no level left a line or a
         // package, and none is running) has no Rexx frame to describe, so the
         // object has no `PACKAGE` or `POSITION` and an empty `PROGRAM`.
         let frameless = unwound.is_some_and(|unwound| {
             unwound.origin.is_none() && unwound.sites.inward().all(|site| site.line().is_none())
-        }) && self.running_program().is_none();
+        }) && running.is_none();
         // A failure that no level positions, with no level running, as for
         // a `RAISE PROPAGATE` out of the last level of an activity or a body
         // refused before its first clause, has no `POSITION`, `PROGRAM` or
@@ -752,7 +774,7 @@ impl Interp {
         // (`r[cond.information.object.unpositioned]`). The same test as
         // `Raised::report_lines`'s positionless frame.
         let unpositioned = !frameless
-            && self.running_program().is_none()
+            && running.is_none()
             && unwound.is_some_and(|unwound| {
                 raised.delivery.positionless || !unwound.sites.inward().any(FailureSite::positions)
             });
@@ -786,7 +808,7 @@ impl Interp {
                 (None, Some(line)) => Some(line),
                 // No frame at all, which a raise from outside any activation
                 // would be; the clause state is the only line there is.
-                (None, None) => Some(self.counted(self.activity.clause_state.line())),
+                (None, None) => Some(self.counted(line)),
             }
         };
         if let Some(position) = position {
@@ -994,6 +1016,7 @@ impl Interp {
         &mut self,
         native: bool,
         unwound: Option<&Unwound<'_>>,
+        stack: Option<&deferred::Stack>,
     ) -> Result<(ObjRef, ObjRef, Option<ObjRef>), Failure> {
         let list_class = self
             .classes()
@@ -1029,6 +1052,13 @@ impl Interp {
                 self.send_message(lines, b"APPEND", None, &[Some(line)], caller)?;
             }
         }
+        if let Some(stack) = stack {
+            for &frame in &stack.frames {
+                self.append_frame(frames, lines, frame)?;
+            }
+            // `stack.line` is the line of the innermost.
+            return Ok((frames, lines, None));
+        }
         let mut levels = crate::dispatch::context::live_levels(self);
         // A native call's own condition leads with its frame even where no
         // activation called it.
@@ -1041,32 +1071,35 @@ impl Interp {
         for level in levels {
             let frame = crate::dispatch::context::build_live_frame(self, level)?;
             self.roots.activity_mut().push_temp(frame);
-            let caller = self.caller();
-            self.send_message(frames, b"APPEND", None, &[Some(frame)], caller)?;
-            let caller = self.caller();
-            let line = self
-                .send_message(frame, b"TRACELINE", None, &[], caller)?
-                .unwrap_or(ObjRef::NIL);
-            self.roots.activity_mut().push_temp(line);
-            let caller = self.caller();
-            self.send_message(lines, b"APPEND", None, &[Some(line)], caller)?;
+            self.append_frame(frames, lines, frame)?;
             if level == LiveLevel::Activation(0) {
                 let caller = self.caller();
                 position = self.send_message(frame, b"LINE", None, &[], caller)?;
             }
         }
         for frame in crate::dispatch::context::owner_live_frames(self)? {
-            let caller = self.caller();
-            self.send_message(frames, b"APPEND", None, &[Some(frame)], caller)?;
-            let caller = self.caller();
-            let line = self
-                .send_message(frame, b"TRACELINE", None, &[], caller)?
-                .unwrap_or(ObjRef::NIL);
-            self.roots.activity_mut().push_temp(line);
-            let caller = self.caller();
-            self.send_message(lines, b"APPEND", None, &[Some(line)], caller)?;
+            self.append_frame(frames, lines, frame)?;
         }
         Ok((frames, lines, position))
+    }
+
+    /// Puts `frame` last in `frames`, and its trace line last in `lines`.
+    fn append_frame(
+        &mut self,
+        frames: ObjRef,
+        lines: ObjRef,
+        frame: ObjRef,
+    ) -> Result<(), Failure> {
+        let caller = self.caller();
+        self.send_message(frames, b"APPEND", None, &[Some(frame)], caller)?;
+        let caller = self.caller();
+        let line = self
+            .send_message(frame, b"TRACELINE", None, &[], caller)?
+            .unwrap_or(ObjRef::NIL);
+        self.roots.activity_mut().push_temp(line);
+        let caller = self.caller();
+        self.send_message(lines, b"APPEND", None, &[Some(line)], caller)?;
+        Ok(())
     }
 
     /// An empty `List`, built the way a program's `.List~new` builds one so

@@ -586,7 +586,8 @@ unknown took M
 
 r[class.methods.hidden]
 A name can be hidden instead of given a method: the search stops at it, and the
-name counts as not found. `define` with no method, an item `.nil` in the
+name counts as not found, except for a search that starts at a class
+([the scope of a message](r:class.methods.scoped)). `define` with no method, an item `.nil` in the
 collection that `defineMethods` or `enhanced` receives, and, for the object's
 own methods, `setMethod` with no method leave a mark in the table. `define` with
 `.nil` as the method hides the name as well, but the table then holds no entry
@@ -890,10 +891,11 @@ r[class.methods.enhanced]
 `enhanced` answers a new object of the receiving class that has, in addition
 to the class's methods, the methods of the collection it receives, whose
 indexes are the names and whose items are method objects, strings or arrays,
-or `.nil` to hide a name. It sends the message `new` to the receiving class
-with the arguments that follow the collection, so a class method `new` of the
-class runs and `init` receives those arguments, and it gives the object that
-`new` answers the added methods. Its class is the receiving class. The
+or `.nil` to hide a name. It sends the message `new` with the arguments that
+follow the collection, so a class method `new` of the class runs and `init`
+receives those arguments, and the object has the added methods from the start
+([the class rule](r:class.class.enhanced.class)). Its class is the receiving
+class. The
 added methods are the object's own methods, so they are found before the
 class's, and `unsetMethod` leaves them: after a `setMethod` has replaced one,
 `unsetMethod` brings the added method back. The object follows the later
@@ -1200,9 +1202,11 @@ object's class and is found ahead of that table's own entry when the search
 starts at that class, as [the scope rule](r:class.methods.object.scope) says.
 The search begins with the table of the named class and goes on through the
 classes that follow it in the order of the object's class, whichever class the
-sending method belongs to. It ends as
-[the search rule](r:class.methods.search) says, and a name that is not found
-goes to `UNKNOWN` through the plain search for that name, and without one
+sending method belongs to. It ends at the first method, as
+[the search rule](r:class.methods.search) says, but passes over a mark that
+[hides the name](r:class.methods.hidden): the object `.nil` hides some methods of
+`Object`, such as `copy`, and a message to it that starts at `Object` finds
+them. A name that is not found goes to `UNKNOWN` through the plain search for that name, and without one
 raises NOMETHOD, `SYNTAX 97.1` when untrapped. A scoped message can be sent
 from any code, and the object need not be `SELF`.
 
@@ -1295,6 +1299,40 @@ say o~hello:"MID"
 ```
 
 ```output rc=236
+```
+
+```rexx
+.mid~define('m')
+.mid~define('n', .nil)
+o = .leaf~new
+say o~hasMethod('m') o~hasMethod('n')
+say o~m:.leaf o~m:.mid o~n:.leaf o~n:.mid o~up
+::class base
+::method m
+  return 'base m'
+::method n
+  return 'base n'
+::class mid subclass base
+::class leaf subclass mid
+::method up
+  return self~m:super
+```
+
+```output
+0 0
+base m base m base n base n base m
+```
+
+```rexx
+say .nil~hasMethod('copy') .nil~copy:.object
+signal on syntax name e
+say .nil~copy
+e: say condition('o')~code
+```
+
+```output
+0 The NIL object
+97.1
 ```
 
 r[class.methods.scoped.send]
@@ -1703,9 +1741,13 @@ new class: sbase later2 mxm later3
 
 r[class.methods.class-side.roles]
 A class that stands in a class-side order both as a metaclass and as a class
-with class methods occupies one place, the last one, and stands there for its
-class methods only; its instance methods are not found there (`97.1` in the
-example). In the example, `T` is both the superclass and the metaclass of `W`.
+with class methods occupies one place, the last one, and stands there for what
+that place is: for its class methods where it is reached as a superclass or an
+inherited class, and for its instance methods where it is a metaclass or stands
+behind one. The other methods are not found there (`97.1` in the example). `Object` and `Class` are different, as
+[the root rule](r:class.methods.class-side.root) says. In the example, `T` is both the superclass and the metaclass of `W`. In
+the second example, `T` is the superclass of `W` and the metaclass of its mixin
+class `MX`, which comes later in the order.
 
 ```rexx
 say .w~who
@@ -1725,6 +1767,62 @@ e: say condition('o')~code
 ```output
 class method of t
 97.1
+```
+
+```rexx
+say .w~who
+signal on syntax name e
+say .w~classmeth
+e: say condition('o')~code
+::class t mixinclass class
+::method who
+  return 'instance method of t'
+::method who class
+  return 'class method of t'
+::method classmeth class
+  return 'class only'
+::class mx mixinclass object metaclass t
+::class w subclass t inherit mx
+```
+
+```output
+instance method of t
+97.1
+```
+
+r[class.methods.class-side.root]
+`Object` stands in every class-side order for its class methods and for its
+instance methods. `Class`, which is its own metaclass, does so too where its
+last place in the order is one that it has as a superclass. In the class-side
+order of `Object` itself `Class` comes first, for its instance methods. The
+class method `new` that makes classes belongs to `Class`. A metaclass that
+inherits a mixin class based on `Object` has `Class` last as the metaclass of
+that mixin class, so it finds the `new` of `Object` in its place and can't make
+a class: `subclass`, `mixinClass` and a directive that name it raise `SYNTAX
+93.902`. In the example, `N` inherits such a mixin class, and `M` inherits one
+based on `Class`.
+
+```rexx
+say .object~instanceMethod('subclass')~scope~id .object~instanceMethod('new')~scope~id
+say .k~instanceMethod('new')~scope~id .k~instanceMethod('copy')~scope~id
+say .m~instanceMethod('new')~scope~id .n~instanceMethod('new')~scope~id
+say .k~subclass('S', .m)~class~id
+signal on syntax name e
+say .k~subclass('S', .n)~class~id
+e: say condition('o')~code
+::class k
+::class mo mixinclass object
+::class mc mixinclass class
+::class m subclass class inherit mc
+::class n subclass class inherit mo
+```
+
+```output
+Class Object
+Object Class
+Class Object
+M
+93.902
 ```
 
 ## Deviations

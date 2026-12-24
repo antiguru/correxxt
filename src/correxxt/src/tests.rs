@@ -575,8 +575,8 @@ fn an_installed_class_does_not_displace_the_environments_own_entry() {
     // the scanner interns a symbol upcased -- which is why the oracle
     // prints `The ARRAY class` for it and `The Array class` for the
     // environment's own.
-    assert_eq!(interp.classes().id_string(installed), "ARRAY");
-    assert_eq!(interp.classes().id_string(native), "Array");
+    assert_eq!(interp.classes().id_string(installed), b"ARRAY");
+    assert_eq!(interp.classes().id_string(native), b"Array");
 }
 
 /// A bare `::CLASS` is `subclass Object`, `metaclass Class`, which is what
@@ -645,7 +645,7 @@ fn a_class_objects_metaclass_and_its_class_are_separate_fields() {
 }
 
 /// The other half of the same install: a user class inherits `.Object`'s
-/// own instance methods through the flattened cascade, which is what a
+/// own instance methods through its subclass, which is what a
 /// send to one of its instances would resolve against. Had
 /// `install_class` recorded no superclass, this set would hold `BAR`
 /// alone.
@@ -666,12 +666,7 @@ fn a_method_directive_lands_in_the_classs_instance_dictionary() {
     let (mut interp, _program) =
         installed(b"say 'main ran'\n::class Foo\n::method bar\n  return 1\n");
     let id = installed_class(&interp, "FOO");
-    assert!(
-        interp
-            .classes()
-            .own_instance_method_names(id)
-            .contains("BAR")
-    );
+    assert!(interp.classes().own_method_names(id).contains("BAR"));
     assert!(!interp.classes().own_class_method_names(id).contains("BAR"));
 }
 
@@ -682,18 +677,12 @@ fn a_class_method_directive_lands_in_the_classs_class_dictionary() {
         installed(b"say 'main ran'\n::class Foo\n::method bar class\n  return 1\n");
     let id = installed_class(&interp, "FOO");
     assert!(interp.classes().own_class_method_names(id).contains("BAR"));
-    assert!(
-        !interp
-            .classes()
-            .own_instance_method_names(id)
-            .contains("BAR")
-    );
+    assert!(!interp.classes().own_method_names(id).contains("BAR"));
 }
 
-/// The `UNINIT` flags, **through the directive path** -- which is the
-/// half `correxxt-classes`' own graph-API test cannot reach.
+/// Which classes that a file declares answer `UNINIT` for their instances.
 #[test]
-fn the_uninit_flags_are_set_for_the_classes_a_file_declares() {
+fn the_classes_that_a_file_declares_answer_uninit() {
     let (mut interp, _program) = installed(
         b"say 'main ran'
               ::class Base
@@ -711,31 +700,22 @@ fn the_uninit_flags_are_set_for_the_classes_a_file_declares() {
     let plain = installed_class(&interp, "PLAIN");
     let plainkid = installed_class(&interp, "PLAINKID");
 
-    // The class that declares it, and the ones that reach it through the
-    // flattened behaviour the oracle's `checkUninit` reads.
-    assert!(interp.classes().has_uninit(base), "the declaring class");
-    assert!(interp.classes().has_uninit(kid), "its subclass");
+    // The class that declares it, and the ones that inherit it.
+    assert!(interp.classes().answers_uninit(base), "the declaring class");
+    assert!(interp.classes().answers_uninit(kid), "its subclass");
     assert!(
-        interp.classes().has_uninit(grandkid),
+        interp.classes().answers_uninit(grandkid),
         "and one generation further down"
     );
 
-    // The separate flag, propagated rather than looked up.
-    assert!(!interp.classes().parent_has_uninit(base));
-    assert!(interp.classes().parent_has_uninit(kid));
-    assert!(interp.classes().parent_has_uninit(grandkid));
-
-    // The negative rows: an ancestry with no UNINIT in it leaves both
-    // flags clear, so a build that set them unconditionally fails here.
-    assert!(!interp.classes().has_uninit(plain));
-    assert!(!interp.classes().has_uninit(plainkid));
-    assert!(!interp.classes().parent_has_uninit(plainkid));
+    // An ancestry with no UNINIT in it.
+    assert!(!interp.classes().answers_uninit(plain));
+    assert!(!interp.classes().answers_uninit(plainkid));
 }
 
-/// A class-side `::METHOD uninit CLASS` sets neither flag, and that is
-/// the oracle's answer rather than a gap.
+/// A `::METHOD uninit CLASS` is no `UNINIT` of the instances.
 #[test]
-fn a_class_side_uninit_sets_neither_flag() {
+fn a_class_side_uninit_is_none_of_the_instances() {
     let (mut interp, _program) = installed(
         b"say 'main ran'
               ::class K
@@ -744,8 +724,7 @@ fn a_class_side_uninit_sets_neither_flag() {
 ",
     );
     let id = installed_class(&interp, "K");
-    assert!(!interp.classes().has_uninit(id));
-    assert!(!interp.classes().parent_has_uninit(id));
+    assert!(!interp.classes().answers_uninit(id));
     assert!(
         interp
             .classes()
@@ -762,7 +741,7 @@ fn a_class_side_uninit_sets_neither_flag() {
 fn an_attribute_with_no_style_installs_both_accessor_names() {
     let (mut interp, _program) = installed(b"say 'main ran'\n::class Foo\n::attribute baz\n");
     let id = installed_class(&interp, "FOO");
-    let names = interp.classes().own_instance_method_names(id);
+    let names = interp.classes().own_method_names(id);
     assert!(names.contains("BAZ"));
     assert!(names.contains("BAZ="));
 }
@@ -774,7 +753,7 @@ fn an_attribute_with_no_style_installs_both_accessor_names() {
 fn an_attribute_get_installs_only_the_getter() {
     let (mut interp, _program) = installed(b"say 'main ran'\n::class Foo\n::attribute baz get\n");
     let id = installed_class(&interp, "FOO");
-    let names = interp.classes().own_instance_method_names(id);
+    let names = interp.classes().own_method_names(id);
     assert!(names.contains("BAZ"));
     assert!(!names.contains("BAZ="));
 }
@@ -786,7 +765,7 @@ fn a_method_attribute_installs_a_getter_and_a_setter() {
     let (mut interp, _program) =
         installed(b"say 'main ran'\n::class Foo\n::method baz attribute\n");
     let id = installed_class(&interp, "FOO");
-    let names = interp.classes().own_instance_method_names(id);
+    let names = interp.classes().own_method_names(id);
     assert!(names.contains("BAZ"));
     assert!(names.contains("BAZ="));
     assert_eq!(generated_kinds(&interp), vec!["Getter", "Setter"]);
@@ -934,7 +913,7 @@ fn every_class_the_library_declares_carries_the_rexx_defined_flag() {
             if !public.contains_key(name.as_slice()) {
                 non_public += 1;
             }
-            if !interp.classes().is_rexx_defined(id) {
+            if !interp.classes().is_library(id) {
                 open.push(String::from_utf8_lossy(&name).into_owned());
             }
         }
@@ -992,7 +971,8 @@ fn a_native_activations_local_references_are_roots_only_while_it_lives() {
         callerless: false,
         id: 0,
         packaged: false,
-        reserved: false,
+        guard: crate::guards::CallGuard::Free,
+        lends: 0,
         handler: false,
         temps_floor: 0,
     };
@@ -1062,7 +1042,8 @@ fn a_native_activations_call_state_is_rooted_only_while_it_lives() {
             callerless: false,
             id: 0,
             packaged: false,
-            reserved: false,
+            guard: crate::guards::CallGuard::Free,
+            lends: 0,
             handler: false,
             temps_floor: 0,
         }));
@@ -1322,7 +1303,7 @@ fn the_library_program_passes_the_declaration_checks() {
     if let Err(error) = parse_program(correxxt_lib::LIBRARY.source.to_vec()) {
         panic!(
             "{}",
-            correxxt_lib::describe_parse_error(error.byte, error.code(), error.sub())
+            correxxt_lib::describe_parse_error(error.clause().start, error.code(), error.sub())
         );
     }
 }
@@ -1821,11 +1802,12 @@ fn a_references_nostring_syntax_names_its_values_string() {
     );
 }
 
-/// When conversion reads the stem's default, a NOSTRING from it names the
-/// stem with its `STRING` answer. A comparison offers NOSTRING directly
-/// for the stem with the default's object rendering.
+/// A stem where a string is required offers NOSTRING for the stem, with its
+/// default's object rendering, whatever the default is; arithmetic reads it
+/// through its default, and a default with no number of its own is the one
+/// that fails.
 #[test]
-fn a_stems_string_value_is_its_defaults_and_nostring_names_the_stem() {
+fn a_stem_where_a_string_is_required_offers_nostring_for_the_stem() {
     assert_eq!(
         clean_stdout(
             "/w/s.rex",
@@ -1846,12 +1828,52 @@ fn a_stems_string_value_is_its_defaults_and_nostring_names_the_stem() {
               ::class nstr\n::method string; return 'NSTR'\n\
               ::class kmake\n::method makestring; return 'KM'\n::method string; return 'KS'\n"
         ),
-        "s. 7 \ns. 1\ns. <7>\ns. 7\ns. 8\ns. NOSTRING 7 Stem\n\
-         t. one|two \nt. 7\nt. <one|two>\nt. one|two\nt. SYNTAX 41.1\n\
-         t. NOSTRING an Array Stem\n\
-         v. NOSTRING NSTR Stem\nv. NOSTRING NSTR Stem\nv. NOSTRING NSTR Stem\n\
-         v. NOSTRING NSTR Stem\nv. NOSTRING NSTR Stem\nv. NOSTRING a NSTR Stem\n\
-         k. KM \nk. 2\nk. <KM>\nk. KM\nk. SYNTAX 41.1\nk. NOSTRING a KMAKE Stem\n"
+        "s. NOSTRING 7 Stem\ns. NOSTRING 7 Stem\ns. NOSTRING 7 Stem\ns. NOSTRING 7 Stem\n\
+         s. 8\ns. NOSTRING 7 Stem\n\
+         t. NOSTRING an Array Stem\nt. NOSTRING an Array Stem\nt. NOSTRING an Array Stem\n\
+         t. NOSTRING an Array Stem\nt. SYNTAX 41.1\nt. NOSTRING an Array Stem\n\
+         v. NOSTRING a NSTR Stem\nv. NOSTRING a NSTR Stem\nv. NOSTRING a NSTR Stem\n\
+         v. NOSTRING a NSTR Stem\nv. NOSTRING NSTR Stem\nv. NOSTRING a NSTR Stem\n\
+         k. NOSTRING a KMAKE Stem\nk. NOSTRING a KMAKE Stem\nk. NOSTRING a KMAKE Stem\n\
+         k. NOSTRING a KMAKE Stem\nk. SYNTAX 41.1\nk. NOSTRING a KMAKE Stem\n"
+    );
+}
+
+/// A stem read as a number, by a method's whole-number argument or by
+/// arithmetic, is read through its default, whose `makeString` answers, and
+/// offers no NOSTRING of its own, even with a trap set.
+#[test]
+fn a_stem_read_as_a_number_offers_no_nostring() {
+    assert_eq!(
+        clean_stdout(
+            "/w/n.rex",
+            b"t. = .key~new\nsignal on nostring name n\n\
+              say 'abcdefgh'~left(t.) 'abcdefgh'~substr(t.) 'x'~copies(t.)\n\
+              say 1.23456789~trunc(t.) 'abcdefgh'~delstr(t.) 255~d2x(t.)\n\
+              say 'a b c d e f g h'~word(t.) .array~new(t.)~size (1 + t.)\n\
+              say 'abcdefgh'~pos('h', t.) 5~max(t.) 9~min(t.)\n\
+              exit\nn: say 'NOSTRING' condition('d')\n\
+              ::class key\n::method makestring; return '7'\n"
+        ),
+        "abcdefg gh xxxxxxx\n1.2345678 abcdef 00000FF\ng 7 8\n8 7 7\n"
+    );
+}
+
+/// The length arguments of the `POS`, `LASTPOS` and `VERIFY` functions and both
+/// arguments of `BEEP` read a stem as a number too, as the oracle does.
+#[test]
+fn a_stem_as_a_functions_length_or_beep_argument_offers_no_nostring() {
+    assert_eq!(
+        // What BEEP writes for the sound itself is not what this checks.
+        clean_stdout(
+            "/w/l.rex",
+            b"l. = 3; f. = 440; d. = 1\nsignal on nostring name n\n\
+              say pos('a', 'banana', 1, l.) lastpos('a', 'banana', 6, l.) \
+              verify('abc', 'ab', 'N', 1, l.)\n\
+              say '['beep(f., d.)']'\nexit\nn: say 'NOSTRING' condition('d')\n"
+        )
+        .replace('\u{7}', ""),
+        "2 6 3\n[]\n"
     );
 }
 
@@ -1959,4 +1981,62 @@ fn a_deep_failures_report_roots_its_levels_a_linear_number_of_times() {
         deep <= 4 * shallow.max(1000),
         "{shallow} objects rooted for 250 levels, {deep} for 1000"
     );
+}
+
+/// A started message whose method is a built-in method runs under the default
+/// NUMERIC settings (`r[class.message.start.settings]`), as the oracle does:
+/// arithmetic, conversions and comparisons of a number, the `W` test of
+/// `DATATYPE`, and the item comparisons of `INDEX`, `HASITEM`, `REMOVEITEM`
+/// and `ALLINDEX`, by `start`, `startWith` and a message object's `start` and
+/// `reply`, also while the starter traps LOSTDIGITS. An error the method
+/// raises is kept for `result`.
+#[test]
+fn a_started_builtin_method_runs_under_the_default_numeric_settings() {
+    let outcome = run_program(
+        "/w/s.rex",
+        b"numeric digits 20\n\
+          r = ''\n\
+          do m over .array~of('abs', 'ceiling', 'floor', 'round', 'sign', 'trunc', 'format')\n\
+            r = r (-65.5)~start(m)~result\n\
+          end\n\
+          say r 65~start('d2x')~result 65~start('d2c')~result 'A'~start('c2d')~result '41'~start('x2d')~result\n\
+          r = ''\n\
+          do m over .array~of('modulo', 'max', 'min', '+', '-', '*', '/', '%', '//', '**', '=', '<', '==')\n\
+            r = r 7~start(m, 3)~result\n\
+          end\n\
+          say r\n\
+          say 7~startWith('/', .array~of(3))~result .message~new(7, '/', 'I', 3)~reply~result\n\
+          m = .message~new(2, '**', 'A', .array~of(40)); m~start; say m~result\n\
+          a = .array~of(3, 1, 2); l = .list~of(3, 1, 2); q = .queue~of(3, 1, 2)\n\
+          say a~start('index', 1)~result a~start('hasItem', 2)~result a~start('removeItem', 3)~result a~items\n\
+          say l~start('index', 1)~result l~start('hasItem', 2)~result l~start('removeItem', 3)~result l~items\n\
+          say q~start('index', 1)~result q~start('hasItem', 2)~result q~start('removeItem', 3)~result q~items\n\
+          say .bag~of(1, 2, 1)~start('allIndex', 1)~result~items\n\
+          say 1234567890.5~start('datatype', 'W')~result 3.5~start('datatype', 'W')~result\n\
+          signal on lostdigits name ld\n\
+          say 12345678901~start('+', 1)~result 12345678901~start('datatype', 'W')~result \
+          .message~new(12345678901, '*', 'I', 2)~reply~result\n\
+          signal on syntax name e\n\
+          x = 1~start('/', 0)~result\n\
+          e: say 'SYNTAX' condition('o')~code\n\
+          exit\nld: say 'LOSTDIGITS'\n"
+            .to_vec(),
+        crate::Invocation::none(),
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        " 65.5 -65 -66 -66 -1 -65 -65.5 41 A 65 65\n\
+          \x201 7 3 10 4 21 2.33333333 2 1 343 0 0 0\n\
+          2.33333333 2.33333333\n\
+          1.09951163E+12\n\
+          2 1 3 2\n\
+          1 1 3 2\n\
+          2 1 3 2\n\
+          2\n\
+          0 0\n\
+          1.23456789E+10 0 2.46913578E+10\n\
+          SYNTAX 42.3\n"
+    );
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    assert!(stderr.contains("Error 42.3:"), "{stderr}");
 }

@@ -61,6 +61,9 @@ pub(crate) struct Activity {
                   return the very thing this parks"
     )]
     pub(crate) spare_activations: Vec<Box<Activation>>,
+    /// The time zone that `DATE` and `TIME` read with the clock, for each clause here
+    /// that has read it: a `TZ` set later does not move that clause.
+    pub(crate) zone_readings: crate::clause_clock::ZoneReadings,
     /// An ended method activation's emptied `EXPOSE` list, kept for its
     /// allocations until the next `EXPOSE` takes it.
     pub(crate) spare_exposed: Option<Box<crate::activation::Exposures>>,
@@ -330,6 +333,13 @@ pub(crate) struct Activity {
     /// How many `INTERPRET` fragments are running, counted from zero outside
     /// any of them.
     pub(crate) fragment_depth: usize,
+    /// The activation, and the [`Activity::fragment_depth`] of its clause,
+    /// that takes a halt asked of this activity while a method that correxxt
+    /// writes in Rexx runs for the command that clause issued, before or after
+    /// the handler written in Rexx has it: the `init`, `finish` and `pending`
+    /// of its `CommandContext`. Such a halt is the issuing code's, as it is for
+    /// a command issued directly (`r[class.nativecommandhandler.command.halt]`).
+    pub(crate) halt_owner: Option<(crate::activation::ActivationId, usize)>,
     /// The activation whose running clause turned interactive tracing on
     /// through a call of the `TRACE` function, so that the clause owes a stop
     /// at its end (`r[env.debugging.start]`). Keyed by activation because the
@@ -466,6 +476,14 @@ pub(crate) struct Activity {
     /// The messages whose send failed with the condition now unwinding,
     /// until its condition object is built.
     pub(crate) failed_sends: Vec<ObjRef>,
+    /// The first node of the chain of running levels that the last send to be
+    /// settled was given ([`crate::Interp::settlement_record`]), for the next
+    /// one to share. Not a root: where nothing else holds the chain, the next
+    /// one is made anew.
+    pub(crate) settled_running: Option<ObjRef>,
+    /// The last node of the chain of levels left that it was given, and the
+    /// number of its nodes; not a root either.
+    pub(crate) settled_left: Option<(ObjRef, usize)>,
     /// The guard locks methods entered by a send wait to reserve, until a
     /// clause boundary of each takes it or parks for it.
     pub(crate) guard_waits: Vec<crate::guards::GuardWait>,
@@ -665,6 +683,33 @@ pub(crate) enum Spawner {
 }
 
 impl Activity {
+    /// The objects the raise of a condition supplied for its condition object:
+    /// `ADDITIONAL`, `RESULT`, `DESCRIPTION`, `RC`, and the object it was
+    /// raised from.
+    pub(crate) fn supplied(&self) -> [Option<ObjRef>; 5] {
+        [
+            self.pending_additional,
+            self.pending_result,
+            self.pending_description,
+            self.pending_rc,
+            self.pending_entries,
+        ]
+    }
+
+    /// Puts `supplied` in place of what [`Activity::supplied`] answers, which
+    /// is returned.
+    pub(crate) fn swap_supplied(&mut self, supplied: [Option<ObjRef>; 5]) -> [Option<ObjRef>; 5] {
+        let was = self.supplied();
+        [
+            self.pending_additional,
+            self.pending_result,
+            self.pending_description,
+            self.pending_rc,
+            self.pending_entries,
+        ] = supplied;
+        was
+    }
+
     /// Whether an interactive-debug re-run's indent is pending for some
     /// clause: [`Activity::rerun_indent`] or
     /// [`Activity::rerun_failure_indent`] is set.
@@ -704,6 +749,7 @@ impl Activity {
             reading_debug_input: _,
             suspended: _,
             spare_activations: _,
+            zone_readings: _,
             spare_exposed: _,
             outer_streams: _,
             native_handles: _,
@@ -764,6 +810,7 @@ impl Activity {
             failure_reraised: _,
             clause_line_override: _,
             fragment_depth: _,
+            halt_owner: _,
             debug_stop_owed: _,
             tested_by_do: _,
             trace_request: _,
@@ -805,6 +852,8 @@ impl Activity {
             spawner: _,
             frame_line: _,
             failed_sends: _,
+            settled_running: _,
+            settled_left: _,
             guarded_send: _,
             retraced: _,
             lock_to_lender: _,
@@ -879,6 +928,7 @@ impl Activity {
             running: None,
             suspended: Vec::new(),
             spare_activations: Vec::new(),
+            zone_readings: crate::clause_clock::ZoneReadings::default(),
             spare_exposed: None,
             outer_streams: None,
             thread: None,
@@ -945,6 +995,7 @@ impl Activity {
             input_dispatch_syntax: None,
             clause_line_override: None,
             fragment_depth: 0,
+            halt_owner: None,
             debug_stop_owed: None,
             tested_by_do: false,
             trace_request: None,
@@ -989,6 +1040,8 @@ impl Activity {
             frame_line: None,
             splits_owed: 0,
             failed_sends: Vec::new(),
+            settled_running: None,
+            settled_left: None,
             guard_waits: Vec::new(),
             guarded_send: None,
             retraced: None,
@@ -1081,6 +1134,7 @@ impl Activity {
             // A finished activation's leftovers, overwritten at reuse and read
             // by nothing in between.
             spare_activations: _,
+            zone_readings: _,
             // Empty whenever it is kept.
             spare_exposed: _,
             outer_streams,
@@ -1168,6 +1222,7 @@ impl Activity {
             input_dispatch_syntax: _,
             clause_line_override: _,
             fragment_depth: _,
+            halt_owner: _,
             debug_stop_owed: _,
             tested_by_do: _,
             trace_request: _,
@@ -1212,6 +1267,9 @@ impl Activity {
             frame_line,
             splits_owed: _,
             failed_sends,
+            // Handles whose objects the heap may have freed.
+            settled_running: _,
+            settled_left: _,
             // Each key's object is its waiting activation's receiver.
             guard_waits: _,
             guarded_send,

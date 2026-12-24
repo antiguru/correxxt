@@ -3,8 +3,8 @@
 
 use super::{
     Arity, Body, Cleared, Failure, IndexUse, Interp, NativeMethod, ObjRef, Raised, append_slot,
-    array_position, array_slots, array_splice, array_splice_slot, is_queue, item_argument,
-    native_array_delete, queue_bound, queue_index, store_of,
+    array_position, array_slots, is_queue, item_argument, native_array_delete, queue_bound,
+    queue_index, store_of,
 };
 
 // ---- Queue ----
@@ -46,7 +46,18 @@ fn native_queue_push(
 ) -> Result<Option<ObjRef>, Failure> {
     let item = item_argument(args)?;
     let store = store_of(interp, receiver)?;
-    array_splice_slot(interp, store, 0, Some(item))?;
+    interp.bump_route_generation();
+    let grown = match interp.heap.get_mut(store).map(|object| &mut object.body) {
+        Some(Body::Array { slots, .. }) => {
+            let before = slots.capacity();
+            slots
+                .push_front(Some(item))
+                .map_err(|_| Failure::from(Raised::system_resources()))?;
+            slots.capacity() - before
+        }
+        _ => return Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
+    };
+    interp.charge_growth(grown * correxxt_core::SLOT_BYTES);
     Ok(None)
 }
 
@@ -73,12 +84,18 @@ fn native_queue_pull(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let store = store_of(interp, receiver)?;
-    let front = match array_slots(interp, store)?.first() {
-        Some(Some(item)) => *item,
-        Some(None) | None => return Ok(Some(ObjRef::NIL)),
+    let front = match interp.heap.get_mut(store).map(|object| &mut object.body) {
+        // A hole at the front answers .nil without moving the other slots.
+        Some(Body::Array { slots, .. }) if matches!(slots.first(), Some(Some(_))) => {
+            slots.pop_front().flatten()
+        }
+        Some(Body::Array { .. }) => None,
+        _ => return Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
     };
-    array_splice(interp, store, 0, None)?;
-    Ok(Some(front))
+    if front.is_some() {
+        interp.bump_route_generation();
+    }
+    Ok(Some(front.unwrap_or(ObjRef::NIL)))
 }
 
 /// `Queue~delete(index)` and `Queue~remove(index)`, which are **one body**
@@ -190,3 +207,130 @@ pub(in crate::dispatch) const NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod
     ("Queue", "PUT", Arity::Fixed(2), native_queue_put),
     ("Queue", "[]=", Arity::Fixed(2), native_queue_put),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The primitive must actually use the front room, not just leave it in
+    /// the ArraySlots implementation unused. After removing a head while the
+    /// allocation has many other items, the first slot advances by one; a
+    /// push into the room just made restores its address.
+    #[test]
+    fn queue_front_sends_reuse_the_existing_allocation() {
+        let mut interp = Interp::new();
+        let class = interp.classes().lookup("Queue").expect("Queue is native");
+        let caller = interp.caller();
+        let queue = interp
+            .send_message(class, b"NEW", None, &[], caller)
+            .expect("Queue~new runs")
+            .expect("Queue~new answers a queue");
+        interp.roots.activity_mut().push_temp(queue);
+        for i in 1..=32 {
+            interp
+                .send_message(
+                    queue,
+                    b"QUEUE",
+                    None,
+                    &[ObjRef::small_int(i)],
+                    interp.caller(),
+                )
+                .expect("queue runs");
+        }
+        let store = store_of(&mut interp, queue).expect("queue has a store");
+        let front = interp.array_slots(store).expect("array store").as_ptr();
+        let pulled = interp
+            .send_message(queue, b"PULL", None, &[], interp.caller())
+            .expect("pull runs");
+        assert_eq!(pulled, ObjRef::small_int(1));
+        assert_eq!(
+            interp.array_slots(store).expect("array store").as_ptr(),
+            front.wrapping_add(1)
+        );
+        interp
+            .send_message(
+                queue,
+                b"PUSH",
+                None,
+                &[ObjRef::small_int(99)],
+                interp.caller(),
+            )
+            .expect("push runs");
+        let slots = interp.array_slots(store).expect("array store");
+        assert_eq!(slots.as_ptr(), front);
+        assert_eq!(slots[0], ObjRef::small_int(99));
+        assert_eq!(slots[1], ObjRef::small_int(2));
+        assert_eq!(slots.len(), 32);
+    }
+
+    /// Indexing, insertion, deletion, copied queues, sections and suppliers
+    /// must all use logical positions after the head of the storage moves.
+    /// Heap objects stay live through these operations even under collection
+    /// at every allocation. A CircularQueue subclass exercises bounded FIFO
+    /// and LIFO traffic through the same primitives.
+    #[test]
+    fn queues_with_front_room_keep_their_contents_and_subclass_behaviour() {
+        let source = r#"
+q = .myq~new
+DO i = 1 TO 12
+  q~queue(.payload~new(i))
+END
+DO 4
+  dropped = q~pull
+END
+DROP dropped
+say q~peek~value q[2]~value q~items q~first q~last
+q~push(.payload~new(40))
+q~append(.payload~new(50))
+q~put(.payload~new(60), 3)
+q~insert(.payload~new(41), 1)
+say q~remove(3)~value q~delete(2)~value
+s = q~section(2, 3)
+say s[1]~value s[2]~value s[3]~value
+c = q~copy
+say c~pull~value q~peek~value c~items q~items
+s = q~supplier
+total = 0
+DO WHILE s~available
+  total += s~item~value
+  s~next
+END
+say total
+q~empty
+q~push(.nil)
+say q~items (q~pull == .nil) q~items
+c = .myc~new(3)
+DO i = 1 TO 8
+  evicted = c~queue(i)
+END
+say evicted c~allItems~makeString('L', ',')
+say c~push(99) c~allItems~makeString('L', ',')
+say c~pull c~append(10) c~allItems~makeString('L', ',')
+::class myq subclass Queue
+::class myc subclass CircularQueue
+::class payload
+::attribute value
+::method init
+  expose value
+  use arg value
+"#;
+        let expected =
+            b"5 6 8 1 8\n5 41\n60 7 8\n40 40 8 9\n207\n1 1 0\n5 6,7,8\n8 99,6,7\n99 3 6,7,10\n";
+        let plain = crate::run_program(
+            "/queue.rex",
+            source.as_bytes().to_vec(),
+            crate::Invocation::none(),
+        );
+        let stress = crate::run_program_collect_every_alloc(
+            "/queue.rex",
+            source.as_bytes().to_vec(),
+            crate::Invocation::none(),
+        );
+        assert!(stress.collections > 0);
+        for outcome in [plain, stress] {
+            assert_eq!(outcome.exit_code, 0, "{:?}", outcome.stderr);
+            assert!(outcome.stderr.is_empty());
+            assert_eq!(outcome.stdout, expected);
+        }
+    }
+}

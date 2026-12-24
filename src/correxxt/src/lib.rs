@@ -200,6 +200,8 @@ mod activation;
 use activation::{Activation, ActivationId, CallType, InstanceVar};
 mod activity;
 use activity::Activity;
+// The moment of a clause and the elapsed time, for DATE and TIME.
+mod clause_clock;
 
 // `Raised` (the payload of a real Rexx condition) and `Failure` (either a
 // `Loud` not-implemented marker or a `Raised` condition, the one type
@@ -368,15 +370,11 @@ pub(crate) const DEFAULT_DIGITS: usize = 9;
 const _: () =
     assert!(correxxt_cast::u64_from_usize(DEFAULT_DIGITS) == correxxt_num::DEFAULT_DIGITS);
 
-/// The interpreter thread's stack, in bytes.
-#[cfg(target_pointer_width = "64")]
-pub const INTERPRETER_STACK_BYTES: usize = 512 * 1024 * 1024;
-
-/// The interpreter thread's stack on a 32-bit target, in bytes: half the
-/// 64-bit stack, whose frames hold pointers half as wide, so that more than a
-/// handful of interpreter and pool threads fit in the address space.
-#[cfg(not(target_pointer_width = "64"))]
-pub const INTERPRETER_STACK_BYTES: usize = 256 * 1024 * 1024;
+/// The interpreter thread's stack, in bytes: enough for every kind of recursion
+/// to go deeper than on ooRexx with the usual 8 MiB main stack, with room for
+/// larger frames, and small enough for several interpreter and pool threads in
+/// a 32-bit address space.
+pub const INTERPRETER_STACK_BYTES: usize = 192 * 1024 * 1024;
 
 /// A new interpreter's pool.
 #[cfg(not(test))]
@@ -398,7 +396,7 @@ thread_local! {
 #[cfg(test)]
 fn new_pool() -> crate::scheduler::Pool {
     let (stack, bound) = POOL_SHAPE.with(std::cell::Cell::get);
-    let pool = crate::scheduler::Pool::new(
+    let mut pool = crate::scheduler::Pool::new(
         stack.unwrap_or(crate::scheduler::POOL_STACK_BYTES),
         bound.unwrap_or(crate::scheduler::POOL_BOUND),
     );
@@ -406,6 +404,9 @@ fn new_pool() -> crate::scheduler::Pool {
         pool.fix_at_bound();
     }
     pool.refuse(POOL_REFUSALS.with(std::cell::Cell::get));
+    if let Some(strands) = POOL_STRANDS.with(std::cell::Cell::get) {
+        pool.bound_strands(strands);
+    }
     pool
 }
 
@@ -435,6 +436,19 @@ thread_local! {
 #[cfg(test)]
 pub(crate) fn set_pool_fixed() {
     POOL_FIXED.with(|fixed| fixed.set(true));
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many strands interpreters this thread makes may set aside, where
+    /// not as many as [`scheduler::Pool::strand_bound`] says of its own.
+    static POOL_STRANDS: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// Lets interpreters this thread makes set `strands` strands aside.
+#[cfg(test)]
+pub(crate) fn set_pool_strands(strands: usize) {
+    POOL_STRANDS.with(|bound| bound.set(Some(strands)));
 }
 
 /// Gives the pool threads of interpreters this thread makes `bytes` of stack.
@@ -597,6 +611,8 @@ pub struct Outcome {
     pub exit_code: i32,
     /// The string the program returned or exited with, `None` for none.
     pub result: Option<Vec<u8>>,
+    /// The number that the program returned or exited with, `None` where that is no number.
+    pub(crate) number: Option<correxxt_num::Number>,
     /// The error number of the condition the program ended on untrapped, or
     /// `None` where it ended otherwise.
     pub error: Option<i32>,
@@ -662,6 +678,7 @@ impl Outcome {
         Outcome {
             exit_code,
             result: None,
+            number: None,
             error: None,
             stdout,
             stderr,
@@ -924,8 +941,9 @@ impl Loud {
     /// row sent every documented method with its required arguments, and
     /// every scope override, and each resolved method answered.
     #[cold]
-    fn unbound_method(name: &[u8], scope: &str) -> Loud {
+    fn unbound_method(name: &[u8], scope: &[u8]) -> Loud {
         let shown = String::from_utf8_lossy(name);
+        let scope = String::from_utf8_lossy(scope);
         Loud {
             message: owned_message(&format!("method \"{shown}\" of class \"{scope}\"")),
         }
@@ -936,8 +954,9 @@ impl Loud {
     /// and which the reference run answers by dying (oracle defect,
     /// `corpus/oracle-crashes.txt` entry 50).
     #[cold]
-    fn hash_collection_without_store(method: &[u8], class: &str) -> Loud {
+    fn hash_collection_without_store(method: &[u8], class: &[u8]) -> Loud {
         let shown = String::from_utf8_lossy(method);
+        let class = String::from_utf8_lossy(class);
         Loud {
             message: owned_message(&format!(
                 "method \"{shown}\" of a \"{class}\" built without its store"
@@ -1012,16 +1031,6 @@ impl Loud {
         }
     }
 
-    /// One of the two methods put on `.Class` for the image build and later
-    /// deleted, given something it cannot use. No program reaches it:
-    /// `b_define_class_method_setup` and `b_inherit_instance_methods` are 97.1
-    /// on both engines.
-    fn setup_method(what: &str) -> Loud {
-        Loud {
-            message: owned_message(what),
-        }
-    }
-
     /// `EXPOSE`, or a generated accessor, in a method whose receiver is
     /// neither an instance nor a class object, the two kinds that hold
     /// variable pools here. No program reaches it, by the routes
@@ -1075,14 +1084,6 @@ impl Loud {
     fn unfilled_slot(entry: &str) -> Loud {
         Loud {
             message: owned_message(entry),
-        }
-    }
-
-    /// A `PARSE` template trigger that needs an operand and has none -- a
-    /// parser guarantee, never a program error.
-    fn parse_trigger_operand() -> Loud {
-        Loud {
-            message: "a PARSE template trigger carries no position operand".to_string(),
         }
     }
 
@@ -1607,10 +1608,6 @@ struct Interp {
     /// `Network~nameServerAttempts` as set; `None` while it is the system's
     /// (`r[oosockets.dns.nameserverattempts]`).
     pub(crate) name_server_attempts: Option<u32>,
-    /// The clock reading `DATE` and `TIME` last took, and how many seconds the
-    /// program's time zone was ahead of UTC then: the zone is read with the
-    /// clock, so a `TZ` set later in the same clause does not move it.
-    clock_zone: (i64, i32),
     /// The `TZ` value the program's zone was last parsed from, and that zone,
     /// so `DATE` and `TIME` parse it again only when `TZ` changes.
     zone_cache: Option<(Option<Vec<u8>>, tz::TimeZone)>,
@@ -1852,6 +1849,9 @@ struct Interp {
     /// with -- `MessageClass`'s `flagResultReturned` and `flagRaiseError` and
     /// its `condition` field (`:135`).
     message_outcomes: FxHashMap<ObjRef, Option<Box<Raised>>>,
+    /// What each record of a failed send's condition object holds beside its
+    /// objects ([`condition::deferred`]).
+    settled_records: FxHashMap<ObjRef, std::rc::Rc<condition::deferred::Settled>>,
     /// The failure of each held send that has failed and is not yet settled
     /// (`r[class.message.send.settled]`), moved to `message_outcomes` when it
     /// is: until then the message reads as not run. Each is in its
@@ -2242,7 +2242,7 @@ struct Interp {
     /// The instance methods a `::CLASS`'s directives are installing, minted and
     /// waiting to be defined together once the last is, while
     /// [`Interp::install_class_members`] installs that side; `None` otherwise.
-    instance_installs: Option<Vec<(String, correxxt_classes::MethodId)>>,
+    instance_installs: Option<Vec<(Box<[u8]>, correxxt_classes::MethodId)>>,
     /// The threads native calls and blocking operations run on; last, so
     /// that every island value is dropped before its threads end.
     pool: crate::scheduler::Pool,
@@ -2669,8 +2669,10 @@ struct NativeFrame {
     /// Whether the code reports a package, which then leads a condition it
     /// raises with no line, so the condition has no `POSITION`.
     packaged: bool,
-    /// Whether a method's call holds its guard lock.
-    reserved: bool,
+    /// What a method's call has of its guard lock.
+    guard: crate::guards::CallGuard,
+    /// How many lends for callbacks were made before the call.
+    lends: u64,
     /// Whether the frame is a registered command handler's, whose condition
     /// meets its `::OPTIONS ... SYNTAX` only once the command raises it, after
     /// the CATCH clauses (`r[instr.catch.options]`).
@@ -2858,7 +2860,6 @@ impl Interp {
             name_servers: None,
             name_server_timeout: None,
             name_server_attempts: None,
-            clock_zone: (0, 0),
             zone_cache: None,
             cwd: std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("/")),
             programs: plan::Programs::default(),
@@ -2926,6 +2927,7 @@ impl Interp {
             traced_variable: None,
             method_flag_writes: FxHashMap::default(),
             message_outcomes: FxHashMap::default(),
+            settled_records: FxHashMap::default(),
             unsettled_sends: FxHashMap::default(),
             started_messages: rustc_hash::FxHashSet::default(),
             unnotified_messages: rustc_hash::FxHashSet::default(),
@@ -3100,20 +3102,20 @@ impl Interp {
             "the library bootstrap must build the object model, so nothing may have forced \
              the shipped one before it runs"
         );
-        let model = dispatch::ObjectModel::bootstrap_for_library(&mut || self.heap.mint_class());
+        let model = dispatch::ObjectModel::bootstrap(&mut || self.heap.mint_class());
         self.install_object_model(model);
         self.library_bootstrap = true;
         #[cfg(test)]
         ir::drive::suspend_counters();
         let outcome = self.enter_library_program(&correxxt_lib::LIBRARY);
         if outcome.is_ok() {
+            self.share_library_methods();
             self.reclaim_string_constants();
         }
         self.library_bootstrap = false;
         self.special_methods.seal();
         self.executable_objects.seal();
         self.classes().forget_dropped_methods();
-        correxxt_classes::remove_setup_methods(self.classes());
         if outcome.is_ok() {
             self.mint_local_directory();
         }
@@ -3252,8 +3254,11 @@ impl Interp {
             // program's, and `the_library_program_passes_the_declaration_checks`
             // fails on it first.
             Err(error) => {
-                let site =
-                    correxxt_lib::describe_parse_error(error.byte, error.code(), error.sub());
+                let site = correxxt_lib::describe_parse_error(
+                    error.clause().start,
+                    error.code(),
+                    error.sub(),
+                );
                 return Err(Loud::library_source(&site).into());
             }
         };
@@ -3876,24 +3881,22 @@ impl Interp {
     // `activation.rs`, and `fragment_plan` and `slot_of` in `plan.rs`, beside
     // the types they operate on.
 
-    /// Converts `EXIT`'s result into the raw exit code, before `rexx`'s
-    /// own 8-bit truncation (`bin/rexx.rs`) narrows it to a process exit
-    /// status.
+    /// The number that `value`, what the program ended with, is, or `None` where it is none.
+    /// A value that is not a string is read through the required-string protocol, as an argument
+    /// is (`instr.exit.code`).
+    fn exit_number(&mut self, value: Option<ObjRef>) -> Option<correxxt_num::Number> {
+        self.requested_number(value?).ok().flatten()
+    }
+
+    /// The code of a program in a file that ends with `value`, before the command narrows it to
+    /// its status.
+    #[cfg(test)]
     fn exit_code_for(&mut self, value: Option<ObjRef>) -> i32 {
-        let Some(value) = value else { return 0 };
-        // A non-string value is read through the required-string protocol,
-        // as an argument is: the exit code is the object's string value.
-        let Ok(Some(number)) = self.requested_number(value) else {
-            return 0;
-        };
-        match number.whole_value(correxxt_num::ARGUMENT_DIGITS) {
-            Some(whole) => i32::try_from(whole).unwrap_or(0),
-            None => 0,
-        }
+        launcher::file_code(self.exit_number(value).as_ref())
     }
 
     /// Roots a value that has to outlive the clause that produced it, all the
-    /// way to [`Interp::exit_code_for`].
+    /// way to [`Interp::exit_number`].
     fn root_exit_value(&mut self, value: ObjRef) {
         self.roots.hold_ended_value(value);
     }
@@ -4129,6 +4132,7 @@ impl Interp {
             traced_variable,
             method_flag_writes: _,
             message_outcomes: _,
+            settled_records: _,
             unsettled_sends: _,
             started_messages: _,
             unnotified_messages: _,
@@ -4268,7 +4272,6 @@ impl Interp {
             name_servers: _,
             name_server_timeout: _,
             name_server_attempts: _,
-            clock_zone: _,
             zone_cache: _,
             library_search: _,
             external_trace: _,
@@ -4509,6 +4512,7 @@ impl Interp {
         self.method_flag_writes.retain(|object, _| live(object));
         self.executable_objects.retain(live);
         self.message_outcomes.retain(|message, _| live(message));
+        self.settled_records.retain(|record, _| live(record));
         self.unsettled_sends.retain(|message, _| live(message));
         self.started_messages.retain(live);
         self.unnotified_messages.retain(live);
@@ -4644,7 +4648,7 @@ impl Interp {
     /// resurrects it rather than freeing it, exactly as it does for an
     /// instance.
     pub(crate) fn flag_class_uninit(&mut self, class: ObjRef) {
-        if self.classes().has_pending_class_uninit(class) {
+        if self.classes().owes_uninit(class) {
             self.heap.set_uninit(class);
         }
     }
@@ -4934,7 +4938,7 @@ pub fn translate_program_with_image(
     let path = path.to_vec();
     on_interpreter_thread(move || {
         let image_source = encode.map(|encode| (text.clone(), encode));
-        let required_level = std::cell::Cell::new(correxxt_parse::RequiredLanguageLevel::V6_06);
+        let required_level = std::cell::Cell::new(correxxt_parse::LanguageLevel::V6_06);
         let (outcome, interp) = execute_kept(
             &path,
             text,
@@ -5291,7 +5295,7 @@ enum Entry<'a> {
     /// Runs it with `Heap::collect` after every allocation.
     CollectEveryAlloc,
     /// Translates it and runs none of it.
-    Translate(Option<&'a std::cell::Cell<correxxt_parse::RequiredLanguageLevel>>),
+    Translate(Option<&'a std::cell::Cell<correxxt_parse::LanguageLevel>>),
 }
 
 /// Everything that happens on the interpreter thread: parse, run, report.
@@ -5488,7 +5492,7 @@ fn execute_kept(
             interp.activity.call_context.arguments = Rc::from(&[Some(value)][..]);
         }
         if let Some((directive, count)) = default_options {
-            interp.send_default_options(&directive, count)?;
+            interp.set_default_options(&directive, count)?;
         }
         if !exits.is_empty() {
             interp.install_exits(&exits, &[], false);
@@ -5517,7 +5521,7 @@ fn execute_kept(
     }
     let failure_sites: Vec<FailureSite> = failure_sites.into_iter().collect();
     interp.activity.traceback_object = None;
-    // `exit_code_for` needs `&mut interp` (`to_number` fills a lazy cache),
+    // `exit_number` needs `&mut interp` (`to_number` fills a lazy cache),
     // so this has to run before `interp.trace`/`interp.out` move out of
     // `interp` below -- a partial move of one field ends `interp`'s usability
     // as a whole value, and every other call above this one only reads or
@@ -5533,6 +5537,7 @@ fn execute_kept(
         }
         _ => None,
     };
+    let mut number = None;
     let mut exit_code = match result {
         // `Failure::Exited` is not a failure -- it is `EXIT` (or falling off
         // the routine's own end) reached through `NodeKind::Call`'s
@@ -5541,7 +5546,10 @@ fn execute_kept(
         // (`Failure::Exited`'s own doc, `error.rs`, has the full argument).
         // Treated exactly like an ordinary `Ok(value)`: same exit-code rule,
         // no stderr report, because it is not one.
-        Ok(value) | Err(Failure::Exited(value)) => interp.exit_code_for(value),
+        Ok(value) | Err(Failure::Exited(value)) => {
+            number = interp.exit_number(value);
+            launcher::file_code(number.as_ref())
+        }
         Err(Failure::Loud(loud)) => {
             interp
                 .trace
@@ -5631,6 +5639,7 @@ fn execute_kept(
     let outcome = Outcome {
         exit_code,
         result: returned,
+        number,
         error,
         stdout: std::mem::take(&mut interp.out),
         stderr: std::mem::take(&mut interp.trace),
@@ -5801,6 +5810,7 @@ pub(crate) fn run_instance(
     let outcome = Outcome {
         exit_code: 0,
         result: None,
+        number: None,
         error: None,
         stdout: std::mem::take(&mut interp.out),
         stderr: trace,

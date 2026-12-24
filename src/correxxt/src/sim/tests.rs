@@ -958,7 +958,9 @@ fn a_package_only_a_waiting_frame_reaches_survives() {
 /// clause holding a wait is pending when the wait begins, and ends that wait
 /// as one made during it does (`r[native.threads.halt.deviation.10]`,
 /// `r[conc.halt.deviation.10]`). `halt@K` places the halt on the same
-/// boundary on every run.
+/// boundary on every run, which also shows where a halt goes from a clause
+/// boundary of a method correxxt writes in Rexx.
+// spec: conc.halt.deviation.237, class.nativecommandhandler.command.halt
 #[test]
 fn a_halt_pending_when_a_wait_begins_ends_it() {
     let mut cases = 0;

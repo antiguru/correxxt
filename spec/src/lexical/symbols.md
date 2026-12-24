@@ -3,6 +3,7 @@ element: "Symbols"
 kind: concept
 ansi: "6.2.2, 6.2.1.1, 6.2.1.2, 7.2"
 rexxref: "General Concepts > Structure and General Syntax > Tokens"
+deviations: [270]
 ---
 
 # Symbols
@@ -135,7 +136,9 @@ say a a. a.b
 r[lex.symbols.environment]
 A symbol that starts with a period is an environment symbol, unless it is
 just the period or has the form of a [number](r:lex.symbols.number), as `.5`
-and `.5e1` do: those two are constant symbols. The characters after the
+and `.5e1` do: those two are constant symbols. A number that starts with a
+period and is followed by an `E` with nothing after it, such as `.5e`, is a
+constant symbol too, though it is no number. The characters after the
 period, in upper case, are the name that the environment of the program
 looks up. When the lookup finds an object, that is the value of the symbol,
 and when it finds none, the value is the symbol's own characters in upper
@@ -148,6 +151,9 @@ the environment chapter](r:env.objects.search).
 .environment['WIDGET'] = 'found'
 say .widget .Widget .nosuch
 say . .5 .5e1 + 0
+.environment['5E'] = 'found'
+.environment['5EX'] = 'found'
+say .5e .5ex
 call try ".widget = 2"
 call try ".5 = 2"
 call try ". = 2"
@@ -162,9 +168,35 @@ e: say condition('o')~code
 ```output
 found found .NOSUCH
 . .5 5
+.5E found
 31.3
 31.3
 31.3
+```
+
+r[lex.symbols.deviation.270]
+A plus or minus sign after such an `E` with no digits is an operator, and the
+symbol before it stays a constant symbol, so `.5E+a` raises `SYNTAX 41.1`. ooRexx
+looks the symbol up there when the sign is right after the `E` and no digit
+follows it, so an entry of `.local` or `.environment` named `5E` is its value.
+
+```rexx
+.local['5E'] = 5
+a = 4
+call try '.5E + a'
+call try '.5E+a'
+exit
+try:
+  signal on syntax name e
+  interpret 'say' arg(1)
+  return
+e: say condition('o')~code '<=' arg(1)
+  return
+```
+
+```output
+41.1 <= .5E + a
+41.1 <= .5E+a
 ```
 
 r[lex.symbols.length]

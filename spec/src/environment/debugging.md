@@ -2172,7 +2172,9 @@ the second, `trace -2` hides `say 'two'` and `say 'three'`. In the third,
 `trace -4` hides the loop header, both `nop` clauses, both `end` clauses and
 `say 'x'`, eight clauses up to the one that the fourth stop would follow, and
 `say 'y'` is shown with its stop. In the fourth, `trace 0` and `trace -0` end
-the stop and leave nothing out.
+the stop and leave nothing out. The clauses of [an
+image](r:env.invocation.rexxc.trace) have no stop of their own, but one that
+would have a stop in the source program counts as if it had.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('trace 2', '', '', '')))

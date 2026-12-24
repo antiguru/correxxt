@@ -197,7 +197,7 @@ fn later(from: Instant, span: Duration) -> Instant {
 /// A `.Pointer` holding `id`.
 fn handle_object(interp: &mut Interp, id: TimerId) -> ObjRef {
     let class = interp.object_model().held.pointer;
-    let behaviour = interp.classes().instance_behaviour_handle(class);
+    let behaviour = interp.classes().instance_view(class);
     let address = std::ptr::without_provenance_mut(id.address());
     interp.alloc_with(
         BehaviourId::OBJECT,

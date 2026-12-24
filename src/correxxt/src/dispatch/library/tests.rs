@@ -5,7 +5,9 @@ use correxxt_api::values::Failure as Refused;
 
 use correxxt_num::Number;
 
-use super::{double_literal, double_of, double_text, percent_g, pool_variable_name};
+use super::{
+    double_literal, double_of, double_text, name_takes_guard, percent_g, pool_variable_name,
+};
 use crate::{Failure, Interp, LibraryLoad};
 
 /// This worktree's own `build/lib`, not the oracle checkout's: a second
@@ -578,7 +580,7 @@ fn a_signature_refusal_is_numbered_for_a_method_or_a_routine() {
         super::Popped {
             raised: None,
             method,
-            reserved: false,
+            guard: crate::guards::CallGuard::Free,
             additional: None,
             result: None,
             rc: None,
@@ -670,6 +672,31 @@ fn a_pool_name_is_upcased_and_a_compound_one_is_refused() {
     assert_eq!(pool_variable_name(b"."), None);
     assert_eq!(pool_variable_name(b"st.q"), None);
     assert_eq!(pool_variable_name(b"1x"), None);
+}
+
+/// The names whose use takes the guard lock, as the oracle answers for each:
+/// those a variable can have, and environment symbols.
+// spec: native.calls.guard.names
+#[test]
+fn only_a_symbol_takes_the_guard_lock() {
+    let longest = [b'V'; 250];
+    let too_long = [b'V'; 251];
+    let taken = [
+        "V", "v", "V1", "!V", "_", "?", "E", "V.", "v.", ".V", ".v", ".nil", "..", "...", ".V.",
+        ".V.W", "..1", ".1.", ".1.2", ".1V", ".1E.", ".1E5V", ".EV", ".EE",
+    ];
+    let free = [
+        "", "1", "1X", "1E5", "1E+5", "1E5V", "V.W", "V..", "V.1", ".", ".1", ".12", ".E", ".e",
+        ".E1", ".1E", ".1E5", ".1E+5", ".1e5", " V", "V ", "V W", "a-b", "V+1", "+1", "V$", "$V",
+        "V. ", ". ", ".-", ".$", "\u{fc}", "V\u{fc}", ".\u{fc}", "V\t",
+    ];
+    for name in taken.map(str::as_bytes).into_iter().chain([&longest[..]]) {
+        assert!(name_takes_guard(name), "{}", name.escape_ascii());
+    }
+    for name in free.map(str::as_bytes).into_iter().chain([&too_long[..]]) {
+        assert!(!name_takes_guard(name), "{}", name.escape_ascii());
+        assert_eq!(pool_variable_name(name), None, "{}", name.escape_ascii());
+    }
 }
 
 /// The cases [`unloaders_run_in_the_oracles_table_order`] reads.
@@ -1097,7 +1124,7 @@ fn an_abandoned_calls_frame_holds_until_its_completion() {
         interp.object_roots(&mut roots);
         roots.contains(&buffer)
     };
-    interp.abandon_native_call(ObjRef::NIL);
+    interp.abandon_native_call();
     assert!(interp.activity.native_handles.is_empty());
     assert_eq!(
         retired(&mut interp),
@@ -1110,6 +1137,57 @@ fn an_abandoned_calls_frame_holds_until_its_completion() {
     assert_eq!(retired(&mut interp), 0);
     assert!(!rooted(&interp));
     assert_eq!(interp.kept_holders.get(&carried), None);
+}
+
+/// **An abandoned call that waits for its method's lock gives up its place in
+/// the lock's queue**, or the lock, where it has been granted since.
+#[test]
+fn an_abandoned_call_gives_up_its_guard_lock() {
+    use crate::guards::{CallGuard, GuardKey};
+    use correxxt_api::values::GuardReserve;
+    use correxxt_core::ObjRef;
+    for granted in [false, true] {
+        let mut interp = Interp::new();
+        let key = GuardKey {
+            object: interp.text(b"the receiver of the method"),
+            scope: ObjRef::NIL,
+        };
+        let owner = crate::scheduler::NOBODY;
+        interp.guards_go_live(None);
+        interp.activities.guards.try_reserve(key, owner, None);
+        interp.push_native_frame(key.object, key.scope, Some(key.object), b"M", &[], None);
+        interp.native_frame_mut().guard = CallGuard::OnUse;
+        let GuardReserve::Wait(waits) = interp.reserve_call_guard(Some(b"X"), true) else {
+            panic!("the call did not wait");
+        };
+        assert_eq!(interp.activities.guards.queued(key).count(), 1);
+        if granted {
+            interp.release_guard(key);
+            assert_eq!(
+                interp.activities.guards.owner(key),
+                Some(interp.running_activity())
+            );
+        }
+        interp.activity.native_call = Some(Box::new(super::NativeInFlight {
+            method: None,
+            call: None,
+            frame: interp.native_token(),
+            pending: None,
+            stage: super::Stage::Left,
+            park: None,
+        }));
+        interp.abandon_native_call();
+        assert_eq!(interp.activities.guards.queued(key).count(), 0);
+        assert_eq!(
+            interp.activities.guards.owner(key),
+            (!granted).then_some(owner)
+        );
+        assert_eq!(
+            waits.try_recv(),
+            Err(std::sync::mpsc::TryRecvError::Disconnected),
+            "the call's thread still waits"
+        );
+    }
 }
 
 /// **An abandoned call's thrown condition leaves its objects to no other
@@ -1148,7 +1226,7 @@ fn an_abandoned_calls_thrown_objects_reach_no_other_condition() {
             stage: super::Stage::Left,
             park: None,
         }));
-        interp.abandon_native_call(ObjRef::NIL);
+        interp.abandon_native_call();
         assert_eq!(
             (
                 interp.activity.pending_rc,
@@ -1282,7 +1360,7 @@ fn unstarted_native_failure_releases_kept_objects_and_lent_storage() {
             .bytes
             .extend_from_slice(&[0; 4096]);
         assert_eq!(interp.buffer(buffer).expect("buffer").bytes.retired(), 1);
-        interp.abandon_native_call(ObjRef::NIL);
+        interp.abandon_native_call();
         assert!(interp.activity.native_handles.is_empty());
         assert_eq!(interp.buffer(buffer).expect("buffer").bytes.retired(), 0);
         assert_eq!(interp.kept_holders.get(&carried), None);

@@ -1,9 +1,5 @@
-//! `Number::int64_value` and `Number::unsigned_int64_value`, the conversions a
-//! native argument declared as a C integer goes through.
-//!
-//! Every expectation was measured on the oracle through `orxmethod`'s echo
-//! methods (`TestInt64Arg`, `TestUint64Arg` and the narrower ones, which range
-//! check what these answer).
+//! `Number::int64_value` and `Number::unsigned_int64_value`. The expected values are
+//! what a Rexx program shows for the same operation.
 
 use correxxt_num::{DIGITS64, Number};
 
@@ -60,14 +56,11 @@ fn the_ends_of_each_range() {
     assert_eq!(unsigned("-1"), None);
 }
 
-/// The smallest `i64` converts only on the path that allows one past the
-/// largest, which a decimal point leaves.
 #[test]
-fn the_smallest_value_with_a_decimal_point_does_not_convert() {
+fn the_smallest_i64_written_with_a_decimal_point_does_not_convert() {
     assert_eq!(signed("-9223372036854775808.0"), None);
 }
 
-/// Past twenty digits the digits are cut and the first one cut carries.
 #[test]
 fn a_number_wider_than_twenty_digits_rounds_before_it_converts() {
     assert_eq!(
@@ -108,10 +101,8 @@ fn a_carry_past_every_digit_is_one_with_the_sign() {
     assert_eq!(unsigned("-0.999999999999999999999"), None);
 }
 
-/// The overflow test refuses a step only when it answers less than the value
-/// before it, and a multiplication by ten can wrap to more.
 #[test]
-fn a_multiplication_that_wraps_upward_is_not_seen() {
+fn whole_values_past_the_range_of_an_i64_or_a_u64() {
     assert_eq!(
         unsigned("30000000000000000000"),
         Some(11_553_255_926_290_448_384)
@@ -124,7 +115,6 @@ fn a_multiplication_that_wraps_upward_is_not_seen() {
         unsigned("21000000000000000000"),
         Some(2_553_255_926_290_448_384)
     );
-    // The control: a wrap to less is seen.
     assert_eq!(unsigned("99999999999999999999"), None);
     assert_eq!(unsigned("18446744073709551616"), None);
 }

@@ -1,0 +1,2849 @@
+%%% case address-forms
+%%% about instr.address, instr.trace.tags
+%%% program
+call on failure name f
+address nosuch
+'one'
+address nosuch2 'two' 'more'
+'three'
+address value 'nosuch' || 3
+'four'
+address ('nosuch' || 4)
+'five'
+address
+'six'
+address 'nosuch5' 'seven'; 'eight'
+address nosuch6 f(1)
+exit
+f: if arg() > 0 then return 'fn'
+say condition('d') address(); return
+%%% runs 0
+%%% errors
+     3 *-* 'one'
+       >>>   "one"
+       +++   "RC(30)"
+     4 *-* address nosuch2 'two' 'more'
+       >>>   "two more"
+       +++   "RC(30)"
+     5 *-* 'three'
+       >>>   "three"
+       +++   "RC(30)"
+     7 *-* 'four'
+       >>>   "four"
+       +++   "RC(30)"
+     9 *-* 'five'
+       >>>   "five"
+       +++   "RC(30)"
+    11 *-* 'six'
+       >>>   "six"
+       +++   "RC(30)"
+    12 *-* address 'nosuch5' 'seven';
+       >>>   "seven"
+       +++   "RC(30)"
+    12 *-* 'eight'
+       >>>   "eight"
+       +++   "RC(30)"
+    13 *-* address nosuch6 f(1)
+       >>>   "fn"
+       +++   "RC(30)"
+%%% trace
+     1 *-* call on failure name f
+     2 *-* address nosuch
+     3 *-* 'one'
+       >L>   "one"
+       >>>   "one"
+       +++   "RC(30)"
+    15 *-*   f:
+    15 *-*   if arg() > 0 
+       >F>     ARG => "1"
+       >L>     "0"
+       >O>     ">" => "1"
+       >>>     "1"
+    15 *-*     then
+    15 *-*       return 'fn'
+       >L>         "fn"
+       >>>         "fn"
+     4 *-* address nosuch2 'two' 'more'
+       >L>   "two"
+       >L>   "more"
+       >O>   " " => "two more"
+       >>>   "two more"
+       +++   "RC(30)"
+    15 *-*   f:
+    15 *-*   if arg() > 0 
+       >F>     ARG => "1"
+       >L>     "0"
+       >O>     ">" => "1"
+       >>>     "1"
+    15 *-*     then
+    15 *-*       return 'fn'
+       >L>         "fn"
+       >>>         "fn"
+     5 *-* 'three'
+       >L>   "three"
+       >>>   "three"
+       +++   "RC(30)"
+    15 *-*   f:
+    15 *-*   if arg() > 0 
+       >F>     ARG => "1"
+       >L>     "0"
+       >O>     ">" => "1"
+       >>>     "1"
+    15 *-*     then
+    15 *-*       return 'fn'
+       >L>         "fn"
+       >>>         "fn"
+     6 *-* address value 'nosuch' || 3
+       >L>   "nosuch"
+       >L>   "3"
+       >O>   "||" => "nosuch3"
+       >>>   "nosuch3"
+     7 *-* 'four'
+       >L>   "four"
+       >>>   "four"
+       +++   "RC(30)"
+    15 *-*   f:
+    15 *-*   if arg() > 0 
+       >F>     ARG => "1"
+       >L>     "0"
+       >O>     ">" => "1"
+       >>>     "1"
+    15 *-*     then
+    15 *-*       return 'fn'
+       >L>         "fn"
+       >>>         "fn"
+     8 *-* address ('nosuch' || 4)
+       >L>   "nosuch"
+       >L>   "4"
+       >O>   "||" => "nosuch4"
+       >>>   "nosuch4"
+     9 *-* 'five'
+       >L>   "five"
+       >>>   "five"
+       +++   "RC(30)"
+    15 *-*   f:
+    15 *-*   if arg() > 0 
+       >F>     ARG => "1"
+       >L>     "0"
+       >O>     ">" => "1"
+       >>>     "1"
+    15 *-*     then
+    15 *-*       return 'fn'
+       >L>         "fn"
+       >>>         "fn"
+    10 *-* address
+    11 *-* 'six'
+       >L>   "six"
+       >>>   "six"
+       +++   "RC(30)"
+    15 *-*   f:
+    15 *-*   if arg() > 0 
+       >F>     ARG => "1"
+       >L>     "0"
+       >O>     ">" => "1"
+       >>>     "1"
+    15 *-*     then
+    15 *-*       return 'fn'
+       >L>         "fn"
+       >>>         "fn"
+    12 *-* address 'nosuch5' 'seven';
+       >L>   "seven"
+       >>>   "seven"
+       +++   "RC(30)"
+    15 *-*   f:
+    15 *-*   if arg() > 0 
+       >F>     ARG => "1"
+       >L>     "0"
+       >O>     ">" => "1"
+       >>>     "1"
+    15 *-*     then
+    15 *-*       return 'fn'
+       >L>         "fn"
+       >>>         "fn"
+    12 *-* 'eight'
+       >L>   "eight"
+       >>>   "eight"
+       +++   "RC(30)"
+    15 *-*   f:
+    15 *-*   if arg() > 0 
+       >F>     ARG => "1"
+       >L>     "0"
+       >O>     ">" => "1"
+       >>>     "1"
+    15 *-*     then
+    15 *-*       return 'fn'
+       >L>         "fn"
+       >>>         "fn"
+    13 *-* address nosuch6 f(1)
+       >L>   "1"
+       >A>   "1"
+    15 *-*   f:
+    15 *-*   if arg() > 0 
+       >F>     ARG => "1"
+       >L>     "0"
+       >O>     ">" => "1"
+       >>>     "1"
+    15 *-*     then
+    15 *-*       return 'fn'
+       >L>         "fn"
+       >>>         "fn"
+       >F>   F => "fn"
+       >>>   "fn"
+       +++   "RC(30)"
+    15 *-*   f:
+    15 *-*   if arg() > 0 
+       >F>     ARG => "1"
+       >L>     "0"
+       >O>     ">" => "1"
+       >>>     "1"
+    15 *-*     then
+    15 *-*       return 'fn'
+       >L>         "fn"
+       >>>         "fn"
+    14 *-* exit
+%%% case address-with-forms
+%%% about instr.address.with
+%%% program
+in.0 = 2; in.1 = 'b'; in.2 = 'a'; out. = ''
+address system 'sort' with input stem in. output stem out.
+say out.0 out.1 out.2
+address system 'cat' with output append stem out. input stem in. error normal
+say out.0 out.3 out.4
+o = .array~new
+address system 'echo hi; echo err 1>&2' with output using (o) error replace stem e.
+say o~items o[1] e.0 e.1
+address system with output stem k.
+'echo later'
+say k.0 k.1
+%%% runs 0
+2 a b
+4 b a
+1 hi 1 err
+1 later
+%%% trace
+     1 *-* in.0 = 2;
+       >L>   "2"
+       >>>   "2"
+       >C>   IN.0 => "IN.0"
+       >=>   IN.0 <= "2"
+     1 *-* in.1 = 'b';
+       >L>   "b"
+       >>>   "b"
+       >C>   IN.1 => "IN.1"
+       >=>   IN.1 <= "b"
+     1 *-* in.2 = 'a';
+       >L>   "a"
+       >>>   "a"
+       >C>   IN.2 => "IN.2"
+       >=>   IN.2 <= "a"
+     1 *-* out. = ''
+       >L>   ""
+       >>>   ""
+       >=>   OUT. <= ""
+     2 *-* address system 'sort' with input stem in. output stem out.
+       >L>   "sort"
+       >>>   "sort"
+       >V>   IN. => "IN."
+       >K>   "INPUT" => "IN."
+       >V>   OUT. => ""
+       >K>   "OUTPUT" => ""
+     3 *-* say out.0 out.1 out.2
+       >C>   OUT.0 => "OUT.0"
+       >V>   OUT.0 => "2"
+       >C>   OUT.1 => "OUT.1"
+       >V>   OUT.1 => "a"
+       >O>   " " => "2 a"
+       >C>   OUT.2 => "OUT.2"
+       >V>   OUT.2 => "b"
+       >O>   " " => "2 a b"
+       >>>   "2 a b"
+     4 *-* address system 'cat' with output append stem out. input stem in. error normal
+       >L>   "cat"
+       >>>   "cat"
+       >V>   IN. => "IN."
+       >K>   "INPUT" => "IN."
+       >V>   OUT. => ""
+       >K>   "OUTPUT" => ""
+     5 *-* say out.0 out.3 out.4
+       >C>   OUT.0 => "OUT.0"
+       >V>   OUT.0 => "4"
+       >C>   OUT.3 => "OUT.3"
+       >V>   OUT.3 => "b"
+       >O>   " " => "4 b"
+       >C>   OUT.4 => "OUT.4"
+       >V>   OUT.4 => "a"
+       >O>   " " => "4 b a"
+       >>>   "4 b a"
+     6 *-* o = .array~new
+       >E>   .ARRAY => "The Array class"
+       >M>   "NEW" => "an Array"
+       >>>   "an Array"
+       >=>   O <= "an Array"
+     7 *-* address system 'echo hi; echo err 1>&2' with output using (o) error replace stem e.
+       >L>   "echo hi; echo err 1>&2"
+       >>>   "echo hi; echo err 1>&2"
+       >V>   O => "an Array"
+       >K>   "OUTPUT" => "an Array"
+       >V>   E. => "E."
+       >K>   "ERROR" => "E."
+     8 *-* say o~items o[1] e.0 e.1
+       >V>   O => "an Array"
+       >M>   "ITEMS" => "1"
+       >V>   O => "an Array"
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "hi"
+       >O>   " " => "1 hi"
+       >C>   E.0 => "E.0"
+       >V>   E.0 => "1"
+       >O>   " " => "1 hi 1"
+       >C>   E.1 => "E.1"
+       >V>   E.1 => "err"
+       >O>   " " => "1 hi 1 err"
+       >>>   "1 hi 1 err"
+     9 *-* address system with output stem k.
+    10 *-* 'echo later'
+       >L>   "echo later"
+       >>>   "echo later"
+       >V>   K. => "K."
+       >K>   "OUTPUT" => "K."
+    11 *-* say k.0 k.1
+       >C>   K.0 => "K.0"
+       >V>   K.0 => "1"
+       >C>   K.1 => "K.1"
+       >V>   K.1 => "later"
+       >O>   " " => "1 later"
+       >>>   "1 later"
+%%% case arg-and-pull-short-forms
+%%% about instr.arg, instr.pull
+%%% program
+call s 'one two', 'Three'
+queue 'q ueued'; pull a b; say a b
+push 'x'; push 'y'; pull; pull v; say v
+exit
+s: arg a b, c; say a b c; parse arg a, c; say c a; arg; return
+%%% runs 0
+ONE TWO THREE
+Three one two
+Q UEUED
+X
+%%% trace
+     1 *-* call s 'one two', 'Three'
+       >L>   "one two"
+       >A>   "one two"
+       >L>   "Three"
+       >A>   "Three"
+     5 *-*   s:
+     5 *-*   arg a b, c;
+       >>>     "ONE TWO"
+       >=>     A <= "ONE"
+       >=>     B <= "TWO"
+       >>>     "THREE"
+       >=>     C <= "THREE"
+     5 *-*   say a b c;
+       >V>     A => "ONE"
+       >V>     B => "TWO"
+       >O>     " " => "ONE TWO"
+       >V>     C => "THREE"
+       >O>     " " => "ONE TWO THREE"
+       >>>     "ONE TWO THREE"
+     5 *-*   parse arg a, c;
+       >>>     "one two"
+       >=>     A <= "one two"
+       >>>     "Three"
+       >=>     C <= "Three"
+     5 *-*   say c a;
+       >V>     C => "Three"
+       >V>     A => "one two"
+       >O>     " " => "Three one two"
+       >>>     "Three one two"
+     5 *-*   arg;
+       >>>     "ONE TWO"
+     5 *-*   return
+     2 *-* queue 'q ueued';
+       >L>   "q ueued"
+       >>>   "q ueued"
+     2 *-* pull a b;
+       >K>   "PULL" => "q ueued"
+       >>>   "Q UEUED"
+       >=>   A <= "Q"
+       >=>   B <= "UEUED"
+     2 *-* say a b
+       >V>   A => "Q"
+       >V>   B => "UEUED"
+       >O>   " " => "Q UEUED"
+       >>>   "Q UEUED"
+     3 *-* push 'x';
+       >L>   "x"
+       >>>   "x"
+     3 *-* push 'y';
+       >L>   "y"
+       >>>   "y"
+     3 *-* pull;
+       >K>   "PULL" => "y"
+       >>>   "Y"
+     3 *-* pull v;
+       >K>   "PULL" => "x"
+       >>>   "X"
+       >=>   V <= "X"
+     3 *-* say v
+       >V>   V => "X"
+       >>>   "X"
+     4 *-* exit
+%%% case parse-sources
+%%% about instr.parse
+%%% program
+v = 'Ab cD'
+parse var v x y; say x y
+parse upper var v x y; say x y
+parse lower var v x y; say x y
+parse caseless var v x 'B' y; say x y
+parse upper caseless value v with x 'b' y; say x y
+parse caseless lower value v 'e' with x y z; say x y z
+parse value with x; say '['||x']'
+parse source . x .; say x
+%%% runs 0
+Ab cD
+AB CD
+ab cd
+A  cD
+A  CD
+ab cd e
+[]
+COMMAND
+%%% trace
+     1 *-* v = 'Ab cD'
+       >L>   "Ab cD"
+       >>>   "Ab cD"
+       >=>   V <= "Ab cD"
+     2 *-* parse var v x y;
+       >V>   V => "Ab cD"
+       >K>   "VAR" => "Ab cD"
+       >>>   "Ab cD"
+       >=>   X <= "Ab"
+       >=>   Y <= "cD"
+     2 *-* say x y
+       >V>   X => "Ab"
+       >V>   Y => "cD"
+       >O>   " " => "Ab cD"
+       >>>   "Ab cD"
+     3 *-* parse upper var v x y;
+       >V>   V => "Ab cD"
+       >K>   "VAR" => "Ab cD"
+       >>>   "AB CD"
+       >=>   X <= "AB"
+       >=>   Y <= "CD"
+     3 *-* say x y
+       >V>   X => "AB"
+       >V>   Y => "CD"
+       >O>   " " => "AB CD"
+       >>>   "AB CD"
+     4 *-* parse lower var v x y;
+       >V>   V => "Ab cD"
+       >K>   "VAR" => "Ab cD"
+       >>>   "ab cd"
+       >=>   X <= "ab"
+       >=>   Y <= "cd"
+     4 *-* say x y
+       >V>   X => "ab"
+       >V>   Y => "cd"
+       >O>   " " => "ab cd"
+       >>>   "ab cd"
+     5 *-* parse caseless var v x 'B' y;
+       >V>   V => "Ab cD"
+       >K>   "VAR" => "Ab cD"
+       >>>   "Ab cD"
+       >L>   "B"
+       >>>   "B"
+       >=>   X <= "A"
+       >=>   Y <= " cD"
+     5 *-* say x y
+       >V>   X => "A"
+       >V>   Y => " cD"
+       >O>   " " => "A  cD"
+       >>>   "A  cD"
+     6 *-* parse upper caseless value v with x 'b' y;
+       >V>   V => "Ab cD"
+       >K>   "VALUE" => "Ab cD"
+       >>>   "AB CD"
+       >L>   "b"
+       >>>   "b"
+       >=>   X <= "A"
+       >=>   Y <= " CD"
+     6 *-* say x y
+       >V>   X => "A"
+       >V>   Y => " CD"
+       >O>   " " => "A  CD"
+       >>>   "A  CD"
+     7 *-* parse caseless lower value v 'e' with x y z;
+       >V>   V => "Ab cD"
+       >L>   "e"
+       >O>   " " => "Ab cD e"
+       >K>   "VALUE" => "Ab cD e"
+       >>>   "ab cd e"
+       >=>   X <= "ab"
+       >=>   Y <= "cd"
+       >=>   Z <= "e"
+     7 *-* say x y z
+       >V>   X => "ab"
+       >V>   Y => "cd"
+       >O>   " " => "ab cd"
+       >V>   Z => "e"
+       >O>   " " => "ab cd e"
+       >>>   "ab cd e"
+     8 *-* parse value with x;
+       >L>   ""
+       >K>   "VALUE" => ""
+       >>>   ""
+       >=>   X <= ""
+     8 *-* say '['||x']'
+       >L>   "["
+       >V>   X => ""
+       >O>   "||" => "["
+       >L>   "]"
+       >O>   "" => "[]"
+       >>>   "[]"
+     9 *-* parse source . x .;
+       >K>   "SOURCE" => "LINUX COMMAND p.rex"
+       >>>   "LINUX COMMAND p.rex"
+       >.>   "LINUX"
+       >=>   X <= "COMMAND"
+       >.>   "p.rex"
+     9 *-* say x
+       >V>   X => "COMMAND"
+       >>>   "COMMAND"
+%%% case parse-templates
+%%% about parse.templates, parse.patterns
+%%% program
+s = 'abcdefghij klm nop'; n = 3; d = 'ef'
+parse var s a 3 b +2 c =9 e -3 f; say a'|'||b'|'c'|'e'|'f
+parse var s a (d) b 'k' c; say a'|'||b'|'c
+parse var s a =(n) b +(n) c -(n) e; say a'|'||b'|'c'|'e
+parse var s . a . ; say '['a']'
+parse var s a 5 b >2 c <1 e; say a'|'||b'|'c'|'e
+parse var s 2 a 4 1 b 3; say a'|'||b
+parse var s x.1 y.n .; say x.1 y.3
+o = .d~new; parse var s o~k o~l; say o~k '|' o~l
+parse value 'a,b;c' with a ',' b ';' c; say a b c
+parse value 'a  b  c' with a b; say '['||b']'
+parse var s "" a; say '['a']'
+exit
+::class d
+::attribute k
+::attribute l
+%%% runs 0
+ab|cd|efgh|ij klm nop|fghij klm nop
+abcd|ghij |lm nop
+ab|cde|fghij klm nop|cdefghij klm nop
+[klm]
+abcd|ef|f|ghij klm nop
+bc|ab
+abcdefghij klm
+abcdefghij | klm nop
+a b c
+[ b  c]
+[]
+%%% trace
+     1 *-* s = 'abcdefghij klm nop';
+       >L>   "abcdefghij klm nop"
+       >>>   "abcdefghij klm nop"
+       >=>   S <= "abcdefghij klm nop"
+     1 *-* n = 3;
+       >L>   "3"
+       >>>   "3"
+       >=>   N <= "3"
+     1 *-* d = 'ef'
+       >L>   "ef"
+       >>>   "ef"
+       >=>   D <= "ef"
+     2 *-* parse var s a 3 b +2 c =9 e -3 f;
+       >V>   S => "abcdefghij klm nop"
+       >K>   "VAR" => "abcdefghij klm nop"
+       >>>   "abcdefghij klm nop"
+       >L>   "3"
+       >>>   "3"
+       >=>   A <= "ab"
+       >L>   "2"
+       >>>   "2"
+       >=>   B <= "cd"
+       >L>   "9"
+       >>>   "9"
+       >=>   C <= "efgh"
+       >L>   "3"
+       >>>   "3"
+       >=>   E <= "ij klm nop"
+       >=>   F <= "fghij klm nop"
+     2 *-* say a'|'||b'|'c'|'e'|'f
+       >V>   A => "ab"
+       >L>   "|"
+       >O>   "" => "ab|"
+       >V>   B => "cd"
+       >O>   "||" => "ab|cd"
+       >L>   "|"
+       >O>   "" => "ab|cd|"
+       >V>   C => "efgh"
+       >O>   "" => "ab|cd|efgh"
+       >L>   "|"
+       >O>   "" => "ab|cd|efgh|"
+       >V>   E => "ij klm nop"
+       >O>   "" => "ab|cd|efgh|ij klm nop"
+       >L>   "|"
+       >O>   "" => "ab|cd|efgh|ij klm nop|"
+       >V>   F => "fghij klm nop"
+       >O>   "" => "ab|cd|efgh|ij klm nop|fghij klm nop"
+       >>>   "ab|cd|efgh|ij klm nop|fghij klm nop"
+     3 *-* parse var s a (d) b 'k' c;
+       >V>   S => "abcdefghij klm nop"
+       >K>   "VAR" => "abcdefghij klm nop"
+       >>>   "abcdefghij klm nop"
+       >V>   D => "ef"
+       >>>   "ef"
+       >=>   A <= "abcd"
+       >L>   "k"
+       >>>   "k"
+       >=>   B <= "ghij "
+       >=>   C <= "lm nop"
+     3 *-* say a'|'||b'|'c
+       >V>   A => "abcd"
+       >L>   "|"
+       >O>   "" => "abcd|"
+       >V>   B => "ghij "
+       >O>   "||" => "abcd|ghij "
+       >L>   "|"
+       >O>   "" => "abcd|ghij |"
+       >V>   C => "lm nop"
+       >O>   "" => "abcd|ghij |lm nop"
+       >>>   "abcd|ghij |lm nop"
+     4 *-* parse var s a =(n) b +(n) c -(n) e;
+       >V>   S => "abcdefghij klm nop"
+       >K>   "VAR" => "abcdefghij klm nop"
+       >>>   "abcdefghij klm nop"
+       >V>   N => "3"
+       >>>   "3"
+       >=>   A <= "ab"
+       >V>   N => "3"
+       >>>   "3"
+       >=>   B <= "cde"
+       >V>   N => "3"
+       >>>   "3"
+       >=>   C <= "fghij klm nop"
+       >=>   E <= "cdefghij klm nop"
+     4 *-* say a'|'||b'|'c'|'e
+       >V>   A => "ab"
+       >L>   "|"
+       >O>   "" => "ab|"
+       >V>   B => "cde"
+       >O>   "||" => "ab|cde"
+       >L>   "|"
+       >O>   "" => "ab|cde|"
+       >V>   C => "fghij klm nop"
+       >O>   "" => "ab|cde|fghij klm nop"
+       >L>   "|"
+       >O>   "" => "ab|cde|fghij klm nop|"
+       >V>   E => "cdefghij klm nop"
+       >O>   "" => "ab|cde|fghij klm nop|cdefghij klm nop"
+       >>>   "ab|cde|fghij klm nop|cdefghij klm nop"
+     5 *-* parse var s . a . ;
+       >V>   S => "abcdefghij klm nop"
+       >K>   "VAR" => "abcdefghij klm nop"
+       >>>   "abcdefghij klm nop"
+       >.>   "abcdefghij"
+       >=>   A <= "klm"
+       >.>   "nop"
+     5 *-* say '['a']'
+       >L>   "["
+       >V>   A => "klm"
+       >O>   "" => "[klm"
+       >L>   "]"
+       >O>   "" => "[klm]"
+       >>>   "[klm]"
+     6 *-* parse var s a 5 b >2 c <1 e;
+       >V>   S => "abcdefghij klm nop"
+       >K>   "VAR" => "abcdefghij klm nop"
+       >>>   "abcdefghij klm nop"
+       >L>   "5"
+       >>>   "5"
+       >=>   A <= "abcd"
+       >L>   "2"
+       >>>   "2"
+       >=>   B <= "ef"
+       >L>   "1"
+       >>>   "1"
+       >=>   C <= "f"
+       >=>   E <= "ghij klm nop"
+     6 *-* say a'|'||b'|'c'|'e
+       >V>   A => "abcd"
+       >L>   "|"
+       >O>   "" => "abcd|"
+       >V>   B => "ef"
+       >O>   "||" => "abcd|ef"
+       >L>   "|"
+       >O>   "" => "abcd|ef|"
+       >V>   C => "f"
+       >O>   "" => "abcd|ef|f"
+       >L>   "|"
+       >O>   "" => "abcd|ef|f|"
+       >V>   E => "ghij klm nop"
+       >O>   "" => "abcd|ef|f|ghij klm nop"
+       >>>   "abcd|ef|f|ghij klm nop"
+     7 *-* parse var s 2 a 4 1 b 3;
+       >V>   S => "abcdefghij klm nop"
+       >K>   "VAR" => "abcdefghij klm nop"
+       >>>   "abcdefghij klm nop"
+       >L>   "2"
+       >>>   "2"
+       >L>   "4"
+       >>>   "4"
+       >=>   A <= "bc"
+       >L>   "1"
+       >>>   "1"
+       >L>   "3"
+       >>>   "3"
+       >=>   B <= "ab"
+     7 *-* say a'|'||b
+       >V>   A => "bc"
+       >L>   "|"
+       >O>   "" => "bc|"
+       >V>   B => "ab"
+       >O>   "||" => "bc|ab"
+       >>>   "bc|ab"
+     8 *-* parse var s x.1 y.n .;
+       >V>   S => "abcdefghij klm nop"
+       >K>   "VAR" => "abcdefghij klm nop"
+       >>>   "abcdefghij klm nop"
+       >C>   X.1 => "X.1"
+       >=>   X.1 <= "abcdefghij"
+       >C>   Y.N => "Y.3"
+       >=>   Y.N <= "klm"
+       >.>   "nop"
+     8 *-* say x.1 y.3
+       >C>   X.1 => "X.1"
+       >V>   X.1 => "abcdefghij"
+       >C>   Y.3 => "Y.3"
+       >V>   Y.3 => "klm"
+       >O>   " " => "abcdefghij klm"
+       >>>   "abcdefghij klm"
+     9 *-* o = .d~new;
+       >E>   .D => "The D class"
+       >M>   "NEW" => "a D"
+       >>>   "a D"
+       >=>   O <= "a D"
+     9 *-* parse var s o~k o~l;
+       >V>   S => "abcdefghij klm nop"
+       >K>   "VAR" => "abcdefghij klm nop"
+       >>>   "abcdefghij klm nop"
+       >V>   O => "a D"
+       >V>   O => "a D"
+     9 *-* say o~k '|' o~l
+       >V>   O => "a D"
+       >M>   "K" => "abcdefghij"
+       >L>   "|"
+       >O>   " " => "abcdefghij |"
+       >V>   O => "a D"
+       >M>   "L" => "klm nop"
+       >O>   " " => "abcdefghij | klm nop"
+       >>>   "abcdefghij | klm nop"
+    10 *-* parse value 'a,b;c' with a ',' b ';' c;
+       >L>   "a,b;c"
+       >K>   "VALUE" => "a,b;c"
+       >>>   "a,b;c"
+       >L>   ","
+       >>>   ","
+       >=>   A <= "a"
+       >L>   ";"
+       >>>   ";"
+       >=>   B <= "b"
+       >=>   C <= "c"
+    10 *-* say a b c
+       >V>   A => "a"
+       >V>   B => "b"
+       >O>   " " => "a b"
+       >V>   C => "c"
+       >O>   " " => "a b c"
+       >>>   "a b c"
+    11 *-* parse value 'a  b  c' with a b;
+       >L>   "a  b  c"
+       >K>   "VALUE" => "a  b  c"
+       >>>   "a  b  c"
+       >=>   A <= "a"
+       >=>   B <= " b  c"
+    11 *-* say '['||b']'
+       >L>   "["
+       >V>   B => " b  c"
+       >O>   "||" => "[ b  c"
+       >L>   "]"
+       >O>   "" => "[ b  c]"
+       >>>   "[ b  c]"
+    12 *-* parse var s "" a;
+       >V>   S => "abcdefghij klm nop"
+       >K>   "VAR" => "abcdefghij klm nop"
+       >>>   "abcdefghij klm nop"
+       >L>   ""
+       >>>   ""
+       >=>   A <= ""
+    12 *-* say '['a']'
+       >L>   "["
+       >V>   A => ""
+       >O>   "" => "["
+       >L>   "]"
+       >O>   "" => "[]"
+       >>>   "[]"
+    13 *-* exit
+%%% case parse-several-strings
+%%% about parse.multiple
+%%% program
+call s 'a b', 'c d', , 'e f'
+exit
+s: parse arg x y, z, , w v
+say x y '|' z '|' w v
+parse arg , q; say q
+parse arg x, y,,, z; say x '|' y '|' z
+return
+%%% runs 0
+a b | c d | e f
+c d
+a b | c d | 
+%%% trace
+     1 *-* call s 'a b', 'c d', , 'e f'
+       >L>   "a b"
+       >A>   "a b"
+       >L>   "c d"
+       >A>   "c d"
+       >A>   ""
+       >L>   "e f"
+       >A>   "e f"
+     3 *-*   s:
+     3 *-*   parse arg x y, z, , w v
+       >>>     "a b"
+       >=>     X <= "a"
+       >=>     Y <= "b"
+       >>>     "c d"
+       >=>     Z <= "c d"
+       >>>     ""
+       >>>     "e f"
+       >=>     W <= "e"
+       >=>     V <= "f"
+     4 *-*   say x y '|' z '|' w v
+       >V>     X => "a"
+       >V>     Y => "b"
+       >O>     " " => "a b"
+       >L>     "|"
+       >O>     " " => "a b |"
+       >V>     Z => "c d"
+       >O>     " " => "a b | c d"
+       >L>     "|"
+       >O>     " " => "a b | c d |"
+       >V>     W => "e"
+       >O>     " " => "a b | c d | e"
+       >V>     V => "f"
+       >O>     " " => "a b | c d | e f"
+       >>>     "a b | c d | e f"
+     5 *-*   parse arg , q;
+       >>>     "a b"
+       >>>     "c d"
+       >=>     Q <= "c d"
+     5 *-*   say q
+       >V>     Q => "c d"
+       >>>     "c d"
+     6 *-*   parse arg x, y,,, z;
+       >>>     "a b"
+       >=>     X <= "a b"
+       >>>     "c d"
+       >=>     Y <= "c d"
+       >>>     ""
+       >>>     "e f"
+       >>>     ""
+       >=>     Z <= ""
+     6 *-*   say x '|' y '|' z
+       >V>     X => "a b"
+       >L>     "|"
+       >O>     " " => "a b |"
+       >V>     Y => "c d"
+       >O>     " " => "a b | c d"
+       >L>     "|"
+       >O>     " " => "a b | c d |"
+       >V>     Z => ""
+       >O>     " " => "a b | c d | "
+       >>>     "a b | c d | "
+     7 *-*   return
+     2 *-* exit
+%%% case parse-over-lines
+%%% about lex.clauses.continuation
+%%% program
+parse value 'a b c' with x,
+ y,
+ z
+say x y z
+parse value 'a b' with ,,
+ y
+say '<'||y'>'
+%%% runs 0
+a b c
+<>
+%%% trace
+     1 *-* parse value 'a b c' with x, y, z
+       >L>   "a b c"
+       >K>   "VALUE" => "a b c"
+       >>>   "a b c"
+       >=>   X <= "a"
+       >=>   Y <= "b"
+       >=>   Z <= "c"
+     4 *-* say x y z
+       >V>   X => "a"
+       >V>   Y => "b"
+       >O>   " " => "a b"
+       >V>   Z => "c"
+       >O>   " " => "a b c"
+       >>>   "a b c"
+     5 *-* parse value 'a b' with ,, y
+       >L>   "a b"
+       >K>   "VALUE" => "a b"
+       >>>   "a b"
+       >>>   ""
+       >=>   Y <= ""
+     7 *-* say '<'||y'>'
+       >L>   "<"
+       >V>   Y => ""
+       >O>   "||" => "<"
+       >L>   ">"
+       >O>   "" => "<>"
+       >>>   "<>"
+%%% case numeric-forms
+%%% about instr.numeric
+%%% program
+numeric digits 5; say digits() 1/3
+numeric digits; say digits()
+numeric digits 3 + 4; numeric fuzz 2; say digits() fuzz()
+numeric fuzz; say fuzz()
+numeric form engineering; say form() 1e5 * 1
+numeric form; say form()
+numeric form value 'ENG' || 'INEERING'; say form()
+numeric form ('SCIENTIFIC'); say form()
+numeric Digits (9); say digits()
+%%% runs 0
+5 0.33333
+9
+7 2
+0
+ENGINEERING 100000
+SCIENTIFIC
+ENGINEERING
+SCIENTIFIC
+9
+%%% trace
+     1 *-* numeric digits 5;
+       >L>   "5"
+       >K>   "DIGITS" => "5"
+     1 *-* say digits() 1/3
+       >F>   DIGITS => "5"
+       >L>   "1"
+       >L>   "3"
+       >O>   "/" => "0.33333"
+       >O>   " " => "5 0.33333"
+       >>>   "5 0.33333"
+     2 *-* numeric digits;
+     2 *-* say digits()
+       >F>   DIGITS => "9"
+       >>>   "9"
+     3 *-* numeric digits 3 + 4;
+       >L>   "3"
+       >L>   "4"
+       >O>   "+" => "7"
+       >K>   "DIGITS" => "7"
+     3 *-* numeric fuzz 2;
+       >L>   "2"
+       >K>   "FUZZ" => "2"
+     3 *-* say digits() fuzz()
+       >F>   DIGITS => "7"
+       >F>   FUZZ => "2"
+       >O>   " " => "7 2"
+       >>>   "7 2"
+     4 *-* numeric fuzz;
+     4 *-* say fuzz()
+       >F>   FUZZ => "0"
+       >>>   "0"
+     5 *-* numeric form engineering;
+     5 *-* say form() 1e5 * 1
+       >F>   FORM => "ENGINEERING"
+       >L>   "1E5"
+       >L>   "1"
+       >O>   "*" => "100000"
+       >O>   " " => "ENGINEERING 100000"
+       >>>   "ENGINEERING 100000"
+     6 *-* numeric form;
+     6 *-* say form()
+       >F>   FORM => "SCIENTIFIC"
+       >>>   "SCIENTIFIC"
+     7 *-* numeric form value 'ENG' || 'INEERING';
+       >L>   "ENG"
+       >L>   "INEERING"
+       >O>   "||" => "ENGINEERING"
+       >K>   "FORM" => "ENGINEERING"
+     7 *-* say form()
+       >F>   FORM => "ENGINEERING"
+       >>>   "ENGINEERING"
+     8 *-* numeric form ('SCIENTIFIC');
+       >L>   "SCIENTIFIC"
+       >K>   "FORM" => "SCIENTIFIC"
+     8 *-* say form()
+       >F>   FORM => "SCIENTIFIC"
+       >>>   "SCIENTIFIC"
+     9 *-* numeric Digits (9);
+       >L>   "9"
+       >K>   "DIGITS" => "9"
+     9 *-* say digits()
+       >F>   DIGITS => "9"
+       >>>   "9"
+%%% case drop-forms
+%%% about instr.drop
+%%% program
+a = 1; b = 2; s. = 0; s.1 = 5; n = 's.1 b'; t = 'c'; c = 3
+drop a s.1 (n); say a s.1 b
+drop s. (t); say s.1 c
+drop zz
+%%% runs 0
+A S.1 B
+S.1 C
+%%% trace
+     1 *-* a = 1;
+       >L>   "1"
+       >>>   "1"
+       >=>   A <= "1"
+     1 *-* b = 2;
+       >L>   "2"
+       >>>   "2"
+       >=>   B <= "2"
+     1 *-* s. = 0;
+       >L>   "0"
+       >>>   "0"
+       >=>   S. <= "0"
+     1 *-* s.1 = 5;
+       >L>   "5"
+       >>>   "5"
+       >C>   S.1 => "S.1"
+       >=>   S.1 <= "5"
+     1 *-* n = 's.1 b';
+       >L>   "s.1 b"
+       >>>   "s.1 b"
+       >=>   N <= "s.1 b"
+     1 *-* t = 'c';
+       >L>   "c"
+       >>>   "c"
+       >=>   T <= "c"
+     1 *-* c = 3
+       >L>   "3"
+       >>>   "3"
+       >=>   C <= "3"
+     2 *-* drop a s.1 (n);
+       >V>   N => "s.1 b"
+     2 *-* say a s.1 b
+       >V>   A => "A"
+       >C>   S.1 => "S.1"
+       >V>   S.1 => "S.1"
+       >O>   " " => "A S.1"
+       >V>   B => "B"
+       >O>   " " => "A S.1 B"
+       >>>   "A S.1 B"
+     3 *-* drop s. (t);
+       >V>   T => "c"
+     3 *-* say s.1 c
+       >C>   S.1 => "S.1"
+       >V>   S.1 => "S.1"
+       >V>   C => "C"
+       >O>   " " => "S.1 C"
+       >>>   "S.1 C"
+     4 *-* drop zz
+%%% case signal-forms
+%%% about instr.signal
+%%% program
+signal one
+nop
+two: say 'two' sigl
+signal value 'THR' || 'EE'
+one: say 'one' sigl; signal 'TWO'
+three: say 'three' sigl; signal ('FO' || 'UR')
+five: say 'five'; exit
+four: signal on syntax; signal on user u name five; signal off user u; x = 1 + 'a'
+syntax: say 'syntax' sigl condition('o')~code
+signal on syntax name 'odd name'; x = 1 + 'a'
+'odd name': say 'odd'; signal off syntax; signal five
+%%% runs 0
+one 1
+two 5
+three 4
+syntax 8 41.1
+odd
+five
+%%% trace
+     1 *-* signal one
+     5 *-* one:
+     5 *-* say 'one' sigl;
+       >L>   "one"
+       >V>   SIGL => "1"
+       >O>   " " => "one 1"
+       >>>   "one 1"
+     5 *-* signal 'TWO'
+     3 *-* two:
+     3 *-* say 'two' sigl
+       >L>   "two"
+       >V>   SIGL => "5"
+       >O>   " " => "two 5"
+       >>>   "two 5"
+     4 *-* signal value 'THR' || 'EE'
+       >L>   "THR"
+       >L>   "EE"
+       >O>   "||" => "THREE"
+       >K>   "VALUE" => "THREE"
+     6 *-* three:
+     6 *-* say 'three' sigl;
+       >L>   "three"
+       >V>   SIGL => "4"
+       >O>   " " => "three 4"
+       >>>   "three 4"
+     6 *-* signal ('FO' || 'UR')
+       >L>   "FO"
+       >L>   "UR"
+       >O>   "||" => "FOUR"
+       >K>   "VALUE" => "FOUR"
+     8 *-* four:
+     8 *-* signal on syntax;
+     8 *-* signal on user u name five;
+     8 *-* signal off user u;
+     8 *-* x = 1 + 'a'
+       >L>   "1"
+       >L>   "a"
+     9 *-* syntax:
+     9 *-* say 'syntax' sigl condition('o')~code
+       >L>   "syntax"
+       >V>   SIGL => "8"
+       >O>   " " => "syntax 8"
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "CODE" => "41.1"
+       >O>   " " => "syntax 8 41.1"
+       >>>   "syntax 8 41.1"
+    10 *-* signal on syntax name 'odd name';
+    10 *-* x = 1 + 'a'
+       >L>   "1"
+       >L>   "a"
+    11 *-* 'odd name':
+    11 *-* say 'odd';
+       >L>   "odd"
+       >>>   "odd"
+    11 *-* signal off syntax;
+    11 *-* signal five
+     7 *-* five:
+     7 *-* say 'five';
+       >L>   "five"
+       >>>   "five"
+     7 *-* exit
+%%% case call-forms
+%%% about instr.call
+%%% program
+call f; call f 1, 2; call f , 2; call f(1), 2; call f (1) (2); call f 1,,3
+call ('F') 5; call (n()) 6; call .a 7; call 8 9; call F
+call f 1 + 1, 'a' 'b',
+ 'c'
+call abs(-3); say result
+exit
+f: say arg() '['arg(1)','arg(2)','arg(3)']'; return
+.a: say 'dot'; return
+8: say 'eight' arg(1); return
+n: return 'F'
+%%% runs 0
+0 [,,]
+2 [1,2,]
+2 [,2,]
+2 [1,2,]
+1 [1 2,,]
+3 [1,,3]
+1 [5,,]
+1 [6,,]
+dot
+eight 9
+0 [,,]
+2 [2,a b c,]
+3
+%%% trace
+     1 *-* call f;
+     7 *-*   f:
+     7 *-*   say arg() '['arg(1)','arg(2)','arg(3)']';
+       >F>     ARG => "0"
+       >L>     "["
+       >O>     " " => "0 ["
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => ""
+       >O>     "" => "0 ["
+       >L>     ","
+       >O>     "" => "0 [,"
+       >L>     "2"
+       >A>     "2"
+       >F>     ARG => ""
+       >O>     "" => "0 [,"
+       >L>     ","
+       >O>     "" => "0 [,,"
+       >L>     "3"
+       >A>     "3"
+       >F>     ARG => ""
+       >O>     "" => "0 [,,"
+       >L>     "]"
+       >O>     "" => "0 [,,]"
+       >>>     "0 [,,]"
+     7 *-*   return
+     1 *-* call f 1, 2;
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+     7 *-*   f:
+     7 *-*   say arg() '['arg(1)','arg(2)','arg(3)']';
+       >F>     ARG => "2"
+       >L>     "["
+       >O>     " " => "2 ["
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >O>     "" => "2 [1"
+       >L>     ","
+       >O>     "" => "2 [1,"
+       >L>     "2"
+       >A>     "2"
+       >F>     ARG => "2"
+       >O>     "" => "2 [1,2"
+       >L>     ","
+       >O>     "" => "2 [1,2,"
+       >L>     "3"
+       >A>     "3"
+       >F>     ARG => ""
+       >O>     "" => "2 [1,2,"
+       >L>     "]"
+       >O>     "" => "2 [1,2,]"
+       >>>     "2 [1,2,]"
+     7 *-*   return
+     1 *-* call f , 2;
+       >A>   ""
+       >L>   "2"
+       >A>   "2"
+     7 *-*   f:
+     7 *-*   say arg() '['arg(1)','arg(2)','arg(3)']';
+       >F>     ARG => "2"
+       >L>     "["
+       >O>     " " => "2 ["
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => ""
+       >O>     "" => "2 ["
+       >L>     ","
+       >O>     "" => "2 [,"
+       >L>     "2"
+       >A>     "2"
+       >F>     ARG => "2"
+       >O>     "" => "2 [,2"
+       >L>     ","
+       >O>     "" => "2 [,2,"
+       >L>     "3"
+       >A>     "3"
+       >F>     ARG => ""
+       >O>     "" => "2 [,2,"
+       >L>     "]"
+       >O>     "" => "2 [,2,]"
+       >>>     "2 [,2,]"
+     7 *-*   return
+     1 *-* call f(1), 2;
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+     7 *-*   f:
+     7 *-*   say arg() '['arg(1)','arg(2)','arg(3)']';
+       >F>     ARG => "2"
+       >L>     "["
+       >O>     " " => "2 ["
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >O>     "" => "2 [1"
+       >L>     ","
+       >O>     "" => "2 [1,"
+       >L>     "2"
+       >A>     "2"
+       >F>     ARG => "2"
+       >O>     "" => "2 [1,2"
+       >L>     ","
+       >O>     "" => "2 [1,2,"
+       >L>     "3"
+       >A>     "3"
+       >F>     ARG => ""
+       >O>     "" => "2 [1,2,"
+       >L>     "]"
+       >O>     "" => "2 [1,2,]"
+       >>>     "2 [1,2,]"
+     7 *-*   return
+     1 *-* call f (1) (2);
+       >L>   "1"
+       >L>   "2"
+       >O>   " " => "1 2"
+       >A>   "1 2"
+     7 *-*   f:
+     7 *-*   say arg() '['arg(1)','arg(2)','arg(3)']';
+       >F>     ARG => "1"
+       >L>     "["
+       >O>     " " => "1 ["
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1 2"
+       >O>     "" => "1 [1 2"
+       >L>     ","
+       >O>     "" => "1 [1 2,"
+       >L>     "2"
+       >A>     "2"
+       >F>     ARG => ""
+       >O>     "" => "1 [1 2,"
+       >L>     ","
+       >O>     "" => "1 [1 2,,"
+       >L>     "3"
+       >A>     "3"
+       >F>     ARG => ""
+       >O>     "" => "1 [1 2,,"
+       >L>     "]"
+       >O>     "" => "1 [1 2,,]"
+       >>>     "1 [1 2,,]"
+     7 *-*   return
+     1 *-* call f 1,,3
+       >L>   "1"
+       >A>   "1"
+       >A>   ""
+       >L>   "3"
+       >A>   "3"
+     7 *-*   f:
+     7 *-*   say arg() '['arg(1)','arg(2)','arg(3)']';
+       >F>     ARG => "3"
+       >L>     "["
+       >O>     " " => "3 ["
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >O>     "" => "3 [1"
+       >L>     ","
+       >O>     "" => "3 [1,"
+       >L>     "2"
+       >A>     "2"
+       >F>     ARG => ""
+       >O>     "" => "3 [1,"
+       >L>     ","
+       >O>     "" => "3 [1,,"
+       >L>     "3"
+       >A>     "3"
+       >F>     ARG => "3"
+       >O>     "" => "3 [1,,3"
+       >L>     "]"
+       >O>     "" => "3 [1,,3]"
+       >>>     "3 [1,,3]"
+     7 *-*   return
+     2 *-* call ('F') 5;
+       >L>   "F"
+       >>>   "F"
+       >L>   "5"
+       >A>   "5"
+     7 *-*   f:
+     7 *-*   say arg() '['arg(1)','arg(2)','arg(3)']';
+       >F>     ARG => "1"
+       >L>     "["
+       >O>     " " => "1 ["
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "5"
+       >O>     "" => "1 [5"
+       >L>     ","
+       >O>     "" => "1 [5,"
+       >L>     "2"
+       >A>     "2"
+       >F>     ARG => ""
+       >O>     "" => "1 [5,"
+       >L>     ","
+       >O>     "" => "1 [5,,"
+       >L>     "3"
+       >A>     "3"
+       >F>     ARG => ""
+       >O>     "" => "1 [5,,"
+       >L>     "]"
+       >O>     "" => "1 [5,,]"
+       >>>     "1 [5,,]"
+     7 *-*   return
+     2 *-* call (n()) 6;
+    10 *-*   n:
+    10 *-*   return 'F'
+       >L>     "F"
+       >>>     "F"
+       >F>   N => "F"
+       >>>   "F"
+       >L>   "6"
+       >A>   "6"
+     7 *-*   f:
+     7 *-*   say arg() '['arg(1)','arg(2)','arg(3)']';
+       >F>     ARG => "1"
+       >L>     "["
+       >O>     " " => "1 ["
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "6"
+       >O>     "" => "1 [6"
+       >L>     ","
+       >O>     "" => "1 [6,"
+       >L>     "2"
+       >A>     "2"
+       >F>     ARG => ""
+       >O>     "" => "1 [6,"
+       >L>     ","
+       >O>     "" => "1 [6,,"
+       >L>     "3"
+       >A>     "3"
+       >F>     ARG => ""
+       >O>     "" => "1 [6,,"
+       >L>     "]"
+       >O>     "" => "1 [6,,]"
+       >>>     "1 [6,,]"
+     7 *-*   return
+     2 *-* call .a 7;
+       >L>   "7"
+       >A>   "7"
+     8 *-*   .a:
+     8 *-*   say 'dot';
+       >L>     "dot"
+       >>>     "dot"
+     8 *-*   return
+     2 *-* call 8 9;
+       >L>   "9"
+       >A>   "9"
+     9 *-*   8:
+     9 *-*   say 'eight' arg(1);
+       >L>     "eight"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "9"
+       >O>     " " => "eight 9"
+       >>>     "eight 9"
+     9 *-*   return
+     2 *-* call F
+     7 *-*   f:
+     7 *-*   say arg() '['arg(1)','arg(2)','arg(3)']';
+       >F>     ARG => "0"
+       >L>     "["
+       >O>     " " => "0 ["
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => ""
+       >O>     "" => "0 ["
+       >L>     ","
+       >O>     "" => "0 [,"
+       >L>     "2"
+       >A>     "2"
+       >F>     ARG => ""
+       >O>     "" => "0 [,"
+       >L>     ","
+       >O>     "" => "0 [,,"
+       >L>     "3"
+       >A>     "3"
+       >F>     ARG => ""
+       >O>     "" => "0 [,,"
+       >L>     "]"
+       >O>     "" => "0 [,,]"
+       >>>     "0 [,,]"
+     7 *-*   return
+     3 *-* call f 1 + 1, 'a' 'b', 'c'
+       >L>   "1"
+       >L>   "1"
+       >O>   "+" => "2"
+       >A>   "2"
+       >L>   "a"
+       >L>   "b"
+       >O>   " " => "a b"
+       >L>   "c"
+       >O>   " " => "a b c"
+       >A>   "a b c"
+     7 *-*   f:
+     7 *-*   say arg() '['arg(1)','arg(2)','arg(3)']';
+       >F>     ARG => "2"
+       >L>     "["
+       >O>     " " => "2 ["
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "2"
+       >O>     "" => "2 [2"
+       >L>     ","
+       >O>     "" => "2 [2,"
+       >L>     "2"
+       >A>     "2"
+       >F>     ARG => "a b c"
+       >O>     "" => "2 [2,a b c"
+       >L>     ","
+       >O>     "" => "2 [2,a b c,"
+       >L>     "3"
+       >A>     "3"
+       >F>     ARG => ""
+       >O>     "" => "2 [2,a b c,"
+       >L>     "]"
+       >O>     "" => "2 [2,a b c,]"
+       >>>     "2 [2,a b c,]"
+     7 *-*   return
+     5 *-* call abs(-3);
+       >L>   "3"
+       >P>   "-" => "-3"
+       >A>   "-3"
+       >>>   "3"
+     5 *-* say result
+       >V>   RESULT => "3"
+       >>>   "3"
+     6 *-* exit
+%%% case call-trap-forms
+%%% about instr.call.on
+%%% program
+call on user u; call on user v name w; call on any name w
+x = r('u'); x = r('v')
+call off user v; x = r('v'); call off any
+x = r('v')
+say 'end'; exit
+u: say 'u' sigl; return
+w: say 'w' condition('c') sigl; return
+r: if arg(1) = 'u' then raise user u return 1; raise user v return 2
+%%% runs 0
+u 2
+w USER V 2
+w USER V 3
+end
+%%% trace
+     1 *-* call on user u;
+     1 *-* call on user v name w;
+     1 *-* call on any name w
+     2 *-* x = r('u');
+       >L>   "u"
+       >A>   "u"
+     8 *-*   r:
+     8 *-*   if arg(1) = 'u' 
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "u"
+       >L>     "u"
+       >O>     "=" => "1"
+       >>>     "1"
+     8 *-*     then
+     8 *-*       raise user u return 1;
+       >L>         "1"
+       >K>         "RESULT" => "1"
+       >F>   R => "1"
+       >>>   "1"
+       >=>   X <= "1"
+     6 *-*   u:
+     6 *-*   say 'u' sigl;
+       >L>     "u"
+       >V>     SIGL => "2"
+       >O>     " " => "u 2"
+       >>>     "u 2"
+     6 *-*   return
+     2 *-* x = r('v')
+       >L>   "v"
+       >A>   "v"
+     8 *-*   r:
+     8 *-*   if arg(1) = 'u' 
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "v"
+       >L>     "u"
+       >O>     "=" => "0"
+       >>>     "0"
+     8 *-*   raise user v return 2
+       >L>     "2"
+       >K>     "RESULT" => "2"
+       >F>   R => "2"
+       >>>   "2"
+       >=>   X <= "2"
+     7 *-*   w:
+     7 *-*   say 'w' condition('c') sigl;
+       >L>     "w"
+       >L>     "c"
+       >A>     "c"
+       >F>     CONDITION => "USER V"
+       >O>     " " => "w USER V"
+       >V>     SIGL => "2"
+       >O>     " " => "w USER V 2"
+       >>>     "w USER V 2"
+     7 *-*   return
+     3 *-* call off user v;
+     3 *-* x = r('v');
+       >L>   "v"
+       >A>   "v"
+     8 *-*   r:
+     8 *-*   if arg(1) = 'u' 
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "v"
+       >L>     "u"
+       >O>     "=" => "0"
+       >>>     "0"
+     8 *-*   raise user v return 2
+       >L>     "2"
+       >K>     "RESULT" => "2"
+       >F>   R => "2"
+       >>>   "2"
+       >=>   X <= "2"
+     7 *-*   w:
+     7 *-*   say 'w' condition('c') sigl;
+       >L>     "w"
+       >L>     "c"
+       >A>     "c"
+       >F>     CONDITION => "USER V"
+       >O>     " " => "w USER V"
+       >V>     SIGL => "3"
+       >O>     " " => "w USER V 3"
+       >>>     "w USER V 3"
+     7 *-*   return
+     3 *-* call off any
+     4 *-* x = r('v')
+       >L>   "v"
+       >A>   "v"
+     8 *-*   r:
+     8 *-*   if arg(1) = 'u' 
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "v"
+       >L>     "u"
+       >O>     "=" => "0"
+       >>>     "0"
+     8 *-*   raise user v return 2
+       >L>     "2"
+       >K>     "RESULT" => "2"
+       >F>   R => "2"
+       >>>   "2"
+       >=>   X <= "2"
+     5 *-* say 'end';
+       >L>   "end"
+       >>>   "end"
+     5 *-* exit
+%%% case procedure-and-expose
+%%% about instr.procedure, instr.expose
+%%% program
+a = 1; b. = 2; n = 'a b.'; c = 3
+call p1; call p2; call p3; call p4
+say a b.1 c
+exit
+p1: procedure; say a; return
+p2: procedure expose a b.1 b.; say a b.1; a = 5; return
+p3: procedure expose (n) c; say n a b.9 c; c = 9; return
+p4: x = 1; return
+%%% runs 0
+A
+1 2
+a b. 5 2 3
+5 2 9
+%%% trace
+     1 *-* a = 1;
+       >L>   "1"
+       >>>   "1"
+       >=>   A <= "1"
+     1 *-* b. = 2;
+       >L>   "2"
+       >>>   "2"
+       >=>   B. <= "2"
+     1 *-* n = 'a b.';
+       >L>   "a b."
+       >>>   "a b."
+       >=>   N <= "a b."
+     1 *-* c = 3
+       >L>   "3"
+       >>>   "3"
+       >=>   C <= "3"
+     2 *-* call p1;
+     5 *-*   p1:
+     5 *-*   procedure;
+     5 *-*   say a;
+       >V>     A => "A"
+       >>>     "A"
+     5 *-*   return
+     2 *-* call p2;
+     6 *-*   p2:
+     6 *-*   procedure expose a b.1 b.;
+       >C>     B.1 => "B.1"
+     6 *-*   say a b.1;
+       >V>     A => "1"
+       >C>     B.1 => "B.1"
+       >V>     B.1 => "2"
+       >O>     " " => "1 2"
+       >>>     "1 2"
+     6 *-*   a = 5;
+       >L>     "5"
+       >>>     "5"
+       >=>     A <= "5"
+     6 *-*   return
+     2 *-* call p3;
+     7 *-*   p3:
+     7 *-*   procedure expose (n) c;
+       >V>     N => "a b."
+     7 *-*   say n a b.9 c;
+       >V>     N => "a b."
+       >V>     A => "5"
+       >O>     " " => "a b. 5"
+       >C>     B.9 => "B.9"
+       >V>     B.9 => "2"
+       >O>     " " => "a b. 5 2"
+       >V>     C => "3"
+       >O>     " " => "a b. 5 2 3"
+       >>>     "a b. 5 2 3"
+     7 *-*   c = 9;
+       >L>     "9"
+       >>>     "9"
+       >=>     C <= "9"
+     7 *-*   return
+     2 *-* call p4
+     8 *-*   p4:
+     8 *-*   x = 1;
+       >L>     "1"
+       >>>     "1"
+       >=>     X <= "1"
+     8 *-*   return
+     3 *-* say a b.1 c
+       >V>   A => "5"
+       >C>   B.1 => "B.1"
+       >V>   B.1 => "2"
+       >O>   " " => "5 2"
+       >V>   C => "9"
+       >O>   " " => "5 2 9"
+       >>>   "5 2 9"
+     4 *-* exit
+%%% case procedure-late
+%%% about instr.procedure.first
+%%% program
+signal on syntax
+call p
+exit
+p: nop
+procedure
+return
+syntax: say condition('o')~code sigl
+%%% runs 0
+17.1 5
+%%% trace
+     1 *-* signal on syntax
+     2 *-* call p
+     4 *-*   p:
+     4 *-*   nop
+     5 *-*   procedure
+     7 *-* syntax:
+     7 *-* say condition('o')~code sigl
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "CODE" => "17.1"
+       >V>   SIGL => "5"
+       >O>   " " => "17.1 5"
+       >>>   "17.1 5"
+%%% case return-exit
+%%% about instr.return, instr.exit
+%%% program
+say f(1) g()
+exit 3 + 1
+f: if arg(1) = 1 then return 'one'; return
+g: return 'x',
+ 'y'
+%%% runs 4
+one x y
+%%% trace
+     1 *-* say f(1) g()
+       >L>   "1"
+       >A>   "1"
+     3 *-*   f:
+     3 *-*   if arg(1) = 1 
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >L>     "1"
+       >O>     "=" => "1"
+       >>>     "1"
+     3 *-*     then
+     3 *-*       return 'one';
+       >L>         "one"
+       >>>         "one"
+       >F>   F => "one"
+     4 *-*   g:
+     4 *-*   return 'x', 'y'
+       >L>     "x"
+       >L>     "y"
+       >O>     " " => "x y"
+       >>>     "x y"
+       >F>   G => "x y"
+       >O>   " " => "one x y"
+       >>>   "one x y"
+     2 *-* exit 3 + 1
+       >L>   "3"
+       >L>   "1"
+       >O>   "+" => "4"
+       >>>   "4"
+%%% case push-queue-say
+%%% about instr.push, instr.queue, instr.say
+%%% program
+push 'a'; queue 'b' 'c'; push; queue 1 + 1
+do queued(); parse pull l; say '['l']'; end
+say; say ''; say 1, 2
+%%% runs 0
+[]
+[a]
+[b c]
+[2]
+
+
+1
+2
+%%% trace
+     1 *-* push 'a';
+       >L>   "a"
+       >>>   "a"
+     1 *-* queue 'b' 'c';
+       >L>   "b"
+       >L>   "c"
+       >O>   " " => "b c"
+       >>>   "b c"
+     1 *-* push;
+       >>>   ""
+     1 *-* queue 1 + 1
+       >L>   "1"
+       >L>   "1"
+       >O>   "+" => "2"
+       >>>   "2"
+     2 *-* do queued();
+       >F>   QUEUED => "4"
+       >K>   "FOR" => "4"
+     2 *-*   parse pull l;
+       >K>     "PULL" => ""
+       >>>     ""
+       >=>     L <= ""
+     2 *-*   say '['l']';
+       >L>     "["
+       >V>     L => ""
+       >O>     "" => "["
+       >L>     "]"
+       >O>     "" => "[]"
+       >>>     "[]"
+     2 *-* end
+     2 *-* do queued();
+     2 *-*   parse pull l;
+       >K>     "PULL" => "a"
+       >>>     "a"
+       >=>     L <= "a"
+     2 *-*   say '['l']';
+       >L>     "["
+       >V>     L => "a"
+       >O>     "" => "[a"
+       >L>     "]"
+       >O>     "" => "[a]"
+       >>>     "[a]"
+     2 *-* end
+     2 *-* do queued();
+     2 *-*   parse pull l;
+       >K>     "PULL" => "b c"
+       >>>     "b c"
+       >=>     L <= "b c"
+     2 *-*   say '['l']';
+       >L>     "["
+       >V>     L => "b c"
+       >O>     "" => "[b c"
+       >L>     "]"
+       >O>     "" => "[b c]"
+       >>>     "[b c]"
+     2 *-* end
+     2 *-* do queued();
+     2 *-*   parse pull l;
+       >K>     "PULL" => "2"
+       >>>     "2"
+       >=>     L <= "2"
+     2 *-*   say '['l']';
+       >L>     "["
+       >V>     L => "2"
+       >O>     "" => "[2"
+       >L>     "]"
+       >O>     "" => "[2]"
+       >>>     "[2]"
+     2 *-* end
+     2 *-* do queued();
+     3 *-* say;
+       >>>   ""
+     3 *-* say '';
+       >L>   ""
+       >>>   ""
+     3 *-* say 1, 2
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >>>   "an Array"
+       >>>   "1
+2"
+%%% case options-interpret-nop
+%%% about instr.options, instr.interpret, instr.nop
+%%% program
+options 'a b'; options 1
+interpret 'say 1; interpret "say 2; nop"' ; nop ; interpret ''
+interpret 'x = 5;' 'say x'
+%%% runs 0
+1
+2
+5
+%%% trace
+     1 *-* options 'a b';
+       >L>   "a b"
+       >>>   "a b"
+     1 *-* options 1
+       >L>   "1"
+       >>>   "1"
+     2 *-* interpret 'say 1; interpret "say 2; nop"' ;
+       >L>   "say 1; interpret "say 2; nop""
+       >>>   "say 1; interpret "say 2; nop""
+     2 *-* say 1;
+       >L>   "1"
+       >>>   "1"
+     2 *-* interpret "say 2; nop"
+       >L>   "say 2; nop"
+       >>>   "say 2; nop"
+     2 *-* say 2;
+       >L>   "2"
+       >>>   "2"
+     2 *-* nop
+     2 *-* nop ;
+     2 *-* interpret ''
+       >L>   ""
+       >>>   ""
+     3 *-* interpret 'x = 5;' 'say x'
+       >L>   "x = 5;"
+       >L>   "say x"
+       >O>   " " => "x = 5; say x"
+       >>>   "x = 5; say x"
+     3 *-* x = 5;
+       >L>   "5"
+       >>>   "5"
+       >=>   X <= "5"
+     3 *-* say x
+       >V>   X => "5"
+       >>>   "5"
+%%% case trace-settings
+%%% about instr.trace.form.name
+%%% program
+trace o; trace 'n'; trace value 'o'; say trace('n')
+trace Normal; trace errors; trace results
+x = 1
+trace labels; trace all
+y = 2
+trace commands; trace failure; trace intermediates
+z = x + y
+trace ('o'); trace value trace(); trace -3; trace 2
+trace; trace off
+say 'end'
+%%% runs 232
+O
+%%% errors
+     3 *-* x = 1
+       >>>   "1"
+     4 *-* trace labels;
+     5 *-* y = 2
+     6 *-* trace commands;
+     7 *-* z = x + y
+       >V>   X => "1"
+       >V>   Y => "2"
+       >O>   "+" => "3"
+       >>>   "3"
+       >=>   Z <= "3"
+     8 *-* trace ('o');
+       >L>   "o"
+       >K>   "VALUE" => "o"
+     8 *-* trace -3;
+Error 24 running p.rex line 8:
+Error 24.901:
+%%% trace
+     1 *-* trace o;
+     3 *-* x = 1
+       >>>   "1"
+     4 *-* trace labels;
+     5 *-* y = 2
+     6 *-* trace commands;
+     7 *-* z = x + y
+       >V>   X => "1"
+       >V>   Y => "2"
+       >O>   "+" => "3"
+       >>>   "3"
+       >=>   Z <= "3"
+     8 *-* trace ('o');
+       >L>   "o"
+       >K>   "VALUE" => "o"
+     8 *-* trace -3;
+Error 24 running p.rex line 8:
+Error 24.901:
+%%% case use-arg-forms
+%%% about instr.use
+%%% program
+call a 1, 2, 3
+call b 1
+call c 1, , 3
+call d 5
+call e
+call g .d~new
+exit
+a: use arg x, y; say x y; use strict arg x, y, z; say z; use arg , , q; say q; use strict arg x, ...; say x; return
+b: use strict arg x, y = (x + 1), z = 'def', w = .nil, v = 7; say x y z w v; return
+c: use arg x = 5, y = 6, z; say x y z; return
+d: use arg s., t.1 = 3; say s. t.1; return
+e: use arg x = 5, y = 'a', ...; say x y; use strict arg; return
+g: use arg o; call g2 7, 8; use arg p, ,; return
+g2: use arg o~k, u.[1]; say o~k u.1; return
+::class d
+::attribute k
+%%% runs 0
+1 2
+3
+3
+1
+1 2 def The NIL object 7
+1 6 3
+5 3
+5 a
+7 8
+%%% trace
+     1 *-* call a 1, 2, 3
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >L>   "3"
+       >A>   "3"
+     8 *-*   a:
+     8 *-*   use arg x, y;
+       >>>     "1"
+       >=>     X <= "1"
+       >>>     "2"
+       >=>     Y <= "2"
+     8 *-*   say x y;
+       >V>     X => "1"
+       >V>     Y => "2"
+       >O>     " " => "1 2"
+       >>>     "1 2"
+     8 *-*   use strict arg x, y, z;
+       >>>     "1"
+       >=>     X <= "1"
+       >>>     "2"
+       >=>     Y <= "2"
+       >>>     "3"
+       >=>     Z <= "3"
+     8 *-*   say z;
+       >V>     Z => "3"
+       >>>     "3"
+     8 *-*   use arg , , q;
+       >>>     "3"
+       >=>     Q <= "3"
+     8 *-*   say q;
+       >V>     Q => "3"
+       >>>     "3"
+     8 *-*   use strict arg x, ...;
+       >>>     "1"
+       >=>     X <= "1"
+     8 *-*   say x;
+       >V>     X => "1"
+       >>>     "1"
+     8 *-*   return
+     2 *-* call b 1
+       >L>   "1"
+       >A>   "1"
+     9 *-*   b:
+     9 *-*   use strict arg x, y = (x + 1), z = 'def', w = .nil, v = 7;
+       >>>     "1"
+       >=>     X <= "1"
+       >V>     X => "1"
+       >L>     "1"
+       >O>     "+" => "2"
+       >>>     "2"
+       >=>     Y <= "2"
+       >L>     "def"
+       >>>     "def"
+       >=>     Z <= "def"
+       >E>     .NIL => "The NIL object"
+       >>>     "The NIL object"
+       >=>     W <= "The NIL object"
+       >L>     "7"
+       >>>     "7"
+       >=>     V <= "7"
+     9 *-*   say x y z w v;
+       >V>     X => "1"
+       >V>     Y => "2"
+       >O>     " " => "1 2"
+       >V>     Z => "def"
+       >O>     " " => "1 2 def"
+       >V>     W => "The NIL object"
+       >O>     " " => "1 2 def The NIL object"
+       >V>     V => "7"
+       >O>     " " => "1 2 def The NIL object 7"
+       >>>     "1 2 def The NIL object 7"
+     9 *-*   return
+     3 *-* call c 1, , 3
+       >L>   "1"
+       >A>   "1"
+       >A>   ""
+       >L>   "3"
+       >A>   "3"
+    10 *-*   c:
+    10 *-*   use arg x = 5, y = 6, z;
+       >>>     "1"
+       >=>     X <= "1"
+       >L>     "6"
+       >>>     "6"
+       >=>     Y <= "6"
+       >>>     "3"
+       >=>     Z <= "3"
+    10 *-*   say x y z;
+       >V>     X => "1"
+       >V>     Y => "6"
+       >O>     " " => "1 6"
+       >V>     Z => "3"
+       >O>     " " => "1 6 3"
+       >>>     "1 6 3"
+    10 *-*   return
+     4 *-* call d 5
+       >L>   "5"
+       >A>   "5"
+    11 *-*   d:
+    11 *-*   use arg s., t.1 = 3;
+       >>>     "5"
+       >=>     S. <= "5"
+       >L>     "3"
+       >>>     "3"
+       >C>     T.1 => "T.1"
+       >=>     T.1 <= "3"
+    11 *-*   say s. t.1;
+       >V>     S. => "5"
+       >C>     T.1 => "T.1"
+       >V>     T.1 => "3"
+       >O>     " " => "5 3"
+       >>>     "5 3"
+    11 *-*   return
+     5 *-* call e
+    12 *-*   e:
+    12 *-*   use arg x = 5, y = 'a', ...;
+       >L>     "5"
+       >>>     "5"
+       >=>     X <= "5"
+       >L>     "a"
+       >>>     "a"
+       >=>     Y <= "a"
+    12 *-*   say x y;
+       >V>     X => "5"
+       >V>     Y => "a"
+       >O>     " " => "5 a"
+       >>>     "5 a"
+    12 *-*   use strict arg;
+    12 *-*   return
+     6 *-* call g .d~new
+       >E>   .D => "The D class"
+       >M>   "NEW" => "a D"
+       >A>   "a D"
+    13 *-*   g:
+    13 *-*   use arg o;
+       >>>     "a D"
+       >=>     O <= "a D"
+    13 *-*   call g2 7, 8;
+       >L>     "7"
+       >A>     "7"
+       >L>     "8"
+       >A>     "8"
+    14 *-*     g2:
+    14 *-*     use arg o~k, u.[1];
+       >>>       "7"
+       >V>       O => "a D"
+       >>>       "8"
+       >V>       U. => "U."
+       >L>       "1"
+       >>>       "1"
+    14 *-*     say o~k u.1;
+       >V>       O => "a D"
+       >M>       "K" => "7"
+       >C>       U.1 => "U.1"
+       >V>       U.1 => "8"
+       >O>       " " => "7 8"
+       >>>       "7 8"
+    14 *-*     return
+    13 *-*   use arg p, ,;
+       >>>     "a D"
+       >=>     P <= "a D"
+    13 *-*   return
+     7 *-* exit
+%%% case guard-forms
+%%% about instr.guard, instr.expose
+%%% program
+o = .g~new; o~m(1); say 'done'
+::class g
+::method m
+  expose a b. c
+  a = 1; b.1 = 1; c = 1
+  guard on; guard off; guard on when a; guard on when b.1 = 1 & c; guard off when (a | b.1)
+  use arg x; say 'guarded' x
+%%% runs 0
+guarded 1
+done
+%%% trace
+     1 *-* o = .g~new;
+       >E>   .G => "The G class"
+       >M>   "NEW" => "a G"
+       >>>   "a G"
+       >=>   O <= "a G"
+     1 *-* o~m(1);
+       >V>   O => "a G"
+       >L>   "1"
+       >A>   "1"
+       >I>
+     4 *-* expose a b. c
+     5 *-* a = 1;
+       >L>   "1"
+       >>>   "1"
+       >=>   A <= "1"
+     5 *-* b.1 = 1;
+       >L>   "1"
+       >>>   "1"
+       >C>   B.1 => "B.1"
+       >=>   B.1 <= "1"
+     5 *-* c = 1
+       >L>   "1"
+       >>>   "1"
+       >=>   C <= "1"
+     6 *-* guard on;
+     6 *-* guard off;
+     6 *-* guard on when a;
+       >V>   A => "1"
+       >K>   "WHEN" => "1"
+     6 *-* guard on when b.1 = 1 & c;
+       >C>   B.1 => "B.1"
+       >V>   B.1 => "1"
+       >L>   "1"
+       >O>   "=" => "1"
+       >V>   C => "1"
+       >O>   "&" => "1"
+       >K>   "WHEN" => "1"
+     6 *-* guard off when (a | b.1)
+       >V>   A => "1"
+       >C>   B.1 => "B.1"
+       >V>   B.1 => "1"
+       >O>   "|" => "1"
+       >K>   "WHEN" => "1"
+     7 *-* use arg x;
+       >>>   "1"
+       >=>   X <= "1"
+     7 *-* say 'guarded' x
+       >L>   "guarded"
+       >V>   X => "1"
+       >O>   " " => "guarded 1"
+       >>>   "guarded 1"
+       <I<
+     1 *-* say 'done'
+       >L>   "done"
+       >>>   "done"
+%%% case forward-forms
+%%% about instr.forward
+%%% program
+o = .f~new
+say o~a(1, 2) o~b(1) o~c(1) o~d(1) o~e(1) o~g(1)
+::class base
+::method unknown
+  use arg n, a; return n':'a~items
+::class f subclass base
+::method a
+  forward message ('x' || 1)
+::method a2
+::method b
+  forward message ('q') arguments (.array~of(1, 2, 3)) to (self)
+::method c
+  forward class (super) message ('z') array (5, 6)
+::method d
+  forward continue message ('w')
+  return 'cont' result
+::method e
+  forward array (1, 2, 3, 4) message 'v'
+::method g
+  forward message "u" to (.f~new) continue
+  return result
+%%% runs 0
+X1:2 Q:3 Z:2 cont W:1 V:4 U:1
+%%% trace
+     1 *-* o = .f~new
+       >E>   .F => "The F class"
+       >M>   "NEW" => "a F"
+       >>>   "a F"
+       >=>   O <= "a F"
+     2 *-* say o~a(1, 2) o~b(1) o~c(1) o~d(1) o~e(1) o~g(1)
+       >V>   O => "a F"
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >I>
+     8 *-* forward message ('x' || 1)
+       >L>   "x"
+       >L>   "1"
+       >O>   "||" => "x1"
+       >K>   "MESSAGE" => "x1"
+       >I>
+     5 *-* use arg n, a;
+       >>>   "X1"
+       >=>   N <= "X1"
+       >>>   "an Array"
+       >=>   A <= "an Array"
+     5 *-* return n':'a~items
+       >V>   N => "X1"
+       >L>   ":"
+       >O>   "" => "X1:"
+       >V>   A => "an Array"
+       >M>   "ITEMS" => "2"
+       >O>   "" => "X1:2"
+       >>>   "X1:2"
+       <I<
+       <I<
+       >M>   "A" => "X1:2"
+       >V>   O => "a F"
+       >L>   "1"
+       >A>   "1"
+       >I>
+    11 *-* forward message ('q') arguments (.array~of(1, 2, 3)) to (self)
+       >V>   SELF => "a F"
+       >K>   "TO" => "a F"
+       >L>   "q"
+       >K>   "MESSAGE" => "q"
+       >E>   .ARRAY => "The Array class"
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >L>   "3"
+       >A>   "3"
+       >M>   "OF" => "an Array"
+       >K>   "ARGUMENTS" => "an Array"
+       >I>
+     5 *-* use arg n, a;
+       >>>   "Q"
+       >=>   N <= "Q"
+       >>>   "an Array"
+       >=>   A <= "an Array"
+     5 *-* return n':'a~items
+       >V>   N => "Q"
+       >L>   ":"
+       >O>   "" => "Q:"
+       >V>   A => "an Array"
+       >M>   "ITEMS" => "3"
+       >O>   "" => "Q:3"
+       >>>   "Q:3"
+       <I<
+       <I<
+       >M>   "B" => "Q:3"
+       >O>   " " => "X1:2 Q:3"
+       >V>   O => "a F"
+       >L>   "1"
+       >A>   "1"
+       >I>
+    13 *-* forward class (super) message ('z') array (5, 6)
+       >L>   "z"
+       >K>   "MESSAGE" => "z"
+       >V>   SUPER => "The BASE class"
+       >K>   "CLASS" => "The BASE class"
+       >L>   "5"
+       >A>   "5"
+       >L>   "6"
+       >A>   "6"
+       >K>   "ARRAY" => "an Array"
+       >I>
+     5 *-* use arg n, a;
+       >>>   "Z"
+       >=>   N <= "Z"
+       >>>   "an Array"
+       >=>   A <= "an Array"
+     5 *-* return n':'a~items
+       >V>   N => "Z"
+       >L>   ":"
+       >O>   "" => "Z:"
+       >V>   A => "an Array"
+       >M>   "ITEMS" => "2"
+       >O>   "" => "Z:2"
+       >>>   "Z:2"
+       <I<
+       <I<
+       >M>   "C" => "Z:2"
+       >O>   " " => "X1:2 Q:3 Z:2"
+       >V>   O => "a F"
+       >L>   "1"
+       >A>   "1"
+       >I>
+    15 *-* forward continue message ('w')
+       >L>   "w"
+       >K>   "MESSAGE" => "w"
+       >I>
+     5 *-* use arg n, a;
+       >>>   "W"
+       >=>   N <= "W"
+       >>>   "an Array"
+       >=>   A <= "an Array"
+     5 *-* return n':'a~items
+       >V>   N => "W"
+       >L>   ":"
+       >O>   "" => "W:"
+       >V>   A => "an Array"
+       >M>   "ITEMS" => "1"
+       >O>   "" => "W:1"
+       >>>   "W:1"
+       <I<
+       >>>   "W:1"
+    16 *-* return 'cont' result
+       >L>   "cont"
+       >V>   RESULT => "W:1"
+       >O>   " " => "cont W:1"
+       >>>   "cont W:1"
+       <I<
+       >M>   "D" => "cont W:1"
+       >O>   " " => "X1:2 Q:3 Z:2 cont W:1"
+       >V>   O => "a F"
+       >L>   "1"
+       >A>   "1"
+       >I>
+    18 *-* forward array (1, 2, 3, 4) message 'v'
+       >L>   "v"
+       >K>   "MESSAGE" => "v"
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >L>   "3"
+       >A>   "3"
+       >L>   "4"
+       >A>   "4"
+       >K>   "ARRAY" => "an Array"
+       >I>
+     5 *-* use arg n, a;
+       >>>   "V"
+       >=>   N <= "V"
+       >>>   "an Array"
+       >=>   A <= "an Array"
+     5 *-* return n':'a~items
+       >V>   N => "V"
+       >L>   ":"
+       >O>   "" => "V:"
+       >V>   A => "an Array"
+       >M>   "ITEMS" => "4"
+       >O>   "" => "V:4"
+       >>>   "V:4"
+       <I<
+       <I<
+       >M>   "E" => "V:4"
+       >O>   " " => "X1:2 Q:3 Z:2 cont W:1 V:4"
+       >V>   O => "a F"
+       >L>   "1"
+       >A>   "1"
+       >I>
+    20 *-* forward message "u" to (.f~new) continue
+       >E>   .F => "The F class"
+       >M>   "NEW" => "a F"
+       >K>   "TO" => "a F"
+       >L>   "u"
+       >K>   "MESSAGE" => "u"
+       >I>
+     5 *-* use arg n, a;
+       >>>   "U"
+       >=>   N <= "U"
+       >>>   "an Array"
+       >=>   A <= "an Array"
+     5 *-* return n':'a~items
+       >V>   N => "U"
+       >L>   ":"
+       >O>   "" => "U:"
+       >V>   A => "an Array"
+       >M>   "ITEMS" => "1"
+       >O>   "" => "U:1"
+       >>>   "U:1"
+       <I<
+       >>>   "U:1"
+    21 *-* return result
+       >V>   RESULT => "U:1"
+       >>>   "U:1"
+       <I<
+       >M>   "G" => "U:1"
+       >O>   " " => "X1:2 Q:3 Z:2 cont W:1 V:4 U:1"
+       >>>   "X1:2 Q:3 Z:2 cont W:1 V:4 U:1"
+%%% case raise-forms
+%%% about instr.raise
+%%% program
+call t "raise syntax 40.1 array ('x', 1)"
+call t "raise syntax '93.900' description 'd' additional (.array~of('add'))"
+call t "raise syntax (30 + 5 || '.1') array ('t')"
+call t "raise user abc description 'dd' additional 'aa'"
+call t "raise halt"
+call t "raise notready description ('n' || 1)"
+call t "raise error 5"; call t "raise failure -3 description 'cmd'"; call t "raise error + 4 return"; call t "raise lostdigits exit"
+exit
+t: signal on any name h
+  interpret arg(1); say 'back'; return
+h: o = condition('o'); say o~condition o~code o~description o~rc; return
+%%% runs 216
+%%% errors
+    10 *-*   raise syntax 40.1 array ('x', 1)
+    10 *-*   interpret arg(1);
+     1 *-* call t "raise syntax 40.1 array ('x', 1)"
+Error 40 running p.rex line 10:
+Error 40.1:
+%%% trace
+     1 *-* call t "raise syntax 40.1 array ('x', 1)"
+       >L>   "raise syntax 40.1 array ('x', 1)"
+       >A>   "raise syntax 40.1 array ('x', 1)"
+     9 *-*   t:
+     9 *-*   signal on any name h
+    10 *-*   interpret arg(1);
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "raise syntax 40.1 array ('x', 1)"
+       >>>     "raise syntax 40.1 array ('x', 1)"
+    10 *-*   raise syntax 40.1 array ('x', 1)
+       >L>     "40.1"
+       >K>     "SYNTAX" => "40.1"
+       >L>     "x"
+       >A>     "x"
+       >A>     "x"
+       >L>     "1"
+       >A>     "1"
+       >A>     "1"
+       >K>     "ARRAY" => "an Array"
+    10 *-*   raise syntax 40.1 array ('x', 1)
+    10 *-*   interpret arg(1);
+     1 *-* call t "raise syntax 40.1 array ('x', 1)"
+Error 40 running p.rex line 10:
+Error 40.1:
+%%% case throw-and-catch
+%%% about instr.throw, instr.catch, instr.finally
+%%% program
+do
+  throw syntax 40.900 array ('a')
+  say 'no'
+catch c = syntax 40.900
+  say 'caught' c~code
+finally
+  say 'fin'
+end
+do i = 1 to 3
+  if i = 2 then throw user u description 'x'
+  say i
+catch halt, user u
+  say 'user' i
+end
+select
+  when 1 then x = 1 + 'a'
+catch syntax 41.1, error 5, failure -1
+  say 'sel'
+finally
+  say 'fin2'
+end
+loop label l 1; do 1; leave l; finally; say 'inner'; end; catch any; say 'any'; end l
+%%% runs 0
+caught 40.900
+fin
+1
+user 2
+sel
+fin2
+inner
+%%% trace
+     1 *-* do
+     2 *-*   throw syntax 40.900 array ('a')
+       >L>     "40.900"
+       >K>     "SYNTAX" => "40.900"
+       >L>     "a"
+       >A>     "a"
+       >A>     "a"
+       >K>     "ARRAY" => "an Array"
+     4 *-* catch c = syntax 40.900
+       >=>     C <= "a Directory"
+     5 *-*   say 'caught' c~code
+       >L>     "caught"
+       >V>     C => "a Directory"
+       >M>     "CODE" => "40.900"
+       >O>     " " => "caught 40.900"
+       >>>     "caught 40.900"
+     6 *-* finally
+     7 *-*   say 'fin'
+       >L>     "fin"
+       >>>     "fin"
+     8 *-* end
+     9 *-* do i = 1 to 3
+       >L>   "1"
+       >L>   "3"
+       >K>   "TO" => "3"
+       >=>   I <= "1"
+    10 *-*   if i = 2 
+       >V>     I => "1"
+       >L>     "2"
+       >O>     "=" => "0"
+       >>>     "0"
+    11 *-*   say i
+       >V>     I => "1"
+       >>>     "1"
+    14 *-* end
+     9 *-* do i = 1 to 3
+       >V>     I => "1"
+       >>>     "1"
+       >>>     "2"
+       >=>     I <= "2"
+    10 *-*   if i = 2 
+       >V>     I => "2"
+       >L>     "2"
+       >O>     "=" => "1"
+       >>>     "1"
+    10 *-*     then
+    10 *-*       throw user u description 'x'
+       >L>         "x"
+       >K>         "DESCRIPTION" => "x"
+    12 *-* catch halt, user u
+    13 *-*   say 'user' i
+       >L>     "user"
+       >V>     I => "2"
+       >O>     " " => "user 2"
+       >>>     "user 2"
+    14 *-* end
+    15 *-* select
+    16 *-*   when 1 
+       >L>     "1"
+       >>>     "1"
+    16 *-*     then
+    16 *-*       x = 1 + 'a'
+       >L>         "1"
+       >L>         "a"
+    17 *-* catch syntax 41.1, error 5, failure -1
+    18 *-*   say 'sel'
+       >L>     "sel"
+       >>>     "sel"
+    19 *-* finally
+    20 *-*   say 'fin2'
+       >L>     "fin2"
+       >>>     "fin2"
+    21 *-* end
+    22 *-* loop label l 1;
+       >L>   "1"
+       >K>   "FOR" => "1"
+    22 *-*   do 1;
+       >L>     "1"
+       >K>     "FOR" => "1"
+    22 *-*     leave l;
+    22 *-*   finally
+    22 *-*     say 'inner';
+       >L>       "inner"
+       >>>       "inner"
+    22 *-*   end;
+%%% case leave-iterate
+%%% about instr.leave, instr.iterate
+%%% program
+do i = 1 to 3
+  do j = 1 to 3
+    if j = 2 then iterate i
+    if i = 3 then leave i
+    say i j
+  end
+end
+do label q; do 5; leave q; end; end
+loop k over 1, 2, 3; if k = 2 then iterate; say k; end
+%%% runs 0
+1 1
+2 1
+1
+3
+%%% trace
+     1 *-* do i = 1 to 3
+       >L>   "1"
+       >L>   "3"
+       >K>   "TO" => "3"
+       >=>   I <= "1"
+     2 *-*   do j = 1 to 3
+       >L>     "1"
+       >L>     "3"
+       >K>     "TO" => "3"
+       >=>     J <= "1"
+     3 *-*     if j = 2 
+       >V>       J => "1"
+       >L>       "2"
+       >O>       "=" => "0"
+       >>>       "0"
+     4 *-*     if i = 3 
+       >V>       I => "1"
+       >L>       "3"
+       >O>       "=" => "0"
+       >>>       "0"
+     5 *-*     say i j
+       >V>       I => "1"
+       >V>       J => "1"
+       >O>       " " => "1 1"
+       >>>       "1 1"
+     6 *-*   end
+     2 *-*   do j = 1 to 3
+       >V>       J => "1"
+       >>>       "1"
+       >>>       "2"
+       >=>       J <= "2"
+     3 *-*     if j = 2 
+       >V>       J => "2"
+       >L>       "2"
+       >O>       "=" => "1"
+       >>>       "1"
+     3 *-*       then
+     3 *-*         iterate i
+     1 *-* do i = 1 to 3
+       >V>     I => "1"
+       >>>     "1"
+       >>>     "2"
+       >=>     I <= "2"
+     2 *-*   do j = 1 to 3
+       >L>     "1"
+       >L>     "3"
+       >K>     "TO" => "3"
+       >=>     J <= "1"
+     3 *-*     if j = 2 
+       >V>       J => "1"
+       >L>       "2"
+       >O>       "=" => "0"
+       >>>       "0"
+     4 *-*     if i = 3 
+       >V>       I => "2"
+       >L>       "3"
+       >O>       "=" => "0"
+       >>>       "0"
+     5 *-*     say i j
+       >V>       I => "2"
+       >V>       J => "1"
+       >O>       " " => "2 1"
+       >>>       "2 1"
+     6 *-*   end
+     2 *-*   do j = 1 to 3
+       >V>       J => "1"
+       >>>       "1"
+       >>>       "2"
+       >=>       J <= "2"
+     3 *-*     if j = 2 
+       >V>       J => "2"
+       >L>       "2"
+       >O>       "=" => "1"
+       >>>       "1"
+     3 *-*       then
+     3 *-*         iterate i
+     1 *-* do i = 1 to 3
+       >V>     I => "2"
+       >>>     "2"
+       >>>     "3"
+       >=>     I <= "3"
+     2 *-*   do j = 1 to 3
+       >L>     "1"
+       >L>     "3"
+       >K>     "TO" => "3"
+       >=>     J <= "1"
+     3 *-*     if j = 2 
+       >V>       J => "1"
+       >L>       "2"
+       >O>       "=" => "0"
+       >>>       "0"
+     4 *-*     if i = 3 
+       >V>       I => "3"
+       >L>       "3"
+       >O>       "=" => "1"
+       >>>       "1"
+     4 *-*       then
+     4 *-*         leave i
+     8 *-* do label q;
+     8 *-*   do 5;
+       >L>     "5"
+       >K>     "FOR" => "5"
+     8 *-*     leave q;
+     9 *-* loop k over 1, 2, 3;
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >L>   "3"
+       >A>   "3"
+       >>>   "an Array"
+       >K>   "OVER" => "an Array"
+       >=>     K <= "1"
+     9 *-*   if k = 2 
+       >V>     K => "1"
+       >L>     "2"
+       >O>     "=" => "0"
+       >>>     "0"
+     9 *-*   say k;
+       >V>     K => "1"
+       >>>     "1"
+     9 *-* end
+     9 *-* loop k over 1, 2, 3;
+       >=>     K <= "2"
+     9 *-*   if k = 2 
+       >V>     K => "2"
+       >L>     "2"
+       >O>     "=" => "1"
+       >>>     "1"
+     9 *-*     then
+     9 *-*       iterate;
+     9 *-* loop k over 1, 2, 3;
+       >=>     K <= "3"
+     9 *-*   if k = 2 
+       >V>     K => "3"
+       >L>     "2"
+       >O>     "=" => "0"
+       >>>     "0"
+     9 *-*   say k;
+       >V>     K => "3"
+       >>>     "3"
+     9 *-* end
+     9 *-* loop k over 1, 2, 3;
+%%% case numbers-of-clauses-in-traceback
+%%% about instr.trace.line, cond.information.object
+%%% program
+signal on syntax
+do; nop; if 1 then
+  do i = 1,
+    to 1; call sub i + 'a',,
+    2
+  end
+end
+exit
+sub: return
+syntax: say sigl condition('o')~position; do t over condition('o')~traceback; say t; end
+%%% runs 0
+4 4
+     4 *-*         call sub i + 'a',,    2
+%%% trace
+     1 *-* signal on syntax
+     2 *-* do;
+     2 *-*   nop;
+     2 *-*   if 1 
+       >L>     "1"
+       >>>     "1"
+     2 *-*     then
+     3 *-*       do i = 1,    to 1;
+       >L>         "1"
+       >L>         "1"
+       >K>         "TO" => "1"
+       >=>         I <= "1"
+     4 *-*         call sub i + 'a',,    2
+       >V>           I => "1"
+       >L>           "a"
+    10 *-* syntax:
+    10 *-* say sigl condition('o')~position;
+       >V>   SIGL => "4"
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "POSITION" => "4"
+       >O>   " " => "4 4"
+       >>>   "4 4"
+    10 *-* do t over condition('o')~traceback;
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "TRACEBACK" => "a List"
+       >K>   "OVER" => "a List"
+       >=>     T <= "     4 *-*         call sub i + 'a',,    2"
+    10 *-*   say t;
+       >V>     T => "     4 *-*         call sub i + 'a',,    2"
+       >>>     "     4 *-*         call sub i + 'a',,    2"
+    10 *-* end
+    10 *-* do t over condition('o')~traceback;

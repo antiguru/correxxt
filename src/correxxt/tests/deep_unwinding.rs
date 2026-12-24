@@ -73,6 +73,35 @@ fn a_condition_thrown_on_by_every_catch_clause_arrives_in_time() {
     assert_prints(&passed_on_by_every_catch_clause("throw"), "42.3 24002\n");
 }
 
+// spec: class.message.errorcondition.fixed
+/// Each message answers a condition object of its own, with the frames of all
+/// the levels, and the program asks two of them.
+#[test]
+fn a_condition_that_ends_nested_message_sends_arrives_in_time() {
+    assert_prints(
+        ".local~messages = .array~new\n\
+         signal on syntax\n\
+         .t~new~run(8000)\n\
+         exit\n\
+         syntax: say condition('o')~traceback~items\n\
+         say .messages[1]~errorCondition~traceback~items\n\
+         say .messages[4000]~errorCondition~stackFrames~items\n\
+         exit\n\
+         ::class t\n\
+         ::method run\n\
+         use arg n\n\
+         if n = 0 then x = 1 / 0\n\
+         m = .message~new(self, 'run', 'I', n - 1)\n\
+         .messages~append(m)\n\
+         do\n\
+           m~send\n\
+         finally\n\
+           n = length(n)\n\
+         end\n",
+        "16002\n16002\n16002\n",
+    );
+}
+
 /// A program whose condition leaves 32,000 routines, each of which traps it
 /// and passes it on with `verb`. It prints how many levels the traceback has.
 fn passed_on_by_every_trap(verb: &str) -> String {

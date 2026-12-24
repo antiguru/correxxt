@@ -402,8 +402,7 @@ fn indent_in_range(instructions: &[Instruction], start: usize, end: usize, targe
                             _ => continue,
                         };
                         // `body_start` is the WHEN's own `Then` marker, sharing
-                        // `InstructionKind::Then` with `IF` (both go through
-                        // `instruction.rs`'s `if_instruction`) -- exactly like
+                        // `InstructionKind::Then` with `IF` -- exactly like
                         // `IF`'s own: the marker sits at half its body's indent
                         // (four, not six). Before this check, `target ==
                         // body_start` matched the `>=` below and returned six,

@@ -1,181 +1,140 @@
-//! `SysGettzname1` and `SysGettzname2`: glibc's `tzname[0]` and `tzname[1]`
-//! after `tzset`, derived from the program's own `TZ` as glibc derives them.
-//!
-//! * `TZ` unset reads `/etc/localtime`; an empty `TZ` is the name
-//!   `Universal`; a leading `:` is dropped. A name not starting with `/` is
-//!   looked up under `TZDIR`, or `/usr/share/zoneinfo` where that is unset or
-//!   empty.
-//! * From a TZif file: walking the transitions from the last back, the first
-//!   standard type's designation and the first daylight type's; with no
-//!   transitions the first type's, for both. For example, `Asia/Tokyo` is `JST
-//!   JDT` and `Europe/Dublin` `IST GMT`.
-//! * Otherwise the text is a POSIX rule: `XYZ3` is `XYZ XYZ`, `XYZ3ABC` is
-//!   `XYZ ABC`, `XYZ` (no offset) is `XYZ` and the null string, and a name of
-//!   fewer than three letters that is not `<...>` is two null strings.
-//!
-//! Where `localtime` has been called since `TZ` last changed (by `TIME` or
-//! `DATE`, or a `SysStat` time), glibc's `tzname` holds the names of the rule
-//! in force then instead, and `tzset` with the same `TZ` does not reset it:
-//! `Asia/Tokyo` answers `JST JST` after `time()`. This answers as a program
-//! that has not.
+//! The names that `SysGettzname1` and `SysGettzname2` answer.
 
-/// `(tzname[0], tzname[1])` for `tz`, the program's `TZ` (`None` where unset),
-/// with `tzdir` its `TZDIR`.
+use std::fs::OpenOptions;
+use std::io::Read as _;
+use std::os::unix::fs::OpenOptionsExt as _;
+
+use crate::paths::os_path;
+
+/// The file with the zone of the system.
+const LOCAL_ZONE: &[u8] = b"/etc/localtime";
+
+/// Where the names of zones are files, unless `TZDIR` says otherwise.
+const ZONES: &[u8] = b"/usr/share/zoneinfo";
+
+/// More bytes than any file of a zone has. A longer file is none.
+const LONGEST_FILE: u64 = 1 << 20;
+
+/// The fewest characters of a name in a rule.
+const SHORTEST_NAME: usize = 3;
+
+/// The names of the time zone `tz`, a value of `TZ`, for standard time and for daylight saving time
+/// (`rxunixsys.sysgettzname1.answer`, `rxunixsys.sysgettzname2.answer`). `tz` is `None` where `TZ` isn't
+/// set, and `tzdir` is the value of `TZDIR`.
 pub(super) fn names(tz: Option<&[u8]>, tzdir: Option<&[u8]>) -> (Vec<u8>, Vec<u8>) {
-    let name: &[u8] = match tz {
-        None => b"/etc/localtime",
-        Some(b"") => b"Universal",
-        Some(text) => text.strip_prefix(b":").unwrap_or(text),
+    let utc = || (b"UTC".to_vec(), b"UTC".to_vec());
+    let Some(value) = tz else {
+        return names_in_file(LOCAL_ZONE).unwrap_or_else(utc);
     };
-    if let Some(names) = file_names(name, tzdir) {
-        return names;
+    let value = value.strip_prefix(b":").unwrap_or(value);
+    if value.is_empty() {
+        return utc();
     }
-    rule_names(name)
+    let file = if value.starts_with(b"/") {
+        value.to_vec()
+    } else {
+        let directory = tzdir.filter(|tzdir| !tzdir.is_empty()).unwrap_or(ZONES);
+        [directory, value].join(&b'/')
+    };
+    names_in_file(&file).unwrap_or_else(|| {
+        let (standard, daylight) = names_in_rule(value);
+        (standard.to_vec(), daylight.to_vec())
+    })
 }
 
-/// The names a TZif file at `name` gives, or `None` where no file there
-/// reads as one.
-fn file_names(name: &[u8], tzdir: Option<&[u8]>) -> Option<(Vec<u8>, Vec<u8>)> {
-    if name.is_empty() {
+/// The names in the zone file `name`: of the latest change to standard time and of the latest to daylight
+/// saving time. `None` when it is no zone file.
+fn names_in_file(name: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
+    // A fifo would wait for a writer, and what is no file might never end.
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY)
+        .open(os_path(name))
+        .ok()?;
+    let metadata = file.metadata().ok()?;
+    if !metadata.is_file() || metadata.len() > LONGEST_FILE {
         return None;
     }
-    let mut path = Vec::new();
-    if name.first() != Some(&b'/') {
-        let directory = match tzdir {
-            Some(dir) if !dir.is_empty() => dir,
-            _ => b"/usr/share/zoneinfo",
-        };
-        path.extend_from_slice(directory);
-        path.push(b'/');
-    }
-    path.extend_from_slice(name);
-    let bytes = std::fs::read(crate::paths::os_path(&path)).ok()?;
-    let zone = tz::TimeZone::from_tz_data(&bytes).ok()?;
+    let mut data = Vec::with_capacity(usize::try_from(metadata.len()).ok()? + 1);
+    file.take(LONGEST_FILE).read_to_end(&mut data).ok()?;
+    let zone = tz::TimeZone::from_tz_data(&data).ok()?;
     let zone = zone.as_ref();
-    let types = zone.local_time_types();
-    let designation = |index: usize| {
-        types
-            .get(index)
+    let kinds = zone.local_time_types();
+    let latest = |daylight| {
+        let mut changes = zone.transitions().iter().rev();
+        changes
+            .find_map(|change| {
+                kinds
+                    .get(change.local_time_type_index())
+                    .filter(|kind| kind.is_dst() == daylight)
+            })
             .map(|kind| kind.time_zone_designation().as_bytes().to_vec())
     };
-    let mut found: [Option<Vec<u8>>; 2] = [None, None];
-    for transition in zone.transitions().iter().rev() {
-        let index = transition.local_time_type_index();
-        let dst = usize::from(types.get(index).is_some_and(tz::LocalTimeType::is_dst));
-        if found[dst].is_none() {
-            found[dst] = designation(index);
-            if found[1 - dst].is_some() {
-                break;
-            }
-        }
-    }
-    let [standard, daylight] = found;
-    let standard = standard.or_else(|| designation(0)).unwrap_or_default();
-    let daylight = daylight.unwrap_or_else(|| standard.clone());
+    let standard = match latest(false) {
+        Some(name) => name,
+        None => kinds.first()?.time_zone_designation().as_bytes().to_vec(),
+    };
+    let daylight = latest(true).unwrap_or_else(|| standard.clone());
     Some((standard, daylight))
 }
 
-/// The names glibc's `__tzset_parse_tz` leaves for `text`.
-fn rule_names(text: &[u8]) -> (Vec<u8>, Vec<u8>) {
-    let mut rest = text;
-    let Some(standard) = zone_name(&mut rest) else {
-        return (Vec::new(), Vec::new());
+/// The names in a rule as POSIX has it. Where the value stops being one, a name that hasn't been read is
+/// empty.
+fn names_in_rule(rule: &[u8]) -> (&[u8], &[u8]) {
+    let Some((standard, rest)) = read_name(rule) else {
+        return (b"", b"");
     };
-    if !offset(&mut rest, true) {
-        return (standard, Vec::new());
-    }
-    if rest.is_empty() {
-        return (standard.clone(), standard);
-    }
-    let daylight = zone_name(&mut rest).unwrap_or_default();
+    let daylight = match skip_offset(rest) {
+        Some(b"") => standard,
+        Some(rest) => read_name(rest).map_or(b"".as_slice(), |(daylight, _)| daylight),
+        None => b"",
+    };
     (standard, daylight)
 }
 
-/// `parse_tzname`: three or more ASCII letters, or `<` three or more
-/// letters, digits, `+` and `-`, then `>`.
-fn zone_name(rest: &mut &[u8]) -> Option<Vec<u8>> {
-    let letters = rest
-        .iter()
-        .take_while(|byte| byte.is_ascii_alphabetic())
-        .count();
-    if letters >= 3 {
-        let name = rest[..letters].to_vec();
-        *rest = &rest[letters..];
-        return Some(name);
-    }
-    let quoted = rest.strip_prefix(b"<")?;
-    let length = quoted
-        .iter()
-        .take_while(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-'))
-        .count();
-    if quoted.get(length) != Some(&b'>') || length < 3 {
-        return None;
-    }
-    let name = quoted[..length].to_vec();
-    *rest = &quoted[length + 1..];
-    Some(name)
+/// The name at the start of `rule` and what follows it: letters, or letters, digits and signs between `<`
+/// and `>`.
+fn read_name(rule: &[u8]) -> Option<(&[u8], &[u8])> {
+    let (name, rest) = match rule.strip_prefix(b"<") {
+        Some(quoted) => {
+            let (name, rest) = split_while(quoted, |byte| {
+                byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-')
+            });
+            (name, rest.strip_prefix(b">")?)
+        }
+        None => split_while(rule, |byte| byte.is_ascii_alphabetic()),
+    };
+    (name.len() >= SHORTEST_NAME).then_some((name, rest))
 }
 
-/// `parse_offset` for the standard rule: an optional sign and `hh[:mm[:ss]]`.
-/// `false` where no offset is there.
-fn offset(rest: &mut &[u8], standard: bool) -> bool {
-    let mut text = *rest;
-    if standard
-        && !matches!(text.first(), Some(byte) if *byte == b'+' || *byte == b'-' || byte.is_ascii_digit())
-    {
-        return false;
-    }
-    if matches!(text.first(), Some(b'+' | b'-')) {
-        text = &text[1..];
-    }
-    let mut consumed = 0;
-    for field in 0..3 {
-        let start = consumed + usize::from(field > 0);
-        if field > 0 && text.get(consumed) != Some(&b':') {
-            break;
+/// What follows the offset at the start of `rule`: a sign or none, then hours, and minutes and seconds
+/// each after a colon.
+fn skip_offset(rule: &[u8]) -> Option<&[u8]> {
+    let mut rest = match rule {
+        [b'+' | b'-', rest @ ..] => skip_number(rest)?,
+        _ => skip_number(rule)?,
+    };
+    for _ in ["minutes", "seconds"] {
+        if let Some(number) = rest.strip_prefix(b":") {
+            rest = skip_number(number)?;
         }
-        let digits = text[start.min(text.len())..]
-            .iter()
-            .take_while(|byte| byte.is_ascii_digit())
-            .count();
-        if digits == 0 {
-            break;
-        }
-        consumed = start + digits;
     }
-    if consumed == 0 {
-        return false;
-    }
-    *rest = &text[consumed..];
-    true
+    Some(rest)
+}
+
+fn skip_number(text: &[u8]) -> Option<&[u8]> {
+    let (number, rest) = split_while(text, |byte| byte.is_ascii_digit());
+    (!number.is_empty()).then_some(rest)
+}
+
+fn split_while(text: &[u8], belongs: impl Fn(u8) -> bool) -> (&[u8], &[u8]) {
+    let end = text
+        .iter()
+        .position(|byte| !belongs(*byte))
+        .unwrap_or(text.len());
+    text.split_at(end)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn rule(text: &str) -> (String, String) {
-        let (standard, daylight) = rule_names(text.as_bytes());
-        (
-            String::from_utf8(standard).unwrap(),
-            String::from_utf8(daylight).unwrap(),
-        )
-    }
-
-    /// For example, each as `TZ`, none of them a file under
-    /// `/usr/share/zoneinfo`.
-    #[test]
-    fn a_posix_rule_names_as_glibc_parses_it() {
-        let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
-        assert_eq!(rule("XYZ3"), pair("XYZ", "XYZ"));
-        assert_eq!(rule("XYZ3ABC"), pair("XYZ", "ABC"));
-        assert_eq!(rule("XYZ3ABC,M3.2.0,M11.1.0"), pair("XYZ", "ABC"));
-        assert_eq!(rule("<+03>-3"), pair("+03", "+03"));
-        assert_eq!(rule("AB3"), pair("", ""));
-        assert_eq!(rule("XYZ"), pair("XYZ", ""));
-        assert_eq!(rule("XYZ+3:30"), pair("XYZ", "XYZ"));
-        assert_eq!(rule("XYZ-a"), pair("XYZ", ""));
-        assert_eq!(rule("Universal"), pair("Universal", ""));
-        assert_eq!(rule("Nowhere/X"), pair("Nowhere", ""));
-    }
-}
+#[path = "tzname_tests.rs"]
+mod tests;

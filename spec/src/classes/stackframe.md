@@ -367,6 +367,27 @@ exit
 [     7 *-* say '['.context~stackFrames[1]~traceLine']']
 ```
 
+r[class.stackframe.traceline.bytes]
+The trace line holds the clause's own bytes, and so does the entry for that
+level in a condition's `TRACEBACK`: a byte below `'20'x` stays as it is. Only a
+line that is written out, as a trace line or in an error report, shows such a
+byte as `?`, as [the trace rule](r:instr.trace.result) says.
+
+```rexx
+signal on syntax
+interpret "x = 'a" || '01'x || "b' + 1"
+exit
+syntax:
+c = condition('o')
+say c2x(c~traceback~firstItem)
+say c2x(c~stackFrames~firstItem~traceLine)
+```
+
+```output
+202020202032202A2D2A2078203D202761016227202B2031
+202020202032202A2D2A2078203D202761016227202B2031
+```
+
 r[class.stackframe.arguments]
 `arguments` answers an array of the arguments that the level was given, as
 [ARG with the option `A`](r:bif.arg.option.array) answers for it: an omitted

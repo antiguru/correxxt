@@ -1,7 +1,7 @@
 use super::{permission_text, permissions};
 
 /// Each position takes only its own set; `s`/`S` and `t`/`T` carry the
-/// special bits with and without execute. Measured, oracle: `rwsr-S--t`
+/// special bits with and without execute. `rwsr-S--t`
 /// reads back from `SysStat` as written, and `RWXrwxrwx`, `rwxrwxrws` and
 /// `rwx` are routine failures.
 #[test]

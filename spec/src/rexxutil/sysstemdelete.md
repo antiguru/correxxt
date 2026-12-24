@@ -264,15 +264,24 @@ r[util.sysstemdelete.fail]
 A call that raises `SYNTAX 40.924` has moved the items before the one that
 has no value, and has not changed the count of the stem. Items that move are
 read one at a time from the lowest, and a tail that is read and has no value
-stops the call there.
+stops the call there. The last item of the condition's
+[`ADDITIONAL`](r:conv.error.additional) is the place that this item would have
+moved to, which is its number less `count`.
 
 ```rexx
 s.0 = 4; s.1 = 'a'; s.2 = 'b'; s.4 = 'd'
 signal on syntax name e
 call SysStemDelete 's.', 1
 e: say condition('o')~code s.0 s.1 s.2 symbol('s.3') s.4
+say condition('a')~lastitem
+do i = 0 to 9; s.i = 9; end; drop s.8
+signal on syntax name f
+call SysStemDelete 's.', 2, 3
+f: say condition('a')~lastitem
 ```
 
 ```output
 40.924 4 b b LIT d
+2
+5
 ```

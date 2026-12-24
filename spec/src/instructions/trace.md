@@ -4,7 +4,7 @@ kind: instruction
 syntax: "TRACE [setting | VALUE expression | (expression)]"
 ansi: "6.3.2.85, 8.3.26"
 rexxref: "Keyword Instructions > TRACE; Keyword Instructions > TRACE > The Format of Trace Output"
-deviations: [0, 7]
+deviations: [0, 7, 268, 269]
 ---
 
 # TRACE
@@ -276,7 +276,8 @@ clause that starts as [the value rule](r:instr.trace.form.value) says, raises
 `SYNTAX 21.906`. VALUE with no expression raises `SYNTAX 35.916`. Both are
 found when the program is read, so a program file that has one writes nothing
 and ends with the return code of the error, and the subcode shows only in
-INTERPRET text.
+INTERPRET text. The message of `SYNTAX 24.1` for a setting that is none names
+its first letter, without a question mark before it.
 
 ```rexx
 say 'not run'
@@ -298,6 +299,7 @@ trace value
 call try 'trace results extra'
 call try 'trace value'
 call try 'trace'
+call try 'trace ?xyz'
 exit
 try: procedure
   signal on syntax name e
@@ -312,6 +314,7 @@ e: say arg(1) condition('o')~code
 trace results extra 21.906
 trace value 35.916
 trace ok
+trace ?xyz 24.1
 ```
 
 ## When it takes effect
@@ -538,6 +541,144 @@ f = 6 /* two
        >>>   "3"
      8 *-* f = 6 /* two  lines */ + 1
        >>>   "7"
+```
+
+r[instr.trace.text.error]
+The report of an error that is found when a text is read names a line and shows
+a clause, in the form of [the text rule](r:instr.trace.text): the clause that
+the reading was at when it found the fault, from its first token to the
+semicolon or the end of the line that ends it. When that clause is a label, it
+is shown with what follows it up to there, but a label before the clause with
+the fault is not shown. For a THEN or an ELSE with nothing after it where the
+text ends, the semicolon after the word is shown too.
+
+```rexx
+call try 'if 1 then nop; else ;'
+call try 'lab: say (1; nop'
+call try 'do; lab: say 1; end'
+exit
+try:
+  signal on syntax name e
+  r = .routine~new('test', arg(1))
+e: o = condition('o')
+  parse value o~traceback~firstItem with '*-* ' clause
+  say o~code '['clause']'
+  return
+```
+
+```output
+14.4 [else ;]
+36.901 [say (1;]
+47.2 [lab: say 1;]
+```
+
+r[instr.trace.text.error.part]
+An instruction may stand in one line with a THEN, an ELSE, an OTHERWISE or a
+FINALLY before it, with no semicolon between. The report of an error in it then
+starts at that word, and for a THEN at the IF or WHEN when that is not ended by
+a semicolon or a line end either. Two kinds of error are the exception, and
+start at the instruction itself: an END whose name does not fit the block that
+it closes (`SYNTAX 10.2`, `10.3`, `10.4` and `10.7`), and a SELECT that has no
+WHEN (`SYNTAX 7.1`), which is found at its END, after the name of the END is
+checked.
+
+```rexx
+call try 'if 1 then nop; else ;'
+call try 'if 1 then nop; else say (1'
+call try 'select; when 1 then nop; otherwise nop 1; end'
+call try 'if 1 then nop; else end'
+call try 'select; when 1 then nop; otherwise end x'
+call try 'if 1 then select; end'
+exit
+try:
+  signal on syntax name e
+  interpret arg(1)
+e: o = condition('o')
+  parse value o~traceback~firstItem with '*-* ' clause
+  say o~code '['clause']'
+  return
+```
+
+```output
+14.4 [else ;]
+36.901 [else say (1]
+21.901 [otherwise nop 1;]
+10.6 [else end]
+10.7 [end x]
+7.1 [select;]
+```
+
+r[instr.trace.text.error.open]
+A block that is still open where the text or its body of code ends is reported
+at the last clause, and that clause is shown alone. An OTHERWISE or a FINALLY
+that is the last clause is shown as the word by itself, with nothing that
+follows it. There is one exception: when the last instruction completes
+an IF that has no ELSE, and that IF is itself the instruction of a THEN or an
+ELSE, the report is about what comes next. That is the directive that follows,
+or else the line after the last line of the text, and then no clause is shown. A
+label is no instruction for this rule.
+
+```rexx
+call try .array~of('do', 'if 1 then nop')
+call try .array~of('do', 'if 1 then', 'if 1 then nop')
+call try .array~of('do', 'if 1 then', 'if 1 then nop', 'else nop')
+call try .array~of('do', 'if 1 then', 'if 1 then nop', '', '::routine x')
+exit
+try:
+  signal on syntax name e
+  r = .routine~new('test', arg(1))
+e: o = condition('o')
+  say o~code o~position
+  return
+```
+
+```output
+14.1 2
+14.1 4
+14.1 4
+14.1 5
+```
+
+r[instr.trace.text.error.directive]
+A directive ends the code before it. An IF or a WHEN whose THEN is still missing
+is then reported at the directive (`SYNTAX 18.1` and `18.2`). A THEN, an ELSE, an
+OTHERWISE or a FINALLY right before a directive is shown as the word by itself,
+and the `::` may even stand in the same clause: `if 1 then ::routine r` raises
+`SYNTAX 14.3`. After any other token of a clause the `::` raises `SYNTAX 35.1`,
+or the error that the instruction has for what follows it.
+
+```rexx
+call try .array~of('if 1 then;', '::routine r')
+call try .array~of('if 1 then ::routine r')
+call try .array~of('if 1 then nop; else ::routine r')
+call try .array~of('select; when 1 then nop; otherwise ::routine r')
+call try .array~of('do; finally ::routine r')
+call try .array~of('do; finally;')
+call try .array~of('if 1 then nop; else ;')
+call try .array~of('if 1', '::routine r')
+call try .array~of('select; when 1;', '::routine r')
+call try .array~of('do; end x')
+exit
+try:
+  signal on syntax name e
+  r = .routine~new('test', arg(1))
+e: o = condition('o')
+  parse value o~traceback~firstItem with '*-* ' clause
+  say o~code o~position '['clause']'
+  return
+```
+
+```output
+14.3 1 [then]
+14.3 1 [then]
+14.4 1 [else]
+14.901 1 [otherwise]
+14.1 1 [finally]
+14.1 1 [finally]
+14.4 1 [else ;]
+18.1 2 [::routine r]
+18.2 2 [::routine r]
+10.3 1 [end x]
 ```
 
 r[instr.trace.result]
@@ -1114,6 +1255,36 @@ call sysfiledelete use
 ```
 
 ## Indentation
+
+r[instr.trace.compound.raised]
+A reference to a compound variable that raises `NOVALUE`, or `SYNTAX 98.986`
+under `::OPTIONS NOVALUE SYNTAX`, writes no `>C>` line: the line is written
+only once the reference has a value, from the variable or from `.local`'s
+`NOVALUE` handler.
+
+```rexx
+.traceoutput~destination(.output)
+trace i
+signal on novalue
+k = 1
+x = s.k
+exit
+novalue:
+trace n
+say condition('d')
+```
+
+```output
+     3 *-* signal on novalue
+     4 *-* k = 1
+       >L>   "1"
+       >>>   "1"
+       >=>   K <= "1"
+     5 *-* x = s.k
+     7 *-* novalue:
+     8 *-* trace n
+S.1
+```
 
 r[instr.trace.indent]
 The text of a clause is indented by two blanks for each level of nesting. A
@@ -2233,4 +2404,59 @@ exit
 ```output
        >.>   "b"
 caught 93.900 a oldz
+```
+
+r[instr.trace.deviation.268]
+The text of an IF or WHEN clause ends before THEN, as [the text
+rule](r:instr.trace.text) says, also where a continuation puts THEN on the next
+line (Deviation 268). ooRexx shows `if 1,then say 'x'` for the first clause of
+the example, because its THEN is the first character of the line, and shows the
+second as correxxt does.
+
+```rexx
+.traceoutput~destination(.output)
+trace r
+if 1,
+then say 'x'
+if 1,
+  then nop
+```
+
+```output
+     3 *-* if 1,
+       >>>   "1"
+     4 *-*   then
+     4 *-*     say 'x'
+       >>>       "x"
+x
+     5 *-* if 1,  
+       >>>   "1"
+     6 *-*   then
+     6 *-*     nop
+```
+
+r[instr.trace.deviation.269]
+A SIGNAL that runs in the text of an INTERPRET sets the level to zero as [any
+other](r:instr.trace.indent.signal) does (Deviation 269). ooRexx keeps the level
+of the INTERPRET clause, so it shows the clauses from the label on one level
+further to the right in the example.
+
+```rexx
+.traceoutput~destination(.output)
+trace r
+do
+  interpret 'signal here'
+end
+here: say 'a'
+```
+
+```output
+     3 *-* do
+     4 *-*   interpret 'signal here'
+       >>>     "signal here"
+     4 *-*   signal here
+     6 *-* here:
+     6 *-* say 'a'
+       >>>   "a"
+a
 ```

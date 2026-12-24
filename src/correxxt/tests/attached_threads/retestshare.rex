@@ -6,20 +6,21 @@
    spec: conc.locks.deviation.14 */
 .environment~thief = .taker~new
 .environment~done = 0
-t = .waiter~new~start('go', value('STEAL', , 'ENVIRONMENT'), value('GIVE', , 'ENVIRONMENT'))
+call AtSendAfter .waiter~new, 'GO', 300
 do until .environment~done = 1
 end
-say 'main saw done, result' t~result
-do while AtDone() < 2
+say 'main saw done, result' .environment~answer
+do while AtDone() < 3
   call SysSleep 0.05
 end
 ::requires 'attach' LIBRARY
 ::class waiter
 ::method go
-  use arg steal, give
-  r = .routine~new('r', "call AtSendAfter .thief, 'STEAL'," steal"; call AtSendAfter .thief,",
-    "'GIVE'," give"; x = .rexxqueue~new~lineIn; .environment~done = 1; return 'read' x")
-  return AtPauseCall(300, r)
+  call AtSendAfter .thief, 'STEAL', value('STEAL', , 'ENVIRONMENT')
+  call AtSendAfter .thief, 'GIVE', value('GIVE', , 'ENVIRONMENT')
+  x = .rexxqueue~new~lineIn
+  .environment~answer = 'read' x
+  .environment~done = 1
 ::class taker
 ::method steal
   'true'

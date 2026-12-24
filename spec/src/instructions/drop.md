@@ -313,7 +313,9 @@ program file raises when it is read](r:lex.index.read-first). The codes are
 `=` where a symbol should be, and for a `)` with no `(`; `20.906` for an empty
 or doubled parenthesis; `46.1` for two names inside one parenthesis; `46.901`
 for a parenthesis that is not closed; and `31.2` or `31.3` for a name that
-starts with a digit or with a period, written plainly or in parentheses. The
+starts with a digit or with a period, written plainly or in parentheses. A name
+that starts with a period and is a number, or a number with an `E` and nothing
+after it, raises `31.2`. The
 text of INTERPRET raises them as [it does for any error found in
 reading](r:instr.interpret.whole), which the last example shows.
 
@@ -356,6 +358,10 @@ call try 'say "first"; drop (a'
 call try 'say "first"; drop 3'
 call try 'say "first"; drop (3)'
 call try 'say "first"; drop .a'
+call try 'say "first"; drop .'
+call try 'say "first"; drop .5'
+call try 'say "first"; drop .5e'
+call try 'say "first"; drop .5ex'
 call try 'say "first"; drop a.b. c..d e.1'
 exit
 try:
@@ -382,6 +388,10 @@ e: say condition('o')~code '<=' arg(1)
 31.2 <= say "first"; drop 3
 31.2 <= say "first"; drop (3)
 31.3 <= say "first"; drop .a
+31.3 <= say "first"; drop .
+31.2 <= say "first"; drop .5
+31.2 <= say "first"; drop .5e
+31.3 <= say "first"; drop .5ex
 first
 ok say "first"; drop a.b. c..d e.1
 ```

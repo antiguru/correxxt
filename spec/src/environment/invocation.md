@@ -138,13 +138,20 @@ the `o`. The options apply to the main program only, and `-od`, with the
 letter `d` after the `o`, makes them apply to every program that is translated
 during the run as well, one that a [`::REQUIRES`](r:dir.requires.create)
 directive loads or one that is called by name. An `::OPTIONS` directive of the
-program itself comes after them and replaces what it sets. A string that is
-refused ends the command before the program is looked for, with [the status of
-an error](r:env.invocation.status) for the error it raises: 231 for `bogus 9`
-(`SYNTAX 25.924`) and 230 for `digits x` (`SYNTAX 26.5`), as an `::OPTIONS`
-directive in the program would, and 168 for a string that is no directive
-(`SYNTAX 88.939`) or the empty string that comes before a colon (`SYNTAX
-88.908`).
+program itself comes after them and replaces what it sets. The string and the
+directives of the program are each checked without the other, so that `digits
+20` in the string does not allow `fuzz 12` in the program (`SYNTAX 33.1`), nor
+the other way round. The prolog of a file that a `::REQUIRES` in the string
+names runs once, before the program is looked for, with the standard input and
+the `.syscargs` of the command, also where the program is not found or does not
+translate. An `EXIT` in it ends that prolog alone. An error in it, or a file
+that is not found, ends the command with the status of that error, and the
+program does not run. A string that is refused ends the command before the
+program is looked for, with [the status of an error](r:env.invocation.status)
+for the error it raises: 231 for `bogus 9` (`SYNTAX 25.924`) and 230 for
+`digits x` (`SYNTAX 26.5`), as an `::OPTIONS` directive in the program would,
+and 168 for a string that is no directive (`SYNTAX 88.939`) or the empty string
+that comes before a colon (`SYNTAX 88.908`).
 
 ```rexx
 f = SysTempFileName('env-optstring-????.rex')
@@ -171,6 +178,43 @@ refused:
 88.939
 168 0
 88.908
+```
+
+```rexx
+dir = SysTempFileName('env-options-????')
+call SysMkDir dir
+call lineout dir'/pro.rex', "say 'prolog' linein(); exit 5"
+call lineout dir'/pro.rex'
+call lineout dir'/main.rex', "say 'main' digits()"
+call lineout dir'/main.rex'
+call lineout dir'/fuzz.rex', '::options fuzz 12'
+call lineout dir'/fuzz.rex'
+call run "::requires '"dir"/pro.rex'", dir'/main.rex'
+call run "::requires '"dir"/pro.rex'", dir'/none.rex'
+call run "::requires '"dir"/none.cls'", dir'/main.rex'
+call run 'digits 20', dir'/fuzz.rex'
+do name over .array~of('pro', 'main', 'fuzz')
+  call SysFileDelete dir'/'name'.rex'
+end
+call SysRmDir dir
+exit
+run:
+  address system 'rexx -o "'arg(1)'"' arg(2) with input using (.array~of('text')) output stem out. error stem err.
+  say 'status' rc
+  do i = 1 to out.0
+    say out.i
+  end
+  return
+```
+
+```output
+status 0
+prolog text
+main 9
+status 253
+prolog text
+status 213
+status 223
 ```
 
 ## The program
@@ -231,8 +275,10 @@ read as a whole number at nine digits where a file's is read at eighteen: a
 whole number from -32768 to 32767 gives its status as from a file, a value
 that rounds to such a whole number at nine digits, such as `1.00000000001`,
 gives the status of that number where a file gives 0, and any other value
-gives 0, so that `exit 33000` gives 0 under `-e` and 232 from a file. The
-errors that the command finds itself have a status of the same kind: 253 for a
+gives 0, so that `exit 33000` gives 0 under `-e` and 232 from a file. A value
+that is not a string is first replaced by one, as for a file, and that string is
+read at nine digits, so that `exit .array~of('1.00000000001')` gives 1 under
+`-e` and 0 from a file. The errors that the command finds itself have a status of the same kind: 253 for a
 program that cannot be found or read, and that of its error for a refused
 string of `-o`. The usage text, which is no error, has the status 255.
 
@@ -361,6 +407,12 @@ say 'at most once:' (.environment~count <= 1)
 ```output
 at most once: 1
 ```
+
+> At the end of a program with up to 20 classes that have a class method
+> `UNINIT`, correxxt sends it to them in the order that ooRexx mostly has.
+> With more of them, or after many objects with an `UNINIT`, the order of
+> ooRexx itself changes, even with the directory that the program is in. A
+> program should not rely on any order.
 
 r[env.invocation.end.uninit]
 An `EXIT`, or an error that no trap handles, in the `UNINIT` method of an

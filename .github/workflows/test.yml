@@ -354,6 +354,14 @@ jobs:
         run: >
           cargo build --locked --release
           -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi
+      - name: Programs for the parser
+        # The longer programs, and a sample of the small ones: `parser-nightly.yml` runs them all.
+        # Where a checksum differs, the script builds the interpreter of the commit that last wrote
+        # the checksums and prints the programs whose answers changed.
+        run: |
+          ulimit -v 8388608
+          python3 scripts/parser_tests/cases.py target/release/rexx
+          python3 scripts/parser_tests/check.py check target/release/rexx --sample 40
       - name: Stable build refuses the experimental option
         # The shipped default build's gate, checked end to end: the archive above is the
         # nightly build, so only this binary shows that a stable build rejects the option.
@@ -713,9 +721,10 @@ jobs:
           test -d oodocs
       - name: Install the 32-bit libraries and the tools the tests run
         # zlib is the one library the i686 compiler itself needs beyond the C library.
+        # libcrypt is what `SysCrypt` loads.
         run: |
           sudo dpkg --add-architecture i386
-          scripts/apt-install.sh gcc-multilib g++-multilib zlib1g:i386 subversion time
+          scripts/apt-install.sh gcc-multilib g++-multilib zlib1g:i386 libcrypt1:i386 subversion time
       - name: Install the i686 toolchain
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --force-non-host
@@ -739,7 +748,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: >-
           cargo nextest run --locked --workspace --features correxxt/nightly --profile standalone
-          -E 'kind(lib) | package(correxxt-api) | package(correxxt-capi) | package(correxxt-capi-rxapi) | package(correxxt-rxapi) | binary(=native_entries) | binary(=classic_api) | binary(=attached_threads) | binary(=api_group_tests) | binary(=compiled) | binary(=numeric_model) | binary(=native_classes_wiring) | binary(=buffer_growth_error_exit) | binary(=deadline) | binary(=instance_identity) | binary(=kept_local_reference) | binary(=rexxc) | (package(correxxt-parse) & binary(=errors))'
+          -E 'kind(lib) | package(correxxt-api) | package(correxxt-capi) | package(correxxt-capi-rxapi) | package(correxxt-rxapi) | binary(=native_entries) | binary(=classic_api) | binary(=attached_threads) | binary(=api_group_tests) | binary(=compiled) | binary(=numeric_cases) | binary(=native_classes_wiring) | binary(=buffer_growth_error_exit) | binary(=deadline) | binary(=instance_identity) | binary(=kept_local_reference) | binary(=rexxc) | (package(correxxt-parse) & binary(=errors))'
       - name: Allow unprivileged network namespaces
         # tests/udp_send_timeout.rs needs one, fails where it is refused, and runs on this nightly
         # build. The pull-request filter above leaves it out.

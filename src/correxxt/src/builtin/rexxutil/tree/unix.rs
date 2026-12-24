@@ -1,17 +1,28 @@
-//! Unix directory enumeration and output for `SysFileTree`.
+//! The search of `SysFileTree` on a Unix-like system.
 
 use std::ffi::{CStr, CString};
+use std::io::Write as _;
 
-use rustix::fs::{FileType, Stat};
+use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags, Stat, statat};
 
-use super::super::{
-    files::{CivilTime, local_time, program_zone},
-    os_path,
-};
 use super::TreeOptions;
 use crate::Interp;
-use crate::builtin::platform::{expand_tilde, qualify_name};
+use crate::builtin::platform::expand_tilde;
+use crate::builtin::rexxutil::files::{CivilTime, local_time, program_zone};
+use crate::paths::normalize_bytes;
 
+/// The largest size that the narrow field shows (`util.sysfiletree.size`).
+const LARGEST_SHOWN: u64 = 9_999_999_999;
+
+/// The pattern for all entries of a directory.
+const EVERY_ENTRY: &[u8] = b"*";
+
+/// The matches of the pattern `spec`, each as the line or the name that `options` asks for
+/// (`util.sysfiletree.*`). The two attribute masks have no effect here.
+///
+/// One directory is open at a time, and those still to be searched wait in a list, so neither the depth
+/// nor the width of a tree uses up open files or the stack. The matches in a directory come in the order
+/// that the system has them in, and after them those in each directory in it, in the same order.
 pub(super) fn find(
     interp: &Interp,
     spec: &[u8],
@@ -19,150 +30,224 @@ pub(super) fn find(
     _target_mask: &[u8],
     _new_mask: &[u8],
 ) -> Vec<Vec<u8>> {
-    let (spec, unresolved) = adjust_directory(interp, spec);
-    let zone = program_zone(interp);
-    let mut lines = Vec::new();
-    // No entry's name holds a NUL, so a pattern with one matches none.
-    if let Some((directory, pattern)) = full_path(interp, &spec, unresolved)
-        && let Ok(pattern) = CString::new(pattern)
-    {
-        search(&directory, &pattern, options, &zone, &mut lines);
-    }
-    lines
-}
-
-/// Canonicalisation of a name starting with `~`: the
-/// tilde resolved, and the result normalised where it is absolute. `None`
-/// where the tilde does not resolve: an unknown user, or `HOME` unset.
-fn canonicalize_tilde(interp: &Interp, name: &[u8]) -> Option<Vec<u8>> {
-    let expanded = expand_tilde(interp, name)?;
-    Some(if expanded.first() == Some(&b'/') {
-        crate::paths::normalize_bytes(&expanded, b"/")
-    } else {
-        expanded
-    })
-}
-
-/// `*` becomes `./*`, a spec ending in `/`,
-/// `/.` or `/..` gains a wildcard, and a leading `~` is resolved. The flag is
-/// set where a leading `~` did not resolve and the spec is kept as it is.
-fn adjust_directory(interp: &Interp, spec: &[u8]) -> (Vec<u8>, bool) {
-    let mut spec = spec.to_vec();
-    if spec == b"*" {
-        spec = b"./*".to_vec();
-    } else if spec.ends_with(b"/") {
-        spec.push(b'*');
-    } else if spec.ends_with(b"/.") || spec.ends_with(b"/..") {
-        spec.extend_from_slice(b"/*");
-    }
-    if spec.first() == Some(&b'~') {
-        match canonicalize_tilde(interp, &spec) {
-            Some(resolved) => spec = resolved,
-            None => return (spec, true),
-        }
-    }
-    (spec, false)
-}
-
-/// The directory to search, ending in `/`, and
-/// the pattern for the names in it.
-///
-/// A spec with no `/` is searched for in the current directory, unqualified,
-/// and `..` searches the directory named by the current one's name with `..`
-/// appended. Measured, `SysFileTree('..', s.)` run from `/` lists `/../bin`.
-/// The directory part of any other spec is qualified, and where that fails
-/// the search is in `/`. A spec whose `~` did not resolve (`unresolved`) is
-/// searched for in `/` when one component follows its first slash, and
-/// `None`, no search, when more do.
-fn full_path(interp: &Interp, spec: &[u8], unresolved: bool) -> Option<(Vec<u8>, Vec<u8>)> {
-    let (mut directory, pattern) = match spec.iter().rposition(|byte| *byte == b'/') {
-        None => {
-            let mut directory = interp.cwd_bytes().to_vec();
-            let pattern = match spec {
-                b"." => b"*".to_vec(),
-                b".." => {
-                    directory.extend_from_slice(b"..");
-                    b"*".to_vec()
-                }
-                _ => spec.to_vec(),
-            };
-            (directory, pattern)
-        }
-        Some(slash) if unresolved && spec[..slash].contains(&b'/') => return None,
-        Some(slash) => {
-            let pattern = if spec.ends_with(b"/") {
-                b"*".to_vec()
-            } else {
-                spec[slash + 1..].to_vec()
-            };
-            (qualify_name(interp, &spec[..=slash]), pattern)
-        }
-    };
-    if directory.last() != Some(&b'/') {
-        directory.push(b'/');
-    }
-    Some((directory, pattern))
-}
-
-/// The entries of `directory` whose names
-/// match `pattern`, then, under `S`, every subdirectory's the same way. A
-/// directory that does not open contributes nothing.
-fn search(
-    directory: &[u8],
-    pattern: &CStr,
-    options: TreeOptions,
-    zone: &tz::TimeZone,
-    out: &mut Vec<Vec<u8>>,
-) {
-    for (name, stat) in entries(directory, |name| matches(pattern, name, options.caseless)) {
-        let mut path = directory.to_vec();
-        path.extend_from_slice(&name);
-        if let Some(line) = entry_line(options, zone, path, &stat) {
-            out.push(line);
-        }
-    }
-    if options.recurse {
-        for (name, stat) in entries(directory, |_| true) {
-            if FileType::from_raw_mode(stat.st_mode) != FileType::Directory {
-                continue;
-            }
-            let mut path = directory.to_vec();
-            path.extend_from_slice(&name);
-            path.push(b'/');
-            search(&path, pattern, options, zone, out);
-        }
-    }
-}
-
-/// The names in `directory` other than `.` and `..` that `wanted` accepts, each
-/// with what `stat` answers for it, following a symbolic link. Only those names
-/// are stat'ed. Where `stat` fails (a dangling link, a chain of links past the
-/// kernel's limit) it is `lstat`'s answer; the reference run reports whatever
-/// its buffer last held (oracle defect, `corpus/oracle-crashes.txt` entry 40).
-/// A name both fail on, removed since it was read, is left out.
-fn entries(directory: &[u8], wanted: impl Fn(&[u8]) -> bool) -> Vec<(Vec<u8>, Stat)> {
-    use std::os::unix::ffi::OsStrExt as _;
-    let Ok(listing) = std::fs::read_dir(os_path(directory)) else {
+    let Some((directory, pattern)) = place(interp, spec) else {
         return Vec::new();
     };
-    let mut out = Vec::new();
-    for entry in listing.flatten() {
-        let name = entry.file_name().as_bytes().to_vec();
-        if !wanted(&name) {
-            continue;
-        }
-        let mut path = directory.to_vec();
-        path.extend_from_slice(&name);
-        let stat =
-            rustix::fs::stat(path.as_slice()).or_else(|_| rustix::fs::lstat(path.as_slice()));
-        if let Ok(stat) = stat {
-            out.push((name, stat));
-        }
+    let Ok(pattern) = CString::new(pattern) else {
+        return Vec::new();
+    };
+    let search = Search {
+        pattern: &pattern,
+        options,
+        zone: (!options.names_only).then(|| program_zone(interp)),
+    };
+    let mut matches = Vec::new();
+    let mut waiting = vec![directory];
+    while let Some(directory) = waiting.pop() {
+        search.directory(&directory, &mut matches, &mut waiting);
     }
-    out
+    matches
 }
 
-/// The reading for a time the calendar cannot hold.
+/// The full name of the directory that `spec` names and the pattern for its entries
+/// (`util.sysfiletree.spec.dir`), or `None` where nothing can match.
+fn place(interp: &Interp, spec: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
+    if !spec.starts_with(b"~") {
+        return divide(spec, interp.cwd_bytes());
+    }
+    match expand_tilde(interp, spec) {
+        // The home directory is the null string, which names nothing (`util.index.home`).
+        Some(name) if name.is_empty() => None,
+        Some(name) => divide(&name, interp.cwd_bytes()),
+        // No user has the name. After a slash only the last component counts, and `/` is where it is
+        // looked for.
+        None => match last_slash(spec) {
+            Some(at) => match &spec[at + 1..] {
+                b"" | b"." | b".." => Some((b"/".to_vec(), EVERY_ENTRY.to_vec())),
+                pattern => Some((b"/".to_vec(), pattern.to_vec())),
+            },
+            None => divide(spec, interp.cwd_bytes()),
+        },
+    }
+}
+
+/// The directory and the pattern of the name `spec`, taken from the directory `current`.
+fn divide(spec: &[u8], current: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
+    let (before, last) = spec.split_at(last_slash(spec).map_or(0, |at| at + 1));
+    let (directory, pattern) = match last {
+        // Only with something before it does this name a directory.
+        b".." if before.is_empty() => return None,
+        b"" | b"." | b".." => (spec, EVERY_ENTRY),
+        _ if before.is_empty() => (b".".as_slice(), last),
+        _ => (before, last),
+    };
+    let mut directory = normalize_bytes(directory, current);
+    if directory.len() > 1 && directory.ends_with(b"/") {
+        directory.pop();
+    }
+    Some((directory, pattern.to_vec()))
+}
+
+fn last_slash(name: &[u8]) -> Option<usize> {
+    name.iter().rposition(|byte| *byte == b'/')
+}
+
+/// What one call does in each directory.
+struct Search<'a> {
+    pattern: &'a CStr,
+    options: TreeOptions,
+    /// The zone for the times, where lines are asked for.
+    zone: Option<tz::TimeZone>,
+}
+
+/// An entry of a directory, as reading the directory tells it.
+struct Entry {
+    name: CString,
+    /// [`FileType::Unknown`] where the file system doesn't say.
+    kind: FileType,
+    matches: bool,
+}
+
+impl Search<'_> {
+    /// Adds the matches in the directory `path` to `matches`, and to `waiting` the directories in it when
+    /// they are to be searched too. What can't be read adds nothing (`util.sysfiletree.none`).
+    ///
+    /// The directory is opened by its full name: that is what ends a search through a link that leads
+    /// back up, because the system refuses a name with too many links in it.
+    fn directory(&self, path: &[u8], matches: &mut Vec<Vec<u8>>, waiting: &mut Vec<Vec<u8>>) {
+        let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+        let Ok(mut directory) = rustix::fs::open(path, flags, Mode::empty()).and_then(Dir::new)
+        else {
+            return;
+        };
+        let entries = self.entries(&mut directory);
+        let others = waiting.len();
+        for entry in entries {
+            let mut is_directory = match entry.kind {
+                FileType::Directory => Some(true),
+                FileType::Symlink | FileType::Unknown => None,
+                _ => Some(false),
+            };
+            let wanted = entry.matches && is_directory.is_none_or(|is| self.wants(is));
+            if wanted || is_directory.is_none() {
+                let Some(stat) = examine(&directory, &entry.name) else {
+                    continue;
+                };
+                let is = FileType::from_raw_mode(stat.st_mode) == FileType::Directory;
+                is_directory = Some(is);
+                if entry.matches && self.wants(is) {
+                    matches.push(self.shown(path, &entry.name, &stat));
+                }
+            }
+            if self.options.recurse && is_directory == Some(true) {
+                waiting.push(full_name(path, &entry.name));
+            }
+        }
+        // The last one is searched next.
+        waiting[others..].reverse();
+    }
+
+    /// The entries of `directory` that match or may have to be searched, in the order that the system has
+    /// them in. A name that the system gives twice, because the directory changes while it is read, is
+    /// here twice.
+    fn entries(&self, directory: &mut Dir) -> Vec<Entry> {
+        let mut entries: Vec<Entry> = Vec::new();
+        while let Some(Ok(read)) = directory.read() {
+            let name = read.file_name();
+            if matches!(name.to_bytes(), b"." | b"..") {
+                continue;
+            }
+            let matches = matches(self.pattern, name.to_bytes(), self.options.caseless);
+            let kind = read.file_type();
+            let searched = self.options.recurse
+                && matches!(
+                    kind,
+                    FileType::Directory | FileType::Symlink | FileType::Unknown
+                );
+            if matches || searched {
+                entries.push(Entry {
+                    name: name.to_owned(),
+                    kind,
+                    matches,
+                });
+            }
+        }
+        entries
+    }
+
+    /// Whether the options ask for directories, or for the other entries (`util.sysfiletree.options`).
+    fn wants(&self, directory: bool) -> bool {
+        if directory {
+            self.options.directories
+        } else {
+            self.options.files
+        }
+    }
+
+    /// The entry `name` of the directory `path` as it is stored (`util.sysfiletree.line`).
+    fn shown(&self, path: &[u8], name: &CStr, stat: &Stat) -> Vec<u8> {
+        let name = full_name(path, name);
+        let Some(zone) = &self.zone else {
+            return name;
+        };
+        let mut line = Vec::with_capacity(LINE_START + name.len());
+        self.write_line_start(&mut line, zone, stat)
+            .expect("a vector takes all bytes");
+        line.extend_from_slice(&name);
+        line
+    }
+
+    /// Writes the fields before the name, each with the two blanks after it.
+    fn write_line_start(
+        &self,
+        line: &mut Vec<u8>,
+        zone: &tz::TimeZone,
+        stat: &Stat,
+    ) -> std::io::Result<()> {
+        let CivilTime {
+            year,
+            month0,
+            day,
+            hour,
+            minute,
+            second,
+        } = local_time(zone, stat.st_mtime).unwrap_or(EPOCH);
+        let month = month0 + 1;
+        let short_year = year.rem_euclid(100);
+        if self.options.long_time {
+            write!(
+                line,
+                "{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}"
+            )?;
+        } else if self.options.editable_time {
+            write!(
+                line,
+                "{short_year:02}/{month:02}/{day:02}/{hour:02}/{minute:02}"
+            )?;
+        } else {
+            let half = if hour < 12 { 'a' } else { 'p' };
+            let hour = (hour + 11) % 12 + 1;
+            write!(
+                line,
+                "{month:2}/{day:02}/{short_year:02}  {hour:2}:{minute:02}{half}"
+            )?;
+        }
+        let size = u64::try_from(stat.st_size).unwrap_or(0);
+        if self.options.long_size {
+            write!(line, "  {size:20}  ")?;
+        } else {
+            write!(line, "  {:10}  ", size.min(LARGEST_SHOWN))?;
+        }
+        line.extend_from_slice(&attributes(crate::host::mode_bits(stat.st_mode)));
+        line.extend_from_slice(b"  ");
+        Ok(())
+    }
+}
+
+/// More than the fields before the name take.
+const LINE_START: usize = 64;
+
+/// The time shown for one that the calendar can't hold.
 const EPOCH: CivilTime = CivilTime {
     year: 1970,
     month0: 0,
@@ -172,100 +257,55 @@ const EPOCH: CivilTime = CivilTime {
     second: 0,
 };
 
-/// The line for one
-/// entry, or `None` where `F` or `D` leaves its kind out. The qualified name
-/// alone under `O`, otherwise the date, the size, the mode string and the
-/// name, two blanks after each of the first three.
-fn entry_line(
-    options: TreeOptions,
-    zone: &tz::TimeZone,
-    path: Vec<u8>,
-    stat: &Stat,
-) -> Option<Vec<u8>> {
-    let kind = FileType::from_raw_mode(stat.st_mode);
-    let wanted = if kind == FileType::Directory {
-        options.directories
-    } else {
-        options.files
-    };
-    if !wanted {
-        return None;
-    }
-    if options.names_only {
-        return Some(path);
-    }
-    let when = local_time(zone, stat.st_mtime).unwrap_or(EPOCH);
-    let month = when.month0 + 1;
-    let two_digit_year = (when.year - 1900 + 10_000) % 100;
-    let mut out = if options.long_time {
-        format!(
-            "{:4}-{month:02}-{:02} {:02}:{:02}:{:02}  ",
-            when.year, when.day, when.hour, when.minute, when.second
-        )
-    } else if options.editable_time {
-        format!(
-            "{two_digit_year:02}/{month:02}/{:02}/{:02}/{:02}  ",
-            when.day, when.hour, when.minute
-        )
-    } else {
-        let hour = if when.hour < 13 && when.hour != 0 {
-            when.hour
-        } else {
-            (when.hour - 12).abs()
-        };
-        let meridiem = if when.hour < 12 { 'a' } else { 'p' };
-        format!(
-            "{month:2}/{:02}/{two_digit_year:02}  {hour:2}:{:02}{meridiem}  ",
-            when.day, when.minute
-        )
-    };
-    if options.long_size {
-        out.push_str(&format!("{:20}  ", stat.st_size));
-    } else {
-        out.push_str(&format!("{:10}  ", stat.st_size.min(9_999_999_999)));
-    }
-    let mut out = out.into_bytes();
-    out.extend_from_slice(&mode_string(kind, crate::host::mode_bits(stat.st_mode)));
-    out.extend_from_slice(b"  ");
-    out.extend_from_slice(&path);
-    Some(out)
+/// What the entry `name` of `directory` is, a link followed. One that leads nowhere is described by
+/// itself, and an entry that can't be examined is `None` (`util.sysfiletree.deviation.154`).
+fn examine(directory: &Dir, name: &CStr) -> Option<Stat> {
+    let directory = directory.fd().ok()?;
+    statat(directory, name, AtFlags::empty())
+        .or_else(|_| statat(directory, name, AtFlags::SYMLINK_NOFOLLOW))
+        .ok()
 }
 
-/// The ten-character mode string `ls -l` shows: the kind, then each class's
-/// permissions with set-user-ID, set-group-ID and sticky folded into the
-/// execute letters.
-fn mode_string(kind: FileType, mode: u32) -> [u8; 10] {
-    let letter = match kind {
-        FileType::Symlink => b'l',
-        FileType::BlockDevice => b'b',
-        FileType::CharacterDevice => b'c',
-        FileType::Directory => b'd',
-        FileType::Fifo => b'p',
-        FileType::Socket => b's',
-        FileType::RegularFile | FileType::Unknown => b'-',
+/// The full name of the entry `name` of the directory `path`.
+fn full_name(path: &[u8], name: &CStr) -> Vec<u8> {
+    let name = name.to_bytes();
+    let mut full = Vec::with_capacity(path.len() + 1 + name.len());
+    full.extend_from_slice(path);
+    if !path.ends_with(b"/") {
+        full.push(b'/');
+    }
+    full.extend_from_slice(name);
+    full
+}
+
+/// The attribute string of a mode (`util.sysfiletree.attr`).
+fn attributes(mode: u32) -> [u8; 10] {
+    let kind = match mode & 0o170_000 {
+        0o040_000 => b'd',
+        0o120_000 => b'l',
+        0o010_000 => b'p',
+        0o020_000 => b'c',
+        0o060_000 => b'b',
+        0o140_000 => b's',
+        _ => b'-',
     };
-    let bit = |mask: u32, set: u8| if mode & mask == 0 { b'-' } else { set };
-    let execute = |special: u32, execute: u32, both: u8, special_only: u8| match (
-        mode & special != 0,
-        mode & execute != 0,
-    ) {
-        (true, true) => both,
-        (true, false) => special_only,
-        (false, true) => b'x',
-        (false, false) => b'-',
-    };
-    [
-        letter,
-        bit(0o400, b'r'),
-        bit(0o200, b'w'),
-        execute(0o4000, 0o100, b's', b'S'),
-        bit(0o040, b'r'),
-        bit(0o020, b'w'),
-        execute(0o2000, 0o010, b's', b'S'),
-        bit(0o004, b'r'),
-        bit(0o002, b'w'),
-        execute(0o1000, 0o001, b't', b'T'),
-    ]
+    let mut shown = *b"-rwxrwxrwx";
+    shown[0] = kind;
+    for (at, sign) in shown[1..].iter_mut().enumerate() {
+        if mode & (0o400 >> at) == 0 {
+            *sign = b'-';
+        }
+    }
+    for (at, bit, with, without) in [
+        (3, 0o4000, b's', b'S'),
+        (6, 0o2000, b's', b'S'),
+        (9, 0o1000, b't', b'T'),
+    ] {
+        if mode & bit != 0 {
+            shown[at] = if shown[at] == b'x' { with } else { without };
+        }
+    }
+    shown
 }
 
 /// Whether the system's `fnmatch` matches the directory entry `name` with
@@ -278,3 +318,7 @@ fn matches(pattern: &CStr, name: &[u8], caseless: bool) -> bool {
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "search_tests.rs"]
+mod search_tests;

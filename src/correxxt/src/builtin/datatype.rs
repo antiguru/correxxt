@@ -4,23 +4,21 @@
 use correxxt_core::ObjRef;
 use correxxt_num::Number;
 
+use super::convert::digit_count;
 use super::{Args, arg, optional_string, required_string};
 use crate::error::{Failure, Raised};
 use crate::{Interp, Novalue};
 
-/// What the parser's symbol scan classifies a piece of text as.
+/// What kind of symbol a piece of text is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum SymbolKind {
-    /// Empty, over 250 bytes, or containing a byte outside `!.?_0-9A-Za-z`
-    /// in a position the exponent-tail exception does not excuse.
+    /// No symbol: the null string, more than 250 bytes, or a byte that no symbol has there.
     Bad,
     /// Exactly one trailing period and nothing else: `NAME.`.
     Stem,
     /// At least one period, not only a trailing one: `NAME.TAIL`.
     CompoundName,
-    /// A digit- or period-led constant that is not a number, or any other
-    /// text starting with a non-symbol byte that only an exponent sign
-    /// excuses -- `1abc`, `.foo`, `+1e1+`'s rejected cousin `1e1e`.
+    /// A constant symbol that is no number: `1abc`, `.foo`, `1e1e`.
     Literal,
     /// The single byte `.`, and only that.
     LiteralDot,
@@ -31,100 +29,56 @@ pub(crate) enum SymbolKind {
     Name,
 }
 
-/// The longest text the parser's symbol scan still calls a symbol.
-const MAX_SYMBOL_LENGTH: usize = 250;
-
-/// Whether `byte` is a symbol character (the ASCII half of what the parser
-/// accepts): `!.?_0-9A-Za-z`, and nothing at or
-/// above `0x80` -- every high byte is a symbol character in no code page
-/// this crate reads.
-fn is_symbol_byte(byte: u8) -> bool {
-    matches!(byte, b'!' | b'.' | b'?' | b'_' | b'0'..=b'9' | b'A'..=b'Z' | b'a'..=b'z')
-}
-
-/// Ports the parser's symbol scan onto raw
-/// bytes rather than an interned, already-validated source token, because
-/// this is the one caller that has to classify text a running program built
-/// at any byte value.
+/// The kind of symbol that `text` is, any bytes at all (`lex.symbols.kinds`,
+/// `bif.datatype.symbol`).
 pub(crate) fn classify(text: &[u8]) -> SymbolKind {
-    let len = text.len();
-    if len == 0 || len > MAX_SYMBOL_LENGTH {
+    if text.is_empty() || text.len() > MAX_SYMBOL_LENGTH {
         return SymbolKind::Bad;
     }
-
-    let mut compound = 0usize;
-    let mut scan = 0usize;
-    while scan < len && is_symbol_byte(text[scan]) {
-        if text[scan] == b'.' {
-            compound += 1;
-        }
-        scan += 1;
-    }
-
-    if scan < len {
-        // A non-symbol byte, other than a `+`/`-` closing out an exponent,
-        // is bad outright. A sign needs a preceding `E` and a valid mantissa
-        // before it.
-        if scan + 1 >= len {
-            return SymbolKind::Bad;
-        }
-        let byte = text[scan];
-        if byte != b'-' && byte != b'+' {
-            return SymbolKind::Bad;
-        }
-        if scan == 0 || !text[scan - 1].eq_ignore_ascii_case(&b'E') {
-            return SymbolKind::Bad;
-        }
-        if !text[scan + 1..].iter().all(u8::is_ascii_digit) {
-            return SymbolKind::Bad;
-        }
-        let mantissa = &text[..scan - 1];
-        let periods = mantissa.iter().filter(|&&byte| byte == b'.').count();
-        let digits = mantissa.iter().filter(|byte| byte.is_ascii_digit()).count();
-        return if digits > 0 && periods <= 1 && digits + periods == mantissa.len() {
+    if !text.iter().copied().all(is_symbol_character) {
+        // Only the sign of an exponent can stand in a symbol, and only in a number.
+        return if is_number_form(text) {
             SymbolKind::Numeric
         } else {
             SymbolKind::Bad
         };
     }
-
-    if text[0] == b'.' || text[0].is_ascii_digit() {
-        if compound == 1 && len == 1 {
-            return SymbolKind::LiteralDot;
-        }
-        if compound > 1 {
-            return SymbolKind::Literal;
-        }
-        // A fresh scan from the start: digit/period run, then an optional
-        // exponent. Independent of `scan` above, which by this point has
-        // been driven all the way to `len` on every surviving path.
-        let mut s = 0usize;
-        while s < len && (text[s].is_ascii_digit() || text[s] == b'.') {
-            s += 1;
-        }
-        if s >= len {
-            return SymbolKind::Numeric;
-        }
-        if text[s].eq_ignore_ascii_case(&b'E') {
-            s += 1;
-            while s < len {
-                if !text[s].is_ascii_digit() {
-                    return SymbolKind::Literal;
-                }
-                s += 1;
-            }
-            return SymbolKind::Numeric;
-        }
-        return SymbolKind::Literal;
+    match text {
+        b"." => SymbolKind::LiteralDot,
+        [b'0'..=b'9' | b'.', ..] if is_number_form(text) => SymbolKind::Numeric,
+        [b'0'..=b'9' | b'.', ..] => SymbolKind::Literal,
+        _ => match text.iter().position(|byte| *byte == b'.') {
+            None => SymbolKind::Name,
+            Some(period) if period + 1 == text.len() => SymbolKind::Stem,
+            Some(_) => SymbolKind::CompoundName,
+        },
     }
+}
 
-    if compound == 0 {
-        SymbolKind::Name
-    } else if compound == 1 && text[len - 1] == b'.' {
-        SymbolKind::Stem
-    } else {
-        SymbolKind::CompoundName
-    }
+/// The most characters a symbol can have (`lex.symbols.length`).
+const MAX_SYMBOL_LENGTH: usize = 250;
+
+/// Whether a symbol can hold `byte` anywhere (`lex.symbols.chars`).
+fn is_symbol_character(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'!' | b'?' | b'_')
+}
+
+/// Whether `text` has the form that lets a constant symbol be a number (`lex.symbols.number`):
+/// digits with at most one period, and maybe an exponent with a sign or without one.
+fn is_number_form(text: &[u8]) -> bool {
+    let is_digits = |text: &[u8]| !text.is_empty() && text.iter().all(u8::is_ascii_digit);
+    let mantissa_length = text
+        .iter()
+        .position(|byte| !byte.is_ascii_digit() && *byte != b'.')
+        .unwrap_or(text.len());
+    let (mantissa, rest) = text.split_at(mantissa_length);
+    let periods = mantissa.iter().filter(|byte| **byte == b'.').count();
+    let exponent_fits = match rest {
+        [] => true,
+        [b'E' | b'e', b'+' | b'-', digits @ ..] | [b'E' | b'e', digits @ ..] => is_digits(digits),
+        _ => false,
+    };
+    periods <= 1 && mantissa.len() > periods && exponent_fits
 }
 
 /// A Rexx number parsed from bytes, or `None` for anything that is not one
@@ -134,39 +88,10 @@ fn parse_number(text: &[u8]) -> Option<Number> {
     std::str::from_utf8(text).ok().and_then(Number::parse)
 }
 
-/// whether every byte of `text` is in `set`, in groups of `modulus` bytes
-/// optionally separated by a blank or tab -- the first group may be shorter
-/// than `modulus`, every later one must match the first group's own remainder
-/// exactly, and neither a leading nor a trailing blank is admitted. The
-/// empty-string case is the caller's, matching the empty-string test at each of
-/// its two call sites.
+/// Whether `text`, which isn't the null string, holds digits that `set` accepts in groups of
+/// `modulus` (`bif.datatype.hex`, `bif.datatype.binary`).
 fn grouped(text: &[u8], set: fn(u8) -> bool, modulus: usize) -> bool {
-    if matches!(text.first(), Some(b' ') | Some(b'\t')) {
-        return false;
-    }
-    let mut space_found = false;
-    let mut residue = 0usize;
-    let mut count = 0usize;
-    let mut last = 0u8;
-    for &byte in text {
-        last = byte;
-        if set(byte) {
-            count += 1;
-        } else if byte == b' ' || byte == b'\t' {
-            if !space_found {
-                residue = count % modulus;
-                space_found = true;
-            } else if residue != count % modulus {
-                return false;
-            }
-        } else {
-            return false;
-        }
-    }
-    if matches!(last, b' ' | b'\t') {
-        return false;
-    }
-    !space_found || (count % modulus) == residue
+    digit_count(text, set, modulus).is_ok()
 }
 
 /// The 13 letters `DATATYPE`'s option argument accepts, spelled exactly as the
@@ -232,7 +157,7 @@ pub(crate) fn datatype_whole(interp: &mut Interp, value: ObjRef) -> Result<bool,
     };
     Ok(match number {
         Some(number) => {
-            let digits = interp.activation().settings.digits();
+            let digits = interp.numeric_settings().digits();
             interp.lostdigits_check_with(&number, |interp| interp.to_text(value).into_owned())?;
             number
                 .add(&Number::zero(), digits)
@@ -385,10 +310,6 @@ pub(crate) fn value(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result<
     let text = |interp: &mut Interp| required_string(interp, args, 1);
     let newvalue = arg(args, 2);
     match classify(&upper) {
-        // `found` is the call's own spelling, not the upcased text just used to
-        // classify it -- see `Raised::argument_not_a_symbol`'s own doc for the
-        // aliasing mistake that makes those two different call sites in the
-        // reference implementation and one call site here.
         SymbolKind::Bad => Err(Raised::argument_not_a_symbol(name, 1, &text(interp)).into()),
         SymbolKind::Numeric | SymbolKind::Literal | SymbolKind::LiteralDot => {
             if newvalue.is_some() {
@@ -431,6 +352,9 @@ pub(crate) fn value(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result<
         }
     }
 }
+
+#[cfg(test)]
+mod symbol_tests;
 
 #[cfg(test)]
 mod tests {

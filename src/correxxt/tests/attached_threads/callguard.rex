@@ -1,0 +1,23 @@
+/* An attached thread sends POKE, guarded, to an object whose guarded method the main program runs,
+   while that method waits in a call into the extension. The thread is the program's second
+   activity. POKE waits until the method has ended.
+   spec: native.threads.attach.deviation.178 */
+o = .holder~new
+o~hold
+do while AtDone() < 1
+  call SysSleep 0.05
+end
+say 'done'
+::requires 'attach' LIBRARY
+::class holder
+::attribute held
+::method hold
+  expose held
+  held = 1
+  call AtSend self, 'POKE'
+  call AtPause 500
+  held = 0
+  say 'hold ends'
+::method poke
+  expose held
+  say 'poke, held is' held

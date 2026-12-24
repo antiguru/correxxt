@@ -38,8 +38,9 @@ use std::ops::Range;
 use correxxt_cast::CastFrom;
 
 use crate::ast::PrefixOp;
+use crate::operator::Operator;
 use crate::selector::Selector;
-use crate::token::{Operator, SymbolId};
+use crate::symbols::SymbolId;
 
 /// A node of an arena. `ExprId(n)` is the arena's `n`th node, counting from
 /// one, so that `Option<ExprId>` is as small as an `ExprId`.
@@ -362,7 +363,8 @@ fn bytes_of(kind: &NodeKind) -> Option<BytesRange> {
     }
 }
 
-/// `len` as an arena offset.
+/// `len` as an arena offset. A text that passes the range has more than 3 GiB, and its nodes
+/// take tens of times as much memory.
 fn offset(len: usize, what: &str) -> u32 {
     u32::try_from(len).unwrap_or_else(|_| panic!("an expression arena's {what} are u32"))
 }

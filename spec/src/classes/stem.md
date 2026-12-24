@@ -822,10 +822,11 @@ t~copy(1) => 93.902
 
 r[class.stem.string]
 The string value of a stem is the string value of its default, and its name
-when it has no default ([the stem rule](r:expr.variables.stem)); `string` and
-`say` use it, and a stem has no `makeString` of its own, so `makeString` is
+when it has no default ([the stem rule](r:expr.variables.stem)); `string`
+uses it, and a stem has no `makeString` of its own, so `makeString` is
 passed on by [the unknown rule](r:class.stem.unknown) with the same answer.
-`STRING` and the fallback conversion in SAY follow [Deviation
+Where a string is required, such as in SAY, a stem offers
+[NOSTRING](r:cond.nostring.stem). `STRING` follows [Deviation
 81](r:class.stem.deviation.81) for a default with its own `STRING` method.
 `objectName` is that of `Object`, `a Stem`, and is not the string value.
 
@@ -1085,10 +1086,11 @@ asked for LENGTH 0 asked for FOO 2
 
 r[class.stem.deviation.81]
 When a stem's default has its own `STRING` method, the stem's `STRING`
-sends it to the default. SAY uses that answer when it falls back to the
-stem's `STRING`. ooRexx uses the default's name in both cases. An unset
-compound variable reads the default object itself, so SAY sends that
-object's `STRING` on both interpreters. See Deviation 81.
+sends it to the default. ooRexx answers the default's name. SAY of the stem
+itself shows the default's name on both interpreters
+([NOSTRING](r:cond.nostring.stem)), and an unset compound variable reads the
+default object itself, so SAY sends that object's `STRING` on both. See
+Deviation 81.
 
 ```rexx
 sample. = .example~new
@@ -1104,8 +1106,7 @@ say sample.1
 ```output
 STRING ran
 rendered
-STRING ran
-rendered
+an EXAMPLE
 STRING ran
 rendered
 ```

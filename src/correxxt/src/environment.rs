@@ -1466,7 +1466,7 @@ impl Interp {
         let rendered = default_object_name(self.classes().id_string(class));
         let object = self.alloc_with(
             BehaviourId::OBJECT,
-            Body::Native(Box::new(NativeObject::new(class, rendered.as_bytes()))),
+            Body::Native(Box::new(NativeObject::new(class, &rendered))),
         );
         self.roots.activity_mut().push_temp(object);
         object
@@ -1737,13 +1737,11 @@ fn package_table_entries(
 
 /// The owning class's id with an article in front, `an` before a vowel and
 /// `a` otherwise.
-pub(crate) fn default_object_name(id: &str) -> String {
-    let vowel = id
-        .as_bytes()
-        .first()
-        .is_some_and(|byte| b"aeiouAEIOU".contains(byte));
+pub(crate) fn default_object_name(id: impl AsRef<[u8]>) -> Vec<u8> {
+    let id = id.as_ref();
+    let vowel = id.first().is_some_and(|byte| b"aeiouAEIOU".contains(byte));
     let article = if vowel { "an " } else { "a " };
-    format!("{article}{id}")
+    [article.as_bytes(), id].concat()
 }
 
 #[cfg(test)]

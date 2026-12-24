@@ -2004,10 +2004,12 @@ typedef struct {
     void (RexxEntry *SetContextVariable)(RexxCallContext *, CSTRING, RexxObjectPtr);
     /**
      * Answers the value of the caller's variable the name gives, in any case, a compound name
-     * included, or `NULLOBJECT` where it has none. A constant symbol answers itself as a
-     * String (`.nil` gives the String `.NIL`), and a name that is no symbol answers
+     * included, or `NULLOBJECT` where it has none. A symbol that starts with a digit, a
+     * number, one whose `E` lacks digits, such as `.5E`, and a single period answer themselves
+     * as a String. An environment symbol such as `.nil`, and a name that is no symbol, answer
      * `NULLOBJECT`. In a routine that no Rexx code called, such as one `CallRoutine` runs, it
-     * answers `NULLOBJECT`. See r[native.calls.variables].
+     * answers `NULLOBJECT`. See r[native.calls.variables] and
+     * r[native.calls.variables.symbols].
      */
     RexxObjectPtr (RexxEntry *GetContextVariable)(RexxCallContext *, CSTRING);
     /**
@@ -2134,8 +2136,10 @@ typedef struct {
     /**
      * Answers the value of the variable the name gives, in any case, of the Rexx code the
      * handler was called for, a compound name included, or `NULLOBJECT` where it has none. A
-     * constant symbol answers itself as a String (`.nil` gives the String `.NIL`), and a name
-     * that is no symbol answers `NULLOBJECT`. See r[native.handlers.context].
+     * symbol that starts with a digit, a number, one whose `E` lacks digits, such as `.5E`,
+     * and a single period answer themselves as a String. An environment symbol such as `.nil`,
+     * and a name that is no symbol, answer `NULLOBJECT`. See r[native.handlers.context] and
+     * r[native.calls.variables.symbols].
      */
     RexxObjectPtr (RexxEntry *GetContextVariable)(RexxExitContext *, CSTRING);
     /**
@@ -4621,10 +4625,12 @@ struct RexxCallContext_ {
     void SetContextVariable(CSTRING a1, RexxObjectPtr a2) { functions->SetContextVariable(this, a1, a2); }
     /**
      * Answers the value of the caller's variable the name gives, in any case, a compound name
-     * included, or `NULLOBJECT` where it has none. A constant symbol answers itself as a
-     * String (`.nil` gives the String `.NIL`), and a name that is no symbol answers
+     * included, or `NULLOBJECT` where it has none. A symbol that starts with a digit, a
+     * number, one whose `E` lacks digits, such as `.5E`, and a single period answer themselves
+     * as a String. An environment symbol such as `.nil`, and a name that is no symbol, answer
      * `NULLOBJECT`. In a routine that no Rexx code called, such as one `CallRoutine` runs, it
-     * answers `NULLOBJECT`. See r[native.calls.variables].
+     * answers `NULLOBJECT`. See r[native.calls.variables] and
+     * r[native.calls.variables.symbols].
      */
     RexxObjectPtr GetContextVariable(CSTRING a1) { return functions->GetContextVariable(this, a1); }
     /**
@@ -5757,8 +5763,10 @@ struct RexxExitContext_ {
     /**
      * Answers the value of the variable the name gives, in any case, of the Rexx code the
      * handler was called for, a compound name included, or `NULLOBJECT` where it has none. A
-     * constant symbol answers itself as a String (`.nil` gives the String `.NIL`), and a name
-     * that is no symbol answers `NULLOBJECT`. See r[native.handlers.context].
+     * symbol that starts with a digit, a number, one whose `E` lacks digits, such as `.5E`,
+     * and a single period answer themselves as a String. An environment symbol such as `.nil`,
+     * and a name that is no symbol, answer `NULLOBJECT`. See r[native.handlers.context] and
+     * r[native.calls.variables.symbols].
      */
     RexxObjectPtr GetContextVariable(CSTRING a1) { return functions->GetContextVariable(this, a1); }
     /**

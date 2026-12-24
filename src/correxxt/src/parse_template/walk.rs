@@ -32,19 +32,13 @@ const SOURCE: u16 = 0;
 /// The number the parse string renders, which a piece covering the whole
 /// string assigns, or `.nil`.
 const ORIGIN: u16 = 1;
-/// Where the last match began and one past where it ended, as small
-/// integers: all of [`Cursor`] a run that starts at a trigger needs, since
-/// every movement and search sets the section and the word position afresh
-/// from these two.
-const PATTERN_START: u16 = 2;
-const PATTERN_END: u16 = 3;
+/// What [`Cursor::between`] answers, as small integers: all of the cursor that a run which starts
+/// at a trigger needs.
+const BETWEEN: [u16; 2] = [2, 3];
 /// `PARSE ARG`: the argument the next template reads.
 const NEXT_ARGUMENT: u16 = 4;
-/// Filed only where the walk stopped at a message-term target: the section
-/// its trigger's targets are carved from and how far the carving has got.
-const SECTION_START: u16 = 5;
-const SECTION_END: u16 = 6;
-const SUBCURRENT: u16 = 7;
+/// What [`Cursor::within`] answers, filed only where the walk stopped at a message-term target.
+const WITHIN: [u16; 3] = [5, 6, 7];
 /// Filed with them: the target after the one stopped at, and the trace
 /// setting taken for the trigger's targets ([`Resume`]).
 const RESUME: u16 = 8;
@@ -349,8 +343,9 @@ impl Interp {
         let cursor = &walk.cursor;
         registers.set(base + SOURCE, walk.value);
         registers.set(base + ORIGIN, cursor.origin.unwrap_or(ObjRef::NIL));
-        registers.set(base + PATTERN_START, position(cursor.pattern_start));
-        registers.set(base + PATTERN_END, position(cursor.pattern_end));
+        for (register, held) in BETWEEN.into_iter().zip(cursor.between()) {
+            registers.set(base + register, position(held));
+        }
         registers.set(base + NEXT_ARGUMENT, position(walk.next_argument));
     }
 
@@ -372,9 +367,9 @@ impl Interp {
         }
         Self::file_cursor(registers, base, walk);
         let cursor = &walk.cursor;
-        registers.set(base + SECTION_START, position(cursor.start));
-        registers.set(base + SECTION_END, position(cursor.end));
-        registers.set(base + SUBCURRENT, position(cursor.subcurrent));
+        for (register, held) in WITHIN.into_iter().zip(cursor.within()) {
+            registers.set(base + register, position(held));
+        }
         registers.set(base + RESUME, stop.resume.filed());
         registers.set(base + HELD, stop.value);
         Ok(())
@@ -387,8 +382,8 @@ impl Interp {
         let mut walk = self.walk_over(parse, value, at(registers, base, NEXT_ARGUMENT));
         let origin = registers.get(base + ORIGIN);
         walk.cursor.origin = (origin != ObjRef::NIL).then_some(origin);
-        walk.cursor.pattern_start = at(registers, base, PATTERN_START);
-        walk.cursor.pattern_end = at(registers, base, PATTERN_END);
+        walk.cursor
+            .restore_between(BETWEEN.map(|register| at(registers, base, register)));
         walk
     }
 
@@ -436,6 +431,7 @@ impl Interp {
                     match start {
                         Start::Operand(value) => self.apply_trigger_value(
                             trigger,
+                            parse.caseless,
                             value,
                             &walk.source,
                             &mut walk.cursor,
@@ -445,6 +441,7 @@ impl Interp {
                             self.apply_trigger(
                                 code,
                                 trigger,
+                                parse.caseless,
                                 &walk.source,
                                 &mut walk.cursor,
                                 indent,
@@ -650,7 +647,7 @@ impl Interp {
     #[inline(never)]
     fn trace_walk_source(&mut self, walk: &Walk) -> Result<(), Failure> {
         let indent = self.activity.clause_state.current_value_indent;
-        let whole = self.copied_piece(&walk.source, 0..walk.cursor.length);
+        let whole = self.copied_piece(&walk.source, 0..walk.source.len());
         self.trace_result(indent, &whole);
         self.give_parse_buffer(whole);
         self.raise_refused_trace()
@@ -720,7 +717,7 @@ impl Interp {
 
     /// The rest of a walk [`Interp::file_walk`] filed from `base` where it
     /// stopped at a message-term target, which the stream has since
-    /// assigned: the section and the word position, and the `>>>` line the
+    /// assigned: where it is in its piece, and the `>>>` line the
     /// target's piece owes under `TRACE R`, after its setter's lines, as the
     /// template engine traces a target, which stops the clause where the
     /// destination refuses it.
@@ -732,9 +729,8 @@ impl Interp {
         base: u16,
         walk: &mut Walk,
     ) -> Result<Resume, Failure> {
-        walk.cursor.start = at(registers, base, SECTION_START);
-        walk.cursor.end = at(registers, base, SECTION_END);
-        walk.cursor.subcurrent = at(registers, base, SUBCURRENT);
+        walk.cursor
+            .restore_within(WITHIN.map(|register| at(registers, base, register)));
         let resume = Resume::read(registers, base);
         if resume.traced.results && !resume.traced.intermediates {
             let indent = self.activity.clause_state.current_value_indent;

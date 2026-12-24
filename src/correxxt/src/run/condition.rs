@@ -512,7 +512,7 @@ impl Interp {
         right_text: impl FnOnce(&mut Self) -> Vec<u8>,
         fuzz: u64,
     ) -> Result<(), Failure> {
-        let digits = self.activation().settings.digits().saturating_sub(fuzz);
+        let digits = self.numeric_settings().digits().saturating_sub(fuzz);
         self.lostdigits_raise_at(left, digits, left_text)?;
         self.lostdigits_raise_at(right, digits, right_text)
     }
@@ -547,7 +547,7 @@ impl Interp {
         operand: &Number,
         description: impl FnOnce(&mut Self) -> Vec<u8>,
     ) -> Result<(), Failure> {
-        let digits = self.activation().settings.digits();
+        let digits = self.numeric_settings().digits();
         self.lostdigits_raise_at(operand, digits, description)
     }
 

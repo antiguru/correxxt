@@ -7,8 +7,7 @@
 //! call's `errno` is kept on the activity for `SysGeterrno`
 //! (`Activity::rxunixsys_errno`); a success leaves it as it was, as C's `errno`
 //! is left. The user, group and service lookups set it to 0 first. A relative
-//! path is the interpreter's own directory's, not the process's. `SysCrypt` is
-//! not provided (Rulings).
+//! path is the interpreter's own directory's, not the process's.
 
 mod tzname;
 mod wordexp;
@@ -701,8 +700,7 @@ struct Service {
     aliases: Vec<Vec<u8>>,
 }
 
-/// The first line of `/etc/services`, the files source glibc's
-/// `getservbyname` and `getservbyport` read, for protocol `protocol` that
+/// The first line of `/etc/services`, for protocol `protocol` that
 /// `wanted` accepts.
 fn service(protocol: &[u8], wanted: impl Fn(&Service) -> bool) -> Option<Service> {
     let table = std::fs::read("/etc/services").ok()?;
@@ -777,6 +775,53 @@ pub(crate) fn getservbyport(interp: &mut Interp, args: &[Option<ObjRef>]) -> Res
     }
     let found = service(&protocol, |found| i32::from(found.port) == port);
     service_answer(interp, found, &which)
+}
+
+/// Whether this system lacks what the routine `name` needs: `SysCrypt` its crypt
+/// library, which this loads (`r[rxunixsys.syscrypt.library]`).
+pub(crate) fn lacks(name: &str) -> bool {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    if name == "SysCrypt" {
+        return correxxt_api::crypt::Crypt::of_system().is_none();
+    }
+    let _ = name;
+    false
+}
+
+/// `SysCrypt(text, setting)`: the system's own hash
+/// ([`correxxt_api::crypt`]). A setting can ask for a hash that takes long, so
+/// the other activities run meanwhile. Without a crypt library [`lacks`] leaves
+/// it out.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) fn crypt(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjRef> {
+    use correxxt_api::crypt::{Crypt, Crypted};
+
+    check_arity(args, 2)?;
+    let text = c_string(interp, args, 1)?;
+    let setting = c_string(interp, args, 2)?;
+    for (index, argument) in [&text, &setting].into_iter().enumerate() {
+        if argument.is_empty() {
+            return Err(Raised::routine_null_argument("SYSCRYPT", index + 1).into());
+        }
+    }
+    // What was written before a hash that takes long is seen meanwhile.
+    interp.hand_over_output();
+    let crypt = Crypt::of_system().expect("a load without a crypt library has no SysCrypt");
+    let hash = || crypt.hash(&text, &setting);
+    let hashed = if interp.others_live() {
+        interp.wait_vacated_holding(&[], hash)
+    } else {
+        hash()
+    };
+    // A signal that came meanwhile asks for a HALT at the end of this clause.
+    interp.serve_signal_now();
+    match hashed {
+        Crypted::Hash(answer) => Ok(string(interp, &answer)),
+        Crypted::Refused { answer, errno } => {
+            interp.activity.rxunixsys_errno = errno;
+            Ok(string(interp, &answer))
+        }
+    }
 }
 
 // --- System ------------------------------------------------------------------

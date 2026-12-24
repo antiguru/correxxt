@@ -401,12 +401,16 @@ impl Interp {
         let mut name = self.use_target_name(code, target)?;
         // A compound target's tail takes the values its variables have now,
         // so an earlier target of this `USE` that set one counts.
+        // Its trace lines name it as an assignment's do: `>C>` with the
+        // source spelling and the resolved name, then `>=>` with the
+        // spelling (`r[instr.use.trace.compound]`).
         let compound = match code.body.expr(target.target).kind() {
             ExprView::Compound(id) => {
                 let (stem_name, stem_at) = code.stem(id);
                 let key = self.tail_key(code, id)?;
-                name = [stem_name, key.as_slice()].concat();
-                Some((stem_name, stem_at, key))
+                let resolved = [stem_name, key.as_slice()].concat();
+                let spelling = std::mem::replace(&mut name, resolved);
+                Some((stem_name, stem_at, key, spelling))
             }
             _ => None,
         };
@@ -432,14 +436,21 @@ impl Interp {
                 if matches!(value.decode(), Decoded::Heap { .. }) {
                     self.roots.activity_mut().push_temp(value);
                 }
-                match &compound {
-                    Some((stem_name, stem_at, key)) => {
+                let shown = match &compound {
+                    Some((stem_name, stem_at, key, spelling)) => {
                         self.stem_set_at(stem_name, *stem_at, key, value);
+                        if self.tracing_intermediates() {
+                            self.trace_compound_name(indent, spelling, &name);
+                        }
+                        spelling
                     }
-                    None => self.assign_by_name(&name, value),
-                }
+                    None => {
+                        self.assign_by_name(&name, value);
+                        &name
+                    }
+                };
                 if let Some(rendered) = self.intermediate_text(value)? {
-                    self.trace_assignment(indent, &name, &rendered, value);
+                    self.trace_assignment(indent, shown, &rendered, value);
                 }
                 Ok(())
             }
@@ -455,7 +466,7 @@ impl Interp {
             }),
             None => {
                 match &compound {
-                    Some((stem_name, stem_at, key)) => {
+                    Some((stem_name, stem_at, key, _)) => {
                         self.stem_drop_tail_at(stem_name, *stem_at, key);
                     }
                     None => self.drop_by_name(&name),

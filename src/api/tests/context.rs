@@ -157,9 +157,9 @@ impl Host for Interpreter {
         }
     }
 
-    fn cself(&mut self) -> Option<POINTER> {
-        let held = self.variable(b"CSELF")?;
-        self.address_of(held)
+    fn cself(&mut self) -> Result<Option<POINTER>, Raised> {
+        let held = self.variable(b"CSELF");
+        Ok(held.and_then(|held| self.address_of(held)))
     }
 
     fn constants(&mut self) -> Constants<ObjRef> {
@@ -654,7 +654,7 @@ fn a_collection_inside_the_call_leaves_the_cself_intact() {
     );
     assert_eq!(
         session.interpreter.cself(),
-        Some(before),
+        Ok(before),
         "the block the receiver holds did not survive the collection"
     );
 

@@ -534,7 +534,9 @@ The expression must answer a message `MAKEARRAY` with an
 method answers something else, raises `SYNTAX 98.913`. A FOR phrase may follow
 the expression, and its count is checked as for a count loop, with
 `SYNTAX 26.3`. A TO or a BY phrase after the FOR raises `SYNTAX 25.927`, as
-[Deviation 38](r:instr.do.deviation.38) says.
+[Deviation 38](r:instr.do.deviation.38) says, and a second FOR raises
+`SYNTAX 27.902`. Before the FOR, `to` and `by` are ordinary symbols of the
+expression.
 
 ```rexx
 a = .array~of(1, 2, 3)
@@ -545,6 +547,9 @@ call try 'do e over .object~new; end'
 call try 'do e over .nilmaker~new; end'
 call try 'do e over a for 1.5; end'
 call try 'do e over a for -1; end'
+call try 'do e over a for 1 for 2; end'
+to = 'last'
+call try 'do e over "the" to; say e; end'
 exit
 try:
   signal on syntax name e
@@ -565,6 +570,9 @@ do e over .object~new; end => 98.913
 do e over .nilmaker~new; end => 98.913
 do e over a for 1.5; end => 26.3
 do e over a for -1; end => 26.3
+do e over a for 1 for 2; end => 27.902
+the last
+do e over "the" to; say e; end => ok
 ```
 
 r[instr.do.with]

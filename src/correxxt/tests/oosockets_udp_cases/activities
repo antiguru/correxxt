@@ -5,14 +5,20 @@
 # waits in another activity returns at once. Each waiting activity gives up
 # after 3 seconds, and says whether it waited more than 1.
 
-# a peek beside a waiting receive
+# a peek beside a waiting receive. The datagram can arrive after send has
+# returned, as it does at times on macOS; the peek then finds nothing yet and
+# waits as well, and which of the two waits the datagram ends first is not
+# specified, so the waiting receive may take it before the peek sees it. The
+# peek then answers .nil once its 3 seconds are up. Either way the receive
+# returns x at once.
 program
 u = .UDPSocket~new(0, "127.0.0.1")
 s = .UDPSocket~new(0, "127.0.0.1")
 w = .Waiter~new~start("receive", u)
 call SysSleep 0.3
 s~send("x", "127.0.0.1", u~localPort)
-say "peek:" u~peek
+p = u~peek
+say "peek:" (p == .nil | p~string == "x")
 say "waiter:" w~result
 u~close; s~close
 ::class Waiter
@@ -25,16 +31,21 @@ u~close; s~close
 ::requires "oosockets.cls"
 ----
 rc> 0
-out> peek: x
+out> peek: 1
 out> waiter: x 0
 
-# available beside a waiting readable
+# available beside a waiting readable. The datagram can arrive after send
+# has returned, as it does at times on macOS, so the program asks again until
+# available sees it, for up to 3 seconds.
 program
 u = .UDPSocket~new(0, "127.0.0.1")
 s = .UDPSocket~new(0, "127.0.0.1")
 w = .Waiter~new~start("readable", u)
 call SysSleep 0.3
 s~send("xy", "127.0.0.1", u~localPort)
+do 30 while u~available = 0
+  call SysSleep 0.1
+end
 say "available:" u~available
 say "waiter:" w~result
 say "receive:" u~receive

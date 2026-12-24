@@ -5655,9 +5655,8 @@ impl Interp {
     fn passed_by_closer(&self, code: &Code<'_>, index: usize) -> bool {
         let block = match code.body.instructions.get(index).map(|i| &i.kind) {
             Some(InstructionKind::End {
-                closes: Some(closes),
-                ..
-            }) => closes.block,
+                block: Some(block), ..
+            }) => *block,
             Some(InstructionKind::Finally { block: Some(block) }) => *block,
             _ => return false,
         };

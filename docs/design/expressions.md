@@ -34,7 +34,7 @@ representation"):
   length of chain, no run of prefix operators and no depth of parentheses or argument lists raises
   11.1. The only nesting that keeps a limit is routine calls nested at run time (see
   [The nesting rule](#the-nesting-rule)). Chains and prefix runs have no limit; parentheses and
-  argument lists still count against `MAX_EXPR_DEPTH` until step 7.
+  argument lists still count against `MAX_EXPR_DEPTH` until step 6.
 * **The fixed widths of the compiled form are resource limits, not language rules.** Register
   indices are `u16` and the arena's ids and offsets `u32`. An expression that needs more of either
   than the width holds raises Error 5, system resources exhausted, and so does a body that fills
@@ -103,7 +103,7 @@ matter:
 * **`VariableReference` is a leaf.** Its operand is never evaluated, only named, so it is not a
   child; the symbol and whether it is a stem are the node's payload. The scans that collect the
   symbols an expression names read that payload: the plan's `note` gives the symbol its variable
-  slot, and `guard_exposes` counts it among the variables a `GUARD ... WHEN` watches
+  slot, and `watched` counts it among the variables a `GUARD ... WHEN` watches
   (`r[instr.guard.when.exposed]`), so `GUARD ON WHEN check(>x)`, whose only variable is the
   reference, is accepted where `x` is exposed. Neither reads the variable. `ClassResolver` is a
   leaf too.
@@ -122,7 +122,7 @@ instruction meaningless without its body, so a test that compares instructions c
 The `u32` ids and offsets are the arena's only fixed widths. By the ruling above a body whose nodes
 or offsets do not fit them raises Error 5 when it is parsed, with no subcode: the error table has
 none under 5 for this, and 5.900 is the user-defined one. The builder does not do that yet: it
-stops with a panic (`ExprId::after` and `offset` in `exprs.rs`), which step 7 replaces.
+stops with a panic (`ExprId::after` and `offset` in `exprs.rs`), which step 6 replaces.
 
 ### Invariants
 
@@ -147,58 +147,48 @@ instruction's expression slots:
    `CodeBody::check` also refuses an instruction the parser never builds
    (`Inconsistent::UnparsedInstruction`), so the compiler meets only shapes it has ops for.
 
-The check runs in debug builds after each body is parsed (`block.rs`) and after each `::CONSTANT`
-value (`directive.rs`); in every build when `program_from_image` reads an image; when the built-in
-library's image is built (see [The image](#the-image)); and over every program of the corpus and
-the library in `every_body_of_the_corpus_and_the_library_passes_the_validator`. It reads through
-bounds-checked lookups, so any arena answers rather than panicking.
+The check runs in debug builds after each program is parsed (`program.rs`); in every build when
+`program_from_image` reads an image; when the built-in library's image is built (see [The
+image](#the-image)); and over every program of the corpus and the library in
+`every_body_of_the_corpus_and_the_library_passes_the_validator`. It reads through bounds-checked
+lookups, so any arena answers rather than panicking.
 
 Invariant 2 is what every walk below leans on. It makes "the subtree of `n`" a slice, so a
 question about a subtree is a scan of that slice, and running a subtree is a loop over it.
 
 ## Construction
 
-The expression parser in `src/parse/src/expr.rs` is hand-written recursive descent (D10). It
-pushes each node into the arena once its children are there (`Exprs::push`), which is post-order:
-every node is built after the calls that return its children. No tree exists at any point. The
-builder sets `first`, `parent` and `position` and widens the span from children that already
-exist, in constant work per child.
+The expression parser (`src/parse/src/expression.rs` and `expression/reading.rs`) is written by hand
+and reads by operator precedence (D10). It keeps three stacks on the heap: the operators that wait
+for their right operand, the parentheses, brackets and argument lists that are open, and the items
+read so far in them. An operator is applied once its right operand is known and the operator after
+it does not bind tighter. That pushes each node into the arena once its children are there
+(`Exprs::push`), which is post-order. No tree exists at any point. The builder sets `first`,
+`parent` and `position` and widens the span from children that already exist, in constant work per
+child.
 
-The parser does not recurse per term of a chain or per prefix operator:
+Nothing in it recurses, neither per operator nor per level of parentheses, so an expression costs
+no native stack. It counts the levels of parentheses, brackets and argument lists and raises 11.1
+past `MAX_EXPR_DEPTH` (see [The nesting rule](#the-nesting-rule)).
 
-* **Dyadic operators** are read by `binary_rest`'s loop, which builds a left-deep chain in place
-  and recurses only to read a right operand of higher precedence, so its depth is bounded by the
-  number of precedence levels.
-* **A run of prefix operators** is read in a loop by `message_subterm` and built innermost first
-  once its operand is complete.
+### Two parses that are easy to lose
 
-It does recurse per level of parentheses and argument lists, and counts those levels against
-`MAX_EXPR_DEPTH`, raising 11.1 past it (see [The nesting rule](#the-nesting-rule)). Steps 6 and 7
-remove that recursion and the limit.
+Two readings do not follow from the grammar as one would write it down, and the parser keeps them:
 
-### Two parses no rule states
-
-Two behaviours of the parser are not stated by any rule of the specification beyond the one that
-records them, and the parser keeps them so that no parse moves:
-
-* **The cascade after a variable reference.** `variable_reference_term` returns from
-  `message_subterm` without its message cascade, through any prefix operators before it, and the
-  cascade is then read by `binary_rest` under the caller's terminators
-  (`r[expr.terms.message.reference]`). So the message goes to the prefixed value: `- >a~value` is
-  `(- >a)~value`, and with `a = 3` it raises 97.1 because `VALUE` is sent to `-3`, where
-  `- (>a~value)` prints `-3`. And the message names are read under the caller's terminators, not
-  `EOC`, so `do i = 1 to >a~for` and `do i = 1 to - >a~for` are 19.909 at translation, where
-  `do i = 1 to b~for` sends `FOR`.
-* **Message term mode starts at an atom.** `message_term` starts at `subterm`, so a prefix `+`,
-  `-` or `\` where the term would begin answers `None` and the clause falls through to the
-  command parser: a clause `-2~abs` is a command whose expression is `-(2~abs)`, where `(-2)~abs`
-  is a message instruction. A term that took no message is rewound out of the arena and answers
-  `None`, which is how a bare `f(1)` clause stays a command.
+* **Messages to a variable reference.** A message after `>a` goes to the whole prefixed value
+  (`r[expr.terms.message.reference]`): `- >a~value` is `(- >a)~value`, and with `a = 3` it raises
+  97.1 because `VALUE` is sent to `-3`, where `- (>a~value)` prints `-3`. The names of these
+  messages are also read as keywords where a keyword may end the expression, so `do i = 1 to >a~for`
+  is 19.909 at translation, where `do i = 1 to b~for` sends `FOR`.
+* **A message instruction starts with its term.** A clause that starts with a prefix `+`, `-` or `\`
+  is a command: `-2~abs` is a command whose expression is `-(2~abs)`, where `(-2)~abs` is a message
+  instruction. A term that took no message is rewound out of the arena, which is how a bare `f(1)`
+  clause stays a command.
 
 ### Where the order is not the text's
 
-The arena's order is evaluation order, so two callers in `instruction.rs` push a node before text
-that precedes it is parsed:
+The arena's order is evaluation order, so two instructions (`body/instructions.rs`) push a node
+before the text after it is parsed:
 
 * **`name op= expr`.** The read of the target, the left operand, is pushed before the value is
   parsed, since it is evaluated first. The assignment target is a separate leaf, the root of its
@@ -211,9 +201,9 @@ that precedes it is parsed:
 ### Trial parses rewind the arena
 
 A trial parse that is discarded would leave nodes behind. The builder has `mark()` and
-`rewind(mark)`, and a discard rewinds to the mark taken before the trial, as it rewinds the token
-cursor: `message_term` answering `None`, and the message instruction falling back to keyword
-processing. A missed rewind leaves an unreachable node, which invariant 3 catches.
+`rewind(mark)`, and a discard rewinds to the mark taken before the trial, as it moves the token
+reader back: a term that turns out to be no message instruction. A missed rewind leaves an
+unreachable node, which invariant 3 catches.
 
 ## Walking the arena
 
@@ -221,7 +211,7 @@ Every pass over an expression after the parser takes one of these forms, and non
 (the module documentation of `exprs.rs` lists them):
 
 * **A scan.** A question of the form "does the subtree of `n` contain a node of this kind" is one
-  pass over `Exprs::range(n)`. `value_only`, `calls_nothing`, `guard_exposes` and the plan's
+  pass over `Exprs::range(n)`. `value_only`, `calls_nothing`, `watched` and the plan's
   `note` are scans.
 * **A forward attribute.** A property computed from the children is one loop over the range in
   index order, which sees every child before its parent.
@@ -262,9 +252,9 @@ forbids it. What the arena changes is that nothing invites it:
   hands out children as views, still offers the tree shape; step 5 removes it.
 * Every derived trait and the image codec are over flat vectors, so no derive generates
   recursion.
-* Small-thread tests run long chains through the parser, the compiler, the driver, the renderer,
-  the scans and the differential evaluator (see [Testing](#testing)). A new pass that recurses
-  over expressions and is reached by ordinary programs fails them.
+* Small-thread tests run long chains through the parser, the compiler, the driver, the renderer
+  and the scans (see [Testing](#testing)). A new pass that recurses over expressions and is reached
+  by ordinary programs fails them.
 
 ## Consumers
 
@@ -370,7 +360,7 @@ never reaches. So the widths (`ir/widths.rs`) split by what they bound
 The plan's `note` scans the slot's range in index order. A post-order and a pre-order walk meet the
 leaves in the same order, the source order, so the plan numbers slots by first appearance; the
 only non-leaf work in `note` (a call that names `TRACE`) sets a flag and does not depend on order.
-`guard_exposes`, `value_only` and `calls_nothing` are scans of the same kind. `compares_as_text`
+`watched`, `value_only` and `calls_nothing` are scans of the same kind. `compares_as_text`
 looks only at a node and its direct children, and `share_tail_key` at the target node and
 `calls_nothing`'s answer for the value.
 
@@ -470,12 +460,6 @@ offsets, in three loops of the forms above:
 
 The buffer is allocated once at the root's length, and the work is linear in the output.
 
-### The differential test
-
-`expr/differential.rs` evaluates generated expressions with a value-stack loop over the range and
-compares them with values recorded from ooRexx. It is a model of the language that checks the
-parser's shape and evaluation order, not an engine that runs programs.
-
 ### The image
 
 The image (`src/parse/src/image.rs`, layout `RXPARSED`) writes a body's arena as its vectors, each
@@ -516,15 +500,14 @@ sharing it would change how many times its arguments run.
 `r[expr.index.nesting]` gives nesting a limit the specification does not fix, raising `SYNTAX 11.1`
 for parentheses nested too deep when the text is read and for routine calls nested too deep when
 the call is made; many terms side by side at one level are not nesting. The parser counts
-parentheses and argument lists together against `MAX_EXPR_DEPTH` (50,000) and raises 11.1 past it,
-because it recurses per level and the count keeps the native stack from running out first. Chains
-and runs of prefix operators count nothing.
+parentheses and argument lists together against `MAX_EXPR_DEPTH` (50,000) and raises 11.1 past it.
+Chains and runs of prefix operators count nothing.
 
-The ruling that an expression has no size limit removes that count: once the parser no longer
-recurses per nesting level (step 6), no pass recurses per level and a limit has nothing left to
-protect. What is left then is the register width of [IR compilation](#ir-compilation): an
-expression nested to the right deeply enough raises Error 5, a resource running out, like memory.
-The rule's new text and what else changes with it are under step 7.
+The ruling that an expression has no size limit removes that count: neither the parser nor any later
+pass recurses per level, so the limit has nothing left to protect. What is left then is the register
+width of [IR compilation](#ir-compilation): an expression nested to the right deeply enough raises
+Error 5, a resource running out, like memory. The rule's new text and what else changes with it are
+under step 6.
 
 ## Library embedders on small stacks (#69)
 
@@ -535,13 +518,8 @@ counter raises 11.1.
 The arena closes the first: `Debug`, `PartialEq`, `Clone`, `Drop` and the image codec are loops over
 flat vectors and use no stack per level, on any thread.
 
-The second was left to the open steps when #69 closed. The parser recurses per level of parentheses
-and argument lists, so the crate's module documentation asks an embedder to parse through
-`with_parser_stack` or on a thread of `PARSER_STACK_BYTES`; on a default thread, nesting a few
-hundred levels deep parses and nesting near `MAX_EXPR_DEPTH` can abort before the counter is reached
-(`a_shallow_paren_nesting_still_parses_on_a_default_stack_thread` in `tests/deep.rs` documents the
-gap). Steps 6 and 7 close it by removing the cause: a parser that uses no native stack per nesting
-level needs neither a sized thread nor a limit.
+The second was left open when #69 closed, and the parser that uses no native stack per nesting level
+closed it: any expression up to `MAX_EXPR_DEPTH` parses on a default thread.
 
 Running a program nests native frames for what is nested at run time, routine calls among them, and
 that depth has the interpreter's own limit and stack probe; it is the run-time limit the nesting
@@ -555,48 +533,47 @@ names moves.
 * **Long chains on a small stack.** In `src/correxxt/src/tests/resources.rs`, on the stack of
   `run_program_on_stack`: `a_long_flat_chain_compiles_and_prints`,
   `a_long_flat_chain_traces_every_term_under_trace_i`, `a_long_flat_chain_guards_a_method`,
-  `a_long_chain_whose_leftmost_term_is_a_call_prints` and
-  `a_long_prefix_chain_compiles_and_prints`. `calls_nothing_scans_a_deep_chain_on_a_small_stack`
-  (`ir/compile/tests.rs`) covers the scan alone.
+  `a_long_chain_whose_leftmost_term_is_a_call_prints` and `a_long_prefix_chain_compiles_and_prints`.
+  `calls_nothing_scans_a_deep_chain_on_a_small_stack` (`ir/compile/tests.rs`) covers the scan alone.
 * **The parser and the traits on a default thread** (`src/parse/tests/deep.rs`):
   `a_long_chains_body_clones_compares_formats_and_drops_on_a_default_thread`,
   `a_long_prefix_chain_parses_on_a_default_stack_thread` and
   `a_long_guard_condition_parses_on_a_default_stack_thread`. In `exprs/tests.rs`,
   `a_long_chain_clones_compares_formats_and_drops_on_a_small_thread` and
-  `a_long_chain_and_a_deep_nesting_render_on_a_small_thread`; in `expr/differential.rs`,
-  `the_differential_evaluator_runs_a_long_chain_on_a_small_thread`.
+  `a_long_chain_and_a_deep_nesting_render_on_a_small_thread`.
+* **Precedence and grouping.** `src/correxxt/tests/precedence.rs` compares the value or error of
+  4,240 generated expressions with those recorded from ooRexx in `corpus/expr/precedence.tsv`.
 * **The invariants.** `every_body_of_the_corpus_and_the_library_passes_the_validator`, and in
   `exprs/tests.rs` one test per way to break an invariant (a moved `first`, a gap between children,
-  a root left out or passed twice, a broken `parent` or `position`, a misplaced `Omitted`, a span
-  or symbol out of range). `an_operator_assignment_reads_its_target_before_its_value`,
+  a root left out or passed twice, a broken `parent` or `position`, a misplaced `Omitted`, a span or
+  symbol out of range). `an_operator_assignment_reads_its_target_before_its_value`,
   `a_message_operator_assignment_copies_its_term_before_its_value` and
   `a_discarded_message_trial_leaves_no_node_behind` pin the reorderings and the rewind.
-* **The image boundary** (`image/tests.rs`): `a_format_3_image_is_refused_and_its_text_parses`
-  reads a checked-in image of an older format beside its text;
-  `an_image_whose_arena_is_inconsistent_is_refused` edits a parsed program so that every id stays
-  in range but the arena is inconsistent, one edit per case; and
-  `a_checked_image_is_refused_for_an_inconsistent_arena` and `a_built_in_image_is_not_validated`
-  pin where the check runs.
+* **The image boundary** (`image/tests.rs`): `a_format_3_image_is_refused_and_its_text_parses` reads
+  a checked-in image of an older format beside its text;
+  `an_image_whose_arena_is_inconsistent_is_refused` edits a parsed program so that every id stays in
+  range but the arena is inconsistent, one edit per case; and
+  `a_checked_image_is_refused_for_an_inconsistent_arena` and `a_built_in_image_is_not_validated` pin
+  where the check runs.
 * **Error 5.** `ir/width_tests.rs` raises a `SYNTAX` condition with code 5 for each width a program
-  can reach, from an oversized input where that is cheap and otherwise with the width lowered
-  under `cfg(test)`; `a_nest_of_pending_calls_past_the_registers_raises_5_at_the_clause` nests
-  pending calls past the register width under `MAX_EXPR_DEPTH`;
+  can reach, from an oversized input where that is cheap and otherwise with the width lowered under
+  `cfg(test)`; `a_nest_of_pending_calls_past_the_registers_raises_5_at_the_clause` nests pending
+  calls past the register width under `MAX_EXPR_DEPTH`;
   `a_refused_clause_leaves_no_entry_in_any_table` and
   `independent_refused_clauses_are_found_in_one_attempt` pin the rollback; and
   `the_width_cases_run_as_recorded` runs the programs under `ir/width_cases` (`clause`, `body`,
   `constant`) with lowered widths and compares their output with what is recorded there.
-* **What the parser keeps.** `a_message_after_a_prefixed_reference_goes_to_the_prefixed_term`
-  (`expr/tests.rs`) and `a_reference_cascade_reads_its_names_under_the_clause_terminators`
-  (`instruction/tests.rs`) pin the cascade after a variable reference, and
-  `r[expr.terms.message.reference]`'s examples check it in the spec run. The
-  `GUARD ON WHEN check(>a)` cases in `instruction/tests.rs` pin that a reference names a variable
-  to the scans. The `constant_expression_*`, `class_constant_expression_*` and
-  `directive_constant_expression_*` corpus programs pin `::CONSTANT` values on both paths.
+* **What the parser keeps.** `prefix_operators_before_a_reference_apply_before_its_messages` and
+  `a_keyword_ends_an_expression_inside_the_messages_to_a_reference` (`tests/expressions.rs` of
+  `correxxt-parse`) pin the messages to a variable reference, and
+  `r[expr.terms.message.reference]`'s examples check them in the spec run. The
+  `constant_expression_*`, `class_constant_expression_*` and `directive_constant_expression_*`
+  corpus programs pin `::CONSTANT` values on both paths.
 * **The order of a call's resolution.** `qualified_calls_resolve_after_arguments_in_every_shape`
-  (`eval/tests.rs`) runs a qualified call in each shape a call takes (a function call in a value,
-  a `CALL` instruction, an argument of `CALL (expr)`): an argument that rebinds the namespace
-  reaches the new package, an argument that creates it is seen, and an argument that raises takes
-  precedence over a namespace or routine that does not resolve.
+  (`eval/tests.rs`) runs a qualified call in each shape a call takes (a function call in a value, a
+  `CALL` instruction, an argument of `CALL (expr)`): an argument that rebinds the namespace reaches
+  the new package, an argument that creates it is seen, and an argument that raises takes precedence
+  over a namespace or routine that does not resolve.
 
 Performance is checked by instruction counts against the pinned binary (`performance.md`).
 
@@ -611,39 +588,21 @@ Each step is a pull request that builds and passes on its own.
    `parse_template/`, `dispatch/method_entry.rs`, the loud errors in `lib.rs`, and
    `assign_expr_target` (`run/assignment.rs`, which needs only the target's kind and symbol) still
    read nodes through it. Until it goes, the tree shape it offers makes a recursive walker easy to
-   write. The end-to-end test lands here: a flat chain run through every pass on a small thread,
-   the image round trip among them, which no test does yet.
-6. **The operator-precedence parser.** `src/parse/src/expr.rs` is still recursive descent. It is
-   replaced by one loop that reads tokens left to right with a heap stack of pending operators and
-   open brackets, never nodes, which go to the arena at once, so that the parser recurses neither
-   per operator nor per nesting level. The clause grammar around it stays recursive descent; its
-   recursion follows the block structure, not the nesting of an expression. The loop keeps
-   counting nesting against `MAX_EXPR_DEPTH` on its stack, so no program's result moves in this
-   step except where a malformed expression reports another fault that is present. It keeps the
-   two parses under [Two parses no rule states](#two-parses-no-rule-states); the message term
-   mode one has no test that pins it yet (an instruction-kind test for `-2~abs` against
-   `(-2)~abs`). Which of several faults a malformed expression reports may move under the rule that
-   a reported fault must be present: before the parser is replaced, a seeded generator mutates the
-   differential corpus's expressions into malformed ones and records the code each raises; the
-   new parser passes where the code is the recorded one, or where a token-level witness or a
-   reviewed list shows the new fault present. The parse-error corpus's expression rows, the unit
-   tests, the recorded runs and the oracle comparisons follow the same rule. `D10`'s row in
-   `architecture.md` becomes a recursive-descent parser for clauses and an operator-precedence
-   parser for expressions.
-7. **No nesting limit.** `MAX_EXPR_DEPTH`, `PARSER_STACK_BYTES` and `with_parser_stack` go (all
-   public in `correxxt-parse`, so this breaks its API, and `compiled.rs` and `tests/deep.rs` use
-   them), and the crate's module documentation stops asking for a sized thread, which is the
-   small-stack half #69 left to these steps. An arena past its `u32` widths raises Error 5 instead
-   of panicking. The step changes `r[expr.index.nesting]` so that parentheses, argument lists,
-   prefix operators and message sends nest to any depth and an expression that keeps more values
-   pending than the interpreter holds raises `SYNTAX 5`, while routine calls nested at run time keep
-   their limit and 11.1. With it change the list of system faults and the note on 5 in
-   `spec/src/conditions/errors.md`, a new Deviation in `spec/src/deviations.md` (ooRexx raises 11.1
-   for parentheses nested past its own limit, and correxxt reads them), the 11.1 row of
-   `corpus/errors/parse-errors.tsv`, which `tests/errors.rs` then takes as an accepted program, and
-   the Parsing section of `architecture.md`. Because it changes a rule, its Deviation and a corpus
-   row, this step needs its own ruling when it is picked up. Its tests: parentheses, `f(f(f(...)))`
-   and a mix of argument lists nested past `MAX_EXPR_DEPTH` parse, compile, run and trace on a
-   default thread; `1 + (1 + (...))`, `a~m(a~m(...))` and `f(1, f(1, ...))` nested past the register
-   width raise Error 5 at their clause; and the builder, with its id width lowered under
-   `cfg(test)`, raises Error 5 rather than panicking.
+   write. The end-to-end test lands here: a flat chain run through every pass on a small thread, the
+   image round trip among them, which no test does yet.
+6. **No nesting limit.** `MAX_EXPR_DEPTH` goes (public in `correxxt-parse`, so this breaks its API,
+   and `tests/deep.rs` uses it). An arena past its `u32` widths
+   raises Error 5 instead of panicking. The step changes `r[expr.index.nesting]` so that
+   parentheses, argument lists, prefix operators and message sends nest to any depth and an
+   expression that keeps more values pending than the interpreter holds raises `SYNTAX 5`, while
+   routine calls nested at run time keep their limit and 11.1. With it change the list of system
+   faults and the note on 5 in `spec/src/conditions/errors.md`, a new Deviation in
+   `spec/src/deviations.md` (ooRexx raises 11.1 for parentheses nested past its own limit, and
+   correxxt reads them), the 11.1 row of `corpus/errors/parse-errors.tsv`, which `tests/errors.rs`
+   then takes as an accepted program, and the Parsing section of `architecture.md`. Because it
+   changes a rule, its Deviation and a corpus row, this step needs its own ruling when it is picked
+   up. Its tests: parentheses, `f(f(f(...)))` and a mix of argument lists nested past
+   `MAX_EXPR_DEPTH` parse, compile, run and trace on a default thread; `1 + (1 + (...))`,
+   `a~m(a~m(...))` and `f(1, f(1, ...))` nested past the register width raise Error 5 at their
+   clause; and the builder, with its id width lowered under `cfg(test)`, raises Error 5 rather than
+   panicking.

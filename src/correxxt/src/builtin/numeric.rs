@@ -30,7 +30,7 @@ struct Numeric {
 }
 
 fn current(interp: &Interp) -> Numeric {
-    let settings = &interp.activation().settings;
+    let settings = interp.numeric_settings();
     Numeric {
         digits: settings.digits(),
         fuzz: settings.fuzz(),
@@ -102,7 +102,7 @@ pub(crate) fn abs_of(interp: &mut Interp, value: &Number) -> Result<ObjRef, Fail
     Ok(interp.number(rounded, saturate(digits), form))
 }
 
-/// The target rounded to DIGITS, or the 42.901 that arithmetic raises when
+/// The value rounded to DIGITS, or the 42.901 that arithmetic raises when
 /// the rounding carries its exponent past the limit.
 fn rounded_target(value: Number, digits: u64) -> Result<Number, Failure> {
     value
@@ -193,7 +193,10 @@ pub(crate) fn trunc_of(
     let Numeric { digits, .. } = current(interp);
     let value = rounded_target(value.clone(), digits)?;
     let places = padding_width(interp.heap_limit, places.unwrap_or(0))?;
-    Ok(interp.integer_text(value.trunc(digits, places).into_bytes(), digits))
+    let answer = value
+        .checked_trunc(digits, places)
+        .ok_or_else(Raised::system_resources)?;
+    Ok(interp.integer_text(answer.into_bytes(), digits))
 }
 
 /// `FORMAT(number, before, after, expp, expt)`.
@@ -361,12 +364,12 @@ fn max_min(
 }
 
 /// `MAX`'s and `MIN`'s answer, shared with `String~max` and `String~min`.
-/// Every number is rounded to DIGITS and the comparisons honour FUZZ. The
-/// target never raises LOSTDIGITS; an argument wider than DIGITS does, and
-/// so does each comparison under FUZZ, unless every value is written as a
-/// whole number and the target fits DIGITS (Deviation 44). An omitted
-/// argument is 40.5 for the function and 93.903 for the message, numbered by
-/// its position in the call.
+/// Every number is rounded to DIGITS, 42.901 where that takes it past the range,
+/// and the comparisons honour FUZZ (bif.index.num.pick). The target never raises
+/// LOSTDIGITS; an argument wider than DIGITS does, and so does each comparison
+/// under FUZZ, unless every value is written as a whole number and the target
+/// fits DIGITS (Deviation 44). An omitted argument is 40.5 for the function and
+/// 93.903 for the message, numbered by its position in the call.
 #[allow(
     clippy::too_many_arguments,
     reason = "the two callers differ in each of them"
@@ -395,7 +398,7 @@ pub(crate) fn max_min_over(
             }
             .into());
         };
-        let candidate = interp.required_string_value(*candidate)?;
+        let candidate = interp.number_string_value(*candidate)?;
         interp.roots.activity_mut().push_temp(candidate);
         let found = interp.to_text(candidate).into_owned();
         let Some(number) = interp.to_number(candidate).ok() else {
@@ -421,7 +424,7 @@ pub(crate) fn max_min_over(
                 number.render_unrounded(digits, form).into_bytes()
             })?;
         }
-        let number = number.into_round(digits);
+        let number = rounded_target(number, digits)?;
         if !quiet {
             interp.lostdigits_check_fuzz(
                 &number,
@@ -497,7 +500,7 @@ fn convert_extreme_arguments<'a>(
     let mut converted = std::borrow::Cow::Borrowed(rest);
     for (at, slot) in rest.iter().enumerate() {
         let Some(value) = slot else { break };
-        let text = interp.required_string_value(*value)?;
+        let text = interp.number_string_value(*value)?;
         interp.roots.activity_mut().push_temp(text);
         if text != *value {
             converted.to_mut()[at] = Some(text);
@@ -538,107 +541,80 @@ fn written_whole(interp: &mut Interp, target: &[u8], rest: &[Option<ObjRef>], di
 
 // ---- RANDOM ----
 
-const RANDOM_FACTOR: u64 = 25_214_903_917;
-const RANDOM_ADDER: u64 = 11;
-
-/// `DefaultRandomMin`/`DefaultRandomMax`/`MaxRandomRange`.
-const DEFAULT_MIN: i64 = 0;
-const DEFAULT_MAX: i64 = 999;
-const MAX_RANGE: i64 = 999_999_999;
-
-/// `RANDOMIZE`, wrapping because the multiplication is on `uint64_t`.
-fn randomize(seed: u64) -> u64 {
-    seed.wrapping_mul(RANDOM_FACTOR).wrapping_add(RANDOM_ADDER)
-}
-
-/// `RANDOM(minimum, maximum, seed)`.
+/// `RANDOM([min] [, [max] [, seed]])` (`bif.random.*`).
 pub(crate) fn random(
     interp: &mut Interp,
     name: &'static [u8],
     args: Args<'_>,
 ) -> Result<ObjRef, Failure> {
-    let minimum = whole_number(interp, name, args, 1)?;
-    let maximum = whole_number(interp, name, args, 2)?;
-    let seed = whole_number(interp, name, args, 3)?;
-
-    // The seed is validated and *applied* before the range is looked at, which
-    // is done first. A call that then fails its range check has still moved the
-    // stream on.
-    if let Some(seed) = seed
-        && seed < 0
-    {
-        let found = seed.to_string();
-        return Err(Raised::argument_not_non_negative_call(name, 3, found.as_bytes()).into());
-    }
-    let scrambled = next_seed(interp, seed);
-
-    // `RANDOM`'s three arguments do not mean the same thing in every
-    // combination, and the seed is what decides: with no maximum and no
-    // seed, a lone argument is the *maximum*, but with a seed it is the
-    // minimum. Measured, `random(0)` is always `0` while `random(1,,2)` --
-    // the same lone argument with a seed behind it -- answered `313`, which
-    // is above it.
-    let (mut low, high) = match (minimum, maximum, seed) {
-        (Some(low), None, None) => (DEFAULT_MIN, low),
-        (Some(low), None, Some(_)) => (low, DEFAULT_MAX),
-        (Some(low), Some(high), _) => (low, high),
-        (None, Some(high), _) => (DEFAULT_MIN, high),
-        (None, None, _) => (DEFAULT_MIN, DEFAULT_MAX),
+    let first = whole_number(interp, name, args, 1)?;
+    let second = whole_number(interp, name, args, 2)?;
+    let seed = match whole_number(interp, name, args, 3)? {
+        None => None,
+        Some(seed) => Some(u64::try_from(seed).map_err(|_| {
+            Raised::argument_not_non_negative_call(name, 3, seed.to_string().as_bytes())
+        })?),
     };
-
-    // An argument the call omitted substitutes as the null string, because no
-    // object is passed: `random(-1)` reports `argument 1 ("-1")` and `argument
-    // 2 ("")`.
-    let written = |value: Option<i64>| value.map_or(Vec::new(), |v| v.to_string().into_bytes());
-    if high < low {
-        return Err(Raised::random_bounds_reversed(&written(minimum), &written(maximum)).into());
+    let drawn = next_random(interp, seed);
+    // bif.random.defaults
+    let (min, max) = if args.len() == 1 {
+        (0, first.unwrap_or(999))
+    } else {
+        (first.unwrap_or(0), second.unwrap_or(999))
+    };
+    // bif.random.range-limit
+    let span = max.abs_diff(min);
+    if max < min || span > MAX_RANDOM_SPAN {
+        let written = |bound: Option<i64>| bound.map(|bound| bound.to_string()).unwrap_or_default();
+        let (first, second) = (written(first), written(second));
+        return Err(if max < min {
+            Raised::random_bounds_reversed(first.as_bytes(), second.as_bytes()).into()
+        } else {
+            Raised::random_range_too_wide(first.as_bytes(), second.as_bytes()).into()
+        });
     }
-    if high - low > MAX_RANGE {
-        return Err(Raised::random_range_too_wide(&written(minimum), &written(maximum)).into());
-    }
-
-    if low != high {
-        let spread = u64::try_from(high - low + 1).expect("the range check bounded this");
-        low += i64::try_from(reverse_bits(scrambled) % spread).expect("a value below the spread");
-    }
-    // **Text, not a number.** the minimum is answered as an integer object,
-    // whose spelling is its own decimal digits and is never re-rendered under a
-    // later `DIGITS` or `FORM`. So `numeric digits 3 ; say random(12345,12345)`
-    // is `12345`, where a value carrying the D15 pair would render `1.23E+4` --
-    // and `say random(12345,12345) + 0` at the same setting *is* `1.23E+4`,
-    // because that is the addition's own result rather than this one.
-    Ok(interp.text_built(low.to_string().into_bytes()))
+    let answer = min.saturating_add_unsigned(drawn % (span + 1));
+    Ok(match usize::try_from(answer) {
+        Ok(answer) => interp.counted(answer),
+        Err(_) => interp.text(answer.to_string().as_bytes()),
+    })
 }
 
-/// Install a supplied seed, then advance the
-/// stream once and answer the new state.
-/// The state is the nearest top-level activation's, seeded on its first
-/// unseeded draw from the activity's generator.
-fn next_seed(interp: &mut Interp, seed: Option<i64>) -> u64 {
-    let held = match seed {
-        // "flipping all of the bits gives us a better spread", then thirteen
-        // scrambles, then the unconditional fourteenth below.
-        Some(seed) => {
-            let mut state = !seed.cast_unsigned();
-            for _ in 0..13 {
-                state = randomize(state);
-            }
-            Some(state)
-        }
-        None => interp
+/// How far the bounds of `RANDOM` can lie apart (`bif.random.range-limit`).
+const MAX_RANDOM_SPAN: u64 = 999_999_999;
+
+/// How many members a sequence passes over between its seed and its first number.
+const RANDOM_LEAD: usize = 13;
+
+/// The member of a sequence of `RANDOM` after `state`: a linear congruential generator with the
+/// modulus 2 to the power of 64.
+fn random_step(state: u64) -> u64 {
+    state.wrapping_mul(25_214_903_917).wrapping_add(11)
+}
+
+/// The next number of the sequence that the running code draws from (`bif.random.scope`), any
+/// `u64`. A `seed` begins the sequence anew.
+fn next_random(interp: &mut Interp, seed: Option<u64>) -> u64 {
+    let state = match seed {
+        // The sequence begins at 2 to the power of 64, less 1, less the seed.
+        Some(seed) => (0..RANDOM_LEAD).fold(!seed, |state, _| random_step(state)),
+        None => match interp
             .top_level_activation_mut()
-            .and_then(|activation| activation.cold.as_deref()?.random_seed),
+            .and_then(|activation| activation.cold.as_deref()?.random_seed)
+        {
+            Some(state) => state,
+            None => activation_seed(interp),
+        },
     };
-    let state = randomize(held.unwrap_or_else(|| activation_seed(interp)));
+    let state = random_step(state);
     if let Some(activation) = interp.top_level_activation_mut() {
         activation.cold_mut().random_seed = Some(state);
     }
-    state
+    // The low bits of such a generator repeat after a few steps, and the range takes the low bits.
+    state.reverse_bits()
 }
 
-/// A new activation's seed, advancing the
-/// activity's generator once. A splitmix64 step, so successive activations'
-/// streams are not shifted copies of one another.
+/// A start for a sequence that begins without a seed. Every call answers another one.
 fn activation_seed(interp: &mut Interp) -> u64 {
     if interp.activity.random_source.is_none() {
         interp.activity.random_source = Some(initial_seed(interp));
@@ -668,23 +644,14 @@ fn initial_seed(interp: &mut Interp) -> u64 {
     u64::from(nanos) << 32 ^ u64::from(std::process::id())
 }
 
-/// The bit reversal done before taking the modulus: the seed's bits, most
-/// significant first.
-fn reverse_bits(seed: u64) -> u64 {
-    let mut work = 0u64;
-    let mut seed = seed;
-    for _ in 0..u64::BITS {
-        work = (work << 1) | (seed & 1);
-        seed >>= 1;
-    }
-    work
-}
-
 /// The `DIGITS` in force, narrowed the way every other value-producing site
 /// narrows it (`eval::saturate_digits`).
 fn saturate(digits: u64) -> u32 {
     crate::eval::saturate_digits(digits)
 }
+
+#[cfg(test)]
+mod random_tests;
 
 #[cfg(test)]
 mod tests;

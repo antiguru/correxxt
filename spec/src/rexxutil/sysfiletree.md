@@ -219,19 +219,22 @@ r[util.sysfiletree.spec]
 `filespec` is a path whose last component is the pattern. `*` matches any run
 of characters, including none and including a leading period, `?` matches one
 character, `[ ]` matches one of the characters listed in it or in one of its
-ranges such as `a-o`, and `[! ]` or `[^ ]` one that is not. The entries `.`
-and `..` that every directory holds are never matches. In a class, a `]` that
-comes first and a `-` that comes first or last stand for themselves, a range
-whose ends are in the wrong order matches nothing, and a name such as
-`[:upper:]` or `[:digit:]` stands for the characters of that kind. A `\` is an
-ordinary character: nothing in a pattern is escaped. So is a `[` with no `]`
-after it on Linux, where on macOS such a pattern matches nothing. Only the last
-component is a pattern. In an earlier component `*`, `?` and `[` are ordinary
-characters of a directory's name, so `s*/x` looks in a directory whose name is
-`s*`. The match is case-sensitive, and the option letter `I` makes it ignore
-case for the last component only: the directory part of a path always has to be
-spelled as the directory is. On macOS, with `I`, `[:upper:]` matches no letter.
-A pattern with no wildcards matches the entry of that name.
+ranges such as `a-o`, and `[! ]` or `[^ ]` one that is not. The entries `.` and
+`..` that every directory holds are never matches. In a class, a `]` that comes
+first and a `-` that comes first or last stand for themselves, a range whose
+ends are in the wrong order matches nothing, and a name such as `[:upper:]` or
+`[:digit:]` stands for the characters of that kind. A `\` is an ordinary
+character: nothing in a pattern is escaped. So is a `[` with no `]` after it on
+Linux, where on macOS such a pattern matches nothing. Only the last component
+is a pattern. In an earlier component `*`, `?` and `[` are ordinary characters
+of a directory's name, so `s*/x` looks in a directory whose name is `s*`. The
+match is case-sensitive, and the option letter `I` makes it ignore case for the
+last component only: the directory part of a path always has to be spelled as
+the directory is. On macOS, with `I`, `[:upper:]` matches no letter. A pattern
+with no wildcards matches the entry of that name. In the `rexx` command each
+byte of a name is one character. Where a program that embeds the interpreter
+has set a locale, the characters are those of its locale, so with UTF-8 `?`
+matches `é`.
 
 ```rexx
 d = 'c2zqft05'
@@ -369,26 +372,60 @@ A `filespec` that names a directory without a slash at its end matches that
 directory itself, and one with a slash at its end, or with `*` after it,
 matches the entries in it. A `filespec` whose last component is `.` or `..`
 names a directory and not a pattern: it matches the entries of that directory,
-as the same path with a slash at its end does, so `dir/sub/..` and `dir/.`
-both match the entries of `dir`. A path that has a component that is a file, a
-component that does not exist, a directory on the way that the program may
-not search, or a directory that the program may not read whose entries are
-needed (the one the last component is matched in, or the one a `filespec`
-ending in a slash names), matches nothing and is not an error; the unreadable
-directory itself is still matched by its own name. A relative path is read as
-[every name is](r:util.index.names). A `filespec` that starts with `~` is
-read as [the home rule](r:util.index.home) says, with these exceptions. A
-`filespec` that is `~name` alone, where no user has that name, is a pattern
-for the entries of the current directory, so it matches a directory `~name`
-there. A `filespec` that starts with `~name/`, where no user has that name,
-starts at `/` when only one component follows the slash, and matches nothing
-when more follow. A `filespec` that starts with `~/` when `HOME` has no value
-is read as one that starts with `~name/` for such a name. A `HOME` that does not start with a slash is taken from the
-current directory, as any relative name is. Each name stored
-is the full name of the match, formed as [QUALIFY](r:bif.qualify.normal) forms
-a name: made absolute, with the repeated slashes, the periods and the `..`
-components of the path taken out.
-Symbolic links in the path are not replaced.
+as the same path with a slash at its end does, so `dir/sub/..` and `dir/.` both
+match the entries of `dir`. The `filespec` `..` alone is the exception and
+matches nothing; `../` matches the entries of the directory above. A path that
+has a component that is a file, a component that does not exist, a directory on
+the way that the program may not search, or a directory that the program may
+not read whose entries are needed (the one the last component is matched in, or
+the one a `filespec` ending in a slash names), matches nothing and is not an
+error; the unreadable directory itself is still matched by its own name. A
+relative path is read as [every name is](r:util.index.names). A `filespec` that
+starts with `~` is read as [the home rule](r:util.index.home) says, with these
+exceptions. A `filespec` that is `~name` alone, where no user has that name, is
+a pattern for the entries of the current directory, so it matches a directory
+`~name` there. Of a `filespec` that starts with `~name/`, where no user has
+that name, only what follows its last slash counts, and it is looked for in
+`/`; when that is nothing, `.` or `..`, the entries of `/` match. A `filespec`
+that starts with `~/` when `HOME` has no value is read as one that starts with
+`~name/` for such a name. A `HOME` that does not start with a slash is taken
+from the current directory, as any relative name is. Each name stored is the
+full name of the match, formed as [QUALIFY](r:bif.qualify.normal) forms a name:
+made absolute, with the repeated slashes, the periods and the `..` components
+of the path taken out. Symbolic links in the path are not replaced.
+
+```rexx
+call sysmkdir 'c2zqft66'
+call sysmkdir 'c2zqft66/sub'
+call lineout 'c2zqft66/one.txt', 'x'
+call lineout 'c2zqft66/one.txt'
+here = directory()
+call directory 'c2zqft66/sub'
+call t '..'
+call t '../'
+call t '~c2zqnouser/etc'
+call t '~c2zqnouser/none/etc'
+call directory here
+call sysfiledelete 'c2zqft66/one.txt'
+call sysrmdir 'c2zqft66/sub'
+call sysrmdir 'c2zqft66'
+exit
+t:
+  call sysfiletree arg(1), 'f.', 'BO'
+  a = .array~new
+  do i = 1 to f.0
+    a~append(filespec('n', f.i))
+  end
+  say strip(arg(1) f.0 a~sort~makestring('l', ' '))
+return
+```
+
+```output
+.. 0
+../ 2 one.txt sub
+~c2zqnouser/etc 1 etc
+~c2zqnouser/none/etc 1 etc
+```
 
 ```rexx
 here = directory()

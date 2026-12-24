@@ -970,10 +970,10 @@ of ten higher than the first digit of the number. When that power is above
 999999999, the call raises `SYNTAX 42.901`, although the number is within
 the [limits](r:bif.index.num.limit) before it is rounded. SIGN raises it
 too, for the same numbers, although its answer does not otherwise depend on
-NUMERIC DIGITS. In MAX and MIN it is the rounding of the receiver. The same
-holds for the method forms of these calls. A call that also fails another
-check raises the error of one of them, as [the precedence
-rule](r:conv.error.precedence) says.
+NUMERIC DIGITS. In MAX and MIN it is the rounding of any number of the list,
+as [the list rule](r:bif.index.num.pick) says. The same holds for the method
+forms of these calls. A call that also fails another check raises the error of
+one of them, as [the precedence rule](r:conv.error.precedence) says.
 
 ```rexx
 numeric digits 1
@@ -1171,15 +1171,19 @@ i: say condition('o')~code
 
 r[bif.index.num.pick]
 A call that picks one number from a list [rounds](r:bif.index.num.round) every
-number to NUMERIC DIGITS digits first, then takes the first as the candidate
-and goes through the others in order, replacing the candidate by that number
-when the call's own test between the candidate and that number holds. The call
-answers the candidate, [written](r:bif.index.num.write) as that rule says with
-NUMERIC DIGITS as the trigger. The test compares the two rounded numbers as
-the `<` and `>` operators do, so two numbers that NUMERIC FUZZ makes equal are
-equal here: the candidate stays, and the answer has its written form, the
-number of its decimal places included. So a call whose list has only one
-number answers that number rounded and written.
+number to NUMERIC DIGITS digits first. A number that the rounding takes [above
+the range](r:num.limits.overflow) raises `SYNTAX 42.901`, wherever it stands in
+the list and whichever number would be the answer. The call then takes the
+first as the candidate and goes through the others in order, replacing the
+candidate by that number when the call's own test between the candidate and
+that number holds. The call answers the candidate,
+[written](r:bif.index.num.write) as that rule says with NUMERIC DIGITS as the
+trigger. The test compares the two rounded numbers as the `<` and `>` operators
+do, [their error at the end of the range](r:num.comparison.range) included, so
+two numbers that NUMERIC FUZZ makes equal are equal here: the candidate stays,
+and the answer has its written form, the number of its decimal places included.
+So a call whose list has only one number answers that number rounded and
+written.
 
 ```rexx
 numeric digits 3
@@ -1189,6 +1193,23 @@ say max('+7') min(' 0.00 ') max(-1234567) min(12.3456)
 numeric fuzz 1
 say max(1.04, 1.01) min(1.04, 1.01) max(1.01, 1.04) min(1.01, 1.04)
 say max(1.04, 1.09) min(1.04, 1.09)
+numeric fuzz 0
+numeric digits 1
+say max(1, 9.4e999999999)
+signal on syntax name a
+say max(1, 9.9e999999999)
+a: say condition('o')~code
+signal on syntax name b
+say min(1, 9.9e999999999)
+b: say condition('o')~code
+signal on syntax name c
+say max(1, 2, 9.9e999999999)
+c: say condition('o')~code
+numeric digits 2
+numeric fuzz 1
+signal on syntax name d
+say max(9.9e999999999, 1e999999998)
+d: say condition('o')~code
 ```
 
 ```output
@@ -1197,6 +1218,11 @@ say max(1.04, 1.09) min(1.04, 1.09)
 7 0 -1.23E+6 12.3
 1.04 1.04 1.01 1.01
 1.09 1.04
+9E+999999999
+42.901
+42.901
+42.901
+42.901
 ```
 
 ## Date and time

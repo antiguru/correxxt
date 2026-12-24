@@ -11,8 +11,16 @@ pub(super) use query::{
 };
 
 mod read;
+
+mod opening;
+mod options;
+mod seeking;
+
 use correxxt_cast::CastFrom;
+use opening::{Opened, host_number, mode_for, open_as_asked, open_unasked};
+use options::{Access, OpenOptions, Records, SeekOptions};
 use read::{read_at, read_line_from, transient_has_data};
+use seeking::{Seekable, seek_standard_output};
 
 use correxxt_core::{
     Body, Decoded, NativeState, ObjRef, StandardStream, StreamState, StreamStatus,
@@ -22,16 +30,13 @@ use correxxt_num::{DIGITS64, Number};
 use super::{Cleared, new_instance};
 use crate::error::Raised;
 use crate::lines::{
-    CHUNK, as_position, line_count, line_of, lines_after, memory_count, offset_of, read_from,
+    CHUNK, as_position, line_of, lines_after, memory_count, offset_of, read_from, record_start,
     seek_line, size_of,
 };
 use crate::{Failure, Interp};
 
-/// The state block, or 48.1 when `~uninit` has already dropped it, or 98.901
-/// where `init` never ran (r[class.stream.deviation.135]). The reference run
-/// segfaults for the unguarded half of its entry points here (oracle defect,
-/// `corpus/oracle-crashes.txt` entry 12b); answering 48.1 from every one of
-/// them is this crate's licensed divergence.
+/// The stream's state. One that `init` never set up raises 98.901 (`class.stream.deviation.135`),
+/// and one that `uninit` has taken down 48.1.
 fn require(interp: &Interp, receiver: ObjRef) -> Result<&StreamState, Failure> {
     match interp.stream(receiver) {
         Some(state) => Ok(state),
@@ -63,15 +68,8 @@ fn no_state(interp: &Interp, receiver: ObjRef) -> Failure {
     }
 }
 
-/// A write argument's bytes. `LINEOUT` and `CHAROUT` require a *string
-/// value*, not a string rendering: an object answering `makeString` writes
-/// what that answers, and one answering none refuses. Measured,
-/// `.stdout~charout(.K~new)` is `Argument 1 must have a string value` at
-/// rc 168 where `~string` would have answered `a K`, and an instance whose
-/// class defines `makeString` writes what the method returns.
-/// The refusal's own built-in method traceback line comes from the dispatch
-/// layer, not from here -- measured, blaming it at this site as well puts the
-/// line in twice. It is a marshalling raise.
+/// The characters of an argument that must have a string value: those of its `makeString` answer, or
+/// its own. An object without one is refused in the clause that sent the message.
 fn write_text(interp: &mut Interp, value: ObjRef) -> Result<Vec<u8>, Failure> {
     let Some(text) = interp.blamed_string_conversion(value)? else {
         let mut raised = Raised::argument_needs_a_string_value(1);
@@ -93,17 +91,9 @@ fn qualified_path(interp: &Interp, receiver: ObjRef) -> Result<std::path::PathBu
     Ok(crate::paths::os_path(&path).to_path_buf())
 }
 
-/// One of the three standard streams, built for `.local` rather than by a
-/// program. **Not `paths::normalize`d**: measured, `.stdout~qualify` answers
-/// the bare `STDOUT`, where every other stream answers a path, so the
-/// qualified name is the name. Ready from the start (`~state` `READY`,
-/// `~description` `READY:`) and marked with `standard`, which is what parts it
-/// from the ordinary `Stream` a program builds for the same name --
-/// `.Stream~new('STDOUT')` is a different object.
-///
-/// No `INIT` runs, so the `stream_name` object variable `::METHOD string`
-/// exposes is assigned here; an unset exposed variable would otherwise render
-/// as its own derived name.
+/// One of the three standard streams for `.local`. It is another object than the one that
+/// `.stream~new('STDOUT')` makes, open from the start, and its qualified name is its name. `INIT`
+/// isn't sent, so the variable that holds the name is set here.
 pub(crate) fn standard_stream(
     interp: &mut Interp,
     class: ObjRef,
@@ -197,7 +187,7 @@ pub(super) fn init(
 }
 
 /// `std_set`: marks a stream named `STDIN`, `STDOUT` or `STDERR`, with or
-/// without a trailing colon. The Rexx half decides which name qualifies and
+/// without a trailing colon. The class library decides which name qualifies and
 /// only then sends this, so the marker is taken from the name it recorded.
 pub(super) fn std_set(
     interp: &mut Interp,
@@ -342,14 +332,9 @@ pub(super) fn qualify(
     Ok(Some(interp.text_built(qualified)))
 }
 
-/// The errno a failed open reports when there is nothing to open. A directory
-/// opens on unix and `SysFile::open` closes it again and substitutes this, so
-/// a directory answers `ERROR:2` rather than `ERROR:21`.
-const ENOENT: i32 = libc::ENOENT;
-
-/// Puts the stream in `status` and raises `NOTREADY` for it, answering
-/// `answer`: what the entry point returns when no trap transfers control,
-/// and the condition's `RESULT` (`StreamInfo::notreadyError`).
+/// Leaves the stream in `status`, raises NOTREADY for it in the code that uses it
+/// (`bif.index.stream.notready`, `class.stream.notready`), and answers `answer`, which is also the
+/// condition's result, for when the code goes on.
 #[cold]
 #[inline(never)]
 fn notready(
@@ -361,405 +346,122 @@ fn notready(
     let state = require_mut(interp, receiver)?;
     state.status = status;
     let name = state.name.clone();
-    let answer = interp.text_built(answer);
-    interp.roots.activity_mut().push_temp(answer);
-    interp.raise_notready(&name, receiver, answer)?;
-    Ok(Some(answer))
+    let result = interp.text_built(answer);
+    interp.roots.activity_mut().push_temp(result);
+    interp.raise_notready(&name, receiver, result)?;
+    Ok(Some(result))
 }
 
-/// One token of an options string: runs of non-whitespace (blank and tab,
-/// r[conv.string.whitespace]), except that `=`, `+`, `-` and `<` are
-/// single-character tokens and also end the run before them.
-struct Tokens<'a> {
-    source: &'a [u8],
-    offset: usize,
-    length: usize,
-}
-
-/// The bytes that end a token and, alone, form one.
-const SPECIAL: &[u8] = b"=+-<";
-
-impl<'a> Tokens<'a> {
-    fn new(source: &'a [u8]) -> Tokens<'a> {
-        Tokens {
-            source,
-            offset: 0,
-            length: 0,
-        }
-    }
-
-    fn next(&mut self) -> Option<&'a [u8]> {
-        self.offset += self.length;
-        while matches!(self.source.get(self.offset), Some(b' ' | b'\t')) {
-            self.offset += 1;
-        }
-        let Some(&first) = self.source.get(self.offset) else {
-            self.length = 0;
-            return None;
-        };
-        self.length = if SPECIAL.contains(&first) {
-            1
-        } else {
-            self.source[self.offset..]
-                .iter()
-                .take_while(|byte| !matches!(**byte, b' ' | b'\t') && !SPECIAL.contains(byte))
-                .count()
-        };
-        Some(&self.source[self.offset..self.offset + self.length])
-    }
-}
-
-/// `StreamToken::toNumber`: digits only -- no sign, no exponent -- and no
-/// overflow. An empty token converts to zero, which every caller rejects.
-fn to_number(token: &[u8]) -> Option<u64> {
-    let mut value: u64 = 0;
-    for byte in token {
-        let digit = byte.checked_sub(b'0').filter(|digit| *digit <= 9)?;
-        value = value.checked_mul(10)?.checked_add(u64::from(digit))?;
-    }
-    Some(value)
-}
-
-/// An option the open table admits.
-#[derive(Copy, Clone, PartialEq, Eq)]
-enum OpenOption {
-    Read,
-    Write,
-    Both,
-    Append,
-    Replace,
-    NoBuffer,
-    Binary,
-    RecLength,
-    Shared,
-}
-
-/// The table in its own order with each entry's minimum abbreviation: the
-/// first entry whose leading bytes match caselessly wins, so `re` reaches READ
-/// rather than REPLACE and is then too short for it. The three SHARE options
-/// share a row because every share flag is `0` on unix -- they are parsed for
-/// their conflicts and change no open.
-const OPEN_TABLE: &[(&[u8], usize, OpenOption)] = &[
-    (b"READ", 3, OpenOption::Read),
-    (b"WRITE", 1, OpenOption::Write),
-    (b"BOTH", 2, OpenOption::Both),
-    (b"APPEND", 2, OpenOption::Append),
-    (b"REPLACE", 3, OpenOption::Replace),
-    (b"NOBUFFER", 3, OpenOption::NoBuffer),
-    (b"BINARY", 2, OpenOption::Binary),
-    (b"RECLENGTH", 3, OpenOption::RecLength),
-    (b"SHARED", 6, OpenOption::Shared),
-    (b"SHAREREAD", 6, OpenOption::Shared),
-    (b"SHAREWRITE", 6, OpenOption::Shared),
-];
-
-/// What the options parsed to, in the terms of the native entry: the mode
-/// booleans and the two `oflag` bits the table's mutual-exclusion actions test.
-#[derive(Default)]
-struct Parsed {
-    read_only: bool,
-    write_only: bool,
-    read_write: bool,
-    append: bool,
-    truncate: bool,
-    nobuffer: bool,
-    record_based: bool,
-    shared_set: bool,
-    record_length: u64,
-}
-
-/// `parser()` over the open table. `Err` is the bare 93 every conflicting,
-/// repeated, too-short or unknown option answers.
-fn parse_open_options(options: &[u8]) -> Result<Parsed, ()> {
-    let mut parsed = Parsed::default();
-    let mut tokens = Tokens::new(options);
-    while let Some(token) = tokens.next() {
-        let found = OPEN_TABLE.iter().find(|(name, _, _)| {
-            name.len() >= token.len() && name[..token.len()].eq_ignore_ascii_case(token)
-        });
-        let Some((_, minimum, option)) = found else {
-            return Err(());
-        };
-        if token.len() < *minimum {
-            return Err(());
-        }
-        match option {
-            OpenOption::Read => {
-                if parsed.read_only || parsed.read_write || parsed.write_only || parsed.append {
-                    return Err(());
-                }
-                if parsed.truncate {
-                    return Err(());
-                }
-                parsed.read_only = true;
-            }
-            OpenOption::Write => {
-                if parsed.read_only || parsed.read_write || parsed.write_only {
-                    return Err(());
-                }
-                parsed.write_only = true;
-            }
-            OpenOption::Both => {
-                if parsed.read_only || parsed.read_write || parsed.write_only {
-                    return Err(());
-                }
-                parsed.read_write = true;
-            }
-            OpenOption::Append => {
-                if parsed.read_only || parsed.append || parsed.truncate {
-                    return Err(());
-                }
-                parsed.append = true;
-            }
-            OpenOption::Replace => {
-                if parsed.read_only || parsed.append || parsed.truncate {
-                    return Err(());
-                }
-                parsed.truncate = true;
-            }
-            OpenOption::NoBuffer => {
-                if parsed.nobuffer {
-                    return Err(());
-                }
-                parsed.nobuffer = true;
-            }
-            OpenOption::Binary => {
-                if parsed.record_based {
-                    return Err(());
-                }
-                parsed.record_based = true;
-            }
-            OpenOption::RecLength => {
-                // `MIB`: BINARY has to have come first.
-                if !parsed.record_based {
-                    return Err(());
-                }
-                // The length is required (r[bif.stream.open.binary]), and a
-                // second RECLENGTH is a repeat whether or not it has one.
-                if parsed.record_length != 0 {
-                    return Err(());
-                }
-                match tokens
-                    .next()
-                    .and_then(to_number)
-                    .filter(|length| *length != 0)
-                {
-                    Some(length) => parsed.record_length = length,
-                    None => return Err(()),
-                }
-            }
-            OpenOption::Shared => {
-                if parsed.shared_set {
-                    return Err(());
-                }
-                parsed.shared_set = true;
-            }
-        }
-    }
-    Ok(parsed)
-}
-
-/// `stream_open`: `READY:`, or `ERROR:n` for an open the file system refused.
-/// A conflicting, repeated, too-short or unknown option is a bare 93, as is a
-/// `BINARY` whose record length ends up zero.
+/// `open([options])` and the command OPEN (`bif.stream.open.*`, `class.stream.open`): `READY:`, or
+/// `ERROR:` with the host's number.
 pub(super) fn open(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let options = match args.first().copied().flatten() {
+    let text = match args.first().copied().flatten() {
         Some(value) => write_text(interp, value)?,
         None => Vec::new(),
     };
     declared_only(args, 1)?;
-    let owned_alias = owned_stdout_alias(interp, receiver)?;
-    release_held(interp, receiver)?;
-    if owned_alias
-        && let Some(Err(error)) = require_mut(interp, receiver)?
-            .open
-            .as_mut()
-            .map(correxxt_core::OpenFile::flush)
-    {
+    let lost = close_before_open(interp, receiver)?;
+    let state = require_mut(interp, receiver)?;
+    state.status = StreamStatus::Unknown;
+    state.mode = correxxt_core::OpenMode::default();
+    state.append_extent = 0;
+    let (standard, handle) = (state.standard.is_some(), state.handle.is_some());
+    if let Some(error) = lost {
         return open_failed(interp, receiver, &error);
     }
-    // A second open closes and reopens, and one whose close loses a write that
-    // the stream held answers its error in place of opening the stream again.
-    // Standard output retains its positions.
-    if !owned_alias && let Some(errno) = close_file(require_mut(interp, receiver)?) {
-        return open_failed(interp, receiver, &std::io::Error::from_raw_os_error(errno));
-    }
-    let state = require_mut(interp, receiver)?;
-    state.mode = correxxt_core::OpenMode::default();
-    state.status = StreamStatus::Unknown;
-    // A `HANDLE:n` stream takes the options a file does and reports its name
-    // as written from here on.
-    if state.handle.is_some() {
-        state.qualified = state.name.as_slice().into();
-        if !parse_open_options(&options).is_ok_and(|parsed| handle_options(&parsed)) {
-            return Err(Raised::syntax(93, 0, Vec::new()).into());
+    if standard {
+        if handle {
+            OpenOptions::parse_for_handle(&text)?;
         }
-        state.status = StreamStatus::Ready;
+        open_standard(interp, receiver)?;
         return Ok(Some(interp.text(b"READY:")));
     }
-    // The three standard streams ignore the options and are ready without
-    // touching the file system. They hold no writes, whatever the options say
-    // (r[class.stream.standard.unbuffered]).
-    if state.standard.is_some() {
-        state.qualified = state.name.as_slice().into();
-        state.status = StreamStatus::Ready;
-        if owned_alias && let Some(error) = ensure_owned_stdout_file(interp, receiver)? {
-            return open_failed(interp, receiver, &error);
-        }
-        return Ok(Some(interp.text(b"READY:")));
-    }
-    let path = crate::paths::os_path(&state.qualified).to_path_buf();
-
-    let Ok(mut parsed) = parse_open_options(&options) else {
-        return Err(Raised::syntax(93, 0, Vec::new()).into());
-    };
-    // A truncating BINARY open has nothing to take a record length from.
-    if parsed.record_based && parsed.truncate && parsed.record_length == 0 {
-        return Err(Raised::syntax(93, 0, Vec::new()).into());
-    }
-    // No explicit WRITE or BOTH, and not READ: the default is BOTH.
-    if !parsed.write_only && !parsed.read_write && !parsed.read_only {
-        parsed.read_write = true;
-    }
-    // WRITE opens the stream for writing only (rexxref funct.xml:4302). The
-    // descriptor is still opened for reading where it can be, so a line
-    // number given to LINEOUT can be found; the reads refuse by the mode.
 
     let descriptor = stream_descriptor(interp, receiver)?;
-    if descriptor.is_some() {
-        if !handle_options(&parsed) {
+    let (options, file) = match descriptor {
+        Some(number) => (
+            OpenOptions::parse_for_handle(&text)?,
+            descriptor_file(number),
+        ),
+        None => {
+            let options = OpenOptions::parse(&text)?;
+            let path = qualified_path(interp, receiver)?;
+            (
+                options,
+                open_as_asked(&path, options.access, options.existing),
+            )
+        }
+    };
+    let opened = match file {
+        Ok(file) => Opened::new(file),
+        Err(error) => return open_failed(interp, receiver, &error),
+    };
+    let record_length = match options.records {
+        None => 0,
+        Some(Records::Of(length)) => length,
+        Some(Records::AsTheFile) if opened.transient => 1,
+        Some(Records::AsTheFile) if opened.size == 0 => {
             return Err(Raised::syntax(93, 0, Vec::new()).into());
         }
-        // Named by its name as written once it is open, which `qualify`
-        // answers.
-        let state = require_mut(interp, receiver)?;
+        Some(Records::AsTheFile) => opened.size,
+    };
+    let append = options.existing == Some(options::Existing::Append);
+    let write_position = match options.access {
+        // A file for reading only has no write position. On a descriptor and a transient stream it
+        // is 1.
+        Access::Read if descriptor.is_none() && !opened.transient => 0,
+        Access::Read => 1,
+        Access::Write | Access::Both => opened.end(),
+    };
+    let state = require_mut(interp, receiver)?;
+    if descriptor.is_some() {
         state.qualified = state.name.as_slice().into();
     }
-    // A READ open never creates the stream, so a missing name fails in the
-    // open itself, and a device or FIFO opens (r[bif.stream.open.result]).
-    // Only a directory is refused first, with the number of a missing name
-    // whatever a host answers for opening one.
-    if descriptor.is_none()
-        && parsed.read_only
-        && std::fs::metadata(&path).is_ok_and(|meta| meta.is_dir())
-    {
-        let answer = format!("ERROR:{ENOENT}").into_bytes();
-        return notready(interp, receiver, StreamStatus::Error(ENOENT), answer);
-    }
-
-    // APPEND is `O_APPEND` (`SysFile::open`), so a held write lands at the
-    // end the file has when it is written, after what a command or another
-    // stream appended meanwhile.
-    let mut opening = std::fs::OpenOptions::new();
-    if parsed.read_only {
-        opening.read(true);
-    } else {
-        opening
-            .read(true)
-            .write(true)
-            .create(true)
-            .append(parsed.append);
-        if parsed.truncate {
-            opening.truncate(true);
-        }
-    }
-    let opened = match descriptor.map(descriptor_file) {
-        Some(Ok(file)) => file,
-        Some(Err(error)) => return open_failed(interp, receiver, &error),
-        None => match opening.open(&path) {
-            Ok(file) => file,
-            // An explicit WRITE retries write-only, so a file that grants write and
-            // not read opens, with the same APPEND and REPLACE
-            // (r[bif.stream.open.write-only]).
-            Err(_) if parsed.write_only => {
-                match std::fs::OpenOptions::new()
-                    .write(true)
-                    .create(true)
-                    .truncate(parsed.truncate)
-                    .append(parsed.append)
-                    .open(&path)
-                {
-                    Ok(file) => file,
-                    Err(error) => return open_failed(interp, receiver, &error),
-                }
-            }
-            Err(error) => return open_failed(interp, receiver, &error),
-        },
-    };
-    // A directory opens on unix and is then rejected as if it had not, which
-    // is why a directory answers `ERROR:2` and not `ERROR:21`.
-    let metadata = opened.metadata().ok();
-    if metadata.as_ref().is_none_or(std::fs::Metadata::is_dir) {
-        let answer = format!("ERROR:{ENOENT}").into_bytes();
-        return notready(interp, receiver, StreamStatus::Error(ENOENT), answer);
-    }
-    let size = metadata.map_or(0, |meta| meta.len());
-    let transient = is_transient(&opened);
-    // The stream-type check: a BINARY open with no RECLENGTH takes the file's
-    // own size as the record, and a size of zero is the bare 93. A transient
-    // stream's record is one byte.
-    if parsed.record_based && parsed.record_length == 0 {
-        if transient {
-            parsed.record_length = 1;
-        } else if size == 0 {
-            return Err(Raised::syntax(93, 0, Vec::new()).into());
-        } else {
-            parsed.record_length = size;
-        }
-    }
-    // A persistent writeable stream writes at the end; a read-only one has no
-    // write position at all, which is the `0` `QUERY POSITION WRITE` answers.
-    // A `HANDLE:n` stream's read-only write position is character 1.
-    let write_position: i64 = match (parsed.read_only, descriptor) {
-        (true, None) => 0,
-        (true, Some(_)) => 1,
-        (false, _) => as_position(size) + 1,
-    };
-
-    let state = require_mut(interp, receiver)?;
     state.mode = correxxt_core::OpenMode {
-        read_only: parsed.read_only,
-        write_only: parsed.write_only,
-        read_write: parsed.read_write,
-        append: parsed.append,
-        record_based: parsed.record_based,
-        record_length: parsed.record_length,
+        append,
+        record_based: options.records.is_some(),
+        record_length,
+        ..mode_for(options.access)
     };
-    let buffered = !parsed.nobuffer && !std::io::IsTerminal::is_terminal(&opened);
-    state.open = Some(correxxt_core::OpenFile::new(
-        opened,
-        write_position,
-        transient,
-        buffered,
-    ));
-    state.append_extent = match parsed.append && !transient {
-        true => size,
-        false => 0,
-    };
+    state.append_extent = if append { opened.size } else { 0 };
+    state.open = Some(opened.at(write_position, options.nobuffer));
     state.status = StreamStatus::Ready;
     Ok(Some(interp.text(b"READY:")))
 }
 
-/// An explicit open the file system refused: `NOTREADY` answering `ERROR:n`.
+/// Opens a standard stream, which reads or writes what it did before (`bif.stream.std`). It holds
+/// no writes, whatever the options say (`class.stream.standard.unbuffered`).
+fn open_standard(interp: &mut Interp, receiver: ObjRef) -> Result<(), Failure> {
+    let state = require_mut(interp, receiver)?;
+    state.status = StreamStatus::Ready;
+    if *state.qualified != *state.name {
+        state.qualified = state.name.as_slice().into();
+    }
+    Ok(())
+}
+
+/// The answer of an operation that the host refused with `error`: `ERROR:` and the number, with
+/// NOTREADY raised and the stream in that error (`bif.stream.open.result`).
 fn open_failed(
     interp: &mut Interp,
     receiver: ObjRef,
     error: &std::io::Error,
 ) -> Result<Option<ObjRef>, Failure> {
-    let errno = error.raw_os_error().unwrap_or(ENOENT);
-    let answer = format!("ERROR:{errno}").into_bytes();
-    notready(interp, receiver, StreamStatus::Error(errno), answer)
+    let number = host_number(error);
+    notready(
+        interp,
+        receiver,
+        StreamStatus::Error(number),
+        format!("ERROR:{number}").into_bytes(),
+    )
 }
 
-/// Whether an open descriptor is a transient stream: a character device, a
-/// FIFO or a socket, which is what `QUERY STREAMTYPE` answers `TRANSIENT` for
-/// (`SysFile::getStreamTypeInfo`, a socket since upstream bug #2173). A
-/// regular file is persistent.
+/// Whether an open file is a transient stream: a character device, a FIFO or a socket.
 #[cfg(unix)]
 fn is_transient(file: &std::fs::File) -> bool {
     use std::os::unix::fs::FileTypeExt;
@@ -769,8 +471,7 @@ fn is_transient(file: &std::fs::File) -> bool {
     })
 }
 
-/// Whether an open descriptor is a device, as `SysFile::getStreamTypeInfo`
-/// decides it: a character or block device.
+/// Whether an open file is a character or block device.
 #[cfg(unix)]
 fn is_device(file: &std::fs::File) -> bool {
     use std::os::unix::fs::FileTypeExt;
@@ -778,10 +479,9 @@ fn is_device(file: &std::fs::File) -> bool {
         .is_ok_and(|meta| meta.file_type().is_char_device() || meta.file_type().is_block_device())
 }
 
-/// Opens the stream if nothing has, the way an implicit open does: read-write
-/// first, then write-only or read-only depending on what the caller wants
-/// (`StreamInfo::implicitOpen`). A read never creates the file. `answer` is
-/// what the caller returns when the open fails.
+/// Whether the stream has its file open, after opening it where nothing has, as the first use of a
+/// stream does (`bif.index.stream.open`). `for_write` says that the use is a write, which creates a
+/// file that is missing. Where the open fails, NOTREADY is raised with `answer` as the result.
 fn ensure_open(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -791,104 +491,33 @@ fn ensure_open(
     if require(interp, receiver)?.open.is_some() {
         return Ok(true);
     }
-    if let Some(descriptor) = stream_descriptor(interp, receiver)? {
-        let state = require_mut(interp, receiver)?;
-        state.qualified = state.name.as_slice().into();
-        let (opened, mode) = match descriptor_file(descriptor) {
-            Ok(file) => {
-                let mode = descriptor_mode(&file);
-                (file, mode)
-            }
-            Err(error) => return fail_open(interp, receiver, &error, answer),
-        };
-        return settle_implicit_open(interp, receiver, opened, mode);
-    }
-    let path = qualified_path(interp, receiver)?;
-    let mut opening = std::fs::OpenOptions::new();
-    // **Never truncates.** An implicit open creates a missing file but keeps
-    // what an existing one holds -- it opens read-write with create and no
-    // truncate -- which is what lets a `lineout` to an existing file append at
-    // the end instead of emptying it.
-    opening.read(true).write(true).truncate(false);
-    if for_write {
-        opening.create(true);
-    }
-    let (opened, mode) = match opening.open(&path) {
-        Ok(file) => (
-            file,
-            correxxt_core::OpenMode {
-                read_write: true,
-                ..correxxt_core::OpenMode::default()
-            },
-        ),
-        // `O_WRONLY` alone, as the implicit open's own fallback is: it creates
-        // nothing, because the read-write attempt above already carried
-        // `O_CREAT` for a write, so reaching here means the open failed for
-        // some reason other than the file being absent.
-        Err(_) if for_write => match std::fs::OpenOptions::new().write(true).open(&path) {
-            Ok(file) => (
-                file,
-                correxxt_core::OpenMode {
-                    write_only: true,
-                    ..correxxt_core::OpenMode::default()
-                },
-            ),
-            Err(error) => return fail_open(interp, receiver, &error, answer),
-        },
-        Err(_) => match std::fs::OpenOptions::new().read(true).open(&path) {
-            Ok(file) => (
-                file,
-                correxxt_core::OpenMode {
-                    read_only: true,
-                    ..correxxt_core::OpenMode::default()
-                },
-            ),
-            Err(error) => return fail_open(interp, receiver, &error, answer),
-        },
+    let descriptor = stream_descriptor(interp, receiver)?;
+    let file = match descriptor {
+        Some(number) => descriptor_file(number).map(|file| {
+            let mode = descriptor_mode(&file);
+            (file, mode)
+        }),
+        None => open_unasked(&qualified_path(interp, receiver)?, for_write),
     };
-    // `SysFile::open` closes a directory it opened and fails with ENOENT.
-    if opened.metadata().is_ok_and(|meta| meta.is_dir()) {
-        let error = std::io::Error::from_raw_os_error(ENOENT);
-        return fail_open(interp, receiver, &error, answer);
-    }
-    settle_implicit_open(interp, receiver, opened, mode)
-}
-
-/// The end of an implicit open, once `opened` is the stream's file in `mode`.
-fn settle_implicit_open(
-    interp: &mut Interp,
-    receiver: ObjRef,
-    opened: std::fs::File,
-    mode: correxxt_core::OpenMode,
-) -> Result<bool, Failure> {
-    let size = size_of(&opened);
-    let transient = is_transient(&opened);
-    // A stream that can write writes at the end, whichever operation opened
-    // it. A read-only or transient one keeps the implicit open's character 1.
-    let write_position = if mode.read_only || transient {
-        1
-    } else {
-        as_position(size) + 1
+    let (file, mode) = match file {
+        Ok(opened) => opened,
+        Err(error) => {
+            let status = StreamStatus::Error(host_number(&error));
+            notready(interp, receiver, status, answer.to_vec())?;
+            return Ok(false);
+        }
     };
+    let opened = Opened::new(file);
+    let write_position = if mode.read_only { 1 } else { opened.end() };
     let state = require_mut(interp, receiver)?;
+    if descriptor.is_some() {
+        state.qualified = state.name.as_slice().into();
+    }
     state.mode = mode;
-    state.status = StreamStatus::Ready;
-    let buffered = !std::io::IsTerminal::is_terminal(&opened);
-    state.open = Some(correxxt_core::OpenFile::new(
-        opened,
-        write_position,
-        transient,
-        buffered,
-    ));
     state.append_extent = 0;
+    state.open = Some(opened.at(write_position, false));
+    state.status = StreamStatus::Ready;
     Ok(true)
-}
-
-/// Whether the open options suit a `HANDLE:` stream: APPEND, REPLACE and the
-/// SHARE options name things a descriptor that is already open cannot have,
-/// and are refused with the bare 93 (`r[bif.stream.handle]`).
-fn handle_options(parsed: &Parsed) -> bool {
-    !(parsed.append || parsed.truncate || parsed.shared_set)
 }
 
 /// The descriptor a `HANDLE:n` stream for some `n` other than 0, 1 and 2
@@ -934,78 +563,50 @@ fn descriptor_mode(file: &std::fs::File) -> correxxt_core::OpenMode {
     }
 }
 
-/// Records an implicit open's failure on the state and answers "not open".
-fn fail_open(
-    interp: &mut Interp,
-    receiver: ObjRef,
-    error: &std::io::Error,
-    answer: &[u8],
-) -> Result<bool, Failure> {
-    let errno = error.raw_os_error().unwrap_or(ENOENT);
-    // Every entry point that opens implicitly raises when the open fails --
-    // measured, `lines` and `chars` on a name nothing resolves to each fire a
-    // `CALL ON NOTREADY` handler once, and both still answer 0.
-    notready(
-        interp,
-        receiver,
-        StreamStatus::Error(errno),
-        answer.to_vec(),
-    )?;
-    Ok(false)
-}
-
-/// `StreamInfo::readSetup`: the implicit open, after which the stream is
-/// `READY` until the read says otherwise.
-fn read_setup(interp: &mut Interp, receiver: ObjRef, answer: &[u8]) -> Result<bool, Failure> {
-    if !ensure_open(interp, receiver, false, answer)? {
-        return Ok(false);
+/// Gets the stream ready for a read: open, as [`ensure_open`] does it, and `READY` until the read
+/// says otherwise. `false` where it can't be opened.
+fn begin_read(interp: &mut Interp, receiver: ObjRef, answer: &[u8]) -> Result<bool, Failure> {
+    let ready = ensure_open(interp, receiver, false, answer)?;
+    if ready {
+        require_mut(interp, receiver)?.status = StreamStatus::Ready;
     }
-    require_mut(interp, receiver)?.status = StreamStatus::Ready;
-    Ok(true)
+    Ok(ready)
 }
 
-/// `StreamInfo::writeSetup`: the implicit open for writing, `NOTREADY` with
-/// `ERROR:13` on a stream opened read-only, and `READY` otherwise.
-fn write_setup(interp: &mut Interp, receiver: ObjRef, answer: &[u8]) -> Result<bool, Failure> {
+/// Gets the stream ready for a write, as [`begin_read`] does for a read. A stream open for reading
+/// only refuses it with [`EACCES`] (`bif.stream.open.mode`): `false`, with NOTREADY raised.
+fn begin_write(interp: &mut Interp, receiver: ObjRef, answer: &[u8]) -> Result<bool, Failure> {
     if !ensure_open(interp, receiver, true, answer)? {
         return Ok(false);
     }
-    if require(interp, receiver)?.mode.read_only {
-        notready(
-            interp,
-            receiver,
-            StreamStatus::Error(EACCES),
-            answer.to_vec(),
-        )?;
+    let state = require_mut(interp, receiver)?;
+    if state.mode.read_only {
+        let status = StreamStatus::Error(EACCES);
+        notready(interp, receiver, status, answer.to_vec())?;
         return Ok(false);
     }
-    require_mut(interp, receiver)?.status = StreamStatus::Ready;
+    state.status = StreamStatus::Ready;
     Ok(true)
 }
 
-/// Which standard stream `receiver` is, when it is one. Every entry point
-/// below asks this before opening anything: a standard stream has no
-/// `OpenFile` and never touches the file system, so its branch has to come
-/// ahead of `ensure_open`, which would otherwise open a *file* named `STDOUT`.
+/// Which standard stream `receiver` is, when it is one. A method asks this
+/// before it opens anything: [`ensure_open`] would open a *file* of the name `STDOUT`.
 fn standard_of(interp: &Interp, receiver: ObjRef) -> Result<Option<StandardStream>, Failure> {
     Ok(require(interp, receiver)?.standard)
 }
 
-/// [`standard_of`] for an entry point that opens a stream nothing has opened
-/// (`StreamInfo::implicitOpen`): a standard stream, `HANDLE:0`, `HANDLE:1`
-/// and `HANDLE:2` included, then reads and writes its descriptor, is `READY`,
-/// and takes its name as written for its qualified name
-/// (`StreamInfo::openStd`, `r[bif.stream.handle]`).
+/// Which standard stream `receiver` is, if it is one. One that is closed is open afterwards, as the
+/// first use of a stream opens it (`bif.index.stream.lifetime`, `bif.stream.handle`).
 fn standard_opened(
     interp: &mut Interp,
     receiver: ObjRef,
 ) -> Result<Option<StandardStream>, Failure> {
-    let state = require_mut(interp, receiver)?;
-    if state.standard.is_some() && state.status == StreamStatus::Unknown {
-        state.status = StreamStatus::Ready;
-        state.qualified = state.name.as_slice().into();
+    let state = require(interp, receiver)?;
+    let standard = state.standard;
+    if standard.is_some() && state.status == StreamStatus::Unknown {
+        open_standard(interp, receiver)?;
     }
-    Ok(state.standard)
+    Ok(standard)
 }
 
 /// Whether this receiver owns persistent stdout independently of the local sink.
@@ -1038,10 +639,25 @@ fn ensure_owned_stdout_file(
     Ok(None)
 }
 
-/// A write to a standard stream: to the sink for the two output ones, and a
-/// refusal for `.STDIN`. Answers what the entry point answers -- `0` written,
-/// or the residual count. Measured: `.stdin~lineout('x')` raises `NOTREADY`
-/// and answers `1`, and the raise happens whether or not a trap is armed.
+/// Closes what an open stream holds before it is opened again, and answers the error of a write
+/// that it held and that failed (`bif.stream.deviation.265`). A program's own stream on standard
+/// output keeps its file, with its positions.
+fn close_before_open(
+    interp: &mut Interp,
+    receiver: ObjRef,
+) -> Result<Option<std::io::Error>, Failure> {
+    let owned = owned_stdout_alias(interp, receiver)?;
+    release_held(interp, receiver)?;
+    let state = require_mut(interp, receiver)?;
+    if owned {
+        let flushed = state.open.as_mut().map(correxxt_core::OpenFile::flush);
+        return Ok(flushed.and_then(Result::err));
+    }
+    Ok(close_file(state).map(std::io::Error::from_raw_os_error))
+}
+
+/// A write of `bytes` to a standard stream: 0, or `residual` with NOTREADY raised. `.STDIN` refuses
+/// every write.
 fn standard_write(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -1192,7 +808,7 @@ pub(super) fn charin(
         }
         let wanted = usize::try_from(length).unwrap_or(usize::MAX);
         // A zero-length ask reads nothing and leaves the state alone, as it
-        // does on the file path: measured, `.stdin~charin( , 0)` answers the
+        // does on the file path: `.stdin~charin( , 0)` answers the
         // null string and `~description` stays `READY:`, where treating it as
         // a read of nothing would leave `NOTREADY:EOF`.
         if wanted == 0 {
@@ -1214,7 +830,7 @@ pub(super) fn charin(
         require_mut(interp, receiver)?.status = status;
         return Ok(Some(interp.text_built(read)));
     }
-    if !read_setup(interp, receiver, b"")? {
+    if !begin_read(interp, receiver, b"")? {
         return Ok(Some(interp.text(b"")));
     }
     let state = require_mut(interp, receiver)?;
@@ -1240,7 +856,7 @@ pub(super) fn charin(
     if write_only {
         return unreadable(interp, receiver);
     }
-    // A read that fails reports its errno: measured, `EBADF` on a stream
+    // A read that fails reports its errno: `EBADF` on a stream
     // opened write-only is `ERROR:9`.
     let transient = open.transient;
     let read = match read_at(open, offset_of(at), wanted) {
@@ -1313,13 +929,14 @@ pub(super) fn linein(
             return Err(Raised::transient_positioning().into());
         }
     } else {
-        if !read_setup(interp, receiver, b"")? {
+        if !begin_read(interp, receiver, b"")? {
             return Ok(Some(interp.text(b"")));
         }
         if let Some(line) = line
             && !write_only(interp, receiver)?
+            && !seek_to_line(interp, receiver, line)?
         {
-            seek_to_line(interp, receiver, line)?;
+            return notready(interp, receiver, StreamStatus::NotReady, Vec::new());
         }
     }
     if count == 0 {
@@ -1428,7 +1045,7 @@ fn next_line(interp: &mut Interp, receiver: ObjRef) -> Result<Option<Vec<u8>>, F
         return match interp.input_line()? {
             Some(text) => {
                 // A read that succeeds clears whatever a refused write left:
-                // measured, `.stdin~lineout` leaves `ERROR:13` and the next
+                // `.stdin~lineout` leaves `ERROR:13` and the next
                 // `.stdin~linein` reads its line and answers `READY:` again.
                 require_mut(interp, receiver)?.status = StreamStatus::Ready;
                 Ok(Some(text))
@@ -1474,7 +1091,7 @@ fn next_line(interp: &mut Interp, receiver: ObjRef) -> Result<Option<Vec<u8>>, F
 /// **The array is the orx `arrayIn`'s own**, built as `.array~new(self~lines)`
 /// and filled in place, and this answers nothing: the end of input raises, and
 /// that method's `SIGNAL ON NOTREADY` is what returns the array. Appending is
-/// right despite the array arriving pre-sized -- measured on both engines,
+/// right despite the array arriving pre-sized,
 /// `.array~new(3)` holds no items and the first append lands on slot 1.
 pub(super) fn arrayin(
     interp: &mut Interp,
@@ -1485,7 +1102,7 @@ pub(super) fn arrayin(
     let Some(array) = args.first().copied().flatten() else {
         return Err(Raised::missing_method_argument(1).into());
     };
-    if standard_opened(interp, receiver)?.is_none() && !read_setup(interp, receiver, b"")? {
+    if standard_opened(interp, receiver)?.is_none() && !begin_read(interp, receiver, b"")? {
         return Ok(None);
     }
     if write_only(interp, receiver)? {
@@ -1515,8 +1132,9 @@ pub(super) fn arrayin(
     Ok(None)
 }
 
-/// Moves the read position to the start of `line`.
-fn seek_to_line(interp: &mut Interp, receiver: ObjRef, line: i64) -> Result<(), Failure> {
+/// Moves the read position to the start of `line`. `false`, with nothing moved, for a record that
+/// starts beyond 63 bits.
+fn seek_to_line(interp: &mut Interp, receiver: ObjRef, line: i64) -> Result<bool, Failure> {
     let state = require_mut(interp, receiver)?;
     let record_length = if state.mode.record_based {
         state.mode.record_length
@@ -1524,19 +1142,22 @@ fn seek_to_line(interp: &mut Interp, receiver: ObjRef, line: i64) -> Result<(), 
         0
     };
     let Some(open) = state.open.as_mut() else {
-        return Ok(());
+        return Ok(true);
     };
     // The same rule `SEEK` follows, reached by naming a line instead:
-    // measured, `.Stream~new('/dev/null')~supplier` raises this, because
+    // `.Stream~new('/dev/null')~supplier` raises this, because
     // `StreamSupplier~init` reads line 1 of a stream it has decided is not
     // transient before opening it.
     if open.transient {
         return Err(Raised::transient_positioning().into());
     }
     let target = as_position(positive(line)?);
+    if record_start(target, record_length).is_none() {
+        return Ok(false);
+    }
     let (_, at) = seek_line(open, target, record_length);
     open.read_position = at;
-    Ok(())
+    Ok(true)
 }
 
 /// `stream_charout`: writes `data` at `start` or the write position and
@@ -1569,7 +1190,7 @@ pub(super) fn charout(
         return standard_write(interp, receiver, which, &data, &residual);
     }
     let residual = data.as_ref().map_or(0, Vec::len).to_string().into_bytes();
-    if !write_setup(interp, receiver, &residual)? {
+    if !begin_write(interp, receiver, &residual)? {
         return Ok(Some(interp.text_built(residual)));
     }
     let state = require_mut(interp, receiver)?;
@@ -1640,7 +1261,7 @@ pub(super) fn lineout(
         bytes.push(b'\n');
         return standard_write(interp, receiver, which, &bytes, b"1");
     }
-    if !write_setup(interp, receiver, b"1")? {
+    if !begin_write(interp, receiver, b"1")? {
         return Ok(Some(interp.text(b"1")));
     }
     // Line positioning on a text stream open only for writing is an error
@@ -1653,7 +1274,7 @@ pub(super) fn lineout(
     }
     // Positioning by line with no string first completes the record the
     // write position is inside of, and only then is a line that is not a
-    // positive whole number refused, as ooRexx's method does; one with a
+    // positive whole number refused; one with a
     // string pads only its own record (`r[bif.lineout.record]`). A transient
     // stream has no record to complete.
     if line.is_some()
@@ -1682,7 +1303,17 @@ pub(super) fn lineout(
             return Err(Raised::transient_positioning().into());
         }
         let line = as_position(positive(line)?);
+        if record_start(line, record_length).is_none() {
+            return notready(interp, receiver, StreamStatus::NotReady, b"1".to_vec());
+        }
         let (_, at) = seek_line(open, line, record_length);
+        // A start that the host refuses writes nothing either, where holding the bytes would lose
+        // them at the flush.
+        if record_length > 0
+            && let Some(errno) = refused_position(open, at)
+        {
+            return notready(interp, receiver, StreamStatus::Error(errno), b"1".to_vec());
+        }
         if within_append_extent(extent, at) {
             return notready(interp, receiver, StreamStatus::NotReady, b"1".to_vec());
         }
@@ -1749,11 +1380,6 @@ fn complete_record(interp: &mut Interp, receiver: ObjRef) -> Result<Option<i32>,
     }
 }
 
-/// `LINEOUT` or `CHAROUT` with neither data nor a position: a stream opened
-/// read-only is closed first, then the write setup runs -- creating a missing
-/// file, or raising `NOTREADY` with `answer` where it cannot -- and the stream
-/// is closed (`StreamInfo::lineout`, `StreamInfo::charout`). A standard stream
-/// only closes.
 fn close_for_write(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -1764,7 +1390,7 @@ fn close_for_write(
         if state.open.is_some() && state.mode.read_only {
             state.open = None;
         }
-        if !write_setup(interp, receiver, answer)? {
+        if !begin_write(interp, receiver, answer)? {
             return Ok(Some(interp.text_built(answer.to_vec())));
         }
     }
@@ -1774,9 +1400,6 @@ fn close_for_write(
     Ok(Some(interp.text(b"0")))
 }
 
-/// `LINEOUT` on a record stream: `data` padded with blanks to the end of the
-/// current record, and the bare 93 when it does not fit what is left of it
-/// (`StreamInfo::writeFixedLine`).
 fn write_record(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -1920,8 +1543,6 @@ pub(super) fn lines(
     let Some(open) = state.open.as_mut() else {
         return Ok(Some(interp.text(b"0")));
     };
-    // A stream that cannot read has no lines (`StreamInfo::lines`), and a
-    // transient stream answers whether data waits, as `chars` does.
     if !readable {
         return Ok(Some(interp.text(b"0")));
     }
@@ -1948,9 +1569,6 @@ pub(super) fn lines(
     if quick {
         return Ok(Some(interp.text(b"1")));
     }
-    // The lines that remain, counted each time (rexxref funct.xml:3306-3307).
-    // The count is a read, so it leaves the stream `READY`
-    // (`StreamInfo::lines` calls `readSetup` before it scans).
     let answer = lines_after(open, open.read_position).unwrap_or(0);
     state.status = StreamStatus::Ready;
     Ok(Some(interp.text_built(answer.to_string().into_bytes())))
@@ -2015,8 +1633,6 @@ fn marshalling(raised: &mut Raised) {
     raised.delivery.internal_package = true;
 }
 
-/// A position below 1 is 93.907, which names argument 1 whichever argument
-/// carried it (`StreamInfo::setCharReadPosition` and its siblings).
 fn positive(position: i64) -> Result<u64, Failure> {
     u64::try_from(position)
         .ok()
@@ -2056,224 +1672,84 @@ fn whole_number(interp: &mut Interp, value: ObjRef, which: usize) -> Result<u64,
 /// chooses rather than the system call reporting it.
 const EACCES: i32 = libc::EACCES;
 
-/// Which end a `SEEK` offset is measured from.
-#[derive(Copy, Clone, PartialEq, Eq)]
-enum SeekFrom {
-    Start,
-    End,
-    Forward,
-    Backward,
-}
-
-/// What a `SEEK` option string parsed to.
-struct Positioning {
-    style: SeekFrom,
-    style_set: bool,
-    read: bool,
-    write: bool,
-    by_char: bool,
-    by_line: bool,
-    offset: Option<i64>,
-}
-
-/// The position option table. **Every word takes one letter**, unlike OPEN's
-/// per-option minimums, so `r`, `w`, `c` and `l` all match; a bare number is
-/// the offset, and anything else fails.
-fn parse_positioning(options: &[u8]) -> Result<Positioning, ()> {
-    let mut parsed = Positioning {
-        style: SeekFrom::Start,
-        style_set: false,
-        read: false,
-        write: false,
-        by_char: false,
-        by_line: false,
-        offset: None,
-    };
-    let mut tokens = Tokens::new(options);
-    while let Some(token) = tokens.next() {
-        let style = match token {
-            b"=" => Some(SeekFrom::Start),
-            b"<" => Some(SeekFrom::End),
-            b"+" => Some(SeekFrom::Forward),
-            b"-" => Some(SeekFrom::Backward),
-            _ => None,
-        };
-        if let Some(style) = style {
-            if parsed.style_set {
-                return Err(());
-            }
-            parsed.style = style;
-            parsed.style_set = true;
-            continue;
-        }
-        if matches(token, b"READ") {
-            if parsed.read || parsed.write {
-                return Err(());
-            }
-            parsed.read = true;
-        } else if matches(token, b"WRITE") {
-            if parsed.read || parsed.write {
-                return Err(());
-            }
-            parsed.write = true;
-        } else if matches(token, b"CHAR") {
-            if parsed.by_char || parsed.by_line {
-                return Err(());
-            }
-            parsed.by_char = true;
-        } else if matches(token, b"LINE") {
-            if parsed.by_char || parsed.by_line {
-                return Err(());
-            }
-            parsed.by_line = true;
-        } else if parsed.offset.is_none() {
-            // The fallback token: an offset, once, digits only and within
-            // `int64_t` -- which is why `seek 1e1`, `seek =1.5` and
-            // `seek 9223372036854775808` are the bare 93.
-            match to_number(token).and_then(|number| i64::try_from(number).ok()) {
-                Some(number) => parsed.offset = Some(number),
-                None => return Err(()),
-            }
-        } else {
-            return Err(());
-        }
-    }
-    Ok(parsed)
-}
-
-/// A token against a table word, caselessly over the token's own length.
-fn matches(token: &[u8], word: &[u8]) -> bool {
-    !token.is_empty()
-        && word.len() >= token.len()
-        && word[..token.len()].eq_ignore_ascii_case(token)
-}
-
-/// `stream_position`, which both `~seek` and `~position` bind: moves a
-/// position and answers where it landed. A position past the end is
-/// accepted; one below 1 is not ([`invalid_seek`]).
+/// `seek(options)`, `position(options)` and their commands (`bif.stream.seek`,
+/// `bif.stream.seek.line`, `class.stream.seek`): moves a position and answers the new one.
 pub(super) fn position(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    // **The options string is required, and the check is the native
-    // boundary's rather than this body's.** `RexxMethod2(int64_t,
-    // stream_position, CSELF, streamPtr, CSTRING, options)` declares it
-    // without `OPTIONAL_`, so omitting it is 88.901 against the package
-    // rather than any answer of the stream's -- measured, `s~position` with
-    // no argument reports `Error 88 running REXX` and names argument 1,
-    // where `s~seek('write')` reaches the 93.903 below.
     let Some(value) = args.first().copied().flatten() else {
         return Err(Raised::missing_internal_argument("1").into());
     };
-    let options = write_text(interp, value)?;
+    let text = write_text(interp, value)?;
     declared_only(args, 1)?;
-    let Ok(mut parsed) = parse_positioning(&options) else {
-        return Err(Raised::syntax(93, 0, Vec::new()).into());
-    };
-    // Both checks come **after** parsing: a transient stream with a bad option
-    // answers the bare 93, not 93.958.
-    if let Some(which) = standard_opened(interp, receiver)? {
-        refuse_transient_position(interp, which, true)?;
-        if which == StandardStream::In && interp.input_file().is_some() {
-            return seek_standard_input(interp, receiver, parsed);
+    let options = SeekOptions::parse(&text)?;
+    let state = require(interp, receiver)?;
+    let transient = match state.standard {
+        Some(which) => {
+            state.status != StreamStatus::Unknown && standard_is_transient(interp, which)
         }
-    }
-    if require(interp, receiver)?
-        .open
-        .as_ref()
-        .is_some_and(|open| open.transient)
-    {
+        None => state.open.as_ref().is_some_and(|open| open.transient),
+    };
+    if transient {
         return Err(Raised::transient_positioning().into());
     }
-    let Some(offset) = parsed.offset else {
+    let Some(offset) = options.offset else {
         return Err(Raised::missing_argument_named("SEEK").into());
     };
-    let mode = require(interp, receiver)?.mode;
-    require_mut(interp, receiver)?.status = StreamStatus::Ready;
-    // Neither READ nor WRITE given: whichever the open admits, and both when
-    // it admits both, moving from the read position. An unopened stream
-    // admits neither and so takes the both branch -- measured, a seek on one
-    // moves both pointers to the target.
-    if !parsed.read && !parsed.write {
-        if mode.read_only {
-            parsed.read = true;
-        } else if mode.write_only {
-            parsed.write = true;
+
+    let moved = if let Some(which) = standard_opened(interp, receiver)? {
+        refuse_transient_position(interp, which, true)?;
+        if which == StandardStream::In {
+            let Some(open) = interp.input_file() else {
+                return Err(Raised::transient_positioning().into());
+            };
+            let mut input = Seekable {
+                open,
+                mode: mode_for(Access::Read),
+                append_extent: 0,
+                just_opened: false,
+            };
+            input.seek(options, offset)
+        } else if owned_stdout_alias(interp, receiver)? {
+            interp.hand_over_stdout();
+            let refused = ensure_owned_stdout_file(interp, receiver)?;
+            match (refused, require_mut(interp, receiver)?.open.as_mut()) {
+                (None, Some(open)) => seek_standard_output(open, options, offset),
+                (refused, _) => Err(StreamStatus::Error(
+                    refused.as_ref().map_or(libc::EBADF, host_number),
+                )),
+            }
         } else {
-            parsed.read = true;
-            parsed.write = true;
+            // A stream with no file of its own there has no position to set.
+            Err(StreamStatus::Error(libc::ESPIPE))
         }
-    }
-    // A READ stream has no write position to move (rexxref funct.xml:4299).
-    if parsed.write && mode.read_only {
-        return invalid_seek(interp, receiver);
-    }
-    // The implicit open comes after the flags and never creates the file: a
-    // seek naming one that does not exist answers 0 and leaves state ERROR.
-    // Asking for the read-shaped open is what selects that, because it is the
-    // no-create operation whichever pointer is about to move.
-    if !ensure_open(interp, receiver, false, b"0")? {
-        return Ok(Some(interp.text(b"0")));
-    }
-    // The open may have found a transient stream, which refuses the first
-    // SEEK as any later one (Deviation 80). The stream stays open.
-    if require(interp, receiver)?
-        .open
-        .as_ref()
-        .is_some_and(|open| open.transient)
-    {
-        return Err(Raised::transient_positioning().into());
-    }
-    // The pointers were chosen by the mode before the open, and everything
-    // below by the mode the open left.
-    let mode = require(interp, receiver)?.mode;
-    let record_length = if mode.record_based {
-        mode.record_length
     } else {
-        0
-    };
-    if !parsed.by_char && !parsed.by_line {
-        parsed.by_char = true;
-    }
-    let offset = if parsed.style == SeekFrom::Backward {
-        -offset
-    } else {
-        offset
-    };
-    let state = require_mut(interp, receiver)?;
-    let extent = state.append_extent;
-    let Some(open) = state.open.as_mut() else {
-        return Ok(Some(interp.text(b"0")));
-    };
-    let landed = seek_open(open, &parsed, offset, mode, record_length, extent);
-    seek_answer(interp, receiver, landed)
-}
-
-/// What a SEEK did to an open stream's positions.
-enum Seeked {
-    /// It moved to this character or line.
-    Landed(u64),
-    /// [`invalid_seek`]'s case.
-    Invalid,
-    /// Counting lines failed with this errno, or the system refused the
-    /// position with it (Deviation 255).
-    Failed(i32),
-}
-
-/// [`position`]'s answer for what [`seek_open`] did.
-fn seek_answer(
-    interp: &mut Interp,
-    receiver: ObjRef,
-    seeked: Seeked,
-) -> Result<Option<ObjRef>, Failure> {
-    match seeked {
-        Seeked::Landed(at) => Ok(Some(interp.text_built(at.to_string().into_bytes()))),
-        Seeked::Invalid => invalid_seek(interp, receiver),
-        Seeked::Failed(errno) => {
-            notready(interp, receiver, StreamStatus::Error(errno), b"0".to_vec())
+        let just_opened = require(interp, receiver)?.open.is_none();
+        if !ensure_open(interp, receiver, false, b"0")? {
+            return Ok(Some(interp.text(b"0")));
         }
+        let state = require_mut(interp, receiver)?;
+        let (mode, append_extent) = (state.mode, state.append_extent);
+        let Some(open) = state.open.as_mut().filter(|open| !open.transient) else {
+            return Err(Raised::transient_positioning().into());
+        };
+        let mut stream = Seekable {
+            open,
+            mode,
+            append_extent,
+            just_opened,
+        };
+        stream.seek(options, offset)
+    };
+    match moved {
+        Ok(at) => {
+            require_mut(interp, receiver)?.status = StreamStatus::Ready;
+            Ok(Some(interp.text_built(at.to_string().into_bytes())))
+        }
+        Err(status) => notready(interp, receiver, status, b"0".to_vec()),
     }
 }
 
@@ -2298,132 +1774,9 @@ fn refused_position(open: &mut correxxt_core::OpenFile, at: i64) -> Option<i32> 
     }
 }
 
-/// A SEEK of `.STDIN` when standard input is a regular file, which is a
-/// persistent stream open for reading: its read position moves.
-#[cold]
-#[inline(never)]
-fn seek_standard_input(
-    interp: &mut Interp,
-    receiver: ObjRef,
-    mut parsed: Positioning,
-) -> Result<Option<ObjRef>, Failure> {
-    let Some(offset) = parsed.offset else {
-        return Err(Raised::missing_argument_named("SEEK").into());
-    };
-    require_mut(interp, receiver)?.status = StreamStatus::Ready;
-    if parsed.write {
-        return invalid_seek(interp, receiver);
-    }
-    parsed.read = true;
-    if !parsed.by_char && !parsed.by_line {
-        parsed.by_char = true;
-    }
-    let offset = if parsed.style == SeekFrom::Backward {
-        -offset
-    } else {
-        offset
-    };
-    let mode = correxxt_core::OpenMode {
-        read_only: true,
-        ..correxxt_core::OpenMode::default()
-    };
-    let Some(open) = interp.input_file() else {
-        return Ok(Some(interp.text(b"0")));
-    };
-    let seeked = seek_open(open, &parsed, offset, mode, 0, 0);
-    seek_answer(interp, receiver, seeked)
-}
-
-/// [`position`]'s move of `open`'s positions, once the stream is open and
-/// the pointers and unit are chosen.
-fn seek_open(
-    open: &mut correxxt_core::OpenFile,
-    parsed: &Positioning,
-    offset: i64,
-    mode: correxxt_core::OpenMode,
-    record_length: u64,
-    extent: u64,
-) -> Seeked {
-    let from = if parsed.read {
-        open.read_position
-    } else {
-        open.write_position
-    };
-    let size = as_position(size_of(open.flushed()));
-    if parsed.by_char {
-        // `+` and `-` move from the position the command names
-        // (Deviation 49).
-        let landed = match parsed.style {
-            SeekFrom::Start => offset,
-            SeekFrom::End => size - offset + 1,
-            SeekFrom::Forward | SeekFrom::Backward => from + offset,
-        };
-        if landed < 1 || (parsed.write && within_append_extent(extent, landed)) {
-            return Seeked::Invalid;
-        }
-        if let Some(errno) = refused_position(open, landed) {
-            return Seeked::Failed(errno);
-        }
-        if parsed.read {
-            open.read_position = landed;
-        }
-        if parsed.write {
-            open.write_position = landed;
-        }
-        return Seeked::Landed(landed.cast_unsigned());
-    }
-    // Line positioning on a text stream open only for writing is an error
-    // (rexxref funct.xml:4454-4455); a record stream's lines are character
-    // positions.
-    if !(mode.read_write || mode.read_only) && record_length == 0 {
-        return Seeked::Invalid;
-    }
-    let lines = match parsed.style {
-        SeekFrom::Start => Ok(offset),
-        SeekFrom::End => line_count(open, record_length).map(|count| as_position(count) - offset),
-        SeekFrom::Forward | SeekFrom::Backward => {
-            line_of(open, from, record_length).map(|current| current + offset)
-        }
-    };
-    let target = match lines {
-        Ok(target) => target,
-        Err(error) => return Seeked::Failed(error.raw_os_error().unwrap_or(0)),
-    };
-    if target < 1 {
-        return Seeked::Invalid;
-    }
-    let (line, at) = seek_line(open, target, record_length);
-    if parsed.write && within_append_extent(extent, at) {
-        return Seeked::Invalid;
-    }
-    if parsed.read {
-        open.read_position = at;
-    }
-    if parsed.write {
-        open.write_position = at;
-    }
-    Seeked::Landed(line)
-}
-
-/// A SEEK to a position the stream does not have: below 1, the write
-/// position of a READ stream, a line of a stream open only for writing, or a
-/// write position within an APPEND stream's file as it was opened.
-/// It answers 0, raises `NOTREADY`, and moves nothing.
-#[cold]
-#[inline(never)]
-fn invalid_seek(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Failure> {
-    notready(interp, receiver, StreamStatus::NotReady, b"0".to_vec())
-}
-
-/// `stream_close`: `READY:` for a stream that was open, and the null string
-/// for one that never was. Either way the state goes back to `UNKNOWN`.
-///
-/// A standard stream answers from its state instead of taking its
-/// [`correxxt_core::OpenFile`], which an owned persistent stdout alias retains. Measured, and the three rows agree on one rule --
-/// anything but `UNKNOWN` closes as `READY:`: the first close answers
-/// `READY:` and the second the null string, a write after a close makes the
-/// next close `READY:` again, and an exhausted `.STDIN` sitting at `NOTREADY`
-/// also closes as `READY:`.
+/// `close` and the command CLOSE (`bif.stream.close`, `class.stream.close`): `READY:` for a stream
+/// that was open, and the null string for any other. The state is `UNKNOWN` afterwards. A standard
+/// stream is closed when its state is anything but `UNKNOWN`.
 pub(super) fn close(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -2504,11 +1857,6 @@ fn errno_of(written: std::io::Result<()>) -> Option<i32> {
     Some(written.err()?.raw_os_error().unwrap_or(0))
 }
 
-/// `stream_flush`: writes what the stream holds and answers `READY:`,
-/// including for a stream nothing has opened -- measured, and it leaves the
-/// state alone. A write that fails is `NOTREADY` answering `ERROR:n`
-/// (`StreamInfo::streamFlush`).
-///
 /// A standard output or error stream hands the interpreter's buffer for its
 /// descriptor over; a write it refuses is the write's error, not the flush's.
 pub(super) fn flush(
@@ -2573,3 +1921,6 @@ fn descriptor_mode(_file: &std::fs::File) -> correxxt_core::OpenMode {
         ..Default::default()
     }
 }
+
+#[cfg(test)]
+mod tests;

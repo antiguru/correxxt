@@ -2,12 +2,14 @@
 //! `new`, `inherit`, the metaclass factory, and a package's `addClass`.
 
 use super::{
-    BehaviourId, Body, ClassKind, Cleared, Failure, INIT, InheritRefusal, Interp, Loud, MethodSlot,
-    NativeStarted, ObjRef, Object, ObjectMethods, Primitive, Raised, Started, Then, hash,
+    BehaviourId, Body, ClassKind, Cleared, Failure, INIT, InheritRefusal, Interp, Loud,
+    NativeStarted, ObjRef, Object, ObjectMethods, OwnEntry, Primitive, Raised, Started, Then, hash,
     required_string_named_argument,
 };
 
 mod method_table;
+#[cfg(test)]
+mod tests;
 
 use method_table::method_table_pairs;
 pub(super) use method_table::native_define_methods;
@@ -54,7 +56,7 @@ pub(super) fn native_id(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let class = class_receiver(interp, receiver)?;
-    let id = interp.class_id_text(class).as_bytes().to_vec();
+    let id = interp.class_id_text(class).to_vec();
     Ok(Some(interp.text_built(id)))
 }
 
@@ -66,7 +68,7 @@ pub(super) fn native_class_default_name(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let class = class_receiver(interp, receiver)?;
-    let name = interp.classes().default_name(class).as_bytes().to_vec();
+    let name = interp.classes().default_name(class).to_vec();
     Ok(Some(interp.text_built(name)))
 }
 
@@ -177,16 +179,13 @@ pub(super) fn native_method(
     let argument = required_string_named_argument(interp, argument, "method name")?;
     let name = interp.to_text(argument).to_ascii_uppercase();
     let class = class_receiver(interp, receiver)?;
-    match interp
-        .classes()
-        .own_instance_slot(class, &String::from_utf8_lossy(&name))
-    {
-        None | Some(MethodSlot::Withdrawn) => {
+    match interp.classes().own_entry(class, &name) {
+        None | Some(OwnEntry::Withdrawn) => {
             let target = interp.class_default_name(class).to_vec();
             Err(Raised::no_method(&target, &name).into())
         }
-        Some(MethodSlot::Hidden) => Ok(Some(ObjRef::NIL)),
-        Some(MethodSlot::Defined { scope, method }) => {
+        Some(OwnEntry::Hidden) => Ok(Some(ObjRef::NIL)),
+        Some(OwnEntry::Method(method)) => {
             let record = crate::ExecutableRecord {
                 source: interp.installed_executable_source(method),
                 installed: Some(method),
@@ -194,7 +193,7 @@ pub(super) fn native_method(
                 owns_installed: false,
             };
             Ok(Some(
-                interp.method_object(class, false, &name, scope, record)?,
+                interp.method_object(class, false, &name, class, record)?,
             ))
         }
     }
@@ -212,17 +211,10 @@ pub(super) fn native_scope(
     Ok(Some(interp.method_scope(receiver)?))
 }
 
-/// The `REXX_DEFINED` refusal every class mutator opens with, one per mutator.
-fn rexx_defined_lock(interp: &mut Interp, class: ObjRef) -> Result<(), Failure> {
-    // **Open while the interpreter's own library runs**, which is the state the
-    // library image is built in: its prologue is a run of `~inherit` clauses
-    // against exactly the classes this flag guards, and the `REXX_DEFINED` mark
-    // is set on them at image-save time rather than before. This crate flags
-    // each library class as `Interp::install_class` creates it, so the bypass
-    // is not a convenience: it is what lets the prologue's own `~inherit`
-    // clauses run at all. See `Interp::library_bootstrap` for what else the
-    // same flag opens and for why no program can be inside it.
-    if !interp.library_bootstrap && interp.classes().is_rexx_defined(class) {
+/// Refuses to change a class of the library (`class.methods.library`). While the library itself is
+/// installed, its own program changes them.
+fn refuse_library_class(interp: &mut Interp, class: ObjRef) -> Result<(), Failure> {
+    if !interp.library_bootstrap && interp.classes().is_library(class) {
         return Err(Raised::rexx_defined_class().into());
     }
     Ok(())
@@ -241,8 +233,6 @@ pub(super) enum SourceTaker {
     Package,
 }
 
-/// The physical lines a method source is compiled from, or the raise for a
-/// value that is not one -- `processExecutableSource`.
 pub(super) fn method_source_lines(
     interp: &mut Interp,
     source: ObjRef,
@@ -256,10 +246,6 @@ pub(super) fn method_source_lines(
     if !matches!(taker, SourceTaker::Package) && is_source_line(interp, source) {
         return Ok(vec![interp.to_text(source).to_vec()]);
     }
-    // `requestArray`, then `makeString` for a value that is not a primitive.
-    // For example, `.method~new('m', x)` takes `.environment` as its index
-    // array, a `List` or `Queue` of lines, a stem's tails, and an instance
-    // whose `MAKEARRAY` or `MAKESTRING` answers the lines.
     let array = if interp.array_slots_of(source).is_some() {
         Some(source)
     } else {
@@ -300,7 +286,6 @@ pub(super) fn method_source_lines(
         }
         return Ok(lines);
     }
-    // `arrayArgument` has no `makeString` step.
     if !matches!(taker, SourceTaker::Package) && !interp.is_base_class(source) {
         let wanted = interp.text(b"STRING");
         interp.roots.activity_mut().push_temp(wanted);
@@ -576,19 +561,17 @@ pub(super) fn native_define(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let class = class_receiver(interp, receiver)?;
-    rexx_defined_lock(interp, class)?;
+    refuse_library_class(interp, class)?;
     let (written, name) = method_name_pair(interp, args)?;
     match args.get(1).copied().flatten() {
         None => {
-            interp
-                .classes()
-                .hide_instance_method(class, &String::from_utf8_lossy(&name));
+            interp.classes().define(class, &[(&name, OwnEntry::Hidden)]);
             interp.drop_method_object(class, &name);
         }
         Some(ObjRef::NIL) => {
             interp
                 .classes()
-                .withdraw_instance_method(class, &String::from_utf8_lossy(&name));
+                .define(class, &[(&name, OwnEntry::Withdrawn)]);
             interp.drop_method_object(class, &name);
         }
         Some(source) => {
@@ -605,10 +588,6 @@ pub(super) fn native_define(
     Ok(None)
 }
 
-/// `Class~subclass(id, metaclass, classMethods)`: build a class derived from
-/// the receiver and answer it. It forwards to the same construction a
-/// `::CLASS` directive performs, with no package where the directive passes
-/// its own.
 pub(super) fn native_subclass(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -618,8 +597,6 @@ pub(super) fn native_subclass(
     class_factory(interp, receiver, args, ClassKind::Regular)
 }
 
-/// `Class~mixinClass(id, metaclass, classMethods)`: the same factory, marking
-/// what it builds a mixin.
 pub(super) fn native_mixin_class_factory(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -629,41 +606,29 @@ pub(super) fn native_mixin_class_factory(
     class_factory(interp, receiver, args, ClassKind::Mixin)
 }
 
-/// `Class~new(id, ...)`: a copy of the receiver that answers the receiver's
-/// instance methods, derives its instances from `Object` alone and is in no
-/// subclass list, sent `INIT` with the arguments after the id. For example,
-/// `.class~new('FooBar')` answers `FooBar Object 0 The REXX Package` for its
-/// id, superclass, membership of `.object~subclasses` and package, and its own
-/// `~new` is 97.1.
+/// `Class~new(id, ...)` (`class.class.new`).
 pub(super) fn native_new_class(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<NativeStarted, Failure> {
-    let class = class_receiver(interp, receiver)?;
-    if args.is_empty() {
+    let metaclass = class_receiver(interp, receiver)?;
+    let Some((id, rest)) = args.split_first() else {
         return Err(Raised::not_enough_method_arguments(1).into());
-    }
-    let name = required_class_id(interp, args)?;
-    // The class this makes is an instance of the receiver, and so has the
-    // receiver for its metaclass: `Class` for `Class~new`, and `Singleton` for
-    // `Singleton~new` (r[class.singleton.new.direct]).
-    let metaclass = class;
-    let root = interp.object_model().held.object;
-    let id = interp.mint_class();
-    interp.classes().define_cloned_class(
-        id,
-        &String::from_utf8_lossy(&name),
-        class,
-        root,
-        metaclass,
-    );
-    charge_class(interp, id);
-    interp.copy_class_package(class, id);
-    interp.classes().check_uninit(id);
-    interp.flag_class_uninit(id);
-    begin_init(interp, id, &args[1..])
+    };
+    let id = id.ok_or_else(|| Raised::missing_named_argument("class id"))?;
+    let id = required_string_named_argument(interp, id, "class id")?;
+    let name = interp.to_text(id).to_vec();
+    let object = interp.object_model().held.object;
+    let class = interp.mint_class();
+    interp
+        .classes()
+        .define_plain_class(class, name, metaclass, object);
+    interp.copy_class_package(metaclass, class);
+    charge_class(interp, class);
+    interp.flag_class_uninit(class);
+    begin_init(interp, class, rest)
 }
 
 /// `Object~new` for a collection class whose contents its own `INIT` sets up
@@ -751,13 +716,13 @@ pub(super) fn init_reached(interp: &mut Interp, receiver: ObjRef) {
 /// order.
 pub(super) fn new_instance(interp: &mut Interp, class: ObjRef) -> Result<ObjRef, Failure> {
     if interp.classes().is_abstract(class) {
-        let id = interp.classes().id_string(class).as_bytes().to_vec();
+        let id = interp.classes().id_string(class).to_vec();
         return Err(Raised::abstract_class(&id).into());
     }
     // The object's behaviour is set from the class here, once. What the class
     // holds later is a different behaviour or the same one rebuilt, and an
     // instance dispatches against the one its class held at construction.
-    let behaviour = interp.classes().instance_behaviour_handle(class);
+    let behaviour = interp.classes().instance_view(class);
     let object = interp.alloc_with(
         correxxt_core::BehaviourId::OBJECT,
         Body::Instance {
@@ -775,54 +740,141 @@ pub(super) fn new_instance(interp: &mut Interp, class: ObjRef) -> Result<ObjRef,
     // See `Interp::reqstr_armed` for why an instance arms the protocol
     // outright rather than by the name a directive installed.
     interp.reqstr_armed = true;
-    if interp.classes().has_uninit(class) {
+    if interp.classes().answers_uninit(class) {
         interp.heap.set_uninit(object);
     }
     Ok(object)
 }
 
-/// Class creation, in its own order.
+/// `subclass` and `mixinClass` (`class.class.subclass`, `class.class.mixinclass`), as `kind` says.
+///
+/// An error from anything but the second `init` leaves the receiver as it was, because the new class
+/// gets its superclass after everything else that can fail.
 fn class_factory(
     interp: &mut Interp,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
     kind: ClassKind,
 ) -> Result<Option<ObjRef>, Failure> {
-    let class = class_receiver(interp, receiver)?;
-    let metaclass = factory_metaclass(interp, class, args)?;
-    let name = class_id_argument(interp, metaclass, args)?;
-    // A mixin class is one only once its second `init` has run: until then
-    // it reads as a regular class, its own base class.
-    let id = new_subclass(interp, class, &name, metaclass, ClassKind::Regular)?;
-    charge_class(interp, id);
-    interp.record_packageless_class(id);
-    if let Some(enhancing) = args.get(2).copied().flatten() {
-        // The receiver lists the class only once its class methods are in.
-        if let Err(failure) = enhance_class_methods(interp, id, enhancing) {
-            interp.classes().unlist_subclass(id);
+    let superclass = class_receiver(interp, receiver)?;
+    let metaclass = metaclass_argument(interp, superclass, args.get(1).copied().flatten())?;
+    let name = match class_id_argument(interp, args.first().copied().flatten()) {
+        Ok(name) => name,
+        Err(failure) => {
+            let id = args.get(..1).unwrap_or_default();
+            interp.blame_native_method(b"NEW", "Class", metaclass, id);
             return Err(failure);
         }
+    };
+    let plain = if builds_in_place(interp, metaclass) {
+        None
+    } else {
+        Some(send_new(interp, superclass, &name, metaclass)?)
+    };
+    let methods = match args.get(2).copied().flatten() {
+        Some(collection) => method_objects(interp, collection)?,
+        None => Vec::new(),
+    };
+    // A mixin class is a plain subclass until its second `init` is over (`class.class.mixinclass`).
+    let class = match plain {
+        Some(class) => {
+            interp.classes().place(class, superclass, metaclass);
+            class
+        }
+        None => enter_subclass(interp, superclass, &name, metaclass, ClassKind::Regular),
+    };
+    for (name, method) in methods {
+        match method {
+            Some(method) => interp
+                .define_class_method_object(class, &name, method)
+                .ok_or_else(Loud::unrecorded_executable)?,
+            None => interp.classes().hide_class_method(class, &name),
+        }
     }
-    finish_subclass(interp, id)?;
-    if matches!(kind, ClassKind::Mixin) {
-        interp.classes().complete_mixin(id);
+    charge_class(interp, class);
+    complete_class(interp, class)?;
+    if kind == ClassKind::Mixin {
+        interp.classes().make_mixin(class);
     }
-    Ok(Some(id))
+    Ok(Some(class))
+}
+
+/// The bytes of the id for a new class (`class.class.subclass`).
+fn class_id_argument(interp: &mut Interp, id: Option<ObjRef>) -> Result<Vec<u8>, Failure> {
+    let id = id.ok_or_else(|| Raised::missing_named_argument("class id"))?;
+    let id = required_string_named_argument(interp, id, "class id")?;
+    Ok(interp.to_text(id).to_vec())
+}
+
+/// The metaclass for a new subclass of `superclass`: the one that was named, or that of the
+/// superclass.
+fn metaclass_argument(
+    interp: &mut Interp,
+    superclass: ObjRef,
+    named: Option<ObjRef>,
+) -> Result<ObjRef, Failure> {
+    let Some(named) = named else {
+        return Ok(interp.classes().metaclass(superclass));
+    };
+    let is_class = matches!(interp.receiver_kind(named), Ok(Primitive::Class(_)));
+    if is_class && interp.classes().is_metaclass(named) {
+        return Ok(named);
+    }
+    let shown = interp.error_name_text(named)?;
+    Err(Raised::bad_metaclass(&shown).into())
+}
+
+/// The methods of a collection as method objects, each with its name in upper case and held until
+/// the clause ends. `None` stands for `.nil`.
+fn method_objects(
+    interp: &mut Interp,
+    collection: ObjRef,
+) -> Result<Vec<(Vec<u8>, Option<ObjRef>)>, Failure> {
+    let pairs = method_table_pairs(interp, collection)?;
+    // Making one method can run others, which can change what the collection holds.
+    for &(_, item) in &pairs {
+        interp.roots.activity_mut().push_temp(item);
+    }
+    let mut methods = Vec::with_capacity(pairs.len());
+    for (name, item) in pairs {
+        let method = if item == ObjRef::NIL {
+            None
+        } else if interp.receiver_kind(item) == Ok(Primitive::Method) {
+            Some(item)
+        } else {
+            let taker = SourceTaker::Method;
+            let method = compile_method_source(interp, &name, item, "method source", taker)?;
+            interp.roots.activity_mut().push_temp(method);
+            Some(method)
+        };
+        methods.push((name.to_ascii_uppercase(), method));
+    }
+    Ok(methods)
+}
+
+/// What `subclass` does once the new class stands below its superclass and has its class methods:
+/// the package `.nil` and the second `init` (`class.class.subclass.sends`).
+fn complete_class(interp: &mut Interp, class: ObjRef) -> Result<(), Failure> {
+    interp.record_packageless_class(class);
+    interp.flag_class_uninit(class);
+    let caller = interp.caller();
+    interp.send_message(class, INIT, None, &[], caller)?;
+    Ok(())
 }
 
 /// The body bytes a class is charged toward the next collection, per name its
-/// two behaviours resolve, and again per method of its own. Measured with
-/// collection off, on `Package~new`s of twenty `::CLASS`es: a subclass of
-/// `Object` with no methods of its own weighs about 20 kB, one of `Array`
-/// about 31 kB, and each `::METHOD` of its own about 8 kB more.
+/// two behaviours resolve, and again per method of its own: about 20 kB for a
+/// subclass of `Object` with no methods of its own, and 82 kB more for ten.
+/// Measured on classes that `subclass` made and an array holds, such a class
+/// weighs about 1 kB, and one with ten methods given as source 65 kB. The charge
+/// is more than that because a loop that makes classes and drops them has to
+/// come to a collection soon.
 const CLASS_BYTES_PER_NAME: usize = 200;
 const CLASS_BYTES_PER_OWN_METHOD: usize = 8 << 10;
 
-/// Class creation up to its enhancing methods: the class `metaclass`'s `NEW`
-/// answers for `name`, made a subclass of `class`, rooted. Where `NEW` is
-/// `Class`'s own and the metaclass's instances take `Object`'s `INIT`, the
-/// class is built in place, which nothing can tell from the clone `Class~new`
-/// makes and the rewiring that follows.
+/// A new class with the id `name`, a subclass or mixin class of `class`, as `kind` says, made by
+/// sending `new` to `metaclass` (`class.class.subclass.sends`) and held until the clause ends. It has
+/// no class methods yet and has received only the `init` that `new` sends.
 pub(crate) fn new_subclass(
     interp: &mut Interp,
     class: ObjRef,
@@ -830,53 +882,67 @@ pub(crate) fn new_subclass(
     metaclass: ObjRef,
     kind: ClassKind,
 ) -> Result<ObjRef, Failure> {
-    let id = if builds_in_place(interp, metaclass) {
-        let id = interp.mint_class();
-        interp.classes().define_unregistered_class(
-            id,
-            &String::from_utf8_lossy(name),
-            Some(class),
-            kind,
-            metaclass,
-        );
-        id
-    } else {
-        let argument = interp.text(name);
-        interp.roots.activity_mut().push_temp(argument);
-        let caller = interp.caller();
-        let answer = interp.send_message(metaclass, b"NEW", None, &[Some(argument)], caller)?;
-        // An answer that is not a class is 99.927 naming the metaclass, as a
-        // metaclass that is not one is (`r[class.class.metaclass-new]`).
-        let Some(id) = answer.filter(|answer| interp.heap.is_class(*answer)) else {
-            let shown = interp.error_name_text(metaclass)?;
-            return Err(Raised::bad_metaclass(&shown).into());
-        };
-        // A class `Class~new` did not build, or one a subclass already took, is
-        // not rewired in place here, as that would damage a class others hold
-        // (Deviation 32).
-        if !interp.classes().is_cloned(id) {
-            return Err(Loud::metaclass_new_reused_class().into());
-        }
-        interp.roots.activity_mut().push_temp(id);
-        interp.classes().reparent(id, class, kind, metaclass);
-        id
+    if builds_in_place(interp, metaclass) {
+        return Ok(enter_subclass(interp, class, name, metaclass, kind));
+    }
+    let new = send_new(interp, class, name, metaclass)?;
+    interp.classes().place(new, class, metaclass);
+    if kind == ClassKind::Mixin {
+        interp.classes().make_mixin(new);
+    }
+    Ok(new)
+}
+
+/// Makes a class below `superclass` at once, for a metaclass for which [`builds_in_place`] holds.
+fn enter_subclass(
+    interp: &mut Interp,
+    superclass: ObjRef,
+    name: &[u8],
+    metaclass: ObjRef,
+    kind: ClassKind,
+) -> ObjRef {
+    let class = interp.mint_class();
+    interp
+        .classes()
+        .define_unregistered_class(class, name, Some(superclass), kind, metaclass)
+}
+
+/// Sends `new` to `metaclass` for a subclass of `superclass`, and answers the plain class that it
+/// makes, held until the clause ends.
+fn send_new(
+    interp: &mut Interp,
+    superclass: ObjRef,
+    name: &[u8],
+    metaclass: ObjRef,
+) -> Result<ObjRef, Failure> {
+    let id = interp.text(name);
+    interp.roots.activity_mut().push_temp(id);
+    let caller = interp.caller();
+    let answer = interp.send_message(metaclass, b"NEW", None, &[Some(id)], caller)?;
+    // `class.class.metaclass-new`
+    let Some(class) = answer.filter(|&answer| interp.is_class_object(answer)) else {
+        let shown = interp.error_name_text(metaclass)?;
+        return Err(Raised::bad_metaclass(&shown).into());
     };
-    Ok(id)
+    interp.roots.activity_mut().push_temp(class);
+    // `class.class.deviation.32`. A plain class that the superclass descends from is no new one either.
+    let classes = interp.classes();
+    if !classes.is_plain(class) || classes.is_a(superclass, class) {
+        return Err(Loud::metaclass_new_reused_class().into());
+    }
+    Ok(class)
 }
 
 /// Charges a class a program built toward the next collection, which its
 /// behaviours' weight would otherwise not reach.
 pub(crate) fn charge_class(interp: &mut Interp, class: ObjRef) {
     let classes = interp.classes();
-    let (names, own) = (
-        classes.behaviour_names(class),
-        classes.own_method_names(class),
-    );
+    let (own, names) = classes.weight(class);
     interp.charge_unheld(names * CLASS_BYTES_PER_NAME + own * CLASS_BYTES_PER_OWN_METHOD);
 }
 
-/// Whether `metaclass`'s `NEW` is `Class`'s own and its instances take
-/// `Object`'s `INIT`, so the `INIT` `Class~new` sends does nothing.
+/// Whether making a class with `metaclass` runs nothing that a program wrote and sends nothing
+/// that does anything, so that nothing can tell in which steps the class is made.
 pub(crate) fn builds_in_place(interp: &mut Interp, metaclass: ObjRef) -> bool {
     let modelled = interp.object_model().held.metaclass;
     let object = interp.object_model().held.object;
@@ -889,106 +955,6 @@ pub(crate) fn builds_in_place(interp: &mut Interp, metaclass: ObjRef) -> bool {
             == classes.lookup_instance_method(object, "INIT")
 }
 
-/// The tail of class creation, in its order, which is the same sequence
-/// `Interp::install_class_at` makes for a directive.
-fn finish_subclass(interp: &mut Interp, id: ObjRef) -> Result<(), Failure> {
-    interp.classes().check_uninit(id);
-    interp.flag_class_uninit(id);
-    let caller = interp.caller();
-    interp.send_message(id, INIT, None, &[], caller)?;
-    interp.classes().refresh_parent_has_uninit(id);
-    Ok(())
-}
-
-/// The metaclass a class factory builds from: the second argument, or the
-/// receiver's own where the send omits it, which has to be a metaclass.
-fn factory_metaclass(
-    interp: &mut Interp,
-    class: ObjRef,
-    args: &[Option<ObjRef>],
-) -> Result<ObjRef, Failure> {
-    let metaclass = match args.get(1).copied().flatten() {
-        None => interp.classes().metaclass(class),
-        Some(named) => named,
-    };
-    let is_class = matches!(interp.receiver_kind(metaclass), Ok(Primitive::Class(_)));
-    if !is_class || !interp.classes().is_metaclass(metaclass) {
-        let shown = interp.error_name_text(metaclass)?;
-        return Err(Raised::bad_metaclass(&shown).into());
-    }
-    Ok(metaclass)
-}
-
-/// The `class id` argument, and the traceback frame `NEW`'s own activation
-/// contributes when it refuses.
-fn class_id_argument(
-    interp: &mut Interp,
-    metaclass: ObjRef,
-    args: &[Option<ObjRef>],
-) -> Result<Vec<u8>, Failure> {
-    let outcome = required_class_id(interp, args);
-    if outcome.is_err() {
-        interp.blame_native_method(
-            b"NEW",
-            "Class",
-            metaclass,
-            args.get(..1).unwrap_or_default(),
-        );
-    }
-    outcome
-}
-
-/// [`class_id_argument`] without the frame, so that every way of failing
-/// takes it.
-fn required_class_id(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<Vec<u8>, Failure> {
-    let Some(Some(argument)) = args.first().copied() else {
-        return Err(Raised::missing_named_argument("class id").into());
-    };
-    let argument = required_string_named_argument(interp, argument, "class id")?;
-    Ok(interp.to_text(argument).to_vec())
-}
-
-/// The third argument: class-side methods the new class is built with, merged
-/// into the class method dictionary.
-fn enhance_class_methods(
-    interp: &mut Interp,
-    class: ObjRef,
-    enhancing: ObjRef,
-) -> Result<(), Failure> {
-    let pairs = method_table_pairs(interp, enhancing)?;
-    // One frame around the whole walk, for the reason
-    // [`Interp::define_method_table`] has one: each entry allocates the copy
-    // `newScope` makes, and the temporary rooting that copy carries until
-    // `hold_method_object` roots it as a global has to be released somewhere.
-    let frame = interp.roots.activity_mut().push_frame();
-    let installed = install_enhancing_class_methods(interp, class, &pairs);
-    interp.roots.activity_mut().pop_frame(frame);
-    installed
-}
-
-/// [`enhance_class_methods`]'s walk, split out so the root frame it runs
-/// inside is released on the failure path too.
-fn install_enhancing_class_methods(
-    interp: &mut Interp,
-    class: ObjRef,
-    pairs: &[(Box<[u8]>, ObjRef)],
-) -> Result<(), Failure> {
-    for (name, value) in pairs {
-        let value = *value;
-        let value = if interp.receiver_kind(value) == Ok(Primitive::Method) {
-            value
-        } else {
-            // For example, a literal array `('return 1', , 'nop')` in this
-            // table is `93.952`, naming the `method source` argument.
-            compile_method_source(interp, name, value, "method source", SourceTaker::Method)?
-        };
-        interp
-            .define_class_method_object(class, name, value)
-            .ok_or_else(|| Failure::from(Loud::unrecorded_executable()))?;
-    }
-    Ok(())
-}
-
 /// `Class~delete(name)`: take one instance method back off the receiver.
 pub(super) fn native_delete(
     interp: &mut Interp,
@@ -997,11 +963,9 @@ pub(super) fn native_delete(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let class = class_receiver(interp, receiver)?;
-    rexx_defined_lock(interp, class)?;
+    refuse_library_class(interp, class)?;
     let name = method_name_argument(interp, args)?;
-    interp
-        .classes()
-        .delete_instance_method(class, &String::from_utf8_lossy(&name));
+    interp.classes().delete(class, &name);
     interp.drop_method_object(class, &name);
     Ok(None)
 }
@@ -1016,7 +980,7 @@ pub(super) fn native_class_inherit(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let class = class_receiver(interp, receiver)?;
-    rexx_defined_lock(interp, class)?;
+    refuse_library_class(interp, class)?;
     let mixin = mixin_class_argument(interp, args)?;
     // **The position is not type-checked.** It is used in one place, to find
     // the position in the superclass list, and a value that is not in the list
@@ -1025,65 +989,10 @@ pub(super) fn native_class_inherit(
     // `98.945`, naming class K and the value `abc` -- the second argument's
     // error and not the first's.
     let position = args.get(1).copied().flatten();
-    match interp.classes().inherit_at(class, mixin, position) {
+    match interp.classes().inherit(class, mixin, position) {
         Ok(()) => Ok(None),
         Err(refusal) => Err(inherit_refusal(interp, class, mixin, refusal)),
     }
-}
-
-/// `Class~defineClassMethod(name, method)`: install `method` as a class-side
-/// method of the receiver, writing the class behaviour and the class method
-/// dictionary from one scope copy.
-pub(super) fn native_define_class_method(
-    interp: &mut Interp,
-    _cleared: Cleared,
-    receiver: ObjRef,
-    args: &[Option<ObjRef>],
-) -> Result<Option<ObjRef>, Failure> {
-    let class = class_receiver(interp, receiver)?;
-    let name = method_name_argument(interp, args)?;
-    let Some(Some(source)) = args.get(1).copied() else {
-        return Err(Loud::setup_method("defineClassMethod with no method object").into());
-    };
-    if interp.receiver_kind(source) != Ok(Primitive::Method) {
-        return Err(
-            Loud::setup_method("defineClassMethod with a value that is not a method").into(),
-        );
-    }
-    interp
-        .define_class_method_object(class, &name, source)
-        .ok_or_else(|| Failure::from(Loud::unrecorded_executable()))?;
-    Ok(None)
-}
-
-/// `Class~inheritInstanceMethods(source)`: copy `source`'s own instance methods
-/// into the receiver's dictionary at the receiver's scope, with no superclass
-/// edge added -- the "phony inherit". The receiver's existing subclasses are
-/// updated too: the library program declares every class, `StreamSupplier`
-/// under `Supplier` among them, before its main code copies the methods in.
-/// The method is setup-only, so no program can send it.
-pub(super) fn native_inherit_instance_methods(
-    interp: &mut Interp,
-    _cleared: Cleared,
-    receiver: ObjRef,
-    args: &[Option<ObjRef>],
-) -> Result<Option<ObjRef>, Failure> {
-    let class = class_receiver(interp, receiver)?;
-    let Some(Some(argument)) = args.first().copied() else {
-        return Err(Loud::setup_method("inheritInstanceMethods with no source class").into());
-    };
-    let Some(source) = interp.heap.is_class(argument).then_some(argument) else {
-        return Err(
-            Loud::setup_method("inheritInstanceMethods with a value that is not a class").into(),
-        );
-    };
-    let source = class_receiver(interp, source)?;
-    interp.classes().inherit_instance_methods(class, source);
-    interp.note_library_copy(source, class);
-    interp.classes().update_subclasses_of(class);
-    interp.classes().check_uninit(class);
-    interp.flag_class_uninit(class);
-    Ok(None)
 }
 
 /// `Class~uninherit(mixin)`: take a mixin back out of the receiver's
@@ -1095,7 +1004,7 @@ pub(super) fn native_uninherit(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let class = class_receiver(interp, receiver)?;
-    rexx_defined_lock(interp, class)?;
+    refuse_library_class(interp, class)?;
     let mixin = mixin_class_argument(interp, args)?;
     match interp.classes().uninherit(class, mixin) {
         Ok(()) => Ok(None),
@@ -1229,10 +1138,7 @@ pub(super) fn native_class_copy(
     Err(Raised::copy_not_supported(&target).into())
 }
 
-/// `Class~enhanced(methods, ...)`: an instance of the receiver carrying
-/// methods of its own: `NEW` sent to a subclass whose instance behaviour holds
-/// the methods at scope `.nil`, and the object it answers then reporting the
-/// receiver as its class.
+/// `Class~enhanced(methods, ...)` (`class.class.enhanced`).
 pub(super) fn native_enhanced(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -1240,51 +1146,49 @@ pub(super) fn native_enhanced(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let class = class_receiver(interp, receiver)?;
-    // The refusals are different errors and are checked in this order:
-    // `.K~enhanced` and `.K~enhanced()` are both `93.901` (1 expected) at rc 163,
-    // the second because a trailing omission is dropped from the count, while
-    // `.K~enhanced(, 'x')` is `88.901`, naming `methods`, at rc 168.
-    if args.is_empty() {
+    let Some((methods, rest)) = args.split_first() else {
         return Err(Raised::not_enough_method_arguments(1).into());
-    }
-    let Some(table) = args[0] else {
-        return Err(Raised::missing_named_argument("methods").into());
     };
+    let methods = methods.ok_or_else(|| Raised::missing_named_argument("methods"))?;
+    // `class.class.enhanced.class`: a class for this call alone has the methods.
     let metaclass = interp.classes().metaclass(class);
-    let dummy = new_subclass(
+    let made = new_subclass(
         interp,
         class,
         b"Enhanced Subclass",
         metaclass,
         ClassKind::Regular,
     )?;
-    charge_class(interp, dummy);
-    interp.record_packageless_class(dummy);
-    finish_subclass(interp, dummy)?;
-    let pairs = method_table_pairs(interp, table)?;
-    let frame = interp.roots.activity_mut().push_frame();
-    let installed = install_enhancing_methods(interp, dummy, &pairs);
-    interp.roots.activity_mut().pop_frame(frame);
-    installed?;
-    interp.classes().check_uninit(dummy);
+    complete_class(interp, made)?;
+    let mut entries = Vec::new();
+    for (name, method) in method_objects(interp, methods)? {
+        let method = match method {
+            None => None,
+            Some(method) => {
+                let (object, method) = scoped_method(interp, method, ObjRef::NIL)?;
+                interp.hold_method_object(made, false, &name, object);
+                Some(method)
+            }
+        };
+        entries.push((name, method));
+    }
+    interp.classes().put_in_front(made, &entries);
+    charge_class(interp, made);
     let caller = interp.caller();
     let answer = interp
-        .send_message(dummy, b"NEW", None, &args[1..], caller)?
-        .ok_or_else(|| Failure::from(Raised::no_result(b"NEW")))?;
-    interp.roots.activity_mut().push_temp(answer);
-    mark_enhanced(interp, answer, dummy, class);
+        .send_message(made, b"NEW", None, rest, caller)?
+        .ok_or_else(|| Raised::no_result(b"NEW"))?;
+    mark_enhanced(interp, answer, made, class);
     Ok(Some(answer))
 }
 
-/// The owning class and the enhanced mark are set on what the dummy's `NEW`
-/// answered, where the dummy built it. An answer built from anywhere else is
-/// handed back untouched, where writing into it would change whatever behaviour
-/// that object shares with every other of its class (Deviation 32).
-fn mark_enhanced(interp: &mut Interp, answer: ObjRef, dummy: ObjRef, class: ObjRef) {
+/// Makes `answer`, which `new` of `made`, the class made for an `enhanced`, answered, an object of
+/// `class`. Does nothing to an object that `made` didn't make (`class.class.deviation.32`).
+fn mark_enhanced(interp: &mut Interp, answer: ObjRef, made: ObjRef, class: ObjRef) {
     if interp.heap.is_class(answer) {
-        if interp.classes().class_of(answer) == dummy {
-            interp.classes().set_owning_class(answer, class);
-            interp.class_owns(answer, dummy);
+        if interp.classes().class_of(answer) == made {
+            interp.classes().set_class_of(answer, class);
+            interp.class_owns(answer, made);
         }
         return;
     }
@@ -1294,11 +1198,11 @@ fn mark_enhanced(interp: &mut Interp, answer: ObjRef, dummy: ObjRef, class: ObjR
         },
         ..
     }) = interp.heap.get_mut(answer)
-        && *held == dummy
+        && *held == made
     {
         *held = class;
         own.get_or_insert_with(|| Box::new(ObjectMethods::new()))
-            .mark_enhanced_by(dummy);
+            .mark_enhanced_by(made);
     }
 }
 
@@ -1310,43 +1214,4 @@ pub(super) fn is_enhanced_instance(interp: &Interp, value: ObjRef) -> bool {
         interp.heap.get(value).map(|object| &object.body),
         Some(Body::Instance { own: Some(own), .. }) if own.is_enhanced_instance()
     )
-}
-
-/// [`native_enhanced`]'s methods into `dummy`'s own instance dictionary,
-/// split out so the root frame it runs inside is released on the failure
-/// path too, as in [`install_enhancing_class_methods`].
-fn install_enhancing_methods(
-    interp: &mut Interp,
-    dummy: ObjRef,
-    pairs: &[(Box<[u8]>, ObjRef)],
-) -> Result<(), Failure> {
-    let mut methods = Vec::with_capacity(pairs.len());
-    let mut objects = Vec::with_capacity(pairs.len());
-    for (name, value) in pairs {
-        let value = *value;
-        let name_text = String::from_utf8_lossy(name).to_ascii_uppercase();
-        // A `.nil` item hides the name.
-        if value == ObjRef::NIL {
-            methods.push((name_text, None));
-            continue;
-        }
-        let source = if interp.receiver_kind(value) == Ok(Primitive::Method) {
-            value
-        } else {
-            compile_method_source(interp, name, value, "method source", SourceTaker::Method)?
-        };
-        // `createMethodDictionary`'s `newMethodObject`, which takes a copy of
-        // a method object some class already holds.
-        let (executable, method) = scoped_method(interp, source, ObjRef::NIL)?;
-        interp.roots.activity_mut().push_temp(executable);
-        methods.push((name_text, Some(method)));
-        objects.push((name.to_ascii_uppercase(), executable));
-    }
-    interp
-        .classes()
-        .enhance_instance_methods(dummy, ObjRef::NIL, &methods);
-    for (name, executable) in objects {
-        interp.hold_method_object(dummy, false, &name, executable);
-    }
-    Ok(())
 }

@@ -1,6 +1,5 @@
 //! The public entry points, `parse_program` and `parse_interpret`, which
-//! compose the scanner, the clause splitter, and the instruction/directive
-//! grammars into `Program` and `Fragment`.
+//! put what the scanner, the instructions and the directives read into `Program` and `Fragment`.
 
 use std::path::Path;
 

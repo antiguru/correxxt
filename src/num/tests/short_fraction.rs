@@ -1,5 +1,5 @@
-//! `Number::write_short_fraction`, the allocation-free rendering a short
-//! fractional result takes, against `Number::format_form`.
+//! `Number::write_short_fraction`, against `Number::format_form`. The expected values are
+//! what a Rexx program shows for the same operation.
 
 use correxxt_cast::CastFrom;
 use correxxt_num::{Form, Number};

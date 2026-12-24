@@ -480,16 +480,20 @@ the target that has no value stops the call there: the items above it have
 moved, and the count is unchanged. When they have all moved, the call sets
 the count of the target to its new value and then copies. An item of the
 source that has no value then stops the call with the count already changed
-and the items before it copied.
+and the items before it copied. The last item of the condition's
+[`ADDITIONAL`](r:conv.error.additional) tells which item it was. For an item of
+the target it is that item's number, and for one of the source it is how many
+places it comes after the first item to copy, so `0` for that one.
 
 ```rexx
 s.0 = 4; s.1 = 'a'; s.2 = 'b'; s.4 = 'd'
 t.0 = 2; t.1 = 'x'; t.2 = 'y'
 signal on syntax name e
 call SysStemCopy 's.', 't.', 1, 2, 4
-e: say condition('o')~code t.0 t.1 t.2 t.3
+e: say condition('o')~code t.0 t.1 t.2 t.3 '/' condition('a')~lastitem
 call try "SysStemCopy('s.', 't.', 1, 1, 3, 'I')", "drop s.2"
 call try "SysStemCopy('s.', 't.', 1, 1, 2, 'I')", "drop t.2"
+call try "SysStemCopy('s.', 't.', 2, 1, 2)", "drop s.2"
 exit
 try:
   parse arg c, setup
@@ -501,7 +505,7 @@ try:
   interpret 'r = ' c
   say r show()
   return
-e2: say condition('o')~code show()
+e2: say condition('o')~code show() '/' condition('a')~lastitem
   return
 show:
   out = t.0 ':'
@@ -513,7 +517,8 @@ show:
 ```
 
 ```output
-40.924 2 x a b
-40.924 6 : a y z x y z -
-40.924 3 : x - z - z - -
+40.924 2 x a b / 2
+40.924 6 : a y z x y z - / 1
+40.924 3 : x - z - z - - / 2
+40.924 3 : x y z - - - - / 0
 ```

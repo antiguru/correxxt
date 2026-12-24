@@ -284,14 +284,15 @@ impl Interp {
                 }
                 // `>C>`, here rather than in `echo_symbol_read_line`, so that
                 // the tail is resolved once per reference -- that function's
-                // own doc comment has the reason.
-                if self.tracing_intermediates() {
-                    let tag = code.symbols.name(id).as_bytes().to_vec();
+                // own doc comment has the reason. It is written once the read
+                // is known not to raise: a read that raises `NOVALUE`, or
+                // 98.986 under `::OPTIONS NOVALUE SYNTAX`, writes none
+                // (`r[instr.trace.compound.raised]`).
+                let printed = self.tracing_intermediates().then(|| {
                     let mut printed = stem_name.to_vec();
                     printed.extend_from_slice(&key);
-                    let indent = self.activity.clause_state.current_value_indent;
-                    self.trace_compound_name(indent, &tag, &printed);
-                }
+                    printed
+                });
                 let (value, novalue, held) = self.stem_get_holding(stem_name, stem_at, &key);
                 // Held only untraced, so that a traced write resolves and
                 // prints its own name the way it always has.
@@ -308,6 +309,11 @@ impl Interp {
                 if let Err(failure) = self.novalue_check(novalue, value) {
                     self.shared_key_for = None;
                     return Err(failure);
+                }
+                if let Some(printed) = printed {
+                    let tag = code.symbols.name(id).as_bytes().to_vec();
+                    let indent = self.activity.clause_state.current_value_indent;
+                    self.trace_compound_name(indent, &tag, &printed);
                 }
                 Ok(value)
             }
@@ -441,7 +447,7 @@ impl Interp {
         if let Some(dyadic) = dyadic
             && let Some(operand) = small_int_operand(value)
         {
-            let digits = self.activation().settings.digits();
+            let digits = self.numeric_settings().digits();
             if let Some(result) = small_int_arith(dyadic, 0, operand, digits) {
                 return Ok(result);
             }
@@ -470,8 +476,8 @@ impl Interp {
                     }
                 };
                 self.lostdigits_check(&number, value)?;
-                let digits = self.activation().settings.digits();
-                let form = self.activation().settings.form();
+                let digits = self.numeric_settings().digits();
+                let form = self.numeric_settings().form();
                 let result = if op == PrefixOp::Plus {
                     Number::zero().add(&number, digits)
                 } else {
@@ -490,7 +496,7 @@ impl Interp {
                 if let Some(kind) = self.operator_operand_gap(value) {
                     return Err(Loud::operator_operand(op.spelling(), kind).into());
                 }
-                let holds = self.truth(value, Raised::not_logical)?;
+                let holds = self.operand_truth(value, Raised::not_logical)?;
                 logical(!holds)
             }
         };
@@ -507,7 +513,7 @@ impl Interp {
         left_value: ObjRef,
         right_value: ObjRef,
     ) -> Option<ObjRef> {
-        let digits = self.activation().settings.digits();
+        let digits = self.numeric_settings().digits();
         // **The tagged pair is tested first and on its own**, exactly as it
         // was before the spelled operand was admitted. Reading a spelled one
         // costs a scan of its bytes, and a clause whose operands are both
@@ -556,8 +562,8 @@ impl Interp {
         left_value: ObjRef,
         right_value: ObjRef,
     ) -> Result<ObjRef, Failure> {
-        let digits = self.activation().settings.digits();
-        let form = self.activation().settings.form();
+        let digits = self.numeric_settings().digits();
+        let form = self.numeric_settings().form();
 
         // **An addition, subtraction, multiplication, `%` or `//` of two
         // short numbers on their scaled mantissas**, where `Scaled` answers
@@ -590,7 +596,7 @@ impl Interp {
         // rather than the conversion when the converted string is not numeric:
         // `'2' + .K` with a class-side `makeString` returning `'xx'` is 41.1
         // with `The K class` as its item.
-        let converted = self.required_string_value(right_value)?;
+        let converted = self.number_string_value(right_value)?;
 
         let result = if op == Operator::Power {
             let exponent = match self.to_number(converted) {
@@ -705,7 +711,7 @@ impl Interp {
             return;
         }
         let scope = self.string_class();
-        let scope_id = self.classes().id_string(scope).to_string();
+        let scope_id = self.classes().id_string(scope).to_vec();
         self.blame_native_method(op, &scope_id, value, &[]);
     }
 
@@ -1001,8 +1007,8 @@ impl Interp {
         // shared borrows taken together. `to_number` hands back an owned
         // `Number`, so nothing here outlives its own statement, and the
         // operand copies the old order forced are gone.
-        let digits = self.activation().settings.digits();
-        let fuzz = self.activation().settings.fuzz();
+        let digits = self.numeric_settings().digits();
+        let fuzz = self.numeric_settings().fuzz();
         // **Two tagged small integers answer this comparison themselves**,
         // where the general path renders both operands to text first --
         // measured with `heaptrack` on `samples/rexxcps.rex`, that rendering
@@ -1167,7 +1173,9 @@ impl Interp {
         if let Some(kind) = self.operator_operand_gap(left_value) {
             return Err(Loud::operator_operand(op.spelling(), kind).into());
         }
-        let left_bool = self.truth(left_value, Raised::not_logical)?;
+        // The left operand is the receiver, read as a truth value; the right
+        // is the argument, whose string the receiver requires.
+        let left_bool = self.operand_truth(left_value, Raised::not_logical)?;
         let right_bool = self.truth(right_value, Raised::not_logical)?;
 
         let holds = match op {
@@ -1443,8 +1451,16 @@ impl Interp {
             if right == ObjRef::NIL {
                 return Ok(logical(is_inequality(op)));
             }
+            if !is_strict_compare(op) && self.heap.is_live_stem(right) {
+                return self.compare_with_stem(op, left, right);
+            }
             let right = self.comparison_string_value(right)?;
             return self.compare_values(op, left, right);
+        }
+        // A stem on the left is converted as the required string it is, so it
+        // offers NOSTRING as it does on the right (r[cond.nostring.stem]).
+        if is_concatenation(op) && self.is_acyclic_stem(left) {
+            return self.concat_reference(op, left, right);
         }
         let right = self.required_string_value(right)?;
         match op {
@@ -1453,6 +1469,28 @@ impl Interp {
             Operator::And | Operator::Or | Operator::Xor => self.logical_values(op, left, right),
             op => Err(Loud::binary_operator(op).into()),
         }
+    }
+
+    /// A comparison that is not strict, with a stem on the right. A number on
+    /// the left compares with a stem whose default is a number as numbers, and
+    /// the stem offers no NOSTRING (r[expr.comparison.stem.number]); anything
+    /// else compares as [`Interp::comparison_string_value`] reads the stem.
+    #[cold]
+    #[inline(never)]
+    fn compare_with_stem(
+        &mut self,
+        op: Operator,
+        left: ObjRef,
+        right: ObjRef,
+    ) -> Result<ObjRef, Failure> {
+        if self.to_number(left).is_ok() {
+            let read = self.number_string_value(right)?;
+            if self.to_number(read).is_ok() {
+                return self.compare_values(op, left, read);
+            }
+        }
+        let right = self.comparison_string_value(right)?;
+        self.compare_values(op, left, right)
     }
 
     /// Roots and traces one comma-list element before its truth test.
@@ -1575,7 +1613,21 @@ impl Interp {
     ) -> Result<bool, Failure> {
         match truth_without_conversion(value) {
             Some(holds) => Ok(holds),
-            None => self.truth_of_string_value(value, raise),
+            None => self.truth_of_string_value(value, raise, true),
+        }
+    }
+
+    /// [`Interp::truth`] of an operator's receiver, where a stem is read
+    /// through its default without a NOSTRING of its own
+    /// (r[cond.nostring.stem.number]).
+    pub(crate) fn operand_truth(
+        &mut self,
+        value: ObjRef,
+        raise: fn(&[u8]) -> Raised,
+    ) -> Result<bool, Failure> {
+        match truth_without_conversion(value) {
+            Some(holds) => Ok(holds),
+            None => self.truth_of_string_value(value, raise, false),
         }
     }
 
@@ -1584,10 +1636,14 @@ impl Interp {
         &mut self,
         value: ObjRef,
         raise: fn(&[u8]) -> Raised,
+        required: bool,
     ) -> Result<bool, Failure> {
         let frame = self.roots.activity_mut().push_frame();
         self.roots.activity_mut().push_temp(value);
-        let string = self.required_string_value(value)?;
+        let string = match required {
+            true => self.required_string_value(value)?,
+            false => self.number_string_value(value)?,
+        };
         let text = self.to_text(string);
         let holds = match logical_value(&text) {
             Some(holds) => holds,

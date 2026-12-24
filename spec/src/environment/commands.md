@@ -2,7 +2,7 @@
 element: "Command environments"
 kind: concept
 rexxref: "General Concepts > Commands to External Environments > Environment; Useful Services > The RXQUEUE Filter"
-deviations: [11, 93, 146, 147, 148, 149]
+deviations: [11, 93, 146, 147, 148]
 ---
 
 # Command environments
@@ -305,6 +305,8 @@ single quote, a backslash, a dollar sign, a tilde, a star, `;`, `|`, `>` and
 a line feed among them, so that nothing is expanded and no redirection or
 pipe exists. A double quote inside a word that does not begin with one is an
 ordinary character.
+A string with more than 400 words runs nothing, and the command raises FAILURE
+with the return code `127`.
 
 ```rexx
 address path
@@ -317,6 +319,11 @@ say
 say
 'printf [%s]' || '09'x || 'a' || '09'x || '09'x || 'b'
 say
+'printf %.0s' copies('w ', 397) 'last'
+say rc
+signal on failure name f
+'printf %.0s' copies('w ', 398) 'last'
+f: say condition('c') rc
 ```
 
 ```output
@@ -326,6 +333,8 @@ say
 v][w
 x]
 [a][b]
+0
+FAILURE 127
 ```
 
 ## The return code
@@ -502,25 +511,26 @@ A command that the shell would run in a process of its own, and whose effect
 would end with that process, is run by the interpreter in the program instead,
 so that its effect is the program's. These are the commands `cd`, `export`,
 `set` and `unset`, in lower case, when all of the following hold. The string,
-after any blanks and tabs at its start, begins with the word, directly
-followed by a blank and an argument, or, for `cd`, by nothing or by blanks
-only. It has none of the characters `;`, `&`,
-`|`, `<` and `>`. It is sent as a command clause or by an ADDRESS instruction
-with a command to a native environment, any of those that [the first
-rule](r:env.commands.names) names, `PATH` included. Which shell that
-environment runs, and whether the host has that shell, plays no part. The
-environment may also be reached under another name it was registered with, or
-by a handler that forwards the command with
-[`command`](r:class.nativecommandhandler.command). No `WITH` applies to it:
-its clause has none, and no earlier ADDRESS instruction with `WITH` and no
-command has given the environment one, even one that names only `NORMAL`. Any
-other string is run as the environment runs every command, by a shell or, for
-`PATH`, as a program that is searched for, in a process whose effect on the
-program ends with it, so that a tab in place of the blank after the word, a
-capital letter, or a `;` sends the string that way. A command that the interpreter
-does itself writes nothing, and its return code is set as the rules of the
-four commands say. An ERROR or FAILURE condition it raises names it, in
-`CONDITION('D')`, without the blanks and tabs before its word, where a
+after any blanks and tabs at its start, begins with the word, directly followed
+by a blank and an argument, or, for `cd`, by nothing or by blanks only. It has
+none of the characters `;`, `&`, `|`, `<` and `>` outside double quotes. Here a
+double quote opens or closes a quoted part, and a backslash, inside one or not,
+takes the meaning of the character after it, so that `cd "a;b"` and `cd a\;b`
+hold none. It is sent as a command clause or by an ADDRESS instruction with a
+command to a native environment, any of those that [the first
+rule](r:env.commands.names) names, `PATH` included. Which shell that environment
+runs, and whether the host has that shell, plays no part. The environment may
+also be reached under another name it was registered with, or by a handler that
+forwards the command with [`command`](r:class.nativecommandhandler.command). No
+`WITH` applies to it: its clause has none, and no earlier ADDRESS instruction
+with `WITH` and no command has given the environment one, even one that names
+only `NORMAL`. Any other string is run as the environment runs every command, by
+a shell or, for `PATH`, as a program that is searched for, in a process whose
+effect on the program ends with it, so that a tab in place of the blank after
+the word, a capital letter, or a `;` sends the string that way. A command that
+the interpreter does itself writes nothing, and its return code is set as the
+rules of the four commands say. An ERROR or FAILURE condition it raises names
+it, in `CONDITION('D')`, without the blanks and tabs before its word, where a
 command that a shell runs keeps them.
 
 ```rexx
@@ -561,6 +571,15 @@ address a4zq_alias 'cd /usr'
 say directory()
 x = .commandhandler~deregister('a4zq_alias')
 call directory '/'
+x = .commandhandler~register('a4zq_to_path', .to_path~new)
+address a4zq_to_path 'cd /usr'
+say rc directory()
+x = .commandhandler~deregister('a4zq_to_path')
+call directory '/'
+::class to_path inherit CommandHandler
+::method command
+  use arg command, caller
+  return .commandhandler~handler('path')~command(command, caller)
 ```
 
 ```output
@@ -576,6 +595,7 @@ call directory '/'
 /usr
 /usr
 /usr
+0 /usr
 ```
 
 ```rexx
@@ -617,8 +637,9 @@ program, as [DIRECTORY](r:bif.directory.effect) does, and answers 0. The
 argument is the rest of the string after the blanks that follow `cd`; with no
 argument the directory is the value of the environment variable `HOME`, read
 as any other argument is: unlike [DIRECTORY with `~`](r:bif.directory.home), a
-value that does not start with a slash is taken from the current directory.
-When the argument as written begins with `~`, the tilde is read before
+value that does not start with a slash is taken from the current directory. A
+`~` at the start of that value is an ordinary character, so that `HOME` set to
+`~root` names a directory `~root`. When the argument as written begins with `~`, the tilde is read before
 anything else. A `~` alone, or followed by a slash or a blank, stands for the
 value of `HOME`, which is then read as the rest of the argument is, its double
 quotes and backslashes dropped, but not read again for a `~`. After a slash
@@ -667,6 +688,9 @@ call value 'HOME', '', e
 'cd ~'
 say rc directory()
 call directory '/'
+call value 'HOME', '~root', e
+'cd'
+say rc directory()
 call value 'HOME', old, e
 ```
 
@@ -697,6 +721,7 @@ call value 'HOME', old, e
 /
 1 1
 0 /
+2 /
 ```
 
 r[env.commands.export]
@@ -718,9 +743,11 @@ at the first other character, which is read as usual. A `$` that no such name
 follows, one before a name longer than that, and one whose `{` no `}` closes
 straight after the name, is an ordinary character. A quote that nothing
 closes runs to the end of the string. Blanks are kept wherever they are, and a
-`~` is an ordinary character. A string without `=` sets nothing, and neither
-does one whose name is empty, `export =3` for one, which answers 0 ([the
-deviation rule](r:env.commands.deviation.149)). `export` and `set` with no
+`~` is an ordinary character. A string without `=` sets nothing.
+One whose name is empty, `export =3` for one, is run as any other string is
+([the rule for an empty name](r:env.commands.export.empty)). A string without `=` that
+holds a `|` or a `>` within double quotes or after a backslash is not done by
+the interpreter, but run as any other string is. `export` and `set` with no
 argument are run by the shell.
 
 ```rexx
@@ -746,6 +773,7 @@ call t 'export A4ZQ_X17=\$A4ZQ_H \"\\a\', 'A4ZQ_X17'
 call t 'export A4ZQ_X18=a$ $- ${A4ZQ_H ${-}', 'A4ZQ_X18'
 call t 'export A4ZQ_X19="it''s', 'A4ZQ_X19'
 call t ' export A4ZQ_X20=1', 'A4ZQ_X20'
+call t 'export A4ZQ_X21="a;b"\|c', 'A4ZQ_X21'
 'test "${A4ZQ_X14+set}" = set'
 say 'set but null' rc
 exit
@@ -781,6 +809,7 @@ t: procedure expose e
 [export A4ZQ_X18=a$ $- ${A4ZQ_H ${-}] 0  [a$ $- ${A4ZQ_H ${-}]
 [export A4ZQ_X19="it's] 0  [it's]
 [ export A4ZQ_X20=1] 0  [1]
+[export A4ZQ_X21="a;b"\|c] 0  [a;b|c]
 set but null 0
 ```
 
@@ -788,7 +817,11 @@ r[env.commands.unset]
 `unset`, given an argument, removes the environment variable that the rest of
 the string after the blanks names, and answers 0. The whole rest is the name,
 so a blank in it or at its end is part of it, and a name that no variable has
-removes nothing. `unset` with no argument is run by the shell.
+removes nothing. `unset` followed only by blanks answers 0 and removes nothing.
+`unset` alone, one with another character than a blank right after it, and one
+with a `=` in its argument are run as any other string is. A value that VALUE
+sets, before or afterwards, is the value of the variable and is what a command
+sees, whatever `export` and `unset` the interpreter has done.
 
 ```rexx
 e = 'ENVIRONMENT'
@@ -825,20 +858,13 @@ t: procedure expose e
 [unset  A4ZQ_U2] 0  []
 ```
 
-r[env.commands.deviation.149]
-Every value that VALUE sets in the `ENVIRONMENT` is the value of the variable
-afterwards and is what a command sees, whatever `export` and `unset` the
-interpreter did before, the one that gives a variable the null string and
-the repeated `unset` of a name included. An `export` with an empty name
-changes nothing and answers 0. This is Deviation
-149:
-ooRexx loses some of these sets, which ones depending on the in-process
-`export` and `unset` commands that the program ran before for any variable, so
-that the second line of the example is empty there. And `export =3` stores an
-entry whose name is empty.
-
 ```rexx
 e = 'ENVIRONMENT'
+address path
+do c over .array~of('unset ', 'unset  ', 'unset', 'unset' || '09'x)
+  c
+  say rc
+end
 address system
 call value 'A4ZQ_U', 'u', e
 'export A4ZQ_U='
@@ -850,17 +876,36 @@ call value 'A4ZQ_Z', 'w', e
 'unset A4ZQ_Z'
 call value 'A4ZQ_Z', 'w2', e
 say '['value('A4ZQ_Z', , e)']'
-'export =3'
-say rc
-'export A4ZQ_R=a$'
-say '['value('A4ZQ_R', , e)']'
 ```
 
 ```output
+0
+0
+127
+127
 [u5]
 [w2]
-0
-[a$]
+```
+
+r[env.commands.export.empty]
+An `export` or a `set` whose name is empty is not done by the interpreter but
+run as any other string is. A shell answers what it says of such a command,
+and `PATH`, which finds no program named `export` or `set`, answers 127.
+
+```rexx
+address system
+'export =3'
+say rc \= 0
+address path 'export =3'
+say rc
+address path 'set =3'
+say rc
+```
+
+```output
+1
+127
+127
 ```
 
 ## Redirection
@@ -874,7 +919,8 @@ and streams that it wrote: the output and error of a shell that answered 127,
 of a program that exited with a nonzero status and of one that a signal ended
 are all there, and so are the empty ones, as stems with the count 0. A
 command that is sent to an environment that does not exist is not run, and
-its redirections are left as they were.
+its redirections are left as they were, as [the rule of `ADDRESS`](r:instr.address.with.untaken)
+says.
 
 ```rexx
 address system

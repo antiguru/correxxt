@@ -1,0 +1,1021 @@
+%%% case directive-forms
+%%% about dir.index
+%%% program
+say r() .c~new~m .c~k .c~q .c~id .resources['X'][1] .c~new~a
+exit
+::  routine r public; return 'r'
+:: CLASS 'c' -- comment
+::Method m; return 'm'; ::constant k 5
+::constant "q" (self~k + 1)
+::attribute a get
+  return 'a'
+::resource x end 'eof'
+ one
+eof two
+::options digits 7
+::annotate class c a 1 b 'x' c -5
+%%% runs 0
+r m 5 6 c  one a
+%%% case directive-body-lines
+%%% about dir.index.section, instr.trace.line
+%%% program
+say f(1)
+::routine f
+
+
+-- comment
+use arg x; if x then
+  return x,
+   + 1
+%%% runs 0
+2
+%%% trace
+     1 *-* say f(1)
+       >L>   "1"
+       >A>   "1"
+       >I>
+     6 *-* use arg x;
+       >>>   "1"
+       >=>   X <= "1"
+     6 *-* if x 
+       >V>   X => "1"
+       >>>   "1"
+     6 *-*   then
+     7 *-*     return x,   + 1
+       >V>       X => "1"
+       >L>       "1"
+       >O>       "+" => "2"
+       >>>       "2"
+       <I<
+       >F>   F => "2"
+       >>>   "2"
+%%% case directive-ends-the-main-code
+%%% about dir.index.prolog
+%%% program
+a = 1
+say 'main' a
+::routine never
+say 'never'
+%%% runs 0
+main 1
+%%% trace
+     1 *-* a = 1
+       >L>   "1"
+       >>>   "1"
+       >=>   A <= "1"
+     2 *-* say 'main' a
+       >L>   "main"
+       >V>   A => "1"
+       >O>   " " => "main 1"
+       >>>   "main 1"
+%%% case directive-first
+%%% about dir.index.prolog
+%%% program
+::routine a
+return 1
+%%% runs 0
+%%% trace
+
+%%% case directive-in-an-open-block
+%%% about dir.index.unit: the line is that of the last clause before the directive
+%%% program
+nop
+do
+  nop
+::routine a
+%%% rejected 14.1 line 3
+%%% shows nop
+%%% case directive-after-then
+%%% about dir.index.unit
+%%% program
+nop
+if 1 then
+::routine a
+%%% rejected 14.3 line 2
+%%% shows then
+%%% case directive-after-open-string
+%%% about lex.index.read-first
+%%% program
+nop
+::routine a
+say 'x
+%%% rejected 6.2 line 3
+%%% shows say 'x
+%%% case error-in-second-body
+%%% about the line in the file
+%%% program
+nop
+::class a
+::method b
+nop
+::method c
+x = )
+%%% rejected 37.2 line 6
+%%% shows x = )
+%%% case first-fault-of-two
+%%% about the first fault in the text is the one reported
+%%% program
+nop
+x = +
+::routine a
+y = )
+%%% rejected 35.901 line 2
+%%% shows x = +
+%%% case first-fault-of-two-a-string-later
+%%% about the first fault in the text is the one reported, also when the later one is an open string
+%%% program
+x = (*)
+y = 'open
+%%% rejected 35.1 line 1
+%%% shows x = (*)
+%%% case first-fault-of-two-in-one-clause
+%%% about a fault in the characters of a clause comes before one in its form
+%%% program
+x = * + #
+%%% rejected 13.1 line 1
+%%% shows x = * + #
+%%% case unclosed-block-and-a-later-open-string
+%%% about the line reported
+%%% program
+do
+nop
+say 'x
+%%% rejected 6.2 line 3
+%%% shows say 'x
+%%% case unknown-directive
+%%% about dir.index.directive
+%%% program
+nop
+::foo bar
+%%% rejected 99.916 line 2
+%%% shows ::foo bar
+%%% case directive-with-no-name
+%%% about dir.index.directive
+%%% program
+nop
+::
+nop
+%%% rejected 20.916 line 2
+%%% shows ::
+%%% case clause-after-class
+%%% about dir.index.section
+%%% program
+nop
+::class a
+say 1
+%%% rejected 99.916 line 3
+%%% shows say 1
+%%% case directive-keyword-is-a-variable
+%%% about outside their place the words are plain symbols
+%%% program
+class = 1; method = 2; routine = class method; say routine
+%%% runs 0
+1 2
+%%% trace
+     1 *-* class = 1;
+       >L>   "1"
+       >>>   "1"
+       >=>   CLASS <= "1"
+     1 *-* method = 2;
+       >L>   "2"
+       >>>   "2"
+       >=>   METHOD <= "2"
+     1 *-* routine = class method;
+       >V>   CLASS => "1"
+       >V>   METHOD => "2"
+       >O>   " " => "1 2"
+       >>>   "1 2"
+       >=>   ROUTINE <= "1 2"
+     1 *-* say routine
+       >V>   ROUTINE => "1 2"
+       >>>   "1 2"
+%%% case class-hierarchy
+%%% about dir.class
+%%% program
+say .d~new~m .d~superclass~id .e~metaclass~id .d~isSubclassOf(.mx) .e~id .f~queryMixinClass
+::class d public subclass b inherit mx
+::class b
+::method m
+  return 'b'self~x
+::class mx mixinclass object
+::method x
+  return 'x'
+::class e metaclass mc private
+::class mc subclass class
+::class "f" mixinclass "Object" abstract
+%%% runs 0
+bx B MC 1 E 1
+%%% trace
+     1 *-* say .d~new~m .d~superclass~id .e~metaclass~id .d~isSubclassOf(.mx) .e~id .f~queryMixinClass
+       >E>   .D => "The D class"
+       >M>   "NEW" => "a D"
+       >I>
+     5 *-* return 'b'self~x
+       >L>   "b"
+       >V>   SELF => "a D"
+       >I>
+     8 *-* return 'x'
+       >L>   "x"
+       >>>   "x"
+       <I<
+       >M>   "X" => "x"
+       >O>   "" => "bx"
+       >>>   "bx"
+       <I<
+       >M>   "M" => "bx"
+       >E>   .D => "The D class"
+       >M>   "SUPERCLASS" => "The B class"
+       >M>   "ID" => "B"
+       >O>   " " => "bx B"
+       >E>   .E => "The E class"
+       >M>   "METACLASS" => "The MC class"
+       >M>   "ID" => "MC"
+       >O>   " " => "bx B MC"
+       >E>   .D => "The D class"
+       >E>   .MX => "The MX class"
+       >A>   "The MX class"
+       >M>   "ISSUBCLASSOF" => "1"
+       >O>   " " => "bx B MC 1"
+       >E>   .E => "The E class"
+       >M>   "ID" => "E"
+       >O>   " " => "bx B MC 1 E"
+       >E>   .F => "The f class"
+       >M>   "QUERYMIXINCLASS" => "1"
+       >O>   " " => "bx B MC 1 E 1"
+       >>>   "bx B MC 1 E 1"
+%%% case class-names-with-namespaces
+%%% about dir.class.names
+%%% program
+say .q~superclass~id
+::class q subclass rexx:array
+%%% runs 0
+Array
+%%% trace
+     1 *-* say .q~superclass~id
+       >E>   .Q => "The Q class"
+       >M>   "SUPERCLASS" => "The Array class"
+       >M>   "ID" => "Array"
+       >>>   "Array"
+%%% case method-options
+%%% about dir.method
+%%% program
+o = .c~new
+say o~p1 .c~cm o~"odd name" o~"P2="(5) o~p2 o~dg
+::class c
+::method init
+  expose p2 t; p2 = 1; t = 'delegate'
+::method p1 public unguarded protected
+  return 'p1'
+::method cm class
+  return 'cm'
+::method "odd name"
+  return self~pr
+::method pr private
+  return 'pr'
+::method p2 attribute
+::method dg
+  return 'dg'
+::method length delegate t
+::method ab abstract
+%%% runs 165
+%%% errors
+     2 *-* say o~p1 .c~cm o~"odd name" o~"P2="(5) o~p2 o~dg
+Error 91 running p.rex line 2:
+Error 91.999:
+%%% trace
+     1 *-* o = .c~new
+       >E>   .C => "The C class"
+       >I>
+     5 *-* expose p2 t;
+     5 *-* p2 = 1;
+       >L>   "1"
+       >>>   "1"
+       >=>   P2 <= "1"
+     5 *-* t = 'delegate'
+       >L>   "delegate"
+       >>>   "delegate"
+       >=>   T <= "delegate"
+       <I<
+       >M>   "NEW" => "a C"
+       >>>   "a C"
+       >=>   O <= "a C"
+     2 *-* say o~p1 .c~cm o~"odd name" o~"P2="(5) o~p2 o~dg
+       >V>   O => "a C"
+       >I>
+     7 *-* return 'p1'
+       >L>   "p1"
+       >>>   "p1"
+       <I<
+       >M>   "P1" => "p1"
+       >E>   .C => "The C class"
+       >I>
+     9 *-* return 'cm'
+       >L>   "cm"
+       >>>   "cm"
+       <I<
+       >M>   "CM" => "cm"
+       >O>   " " => "p1 cm"
+       >V>   O => "a C"
+       >I>
+    11 *-* return self~pr
+       >V>   SELF => "a C"
+       >I>
+    13 *-* return 'pr'
+       >L>   "pr"
+       >>>   "pr"
+       <I<
+       >M>   "PR" => "pr"
+       >>>   "pr"
+       <I<
+       >M>   "ODD NAME" => "pr"
+       >O>   " " => "p1 cm pr"
+       >V>   O => "a C"
+       >L>   "5"
+       >A>   "5"
+     2 *-* say o~p1 .c~cm o~"odd name" o~"P2="(5) o~p2 o~dg
+Error 91 running p.rex line 2:
+Error 91.999:
+%%% case method-options-ok
+%%% about dir.method
+%%% program
+o = .c~new
+say o~p1 .c~cm o~"odd name"
+o~p2 = 5; say o~p2 o~length
+signal on syntax; o~ab
+syntax: say condition('o')~code
+::class c
+::method init
+  expose p2 t; p2 = 1; t = 'delegate'
+::method p1 public unguarded protected
+  return 'p1'
+::method cm class
+  return 'cm'
+::method "odd name"
+  return self~pr
+::method pr private
+  return 'pr'
+::method p2 attribute
+::method length delegate t
+::method ab abstract
+%%% runs 0
+p1 cm pr
+5 8
+93.965
+%%% trace
+     1 *-* o = .c~new
+       >E>   .C => "The C class"
+       >I>
+     8 *-* expose p2 t;
+     8 *-* p2 = 1;
+       >L>   "1"
+       >>>   "1"
+       >=>   P2 <= "1"
+     8 *-* t = 'delegate'
+       >L>   "delegate"
+       >>>   "delegate"
+       >=>   T <= "delegate"
+       <I<
+       >M>   "NEW" => "a C"
+       >>>   "a C"
+       >=>   O <= "a C"
+     2 *-* say o~p1 .c~cm o~"odd name"
+       >V>   O => "a C"
+       >I>
+    10 *-* return 'p1'
+       >L>   "p1"
+       >>>   "p1"
+       <I<
+       >M>   "P1" => "p1"
+       >E>   .C => "The C class"
+       >I>
+    12 *-* return 'cm'
+       >L>   "cm"
+       >>>   "cm"
+       <I<
+       >M>   "CM" => "cm"
+       >O>   " " => "p1 cm"
+       >V>   O => "a C"
+       >I>
+    14 *-* return self~pr
+       >V>   SELF => "a C"
+       >I>
+    16 *-* return 'pr'
+       >L>   "pr"
+       >>>   "pr"
+       <I<
+       >M>   "PR" => "pr"
+       >>>   "pr"
+       <I<
+       >M>   "ODD NAME" => "pr"
+       >O>   " " => "p1 cm pr"
+       >>>   "p1 cm pr"
+     3 *-* o~p2 = 5;
+       >V>   O => "a C"
+       >L>   "5"
+       >A>   "5"
+     3 *-* say o~p2 o~length
+       >V>   O => "a C"
+       >M>   "P2" => "5"
+       >V>   O => "a C"
+       >M>   "LENGTH" => "8"
+       >O>   " " => "5 8"
+       >>>   "5 8"
+     4 *-* signal on syntax;
+     4 *-* o~ab
+       >V>   O => "a C"
+     5 *-* syntax:
+     5 *-* say condition('o')~code
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "CODE" => "93.965"
+       >>>   "93.965"
+%%% case attribute-options
+%%% about dir.attribute
+%%% program
+o = .c~new; o~a = 1; o~b = 2; o~c = 3
+say o~a o~b o~d; .c~k = 9; say .c~k
+::class c
+::attribute a
+::attribute b get
+  expose b; return 'got' b
+::attribute b set
+  expose b; use arg b
+::attribute c set
+::attribute d get
+  return 'd'
+::attribute k class
+%%% runs 0
+1 got 2 d
+9
+%%% trace
+     1 *-* o = .c~new;
+       >E>   .C => "The C class"
+       >M>   "NEW" => "a C"
+       >>>   "a C"
+       >=>   O <= "a C"
+     1 *-* o~a = 1;
+       >V>   O => "a C"
+       >L>   "1"
+       >A>   "1"
+     1 *-* o~b = 2;
+       >V>   O => "a C"
+       >L>   "2"
+       >A>   "2"
+       >I>
+     8 *-* expose b;
+     8 *-* use arg b
+       >>>   "2"
+       >=>   B <= "2"
+       <I<
+     1 *-* o~c = 3
+       >V>   O => "a C"
+       >L>   "3"
+       >A>   "3"
+     2 *-* say o~a o~b o~d;
+       >V>   O => "a C"
+       >M>   "A" => "1"
+       >V>   O => "a C"
+       >I>
+     6 *-* expose b;
+     6 *-* return 'got' b
+       >L>   "got"
+       >V>   B => "2"
+       >O>   " " => "got 2"
+       >>>   "got 2"
+       <I<
+       >M>   "B" => "got 2"
+       >O>   " " => "1 got 2"
+       >V>   O => "a C"
+       >I>
+    11 *-* return 'd'
+       >L>   "d"
+       >>>   "d"
+       <I<
+       >M>   "D" => "d"
+       >O>   " " => "1 got 2 d"
+       >>>   "1 got 2 d"
+     2 *-* .c~k = 9;
+       >E>   .C => "The C class"
+       >L>   "9"
+       >A>   "9"
+     2 *-* say .c~k
+       >E>   .C => "The C class"
+       >M>   "K" => "9"
+       >>>   "9"
+%%% case constants
+%%% about dir.constant
+%%% program
+o = .c~new
+say .c~a .c~b .c~c .c~d .c~e o~a .c~'f g' .c~h .c~i[2]
+::class c
+::constant a 1
+::constant b 'str'
+::constant c -5
+::constant d + 1.50
+::constant e
+::constant 'f g' .true
+::constant H sym
+::constant i (1, 2 * 3)
+%%% runs 0
+1 str -5 +1.50 E 1 .TRUE SYM 6
+%%% trace
+       >I>
+    11 *-* ::constant i (1, 2 * 3)
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >L>   "3"
+       >O>   "*" => "6"
+       >A>   "6"
+       >>>   "an Array"
+       >>>   "an Array"
+       <I<
+     1 *-* o = .c~new
+       >E>   .C => "The C class"
+       >M>   "NEW" => "a C"
+       >>>   "a C"
+       >=>   O <= "a C"
+     2 *-* say .c~a .c~b .c~c .c~d .c~e o~a .c~'f g' .c~h .c~i[2]
+       >E>   .C => "The C class"
+       >M>   "A" => "1"
+       >E>   .C => "The C class"
+       >M>   "B" => "str"
+       >O>   " " => "1 str"
+       >E>   .C => "The C class"
+       >M>   "C" => "-5"
+       >O>   " " => "1 str -5"
+       >E>   .C => "The C class"
+       >M>   "D" => "+1.50"
+       >O>   " " => "1 str -5 +1.50"
+       >E>   .C => "The C class"
+       >M>   "E" => "E"
+       >O>   " " => "1 str -5 +1.50 E"
+       >V>   O => "a C"
+       >M>   "A" => "1"
+       >O>   " " => "1 str -5 +1.50 E 1"
+       >E>   .C => "The C class"
+       >M>   "F G" => ".TRUE"
+       >O>   " " => "1 str -5 +1.50 E 1 .TRUE"
+       >E>   .C => "The C class"
+       >M>   "H" => "SYM"
+       >O>   " " => "1 str -5 +1.50 E 1 .TRUE SYM"
+       >E>   .C => "The C class"
+       >M>   "I" => "an Array"
+       >L>   "2"
+       >A>   "2"
+       >M>   "[]" => "6"
+       >O>   " " => "1 str -5 +1.50 E 1 .TRUE SYM 6"
+       >>>   "1 str -5 +1.50 E 1 .TRUE SYM 6"
+%%% case resources-odd
+%%% about dir.resource
+%%% program
+do n over .resources~allIndexes~sort; say n .resources[n]~items '['.resources[n]~makeString('l', '|')']'; end
+::resource a
+::END
+::resource "b c" end x; say 'dropped'
+  1 'open
+/* ::END
+xX
+X y
+::resource D end "" 
+gone
+::resource e end '::'
+
+ x -- 
+::routine r
+::resource f
+last
+::END
+%%% runs 0
+A 0 []
+B C 3 [  1 'open|/* ::END|xX]
+D 0 []
+E 2 [| x -- ]
+F 1 [last]
+%%% trace
+     1 *-* do n over .resources~allIndexes~sort;
+       >E>   .RESOURCES => "a StringTable"
+       >M>   "ALLINDEXES" => "an Array"
+       >M>   "SORT" => "an Array"
+       >K>   "OVER" => "an Array"
+       >=>     N <= "A"
+     1 *-*   say n .resources[n]~items '['.resources[n]~makeString('l', '|')']';
+       >V>     N => "A"
+       >E>     .RESOURCES => "a StringTable"
+       >V>     N => "A"
+       >A>     "A"
+       >M>     "[]" => "an Array"
+       >M>     "ITEMS" => "0"
+       >O>     " " => "A 0"
+       >L>     "["
+       >O>     " " => "A 0 ["
+       >E>     .RESOURCES => "a StringTable"
+       >V>     N => "A"
+       >A>     "A"
+       >M>     "[]" => "an Array"
+       >L>     "l"
+       >A>     "l"
+       >L>     "|"
+       >A>     "|"
+       >M>     "MAKESTRING" => ""
+       >O>     "" => "A 0 ["
+       >L>     "]"
+       >O>     "" => "A 0 []"
+       >>>     "A 0 []"
+     1 *-* end
+     1 *-* do n over .resources~allIndexes~sort;
+       >=>     N <= "B C"
+     1 *-*   say n .resources[n]~items '['.resources[n]~makeString('l', '|')']';
+       >V>     N => "B C"
+       >E>     .RESOURCES => "a StringTable"
+       >V>     N => "B C"
+       >A>     "B C"
+       >M>     "[]" => "an Array"
+       >M>     "ITEMS" => "3"
+       >O>     " " => "B C 3"
+       >L>     "["
+       >O>     " " => "B C 3 ["
+       >E>     .RESOURCES => "a StringTable"
+       >V>     N => "B C"
+       >A>     "B C"
+       >M>     "[]" => "an Array"
+       >L>     "l"
+       >A>     "l"
+       >L>     "|"
+       >A>     "|"
+       >M>     "MAKESTRING" => "  1 'open|/* ::END|xX"
+       >O>     "" => "B C 3 [  1 'open|/* ::END|xX"
+       >L>     "]"
+       >O>     "" => "B C 3 [  1 'open|/* ::END|xX]"
+       >>>     "B C 3 [  1 'open|/* ::END|xX]"
+     1 *-* end
+     1 *-* do n over .resources~allIndexes~sort;
+       >=>     N <= "D"
+     1 *-*   say n .resources[n]~items '['.resources[n]~makeString('l', '|')']';
+       >V>     N => "D"
+       >E>     .RESOURCES => "a StringTable"
+       >V>     N => "D"
+       >A>     "D"
+       >M>     "[]" => "an Array"
+       >M>     "ITEMS" => "0"
+       >O>     " " => "D 0"
+       >L>     "["
+       >O>     " " => "D 0 ["
+       >E>     .RESOURCES => "a StringTable"
+       >V>     N => "D"
+       >A>     "D"
+       >M>     "[]" => "an Array"
+       >L>     "l"
+       >A>     "l"
+       >L>     "|"
+       >A>     "|"
+       >M>     "MAKESTRING" => ""
+       >O>     "" => "D 0 ["
+       >L>     "]"
+       >O>     "" => "D 0 []"
+       >>>     "D 0 []"
+     1 *-* end
+     1 *-* do n over .resources~allIndexes~sort;
+       >=>     N <= "E"
+     1 *-*   say n .resources[n]~items '['.resources[n]~makeString('l', '|')']';
+       >V>     N => "E"
+       >E>     .RESOURCES => "a StringTable"
+       >V>     N => "E"
+       >A>     "E"
+       >M>     "[]" => "an Array"
+       >M>     "ITEMS" => "2"
+       >O>     " " => "E 2"
+       >L>     "["
+       >O>     " " => "E 2 ["
+       >E>     .RESOURCES => "a StringTable"
+       >V>     N => "E"
+       >A>     "E"
+       >M>     "[]" => "an Array"
+       >L>     "l"
+       >A>     "l"
+       >L>     "|"
+       >A>     "|"
+       >M>     "MAKESTRING" => "| x -- "
+       >O>     "" => "E 2 [| x -- "
+       >L>     "]"
+       >O>     "" => "E 2 [| x -- ]"
+       >>>     "E 2 [| x -- ]"
+     1 *-* end
+     1 *-* do n over .resources~allIndexes~sort;
+       >=>     N <= "F"
+     1 *-*   say n .resources[n]~items '['.resources[n]~makeString('l', '|')']';
+       >V>     N => "F"
+       >E>     .RESOURCES => "a StringTable"
+       >V>     N => "F"
+       >A>     "F"
+       >M>     "[]" => "an Array"
+       >M>     "ITEMS" => "1"
+       >O>     " " => "F 1"
+       >L>     "["
+       >O>     " " => "F 1 ["
+       >E>     .RESOURCES => "a StringTable"
+       >V>     N => "F"
+       >A>     "F"
+       >M>     "[]" => "an Array"
+       >L>     "l"
+       >A>     "l"
+       >L>     "|"
+       >A>     "|"
+       >M>     "MAKESTRING" => "last"
+       >O>     "" => "F 1 [last"
+       >L>     "]"
+       >O>     "" => "F 1 [last]"
+       >>>     "F 1 [last]"
+     1 *-* end
+     1 *-* do n over .resources~allIndexes~sort;
+%%% case resource-without-end
+%%% about dir.resource.delimiter
+%%% program
+nop
+::resource a
+x
+::end
+%%% rejected 99.943 line 2
+%%% shows ::resource a
+%%% case resource-marker-at-end-of-file
+%%% about dir.resource.create
+%%% program noeol
+say .resources['A']~items
+::resource a
+x
+::END
+%%% runs 0
+1
+%%% trace
+     1 *-* say .resources['A']~items
+       >E>   .RESOURCES => "a StringTable"
+       >L>   "A"
+       >A>   "A"
+       >M>   "[]" => "an Array"
+       >M>   "ITEMS" => "1"
+       >>>   "1"
+%%% case options-in-effect
+%%% about dir.options
+%%% program
+say 1/3 form() digits() fuzz()
+say r()
+signal on syntax; x = nosuch
+syntax: say condition('o')~code
+::routine r
+  return 1/3 digits()
+::options digits 5 form engineering
+::options fuzz 2 novalue error
+%%% runs 0
+0.33333 ENGINEERING 5 2
+0.33333 5
+98.986
+%%% case options-trace
+%%% about dir.options.trace
+%%% program
+say 1
+::options trace r
+%%% runs 0
+1
+%%% errors
+     1 *-* say 1
+       >>>   "1"
+%%% case requires-missing
+%%% about dir.requires.create: found when the program is installed, not when it is read
+%%% program
+say 'main'
+::requires 'no such file.rex'
+%%% rejected 43.901 line 2
+%%% shows ::requires 'no such file.rex'
+%%% case external-missing
+%%% about dir.routine.external: found when the program is read
+%%% program
+say 'main'
+::routine a external 'LIBRARY nosuchlibrary'
+%%% rejected 98.903 line 2
+%%% shows ::routine a external 'LIBRARY nosuchlibrary'
+%%% case annotations
+%%% about dir.annotate
+%%% program
+say .c~annotation('A') .c~method('M')~annotation('b') .context~package~annotation('p') .routines['R']~annotation('x')
+::class c
+::method m
+::attribute t
+::constant k 1
+::routine r
+::annotate class c a 'one' b 2
+::annotate method m b + 5
+::annotate attribute t q 1
+::annotate constant K q w
+::annotate routine "r" x -1.5
+::annotate package p .5
+%%% runs 0
+one +5 .5 -1.5
+%%% trace
+     1 *-* say .c~annotation('A') .c~method('M')~annotation('b') .context~package~annotation('p') .routines['R']~annotation('x')
+       >E>   .C => "The C class"
+       >L>   "A"
+       >A>   "A"
+       >M>   "ANNOTATION" => "one"
+       >E>   .C => "The C class"
+       >L>   "M"
+       >A>   "M"
+       >M>   "METHOD" => "a Method"
+       >L>   "b"
+       >A>   "b"
+       >M>   "ANNOTATION" => "+5"
+       >O>   " " => "one +5"
+       >E>   .CONTEXT => "a RexxContext"
+       >M>   "PACKAGE" => "a Package"
+       >L>   "p"
+       >A>   "p"
+       >M>   "ANNOTATION" => ".5"
+       >O>   " " => "one +5 .5"
+       >E>   .ROUTINES => "a StringTable"
+       >L>   "R"
+       >A>   "R"
+       >M>   "[]" => "a Routine"
+       >L>   "x"
+       >A>   "x"
+       >M>   "ANNOTATION" => "-1.5"
+       >O>   " " => "one +5 .5 -1.5"
+       >>>   "one +5 .5 -1.5"
+%%% case comments-in-directives
+%%% about dir.index.end
+%%% program
+say r()
+/* a */ :: /* b */ routine /* c
+ */ r -- d
+return 'ok' -- e
+/* f */
+::/**/class/**/c/**/public
+%%% runs 0
+ok
+%%% trace
+     1 *-* say r()
+       >I>
+     4 *-* return 'ok' -- e
+       >L>   "ok"
+       >>>   "ok"
+       <I<
+       >F>   R => "ok"
+       >>>   "ok"
+%%% case labels-are-per-body
+%%% about dir.index.unit
+%%% program
+call a; say r(); say .c~m
+exit
+a: say 'main a'; return
+::routine r
+  call a; return 'r'
+a: say 'r a'; return
+::class c
+::method m class
+  call a; return 'm'
+a: say 'm a'; return
+%%% runs 0
+main a
+r a
+r
+m a
+m
+%%% trace
+     1 *-* call a;
+     3 *-*   a:
+     3 *-*   say 'main a';
+       >L>     "main a"
+       >>>     "main a"
+     3 *-*   return
+     1 *-* say r();
+       >I>
+     5 *-* call a;
+     6 *-*   a:
+     6 *-*   say 'r a';
+       >L>     "r a"
+       >>>     "r a"
+     6 *-*   return
+     5 *-* return 'r'
+       >L>   "r"
+       >>>   "r"
+       <I<
+       >F>   R => "r"
+       >>>   "r"
+     1 *-* say .c~m
+       >E>   .C => "The C class"
+       >I>
+     9 *-* call a;
+    10 *-*   a:
+    10 *-*   say 'm a';
+       >L>     "m a"
+       >>>     "m a"
+    10 *-*   return
+     9 *-* return 'm'
+       >L>   "m"
+       >>>   "m"
+       <I<
+       >M>   "M" => "m"
+       >>>   "m"
+     2 *-* exit
+%%% case duplicate-labels
+%%% about lex.clauses.label
+%%% program
+signal a
+a: say 'first'; signal b
+a: say 'second'
+b: say 'b'
+%%% runs 0
+first
+b
+%%% trace
+     1 *-* signal a
+     2 *-* a:
+     2 *-* say 'first';
+       >L>   "first"
+       >>>   "first"
+     2 *-* signal b
+     4 *-* b:
+     4 *-* say 'b'
+       >L>   "b"
+       >>>   "b"
+%%% case expose-first
+%%% about instr.expose.first
+%%% program
+nop
+::class c
+::method m
+  nop; expose a
+%%% rejected 99.907 line 4
+%%% shows expose a
+%%% case expose-after-label
+%%% about instr.expose.first
+%%% program
+nop
+::class c
+::method m
+  a: expose a
+%%% rejected 99.907 line 4
+%%% shows expose a
+%%% case use-local-first
+%%% about instr.use.local.place
+%%% program
+say .c~new~m
+::class c
+::method m
+  use local x y.
+  x = 1; z = 2; return x z
+%%% runs 0
+1 2
+%%% trace
+     1 *-* say .c~new~m
+       >E>   .C => "The C class"
+       >M>   "NEW" => "a C"
+       >I>
+     4 *-* use local x y.
+     5 *-* x = 1;
+       >L>   "1"
+       >>>   "1"
+       >=>   X <= "1"
+     5 *-* z = 2;
+       >L>   "2"
+       >>>   "2"
+       >=>   Z <= "2"
+     5 *-* return x z
+       >V>   X => "1"
+       >V>   Z => "2"
+       >O>   " " => "1 2"
+       >>>   "1 2"
+       <I<
+       >M>   "M" => "1 2"
+       >>>   "1 2"
+%%% case guard-when-not-exposed
+%%% about instr.guard
+%%% program
+nop
+::class c
+::method m
+  expose a
+  guard on when b = 1
+%%% rejected 99.913 line 5
+%%% shows guard on when b = 1
+%%% case leave-finally
+%%% about instr.finally.static
+%%% program
+do
+  nop
+finally
+  return 1
+end
+%%% rejected 99.951 line 4
+%%% shows return 1
+%%% case forward-before-finally
+%%% about instr.finally.forward
+%%% program
+nop
+::method m
+do
+  forward message 'x'
+finally
+  nop
+end
+%%% rejected 99.952 line 5
+%%% shows finally

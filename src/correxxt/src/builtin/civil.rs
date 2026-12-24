@@ -34,7 +34,7 @@ pub(crate) struct Civil {
 
 /// Days from 1970-01-01 to `year`-`month`-`day`, by Howard Hinnant's
 /// `days_from_civil`. `month` is from 1 to 12.
-const fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+pub(crate) const fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let year = if month <= 2 { year - 1 } else { year };
     let era = year.div_euclid(400);
     let year_of_era = year - era * 400;
@@ -46,7 +46,7 @@ const fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 
 /// The year, month and day `days` after 1970-01-01, by Hinnant's
 /// `civil_from_days`.
-const fn civil_from_days(days: i64) -> (i64, i64, i64) {
+pub(crate) const fn civil_from_days(days: i64) -> (i64, i64, i64) {
     let days = days + 719_468;
     let era = days.div_euclid(146_097);
     let day_of_era = days - era * 146_097;

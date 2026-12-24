@@ -67,6 +67,12 @@
 // * `AtPauseCall(milliseconds, routine)` blocks for `milliseconds`, then calls `routine` with no
 //   arguments through `CallRoutine` on its own call's thread context, and answers what it
 //   answered, or the null string where it answered nothing. It starts no thread.
+// * `AtSteps(steps, target)`, a method, does what each character of `steps` says: `b` blocks for
+//   80 milliseconds, `s` sends `LOOK` to `target`, `t` sends it `TELL` with the number of the step,
+//   `v`, `p`, `d` and `r` get, set, drop and get a reference to the object variable `X`, `S` gets
+//   the stem `X.`, `1` to `4` do as `v` to `r` with the name `1X` and `5` to `8` with `X.1`, `c`
+//   calls `GetCSelf`, `+` calls `SetGuardOn` and `-` `SetGuardOff`. It answers `done`.
+// * `AtCSelf(target)`, a method that declares a `CSELF` argument, sends `LOOK` to `target`.
 // * `AtSendJoin(target)` sends `JOIN`, whose method calls `AtTickJoin` from inside the attached
 //   thread's message, so the call that joins is made while a callback runs.
 // * `AtCallTick(routine, argument, target)` calls `routine` with `argument` through `CallRoutine`,
@@ -1142,7 +1148,82 @@ RexxRoutine1(logical_t, AtHaltAfter, positive_wholenumber_t, milliseconds)
     return 1;
 }
 
+// Gets, sets, drops or gets a reference to the object variable `name`, as `how` is 0 to 3.
+static void use_variable(RexxMethodContext *context, CSTRING name, int how)
+{
+    switch (how)
+    {
+    case 0:
+        context->GetObjectVariable(name);
+        break;
+    case 1:
+        context->SetObjectVariable(name, context->String("set"));
+        break;
+    case 2:
+        context->DropObjectVariable(name);
+        break;
+    case 3:
+        context->GetObjectVariableReference(name);
+        break;
+    }
+}
+
+RexxMethod2(CSTRING, AtSteps, CSTRING, steps, RexxObjectPtr, target)
+{
+    for (const char *step = steps; *step != '\0'; step++)
+    {
+        switch (*step)
+        {
+        case 'b':
+            usleep(80 * 1000);
+            break;
+        case 's':
+            context->SendMessage0(target, "LOOK");
+            break;
+        case 't':
+            context->SendMessage1(target, "TELL", context->WholeNumber(step - steps + 1));
+            break;
+        case 'v':
+            use_variable(context, "X", 0);
+            break;
+        case 'p':
+            use_variable(context, "X", 1);
+            break;
+        case 'd':
+            use_variable(context, "X", 2);
+            break;
+        case 'r':
+            use_variable(context, "X", 3);
+            break;
+        case 'S':
+            use_variable(context, "X.", 0);
+            break;
+        case 'c':
+            context->GetCSelf();
+            break;
+        case '+':
+            context->SetGuardOn();
+            break;
+        case '-':
+            context->SetGuardOff();
+            break;
+        default:
+            use_variable(context, *step < '5' ? "1X" : "X.1", (*step - '1') % 4);
+            break;
+        }
+    }
+    return "done";
+}
+
+RexxMethod2(CSTRING, AtCSelf, RexxObjectPtr, target, CSELF, self)
+{
+    context->SendMessage0(target, "LOOK");
+    return self == NULL ? "none" : "some";
+}
+
 static RexxMethodEntry methods[] = {
+    REXX_METHOD(AtSteps, AtSteps),
+    REXX_METHOD(AtCSelf, AtCSelf),
     REXX_METHOD(AtForeignThrowMethod, AtForeignThrowMethod),
     REXX_LAST_METHOD()
 };

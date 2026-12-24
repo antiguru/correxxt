@@ -1,62 +1,77 @@
-//! `rexxc`, the command-line compiler.
+//! `rexxc`, the command that translates a program (`env.invocation.rexxc.*`).
 
-use correxxt_cast::CastTruncate;
-use std::io::Write;
+use std::io::{self, Write};
 use std::process::ExitCode;
 
-use correxxt::launcher;
+use correxxt::launcher::{self, Compile, Refused, RexxcText};
+use correxxt_cast::CastTruncate;
+
+/// The status of a command that ends with the usage text (`env.invocation.rexxc.words`).
+const USAGE: u8 = 255;
+/// The status where the two names are the same (`env.invocation.rexxc.names`).
+const SAME_NAMES: u8 = 254;
 
 fn main() -> ExitCode {
     correxxt::install_signal_handlers();
-    let args: Vec<Vec<u8>> = std::env::args_os()
+    let words: Vec<Vec<u8>> = std::env::args_os()
         .skip(1)
         .map(std::ffi::OsString::into_encoded_bytes)
         .collect();
-    let compile = match launcher::parse_compile(&args) {
+    ExitCode::from(run(&words))
+}
+
+/// Does what `words`, the words after `rexxc`, ask for, and answers the status of the command
+/// (`env.invocation.rexxc.status`).
+fn run(words: &[Vec<u8>]) -> u8 {
+    let compile = match launcher::read_rexxc(words) {
         Ok(compile) => compile,
-        Err(usage) => {
-            let _ = std::io::stdout().write_all(&usage);
-            let _ = std::io::stdout().flush();
-            return ExitCode::from(launcher::COMPILE_USAGE_STATUS);
+        Err(refused) => {
+            if refused == Refused::Incorrect {
+                write(io::stdout(), &launcher::rexxc_text(RexxcText::Incorrect));
+            }
+            write(io::stdout(), &launcher::rexxc_text(RexxcText::Usage));
+            return USAGE;
         }
     };
     if !compile.silent {
         let mut banner = launcher::version_banner();
         banner.push(b'\n');
-        let _ = std::io::stdout().write_all(&banner);
+        write(io::stdout(), &banner);
     }
-    if compile.output.as_ref() == Some(&compile.input) {
-        let _ = std::io::stdout().write_all(&launcher::same_file_message());
-        let _ = std::io::stdout().flush();
-        return ExitCode::from(launcher::COMPILE_SAME_FILE_STATUS);
+    if compile.output.as_ref() == Some(&compile.program) {
+        write(io::stdout(), &launcher::rexxc_text(RexxcText::SameNames));
+        return SAME_NAMES;
     }
-    let _ = std::io::stdout().flush();
-    let (found, text) = match launcher::load(&compile.input) {
-        Ok(loaded) => loaded,
-        Err(failure) => return report(failure),
-    };
+    match translate(&compile) {
+        Ok(()) => 0,
+        Err((report, status)) => {
+            write(io::stderr(), &report);
+            u8::cast_truncate(status.cast_unsigned())
+        }
+    }
+}
+
+/// Translates the program and writes the output file, if there is to be one, or answers the report
+/// and the status of what kept it from that (`env.invocation.rexxc.output`).
+fn translate(compile: &Compile) -> Result<(), (Vec<u8>, i32)> {
+    let (path, text) = launcher::load(&compile.program)?;
     let (outcome, image) = correxxt::translate_program_with_image(
-        found.as_os_str().as_encoded_bytes(),
+        path.as_os_str().as_encoded_bytes(),
         text,
         compile.output.as_ref().map(|_| compile.encode),
     );
-    let _ = std::io::stdout().write_all(&outcome.stdout);
-    let _ = std::io::stdout().flush();
-    let _ = std::io::stderr().write_all(&outcome.stderr);
     if outcome.exit_code != 0 {
-        // A process exit status is one byte.
-        return ExitCode::from(u8::cast_truncate(outcome.exit_code.cast_unsigned()));
+        return Err((outcome.stderr, outcome.exit_code));
     }
-    if let (Some(output), Some(image)) = (&compile.output, image)
-        && launcher::write_compiled_file(output, &image).is_err()
-    {
-        return report(launcher::output_unwritable(output));
-    }
-    ExitCode::SUCCESS
+    let Some(output) = &compile.output else {
+        return Ok(());
+    };
+    let image = image.expect("the image of a program that translates");
+    launcher::write_compiled_file(output, &image).map_err(|_| launcher::output_unwritable(output))
 }
 
-/// Writes a report the launcher makes itself and exits with its status.
-fn report((text, status): (Vec<u8>, i32)) -> ExitCode {
-    let _ = std::io::stderr().write_all(&text);
-    ExitCode::from(u8::cast_truncate(status.cast_unsigned()))
+/// Writes `bytes` to `stream` before anything else is written. The command goes on when the stream
+/// refuses them.
+fn write(mut stream: impl Write, bytes: &[u8]) {
+    let _ = stream.write_all(bytes).and_then(|()| stream.flush());
 }

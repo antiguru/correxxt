@@ -565,7 +565,7 @@ say o.0 o.1 o.2 o.3 o.4
 r[instr.address.with.same]
 An output or error target that is also the command's input, the same stem,
 the same stream object, or a file of the same name whether `STREAM` or a File
-object of `USING` names it, is neither emptied nor written until the command
+object of `USING` names it on either side, is neither emptied nor written until the command
 has ended, so the command reads what the file or stem held before. A file
 that cannot be opened for writing still keeps the command from running. When
 the output and the error are both that target, everything the command wrote
@@ -581,6 +581,9 @@ address system 'grep -v "^$"' with input stream (f) output stream ('./'f)
 say show()
 call fill
 address system 'grep -v "^$"' with input stream (f) output using (.File~new(f))
+say show()
+call fill
+address system 'grep -v "^$" 'f with input using (.File~new(f)) output stream (f)
 say show()
 call fill
 address system 'grep -v "^$" >&2' with input stream (f) error stream (f)
@@ -617,9 +620,90 @@ show:
 2 l1|l3
 2 l1|l3
 2 l1|l3
+2 l1|l3
 5 l1||l3|l1|l3
 8 l1||l3|e|l1||l3|e
 6 x y e x y e
+```
+
+r[instr.address.with.untaken]
+What a redirection names is used only by an environment that takes the
+redirection. For a command to an environment that does not exist, or to one
+that takes no redirection and raises `SYNTAX 98.921`, and for a command that
+the security manager takes, the input is not read, so that a `0` tail that was
+not assigned or a file that is not there is no error, and no output or error
+file is made, opened or emptied. The expressions of the redirections are
+evaluated for these commands too, and an object that `USING` does not take
+raises its error: `SYNTAX 98.924` for an input, for which an object that has a
+`MAKEARRAY` method is sent that message, and `SYNTAX 98.996` for an output or
+error. An environment that takes the redirections reads the input first and
+then makes the output and the error ready in that order, so of several that
+cannot be used the first raises its error, and what comes after it is left as
+it was.
+
+```rexx
+f = 'spec-address-untaken.tmp'
+call fill
+call try 'stem', "address nosuchenv 'x' with input stem j."
+call try 'count', "j.0 = 'abc'; address nosuchenv 'x' with input stem j."
+call try 'file', "address nosuchenv 'x' with input stream ('nosuch.tmp')"
+call try 'File', "address nosuchenv 'x' with input using (.File~new('nosuch.tmp'))"
+call try 'output', "address nosuchenv 'x' with output replace stream (f)"
+call try 'error', "address nosuchenv 'x' with error using (.File~new(f))"
+call try 'nil', "address nosuchenv 'x' with input using (.nil)"
+call try 'array', "address nosuchenv 'x' with input using (.source~new)"
+call try 'number', "address nosuchenv 'x' with output stream (f) error using (5)"
+call try 'none', "address hostemu 'x' with input stem j. output replace stream (f)"
+call try 'first', "address system 'x' with input stem j. output replace stream (f)"
+call try 'second', "o. = 'old'; address system 'x' with output stem o." ,
+  "error stream ('nosuch/x')", "say o.1 o.0"
+call sysfiledelete f
+call try 'new', "address nosuchenv 'x' with output stream (f)"
+exit
+fill:
+  call lineout f, 'kept'
+  call lineout f
+  return
+try:
+  signal on syntax name e
+  drop j.
+  interpret arg(2)
+  say arg(1) rc size()
+  return
+e:
+  say arg(1) condition('o')~code size()
+  if arg() > 2 then interpret arg(3)
+  return
+size:
+  if stream(f, 'c', 'query exists') = '' then return 'no file'
+  return stream(f, 'c', 'query size')
+::class source
+::method makearray
+  say 'asked'
+  return .array~of(.item~new)
+::class item
+::method makestring
+  say 'not asked'
+  return 'item'
+::requires 'hostemu' library
+```
+
+```output
+stem 30 5
+count 30 5
+file 30 5
+File 30 5
+output 30 5
+error 30 5
+nil 98.924 5
+asked
+array 30 5
+number 98.996 5
+none 98.921 5
+first 98.998 5
+second 98.920 5
+old 0
+new 30 no file
 ```
 
 r[instr.address.with.once]
@@ -712,7 +796,8 @@ r[instr.address.with.error]
 Syntax that does not fit the forms is found when the program is read, so a
 program file with one writes nothing and ends with the return code of the
 error. The subcodes show in INTERPRET text. `SYNTAX 35.914` is VALUE with no
-expression. `SYNTAX 20.933` is WITH with nothing after it, and `SYNTAX 20.932`
+expression. `SYNTAX 20.933` is WITH with nothing or something
+that is no symbol after it, and `SYNTAX 20.932`
 is STEM with no stem symbol. `SYNTAX 25.933` is a word that is not a type
 where the type is due, among them APPEND or REPLACE before NORMAL or before an
 input type, and the end of the clause; `SYNTAX 25.930`, `SYNTAX 25.931` and
@@ -740,6 +825,7 @@ address value
 ```rexx
 call try 'address value'
 call try 'address system with'
+call try 'address system with "output" normal'
 call try 'address system with output foo'
 call try 'address system with output replace normal'
 call try 'address system with output stem o. error'
@@ -765,6 +851,7 @@ e: say arg(1) condition('o')~code
 ```output
 address value 35.914
 address system with 20.933
+address system with "output" normal 20.933
 address system with output foo 25.933
 address system with output replace normal 25.933
 address system with output stem o. error 25.933

@@ -4,7 +4,7 @@ count 52
  * The receiver is read as a number first: 93.943, naming the method, at rc
  * 163. Then each argument in turn: a non-numeric argument is 93.904 at rc
  * 163. An omitted argument is not witnessed here, because this crate answers
- * it 93.903 where the oracle answers 40.5 (tests/numeric_model.rs, rule
+ * it 93.903 where the oracle answers 40.5 (tests/numeric_cases.rs, rule
  * R3).
  *
  * A refusal renders the argument as an OBJECT, not as the conversion that

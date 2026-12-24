@@ -3,7 +3,9 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 
-use super::{EEXIST, finish_move, move_file};
+use super::{move_across, move_file};
+
+const EEXIST: i32 = libc::EEXIST;
 
 fn bytes(path: &Path) -> &[u8] {
     path.as_os_str().as_bytes()
@@ -39,18 +41,13 @@ impl Drop for Scratch {
 
 /// **A move across file systems copies and then unlinks**, keeping the
 /// data, the mode and the modification time of a file and keeping a link a
-/// link, and a target that is a dangling link answers `EEXIST`. The oracle answers an
-/// uninitialised errno here (`corpus/oracle-crashes.txt` entry 39), so this is
-/// this crate's own answer, the one this checkout's `interpreter/` gives. The
-/// initial rename is refused with `EXDEV`, then the production fallback runs
-/// against real files without requiring a second mounted file system.
+/// link, and a target that is a dangling link answers `EEXIST`.
 #[test]
 fn a_move_across_file_systems_copies_and_unlinks() {
     let here = Scratch::new(&std::env::temp_dir());
     let there = Scratch::new(&std::env::temp_dir());
 
-    let cross_device_move =
-        |from: &Path, to: &Path| finish_move(bytes(from), bytes(to), Err(rustix::io::Errno::XDEV));
+    let cross_device_move = |from: &Path, to: &Path| move_across(bytes(from), bytes(to));
 
     let from = here.join("f.txt");
     fs::write(&from, b"data").expect("the source");
@@ -108,8 +105,4 @@ fn a_move_on_one_file_system_renames_without_copying() {
     fs::write(&from, b"kept").expect("second source");
     assert_eq!(move_file(bytes(&from), bytes(&to)), EEXIST);
     assert_eq!(fs::read(&from).expect("source remains"), b"kept");
-    assert_eq!(
-        finish_move(bytes(&from), bytes(&to), Err(rustix::io::Errno::ACCESS)),
-        13
-    );
 }

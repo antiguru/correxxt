@@ -1,8 +1,8 @@
-//! Probes of the metaclass graph and the native class
+//! Probes of the metaclasses and the native class
 //! set [`native_classes`] builds.
 
 use correxxt_classes::{
-    ClassKind, ClassRegistry, InheritRefusal, MethodSlot, deferred_classes, native_classes,
+    ClassKind, ClassRegistry, InheritRefusal, OwnEntry, deferred_classes, native_classes,
     setup_class_names,
 };
 use correxxt_core::ObjRef;
@@ -25,15 +25,14 @@ fn bootstrap_object_and_class() -> (ClassRegistry, ObjRef, ObjRef) {
     let mut r = ClassRegistry::new();
     let class_id = mint();
     let object_id = r.define_class(mint(), "Object", None, ClassKind::Regular, class_id);
-    r.define_reserved(
+    r.define_class(
         class_id,
         "Class",
         Some(object_id),
         ClassKind::Regular,
         class_id,
     );
-    r.refresh_class_behaviour(class_id);
-    r.bootstrap_root_class_behaviour(object_id, class_id);
+    r.mark_metaclass(class_id);
     (r, object_id, class_id)
 }
 
@@ -45,12 +44,7 @@ fn set(names: &[&str]) -> BTreeSet<String> {
 // Self-reference: `.class` is an instance of itself.
 // ---------------------------------------------------------------------
 
-/// `.class~metaclass~id` recorded `"Class"` -- `.Class` names itself as its
-/// own metaclass. A class-graph assertion this shallow is exactly the
-/// second version of the wiring-blind-spot trap the brief names: it passes
-/// even if the self-merge that makes `.class~hasmethod('SUBCLASS')` true
-/// (next test) never ran, since `metaclass()` just returns the stored
-/// field regardless of what the cascade actually built.
+/// `.Class` is its own metaclass and its own class.
 #[test]
 fn class_is_an_instance_of_itself_by_identity() {
     let (r, _object, class) = bootstrap_object_and_class();
@@ -58,30 +52,12 @@ fn class_is_an_instance_of_itself_by_identity() {
     assert_eq!(r.class_of(class), class);
 }
 
-// The load-bearing half of the same edge -- "does the self-merge actually
-// carry SUBCLASS etc. onto .Class's own class-behaviour, and does .Object's
-// dedicated bootstrap path do the same" -- is checked below, against the
-// real `native_classes(&mut mint)` bootstrap rather than this file's minimal
-// two-class helper (which adds no instance methods at all, so it cannot
-// witness a self-merge that has nothing to merge):
-// `every_native_class_answers_metaclass_class_and_isa_object` covers
-// `.Class` and `.Object` alongside every other native class.
-
-/// `MethodDict::merge`'s distinguishing half against `merge_methods` alone
-/// is that it carries the metaclass's *scope* into the class-behaviour, not
-/// only its method entries.
+/// The metaclass stands in the class-side order of a class (`class.methods.class-side`).
 #[test]
-fn the_metaclass_merge_carries_the_metaclasss_scope_not_just_its_methods() {
+fn the_class_side_order_has_the_metaclass() {
     let (mut r, object, class) = bootstrap_object_and_class();
     let widget = r.define_class(mint(), "Widget", Some(object), ClassKind::Regular, class);
-    assert!(
-        r.class_behaviour_has_scope(widget, class),
-        "a merge_methods-only implementation would still copy SUBCLASS etc. \
-         onto Widget's class-behaviour (the metaclass merge's methods still \
-         land) without ever marking .Class's own scope as present there, \
-         since .Class is not one of Widget's ancestors and no other path \
-         ever adds it"
-    );
+    assert!(r.order(r.class_view(widget)).contains(&class));
 }
 
 // ---------------------------------------------------------------------
@@ -92,9 +68,7 @@ fn the_metaclass_merge_carries_the_metaclasss_scope_not_just_its_methods() {
 /// `mixinclass_class1.rex`: `Mixin mixinclass class`; `MySingleton subclass
 /// object inherit Mixin`. Recorded: error `98.943`, naming the class, the mixin and the
 /// base class -- an ordinary Object-hierarchy class can never `~inherit` a
-/// `mixinclass class` mixin, because its own *instance*-behaviour never has
-/// `.Class` in scope (only the class-behaviour does, via the metaclass
-/// merge every class gets).
+/// `mixinclass class` mixin, because `.Class` is not behind it.
 #[test]
 fn an_ordinary_object_hierarchy_class_cannot_inherit_a_mixinclass_class_mixin() {
     let (mut r, object, class) = bootstrap_object_and_class();
@@ -111,7 +85,7 @@ fn an_ordinary_object_hierarchy_class_cannot_inherit_a_mixinclass_class_mixin() 
     // The refusal carries the base class the recorded message names, which
     // is `.Class` and not the mixin.
     assert_eq!(
-        r.inherit(ordinary, mixin),
+        r.inherit(ordinary, mixin, None),
         Err(InheritRefusal::BaseClass(class)),
         "mixinclass_class1.rex recorded 98.943 naming base class \"The Class class\""
     );
@@ -126,12 +100,8 @@ fn an_ordinary_object_hierarchy_class_cannot_inherit_a_mixinclass_class_mixin() 
 /// `.MyMeta~inherit(.Mixin)`. Recorded: the `~inherit` call raises no
 /// error, `MyMeta~hasmethod('GREET')= 1`, `MyMeta~greet= "hi from mixin"`,
 /// and `MyMeta~superclasses` is `Class Mixin` (`.Class` first, from
-/// `subclass`, then `.Mixin` appended by `inherit`). This is the mechanism:
-/// `MyMeta subclass Class` gives `MyMeta`'s own
-/// *instance*-behaviour `.Class` in scope through the ordinary ancestor
-/// cascade (not the metaclass merge, which is class-behaviour-only), which
-/// is the one way `inherit`'s instance-side base-class check can ever pass
-/// for a `mixinclass class` mixin.
+/// `subclass`, then `.Mixin` appended by `inherit`). `.Class` is behind
+/// `MyMeta`, as the mixin class asks.
 #[test]
 fn a_class_subclassing_class_itself_can_inherit_a_mixinclass_class_mixin() {
     let (mut r, _object, class) = bootstrap_object_and_class();
@@ -139,7 +109,7 @@ fn a_class_subclassing_class_itself_can_inherit_a_mixinclass_class_mixin() {
     r.add_class_method(mixin, "GREET");
     let mymeta = r.define_class(mint(), "MyMeta", Some(class), ClassKind::Regular, class);
 
-    r.inherit(mymeta, mixin).expect("a legal inherit");
+    r.inherit(mymeta, mixin, None).expect("a legal inherit");
 
     assert!(
         r.class_has_method(mymeta, "GREET"),
@@ -346,9 +316,7 @@ fn every_prologue_mutated_class_has_the_pre_prologue_superclasses_setup_cpp_buil
 /// `exact_methods.rex` recorded `.class~instancemethods(.class)`'s full
 /// scope-exact set with neither `DEFINECLASSMETHOD` nor
 /// `INHERITINSTANCEMETHODS` present -- the oracle's setup-method removal deletes both
-/// before the image ships. Building them and never removing them (the
-/// one path this crate's `MethodDict` supports) would be a corpus-visible
-/// divergence.
+/// before the image ships, and this crate never builds them.
 #[test]
 fn class_does_not_answer_the_two_setup_only_methods_remove_setup_methods_deletes() {
     let r = native_classes(&mut mint);
@@ -377,15 +345,13 @@ fn id_string_matches_the_recorded_id_for_a_representative_sample() {
         ("StackFrame", "StackFrame"),
     ] {
         let id = r.lookup(&name.to_ascii_uppercase()).unwrap();
-        assert_eq!(r.id_string(id), expected);
+        assert_eq!(r.id_string(id), expected.as_bytes());
     }
 }
 
 /// `~subClasses`: `.Object`'s own subclass list must contain every other
 /// native class, since every one of them names `.Object` as its direct
-/// superclass -- the cascade's own bookkeeping (`ClassGraph::subclasses`,
-/// populated by `define_class`) must record that edge in both directions,
-/// not only the forward `superclass` one `superclasses()` already covers.
+/// superclass.
 #[test]
 fn objects_subclass_list_contains_every_other_native_class() {
     let r = native_classes(&mut mint);
@@ -824,14 +790,14 @@ fn every_prologue_mutated_class_matches_its_recorded_own_instance_method_set() {
         // it. This table's technique (`cls~methods(cls)`) therefore cannot
         // verify these classes' pre-prologue derivation against the
         // oracle the way it does for every other class here;
-        // `own_instance_method_names` (trusted from the native bootstrap alone) and
+        // `own_method_names` (trusted from the native bootstrap alone) and
         // the dedicated `*_flattened_set_*` tests below carry their actual
         // evidence instead.
     ];
     for &(name, expected) in cases {
         let id = r.lookup(&name.to_ascii_uppercase()).unwrap();
         assert_eq!(
-            r.own_instance_method_names(id),
+            r.own_method_names(id),
             set(expected),
             "{name}'s own (pre-prologue) instance methods, task3_fixround1.rex Part A"
         );
@@ -1035,7 +1001,7 @@ fn every_untouched_class_matches_its_recorded_own_instance_method_set() {
     for &(name, expected) in cases {
         let id = r.lookup(&name.to_ascii_uppercase()).unwrap();
         assert_eq!(
-            r.own_instance_method_names(id),
+            r.own_method_names(id),
             set(expected),
             "{name}'s own instance methods, task3_fixround1.rex Part A"
         );
@@ -1050,7 +1016,7 @@ fn rexxinfos_own_instance_methods_are_setup_cpps_and_carry_no_id() {
     let r = native_classes(&mut mint);
     let rexx_info = r.system_lookup("REXXINFO").expect("RexxInfo is native");
     assert_eq!(
-        r.own_instance_method_names(rexx_info),
+        r.own_method_names(rexx_info),
         set(&[
             "ARCHITECTURE",
             "CASESENSITIVEFILES",
@@ -1123,30 +1089,27 @@ fn hiding_leaves_a_tombstone_where_removal_leaves_nothing() {
 
     for name in ["SORT", "MAKESTRING", "TOSTRING", "DIMENSION", "FILL"] {
         assert_eq!(
-            r.own_instance_slot(queue, name),
+            r.own_entry(queue, name),
             None,
             "Setup.cpp removes {name} from Queue"
         );
         assert!(
-            matches!(
-                r.own_instance_slot(array, name),
-                Some(MethodSlot::Defined { .. })
-            ),
+            matches!(r.own_entry(array, name), Some(OwnEntry::Method(_))),
             "{name} is Array's own, which is what the removal took off Queue"
         );
     }
     // Donated and kept: without this row a build that donated nothing to
     // Queue at all would pass every assertion above.
     assert!(matches!(
-        r.own_instance_slot(queue, "APPEND"),
-        Some(MethodSlot::Defined { .. })
+        r.own_entry(queue, "APPEND"),
+        Some(OwnEntry::Method(_))
     ));
 
     for name in ["==", "=", "\\==", "\\=", "<>", "><"] {
         for (class, id) in [("Stem", stem), ("VariableReference", variable_reference)] {
             assert_eq!(
-                r.own_instance_slot(id, name),
-                Some(MethodSlot::Hidden),
+                r.own_entry(id, name),
+                Some(OwnEntry::Hidden),
                 "Setup.cpp hides {name} on {class}"
             );
             assert!(
@@ -1170,10 +1133,10 @@ fn object_and_string_answer_the_concatenation_operator_names() {
     let r = native_classes(&mut mint);
     let object = r.lookup("OBJECT").unwrap();
     let string = r.lookup("STRING").unwrap();
-    assert!(r.own_instance_method_names(object).contains(""));
-    assert!(r.own_instance_method_names(object).contains(" "));
-    assert!(r.own_instance_method_names(string).contains(""));
-    assert!(r.own_instance_method_names(string).contains(" "));
+    assert!(r.own_method_names(object).contains(""));
+    assert!(r.own_method_names(object).contains(" "));
+    assert!(r.own_method_names(string).contains(""));
+    assert!(r.own_method_names(string).contains(" "));
 }
 
 /// `Class`'s and `Object`'s own instance method sets, exact -- asserted in
@@ -1186,7 +1149,7 @@ fn class_and_object_match_their_recorded_own_instance_method_sets() {
     let class = r.lookup("CLASS").unwrap();
     let object = r.lookup("OBJECT").unwrap();
     assert_eq!(
-        r.own_instance_method_names(class),
+        r.own_method_names(class),
         set(&[
             "<>",
             "=",
@@ -1226,7 +1189,7 @@ fn class_and_object_match_their_recorded_own_instance_method_sets() {
          DefineClassMethod/InheritInstanceMethods absent, removed at bootstrap"
     );
     assert_eq!(
-        r.own_instance_method_names(object),
+        r.own_method_names(object),
         set(&[
             "",
             " ",
@@ -1373,13 +1336,8 @@ fn every_native_class_matches_its_recorded_own_class_method_set() {
     assert_eq!(named, built);
 }
 
-/// `class_method_names` (the *flattened* class-side set -- own class
-/// methods plus everything the metaclass merge donates) needs a caller
-/// that reads the flattened set directly, not only a presence check
-/// through a different accessor. `.Array~class`'s flattened set must be a
-/// superset of its own class methods (`New`, `Of`) and must also carry
-/// `.Class`'s own instance methods (`SUBCLASS`), which is the metaclass
-/// merge's contribution.
+/// The class methods of `.Array` are its own (`New`, `Of`) and the instance methods of its
+/// metaclass.
 #[test]
 fn class_method_names_reads_the_flattened_class_side_set() {
     let r = native_classes(&mut mint);
@@ -1391,8 +1349,7 @@ fn class_method_names_reads_the_flattened_class_side_set() {
     assert!(
         flattened.len() > r.own_class_method_names(array).len(),
         "the flattened class-side set must be strictly larger than Array's \
-         own class methods -- equal would mean the metaclass merge \
-         contributed nothing"
+         own class methods"
     );
 }
 
@@ -1409,34 +1366,22 @@ fn class_method_names_reads_the_flattened_class_side_set() {
 // empty, because `~inheritInstanceMethods` rescopes the donated methods to
 // the recipient -- so their divergence is measured instead by
 // diffing Part A's recorded `OWN_INSTANCE` line (which, for a recipient,
-// already contains the rescoped donation) against `own_instance_method_names`'s
+// already contains the rescoped donation) against `own_method_names`'s
 // bootstrap-derived value.
 // ---------------------------------------------------------------------
 
-/// A class's flattened instance method set -- own methods plus everything
-/// inherited, which is what the cascade (`ClassGraph::cascade_build`) is
-/// actually for. Also the witness that the `Side::Instance` cascade runs at
-/// all: if it did nothing, `instance_method_names` would equal
-/// `own_instance_method_names` exactly, and this test's own assertion that
-/// Object's methods (`"COPY"`, `"HASHCODE"`) are present on classes that
-/// never declare them directly would fail.
+/// The methods that instances of a class find are its own and those of the classes behind it.
 #[test]
-fn a_native_classs_flattened_set_includes_its_ancestors_methods_the_cascade_witness() {
+fn a_native_classs_flattened_set_includes_its_ancestors_methods() {
     let r = native_classes(&mut mint);
     let array = r.lookup("ARRAY").unwrap();
     let flattened = r.instance_method_names(array);
     // Array's own method -- present either way, not the interesting half.
     assert!(flattened.contains("SORT"));
-    // Object's method, which Array never declares directly -- present only
-    // if the ancestor cascade actually ran.
-    assert!(
-        flattened.contains("COPY"),
-        "COPY is Object's own method; its presence on Array's flattened set \
-         is what a no-op Side::Instance cascade would fail to produce"
-    );
+    assert!(flattened.contains("COPY"), "COPY is Object's own method");
     assert!(flattened.contains("HASHCODE"));
     assert!(
-        flattened.len() > r.own_instance_method_names(array).len(),
+        flattened.len() > r.own_method_names(array).len(),
         "the flattened set must be strictly larger than Array's own -- \
          equal would mean nothing was inherited"
     );
@@ -1460,7 +1405,7 @@ fn arrays_flattened_set_is_a_measured_subset_of_the_live_oracles() {
     // Subset direction: every native name is one the recorded
     // `array_from_orderedcollection`/Array's own oracle answer also has --
     // trivially true for Array's own names (unaffected by the prologue) and
-    // asserted directly for Object's, matching the cascade-witness test.
+    // asserted directly for Object's, as in the test above.
     for name in ["SORT", "COPY", "HASHCODE", "[]", "APPEND"] {
         assert!(native.contains(name));
     }
@@ -1589,7 +1534,7 @@ fn set_bag_relation_and_supplier_match_their_setup_cpp_derived_own_sets() {
     for &(name, expected) in cases {
         let id = r.lookup(&name.to_ascii_uppercase()).unwrap();
         assert_eq!(
-            r.own_instance_method_names(id),
+            r.own_method_names(id),
             set(expected),
             "{name}'s own (pre-prologue) instance methods, from Setup.cpp directly"
         );
@@ -1597,7 +1542,7 @@ fn set_bag_relation_and_supplier_match_their_setup_cpp_derived_own_sets() {
 }
 
 /// `.Set`'s live instance, `task3_fixround1.rex` Part A's `Set|OWN_INSTANCE`
-/// line, carries names beyond `own_instance_method_names(Set)` -- because
+/// line, carries names beyond `own_method_names(Set)` -- because
 /// `~inheritInstanceMethods` rescopes `.SetMixin`'s donation
 /// onto `Set` itself, so a direct scope-exact query against
 /// `.SetMixin` finds nothing there any more (confirmed empty by

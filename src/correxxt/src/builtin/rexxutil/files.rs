@@ -1,40 +1,20 @@
 //! The `REXXUTIL` routines over files and search paths.
 
 use correxxt_core::ObjRef;
-use rustix::fs::{AtFlags, FileType, Mode, OFlags, Timespec, Timestamps};
+use rustix::fs::{AtFlags, FileType, Timespec, Timestamps};
 use rustix::io::Errno;
 
-use super::{
-    answer, c_string, check_arity, optional_text, os_path, path_argument, random_name_seed,
-    scan_triple,
-};
+use super::{answer, c_string, check_arity, optional_text, path_argument, scan_triple};
 use crate::builtin::civil;
 use crate::error::Raised;
 use crate::{Failure, Interp};
 
-/// `EEXIST`, which the copy and the move answer for a source and target that
-/// are one file, and the move for a target that is a file already.
-const EEXIST: i32 = libc::EEXIST;
-const EISDIR: i32 = libc::EISDIR;
+mod copies;
 
 /// The type of whatever `path` names, following a symbolic link.
 fn file_type(path: &[u8]) -> Option<FileType> {
     let stat = rustix::fs::stat(path).ok()?;
     Some(FileType::from_raw_mode(stat.st_mode))
-}
-
-/// Whether `path` names a regular file.
-fn is_regular(path: &[u8]) -> bool {
-    file_type(path) == Some(FileType::RegularFile)
-}
-
-/// Whether both names exist and resolve to one path. Every
-/// file system is taken to be case-sensitive.
-fn same_paths(first: &[u8], second: &[u8]) -> bool {
-    let Ok(first) = std::fs::canonicalize(os_path(first)) else {
-        return false;
-    };
-    std::fs::canonicalize(os_path(second)).is_ok_and(|second| first == second)
 }
 
 /// A whole second, as `utime` sets it.
@@ -45,129 +25,16 @@ fn whole_second(seconds: i64) -> Timespec {
     }
 }
 
-/// Writes all of `bytes`: a write may take only the part there is room for,
-/// and the one after it then answers why.
-fn write_whole(target: &impl std::os::fd::AsFd, mut bytes: &[u8]) -> rustix::io::Result<()> {
-    while !bytes.is_empty() {
-        match rustix::io::write(target, bytes)? {
-            0 => return Err(Errno::IO),
-            count => bytes = &bytes[count..],
-        }
-    }
-    Ok(())
-}
-
-/// Copy following links: `from`'s data written over `to`, a
-/// link at either end followed. Answers `0` or the errno of the step that
-/// failed, and a target opened before a failed read keeps what was written.
-fn copy_following_links(from: &[u8], to: &[u8], preserve_mode: bool) -> i32 {
-    if same_paths(from, to) {
-        return EEXIST;
-    }
-    let source_stat = match rustix::fs::stat(from) {
-        Ok(stat) => stat,
-        Err(errno) => return errno.raw_os_error(),
-    };
-    // A directory is refused, and a target that is the source by device and
-    // inode (a hard link, say) is refused, before the target is opened and
-    // emptied.
-    if FileType::from_raw_mode(source_stat.st_mode) == FileType::Directory {
-        return EISDIR;
-    }
-    let target_stat = rustix::fs::stat(to).ok();
-    if target_stat
-        .as_ref()
-        .is_some_and(|stat| stat.st_dev == source_stat.st_dev && stat.st_ino == source_stat.st_ino)
-    {
-        return EEXIST;
-    }
-    let source = match rustix::fs::open(from, OFlags::RDONLY, Mode::empty()) {
-        Ok(fd) => fd,
-        Err(errno) => return errno.raw_os_error(),
-    };
-    let created = target_stat.is_none();
-    let flags = OFlags::WRONLY | OFlags::CREATE | OFlags::TRUNC;
-    let target = match rustix::fs::open(to, flags, Mode::from_raw_mode(0o666)) {
-        Ok(fd) => fd,
-        Err(errno) => return errno.raw_os_error(),
-    };
-    let mut buffer = [0u8; 4096];
-    loop {
-        let count = match rustix::io::read(&source, &mut buffer) {
-            Ok(0) => break,
-            Ok(count) => count,
-            Err(errno) => return errno.raw_os_error(),
-        };
-        if let Err(errno) = write_whole(&target, &buffer[..count]) {
-            return errno.raw_os_error();
-        }
-    }
-    drop(source);
-    drop(target);
-    let times = Timestamps {
-        last_access: whole_second(source_stat.st_atime),
-        last_modification: whole_second(source_stat.st_mtime),
-    };
-    let _ = rustix::fs::utimensat(rustix::fs::CWD, to, &times, AtFlags::empty());
-    if created || preserve_mode {
-        let _ = rustix::fs::chmod(to, Mode::from_raw_mode(source_stat.st_mode));
-    }
-    0
-}
-
-/// Copy keeping links, as the move calls it, never
-/// replacing a target: a link is copied as a link, and an existing target
-/// where either end is a link answers `EEXIST`.
-fn copy_keeping_links(from: &[u8], to: &[u8]) -> i32 {
-    if same_paths(from, to) {
-        return EEXIST;
-    }
-    let source = match rustix::fs::lstat(from) {
-        Ok(stat) => FileType::from_raw_mode(stat.st_mode),
-        Err(errno) => return errno.raw_os_error(),
-    };
-    let target = rustix::fs::lstat(to)
-        .ok()
-        .map(|stat| FileType::from_raw_mode(stat.st_mode));
-    if let Some(target) = target
-        && (source == FileType::Symlink || target == FileType::Symlink)
-    {
-        return EEXIST;
-    }
-    if source != FileType::Symlink {
-        return copy_following_links(from, to, true);
-    }
-    let link = match rustix::fs::readlink(from, Vec::new()) {
-        Ok(link) => link,
-        Err(errno) => return errno.raw_os_error(),
-    };
-    match rustix::fs::symlink(link.as_c_str(), to) {
+/// Copies the file `from` to `to` (`util.sysfilecopy.*`): 0, or the system's number of the error. Both
+/// are full names, as [`path_argument`] answers them; an empty one names nothing.
+fn copy_file(from: &[u8], to: &[u8]) -> i32 {
+    match copies::copy(from, to) {
         Ok(()) => 0,
         Err(errno) => errno.raw_os_error(),
     }
 }
 
-/// `path` with six digits appended, naming no regular
-/// file, or `None` where every one does.
-fn spare_name(path: &[u8]) -> Option<Vec<u8>> {
-    let start = random_name_seed() % 1_000_000;
-    let mut number = start;
-    loop {
-        let mut name = path.to_vec();
-        name.extend_from_slice(format!("{number:06}").as_bytes());
-        if !is_regular(&name) {
-            return Some(name);
-        }
-        number = (number + 1) % 1_000_000;
-        if number == start {
-            return None;
-        }
-    }
-}
-
-/// `SysFileCopy(from, to)`: keeps the
-/// source's times to the second and gives a target it creates the source's
-/// mode. Answers `0` or an errno.
+/// `SysFileCopy(from, to)`.
 pub(crate) fn file_copy(
     interp: &mut Interp,
     _name: &'static [u8],
@@ -176,14 +43,11 @@ pub(crate) fn file_copy(
     check_arity(args, 2)?;
     let from = path_argument(interp, args, 1)?;
     let to = path_argument(interp, args, 2)?;
-    let code = copy_following_links(&from, &to, false);
+    let code = copy_file(&from, &to);
     Ok(answer(interp, code.into()))
 }
 
-/// `SysFileMove(from, to)`. A target that is a
-/// regular file already, or the source itself, is `EEXIST`. Across file
-/// systems it copies, keeping links, and then unlinks the source, and a
-/// failed unlink there answers `-1` rather than an errno.
+/// `SysFileMove(from, to)`.
 pub(crate) fn file_move(
     interp: &mut Interp,
     _name: &'static [u8],
@@ -196,44 +60,22 @@ pub(crate) fn file_move(
     Ok(answer(interp, code.into()))
 }
 
-/// [`file_move`]'s body.
+/// Gives the entry `from` the name `to` (`util.sysfilemove.*`): 0, or the system's number of the error.
 fn move_file(from: &[u8], to: &[u8]) -> i32 {
-    if same_paths(from, to) || is_regular(to) {
-        return EEXIST;
+    match copies::rename(from, to) {
+        Ok(()) => 0,
+        Err(Errno::XDEV) => move_across(from, to),
+        Err(errno) => errno.raw_os_error(),
     }
-    finish_move(from, to, rustix::fs::rename(from, to))
 }
 
-fn finish_move(from: &[u8], to: &[u8], renamed: rustix::io::Result<()>) -> i32 {
-    match renamed {
-        Ok(()) => return 0,
-        Err(errno) if errno != Errno::XDEV => return errno.raw_os_error(),
-        Err(_) => {}
-    }
-    // The source must be one this process can unlink before anything is
-    // copied, which a rename in place shows.
-    let Some(spare) = spare_name(from) else {
-        return EEXIST;
-    };
-    if let Err(errno) = rustix::fs::rename(from, spare.as_slice()) {
-        return errno.raw_os_error();
-    }
-    if let Err(errno) = rustix::fs::rename(spare.as_slice(), from) {
-        return errno.raw_os_error();
-    }
-    let found = rustix::fs::lstat(to).is_ok();
-    let copied = copy_keeping_links(from, to);
-    if copied != 0 {
-        // A move that fails changes nothing (`r[util.sysfilemove.fail]`), so
-        // the part that was copied does not stay.
-        if !found {
-            let _ = rustix::fs::unlink(to);
-        }
-        return copied;
-    }
-    match rustix::fs::unlink(from) {
-        Ok(()) => 0,
-        Err(_) => -1,
+/// The move of `from` to `to` where the system has answered that the two are on different file systems.
+/// [`move_file`] has made its own checks by then. -1 when `to` is complete but `from` can't be removed.
+fn move_across(from: &[u8], to: &[u8]) -> i32 {
+    match copies::carry(from, to) {
+        Ok(source) if copies::remove(from, &source).is_ok() => 0,
+        Ok(_) => -1,
+        Err(errno) => errno.raw_os_error(),
     }
 }
 
@@ -265,8 +107,7 @@ pub(crate) fn is_file_link(
     Ok(answer(interp, i64::from(found)))
 }
 
-/// A local time's fields as `struct tm` holds them: the full year, the month
-/// from zero, and the rest as read.
+/// A local time: the full year, the month from 0, and the rest as read.
 #[derive(Clone, Copy)]
 pub(crate) struct CivilTime {
     pub(crate) year: i64,
@@ -284,7 +125,7 @@ fn zone_type(zone: &tz::TimeZone, seconds: i64) -> Option<tz::LocalTimeType> {
     zone.find_local_time_type(seconds).ok().copied()
 }
 
-/// `localtime`: the reading of `seconds` since the epoch in `zone`.
+/// The local time in `zone` at `seconds` since the epoch.
 pub(crate) fn local_time(zone: &tz::TimeZone, seconds: i64) -> Option<CivilTime> {
     let offset = i64::from(zone_type(zone, seconds)?.ut_offset());
     let at = civil::from_seconds(seconds.checked_add(offset)?)?;
@@ -298,13 +139,13 @@ pub(crate) fn local_time(zone: &tz::TimeZone, seconds: i64) -> Option<CivilTime>
     })
 }
 
-/// `mktime` with `tm_isdst` of `-1` in `zone`: fields past their range carry
+/// The seconds since the epoch of the local time `fields` in `zone`: fields past their range carry
 /// into the next, and a reading the zone repeats is its earlier instant. A
 /// reading the zone skips is taken at whichever of the two offsets around it
-/// lands it in a local time type flagged daylight saving, which is glibc's
-/// choice: the offset before the skip in most zones, the one after it where
-/// the zone flags winter time as daylight saving (`Europe/Dublin`). `-1` where
-/// the result is outside what the calendar holds.
+/// lands it in a local time type flagged daylight saving: the offset before the
+/// skip in most zones, the one after it where the zone flags winter time as
+/// daylight saving (`Europe/Dublin`). `-1` where the result is outside what the
+/// calendar holds.
 fn make_time(zone: &tz::TimeZone, fields: CivilTime) -> i64 {
     let months = fields.year * 12 + fields.month0;
     let seconds =

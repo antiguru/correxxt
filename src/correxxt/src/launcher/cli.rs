@@ -3,16 +3,17 @@
 use correxxt_cast::CastTruncate;
 use std::io::{IsTerminal, Write};
 
-use super::{Command, Program};
+use super::{Command, Program, Run};
+use crate::{Invocation, Outcome};
 
 /// Runs the interpreter with the launcher-supplied arguments and the
 /// process's standard streams.
 pub fn run_cli(args: &[Vec<u8>]) -> u8 {
     crate::install_signal_handlers();
-    let run = match super::parse(args) {
+    let run = match super::read(args) {
         Command::Usage => {
             let _ = std::io::stderr().write_all(super::USAGE);
-            return super::USAGE_STATUS;
+            return 255;
         }
         Command::Version => {
             let mut banner = super::version_banner();
@@ -24,24 +25,7 @@ pub fn run_cli(args: &[Vec<u8>]) -> u8 {
         Command::Run(run) => run,
     };
 
-    let mut invocation = crate::join_command_line(&run.words)
-        .with_input(crate::ProgramInput::Stdin)
-        .with_standard_transient(transient_standard_streams())
-        // After what native code wrote through C's streams, in that order.
-        .with_sinks(crate::Sinks {
-            stdout: Box::new(|bytes| {
-                crate::flush_c_streams();
-                let mut stdout = std::io::stdout();
-                stdout.write_all(bytes).and_then(|()| stdout.flush())
-            }),
-            stderr: Box::new(|bytes| {
-                crate::flush_c_streams();
-                std::io::stderr().write_all(bytes)
-            }),
-            stdout_terminal: std::io::stdout().is_terminal(),
-            unbuffered: run.unbuffered || crate::unbuffered_requested(),
-            own_descriptors: true,
-        });
+    let mut invocation = with_streams(crate::join_command_line(&run.arguments), run.unbuffered);
 
     // `REXX_HASH_SEED` fixes the seed of the keyed string hash. The
     // interpreter reads it, and passes over a value it cannot read, so that
@@ -96,43 +80,11 @@ pub fn run_cli(args: &[Vec<u8>]) -> u8 {
         Err(_) => invocation,
     };
 
-    let (outcome, instore) = match run.program {
-        Program::Instore(text) => (
-            crate::run_program_named(b"INSTORE", text, invocation.without_syscargs()),
-            true,
-        ),
-        Program::File(name) => {
-            invocation = invocation.with_syscargs(run.syscargs, run.syscargs_base);
-            let options = run.default_options.is_some();
-            if let Some((directive, count)) = run.default_options {
-                invocation = invocation.with_default_options(directive, count);
-            }
-            match super::load(&name) {
-                Ok((found, text)) => (
-                    crate::run_program_named(
-                        found.as_os_str().as_encoded_bytes(),
-                        text,
-                        invocation,
-                    ),
-                    false,
-                ),
-                // The oracle sends `-o`'s options before it looks for the
-                // program, so their failure is the one reported. An empty
-                // program runs nothing but that send.
-                Err(failure) if options => {
-                    let outcome = crate::run_program_named(b"", Vec::new(), invocation);
-                    if outcome.exit_code == 0 {
-                        return report(failure);
-                    }
-                    (outcome, false)
-                }
-                Err(failure) => return report(failure),
-            }
-        }
+    let (outcome, status) = match start(run, invocation) {
+        Ok(started) => started,
+        Err(refused) => return report(refused),
     };
 
-    // What the sinks did not already take, after what native code left in
-    // C's streams.
     crate::flush_c_streams();
     let _ = std::io::stdout().write_all(&outcome.stdout);
     let _ = std::io::stdout().flush();
@@ -166,13 +118,90 @@ pub fn run_cli(args: &[Vec<u8>]) -> u8 {
         );
     }
 
-    let status = if instore {
-        super::instore_status(super::instore_code(&outcome))
-    } else {
-        outcome.exit_code
-    };
     // A process exit status is one byte.
     u8::cast_truncate(status.cast_unsigned())
+}
+
+/// `invocation` with the standard streams of the process.
+fn with_streams(invocation: Invocation, unbuffered: bool) -> Invocation {
+    invocation
+        .with_input(crate::ProgramInput::Stdin)
+        .with_standard_transient(transient_standard_streams())
+        .with_sinks(crate::Sinks {
+            stdout: Box::new(|bytes| {
+                crate::flush_c_streams();
+                let mut stdout = std::io::stdout();
+                stdout.write_all(bytes).and_then(|()| stdout.flush())
+            }),
+            stderr: Box::new(|bytes| {
+                crate::flush_c_streams();
+                std::io::stderr().write_all(bytes)
+            }),
+            stdout_terminal: std::io::stdout().is_terminal(),
+            unbuffered: unbuffered || crate::unbuffered_requested(),
+            own_descriptors: true,
+        })
+}
+
+/// Runs the program of `run` and answers its outcome with the number whose low eight bits are the
+/// status of the command (`env.invocation.status`). `invocation` holds the program's argument and
+/// its streams. `Err` is a report for standard error with the status, where no program ran
+/// (`env.invocation.notfound`).
+fn start(run: Run, invocation: Invocation) -> Result<(Outcome, i32), (Vec<u8>, i32)> {
+    let name = match run.program {
+        Program::Text(text) => {
+            let outcome = crate::run_program_named(b"INSTORE", text, invocation.without_syscargs());
+            let status = i32::from(super::short_code(&outcome));
+            return Ok((outcome, status));
+        }
+        Program::File(name) => name,
+    };
+    // What an empty program that reads the options alone gets.
+    let alone = run.options.as_ref().map(|_| {
+        with_streams(Invocation::none(), run.unbuffered)
+            .with_syscargs(run.arguments.clone(), run.first_index)
+    });
+    let mut invocation = invocation.with_syscargs(run.arguments, run.first_index);
+    let options = run.options.map(|options| {
+        let count = if options.every_program { -1 } else { 1 };
+        (options.directive, count)
+    });
+    if let Some((directive, count)) = &options {
+        invocation = invocation.with_default_options(directive.clone(), *count);
+    }
+    let alone = alone
+        .zip(options)
+        .map(|(alone, (directive, count))| alone.with_default_options(directive, count));
+    let ran = super::load(&name).and_then(|(path, text)| {
+        let path = path.as_os_str().as_encoded_bytes();
+        let outcome = crate::run_program_named(path, text, invocation);
+        let status = outcome.exit_code;
+        // A text that does not parse and an image that cannot be restored are refused before the
+        // interpreter starts, which itself makes calls. Nothing has read the options then.
+        if outcome.stack.max_depth == 0 {
+            Err((outcome.stderr, status))
+        } else {
+            Ok((outcome, status))
+        }
+    });
+    match (ran, alone) {
+        (Err(report), Some(alone)) => Ok(after_options(&name, alone, report)),
+        (ran, _) => ran,
+    }
+}
+
+/// Reads the options that `alone` holds for the program `name`, which cannot run, and answers the
+/// outcome with the report on them alone where they are refused, and with `report`, the one on the
+/// program, where they are not (`env.invocation.optstring`).
+fn after_options(name: &[u8], alone: Invocation, report: (Vec<u8>, i32)) -> (Outcome, i32) {
+    let mut outcome = crate::run_program_named(name, Vec::new(), alone);
+    if outcome.exit_code != 0 {
+        let status = outcome.exit_code;
+        return (outcome, status);
+    }
+    let (text, status) = report;
+    outcome.stderr.extend_from_slice(&text);
+    (outcome, status)
 }
 
 /// Writes a report the launcher makes itself and exits with its status.

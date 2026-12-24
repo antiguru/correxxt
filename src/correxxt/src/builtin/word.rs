@@ -25,10 +25,6 @@ use super::{Args, arg, length_of, position_of, required_render, required_string,
 use crate::Interp;
 use crate::error::Failure;
 
-/// The default word count `SUBWORD` and `DELWORD` use when their third
-/// argument is omitted.
-const ALL_REMAINING_WORDS: usize = usize::MAX;
-
 /// Whether `byte` separates words: blank or horizontal tab, and no other byte
 /// -- see the module doc for the 256-byte measurement.
 fn is_blank(byte: u8) -> bool {
@@ -198,41 +194,46 @@ fn first_blank_from(text: &[u8], from: usize) -> usize {
     text.len()
 }
 
-/// `SUBWORD`'s body: the slice of `text` from the `position`th (1-based) word
-/// to the end of the `count`th from there, empty past the last word or for a
-/// `count` of zero; a `count` of `None` reaches the last word.
+/// `SUBWORD`'s answer (`bif.subword.*`) as a range of `text`, for `count` words from the word
+/// `position`, which is at least 1. Shared with the methods.
 pub(crate) fn subword_range(text: &[u8], position: usize, count: Option<usize>) -> Range<usize> {
-    let count = count.unwrap_or(ALL_REMAINING_WORDS);
-    let mut scan = Words::new(text);
-    if count == 0 || !scan.skip(position) {
+    let Some(start) = nth_word_start(text, position) else {
         return 0..0;
-    }
-    let start = scan.word.start;
-    // Whether this reaches `count` words or runs out, `scan.word` is the
-    // last word taken either way, which is what ends the slice at a word
-    // rather than at the end of the string.
-    scan.skip(count - 1);
-    start..scan.word.end
+    };
+    let selected = &text[start..];
+    let length = match count {
+        // bif.subword.length.zero
+        Some(0) => return 0..0,
+        Some(count) => word_range(selected, count).map(|last| last.end),
+        None => None,
+    };
+    // The last word of `text` ends where only blanks follow.
+    let length = length.or_else(|| {
+        let last = selected.iter().rposition(|byte| !is_blank(*byte))?;
+        Some(last + 1)
+    });
+    start..start + length.unwrap_or(0)
 }
 
-/// `DELWORD`'s body: removes `count` words of `bytes` from the `position`th
-/// (1-based) together with the blanks after the last of them; a `count` of
-/// `None` removes every remaining word.
+/// Takes `count` words from the word `position`, which is at least 1, out of `bytes`
+/// (`bif.delword.*`). Shared with the methods.
 pub(crate) fn delword_bytes(bytes: &mut Vec<u8>, position: usize, count: Option<usize>) {
-    let count = count.unwrap_or(ALL_REMAINING_WORDS);
-    let mut scan = Words::new(bytes);
-    if count == 0 || !scan.skip(position) {
+    let Some(start) = nth_word_start(bytes, position) else {
         return;
-    }
-    let front = scan.word.start;
-    // The blanks need only be asked for when the skip reached its count;
-    // unconditionally is the same thing here, because a [`Words::step`] that
-    // fails leaves the scan at the end of the string and there is nothing left
-    // for the skip to consume.
-    scan.skip(count - 1);
-    scan.skip_blanks();
-    let rest = scan.next;
-    bytes.drain(front..rest);
+    };
+    let end = match count {
+        // bif.delword.length.zero
+        Some(0) => return,
+        Some(count) => {
+            let mut scan = Words::new(&bytes[start..]);
+            scan.skip(count);
+            // The blanks after the last word go with it.
+            scan.skip_blanks();
+            start + scan.next
+        }
+        None => bytes.len(),
+    };
+    bytes.drain(start..end);
 }
 
 /// `WORDPOS`'s body: which word of `string`, counting from the `start`th
@@ -517,6 +518,9 @@ pub(crate) fn word_pos(
     };
     Ok(interp.counted(found))
 }
+
+#[cfg(test)]
+mod run_tests;
 
 #[cfg(test)]
 mod tests {

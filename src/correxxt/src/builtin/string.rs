@@ -5,12 +5,14 @@
 //! say verify('a','b','X','q')         40.12 argument 4  (not the bad option)
 //! ```
 
+use std::cmp::Ordering;
+
 use correxxt_cast::CastFrom;
 use correxxt_core::{INLINE_TEXT, ObjRef};
 
 use super::{
     Args, arg, buffer, count_of, length_of, optional_string, pad_byte, position_of,
-    required_render, required_string, whole_number,
+    required_render, required_string, reserve, whole_number,
 };
 use crate::Interp;
 use crate::error::{Failure, Raised};
@@ -57,12 +59,6 @@ fn push_pad(out: &mut Vec<u8>, byte: u8, len: usize) {
     out.resize(out.len() + len, byte);
 }
 
-/// Room for `additional` more bytes in `out`, or 5.1.
-fn reserve(out: &mut Vec<u8>, additional: usize) -> Result<(), Raised> {
-    out.try_reserve(additional)
-        .map_err(|_| Raised::system_resources())
-}
-
 /// The argument at 1-based `position` itself where it is a string object, for
 /// an answer that is the argument's whole text: the same immutable string,
 /// with no second copy of it. Any other value is answered by a copy of its
@@ -100,6 +96,16 @@ pub(crate) fn delete_range(bytes: &mut Vec<u8>, begin: usize, range: Option<usiz
 
 // ---- the shared search primitives ----
 
+mod search;
+
+// Keep the slice/word scans for small needles or very few candidates, where
+// their worst-case work is already linear and a factorization buys little.
+const SHORT_SEARCH: usize = 32;
+
+fn use_two_way(window_len: usize, needle_len: usize) -> bool {
+    needle_len > SHORT_SEARCH && window_len - needle_len >= SHORT_SEARCH
+}
+
 /// The 1-based offset of the first `needle` at or after `start` that lies
 /// wholly within `range` bytes of `start`, or 0 for no match. `start` is
 /// zero-based and an empty needle never matches.
@@ -112,6 +118,10 @@ pub(crate) fn find_forward(haystack: &[u8], needle: &[u8], start: usize, range: 
         return 0;
     }
     let window = &haystack[start..start + range];
+    if use_two_way(window.len(), needle.len()) {
+        return search::two_way::<false, false>(window, needle)
+            .map_or(0, |offset| start + offset + 1);
+    }
     // **The ends are compared before the whole**, and that is what the naive
     // form costs: `candidate == needle` on byte slices is a `memcmp` call, and
     // without a guard it is made at every position the needle could start at.
@@ -127,10 +137,11 @@ pub(crate) fn find_forward(haystack: &[u8], needle: &[u8], start: usize, range: 
     let mut at = 0;
     while let Some(offset) = find_byte(&window[at..starts], first) {
         let position = at + offset;
-        if window[position + last] == needle[last]
-            && window[position..position + needle.len()] == *needle
-        {
-            return start + position + 1;
+        if window[position + last] == needle[last] {
+            search::note_work(needle.len());
+            if window[position..position + needle.len()] == *needle {
+                return start + position + 1;
+            }
         }
         at = position + 1;
     }
@@ -160,7 +171,7 @@ pub(crate) fn find_byte(hay: &[u8], byte: u8) -> Option<usize> {
 /// The 1-based offset of the last `needle` that ends at or before `start`
 /// and begins no earlier than `range` bytes before that end, or 0.
 pub(crate) fn find_backward(haystack: &[u8], needle: &[u8], start: usize, range: usize) -> usize {
-    find_backward_with(haystack, needle, start, range, <[u8]>::eq)
+    find_backward_with::<false>(haystack, needle, start, range)
 }
 
 /// [`find_backward`] with ASCII case folded away.
@@ -170,16 +181,15 @@ pub(crate) fn caseless_find_backward(
     start: usize,
     range: usize,
 ) -> usize {
-    find_backward_with(haystack, needle, start, range, caseless_eq)
+    find_backward_with::<true>(haystack, needle, start, range)
 }
 
-/// The backward search both spellings run, `matches` the only difference.
-fn find_backward_with(
+/// The backward search both spellings run, with optional ASCII folding.
+fn find_backward_with<const CASELESS: bool>(
     haystack: &[u8],
     needle: &[u8],
     start: usize,
     range: usize,
-    matches: impl Fn(&[u8], &[u8]) -> bool,
 ) -> usize {
     if needle.is_empty() || haystack.is_empty() || needle.len() > range {
         return 0;
@@ -190,9 +200,20 @@ fn find_backward_with(
     if needle.len() > window.len() {
         return 0;
     }
+    if use_two_way(window.len(), needle.len()) {
+        return search::two_way::<true, CASELESS>(window, needle)
+            .map_or(0, |offset| end - range + offset + 1);
+    }
     window
         .windows(needle.len())
-        .rposition(|candidate| matches(candidate, needle))
+        .rposition(|candidate| {
+            search::note_work(needle.len());
+            if CASELESS {
+                caseless_eq(candidate, needle)
+            } else {
+                candidate == needle
+            }
+        })
         .map_or(0, |offset| end - range + offset + 1)
 }
 
@@ -214,9 +235,16 @@ pub(crate) fn caseless_find_forward(
         return 0;
     }
     let window = &haystack[start..start + range];
+    if use_two_way(window.len(), needle.len()) {
+        return search::two_way::<false, true>(window, needle)
+            .map_or(0, |offset| start + offset + 1);
+    }
     window
         .windows(needle.len())
-        .position(|candidate| caseless_eq(candidate, needle))
+        .position(|candidate| {
+            search::note_work(needle.len());
+            caseless_eq(candidate, needle)
+        })
         .map_or(0, |offset| start + offset + 1)
 }
 
@@ -268,33 +296,23 @@ pub(crate) fn line_slices(text: &[u8]) -> Vec<&[u8]> {
     lines
 }
 
-/// A split with an explicit separator: the pieces of `text`
-/// between occurrences of `separator`.
+/// The pieces of `text` that `separator` separates (`class.string.makearray`), shared with
+/// `MutableBuffer`.
 pub(crate) fn split_slices<'a>(text: &'a [u8], separator: &[u8]) -> Vec<&'a [u8]> {
     if separator.is_empty() {
         return text.chunks(1).collect();
     }
-    // The scan runs up to the start plus the text length minus the separator length plus one, which
-    // for a separator longer than the text lies behind the start and stops the scan before its
-    // `memcmp` can read past the end.
-    let limit = match text.len().checked_sub(separator.len()) {
-        Some(room) => room + 1,
-        None => 0,
-    };
-    let mut pieces = Vec::new();
-    let mut start = 0usize;
-    while start < limit {
-        let Some(at) = (start..limit).find(|at| &text[*at..*at + separator.len()] == separator)
-        else {
-            break;
+    let mut parts = Vec::new();
+    let mut start = 0;
+    while start < text.len() {
+        let end = match find_forward(text, separator, start, text.len()) {
+            0 => text.len(),
+            found => found - 1,
         };
-        pieces.push(&text[start..at]);
-        start = at + separator.len();
+        parts.push(&text[start..end]);
+        start = end + separator.len();
     }
-    if start < text.len() {
-        pieces.push(&text[start..]);
-    }
-    pieces
+    parts
 }
 
 /// Whether `byte` is one of `set`'s.
@@ -481,9 +499,37 @@ pub(crate) fn delstr(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result
     Ok(interp.text_built(string))
 }
 
-/// `INSERT`'s body: `new`, padded or cut to `length` bytes, spliced into
-/// `target` after its first `start` bytes and appended to `out`; `None` is
-/// `new`'s own length. A result past `heap_limit` raises 5.0.
+/// Appends to `out` what `INSERT` and `OVERLAY` make of three strings (`bif.insert.result`,
+/// `bif.overlay.result`): the first `start` characters of `target`, `new` in exactly `length`
+/// characters, and the characters of `target` from the offset `resume`. `pad` fills up the first
+/// two. A result longer than `heap_limit` raises 5.0.
+fn splice_bytes(
+    heap_limit: Option<usize>,
+    out: &mut Vec<u8>,
+    (target, start, resume): (&[u8], usize, usize),
+    (new, length): (&[u8], usize),
+    pad: u8,
+) -> Result<(), Raised> {
+    let before = &target[..start.min(target.len())];
+    let new = &new[..length.min(new.len())];
+    let after = &target[resume.min(target.len())..];
+    let total = start
+        .checked_add(length)
+        .and_then(|total| total.checked_add(after.len()))
+        .ok_or_else(Raised::system_resources)?;
+    crate::admit_within(heap_limit, total)?;
+    reserve(out, total)?;
+    out.extend_from_slice(before);
+    push_pad(out, pad, start - before.len());
+    out.extend_from_slice(new);
+    push_pad(out, pad, length - new.len());
+    out.extend_from_slice(after);
+    Ok(())
+}
+
+/// `INSERT`'s answer (`bif.insert.*`) appended to `out`: `new`, in `length` characters where there
+/// is one, put into `target` after its first `start` characters. Shared with the methods. A result
+/// longer than `heap_limit` raises 5.0.
 pub(crate) fn insert_bytes(
     heap_limit: Option<usize>,
     out: &mut Vec<u8>,
@@ -493,29 +539,8 @@ pub(crate) fn insert_bytes(
     length: Option<usize>,
     pad: u8,
 ) -> Result<(), Raised> {
-    let insert_len = length.unwrap_or(new.len());
-    let (lead_pad, front, back) = if start == 0 {
-        (0, 0, target.len())
-    } else if start >= target.len() {
-        (start - target.len(), target.len(), 0)
-    } else {
-        (0, start, target.len() - start)
-    };
-    let copied = new.len().min(insert_len);
-
-    let total = target
-        .len()
-        .checked_add(insert_len)
-        .and_then(|size| size.checked_add(lead_pad))
-        .ok_or_else(Raised::system_resources)?;
-    crate::admit_within(heap_limit, total)?;
-    reserve(out, total)?;
-    out.extend_from_slice(&target[..front]);
-    push_pad(out, pad, lead_pad);
-    out.extend_from_slice(&new[..copied]);
-    push_pad(out, pad, insert_len - copied);
-    out.extend_from_slice(&target[front..front + back]);
-    Ok(())
+    let length = length.unwrap_or(new.len());
+    splice_bytes(heap_limit, out, (target, start, start), (new, length), pad)
 }
 
 /// `INSERT(new, target [,n] [,length] [,pad])`.
@@ -546,10 +571,9 @@ pub(crate) fn insert(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result
     Ok(interp.text_built(out))
 }
 
-/// `OVERLAY`'s body: `new`, padded or cut to `length` bytes, written over
-/// `target` from 0-based `start`, padding out to `start` first when that is
-/// past the end, appended to `out`; `None` is `new`'s own length. A result
-/// past `heap_limit` raises 5.0.
+/// `OVERLAY`'s answer (`bif.overlay.*`) appended to `out`: `new`, in `length` characters where
+/// there is one, over the characters of `target` from the one at offset `start`. Shared with the
+/// methods. A result longer than `heap_limit` raises 5.0.
 pub(crate) fn overlay_bytes(
     heap_limit: Option<usize>,
     out: &mut Vec<u8>,
@@ -559,29 +583,9 @@ pub(crate) fn overlay_bytes(
     length: Option<usize>,
     pad: u8,
 ) -> Result<(), Raised> {
-    let overlay_len = length.unwrap_or(new.len());
-    let (copied, back_pad) = if overlay_len > new.len() {
-        (new.len(), overlay_len - new.len())
-    } else {
-        (overlay_len, 0)
-    };
-    let front = start.min(target.len());
-    let front_pad = start - front;
-    let span_end = start.saturating_add(overlay_len);
-    let back = target.len().saturating_sub(span_end);
-
-    let total = front
-        .saturating_add(back)
-        .saturating_add(front_pad)
-        .saturating_add(overlay_len);
-    crate::admit_within(heap_limit, total)?;
-    reserve(out, total)?;
-    out.extend_from_slice(&target[..front]);
-    push_pad(out, pad, front_pad);
-    out.extend_from_slice(&new[..copied]);
-    push_pad(out, pad, back_pad);
-    out.extend_from_slice(&target[target.len() - back..]);
-    Ok(())
+    let length = length.unwrap_or(new.len());
+    let resume = start.saturating_add(length);
+    splice_bytes(heap_limit, out, (target, start, resume), (new, length), pad)
 }
 
 /// `OVERLAY(new, target [,n] [,length] [,pad])`.
@@ -824,26 +828,22 @@ pub(crate) fn caseless_abbrev_holds(
     abbrev_holds_over(information, info, minimum, true)
 }
 
-/// The body both abbreviation tests share; `caseless` is the only difference.
+/// The answer of `ABBREV` and its methods (`bif.abbrev.*`), with or without regard to case.
 fn abbrev_holds_over(
     information: &[u8],
     info: &[u8],
     minimum: Option<usize>,
     caseless: bool,
 ) -> bool {
-    let minimum = minimum.unwrap_or(info.len());
-    if minimum == 0 && info.is_empty() {
-        return true;
-    }
-    if information.is_empty() || info.len() < minimum || information.len() < info.len() {
+    let Some(beginning) = information.get(..info.len()) else {
         return false;
-    }
-    let prefix = &information[..info.len()];
-    if caseless {
-        caseless_eq(prefix, info)
+    };
+    let same = if caseless {
+        caseless_eq(beginning, info)
     } else {
-        prefix == info
-    }
+        beginning == info
+    };
+    same && minimum.is_none_or(|minimum| info.len() >= minimum)
 }
 
 /// `COMPARE(string1, string2 [,pad])`: the 1-based offset of the first byte
@@ -899,8 +899,22 @@ fn compare_at_over(first: &[u8], second: &[u8], pad: u8, caseless: bool) -> usiz
         .unwrap_or(0)
 }
 
-/// `compareTo`'s three-way comparison of a region of two strings, shared with
-/// `String~compareTo` and `String~caselessCompareTo`.
+/// The order of two strings by the codes of their characters, with each letter as its capital.
+fn caseless_order(first: &[u8], second: &[u8]) -> Ordering {
+    /// How many characters are tested at once for being the same, which is quicker than their
+    /// order.
+    const BLOCK: usize = 32;
+
+    for (first, second) in first.chunks(BLOCK).zip(second.chunks(BLOCK)) {
+        if !caseless_eq(first, second) {
+            return first.to_ascii_uppercase().cmp(&second.to_ascii_uppercase());
+        }
+    }
+    first.len().cmp(&second.len())
+}
+
+/// The answer of `compareTo` and `caselessCompareTo` (`class.string.compareto`) for `len`
+/// characters from the position `start`: 1, 0 or -1.
 pub(crate) fn compare_to_over(
     first: &[u8],
     second: &[u8],
@@ -908,31 +922,25 @@ pub(crate) fn compare_to_over(
     len: usize,
     caseless: bool,
 ) -> i8 {
-    if start > first.len() {
-        return if start > second.len() { 0 } else { -1 };
+    fn part(string: &[u8], start: usize, len: usize) -> &[u8] {
+        let rest = string.get(start - 1..).unwrap_or_default();
+        &rest[..len.min(rest.len())]
     }
-    if start > second.len() {
-        return 1;
-    }
-    let begin = start - 1;
-    let mine = len.min(first.len() - begin);
-    let theirs = len.min(second.len() - begin);
-    let shared = mine.min(theirs);
-    let ordering = if caseless {
-        let left: Vec<u8> = first[begin..][..shared].to_ascii_uppercase();
-        let right: Vec<u8> = second[begin..][..shared].to_ascii_uppercase();
-        left.cmp(&right)
-    } else {
-        first[begin..][..shared].cmp(&second[begin..][..shared])
-    };
-    match ordering {
-        core::cmp::Ordering::Equal => match mine.cmp(&theirs) {
-            core::cmp::Ordering::Equal => 0,
-            core::cmp::Ordering::Greater => 1,
-            core::cmp::Ordering::Less => -1,
-        },
-        core::cmp::Ordering::Greater => 1,
-        core::cmp::Ordering::Less => -1,
+    // A string without a character at `start` is less than one with, even where `len` is 0.
+    let has_start = |string: &[u8]| string.len() >= start;
+    let presence = has_start(first).cmp(&has_start(second));
+    let (first, second) = (part(first, start, len), part(second, start, len));
+    let order = presence.then_with(|| {
+        if caseless {
+            caseless_order(first, second)
+        } else {
+            first.cmp(second)
+        }
+    });
+    match order {
+        Ordering::Less => -1,
+        Ordering::Equal => 0,
+        Ordering::Greater => 1,
     }
 }
 
@@ -1108,6 +1116,56 @@ pub(crate) fn translate(
     Ok(interp.text_built(string))
 }
 
+// Small tables or small windows can be scanned directly with linear
+// bounded work and without initializing a 256-entry map.
+const TABLE_SCAN_LIMIT: usize = 16;
+
+fn use_byte_table(table_len: usize, window_len: usize) -> bool {
+    table_len > TABLE_SCAN_LIMIT && window_len > TABLE_SCAN_LIMIT
+}
+
+#[cfg(test)]
+thread_local! {
+    static TABLE_WORK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// One unit per table entry visited, or one per byte offered to a linear
+/// lookup (an upper bound when the lookup terminates early).
+#[inline]
+fn note_table_work(entries: usize) {
+    #[cfg(test)]
+    TABLE_WORK.with(|work| work.set(work.get() + entries));
+    #[cfg(not(test))]
+    let _ = entries;
+}
+
+#[cfg(test)]
+fn take_table_work() -> usize {
+    TABLE_WORK.with(|work| work.replace(0))
+}
+
+/// An entry for each possible byte, including identity entries for bytes
+/// absent from the input table. Duplicate input bytes use the *first* entry
+/// (and the pad if its corresponding output position is absent).
+fn translation_table(input: &[u8], output: &[u8], pad: u8) -> [u8; 256] {
+    let mut map = std::array::from_fn(|i| u8::try_from(i).expect("byte index"));
+    let mut seen = [false; 256];
+    let mut remaining = seen.len();
+    for (at, &byte) in input.iter().enumerate() {
+        note_table_work(1);
+        let i = usize::from(byte);
+        if !seen[i] {
+            seen[i] = true;
+            map[i] = output.get(at).copied().unwrap_or(pad);
+            remaining -= 1;
+            if remaining == 0 {
+                break;
+            }
+        }
+    }
+    map
+}
+
 /// `TRANSLATE`'s body with a table: each byte of `bytes` within `range` of
 /// 0-based `start` that `in_table` holds -- or every byte, read as its own
 /// index, for `None` -- becomes `out_table`'s byte at that index, or `pad`
@@ -1123,9 +1181,22 @@ pub(crate) fn translate_bytes(
     let Some(window) = window(bytes, start, range) else {
         return;
     };
+    if let Some(table) = in_table
+        && use_byte_table(table.len(), window.len())
+    {
+        let map = translation_table(table, out_table, pad);
+        note_table_work(window.len());
+        for byte in window {
+            *byte = map[usize::from(*byte)];
+        }
+        return;
+    }
     for byte in window {
         let index = match in_table {
-            Some(table) => table.iter().position(|entry| entry == byte),
+            Some(table) => {
+                note_table_work(table.len());
+                table.iter().position(|entry| entry == byte)
+            }
             None => Some(usize::from(*byte)),
         };
         if let Some(index) = index {
@@ -1194,9 +1265,41 @@ pub(crate) fn verify_bytes(
     }
     // `N` is the other letter.
     let matching = option != b'N';
-    string[start..start + range]
+    let window = &string[start..start + range];
+    if use_byte_table(reference.len(), window.len()) {
+        // Preserve the cheap immediate match before building a membership
+        // table for a potentially long scan.
+        note_table_work(reference.len());
+        if in_set(window[0], reference) == matching {
+            return start + 1;
+        }
+        let mut members = [false; 256];
+        let mut remaining = members.len();
+        for &byte in reference {
+            note_table_work(1);
+            let member = &mut members[usize::from(byte)];
+            if !*member {
+                *member = true;
+                remaining -= 1;
+                if remaining == 0 {
+                    break;
+                }
+            }
+        }
+        return window[1..]
+            .iter()
+            .position(|&byte| {
+                note_table_work(1);
+                members[usize::from(byte)] == matching
+            })
+            .map_or(0, |offset| start + 2 + offset);
+    }
+    window
         .iter()
-        .position(|&byte| in_set(byte, reference) == matching)
+        .position(|&byte| {
+            note_table_work(reference.len());
+            in_set(byte, reference) == matching
+        })
         .map_or(0, |offset| start + 1 + offset)
 }
 
@@ -1280,6 +1383,9 @@ pub(crate) fn case_shift_bytes(
         }
     }
 }
+
+#[cfg(test)]
+mod part_tests;
 
 #[cfg(test)]
 mod tests;

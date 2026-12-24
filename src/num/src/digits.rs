@@ -1,5 +1,7 @@
 //! A [`Number`](crate::Number)'s decimal digits, held inline while they are few.
 
+use crate::packed::{self, PACKED_DIGITS};
+
 /// How many decimal digits fit without a heap allocation.
 pub(crate) const INLINE_DIGITS: usize = 30;
 
@@ -7,6 +9,22 @@ pub(crate) const INLINE_DIGITS: usize = 30;
 #[inline(always)]
 fn inline_len(len: usize) -> u8 {
     u8::try_from(len).expect("at most INLINE_DIGITS")
+}
+
+/// Below this many bytes an allocation is not tested before it is made.
+const LARGE_ALLOCATION: usize = 1 << 20;
+
+/// Whether the machine gives storage for `bytes` bytes.
+pub(crate) fn can_reserve(bytes: usize) -> bool {
+    if bytes <= LARGE_ALLOCATION {
+        return true;
+    }
+    let mut storage = Vec::<u8>::new();
+    let granted = storage.try_reserve_exact(bytes).is_ok();
+    // Nothing reads the storage, and a reservation that nothing reads may be
+    // removed as if it had succeeded.
+    std::hint::black_box(&storage);
+    granted
 }
 
 /// Most significant digit first, each value 0..=9 -- the same contract
@@ -41,17 +59,7 @@ impl Digits {
         }
     }
 
-    /// `source` itself, moved to the heap arm unless it fits inline.
-    pub(crate) fn from_vec(source: Vec<u8>) -> Self {
-        if source.len() <= INLINE_DIGITS {
-            Digits::from_slice(&source)
-        } else {
-            Digits::Heap(source)
-        }
-    }
-
-    /// `count` zero digits, which is what an aligned addition or a
-    /// multiplication accumulator starts from.
+    /// `count` zero digits.
     pub(crate) fn zeros(count: usize) -> Self {
         if count <= INLINE_DIGITS {
             Digits::Inline {
@@ -63,6 +71,18 @@ impl Digits {
         }
     }
 
+    /// [`zeros`](Self::zeros), or `None` where the machine has no room for them.
+    pub(crate) fn try_zeros(count: usize) -> Option<Self> {
+        if count <= INLINE_DIGITS {
+            return Some(Digits::zeros(count));
+        }
+        // Reserving first can fail where the plain allocation would abort.
+        if count > LARGE_ALLOCATION && !can_reserve(count) {
+            return None;
+        }
+        Some(Digits::Heap(vec![0; count]))
+    }
+
     /// One digit, which is every canonical zero and every single-digit
     /// mantissa.
     #[inline(always)]
@@ -70,6 +90,61 @@ impl Digits {
         let mut buf = [0u8; INLINE_DIGITS];
         buf[0] = digit;
         Digits::Inline { len: 1, buf }
+    }
+
+    /// The first digit, which every stored [`Number`](crate::Number) has.
+    #[inline(always)]
+    pub(crate) fn first_digit(&self) -> u8 {
+        match self {
+            Digits::Inline { buf, .. } => buf[0],
+            Digits::Heap(v) => v[0],
+        }
+    }
+
+    /// The first `keep` digits as a [`packed`] word: `keep` is 1 to
+    /// [`PACKED_DIGITS`] and at most the length.
+    #[inline(always)]
+    pub(crate) fn packed_head(&self, keep: usize) -> u128 {
+        debug_assert!((1..=PACKED_DIGITS.min(self.len())).contains(&keep));
+        let first = match self {
+            Digits::Inline { buf, .. } => buf.first_chunk::<PACKED_DIGITS>(),
+            Digits::Heap(v) => v.first_chunk::<PACKED_DIGITS>(),
+        };
+        match first {
+            // The bytes past `keep` leave with the shift, whatever they are.
+            Some(first) => u128::from_be_bytes(*first) >> (8 * (PACKED_DIGITS - keep)),
+            // A short vector: only a test keeps so few digits on the heap.
+            None => self[..keep]
+                .iter()
+                .fold(0, |acc, digit| (acc << 8) | u128::from(*digit)),
+        }
+    }
+
+    /// The `length` digits (1 to [`PACKED_DIGITS`]) of a packed word.
+    #[inline(always)]
+    pub(crate) fn from_packed(packed: u128, length: usize) -> Self {
+        debug_assert!((1..=PACKED_DIGITS).contains(&length));
+        let mut buf = [0u8; INLINE_DIGITS];
+        buf[..PACKED_DIGITS]
+            .copy_from_slice(&(packed << (8 * (PACKED_DIGITS - length))).to_be_bytes());
+        Digits::Inline {
+            len: inline_len(length),
+            buf,
+        }
+    }
+
+    /// The `length` digits (1 to 19) of `value`.
+    #[inline]
+    pub(crate) fn from_word(value: u64, length: usize) -> Self {
+        if length <= PACKED_DIGITS {
+            return Digits::from_packed(packed::from_value(value), length);
+        }
+        let mut buf = [0u8; INLINE_DIGITS];
+        packed::write_word(value, &mut buf[..length]);
+        Digits::Inline {
+            len: inline_len(length),
+            buf,
+        }
     }
 
     pub(crate) fn as_slice(&self) -> &[u8] {
@@ -113,17 +188,6 @@ impl Digits {
         }
     }
 
-    pub(crate) fn pop(&mut self) -> Option<u8> {
-        match self {
-            Digits::Inline { len, buf } => {
-                let last = len.checked_sub(1)?;
-                *len = last;
-                Some(buf[usize::from(last)])
-            }
-            Digits::Heap(v) => v.pop(),
-        }
-    }
-
     pub(crate) fn truncate(&mut self, keep: usize) {
         match self {
             Digits::Inline { len, .. } => {
@@ -135,7 +199,33 @@ impl Digits {
         }
     }
 
-    /// Prepends `digit`, which is the carry an all-nines rounding grows.
+    /// Rounds to the first `keep` digits (at least one), half up on the first
+    /// digit dropped, and answers how many places were dropped. A round-up that
+    /// carries out of the first digit leaves a one and zeros at the same length,
+    /// one place higher.
+    pub(crate) fn round_off(&mut self, keep: usize) -> usize {
+        let length = self.len();
+        if length <= keep {
+            return 0;
+        }
+        let up = self[keep] >= 5;
+        self.truncate(keep);
+        if up && packed::increment(self) {
+            self[0] = 1;
+            return length - keep + 1;
+        }
+        length - keep
+    }
+
+    /// Drops the zeros that end the digits, which are not all zero, and answers
+    /// how many there were.
+    pub(crate) fn strip_zeros(&mut self) -> usize {
+        let zeros = self.iter().rev().take_while(|digit| **digit == 0).count();
+        self.truncate(self.len() - zeros);
+        zeros
+    }
+
+    /// Prepends `digit`.
     pub(crate) fn insert_front(&mut self, digit: u8) {
         if let Digits::Inline { len, buf } = self
             && usize::from(*len) < INLINE_DIGITS
@@ -152,8 +242,7 @@ impl Digits {
         }
     }
 
-    /// Drops `count` digits from the front, which is what stripping leading
-    /// zeros does.
+    /// Drops `count` digits from the front.
     #[inline(always)]
     pub(crate) fn drop_front(&mut self, count: usize) {
         if count == 0 {
@@ -168,26 +257,6 @@ impl Digits {
             Digits::Heap(v) => {
                 v.drain(..count.min(v.len()));
             }
-        }
-    }
-
-    /// Appends `count` zero digits, which is what aligning two operands on
-    /// their least significant digit does to the shorter one.
-    pub(crate) fn extend_zeros(&mut self, count: usize) {
-        if let Digits::Inline { len, buf } = self
-            && usize::from(*len) + count <= INLINE_DIGITS
-        {
-            let end = usize::from(*len) + count;
-            // Written rather than assumed zero: a `truncate` or a `pop` can
-            // have left a live digit at these positions.
-            buf[usize::from(*len)..end].fill(0);
-            *len = inline_len(end);
-            return;
-        }
-        self.spill(count);
-        match self {
-            Digits::Heap(v) => v.resize(v.len() + count, 0),
-            Digits::Inline { .. } => unreachable!("spill leaves the heap arm"),
         }
     }
 }
@@ -262,9 +331,7 @@ mod tests {
         }
     }
 
-    /// Values chosen for where this representation can break: either side of
-    /// the inline capacity, the all-nines carry that grows a digit, and the
-    /// leading zero a subtraction's borrow leaves.
+    /// Values either side of the inline capacity, at several exponents.
     fn population() -> Vec<Number> {
         let mantissas = [
             "0",
@@ -353,9 +420,7 @@ mod tests {
             }
         }
 
-        // `pow` separately and at small exponents: it squares and multiplies,
-        // so a large one is the same code many times over at the cost of
-        // making this test a benchmark.
+        // `pow` separately, at small exponents, to keep the test short.
         for a in &values {
             let ha = heaped(a);
             for e in ["0", "1", "2", "3", "-1", "-2"] {
@@ -391,8 +456,7 @@ mod tests {
             assert_eq!(back, h_back);
             assert_eq!(up.format(digits), h_up.format(digits));
 
-            // Growing one digit at a time across the capacity, which is the
-            // carry path `insert_front` serves.
+            // Growing one digit at a time across the capacity.
             let mut acc = narrow.clone();
             let mut h_acc = heaped(&narrow);
             for _ in 0..30 {
@@ -414,7 +478,7 @@ mod tests {
     /// act with a failing test behind it rather than an edit to a constant.
     #[test]
     fn the_capacity_is_the_one_the_language_asks_for() {
-        // `NUMERIC DIGITS 9` works at `digits + 1` and can carry one more.
+        // A result of `NUMERIC DIGITS 9` with two digits to spare.
         let widest_default_intermediate = crate::working_length(crate::DEFAULT_DIGITS) + 1;
         assert!(INLINE_DIGITS >= widest_default_intermediate);
         // Every `i64` -- `from_i64` is how a tagged small integer arrives.
@@ -470,18 +534,15 @@ mod tests {
             v.drain(..3);
             assert_eq!(&*d, &v[..]);
 
-            assert_eq!(d.pop(), v.pop());
-            assert_eq!(&*d, &v[..]);
-
             d.truncate(2);
             v.truncate(2);
             assert_eq!(&*d, &v[..]);
 
             // After a truncate the bytes beyond `len` are still live in the
-            // inline buffer, which is the case `extend_zeros` has to write
-            // rather than assume.
-            d.extend_zeros(4);
-            v.resize(v.len() + 4, 0);
+            // inline buffer, which is what a packed read has to leave out.
+            assert_eq!(d.packed_head(2), (u128::from(v[0]) << 8) | u128::from(v[1]));
+            d.push(4);
+            v.push(4);
             assert_eq!(&*d, &v[..]);
         }
     }

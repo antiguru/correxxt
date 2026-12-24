@@ -1,0 +1,55 @@
+name: "Parser nightly"
+on:
+  # Once a night, on `main`: two million small programs on a release build of correxxt, through
+  # scripts/parser_tests/check.py (docs/design/testing.md, The programs for the parser). `test.yml`
+  # runs a sample of them on every change.
+  schedule:
+    - cron: "11 2 * * *"
+  workflow_dispatch:
+  # A change to this workflow, the scripts, their programs or the parser runs it on its pull request.
+  pull_request:
+    paths:
+      - .github/workflows/parser-nightly.yml
+      - scripts/parser_tests/**
+      - corpus/parser/**
+      - src/parse/**
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
+jobs:
+  parser:
+    name: programs for the parser
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      # No symbols: the release profile's debug info changes no code and only slows the build.
+      CARGO_PROFILE_RELEASE_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+          # Where a checksum differs, the script builds the commit that last wrote the checksums.
+          fetch-depth: 0
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          # This job's own release build; only main saves it.
+          cache-key: parser-release
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Release build
+        run: cargo build --locked --release -p correxxt -p correxxt-capi
+      - name: Longer programs
+        run: |
+          ulimit -v 8388608
+          python3 scripts/parser_tests/cases.py target/release/rexx
+      - name: Small programs
+        run: |
+          ulimit -v 8388608
+          python3 scripts/parser_tests/check.py check target/release/rexx

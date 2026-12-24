@@ -282,8 +282,10 @@ o
 r[instr.interpret.labels]
 The text may not hold a label or a directive. A label raises `SYNTAX 47.1`, as
 [the label rule](r:lex.clauses.label) says, and a clause that starts with `::`
-raises `SYNTAX 99.914`, wherever in the text it stands. Both are raised before
-any clause of the text runs.
+raises `SYNTAX 99.914`, wherever in the text it stands. Where a THEN is due, or an
+instruction after a THEN, an ELSE, an OTHERWISE or a FINALLY, the `::` raises
+[what it raises there in a program](r:instr.trace.text.error). All are raised
+before any clause of the text runs.
 
 ```rexx
 call try 'say "first"; lab: say 2'
@@ -291,6 +293,8 @@ call try 'lab:'
 call try '::class foo'
 call try 'say "first"; ::method m'
 call try '::requires "x.rex"'
+call try 'if 1 then ::routine r'
+call try 'if 1; ::routine r'
 exit
 try:
   signal on syntax name e
@@ -307,6 +311,8 @@ e: say condition('o')~code '<=' arg(1)
 99.914 <= ::class foo
 99.914 <= say "first"; ::method m
 99.914 <= ::requires "x.rex"
+14.3 <= if 1 then ::routine r
+18.1 <= if 1; ::routine r
 ```
 
 ## Leaving the text

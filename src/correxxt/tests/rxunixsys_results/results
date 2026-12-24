@@ -1,6 +1,6 @@
 # Loading (extensions-behaviour.md, "Loading"): not loaded by default; a
 # package library by every route; the Rexx names SysMkdirUnix and
-# SysRmdirUnix; no SysCrypt.
+# SysRmdirUnix.
 program
 say rxfuncquery('SysGetpid')
 signal on syntax
@@ -9,8 +9,8 @@ syntax: say condition('o')~code
 say .context~package~loadLibrary('RXUNIXSYS')
 say .context~package~loadLibrary('rxunixsys')
 say rxfuncquery('SysGetpid') rxfuncquery('sysmkdirunix') rxfuncquery('SysRmdirUnix')
-say rxfuncquery('SysCrypt') rxfuncquery('SysMkdir') rxfuncquery('SysGettzname2')
-say rxfuncadd('SysGeterrnomsg', 'rxunixsys') rxfuncadd('SysCrypt', 'rxunixsys')
+say rxfuncquery('SysNone') rxfuncquery('SysMkdir') rxfuncquery('SysGettzname2')
+say rxfuncadd('SysGeterrnomsg', 'rxunixsys') rxfuncadd('SysNone', 'rxunixsys')
 say rxfuncdrop('SysGeterrnomsg') SysGeterrnomsg(2)
 ----
 rc 0

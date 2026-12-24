@@ -680,6 +680,12 @@ impl<'a, T, F: Fn(&T) -> Option<ActivationId>> Rows<'a, T, F> {
 /// entered it. A primitive's level is listed only where its method is found
 /// ([`Interp::running_primitive`]).
 pub(crate) fn live_levels(interp: &mut Interp) -> Vec<LiveLevel> {
+    live_levels_of(interp, 0, usize::MAX)
+}
+
+/// The part of [`live_levels`] that is `count` activations' from depth `from`
+/// out.
+pub(crate) fn live_levels_of(interp: &mut Interp, from: usize, count: usize) -> Vec<LiveLevel> {
     let mut levels = Vec::new();
     let activity = &interp.activity;
     let mut internal = Rows::new(
@@ -692,7 +698,7 @@ pub(crate) fn live_levels(interp: &mut Interp) -> Vec<LiveLevel> {
     let mut entering = Rows::new(&activity.native_tails, |tail| {
         tail.entered.filter(|_| tail.blame.is_some())
     });
-    for (depth, activation) in interp.frames().enumerate() {
+    for (depth, activation) in interp.frames().enumerate().skip(from).take(count) {
         let id = activation.id;
         levels.extend(internal.of(id).map(LiveLevel::Internal));
         levels.extend(native.of(id).map(LiveLevel::Native));
@@ -913,6 +919,52 @@ pub(crate) fn build_frame_with(
         &entries[..entries.len() - 1]
     };
     Ok(frame_object(interp, frame, set, trace_text))
+}
+
+/// A `StackFrame` equal to `frame`, one that [`build_live_frame`] built, and
+/// sharing nothing with it that another call would not have shared. It is
+/// rooted as a temp.
+pub(crate) fn copy_of_live_frame(interp: &mut Interp, frame: ObjRef) -> ObjRef {
+    let temps = interp.roots.activity_mut().push_frame();
+    // Only a fragment's frame has a context object of its own.
+    let fragment = frame_entry(interp, frame, key::TYPE)
+        .is_ok_and(|kind| interp.to_text(kind).as_ref() == b"INTERPRET");
+    let mut entries = Vec::new();
+    for name in [
+        key::TYPE,
+        key::NAME,
+        key::LINE,
+        key::INVOCATION,
+        key::TARGET,
+        key::ARGUMENTS,
+        key::CONTEXT,
+        key::TRACE_LINE,
+        key::EXECUTABLE,
+    ] {
+        // Some frames have no `EXECUTABLE`.
+        let Ok(value) = frame_entry(interp, frame, name) else {
+            continue;
+        };
+        let value = match name {
+            key::ARGUMENTS => {
+                let slots = interp.array_slots_of(value).unwrap_or_default();
+                array_of_slots(interp, slots)
+            }
+            key::CONTEXT if fragment => interp.ended_context_object(),
+            key::TYPE | key::NAME | key::TRACE_LINE if value != ObjRef::NIL => {
+                let text = interp.to_text(value).into_owned();
+                interp.text(&text)
+            }
+            _ => value,
+        };
+        interp.roots.activity_mut().push_temp(value);
+        entries.push((name, value));
+    }
+    let Some(Body::Native(native)) = interp.heap.get(frame).map(|held| &held.body) else {
+        unreachable!("a StackFrame is a native object")
+    };
+    let trace_text = native.string_value().to_vec();
+    frame_object(interp, temps, &entries, trace_text)
 }
 
 /// The `StackFrame` holding `entries`, whose values the caller rooted inside
@@ -1363,7 +1415,7 @@ fn trace_line_text(interp: &mut Interp, depth: usize, snapshot: &Snapshot) -> (V
             .unwrap_or_default()
     };
     let mut out = Vec::new();
-    crate::trace::push_clause(
+    crate::trace::push_clause_bytes(
         &mut out,
         snapshot.clause.line,
         snapshot.clause.indent,

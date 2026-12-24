@@ -23,9 +23,11 @@ use crate::{Code, Interp};
 
 mod collector;
 mod environments;
+mod internal;
 
 use collector::collect;
 pub(crate) use environments::{COMMAND_ENDED, Environments, NATIVE_AT, NativeKind};
+use internal::run_internally;
 
 /// A return code's whole-number value under the default precision, or `None`
 /// where it has none, which is what the `+++ "RC(n)"` line is gated on.
@@ -37,10 +39,6 @@ pub(crate) fn whole_value(text: &[u8]) -> Option<i32> {
 /// The shell directory for every unix but AIX.
 #[cfg(unix)]
 const SHELL_DIRECTORY: &str = "/bin";
-
-/// `MAX_COMMAND_ARGS`: the most arguments `ADDRESS PATH` splits a command
-/// into, beyond which the split fails.
-const MAX_COMMAND_ARGS: usize = 400;
 
 /// `UNKNOWN_COMMAND`: what a shell answers for a command it could not find,
 /// and the one non-zero code raising `FAILURE` rather than `ERROR`.
@@ -156,8 +154,6 @@ pub(crate) struct Supplied {
 }
 
 impl CommandOutcome {
-    /// `ioCommandHandler`'s mapping of a return code onto a condition: 127
-    /// alone is a `FAILURE`, every other non-zero an `ERROR`.
     fn of(rc: i32) -> CommandOutcome {
         let status = match rc {
             0 => ReturnStatus::Normal,
@@ -173,18 +169,6 @@ impl CommandOutcome {
             raised_before_return: true,
         }
     }
-
-    /// An environment no handler answers: `RXSUBCOM_NOTREG` as a `FAILURE`.
-    fn of_failure(rc: i32) -> CommandOutcome {
-        CommandOutcome {
-            shown: None,
-            rc,
-            status: ReturnStatus::Failure,
-            supplied: None,
-            condition: None,
-            raised_before_return: false,
-        }
-    }
 }
 
 /// What an environment name resolves to.
@@ -196,15 +180,9 @@ pub(crate) enum Handler {
     Path,
 }
 
-/// The handler registered for `environment`, or `None` for a name nothing
-/// answers. `registerCommandHandlers` is the registered set; the lookup
-/// upcases, and the name an activation stores keeps the spelling it was
-/// written with.
 fn handler_for(environment: &[u8]) -> Option<Handler> {
     let upper = environment.to_ascii_uppercase();
     match upper.as_slice() {
-        // `ioCommandHandler` maps these onto `sh` by name rather than by
-        // lowercasing what it was given.
         #[cfg(unix)]
         b"" | b"COMMAND" | b"SYSTEM" => Some(Handler::Shell("sh".to_string())),
         #[cfg(windows)]
@@ -218,197 +196,40 @@ fn handler_for(environment: &[u8]) -> Option<Handler> {
     }
 }
 
-/// `ADDRESS PATH` has no shell, so it splits its own command string. Blanks
-/// and tabs separate. A `"` opens a run that only a `"` **followed by
-/// whitespace or the end** closes, so a quote inside a run does not end it.
-/// `None` where the string holds more arguments than [`MAX_COMMAND_ARGS`].
+/// The most words that a command for the environment `PATH` can have (`env.commands.path.words`).
+const MOST_WORDS: usize = 400;
+
+/// The words of a command for the environment `PATH` (`env.commands.path.words`), or `None` for a
+/// string with more words than that rule allows.
 fn scan_command(command: &[u8]) -> Option<Vec<Vec<u8>>> {
-    let mut args: Vec<Vec<u8>> = Vec::new();
-    let mut at = 0;
-    while at < command.len() {
-        while at < command.len() && matches!(command[at], b' ' | b'\t') {
-            at += 1;
-        }
-        if at >= command.len() {
-            break;
-        }
-        if args.len() == MAX_COMMAND_ARGS {
+    let separates = |byte: &u8| matches!(byte, b' ' | b'\t');
+    let mut words = Vec::new();
+    let mut rest = command;
+    while let Some(start) = rest.iter().position(|byte| !separates(byte)) {
+        if words.len() == MOST_WORDS {
             return None;
         }
-        let quoted = command[at] == b'"';
-        if quoted {
-            at += 1;
-        }
-        let start = at;
-        let mut end = at;
-        if quoted {
-            while end < command.len()
-                && !(end > start
-                    && command[end - 1] == b'"'
-                    && matches!(command[end], b' ' | b'\t'))
-            {
-                end += 1;
+        rest = &rest[start..];
+        let word;
+        (word, rest) = match rest.strip_prefix(b"\"") {
+            // The quote that ends the word is the first one with the end of a word behind it.
+            Some(quoted) => {
+                let closing = (0..quoted.len())
+                    .find(|&at| quoted[at] == b'"' && quoted.get(at + 1).is_none_or(separates));
+                match closing {
+                    Some(at) => (&quoted[..at], &quoted[at + 1..]),
+                    None => (quoted, &[][..]),
+                }
             }
-        } else {
-            while end < command.len() && !matches!(command[end], b' ' | b'\t') {
-                end += 1;
-            }
-        }
-        // The closing quote is dropped where the run has one; an
-        // unterminated run keeps every byte it holds.
-        let stop = if quoted && end > start && command[end - 1] == b'"' {
-            end - 1
-        } else {
-            end
+            None => rest.split_at(rest.iter().position(separates).unwrap_or(rest.len())),
         };
-        args.push(command[start..stop].to_vec());
-        at = end + 1;
+        words.push(word.to_vec());
     }
-    Some(args)
+    Some(words)
 }
 
-/// Whether `command` carries a redirection or sequencing character outside a
-/// double-quoted run, which is what stops `handleCommandInternally` handling
-/// it here. A backslash escapes the byte after it.
-fn shell_metacharacter(command: &[u8]) -> bool {
-    let mut in_quotes = false;
-    let mut escape = false;
-    for &byte in command {
-        if escape {
-            escape = false;
-        } else if byte == b'\\' {
-            escape = true;
-        } else if byte == b'"' {
-            in_quotes = !in_quotes;
-        } else if !in_quotes && matches!(byte, b'<' | b'>' | b'|' | b'&' | b';') {
-            return true;
-        }
-    }
-    false
-}
-
-/// Which of the three environment-writing spellings a command used.
-#[derive(Copy, Clone, PartialEq, Eq)]
-enum Assignment {
-    Set,
-    Unset,
-    Export,
-}
-
-/// `st` after the keyword, with the blanks skipped removed.
-fn after_keyword(command: &[u8], keyword: usize) -> &[u8] {
-    let rest = &command[keyword..];
-    let at = rest
-        .iter()
-        .position(|byte| *byte != b' ')
-        .unwrap_or(rest.len());
-    &rest[at..]
-}
-
-/// `cd`, `set`, `unset` and `export` against this interpreter's own directory
-/// and environment rather than in a child. `None` is "not handled here", which
-/// hands the command to a shell. Blanks and tabs before the word are skipped; a
-/// quoted or capitalised spelling is not recognised, matching
-/// `handleCommandInternally`.
-fn run_internally(interp: &mut Interp, command: &[u8]) -> Option<CommandOutcome> {
-    if shell_metacharacter(command) {
-        return None;
-    }
-    let lead = command
-        .iter()
-        .position(|byte| !matches!(*byte, b' ' | b'\t'))
-        .unwrap_or(command.len());
-    let command = &command[lead..];
-    let outcome = if command == b"cd" || command.starts_with(b"cd ") {
-        change_directory(interp, command)
-    } else if command.starts_with(b"set ") {
-        assign_environment(interp, after_keyword(command, 3), Assignment::Set)
-    } else if command.starts_with(b"unset ") {
-        assign_environment(interp, after_keyword(command, 5), Assignment::Unset)
-    } else if command.starts_with(b"export ") {
-        assign_environment(interp, after_keyword(command, 6), Assignment::Export)
-    } else {
-        None
-    };
-    outcome.map(|mut outcome| {
-        if lead > 0 {
-            outcome.shown = Some(command.to_vec());
-        }
-        outcome
-    })
-}
-
-/// Every `"` dropped, and a backslash dropped with the byte after it kept. A
-/// trailing backslash ends the text.
-fn unquote(text: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(text.len());
-    let mut bytes = text.iter();
-    while let Some(&byte) = bytes.next() {
-        match byte {
-            b'\\' => match bytes.next() {
-                Some(&escaped) => out.push(escaped),
-                None => break,
-            },
-            b'"' => {}
-            _ => out.push(byte),
-        }
-    }
-    out
-}
-
-/// The target after the leading spaces, its trailing blanks dropped and then
-/// unquoted, is where this interpreter's own directory moves. Nothing is the home directory. `~`, `~/rest` and `~
-/// rest` are `HOME` with a `/` after it, the rest kept only after `~/`. `~user`
-/// and `~user/rest` are that account's home directory. `None` hands the command
-/// to the shell, where `HOME` is unset or the account is unknown, and `cd ~`
-/// with `HOME` unset goes to the shell too, as in the reference run
-/// (`corpus/oracle-crashes.txt` entry 44, dropped).
-///
-/// The directory is resolved as `chdir` resolves it, `..` after any link, and
-/// the new directory is its physical path, as `getcwd` answers. A failure is
-/// still handled here: `rc` is the `errno` and nothing reaches stderr.
-fn change_directory(interp: &mut Interp, command: &[u8]) -> Option<CommandOutcome> {
-    let rest = after_keyword(command, 2);
-    let home = || interp.env_get(b"HOME").map(<[u8]>::to_vec);
-    let target = if rest.is_empty() {
-        home()?
-    } else if rest[0] == b'~' && matches!(rest.get(1), None | Some(b'/' | b' ')) {
-        let mut target = home()?;
-        target.push(b'/');
-        if rest.get(1) == Some(&b'/') {
-            target.extend_from_slice(&rest[2..]);
-        }
-        target
-    } else if let Some(account) = rest.strip_prefix(b"~") {
-        let (user, tail) = match account.iter().position(|byte| *byte == b'/') {
-            Some(slash) => (&account[..slash], &account[slash + 1..]),
-            None => (account, &b""[..]),
-        };
-        let mut target = crate::builtin::platform::passwd_home(user)?;
-        target.push(b'/');
-        target.extend_from_slice(tail);
-        target
-    } else {
-        rest.to_vec()
-    };
-    let target = unquote(trim_unescaped_blanks(&target));
-    let target = match target.iter().position(|byte| *byte == 0) {
-        Some(end) => &target[..end],
-        None => &target[..],
-    };
-    Some(CommandOutcome::of(
-        match physical_directory(interp, target) {
-            Ok(directory) => {
-                interp.set_cwd(directory);
-                0
-            }
-            Err(errno) => errno,
-        },
-    ))
-}
-
-/// The directory `chdir(target)` would enter, by its physical path, or the
-/// `errno` it would fail with.
+/// The directory that `target` names, taken from the program's current directory, by its physical
+/// path, or the host's number of the error when it can't be made current.
 fn physical_directory(interp: &Interp, target: &[u8]) -> Result<std::path::PathBuf, i32> {
     const ENOENT: i32 = libc::ENOENT;
     const ENOTDIR: i32 = libc::ENOTDIR;
@@ -432,112 +253,6 @@ fn physical_directory(interp: &Interp, target: &[u8]) -> Result<std::path::PathB
     rustix::fs::access(&directory, rustix::fs::Access::EXEC_OK)
         .map_err(|errno| errno.raw_os_error())?;
     Ok(directory)
-}
-
-/// `text` without the blanks at its end, except that a blank with a backslash
-/// right before it stays, and so does every blank before that one.
-fn trim_unescaped_blanks(text: &[u8]) -> &[u8] {
-    let mut end = text.len();
-    while end > 0 && text[end - 1] == b' ' && (end < 2 || text[end - 2] != b'\\') {
-        end -= 1;
-    }
-    &text[..end]
-}
-
-/// The longest variable name a `$` reference can carry; a longer run of name
-/// characters is not a reference, and its `$` stays.
-const MAX_REFERENCE_NAME: usize = 255;
-
-/// The value half of an assignment as a shell reads it, in the simple cases,
-/// against this interpreter's environment.
-///
-/// Double quotes are dropped, and so are single quotes, with nothing between
-/// a pair of single quotes read. Elsewhere a backslash is dropped and the
-/// byte after it kept as it is, and `$NAME` or `${NAME}` is replaced by that
-/// variable's value, or by nothing when it has none. A name is a run of ASCII
-/// letters, digits and underscores, of at most [`MAX_REFERENCE_NAME`] bytes; a
-/// `$` with no such run after it, or a `${` whose run is not closed by `}`,
-/// stays as it is, as does a backslash at the very end. A quote that nothing
-/// closes runs to the end.
-fn expand(interp: &Interp, value: &[u8]) -> Vec<u8> {
-    let name_byte = |byte: u8| byte == b'_' || byte.is_ascii_alphanumeric();
-    let mut out = Vec::with_capacity(value.len());
-    let mut in_double = false;
-    let mut in_single = false;
-    let mut at = 0;
-    while at < value.len() {
-        let byte = value[at];
-        at += 1;
-        if in_single {
-            if byte == b'\'' {
-                in_single = false;
-            } else {
-                out.push(byte);
-            }
-            continue;
-        }
-        match byte {
-            b'\\' if at < value.len() => {
-                out.push(value[at]);
-                at += 1;
-            }
-            b'"' => in_double = !in_double,
-            b'\'' if !in_double => in_single = true,
-            b'$' => {
-                let braced = value.get(at) == Some(&b'{');
-                let start = at + usize::from(braced);
-                let end = start
-                    + value[start..]
-                        .iter()
-                        .take_while(|byte| name_byte(**byte))
-                        .count();
-                let closed = !braced || value.get(end) == Some(&b'}');
-                if end > start && end - start <= MAX_REFERENCE_NAME && closed {
-                    if let Some(found) = interp.env_get(&value[start..end]) {
-                        out.extend_from_slice(found);
-                    }
-                    at = end + usize::from(braced);
-                } else {
-                    out.push(byte);
-                }
-            }
-            _ => out.push(byte),
-        }
-    }
-    out
-}
-
-/// `sys_process_export`: `set`, `unset` and `export` against this
-/// interpreter's own environment. `None` hands the command to a shell.
-fn assign_environment(
-    interp: &mut Interp,
-    rest: &[u8],
-    assignment: Assignment,
-) -> Option<CommandOutcome> {
-    if rest.is_empty() && assignment != Assignment::Unset {
-        return None;
-    }
-    let equals = rest.iter().position(|byte| *byte == b'=');
-    if assignment == Assignment::Unset {
-        // An `=` in an `unset` is handed on so that the shell produces its
-        // own error message.
-        if equals.is_some() {
-            return None;
-        }
-        interp.env_set(rest, None);
-        return Some(CommandOutcome::of(0));
-    }
-    let Some(equals) = equals else {
-        // No assignment operator at all: this is treated as no command, except
-        // where a pipe or a redirection means a shell should see it.
-        if rest.contains(&b'|') || rest.contains(&b'>') {
-            return None;
-        }
-        return Some(CommandOutcome::of(0));
-    };
-    let value = expand(interp, &rest[equals + 1..]);
-    interp.env_set(&rest[..equals], Some(value));
-    Some(CommandOutcome::of(0))
 }
 
 /// The return code reported for a finished child: the exit status where there
@@ -1006,6 +721,22 @@ fn pipe_failed(error: &std::io::Error) -> Failure {
 }
 
 impl Interp {
+    /// An environment no handler answers: `RXSUBCOM_NOTREG` as a `FAILURE`,
+    /// whose condition object has it as `RC` and has no `RESULT`.
+    fn not_registered(&mut self) -> CommandOutcome {
+        let text = NOT_REGISTERED.to_string().into_bytes();
+        let object = self.text(&text);
+        self.roots.activity_mut().push_temp(object);
+        CommandOutcome {
+            shown: None,
+            rc: NOT_REGISTERED,
+            status: ReturnStatus::Failure,
+            supplied: Some(Supplied { object, text }),
+            condition: None,
+            raised_before_return: false,
+        }
+    }
+
     /// Runs one already-evaluated command string against the `ADDRESS`
     /// environment in force, answering its return code and status.
     ///
@@ -1014,8 +745,9 @@ impl Interp {
     /// answers [`NOT_REGISTERED`] with a `FAILURE` -- measured, the command
     /// is evaluated and never executed.
     ///
-    /// `io`'s targets are begun before the handler runs, so a target that
-    /// cannot be begun stops the command before it starts.
+    /// `io`'s input is read and its targets are begun before a handler that
+    /// takes them runs, so one that cannot be stops the command before it
+    /// starts.
     ///
     /// A child's wait leaves the baton, answering `Left`, outside a park's
     /// continuation (the kernel lock is released around a command handler),
@@ -1030,9 +762,6 @@ impl Interp {
         shared: Option<&Rc<IoContext>>,
     ) -> Result<Commanded, Failure> {
         let io = shared.map(|io| &**io);
-        if let Some(io) = io {
-            io.gather_input(self)?;
-        }
         // The command exit has the first pass.
         if self.exits.is_some()
             && let Some(outcome) = self.command_exit(environment, command)?
@@ -1063,18 +792,12 @@ impl Interp {
             environments::Resolved::Native(NativeKind::System(handler)) => handler,
             environments::Resolved::Native(NativeKind::Closed)
             | environments::Resolved::Unknown => {
-                return Ok(Commanded::Done(CommandOutcome::of_failure(NOT_REGISTERED)));
+                return Ok(Commanded::Done(self.not_registered()));
             }
         };
         // `cd`, `export`, `set` and `unset` are done by the interpreter under
         // every native environment, `PATH` included
         // (`r[env.commands.inprocess]`).
-        //
-        // **A redirected command never takes this path either.**
-        // `handleCommandInternally` sits in the branch `ioCommandHandler`
-        // reaches only when nothing is redirected, so a `cd` issued under an
-        // `ADDRESS ... WITH` is a child like any other command and moves no
-        // directory of this interpreter's.
         if io.is_none()
             && let Some(outcome) = run_internally(self, command)
         {
@@ -1795,6 +1518,11 @@ impl Interp {
             // after allocations of this clause's own.
             self.roots.activity_mut().push_temp(supplied.object);
         }
+        // The same holds for what the condition brings: a method that takes a trace line can make
+        // objects before the condition is raised.
+        for object in outcome.condition.iter().flat_map(|held| held.roots()) {
+            self.roots.activity_mut().push_temp(object);
+        }
 
         // **`::OPTIONS ERROR|FAILURE SYNTAX` escalates where the condition is
         // raised, not where it is delivered**: the syntax error is reported
@@ -1864,11 +1592,6 @@ impl Interp {
         }
 
         // `RC` before anything else, which is where it belongs.
-        //
-        // **A manager's own `RC` is assigned as the object it set**, not as
-        // a rendering of it: measured, `info~rc = 'abc'` leaves `RC` reading
-        // `abc` with no `+++` line, because `numberValue` fails and the line
-        // is gated on it.
         let assigned = match &outcome.supplied {
             Some(supplied) => supplied.object,
             None => self.text(outcome.rc.to_string().as_bytes()),

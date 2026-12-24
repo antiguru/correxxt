@@ -241,8 +241,7 @@ pub fn rexx_start(start: Start) -> Started {
     }
     // The result read as a Rexx whole number, as `rexx -e` reads it, so `5.0`
     // and `1E1` count. One outside a `short` is 0.
-    let short =
-        i16::try_from(launcher::instore_status(launcher::instore_code(&outcome))).unwrap_or(0);
+    let short = launcher::short_code(&outcome);
     Started {
         code: 0,
         result: outcome.result,

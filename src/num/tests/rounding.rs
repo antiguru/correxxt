@@ -1,4 +1,5 @@
-//! `Number::floor`, `ceiling`, `round` and `is_integer`.
+//! `Number::floor`, `ceiling`, `round` and `is_integer`. The expected values are
+//! what a Rexx program shows for the same operation.
 
 use correxxt_num::{DEFAULT_DIGITS, Number};
 
@@ -28,8 +29,6 @@ fn a_fraction_goes_to_the_integer_each_direction_names() {
     assert_eq!(ceiling("-1.5"), "-1");
 }
 
-/// The direction is about the value, not the magnitude, so each of the two
-/// is the plain truncation on one side of zero and a step on the other.
 #[test]
 fn the_side_that_truncates_is_the_side_the_direction_points_away_from() {
     assert_eq!(floor("1.9"), "1");
@@ -55,8 +54,6 @@ fn every_spelling_of_zero_rounds_to_the_one_zero() {
     assert_eq!(round("-0.0"), "0");
 }
 
-/// Halves go away from zero. The interpreter's own comment calls this
-/// `floor(number + .5)`, which would send `-2.5` to `-2`.
 #[test]
 fn a_half_goes_away_from_zero() {
     assert_eq!(round("0.5"), "1");
@@ -74,8 +71,6 @@ fn below_a_half_goes_to_zero_without_a_sign() {
     assert_eq!(round("-0.05"), "0");
 }
 
-/// A value whose magnitude is under one has no integer digits at all, and the
-/// step lands on a bare one rather than on a carry.
 #[test]
 fn a_magnitude_under_one_steps_to_one() {
     assert_eq!(floor("-0.999999999"), "-1");

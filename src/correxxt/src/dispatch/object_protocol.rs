@@ -8,11 +8,12 @@ use crate::scheduler::{First, ParkReason, Scheduler, StartedSend};
 
 use super::{
     Behaviour, BehaviourId, Body, Cleared, DEFAULTNAME, Failure, Interp, Loud, MESSAGE_ARGUMENTS,
-    MESSAGE_CONDITION, MESSAGE_NAME, MESSAGE_PARTIES, MESSAGE_RESULT, MESSAGE_SCOPE,
-    MESSAGE_TARGET, NativeStarted, OBJECTNAME, ObjRef, ObjectMethod, ObjectMethodWrite, Operator,
-    Primitive, Raised, Resolution, SourceTaker, Started, Then, UNNAMED_METHOD, class_argument,
-    compile_method_source, is_enhanced_instance, method_name_argument, pointer_address,
-    required_string_argument, required_string_named_argument, scoped_method,
+    MESSAGE_CONDITION, MESSAGE_NAME, MESSAGE_PARTIES, MESSAGE_RECORD, MESSAGE_RESULT,
+    MESSAGE_SCOPE, MESSAGE_TARGET, NativeStarted, OBJECTNAME, ObjRef, ObjectMethod,
+    ObjectMethodWrite, Operator, Primitive, Raised, Resolution, SourceTaker, Started, Then,
+    UNNAMED_METHOD, class_argument, compile_method_source, is_enhanced_instance,
+    method_name_argument, pointer_address, required_string_argument,
+    required_string_named_argument, scoped_method,
 };
 
 /// It takes no arguments, does nothing, and answers nothing.
@@ -36,11 +37,11 @@ pub(super) fn native_has_method(
         return Err(Raised::missing_method_argument(1).into());
     };
     let argument = required_string_argument(interp, argument, 1)?;
-    let name = String::from_utf8_lossy(&interp.to_text(argument).to_ascii_uppercase()).into_owned();
+    let name = interp.to_text(argument).to_ascii_uppercase();
     // **The object's own dictionary answers first**, so a `setMethod` name
     // reports `.true` and a hidden one reports `.false` even where the class
     // defines it -- the first answers `.true` and a send after the second raises.
-    if let Some(entry) = interp.own_method_entry(receiver, name.as_bytes()) {
+    if let Some(entry) = interp.own_method_entry(receiver, &name) {
         return Ok(Some(crate::eval::logical(entry.is_some())));
     }
     // **A receiver with no class here is loud, not `.false`.** `send_message`
@@ -57,7 +58,7 @@ pub(super) fn native_has_method(
     };
     let classes = &interp.object_model().classes;
     let answers = match behaviour {
-        Behaviour::Instance { methods, .. } => classes.has_method_at(methods, &name),
+        Behaviour::Instance { methods, .. } => classes.find(methods, &name).is_some(),
         Behaviour::ClassSide(class) => classes.class_has_method(class, &name),
     };
     Ok(Some(crate::eval::logical(answers)))
@@ -83,7 +84,7 @@ pub(super) fn native_default_name(
     } else {
         crate::environment::default_object_name(id)
     };
-    Ok(Some(interp.text_built(name.into_bytes())))
+    Ok(Some(interp.text_built(name)))
 }
 
 /// `Object~class`: the class whose behaviour answers this receiver's messages
@@ -148,8 +149,6 @@ pub(super) fn native_identity_hash(
     Ok(Some(interp.text_built(bits)))
 }
 
-/// `RexxNilObject::getHashValue`, whose member is stamped with this sentinel
-/// rather than derived from anything.
 const NIL_HASH: u64 = 0xdead_beef;
 
 /// A string's hash value: the keyed hash of its characters under the
@@ -196,7 +195,7 @@ pub(super) fn hash_value(interp: &mut Interp, receiver: ObjRef) -> u64 {
         Ok(Primitive::String | Primitive::SmallInt) => {
             string_hash(interp.hash_seed, &interp.to_text(receiver))
         }
-        Ok(Primitive::Class(class)) => class_hash(interp.classes().id_string(class).as_bytes()),
+        Ok(Primitive::Class(class)) => class_hash(interp.classes().id_string(class)),
         // A string's hash value is the bytes' hash for a subclass instance as
         // well, and a copy of `.nil` keeps `.nil`'s member.
         Ok(Primitive::Instance { behaviour, .. }) => {
@@ -353,8 +352,10 @@ pub(super) fn native_string(
 /// sends one, as `objectName` does for a class whose behaviour is not
 /// primitive.
 fn declared_class(interp: &mut Interp, class: ObjRef) -> bool {
-    let id = interp.classes().id_string(class).to_string();
-    interp.classes().system_lookup(&id) != Some(class)
+    let classes = interp.classes();
+    let native = std::str::from_utf8(classes.id_string(class))
+        .is_ok_and(|id| classes.system_lookup(id) == Some(class));
+    !native
 }
 
 /// `DEFAULTNAME` sent to `receiver` by the primitive `OBJECTNAME`, under its
@@ -406,18 +407,8 @@ pub(super) fn native_object_name(
         // o~objectName` is `a VariableReference` where `say o~string` is `5`.
         Primitive::VariableReference => match interp.heap.object_name(receiver) {
             Some(name) => name.to_vec(),
-            None => crate::environment::default_object_name("VariableReference").into_bytes(),
+            None => crate::environment::default_object_name("VariableReference"),
         },
-        // The object's own `rendered` bytes rather than `string_value_text`,
-        // which for this receiver answers the **traceback line**:
-        // `StackFrameClass` overrides `stringValue()` and leaves
-        // `defaultName()` alone, the split `NativeObject::string_value`
-        // carries. For example, six renderings of one frame: `say f`,
-        // `~string`, `~makeString` and an `Array` join are the traceback line
-        // where `~objectName` and `~defaultName` are `a StackFrame`. Read
-        // rather than derived, so a name `~objectName=` has set still wins --
-        // measured, `f~objectName = 'tagged'` then `f~objectName` is `tagged`
-        // while `say f` is unchanged.
         Primitive::StackFrame => match interp.heap.get(receiver).map(|held| &held.body) {
             Some(Body::Native(native)) => native.rendered().to_vec(),
             _ => return Err(Loud::receiver_class("a stack frame this crate did not build").into()),
@@ -427,11 +418,11 @@ pub(super) fn native_object_name(
         // o = s.; say o~objectName` is `a Stem` where `say o~string` is `dflt`.
         Primitive::Stem => match interp.heap.object_name(receiver) {
             Some(name) => name.to_vec(),
-            None => crate::environment::default_object_name("Stem").into_bytes(),
+            None => crate::environment::default_object_name("Stem"),
         },
         Primitive::Class(class) if declared_class(interp, class) => {
             match interp.classes().set_name(class) {
-                Some(held) => held.as_bytes().to_vec(),
+                Some(held) => held.to_vec(),
                 None => match default_name_sent(interp, receiver)? {
                     Some(answered) => interp.default_string_value_text(answered),
                     None => interp.default_string_value_text(receiver),
@@ -469,7 +460,6 @@ pub(super) fn native_object_name_set(
         .map_err(|kind| Failure::from(Loud::unknown_receiver(kind)))?;
     match kind {
         Primitive::Class(class) => {
-            let name = String::from_utf8_lossy(&name).into_owned();
             interp.classes().set_object_name(class, &name);
         }
         Primitive::Instance { .. } => {
@@ -600,31 +590,23 @@ fn set_method_scope(
     Err(Raised::not_one_of(3, b"\"FLOAT\" or \"OBJECT\"", &text).into())
 }
 
-/// The fourth access check: `run`, `setMethod` and `unsetMethod` may be sent
-/// only from a method of the receiving object itself or from a class method of
-/// a class it is an instance of.
+/// Whether the running code may send `name`, which is `RUN`, `SETMETHOD` or `UNSETMETHOD`, to
+/// `receiver` (`class.object.run`, `class.object.setmethod.private`): 98.991 where it may not.
 fn check_restricted_method(
     interp: &mut Interp,
     receiver: ObjRef,
     name: &[u8],
 ) -> Result<(), Failure> {
-    let caller = interp.caller();
-    // A routine or program context has no sender, which the private check
-    // refuses first: `run`, `setMethod` and `unsetMethod` are each private, so
-    // `check_private`'s own `caller.receiver()` arm has already answered for a
-    // caller with no receiver.
-    let Some(sender) = caller.receiver() else {
-        return Err(Raised::restricted_method(name).into());
-    };
-    if sender == receiver {
-        return Ok(());
-    }
-    // A class method of a class this object is an instance of.
-    if interp.is_class_object(sender)
-        && let Some(class) = interp.class_of_value(receiver)
-        && interp.classes().is_a(class, sender)
-    {
-        return Ok(());
+    if let Some(sender) = interp.caller().receiver() {
+        if sender == receiver {
+            return Ok(());
+        }
+        if interp.is_class_object(sender)
+            && let Some(class) = interp.class_of_value(receiver)
+            && interp.classes().is_a(class, sender)
+        {
+            return Ok(());
+        }
     }
     Err(Raised::restricted_method(name).into())
 }
@@ -659,8 +641,6 @@ fn copy_object(interp: &mut Interp, receiver: ObjRef) -> Result<ObjRef, Failure>
         Ok(Primitive::SmallInt) => return Ok(receiver),
         Ok(Primitive::String) if interp.heap.get(receiver).is_none() => return Ok(receiver),
         Ok(Primitive::String) => correxxt_core::BehaviourId::STRING,
-        // `StackFrameClass` has no `copy` of its own: a frame's copy is a
-        // different object answering the same `~type`, `~line` and `~context`.
         Ok(Primitive::StackFrame) => correxxt_core::BehaviourId::OBJECT,
         // For example, a copy reads and writes the variable the original names.
         Ok(Primitive::VariableReference) => correxxt_core::BehaviourId::OBJECT,
@@ -761,6 +741,7 @@ fn copy_nil(interp: &mut Interp) -> ObjRef {
 fn reset_copied_message(interp: &mut Interp, copy: ObjRef) {
     interp.remove_native_entry(copy, MESSAGE_RESULT);
     interp.remove_native_entry(copy, MESSAGE_CONDITION);
+    interp.remove_native_entry(copy, MESSAGE_RECORD);
     if let Some(parties) = interp.native_entry(copy, MESSAGE_PARTIES) {
         let slots = interp.array_slots_of(parties).unwrap_or_default();
         let parties = interp.alloc_charged(
@@ -780,7 +761,7 @@ pub(super) const COLLECTION_STORES: &[(&str, &[u8])] = &[
     ("List", b"CHAIN"),
     ("Table", b"HASHSTORE"),
     // A `Directory`'s method table travels with the copy and is its own: the
-    // copy duplicates it rather than sharing it. Measured: `g = f~copy` then
+    // copy duplicates it rather than sharing it: `g = f~copy` then
     // `g~unsetMethod('M')` leaves `f['M']` answering.
     ("Table", b"METHODSTORE"),
 ];
@@ -897,24 +878,27 @@ fn duplicate_package_tables(interp: &mut Interp, copy: ObjRef) -> Result<(), Fai
     Ok(())
 }
 
-/// `Object~run(method [, option [, argument ...]])`: run a method on this
-/// object as if the object had defined it.
+/// `run(method, option, argument...)` (`class.object.run`).
 pub(super) fn native_run(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let Some(Some(source)) = args.first().copied() else {
+    let Some(source) = args.first().copied().flatten() else {
         return Err(Raised::missing_named_argument("method").into());
     };
-    let (executable, method) = run_method(interp, source)?;
-    interp.roots.activity_mut().push_temp(executable);
-    let values = run_arguments(interp, args)?;
-    check_restricted_method(interp, receiver, b"RUN")?;
-    // For example, `.context~executable` in a method `run` ran is the object
-    // `run` was given the first time and a copy after.
     interp.primitive_level(receiver, b"RUN", args, |interp| {
+        let method = if interp.receiver_kind(source) == Ok(Primitive::Method) {
+            source
+        } else {
+            compile_method_source(interp, b"RUN", source, "method", SourceTaker::Method)?
+        };
+        interp.roots.activity_mut().push_temp(method);
+        let values = run_arguments(interp, args)?;
+        check_restricted_method(interp, receiver, b"RUN")?;
+        let (executable, method) = scoped_method(interp, method, ObjRef::NIL)?;
+        interp.roots.activity_mut().push_temp(executable);
         invoke_executable(
             interp,
             method,
@@ -924,6 +908,37 @@ pub(super) fn native_run(
             &values,
         )
     })
+}
+
+/// The arguments that the method of `run(method, option, argument...)` gets, as the option says.
+fn run_arguments(
+    interp: &mut Interp,
+    args: &[Option<ObjRef>],
+) -> Result<Vec<Option<ObjRef>>, Failure> {
+    const OPTION: &str = "argument style";
+    const ARRAY: &str = "argument array";
+    let Some(option) = args.get(1).copied().flatten() else {
+        return if args.len() > 2 {
+            Err(Raised::missing_named_argument(OPTION).into())
+        } else {
+            Ok(Vec::new())
+        };
+    };
+    let option = required_string_named_argument(interp, option, OPTION)?;
+    let option = interp.to_text(option);
+    match option.first().map(u8::to_ascii_uppercase) {
+        Some(b'I') => Ok(args.get(2..).unwrap_or_default().to_vec()),
+        Some(b'A') => {
+            let Some(array) = args.get(2).copied().flatten() else {
+                return Err(Raised::missing_named_argument(ARRAY).into());
+            };
+            if args.len() > 3 {
+                return Err(Raised::too_many_method_arguments(3).into());
+            }
+            array_argument(interp, array, ArrayArgument::Named(ARRAY))
+        }
+        _ => Err(Raised::method_option_not_recognised("AI", &option).into()),
+    }
 }
 
 /// Runs `method` on `receiver` under the `.nil` scope as the send of `name`,
@@ -976,52 +991,6 @@ fn invoke_armed_executable(
         interp.activation_mut().cold_mut().executable = Some(executable);
     }
     interp.complete_send(started)
-}
-
-/// The `Method` object `~run`'s first argument becomes and the identity it
-/// runs under: the name `RUN`, no scope and the kind `method`.
-fn run_method(
-    interp: &mut Interp,
-    source: ObjRef,
-) -> Result<(ObjRef, correxxt_core::MethodId), Failure> {
-    let object = if interp.receiver_kind(source) == Ok(Primitive::Method) {
-        source
-    } else {
-        compile_method_source(interp, b"RUN", source, "method", SourceTaker::Method)?
-    };
-    scoped_method(interp, object, ObjRef::NIL)
-}
-
-/// `~run`'s `Individual`/`Array` option and the arguments behind it.
-fn run_arguments(
-    interp: &mut Interp,
-    args: &[Option<ObjRef>],
-) -> Result<Vec<Option<ObjRef>>, Failure> {
-    let Some(option) = args.get(1).copied() else {
-        return Ok(Vec::new());
-    };
-    let Some(option) = option else {
-        return Err(Raised::missing_named_argument("argument style").into());
-    };
-    let option = required_string_named_argument(interp, option, "argument style")?;
-    let text = interp.to_text(option).to_vec();
-    match text.first().map(u8::to_ascii_uppercase) {
-        Some(b'I') => Ok(args[2..].to_vec()),
-        // `argCount < 3` and `argCount > 3` are separate raises with separate
-        // numbers. For example, `self~run('return 1', 'A')` is `88.901 ...
-        // argument argument array is required.` at rc 168, and a fourth
-        // argument is `93.902 ... 3 expected.` at rc 163.
-        Some(b'A') => {
-            let Some(Some(array)) = args.get(2).copied() else {
-                return Err(Raised::missing_named_argument("argument array").into());
-            };
-            if args.len() > 3 {
-                return Err(Raised::too_many_method_arguments(3).into());
-            }
-            array_argument(interp, array, ArrayArgument::Named("argument array"))
-        }
-        _ => Err(Raised::method_option_not_recognised("AI", &text).into()),
-    }
 }
 
 /// `Object~send(messagename [, argument ...])`: invoke a method on this object
@@ -1160,70 +1129,144 @@ pub(super) fn record_started(
     Ok(Some(object))
 }
 
-/// `Message~send([receiver] [, argument ...])`: the send a `Message~new`
-/// object holds, to a new receiver and with new arguments where given.
+/// `send(target, argument...)` of a `Message` (`class.message.send`).
 pub(super) fn native_message_send(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<NativeStarted, Failure> {
-    if let Some(Some(target)) = args.first() {
-        interp.set_native_entry(receiver, MESSAGE_TARGET, *target);
-    }
-    if args.len() > 1 {
-        let arguments = interp.security_arguments_array(&args[1..]);
-        interp.set_native_entry(receiver, MESSAGE_ARGUMENTS, arguments);
-    }
+    take_individual(interp, receiver, args);
     dispatch_held_message(interp, receiver, Then::Held(receiver))
 }
 
-/// `Message~sendWith(receiver, arguments)`: [`native_message_send`] with the
-/// arguments required, in an array.
+/// `sendWith(target, arguments)` of a `Message` (`class.message.sendwith`).
 pub(super) fn native_message_send_with(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<NativeStarted, Failure> {
-    if let Some(Some(target)) = args.first() {
-        interp.set_native_entry(receiver, MESSAGE_TARGET, *target);
-    }
-    let values = message_arguments(interp, args.get(1).copied().flatten())?;
-    let arguments = interp.security_arguments_array(&values);
-    interp.set_native_entry(receiver, MESSAGE_ARGUMENTS, arguments);
+    take_array(interp, receiver, args)?;
     dispatch_held_message(interp, receiver, Then::Held(receiver))
 }
 
-/// The held send made, its answer or its condition recorded for `result`,
-/// `completed` and `hasError`, and the condition raised here too. `then` is
-/// the work left where the send enters a Rexx activation.
+/// Gives `message` the target and the arguments of `send(target, argument...)`, `start` and
+/// `reply`: each only where the call has it (`class.message.send`).
+fn take_individual(interp: &mut Interp, message: ObjRef, args: &[Option<ObjRef>]) {
+    take_target(interp, message, args);
+    if let Some(values) = args.get(1..)
+        && !values.is_empty()
+    {
+        take_arguments(interp, message, values);
+    }
+}
+
+/// Gives `message` the target and the arguments of `sendWith(target, arguments)`, `startWith` and
+/// `replyWith`: the target where the call has it, and the arguments always
+/// (`class.message.sendwith`).
+fn take_array(
+    interp: &mut Interp,
+    message: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Result<(), Failure> {
+    take_target(interp, message, args);
+    let values = message_arguments(interp, args.get(1).copied().flatten())?;
+    take_arguments(interp, message, &values);
+    Ok(())
+}
+
+/// 98.915 for a message that was started (`class.message.started`).
+fn refuse_started(interp: &Interp, message: ObjRef) -> Result<(), Failure> {
+    if interp.started_messages.contains(&message) {
+        return Err(Raised::message_reuse().into());
+    }
+    Ok(())
+}
+
+fn take_target(interp: &mut Interp, message: ObjRef, args: &[Option<ObjRef>]) {
+    if let Some(target) = args.first().copied().flatten() {
+        interp.set_native_entry(message, MESSAGE_TARGET, target);
+    }
+}
+
+fn take_arguments(interp: &mut Interp, message: ObjRef, values: &[Option<ObjRef>]) {
+    let array = interp.security_arguments_array(values);
+    interp.set_native_entry(message, MESSAGE_ARGUMENTS, array);
+}
+
+/// The send that `message` holds, made by the running code, or 98.907 for an object that is no
+/// message.
+fn held_send(interp: &mut Interp, message: ObjRef) -> Result<StartedSend, Failure> {
+    let (Some(receiver), Some(name), Some(arguments)) = (
+        interp.native_entry(message, MESSAGE_TARGET),
+        interp.native_entry(message, MESSAGE_NAME),
+        interp.native_entry(message, MESSAGE_ARGUMENTS),
+    ) else {
+        return Err(Raised::receiver_kind(NOT_A_MESSAGE).into());
+    };
+    Ok(StartedSend {
+        receiver,
+        name: interp.to_text(name).into_owned(),
+        scope: interp.native_entry(message, MESSAGE_SCOPE),
+        args: interp.array_slots_of(arguments).unwrap_or_default(),
+        caller: interp.caller(),
+    })
+}
+
+/// Has another activity run `message`, whose target and arguments are settled
+/// (`class.message.start`).
+fn start_held_message(interp: &mut Interp, message: ObjRef) -> Result<(), Failure> {
+    let send = held_send(interp, message)?;
+    refuse_started(interp, message)?;
+    clear_completion(interp, message);
+    // The message counts as started even where its scope is refused.
+    interp.started_messages.insert(message);
+    interp.validate_scope_override(send.receiver, send.scope)?;
+    spawn_send(interp, send, message)
+}
+
+/// Starts a copy of `message` and answers it (`class.message.reply`).
+fn start_copy(interp: &mut Interp, message: ObjRef) -> Result<Option<ObjRef>, Failure> {
+    if !interp.is_message(message) {
+        return Err(Raised::receiver_kind(NOT_A_MESSAGE).into());
+    }
+    refuse_started(interp, message)?;
+    clear_completion(interp, message);
+    let copy = copy_object(interp, message)?;
+    start_held_message(interp, copy)?;
+    Ok(Some(copy))
+}
+
+/// Sends the message that the `Message` object `message` holds, in the running activity
+/// (`class.message.send`). `then` says what to do with the answer, for a method that has only been
+/// entered when this returns.
 fn dispatch_held_message(
     interp: &mut Interp,
     message: ObjRef,
     then: Then,
 ) -> Result<NativeStarted, Failure> {
-    if interp.started_messages.contains(&message) {
-        return Err(Raised::message_reuse().into());
-    }
-    let (Some(target), Some(name), Some(arguments)) = (
-        interp.native_entry(message, MESSAGE_TARGET),
-        interp.native_entry(message, MESSAGE_NAME),
-        interp.native_entry(message, MESSAGE_ARGUMENTS),
-    ) else {
-        return Err(crate::Raised::receiver_kind(NOT_A_MESSAGE).into());
-    };
-    let scope = interp.native_entry(message, MESSAGE_SCOPE);
-    let name = interp.to_text(name).into_owned();
-    let values = interp.array_slots_of(arguments).unwrap_or_default();
+    let send = held_send(interp, message)?;
+    refuse_started(interp, message)?;
     clear_completion(interp, message);
-    interp.validate_scope_override(target, scope)?;
+    interp.validate_scope_override(send.receiver, send.scope)?;
+    // The method can change the message that it runs for, which then holds these no longer.
+    let objects = [Some(send.receiver), send.scope, send.caller.receiver()];
+    for &object in objects.iter().chain(&send.args).flatten() {
+        interp.roots.activity_mut().push_temp(object);
+    }
     interp.set_notify_message(Some(message));
     interp.record_message_sender(message);
-    let caller = interp.caller();
-    let sent = match interp.begin_send(target, &name, scope, &values, caller) {
+    let StartedSend {
+        receiver,
+        name,
+        scope,
+        args,
+        caller,
+    } = send;
+    let sent = match interp.begin_send(receiver, &name, scope, &args, caller) {
         Ok(Started::Entered) => return Ok(NativeStarted::Entered(then)),
-        Ok(Started::Ran(value)) => Ok(value),
+        Ok(Started::Ran(answer)) => Ok(answer),
         Err(failure) => Err(failure),
     };
     record_held(interp, message, sent).map(NativeStarted::Ran)
@@ -1242,7 +1285,7 @@ pub(super) fn record_held(
                 interp.set_native_entry(message, MESSAGE_RESULT, answer);
             }
             // An error a send of the same message made during this one stays:
-            // the result-returned and raise-error flags are separate.
+            // a message can have a result and an error.
             interp.message_outcomes.entry(message).or_insert(None);
             interp.message_completed(message);
             interp.notify_parties(message)?;
@@ -1269,73 +1312,40 @@ pub(super) fn record_held(
 fn clear_completion(interp: &mut Interp, message: ObjRef) {
     interp.message_outcomes.remove(&message);
     interp.unnotified_messages.remove(&message);
-    interp.remove_native_entry(message, MESSAGE_RESULT);
-    interp.remove_native_entry(message, MESSAGE_CONDITION);
+    let entries = [MESSAGE_RESULT, MESSAGE_CONDITION, MESSAGE_RECORD];
+    // One look at the heap serves all three for a message of the class `Message` itself.
+    if let Some(Body::Native(native)) = interp.heap.get_mut(message).map(|held| &mut held.body) {
+        for entry in entries {
+            native.remove_entry(entry);
+        }
+    } else {
+        for entry in entries {
+            interp.remove_native_entry(message, entry);
+        }
+    }
 }
 
-/// `Message~start([receiver] [, argument ...])`: the send a `Message~new`
-/// object holds, made by a new activity, to a new receiver and with new
-/// arguments where given.
+/// `start(target, argument...)` of a `Message` (`class.message.start`).
 pub(super) fn native_message_start(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    if let Some(Some(target)) = args.first() {
-        interp.set_native_entry(receiver, MESSAGE_TARGET, *target);
-    }
-    if args.len() > 1 {
-        let arguments = interp.security_arguments_array(&args[1..]);
-        interp.set_native_entry(receiver, MESSAGE_ARGUMENTS, arguments);
-    }
-    start_held_message(interp, receiver)
+    take_individual(interp, receiver, args);
+    start_held_message(interp, receiver)?;
+    Ok(None)
 }
 
-/// `Message~startWith(receiver, arguments)`: [`native_message_start`] with the
-/// arguments required, in an array.
+/// `startWith(target, arguments)` of a `Message` (`class.message.startwith`).
 pub(super) fn native_message_start_with(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    if let Some(Some(target)) = args.first() {
-        interp.set_native_entry(receiver, MESSAGE_TARGET, *target);
-    }
-    let values = message_arguments(interp, args.get(1).copied().flatten())?;
-    let arguments = interp.security_arguments_array(&values);
-    interp.set_native_entry(receiver, MESSAGE_ARGUMENTS, arguments);
-    start_held_message(interp, receiver)
-}
-
-/// The held send handed to a new activity, which records its outcome on
-/// `message`.
-fn start_held_message(interp: &mut Interp, message: ObjRef) -> Result<Option<ObjRef>, Failure> {
-    if !interp.started_messages.insert(message) {
-        return Err(Raised::message_reuse().into());
-    }
-    let (Some(target), Some(name), Some(arguments)) = (
-        interp.native_entry(message, MESSAGE_TARGET),
-        interp.native_entry(message, MESSAGE_NAME),
-        interp.native_entry(message, MESSAGE_ARGUMENTS),
-    ) else {
-        return Err(crate::Raised::receiver_kind(NOT_A_MESSAGE).into());
-    };
-    let scope = interp.native_entry(message, MESSAGE_SCOPE);
-    let name = interp.to_text(name).into_owned();
-    let args = interp.array_slots_of(arguments).unwrap_or_default();
-    clear_completion(interp, message);
-    interp.validate_scope_override(target, scope)?;
-    let caller = interp.caller();
-    let send = StartedSend {
-        receiver: target,
-        name,
-        scope,
-        args,
-        caller,
-    };
-    spawn_send(interp, send, message)?;
+    take_array(interp, receiver, args)?;
+    start_held_message(interp, receiver)?;
     Ok(None)
 }
 
@@ -1402,57 +1412,26 @@ fn spawn_send(interp: &mut Interp, send: StartedSend, message: ObjRef) -> Result
     Ok(())
 }
 
-/// `Message~reply([receiver] [, argument ...])`: a copy of the message whose
-/// send a new activity makes, to a new receiver and with new arguments where
-/// given.
+/// `reply(target, argument...)` of a `Message` (`class.message.reply`).
 pub(super) fn native_message_reply(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    if let Some(Some(target)) = args.first() {
-        interp.set_native_entry(receiver, MESSAGE_TARGET, *target);
-    }
-    if args.len() > 1 {
-        let arguments = interp.security_arguments_array(&args[1..]);
-        interp.set_native_entry(receiver, MESSAGE_ARGUMENTS, arguments);
-    }
-    reply_held_message(interp, receiver)
+    take_individual(interp, receiver, args);
+    start_copy(interp, receiver)
 }
 
-/// `Message~replyWith(receiver, arguments)`: [`native_message_reply`] with the
-/// arguments required, in an array.
+/// `replyWith(target, arguments)` of a `Message` (`class.message.replywith`).
 pub(super) fn native_message_reply_with(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    if let Some(Some(target)) = args.first() {
-        interp.set_native_entry(receiver, MESSAGE_TARGET, *target);
-    }
-    let values = message_arguments(interp, args.get(1).copied().flatten())?;
-    let arguments = interp.security_arguments_array(&values);
-    interp.set_native_entry(receiver, MESSAGE_ARGUMENTS, arguments);
-    reply_held_message(interp, receiver)
-}
-
-/// The held send started on a copy of `message`, which is answered; `message`
-/// itself stays reusable.
-fn reply_held_message(interp: &mut Interp, message: ObjRef) -> Result<Option<ObjRef>, Failure> {
-    if interp.started_messages.contains(&message) {
-        return Err(Raised::message_reuse().into());
-    }
-    clear_completion(interp, message);
-    let Some(target) = interp.native_entry(message, MESSAGE_TARGET) else {
-        return Err(crate::Raised::receiver_kind(NOT_A_MESSAGE).into());
-    };
-    let scope = interp.native_entry(message, MESSAGE_SCOPE);
-    interp.validate_scope_override(target, scope)?;
-    let copy = copy_object(interp, message)?;
-    start_held_message(interp, copy)?;
-    Ok(Some(copy))
+    take_array(interp, receiver, args)?;
+    start_copy(interp, receiver)
 }
 
 /// `Message~notify(target)`: `target` is sent `messageComplete` when the send
@@ -1587,14 +1566,7 @@ impl Interp {
         let messages = self.activity.failed_sends.clone();
         // The condition goes on to a trap or a report, which builds its own
         // object from what the raise supplied: the messages' object shares it.
-        let activity = &self.activity;
-        let supplied = [
-            activity.pending_additional,
-            activity.pending_result,
-            activity.pending_description,
-            activity.pending_rc,
-            activity.pending_entries,
-        ];
+        let supplied = self.activity.supplied();
         let frame = self.roots.activity_mut().push_frame();
         for &object in messages.iter().chain(supplied.iter().flatten()) {
             self.roots.activity_mut().push_temp(object);
@@ -1609,13 +1581,7 @@ impl Interp {
             }
         }
         if notified.is_ok() {
-            let [additional, result, description, rc, entries] = supplied;
-            let activity = &mut self.activity;
-            activity.pending_additional = additional;
-            activity.pending_result = result;
-            activity.pending_description = description;
-            activity.pending_rc = rc;
-            activity.pending_entries = entries;
+            self.activity.swap_supplied(supplied);
         }
         self.roots.activity_mut().pop_frame(frame);
         notified.err()
@@ -1826,7 +1792,7 @@ fn message_result(interp: &mut Interp, message: ObjRef) -> Result<Option<ObjRef>
     match interp.message_outcomes.get(&message) {
         Some(Some(raised)) => {
             let raised = raised.clone();
-            let Some(object) = interp.native_entry(message, MESSAGE_CONDITION) else {
+            let Some(object) = interp.message_condition(message)? else {
                 return Err(Failure::Raised(raised));
             };
             // A copy, which the rebuild below and the trap that takes it
@@ -1926,7 +1892,8 @@ pub(super) fn native_message_error_condition(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    Ok(Some(interp.hash_entry_read(receiver, MESSAGE_CONDITION)))
+    let object = interp.message_condition(receiver)?;
+    Ok(Some(object.unwrap_or(ObjRef::NIL)))
 }
 
 /// `Message~target`.
@@ -1961,75 +1928,75 @@ pub(super) fn native_message_arguments(
     Ok(Some(interp.security_arguments_array(&slots)))
 }
 
-/// A message name, or a two-item array of a name and the class to start the
-/// method search from.
+/// The name in upper case and the class where the search for it starts, from the argument that
+/// names a message (`class.object.send`, `class.message.new`).
 pub(super) fn decode_message_name(
     interp: &mut Interp,
     message: Option<ObjRef>,
 ) -> Result<(Vec<u8>, Option<ObjRef>), Failure> {
+    const NAME: &str = "message name";
     let Some(message) = message else {
-        return Err(Raised::missing_named_argument("message name").into());
+        return Err(Raised::missing_named_argument(NAME).into());
     };
-    // A string names the message directly and gets no conversion messages.
-    if matches!(
-        interp.receiver_kind(message),
-        Ok(Primitive::String | Primitive::SmallInt)
-    ) {
-        return Ok((interp.to_text(message).to_ascii_uppercase(), None));
-    }
-    // An instance of a `String` subclass is a name made of its characters
-    // (Deviation 109).
+    // `class.object.deviation.109`
     if interp.is_string_valued(message) {
-        let text = interp.required_string_value(message)?;
-        return Ok((interp.to_text(text).to_ascii_uppercase(), None));
+        let name = interp.required_string_value(message)?;
+        return Ok((interp.to_text(name).to_ascii_uppercase(), None));
     }
-    // A plain `Array` is read as it stands, holes and all. Any other object
-    // is sent `request('ARRAY')`, so an `Array` subclass and an object that
-    // answers an array name a message too.
-    let plain_array = interp.object_model().held.array;
-    let answered = if interp.array_body(message).is_some()
-        && interp.class_of_value(message) == Some(plain_array)
-    {
-        Some(message)
-    } else {
-        interp.request_array_value(message)?
-    };
-    let slots = answered.and_then(|answered| {
-        interp.roots.activity_mut().push_temp(answered);
-        interp.array_slots_of(answered)
-    });
-    let Some(slots) = slots else {
-        // Preserve array precedence, including for objects with both
-        // conversions. A non-array can still supply an unscoped name.
-        let is_array = interp
-            .class_of_value(message)
-            .is_some_and(|class| interp.classes().is_a(class, plain_array));
-        if !is_array && let Some(text) = interp.blamed_string_conversion(message)? {
-            return Ok((interp.to_text(text).to_ascii_uppercase(), None));
+    let Some(array) = message_name_array(interp, message)? else {
+        // `class.object.deviation.183`
+        if !is_array(interp, message)
+            && let Some(name) = interp.blamed_string_conversion(message)?
+        {
+            return Ok((interp.to_text(name).to_ascii_uppercase(), None));
         }
-        let rendered = interp.error_name_text(message)?;
-        return Err(Raised::message_name_shape(&rendered).into());
+        let found = interp.error_name_text(message)?;
+        return Err(Raised::message_name_shape(&found).into());
     };
-    // `messageArgCount() != 2`, which is `lastItem` and not the slot count: a
-    // trailing empty slot is not an element. For example, `o~send(('M',))` is
-    // 93.946 where the same array is `~size` 2.
-    let slots = &slots[..message_argument_count(&slots)];
-    if slots.len() != 2 {
+    let items = match interp.array_slots_of(array) {
+        Some(items) if !interp.is_multi_dimensional_array(array) => items,
+        _ => return Err(Raised::message_array_shape().into()),
+    };
+    let &[name, scope] = &items[..message_argument_count(&items)] else {
         return Err(Raised::message_array_shape().into());
-    }
-    // `stringArgument` distinguishes an empty slot from a value with no string
-    // value. For example, `o~send((, .K))` is `88.901`, naming `message name`,
-    // and `o~send((.nil, .K))` is `88.909`, naming the same, both rc 168.
-    let Some(name) = slots[0] else {
-        return Err(Raised::missing_named_argument("message name").into());
     };
-    let name = required_string_named_argument(interp, name, "message name")?;
-    let name = interp.to_text(name).to_ascii_uppercase();
-    let scope = slots[1].filter(|scope| interp.is_class_object(*scope));
-    if scope.is_none() {
-        return Err(Raised::argument_not_a_class("SCOPE").into());
+    let Some(name) = name else {
+        return Err(Raised::missing_named_argument(NAME).into());
+    };
+    // The conversion of the name can run a method that takes the class out of the array.
+    for item in [Some(name), scope].into_iter().flatten() {
+        interp.roots.activity_mut().push_temp(item);
     }
-    Ok((name, scope))
+    let name = required_string_named_argument(interp, name, NAME)?;
+    let name = interp.to_text(name).to_ascii_uppercase();
+    match scope {
+        Some(scope) if interp.is_class_object(scope) => Ok((name, Some(scope))),
+        _ => Err(Raised::scope_override_not_a_class().into()),
+    }
+}
+
+/// The array that names a message, held: `message` where it is an instance of `Array` itself, and
+/// otherwise what its array conversion answers, or `None` where that is no array
+/// (`class.object.send.sends`).
+fn message_name_array(interp: &mut Interp, message: ObjRef) -> Result<Option<ObjRef>, Failure> {
+    let plain_array = interp.object_model().held.array;
+    if interp.class_of_value(message) == Some(plain_array) {
+        return Ok(Some(message));
+    }
+    let Some(answer) = interp.request_array_value(message)? else {
+        return Ok(None);
+    };
+    interp.roots.activity_mut().push_temp(answer);
+    // An instance of a subclass keeps its items in an array of its own.
+    Ok(is_array(interp, answer).then(|| super::array::collection_store(interp, answer)))
+}
+
+/// Whether `value` is an instance of `Array` or of a subclass.
+fn is_array(interp: &mut Interp, value: ObjRef) -> bool {
+    let array = interp.object_model().held.array;
+    interp
+        .class_of_value(value)
+        .is_some_and(|class| interp.classes().is_a(class, array))
 }
 
 /// The message's argument count, which is the array's `lastItem`: the position
@@ -2042,8 +2009,6 @@ fn message_argument_count(slots: &[Option<ObjRef>]) -> usize {
         .map_or(0, |at| at + 1)
 }
 
-/// The argument array `~sendWith` requires -- `arrayArgument(args, "message
-/// arguments")`.
 fn message_arguments(
     interp: &mut Interp,
     arguments: Option<ObjRef>,
@@ -2054,23 +2019,13 @@ fn message_arguments(
     array_argument(interp, arguments, ArrayArgument::Named("message arguments"))
 }
 
-/// Which `arrayArgument` overload a site calls, which is what decides the
-/// refusal a multi-dimensional array takes.
 pub(super) enum ArrayArgument {
-    /// `arrayArgument(object, const char *name)`, whose raise names the
-    /// argument.
     Named(&'static str),
-    /// `arrayArgument(object, size_t position)`, whose raise renders the
-    /// object.
     Positional,
 }
 
-/// `arrayArgument`: an argument's message-argument slots, through
-/// `requestArray` where it is not already an array.
-///
 /// A conversion answering an object that is not an array raises what `.nil`
-/// does, 98.913, as in the reference run (`corpus/oracle-crashes.txt` entry
-/// 34, dropped).
+/// does, 98.913.
 pub(super) fn array_argument(
     interp: &mut Interp,
     value: ObjRef,
@@ -2143,36 +2098,30 @@ fn converted_array_argument(
     })
 }
 
-/// `Object~request(class)`: the receiver converted to `class`, or `.nil`.
+/// `request(class)` (`class.object.request`).
 pub(super) fn native_request(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let Some(Some(argument)) = args.first().copied() else {
+    let Some(kind) = args.first().copied().flatten() else {
         return Err(Raised::missing_method_argument(1).into());
     };
-    // The class name is read as an upcased required string, which is the
-    // request's own first step -- so a class name with no string value is
-    // 88.909 here and not `.nil`.
-    let argument = required_string_argument(interp, argument, 1)?;
-    let wanted = interp.to_text(argument).to_ascii_uppercase();
-    let mut make = b"MAKE".to_vec();
-    make.extend_from_slice(&wanted);
+    let kind = required_string_argument(interp, kind, 1)?;
+    let kind = interp.to_text(kind).to_ascii_uppercase();
+    let make = [b"MAKE".as_slice(), &kind].concat();
     if interp.lookup(receiver, &make, None).is_some() {
-        // `resultOrNil`: a `MAKE` method that returns nothing answers `.nil`
-        // rather than leaving the send with no value.
-        let sent = interp.primitive_level(receiver, b"REQUEST", args, |interp| {
-            let caller = interp.caller();
+        let caller = interp.caller();
+        let made = interp.primitive_level(receiver, b"REQUEST", args, |interp| {
             interp.send_message(receiver, &make, None, &[], caller)
         })?;
-        return Ok(Some(sent.unwrap_or(ObjRef::NIL)));
+        return Ok(Some(made.unwrap_or(ObjRef::NIL)));
     }
-    Ok(Some(match interp.receiver_class_id(receiver) {
-        Some(id) if id.as_bytes().to_ascii_uppercase() == wanted => receiver,
-        Some(_) | None => ObjRef::NIL,
-    }))
+    let own_class = interp
+        .receiver_class_id(receiver)
+        .is_some_and(|id| id.eq_ignore_ascii_case(&kind));
+    Ok(Some(if own_class { receiver } else { ObjRef::NIL }))
 }
 
 /// `Object~isNil`: `.true` for `.nil` and `.false` for everything else.
@@ -2184,3 +2133,6 @@ pub(super) fn native_is_nil(
 ) -> Result<Option<ObjRef>, Failure> {
     Ok(Some(crate::eval::logical(receiver == ObjRef::NIL)))
 }
+
+#[cfg(test)]
+mod tests;

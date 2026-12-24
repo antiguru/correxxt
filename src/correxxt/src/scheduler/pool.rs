@@ -73,8 +73,8 @@ pub(crate) fn posting_panics(
 }
 
 /// For a test: the file [`posting_panics`] appends `unwinding` to when it
-/// catches a panic whose payload is [`MARKED_PANIC`], before it waits out the
-/// widened window. A lend that holds while the panic unwinds keeps every
+/// first catches a panic whose payload is [`MARKED_PANIC`], before it waits out
+/// the widened window. A lend that holds while the panic unwinds keeps every
 /// other activity from writing after that line.
 #[cfg(test)]
 pub(crate) static UNWIND_MARK: std::sync::Mutex<Option<std::path::PathBuf>> =
@@ -90,8 +90,9 @@ fn mark_unwinding(payload: &(dyn std::any::Any + Send)) {
     if payload.downcast_ref::<&str>() != Some(&MARKED_PANIC) {
         return;
     }
-    let mark = UNWIND_MARK.lock().expect("unpoisoned");
-    if let Some(path) = mark.as_ref() {
+    // A thread that serves a strand catches the panic again as it passes it on.
+    let mark = UNWIND_MARK.lock().expect("unpoisoned").take();
+    if let Some(path) = mark {
         let mut file = std::fs::OpenOptions::new()
             .append(true)
             .create(true)
@@ -209,6 +210,12 @@ impl Pool {
     /// How many strands may be set aside where one more begins.
     pub(crate) fn strand_bound(&self) -> usize {
         self.strands
+    }
+
+    /// Has [`Pool::strand_bound`] answer `strands`.
+    #[cfg(test)]
+    pub(crate) fn bound_strands(&mut self, strands: usize) {
+        self.strands = strands;
     }
 
     /// The stack each thread gets.

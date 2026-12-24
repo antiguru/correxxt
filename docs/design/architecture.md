@@ -30,7 +30,9 @@ All under `src/`, each in a directory named for the crate without its
 ## Parsing
 
 A hand-written scanner turns retained source bytes into tokens, a clause splitter cuts them at
-`;`, line ends and continuations, and a hand-written recursive-descent parser builds the AST.
+`;`, line ends and continuations, and a hand-written parser builds the AST, with a stack of open
+blocks for the instructions and operator precedence for the expressions. Neither recurses, so the
+nesting of a program costs no native stack.
 Keyword-ness is decided by position, never by the scanner, because Rexx has no reserved words.
 Blanks are significant (`f(x)` is a call, `f (x)` is abuttal), so the scanner reports them. The AST
 is plain owned Rust data, not heap objects: nothing in the language or the C API exposes code
@@ -186,31 +188,44 @@ table, not guessed.
   until the call returns. A vacancy the timer finds busy, as where a callback has taken it back,
   keeps its watch for the thread that frees it to file again, so it is watched again a slice after
   it is free; one for which the pool gives no thread is watched again a slice later; and a timer
-  entry keeps one watch per vacancy still on the stack. A call that
-  returns within the slice costs no thread. A call made by a callback that a thread lent the baton
-  for, as a server lends it for a callback of the call it serves, is served by that thread, which
-  waits for the callback anyway (`Baton::lend_serving`, `Interp::start_vacancy_server`), so that
-  callback recursion whose calls block does not start a thread a level. A vacancy handed to a server
-  begins a strand of the baton (`baton.rs`), and the scheduler's state on the Rust stack below it,
-  the loops' owners and set aside activities, vacancies, lends and recalls, waits as a strand set
-  aside with it (`scheduler::Strand`). The server runs a loop that no activity owns
-  (`Interp::serve_vacancy`), since the activity that made the call can end before the server does.
-  Once the call has returned and a loop nested on the server picks its activity, that loop hands the
-  calling thread a turn (`Interp::take_turn`), even inside a nested construct, and the two threads
-  take turns at their loops' picks. The server's own loop hands the baton on for good: it ends the
-  strand once it picks an activity whose frames lie on another, or once none is ready and another
-  strand's loop can wait for the next. Before the slice, or without another activity, the
-  first thread that calls back from elsewhere meanwhile starts one, and a call nobody calls back
-  from starts none, so a program with one activity pays nothing. A thread that calls back and finds
-  the pool gives it none runs its callback in the vacancy itself, as a callback takes a free baton
-  (`Interp::serve_own_recall`), and frees the vacancy once the callback returns, so a blocked call
-  that waits for that callback does not wait for itself. A callback of the blocked call that
-  arrives meanwhile waits for that callback as for a kernel lock, except that where the callback
-  has vacated the baton again for a call of its own, it runs in that vacancy instead
-  (`Baton::take_vacancy`, `island::serve_above`). A thread whose own callback is not the next to
-  serve, as one held for a guard lock another activity owns, frees the vacancy and waits until a
-  thread can be had to run that activity, or the call returns. System exit handlers and the
-  libraries built into the interpreter run on the baton.
+  entry keeps one watch per vacancy still on the stack.
+  A call that returns within the slice costs no thread. A call made by a callback gets a thread of
+  its own too, so callback recursion whose calls block takes a thread a level, up to
+  `Pool::strand_bound` callbacks under way. Beyond it, or where the pool gives none, the thread that
+  lent the baton for the callback, which waits for it anyway, serves the call
+  (`Baton::lend_serving`, `Interp::start_vacancy_server`), and what it runs lies above the
+  activity it stopped. A callback of a call stops no activity but one that delivers a trace line
+  (`Interp::enter_recall`): one that comes in the middle of a run ends the running activity's
+  slice, and one that comes to a loop whose activity waits from Rust frames below it is left to a
+  strand of its own (`Activities::leaves_callbacks`), so that the activity can go on and give up
+  what the callback waits for. So that such a strand is left for each callback that waits, one that
+  comes while half as many as `Pool::strand_bound` are under way is held back until one of them
+  returns, unless one of them waits for it, or for a second if none returns (`Interp::holds_back`).
+  An attached activity's callback stops the one it interrupts
+  (Deviation 178). A vacancy handed to a server begins a strand of the baton (`baton.rs`), and the
+  scheduler's state on the Rust stack below it, the loops' owners and set aside activities,
+  vacancies, lends and recalls, waits as a strand set aside with it (`scheduler::Strand`). The
+  server runs a loop that no activity owns (`Interp::serve_vacancy`), since the activity that made
+  the call can end before the server does. Once the call has returned and a loop nested on the
+  server picks its activity, that loop hands the calling thread a turn (`Interp::take_turn`), even
+  inside a nested construct, and the two threads take turns at their loops' picks. The server's
+  own loop hands the baton on for good: it ends the strand once it picks an activity whose frames
+  lie on another, or once none is ready and another strand's loop can wait for the next. Before
+  the slice, or without another activity, the first thread that calls back from elsewhere
+  meanwhile starts one, and a call nobody calls back from starts none, so a program with one
+  activity pays nothing. A thread that calls back and finds the pool gives it none runs its
+  callback in the vacancy itself, as a callback takes a free baton (`Interp::serve_own_recall`),
+  and frees the vacancy once the callback returns, so a blocked call that waits for that callback
+  does not wait for itself. A callback of the blocked call that arrives meanwhile waits for that
+  callback as for a kernel lock, except that where the callback has vacated the baton again for a
+  call of its own, it runs in that vacancy instead (`Baton::take_vacancy`, `island::serve_above`).
+  A thread whose own callback is not the next to serve, as one held for a guard lock another
+  activity owns, frees the vacancy and waits until a thread can be had to run that activity, or
+  the call returns. A guarded method that asks for its lock, or uses an object variable, while
+  another activity holds the lock waits as a blocked call does: its thread gives the baton back
+  and sleeps until the lock is granted (`Interp::reserve_call_guard`), except where the holder can
+  run only after the call has ended, whose wait is pinned. System exit handlers and the libraries
+  built into the interpreter run on the baton.
 * **Attached activities.** A callback through an attached thread's context recalls the baton. The
   holder lends it at its running activity's next clause boundary, during that activity's wait, or
   during its call into an external library, and the callback's Rexx code runs on the attached
@@ -356,8 +371,8 @@ held at its bound, as follows:
   lifetimes.
 * A `REXX_HEAP_LIMIT` past `usize::MAX` is refused as a value the host cannot address
   (`r[env.invocation.heap-limit]`), so the largest limit is just under 4 GiB.
-* The interpreter thread's stack is 256 MiB, half the 64-bit one, so that more than a few
-  interpreter and pool threads fit in the address space.
+* The interpreter thread's stack is 192 MiB, as on a 64-bit target, so the address space holds only
+  a limited number of interpreter and pool threads.
 * A map of names hashes as on a 64-bit target (`src/core/src/name_hash.rs`), so
   `Class~methods` and the other orders that follow a name map's come out the same.
 * `PARSE VERSION` names the width, `32-bit`, as `.RexxInfo~architecture` does.
@@ -373,13 +388,13 @@ only, with the reason beside its `cfg`.
 | D1 | arena of slots with tagged, generation-checked handles; one traced `Body` enum | memory safety without hand-written mark methods; full-GC pause measured within 1.5x of ooRexx |
 | D2 | no saved image; bootstrap from the embedded library program at start | an image is an optimisation and startup is fast enough without one |
 | D3 | isolated interpreters, a per-interpreter baton, no process-wide lock; cross-activity requests by flag or channel only | no invariant may rest on one activity running at a time |
-| D4 | the decimal arithmetic is a port of ooRexx's, not a decimal crate | ANSI rounding and rendering differ from IEEE decimal in tested details |
+| D4 | the decimal arithmetic is correxxt's own, not a decimal crate | ANSI rounding and rendering differ from IEEE decimal in tested details |
 | D5 | the C API is source-compatible with ooRexx's frozen headers; `RexxObjectPtr` is a handle: an object's reference, keyed by its interpreter, held in the activation's reference table while the call runs | extensions recompile unchanged; a kept handle names its object while it lives, as an ooRexx pointer does, and a handle to a collected object or another interpreter's misses instead of aliasing |
 | D6 | platform calls through `std`, then `rustix`, then raw `libc` only with a reason | safety by construction |
 | D7 | a Rust API daemon with its own protocol; no wire compatibility with ooRexx's `rxapi` | no C++ at run time, and no shared daemon with ooRexx |
 | D8 | conformance ladder: differential corpus (L0), extracted assertions (L1), the ooTest framework boots (L2), the suite passes (L3) | the suite needs a nearly complete interpreter to run at all |
 | D9 | performance regressions judged by instruction counts against a pinned binary | instruction counts are deterministic; wall clock is not on this host |
-| D10 | hand-written recursive-descent parser over a hand-written scanner | measured faster, smaller and dependency-free against `chumsky` |
+| D10 | hand-written parser over a hand-written scanner: a stack of open blocks for the clauses, operator precedence for expressions | measured faster, smaller and dependency-free against `chumsky` |
 | D11 | RexxUtil routines are internal packages of the interpreter, not a loaded library | ooRexx resolves them as internal packages, after `::ROUTINE`s and before files |
 | D12 | the security manager has one check mechanism with hooks at each interception site | one mechanism, call sites added as subsystems land |
 | D13 | the AST is plain owned Rust data | nothing exposes code below Method, Routine and Package |
@@ -391,3 +406,4 @@ only, with the reason beside its `cfg`.
 | D-U4 | one frame arena per activity | frames stay LIFO within an activity while activities interleave |
 | D-U5 | the `jit` feature's generated code and its helpers are the `unsafe` of `correxxt/src/jit.rs` only; generated code touches the `jit::layout::Native` block, the register frame and the slot window, at offsets taken from those types | Cranelift-compiled loops behind one module, with the invariant stated and checked there |
 | D-U6 | `src/api/src/scan.rs` makes the one `sscanf(text, "0x%p", &pointer)` call that reads a `POINTERSTRING` argument | the host C library decides which spellings of a pointer read, as it does for ooRexx on that host |
+| D-U7 | `src/api/src/crypt.rs` hashes for `SysCrypt`: on Linux it loads the system's crypt library and calls its `crypt_r`, on macOS it calls `crypt` behind a lock | the system's library decides which settings make a hash, as it does for ooRexx on that system |

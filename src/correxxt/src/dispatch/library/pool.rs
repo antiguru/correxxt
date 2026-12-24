@@ -6,7 +6,7 @@ use correxxt_api::callbacks::{CallBack, PoolAnswer, PoolRequest};
 use correxxt_api::values::{Activation, CStringPool, Conversion};
 use correxxt_core::{Body, ObjRef};
 
-use super::condition_of;
+use super::{condition_of, is_environment_symbol};
 use crate::activation::CallType;
 use crate::builtin::datatype::{SymbolKind, classify};
 use crate::run::{Ended, Resolved};
@@ -23,10 +23,11 @@ enum Target {
         stem: Vec<u8>,
         key: Vec<u8>,
     },
-    /// An environment symbol named symbolically, which no request changes and a
-    /// fetch answers as unassigned (`RXSHV_SYFET` of `.nil` answers
-    /// `RXSHV_NEWV`, `RXSHV_FETCH` of `.NIL` `RXSHV_BADN`).
-    Constant,
+    /// An environment symbol named symbolically. It names no variable, so
+    /// every request answers it as unassigned: a set or a drop does nothing,
+    /// and a fetch answers what the symbol names in the running activation.
+    /// Named directly it is a bad name.
+    Environment(Vec<u8>),
 }
 
 impl Interp {
@@ -162,7 +163,7 @@ impl Interp {
                 symbolic,
                 value,
             } => match self.pool_target(name, symbolic) {
-                None | Some(Target::Constant) => PoolAnswer::BadName,
+                None => PoolAnswer::BadName,
                 Some(target) => self.pool_set(target, value),
             },
             PoolRequest::Drop { name, symbolic } => match self.pool_target(name, symbolic) {
@@ -189,7 +190,9 @@ impl Interp {
                     let (stem, key) = self.compound_parts(&upper);
                     Some(Target::Compound { stem, key })
                 }
-                SymbolKind::Literal if upper[0] == b'.' => Some(Target::Constant),
+                SymbolKind::Literal if is_environment_symbol(&upper) => {
+                    Some(Target::Environment(upper))
+                }
                 SymbolKind::Bad
                 | SymbolKind::Numeric
                 | SymbolKind::Literal
@@ -244,7 +247,14 @@ impl Interp {
 
     fn pool_fetch(&mut self, target: Target) -> PoolAnswer {
         let (found, name) = match target {
-            Target::Constant => (None, Vec::new()),
+            Target::Environment(name) => {
+                let found = self.dot_variable(&name);
+                let value = self.held(found).and_then(|value| {
+                    self.roots.activity_mut().push_temp(value);
+                    self.pool_text(value)
+                });
+                return PoolAnswer::Served { new: true, value };
+            }
             Target::Simple(name) => {
                 let slot = self.slot_of(&name);
                 let frame = self.activation().frame;
@@ -274,7 +284,7 @@ impl Interp {
         let object = self.text(value);
         self.roots.activity_mut().push_temp(object);
         let existed = match target {
-            Target::Constant => return PoolAnswer::BadName,
+            Target::Environment(_) => false,
             Target::Simple(name) => {
                 let slot = self.slot_of(&name);
                 let frame = self.activation().frame;
@@ -301,7 +311,7 @@ impl Interp {
 
     fn pool_drop(&mut self, target: Target) -> PoolAnswer {
         let existed = match target {
-            Target::Constant => false,
+            Target::Environment(_) => false,
             Target::Simple(name) => {
                 let slot = self.slot_of(&name);
                 let frame = self.activation().frame;
@@ -331,7 +341,7 @@ impl Interp {
     /// name is no variable's.
     pub(crate) fn symbolic_variable(&mut self, name: &[u8]) -> Option<Vec<u8>> {
         let value = match self.pool_target(name, true)? {
-            Target::Constant => return None,
+            Target::Environment(_) => return None,
             Target::Simple(name) => {
                 let slot = self.slot_of(&name);
                 let frame = self.activation().frame;
@@ -346,12 +356,13 @@ impl Interp {
     /// Sets the variable `name`, named symbolically, and answers whether the name
     /// is a variable's.
     pub(crate) fn set_symbolic_variable(&mut self, name: &[u8], value: &[u8]) -> bool {
-        let request = PoolRequest::Set {
-            name,
-            symbolic: true,
-            value,
-        };
-        self.pool_request(request) != PoolAnswer::BadName
+        match self.pool_target(name, true) {
+            None | Some(Target::Environment(_)) => false,
+            Some(target) => {
+                self.pool_set(target, value);
+                true
+            }
+        }
     }
 
     /// `RXSHV_PRIV`: `PARM`, `PARM.n`, `SOURCE`, `VERSION` and `QUENAME`,

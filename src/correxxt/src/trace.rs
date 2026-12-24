@@ -13,7 +13,7 @@ use correxxt_parse::{Operator, PrefixOp, Trace};
 mod format;
 pub(crate) use format::{
     ChunkTrace, TraceCache, TraceEvent, TraceMode, TraceRequest, applied, is_whole_number,
-    literal_trace_event, mode_from_setting, parse_trace_request, push_clause,
+    literal_trace_event, mode_from_setting, parse_trace_request, push_clause, push_clause_bytes,
     raised_invalid_trace_letter, raised_numeric_trace_interactive_only,
 };
 use format::{make_displayable, push_operator, push_tagged, push_value};

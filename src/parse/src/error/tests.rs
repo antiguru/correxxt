@@ -4,7 +4,7 @@ use correxxt_inventory::errors::{
     E7_1, E8_2, E10_1, E13_1, E25_901, E36_901, E99_943, Msg, expand, lookup, substitute,
 };
 
-use crate::token::ParseError;
+use crate::ParseError;
 use crate::{ProgramSource, SourceKind};
 
 /// The table's text of `message` with `inserts` filled in, as bytes (an
@@ -91,14 +91,14 @@ fn an_insert_reaches_the_message_unconverted() {
 fn a_message_with_no_inserts_carries_none() {
     let error = ParseError::raise(E8_2, 4, []);
     assert!(error.inserts().is_empty());
-    assert_eq!((error.code, error.sub, error.byte), (8, 2, 4));
+    assert_eq!((error.code(), error.sub(), error.clause().start), (8, 2, 4));
 }
 
 #[test]
 fn the_inserts_read_back_in_order() {
     let error = ParseError::raise(E36_901, 0, [b"5".to_vec(), b"1".to_vec()]);
     assert_eq!(error.inserts(), [b"5".to_vec(), b"1".to_vec()]);
-    assert_eq!((error.code, error.sub), (36, 901));
+    assert_eq!((error.code(), error.sub()), (36, 901));
 }
 
 #[test]
@@ -136,6 +136,22 @@ fn a_byte_on_a_terminator_belongs_to_the_line_that_terminator_ends() {
     let source = three_lines();
     assert_eq!(at(5).line(&source), 1);
     assert_eq!(at(11).line(&source), 2);
+}
+
+#[test]
+fn a_block_left_open_after_nested_ifs_is_reported_after_the_last_line() {
+    // instr.trace.text.error.open, on ooRexx: 4, 4, 6 and, where the last clause itself is
+    // reported, 2.
+    for (text, line) in [
+        ("do\nif 1 then\nif 1 then nop\n", 4),
+        ("do\nif 1 then\nif 1 then nop", 4),
+        ("do\nif 1 then\nif 1 then nop\n\n\n", 6),
+        ("do\nif 1 then nop\n", 2),
+    ] {
+        let source = ProgramSource::new(text.into(), SourceKind::Program);
+        let rejected = crate::program_from(source).expect_err(text);
+        assert_eq!(rejected.error.line(&rejected.source), line, "{text:?}");
+    }
 }
 
 #[test]

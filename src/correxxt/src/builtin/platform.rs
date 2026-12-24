@@ -521,8 +521,7 @@ mod tests {
     }
 
     /// **A `~` or `~/x` with `HOME` unset qualifies to the null string**: the
-    /// home is unresolved, as an unknown account's is (SF #2182, r13616;
-    /// `corpus/oracle-crashes.txt` entry 48, dropped). The adjacent success is
+    /// home is unresolved, as an unknown account's is. The adjacent success is
     /// the same names with `HOME` set.
     #[test]
     fn a_tilde_with_home_unset_qualifies_without_a_home() {

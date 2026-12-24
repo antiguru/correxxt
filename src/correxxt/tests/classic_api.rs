@@ -6,6 +6,7 @@
 use correxxt_inventory::errors::expand;
 use std::collections::BTreeSet;
 use std::ffi::OsString;
+use std::fmt::Write as _;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -1468,6 +1469,53 @@ fn a_native_operator_that_assigns_the_tail_variable_moves_the_write() {
     );
 }
 
+/// `RexxVariablePool` requests that name environment symbols: named symbolically, a fetch
+/// answers `RXSHV_NEWV` with the string value of what the symbol names, `.context`-like names
+/// included, and a set and a drop answer the same and change nothing; named directly, and for a
+/// number, `RXSHV_BADN`. Measured on the oracle (r14230) with the same driver.
+// spec: native.calls.variables.pool
+#[test]
+fn the_variable_pool_answers_environment_symbols_as_unassigned() {
+    let output = run_driver(
+        "poolnames",
+        &[(
+            "names.rex",
+            ".local~mine = 'local'\n\
+             do name over .array~of('.NIL', '.true', '.Mine', '.none', '.line', '..', '.5', '.E', '.E5', '.5E', '1X', '.')\n\
+             say name '|' pool('F', name) '|' pool('S', name) '|' pool('D', name) '|' pool('F', name)\n\
+             say '  ' pool('f', name) '|' pool('s', name) '|' pool('d', name)\nend\n\
+             say .mine .nil\n\
+             ::requires 'poolnames' LIBRARY\n",
+        )],
+        &["names.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    let mut expected = String::new();
+    for (name, value) in [
+        (".NIL", "The NIL object"),
+        (".true", "1"),
+        (".Mine", "local"),
+        (".none", ".NONE"),
+        (".line", "3"),
+        ("..", ".."),
+    ] {
+        writeln!(
+            expected,
+            "{name} | 1/1 {value} | 1/1 | 1/1  | 1/1 {value}\n   8/8  | 8/8 | 8/8 "
+        )
+        .expect("a String takes writes");
+    }
+    for name in [".5", ".E", ".E5", ".5E", "1X", "."] {
+        writeln!(
+            expected,
+            "{name} | 8/8  | 8/8 | 8/8  | 8/8 \n   8/8  | 8/8 | 8/8 "
+        )
+        .expect("a String takes writes");
+    }
+    expected.push_str("local The NIL object\n");
+    assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
+}
+
 /// A C program's stdio output and the output of the programs it runs with `RexxStart` land in
 /// the order they were written, with standard output and error sent to files, where stdio holds
 /// the C program's lines back until something flushes them. Measured on the oracle with the same
@@ -2698,8 +2746,8 @@ fn the_extension_check_refuses_the_oracles_librexx() {
 }
 
 /// The `rxunixsys` group on this crate's Rust library: the oracle's counts and failing tests,
-/// recorded from the full checkout. `TEST_SYSCRYPT`
-/// fails on both, which provide no `SysCrypt`. The six `TEST_SYSSTAT_*` failures are
+/// recorded from the full checkout. An oracle built without a crypt library fails
+/// `TEST_SYSCRYPT`, for want of `SysCrypt`. The six `TEST_SYSSTAT_*` failures are
 /// the group's `socket` constant, `$XDG_RUNTIME_DIR/.ooRexx-...service`: the oracle's `rxapi`
 /// socket, which this crate's service, under `REXX_API_DIR`, does not create. The run is given
 /// an empty `XDG_RUNTIME_DIR` so that the path is absent whatever the host runs; with a socket
@@ -2721,9 +2769,8 @@ fn the_rxunixsys_group_matches_the_oracle_but_for_the_refused_wordexp() {
         (outcome.ran, outcome.assertions, failed),
         (
             31,
-            147,
+            164,
             vec![
-                "TEST_SYSCRYPT",
                 "TEST_SYSSTAT_DEVICE",
                 "TEST_SYSSTAT_IDS",
                 "TEST_SYSSTAT_INODE",

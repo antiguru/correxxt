@@ -1,0 +1,1710 @@
+%%% case trace-of-operators
+%%% about instr.trace.tags, expr.index.precedence
+%%% program
+a = 2; b = 3
+x = a + b * 2 ** 2 || 'x' = '14x' & \0 | 1 && -a < +b
+say x (a b) a||b a'c'd (a)(b) (a>b) (a<>b) (a><b) (a\=b) (a==b) (a\==b) (a>>b) (a<<=b) (a\<<b)
+%%% runs 0
+0 2 3 23 2cD 23 0 1 1 1 0 1 0 1 0
+%%% trace
+     1 *-* a = 2;
+       >L>   "2"
+       >>>   "2"
+       >=>   A <= "2"
+     1 *-* b = 3
+       >L>   "3"
+       >>>   "3"
+       >=>   B <= "3"
+     2 *-* x = a + b * 2 ** 2 || 'x' = '14x' & \0 | 1 && -a < +b
+       >V>   A => "2"
+       >V>   B => "3"
+       >L>   "2"
+       >L>   "2"
+       >O>   "**" => "4"
+       >O>   "*" => "12"
+       >O>   "+" => "14"
+       >L>   "x"
+       >O>   "||" => "14x"
+       >L>   "14x"
+       >O>   "=" => "1"
+       >L>   "0"
+       >P>   "\" => "1"
+       >O>   "&" => "1"
+       >L>   "1"
+       >O>   "|" => "1"
+       >V>   A => "2"
+       >P>   "-" => "-2"
+       >V>   B => "3"
+       >P>   "+" => "3"
+       >O>   "<" => "1"
+       >O>   "&&" => "0"
+       >>>   "0"
+       >=>   X <= "0"
+     3 *-* say x (a b) a||b a'c'd (a)(b) (a>b) (a<>b) (a><b) (a\=b) (a==b) (a\==b) (a>>b) (a<<=b) (a\<<b)
+       >V>   X => "0"
+       >V>   A => "2"
+       >V>   B => "3"
+       >O>   " " => "2 3"
+       >O>   " " => "0 2 3"
+       >V>   A => "2"
+       >O>   " " => "0 2 3 2"
+       >V>   B => "3"
+       >O>   "||" => "0 2 3 23"
+       >V>   A => "2"
+       >O>   " " => "0 2 3 23 2"
+       >L>   "c"
+       >O>   "" => "0 2 3 23 2c"
+       >V>   D => "D"
+       >O>   "" => "0 2 3 23 2cD"
+       >V>   A => "2"
+       >O>   " " => "0 2 3 23 2cD 2"
+       >V>   B => "3"
+       >O>   "" => "0 2 3 23 2cD 23"
+       >V>   A => "2"
+       >V>   B => "3"
+       >O>   ">" => "0"
+       >O>   " " => "0 2 3 23 2cD 23 0"
+       >V>   A => "2"
+       >V>   B => "3"
+       >O>   "<>" => "1"
+       >O>   " " => "0 2 3 23 2cD 23 0 1"
+       >V>   A => "2"
+       >V>   B => "3"
+       >O>   "><" => "1"
+       >O>   " " => "0 2 3 23 2cD 23 0 1 1"
+       >V>   A => "2"
+       >V>   B => "3"
+       >O>   "\=" => "1"
+       >O>   " " => "0 2 3 23 2cD 23 0 1 1 1"
+       >V>   A => "2"
+       >V>   B => "3"
+       >O>   "==" => "0"
+       >O>   " " => "0 2 3 23 2cD 23 0 1 1 1 0"
+       >V>   A => "2"
+       >V>   B => "3"
+       >O>   "\==" => "1"
+       >O>   " " => "0 2 3 23 2cD 23 0 1 1 1 0 1"
+       >V>   A => "2"
+       >V>   B => "3"
+       >O>   ">>" => "0"
+       >O>   " " => "0 2 3 23 2cD 23 0 1 1 1 0 1 0"
+       >V>   A => "2"
+       >V>   B => "3"
+       >O>   "<<=" => "1"
+       >O>   " " => "0 2 3 23 2cD 23 0 1 1 1 0 1 0 1"
+       >V>   A => "2"
+       >V>   B => "3"
+       >O>   "\<<" => "0"
+       >O>   " " => "0 2 3 23 2cD 23 0 1 1 1 0 1 0 1 0"
+       >>>   "0 2 3 23 2cD 23 0 1 1 1 0 1 0 1 0"
+%%% case trace-of-terms
+%%% about instr.trace.tags
+%%% program
+s. = 0; s.1 = 'one'; i = 1; j.2.x = 'cc'; x = 'X'
+say s.1 s.i s.k j.i.x 'str' '41'x 12 .5 1e3 .nil .true .nosuch . s.~items
+say f(i, , 'a') 'F'(2) (3) abs(-1) max(1, (2), i + 1)
+say 'abc'~length~length 'abc'~left(2)~~upper .array~of(1, 2)[2] 'x'~"UPPER"()
+exit
+f: return arg()
+%%% runs 213
+one one 0 J.1.X str A 12 .5 1E3 The NIL object 1 .NOSUCH . 1
+%%% errors
+     3 *-* say f(i, , 'a') 'F'(2) (3) abs(-1) max(1, (2), i + 1)
+Error 43 running p.rex line 3:
+Error 43.1:
+%%% trace
+     1 *-* s. = 0;
+       >L>   "0"
+       >>>   "0"
+       >=>   S. <= "0"
+     1 *-* s.1 = 'one';
+       >L>   "one"
+       >>>   "one"
+       >C>   S.1 => "S.1"
+       >=>   S.1 <= "one"
+     1 *-* i = 1;
+       >L>   "1"
+       >>>   "1"
+       >=>   I <= "1"
+     1 *-* j.2.x = 'cc';
+       >L>   "cc"
+       >>>   "cc"
+       >C>   J.2.X => "J.2.X"
+       >=>   J.2.X <= "cc"
+     1 *-* x = 'X'
+       >L>   "X"
+       >>>   "X"
+       >=>   X <= "X"
+     2 *-* say s.1 s.i s.k j.i.x 'str' '41'x 12 .5 1e3 .nil .true .nosuch . s.~items
+       >C>   S.1 => "S.1"
+       >V>   S.1 => "one"
+       >C>   S.I => "S.1"
+       >V>   S.I => "one"
+       >O>   " " => "one one"
+       >C>   S.K => "S.K"
+       >V>   S.K => "0"
+       >O>   " " => "one one 0"
+       >C>   J.I.X => "J.1.X"
+       >V>   J.I.X => "J.1.X"
+       >O>   " " => "one one 0 J.1.X"
+       >L>   "str"
+       >O>   " " => "one one 0 J.1.X str"
+       >L>   "A"
+       >O>   " " => "one one 0 J.1.X str A"
+       >L>   "12"
+       >O>   " " => "one one 0 J.1.X str A 12"
+       >L>   ".5"
+       >O>   " " => "one one 0 J.1.X str A 12 .5"
+       >L>   "1E3"
+       >O>   " " => "one one 0 J.1.X str A 12 .5 1E3"
+       >E>   .NIL => "The NIL object"
+       >O>   " " => "one one 0 J.1.X str A 12 .5 1E3 The NIL object"
+       >E>   .TRUE => "1"
+       >O>   " " => "one one 0 J.1.X str A 12 .5 1E3 The NIL object 1"
+       >E>   .NOSUCH => ".NOSUCH"
+       >O>   " " => "one one 0 J.1.X str A 12 .5 1E3 The NIL object 1 .NOSUCH"
+       >L>   "."
+       >O>   " " => "one one 0 J.1.X str A 12 .5 1E3 The NIL object 1 .NOSUCH ."
+       >V>   S. => "0"
+       >M>   "ITEMS" => "1"
+       >O>   " " => "one one 0 J.1.X str A 12 .5 1E3 The NIL object 1 .NOSUCH . 1"
+       >>>   "one one 0 J.1.X str A 12 .5 1E3 The NIL object 1 .NOSUCH . 1"
+     3 *-* say f(i, , 'a') 'F'(2) (3) abs(-1) max(1, (2), i + 1)
+       >V>   I => "1"
+       >A>   "1"
+       >A>   ""
+       >L>   "a"
+       >A>   "a"
+     6 *-*   f:
+     6 *-*   return arg()
+       >F>     ARG => "3"
+       >>>     "3"
+       >F>   F => "3"
+       >L>   "2"
+       >A>   "2"
+     3 *-* say f(i, , 'a') 'F'(2) (3) abs(-1) max(1, (2), i + 1)
+Error 43 running p.rex line 3:
+Error 43.1:
+%%% case prefix-operators
+%%% about expr.index.prefix, lex.operators.blank: a blank before a sign belongs to a subtraction
+%%% program
+a = 3
+say -a
+say (-(a)) (- - a) (+a) (\0) (\\1) (-+-a) (-2**2) (-(2**2)) (2**-1)
+say (5 -a) (5 - a) (5- a) (5 -(a)) (-a~length) (\a~datatype('n'))
+%%% runs 0
+-3
+-3 3 3 1 1 3 4 -4 0.5
+2 2 2 2 -1 0
+%%% trace
+     1 *-* a = 3
+       >L>   "3"
+       >>>   "3"
+       >=>   A <= "3"
+     2 *-* say -a
+       >V>   A => "3"
+       >P>   "-" => "-3"
+       >>>   "-3"
+     3 *-* say (-(a)) (- - a) (+a) (\0) (\\1) (-+-a) (-2**2) (-(2**2)) (2**-1)
+       >V>   A => "3"
+       >P>   "-" => "-3"
+       >V>   A => "3"
+       >P>   "-" => "-3"
+       >P>   "-" => "3"
+       >O>   " " => "-3 3"
+       >V>   A => "3"
+       >P>   "+" => "3"
+       >O>   " " => "-3 3 3"
+       >L>   "0"
+       >P>   "\" => "1"
+       >O>   " " => "-3 3 3 1"
+       >L>   "1"
+       >P>   "\" => "0"
+       >P>   "\" => "1"
+       >O>   " " => "-3 3 3 1 1"
+       >V>   A => "3"
+       >P>   "-" => "-3"
+       >P>   "+" => "-3"
+       >P>   "-" => "3"
+       >O>   " " => "-3 3 3 1 1 3"
+       >L>   "2"
+       >P>   "-" => "-2"
+       >L>   "2"
+       >O>   "**" => "4"
+       >O>   " " => "-3 3 3 1 1 3 4"
+       >L>   "2"
+       >L>   "2"
+       >O>   "**" => "4"
+       >P>   "-" => "-4"
+       >O>   " " => "-3 3 3 1 1 3 4 -4"
+       >L>   "2"
+       >L>   "1"
+       >P>   "-" => "-1"
+       >O>   "**" => "0.5"
+       >O>   " " => "-3 3 3 1 1 3 4 -4 0.5"
+       >>>   "-3 3 3 1 1 3 4 -4 0.5"
+     4 *-* say (5 -a) (5 - a) (5- a) (5 -(a)) (-a~length) (\a~datatype('n'))
+       >L>   "5"
+       >V>   A => "3"
+       >O>   "-" => "2"
+       >L>   "5"
+       >V>   A => "3"
+       >O>   "-" => "2"
+       >O>   " " => "2 2"
+       >L>   "5"
+       >V>   A => "3"
+       >O>   "-" => "2"
+       >O>   " " => "2 2 2"
+       >L>   "5"
+       >V>   A => "3"
+       >O>   "-" => "2"
+       >O>   " " => "2 2 2 2"
+       >V>   A => "3"
+       >M>   "LENGTH" => "1"
+       >P>   "-" => "-1"
+       >O>   " " => "2 2 2 2 -1"
+       >V>   A => "3"
+       >L>   "n"
+       >A>   "n"
+       >M>   "DATATYPE" => "1"
+       >P>   "\" => "0"
+       >O>   " " => "2 2 2 2 -1 0"
+       >>>   "2 2 2 2 -1 0"
+%%% case variable-references
+%%% about expr.terms.message.reference, class.variablereference
+%%% program
+a = 5; s.1 = 6
+r = >a; r~value = 7; say a (>a)~name (<s.)~name
+r = > s.; say r~value[1]
+say (>a~name)
+call f >a, <s.
+say a s.1
+exit
+f: use arg >x, >y.
+  x = 'new'; y.1 = 'tail'; return
+%%% runs 0
+7 A S.
+6
+A
+new tail
+%%% trace
+     1 *-* a = 5;
+       >L>   "5"
+       >>>   "5"
+       >=>   A <= "5"
+     1 *-* s.1 = 6
+       >L>   "6"
+       >>>   "6"
+       >C>   S.1 => "S.1"
+       >=>   S.1 <= "6"
+     2 *-* r = >a;
+       >O>   ">" => "A"
+       >>>   "5"
+       >=>   R <= "5"
+     2 *-* r~value = 7;
+       >V>   R => "5"
+       >L>   "7"
+       >A>   "7"
+     2 *-* say a (>a)~name (<s.)~name
+       >V>   A => "7"
+       >O>   ">" => "A"
+       >M>   "NAME" => "A"
+       >O>   " " => "7 A"
+       >O>   ">" => "S."
+       >M>   "NAME" => "S."
+       >O>   " " => "7 A S."
+       >>>   "7 A S."
+     3 *-* r = > s.;
+       >O>   ">" => "S."
+       >>>   "S."
+       >=>   R <= "S."
+     3 *-* say r~value[1]
+       >V>   R => "S."
+       >M>   "VALUE" => "S."
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "6"
+       >>>   "6"
+     4 *-* say (>a~name)
+       >O>   ">" => "A"
+       >M>   "NAME" => "A"
+       >>>   "A"
+     5 *-* call f >a, <s.
+       >O>   ">" => "A"
+       >A>   "7"
+       >O>   ">" => "S."
+       >A>   "S."
+     8 *-*   f:
+     8 *-*   use arg >x, >y.
+       >R>     "A" => "X"
+       >R>     "S." => "Y."
+     9 *-*   x = 'new';
+       >L>     "new"
+       >>>     "new"
+       >=>     X <= "new"
+     9 *-*   y.1 = 'tail';
+       >L>     "tail"
+       >>>     "tail"
+       >C>     Y.1 => "Y.1"
+       >=>     Y.1 <= "tail"
+     9 *-*   return
+     6 *-* say a s.1
+       >V>   A => "new"
+       >C>   S.1 => "S.1"
+       >V>   S.1 => "tail"
+       >O>   " " => "new tail"
+       >>>   "new tail"
+     7 *-* exit
+%%% case variable-reference-of-compound
+%%% about lex.operators.longest
+%%% program
+x = >a.b
+%%% rejected 20.930 line 1
+%%% shows x = >a.b
+%%% case variable-reference-of-number
+%%% about lex.operators.longest
+%%% program
+x = 1 + > 5
+%%% rejected 20.930 line 1
+%%% shows x = 1 + > 5
+%%% case variable-reference-after-operators
+%%% about lex.operators.longest
+%%% program
+x = 5
+say (1 => x) (1 = <x) (1 + >x) ('a' || <x)
+%%% runs 0
+0 0 6 a5
+%%% trace
+     1 *-* x = 5
+       >L>   "5"
+       >>>   "5"
+       >=>   X <= "5"
+     2 *-* say (1 => x) (1 = <x) (1 + >x) ('a' || <x)
+       >L>   "1"
+       >O>   ">" => "X"
+       >O>   "=" => "0"
+       >L>   "1"
+       >O>   ">" => "X"
+       >O>   "=" => "0"
+       >O>   " " => "0 0"
+       >L>   "1"
+       >O>   ">" => "X"
+       >O>   "+" => "6"
+       >O>   " " => "0 0 6"
+       >L>   "a"
+       >O>   ">" => "X"
+       >O>   "||" => "a5"
+       >O>   " " => "0 0 6 a5"
+       >>>   "0 0 6 a5"
+%%% case calls
+%%% about expr.terms.call
+%%% program
+say f() f(,) f(1,) f(,1) f(,,1,,) f( 1 , 2 ) f((1)) f((1,2)) f(1)f(2) f (3)
+say 'F'(1) f/**/(1, /* c */ 2) "f"(1)
+exit
+'f': return 'lower' arg()
+f: return arg()
+%%% runs 213
+0 0 1 2 3 2 1 1 11 F 3
+%%% errors
+     2 *-* say 'F'(1) f/**/(1, /* c */ 2) "f"(1)
+Error 43 running p.rex line 2:
+Error 43.1:
+%%% trace
+     1 *-* say f() f(,) f(1,) f(,1) f(,,1,,) f( 1 , 2 ) f((1)) f((1,2)) f(1)f(2) f (3)
+     5 *-*   f:
+     5 *-*   return arg()
+       >F>     ARG => "0"
+       >>>     "0"
+       >F>   F => "0"
+     5 *-*   f:
+     5 *-*   return arg()
+       >F>     ARG => "0"
+       >>>     "0"
+       >F>   F => "0"
+       >O>   " " => "0 0"
+       >L>   "1"
+       >A>   "1"
+     5 *-*   f:
+     5 *-*   return arg()
+       >F>     ARG => "1"
+       >>>     "1"
+       >F>   F => "1"
+       >O>   " " => "0 0 1"
+       >A>   ""
+       >L>   "1"
+       >A>   "1"
+     5 *-*   f:
+     5 *-*   return arg()
+       >F>     ARG => "2"
+       >>>     "2"
+       >F>   F => "2"
+       >O>   " " => "0 0 1 2"
+       >A>   ""
+       >A>   ""
+       >L>   "1"
+       >A>   "1"
+     5 *-*   f:
+     5 *-*   return arg()
+       >F>     ARG => "3"
+       >>>     "3"
+       >F>   F => "3"
+       >O>   " " => "0 0 1 2 3"
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+     5 *-*   f:
+     5 *-*   return arg()
+       >F>     ARG => "2"
+       >>>     "2"
+       >F>   F => "2"
+       >O>   " " => "0 0 1 2 3 2"
+       >L>   "1"
+       >A>   "1"
+     5 *-*   f:
+     5 *-*   return arg()
+       >F>     ARG => "1"
+       >>>     "1"
+       >F>   F => "1"
+       >O>   " " => "0 0 1 2 3 2 1"
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >>>   "an Array"
+       >A>   "an Array"
+     5 *-*   f:
+     5 *-*   return arg()
+       >F>     ARG => "1"
+       >>>     "1"
+       >F>   F => "1"
+       >O>   " " => "0 0 1 2 3 2 1 1"
+       >L>   "1"
+       >A>   "1"
+     5 *-*   f:
+     5 *-*   return arg()
+       >F>     ARG => "1"
+       >>>     "1"
+       >F>   F => "1"
+       >O>   " " => "0 0 1 2 3 2 1 1 1"
+       >L>   "2"
+       >A>   "2"
+     5 *-*   f:
+     5 *-*   return arg()
+       >F>     ARG => "1"
+       >>>     "1"
+       >F>   F => "1"
+       >O>   "" => "0 0 1 2 3 2 1 1 11"
+       >V>   F => "F"
+       >O>   " " => "0 0 1 2 3 2 1 1 11 F"
+       >L>   "3"
+       >O>   " " => "0 0 1 2 3 2 1 1 11 F 3"
+       >>>   "0 0 1 2 3 2 1 1 11 F 3"
+     2 *-* say 'F'(1) f/**/(1, /* c */ 2) "f"(1)
+       >L>   "1"
+       >A>   "1"
+     2 *-* say 'F'(1) f/**/(1, /* c */ 2) "f"(1)
+Error 43 running p.rex line 2:
+Error 43.1:
+%%% case calls-of-odd-names
+%%% about lex.symbols.kinds, expr.terms.call.name: any symbol can name a routine
+%%% program
+say 1(5) .a(6) a.b(7) 1e2(8) a.(9)
+exit
+1: .a: a.b: 1e2: a.: return arg(1) + 1
+%%% runs 0
+6 7 8 9 10
+%%% trace
+     1 *-* say 1(5) .a(6) a.b(7) 1e2(8) a.(9)
+       >L>   "5"
+       >A>   "5"
+     3 *-*   1:
+     3 *-*   .a:
+     3 *-*   a.b:
+     3 *-*   1e2:
+     3 *-*   a.:
+     3 *-*   return arg(1) + 1
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "5"
+       >L>     "1"
+       >O>     "+" => "6"
+       >>>     "6"
+       >F>   1 => "6"
+       >L>   "6"
+       >A>   "6"
+     3 *-*   .a:
+     3 *-*   a.b:
+     3 *-*   1e2:
+     3 *-*   a.:
+     3 *-*   return arg(1) + 1
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "6"
+       >L>     "1"
+       >O>     "+" => "7"
+       >>>     "7"
+       >F>   .A => "7"
+       >O>   " " => "6 7"
+       >L>   "7"
+       >A>   "7"
+     3 *-*   a.b:
+     3 *-*   1e2:
+     3 *-*   a.:
+     3 *-*   return arg(1) + 1
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "7"
+       >L>     "1"
+       >O>     "+" => "8"
+       >>>     "8"
+       >F>   A.B => "8"
+       >O>   " " => "6 7 8"
+       >L>   "8"
+       >A>   "8"
+     3 *-*   1e2:
+     3 *-*   a.:
+     3 *-*   return arg(1) + 1
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "8"
+       >L>     "1"
+       >O>     "+" => "9"
+       >>>     "9"
+       >F>   1E2 => "9"
+       >O>   " " => "6 7 8 9"
+       >L>   "9"
+       >A>   "9"
+     3 *-*   a.:
+     3 *-*   return arg(1) + 1
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "9"
+       >L>     "1"
+       >O>     "+" => "10"
+       >>>     "10"
+       >F>   A. => "10"
+       >O>   " " => "6 7 8 9 10"
+       >>>   "6 7 8 9 10"
+     2 *-* exit
+%%% case call-name-is-not-a-variable
+%%% about expr.terms.call.name
+%%% program
+f = 'g'
+say f(1)
+exit
+f: return 'f'
+g: return 'g'
+%%% runs 0
+f
+%%% trace
+     1 *-* f = 'g'
+       >L>   "g"
+       >>>   "g"
+       >=>   F <= "g"
+     2 *-* say f(1)
+       >L>   "1"
+       >A>   "1"
+     4 *-*   f:
+     4 *-*   return 'f'
+       >L>     "f"
+       >>>     "f"
+       >F>   F => "f"
+       >>>   "f"
+     3 *-* exit
+%%% case message-scope-from-outside
+%%% about instr.message
+%%% program
+o = .sub~new
+say o~m
+say o~m:.base
+exit
+::class base
+::method m
+  return 'base'arg()
+::class sub subclass base
+::method m
+  c = .base
+  return 'sub'arg() self~m:super(1, 2) self~m:.base self~m:c('x')
+%%% runs 0
+sub0 base2 base0 base1
+base0
+%%% trace
+     1 *-* o = .sub~new
+       >E>   .SUB => "The SUB class"
+       >M>   "NEW" => "a SUB"
+       >>>   "a SUB"
+       >=>   O <= "a SUB"
+     2 *-* say o~m
+       >V>   O => "a SUB"
+       >I>
+    10 *-* c = .base
+       >E>   .BASE => "The BASE class"
+       >>>   "The BASE class"
+       >=>   C <= "The BASE class"
+    11 *-* return 'sub'arg() self~m:super(1, 2) self~m:.base self~m:c('x')
+       >L>   "sub"
+       >F>   ARG => "0"
+       >O>   "" => "sub0"
+       >V>   SELF => "a SUB"
+       >V>   SUPER => "The BASE class"
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >I>
+     7 *-* return 'base'arg()
+       >L>   "base"
+       >F>   ARG => "2"
+       >O>   "" => "base2"
+       >>>   "base2"
+       <I<
+       >M>   "M" => "base2"
+       >O>   " " => "sub0 base2"
+       >V>   SELF => "a SUB"
+       >E>   .BASE => "The BASE class"
+       >I>
+     7 *-* return 'base'arg()
+       >L>   "base"
+       >F>   ARG => "0"
+       >O>   "" => "base0"
+       >>>   "base0"
+       <I<
+       >M>   "M" => "base0"
+       >O>   " " => "sub0 base2 base0"
+       >V>   SELF => "a SUB"
+       >V>   C => "The BASE class"
+       >L>   "x"
+       >A>   "x"
+       >I>
+     7 *-* return 'base'arg()
+       >L>   "base"
+       >F>   ARG => "1"
+       >O>   "" => "base1"
+       >>>   "base1"
+       <I<
+       >M>   "M" => "base1"
+       >O>   " " => "sub0 base2 base0 base1"
+       >>>   "sub0 base2 base0 base1"
+       <I<
+       >M>   "M" => "sub0 base2 base0 base1"
+       >>>   "sub0 base2 base0 base1"
+     3 *-* say o~m:.base
+       >V>   O => "a SUB"
+       >E>   .BASE => "The BASE class"
+       >I>
+     7 *-* return 'base'arg()
+       >L>   "base"
+       >F>   ARG => "0"
+       >O>   "" => "base0"
+       >>>   "base0"
+       <I<
+       >M>   "M" => "base0"
+       >>>   "base0"
+     4 *-* exit
+%%% case message-chains
+%%% about expr.terms.message
+%%% program
+a = .array~of('ab', 'cd')
+say a[1]~length a[1]~~length~upper a~items~length
+say ('ab' || 'c')~length (a)[2] 'abc'[2] "abc"[2,2]
+say a[1]a[2] a[1] a[2] a[1](1) a[ 1 ] a[1,]
+%%% runs 0
+2 AB 1
+3 cd b bc
+abcd ab cd ab1 ab ab
+%%% trace
+     1 *-* a = .array~of('ab', 'cd')
+       >E>   .ARRAY => "The Array class"
+       >L>   "ab"
+       >A>   "ab"
+       >L>   "cd"
+       >A>   "cd"
+       >M>   "OF" => "an Array"
+       >>>   "an Array"
+       >=>   A <= "an Array"
+     2 *-* say a[1]~length a[1]~~length~upper a~items~length
+       >V>   A => "an Array"
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "ab"
+       >M>   "LENGTH" => "2"
+       >V>   A => "an Array"
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "ab"
+       >M>   "LENGTH" => "ab"
+       >M>   "UPPER" => "AB"
+       >O>   " " => "2 AB"
+       >V>   A => "an Array"
+       >M>   "ITEMS" => "2"
+       >M>   "LENGTH" => "1"
+       >O>   " " => "2 AB 1"
+       >>>   "2 AB 1"
+     3 *-* say ('ab' || 'c')~length (a)[2] 'abc'[2] "abc"[2,2]
+       >L>   "ab"
+       >L>   "c"
+       >O>   "||" => "abc"
+       >M>   "LENGTH" => "3"
+       >V>   A => "an Array"
+       >L>   "2"
+       >A>   "2"
+       >M>   "[]" => "cd"
+       >O>   " " => "3 cd"
+       >L>   "abc"
+       >L>   "2"
+       >A>   "2"
+       >M>   "[]" => "b"
+       >O>   " " => "3 cd b"
+       >L>   "abc"
+       >L>   "2"
+       >A>   "2"
+       >L>   "2"
+       >A>   "2"
+       >M>   "[]" => "bc"
+       >O>   " " => "3 cd b bc"
+       >>>   "3 cd b bc"
+     4 *-* say a[1]a[2] a[1] a[2] a[1](1) a[ 1 ] a[1,]
+       >V>   A => "an Array"
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "ab"
+       >V>   A => "an Array"
+       >L>   "2"
+       >A>   "2"
+       >M>   "[]" => "cd"
+       >O>   "" => "abcd"
+       >V>   A => "an Array"
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "ab"
+       >O>   " " => "abcd ab"
+       >V>   A => "an Array"
+       >L>   "2"
+       >A>   "2"
+       >M>   "[]" => "cd"
+       >O>   " " => "abcd ab cd"
+       >V>   A => "an Array"
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "ab"
+       >O>   " " => "abcd ab cd ab"
+       >L>   "1"
+       >O>   "" => "abcd ab cd ab1"
+       >V>   A => "an Array"
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "ab"
+       >O>   " " => "abcd ab cd ab1 ab"
+       >V>   A => "an Array"
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "ab"
+       >O>   " " => "abcd ab cd ab1 ab ab"
+       >>>   "abcd ab cd ab1 ab ab"
+%%% case subscripts
+%%% about expr.terms.message, class.array, class.stem
+%%% program
+a = .array~new
+a[2, 3] = 1
+say a[2, 3]
+s. = 's'; s.1 = 't'; say s.[1] s.['A'] s.['X', 2] 
+s.['q', 2] = 5; q = 'q'; say s.q.2
+%%% runs 0
+1
+t s s
+5
+%%% trace
+     1 *-* a = .array~new
+       >E>   .ARRAY => "The Array class"
+       >M>   "NEW" => "an Array"
+       >>>   "an Array"
+       >=>   A <= "an Array"
+     2 *-* a[2, 3] = 1
+       >V>   A => "an Array"
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >L>   "3"
+       >A>   "3"
+     3 *-* say a[2, 3]
+       >V>   A => "an Array"
+       >L>   "2"
+       >A>   "2"
+       >L>   "3"
+       >A>   "3"
+       >M>   "[]" => "1"
+       >>>   "1"
+     4 *-* s. = 's';
+       >L>   "s"
+       >>>   "s"
+       >=>   S. <= "s"
+     4 *-* s.1 = 't';
+       >L>   "t"
+       >>>   "t"
+       >C>   S.1 => "S.1"
+       >=>   S.1 <= "t"
+     4 *-* say s.[1] s.['A'] s.['X', 2] 
+       >V>   S. => "s"
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "t"
+       >V>   S. => "s"
+       >L>   "A"
+       >A>   "A"
+       >M>   "[]" => "s"
+       >O>   " " => "t s"
+       >V>   S. => "s"
+       >L>   "X"
+       >A>   "X"
+       >L>   "2"
+       >A>   "2"
+       >M>   "[]" => "s"
+       >O>   " " => "t s s"
+       >>>   "t s s"
+     5 *-* s.['q', 2] = 5;
+       >V>   S. => "s"
+       >L>   "5"
+       >A>   "5"
+       >L>   "q"
+       >A>   "q"
+       >L>   "2"
+       >A>   "2"
+     5 *-* q = 'q';
+       >L>   "q"
+       >>>   "q"
+       >=>   Q <= "q"
+     5 *-* say s.q.2
+       >C>   S.Q.2 => "S.q.2"
+       >V>   S.Q.2 => "5"
+       >>>   "5"
+%%% case subscript-after-blank
+%%% about lex.operators.adjacent
+%%% program
+a = .array~new
+x = a [1]
+%%% rejected 35.1 line 2
+%%% shows x = a [1]
+%%% case array-terms
+%%% about expr.terms.array, expr.terms.array.bare
+%%% program
+x = 1, 2; say x~items x[2]
+x = (1, 2, ), 3; say x~size x[1]~size x[2]
+x = , 1; say x~size x[1] x[2]
+x = (,); say x~size x~items
+say (1, (2, 3))[2][1] (1, 2)~class~id
+return 5, 6
+%%% runs 0
+2 2
+2 3 3
+2 The NIL object 1
+2 0
+2 Array
+%%% trace
+     1 *-* x = 1, 2;
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >>>   "an Array"
+       >>>   "an Array"
+       >=>   X <= "an Array"
+     1 *-* say x~items x[2]
+       >V>   X => "an Array"
+       >M>   "ITEMS" => "2"
+       >V>   X => "an Array"
+       >L>   "2"
+       >A>   "2"
+       >M>   "[]" => "2"
+       >O>   " " => "2 2"
+       >>>   "2 2"
+     2 *-* x = (1, 2, ), 3;
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >>>   "an Array"
+       >A>   "an Array"
+       >L>   "3"
+       >A>   "3"
+       >>>   "an Array"
+       >>>   "an Array"
+       >=>   X <= "an Array"
+     2 *-* say x~size x[1]~size x[2]
+       >V>   X => "an Array"
+       >M>   "SIZE" => "2"
+       >V>   X => "an Array"
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "an Array"
+       >M>   "SIZE" => "3"
+       >O>   " " => "2 3"
+       >V>   X => "an Array"
+       >L>   "2"
+       >A>   "2"
+       >M>   "[]" => "3"
+       >O>   " " => "2 3 3"
+       >>>   "2 3 3"
+     3 *-* x = , 1;
+       >L>   "1"
+       >A>   "1"
+       >>>   "an Array"
+       >>>   "an Array"
+       >=>   X <= "an Array"
+     3 *-* say x~size x[1] x[2]
+       >V>   X => "an Array"
+       >M>   "SIZE" => "2"
+       >V>   X => "an Array"
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "The NIL object"
+       >O>   " " => "2 The NIL object"
+       >V>   X => "an Array"
+       >L>   "2"
+       >A>   "2"
+       >M>   "[]" => "1"
+       >O>   " " => "2 The NIL object 1"
+       >>>   "2 The NIL object 1"
+     4 *-* x = (,);
+       >>>   "an Array"
+       >>>   "an Array"
+       >=>   X <= "an Array"
+     4 *-* say x~size x~items
+       >V>   X => "an Array"
+       >M>   "SIZE" => "2"
+       >V>   X => "an Array"
+       >M>   "ITEMS" => "0"
+       >O>   " " => "2 0"
+       >>>   "2 0"
+     5 *-* say (1, (2, 3))[2][1] (1, 2)~class~id
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >L>   "3"
+       >A>   "3"
+       >>>   "an Array"
+       >A>   "an Array"
+       >>>   "an Array"
+       >L>   "2"
+       >A>   "2"
+       >M>   "[]" => "an Array"
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "2"
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >>>   "an Array"
+       >M>   "CLASS" => "The Array class"
+       >M>   "ID" => "Array"
+       >O>   " " => "2 Array"
+       >>>   "2 Array"
+     6 *-* return 5, 6
+       >L>   "5"
+       >A>   "5"
+       >L>   "6"
+       >A>   "6"
+       >>>   "an Array"
+       >>>   "an Array"
+%%% case array-term-ends-program-value
+%%% about instr.return.program
+%%% program
+x = (1, 2)~makestring('l', '+'); say x
+return 7
+%%% runs 7
+1+2
+%%% trace
+     1 *-* x = (1, 2)~makestring('l', '+');
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >>>   "an Array"
+       >L>   "l"
+       >A>   "l"
+       >L>   "+"
+       >A>   "+"
+       >M>   "MAKESTRING" => "1+2"
+       >>>   "1+2"
+       >=>   X <= "1+2"
+     1 *-* say x
+       >V>   X => "1+2"
+       >>>   "1+2"
+     2 *-* return 7
+       >L>   "7"
+       >>>   "7"
+%%% case parentheses-nested
+%%% about expr.index.parens
+%%% program
+say ((((1)))) ((1) + ((2))) (((('abc')))~length) (-(1))
+%%% runs 0
+1 3 3 -1
+%%% trace
+     1 *-* say ((((1)))) ((1) + ((2))) (((('abc')))~length) (-(1))
+       >L>   "1"
+       >L>   "1"
+       >L>   "2"
+       >O>   "+" => "3"
+       >O>   " " => "1 3"
+       >L>   "abc"
+       >M>   "LENGTH" => "3"
+       >O>   " " => "1 3 3"
+       >L>   "1"
+       >P>   "-" => "-1"
+       >O>   " " => "1 3 3 -1"
+       >>>   "1 3 3 -1"
+%%% case empty-parentheses
+%%% about expr.index.syntax
+%%% program
+say 1 ()
+%%% rejected 35.1 line 1
+%%% shows say 1 ()
+%%% case open-parenthesis
+%%% about expr.index.syntax
+%%% program
+nop
+say (1 + (2)
+%%% rejected 36.901 line 2
+%%% shows say (1 + (2)
+%%% case open-parenthesis-ended-by-semicolon
+%%% about expr.index.syntax
+%%% program
+say (1 ; say 2)
+%%% rejected 36.901 line 1
+%%% shows say (1 ;
+%%% case open-bracket
+%%% about expr.index.syntax
+%%% program
+say a[1
+%%% rejected 36.902 line 1
+%%% shows say a[1
+%%% case bracket-closed-by-parenthesis
+%%% about expr.index.syntax
+%%% program
+say a[1)
+%%% rejected 37.2 line 1
+%%% shows say a[1)
+%%% case parenthesis-closed-by-bracket
+%%% about expr.index.syntax
+%%% program
+say (1]
+%%% rejected 37.901 line 1
+%%% shows say (1]
+%%% case close-bracket
+%%% about expr.index.syntax
+%%% program
+say 1 ]
+%%% rejected 37.901 line 1
+%%% shows say 1 ]
+%%% case close-parenthesis-in-call
+%%% about expr.index.syntax
+%%% program
+say f(1))
+%%% rejected 37.2 line 1
+%%% shows say f(1))
+%%% case missing-operand-middle
+%%% about expr.index.syntax
+%%% program
+say 1 + * 2
+%%% rejected 35.1 line 1
+%%% shows say 1 + * 2
+%%% case missing-operand-end
+%%% about expr.index.syntax
+%%% program
+say 1 +
+%%% rejected 35.1 line 1
+%%% shows say 1 +
+%%% case missing-operand-of-prefix
+%%% about expr.arithmetic.missing
+%%% program
+say 1 + - ;
+%%% rejected 35.901 line 1
+%%% shows say 1 + - ;
+%%% case not-after-a-term
+%%% about lex.operators.set: \ is only a prefix operator
+%%% program
+say 1 \ 2
+%%% rejected 35.1 line 1
+%%% shows say 1 \ 2
+%%% case missing-message-name
+%%% about expr.index.syntax
+%%% program
+say a~
+%%% rejected 19.909 line 1
+%%% shows say a~
+%%% case message-name-is-a-parenthesis
+%%% about expr.terms.message
+%%% program
+say a~(b)
+%%% rejected 19.909 line 1
+%%% shows say a~(b)
+%%% case message-scope-is-a-string
+%%% about instr.message
+%%% program
+say a~b:'c'
+%%% rejected 20.917 line 1
+%%% shows say a~b:'c'
+%%% case message-scope-is-a-number
+%%% about instr.message
+%%% program
+say a~b:1
+%%% rejected 20.917 line 1
+%%% shows say a~b:1
+%%% case namespace-without-name
+%%% about expr.terms.call
+%%% program
+say a:
+%%% rejected 20.923 line 1
+%%% shows say a:
+%%% case namespace-with-string
+%%% about expr.terms.call
+%%% program
+say a:'b'
+%%% rejected 20.923 line 1
+%%% shows say a:'b'
+%%% case operator-assignment-in-expression
+%%% about lex.clauses.assignment.op
+%%% program
+say a += 1
+%%% rejected 35.1 line 1
+%%% shows say a += 1
+%%% case comparison-chain
+%%% about expr.index.assoc
+%%% program
+say (1 = 1 = 1) (2 > 1 > 0) (3 > 2 = 1) ('a' == 'a' == 1) (1 < 2 < 3)
+say (1 & 0 | 1) (1 | 0 & 0) (1 && 1 | 1) (0 | 1 && 1)
+say (2 ** 3 ** 2) (8 / 4 / 2) (9 // 5 // 3) (7 % 2 * 2) (1 - 1 - 1) (2 * 3 // 4)
+%%% runs 0
+1 1 1 1 1
+1 1 1 0
+64 1 1 6 -1 2
+%%% trace
+     1 *-* say (1 = 1 = 1) (2 > 1 > 0) (3 > 2 = 1) ('a' == 'a' == 1) (1 < 2 < 3)
+       >L>   "1"
+       >L>   "1"
+       >O>   "=" => "1"
+       >L>   "1"
+       >O>   "=" => "1"
+       >L>   "2"
+       >L>   "1"
+       >O>   ">" => "1"
+       >L>   "0"
+       >O>   ">" => "1"
+       >O>   " " => "1 1"
+       >L>   "3"
+       >L>   "2"
+       >O>   ">" => "1"
+       >L>   "1"
+       >O>   "=" => "1"
+       >O>   " " => "1 1 1"
+       >L>   "a"
+       >L>   "a"
+       >O>   "==" => "1"
+       >L>   "1"
+       >O>   "==" => "1"
+       >O>   " " => "1 1 1 1"
+       >L>   "1"
+       >L>   "2"
+       >O>   "<" => "1"
+       >L>   "3"
+       >O>   "<" => "1"
+       >O>   " " => "1 1 1 1 1"
+       >>>   "1 1 1 1 1"
+     2 *-* say (1 & 0 | 1) (1 | 0 & 0) (1 && 1 | 1) (0 | 1 && 1)
+       >L>   "1"
+       >L>   "0"
+       >O>   "&" => "0"
+       >L>   "1"
+       >O>   "|" => "1"
+       >L>   "1"
+       >L>   "0"
+       >L>   "0"
+       >O>   "&" => "0"
+       >O>   "|" => "1"
+       >O>   " " => "1 1"
+       >L>   "1"
+       >L>   "1"
+       >O>   "&&" => "0"
+       >L>   "1"
+       >O>   "|" => "1"
+       >O>   " " => "1 1 1"
+       >L>   "0"
+       >L>   "1"
+       >O>   "|" => "1"
+       >L>   "1"
+       >O>   "&&" => "0"
+       >O>   " " => "1 1 1 0"
+       >>>   "1 1 1 0"
+     3 *-* say (2 ** 3 ** 2) (8 / 4 / 2) (9 // 5 // 3) (7 %25 2 * 2) (1 - 1 - 1) (2 * 3 // 4)
+       >L>   "2"
+       >L>   "3"
+       >O>   "**" => "8"
+       >L>   "2"
+       >O>   "**" => "64"
+       >L>   "8"
+       >L>   "4"
+       >O>   "/" => "2"
+       >L>   "2"
+       >O>   "/" => "1"
+       >O>   " " => "64 1"
+       >L>   "9"
+       >L>   "5"
+       >O>   "//" => "4"
+       >L>   "3"
+       >O>   "//" => "1"
+       >O>   " " => "64 1 1"
+       >L>   "7"
+       >L>   "2"
+       >O>   "%25" => "3"
+       >L>   "2"
+       >O>   "*" => "6"
+       >O>   " " => "64 1 1 6"
+       >L>   "1"
+       >L>   "1"
+       >O>   "-" => "0"
+       >L>   "1"
+       >O>   "-" => "-1"
+       >O>   " " => "64 1 1 6 -1"
+       >L>   "2"
+       >L>   "3"
+       >O>   "*" => "6"
+       >L>   "4"
+       >O>   "//" => "2"
+       >O>   " " => "64 1 1 6 -1 2"
+       >>>   "64 1 1 6 -1 2"
+%%% case blank-operator-places
+%%% about lex.operators.blank, lex.literals.adjacent
+%%% program
+a = 'A'; b = 'B'
+say a b'c' 'd'a a'e' b (a)b a(b)
+exit
+a: return '<'arg(1)'>'
+%%% runs 0
+A Bc dA Ae B AB <B>
+%%% trace
+     1 *-* a = 'A';
+       >L>   "A"
+       >>>   "A"
+       >=>   A <= "A"
+     1 *-* b = 'B'
+       >L>   "B"
+       >>>   "B"
+       >=>   B <= "B"
+     2 *-* say a b'c' 'd'a a'e' b (a)b a(b)
+       >V>   A => "A"
+       >V>   B => "B"
+       >O>   " " => "A B"
+       >L>   "c"
+       >O>   "" => "A Bc"
+       >L>   "d"
+       >O>   " " => "A Bc d"
+       >V>   A => "A"
+       >O>   "" => "A Bc dA"
+       >V>   A => "A"
+       >O>   " " => "A Bc dA A"
+       >L>   "e"
+       >O>   "" => "A Bc dA Ae"
+       >V>   B => "B"
+       >O>   " " => "A Bc dA Ae B"
+       >V>   A => "A"
+       >O>   " " => "A Bc dA Ae B A"
+       >V>   B => "B"
+       >O>   "" => "A Bc dA Ae B AB"
+       >V>   B => "B"
+       >A>   "B"
+     4 *-*   a:
+     4 *-*   return '<'arg(1)'>'
+       >L>     "<"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "B"
+       >O>     "" => "<B"
+       >L>     ">"
+       >O>     "" => "<B>"
+       >>>     "<B>"
+       >F>   A => "<B>"
+       >O>   " " => "A Bc dA Ae B AB <B>"
+       >>>   "A Bc dA Ae B AB <B>"
+     3 *-* exit
+%%% case comments-and-blanks-between-terms
+%%% about lex.comments.separator
+%%% program
+a = 'A'; b = 'B'
+say a/**/b a /**/b a/**/ b a /**/ b a/* */~length 'x'/**/'y' 1/**/' ' f/**/(3)
+say a+/**/+1
+exit
+f: return 'f'arg(1)
+%%% runs 215
+AB A B A B A B 1 xy 1  f3
+%%% errors
+     3 *-* say a+/**/+1
+Error 41 running p.rex line 3:
+Error 41.1:
+%%% trace
+     1 *-* a = 'A';
+       >L>   "A"
+       >>>   "A"
+       >=>   A <= "A"
+     1 *-* b = 'B'
+       >L>   "B"
+       >>>   "B"
+       >=>   B <= "B"
+     2 *-* say a/**/b a /**/b a/**/ b a /**/ b a/* */~length 'x'/**/'y' 1/**/' ' f/**/(3)
+       >V>   A => "A"
+       >V>   B => "B"
+       >O>   "" => "AB"
+       >V>   A => "A"
+       >O>   " " => "AB A"
+       >V>   B => "B"
+       >O>   " " => "AB A B"
+       >V>   A => "A"
+       >O>   " " => "AB A B A"
+       >V>   B => "B"
+       >O>   " " => "AB A B A B"
+       >V>   A => "A"
+       >O>   " " => "AB A B A B A"
+       >V>   B => "B"
+       >O>   " " => "AB A B A B A B"
+       >V>   A => "A"
+       >M>   "LENGTH" => "1"
+       >O>   " " => "AB A B A B A B 1"
+       >L>   "x"
+       >O>   " " => "AB A B A B A B 1 x"
+       >L>   "y"
+       >O>   "" => "AB A B A B A B 1 xy"
+       >L>   "1"
+       >O>   " " => "AB A B A B A B 1 xy 1"
+       >L>   " "
+       >O>   "" => "AB A B A B A B 1 xy 1 "
+       >L>   "3"
+       >A>   "3"
+     5 *-*   f:
+     5 *-*   return 'f'arg(1)
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "3"
+       >O>     "" => "f3"
+       >>>     "f3"
+       >F>   F => "f3"
+       >O>   " " => "AB A B A B A B 1 xy 1  f3"
+       >>>   "AB A B A B A B 1 xy 1  f3"
+     3 *-* say a+/**/+1
+       >V>   A => "A"
+       >L>   "1"
+       >P>   "+" => "1"
+     3 *-* say a+/**/+1
+Error 41 running p.rex line 3:
+Error 41.1:
+%%% case evaluation-order
+%%% about expr.index.order
+%%% program
+say f(1) f(2) + f(3) * f(4) f(5)~length f(6)
+x = (f(7), f(8))
+call g f(9), f(10)
+y = .array~of(f(11), f(12))[f(1)]
+exit
+f: say 'f' arg(1); return arg(1)
+g: return
+%%% runs 0
+f 1
+f 2
+f 3
+f 4
+f 5
+f 6
+1 14 1 6
+f 7
+f 8
+f 9
+f 10
+f 11
+f 12
+f 1
+%%% trace
+     1 *-* say f(1) f(2) + f(3) * f(4) f(5)~length f(6)
+       >L>   "1"
+       >A>   "1"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >O>     " " => "f 1"
+       >>>     "f 1"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >>>     "1"
+       >F>   F => "1"
+       >L>   "2"
+       >A>   "2"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "2"
+       >O>     " " => "f 2"
+       >>>     "f 2"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "2"
+       >>>     "2"
+       >F>   F => "2"
+       >L>   "3"
+       >A>   "3"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "3"
+       >O>     " " => "f 3"
+       >>>     "f 3"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "3"
+       >>>     "3"
+       >F>   F => "3"
+       >L>   "4"
+       >A>   "4"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "4"
+       >O>     " " => "f 4"
+       >>>     "f 4"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "4"
+       >>>     "4"
+       >F>   F => "4"
+       >O>   "*" => "12"
+       >O>   "+" => "14"
+       >O>   " " => "1 14"
+       >L>   "5"
+       >A>   "5"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "5"
+       >O>     " " => "f 5"
+       >>>     "f 5"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "5"
+       >>>     "5"
+       >F>   F => "5"
+       >M>   "LENGTH" => "1"
+       >O>   " " => "1 14 1"
+       >L>   "6"
+       >A>   "6"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "6"
+       >O>     " " => "f 6"
+       >>>     "f 6"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "6"
+       >>>     "6"
+       >F>   F => "6"
+       >O>   " " => "1 14 1 6"
+       >>>   "1 14 1 6"
+     2 *-* x = (f(7), f(8))
+       >L>   "7"
+       >A>   "7"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "7"
+       >O>     " " => "f 7"
+       >>>     "f 7"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "7"
+       >>>     "7"
+       >F>   F => "7"
+       >A>   "7"
+       >L>   "8"
+       >A>   "8"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "8"
+       >O>     " " => "f 8"
+       >>>     "f 8"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "8"
+       >>>     "8"
+       >F>   F => "8"
+       >A>   "8"
+       >>>   "an Array"
+       >>>   "an Array"
+       >=>   X <= "an Array"
+     3 *-* call g f(9), f(10)
+       >L>   "9"
+       >A>   "9"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "9"
+       >O>     " " => "f 9"
+       >>>     "f 9"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "9"
+       >>>     "9"
+       >F>   F => "9"
+       >A>   "9"
+       >L>   "10"
+       >A>   "10"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "10"
+       >O>     " " => "f 10"
+       >>>     "f 10"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "10"
+       >>>     "10"
+       >F>   F => "10"
+       >A>   "10"
+     7 *-*   g:
+     7 *-*   return
+     4 *-* y = .array~of(f(11), f(12))[f(1)]
+       >E>   .ARRAY => "The Array class"
+       >L>   "11"
+       >A>   "11"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "11"
+       >O>     " " => "f 11"
+       >>>     "f 11"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "11"
+       >>>     "11"
+       >F>   F => "11"
+       >A>   "11"
+       >L>   "12"
+       >A>   "12"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "12"
+       >O>     " " => "f 12"
+       >>>     "f 12"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "12"
+       >>>     "12"
+       >F>   F => "12"
+       >A>   "12"
+       >M>   "OF" => "an Array"
+       >L>   "1"
+       >A>   "1"
+     6 *-*   f:
+     6 *-*   say 'f' arg(1);
+       >L>     "f"
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >O>     " " => "f 1"
+       >>>     "f 1"
+     6 *-*   return arg(1)
+       >L>     "1"
+       >A>     "1"
+       >F>     ARG => "1"
+       >>>     "1"
+       >F>   F => "1"
+       >A>   "1"
+       >M>   "[]" => "11"
+       >>>   "11"
+       >=>   Y <= "11"
+     5 *-* exit
+%%% case environment-symbols
+%%% about lex.symbols.environment
+%%% program
+.environment['A.B'] = 'ab'; .local['1X'] = 'x1'
+say .a.b .A.B .1x .1 .x.y .
+say .a.b~length .1x'z' (.1x)
+%%% runs 0
+ab ab x1 .1 .X.Y .
+2 x1z x1
+%%% trace
+     1 *-* .environment['A.B'] = 'ab';
+       >E>   .ENVIRONMENT => "The Environment Directory"
+       >L>   "ab"
+       >A>   "ab"
+       >L>   "A.B"
+       >A>   "A.B"
+     1 *-* .local['1X'] = 'x1'
+       >E>   .LOCAL => "The Local Directory"
+       >L>   "x1"
+       >A>   "x1"
+       >L>   "1X"
+       >A>   "1X"
+     2 *-* say .a.b .A.B .1x .1 .x.y .
+       >E>   .A.B => "ab"
+       >E>   .A.B => "ab"
+       >O>   " " => "ab ab"
+       >E>   .1X => "x1"
+       >O>   " " => "ab ab x1"
+       >L>   ".1"
+       >O>   " " => "ab ab x1 .1"
+       >E>   .X.Y => ".X.Y"
+       >O>   " " => "ab ab x1 .1 .X.Y"
+       >L>   "."
+       >O>   " " => "ab ab x1 .1 .X.Y ."
+       >>>   "ab ab x1 .1 .X.Y ."
+     3 *-* say .a.b~length .1x'z' (.1x)
+       >E>   .A.B => "ab"
+       >M>   "LENGTH" => "2"
+       >E>   .1X => "x1"
+       >O>   " " => "2 x1"
+       >L>   "z"
+       >O>   "" => "2 x1z"
+       >E>   .1X => "x1"
+       >O>   " " => "2 x1z x1"
+       >>>   "2 x1z x1"

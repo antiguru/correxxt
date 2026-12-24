@@ -27,9 +27,9 @@ use correxxt_core::{
 };
 use correxxt_num::{ArithError, CompareOp, Form, Number, SettingsError, compare_decoded};
 use correxxt_parse::{
-    CodeBody, ConditionTrap, ControlExpr, DirectiveKind, EndStyle, ExprRef, ExprView, Forward,
-    Fragment, Guard, Instruction, InstructionKind, Loop, LoopConditional, LoopKind, NumericSetting,
-    ProgramSource, Raise, SymbolId, Trace, Use, UseTarget, VariableRef,
+    CodeBody, ConditionTrap, DirectiveKind, ExprRef, ExprView, Forward, Fragment, Guard,
+    Instruction, InstructionKind, Loop, LoopConditional, LoopKind, NumericSetting, ProgramSource,
+    Raise, SymbolId, Trace, Use, UseTarget, VariableRef,
 };
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -885,7 +885,7 @@ impl Interp {
             // flat list -- see `run_bounded`'s doc comment for why that is
             // not optional. `false_target`'s own doc comment: "the ELSE if
             // there is one, otherwise the instruction after the THEN
-            // branch" -- confirmed by tracing `block.rs` by hand, it is the
+            // branch". It is the
             // `Else` instruction's own index when there is one, landing
             // *on* it rather than past it.
 
@@ -960,29 +960,22 @@ impl Interp {
                 Box::new(self.leave_origin(code, index, source, instruction)),
             )),
 
-            // `END`. `Select`'s two non-7.3 closings (`OTHERWISE` present)
-            // are reached only by that `OTHERWISE`'s own ordinary body
-            // fallthrough and do nothing. `EndStyle::Select`'s own doc
-            // comment: "Reaching this END at run time is error 7.3, because
-            // every WHEN was false" -- `Select`'s own arm sends every other
-            // path around this instruction.
-            InstructionKind::End { closes, .. } => {
-                let closes = closes
-                    .as_ref()
-                    .expect("an End's closes is only None while its body is still being assembled");
-                if let Some(flow) = self.end_guarded_block(code, closes.block, index, source)? {
+            // The END of a SELECT without an OTHERWISE is reached only when no
+            // WHEN was true, which is error 7.3 (r[instr.select.none]). Every
+            // other END is where its block ends.
+            InstructionKind::End { block, .. } => {
+                let block = block.expect("a parsed END has its block");
+                if let Some(flow) = self.end_guarded_block(code, block, index, source)? {
                     return Ok(flow);
                 }
-                if let Some(failure) = self.closed_block_raises(code, source, closes.block, index) {
+                if let Some(failure) = self.closed_block_raises(code, source, block, index) {
                     return Err(failure);
                 }
-                match closes.style {
-                    EndStyle::Select => Err(raised_select_no_when().into()),
-                    EndStyle::Otherwise
-                    | EndStyle::LabeledOtherwise
-                    | EndStyle::Do
-                    | EndStyle::LabeledDo
-                    | EndStyle::Loop => Ok(Flow::Next),
+                match code.body.instructions[block].kind {
+                    InstructionKind::Select {
+                        otherwise: None, ..
+                    } => Err(raised_select_no_when().into()),
+                    _ => Ok(Flow::Next),
                 }
             }
 
@@ -1340,7 +1333,7 @@ impl Interp {
         // what `.K~class` answers. This object is storage and never a value a
         // program holds.
         let holds = self.classes().class_of(receiver);
-        let behaviour = self.classes().instance_behaviour_handle(holds);
+        let behaviour = self.classes().instance_view(holds);
         let owner = self.alloc_with(
             BehaviourId::OBJECT,
             Body::Instance {
@@ -2345,23 +2338,13 @@ impl Interp {
         position: (bool, crate::ir::ClausePosition),
         counted: crate::clause::DeadlineCounted,
     ) -> SteppedClause {
-        // `DATE`/`TIME`'s per-clause clock cache (`activation.rs`'s own doc on
-        // `Activation::clock_stale`) is invalidated **unconditionally, once per
-        // call, on whichever activation is executing right now**, so the
-        // timestamp is invalidated right after each instruction executes. This
-        // is that same one place every flat instruction position -- including
-        // one nested inside `IF`/ `SELECT`/`DO`/`INTERPRET`, per this
-        // function's own doc, and including a callee's own body reached through
-        // `resolve_and_run_ call` -- passes through, so a clause's first clock
-        // read gets a fresh one, any further read of the same clause sees the
-        // value that read cached, and a callee's own instructions invalidate
-        // only the callee's own cache rather than reaching back into the
-        // caller's. The cached *value* itself (`Activation::cached_clock`) is
-        // left untouched here -- `TIME('R')`'s own lazy reset needs it still
-        // readable one call later, and clearing it here is what an earlier
-        // version of this did instead.
+        // Every clause has one moment for `DATE` and `TIME`
+        // (`r[bif.index.dt.stamp]`), and a clause begins here, one nested in
+        // an `IF`, `SELECT` or `DO` and one of an `INTERPRET` included. A routine
+        // that a clause calls begins its own clauses on its own activation. A loop's
+        // later tests begin theirs in `run/loops.rs`.
         let activation = self.activation_mut();
-        activation.clock_stale = true;
+        activation.clock.begin_clause();
         // `>I>`'s own "am I still on the first instruction" decay
         // (`TraceEntry`, `activation.rs`), spent **here** and not in
         // `run_activation`'s loop. The flag is cleared at the bottom of the
@@ -2747,6 +2730,27 @@ impl Interp {
         if let Some(parked) = self.scripted_park() {
             return Ok(parked);
         }
+        if let InstructionKind::Interpret { .. } = &instruction.kind {
+            return self
+                .exec_interpret_value(index, instruction, source, registers.get(src))
+                .map(ExecOutcome::Done);
+        }
+        self.exec_with_others(code, registers, index, instruction, source, src)
+    }
+
+    /// [`Interp::exec_with`] for every instruction but an `INTERPRET`. Its own
+    /// function, so that a nested `INTERPRET` does not keep room on the stack
+    /// for what the other instructions need.
+    #[inline(never)]
+    fn exec_with_others(
+        &mut self,
+        code: &Code<'_>,
+        registers: RegFrame<'_>,
+        index: usize,
+        instruction: &Instruction,
+        source: Option<&ProgramSource>,
+        src: u16,
+    ) -> Result<ExecOutcome, Failure> {
         if let InstructionKind::Raise(_) | InstructionKind::Throw(_) = &instruction.kind {
             return self
                 .raise_from_registers(instruction, registers, src)
@@ -2757,9 +2761,6 @@ impl Interp {
         }
         let value = registers.get(src);
         match &instruction.kind {
-            InstructionKind::Interpret { .. } => self
-                .exec_interpret_value(index, instruction, source, value)
-                .map(ExecOutcome::Done),
             // A command that blocked re-runs this op when it is woken, as a
             // blocked `Op::Exec` re-runs its instruction, and ends there: the
             // command is neither evaluated nor issued again.
@@ -4074,7 +4075,7 @@ fn split_indirect_words(text: &[u8]) -> impl Iterator<Item = &[u8]> {
 }
 
 /// One legal symbol character, by the scanner's own character table
-/// (`scanner.rs`'s `is_symbol_char`: `! . ? _ 0-9 A-Z a-z`, ASCII only --
+/// (`correxxt-parse`'s `character.rs`: `! . ? _ 0-9 A-Z a-z`, ASCII only --
 /// `SymbolTable::intern`'s own doc says a non-ASCII byte cannot be part of a
 /// symbol at all).
 fn is_symbol_byte(b: u8) -> bool {

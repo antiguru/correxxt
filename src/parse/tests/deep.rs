@@ -1,7 +1,7 @@
 //! A deep `1 + 1 + ... + 1` chain must parse and drop on a normal,
-//! default-stack test thread, not just on the wide thread `rexx` uses.
+//! default-stack test thread.
 
-use correxxt_parse::{MAX_EXPR_DEPTH, parse_program, with_parser_stack};
+use correxxt_parse::{MAX_EXPR_DEPTH, parse_program};
 
 /// Builds `say (((...('a')...)))` with `depth` levels of parenthesis
 /// nesting.
@@ -25,37 +25,14 @@ fn deep_call_program(depth: usize) -> Vec<u8> {
 }
 
 /// Parenthesis nesting past `MAX_EXPR_DEPTH` raises `11.1`
-/// (`r[expr.index.nesting]`) instead of aborting with a native stack
-/// overflow. The parser recurses to `MAX_EXPR_DEPTH` before it raises, so
-/// this also checks that the sized thread's stack holds that many levels.
+/// (`r[expr.index.nesting]`), and nesting up to it parses. The parser keeps
+/// what is open on the heap, so a default-stack thread is enough for both.
 #[test]
-fn a_paren_nesting_past_the_native_cliff_raises_11_1_instead_of_aborting() {
-    let bytes = deep_paren_program(100_000);
-    let err = with_parser_stack(|| parse_program(bytes))
-        .expect("spawns")
-        .expect_err("100,000 parens is past MAX_EXPR_DEPTH");
+fn a_paren_nesting_past_the_limit_raises_11_1_and_one_up_to_it_parses() {
+    let err =
+        parse_program(deep_paren_program(MAX_EXPR_DEPTH + 1)).expect_err("one past the limit");
     assert_eq!((err.code(), err.sub()), (11, 1));
-}
-
-/// Documents, rather than fixes, a gap: `MAX_EXPR_DEPTH` is sized for the
-/// 512 MiB thread, and a default-stack thread overflows natively far below
-/// it. A caller on a small thread is not protected by the counter, only a
-/// sized thread is. Shallow nesting still parses there.
-#[test]
-fn a_shallow_paren_nesting_still_parses_on_a_default_stack_thread() {
-    let program = parse_program(deep_paren_program(300)).expect("parses");
-    drop(program);
-}
-
-/// Inputs accepted by the grammar can need more stack than the caller's
-/// thread. This exercises the same entry point a standalone embedder uses.
-#[test]
-fn a_deeply_nested_program_parses_on_the_parser_stack() {
-    let source = deep_call_program(5_000);
-    let line = source.strip_suffix(b"\n").expect("a physical line");
-    let program = with_parser_stack(|| correxxt_parse::parse_lines(&[line]))
-        .expect("spawns")
-        .expect("5,000 nested calls are within the grammar limit");
+    let program = parse_program(deep_paren_program(MAX_EXPR_DEPTH)).expect("parses");
     assert_eq!(program.main.instructions.len(), 1);
 }
 
@@ -70,12 +47,10 @@ fn deep_sum_program(terms: usize) -> Vec<u8> {
     src.into_bytes()
 }
 
-/// A long flat chain parses and drops on a default-stack test thread. Its
-/// length is past where the parser and the drop used to recurse once per
-/// term (`examples/depth_probe.rs` finds that depth), so a regression in any
-/// of those recursions aborts here.
+/// A long flat chain parses and drops on a default-stack test thread, so a
+/// recursion per term in the parser or the drop aborts here.
 #[test]
-fn a_chain_past_the_pre_fix_cliff_parses_and_drops() {
+fn a_long_chain_parses_and_drops() {
     let program = parse_program(deep_sum_program(5_000)).expect("parses");
     drop(program);
 }
@@ -88,21 +63,30 @@ fn the_depth_the_oracle_still_answers_also_parses_and_drops() {
     drop(program);
 }
 
-/// Nested calls past the sized thread's native cliff raise `11.1` instead of
-/// aborting the process.
+/// Calls count against the same limit, on a default-stack thread too.
 #[test]
-fn a_call_nesting_past_the_native_cliff_raises_11_1_instead_of_aborting() {
-    let err = with_parser_stack(|| parse_program(deep_call_program(100_000)))
+fn a_call_nesting_past_the_limit_raises_11_1_and_one_up_to_it_parses() {
+    let read = || {
+        let err =
+            parse_program(deep_call_program(MAX_EXPR_DEPTH + 1)).expect_err("one past the limit");
+        assert_eq!((err.code(), err.sub()), (11, 1));
+        parse_program(deep_call_program(MAX_EXPR_DEPTH)).expect("parses");
+    };
+    // An explicit 2 MiB, so an environment's RUST_MIN_STACK cannot hide a
+    // recursion per level.
+    std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(read)
         .expect("spawns")
-        .expect_err("100,000 nested calls is past MAX_EXPR_DEPTH");
-    assert_eq!((err.code(), err.sub()), (11, 1));
+        .join()
+        .expect("parses without overflowing");
 }
 
 /// Parentheses and calls share **one** depth budget, and this is the test that
 /// makes that a requirement rather than a preference.
 #[test]
 fn parens_and_calls_share_one_budget_rather_than_one_each() {
-    let half = usize::try_from(MAX_EXPR_DEPTH).expect("fits") / 2 + 100;
+    let half = MAX_EXPR_DEPTH / 2 + 100;
     let mut src = String::from("say ");
     src.push_str(&"f(".repeat(half));
     src.push_str(&"(".repeat(half));
@@ -111,8 +95,7 @@ fn parens_and_calls_share_one_budget_rather_than_one_each() {
     src.push_str(&")".repeat(half));
     src.push('\n');
 
-    let err = with_parser_stack(|| parse_program(src.into_bytes()))
-        .expect("spawns")
+    let err = parse_program(src.into_bytes())
         .expect_err("half the budget in each construct must still exceed the shared one");
     assert_eq!((err.code(), err.sub()), (11, 1));
 }
@@ -193,9 +176,7 @@ fn nested_finally_program(depth: usize) -> Vec<u8> {
 fn nested_blocks_with_finally_translate_in_linear_time() {
     let source = nested_finally_program(300_000);
     let start = std::time::Instant::now();
-    let program = with_parser_stack(|| parse_program(source))
-        .expect("spawns")
-        .expect("parses");
+    let program = parse_program(source).expect("parses");
     let spent = start.elapsed();
     drop(program);
     assert!(
@@ -233,9 +214,7 @@ fn leaves_inside_a_finally_translate_in_linear_time() {
     for innermost in [true, false] {
         let source = leaves_in_finally_program(100_000, innermost);
         let start = std::time::Instant::now();
-        let program = with_parser_stack(|| parse_program(source))
-            .expect("spawns")
-            .expect("parses");
+        let program = parse_program(source).expect("parses");
         let spent = start.elapsed();
         drop(program);
         assert!(

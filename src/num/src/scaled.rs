@@ -92,25 +92,21 @@ fn rounded(product: u128, digits: u64) -> Option<(u64, i32)> {
         Err(_) => product.ilog10() + 1,
     };
     if u64::from(length) <= digits {
-        // Lazily: only a product of at most WIDEST digits fits the `u64`.
         return (length <= WIDEST)
             .then(|| (u64::try_from(product).expect("at most WIDEST digits"), 0));
     }
-    // DIGITS is below `length`, which is at most thirty-eight.
     let keep = u32::try_from(digits).expect("below the length");
     if keep > WIDEST {
         return None;
     }
     let dropped = length - keep;
     let (mut kept, first_dropped) = if let Ok(product) = u64::try_from(product) {
-        // The common case, without a 128-bit division.
         let unit = 10u64.pow(dropped - 1);
         let tail = product / unit;
         (tail / 10, tail % 10)
     } else {
         let unit = 10u128.pow(dropped - 1);
         let tail = product / unit;
-        // The kept part has `keep` digits, at most WIDEST.
         (
             u64::try_from(tail / 10).expect("at most WIDEST digits"),
             u64::from(last_digit(tail)),
@@ -204,8 +200,6 @@ impl Scaled {
             }
         }
         if magnitude == 0 {
-            // No digit at all, or a zero, which `parse_bytes` spells its
-            // own way.
             return None;
         }
         Some(Scaled {
@@ -234,8 +228,7 @@ impl Scaled {
         Some(op.holds(self.order(other, digits)?))
     }
 
-    /// The value with its sign turned, which is how [`Number::sub`] reads
-    /// its right operand.
+    /// The value with its sign turned, for a subtraction written as an addition.
     pub fn negated(self) -> Scaled {
         Scaled {
             mantissa: -self.mantissa,
@@ -259,27 +252,17 @@ impl Scaled {
 
     /// [`Number::add`] at `digits`, where no operand is shortened before
     /// the addition and the aligned operands fit `WIDEST` digits; `None`
-    /// otherwise. Within those bounds this is the addition's general path
-    /// on machine integers: its fast path for an operand too far below the
-    /// other to reach the result, its alignment adjustment, and its
-    /// rounding of the raw sum, leading zeros counted.
+    /// otherwise.
     pub fn add(self, other: Scaled, digits: u64) -> Option<Scaled> {
-        // An operand longer than DIGITS is shortened before the addition, and
-        // `add`'s zero shortcut rounds the other operand: both are excluded.
         if u64::from(self.length) > digits || u64::from(other.length) > digits {
             return None;
         }
-        // `add`'s own shortcuts for a zero operand answer the other one as it
-        // stands, its exponent included.
         if self.mantissa == 0 {
             return Some(other);
         }
         if other.mantissa == 0 {
             return Some(self);
         }
-        // **The exact sum first**: the aligned width plus a carry digit
-        // within both DIGITS and [`WIDEST`], where nothing is adjusted or
-        // rounded -- the case a loop's own counter is in on every pass.
         let exponent = self.exponent.min(other.exponent);
         let left_shift = self.exponent.abs_diff(exponent);
         let right_shift = other.exponent.abs_diff(exponent);
@@ -305,128 +288,70 @@ impl Scaled {
         self.add_rounded(other, digits)
     }
 
-    /// [`Scaled::add`] where the sum is not plainly exact.
-    #[inline(never)]
+    /// [`Scaled::add`] where the sum is not plainly exact: num.arithmetic.addsub
+    /// for two nonzero values of at most `digits` digits, where [`WIDEST`] digits
+    /// hold the sum. `None` is always a right answer here, and costs the caller the
+    /// `Number` route.
     fn add_rounded(self, other: Scaled, digits: u64) -> Option<Scaled> {
-        let first_min = i64::from(self.exponent.min(other.exponent));
-        let left_shift = i64::from(self.exponent) - first_min;
-        let right_shift = i64::from(other.exponent) - first_min;
-        let (left_length, right_length) = (i64::from(self.length), i64::from(other.length));
-        // The operand the other is too far below to reach any kept digit,
-        // answered as it stands (it is no longer than DIGITS, so its own
-        // rounding leaves it alone). Saturated: DIGITS can be past `i64`.
-        let reach = i64::try_from(digits).unwrap_or(i64::MAX);
-        if left_shift + left_length > right_length.saturating_add(reach) {
-            return Some(self);
-        }
-        if right_shift + right_length > left_length.saturating_add(reach) {
+        let first = |value: Scaled| i64::from(value.exponent) + i64::from(value.length) - 1;
+        let highest = first(self).max(first(other));
+        // The place below the last one that the rounding keeps.
+        let cut = highest.saturating_sub(i64::try_from(digits).unwrap_or(i64::MAX));
+        let last = i64::from(self.exponent.min(other.exponent)).max(cut);
+        if first(self) < last {
             return Some(other);
         }
-        // The alignment adjustment, as `aligned_wide_sum` takes it: where
-        // the pair spans more than the working length, the less significant
-        // operand loses low digits first and then both do, never emptied,
-        // with the whole count folded into the exponent.
-        let max_length = reach.saturating_add(1);
-        let (mut left, mut right) = (self, other);
-        let left_over = left_length + left_shift - max_length;
-        let right_over = right_length + right_shift - max_length;
-        if left_over > 0 || right_over > 0 {
-            let mut adjust = left_over.max(right_over);
-            if left_shift != 0 {
-                let taken = adjust.min(left_shift);
-                right = right.shortened(taken)?;
-                adjust -= taken;
-            } else if right_shift != 0 {
-                let taken = adjust.min(right_shift);
-                left = left.shortened(taken)?;
-                adjust -= taken;
-            }
-            if adjust != 0 {
-                left = left.shortened(adjust)?;
-                right = right.shortened(adjust)?;
-            }
+        if first(other) < last {
+            return Some(self);
         }
-        let exponent = left.exponent.min(right.exponent);
-        let left_shift = u32::try_from(i64::from(left.exponent) - i64::from(exponent)).ok()?;
-        let right_shift = u32::try_from(i64::from(right.exponent) - i64::from(exponent)).ok()?;
-        let widest = (left.length + left_shift).max(right.length + right_shift);
-        if widest > WIDEST || i64::from(widest) > max_length {
+        // One digit is left for a carry.
+        if highest - last >= i64::from(WIDEST) - 1 {
             return None;
         }
-        let a = shifted(left.mantissa.abs(), left_shift);
-        let b = shifted(right.mantissa.abs(), right_shift);
-        let (raw, negative, raw_length) = if left.is_negative() == right.is_negative() {
-            let sum = a + b;
-            let carried = sum >= POWERS[usize::cast_from(widest)];
-            (sum, left.is_negative(), widest + u32::from(carried))
-        } else {
-            match a.cmp(&b) {
-                Ordering::Equal => return Some(Scaled::ZERO),
-                Ordering::Greater => (a - b, left.is_negative(), widest),
-                Ordering::Less => (b - a, right.is_negative(), widest),
+        let aligned = |value: Scaled| {
+            let shift = i64::from(value.exponent) - last;
+            let places = u32::try_from(shift.unsigned_abs()).expect("within WIDEST digits");
+            if shift >= 0 {
+                shifted(value.mantissa, places)
+            } else {
+                value.mantissa / POWERS[usize::cast_from(places)]
             }
         };
-        // `round_change` on the raw digits: the first DIGITS of them kept,
-        // leading zeros counted, half up on the first dropped digit, and an
-        // all-nines carry keeps the length and moves the exponent.
-        let (mut magnitude, mut exponent) = (raw, exponent);
-        if u64::from(raw_length) > digits {
-            // `raw_length` is at most `WIDEST + 1` and DIGITS is below it.
-            let keep = u32::try_from(digits).expect("below WIDEST + 1");
-            let dropped = raw_length - keep;
-            exponent = exponent.checked_add(i32::try_from(dropped).expect("at most WIDEST + 1"))?;
-            let unit = 10i64.pow(dropped);
-            let round_up = (magnitude / (unit / 10)) % 10 >= 5;
-            magnitude /= unit;
-            if round_up {
-                magnitude += 1;
-                if magnitude == 10i64.pow(keep) {
-                    magnitude /= 10;
-                    exponent = exponent.checked_add(1)?;
-                }
+        let sum = aligned(self) + aligned(other);
+        let mut magnitude = sum.unsigned_abs();
+        let mut length = digit_length(magnitude);
+        let mut exponent = last;
+        let dropped = i64::from(last == cut)
+            .max(i64::from(length).saturating_sub(i64::try_from(digits).unwrap_or(i64::MAX)));
+        if dropped > 0 {
+            let unit = power(u32::try_from(dropped).expect("a digit or two"));
+            magnitude = (magnitude + unit / 2) / unit;
+            exponent += dropped;
+            length = digit_length(magnitude);
+            if u64::from(length) > digits {
+                magnitude /= 10;
+                length -= 1;
+                exponent += 1;
             }
         }
         if magnitude == 0 {
             return Some(Scaled::ZERO);
         }
-        // A sum of nineteen digits that DIGITS keeps whole.
-        if magnitude >= POWERS[WIDEST_INDEX] {
+        if crate::range_error(usize::cast_from(length), exponent).is_some() {
             return None;
         }
-        let result = Scaled {
-            mantissa: if negative { -magnitude } else { magnitude },
-            exponent,
-            length: digit_length(magnitude.unsigned_abs()),
-        };
-        // `add`'s range check, which only a value at the edge of the
-        // exponent range can fail.
-        let adjusted = i64::from(exponent) + i64::from(result.length) - 1;
-        if adjusted > i64::from(MAX_EXPONENT) || exponent < MIN_EXPONENT {
-            return None;
-        }
-        Some(result)
-    }
-
-    /// The value with `count` low digits dropped (truncated, at least one
-    /// kept) and `count` added to its exponent whatever was dropped, as the
-    /// addition's alignment adjustment shortens an operand.
-    fn shortened(self, count: i64) -> Option<Scaled> {
-        let length = i64::from(self.length);
-        let kept = (length - count.max(0)).max(1);
-        // `1 <= kept <= length <= WIDEST`.
-        let dropped = usize::try_from(length - kept).expect("at most the length");
+        let mantissa = i64::try_from(magnitude).expect("at most WIDEST digits");
         Some(Scaled {
-            mantissa: self.mantissa / POWERS[dropped],
-            exponent: self.exponent.checked_add(i32::try_from(count).ok()?)?,
-            length: u32::try_from(kept).expect("at most the length"),
+            mantissa: if sum < 0 { -mantissa } else { mantissa },
+            exponent: i32::try_from(exponent).expect("within the range"),
+            length,
         })
     }
 
     /// [`Number::mul`] at `digits`, where no operand is shortened and the
     /// rounded product fits `WIDEST` digits; `None` otherwise. The product
     /// keeps every digit DIGITS allows, trailing zeros included, and the
-    /// rest round half up on the first one dropped, as the long
-    /// multiplication's rounding does.
+    /// rest round half up on the first one dropped.
     pub fn mul(self, other: Scaled, digits: u64) -> Option<Scaled> {
         if u64::from(self.length) > digits || u64::from(other.length) > digits {
             return None;
@@ -435,8 +360,6 @@ impl Scaled {
             return Some(Scaled::ZERO);
         }
         let (a, b) = (self.mantissa.unsigned_abs(), other.mantissa.unsigned_abs());
-        // A product that fits a `u64` is rounded there; a wider one, of two
-        // operands of up to eighteen digits each, in a `u128`.
         let (magnitude, dropped) = match a.checked_mul(b) {
             Some(product) => rounded(u128::from(product), digits)?,
             None => rounded(u128::from(a) * u128::from(b), digits)?,
@@ -463,11 +386,10 @@ impl Scaled {
     }
 
     /// [`Number::div`] for `%`, or for `//` where `remainder` is set, at
-    /// `digits`, where neither operand is truncated to the working length
+    /// `digits`, where neither operand has more than DIGITS plus one digits
     /// and both, aligned, fit a `u128`; `None` otherwise, a zero divisor and
     /// an integer part longer than DIGITS among them, both of which the
-    /// general path raises. The integer part is the exact one, as the long
-    /// division stopped at the units digit answers it, and the remainder is
+    /// general path raises. The integer part is the exact one, and the remainder is
     /// the dividend less that many divisors, at the operands' smaller
     /// exponent and rounded to DIGITS.
     pub fn div_integer(self, other: Scaled, digits: u64, remainder: bool) -> Option<Scaled> {
@@ -481,8 +403,6 @@ impl Scaled {
         if self.mantissa == 0 {
             return Some(Scaled::ZERO);
         }
-        // The quotient's first digit lands below the units: no integer
-        // part, and the dividend is its own remainder, unrounded.
         let first = i64::from(self.exponent) - i64::from(other.exponent) + i64::from(self.length)
             - i64::from(other.length);
         if first < 0 {
@@ -507,9 +427,6 @@ impl Scaled {
             if quotient == 0 {
                 return Some(Scaled::ZERO);
             }
-            // A division that comes out even stops once the dividend's own
-            // digits are used up, and the quotient's trailing zeros past
-            // that point go to its exponent instead.
             if (residue == 0 && quotient % 10 == 0) || quotient_length > WIDEST {
                 return None;
             }
@@ -524,8 +441,6 @@ impl Scaled {
                 length: quotient_length,
             });
         }
-        // With no integer part the subtraction takes nothing away, and the
-        // dividend is answered as it stands, rounded.
         let (magnitude, exponent) = if quotient == 0 {
             (u128::from(self.mantissa.unsigned_abs()), self.exponent)
         } else if residue == 0 {
@@ -554,8 +469,6 @@ impl Scaled {
         let right_shift = u32::try_from(i64::from(other.exponent) - i64::from(exponent)).ok()?;
         let left_width = self.length + left_shift;
         let right_width = other.length + right_shift;
-        // Past DIGITS the comparison is a subtraction that rounds, and it
-        // can call two different values equal.
         let limit = u64::from(left_width.max(right_width));
         if limit > digits || limit > u64::from(WIDEST) {
             return None;
@@ -579,15 +492,12 @@ impl Scaled {
         if i64::from(self.length) > trigger || (self.mantissa == 0 && self.exponent != 0) {
             return None;
         }
-        // Exponential form as the value stands.
         let adjusted = i64::from(self.exponent) + i64::from(self.length) - 1;
         if adjusted >= trigger
             || (adjusted < 0 && i64::from(self.exponent).abs() > trigger.saturating_mul(2))
         {
             return None;
         }
-        // `after` decimal places, rounded half up; a value that rounds away
-        // entirely is an unsigned zero at that many places.
         let (mut negative, mut magnitude, mut length, mut exponent) = (
             self.mantissa < 0,
             self.mantissa.unsigned_abs(),
@@ -609,16 +519,12 @@ impl Scaled {
                     negative = false;
                 }
                 length = digit_length(magnitude);
-                // Above the exponent, which is an `i32`, and not positive.
                 exponent = i32::try_from(target).expect("between the exponent and zero");
-                // A carry into exponential form.
                 if i64::from(exponent) + i64::from(length) > trigger {
                     return None;
                 }
             }
         }
-        // The layout: the whole part (or its `0`), then the point and the
-        // fraction's digits, then the zeros `after` asks for.
         let point = i64::from(length) + i64::from(exponent);
         let whole = if exponent >= 0 { point } else { point.max(1) };
         let natural = if exponent >= 0 {
@@ -656,7 +562,6 @@ impl Scaled {
             *slot = b'0' + last_digit(rest);
             rest /= 10;
         }
-        // A positive `point` with a negative exponent is inside the digits.
         let inside = |point: i64| usize::try_from(point).expect("inside the digits");
         let mut writer = Writer { out, at: 0 };
         writer.repeat(b' ', pad);
@@ -705,8 +610,6 @@ impl Scaled {
         if length > out.len() {
             return None;
         }
-        // Written from the right: the fraction's digits, the zeros between
-        // them and the point, the point, then the whole part or its `0`.
         let mut magnitude = self.mantissa.unsigned_abs();
         let mut at = length;
         for _ in 0..places {
@@ -759,7 +662,6 @@ mod tests {
             let length = usize::try_from(next(22)).expect("below the bound");
             let bytes: Vec<u8> = (0..length)
                 .map(|_| {
-                    // Mostly digits, so that plain spellings are common.
                     if next(3) == 0 {
                         alphabet[usize::try_from(next(u64::cast_from(alphabet.len())))
                             .expect("an index")]
@@ -853,7 +755,7 @@ mod tests {
         assert!(rounded > 10_000, "the plain format rounded {rounded} times");
     }
 
-    /// `Scaled::mul` answers what the long multiplication answers wherever
+    /// `Scaled::mul` answers what `Number::mul` answers wherever
     /// it answers at all, rounding included.
     #[test]
     fn the_scaled_product_answers_what_the_long_multiplication_answers() {
@@ -871,7 +773,6 @@ mod tests {
                 text.push('-');
             }
             for i in 0..length {
-                // Runs of nines, which is where an all-nines carry lives.
                 let digit = match next(3) {
                     0 => 9,
                     1 => 0,
@@ -923,6 +824,62 @@ mod tests {
         assert!(wide > 5_000, "the scaled product went wide {wide} times");
     }
 
+    /// `Scaled::add` answers what `Number::add` answers wherever it answers at all,
+    /// and answers most sums that have to be rounded.
+    #[test]
+    fn the_scaled_sum_answers_what_the_long_addition_answers() {
+        let mut state = 0x6a09_e667_f3bc_c908u64;
+        let mut next = move |bound: u64| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state % bound
+        };
+        let number = |next: &mut dyn FnMut(u64) -> u64| {
+            let length = 1 + usize::try_from(next(18)).expect("below the bound");
+            let style = next(3);
+            let mut text = String::from(if next(2) == 0 { "-" } else { "" });
+            for i in 0..length {
+                let digit = match (style, next(4)) {
+                    (0, 0..=2) => 9,
+                    (1, 0..=2) => 0,
+                    _ => next(10),
+                };
+                text.push_str(&(if i == 0 { digit.max(1) } else { digit }).to_string());
+            }
+            text.push_str(&format!("E{}", next(24).cast_signed() - 12));
+            Number::parse(&text).expect("a generated spelling parses")
+        };
+        let (mut taken, mut rounded) = (0, 0);
+        for _ in 0..300_000 {
+            let left = number(&mut next);
+            let right = number(&mut next);
+            let digits = 1 + next(20);
+            let (Some(l), Some(r)) = (left.scaled(), right.scaled()) else {
+                continue;
+            };
+            let Some(sum) = l.add(r, digits) else {
+                continue;
+            };
+            let expected = left
+                .add(&right, digits)
+                .expect("a sum the scaled path answers is in range");
+            assert_eq!(
+                sum.to_number(),
+                expected,
+                "{} + {} at DIGITS {digits}",
+                left.format(40),
+                right.format(40)
+            );
+            taken += 1;
+            if sum.exponent > l.exponent.min(r.exponent) {
+                rounded += 1;
+            }
+        }
+        assert!(taken > 100_000, "the scaled sum answered {taken} times");
+        assert!(rounded > 40_000, "the scaled sum rounded {rounded} times");
+    }
+
     /// `Scaled::div_integer` answers what `Number::div` answers for `%` and
     /// `//` wherever it answers at all, and declines every division the
     /// general path refuses.
@@ -960,8 +917,6 @@ mod tests {
         for _ in 0..300_000 {
             let mut left = number(&mut next);
             let right = number(&mut next);
-            // A dividend that is a multiple of the divisor, now and then, so
-            // that divisions come out even.
             if next(5) == 0
                 && let Ok(product) = right.mul(&number(&mut next), 40)
             {

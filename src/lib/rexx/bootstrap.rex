@@ -22,17 +22,6 @@
 .Set~inherit(.MapCollection)
 .Set~inherit(.SetCollection)
 
-/* The methods four native classes share with a non-public class of this
-   library, copied into the native class's own instance methods rather than
-   inherited, so the native class gains no superclass: the set operations of
-   Set (r[class.set.operand]), of Bag (r[class.bag.operand]) and of Relation
-   (r[class.relation.operand]), and the array readers of Supplier
-   (r[class.supplier.allitems]). */
-.Set~inheritInstanceMethods(.SetMixin)
-.Bag~inheritInstanceMethods(.BagMixin)
-.Relation~inheritInstanceMethods(.ManyItemMixin)
-.Supplier~inheritInstanceMethods(.SupplierMixin)
-
 /* Every public class this library declares, under its name in
    `.environment` (r[env.objects.entries]). The interpreter holds a place in
    `.environment` for each name, so the order of `.environment` does not

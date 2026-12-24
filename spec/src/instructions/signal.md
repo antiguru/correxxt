@@ -667,11 +667,11 @@ LOSTDIGITS, NOMETHOD, NOSTRING, NOTREADY, NOVALUE, SYNTAX or ANY, or USER
 followed by the name of a user condition, which is a symbol read as a constant
 in upper case, so `user foo` names the condition `USER FOO`, and not a string.
 ON may be followed by `NAME` and a label, a symbol or a string, that the trap
-goes to, and the default label is the name of the condition. The label is not
-looked for when the trap is enabled, so an ON for a label that does not exist
-is not an error then. What a trap does when its condition occurs, and the role
-of the label, are the subject of [the conditions
-chapter](../conditions/traps.md). OFF takes no NAME.
+goes to, and the default label is the name of the condition, for a user
+condition the name after USER. The label is not looked for when the trap is
+enabled, so an ON for a label that does not exist is not an error then. What a
+trap does when its condition occurs, and the role of the label, are the subject
+of [the conditions chapter](../conditions/traps.md). OFF takes no NAME.
 
 ```rexx
 do c over .array~of('error', 'failure', 'halt', 'lostdigits',,
@@ -708,6 +708,9 @@ done
 signal on user foo name h
 call raiser
 h: say condition('c')
+signal on user foo
+call raiser
+foo: say 'at FOO'
 exit
 ::routine raiser
   raise user foo
@@ -715,6 +718,7 @@ exit
 
 ```output
 USER FOO
+at FOO
 ```
 
 r[instr.signal.on.error]

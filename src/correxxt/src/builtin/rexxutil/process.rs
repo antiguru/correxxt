@@ -1,9 +1,10 @@
 //! The `REXXUTIL` routines over the process and its terminal.
 
-use correxxt_cast::CastTruncate;
 use std::os::fd::{AsFd, BorrowedFd, IntoRawFd as _};
 
 use correxxt_core::ObjRef;
+use nix::sys::resource::{Usage, UsageWho, getrusage};
+use nix::sys::time::{TimeVal, TimeValLike as _};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::Errno;
 use rustix::termios::{LocalModes, OptionalActions, SpecialCodeIndex};
@@ -13,7 +14,7 @@ use crate::command::HALT_POLL;
 use crate::error::Raised;
 use crate::{Failure, Interp, Loud};
 
-/// `SysCls()`: `system("clear")`, answering its raw wait status.
+/// `SysCls()`: runs `clear` and answers its raw wait status.
 /// The child's output reaches this interpreter's own sinks.
 pub(crate) fn cls(
     interp: &mut Interp,
@@ -24,7 +25,6 @@ pub(crate) fn cls(
     use std::os::unix::process::{CommandExt as _, ExitStatusExt as _};
     check_arity(args, 0)?;
     let mut command = std::process::Command::new("/bin/sh");
-    // `system`'s own argument vector, which names the shell in its messages.
     command.arg0("sh").arg("-c").arg("clear").env_clear();
     for (name, value) in &interp.env {
         command.env(
@@ -33,7 +33,7 @@ pub(crate) fn cls(
         );
     }
     command.current_dir(std::ffi::OsStr::from_bytes(interp.cwd_bytes()));
-    // `output` would give the child `/dev/null`; `system` inherits it.
+    // `output` would give the child `/dev/null`.
     command.stdin(std::process::Stdio::inherit());
     // The output is collected as `output` collects it, but the child starts
     // apart from the wait, so `host::spawning` holds no lock while it runs.
@@ -49,7 +49,7 @@ pub(crate) fn cls(
             interp.write_err(&output.stderr);
             output.status.into_raw()
         }
-        // `system` answers -1 where no child could be made.
+        // -1 says that no child could be made.
         Err(_) => -1,
     };
     Ok(answer(interp, i64::from(status)))
@@ -57,7 +57,7 @@ pub(crate) fn cls(
 
 /// `SysGetKey([echo])`: one byte read from standard input with the terminal
 /// out of canonical mode, echoed unless `NOECHO`. The null string where
-/// standard input is not a terminal, as `getkey` answers there.
+/// standard input is not a terminal.
 pub(crate) fn get_key(
     interp: &mut Interp,
     _name: &'static [u8],
@@ -113,7 +113,7 @@ enum Key {
     Halted,
 }
 
-/// What `getkey` stores of the `getchar` answer `key`: the byte as a C
+/// What `SysGetKey` answers for `key`: the byte as a C
 /// string, so a NUL is the null string, and `EOF` truncated to `'FF'x`. A
 /// wait that a halt ended answers the null string, as `SysSleep` answers
 /// its own errno there.
@@ -172,179 +172,94 @@ fn read_key(
     key
 }
 
-/// `SysQueryProcess([selector])`: `PID` (the default), `PPID`, `PGID` (the
-/// process group of this process, `getpgid(0)`), `PPRIO`, `PTIME`, `PMEM`,
-/// `PSWAPS` or `PRCVDSIG`, without regard to case; 40.1 for any other.
+/// `SysQueryProcess([info])`: a fact about the process (`util.sysqueryprocess.*`). A number that the
+/// system refuses is -1, and in place of a line there is one with the number of the error.
 pub(crate) fn query_process(
     interp: &mut Interp,
     name: &'static [u8],
     args: &[Option<ObjRef>],
 ) -> Result<ObjRef, Failure> {
     check_arity(args, 1)?;
-    let selector = optional_text(interp, args, 1)?;
-    let selector = selector.as_deref().map(c_string);
-    let is = |wanted: &[u8]| selector.is_some_and(|text| text.eq_ignore_ascii_case(wanted));
-    let pid_number =
-        |pid: Option<rustix::process::Pid>| i64::from(rustix::process::Pid::as_raw(pid));
-    if selector.is_none() || is(b"PID") {
-        let pid = pid_number(Some(rustix::process::getpid()));
-        return Ok(answer(interp, pid));
-    }
-    if is(b"PPID") {
-        let pid = pid_number(rustix::process::getppid());
-        return Ok(answer(interp, pid));
-    }
-    if is(b"PGID") {
-        let group = rustix::process::getpgid(None).map_or(-1, |group| pid_number(Some(group)));
-        return Ok(answer(interp, group));
-    }
-    if is(b"PPRIO") {
-        let priority = rustix::process::getpriority_process(None).unwrap_or(-1);
-        return Ok(answer(interp, i64::from(priority)));
-    }
-    let usage = match Usage::of_this_process() {
-        Ok(usage) => usage,
-        Err(errno) => {
-            let text = format!("System error; errno = {}", errno.raw_os_error());
-            return Ok(interp.text_built(text.into_bytes()));
-        }
-    };
-    let text = if is(b"PTIME") {
-        usage.cpu_summary()
+    let info = optional_text(interp, args, 1)?;
+    let info = info.as_deref().map_or(b"PID".as_slice(), c_string);
+    let is = |word: &[u8]| info.eq_ignore_ascii_case(word);
+    let number = if is(b"PID") {
+        i64::from(std::process::id())
+    } else if is(b"PPID") {
+        i64::from(nix::unistd::getppid().as_raw())
+    } else if is(b"PGID") {
+        i64::from(nix::unistd::getpgrp().as_raw())
+    } else if is(b"PPRIO") {
+        process_nice().map_or(-1, i64::from)
+    } else if is(b"PTIME") {
+        return Ok(usage_line(interp, times_line));
     } else if is(b"PMEM") {
-        format!("Max_Memory_RSS: {}", usage.max_rss)
+        return Ok(usage_line(interp, |usage| {
+            format!("Max_Memory_RSS: {}", kilobytes(usage.max_rss()))
+        }));
     } else if is(b"PSWAPS") {
-        "Memory_swaps: 0".to_owned()
+        return Ok(usage_line(interp, |usage| {
+            format!("Memory_swaps: {}", usage.full_swaps())
+        }));
     } else if is(b"PRCVDSIG") {
-        "Received_signals: 0".to_owned()
+        return Ok(usage_line(interp, |usage| {
+            format!("Received_signals: {}", usage.signals())
+        }));
     } else {
         return Err(Raised::routine_failed(&name.to_ascii_uppercase()).into());
     };
-    Ok(interp.text_built(text.into_bytes()))
+    Ok(answer(interp, number))
 }
 
-/// The `getrusage(RUSAGE_SELF)` fields `SysQueryProcess` reads, from
-/// `/proc/self`. Linux keeps no `ru_nswap` or `ru_nsignals`, which are always
-/// 0 (`getrusage(2)`), so they have no field here.
-struct Usage {
-    /// User and system CPU time as seconds and microseconds, at the
-    /// resolution of a clock tick.
-    user: (u64, u64),
-    system: (u64, u64),
-    /// The resident set's high-water mark in kilobytes: `VmHWM`.
-    max_rss: u64,
+/// The niceness of the process (`util.sysqueryprocess.pprio`). Linux keeps one for each thread, and the
+/// number of the process stands for its first.
+fn process_nice() -> Result<i32, Errno> {
+    rustix::process::getpriority_process(Some(rustix::process::getpid()))
 }
 
-impl Usage {
-    /// The usage `getrusage` reports, where no `/proc` keeps it. Apple's
-    /// `ru_maxrss` counts bytes, where Linux's counts kilobytes.
-    #[cfg(not(target_os = "linux"))]
-    fn of_this_process() -> Result<Usage, Errno> {
-        use nix::sys::resource::{UsageWho, getrusage};
-        let usage = getrusage(UsageWho::RUSAGE_SELF)
-            .map_err(|error| Errno::from_raw_os_error(crate::builtin::errno_number(error)))?;
-        let time = |value: nix::sys::time::TimeVal| {
-            (
-                u64::try_from(value.tv_sec()).unwrap_or(0),
-                u64::try_from(value.tv_usec()).unwrap_or(0),
-            )
-        };
-        let max_rss = u64::try_from(usage.max_rss()).unwrap_or(0);
-        let max_rss = if cfg!(target_vendor = "apple") {
-            max_rss / 1024
-        } else {
-            max_rss
-        };
-        Ok(Usage {
-            user: time(usage.user_time()),
-            system: time(usage.system_time()),
-            max_rss,
-        })
-    }
-
-    #[cfg(target_os = "linux")]
-    fn of_this_process() -> Result<Usage, Errno> {
-        let read = |path: &str| {
-            std::fs::read(path).map_err(|error| {
-                Errno::from_raw_os_error(error.raw_os_error().unwrap_or(Errno::IO.raw_os_error()))
-            })
-        };
-        let stat = read("/proc/self/stat")?;
-        // The fields after the parenthesised command name, which may itself
-        // hold blanks: `state` first, then `utime` and `stime` (`proc(5)`
-        // fields 14 and 15) at offsets 11 and 12.
-        let after_name = stat
-            .iter()
-            .rposition(|byte| *byte == b')')
-            .map_or(&stat[..], |at| &stat[at + 1..]);
-        let fields: Vec<&[u8]> = after_name
-            .split(|byte| *byte == b' ')
-            .filter(|f| !f.is_empty())
-            .collect();
-        let ticks = |at: usize| -> Result<u64, Errno> {
-            fields
-                .get(at)
-                .and_then(|field| std::str::from_utf8(field).ok()?.parse().ok())
-                .ok_or(Errno::IO)
-        };
-        let hertz = rustix::param::clock_ticks_per_second().max(1);
-        let time = |ticks: u64| (ticks / hertz, (ticks % hertz) * 1_000_000 / hertz);
-        let user = time(ticks(11)?);
-        let system = time(ticks(12)?);
-        let status = read("/proc/self/status")?;
-        let max_rss = status
-            .split(|byte| *byte == b'\n')
-            .find_map(|line| line.strip_prefix(b"VmHWM:"))
-            .and_then(|rest| {
-                std::str::from_utf8(rest)
-                    .ok()?
-                    .split_whitespace()
-                    .next()?
-                    .parse()
-                    .ok()
-            })
-            .unwrap_or(0);
-        Ok(Usage {
-            user,
-            system,
-            max_rss,
-        })
-    }
-
-    /// `PTIME`'s text: the total, kernel and user times, each as
-    /// `%2d:%.2d:%.2d:%.3d` hours, minutes, seconds and milliseconds, the
-    /// total's milliseconds the sum of the two truncated parts.
-    fn cpu_summary(&self) -> String {
-        // The work is in `unsigned int`.
-        let narrow = |value: u64| u32::cast_truncate(value);
-        let mut milliseconds = narrow(self.user.1 / 1000) + narrow(self.system.1 / 1000);
-        let mut seconds = 0;
-        if milliseconds >= 1000 {
-            seconds = milliseconds / 1000;
-            milliseconds %= 1000;
+/// The line that `line` makes of what the process has used, the commands it has run left out.
+fn usage_line(interp: &mut Interp, line: impl FnOnce(&Usage) -> String) -> ObjRef {
+    let line = match getrusage(UsageWho::RUSAGE_SELF) {
+        Ok(usage) => line(&usage),
+        Err(error) => {
+            let number = std::io::Error::from(error).raw_os_error().unwrap_or(0);
+            format!("System error; errno = {number}")
         }
-        seconds += narrow(self.user.0);
-        seconds += narrow(self.system.0);
-        let kernel = clock(narrow(self.system.0), narrow(self.system.1 / 1000));
-        let user = clock(narrow(self.user.0), narrow(self.user.1 / 1000));
-        format!(
-            "CPU_Time Summary: {}  Kernel: {}  User: {}",
-            clock(seconds, milliseconds),
-            kernel,
-            user
-        )
-    }
+    };
+    interp.text_built(line.into_bytes())
 }
 
-/// `seconds` and `milliseconds` as `%2d:%.2d:%.2d:%.3d`.
-fn clock(seconds: u32, milliseconds: u32) -> String {
+/// The answer to `PTIME` (`util.sysqueryprocess.ptime`).
+fn times_line(usage: &Usage) -> String {
+    let (kernel, user) = (usage.system_time(), usage.user_time());
+    format!(
+        "CPU_Time Summary: {}  Kernel: {}  User: {}",
+        time_shown(kernel + user),
+        time_shown(kernel),
+        time_shown(user)
+    )
+}
+
+/// A time cut to milliseconds, as `h:mm:ss:mmm` with a blank in front of a single digit for the hours.
+fn time_shown(time: TimeVal) -> String {
+    let milliseconds = time.num_milliseconds();
+    let seconds = milliseconds / 1_000;
     format!(
         "{:2}:{:02}:{:02}:{:03}",
-        seconds / 3600,
+        seconds / 3_600,
         seconds / 60 % 60,
         seconds % 60,
-        milliseconds
+        milliseconds % 1_000
     )
+}
+
+/// The memory that the system counts as `held`, in kilobytes: Apple's systems count in bytes.
+fn kilobytes(held: libc::c_long) -> libc::c_long {
+    if cfg!(target_vendor = "apple") {
+        held / 1_024
+    } else {
+        held
+    }
 }
 
 /// `SysSetPriority([class], priority)`: sets the niceness of the process to
@@ -508,7 +423,7 @@ pub(crate) fn create_pipe(
     Ok(interp.text_built(text.into_bytes()))
 }
 
-/// `perror` of `what` on standard error, and the null string.
+/// A message about `what` on standard error, and the null string.
 fn pipe_failed(interp: &mut Interp, what: &str, error: &std::io::Error) -> ObjRef {
     let message = std::io::Error::from_raw_os_error(error.raw_os_error().unwrap_or(0)).to_string();
     let message = message
@@ -520,3 +435,7 @@ fn pipe_failed(interp: &mut Interp, what: &str, error: &std::io::Error) -> ObjRe
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "process/query_tests.rs"]
+mod query_tests;

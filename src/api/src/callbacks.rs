@@ -1077,7 +1077,11 @@ impl<'a> Activation<'a> {
         if !cx.host.is_method() {
             return std::ptr::null_mut();
         }
-        cx.host.cself().unwrap_or(std::ptr::null_mut())
+        match cx.host.cself() {
+            Ok(Some(address)) => address,
+            // The lock's refusal is a condition the host holds.
+            Ok(None) | Err(_) => std::ptr::null_mut(),
+        }
     }
 
     /// `ObjectToCSelf` and `ObjectToCSelfScoped`.

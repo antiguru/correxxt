@@ -429,7 +429,7 @@ fn written_state(program: &Program, index: usize) -> Option<bool> {
 /// The ways a library method legitimately runs in its class's scope keep
 /// working: an instance of a subclass, a `Message` whose scope is the class,
 /// a class inheriting the mixins, a `Singleton` class, the collection mixins
-/// copied by `inheritInstanceMethods`, and a stateless method borrowed. The
+/// copied by `share_library_methods`, and a stateless method borrowed. The
 /// same method given to the subclass's instance by `setMethod` answers too.
 #[test]
 fn the_class_scope_routes_keep_working() {

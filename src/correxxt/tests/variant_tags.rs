@@ -127,15 +127,6 @@ tags!(prefix_op_tag, PREFIX_OP_TAGS, PrefixOp, {
     PrefixOp::Not => ("Not", Reach::Implemented),
 });
 
-tags!(end_style_tag, END_STYLE_TAGS, correxxt_parse::EndStyle, {
-    correxxt_parse::EndStyle::Do => ("Do", Reach::Implemented),
-    correxxt_parse::EndStyle::LabeledDo => ("LabeledDo", Reach::Implemented),
-    correxxt_parse::EndStyle::Loop => ("Loop", Reach::Implemented),
-    correxxt_parse::EndStyle::Select => ("Select", Reach::Implemented),
-    correxxt_parse::EndStyle::Otherwise => ("Otherwise", Reach::Implemented),
-    correxxt_parse::EndStyle::LabeledOtherwise => ("LabeledOtherwise", Reach::Implemented),
-});
-
 tags!(trace_tag, TRACE_TAGS, Trace, {
     Trace::Default => ("Default", Reach::Implemented),
     Trace::Setting(_) => ("Setting", Reach::Implemented),
@@ -212,7 +203,6 @@ fn only_backslash_is_unreachable() {
         ("NodeKind", NODE_TAGS),
         ("LoopKind", LOOP_TAGS),
         ("PrefixOp", PREFIX_OP_TAGS),
-        ("EndStyle", END_STYLE_TAGS),
         ("Trace", TRACE_TAGS),
         ("Operator", OPERATOR_TAGS),
     ] {

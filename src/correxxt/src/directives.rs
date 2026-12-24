@@ -7,6 +7,8 @@ use correxxt_parse::{
     DirectiveKind, MethodDirective, Program, SymbolId,
 };
 use rustc_hash::FxHashMap;
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
 use std::rc::Rc;
 
 /// Every class this `::CLASS` names: its `SUBCLASS`/`MIXINCLASS` target (one
@@ -83,6 +85,8 @@ fn class_dependencies<'a>(
     class: &'a ClassDirective,
     declared: &'a FxHashMap<Box<[u8]>, usize>,
 ) -> impl Iterator<Item = usize> + 'a {
+    #[cfg(test)]
+    CLASS_DEPENDENCY_VISITS.with(|count| count.set(count.get() + 1));
     class_references(class)
         .filter(|target| target.namespace.is_none())
         .filter_map(|target| declared.get(target.name.as_ref()).copied())
@@ -102,77 +106,116 @@ pub(super) fn class_install_order(
     program: &Program,
     declared: &FxHashMap<Box<[u8]>, usize>,
 ) -> Result<Vec<usize>, usize> {
-    let mut order: Vec<usize> = program
+    let classes: Vec<usize> = program
         .directives
         .iter()
         .enumerate()
         .filter(|(_, directive)| matches!(directive.kind, DirectiveKind::Class(_)))
         .map(|(index, _)| index)
         .collect();
-    let installed = resolve_in_place(program, declared, &mut order);
-    match order.get(installed) {
-        None => Ok(order),
-        Some(&blamed) => Err(blamed),
+    // The usual case needs no graph and no heap: every class this file names
+    // is already installed by the time its reference appears in source order.
+    if classes.iter().all(|&index| {
+        let DirectiveKind::Class(class) = &program.directives[index].kind else {
+            unreachable!("only classes are in the class order");
+        };
+        class_dependencies(class, declared).all(|target| target < index)
+    }) {
+        return Ok(classes);
     }
+
+    resolve_class_order(program, declared, &classes)
 }
 
-/// Reorders `classes`, which holds class directives in source order, into
-/// install order in place, and answers how many of them could be installed.
-fn resolve_in_place(
+#[derive(Default)]
+struct ClassNode {
+    /// References whose target has not been credited as installed. Keep
+    /// repeated references as separate edges, decrementing each in turn.
+    unmet: usize,
+    dependents: Vec<usize>,
+    /// Whether this class index was installed (a duplicate of its name may
+    /// already have credited it without installing it).
+    installed: bool,
+    credited: bool,
+}
+
+/// Stable topological order with source position as the ready-set priority.
+/// The class list is sorted: a dense class ordinal can find a referenced
+/// directive by binary search, without scratch space for non-class directives.
+/// O((V + E) log V) work for V classes and E local references.
+fn resolve_class_order(
     program: &Program,
     declared: &FxHashMap<Box<[u8]>, usize>,
-    classes: &mut [usize],
-) -> usize {
-    const WORDS: usize = 64;
-    let mut small = [0u64; WORDS];
-    let mut large = Vec::new();
-    let bits: &mut [u64] = if program.directives.len() <= WORDS * 64 {
-        &mut small
-    } else {
-        large.resize(program.directives.len().div_ceil(64), 0);
-        &mut large
-    };
-    let is_set = |bits: &[u64], index: usize| bits[index / 64] & (1 << (index % 64)) != 0;
-    // With every name declared once, a class's `declared` entry is its own
-    // directive.
-    let unique = declared.len() == classes.len();
-    for done in 0..classes.len() {
-        let next = classes[done..].iter().position(|&index| {
-            let DirectiveKind::Class(class) = &program.directives[index].kind else {
-                return false;
-            };
-            class_dependencies(class, declared).all(|target| is_set(bits, target))
-        });
-        let Some(next) = next else {
-            return done;
+    classes: &[usize],
+) -> Result<Vec<usize>, usize> {
+    let mut nodes: Vec<ClassNode> = (0..classes.len()).map(|_| ClassNode::default()).collect();
+    let mut ready = BinaryHeap::new();
+    for (ordinal, &index) in classes.iter().enumerate() {
+        let DirectiveKind::Class(class) = &program.directives[index].kind else {
+            unreachable!("only classes are in the class order");
         };
-        classes[done..=done + next].rotate_right(1);
-        let index = classes[done];
-        let entry = if unique {
-            Some(index)
-        } else {
-            match &program.directives[index].kind {
-                DirectiveKind::Class(class) => first_named(program, &class.name),
-                _ => None,
-            }
-        };
-        if let Some(entry) = entry {
-            bits[entry / 64] |= 1 << (entry % 64);
+        for target in class_dependencies(class, declared) {
+            let target = classes
+                .binary_search(&target)
+                .expect("the declared table contains class directive indexes");
+            nodes[ordinal].unmet += 1;
+            nodes[target].dependents.push(ordinal);
+        }
+        if nodes[ordinal].unmet == 0 {
+            ready.push(Reverse(ordinal));
         }
     }
-    classes.len()
+
+    let unique = declared.len() == classes.len();
+    let mut order = Vec::with_capacity(classes.len());
+    while let Some(Reverse(ordinal)) = ready.pop() {
+        let index = classes[ordinal];
+        nodes[ordinal].installed = true;
+        order.push(index);
+
+        // If a duplicate name were installed, the old resolver set the bit
+        // of the *first* directive declaring that name. Preserve this even
+        // when the first directive itself is waiting; credit each name only
+        // once, to discharge the same dependency edges as before.
+        let credited = if unique {
+            ordinal
+        } else {
+            let DirectiveKind::Class(class) = &program.directives[index].kind else {
+                unreachable!("only classes are in the class order");
+            };
+            let name = class.name.to_ascii_uppercase();
+            let first = declared[name.as_slice()];
+            classes
+                .binary_search(&first)
+                .expect("the declared table contains class directive indexes")
+        };
+        if !nodes[credited].credited {
+            nodes[credited].credited = true;
+            for dependent in std::mem::take(&mut nodes[credited].dependents) {
+                let unmet = &mut nodes[dependent].unmet;
+                *unmet -= 1;
+                if *unmet == 0 {
+                    ready.push(Reverse(dependent));
+                }
+            }
+        }
+    }
+
+    // Removing each ready class from the old resolver left the other
+    // classes in their original order. On a cycle, blame the first that is
+    // still uninstalled, not necessarily a member of the cycle.
+    match nodes.iter().position(|node| !node.installed) {
+        Some(ordinal) => Err(classes[ordinal]),
+        None => Ok(order),
+    }
 }
 
-/// The first `::CLASS` directive named `name`, ignoring case, which is the
-/// one a file's `declared` table names.
-fn first_named(program: &Program, name: &[u8]) -> Option<usize> {
-    program
-        .directives
-        .iter()
-        .position(|directive| match &directive.kind {
-            DirectiveKind::Class(class) => class.name.eq_ignore_ascii_case(name),
-            _ => false,
-        })
+#[cfg(test)]
+thread_local! {
+    /// How often the resolver visits a class's references. In particular,
+    /// this counts even a class whose first unsatisfied reference ends the scan.
+    static CLASS_DEPENDENCY_VISITS: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
 }
 
 /// The dictionary keys a `::METHOD` directive claims, each with what a send
@@ -415,5 +458,141 @@ pub(super) fn delegate_variable(kind: &DirectiveKind) -> Option<SymbolId> {
         DirectiveKind::Attribute(attribute) => attribute.delegate,
         DirectiveKind::Method(method) => method.delegate,
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustc_hash::FxHashSet;
+
+    fn declared_classes(program: &Program) -> FxHashMap<Box<[u8]>, usize> {
+        let mut declared = FxHashMap::default();
+        for (index, directive) in program.directives.iter().enumerate() {
+            if let DirectiveKind::Class(class) = &directive.kind {
+                declared
+                    .entry(class.name.to_ascii_uppercase().into_boxed_slice())
+                    .or_insert(index);
+            }
+        }
+        declared
+    }
+
+    /// Reference model of the previous algorithm: keep the remaining list
+    /// in source order, and repeatedly remove its first ready class. This
+    /// deliberately does not share the graph or ready-set implementation.
+    fn scan_order(
+        program: &Program,
+        declared: &FxHashMap<Box<[u8]>, usize>,
+    ) -> Result<Vec<usize>, usize> {
+        let mut pending: Vec<_> = program
+            .directives
+            .iter()
+            .enumerate()
+            .filter_map(|(index, directive)| match &directive.kind {
+                DirectiveKind::Class(class) => Some((index, class)),
+                _ => None,
+            })
+            .collect();
+        let mut installed = FxHashSet::default();
+        let mut order = Vec::new();
+        while !pending.is_empty() {
+            let Some(next) = pending.iter().position(|(_, class)| {
+                class_dependencies(class, declared).all(|target| installed.contains(&target))
+            }) else {
+                return Err(pending[0].0);
+            };
+            let (index, class) = pending.remove(next);
+            order.push(index);
+            let first = program
+                .directives
+                .iter()
+                .position(|directive| match &directive.kind {
+                    DirectiveKind::Class(first) => first.name.eq_ignore_ascii_case(&class.name),
+                    _ => false,
+                });
+            installed.insert(first.expect("the class is in the directives"));
+        }
+        Ok(order)
+    }
+
+    #[test]
+    fn class_order_matches_first_ready_scan_on_all_small_single_edge_graphs() {
+        let mut program = correxxt_parse::parse_program(
+            b"::class a\n::method m\n::class b\n::class c\n::routine r\n::class d\n".to_vec(),
+        )
+        .expect("class directives parse");
+        let names = [b"A", b"B", b"C", b"D"];
+        let declared = declared_classes(&program);
+        // Each class can have no local parent, or any of four classes as
+        // parent, itself included. Cover every such graph, including cycles
+        // and cycles with a blocked class listed ahead of the cycle.
+        for graph in 0usize..5usize.pow(4) {
+            let mut digits = graph;
+            for directive in &mut program.directives {
+                if let DirectiveKind::Class(class) = &mut directive.kind {
+                    let parent = digits % 5;
+                    digits /= 5;
+                    class.subclass = names.get(parent).map(|name| ClassRef {
+                        namespace: None,
+                        name: name.to_vec().into_boxed_slice(),
+                    });
+                }
+            }
+            assert_eq!(
+                class_install_order(&program, &declared),
+                scan_order(&program, &declared),
+                "graph {graph}"
+            );
+        }
+    }
+
+    #[test]
+    fn class_order_matches_scan_for_duplicates_and_multiple_references() {
+        // The second A can make B ready and B can make the first A ready.
+        // C references B more than once, so both edges must be discharged,
+        // and names qualified by a namespace or absent locally do not
+        // constrain this order.
+        let mut program = correxxt_parse::parse_program(
+            b"::class a subclass b\n::class b subclass a\n::class x\n\
+              ::class c subclass b metaclass b inherit b external\n\
+              ::class d subclass ns:b\n"
+                .to_vec(),
+        )
+        .expect("class directives parse");
+        // Normal translation refuses duplicate names before the order is
+        // requested. Supply the duplicate here to test the resolver's
+        // behavior rather than the parser's refusal.
+        let DirectiveKind::Class(class) = &mut program.directives[2].kind else {
+            panic!("the third directive is a class");
+        };
+        class.name = b"A".to_vec().into_boxed_slice();
+        let declared = declared_classes(&program);
+        assert_eq!(
+            class_install_order(&program, &declared),
+            scan_order(&program, &declared)
+        );
+    }
+
+    #[test]
+    fn class_order_does_not_rescan_waiting_classes() {
+        use std::fmt::Write as _;
+        for n in [32, 128] {
+            let mut text = String::new();
+            for i in 0..n {
+                writeln!(&mut text, "::class leaf{i} subclass base{i}").unwrap();
+            }
+            for i in 0..n {
+                writeln!(&mut text, "::class base{i}").unwrap();
+            }
+            let program = correxxt_parse::parse_program(text.into_bytes()).unwrap();
+            let declared = declared_classes(&program);
+            CLASS_DEPENDENCY_VISITS.with(|count| count.set(0));
+            let order = class_install_order(&program, &declared).unwrap();
+            let expected: Vec<_> = (0..n).flat_map(|i| [i + n, i]).collect();
+            assert_eq!(order, expected);
+            let visits = CLASS_DEPENDENCY_VISITS.with(std::cell::Cell::get);
+            assert!(visits <= 4 * n, "{visits} visits for {} classes", 2 * n);
+        }
     }
 }

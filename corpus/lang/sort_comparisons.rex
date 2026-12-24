@@ -1,37 +1,27 @@
-/* The sort's comparison SEQUENCE is observable, because every comparison runs
- * Rexx: a comparator that prints, counts or mutates sees the order, not just
- * the result.  Upstream is insertion sort at ten elements or fewer, and above
- * that two halves merged with an exponential search -- so three elements and
- * nine elements take the insertion path, and fifteen exercises the merge.
+/* What a comparator's answer does to a sort. Which items are compared, how
+ * often and in which order is not specified (r[class.array.sort]), so the
+ * comparators print nothing.
  *
- * A textbook top-down merge sort agrees with all three answers and with none
- * of the three sequences, which is what makes the traced lines the subject
- * here rather than the sorted arrays beside them.
+ * The answer is read as a number, so '1.0' and '-1.0' order the array while
+ * 'abc' is 26.903. The default order, which sends `compareTo`, raises 26.902
+ * instead.
  *
- * The result each comparison answers goes through `numberValue`, so '1.0' and
- * '-1.0' order the array while 'abc' is 26.903 -- and the default order,
- * which is `compareTo` rather than a comparator, raises 26.902 instead.
+ * The refusals are raised inline and not in an internal routine, because a
+ * trap runs in the variable pool of the routine that raised the condition.
  *
- * Every refusal below is raised inline rather than from an internal routine:
- * a SYNTAX condition raised inside a PROCEDURE runs the caller's trap in the
- * CALLEE's variable pool -- measured, `symbol('n')` is LIT there -- so a
- * `signal` back into a counted loop re-raises on the counter forever, and the
- * spinning interpreter does not answer SIGTERM.
- *
- * The last send is untrapped so the 26.903 text and the frame line are
- * compared as bytes. rc 230.
+ * The last send is untrapped, so that its report is compared too. rc 230.
  */
 
 small = .Array~of(3,1,2)
-small~sortWith(.Tracer~new)
+small~sortWith(.Difference~new)
 say 'three' small~makeString('L',',')
 
 nine = .Array~of(5,3,8,1,9,2,7,4,6)
-nine~sortWith(.Tracer~new)
+nine~sortWith(.Difference~new)
 say 'nine' nine~makeString('L',',')
 
 wide = .Array~of(11,4,15,2,9,13,6,1,14,7,3,12,5,10,8)
-wide~sortWith(.Quiet~new)
+wide~sortWith(.Difference~new)
 say 'fifteen' wide~makeString('L',',')
 
 floats = .Array~of('b','a','c')
@@ -102,19 +92,9 @@ pair~sortWith(.Fixed~new('abc'))
 ::METHOD compareTo
   return 'zzz'
 
-::CLASS Tracer SUBCLASS Comparator
+::CLASS Difference SUBCLASS Comparator
 ::METHOD compare
   use arg l, r
-  say '  cmp' l r
-  return l - r
-
-::CLASS Quiet SUBCLASS Comparator
-::METHOD compare
-  expose n
-  use arg l, r
-  if var('n') then n = n + 1
-  else n = 1
-  say '  step' n l r
   return l - r
 
 ::CLASS Floaty SUBCLASS Comparator

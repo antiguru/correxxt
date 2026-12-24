@@ -32,6 +32,13 @@ debug.rxo
 rc> 0
 
 compile
+skip.rex
+skip.rxo
+-s
+----
+rc> 0
+
+compile
 interpret.rex
 interpret.rxo
 -s
@@ -241,6 +248,60 @@ err>        >>>   "c"
 err> +++
 err>      5 *-* say "d"
 err>        >>>   "d"
+
+# The clauses without their source don't stop, but they count for `TRACE n` and
+# `TRACE -n`.
+rexx stdin=skipstops.txt
+skip.rxo
+----
+rc> 0
+out> 1
+out> 2
+out> a
+out> b
+out> 3
+out> stop
+out> 4
+out> stop
+out> 5
+out> stop
+err>        +++ "LINUX COMMAND DIR/skip.rxo"
+err>      2 *-* say 1;
+err>        >>>   "1"
+err> +++
+err>      2 *-* say 2
+err>        >>>   "2"
+err>      5 *-* say 3;
+err>        >>>   "3"
+err>      5 *-* say 4;
+err>        >>>   "4"
+err>      5 *-* say 5
+err>        >>>   "5"
+
+rexx stdin=skipclauses.txt
+skip.rxo
+----
+rc> 0
+out> 1
+out> 2
+out> a
+out> b
+out> 3
+out> stop
+out> 4
+out> stop
+out> 5
+out> stop
+err>        +++ "LINUX COMMAND DIR/skip.rxo"
+err>      2 *-* say 1;
+err>        >>>   "1"
+err> +++
+err>      5 *-* say 3;
+err>        >>>   "3"
+err>      5 *-* say 4;
+err>        >>>   "4"
+err>      5 *-* say 5
+err>        >>>   "5"
 
 rexx
 interpret.rxo

@@ -153,6 +153,58 @@ init 0
 2
 ```
 
+r[class.array.new.no-sizes]
+`new` with one argument that is an `Array` without items makes an array that
+has one slot and no dimension, and that never gets one: its `size` is 1, and
+its `dimension` 0. An `Array` without items, given as the index, names the
+slot, and a method that answers an index answers such an array. A method that
+reads takes no index at all for the slot too, while `put` with an item alone
+raises `SYNTAX 93.901`. Any other index raises `SYNTAX 93.926`. `append`, `insert`,
+`delete` and `section` raise `SYNTAX 93.954`, as for an array of more than one
+dimension.
+
+```rexx
+a = .array~new(.array~new)
+say a~size a~dimension a~items a~dimensions~items a[]
+a[.array~new] = 'only'
+say a~size a~dimension a~items a[] a~at(.array~new) a~hasIndex(.array~new)
+say a~first~items a~index('only')~items a~allIndexes[1]~items
+do with index i item x over a; say i~class~id i~items x; end
+call try 'a~at(1)'
+call try 'a~put("x", 1)'
+call try 'a~put("x", 1, 1)'
+call try 'a~put("x")'
+call try 'a~append("x")'
+call try 'a~insert("x")'
+call try 'a~delete(1)'
+call try 'a~section(1)'
+say a~remove a~items a~size
+exit
+try:
+  signal on syntax name bad
+  interpret 'r =' arg(1)
+  say arg(1) '=> no error'
+  return
+bad: say arg(1) '=>' condition('o')~code
+  return
+```
+
+```output
+1 0 0 0 The NIL object
+1 0 1 only only 1
+0 0 0
+Array 0 only
+a~at(1) => 93.926
+a~put("x", 1) => 93.926
+a~put("x", 1, 1) => 93.926
+a~put("x") => 93.901
+a~append("x") => 93.954
+a~insert("x") => 93.954
+a~delete(1) => 93.954
+a~section(1) => 93.954
+only 0 1
+```
+
 r[class.array.of]
 `of` makes a one-dimensional array that holds its arguments, the first at
 index 1, the second at index 2 and so on. An argument left out leaves its
@@ -195,7 +247,12 @@ number of dimensions of the array: too
 few raise `SYNTAX 93.925` and too many `SYNTAX 93.926`. An index that is not a
 whole number of at least 1 raises `SYNTAX 93.907` when the array has one
 dimension, and `SYNTAX 93.924` when it has more. No index at all, or an empty
-array of indexes, raises `SYNTAX 93.901`. An array that has no dimension yet
+array of indexes, raises `SYNTAX 93.901`, but for [an array made from no
+sizes](r:class.array.new.no-sizes). The indexes are checked from the
+left, and a message that reads answers as for an index that has no entry at the
+first one that lies beyond its dimension, without checking those after it. An
+array of indexes with an empty slot raises `SYNTAX 98.975`, and one of more than
+one dimension `SYNTAX 93.939`. An array that has no dimension yet
 (one made by `new` without arguments and not yet put into) has no entries, and
 a message that reads, with two or more indexes, answers as for an index that
 has no entry without checking them; with one index it is checked as for a
@@ -210,6 +267,9 @@ call try 'a~at(1)'
 call try 'a~at(1, 1, 1)'
 call try 'a~at(0, 1)'
 call try 'a~at(1, "q")'
+call try 'a~at(3, "q")'
+call try 'a~at(.array~of(1, , 1))'
+call try 'a~at(.array~new(1, 1))'
 call try '.array~of(7)~at(0)'
 call try '.array~of(7)~at(.nil)'
 call try '.array~of(7)~at(1, 1)'
@@ -235,6 +295,9 @@ a~at(1) => 93.925
 a~at(1, 1, 1) => 93.926
 a~at(0, 1) => 93.924
 a~at(1, "q") => 93.924
+a~at(3, "q") => The NIL object
+a~at(.array~of(1, , 1)) => 98.975
+a~at(.array~new(1, 1)) => 93.939
 .array~of(7)~at(0) => 93.907
 .array~of(7)~at(.nil) => 93.907
 .array~of(7)~at(1, 1) => 93.926
@@ -1402,8 +1465,9 @@ lower case. The comparator is any object that understands `compare`, and when
 it answers a negative number for two items the first sorts before the second,
 when it answers 0 they are equal, and when it answers a positive number the
 first sorts after. `stableSort` and `stableSortWith` keep items that are equal
-in their order; whether `sort` and `sortWith` do is not specified. The sorted
-items fill the slots from index 1 on in the order of the slots (in a
+in their order; whether `sort` and `sortWith` do is not specified, and neither
+is which items are compared, how often and in which order. The sorted items
+fill the slots from index 1 on in the order of the slots (in a
 multi-dimensional array the first dimension changing fastest), so an array
 whose items are not in the first slots, with an empty slot before an item,
 raises `SYNTAX 98.975` before any comparison and stays as it was; empty slots

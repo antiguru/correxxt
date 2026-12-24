@@ -150,8 +150,11 @@ number, `ERRORTEXT`, the text of the error that the `ERRORTEXT` builtin
 answers for `RC`, and `MESSAGE`, the text with the details of this occurrence.
 [`RaiseConditionObject`](r:native.calls.condition-object.code-spelling) keeps the spelling
 of the supplied `CODE`.
-ERROR and FAILURE have `RC`, the return code of the command. The texts of the
-messages are not specified, and the entry `RESULT` is not specified here.
+ERROR and FAILURE have `RC`, the return code of the command. Those of a command
+that a shell or `PATH` ran have `RESULT` too, with the same value, and those of a
+command to an environment that does not exist have no `RESULT` (the last
+example). The texts of the messages are not specified, and the entry `RESULT` of
+other conditions is not specified here.
 
 ```rexx
 address system
@@ -266,6 +269,43 @@ h: say arg(1)~hasindex('ADDITIONAL')
 ```output
 1 0
 0
+```
+
+```rexx
+do command over .array~of("system 'exit 3'", "system 'exit 127'",,
+    "path 'a4zq_none_cmd'", "nosuchenv 'x'")
+  do name over .array~of('error', 'failure')
+    call show command, name
+  end
+end
+call on failure name h
+address nosuchenv 'x'
+exit
+h: say 'CALL' condition('o')~hasIndex('RESULT')
+  return
+show: procedure
+  if arg(2) = 'error' then signal on error name e
+  else signal on failure name e
+  interpret 'address' arg(1)
+  say arg(1) arg(2)': none'
+  return
+e: o = condition('o')
+  if o~hasIndex('RESULT') then result = 'RESULT' o~result
+  else result = 'no RESULT'
+  say arg(1) o~condition 'RC' o~rc result
+  return
+```
+
+```output
+system 'exit 3' ERROR RC 3 RESULT 3
+system 'exit 3' failure: none
+system 'exit 127' ERROR RC 127 RESULT 127
+system 'exit 127' FAILURE RC 127 RESULT 127
+path 'a4zq_none_cmd' ERROR RC 127 RESULT 127
+path 'a4zq_none_cmd' FAILURE RC 127 RESULT 127
+nosuchenv 'x' ERROR RC 30 no RESULT
+nosuchenv 'x' FAILURE RC 30 no RESULT
+CALL 0
 ```
 
 r[cond.information.object.unpositioned]

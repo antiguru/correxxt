@@ -10,6 +10,13 @@ use correxxt_core::{
 use correxxt_num::{Form, Number, Scaled};
 use std::borrow::Cow;
 
+#[cfg(test)]
+thread_local! {
+    /// Text body bytes charged on this interpreter thread, including text
+    /// bodies that have since been collected.
+    static CHARGED_TEXT_BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// What an operand is, as far as a comparison can tell without a [`Number`]
 /// built: see [`Interp::quick_operand`].
 pub(crate) enum QuickOperand {
@@ -140,6 +147,8 @@ impl Interp {
     #[inline]
     pub(crate) fn charge_text(&mut self, len: usize) {
         if len > INLINE_BYTES {
+            #[cfg(test)]
+            CHARGED_TEXT_BYTES.with(|count| count.set(count.get() + len));
             self.charge_body_bytes(len);
         }
     }
@@ -742,7 +751,6 @@ impl Interp {
             true => enhanced_object_name(id),
             false => crate::environment::default_object_name(id),
         }
-        .into_bytes()
     }
 
     /// [`Interp::string_value_text`] with nothing sent: the rendering the
@@ -928,11 +936,11 @@ impl Interp {
             // array's own string value is in.
             Redirect::InstanceDefault(class) => {
                 let id = crate::environment::default_object_name(self.classes().id_string(class));
-                return Cow::Owned(id.into_bytes());
+                return Cow::Owned(id);
             }
             Redirect::EnhancedDefault(class) => {
                 let id = enhanced_object_name(self.classes().id_string(class));
-                return Cow::Owned(id.into_bytes());
+                return Cow::Owned(id);
             }
             Redirect::None => {}
         }
@@ -1147,7 +1155,7 @@ impl Interp {
         if plain {
             return Ok(None);
         }
-        let text = self.required_string_value(value)?;
+        let text = self.number_string_value(value)?;
         Ok(self.to_number(text).ok())
     }
 
@@ -1163,7 +1171,7 @@ impl Interp {
         if let Ok(number) = self.to_number(value) {
             return Ok(Some(number));
         }
-        let text = self.required_string_value(value)?;
+        let text = self.number_string_value(value)?;
         Ok(self.to_number(text).ok())
     }
 
@@ -1581,8 +1589,8 @@ enum Redirect {
 
 /// The default name of an object `Class~enhanced` built, which takes no
 /// article.
-pub(crate) fn enhanced_object_name(id: &str) -> String {
-    format!("enhanced {id}")
+pub(crate) fn enhanced_object_name(id: &[u8]) -> Vec<u8> {
+    [b"enhanced ", id].concat()
 }
 
 impl Interp {

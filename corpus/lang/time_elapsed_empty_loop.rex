@@ -1,5 +1,5 @@
-/* A loop with no body clause still reads a fresh elapsed time on each
-   pass: the pass boundary is an instruction, and the clock is stale after it. */
+/* A loop with no clause in its body still reads a new elapsed time on each
+   pass, because its own clause runs again. */
 call time 'r'
 do while time('e') < 0.05
 end

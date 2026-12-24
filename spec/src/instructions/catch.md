@@ -62,10 +62,11 @@ instruction of an ELSE raises `10.11`. A condition list that is empty, or that
 has nothing or a string where a name belongs, raises `20.936`; `USER` with no
 name after it raises `20.915`; a name that is not a condition, `PROPAGATE`
 included, raises `25.939`; a code given as a literal that is not an error
-number raises `35.937`; a variable name before `=` that is a number raises
-`31.2`; and anything after a complete item other than a comma raises `21.904`.
-These errors are found when the program is read, as [the rule for a program
-that is read](r:lex.index.read-first) says.
+number raises `35.937`; a symbol that starts with a digit or a period and is no
+number, as the code after ERROR or FAILURE, raises `35.1`; a variable name
+before `=` that is a number raises `31.2`; and anything after a complete item
+other than a comma raises `21.904`. These errors are found when the program is
+read, as [the rule for a program that is read](r:lex.index.read-first) says.
 
 ```rexx
 call try 'catch syntax'
@@ -75,6 +76,8 @@ call try 'do; nop; catch; end'
 call try 'do; nop; catch user; end'
 call try 'do; nop; catch propagate; end'
 call try 'do; nop; catch syntax "abc"; end'
+call try 'do; nop; catch error 1x; end'
+call try 'do; nop; catch error "1x"; end'
 call try 'do; nop; catch 1 = syntax; end'
 call try 'do; nop; catch syntax 1 2; end'
 exit
@@ -95,6 +98,8 @@ do; nop; catch; end => 20.936
 do; nop; catch user; end => 20.915
 do; nop; catch propagate; end => 25.939
 do; nop; catch syntax "abc"; end => 35.937
+do; nop; catch error 1x; end => 35.1
+do; nop; catch error "1x"; end => ok
 do; nop; catch 1 = syntax; end => 31.2
 do; nop; catch syntax 1 2; end => 21.904
 ```

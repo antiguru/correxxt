@@ -304,11 +304,14 @@ FF E9 80 7F 61
 r[util.sysstemsort.cols]
 `firstcol` and `lastcol` choose the bytes of each item that are compared: the
 bytes from the column `firstcol` to the column `lastcol` of the item, the
-first byte being column `1`. An item that has fewer bytes than the column
-`firstcol` compares as the null string, so that it is less than any item that
-has a byte there; `lastcol` may be past the end of an item, and then the
-comparison reaches the end of the item. The columns change only what is
-compared: the whole items are what the call puts in order.
+first byte being column `1`. An item that has no byte in the column `firstcol`
+is less than any item that has one, and of two items that have none there the
+shorter is less. `lastcol` may be past the end of an item, and then the
+comparison reaches the end of the item, with one exception: an item whose last
+byte is in the column just before `lastcol`, and not before `firstcol`, is
+compared as if it had the byte `00` in the column `lastcol`, so that it equals
+an item that has the same bytes before it and that byte there. The columns
+change only what is compared: the whole items are what the call puts in order.
 
 ```rexx
 call fill 'b2', 'a9', 'c1'
@@ -352,6 +355,35 @@ dump: procedure expose s.
 [abc] [ab] [b]
 [xa] [XB] [Xc]
 [XB] [xa] [Xc]
+```
+
+```rexx
+call sorted 2, 2, 'x', 'ab', '', 'y'
+call sorted 4, 9, 'zzz', 'a', 'zzzz', 'bb'
+call sorted 2, 3, 'xa' || '00'x, 'xa', 'x'
+call sorted 2, 4, 'xa' || '00'x, 'xa', 'x'
+call sorted 2, 2, 'x' || '00'x, 'x', ''
+exit
+sorted: procedure
+  use arg first, last
+  do i = 3 to arg()
+    j = i - 2
+    s.j = arg(i)
+  end
+  s.0 = arg() - 2
+  call SysStemSort 's.', , , , , first, last
+  out = ''
+  do i = 1 to s.0; out = out '[' || changestr('00'x, s.i, '<00>') || ']'; end
+  say strip(out)
+  return
+```
+
+```output
+[] [x] [y] [ab]
+[a] [bb] [zzz] [zzzz]
+[x] [xa<00>] [xa]
+[x] [xa] [xa<00>]
+[] [x] [x<00>]
 ```
 
 ## Which items

@@ -4,6 +4,7 @@
 use std::collections::VecDeque;
 use std::collections::hash_map::Entry;
 
+use correxxt_api::values::GuardReserve;
 use correxxt_core::ObjRef;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -31,6 +32,22 @@ struct Lock {
     owner: ActivityId,
     count: u32,
     waiters: VecDeque<ActivityId>,
+}
+
+/// What a running library method's call has of its guard lock.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum CallGuard {
+    /// Nothing: the method is unguarded, or its call gave the lock up.
+    #[default]
+    Free,
+    /// Nothing yet: the call takes the lock when it first uses an object
+    /// variable ([`Interp::reserve_call_guard`]).
+    OnUse,
+    /// One level of this lock, which the call's end releases.
+    Held(GuardKey),
+    /// A place in this lock's queue, for which the call's thread waits with
+    /// the baton given back ([`Interp::reserve_call_guard`]).
+    Queued(GuardKey),
 }
 
 /// The outcome of [`GuardTable::try_reserve`].
@@ -355,6 +372,14 @@ impl GuardTable {
             .find_map(|lock| lock.waiters.front().copied())
     }
 
+    /// The activities waiting for `key`, in the order they get it.
+    pub(crate) fn queued(&self, key: GuardKey) -> impl Iterator<Item = ActivityId> {
+        self.locks
+            .get(&key)
+            .into_iter()
+            .flat_map(|lock| lock.waiters.iter().copied())
+    }
+
     /// Ends `activity`'s wait: its record, and its place in a lock's queue.
     pub(crate) fn withdraw(&mut self, activity: ActivityId) {
         if let Some(Waiting::Guard(key)) = self.waiting.remove(&activity)
@@ -534,6 +559,28 @@ impl GuardKey {
                 scope: identity.scope,
             })
     }
+
+    /// The lock `activation` holds.
+    fn held_by(activation: &Activation) -> Option<GuardKey> {
+        (activation.flags.reserved())
+            .then(|| GuardKey::of(activation))
+            .flatten()
+    }
+}
+
+impl crate::activity::Activity {
+    /// The guard lock of each activation and each library call of the activity
+    /// that holds one, a lock held more than once named as often.
+    fn guards_held(&self) -> impl Iterator<Item = GuardKey> {
+        let calls = (self.native_handles.iter()).filter_map(|frame| match frame.guard {
+            CallGuard::Held(key) => Some(key),
+            CallGuard::Free | CallGuard::OnUse | CallGuard::Queued(_) => None,
+        });
+        (self.suspended.iter().map(|activation| &**activation))
+            .chain(self.running.as_deref())
+            .filter_map(GuardKey::held_by)
+            .chain(calls)
+    }
 }
 
 impl Interp {
@@ -548,39 +595,39 @@ impl Interp {
         self.activities.guards.try_reserve(key, me, owner)
     }
 
-    /// Puts into the table the locks the running activity's method
-    /// activations hold, and `moving`'s, which a `REPLY` has popped, the
-    /// first time a second activity is about to exist.
+    /// Puts into the table the locks that method activations hold, and
+    /// `moving`'s, which a `REPLY` of the running activity has popped, the
+    /// first time a second activity is about to exist. The one that exists is
+    /// not the running one where a thread that serves its native call files
+    /// the second.
     pub(crate) fn guards_go_live(&mut self, moving: Option<&Activation>) {
         if self.activities.guards.live {
             return;
         }
         self.activities.guards.live = true;
-        let me = self.running_activity();
-        let activity = &self.activity;
-        let held: Vec<GuardKey> = (activity.suspended.iter().map(|a| &**a))
-            .chain(activity.running.as_deref())
-            .chain(moving)
-            .filter(|activation| activation.flags.reserved())
-            .filter_map(GuardKey::of)
+        let running = (self.running_activity(), &self.activity);
+        let held: Vec<(GuardKey, ActivityId)> = std::iter::once(running)
+            .chain(self.activities.idle_activities())
+            .flat_map(|(id, activity)| activity.guards_held().map(move |key| (key, id)))
+            .chain(
+                moving
+                    .and_then(GuardKey::held_by)
+                    .map(|key| (key, running.0)),
+            )
             .collect();
-        for key in held {
-            self.activities.guards.hold(key, me);
+        for (key, owner) in held {
+            self.activities.guards.hold(key, owner);
         }
     }
 
     /// `key`'s nesting count: the table's, or before it is live the running
-    /// activity's activations holding it.
+    /// activity's activations and library calls holding it.
     pub(crate) fn guard_count(&self, key: GuardKey) -> u32 {
         if self.activities.guards.live {
             return self.activities.guards.count(key);
         }
-        let activity = &self.activity;
-        let held = (activity.suspended.iter().map(|a| &**a))
-            .chain(activity.running.as_deref())
-            .filter(|activation| {
-                activation.flags.reserved() && GuardKey::of(activation) == Some(key)
-            })
+        let held = (self.activity.guards_held())
+            .filter(|held| *held == key)
             .count();
         u32::try_from(held).unwrap_or(u32::MAX)
     }
@@ -768,6 +815,9 @@ impl Interp {
         if self.activities.guards.place_granted(key, next) {
             self.activities.guards.grant_unreserved(key);
             self.activities.guards.woken(next);
+        } else if self.activities.end_call_wait(next) {
+            self.activities.guards.woken(next);
+            self.stop_callbacks_behind(key, next);
         } else {
             self.unpark(next);
             self.stop_callbacks_behind(key, next);
@@ -919,20 +969,22 @@ impl Interp {
         self.end_guard_exec(*parked);
     }
 
-    /// `GUARD ON`/`GUARD OFF` for the innermost native call, a method's: its
-    /// lock reserved where `on`, waiting pinned for it where another activity
-    /// owns it, else released one level where it holds it.
+    /// `SetGuardOn` where `on`, else `SetGuardOff`, for the innermost native
+    /// call, a method's: its lock reserved, waiting pinned for it where
+    /// another activity owns it, or released one level where it holds it. A
+    /// call that has yet to take its lock still does so after `SetGuardOff`.
     pub(crate) fn native_guard(&mut self, on: bool) -> Result<(), Failure> {
         let frame = self.native_frame();
-        if !frame.method || frame.reserved == on {
-            return Ok(());
-        }
         let key = GuardKey {
             object: frame.receiver,
             scope: frame.scope,
         };
+        let held = matches!(frame.guard, CallGuard::Held(_));
+        if !frame.method || held == on {
+            return Ok(());
+        }
         if !on {
-            self.native_frame_mut().reserved = false;
+            self.native_frame_mut().guard = CallGuard::Free;
             self.release_guard(key);
             return Ok(());
         }
@@ -944,19 +996,91 @@ impl Interp {
             self.activities.guards.enqueue(key, me);
             if let Some(failure) = self.pinned_wait(ParkReason::Guard(key)) {
                 if self.granted(key) {
-                    self.native_frame_mut().reserved = true;
+                    self.native_frame_mut().guard = CallGuard::Held(key);
                 }
                 return Err(failure);
             }
         }
-        self.native_frame_mut().reserved = true;
+        self.native_frame_mut().guard = CallGuard::Held(key);
         Ok(())
+    }
+
+    /// [`correxxt_api::values::Host::reserve_guard`] for the innermost native
+    /// call, a method's. A thread that `gives_back` the baton waits for a lock
+    /// another activity owns off the baton, as native code that blocks does,
+    /// wherever the wait can end so ([`Interp::native_call_may_wait`]), and
+    /// the call has a place in the lock's queue meanwhile. Any other wait is
+    /// pinned.
+    pub(crate) fn reserve_call_guard(
+        &mut self,
+        variable: Option<&[u8]>,
+        gives_back: bool,
+    ) -> GuardReserve {
+        let frame = self.native_frame();
+        let key = GuardKey {
+            object: frame.receiver,
+            scope: frame.scope,
+        };
+        match frame.guard {
+            _ if !frame.method => return GuardReserve::Ready,
+            CallGuard::Held(_) => return GuardReserve::Ready,
+            CallGuard::Free if variable.is_some() => return GuardReserve::Ready,
+            CallGuard::OnUse
+                if variable
+                    .is_some_and(|name| !crate::dispatch::library::name_takes_guard(name)) =>
+            {
+                return GuardReserve::Ready;
+            }
+            CallGuard::Queued(_) if self.granted(key) => {
+                self.native_frame_mut().guard = CallGuard::Held(key);
+                return GuardReserve::Ready;
+            }
+            // The wait was given up ([`Interp::stop_callbacks_behind`]).
+            CallGuard::Queued(_) => self.native_frame_mut().guard = CallGuard::Free,
+            CallGuard::Free | CallGuard::OnUse => {
+                let me = self.running_activity();
+                let owner = self.activities.guards.owner(key);
+                if let Some(owner) = owner.filter(|owner| gives_back && *owner != me)
+                    && Some(owner) != self.delivery_owner()
+                    && !self.deadlocks(owner)
+                    && self.native_call_may_wait(key)
+                {
+                    self.activities.guards.enqueue(key, me);
+                    self.native_frame_mut().guard = CallGuard::Queued(key);
+                    return GuardReserve::Wait(self.activities.begin_call_wait(me));
+                }
+            }
+        }
+        match self.native_guard(true) {
+            Ok(()) => GuardReserve::Ready,
+            Err(failure) => {
+                self.hold_native_condition(failure);
+                GuardReserve::Refused
+            }
+        }
+    }
+
+    /// What an ended native call has of its guard lock, given up.
+    pub(crate) fn end_call_guard(&mut self, guard: CallGuard) {
+        match guard {
+            CallGuard::Free | CallGuard::OnUse => {}
+            CallGuard::Held(key) => self.release_guard(key),
+            CallGuard::Queued(key) => {
+                let me = self.running_activity();
+                self.activities.end_call_wait(me);
+                if self.granted(key) {
+                    self.release_guard(key);
+                } else {
+                    self.activities.guards.withdraw(me);
+                }
+            }
+        }
     }
 
     /// `GUARD WHEN` on the innermost native call: its lock released, a pinned wait for a store
     /// to a variable it watches, and the lock reserved again where it held it.
     pub(crate) fn native_guard_wait(&mut self) -> Result<(), Failure> {
-        let reacquire = self.native_frame().reserved;
+        let reacquire = matches!(self.native_frame().guard, CallGuard::Held(_));
         self.native_guard(false)?;
         self.activity.guard_posted = false;
         if let Some(failure) = self.pinned_wait(ParkReason::GuardWhen) {

@@ -15,51 +15,52 @@ pub enum FormatError {
     BeforeOversize { before: u32 },
     /// `expp` is too narrow to hold the exponent's digits. Error 93.941.
     ExponentOversize { width: u32 },
+    /// There is no room for a result of that length. Error 5.
+    NoRoom,
 }
 
 impl FormatError {
     pub fn code(self) -> u16 {
-        93
+        self.sub_code().0
     }
 
-    /// The full `(major, sub)` pair, for a caller that has to build the
-    /// interpreter's own condition object rather than a message.
+    /// The `(major, sub)` pair of this failure.
     pub fn sub_code(self) -> (u16, u16) {
         match self {
             FormatError::BeforeOversize { .. } => (93, 942),
             FormatError::ExponentOversize { .. } => (93, 941),
+            FormatError::NoRoom => (5, 0),
         }
     }
 
-    /// The width that was too narrow.
-    pub fn width(self) -> u32 {
+    /// The width that was too narrow, where one was.
+    pub fn width(self) -> Option<u32> {
         match self {
             FormatError::BeforeOversize { before: width }
-            | FormatError::ExponentOversize { width } => width,
+            | FormatError::ExponentOversize { width } => Some(width),
+            FormatError::NoRoom => None,
         }
     }
 
-    /// The substitution values in the interpreter's own order, `given` being
-    /// the operand's string value as the caller received it.
+    /// The substitution values, `given` being the operand's string value as the
+    /// caller received it.
     pub fn additional(self, given: &str) -> Vec<String> {
-        vec![given.to_owned(), self.width().to_string()]
+        self.width()
+            .map_or_else(Vec::new, |width| vec![given.to_owned(), width.to_string()])
     }
 
-    /// The interpreter's message text, rendered from the generated table.
+    /// The message text, from the generated table.
     pub fn message(self, given: &str) -> String {
         let subs = self.additional(given);
         let refs: Vec<&str> = subs.iter().map(String::as_str).collect();
-        let (_, sub) = self.sub_code();
-        crate::error_text(93, sub, &refs)
+        let (major, sub) = self.sub_code();
+        crate::error_text(major, sub, &refs)
     }
 }
 
 impl Number {
-    /// Renders the number the way automatic-conversion display and `FORMAT`'s
-    /// defaults do, honouring `NUMERIC FORM`. `Number::format` only ever
-    /// produces SCIENTIFIC; this is the form-aware entry point the brief
-    /// asks for, implemented as the all-defaults case of [`Number::format_with`]
-    /// so the two can never drift apart.
+    /// Renders the number as `FORMAT` does with every option omitted, honouring
+    /// `NUMERIC FORM`.
     pub fn format_form(&self, digits: u64, form: Form) -> String {
         self.format_with(digits, form, None, None, None, None)
             .expect("no `before`/`expp` supplied, so no width check can fail")
@@ -80,8 +81,6 @@ impl Number {
             return None;
         }
         let places = usize::cast_from(self.exponent.unsigned_abs());
-        // `format_with`'s exponential trigger for a value below one: more
-        // places after the point than twice DIGITS.
         let adjusted = i64::from(self.exponent) + signed_len(count) - 1;
         if adjusted < 0 && u64::cast_from(places) > digits.saturating_mul(2) {
             return None;
@@ -119,7 +118,7 @@ impl Number {
         Some(length)
     }
 
-    /// Implements the `FORMAT(number, before, after, expp, expt)` builtin.
+    /// `FORMAT(number, before, after, expp, expt)`: bif.format.
     pub fn format_with(
         &self,
         digits: u64,
@@ -129,78 +128,27 @@ impl Number {
         expp: Option<u32>,
         expt: Option<u32>,
     ) -> Result<String, FormatError> {
-        // Every FORMAT call rounds to the *current* DIGITS first, regardless
-        // of what `expt` says -- `expt` only moves the exponential-form
-        // trigger, it does not add or remove precision. Confirmed with a
-        // 15-significant-digit literal at DIGITS 9: it always renders as if
-        // it had been rounded to 9 digits first, however `expt` is set.
-        let n1 = self.round_to(digits);
-
-        // `expp == 0` is not "no padding": it suppresses exponential form
-        // altogether, so a number that would otherwise trigger it renders in
-        // full plain digits instead (verified with 1E100 at expp 0, which
-        // prints all 101 digits). Everything else about it -- notably the
-        // `before` check -- then operates on that plain rendering.
+        let rounded = self.round_to(digits);
         let expt = trigger(digits, expp, expt);
-
-        // `expp` is checked *twice*. The first check runs against the exponent
-        // derived from the number alone, before the section that applies
-        // `after` and can carry -- it has no notion yet of the value carry will
-        // eventually produce. So this first check needs the uncarried
-        // trigger/grouping -- `initial_exponent`, which is also
-        // `resolve_exponential_shape`'s first guess -- not the final,
-        // carry-resolved one that drives the successful-render path below.
-        let initial_eng_exp = initial_exponent(Shape::of(&n1), form, expt);
-        if let Some(width) = expp {
-            if let Some(exp0) = initial_eng_exp {
-                let needed = u32::try_from(exp0.unsigned_abs().to_string().len())
-                    .expect("a u32 has at most ten digits");
-                if needed > width {
-                    return Err(FormatError::ExponentOversize { width });
-                }
-            }
-            // The whole trigger/width check is redone a *second* time, right
-            // after the decimal-rounding carry that the first check couldn't
-            // have known about. Two shapes need it: a carry that grows an
-            // *already* -triggered exponent's digit count (`9.996E+99` rounded
-            // to 0 decimals at DIGITS 9, `expp` 2 -- pre-carry exponent 99
-            // fits, post-carry 100 does not), and a carry that triggers
-            // exponential form for the first time on a value that started plain
-            // (`9999999999.6` at DIGITS 15, `expt` 10, `after` 0, `expp` 1 --
-            // adjusted exponent 9 does not clear the trigger, but rounding away
-            // the ".6" carries it to 10, which does). The first was a
-            // regression caught by review, not by any of the 21,296 cases the
-            // four curated FORMAT sets already ran.
-            if let Some(err) =
-                post_carry_exponent_error(&n1, initial_eng_exp, form, expt, after, width)
+        let fits = |exponent: Option<i32>| match (exponent, expp) {
+            (Some(exponent), Some(width))
+                if decimal_width(exponent.unsigned_abs()) > usize::cast_from(width) =>
             {
-                return Err(err);
+                Err(FormatError::ExponentOversize { width })
             }
+            _ => Ok(()),
+        };
+        if expp.is_some() {
+            fits(initial_exponent(Shape::of(&rounded), form, expt))?;
         }
-
-        let (eng_exp, rounded) = resolve_exponential_state(&n1, form, expt, after);
-
-        // The exponent check comes before the `before` check -- an exponent
-        // that doesn't fit is reported even when `before` would have been
-        // wide enough for the mantissa. It has already run above, so the
-        // `?` here is the later of the two.
-        let layout = pad_to_before(plain_layout(Shape::of(&rounded), after), before)?;
-        let field = ExponentField::decide(eng_exp, expp);
-
-        // **Measured out first and written once**, which is what lets this
-        // one `String` be allocated at its final size and never grow.
-        let mut out = String::with_capacity(layout.len() + field.len());
-        emit_plain(&mut out, &rounded, layout);
+        let (exponent, mantissa) = resolve_exponential_state(&rounded, form, expt, after);
+        fits(exponent)?;
+        let layout = pad_to_before(plain_layout(Shape::of(&mantissa), after), before)?;
+        let field = ExponentField::decide(exponent, expp);
+        let mut out =
+            with_room(layout.len().saturating_add(field.len())).ok_or(FormatError::NoRoom)?;
+        emit_plain(&mut out, &mantissa, layout);
         field.push_to(&mut out);
-        // What makes the layout a promise about the bytes rather than a
-        // capacity hint for them -- and what says the allocation above stayed
-        // one: the final length equals the capacity asked for, so nothing
-        // pushed into it ever had to grow it.
-        debug_assert_eq!(
-            out.len(),
-            layout.len() + field.len(),
-            "the rendering disagrees with the layout it was emitted from"
-        );
         Ok(out)
     }
 
@@ -227,6 +175,24 @@ impl Number {
         let truncated = truncate_to_places(&n, places);
         render_plain(&truncated, Some(places))
     }
+
+    /// [`trunc`](Self::trunc), or `None` where there is no room for a result
+    /// of that length.
+    pub fn checked_trunc(&self, digits: u64, places: u32) -> Option<String> {
+        let n = truncate_to_places(&self.round_to(digits), places);
+        let layout = plain_layout(Shape::of(&n), Some(places));
+        let mut out = with_room(layout.len())?;
+        emit_plain(&mut out, &n, layout);
+        Some(out)
+    }
+}
+
+/// An empty string with room for `len` bytes. `None` where the allocator
+/// refuses them, or no address space holds them.
+fn with_room(len: usize) -> Option<String> {
+    let mut out = String::new();
+    out.try_reserve_exact(len).ok()?;
+    Some(out)
 }
 
 /// The exponential trigger `format_with` compares against, with `expp`'s
@@ -242,11 +208,8 @@ fn trigger(digits: u64, expp: Option<u32>, expt: Option<u32>) -> Option<i64> {
 }
 
 /// Chooses ENGINEERING's exponent for a value whose most significant digit
-/// sits at `adjusted`: the largest multiple of 3 not exceeding it. Found by
-/// sweeping literal `12eK` across `-30..=30` and comparing engineering to
-/// scientific at each `K` -- `div_euclid` is exactly this floor division,
-/// including on the negative side (`-25 -> -27`, not `-24`).
-fn group(form: Form, adjusted: i32) -> i32 {
+/// sits at `adjusted`: the largest multiple of 3 not exceeding it.
+pub(crate) fn group(form: Form, adjusted: i32) -> i32 {
     match form {
         Form::Scientific => adjusted,
         Form::Engineering => adjusted.div_euclid(3) * 3,
@@ -306,9 +269,6 @@ impl Shape {
 fn initial_exponent(shape: Shape, form: Form, expt: Option<i64>) -> Option<i32> {
     let expt = expt?;
     let a = shape.adjusted();
-    // `saturating_mul`: `expt` may itself be the saturated-i64 form of a huge
-    // bare `digits` (see `trigger`), and doubling that must stay huge rather
-    // than wrap.
     let triggered =
         i64::from(a) >= expt || (a < 0 && i64::from(shape.exponent).abs() > expt.saturating_mul(2));
     triggered.then(|| group(form, a))
@@ -324,10 +284,6 @@ fn resolve_exponential_shape(
     after: Option<u32>,
 ) -> (Option<i32>, Shape) {
     let base = Shape::of(n1);
-    // The shape a pass works on: `n1` reframed at the current guess, and cut
-    // to `after` places if there is a cut to make. Reframing at `0` -- what an
-    // untriggered guess gives -- is the identity, which is why the plain arm
-    // needs no case of its own.
     let step = |eng_exp: Option<i32>| -> Shape {
         let at = eng_exp.unwrap_or(0);
         match after {
@@ -336,19 +292,11 @@ fn resolve_exponential_shape(
         }
     };
 
-    // The very first guess is the only place the low-end (fractional-value)
-    // trigger matters -- see `initial_exponent`. That is fine: rounding only
-    // ever grows a number, so a value already outside exponential range can
-    // only move further from the fractional trigger's territory, never into
-    // it.
     let mut eng_exp = initial_exponent(base, form, expt);
 
     for _ in 0..8 {
         let rounded = step(eng_exp);
         let true_adjusted = eng_exp.unwrap_or(0) + rounded.adjusted();
-        // Once exponential, always exponential (growth cannot shrink a
-        // magnitude back below the trigger); a number that started plain can
-        // only newly trigger via the upper (adjusted >= expt) arm.
         let new_eng_exp = match expt {
             Some(expt) if eng_exp.is_some() || i64::from(true_adjusted) >= expt => {
                 Some(group(form, true_adjusted))
@@ -379,11 +327,6 @@ fn resolve_exponential_state<'a>(
         Some(places) => Cow::Owned(round_to_places(&framed, places)),
         None => framed,
     };
-    // The one place both halves are in hand at once: the shape the decision
-    // settled on is the shape of the value built from it. That decision is
-    // made in shape arithmetic, keeping no value it can be checked against --
-    // so this is what says the arithmetic tracks what `reframe` and
-    // `round_to_places` actually do.
     debug_assert_eq!(
         Shape::of(&rounded),
         shape,
@@ -392,109 +335,18 @@ fn resolve_exponential_state<'a>(
     (eng_exp, rounded)
 }
 
-/// Redoes the exponent-width trigger/check after the decimal-place cut `after`
-/// makes, as is done right after the rounding call -- see the call site's doc
-/// comment for *why* a second check exists at all. Returns `None` when no cut
-/// is even possible (`after` omitted), when the number has no decimals to cut,
-/// or when nothing is actually dropped -- the interpreter's own decimals
-/// section only reaches its redo under the same conditions.
-fn post_carry_exponent_error(
-    n1: &Number,
-    eng_exp0: Option<i32>,
-    form: Form,
-    expt: Option<i64>,
-    after: Option<u32>,
-    width: u32,
-) -> Option<FormatError> {
-    let after = after?;
-    // The state the rounding actually rounds: reframed to mantissa scale by the
-    // first check's exponent if it triggered, `n1` itself (a no-op reframe)
-    // otherwise.
-    let pre_round = reframe(n1, eng_exp0.unwrap_or(0));
-    if pre_round.exponent >= 0 {
-        return None; // no decimal places to cut
-    }
-    let adjusted_decimals = -i64::from(pre_round.exponent);
-    if adjusted_decimals <= i64::from(after) {
-        return None; // `after` already covers every decimal place present
-    }
-    let excess = adjusted_decimals - i64::from(after);
-    let len = signed_len(pre_round.digits.len());
-    if excess >= len {
-        // The interpreter's own "rounds away to a single digit or zero"
-        // branch, which does not redo the trigger/width check at all.
-        return None;
-    }
-    // `Number::round_to`'s carry -- bump the exponent, keep the digit count --
-    // is the rounding here; `round_to_places` (used for the successful render)
-    // grows the digit vector instead. See this function's doc comment for why
-    // that difference matters here specifically.
-    let rounded = pre_round.into_round((len - excess).unsigned_abs());
-    // Back to true scale: `rounded` is still relative to `eng_exp0`.
-    let true_scale = Number {
-        negative: rounded.negative,
-        digits: rounded.digits,
-        exponent: rounded.exponent + eng_exp0.unwrap_or(0),
-    };
-    let adjusted2 = Shape::of(&true_scale).adjusted();
-    let triggered = eng_exp0.is_some()
-        || matches!(
-            expt,
-            // `saturating_mul` for the same reason as the other two
-            // triggers: `expt` may be a saturated huge `digits` default.
-            Some(expt) if i64::from(adjusted2) >= expt
-                || (adjusted2 < 0 && i64::from(true_scale.exponent).abs() > expt.saturating_mul(2))
-        );
-    if !triggered {
-        return None;
-    }
-    let exp2 = group(form, adjusted2);
-    let needed =
-        u32::try_from(exp2.unsigned_abs().to_string().len()).expect("a u32 has at most ten digits");
-    if needed <= width {
-        return None;
-    }
-    Some(FormatError::ExponentOversize { width })
-}
-
-/// Rounds (half up) `n` to exactly `places` digits after the decimal point --
-/// the cut FORMAT's `after` and TRUNC both make, just at a fixed decimal
-/// position rather than a fixed significant-digit count. `Number::round_to`
-/// cannot be reused here: its `digits == 0` is a no-op sentinel (see its own
-/// doc comment for why), whereas `places == 0` is an ordinary, meaningful
-/// cut for this crate's callers (`FORMAT(x, , 0)`), and must still round a
-/// `0.6` up to `1`.
+/// Rounds (half up) `n` to exactly `places` digits after the decimal point.
 fn round_to_places(n: &Number, places: u32) -> Number {
-    // Widened to `i64` up front: `-(places as i32)` alone overflows once
-    // `places >= 2^31` (a `u32` value the interpreter accepts without
-    // complaint), so even deciding which branch to take must not go
-    // through `i32`.
     let target_exponent_wide = -i64::from(places);
     if i64::from(n.exponent) >= target_exponent_wide {
         return n.clone();
     }
 
-    // Only reachable once `target_exponent_wide > n.exponent`. `n.exponent`
-    // is always within `+/-MAX_EXPONENT` (comfortably inside `i32`), and
-    // `target_exponent_wide <= 0` always (`places` is never negative), so
-    // it is squeezed into `(n.exponent, 0]` here -- which always fits `i32`.
-    // A `places` large enough to overflow can therefore never reach this
-    // branch; it always takes the early return above instead.
     let target_exponent =
         i32::try_from(target_exponent_wide).expect("between the exponent and zero");
     let drop = usize::cast_from((target_exponent - n.exponent).unsigned_abs());
     let len = n.digits.len();
     if drop > len {
-        // The cut falls to the left of every stored digit -- the digit that
-        // would decide round-up-or-down is an implicit, unstored zero, so
-        // there is nothing to round: `0.04` to 0 places rounds down to zero.
-        // But it is a *fixed-decimal* zero, not the canonical one --
-        // `Number::zero()`/`assemble` would collapse it to exponent 0 and
-        // lose the requested `places`, when the caller needs it preserved
-        // (`FORMAT`/`TRUNC` on `0.000012345` at 1 place is `0.0`, not `0`,
-        // confirmed against the interpreter). The sign is still dropped: a
-        // value that rounds away to nothing has no sign left to show,
-        // exactly as a whole-number underflow already does.
         return Number {
             negative: false,
             digits: Digits::single(0),
@@ -504,13 +356,6 @@ fn round_to_places(n: &Number, places: u32) -> Number {
     let keep = len - drop;
     let mut kept = Digits::from_slice(&n.digits[..keep]);
     if n.digits[keep] >= 5 {
-        // A full carry chain (all-9s down to `keep`) grows the digit count
-        // by one instead of shifting the exponent -- unlike `round_to`,
-        // which holds the digit count fixed and lets the exponent absorb the
-        // growth. Here the exponent (`places`, hence `target_exponent`) is
-        // what the caller fixed, so the growth has to show up as an extra
-        // digit: `99.96` to 1 place is `100.0`, not `10.0` at one exponent
-        // higher.
         let mut i = keep;
         loop {
             if i == 0 {
@@ -527,13 +372,6 @@ fn round_to_places(n: &Number, places: u32) -> Number {
         }
     }
     if kept.is_empty() {
-        // `keep == 0` and no carry: rounds down to nothing, same underflow
-        // as the `drop > len` branch above, and the same reason `assemble`
-        // cannot be used -- it would collapse this to the canonical zero
-        // and lose `target_exponent` (`0.001` to 2 places is `0.00`, not
-        // `0`, confirmed against the interpreter). A carry reaching this
-        // point instead (`if i == 0` above) leaves `kept` non-empty, so it
-        // takes the normal `assemble` path below.
         return Number {
             negative: false,
             digits: Digits::single(0),
@@ -543,11 +381,7 @@ fn round_to_places(n: &Number, places: u32) -> Number {
     Number::assemble(n.negative, kept, target_exponent)
 }
 
-/// TRUNC's cut: same fixed decimal position as `round_to_places`, but drops
-/// the extra digits outright instead of deciding whether to carry. Padding
-/// (when `n` already has at most `places` decimal digits) is deferred to
-/// `render_plain` the same way and for the same reason -- see
-/// `round_to_places`'s doc comment.
+/// Cuts `n` after `places` digits after the decimal point.
 fn truncate_to_places(n: &Number, places: u32) -> Number {
     let target_exponent_wide = -i64::from(places);
     if i64::from(n.exponent) >= target_exponent_wide {
@@ -558,11 +392,6 @@ fn truncate_to_places(n: &Number, places: u32) -> Number {
     let drop = usize::cast_from((target_exponent - n.exponent).unsigned_abs());
     let len = n.digits.len();
     if drop >= len {
-        // Everything gets dropped -- same underflow as `round_to_places`,
-        // and the same fix: keep `target_exponent` so the requested
-        // decimal-place count still shows (`TRUNC(0.000012345, 1)` is
-        // `0.0`, not `0`), constructed directly rather than through
-        // `assemble`, which would collapse it back to the canonical zero.
         return Number {
             negative: false,
             digits: Digits::single(0),
@@ -570,13 +399,6 @@ fn truncate_to_places(n: &Number, places: u32) -> Number {
         };
     }
     let keep = len - drop;
-    // `assemble` here only ever sees a genuinely nonzero leading digit
-    // (`keep > 0` and `n` is nonzero, which never stores a leading zero),
-    // so it cannot re-trigger the collapse above. At `places == 0` the
-    // branch above and this one agree anyway -- `target_exponent` is 0
-    // there, which is exactly `Number::zero()` -- so `TRUNC(-0.5, 0)` still
-    // drops its sign; it is only `places > 0` where preserving the exponent
-    // here matters.
     Number::assemble(
         n.negative,
         Digits::from_slice(&n.digits[..keep]),
@@ -595,6 +417,17 @@ fn render_plain(n: &Number, after: Option<u32>) -> String {
         layout.len(),
         "the rendering disagrees with the layout it was emitted from"
     );
+    out
+}
+
+/// `n` with every digit it has: plain, or with `exponent` after a mantissa that
+/// it scales. An exponent of 0 is not written.
+pub(crate) fn render_at(n: &Number, exponent: Option<i32>) -> String {
+    let Some(exponent) = exponent else {
+        return render_plain(n, None);
+    };
+    let mut out = render_plain(&reframe(n, exponent), None);
+    ExponentField::decide(Some(exponent), None).push_to(&mut out);
     out
 }
 
@@ -625,11 +458,17 @@ impl PlainLayout {
     /// than added unconditionally: a value with no decimal part prints no
     /// point, and a count one byte over would be right by luck rather than by
     /// construction.
+    ///
+    /// Held at the largest `usize`, which nothing has room for: where that has
+    /// 32 bits, a call can ask for more.
     fn len(self) -> usize {
-        self.pad
-            + self.sign
-            + self.int_len
-            + self.dec.map_or(0, |(natural, extra)| 1 + natural + extra)
+        self.dec
+            .map_or(0, |(natural, extra)| {
+                natural.saturating_add(extra).saturating_add(1)
+            })
+            .saturating_add(self.int_len)
+            .saturating_add(self.pad)
+            .saturating_add(self.sign)
     }
 }
 
@@ -660,22 +499,11 @@ impl ExponentField {
             return ExponentField::Absent;
         };
         if exp == 0 {
-            // A displayed exponent of exactly zero is never written as `E+0`
-            // -- confirmed with `format(3.14159,,,,0)` at DIGITS 5 (adjusted
-            // exponent 0 exactly), which prints `3.1416`, not `3.1416E+0`,
-            // and with ENGINEERING grouping an adjusted exponent of 1 or 2
-            // down to a displayed 0 the same way.
             return match expp {
                 Some(width) => ExponentField::Reserved(usize::cast_from(width) + 2),
                 None => ExponentField::Absent,
             };
         }
-        // **Not `format!("{:0width$}", ..)`.** Rust's format width is a
-        // `u16`, so that spelling panics with "Formatting argument out of
-        // range" at `expp == 65536`, where the interpreter answers a
-        // 65,539-byte result. Measured both sides:
-        // `length(format(1e10,,,65535))` is 65538 and
-        // `length(format(1e10,,,65536))` is 65539.
         let zeros = match expp {
             Some(width) => {
                 usize::cast_from(width).saturating_sub(decimal_width(exp.unsigned_abs()))
@@ -689,7 +517,6 @@ impl ExponentField {
         match self {
             ExponentField::Absent => 0,
             ExponentField::Reserved(blanks) => blanks,
-            // The `E` and the sign, then the padding and the digits.
             ExponentField::Present { exp, zeros } => 2 + zeros + decimal_width(exp.unsigned_abs()),
         }
     }
@@ -702,9 +529,6 @@ impl ExponentField {
                 out.push('E');
                 out.push(if exp < 0 { '-' } else { '+' });
                 push_repeated(out, '0', zeros);
-                // Written straight into `out` rather than through
-                // `to_string`, which would allocate a `String` to be copied
-                // into this one; `write!` to a `String` cannot fail.
                 let _ = write!(out, "{}", exp.unsigned_abs());
             }
         }
@@ -723,11 +547,8 @@ fn plain_layout(shape: Shape, after: Option<u32>) -> PlainLayout {
     } else if point > 0 {
         usize::cast_from(point.unsigned_abs())
     } else {
-        1 // the "0" before the point
+        1
     };
-    // The digits this value naturally shows after the point, before `after`
-    // asks for more. `None` is "no decimal part", which is not the same as
-    // `Some(0)`: the first prints no `.` and the second would.
     let natural_dec = if shape.exponent >= 0 {
         None
     } else if point > 0 {
@@ -735,7 +556,6 @@ fn plain_layout(shape: Shape, after: Option<u32>) -> PlainLayout {
     } else {
         Some(usize::cast_from(point.unsigned_abs()) + shape.len)
     };
-    // The decimal part as (natural digits, trailing zeros `after` adds).
     let dec = match after {
         None => natural_dec.map(|natural| (natural, 0usize)),
         Some(0) => None,
@@ -761,17 +581,11 @@ fn pad_to_before(layout: PlainLayout, before: Option<u32>) -> Result<PlainLayout
         return Ok(layout);
     };
     let needed = signed_len(layout.int_len);
-    // Widened to `i64`: `before` is a legitimate `u32` up to `u32::MAX` (the
-    // interpreter accepts `FORMAT(1, 3000000000)` and returns the
-    // three-billion-character result), and casting it to `i32` first can turn
-    // it negative, producing a spurious oversize error instead of the huge
-    // space-padding the interpreter actually shows.
     let available = i64::from(before) - signed_len(layout.sign);
     if available < needed {
         return Err(FormatError::BeforeOversize { before });
     }
     Ok(PlainLayout {
-        // At most `before`, a `u32`.
         pad: usize::try_from(available - needed).expect("at most a u32"),
         ..layout
     })
@@ -799,9 +613,6 @@ fn emit_plain(out: &mut String, n: &Number, layout: PlainLayout) {
     }
     if let Some((_, extra)) = dec {
         out.push('.');
-        // The natural digits, which exist only for a negative exponent. A
-        // non-negative one reaches here only because `after` asked for places,
-        // and then the whole decimal part is the zeros below.
         if n.exponent < 0 {
             if point > 0 {
                 push_digits(

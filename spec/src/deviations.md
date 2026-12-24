@@ -147,7 +147,10 @@ thread and completes. The refusal comes once nothing else can run, and only
 where the wait provably never ends: while no native code from outside the
 interpreter can run, as [the rule of Deviation
 20](r:conc.activities.deviation.20) defines such code. Once such code is
-present, a thread it started may still end the wait, so the wait goes on. A
+present, a thread it started may still end the wait, so the wait goes on. One
+wait is refused at once even then: where no thread is left, a wait in a callback
+of a library's call that only the activity which the callback stopped can end
+([rule](r:native.threads.blocking)). A
 wait another process may end always goes on: for a line of a queue the API
 service holds, for a command's end, or for sockets without a timeout. Once it
 has waited five seconds with nothing else left to run, a line on stderr says
@@ -630,14 +633,10 @@ handler again when it returns; ruled by the owner on 2026-12-04 (#1310).
 The condition object of an INTERPRET that fails to translate names the
 running package. ooRexx names another package object.
 
-## 77. The string value of a stem
+## 77. Withdrawn
 
-In every position that requires a string, a stem's string value is its
-default value's, and NOSTRING is raised, with the default's description, only
-when the default has no string value. ooRexx raises NOSTRING for every stem
-there. Where NOSTRING is not trapped, ooRexx uses the default's name, so a stem
-whose default is an Array reads as its items, one to a line, on correxxt and
-as `an Array` on ooRexx.
+A stem offers NOSTRING wherever a string is required, as ooRexx does
+([rule](r:cond.nostring.stem)). Withdrawn by the owner on 2026-12-24 (#2124).
 
 ## 78. Withdrawn
 
@@ -662,10 +661,10 @@ The first SEEK of a transient stream that nothing has opened raises
 ## 81. A stem's STRING method
 
 A stem's [`STRING`](r:class.stem.deviation.81) sends `STRING` to its default
-value. SAY uses that answer when it falls back to the stem's `STRING`.
-ooRexx uses the default's name in both cases. SAY on an unset compound
-variable converts the default object itself on both interpreters. A trace
-value line shows the default's name.
+value. ooRexx answers the default's name. SAY of the stem shows the default's
+name on both interpreters, and SAY on an unset compound variable converts the
+default object itself on both. A trace value line shows the default's name.
+Narrowed on 2026-12-24, when Deviation 77 was withdrawn (#2124).
 
 ## 82. Withdrawn
 
@@ -1298,15 +1297,12 @@ passed on. ooRexx also passes two descriptors that the interpreter itself
 keeps open, so that a command sees two more open descriptors than the three of
 the program.
 
-## 149. Environment variables set after `export` and `unset`
+## 149. Withdrawn
 
-Every set that VALUE makes in the `ENVIRONMENT` is kept, whatever `export` and
-`unset` the interpreter did before, and `export` with an empty name changes
-nothing. ooRexx loses some sets of VALUE that follow in-process `export` and
-`unset` commands, which ones depending on what the program ran before for
-any variable (the second `unset` of a name among them), so that the variable
-has no value afterwards. For `export` with an empty name it stores an entry
-with no name.
+An `export` or a `set` with an empty name, such as `export =3`, is run by the
+environment on correxxt as on ooRexx, so that `sh` answers 2 for `export =3`
+where it is dash and `PATH` answers 127. See the [rule for an empty
+name](r:env.commands.export.empty). Withdrawn by the owner on 2026-12-24.
 
 ## 150. An INTERPRET in a line read at an interactive trace stop
 
@@ -1583,18 +1579,18 @@ ooRexx aborts the process or hangs in these cases.
 ## 178. A message from an attached thread stops the activity it interrupts
 
 While a message that a thread attached to the interpreter sends runs, the
-activity that was running when it arrived, the main program or another, makes
-no progress in Rexx clauses. The message runs at that activity's next clause
+activity that was running when it arrived, the main program or another, makes no
+progress in Rexx clauses. The message runs at that activity's next clause
 boundary, or during a wait of the activity, such as `SysSleep`, a semaphore's
-`wait`, a guard or a message's `result`, or during a call it makes into a
-native library that is not built into the interpreter. The activity goes on
-only once the message has finished, even where its wait or its call ended
-first. A message that arrives while another runs is held until that one has
-returned, waits or calls into such a library, the earliest held first, and so
-is a call back into the interpreter that a routine of such a library makes
-then, among the messages in the order they arrive. One
-that arrives while another waits runs on top of it, and the earlier goes on
-only once the later has finished. A message the thread sends with
+`wait`, a guard or a message's `result`, or during a call it makes into a native
+library that is not built into the interpreter. The activity goes on only once
+the message has finished, even where its wait or its call ended first. A message
+that arrives while another runs is held until that one has returned, waits or
+calls into such a library, the earliest held first, and so is a call back into
+the interpreter that a routine of such a library makes then, among the messages
+in the order they arrive. A message that arrives while another waits runs on top
+of it, and the earlier goes on only once the later has finished; a library
+routine's call back runs beside it. A message the thread sends with
 `SendMessage` or one of its variants, whose method needs at its entry a guard
 lock that a stopped activity holds, waits for the lock as in ooRexx: nothing of
 the message has run yet, so the interpreter sends it again, in the place in the
@@ -1609,22 +1605,21 @@ has begun, a wait of it for something only a stopped activity can give never
 ends. Where it waits for a guard lock that such an activity holds and no other
 message does, or for the completion of a message whose send such an activity
 runs, directly or through a chain of such waits, the wait is refused at once as
-Deviation 14 refuses an
-inverted wait: the thread's send answers nothing, and the program, which runs
-on to its end, ends with exit code 120. Any other such wait, such as a `GUARD
-WHEN`, a semaphore's `wait` with no timeout, or a wait for a guard lock another
-message holds, goes on for ever. Once it has waited five seconds, and nothing
-else is left that could end it, a line on stderr says so and says how many
-seconds it has waited: no activity is ready, none is asleep but one a message
-stopped, no message is held or to be sent again, and no call is in flight but
-those the waiting messages run above. A stopped activity's sleep does not hold
-the line back, since the activity cannot go on when it wakes. A wait that
-another sleeping activity or a call in flight may still end is not reported
-until they are gone. A loop that polls for such a change runs for ever, and
-nothing is said. ooRexx runs each attached thread's messages on that thread,
-alongside the other activities, and each such program completes. Issue #681
-tracks doing the same. Holding a library routine's call back with the messages
-was ruled by the owner on 2026-12-11 (#765).
+Deviation 14 refuses an inverted wait: the thread's send answers nothing, and
+the program, which runs on to its end, ends with exit code 120. Any other such
+wait, such as a `GUARD WHEN`, a semaphore's `wait` with no timeout, or a wait
+for a guard lock another message holds, goes on for ever. Once it has waited
+five seconds, and nothing else is left that could end it, a line on stderr says
+so and says how many seconds it has waited: no activity is ready, none is asleep
+but one a message stopped, no message is held or to be sent again, and no call
+is in flight but those the waiting messages run above. A stopped activity's
+sleep does not hold the line back, since the activity cannot go on when it
+wakes. A wait that another sleeping activity or a call in flight may still end
+is not reported until they are gone. A loop that polls for such a change runs
+for ever, and nothing is said. ooRexx runs each attached thread's messages on
+that thread, alongside the other activities, and each such program completes.
+Issue #681 tracks doing the same. Holding a library routine's call back with the
+messages was ruled by the owner on 2026-12-11 (#765).
 
 ## 179. Withdrawn
 
@@ -2243,22 +2238,33 @@ UDPSocket](r:oosockets.udpsocket.peek.error). Withdrawn on 2026-12-21.
 
 ## 235. A blocked native call runs the others after a slice, and a callback's may return late
 
-While a call into a native library that is not built in, or a wait for an
-answer of the API service, keeps an activity off the interpreter, the other
-activities run on another thread only once it has done so for longer than a
-scheduling slice ([rule](r:native.threads.blocking.deviation.235)); a call
-that returns within the slice runs no other activity. ooRexx runs each
-activity on its own thread, so the others run throughout the call. Once the
-call has returned, its activity goes on as a ready activity does, also where
-the thread running the others is inside a nested construct, such as INTERPRET,
-a method that `run` runs or an `UNINIT` method that a collection runs; ooRexx
-lets it go on at once. A call made by a callback, where the thread that lent the
-baton for the callback runs the others, goes on only once that thread has left
-each nested construct it entered meanwhile (#2080); one there that waits for
-that activity waits until its wait ends some other way, or for ever. Ruled by
-the owner on 2026-12-16 (#1701). It held every call's activity back until such a
-construct ended, until the redesign that ruling called for narrowed it; the
-owner ruled on 2026-12-23 that it stays for calls made by a callback (#2080).
+While a call into a native library that is not built in, or a wait for an answer
+of the API service, keeps an activity off the interpreter, the other activities
+run on another thread only once it has done so for longer than a scheduling
+slice ([rule](r:native.threads.blocking.deviation.235)); a call that returns
+within the slice runs no other activity. ooRexx runs each activity on its own
+thread, so the others run throughout the call. Once the call has returned, its
+activity goes on as a ready activity does, also where the thread running the
+others is inside a nested construct, such as INTERPRET, a method that `run` runs
+or an `UNINIT` method that a collection runs; ooRexx lets it go on at once. At
+most 128 callbacks of such calls are under way at a time, 2 on a 32-bit
+platform, and no more than one for each 1.5 GiB of address space that the
+process may use. One more begins once another has returned, or after a second in
+which none has; one that a callback under way waits for, or that belongs to a
+call it made, begins at once. Once more than 256 are under way even so, 4 on a
+32-bit platform and fewer where the address space is limited, or where the
+system gives no further thread, a call made by a callback is served by the
+thread that waits for the callback. It then goes on only once that thread has
+left each nested construct it entered meanwhile; one there that waits for that
+activity waits until its wait ends some other way, or for ever. Each blocked
+call, and each thread that runs the others, takes 192 MiB of address space, so a
+few calls can use up what the process has: from about eight at once on a 32-bit
+platform, or 24 under a limit of 8 GiB, a call may raise SYNTAX 48.1, and a
+callback's wait for a guard lock may end the program with exit code 120 or last
+for ever. ooRexx begins every callback at once. Ruled by the owner on 2026-12-16
+(#1701). It held every call's activity back until such a construct ended, until
+the redesign that ruling called for narrowed it, and then every call a callback
+made, until the owner ruled on 2026-12-24 that those go on too (#2080).
 
 ## 236. A macro package that two activities load at once is installed once
 
@@ -2273,29 +2279,22 @@ different packages, and runs the prologue of one of them or of both. Loads of
 the name that do not overlap answer one package on both. Ruled by the
 owner on 2026-12-17 (#1757).
 
-## 237. A HALT during a forwarded command is taken in the method that forwards it
+## 237. A HALT inside a method correxxt writes in Rexx
 
-The classes of the interpreter that correxxt writes in Rexx behave as methods
-written in Rexx do in all that a program can see apart from their speed: the
-conditions they raise or leave untrapped, the HALT they take at their own
-clause boundaries, and the lines they add to a traceback. A HALT that a signal
-asks for while one of their methods runs is taken in that method and, where the
-method does not trap it, becomes `SYNTAX 4.1` in the code that sent the
-message. The method `command` of `NativeCommandHandler` is one of them
-([rule](r:class.nativecommandhandler.deviation.237)): a HALT that a signal asks
-for while it waits for the command it forwards ends that wait, and RC is `-4`,
-as for a command issued directly, but the HALT is taken in `command` and becomes
-`SYNTAX 4.1` in the handler that called it. The code that issued the command
-takes no HALT. So is the method `init` of the `CommandContext` that the
-interpreter makes for a command before it sends it to a handler written in
-Rexx: a HALT asked for while it runs becomes `SYNTAX 4.1` of the clause that
-issued the command. ooRexx's methods are native: the wait ends, RC is `0`, the
-handler sees nothing, and the code that issued the command takes the HALT, as
-it does for a command issued directly. A signal that comes while the clause that
-issues the command is evaluated, before any of these methods has been entered,
-asks for a HALT of the code that issued it in both: the forwarded command runs
-to its end, and that code takes the HALT afterwards. Ruled by the owner on
-2026-12-17 (#1799).
+Some methods of the interpreter's own classes are written in Rexx in correxxt,
+such as `lineOut` of a command's output stream and `register` of
+`CommandHandler`. A HALT that a signal asks for while one of them runs is taken
+in it, as in any method written in Rexx, and becomes `SYNTAX 4.1` in the code
+that sent the message ([rule](r:conc.halt.deviation.237)). ooRexx takes such a
+HALT in the calling code in some runs and as `SYNTAX 4.1` in others: with
+Ctrl-C after one second while a handler writes lines in a loop, ooRexx r14230's
+handler took the HALT in 3 runs of 6 and `SYNTAX 4.1` in the other 3, and
+correxxt's took `SYNTAX 4.1` in all 6. A HALT during the wait of a forwarded
+command, or while the interpreter makes a command's `CommandContext`, is the
+HALT of the code that issued the command in both
+([rule](r:class.nativecommandhandler.command.halt)); this Deviation covered
+those too until #2106. Ruled by the owner on 2026-12-17 (#1799), and narrowed
+on 2026-12-23 (#2106).
 
 ## 238. A package native code loads is answered before another activity's prologue ends
 
@@ -2308,8 +2307,7 @@ a wait would be made with native code from outside the interpreter present and
 could keep the activity that runs the prologue from running; Deviation
 14 does not refuse a wait
 while such code is present, so the load could wait for ever. Ruled by the owner
-on 2026-12-17 (#1788); #2080 and #681, which let a buried activity run on,
-revisit it.
+on 2026-12-17 (#1788); #681, which lets a buried activity run on, revisits it.
 
 ## 239. An answer used as a truth value is read as an IF reads it
 
@@ -2664,3 +2662,48 @@ well. Only `FLUSH` reports the failure there. A `SysFileMove` to another file
 system that cannot write the whole file removes the part it wrote
 ([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. Ruled by the
 owner on 2026-12-23 (#2096).
+
+## 266. A negative fraction that rounds to -1 keeps its sign as an exponent
+
+`**` rounds its exponent to NUMERIC DIGITS digits, and a negative fraction that
+rounds to -1 there is the exponent -1: under NUMERIC DIGITS 1, `2 ** '-0.99'` is
+0.5, as `2 ** -1` is. ooRexx loses the sign of such a fraction, takes the
+exponent as 1 and answers 2 (upstream bug #2314). An exponent from -1 down keeps
+its sign on both. Ruled by the owner on 2026-12-23 (#2103).
+
+## 267. A power within the exponent range is answered however its base is written
+
+A power whose result fits the exponent range answers that result. Near the
+lower end of the range, ooRexx refuses some of these with 42.902.
+`'5E-333333331' ** 3` is 1.25E-999999991 on both, and `'5000E-333333334' ** 3`,
+the same power, is 1.25E-999999991 here and raises 42.902 on ooRexx. So does,
+under NUMERIC DIGITS 2, `'9.9E-333333333' ** 3`, which is 9.7E-999999997 here.
+Ruled by the owner on 2026-12-23 (#2103).
+
+Of the powers that are too small for the range, a few raise another error than on
+ooRexx: under NUMERIC DIGITS 12, `'4E9900990' ** '-101'` raises 42.901, as [the
+error rule](r:num.arithmetic.power.error) says, and 42.902 on ooRexx.
+
+## 268. A traced IF or WHEN ends before THEN on the next line
+
+The clause of an IF or a WHEN that is continued over a line end shows the text
+before THEN, as [the text rule](r:instr.trace.text) says. Where THEN is the
+first character of the continuing line, ooRexx shows that whole line too, with
+THEN and the instruction after it, and then shows both again as clauses of their
+own. Ruled by the owner on 2026-12-23 (#2105).
+
+## 269. A SIGNAL inside INTERPRET sets the trace level to zero
+
+A SIGNAL to a label of the program sets the indentation of the trace to zero
+wherever it runs, as [the SIGNAL rule](r:instr.trace.indent.signal) says. For
+one that runs in the text of an INTERPRET, ooRexx keeps the level that the
+INTERPRET clause had, so the clauses from the label on stand as far to the
+right as the block that the INTERPRET stood in, although the block is no longer
+open. Ruled by the owner on 2026-12-23 (#2105).
+
+## 270. A sign after a number that ends with its E
+
+A symbol of a period, digits and an `E` with nothing after it, such as `.5E`,
+is a constant symbol wherever it stands ([rule](r:lex.symbols.deviation.270)).
+In ooRexx it is one too, except right before a sign that no digit follows:
+`.5E+a` looks up an entry of the environment named `5E` there and uses its value.

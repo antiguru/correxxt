@@ -1128,19 +1128,41 @@ fn sigint_ends_a_command_wait() {
     );
 }
 
+/// A signal that comes while `SysCrypt` makes a long hash asks for a HALT at
+/// the end of the clause that calls it: the hash is finished first, and the
+/// clause after it does not run.
+// spec: rxunixsys.syscrypt.answer
+#[cfg(target_os = "linux")]
+#[test]
+fn sigint_during_a_long_hash_halts_at_the_end_of_its_clause() {
+    halts_after(
+        "crypt",
+        "signal on halt name stopped\nx = ''\nsay 'a'\n\
+         x = SysCrypt('abc', '$6$rounds=4000000$salt$')\nsay 'b'\nexit\n\
+         stopped: say 'stopped at' sigl length(x)\n::requires 'rxunixsys' library\n",
+        "a\n",
+        &[Step::Pause(Duration::from_millis(200)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(0),
+            stdout: "a\nstopped at 4 109\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
 /// A command that a handler written in Rexx forwards to the native SYSTEM
 /// handler (`r[class.nativecommandhandler.command]`) waits for its child in
 /// the method that forwards it; a signal during that wait ends it as it ends a command's issued
 /// directly (`r[conc.halt.deviation.10]`), and the program's trap is taken at
-/// once. The pause puts the signal inside the wait. The oracle takes the HALT
-/// at the clause that issued the command and correxxt in the native handler's
-/// method, where it is untrapped and becomes `4.1`, so the program traps both
-/// with one label; the bytes are the oracle's.
+/// the clause that issued the command
+/// (`r[class.nativecommandhandler.command.halt]`). The pause puts the signal
+/// inside the wait. The bytes are the oracle's.
 #[test]
 fn sigint_ends_a_forwarded_command_wait() {
     halts_after(
         "forwarded",
-        "signal on halt name stopped\nsignal on syntax name stopped\n\
+        "signal on halt name stopped\n\
          x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))\n\
          say 'a'\naddress system 'sleep 5'\nsay 'b' rc\nexit\nstopped:\nsay 'stopped'\n\
          ::class fwd inherit CommandHandler\n::method init\n  expose below\n  use arg below\n\
@@ -1166,7 +1188,7 @@ fn sigint_ends_a_forwarded_command_wait() {
 fn sigint_ends_a_forwarded_command_wait_beside_another_activity() {
     halts_after(
         "forwardedbeside",
-        "signal on halt name stopped\nsignal on syntax name stopped\n\
+        "signal on halt name stopped\n\
          x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))\n\
          m = .other~new~start('work')\n\
          address system 'sleep 5'\nsay 'b' rc\nexit\n\
@@ -1188,15 +1210,16 @@ fn sigint_ends_a_forwarded_command_wait_beside_another_activity() {
     );
 }
 
-/// A halt that ends the wait of a forwarded command is taken in the native
-/// handler's `command`, a method written in Rexx: there it becomes `4.1`,
-/// which the handler that called it traps, and the code that issued the
-/// command takes no HALT though it has a trap for one; RC is the forward's
-/// `-4`. The pause puts the signal inside the wait. The oracle's method is
-/// native and prints `a`, `rc 0` and `halted 5` (DEVIATIONS entry 237).
-// spec: class.nativecommandhandler.deviation.237
+/// A halt that ends the wait of a forwarded command is a halt of the code that
+/// issued the command, which takes it as it takes one for a command it issues
+/// directly: the handler sees no condition, and its traps for HALT and SYNTAX
+/// take nothing; it goes on, and the program's `CALL ON HALT` trap runs after
+/// the clause that follows the command. RC is the forward's `-4`. The pause
+/// puts the signal inside the wait. The oracle prints the same apart from RC,
+/// a number that changes from run to run there.
+// spec: class.nativecommandhandler.command.halt
 #[test]
-fn sigint_during_a_forwarded_command_is_taken_in_the_native_handler() {
+fn sigint_during_a_forwarded_command_reaches_the_issuing_code() {
     halts_after(
         "forwardedtaken",
         "call on halt name halted\n\
@@ -1204,14 +1227,15 @@ fn sigint_during_a_forwarded_command_is_taken_in_the_native_handler() {
          say 'a'\naddress system 'sleep 5'\nsay 'rc' rc\nexit\nhalted: say 'halted' sigl\nreturn\n\
          ::class fwd inherit CommandHandler\n::method init\n  expose below\n  use arg below\n\
          ::method command\n  expose below\n  use arg command, caller\n\
-         signal on syntax name stopped\n  return below~command(command, caller)\n\
-         stopped:\n  say 'the handler took' condition('o')~code\n  return 'stopped'\n",
+         signal on syntax name stopped\n  signal on halt name stopped\n\
+         r = below~command(command, caller)\n  say 'the handler goes on'\n  return r\n\
+         stopped:\n  say 'the handler took' condition('c')\n  return 'stopped'\n",
         "a\n",
         &[Step::Pause(Duration::from_millis(500)), Step::Signal("INT")],
         Launch::Plain,
         &Ended {
             code: Some(0),
-            stdout: "a\nthe handler took 4.1\nrc -4\n".to_string(),
+            stdout: "a\nthe handler goes on\nrc -4\nhalted 5\n".to_string(),
             stderr: String::new(),
         },
     );
@@ -1220,14 +1244,15 @@ fn sigint_during_a_forwarded_command_is_taken_in_the_native_handler() {
 /// A forwarded command's output, piped back to an embedding's own sinks, is
 /// written as it arrives, and what the child writes after a halt ended the
 /// wait is written still, to output and error, as a direct command's is
-/// (`r[conc.halt.deviation.10]`). The pause puts the signal inside the wait,
-/// and the handler's sleep outlasts the child. These bytes are this crate's:
-/// the oracle takes the HALT at the clause that issued the command.
+/// (`r[conc.halt.deviation.10]`). The program takes the HALT at the clause
+/// that issued the command (`r[class.nativecommandhandler.command.halt]`). The
+/// pause puts the signal inside the wait, and the handler's sleep outlasts the
+/// child. These bytes are this crate's: the oracle runs no embedding.
 #[test]
 fn sigint_keeps_what_a_forwarded_command_writes_to_sinks() {
     halts_after(
         "forwardedsinks",
-        "signal on halt name stopped\nsignal on syntax name stopped\n\
+        "signal on halt name stopped\n\
          x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))\n\
          say 'a'\naddress system 'echo first; sleep 1; echo late; echo later >&2'\nsay 'b' rc\nexit\n\
          stopped:\nsay 'stopped'\ncall syssleep 2\nsay 'end'\nexit\n\
@@ -1247,41 +1272,40 @@ fn sigint_keeps_what_a_forwarded_command_writes_to_sinks() {
 
 /// A halt ending the wait of a forwarded command whose output is redirected
 /// leaves the target the lines the command wrote before, as it leaves a
-/// direct one's (`r[conc.halt.deviation.12]`). The handler traps the halt's
-/// `4.1` and returns, so the command it forwarded ends normally. These bytes
-/// are this crate's: the oracle raises 98.923 (DEVIATIONS entry 12).
+/// direct one's (`r[conc.halt.deviation.12]`). The program takes the HALT at
+/// the clause that issued the command, once the target has the lines. These
+/// bytes are this crate's: the oracle raises 98.923 (DEVIATIONS entry 12).
 // spec: conc.halt.deviation.12
 #[test]
 fn sigint_keeps_what_a_forwarded_redirected_command_wrote() {
     halts_after(
         "forwardedredirect",
         "x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))\n\
-         s.0 = 5; s.1 = 'old'\nsay 'a'\n\
+         signal on halt name stopped\ns.0 = 5; s.1 = 'old'\nsay 'a'\n\
          address system 'echo first; sleep 5; echo late' with output stem s.\n\
-         say 'b' rc s.0 s.1\nexit\n\
+         say 'not halted'\nexit\nstopped: say 'b' rc s.0 s.1\nexit\n\
          ::class fwd inherit CommandHandler\n::method init\n  expose below\n  use arg below\n\
          ::method command\n  expose below\n  use arg command, caller\n\
-         signal on syntax name stopped\n  return below~command(command, caller)\n\
-         stopped:\n  say 'handler took' condition('o')~code\n  return 'stopped'\n",
+         return below~command(command, caller)\n",
         "a\n",
         &[Step::Pause(Duration::from_millis(500)), Step::Signal("INT")],
         Launch::Plain,
         &Ended {
             code: Some(0),
-            stdout: "a\nhandler took 4.1\nb -4 1 first\n".to_string(),
+            stdout: "a\nb -4 1 first\n".to_string(),
             stderr: String::new(),
         },
     );
 }
 
-/// As above, with a handler that does not trap the halt's `4.1`: the
-/// condition ends the handler's `command`, and the target keeps the lines the
-/// command wrote before the halt; then the `4.1` is raised at the clause that
-/// sent the command. The pause puts the signal inside the wait. These bytes
+/// As above, with no HALT trap in the program: the target keeps the lines the
+/// command wrote before the halt, and then the HALT is raised at the clause
+/// that sent the command, untrapped, so it is `4.1` there, which the program's
+/// SYNTAX trap takes. The pause puts the signal inside the wait. These bytes
 /// are this crate's, as above.
-// spec: class.commandhandler.conditions.redirected, instr.address.with.ended
+// spec: instr.address.with.ended
 #[test]
-fn sigint_keeps_what_a_redirected_command_wrote_when_the_handler_raises() {
+fn sigint_keeps_what_a_forwarded_command_wrote_when_the_halt_is_untrapped() {
     halts_after(
         "forwardedraises",
         "x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))\n\
@@ -1314,19 +1338,18 @@ fn sigint_ends_the_wait_of_a_forwarded_command_that_keeps_writing() {
     halts_after(
         "forwardedchatty",
         "x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))\n\
-         say 'a'\n\
+         signal on halt name stopped\nsay 'a'\n\
          address system 'while :; do echo x; sleep 0.001; done' with output stem s.\n\
-         say 'b' rc (s.0 > 0) (s.1 == 'x')\nexit\n\
+         say 'not halted'\nexit\nstopped: say 'b' rc (s.0 > 0) (s.1 == 'x')\nexit\n\
          ::class fwd inherit CommandHandler\n::method init\n  expose below\n  use arg below\n\
          ::method command\n  expose below\n  use arg command, caller\n\
-         signal on syntax name stopped\n  return below~command(command, caller)\n\
-         stopped:\n  say 'handler took' condition('o')~code\n  return 'stopped'\n",
+         return below~command(command, caller)\n",
         "a\n",
         &[Step::Pause(Duration::from_millis(500)), Step::Signal("INT")],
         Launch::Plain,
         &Ended {
             code: Some(0),
-            stdout: "a\nhandler took 4.1\nb -4 1 1\n".to_string(),
+            stdout: "a\nb -4 1 1\n".to_string(),
             stderr: String::new(),
         },
     );
@@ -1840,14 +1863,13 @@ fn sigint_keeps_what_a_forwarded_redirected_command_wrote_to_both_stems() {
     halts_after(
         "forwardedboth",
         "x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))\n\
-         say 'a'\n\
+         signal on halt name stopped\nsay 'a'\n\
          address system 'echo first; echo bad >&2; sleep 5; echo late; echo worse >&2' \
          with output stem s. error stem e.\n\
-         say 'b' rc s.0 s.1 e.0 e.1\nexit\n\
+         say 'not halted'\nexit\nstopped: say 'b' rc s.0 s.1 e.0 e.1\nexit\n\
          ::class fwd inherit CommandHandler\n::method init\n  expose below\n  use arg below\n\
          ::method command\n  expose below\n  use arg command, caller\n\
-         signal on syntax name stopped\n  return below~command(command, caller)\n\
-         stopped:\n  return 'stopped'\n",
+         return below~command(command, caller)\n",
         "a\n",
         &[Step::Pause(Duration::from_millis(500)), Step::Signal("INT")],
         Launch::Plain,

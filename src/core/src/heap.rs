@@ -678,6 +678,26 @@ impl Heap {
             .then_some(usize::cast_from(slot))
     }
 
+    /// Whether `r` names a live `Body::Stem`: one indexing and one match, and
+    /// inlined, for a caller that asks it of every heap value it converts.
+    /// The sharing instrument does not count it, as [`Heap::peek`].
+    #[inline]
+    pub fn is_live_stem(&self, r: ObjRef) -> bool {
+        let Decoded::Heap { slot, generation } = r.decode() else {
+            return false;
+        };
+        matches!(
+            self.slots.get(usize::cast_from(slot)),
+            Some(Slot::Live {
+                object: Object {
+                    body: Body::Stem { .. },
+                    ..
+                },
+                generation: live,
+            }) if *live == generation
+        )
+    }
+
     /// A live `Body::Text`'s bytes, and `None` for every other slot state and
     /// every other body -- one indexing and one match, where [`Heap::get`]
     /// followed by a body match is two of each. For a caller that reads the

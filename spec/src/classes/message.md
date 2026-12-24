@@ -1426,6 +1426,39 @@ party notified
 main goes on 1 1
 ```
 
+r[class.message.start.settings]
+A started message whose method is a built-in method, such as the arithmetic
+of a number or the `INDEX` of an array, runs under the default NUMERIC
+settings, DIGITS 9, FUZZ 0 and FORM SCIENTIFIC, whatever the settings of the
+activation that started it. That holds for `start` and `startWith` of an
+object and for `start` and `reply` of a message object.
+
+```rexx
+numeric digits 20
+say 1~start('/', 3)~result
+say 1~startWith('/', .array~of(3))~result
+m = .message~new(2, '**', 'I', 40)
+m~start
+say m~result
+say .message~new(-5, 'abs')~reply~result
+say .array~of(3, 1, 2)~start('index', 1)~result
+numeric digits 3
+numeric fuzz 1
+numeric form engineering
+say 1000~start('=', 1001)~result (1000 = 1001) 12345~start('+', 0)~result (12345 + 0)
+say 10~start('**', 10)~result (10 ** 10)
+```
+
+```output
+0.333333333
+0.333333333
+1.09951163E+12
+5
+2
+0 1 12345 12.3E+3
+1E+10 10E+9
+```
+
 r[class.message.startwith]
 `startWith(target, array)` is `start` with the arguments in an array, as
 `sendWith` is `send`: the arguments always replace those of the message, the

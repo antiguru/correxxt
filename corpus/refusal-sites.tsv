@@ -266,7 +266,6 @@ Loud	op_not_driven	body+ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Loud	operator_operand	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	package_scope_method	send	src/correxxt/src/error.rs	agrees	yes	97.3	o~m over a ::method m package in a required file, whose ::REQUIRES the program names
 Loud	parse_part_not_walked	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
-Loud	parse_trigger_operand	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	power_exponent_not_whole	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	power_overflow	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	private_method	send	src/correxxt/src/error.rs	agrees	yes	97.2	.K~new~p over ::method p private
@@ -321,11 +320,10 @@ Raised	routine_not_found	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	routine_null_argument	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	routine_option_combination	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	scheduler_inconsistency	body+ir+send	src/correxxt/src/lib.rs	agrees	no	no route: a guard wait's send is kept until its resume takes it, and a guarded method whose body parks is unguarded in the library	t~v over ::attribute v while a REPLY continuation holds the lock (guarded_getter_waits_for_reply.rex)
-Raised	scope_override_not_a_class	body+ir	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	scope_override_not_a_class	body+ir+send	src/correxxt/src/error.rs	agrees	yes	88.914	o~sendWith(.array~of('M', 5), .array~new) -- the scope in the array that names the message is no class
 Raised	scope_override_not_a_scope	send	src/correxxt/src/error.rs	agrees	yes	93.957	o~m:.Array
 Loud	select_op_off_its_node	ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	separator_not_a_char	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
-Loud	setup_method	send	src/correxxt/src/lib.rs	agrees	no	no route: the oracle removes both before an image ships	.Class~defineClassMethod('Z', .nil)
 Loud	signal_op_off_its_node	ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Loud	sim_blocked_command	body	src/correxxt/src/sim.rs	off-send-surface	-	-	-
 Loud	sim_blocked_native	body	src/correxxt/src/sim.rs	off-send-surface	-	-	-
@@ -375,4 +373,5 @@ Raised	use_local_outside_method	body	src/correxxt/src/error.rs	off-send-surface	
 Loud	value_region_missing	ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	variable_reference_not_uninitialised	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	variable_reference_omitted	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	wrong_option	send	src/correxxt/src/dispatch/stream/options.rs	agrees	yes	93.0	.stream~new('f')~open('x'); stream('f', 'c', 'seek 1 2') and 'query position bogus' (r[bif.stream.open.mode], r[bif.stream.seek], r[bif.stream.query.position])
 Raised	x2d_result_too_large	body	src/correxxt/src/error.rs	off-send-surface	-	-	-

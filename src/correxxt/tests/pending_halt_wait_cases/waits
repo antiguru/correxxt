@@ -352,13 +352,17 @@ out> halted 0 3 3
 # issued directly: the child ends with the wait and never touches the file.
 # K is the boundary that starts the native handler's forwarding clause in the
 # class library, and the output tells that boundary from the others: RC is
-# the forward's -4, from the ERROR it leaves pending, only where the halt ended
-# the forwarded wait.
-program halt=39
+# the forward's -4 only where the halt ended the forwarded wait. The HALT is
+# the issuing code's, which takes it at the clause that issued the command;
+# the handler's traps take nothing (r[class.nativecommandhandler.command.halt]).
+program halt=41
+signal on halt name h
 x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))
 f = systempfilename('/tmp/correxxt-halted-????????')
 address system 'sleep 0.3; touch' f
-say 'rc' rc
+say 'not halted'
+exit
+h: say 'halted' sigl rc
 address system 'sleep 1'
 say (stream(f, 'c', 'query exists') == '')
 call sysfiledelete f
@@ -371,20 +375,20 @@ exit
   expose below
   use arg command, caller
   signal on syntax name stopped
+  signal on halt name stopped
   return below~command(command, caller)
 stopped:
-  say 'handler took' condition('o')~code
+  say 'handler took' condition('c')
   return 'stopped'
 ----
 rc> 0
-out> handler took 4.1
-out> rc -4
+out> halted 4 -4
 out> 1
 
 # A halt queued as the clause that issues a forwarded command starts is the
 # issuing call's (r[conc.halt.signal]): the handler written in Rexx and the
 # native handler's `command` are called methods, so it ends no wait inside
-# them (r[class.nativecommandhandler.deviation.237]). The forwarded command
+# them (r[class.nativecommandhandler.command.halt]). The forwarded command
 # runs to its end, touching the file, and the issuing code takes the HALT
 # after the handler has returned, with the command's RC. K is the boundary
 # that starts the issuing clause; a command issued directly in the same place
@@ -412,6 +416,71 @@ exit
 rc> 0
 out> in handler
 out> halted 4 0 1
+
+# A halt queued as a clause of a method of the CommandContext that the
+# interpreter makes for a command sent to a handler written in Rexx starts,
+# before the handler runs (`init`) or after it has returned (`finish`), is the
+# issuing code's (r[class.nativecommandhandler.command.halt]): the handler
+# runs and the code that issued the command takes the HALT at that clause,
+# with the RC the handler answered. K is the boundary that starts the first
+# clause of that `init`, then of that `finish`.
+program halt=14
+signal on halt name h
+x = .commandhandler~register('w', .w~new)
+address w 'one'
+say 'not halted'
+exit
+h: say 'halted' sigl rc
+exit
+::class w inherit CommandHandler
+::method command
+  use arg command, caller
+  say 'handler ran'
+  return 3
+----
+rc> 0
+out> handler ran
+out> halted 3 3
+
+program halt=35
+signal on halt name h
+x = .commandhandler~register('w', .w~new)
+address w 'one'
+say 'not halted'
+exit
+h: say 'halted' sigl rc
+exit
+::class w inherit CommandHandler
+::method command
+  use arg command, caller
+  say 'handler ran'
+  return 3
+----
+rc> 0
+out> handler ran
+out> halted 3 3
+
+# A halt queued as a clause of `register` of CommandHandler starts, a method
+# correxxt writes in Rexx, is taken there and becomes 4.1 in the code that
+# sent the message, which its SYNTAX trap takes; its HALT trap takes nothing
+# (r[conc.halt.deviation.237]). K is the boundary that starts the first
+# clause of that `register`.
+program halt=4
+signal on halt name h
+signal on syntax name s
+x = .commandhandler~register('w', .w~new)
+say 'not halted'
+exit
+h: say 'halted' sigl
+exit
+s: say 'syntax' condition('o')~code sigl
+exit
+::class w inherit CommandHandler
+::method command
+  return 0
+----
+rc> 0
+out> syntax 4.1 3
 
 # A halt for the clause that calls a routine is taken when the routine
 # returns (r[conc.halt.signal]): it does not end the routine's sleep.

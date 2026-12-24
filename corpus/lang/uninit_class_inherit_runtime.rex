@@ -1,6 +1,6 @@
 /* ~inherit gives a class a class-side UNINIT after two other classes are
-   already registered, so QQ's entry is made third and lands second in the
-   bucket it shares with ZED. */
+   had one. QQ has the same place as ZED at the end of the program and goes
+   after it. */
 say 'main'
 .QQ~inherit(.MX)
 say 'inherited'

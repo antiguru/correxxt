@@ -324,7 +324,8 @@ r[bif.stream.open.result]
 a directory that does not exist, cannot be opened, and the stream is then not
 open: its state is `UNKNOWN`. With no option the stream is opened for reading
 and writing, and the `OPEN` of a file that does not allow both fails, where a
-read alone would open it. A file that does not exist is created by `OPEN`,
+read alone would open it. [Opened for writing only](r:bif.stream.open.mode), a
+file that allows writing and no reading is opened. A file that does not exist is created by `OPEN`,
 unless it is opened for reading only. Opened for reading only, it creates
 nothing and opens whatever is there by the name but a directory, a named pipe
 (a FIFO) and a character device among them. What follows `OPEN` is a list of
@@ -853,7 +854,10 @@ for a position counted from the start of the data, 1 being its first
 character; `<` for a position counted back from the end, `<0` being the one
 past the last character; `+` and `-` for a position counted forward or back
 from the read position with `READ`, and from the write position with `WRITE`
-(see [Deviation 49](r:bif.stream.deviation.49)). `READ` sets the read
+(see [Deviation 49](r:bif.stream.deviation.49)). A prefix is a word by itself,
+also where no whitespace is around it: it may stand anywhere among the options,
+after the offset too, and it ends the word before it, so that `read=3`,
+`3 read =` and `= 3 read` are the same. `READ` sets the read
 position, `WRITE` the write position, and when neither is given a stream open
 for reading and writing has both set to the answer, and a `+` or `-` then
 counts from the read position (see [Deviation 49](r:bif.stream.deviation.49)).
@@ -868,7 +872,10 @@ file its file system can hold, moves nothing: `SEEK` answers 0, leaves the
 state `ERROR` with the system's reason, and raises NOTREADY (Deviation 255).
 A stream that is not open is opened by `SEEK`; when it cannot be, `SEEK` answers 0,
 raises [NOTREADY](r:bif.index.stream.notready), leaves the state `ERROR`, and
-creates nothing. An offset that is not a whole number or is too large for 63
+creates nothing. The characters written to the stream before a `SEEK` are in
+the file when it returns. On a stream that the program made for the standard
+output, when that is a file, a `SEEK` of the write position moves the place
+where all output of the program goes next. An offset that is not a whole number or is too large for 63
 bits, an option that is not one of these, a word given twice, `READ` with `WRITE`, `CHAR` with
 `LINE`, a second offset, and a second prefix raise `SYNTAX 93.0`, and a
 missing offset `SYNTAX 93.903`. A `SEEK` of a stream that is
@@ -978,6 +985,39 @@ stream(f, 'c', 'seek 1.5')                       => 93.0
 stream(f, 'c', 'seek 9223372036854775808')       => 93.0
 stream(f, 'c', 'seek 2 bogus')                   => 93.0
 stream('/dev/null', 'c', 'open') stream('/dev/nu => 93.958
+```
+
+```rexx
+f = 'spec-stream-seekprefix.tmp'
+call sysfiledelete f
+call charout f, '0123456789'
+say stream(f, 'c', 'seek read=3') stream(f, 'c', 'seek 3 read =') stream(f, 'c', 'seek = 3 read')
+say stream(f, 'c', 'seek 2 read <') stream(f, 'c', 'seek read<2') stream(f, 'c', 'seek 1 read-')
+signal on syntax name a
+say stream(f, 'c', 'seek 3read')
+a: say condition('o')~code
+call stream f, 'c', 'close'
+call sysfiledelete f
+```
+
+```output
+3 3 3
+9 9 8
+93.0
+```
+
+```rexx
+f = 'spec-stream-seekwrites.tmp'
+call sysfiledelete f
+s = .stream~new(f)
+say s~open('write replace') s~charout('data') s~seek('1 write') .stream~new(f)~query('size')
+say s~close
+call sysfiledelete f
+```
+
+```output
+READY: 0 1 4
+READY:
 ```
 
 r[bif.stream.seek.line]
@@ -1383,6 +1423,8 @@ program, and their state is `READY`. Their names are those of
 [the standard names](r:bif.index.stream.std). The standard input is
 transient when it is a pipe, and the commands that need positions are not for
 a transient stream: a `SEEK` or `POSITION` of it raises `SYNTAX 93.958`.
+`OPEN` of a standard stream answers `READY:` whatever its options are, and the
+stream reads or writes the same input or output as before.
 
 ```rexx
 say stream('stdin') stream('STDOUT:') stream('stderr') stream('stdin', 'd')
@@ -1394,6 +1436,14 @@ a: say condition('o')~code
 ```output
 READY READY READY READY:
 93.958
+```
+
+```rexx
+say stream('stdin', 'c', 'open') stream('stdin', 'c', 'open read write nosuch') stream('stdin')
+```
+
+```output
+READY: READY: READY
 ```
 
 r[bif.stream.handle]

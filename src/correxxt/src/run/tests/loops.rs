@@ -581,7 +581,7 @@ fn do_over_a_stem_target_binds_its_tails() {
 /// rounded at entry -- not the exact parse -- can still show `1.23` on
 /// every pass. Mutation killed: removing either `round_via_unary_plus`
 /// call in `setup_controlled` (the one on `current`, or the one in
-/// `ControlExpr::By`'s own arm) makes the affected probe's second and
+/// the arm for `BY`) makes the affected probe's second and
 /// third lines read the exact, unrounded value instead (`2.23456`/
 /// `3.23456` for `current`, or accumulating by the exact `1.2345`
 /// instead of the rounded `1.23` for `by`) -- verified by reverting
@@ -827,8 +827,7 @@ fn a_do_loops_own_end_is_a_pure_marker_never_independently_dispatched() {
     // Reached at all only if something jumped straight onto it, which
     // nothing in this crate does -- covered indirectly by every DO/LOOP
     // test above completing. Direct coverage: a labelled LOOP closes
-    // cleanly (EndStyle::LabeledDo is exercised on the same code path
-    // EndStyle::Do/Loop are).
+    // cleanly, on the same code path as an unlabelled one.
     let mut interp = Interp::new();
     assert_eq!(
         say_output(&mut interp, b"do label x\nsay 'ok'\nend"),

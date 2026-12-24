@@ -225,7 +225,8 @@ method of an attribute or a constant, whose names are the attribute's name,
 with an equals sign for a setter, and the constant's name. ATTRIBUTE finds an
 attribute that ::ATTRIBUTE or the ATTRIBUTE option of ::METHOD declared and
 no other method, and the annotation is attached to both of the methods of the
-attribute that exist. CONSTANT finds a constant. An element is not found by
+attribute that exist. The name of a setter with its equals sign finds an
+attribute only when there is that setter. CONSTANT finds a constant. An element is not found by
 the wrong kind word, and the error is `SYNTAX 99.945`. A name that holds an
 equals sign has to be written as a string. A method that was declared with the
 CLASS option, and an attribute that was, are found in the same way as the
@@ -239,6 +240,8 @@ call try '::class k', '::attribute m', '::annotate attribute m a b'
 call try '::class k', '::attribute m', '::annotate method m a b'
 call try '::class k', '::attribute m', '::annotate method "m=" a b'
 call try '::class k', '::attribute m', '::annotate method m= a b'
+call try '::class k', '::attribute m', '::annotate attribute "m=" a b'
+call try '::class k', '::attribute m get', '::annotate attribute "m=" a b'
 call try '::class k', '::method m attribute', '::annotate attribute m a b'
 call try '::class k', '::method m', '::annotate attribute m a b'
 call try '::class k', '::constant m 1', '::annotate constant m a b'
@@ -267,6 +270,8 @@ e: say src~makestring('l', ' / ') '=>' condition('o')~code
 ::class k / ::attribute m / ::annotate method m a b => ok
 ::class k / ::attribute m / ::annotate method "m=" a b => ok
 ::class k / ::attribute m / ::annotate method m= a b => 20.919
+::class k / ::attribute m / ::annotate attribute "m=" a b => ok
+::class k / ::attribute m get / ::annotate attribute "m=" a b => 99.945
 ::class k / ::method m attribute / ::annotate attribute m a b => ok
 ::class k / ::method m / ::annotate attribute m a b => 99.945
 ::class k / ::constant m 1 / ::annotate constant m a b => ok

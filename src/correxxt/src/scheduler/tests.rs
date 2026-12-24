@@ -1334,6 +1334,35 @@ fn a_halt_or_trace_request_to_a_closed_inbox_posts_nothing() {
     );
 }
 
+/// A callback that runs in a call's vacancy files the call's return, and the vacancy is then handed
+/// to a thread that serves it: the caller is ready as that thread begins, and nothing counts as in
+/// flight, so the thread hands the baton on rather than idling for a return that has come.
+// spec: native.threads.blocking
+#[test]
+fn a_return_filed_before_its_vacancy_is_served_readies_the_caller() {
+    use super::MAIN;
+
+    for returns_first in [true, false] {
+        let mut interp = Interp::new();
+        interp.push_vacancy(1);
+        if returns_first {
+            interp.vacancy_returned(MAIN, 1);
+        }
+        assert!(interp.activities.ready.is_empty());
+        interp.begin_strand_above(MAIN, 1, std::thread::current().id());
+        assert_eq!(
+            interp.activities.in_flight,
+            usize::from(!returns_first),
+            "returns first: {returns_first}"
+        );
+        if !returns_first {
+            interp.vacancy_returned(MAIN, 1);
+        }
+        assert_eq!(interp.activities.in_flight, 0);
+        assert_eq!(interp.activities.ready, [MAIN]);
+    }
+}
+
 /// Halt reaches the main and running attached activations. The second attached callback
 /// is already held at that point, but it has no running activation to halt yet.
 // spec: native.threads.halt, native.threads.attach.deviation.178
@@ -1394,6 +1423,7 @@ fn a_held_callback_runs_after_an_instance_halt() {
         thread: worker.thread().id(),
         base: None,
         room: None,
+        ends: false,
     }));
     interp.drain_completions(DrainAt::MidRun);
     assert_eq!(interp.activities.held.len(), 1);
@@ -1449,6 +1479,7 @@ fn a_pool_threads_recall_is_held_with_the_callbacks_in_arrival_order() {
             thread: worker.thread().id(),
             base: None,
             room: None,
+            ends: false,
         }));
         worker
     }
@@ -1541,6 +1572,7 @@ fn a_callback_lent_in_a_claimed_vacancy_does_not_hand_its_lender_a_nested_one() 
             thread,
             base: None,
             room: None,
+            ends: false,
         }));
     }
     let depth = baton.vacate(Island::of(&mut interp));
@@ -1677,10 +1709,10 @@ const SORTED: &str = "b = .t~new~start('other')\narr = .array~of(3, 1, 2)\n\
 /// A slice that ends inside the comparator, where the sort pins the
 /// activity, is deferred to the first clause after the sort: the other
 /// activity's line follows the sort's, whichever comparator clause it fell
-/// on. Clauses 4 to 12 are the comparator's.
+/// on. Clauses 4 to 15 are the comparator's.
 #[test]
 fn a_slice_inside_a_sort_comparator_waits_for_the_sort() {
-    for clause in 4..=12 {
+    for clause in 4..=15 {
         let outcome = run_with(
             SORTED,
             Invocation::none()
@@ -1689,7 +1721,7 @@ fn a_slice_inside_a_sort_comparator_waits_for_the_sort() {
         );
         assert_eq!(
             stdout(&outcome),
-            "cmp 1 3\ncmp 2 3\ncmp 2 1\nother ran\nsorted 1 2 3\n",
+            "cmp 1 3\ncmp 2 1\ncmp 2 1\ncmp 2 3\nother ran\nsorted 1 2 3\n",
             "a slice at clause {clause}"
         );
     }
@@ -1701,7 +1733,7 @@ fn a_slice_inside_a_sort_comparator_waits_for_the_sort() {
     );
     assert_eq!(
         stdout(&outcome),
-        "other ran\ncmp 1 3\ncmp 2 3\ncmp 2 1\nsorted 1 2 3\n"
+        "other ran\ncmp 1 3\ncmp 2 1\ncmp 2 1\ncmp 2 3\nsorted 1 2 3\n"
     );
 }
 
@@ -2957,6 +2989,7 @@ fn a_refused_recall_of_a_send_again_passes_its_lock_on() {
         thread: thread.thread().id(),
         base: None,
         room: None,
+        ends: false,
     };
     interp
         .activities
@@ -3006,6 +3039,7 @@ fn an_own_recall_held_for_a_guard_lock_is_not_served_in_a_claimed_vacancy() {
         thread: std::thread::current().id(),
         base: None,
         room: None,
+        ends: false,
     };
     interp
         .activities

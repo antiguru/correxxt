@@ -1,7 +1,7 @@
 /* Under NUMERIC FUZZ a numeric comparison subtracts at DIGITS minus FUZZ, so
    an operand wider than that raises LOSTDIGITS, the left one named first.
    Operands of different signs are not witnessed here: the oracle raises
-   nothing for them (tests/numeric_model.rs, rule R1). */
+   nothing for them (tests/numeric_cases.rs, rule R1). */
 numeric fuzz 1
 call t '1.00000001 = 1.00000002'
 call t '1.00000002 = 1.00000001'

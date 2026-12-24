@@ -199,10 +199,7 @@ failed:
    billion plain digits; and TRUNC never uses exponential form at all, so
    TRUNC of any huge value is equally large. Every FORMAT argument set below
    therefore keeps exponential form, and TRUNC is confined to values whose
-   plain form is short.
-
-   The unparseable values are the point of the set: they are what showed the
-   harness had been asserting the wrong error number for them. */
+   plain form is short. */
 ::routine fmtedge
   fmtArgs = .array~of('|||', '0|||', '|9||', '||9|0', '9|9|9|9', '|||0', '|||1',,
     '||12|', '3|3|12|4', '||1|')
@@ -226,19 +223,8 @@ failed:
   end
   return out
 
-/* The exponent-width check on the far side of a rounding carry.
-
-   `format(9.996E99,,0,2)` raises 93 in the interpreter: rounding to zero
-   decimals carries, the exponent goes from 99 to 100, and three digits no
-   longer fit the two-wide `expp` field. A version that checks the width
-   only *before* the carry answers `1E+100` instead, and 21,296 existing
-   FORMAT cases all missed it, because the successful-render path agrees at
-   the same boundary — only the error path diverges.
-
-   So this set is deliberately narrow: mantissas that carry into an extra
-   integer digit, at exponents just below a power-of-ten boundary where the
-   carry widens the exponent too, crossed with `expp` values on either side
-   of the width that results. */
+/* FORMAT with an `expp` near the width of the exponent, for numbers that
+   round to a longer integer part or a longer exponent. */
 ::routine fmtcarry
   carriers = .array~of('9.996', '9.9996', '9.99996', '9.5', '9.95', '9.999999999',,
     '8.996', '9999999999.6', '99999999.96', '9.996', '1.996')
@@ -259,19 +245,7 @@ failed:
   end
   return out
 
-/* Blanks between a sign and its digits, and blank/tab edge handling.
-
-   The oracle's number scan skips blanks and
-   tabs after a sign, so `'+ 3'` is the number 3 -- legal there, at either
-   end, and nowhere else. None of the other eleven sets can see this: no
-   generator above emits a blank after a sign, which is how a parser that
-   rejected `'+ 3'` outright sat at 0 divergences across all 126,048 of
-   their cases. The invalid spellings (`'+ 3 e2'`, `'3 4'`, `'++ 3'`, a
-   bare or blank-followed sign) matter as much as the valid ones -- both
-   directions were wrong before the fix. `**` is deliberately absent from
-   the operator list: a non-numeric power operand raises through a
-   different path than the <E41> this harness models for the other
-   operators. */
+/* Blanks between a sign and its digits, and blanks and tabs at either end. */
 ::routine signblank
   use strict arg vals
   ops = .array~of('+', '-', '*', '/', '%', '//', '=', '==', '<', '<<')

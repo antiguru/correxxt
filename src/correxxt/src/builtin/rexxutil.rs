@@ -116,7 +116,7 @@ pub(crate) fn required_c_string(
     Ok(text)
 }
 
-/// A path argument, `RoutineQualifiedName`: the `CSTRING` at `position`
+/// A path argument: the string at `position`, up to its first NUL,
 /// qualified by [`crate::builtin::platform::qualify_name`]. The null string
 /// where the name cannot be qualified, which no file system call finds.
 fn path_argument(
@@ -165,7 +165,7 @@ fn answer(interp: &mut Interp, value: i64) -> ObjRef {
 }
 
 /// `SysFileExists(name)`: whether anything of that name is there, a directory
-/// included -- measured, `SysFileExists('.')` is `1` where `SysIsFile('.')` is
+/// included: `SysFileExists('.')` is `1` where `SysIsFile('.')` is
 /// `0`.
 pub(crate) fn file_exists(
     interp: &mut Interp,
@@ -220,11 +220,8 @@ pub(crate) fn file_delete(
 }
 
 /// `SysRmDir(name)`: `remove(2)`, which unlinks a name that is not a
-/// directory -- measured, this deletes a plain file and answers `0`, where
-/// `rmdir(2)` alone would answer `ENOTDIR`. `unlink` first and `rmdir` only
-/// where that says the name is a directory is the same order glibc's own
-/// `remove` takes, and it reproduces every measured code: `2` for a missing
-/// name and `39` for a directory with entries.
+/// directory: this deletes a plain file and answers `0`, where
+/// `rmdir(2)` alone would answer `ENOTDIR`.
 #[cfg(unix)]
 pub(crate) fn rm_dir(
     interp: &mut Interp,
@@ -381,8 +378,7 @@ pub(crate) fn create_event_sem(
 
 /// `SysCreateMutexSem([name])`: an unnamed semaphore of value one, by its
 /// handle. The unnamed form is an empty name, and with no argument at all it
-/// is unnamed too, as in the reference run (`corpus/oracle-crashes.txt` entry
-/// 27, dropped).
+/// is unnamed too.
 pub(crate) fn create_mutex_sem(
     interp: &mut Interp,
     name: &'static [u8],
@@ -425,7 +421,7 @@ pub(crate) fn open_sem(
     Err(Loud::named_semaphore(name).into())
 }
 
-/// Whether glibc's `sem_open` fails on `text`, cut at its first NUL by
+/// Whether `text` is no name for a semaphore of the system, cut at its first NUL by
 /// [`c_string`], before it looks for a semaphore: nothing left once leading
 /// slashes go, a slash after them (`EINVAL`), or more than 251 bytes after
 /// them (`ENAMETOOLONG`, the `sem.` prefix and the 255-byte file name limit).
@@ -699,8 +695,8 @@ pub(crate) fn version(
     Ok(interp.text_built(text))
 }
 
-/// `sscanf` over `text` with the format `%<w>d<sep>%<w>d<sep>%<w>d`, the
-/// widths in `widths`: the three numbers where all three convert. Each
+/// Three numbers with `separator` between them, of at most `widths` characters
+/// each, or `None` where one of them is no number. Each
 /// number skips white space before it and then reads a sign and digits,
 /// `width` bytes at most with the sign counted. A separator matches only
 /// itself, with no white space before it, and whatever follows the third

@@ -87,10 +87,8 @@ the wrong subject, and a probe asking the wrong question agrees with the
 oracle for the wrong reason.
 
 `concepts/classmeth.rex` was `../lang/primitive_classes.rex` until it became
-this table's probe for the `classmeth` section. It is still a parse fixture of
-`src/parse/src/instruction/tests.rs`, which is what it was reached as
-before; what it is no longer is a file under `corpus/lang/` that no corpus
-list names.
+this table's probe for the `classmeth` section, so that it is no longer a file
+under `corpus/lang/` that no corpus list names.
 
 ## What still applies here, and what does not
 

@@ -631,12 +631,13 @@ c: say condition('o')~code
 ## The checks
 
 r[bif.time.order]
-A call can fail these checks: the [argument count](r:bif.index.call.count); a
-missing `string` that an `informat` needs ([40.5](r:bif.index.dt.convert)); the
-options E and R with a `string` ([40.29](r:bif.time.elapsed.convert)); the
-letter of `informat`; the string itself (`40.19`); and the letter of `option`.
-A call that fails more than one of these checks raises the error of one of
-them, as [the precedence rule](r:conv.error.precedence) says.
+A call that has more than one fault raises the error of the first of these
+checks that it fails: the [argument count](r:bif.index.call.count); an `option`
+that is the null string (`40.904`); a missing `string` that an `informat` needs
+([40.5](r:bif.index.dt.convert)); an `informat` that is the null string
+(`40.904`); the options E and R with a `string`
+([40.29](r:bif.time.elapsed.convert)); the letter of `informat`; the string
+itself (`40.19`); and the letter of `option`.
 
 ```rexx
 signal on syntax name a
@@ -647,7 +648,7 @@ say time('E', , 'N')
 b: say condition('o')~code
 signal on syntax name c
 say time('E', 'junk', 'Q')
-c: say wordpos(condition('o')~code, '40.29 40.904 40.19') > 0
+c: say condition('o')~code
 signal on syntax name f
 say time('X', '13:05:09')
 f: say condition('o')~code
@@ -656,8 +657,31 @@ f: say condition('o')~code
 ```output
 40.4
 40.5
-1
+40.29
 40.904
+```
+
+```rexx
+call try "time('', , 'N')"
+call try "time('E', , '')"
+call try "time('E', 'junk', '')"
+call try "time('X', 'junk', 'Q')"
+call try "time('X', 'junk', 'N')"
+exit
+try:
+  signal on syntax name e
+  interpret 'say' arg(1)
+  return
+e: say condition('o')~code '<=' arg(1)
+  return
+```
+
+```output
+40.904 <= time('', , 'N')
+40.5 <= time('E', , '')
+40.904 <= time('E', 'junk', '')
+40.904 <= time('X', 'junk', 'Q')
+40.19 <= time('X', 'junk', 'N')
 ```
 
 ## Deviations

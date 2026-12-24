@@ -49,13 +49,10 @@
 # only escapes. It is last because it is the only field that can contain
 # anything.
 #
-# The rows cover the programs parsed by the `ok`/`err` helpers of
-# src/instruction/tests.rs, src/directive/tests.rs and src/block/tests.rs, the
-# case tables of tests/scanner.rs and src/expr/tests.rs (the latter as the
-# program `r = <expr>`), the error programs of tests/program.rs, and the
-# `error(...)` and `logical_error(...)` assertions of src/expr/tests.rs (the
-# latter as the `if <condition>` programs). Each row is what build/bin/rexxc
-# answered for that program.
+# The rows cover the instructions, the directives, the blocks, the tokens and
+# the expressions (as the program `r = <expr>`, or `if <condition>`), each with
+# the errors that they can raise. Each row is what ooRexx's `rexxc` answered for
+# that program.
 #
 # Nothing here is our parser's own answer. A row records only what the oracle
 # said, so a divergence shows up as a test failure rather than as an expected

@@ -66,18 +66,12 @@ answer rather than an order, such as which of several entries at one index `at`
 answers, the program keeps that line out of the differential, and a test of
 correxxt alone asserts it.
 
-A class object is an exception, because its hash value is
-the hash of the class's id string, so a
-class object's bucket does not move with ASLR. The `.nil` object's hash is a
-stored constant, so `.nil` is reproducible too. The collection this reaches is
-the collector's own uninit table, whose iteration order is the order class
-`UNINIT`s run at termination. `lang/uninit_class_sweep_order.rex` prints that
-order and is allowed to; the sequences it and the oracle produce are asserted in
-`src/classes/tests/uninit_sweep_order.rs`. An instance in the same table
-is not reproducible (its hash is the inherited `identityHash`): a program whose
-termination sweep mixes an instance `UNINIT` with a class `UNINIT` is the shape
-the rule forbids -- measured, twenty runs of one class at bucket 16 beside one
-live instance gave the instance first nineteen times and the class first once.
+The order in which objects are sent `UNINIT` when a program ends is not specified
+(`r[env.invocation.uninit]`). For a few class objects it is the same in both
+interpreters (`src/classes/src/ending.rs`), and the `lang/uninit_class_*.rex`
+programs print it. For other objects it is not, nor is it whether an object or a
+class goes first, so a program whose end sends `UNINIT` to more than one object,
+or to an object and a class, stays out of the differential.
 
 When the self-test (`--cpp X --rs X`, the same binary twice) reports a
 divergence, the corpus is at fault, not the differ. Fix the program; never loosen
@@ -156,9 +150,9 @@ against the oracle in `src/correxxt/tests/input_oracle.rs`, which drives the
   notation thresholds, comparison, operators, error numbers. All are in
   `differential.txt`.
 * `expr/` -- not a `rexx-diff` corpus. `precedence.tsv` is a table of generated
-  expressions with the value or error number the oracle gave for each, read by
-  `correxxt-parse`'s differential test so that `cargo test` needs no built C++
-  interpreter. Its own header records how it was generated and what the columns
+  expressions with the value or error number the oracle gave for each, which
+  `correxxt`'s `tests/precedence.rs` compares, so that `cargo test` needs no built
+  C++ interpreter. Its own header records how it was generated and what the columns
   mean.
 * `errors/` -- not a `rexx-diff` corpus either. `parse-errors.tsv` holds one row
   per program with the answer `build/bin/rexxc` gave for it: the major number,
@@ -179,9 +173,8 @@ against the oracle in `src/correxxt/tests/input_oracle.rs`, which drives the
   missing or unnamed probe does. The determinism rule still binds them, because
   `rexx-diff`'s walk is recursive and its self-test reads every `.rex` under
   `corpus/`; agreement between the two interpreters does not.
-* `model/` -- the executable numeric and stream models, checked against the
-  native implementations by `src/correxxt/tests/numeric_model.rs` and
-  `stream_model.rs`.
+* `model/` -- the executable stream model, checked against the native
+  implementation by `src/correxxt/tests/stream_model.rs`.
 * `docs/` -- tables extracted from the reference documentation (class set,
   class methods, directive options, hierarchy edges, `provide` sections).
 * `sim-oracle/` -- the committed oracle outcome sets of the scheduler-simulation

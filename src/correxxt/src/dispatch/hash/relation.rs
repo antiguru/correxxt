@@ -1,6 +1,8 @@
 //! `Relation`'s and `Bag`'s own primitive methods, over the store their parent
 //! module keeps.
 
+use std::collections::{HashMap, HashSet};
+
 use super::{
     Arity, Chains, Cleared, Failure, Interp, Keys, NativeMethod, ObjRef, index_at, keys_of,
     native_hash_supplier, not_this_task, owns, pairs, same_index, store_of, stored_item, table_of,
@@ -152,6 +154,12 @@ fn native_relation_all_index(
     Ok(Some(super::collection::array_of(interp, indexes)))
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Candidate indexes visited by the equality-key deduplication.
+    static UNIQUE_CANDIDATES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Each index once, in first-seen order.
 fn native_relation_unique_indexes(
     interp: &mut Interp,
@@ -163,36 +171,40 @@ fn native_relation_unique_indexes(
         return Err(not_this_task(interp, receiver, b"UNIQUEINDEXES"));
     }
     let keys = keys_of(interp, receiver);
-    // Two indexes are one when they hash alike and `==`, as a lookup sees them.
-    let mut unique: Vec<(ObjRef, u64)> = Vec::new();
+    // `pairs` roots the indexes before any callbacks. Keep the first
+    // representative of each group in insertion order, with the hash buckets
+    // used only to find possible matches. Store the hash read at insertion
+    // into this set, as a subsequent callback may change an earlier index.
+    let mut unique = Vec::new();
+    let mut buckets: HashMap<u64, Vec<ObjRef>> = HashMap::new();
+    let mut identities = HashSet::new();
+    let mut strings = HashSet::new();
     for (index, _) in pairs(interp, receiver)? {
-        let hash = match keys {
-            Keys::Equality => super::hash_of(interp, keys, index)?,
-            Keys::Identity | Keys::StringValue => 0,
-        };
-        let mut seen = false;
-        for &(held, held_hash) in &unique {
-            let same = match keys {
-                Keys::Identity => held == index,
-                Keys::Equality => {
-                    held_hash == hash && super::collection::same_item(interp, index, held)?
+        let new = match keys {
+            Keys::Identity => identities.insert(index),
+            Keys::StringValue => strings.insert(interp.to_text(index).into_owned()),
+            Keys::Equality => {
+                let hash = super::hash_of(interp, keys, index)?;
+                let bucket = buckets.entry(hash).or_default();
+                let mut seen = false;
+                for &held in bucket.iter() {
+                    #[cfg(test)]
+                    UNIQUE_CANDIDATES.with(|count| count.set(count.get() + 1));
+                    if super::collection::same_item(interp, index, held)? {
+                        seen = true;
+                        break;
+                    }
                 }
-                Keys::StringValue => {
-                    let wanted = interp.to_text(index).into_owned();
-                    let found = interp.to_text(held).into_owned();
-                    wanted == found
+                if !seen {
+                    bucket.push(index);
                 }
-            };
-            if same {
-                seen = true;
-                break;
+                !seen
             }
-        }
-        if !seen {
-            unique.push((index, hash));
+        };
+        if new {
+            unique.push(index);
         }
     }
-    let unique = unique.into_iter().map(|(index, _)| index).collect();
     Ok(Some(super::collection::array_of(interp, unique)))
 }
 
@@ -440,3 +452,62 @@ pub(in crate::dispatch) const NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod
         native_relation_remove_item,
     ),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::UNIQUE_CANDIDATES;
+
+    #[test]
+    fn unique_indexes_compare_only_candidates_of_the_same_hash() {
+        let source = r"
+r = .relation~new
+do i = 1 to 1000
+  k = .key~new(i)
+  r~put(1, k)
+  r~put(2, k)
+end
+indexes = r~uniqueIndexes
+say indexes~items indexes~firstItem~n indexes~lastItem~n
+exit
+::class key
+::attribute n
+::method init
+  expose n
+  use arg n
+::method hashCode
+  expose n
+  return d2c(n, 8)
+::method '=='
+  expose n
+  use arg other
+  return n == other~n
+";
+        let (outcome, candidates) = std::thread::Builder::new()
+            .stack_size(crate::INTERPRETER_STACK_BYTES)
+            .spawn(move || {
+                let before = UNIQUE_CANDIDATES.with(std::cell::Cell::get);
+                let outcome = crate::execute_on(
+                    b"/t.rex",
+                    source.as_bytes().to_vec(),
+                    false,
+                    crate::Invocation::none(),
+                    Some(crate::INTERPRETER_STACK_BYTES),
+                );
+                (
+                    outcome,
+                    UNIQUE_CANDIDATES.with(std::cell::Cell::get) - before,
+                )
+            })
+            .expect("the interpreter thread")
+            .join()
+            .expect("the run did not panic");
+        assert_eq!(
+            outcome.exit_code,
+            0,
+            "{}",
+            String::from_utf8_lossy(&outcome.stderr)
+        );
+        assert_eq!(outcome.stdout, b"1000 1 1000\n");
+        assert_eq!(candidates, 1000);
+    }
+}

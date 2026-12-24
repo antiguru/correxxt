@@ -112,4 +112,5 @@ releases, and the known limits, supported platforms among them.
 MIT OR Apache-2.0. See `NOTICE` for how correxxt relates to ooRexx's code, which
 built binaries do not contain.
 
-The release archives and the Debian package also hold `THIRD-PARTY-NOTICES.txt`, the licences of the Rust crates and the Rust standard library built into them.
+The release archives and the Debian package also hold `THIRD-PARTY-NOTICES.txt`,
+the licences of the Rust crates and the Rust standard library built into them.

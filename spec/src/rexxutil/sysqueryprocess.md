@@ -53,12 +53,12 @@ e: say condition('o')~code
 ```
 
 r[util.sysqueryprocess.info]
-`info` is one of the words `PID`, `PPID`, `PGID`, `PPRIO`, `PTIME`, `PMEM` and
-`PRCVDSIG`, in any mix of upper and lower case, and the whole of the string is
-the word. Any other string raises `SYNTAX 40.1`: the null string, a word with
-a blank before or after it, a part of a word such as `P`, a word with
-something added, and the words `TID`, `TPRIO` and `TTIME` as well, which ask
-for a fact about a thread that Linux has no answer for.
+`info` is one of the words `PID`, `PPID`, `PGID`, `PPRIO`, `PTIME`, `PMEM`,
+`PSWAPS` and `PRCVDSIG`, in any mix of upper and lower case, and the whole of
+the string is the word. Any other string raises `SYNTAX 40.1`: the null string,
+a word with a blank before or after it, a part of a word such as `P`, a word
+with something added, and the words `TID`, `TPRIO` and `TTIME` as well, which
+ask for a fact about a thread that Linux has no answer for.
 
 ```rexx
 do w over .array~of('PID', 'ppid', 'Pprio', 'ptime', 'PMEM', 'PrcvDsig')
@@ -227,6 +227,20 @@ say a.1 (n2 >= n) (n2 - n < 150000)
 ```output
 Max_Memory_RSS: [] 1 1
 done 1 1
+```
+
+r[util.sysqueryprocess.pswaps]
+`PSWAPS` answers a line of text of the form `Memory_swaps: ` and a whole number.
+On Linux that number is `0` for every process, because the system does not
+count what it stands for.
+
+```rexx
+parse value SysQueryProcess('PSWAPS') with head n extra
+say head n '['extra']'
+```
+
+```output
+Memory_swaps: 0 []
 ```
 
 r[util.sysqueryprocess.prcvdsig]

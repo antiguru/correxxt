@@ -1,0 +1,13 @@
+trace -4
+say 'stop'
+
+say 'stop'
+
+say 'stop'
+
+say 'stop'
+
+say 'stop'
+
+say 'stop'
+

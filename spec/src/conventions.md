@@ -711,8 +711,8 @@ builtin call with a fault, whether and to how many arguments it sends `STRING`
 is unspecified. When one operation finds a fault that raises a condition, such
 as LOSTDIGITS, and another that raises an error, which of the two it raises
 first is unspecified, and so whether a trap for the condition runs. A page
-that lists the checks of an operation lists what is checked, not an order
-among them.
+that lists the checks of an operation lists what is checked, and an order among
+them only where it says so.
 
 ```rexx
 signal on syntax name a

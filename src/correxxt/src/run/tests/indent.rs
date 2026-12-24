@@ -255,9 +255,8 @@ fn a_then_else_when_then_or_otherwise_markers_own_clause_indents_half_its_bodys(
     let else_index = false_target.expect("this IF has an ELSE");
     assert_eq!(static_indent(&instructions, else_index), 2, "IF's own ELSE");
 
-    // A `WHEN`'s own `THEN`, sharing `InstructionKind::Then` with `IF`
-    // (`instruction.rs`'s `if_instruction` builds both): `target ==
-    // body_start` used to match the loop's own `>=` and answer 6, the
+    // A `WHEN`'s own `THEN`, sharing `InstructionKind::Then` with `IF`:
+    // `target == body_start` used to match the loop's own `>=` and answer 6, the
     // body's value, not 4.
     let instructions = instructions_of(b"select\nwhen 1 = 1 then say 'x'\nend");
     let when_index = 1;
@@ -291,8 +290,7 @@ fn a_then_else_when_then_or_otherwise_markers_own_clause_indents_half_its_bodys(
     );
 }
 
-/// `if_instruction` (`correxxt-parse`'s `instruction.rs`) gives both `IF`
-/// and a `WHEN`'s own `THEN` the identical shape: the `Then` marker
+/// An `IF`'s and a `WHEN`'s own `THEN` have the identical shape: the `Then` marker
 /// sits immediately after the condition-bearing instruction at
 /// `condition_index`. A free function rather than inlined three times
 /// in the test above, since all three call sites need the exact same

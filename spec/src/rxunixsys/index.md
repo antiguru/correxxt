@@ -49,10 +49,11 @@ available until the program ends. The functions are `SysGetpid`, `SysGetppid`,
 `SysChmod`, `SysStat`, `SysGetdirlist`, `SysGetpwnam`, `SysGetpwuid`,
 `SysGetgrnam`, `SysGetgrgid`, `SysGetservbyname`, `SysGetservbyport`,
 `SysUname`, `SysGethostname`, `SysGetsizeofptr`, `SysGettzname1`,
-`SysGettzname2`, `SysWordexp`, `SysSetxattr`, `SysGetxattr`, `SysListxattr`,
-`SysRemovexattr`, `SysGeterrno` and `SysGeterrnomsg`. The directory functions
-carry the suffix `Unix` because [RexxUtil](../rexxutil/index.md) has functions
-of the names `SysMkDir` and `SysRmDir`.
+`SysGettzname2`, `SysWordexp`, `SysCrypt`, `SysSetxattr`, `SysGetxattr`,
+`SysListxattr`, `SysRemovexattr`, `SysGeterrno` and `SysGeterrnomsg`. The
+directory functions carry the suffix `Unix` because
+[RexxUtil](../rexxutil/index.md) has functions of the names `SysMkDir` and
+`SysRmDir`.
 
 ```rexx
 say rxfuncquery('SysUnlink') rxfuncquery('SysGetpid')

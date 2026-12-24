@@ -170,6 +170,16 @@ impl OpenFile {
         Ok(())
     }
 
+    /// Moves standard output to byte `offset`, where the next write lands,
+    /// whichever stream on the descriptor makes it. Held writes are in the
+    /// file before.
+    pub fn move_standard_output(&mut self, offset: u64) -> std::io::Result<()> {
+        use std::io::{Seek, SeekFrom};
+        self.flushed().seek(SeekFrom::Start(offset))?;
+        self.held_at = offset;
+        Ok(())
+    }
+
     /// The descriptor as it stands, without the writes still held: for its
     /// type, its number and its size where held writes cannot matter.
     pub fn file(&self) -> &std::fs::File {

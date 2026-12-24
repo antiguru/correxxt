@@ -2,7 +2,6 @@
 element: "NOSTRING"
 kind: concept
 rexxref: "Conditions and Condition Traps; Conditions and Condition Traps > Condition Information > Descriptive Strings; Conditions and Condition Traps > Condition Information > Additional Object Information; Conditions and Condition Traps > Action Taken when a Condition Is Trapped"
-deviations: [77]
 ---
 
 # NOSTRING
@@ -325,41 +324,40 @@ bad text
 darr text
 ```
 
-## Deviations
-
-r[cond.nostring.deviation.77]
-The string value of a stem is its default value's, and NOSTRING is raised,
-with the default's description, only when the default has no string value. A
-stem that has no default is a string, its own name, and one with a string
-default is that string. ooRexx raises NOSTRING for every stem in a position
-that needs a string, with the name of the stem as description.
-[Parsing](r:instr.parse.deviation.77) states the same for a stem that is the
-source of PARSE.
+r[cond.nostring.stem]
+A stem has no string value of its own. A stem variable's value or a `Stem`
+object in a position that needs a string offers NOSTRING with the stem as
+`ADDITIONAL`. Its description, and the text used where NOSTRING is not
+trapped, is the stem's string representation: a string default itself, the
+name of a default that is any other object, and the stem's own name where it
+has no default. [Parsing](r:instr.parse.stem) states the same for a stem that
+is the source of PARSE.
 
 ```rexx
-signal on nostring name n
+signal on nostring name n1
 t.1 = 'element'
 say 'a' || t.
+n1: say 'NOSTRING' '['condition('d')']' condition('o')~additional~class
+signal on nostring name n2
 u. = 'dflt'
-say 'b' || u.
+say length(u.)
+n2: say 'NOSTRING' '['condition('d')']'
+signal on nostring name n3
 v. = .plain~new
-say 'c' || v.
-say 'not reached'
-n: say 'NOSTRING' '['condition('d')']' condition('o')~additional~class
+parse var v. w
+n3: say 'NOSTRING' '['condition('d')']'
+exit
 ::class plain
 ```
 
 ```output
-aT.
-bdflt
-NOSTRING [a PLAIN] The Stem class
+NOSTRING [T.] The Stem class
+NOSTRING [dflt]
+NOSTRING [a PLAIN]
 ```
 
-> **Note.** Where NOSTRING is not trapped, ooRexx uses the stem's `STRING`,
-> which is the default's name ([Deviation 81](r:class.stem.deviation.81)).
-> correxxt uses the default's string value, so the two differ for a default
-> whose string value is not its name, such as an Array: here correxxt reads
-> the Array's string value, its one item, where ooRexx reads `an Array`.
+> **Note.** Where NOSTRING is not trapped, a stem whose default is an Array
+> reads as the Array's name, not as its items.
 
 ```rexx
 s. = .array~of(1)
@@ -370,7 +368,39 @@ say s.~string
 ```
 
 ```output
-1
-1 x 1
 an Array
+8 x an Array
+an Array
+```
+
+r[cond.nostring.stem.number]
+A stem that is read as a number or as a truth value offers no NOSTRING of its
+own: it is read through its default. That is the case for an operand of an
+arithmetic operator, the left operand of `&`, `|` and `&&`, the operand of a
+prefix `\`, the value of NUMERIC DIGITS and NUMERIC FUZZ, an argument that
+a built-in function or a method reads as a whole number, such as the length
+of SUBSTR, POS, LASTPOS or VERIFY, the count of COPIES or the arguments of
+BEEP, and the numbers after the first that MAX
+and MIN compare, as functions or as methods. The right operand of `&`, `|`
+and `&&` needs its string, as do the conditions of IF, WHEN, WHILE and
+UNTIL.
+
+```rexx
+s. = 2
+t. = 1
+signal on nostring name n
+say s. + 1 (1 + s.) substr('abcd', s.) copies('x', s.) pos('a', 'banana', 1, s.)
+say (s. = 2) (\t.) (t. & 0)
+numeric digits s.
+say digits()
+say 0 | t.
+exit
+n: say 'NOSTRING' condition('d')
+```
+
+```output
+3 3 bcd xx 2
+1 0 0
+2
+NOSTRING 1
 ```

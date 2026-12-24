@@ -1,20 +1,9 @@
-count 34
-/* FLOOR, CEILING, ROUND and MODULO as methods, each of which hands the
- * value on to NumberString arithmetic rather than computing the answer
- * on the String itself.
- * Each is witnessed below.
+count 23
+/* FLOOR, CEILING, ROUND and MODULO as methods.
  *
- * The value is rounded to the current NUMERIC DIGITS BEFORE the direction is
- * applied, so the answer is a function of the rounded value: at DIGITS 9
- * `'123456789.5'~floor` is 123456790, the ten-digit value having already
- * rounded to something with no decimals left.
- *
- * ROUND takes a half AWAY from zero. The interpreter's own comment calls it
- * `floor(number + .5)`, which would send -2.5 to -2.
- *
- * MODULO is not `//`: a negative remainder gains the divisor, so
- * `'-13'~modulo(5)` is 2 where `-13 // 5` is -3. It keeps the remainder's
- * scale, so `'10.0'~modulo(3)` is 1.0.
+ * The value is rounded to the current NUMERIC DIGITS before the direction is
+ * applied: at DIGITS 9 `'123456789.5'~floor` is 123456790. ROUND takes a half
+ * away from zero. MODULO is not `//`: a negative remainder gains the divisor.
  */
 
 say '1.5'~floor '1.5'~ceiling '1.5'~round

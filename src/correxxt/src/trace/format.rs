@@ -504,11 +504,19 @@ pub(crate) const MAX_CLAUSE_INDENT: usize = 40;
 /// `indent` spaces (`static_indent`), clamped at [`MAX_CLAUSE_INDENT`].
 pub(crate) fn push_clause(out: &mut Vec<u8>, line: usize, indent: usize, text: &[u8]) {
     let line_start = out.len();
+    push_clause_bytes(out, line, indent, text);
+    make_displayable(out, line_start);
+}
+
+/// [`push_clause`]'s line with the clause's own bytes, control bytes
+/// included: a frame's `TRACELINE` and a condition's `TRACEBACK` keep them,
+/// and only a line that is written out shows them as `?`
+/// (`r[class.stackframe.traceline.bytes]`).
+pub(crate) fn push_clause_bytes(out: &mut Vec<u8>, line: usize, indent: usize, text: &[u8]) {
     out.extend_from_slice(format!("{line:>6} *-* ").as_bytes());
     push_indent(out, indent.min(MAX_CLAUSE_INDENT));
     out.extend_from_slice(text);
     out.push(b'\n');
-    make_displayable(out, line_start);
 }
 
 /// `TRACE_PREFIX_RESULT` (`>>>`) or `TRACE_PREFIX_LITERAL`/`_VARIABLE`/

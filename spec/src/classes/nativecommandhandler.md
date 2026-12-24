@@ -1,7 +1,7 @@
 ---
 element: "NativeCommandHandler"
 kind: class
-deviations: [206, 237]
+deviations: [206]
 rexxref: "Builtin Classes > Utility Classes > NativeCommandHandler Class; Builtin Classes > Utility Classes > NativeCommandHandler Class > command; Builtin Classes > Utility Classes > NativeCommandHandler Class > kind; Builtin Classes > Utility Classes > NativeCommandHandler Class > name"
 ---
 
@@ -362,25 +362,23 @@ SYNTAX 98.907
 SYNTAX 98.907
 ```
 
-r[class.nativecommandhandler.deviation.237]
-`command` is a method written in Rexx, and a HALT reaches it as it reaches any
-other (Deviation 237).
-A HALT that a signal asks for while it waits for the command it forwards ends
-the wait as it ends the wait for a command issued directly ([the
-rule](r:conc.halt.deviation.10)), and is taken in `command`. The method does
-not trap it, so it becomes `SYNTAX 4.1` in the code that called `command`, the
-handler written in Rexx, which can trap it there. The return code of the
-command, `-4`, is RC of the command that `caller` stands for, with the ERROR
-that a return code other than zero raises, whatever the handler answers ([the
-rule](r:class.nativecommandhandler.command)). The code that issued the command
-takes no HALT for that signal. A signal that comes while the clause that issues
-the command is evaluated asks for a HALT of the code running it ([the
-rule](r:conc.halt.signal)): it ends no wait inside the handler or inside
-`command`, so the command runs to its end, and that code takes the HALT when the
-handler has returned. ooRexx's `command` is native: a signal while it waits ends
-the wait, RC is `0`, the handler sees no condition, and the code that issued
-the command takes the HALT as it does for a command issued directly, so that in
-the example ooRexx prints `rc 0` and then `halted at 4`.
+r[class.nativecommandhandler.command.halt]
+A HALT that a signal asks for while `command` waits for the command it forwards
+ends the wait as it ends the wait for a command issued directly ([the
+rule](r:conc.halt.deviation.10)), and it is a HALT of the code that issued the
+command that `caller` stands for, which takes it at the end of the clause that
+issued the command, as one asked for while that clause runs ([the
+rule](r:conc.halt.sent)): a `SIGNAL ON HALT` trap there takes it at that
+clause, a `CALL ON HALT` trap calls its handler as for any HALT asked for while
+a clause runs, and with no trap it is `SYNTAX 4.1` of that clause. The handler
+sees no condition: `command` answers the return code, and the handler runs to
+its end before that code takes the HALT. A HALT asked for while the interpreter
+makes the `CommandContext` for a command that it sends to a handler written in
+Rexx is that code's too. A signal while the handler itself waits, as in
+`SysSleep`, asks for a HALT of the handler, as for any code that waits ([the
+signal rule](r:conc.halt.signal)). In the example the handler traps HALT and
+SYNTAX and takes neither, and the program's `CALL ON HALT` trap is called after
+the clause that follows the command.
 
 ```rexx
 f = SysTempFileName('nch-halt-????.rex')
@@ -397,7 +395,7 @@ call SysFileDelete f
 call on halt name h
 x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))
 address system 'kill -INT $PPID; sleep 1'
-say 'rc' rc
+say 'the program goes on'
 exit
 h: say 'halted at' sigl
 return
@@ -408,17 +406,21 @@ return
 ::method command
   expose below
   use arg command, caller
+  signal on halt name stopped
   signal on syntax name stopped
-  return below~command(command, caller)
+  r = below~command(command, caller)
+  say 'the handler goes on'
+  return r
 stopped:
-  say 'the handler took' condition('o')~code
+  say 'the handler took' condition('c')
   return 'stopped'
 ::END
 ```
 
 ```output
-the handler took 4.1
-rc -4
+the handler goes on
+the program goes on
+halted at 4
 ```
 
 > **Note.** As in the examples of [the signal rule](r:conc.halt.signal), a

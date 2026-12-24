@@ -37,7 +37,7 @@ correxxt-num.workspace = true
 correxxt-inventory.workspace = true
 
 # The class/method-dictionary model: `ClassRegistry` and
-# `ClassGraph`, what `::CLASS`/`::METHOD`/`::ATTRIBUTE` install a class and
+# `ClassTables`, what `::CLASS`/`::METHOD`/`::ATTRIBUTE` install a class and
 # its dictionaries into. This crate does not build a second representation
 # of the same thing.
 correxxt-classes.workspace = true
@@ -102,9 +102,9 @@ tz-rs = "0.7.3"
 #
 # `event` is `kqueue`, which tells a command's end where there is no pidfd
 # (`src/host.rs`), and `resource` is `getrusage`, which `SysQueryProcess`
-# reads where there is no `/proc`. `uio` is `recvmsg` and `sendmsg`, with
-# which a `UDPSocket` of the `oosockets` package learns where a datagram was
-# sent to and chooses where its answer leaves from.
+# reads. `uio` is `recvmsg` and `sendmsg`, with which a `UDPSocket` of the
+# `oosockets` package learns where a datagram was sent to and chooses where
+# its answer leaves from.
 nix = { version = "0.32.0", default-features = false, features = ["event", "net", "process", "resource", "socket", "uio", "user"] }
 # `rxsock`'s host lookups: `getaddrinfo` with the canonical name and
 # `getnameinfo`, through which the system's resolver consults every source the

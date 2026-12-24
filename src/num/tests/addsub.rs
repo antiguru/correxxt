@@ -1,3 +1,6 @@
+//! `Number::add`, `Number::sub` and `Number::plus`. The expected values are
+//! what a Rexx program shows for the same operation.
+
 use correxxt_num::Number;
 
 fn add(a: &str, b: &str, digits: u64) -> String {
@@ -31,24 +34,37 @@ fn trailing_zeros_propagate_through_the_result() {
 }
 
 #[test]
-fn a_borrow_leaves_a_leading_zero_that_rounding_must_count() {
-    // The raw result of 1e9 - 1 is 0999999999: ten digits. At DIGITS 9 that
-    // rounds up to 1000000000; at DIGITS 10 it fits and stays exact.
+fn a_difference_is_rounded_from_the_higher_first_digit() {
     assert_eq!(sub("1e9", "1", 9), "1.00000000E+9");
     assert_eq!(sub("1e9", "1", 10), "999999999");
     assert_eq!(sub("1e8", "1", 9), "99999999");
 }
 
+/// A difference just below a power of ten rounds up into it and keeps every digit
+/// that DIGITS has room for, at every length that a sum is computed in.
 #[test]
-fn addition_emits_a_carry_digit_only_when_there_is_a_carry() {
-    // Prepending an unconditional zero slot makes 1 + 1 round to 0 at DIGITS 1.
+fn a_difference_that_rounds_up_to_a_power_of_ten_keeps_its_zeros() {
+    for digits in [2usize, 9, 13, 14, 15, 16, 17, 18, 19, 28, 29, 30, 31, 100] {
+        let precision = u64::try_from(digits).unwrap();
+        for tail in ["1", "5"] {
+            assert_eq!(
+                sub("1", &format!("{tail}e-{digits}"), precision),
+                format!("1.{}", "0".repeat(digits - 1)),
+                "1 - {tail}e-{digits} at DIGITS {digits}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_sum_with_and_without_a_carry() {
     assert_eq!(add("1", "1", 1), "2");
     assert_eq!(add("1", "5", 1), "6");
     assert_eq!(add("999999999", "1", 9), "1.00000000E+9");
 }
 
 #[test]
-fn an_operand_too_small_to_reach_the_result_is_discarded() {
+fn an_operand_at_and_past_the_last_digit_of_the_result() {
     assert_eq!(add("1", "1e-9", 9), "1.00000000");
     assert_eq!(add("1", "1e-10", 9), "1");
     assert_eq!(add("123456789", "0.1", 9), "123456789");
@@ -63,8 +79,7 @@ fn adding_zero_returns_the_other_operand_canonicalised() {
 }
 
 #[test]
-fn alignment_adjustment_changes_which_digit_rounding_sees() {
-    // Without the adjustment block this is 2.3.
+fn operands_longer_than_digits_and_their_difference() {
     assert_eq!(sub("12.3400", "9.999999995", 3), "2.4");
     assert_eq!(sub("9.999999995", "12.3400", 3), "-2.4");
 }
@@ -93,7 +108,6 @@ fn prefix_plus_is_zero_plus() {
         "12.3456789012345",
     ];
     for spelling in spellings {
-        // Out-of-range spellings do not parse at all.
         let Some(value) = Number::parse(spelling) else {
             continue;
         };

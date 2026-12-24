@@ -197,6 +197,23 @@ fn a_lone_wide_target_rounds_at_both_ends() {
 }
 
 /// Both are variadic, and the arity row is what makes that so.
+/// A number that DIGITS rounds past the range raises 42.901 wherever it stands,
+/// even where it would not be the answer.
+#[test]
+fn max_and_min_refuse_a_number_that_rounds_past_the_range() {
+    let past: &[u8] = b"9.9E999999999";
+    for name in [&b"MAX"[..], b"MIN"] {
+        for arguments in [[b"1", past], [past, b"1"]] {
+            let (major, minor, _) = raised_at("1", name, &arguments.map(Some));
+            assert_eq!((major, minor), (42, 901));
+        }
+    }
+    assert_eq!(
+        answer_at("1", b"MAX", &[b"1", b"9.4E999999999"]),
+        b"9E+999999999"
+    );
+}
+
 #[test]
 fn max_and_min_take_as_many_arguments_as_they_are_given() {
     assert_eq!(

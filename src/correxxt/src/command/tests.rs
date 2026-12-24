@@ -1,9 +1,9 @@
 use super::*;
 
-/// `scan_cmd`'s own split, against the oracle's answers.
+/// The words of `env.commands.path.words`.
 #[test]
 fn path_splits_on_blanks_and_keeps_quoted_runs_whole() {
-    let split = |text: &str| scan_command(text.as_bytes()).expect("under the argument cap");
+    let split = |text: &str| scan_command(text.as_bytes()).expect("few words");
     assert_eq!(
         split("echo one two"),
         [b"echo".to_vec(), b"one".to_vec(), b"two".to_vec()]
@@ -17,27 +17,29 @@ fn path_splits_on_blanks_and_keeps_quoted_runs_whole() {
     assert_eq!(split(""), Vec::<Vec<u8>>::new());
 }
 
-/// More arguments than the cap is a failed split, not a truncated one.
+/// A word that begins with a double quote ends at the first one with a blank, a tab or the end of
+/// the string behind it. In any other word a quote is a character like the rest.
 #[test]
-fn a_command_past_the_argument_cap_does_not_split() {
-    let text = vec![b'a'; MAX_COMMAND_ARGS * 2]
-        .iter()
-        .map(|byte| char::from(*byte).to_string())
-        .collect::<Vec<_>>()
-        .join(" ");
-    assert!(scan_command(text.as_bytes()).is_none());
+fn a_quoted_word_ends_where_a_word_ends_behind_a_quote() {
+    let split = |text: &str| -> Vec<String> {
+        let words = scan_command(text.as_bytes()).expect("few words");
+        words
+            .into_iter()
+            .map(|word| String::from_utf8(word).expect("a text of the test"))
+            .collect()
+    };
+    assert_eq!(split("\"x\"y \"p q\"r\" s\""), ["x\"y \"p q\"r", "s\""]);
+    assert_eq!(split("a\"b c\"d"), ["a\"b", "c\"d"]);
+    assert_eq!(split("\"\" \"a\"\tb"), ["", "a", "b"]);
+    assert_eq!(split("a \""), ["a", ""]);
+    assert_eq!(split("a\n'b c'\\ d"), ["a\n'b", "c'\\", "d"]);
 }
 
-/// The guard that decides whether a command can be handled without a
-/// shell.
+/// A 401st word is a failed split, not a truncated one.
 #[test]
-fn a_metacharacter_outside_quotes_needs_a_shell() {
-    assert!(!shell_metacharacter(b"cd sub"));
-    assert!(shell_metacharacter(b"cd sub ; true"));
-    assert!(shell_metacharacter(b"echo a | cat"));
-    // Quoted and escaped ones do not count.
-    assert!(!shell_metacharacter(b"echo \"a ; b\""));
-    assert!(!shell_metacharacter(b"echo a \\; b"));
+fn a_command_with_too_many_words_does_not_split() {
+    assert!(scan_command(&b"a ".repeat(400)).is_some_and(|words| words.len() == 400));
+    assert!(scan_command(&b"a ".repeat(401)).is_none());
 }
 
 /// Every registered environment name, and the shell each resolves to.
@@ -57,8 +59,7 @@ fn the_registered_environments_resolve_to_their_shells() {
 }
 
 /// `cd ~` with `HOME` unset goes to the shell, as a bare `cd` or `cd ~/x`
-/// with `HOME` unset does, and the directory stays. The oracle answers the
-/// same (`corpus/oracle-crashes.txt` entry 44, dropped). The rc is the
+/// with `HOME` unset does, and the directory stays. The rc is the
 /// shell's own and is not asserted.
 #[test]
 fn cd_home_with_home_unset_goes_to_the_shell() {
@@ -73,7 +74,7 @@ fn cd_home_with_home_unset_goes_to_the_shell() {
 
 /// The value half of an in-process `export`, read as a shell reads it: the
 /// braced reference, single quotes that stop expansion, a backslash that keeps
-/// the next byte, and a `$` that starts no reference. The oracle's answers.
+/// the next byte, and a `$` that starts no reference.
 #[test]
 fn an_export_value_is_unquoted_and_expanded_as_a_shell_would() {
     let source = b"e = 'ENVIRONMENT'\n\
@@ -98,16 +99,6 @@ fn cd_after_leading_blanks_and_before_trailing_ones_is_done_here() {
     let outcome = crate::run_program("/t.rex", source.to_vec(), crate::Invocation::none());
     assert_eq!(outcome.exit_code, 0);
     assert_eq!(String::from_utf8_lossy(&outcome.stdout), "0 /usr\n");
-}
-
-/// `unquote`'s byte rules, the oracle's answers.
-#[test]
-fn unquote_drops_quotes_and_escapes_one_byte() {
-    assert_eq!(unquote(b"\"a\"b"), b"ab");
-    assert_eq!(unquote(b"a\\ b"), b"a b");
-    assert_eq!(unquote(b"a\\\"b"), b"a\"b");
-    assert_eq!(unquote(b"a\\\\b"), b"a\\b");
-    assert_eq!(unquote(b"ab\\"), b"ab");
 }
 
 #[test]
@@ -261,4 +252,149 @@ fn a_real_reader_eof_preserves_the_other_pipes_large_output() {
         assert_eq!(early, b"first");
         assert_eq!(late, &vec![b'x'; 200000]);
     }
+}
+
+/// What `program` prints with the handler `h` in use under the name `h`, whose method `command`
+/// has the body `body` and finds the command in `c` and the context in `ctx`. It ends with 0, and
+/// a collection on every allocation changes nothing.
+fn with_handler(program: &str, body: &str) -> String {
+    let source = format!(
+        "x = .commandhandler~register('h', .h~new)\n{program}\n::class h inherit commandhandler\n\
+         ::method command unguarded\n  use arg c, ctx\n{body}\n"
+    );
+    let ran = [crate::run_program, crate::run_program_collect_every_alloc].map(|run| {
+        let text = source.as_bytes().to_vec();
+        let outcome = run("/t.rex", text, crate::Invocation::none());
+        assert_eq!(outcome.exit_code, 0, "{source}");
+        String::from_utf8_lossy(&outcome.stdout).into_owned()
+    });
+    assert_eq!(ran[0], ran[1]);
+    ran.into_iter().next().unwrap_or_default()
+}
+
+/// The lines of a command reach their targets once it is over, when its context is no longer
+/// valid, and before the description of its condition is found.
+#[test]
+fn the_targets_take_the_lines_after_the_command_and_before_its_condition() {
+    let printed = with_handler(
+        "signal on user mine name w\n\
+         address h 'go' with output using (.target~new)\n\
+         w: say condition('d') .kept~isValid\n\
+         ::class target subclass outputstream\n\
+         ::method lineout\n  say arg(1) .kept~isValid; return 0\n\
+         ::class description\n\
+         ::method string\n  say 'asked' .kept~isValid; return 'text'",
+        "  .local~kept = ctx; ctx~output~lineout('one'); ctx~output~charout('two')\n\
+         return ctx~raise('user mine', 1, .description~new)",
+    );
+    assert_eq!(printed, "one 0\ntwo 0\nasked 0\ntext 0\n");
+}
+
+/// A condition that ends the handler's method keeps its own objects while a method of the target
+/// raises and traps another one, and a condition of the target gets none of them.
+#[test]
+fn a_waiting_condition_keeps_its_objects_apart_from_the_targets() {
+    let printed = with_handler(
+        "do how over 'traps', 'fails'\n  call one how\nend\nexit 0\n\
+         one:\n  signal on user mine name w; signal on syntax name w\n\
+         address h 'go' with output using (.target~new(arg(1)))\n\
+         w: o = condition('o')\n\
+         say o~condition '['o~description']' o~additional~makeString('l', '|')\n  return\n\
+         ::class target subclass outputstream\n\
+         ::method init\n  expose how; use arg how\n\
+         ::method lineout\n  expose how\n\
+         if how = 'fails' then raise syntax 40.1 array ('theirs')\n\
+         signal on user other name o\n\
+         raise user other description 'other' additional (.array~of(3)) return 0\n\
+         o: return 0",
+        "  ctx~output~lineout('one')\n\
+         raise user mine description 'mine' additional (.array~of(1, 2))",
+    );
+    assert_eq!(printed, "USER MINE [mine] 1|2\nSYNTAX [] theirs\n");
+}
+
+/// The parts of the conditions that a handler asks for, under a collection on every allocation: a
+/// SYNTAX error with a gap in its array, and one that has no message.
+#[test]
+fn a_condition_that_a_handler_asks_for_has_its_parts() {
+    let printed = with_handler(
+        "do what over 'gap', 'none', 'error'\n  call one what\nend\nexit 0\n\
+         one:\n  signal on error name w; signal on syntax name w\n\
+         address h arg(1)\n\
+         w: o = condition('o')\n\
+         say o~condition o~code o~rc o~additional~makeString('l', '|') o~additional~size\n\
+         return",
+        "  a = .array~new(3); a[1] = 'x' arg(); a[3] = 'z'\n\
+         select\n\
+           when c = 'gap' then return ctx~raise('syntax', 40.4, a)\n\
+           when c = 'none' then return ctx~raise('syntax', 40.999, a)\n\
+           otherwise return ctx~raise('error', 'the' c, , a)\n\
+         end",
+    );
+    assert_eq!(
+        printed,
+        "SYNTAX 40.4 40 x 2|z 3\nSYNTAX 98.941 98 40.999 1\n\
+         ERROR The NIL object the error x 2|z 3\n"
+    );
+}
+
+/// A command inside a command and one that ends while another runs leave each context with its own
+/// command, and a handler that takes itself out of use still runs to its end.
+#[test]
+fn commands_of_several_activities_keep_their_contexts() {
+    let printed = with_handler(
+        "v = 'main'\n\
+         m = .other~new~start('run'); call syssleep 0.1\n\
+         address h 'long'; say rc v; say m~result\n\
+         ::class other\n\
+         ::method run unguarded\n  v = 'other'; address h 'short'; return rc v",
+        "  if c = 'short' then call syssleep 0.3\n\
+         if c = 'long' then do; address h 'inner'; x = .commandhandler~deregister('h'); call syssleep 0.6; end\n\
+         ctx['v'] = c ctx['v']; return ctx~isValid c",
+    );
+    assert_eq!(printed, "1 long long main\n1 short short other\n");
+}
+
+/// What the interpreter alone holds between two steps of a command outlives a collection: the
+/// context and a long command, an answer that the handler made, and what it asked for, even once
+/// the description's own method has emptied the context's record of it.
+#[test]
+fn what_a_handler_made_outlives_its_method() {
+    let printed = with_handler(
+        "address h 'a command of many characters' with output using (.array~new)\n\
+         say rc\n\
+         signal on user mine name w\n\
+         address h 'another command of many characters'\n\
+         w: o = condition('o'); say o~description o~additional~makeString('l', '|') o~rc\n\
+         ::class description\n\
+         ::method string\n\
+         .kept~pending~empty; drop x; x = .array~of('some', 'garbage'); return 'told'",
+        "  if ctx~isRedirected('o') then do\n\
+           ctx~output~charout('kept'); return 'an answer to' c\n\
+         end\n\
+         .local~kept = ctx\n\
+         ctx~raise('user mine', 'the return code of' c, .description~new, .array~of('of', c))",
+    );
+    assert_eq!(
+        printed,
+        "an answer to a command of many characters\n\
+         told of|another command of many characters \
+         the return code of another command of many characters\n"
+    );
+}
+
+/// The additional object of a handler's condition is still there when a method that takes the
+/// trace lines of the command has made objects of its own.
+#[test]
+fn a_condition_keeps_its_additional_object_while_the_command_is_traced() {
+    let printed = with_handler(
+        "x = .traceoutput~destination(.taker~new)\n\
+         signal on error name w; trace c\n\
+         address h 'a command of many characters'\n\
+         w: trace o; say condition('o')~additional~makeString('l', '|')\n\
+         ::class taker\n\
+         ::method lineout\n  x = .array~of('some', 'garbage'); return 0",
+        "  return ctx~raise('error', 5, , .array~of('of', c))",
+    );
+    assert_eq!(printed, "of|a command of many characters\n");
 }

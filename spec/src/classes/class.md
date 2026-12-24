@@ -43,7 +43,8 @@ that declares the metaclass. `new` sends the new class the message `init` with
 the arguments that follow the id, in order, and answers the class. The class
 answers no `new` of its own: a message `new` to it raises `SYNTAX 97.1`, but a
 subclass of it, made with `subclass`, has the `new` of every class. The id is
-required (`SYNTAX 93.901`, none), `.nil` and an object with no string value
+required (`SYNTAX 93.901` when there is no argument, and `88.901` when the id is
+left out and another argument follows), `.nil` and an object with no string value
 raise `88.909`, and the arguments after the id are those of `init`, so `Class`
 itself, whose `init` takes none, raises `93.902` for one.
 
@@ -61,6 +62,7 @@ say m~extra '|' .class~new('')~id '|' .class~new(12)~id '|',
 say (.class~new('P')~package == .array~package),
   (.meta~new('P')~package == .context~package)
 call try '.class~new'
+call try '.class~new(, 1)'
 call try '.class~new(.nil)'
 call try '.class~new(.object~new)'
 call try '.class~new("Foo", 1)'
@@ -91,6 +93,7 @@ Qux META 2 1 2 META
 0   |  | 12 | MadeId
 1 1
 .class~new => 93.901
+.class~new(, 1) => 88.901
 .class~new(.nil) => 88.909
 .class~new(.object~new) => 88.909
 .class~new("Foo", 1) => 93.902
@@ -656,8 +659,12 @@ r[class.class.metaclass]
 `metaClass` answers the metaclass of the class: the class that its `METACLASS`
 option or the metaclass argument of `subclass` or `mixinClass` named, or, for
 a class that the class method `new` of a metaclass made, that metaclass;
-otherwise the metaclass of its superclass, otherwise `Class`. It is the class
-that `subclass` and `mixinClass` use for a new class when they get no
+otherwise the metaclass of its superclass, otherwise `Class`. A class whose
+superclass is a metaclass is different: `metaClass` answers that superclass,
+whatever class was named, and [`class`](r:class.object.class) answers the one
+that was named, otherwise the metaclass of the superclass
+([the metaclass subclass rule](r:class.class.metaclass.subclass)). It is the
+class that `subclass` and `mixinClass` use for a new class when they get no
 metaclass, and the instance methods of that metaclass are the class methods
 the class has ([the class-side rule](r:class.methods.class-side)). The method
 takes no argument.
@@ -696,6 +703,41 @@ META
 ```
 
 ### Methods and annotations of the class
+
+r[class.class.metaclass.subclass]
+A subclass or mixin class of `Class` or of another metaclass has its superclass
+as its metaclass. A class that `METACLASS` or the metaclass argument names is
+still the one that receives `new` and that `class` answers, but its instance
+methods are no class methods of the new class. In the example `T` names `N` and
+has the metaclass `M`. The instance methods of `M` are no class methods of `T`
+either, because `M` stands in the class-side order of `T` as its superclass
+([the roles rule](r:class.methods.class-side.roles)).
+
+```rexx
+say .t~metaClass~id .t~class~id .t~isMetaclass
+say .t~hasMethod('fromM') .t~hasMethod('fromN')
+say .u~metaClass~id .u~class~id
+say .k~metaClass~id .k~class~id .k~hasMethod('fromM') .k~hasMethod('fromT')
+::class m subclass class
+::method fromM
+::class n subclass class
+::method new class
+  say 'new' arg(1)
+  forward class (super)
+::method fromN
+::class t subclass m metaclass n
+::method fromT
+::class u subclass m
+::class k metaclass t
+```
+
+```output
+new T
+M N 1
+0 0
+M Class
+T T 1 1
+```
 
 r[class.class.method]
 `method` answers the method object that the class's own table holds for the
@@ -1380,7 +1422,8 @@ search, is specified by [the change rule](r:class.methods.order.change). An
 argument that is no mixin class, `.nil` and a string among them, raises `SYNTAX
 98.942`, and so does a class that is not a mixin class. A mixin class that is
 already inherited, or that is an ancestor of the class or has the class among
-its ancestors, raises `98.944`. A mixin class whose base class is not the
+its ancestors, raises `98.944`. The metaclass of a class and the ancestors of
+that metaclass count as ancestors of the class here, on both sides. A mixin class whose base class is not the
 superclass of the class or one of its ancestors raises `98.943`. A second
 argument that is not in the list of superclasses, `.nil` included, raises
 `98.945`. The first argument is required (`88.901`) and a third raises
@@ -1464,6 +1507,31 @@ m3 before m2: M3 M2 PLAIN M1
 .c2~inherit(.m5) => no error
 .c2~inherit(.mstr) => 98.943
 .string~inherit(.m5) => 98.985
+```
+
+```rexx
+call try '.k~inherit(.mc)'
+call try '.plain~inherit(.mc)'
+call try '.meta~inherit(.mo)'
+exit
+try:
+  signal on syntax name e
+  interpret arg(1)
+  say arg(1) '=> ok'
+  return
+e: say arg(1) '=>' condition('o')~code
+  return
+::class mc mixinclass class
+::class meta subclass class inherit mc
+::class k metaclass meta
+::class plain
+::class mo mixinclass object metaclass meta
+```
+
+```output
+.k~inherit(.mc) => 98.944
+.plain~inherit(.mc) => 98.943
+.meta~inherit(.mo) => 98.944
 ```
 
 r[class.class.uninherit]
@@ -1555,12 +1623,13 @@ receiver, as [`metaClass`](r:class.class.metaclass) says. Any other value,
 `.nil` and a class that is no metaclass included, raises `SYNTAX 99.927`. The
 third argument is a collection of class methods, given as `defineMethods` takes
 its argument, and the new class gets them as class methods of its own, which
-its subclasses inherit as they inherit any class method. The new class is not a
+its subclasses inherit as they inherit any class method. An item `.nil` hides
+the name for the new class ([the rule](r:class.class.subclass.hidden)). The new class is not a
 mixin class and not abstract, whatever the receiver is, and it has no package.
 A fourth argument raises `93.902`. A call that fails more than one check, the
 number of arguments among them, raises the error of one of them, as [the
-precedence rule](r:conv.error.precedence) says. When an error is raised, the
-receiver has no new subclass. The method does not check whether the receiver
+precedence rule](r:conv.error.precedence) says. A call that fails leaves the
+receiver as [the rule on failures](r:class.class.subclass.failed) says. The method does not check whether the receiver
 may have subclasses, so a subclass of a library class is made like any other.
 
 ```rexx
@@ -1631,10 +1700,34 @@ MyString
 .k~cm => 97.1
 ```
 
+r[class.class.subclass.hidden]
+An item `.nil` in the third argument of `subclass` or `mixinClass` hides a
+class method that the new class would inherit, as `define` with no method hides
+an instance method ([the hidden-name rule](r:class.methods.hidden)).
+
+```rexx
+c = .k~subclass('S', , .table~new~~put(.nil, 'CM'))
+say .k~hasMethod('cm') c~hasMethod('cm')
+signal on syntax name e
+say c~cm
+e: say condition('o')~code
+::class k
+::method cm class
+  return 'cm'
+```
+
+```output
+1 0
+97.1
+```
+
 r[class.class.subclass.failed]
-A `subclass` that raises an error, whichever check raised it, leaves the
-receiver with no new subclass. In the example a class method of the third
-argument is no method.
+A `subclass` that raises an error before it sends the new class its second
+`init` leaves the receiver with no new subclass. When that `init` raises the
+error, `subclass` answers nothing, but the class stays among the subclasses of
+the receiver as long as it exists. In the first example a class method of the
+third argument is no method, and in the second the `init` of the receiver
+raises an error.
 
 ```rexx
 signal on syntax name d
@@ -1645,6 +1738,20 @@ d: say condition('o')~code .k~subclasses~items
 
 ```output
 93.974 0
+```
+
+```rexx
+signal on syntax name d
+x = .k~subclass('X')
+d: say condition('o')~code .k~subclasses~items
+::class k
+::method init class
+  if self~id == 'X' then raise syntax 93.900 array('no')
+  self~init:super
+```
+
+```output
+93.900 1
 ```
 
 r[class.class.subclass.failed.supplier]
@@ -1854,9 +1961,10 @@ whether that method object is the item itself or a copy, or what scope the
 item answers afterwards. The items are made into methods before `new` is sent,
 so an error in one sends no `new`; the arguments after it are the arguments of
 the new object. The method sends the collection the message `supplier`, with
-no argument, and then sends the receiver the message `new` with the remaining
-arguments, so that the class method `new` that the class declares runs and
-`init` gets those arguments. The answer of `supplier` is read as [the
+no argument, and then sends the message `new`, with the remaining arguments, to
+a class made for the call ([the class rule](r:class.class.enhanced.class)), so
+that the class method `new` that the receiver declares runs and `init` gets
+those arguments. The answer of `supplier` is read as [the
 `defineMethods` sends rule](r:class.class.definemethods.sends) says: a
 `Supplier` directly, and any other object raises `SYNTAX 98.994` ([the
 supplier rule](r:class.class.methods-supplier)). The object that `new` answers gets the
@@ -1941,8 +2049,10 @@ e The NIL object
 
 r[class.class.enhanced.sends]
 `enhanced` sends the collection `supplier` once, with no argument, before it
-sends `new` to the receiver, and `new` is sent once. The `new` of the class
-sends `init` as it always does; `enhanced` itself sends nothing else.
+sends `new`, and `new` is sent once. The `new` of the class sends `init` as it
+always does. Before all of these come the messages that make the class
+([the class rule](r:class.class.enhanced.class)); `enhanced` itself sends
+nothing else.
 
 ```rexx
 o = .k~enhanced(.sp~new, 1)
@@ -1972,6 +2082,53 @@ new sent 1
 init sent 1
 enhanced: K
 93.974
+```
+
+r[class.class.enhanced.class]
+The class to which `enhanced` sends `new` is made for the call, as
+[`subclass`](r:class.class.subclass) makes one: the receiver is its superclass,
+its id is `Enhanced Subclass`, its metaclass is the receiver's, and the
+messages of [the sends rule](r:class.class.subclass.sends) are sent for it, so
+a class method `init` of the receiver runs. It is made before the collection
+receives `supplier`. The new object already has the added methods while `new`
+and `init` run: `init` can send them, and an `INIT` among them runs in place of
+the class's own, which it reaches through its superclass. During that time
+`class` answers the class made for the call, and a class method `new` has that
+class as `SELF`. Once `new` has answered the object, `class` answers the
+receiver. It is not specified whether `subclasses` of the receiver lists the
+class, what an instance that a program makes from it by itself answers, or what
+a change that a program makes to it does.
+
+```rexx
+t = .table~new
+t['HELP'] = 'return "help"'
+o = .k~enhanced(t, 1)
+say o~class~id
+t['INIT'] = 'say "added init" arg(); forward class (super)'
+o = .k~enhanced(t, 1, 2)
+say o~class~id
+::class k
+::method init class
+  say 'class init' self~id self~superclass~id
+  forward class (super)
+::method new class
+  say 'new' self~id self~superclass~id
+  forward class (super)
+::method init
+  say 'init' self~class~id self~help arg()
+```
+
+```output
+class init K Object
+class init Enhanced Subclass K
+new Enhanced Subclass K
+init Enhanced Subclass help 1
+K
+class init Enhanced Subclass K
+new Enhanced Subclass K
+added init 2
+init Enhanced Subclass help 2
+K
 ```
 
 r[class.class.methods-supplier]

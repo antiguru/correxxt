@@ -239,7 +239,7 @@ pub(crate) fn block_body_end(block: &Loop, end: usize) -> usize {
 
 /// One past the last instruction of a `SELECT`'s `OTHERWISE` branch, which is
 /// also where control resumes once that branch has finished: its own `END`,
-/// where the `EndStyle::Otherwise` arm does nothing.
+/// which does nothing after an OTHERWISE.
 pub(crate) fn otherwise_range(len: usize, end: Option<usize>) -> usize {
     end.unwrap_or(len)
 }

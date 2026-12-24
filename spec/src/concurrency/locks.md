@@ -212,13 +212,14 @@ makes an unguarded method. A method of the name `UNKNOWN`, a method that
 they were made unguarded, whatever the code they run. [The method
 options](r:dir.method.guard) and [`isGuarded`](r:class.method.isguarded) say
 the same of the options and of what a `Method` object answers; this rule says
-what it means for the locks. In the example a guarded holder keeps the lock of
-the class, and an unguarded `relay` method sends each probe to the object and
-appends a word to the log when the probe has answered, so the log shows
-whether the probe had to wait. The probes that wait for the holder are the
-guarded methods, the accessors of a guarded attribute, and the `UNKNOWN`
-method that answers a message the object has no method for; the others run at
-once.
+what it means for the locks. A guarded method of a native library takes the lock
+later, as [the rule for native methods](r:native.calls.guard) says. In the
+example a guarded holder keeps the lock of the class, and an unguarded `relay`
+method sends each probe to the object and appends a word to the log when the
+probe has answered, so the log shows whether the probe had to wait. The probes
+that wait for the holder are the guarded methods, the accessors of a guarded
+attribute, and the `UNKNOWN` method that answers a message the object has no
+method for; the others run at once.
 
 ```rexx
 .k~define('made', .method~new('made', 'return 1'))
@@ -937,7 +938,10 @@ that must go on, and the program ends normally. The refusal comes once nothing
 else can run, and only where the wait provably never ends: while no native code
 from outside the interpreter can run, as [the rule of Deviation
 20](r:conc.activities.deviation.20) defines such code. Once such code is
-present, a thread it started may still end the wait, so the wait goes on. A
+present, a thread it started may still end the wait, so the wait goes on. One
+wait is refused at once even then: where no thread is left, a wait in a callback
+of a library's call that only the activity which the callback stopped can end
+([rule](r:native.threads.blocking)). A
 wait that another process may end always goes on: one for a line of a queue that
 the API service holds, a named queue or the session queue once a command has
 started, as another process may add the line; one for a command's end, as
