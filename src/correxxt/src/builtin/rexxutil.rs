@@ -498,7 +498,8 @@ pub(crate) fn close_sem(
 
 /// `SysWaitEventSem(handle [, timeout])` and `SysRequestMutexSem(handle [,
 /// timeout])`, one body: a timeout of zero waits for ever, one below zero
-/// answers `0` at once and takes nothing, and one above zero tries now and
+/// answers `0` at once and takes nothing (`6` for a handle that names no
+/// semaphore, as any other timeout does), and one above zero tries now and
 /// every `SEM_POLL` while the timeout lasts, answering `121` one `SEM_POLL`
 /// after its last try where nothing was taken.
 pub(crate) fn wait_sem(
@@ -515,7 +516,11 @@ pub(crate) fn wait_sem(
         Some(value) => int_argument(interp, value, 2)?,
     };
     if timeout < 0 {
-        return Ok(answer(interp, 0));
+        let code = match interp.counting_value(handle) {
+            Some(_) => 0,
+            None => INVALID_HANDLE,
+        };
+        return Ok(answer(interp, code));
     }
     match interp.take_counting(handle) {
         None => return Ok(answer(interp, INVALID_HANDLE)),

@@ -158,7 +158,9 @@ handle. A `timeout` that is `0` or omitted sets no limit: the wait ends only
 when a post is there. A `timeout` above `0` is a limit, and the call does not
 answer `121` before at least that long has gone by; how much longer it takes
 is not specified. A `timeout` below `0` makes the call answer `0` at once,
-without a wait and without using a post, whether the semaphore has one or not.
+without a wait and without using a post, whether the semaphore has one or not;
+for a handle that names no event semaphore it answers `6`, as with any other
+`timeout`.
 A wait that a HALT ends ([the rule for the waits a HALT
 ends](r:conc.halt.deviation.10)) ends at once without using a post: with no
 limit it answers `0`, as ooRexx's does when a signal ends it, and with a limit
@@ -189,6 +191,7 @@ call try "SysWaitEventSem(h, 1000.4)"
 numeric digits 20
 call try "SysWaitEventSem(h, 1, 2)"
 call SysCloseEventSem h
+say SysWaitEventSem(h, -1) SysWaitEventSem(h)
 exit
 try:
   signal on syntax name e
@@ -213,6 +216,7 @@ e: say condition('o')~code
 88.907
 88.907
 88.922
+6 6
 ```
 
 r[util.syseventsem.blocking]

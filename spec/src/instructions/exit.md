@@ -181,14 +181,16 @@ for an object whose `REQUEST` is private, or whose `MAKESTRING` or `STRING`
 method is private and would be sent, the exit code is 0 and no error is
 raised. A string that has the form of a
 [whole-number argument](r:conv.whole.form), and that is a whole number from
--2147483648 to 2147483647, is handed to the host as that integer. Blanks
-around the number, an exponent, and a decimal part of zeros do not matter. An
+-2147483648 to 2147483647 once it is rounded to 20 significant digits, is
+handed to the host as that integer. Blanks around the number, an exponent, a
+decimal part of zeros, and a decimal part that the rounding takes away do not
+matter: `12.00000000000000001` has 19 digits and gives 0, while
+`12.0000000000000000001` has 21 and gives 12. An
 integer from 0 to 255 is the exit status itself. What a host makes of an
 integer outside 0 to 255 is not specified. Any other
 value gives the exit code 0 and raises no error: no value, a fraction, a
 string that is no number, a whole number outside the 32-bit range, and an
-object whose string is none of these. A string of more than 18 digits, zeros
-included, is not specified.
+object whose string is none of these.
 
 > **Note.** Unix-like hosts keep the low eight bits of the integer, so that
 > 257 and -1 give 1 and 255; another host may report the integer as it is.
@@ -256,6 +258,20 @@ exit 7.000
 ```
 
 ```output rc=7
+```
+
+```rexx
+exit 12.00000000000000001
+```
+
+```output rc=0
+```
+
+```rexx
+exit '11.9999999999999999999'
+```
+
+```output rc=12
 ```
 
 ```rexx

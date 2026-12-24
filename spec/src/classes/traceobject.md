@@ -256,7 +256,9 @@ and its `TRACELINE`, how far that `TRACELINE` is indented, and the values of
 `HASSCOPELOCK` and `SCOPELOCKCOUNT` of the lines that follow an `EXPOSE` in a
 method, are not specified. The `NAME` of the `STACKFRAME` of a `>I>` line is what
 [`name`](r:class.stackframe.name) answers for the level it announces, the name a
-routine was called by or the message name of a method. The first example shows
+routine was called by or the message name of a method, and its `ARGUMENTS`
+are the arguments the level was called with, also where the package's `::OPTIONS
+TRACE` announces it before its first clause runs. The first example shows
 each set of entries once, with the first word of the line that has it, and the
 second the `NAME` of the announcements.
 
@@ -359,11 +361,12 @@ log = .array~new
 .traceobject~option = 'P'
 .traceobject~collector = log
 call oha
-call 'Oha'
-x = .o~new~m
+call 'Oha' 7
+x = .o~new~m(4, 5)
 .traceobject~collector = .nil
 do t over log
-  if t~traceline~word(1) = '>I>' then say t~stackframe~type t~stackframe~name
+  if t~traceline~word(1) = '>I>' then
+    say t~stackframe~type t~stackframe~name t~stackframe~arguments~items
 end
 exit
 ::routine oha
@@ -375,9 +378,9 @@ exit
 ```
 
 ```output
-ROUTINE OHA
-ROUTINE Oha
-METHOD M
+ROUTINE OHA 0
+ROUTINE Oha 1
+METHOD M 2
 ```
 
 ## Class attributes
