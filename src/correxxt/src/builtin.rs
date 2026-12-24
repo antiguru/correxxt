@@ -1158,6 +1158,11 @@ fn fresh_buffer(len: usize) -> Result<Vec<u8>, Failure> {
 /// amortised lets the capacity settle at the longest result a program asks
 /// for and stay there.
 fn buffer(interp: &Interp, len: usize) -> Result<Vec<u8>, Failure> {
+    // Where `usize` has 32 bits, [`extent`] answers this for a longer length, and an allocator may
+    // grant it.
+    if len == isize::MAX.unsigned_abs() {
+        return Err(Raised::system_resources().into());
+    }
     interp.admit_bytes(len)?;
     let mut out = interp.take_result_buffer();
     out.try_reserve(len)
