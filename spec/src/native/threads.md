@@ -64,74 +64,82 @@ also where the call is made inside a nested construct, such as `INTERPRET` or a
 program that a `CALL` runs. They run as well while the interpreter waits for an
 answer from the API service: to an operation on an external data queue, a
 registration, a macrospace routine, or the search for and the call of a macro.
-This holds too for a call made while no other activity is alive, once a
-callback of it starts one, and for a call whose callbacks ran for longer than
-the slice before it blocked. A trace line's delivery that holds a guard is the
-exception: its calls and its waits for the service need not give the other
-activities a turn ([the rule of Deviation
-14](r:conc.locks.trace.deviation.14)). It holds as well for a call made by a
-callback of a call that has blocked and has the others run on another thread,
-with a known limit: an activity that was running as that callback began, rather
-than waiting, stays stopped until the callback returns (#2080), and a wait of
-the callback that only that activity can end is refused, exit code 120. Where the
-system refuses a thread to run the others on, a callback that another thread
-makes while the call blocks runs on that thread, and a callback of the blocked
-call itself, made while that callback waits in a native call of its own, runs
-then too. A further known limit holds there: a callback sent again for a guard
-lock that another activity holds runs only once a thread can be had to run that
-activity, or once the call has returned (#1752, #2080). Once the call has
-returned, its activity goes on as a ready activity does, also while an activity
-that ran meanwhile is inside a nested construct. The tests of this rule need a
-call that blocks until another activity acts, or an API service that does not
-answer, so they run outside this page.
+This holds too for a call made while no other activity is alive, once a callback
+of it starts one, and for a call whose callbacks ran for longer than the slice
+before it blocked. A trace line's delivery that holds a guard is the exception:
+its calls and its waits for the service need not give the other activities a
+turn ([the rule of Deviation 14](r:conc.locks.trace.deviation.14)). It holds as
+well for a call made by a callback, and the activity that was running as the
+callback began goes on beside it, so that the callback can wait for that
+activity. Where no thread is left for that, as [the rule of Deviation
+235](r:native.threads.blocking.deviation.235) counts them, that activity stays
+stopped until the callback returns, and a wait of the callback that only that
+activity can end is refused, exit code 120. Where the system refuses a thread to
+run the others on, a callback that another thread makes while the call blocks
+runs on that thread, and a callback of the blocked call itself, made while that
+callback waits in a native call of its own, runs then too. A further known limit
+holds there: a callback sent again for a guard lock that another activity holds
+runs only once a thread can be had to run that activity, or once the call has
+returned (#1752). Once the call has returned, its activity goes on as a ready
+activity does, also while an activity that ran meanwhile is inside a nested
+construct. The tests of this rule need a call that blocks until another activity
+acts, or an API service that does not answer, so they run outside this page.
 
 r[native.threads.blocking.deviation.235]
 A call or a wait for the service that has blocked for longer than a scheduling
-slice has the other activities run on another thread meanwhile; one that
-returns within the slice runs none (Deviation
-235).
-ooRexx runs them throughout the call. Once the blocked call has returned, its
-activity goes on as a ready activity does, also where the activity running on
-that thread is inside a nested construct, such as INTERPRET, a method that
-`run` runs or an `UNINIT` method that a collection runs. A call made by a
-callback, where the thread that lent the baton for the callback runs the
-others, is the exception: its activity goes on only once that thread has left
-each nested construct it entered meanwhile (#2080). A construct there that
-waits for that activity waits until its wait ends some other way, or for ever.
-ooRexx lets it go on at once. The tests of this rule need a call that blocks, so
-they run outside this page.
+slice has the other activities run on another thread meanwhile; one that returns
+within the slice runs none (Deviation 235). ooRexx runs them throughout the
+call. Once the blocked call has returned, its activity goes on as a ready
+activity does, also where the activity running on that thread is inside a nested
+construct, such as INTERPRET, a method that `run` runs or an `UNINIT` method
+that a collection runs. At most 128 callbacks of calls are under way at a time,
+2 on a 32-bit platform, and no more than one for each 1.5 GiB of address space
+that the process may use. One more begins once another has returned, or after a
+second in which none has; one that a callback under way waits for, or that
+belongs to a call it made, begins at once. A call made by a callback is the
+exception once more than 256 are under way even so, 4 on a 32-bit platform and
+fewer where the address space is limited, or where the system gives no further
+thread: the thread that waits for the callback then runs the others, and the
+call's activity goes on only once that thread has left each nested construct it
+entered meanwhile. A construct there that waits for that activity waits until
+its wait ends some other way, or for ever. Each blocked call, and each thread
+that runs the others, takes 192 MiB of address space, so a few calls can use up
+what the process has: from about eight at once on a 32-bit platform, or 24 under
+a limit of 8 GiB, a call may raise SYNTAX 48.1, and a callback's wait for a
+guard lock may end the program with exit code 120 or last for ever. ooRexx
+begins every callback, and lets each call's activity go on, at once. The tests
+of this rule need a call that blocks, so they run outside this page.
 
 r[native.threads.attach.deviation.178]
 While a message that an attached thread sends runs, the activity that was
-running when it arrived makes no progress in Rexx clauses (Deviation
-178).
-The message runs at that activity's next clause boundary, or during its wait or
-its call into a native library that is not built in, and the activity goes on
-only once the message has finished. A message that arrives while another runs is
-held until that one returns, waits or calls into such a library, the earliest
-first, and so is a call back into the interpreter that a routine of such a
-library makes then, among the messages in the order they arrive. So is a call
-into the interpreter that the thread which created the instance makes then:
-it counts as one more such message. One that
-arrives while another waits runs on top of it, and the earlier
-goes on only once the later has finished. A message the thread sends with
-`SendMessage` or one of its variants, whose method needs at its entry a guard
-lock a stopped activity holds, waits for it as in ooRexx, is sent again in the
-place in the lock's queue that its wait took when it began, and `TRACE`
-announces the method's entry once. A guard lock that a stopped activity acquires
-after a message began to wait for it counts from then as one it holds. Any other
-wait counts as one of a message that has begun, including the wait of a routine
-the thread calls with `CallRoutine` or of a method another API call sends to,
-such as the `MAKESTRING` that `ObjectToString` sends. Once a message has begun,
-a wait of it for something only a stopped activity can give never ends. A wait
-for a guard lock such an activity holds and no other message does, or for the
-completion of a message whose send it runs, is refused at once, and the program
-ends with exit code 120. Any other, such as a `GUARD WHEN`, goes on for ever,
-with a line on stderr, which says how long it has waited, once it has waited
-five seconds and nothing but a stopped activity is left to end it. In ooRexx the
-thread's messages run alongside the other activities. The tests of this rule
-need an extension of their own that sends messages by name, so they run outside
-this page.
+running when it arrived makes no progress in Rexx clauses (Deviation 178). The
+message runs at that activity's next clause boundary, or during its wait or its
+call into a native library that is not built in, and the activity goes on only
+once the message has finished. A message that arrives while another runs is held
+until that one returns, waits or calls into such a library, the earliest first,
+and so is a call back into the interpreter that a routine of such a library
+makes then, among the messages in the order they arrive. So is a call into the
+interpreter that the thread which created the instance makes then. A message
+that arrives while another waits runs on top of it, and the earlier goes on only
+once the later has finished; a routine's call back, or the creating thread's
+call, runs beside it. A message the thread sends with `SendMessage` or one of
+its variants, whose method needs at its entry a guard lock a stopped activity
+holds, waits for it as in ooRexx, is sent again in the place in the lock's queue
+that its wait took when it began, and `TRACE` announces the method's entry once.
+A guard lock that a stopped activity acquires after a message began to wait for
+it counts from then as one it holds. Any other wait counts as one of a message
+that has begun, including the wait of a routine the thread calls with
+`CallRoutine` or of a method another API call sends to, such as the `MAKESTRING`
+that `ObjectToString` sends. Once a message has begun, a wait of it for
+something only a stopped activity can give never ends. A wait for a guard lock
+such an activity holds and no other message does, or for the completion of a
+message whose send it runs, is refused at once, and the program ends with exit
+code 120. Any other, such as a `GUARD WHEN`, goes on for ever, with a line on
+stderr, which says how long it has waited, once it has waited five seconds and
+nothing but a stopped activity is left to end it. In ooRexx the thread's
+messages run alongside the other activities. The tests of this rule need an
+extension of their own that sends messages by name, so they run outside this
+page.
 
 r[native.threads.attach.deviation.177]
 `DetachThread`, `HaltThread` and `SetThreadTrace` called through an attached

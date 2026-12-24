@@ -4,13 +4,14 @@
    spec: conc.locks.deviation.14 */
 .environment~sem = .eventsemaphore~new
 .environment~done = 0
-t = .waiter~new~start('go')
+call AtSendAfter .waiter~new, 'GO', 300
 do until .environment~done = 1
 end
-say 'main saw done, result' t~result
+say 'main saw done, result' .environment~answer
 ::requires 'attach' LIBRARY
 ::class waiter
 ::method go
-  r = .routine~new('r', "call AtSendAfter .sem, 'POST', 15000; .sem~wait; .environment~done = 1;",
-    "return 'posted'")
-  return AtPauseCall(300, r)
+  call AtSendAfter .sem, 'POST', 15000
+  .sem~wait
+  .environment~answer = 'posted'
+  .environment~done = 1

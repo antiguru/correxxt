@@ -25,11 +25,12 @@
 //   and posts the first semaphore. The creating thread prints what its routine answered, and
 //   calls `Terminate`.
 // * `held`: the host creates an instance and starts a thread that attaches and calls a routine that
-//   runs Rexx clauses for two seconds and then waits on an event semaphore that nothing posts.
+//   runs Rexx clauses for two seconds and then waits a second on an event semaphore that nothing posts.
 //   Once that call has begun, the creating thread waits 300 ms, so the call is inside its clauses,
 //   and calls a routine that waits on a second event semaphore, which the attached thread posts
 //   only once its own call has answered. The creating thread's call is held while the other runs
-//   and then runs on top of its wait, so neither call ever answers and the host waits for ever.
+//   and then runs beside its wait. Both threads print what their calls answered, and the host
+//   calls `Terminate`.
 // * `stall`: the host creates an instance and makes an event semaphore in it. One thread attaches
 //   and calls a routine that waits on the semaphore, and another waits `<ms>` milliseconds,
 //   attaches and posts it, while the creating thread waits for both outside any call. Then it
@@ -307,11 +308,10 @@ static int nested_self_wait()
     return 0;
 }
 
-// Runs Rexx clauses for two seconds, then waits on an event semaphore that nothing posts.
+// Runs Rexx clauses for two seconds, then waits a second on an event semaphore that nothing posts.
 static const char *busy_waiter = "call time 'R'\n"
                                 "do while time('E') < 2; end\n"
-                                ".eventsemaphore~new~wait\n"
-                                "return 'posted'\n";
+                                "return .eventsemaphore~new~wait(1)\n";
 
 // Set by the attached thread of `held` just before it calls its routine.
 static std::atomic<bool> held_calling(false);
