@@ -1,7 +1,11 @@
 //! `SysWait` and `SysQueryProcess('PGID')` in a process of their own.
 
+mod support;
+
 use std::os::unix::process::CommandExt as _;
 use std::process::Command;
+
+use support::rexx_service;
 
 /// The address-space limit in KiB each run is under, which `bounded-run -v` sets.
 const MEMORY_LIMIT_KIB: &str = "4194304";
@@ -187,4 +191,55 @@ fn a_child_reaped_before_exec_leaves_sys_wait_none_to_wait_for() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(output.stdout, b"-1\n");
     assert!(output.stderr.is_empty(), "{output:?}");
+}
+
+/// A program that started the API daemon, here by creating a queue, still has
+/// no child for `SysWait` to wait for: the daemon is detached, on both
+/// interpreters, and `SysWait` answers `-1` at once. Each side runs with a
+/// private service, so this run is the one that starts the daemon; for this
+/// crate the daemon's lock file in the directory shows that it did.
+// spec: util.syswait.deviation.157
+#[test]
+fn sys_wait_after_the_api_daemon_started_answers_minus_one() {
+    let program = "q = rxqueue('create')\nsay (q <> '') SysWait()\ncall rxqueue 'delete', q\n";
+    let (_, dir) = rexx("sys-wait-daemon", program);
+    let oracle = rexx_service::oracle_rexx();
+    let mut sides = vec![false];
+    if oracle.is_file() {
+        sides.push(true);
+    }
+    for on_oracle in sides {
+        let service = rexx_service::service(on_oracle);
+        let rexx = if on_oracle {
+            oracle.as_path()
+        } else {
+            rexx_service::own_rexx()
+        };
+        let mut command =
+            rexx_service::with_service(rexx_service::bounded(rexx), on_oracle, service.dir());
+        let output = command
+            .arg(dir.join("p.rex"))
+            .current_dir(&dir)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("rexx runs");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            "1 -1\n",
+            "oracle {on_oracle}: {output:?}"
+        );
+        assert!(output.status.success(), "oracle {on_oracle}: {output:?}");
+        if !on_oracle {
+            let started = std::fs::read_dir(service.dir())
+                .expect("the service directory")
+                .flatten()
+                .any(|entry| entry.path().extension().is_some_and(|ext| ext == "lock"));
+            assert!(
+                started,
+                "the run started no daemon in {}",
+                service.dir().display()
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
