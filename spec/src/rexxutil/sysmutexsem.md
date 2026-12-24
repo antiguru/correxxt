@@ -96,8 +96,9 @@ it, so a second request by that activity waits for its whole `timeout`.
 a number of milliseconds from `-2147483648` to `2147483647`, where `0` or no
 `timeout` sets no limit, a value above `0` is a limit that the call does not
 answer `121` before, and a value below `0` answers `0` at once without a wait
-and without taking the lock, or `6` for a handle that names no mutex
-semaphore, as any other `timeout` does. Any other value raises `SYNTAX 88.907`. A wait
+and without taking the lock for any handle whose number names an open
+semaphore of either kind, however the number is written, or `6` for a handle
+whose number names no open semaphore. Any other value raises `SYNTAX 88.907`. A wait
 that a HALT ends ([the rule for the waits a HALT
 ends](r:conc.halt.deviation.10)) ends at once without taking the lock, which
 stays with whoever held it: with no limit it answers `0`, as ooRexx's does when
@@ -123,8 +124,11 @@ call try "SysRequestMutexSem(m, 2147483648)"
 call try "SysRequestMutexSem(m, -2147483649)"
 call try "SysRequestMutexSem(m, 1, 2)"
 call try "SysRequestMutexSem()"
+e = SysCreateEventSem()
 call SysCloseMutexSem m
-say SysRequestMutexSem(m, -1) SysRequestMutexSem(m)
+say SysRequestMutexSem(m, -1) SysRequestMutexSem(m) SysRequestMutexSem(e, -1),
+  SysRequestMutexSem('+'e, -1)
+call SysCloseEventSem e
 exit
 try:
   signal on syntax name e
@@ -149,7 +153,7 @@ e: say condition('o')~code
 88.907
 88.922
 88.901
-6 6
+6 6 0 0
 ```
 
 r[util.sysmutexsem.release]

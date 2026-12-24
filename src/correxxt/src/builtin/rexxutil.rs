@@ -510,16 +510,22 @@ pub(crate) fn wait_sem(
     if args.len() > 2 {
         return Err(Raised::too_many_internal_arguments(2).into());
     }
-    let handle = handle_argument(interp, args, kind_of_routine(name))?;
+    let (number, exact) = handle_number(interp, args)?;
+    let kind = kind_of_routine(name);
+    let handle = if exact && kind.owns(number) {
+        number
+    } else {
+        NO_HANDLE
+    };
     let timeout = match args.get(1).copied().flatten() {
         None => 0,
         Some(value) => int_argument(interp, value, 2)?,
     };
+    // A negative timeout waits for nothing: it answers whether the number
+    // names an open semaphore of either kind, however it is written.
     if timeout < 0 {
-        let code = match interp.counting_value(handle) {
-            Some(_) => 0,
-            None => INVALID_HANDLE,
-        };
+        let open = number != NO_HANDLE && interp.counting_value(number).is_some();
+        let code = if open { 0 } else { INVALID_HANDLE };
         return Ok(answer(interp, code));
     }
     match interp.take_counting(handle) {
@@ -587,6 +593,17 @@ fn handle_argument(
     args: &[Option<ObjRef>],
     kind: HandleKind,
 ) -> Result<u64, Failure> {
+    let (handle, exact) = handle_number(interp, args)?;
+    Ok(if exact && kind.owns(handle) {
+        handle
+    } else {
+        NO_HANDLE
+    })
+}
+
+/// The handle argument as the number it is, of either kind of semaphore, and
+/// whether it is written as that number is.
+fn handle_number(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<(u64, bool), Failure> {
     let Some(Some(value)) = args.first().copied() else {
         return Err(Raised::missing_internal_argument("1").into());
     };
@@ -604,11 +621,7 @@ fn handle_argument(
         outside_range(1, 0, u64::MAX.into(), &found)
     })?;
     let exact = interp.to_text(source).as_ref() == handle.to_string().as_bytes();
-    Ok(if exact && kind.owns(handle) {
-        handle
-    } else {
-        NO_HANDLE
-    })
+    Ok((handle, exact))
 }
 
 /// The string an object argument that a number is read from stands for: a
