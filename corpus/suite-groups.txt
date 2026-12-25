@@ -1,4 +1,4 @@
-# ootest revision 14231
+# ootest revision 14328
 API/classic/CLASSIC
 API/classic/RexxCallBack
 API/oo/CONVERSION
@@ -40,6 +40,7 @@ base/bif/DELSTR
 base/bif/DELWORD
 base/bif/DIGITS
 base/bif/DIRECTORY
+base/bif/DefaultStreams
 base/bif/ERRORTEXT
 base/bif/FILESPEC
 base/bif/FORM
@@ -260,6 +261,7 @@ base/class/String/words
 base/class/String/x2b
 base/class/String/x2c
 base/class/String/x2d
+base/class/Supplier
 base/class/Table
 base/class/Ticker
 base/class/TimeSpan
@@ -418,6 +420,7 @@ extensions/platform/windows/rxwinsys/WindowsProgramManager
 extensions/platform/windows/rxwinsys/WindowsRegistry
 extensions/rxmath/RxMath
 extensions/rxregexp/rxregexp
+extensions/rxsock/mimeClass
 extensions/rxsock/socketClass
 extensions/rxsock/streamSocketClass
 extensions/sockets/Certificates
@@ -431,6 +434,7 @@ extensions/sockets/Lookup
 extensions/sockets/MulticastSocket
 extensions/sockets/Online
 extensions/sockets/Options
+extensions/sockets/Proxies
 extensions/sockets/RawSocket
 extensions/sockets/Revocation
 extensions/sockets/Select

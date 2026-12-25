@@ -20,8 +20,8 @@ say 'buffer filled:' chars('g.txt')
 h = .stream~new('h.txt'); h~lineout('one'); h~lineout('three', 1); say 'out of order:' chars('h.txt')
 call stream 'b.txt', 'c', 'close'; say 'closed:' chars('b.txt')
 d = .stream~new('d.txt'); d~lineout('at the end')
-/* a program's own STDOUT and STDERR streams are buffered too; .STDOUT and
-   .STDERR are opened NOBUFFER */
+/* no STDOUT or STDERR stream holds a write: SAY and trace output write to
+   the same descriptors */
 o = .stream~new('STDOUT'); o~lineout('o1'); say 'say 1'; o~lineout('o2')
 call lineout 'STDOUT', 'by name'; .stdout~lineout('.stdout'); o~flush; say 'say 2'
 n = .stream~new('STDOUT'); n~open('write nobuffer'); n~lineout('n1'); say 'say 3'

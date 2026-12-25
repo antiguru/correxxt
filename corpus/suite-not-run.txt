@@ -9,7 +9,7 @@
 # `the_row_files_hold_only_checked_rows` (`tests/suite.rs`) asserts each is
 # present. A `platform windows` row is a test of a group below
 # `extensions/platform/windows/`, which needs a Windows API this host lacks.
-# ootest revision 14231
+# ootest revision 14328
 base/rexxutil/platform/windows/SysBootDrive	TESTBOOTDRIVE	NotRun	restrictOS line 43
 base/rexxutil/platform/windows/SysBootDrive	TESTBOOTDRIVE2	NotRun	restrictOS line 43
 base/rexxutil/platform/windows/SysCurPos	TESTCURPOS	NotRun	restrictOS line 43
@@ -383,6 +383,7 @@ extensions/sockets/IsReachable	*	Excluded	it tests Network~isReachable, which co
 extensions/sockets/Lookup	*	Excluded	its tests are left out where oosockets_test_switches answers 0, as it does in ooRexx's build and in correxxt (r[oosockets.index.test-switches]), so neither side runs one, and correxxt reads none of the delays of the address families they set (#1954); running the group with the test switches on is #2030
 extensions/sockets/Online	*	Excluded	it tests online revocation checks over TLS and DTLS, which correxxt does not implement yet (#1954, #1970)
 extensions/sockets/Options	*	Excluded	its DTLS tests need DTLS, which correxxt does not implement yet (#1970), and its test of a UDPSocket's options compares the message text of error 88.938
+extensions/sockets/Proxies	*	Excluded	it tests connections through proxies, TCPSocket~viaProxy, TLSSocket~viaProxy and Network~proxyFor, which correxxt does not implement yet (#2123)
 extensions/sockets/RawSocket	*	Excluded	it tests RawSocket, which correxxt does not implement yet (#2027)
 extensions/sockets/Revocation	*	Excluded	it tests revocation lists and OCSP over TLS and DTLS, which correxxt does not implement yet (#1954, #1970), and its test TEST_A_CERTIFICATE_READ_AGAIN expects a server to serve a certificate file again after it changed, which correxxt does not do yet (#1954)
 extensions/sockets/Select	*	Excluded	its DTLS tests need DTLS, which correxxt does not implement yet (#1970), and its tests of a bad select mode expect the mode Urgent, which correxxt does not implement yet (#1954)

@@ -341,18 +341,16 @@ say .stream~new(f)~~seek('3')~charin
     );
 }
 
-/// REPLACE leaves the data of a file that can be written and not read, and the write position is
-/// after it.
+/// REPLACE empties a file that can be written and not read, as any other, and the write position
+/// is at its start (`r[bif.stream.open.write-only]`).
 #[cfg(unix)]
 #[test]
-fn a_file_that_can_only_be_written_keeps_its_data() {
+fn replace_empties_a_file_that_can_only_be_written() {
     use std::os::unix::fs::PermissionsExt;
     let path = own_path("write-only");
     std::fs::write(&path, "abcdef").expect("the file is written");
     let allow = |mode| std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode));
     allow(0o200).expect("the file is ours");
-    // Root reads the file all the same, so there REPLACE empties it.
-    let unreadable = std::fs::File::open(&path).is_err();
     let out = run_program(
         "/t.rex",
         format!(
@@ -366,13 +364,8 @@ fn a_file_that_can_only_be_written_keeps_its_data() {
     allow(0o600).expect("the file is ours");
     let left = std::fs::read(&path).expect("the file can be read now");
     let _ = std::fs::remove_file(&path);
-    let (position, data) = if unreadable {
-        ("READY: 7\n0 READY:\n", b"abcdefX".as_slice())
-    } else {
-        ("READY: 1\n0 READY:\n", b"X".as_slice())
-    };
-    assert_eq!(String::from_utf8_lossy(&out.stdout), position);
-    assert_eq!(left, data);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "READY: 1\n0 READY:\n");
+    assert_eq!(left, b"X");
 }
 
 /// A SEEK of a program's own stream on standard output moves the offset that all of the program's
@@ -406,9 +399,9 @@ fn a_seek_of_standard_output_moves_what_is_written_next() {
         ("2", Some(2), "aXYcd"),
         ("<0 write", Some(6), "ab\ncdXY"),
     ];
-    // A buffered stream that has written nothing starts at 1 unless a SEEK moves it.
+    // A stream that has written nothing starts at 1 unless a SEEK moves it.
     let unmoved = [("1 read", Some(1), "ab\ncdXY"), ("0", None, "ab\ncdXY")];
-    let check = |own: bool, buffered: bool, rows: &[(&str, Option<i64>, &str)]| {
+    let check = |own: bool, rows: &[(&str, Option<i64>, &str)]| {
         for (seek, answer, left) in rows {
             let file = std::fs::OpenOptions::new()
                 .read(true)
@@ -418,7 +411,7 @@ fn a_seek_of_standard_output_moves_what_is_written_next() {
                 .open(&path)
                 .expect("the file opens");
             let mut other = file.try_clone().expect("the descriptor is duplicated");
-            let mut open = OpenFile::standard_output(file, buffered);
+            let mut open = OpenFile::standard_output(file);
             if own {
                 open.write_standard_output(b"ab\ncd").expect("a write");
             } else {
@@ -438,14 +431,12 @@ fn a_seek_of_standard_output_moves_what_is_written_next() {
             open.flush().expect("a flush");
             other.write_all(b"Y").expect("a write");
             let file = std::fs::read_to_string(&path).expect("the file is text");
-            assert_eq!(file, *left, "{seek}, own: {own}, buffered: {buffered}");
+            assert_eq!(file, *left, "{seek}, own: {own}");
         }
     };
-    for buffered in [false, true] {
-        check(true, buffered, &after_own);
-        check(false, buffered, &after_other);
-    }
-    check(false, false, &unmoved);
+    check(true, &after_own);
+    check(false, &after_other);
+    check(false, &unmoved);
     let _ = std::fs::remove_file(&path);
 }
 

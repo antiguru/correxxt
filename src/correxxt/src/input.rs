@@ -656,11 +656,9 @@ impl Interp {
                 None => self.unsent_string_value_text(ObjRef::NIL),
             });
         }
+        // Without the entry the queue is empty (r[env.objects.missing]).
         let Some(queue) = self.local_route(b"STDQUE")? else {
-            return match self.queue.pop() {
-                Some(line) => Ok(line),
-                None => self.linein_line(),
-            };
+            return self.linein_line();
         };
         let caller = self.caller();
         let answer = pinned!(
@@ -683,9 +681,9 @@ impl Interp {
     /// `LINEIN` raises it -- `PARSE LINEIN` and `PARSE PULL` on empty input are
     /// both rc 9 under a trap, and answer no empty line.
     ///
-    /// A missing or `.nil` entry reads the descriptor instead, which is this
-    /// crate's licensed answer where the reference run dies (oracle defect,
-    /// `corpus/oracle-crashes.txt` entry 11b).
+    /// A missing entry has nothing to read: the line is empty
+    /// (r[env.objects.missing]). An entry that holds `.nil` is sent the
+    /// message like any other (r[env.objects.missing.nil]).
     pub(crate) fn linein_line(&mut self) -> Result<Vec<u8>, Failure> {
         // The I/O exit's first pass.
         if self.exits.is_some()
@@ -693,9 +691,8 @@ impl Interp {
         {
             return Ok(line);
         }
-        let route = self.local_route(b"INPUT")?;
-        let Some(route) = route.filter(|route| *route != ObjRef::NIL) else {
-            return Ok(self.input_line()?.unwrap_or_default());
+        let Some(route) = self.local_route(b"INPUT")? else {
+            return Ok(Vec::new());
         };
         let caller = self.caller();
         let answer = pinned!(

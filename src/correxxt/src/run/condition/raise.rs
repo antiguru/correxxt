@@ -448,15 +448,8 @@ impl Interp {
         Ok(())
     }
 
-    /// The condition `raise` raises, from what its parts left. A `RAISE` with
-    /// neither `PROPAGATE` nor `RETURN` raises a `SYNTAX` error in the method
-    /// or program whose code it is, as an `EXIT` leaves that method or
-    /// program, which is what decides whether a failed close of that owner's
-    /// stream table replaces it
-    /// ([`Marks::raise_owned`](crate::error::Marks::raise_owned)). Any other
-    /// condition that fails here is on its way to the caller's `SIGNAL ON`
-    /// trap or CATCH clause, and stands (`r[env.security.stream.close.taken]`).
-    /// An `EXIT` it ends with is marked as a `RAISE`'s
+    /// The condition `raise` raises, from what its parts left. An `EXIT` it
+    /// ends with is marked as a `RAISE`'s
     /// ([`ActivationCold::exit_raised`](crate::activation::ActivationCold::exit_raised)).
     fn raise_held(
         &mut self,
@@ -464,18 +457,9 @@ impl Interp {
         held: RaiseHeld,
         thrown: bool,
     ) -> Result<Flow, Failure> {
-        let mut raised = self.raise_held_unmarked(raise, held, thrown);
+        let raised = self.raise_held_unmarked(raise, held, thrown);
         if matches!(raised, Ok(Flow::Exit(_))) {
             self.activation_mut().cold_mut().exit_raised = true;
-        }
-        // A `PROPAGATE` marks what it passes on itself, in `raise_propagate`.
-        if let Err(Failure::Raised(failure)) = &mut raised
-            && !raise.propagate
-            && !thrown
-            && raise.result.as_ref().is_none_or(|result| result.exit)
-            && failure.condition == "SYNTAX"
-        {
-            failure.delivery.marks.set_raise_owned(true);
         }
         raised
     }
@@ -814,20 +798,10 @@ impl Interp {
             .as_deref()
             .and_then(|cold| cold.active_condition.clone())
         else {
-            // Nothing to pass on: the 98.918 is this clause's own error,
-            // which a failed close replaces as any other.
+            // Nothing to pass on: the 98.918 is this clause's own error.
             return Err(Raised::syntax(98, 918, Vec::new()).into());
         };
-        let mut raised =
-            self.pass_on_active(raise, description, additional, result, active, thrown);
-        if let Err(Failure::Raised(failure)) = &mut raised {
-            // Passed on to the caller: it has come back, even where a
-            // `RAISE` of the method's own code raised it, and from the drive
-            // loop and an `INTERPRET` string alike.
-            failure.delivery.marks.set_came_back();
-            failure.delivery.marks.set_raise_owned(false);
-        }
-        raised
+        self.pass_on_active(raise, description, additional, result, active, thrown)
     }
 
     /// The part of [`Interp::raise_propagate`] that passes `active` on.

@@ -491,6 +491,10 @@ removed, rc 0.
 
 ## 11. A default I/O route with nothing at the end of it
 
+Dropped at r14327 (SF #2278, r14260): 11a prints `H` and `L` and 11b prints `<>`, each at rc 0, 3 of
+3 from fresh directories on an r14327 build under `memcap 2G`, `ulimit -v 1048576` and `timeout 20`.
+11c and 11d were dropped at r13624, as said below.
+
 Three programs, each SIGSEGV rc 139, each measured twice with a control that
 differs by one clause and exits 0.
 
@@ -764,6 +768,9 @@ Dropped at r13346: prints `start`, `caught 11 SYNTAX` and an empty line, rc 0 (S
 
 ## 21. Using `self` inside the `INIT` of a `Directory` or `Table` subclass
 
+Dropped at r14327 (SF #2313, r14282): Error 98.901 rc 158 at the store, 3 of 3 from fresh
+directories on an r14327 build under `memcap 2G`, `ulimit -v 1048576` and `timeout 20`.
+
     d = .tt~new
     say d~items
     ::class tt subclass table
@@ -864,6 +871,11 @@ and exits 0. A started activity spinning alongside is not needed. **Cause not
 established.** No upstream ticket.
 
 ## 25. `alarm_stopTimer` on the handle of an `alarm_startTimer` whose wait has ended
+
+Dropped at r14327: prints `0`, then Error 88.914 rc 168 at `alarmStop` (argument 1 must be an
+instance of the Pointer class), 3 of 3 from fresh directories on an r14327 build under `memcap 2G`,
+`ulimit -v 1048576` and `timeout 20`. No commit names `alarm_stopTimer`; SF #2294 (r14309) changed
+how the timer clears its handle.
 
 At r13346 this is SIGSEGV, rc 139, where it was a glibc assertion abort.
 
@@ -1267,6 +1279,10 @@ as SF #2182 (r13616), which hands `cd ~` to the shell too; not yet run at that r
 
 ## 45. `SysWait` with no child to wait for
 
+Dropped at r14327 (SF #2277, r14252): prints `-1` rc 0, 3 of 3 from fresh directories on an r14327
+build under `memcap 2G`, `ulimit -v 1048576` and `timeout 20`. The command part (SF #2284, r14301)
+was not run again.
+
     say SysWait()
 
 Not a crash: an UNDEFINED ANSWER. 3 runs under the standard wrapper and `memcap 4G`, : stdout `32582`, `32589`, `32624`, rc 0, and a second call in the
@@ -1529,6 +1545,9 @@ crate reads the object's string value too, which is 3.1 naming `an Object`
 Dropped at r13346: answers `error only 1 [in]` rc 0 (SF #2087, r13262).
 
 ## 57. Four started activities each running a redirected command with input, output and error stems
+
+Dropped at r14327 (SF #2281, r14287): prints the four lines and `parallel 1` rc 0, 3 of 3 from fresh
+directories on an r14327 build under `memcap 2G`, `ulimit -v 1048576` and `timeout 20`.
 
     call time 'r'
     ms = .array~new
@@ -1855,6 +1874,10 @@ implemented`, rc 120. No upstream ticket.
 
 ## 70. A notification target whose `messageComplete` raises, then `~result`
 
+Dropped at r14327 (SF #2280 and #2305, r14285): prints `failing target sent: 1 next target sent: 0`,
+`1 1 1`, `error 93.900` and `result raised 93.900` rc 0, with the 93.900 reports on stderr, 3 of 3
+from fresh directories on an r14327 build under `memcap 2G`, `ulimit -v 1048576` and `timeout 20`.
+
     t = .t~new
     s = .message~new(t, 'show')
     b = .bad~new
@@ -2032,6 +2055,10 @@ of 3 from fresh directories on an r13878 build under the standard wrapper's
 
 ## 75. A started message that fails, with a notification target whose `messageComplete` fails too
 
+Dropped at r14327 (SF #2280 and #2305, r14285): prints `notifier sees 42.3` and `main 1 1 42.3` rc
+0, with both reports on stderr, 3 of 3 from fresh directories on an r14327 build under `memcap 2G`,
+`ulimit -v 1048576` and `timeout 20`.
+
     m = .message~new(.t~new, 'boom')
     m~notify(.bad~new)
     m~start
@@ -2055,7 +2082,7 @@ report line, the probe that found it for #1370, crashed the same way, 1 of 1.
 This crate writes the same two reports in that order, then `main 1 1 42.3`,
 and ends with rc 0 (`r[class.message.start.report]`,
 `r[class.message.notify]`); the lib test
-`a_notifier_failing_in_a_started_activity_replaces_its_failure` pins it. Cause
+`a_notifier_failing_in_a_started_activity_leaves_its_failure` pins it. Cause
 not investigated; no upstream ticket.
 
 Recorded on r13878 (not rerun on r13934): SIGSEGV, rc 139, 3 of 3 from fresh directories on
@@ -2063,6 +2090,9 @@ an r13878 build under the standard wrapper's `ulimit -v`, `memcap 8G` and
 `timeout 20`. In one of the three, `main 1 1 42.3` is written before the crash.
 
 ## 76. RexxQueue's `empty` given to a plain object and run there
+
+Dropped at r14327 (SF #2309, r14274): prints `SYNTAX 98.901` rc 0, 3 of 3 from fresh directories on
+an r14327 build under `memcap 2G`, `ulimit -v 1048576` and `timeout 20`.
 
     o = .object~enhanced(.directory~of(('X', .rexxqueue~method('EMPTY'))))
     signal on syntax
@@ -2084,6 +2114,11 @@ This crate raises `SYNTAX 98.907` naming `RexxQueue`
 not investigated; no upstream ticket.
 
 ## 77. The thread interface's supplier members given the supplier a stream answers
+
+Dropped at r14327: prints `1 one`, then Error 98.901 rc 158 at the member (`a StreamSupplier` was
+not correctly initialized), 3 of 3 from fresh directories on an r14327 build under `memcap 2G`,
+`ulimit -v 1048576` and `timeout 20`, with the oracle's library directory on the run path. No commit
+names the member; SF #2312 (r14277) added the check for a Supplier without its items.
 
     call lineout 'lines.txt', 'one'
     call lineout 'lines.txt'
@@ -2168,6 +2203,9 @@ Cause not investigated; no upstream ticket.
 
 ## 80. CommandContext's `raise` of a SYNTAX condition, given a description object whose `isA` answers true
 
+Dropped at r14327 (SF #2282, r14289): Error 40.1 rc 216, 3 of 3 from fresh directories on an r14327
+build under `memcap 2G`, `ulimit -v 1048576` and `timeout 20`.
+
     x = .commandhandler~register('H', .h~new)
     address H 'go'
     say 'survived'
@@ -2195,6 +2233,27 @@ raised `98.941` before the description was read. It does depend on the
 condition name being SYNTAX: ERROR, FAILURE, NOTREADY and NOVALUE with the same
 description ended with rc 0, 1 of 1 each, and HALT raised its own condition.
 
-This crate ends the same program with `Error 40.1`, `&1` as for an array
-description, rc 216 (`r[class.commandcontext.raise]`). Cause not
+This crate ends the same program with `Error 40.1`, the object as its one
+value, rc 216 (`r[class.commandcontext.raise.syntax]`). Cause not
+investigated; no upstream ticket.
+
+## 81. `.Yaml~toYaml` of an Array that contains itself
+
+    -- reduced from the spec example of Deviation 260: a collection that holds itself
+    all = .Array~of('a')
+    all~append(all)
+    say 'writing'
+    text = .Yaml~toYaml(all)
+    say 'written' text~length
+    ::requires "yaml.cls"
+
+Effect: SIGSEGV, rc 139, 3 of 3 from fresh `0700` directories on an r14327
+build under `memcap 2G`, `ulimit -v 1048576` and `timeout -s KILL 20`, each with
+its own `XDG_RUNTIME_DIR` and `REXX_API_DIR` and the oracle's `bin` on `PATH`
+and its library directory on `LD_LIBRARY_PATH`. `writing` is the only output;
+`written` is never reached, and nothing is written to stderr by the oracle.
+
+This crate writes the Array with an anchor and an alias for the inner
+reference, `&id001`, `- a`, `- *id001`, so the program ends with rc 0 and
+`written 20` (Deviation 260, `r[pkg.yaml.deviation.260]`). Cause not
 investigated; no upstream ticket.

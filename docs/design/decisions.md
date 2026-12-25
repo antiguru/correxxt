@@ -172,12 +172,12 @@ page records why they are the way they are.
   declarations, entry tables and routines that need no context; a library that calls the
   interpreter through a context is written in C++. ooRexx's own headers already stop C at the
   same point.
-* **The headers fix three macros that are broken in ooRexx's** (2026-11-14, #691).
+* **The headers fix three macros that were broken in ooRexx's** (2026-11-14, #691).
   `SET_REXX_VALUE` sets the type code and the value, `SSIZE_MIN` is the least `ssize_t`, and the
   routine and method macros cast each descriptor value to the parameter type, so a C method can
-  take `OSELF`. In ooRexx's headers the first does not compile, the second is 0 and the third
-  fails in C. Code that builds against ooRexx's headers keeps its meaning, except code that took
-  `SSIZE_MIN` to be 0. These are fixes, not Deviations.
+  take `OSELF`. ooRexx r14305 fixes all three in its own headers (upstream bug #2288), with a
+  `SET_REXX_VALUE` that is a block where correxxt's is an expression, and with `value_OSELF` a
+  `RexxObjectPtr`, as correxxt's is. These are fixes, not Deviations.
 * **The language level is the one correxxt implements, and it implements the pinned one's**
   (2026-11-17, #796; ruled by the owner on 2026-11-27, #804). `REXX_CURRENT_LANGUAGE_LEVEL`,
   `LanguageLevel`, `.RexxInfo~languageLevel` and `PARSE VERSION` answer the level whose features

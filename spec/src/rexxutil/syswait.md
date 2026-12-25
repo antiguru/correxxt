@@ -2,7 +2,6 @@
 element: "SysWait"
 kind: function
 syntax: "SysWait()"
-deviations: [157]
 rexxref: "Rexx Utilities (RexxUtil) > SysWait (Unix-like systems only)"
 ---
 
@@ -12,8 +11,8 @@ SysWait waits for a child process that the program has made with
 [SysFork](sysfork.md) to end, and answers what the system reports about it.
 [SysFork](sysfork.md) is refused ([Deviation
 42](r:util.sysfork.deviation.42)), so that a program has no child process to
-wait for. A call answers `-1` when there is no child to wait for ([Deviation
-157](r:util.syswait.deviation.157)).
+wait for. A call answers `-1` when there is no child to wait for ([the
+rule](r:util.syswait.no-child)).
 
 ## Arguments
 
@@ -45,12 +44,11 @@ e: say condition('o')~code
 88.922
 ```
 
-## Deviations
+## No child
 
-r[util.syswait.deviation.157]
+r[util.syswait.no-child]
 A call of SysWait made when the program has no child process that it could
-wait for answers `-1`. ooRexx answers a number that nothing set, which differs
-from run to run. The example runs the calls in a program of its own, which has
+wait for answers `-1`. The example runs the calls in a program of its own, which has
 no child.
 
 ```rexx

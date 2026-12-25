@@ -1,3 +1,4 @@
-# The oracle's outcomes of base/class/Stream.testGroup derived, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of base/class/Stream.testGroup derived, 10 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
 5	0	7d509c61d5bcb291	pass, assertions 0, rc 0, last started TEST_NAMED_PIPE_OPEN_WRITE, failing []
+5	0	f155a8d810aa0778	pass, assertions 9, rc 0, last started TEST_WRITE_FIFO, failing []

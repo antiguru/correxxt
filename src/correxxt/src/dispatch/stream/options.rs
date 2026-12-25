@@ -161,11 +161,6 @@ impl OpenOptions {
     }
 }
 
-/// Whether NOBUFFER is among the words of `text`, the one option that a standard stream looks for.
-pub(super) fn names_nobuffer(text: &[u8]) -> bool {
-    words(text).any(|word| matches!(meaning(OPEN_WORDS, word), Some(OpenWord::NoBuffer)))
-}
-
 /// One of the two positions of a stream.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Side {

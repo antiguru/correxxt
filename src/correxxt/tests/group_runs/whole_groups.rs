@@ -124,14 +124,14 @@ const DIFFERING: &[(&str, &str, &str, &str, &str)] = &[
         "base/class/Message.testGroup",
         "whole",
         "normal",
-        "failure, assertions 305, rc 1, last started TEST_SUPER_OVERRIDE, failing [TEST_RESULT_CHANGED_CONDITION]",
+        "failure, assertions 311, rc 1, last started TEST_SUPER_OVERRIDE, failing [TEST_RESULT_CHANGED_CONDITION]",
         "Deviation 40: TEST_RESULT_CHANGED_CONDITION expects the last line of a child's merged OUTPUT and ERROR to be the error report's",
     ),
     (
         "base/class/Message.testGroup",
         "whole",
         "every",
-        "failure, assertions 305, rc 1, last started TEST_SUPER_OVERRIDE, failing [TEST_RESULT_CHANGED_CONDITION]",
+        "failure, assertions 311, rc 1, last started TEST_SUPER_OVERRIDE, failing [TEST_RESULT_CHANGED_CONDITION]",
         "Deviation 40: TEST_RESULT_CHANGED_CONDITION expects the last line of a child's merged OUTPUT and ERROR to be the error report's",
     ),
     (
@@ -152,14 +152,14 @@ const DIFFERING: &[(&str, &str, &str, &str, &str)] = &[
         "base/class/Stream.testGroup",
         "whole",
         "normal",
-        "failure, assertions 25775, rc 1, last started TEST_STREAM_AFTER_UNINIT, failing [TEST_FLUSH_ON_CLOSE_XXXXXX TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
+        "failure, assertions 25853, rc 1, last started TEST_WRITE_FIFO, failing [TEST_FLUSH_ON_CLOSE_XXXXXX TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
         "the oracle's outcome but for the last test started and TEST_FLUSH_ON_CLOSE_XXXXXX: the group's three test classes share one index of the framework's Relation, which lists them oldest first here and newest first on the oracle (r[class.relation.oldest.deviation.33]), so the classes run the other way round; TEST_FLUSH_ON_CLOSE_XXXXXX starts .RexxInfo~executable, which in this in-process run is the test binary, so the child program never runs (#2034; it passes in the suite gate and in the simulation gate's own process); TEST_RELATIVE_EXISTS2 and _EXISTS3 fail on the oracle too",
     ),
     (
         "base/class/Stream.testGroup",
         "whole",
         "every",
-        "failure, assertions 25775, rc 1, last started TEST_STREAM_AFTER_UNINIT, failing [TEST_FLUSH_ON_CLOSE_XXXXXX TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
+        "failure, assertions 25853, rc 1, last started TEST_WRITE_FIFO, failing [TEST_FLUSH_ON_CLOSE_XXXXXX TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
         "the oracle's outcome but for the last test started and TEST_FLUSH_ON_CLOSE_XXXXXX: the group's three test classes share one index of the framework's Relation, which lists them oldest first here and newest first on the oracle (r[class.relation.oldest.deviation.33]), so the classes run the other way round; TEST_FLUSH_ON_CLOSE_XXXXXX starts .RexxInfo~executable, which in this in-process run is the test binary, so the child program never runs (#2034; it passes in the suite gate and in the simulation gate's own process); TEST_RELATIVE_EXISTS2 and _EXISTS3 fail on the oracle too",
     ),
     (
@@ -2232,7 +2232,11 @@ mod sim_gate {
 
     /// Step 4's self-test: each row with debug seeds, seed 0 under
     /// `pre:2`, run twice, each in a process of its own, gives one
-    /// trace hash and one outcome.
+    /// trace hash and one outcome. A failed check that [`EXEMPT`]
+    /// excuses may differ between the two runs, so both runs leave out
+    /// each test a `check` row of it names for the row's part, and a row
+    /// such an entry covers whole is not run (see
+    /// [`without_exempted_checks`]); the rest of the part is compared.
     #[test]
     fn a_seeded_run_repeats_in_a_fresh_process() {
         if !gate_mode() {
@@ -2240,14 +2244,7 @@ mod sim_gate {
             return;
         }
         let derived = derived_tests();
-        let sample: Vec<Unit> = self_test_rows(read_table())
-            .into_iter()
-            .map(|row| Unit {
-                seed: seed(&row.group, &row.part, 0),
-                policy: with_k("pre:2", row.k),
-                row,
-            })
-            .collect();
+        let sample = self_test_sample(read_table(), &read_exempt());
         assert!(!sample.is_empty(), "no row has debug seeds");
         let pairs = in_jobs(&sample, |_, unit| {
             [0, 1].map(|_| {
@@ -2288,6 +2285,71 @@ mod sim_gate {
             }
         }
         assert!(broken.is_empty(), "{}", broken.join("\n"));
+    }
+
+    /// The units the determinism self-test runs twice: each of
+    /// [`self_test_rows`] as [`without_exempted_checks`] leaves it, at its
+    /// first debug seed.
+    fn self_test_sample(rows: Vec<Row>, exempt: &[Exempt]) -> Vec<Unit> {
+        self_test_rows(rows)
+            .into_iter()
+            .filter_map(|row| without_exempted_checks(exempt, row))
+            .map(|row| Unit {
+                seed: seed(&row.group, &row.part, 0),
+                policy: with_k("pre:2", row.k),
+                row,
+            })
+            .collect()
+    }
+
+    /// `row` as the determinism self-test runs it: with each test that a
+    /// `check` row of [`EXEMPT`] names for its group and part left out
+    /// too, whatever text that row asks of the red's line. `None` when
+    /// such a row covers all the row runs: a program, a `single` row's
+    /// one test, or any test (`*`).
+    fn without_exempted_checks(exempt: &[Exempt], mut row: Row) -> Option<Row> {
+        let matches = |cell: &str, wanted: &str| cell == "*" || cell == wanted;
+        for one in exempt.iter().filter(|one| {
+            matches(&one.cells[0], &row.group)
+                && matches(&one.cells[1], &row.part)
+                && matches(&one.cells[3], Kind::Check.label())
+        }) {
+            let test = one.cells[2].as_str();
+            if row.program() || test == "*" {
+                return None;
+            }
+            if row.part == "single" {
+                if row.left_out.iter().any(|single| single == test) {
+                    return None;
+                }
+            } else if !row.left_out.iter().any(|out| out == test) {
+                row.left_out.push(test.to_string());
+            }
+        }
+        Some(row)
+    }
+
+    /// The self-test leaves out of the Stream group's derived part the
+    /// test whose failed check [`EXEMPT`] excuses, and only that one.
+    #[test]
+    fn the_self_test_leaves_out_exempted_checks() {
+        let stream =
+            |row: &Row| row.group == "base/class/Stream.testGroup" && row.part == "derived";
+        let rows = read_table();
+        let before = rows
+            .iter()
+            .find(|row| stream(row))
+            .expect("the table has the Stream group's derived part")
+            .left_out
+            .clone();
+        let sample = self_test_sample(rows, &read_exempt());
+        let unit = sample
+            .iter()
+            .find(|unit| stream(&unit.row))
+            .expect("the self-test runs the Stream group's derived part");
+        let mut expected = before;
+        expected.push("TEST_WRITE_FIFO".to_string());
+        assert_eq!(unit.row.left_out, expected);
     }
 
     /// The rows the determinism self-test runs: those with debug seeds

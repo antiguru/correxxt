@@ -41,8 +41,8 @@ fn open_for_reading(path: &Path) -> Result<File> {
 
 /// Opens `path` as an OPEN with these options does (`bif.stream.open.result`,
 /// `bif.stream.open.mode`). A file for writing only is opened for reading too where it allows that,
-/// because the line of a position is counted in it. One that can't be read keeps its data, also
-/// with REPLACE.
+/// because the line of a position is counted in it; one that can't be read is opened for writing
+/// alone, with the same APPEND and REPLACE (`bif.stream.open.write-only`).
 pub(super) fn open_as_asked(
     path: &Path,
     access: Access,
@@ -58,7 +58,7 @@ pub(super) fn open_as_asked(
         .append(existing == Some(Existing::Append))
         .truncate(existing == Some(Existing::Replace));
     match host.open(path) {
-        Err(_) if access == Access::Write => host.read(false).truncate(false).open(path),
+        Err(_) if access == Access::Write => host.read(false).open(path),
         opened => opened,
     }
 }

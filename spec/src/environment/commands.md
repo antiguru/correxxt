@@ -2,7 +2,7 @@
 element: "Command environments"
 kind: concept
 rexxref: "General Concepts > Commands to External Environments > Environment; Useful Services > The RXQUEUE Filter"
-deviations: [11, 91, 93, 146, 147, 148]
+deviations: [11, 93, 146, 147, 148]
 ---
 
 # Command environments
@@ -420,22 +420,19 @@ say rc .rs
 -13 1
 ```
 
-r[env.commands.rc.deviation.91]
+r[env.commands.rc.reaped]
 A command whose process was reaped before the interpreter waited for it has no
-exit status that the interpreter can read. Its return code is `-10`, and it
+exit status that the interpreter can read. Its return code is `-1`, and it
 raises [ERROR](r:cond.error.raise). Every command's process is reaped so while
 the program has the signal `SIGCHLD` (17 on Linux, 20 on macOS) ignored with
 [`SysSignal`](r:rxunixsys.syssignal.action), and a command's process can be when
-[`SysWait`](../rexxutil/syswait.md) waits at the same time. ooRexx answers
-`0`, or a negative number that varies from run to run, and raises no
-condition (Deviation
-91). A test
-shows it in a process of its own, since ignoring `SIGCHLD` holds for every
-child of the process.
+[`SysWait`](../rexxutil/syswait.md) waits at the same time. A test shows it in
+a process of its own, since ignoring `SIGCHLD` holds for every child of the
+process.
 
 > **Note.** Deviation 10 says
 > what the return code is when a halt interrupts the wait for a command, and
-> [the rule above](r:env.commands.rc.deviation.91)
+> [the rule above](r:env.commands.rc.reaped)
 > what it is for a command whose process was gone before the wait. A command
 > that a program sends to an environment that does not exist answers `30`, as
 > [the first rule](r:env.commands.names) says.

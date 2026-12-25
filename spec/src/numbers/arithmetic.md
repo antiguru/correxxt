@@ -3,7 +3,7 @@ element: "Arithmetic"
 kind: concept
 ansi: "7.4.2, 7.4.3, 7.4.4, 7.4.5, 7.4.10"
 rexxref: "Numbers and Arithmetic > Arithmetic"
-deviations: [53, 174, 175, 266]
+deviations: [53, 174, 175]
 ---
 
 # Arithmetic
@@ -568,13 +568,12 @@ lostdigits: say 'LOSTDIGITS' condition('D')
 LOSTDIGITS 1000
 ```
 
-r[num.arithmetic.deviation.266]
+r[num.arithmetic.exponent.sign]
 The exponent of `**` keeps its sign when [the exponent
 rule](r:num.arithmetic.exponent) rounds it to a whole number, so a negative
-fraction that rounds to -1 answers the reciprocal, as the exponent -1 does
-(Deviation 266). ooRexx takes such an exponent as 1 and answers the base: 2 for
-the first power below and 4 for the fourth. The third is no such case, because
-its prefix `-` rounds 0.99 to -1 before the power is taken.
+fraction that rounds to -1 answers the reciprocal, as the exponent -1 does. In
+the third power below, the prefix `-` rounds 0.99 to -1 before the power is
+taken.
 
 ```rexx
 numeric digits 1

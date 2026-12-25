@@ -642,30 +642,26 @@ pub(crate) fn getpwuid(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<O
     user_answer(interp, found, &which)
 }
 
-/// A group's entry by `option`: `N`, `G`, `P` or `M`.
+/// A group's entry by `option`: `N`, `G`, `P` or `M`; the null string for a
+/// group that does not exist, whatever `option` is.
 fn group_answer(
     interp: &mut Interp,
     found: nix::Result<Option<nix::unistd::Group>>,
     which: &[u8],
 ) -> Result<ObjRef> {
-    let option = option(which);
-    if !matches!(option, Some(b'N' | b'G' | b'P' | b'M')) {
-        return Err(failed(interp));
-    }
     interp.activity.rxunixsys_errno = 0;
-    // Deviation 88: a group that does not exist is refused where the reference
-    // run crashes.
     let Some(Some(group)) = kept(interp, found.map_err(nix_errno)) else {
-        return Err(failed(interp));
+        return Ok(string(interp, b""));
     };
-    Ok(match option {
+    Ok(match option(which) {
         Some(b'N') => string(interp, group.name.as_bytes()),
         Some(b'G') => number(interp, group.gid.as_raw()),
         Some(b'M') => {
             let members = group.mem.into_iter().map(String::into_bytes).collect();
             array(interp, members)
         }
-        _ => string(interp, b""),
+        Some(b'P') => string(interp, b""),
+        _ => return Err(failed(interp)),
     })
 }
 

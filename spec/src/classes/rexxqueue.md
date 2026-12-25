@@ -111,7 +111,8 @@ The queue that the object works with is therefore the business of `init`, and
 `new` with more than one argument raises `SYNTAX 93.902`, because `init` takes
 at most one. A subclass whose `init` does not reach the `init` of `RexxQueue`,
 by `forward` or by `self~init:super`, makes an object that is not connected to a
-queue ([Deviation 135](r:class.rexxqueue.deviation.135)).
+queue ([the rule](r:class.rexxqueue.uninitialised),
+[Deviation 135](r:class.rexxqueue.deviation.135)).
 
 ```rexx
 q = .rexxqueue~new('spec_rq_new')
@@ -1219,21 +1220,18 @@ own text 0
 0
 ```
 
-r[class.rexxqueue.deviation.135]
+r[class.rexxqueue.uninitialised]
 A subclass of `RexxQueue` whose `init` does not send `init` to its superclass,
 by `self~init:super` or `FORWARD`, makes an object that is not connected to a
-queue, and every instance method of the class other than `init` sent to it
-raises `SYNTAX 98.901`: `delete`, `empty`, `get`, `lineIn`, `lineOut`,
-`makeArray`, `pull`, `push`, `queue`, `queued`, `say` and `set`. The example
-gives each method the arguments it takes. The class methods do not depend on an
-object and are not affected. ooRexx ends the interpreter with a segmentation
-fault from `empty`, so the example is not run against it.
+queue, and `empty`, `lineIn`, `lineOut`, `makeArray`, `pull`, `push`, `queue`,
+`queued` and `say` sent to it raise `SYNTAX 98.901`. The example gives each
+method the arguments it takes. The class methods do not depend on an object and
+are not affected. `delete`, `get` and `set` raise the same error, as [the
+deviation](r:class.rexxqueue.deviation.135) says.
 
 ```rexx
 o = .lazy~new
-call try "o~delete"
 call try "o~empty"
-call try "o~get"
 call try "o~lineIn"
 call try "o~lineOut('x')"
 call try "o~makeArray"
@@ -1242,6 +1240,42 @@ call try "o~push('x')"
 call try "o~queue('x')"
 call try "o~queued"
 call try "o~say('x')"
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say arg(1) '=> no error'
+  return
+bad: say arg(1) '=>' condition('o')~code
+  return
+::class lazy subclass rexxqueue
+::method init
+  nop
+```
+
+```output
+o~empty => 98.901
+o~lineIn => 98.901
+o~lineOut('x') => 98.901
+o~makeArray => 98.901
+o~pull => 98.901
+o~push('x') => 98.901
+o~queue('x') => 98.901
+o~queued => 98.901
+o~say('x') => 98.901
+```
+
+r[class.rexxqueue.deviation.135]
+`delete`, `get` and `set` sent to a `RexxQueue` subclass instance whose `init`
+did not send `init` to its superclass raise `SYNTAX 98.901`, as the other
+methods of [the rule](r:class.rexxqueue.uninitialised) do. ooRexx answers `9`
+from `delete` and the string `NAMED_QUEUE` from `get` and `set`, without an
+error. The example is not run against it.
+
+```rexx
+o = .lazy~new
+call try "o~delete"
+call try "o~get"
 call try "o~set('x')"
 exit
 try:
@@ -1258,16 +1292,7 @@ bad: say arg(1) '=>' condition('o')~code
 
 ```output
 o~delete => 98.901
-o~empty => 98.901
 o~get => 98.901
-o~lineIn => 98.901
-o~lineOut('x') => 98.901
-o~makeArray => 98.901
-o~pull => 98.901
-o~push('x') => 98.901
-o~queue('x') => 98.901
-o~queued => 98.901
-o~say('x') => 98.901
 o~set('x') => 98.901
 ```
 

@@ -563,60 +563,40 @@ rc 0
 9
 [stderr]
 
-# Deviation 88: an unknown group crashes the oracle; this crate raises
-# the routine failure.
-ruled
-signal on syntax name a
-say SysGetgrnam('nosuchgroupq', 'n')
-a: say condition('o')~code
-signal on syntax name b
-say SysGetgrgid(2147483646, 'm')
-b: say condition('o')~code
-x = SysGetgrnam('nosuchgroupq', 'p')
+# A group that does not exist answers the null string for every option
+# (rxunixsys.sysgetgrnam.answer, rxunixsys.sysgetgrgid.answer).
+program
+say '['SysGetgrnam('nosuchgroupq', 'n')']'
+say '['SysGetgrgid(2147483646, 'm')']'
+say '['SysGetgrnam('nosuchgroupq', 'x')']'
 ::requires 'rxunixsys' LIBRARY
 ----
-rc 216
+rc 0
 [stdout]
-40.1
-40.1
+[]
+[]
+[]
 [stderr]
-     7 *-* x = SysGetgrnam('nosuchgroupq', 'p')
-Error 40 running {dir}/probe.rex line 7:
-Error 40.1:
 
 # With SIGCHLD ignored ({SIGCHLD} is the host's number for it) every child is reaped before the
-# interpreter waits for it: a command's return code is negative, with no FAILURE trace (PR 4 review
-# M2). The oracle's value is whatever its stack held (measured -35, -64, -100,
-# -112 across runs); this crate answers -ECHILD.
+# interpreter waits for it: a command's return code is -1, with no FAILURE trace
+# (env.commands.rc.reaped).
 program
 say SysSignal({SIGCHLD}, 'I')
 'true'
-say rc < 0
-'exit 3'
-say rc < 0
-address system 'echo hello' with output stem o.
-say (rc < 0) o.0 o.1
-::requires 'rxunixsys' LIBRARY
-----
-rc 0
-[stdout]
-0
-1
-1
-1 1 hello
-[stderr]
-
-# The value this crate answers for that return code.
-ruled
-say SysSignal({SIGCHLD}, 'I')
-'true'
 say rc
+'exit 3'
+say rc
+address system 'echo hello' with output stem o.
+say rc o.0 o.1
 ::requires 'rxunixsys' LIBRARY
 ----
 rc 0
 [stdout]
 0
--10
+-1
+-1
+-1 1 hello
 [stderr]
 
 # SysSetsid in a process that does not lead its group: a new session and group, both numbered

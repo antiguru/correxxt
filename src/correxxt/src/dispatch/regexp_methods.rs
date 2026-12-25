@@ -80,9 +80,10 @@ fn store(interp: &mut Interp, receiver: ObjRef, state: RegExpState) -> Result<()
     Ok(())
 }
 
-/// Deviation 88's 98.901 for an instance no pattern was ever compiled for, or
-/// one after `uninit`: the object is not set up to match. A receiver that
-/// could never hold a pattern raises 98.907, as [`store`] does.
+/// 98.901 for an instance whose `init` never reached the expression's own,
+/// one no pattern was ever compiled for, or one after `uninit`: the object is
+/// not set up to match. A receiver that could never hold a pattern raises
+/// 98.907, as [`store`] does.
 fn not_set_up(interp: &mut Interp, receiver: ObjRef) -> Failure {
     if !can_hold(interp, receiver) {
         return Raised::receiver_kind(&interp.receiver_kind_name(UNUSABLE)).into();
@@ -237,7 +238,7 @@ pub(crate) fn parse(
     let held = state(interp, receiver).cloned();
     if matches!(
         held.as_ref().map(|held| &held.compiled),
-        Some(Compiled::Freed)
+        None | Some(Compiled::Freed)
     ) {
         return Err(not_set_up(interp, receiver));
     }

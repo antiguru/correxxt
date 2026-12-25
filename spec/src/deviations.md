@@ -448,23 +448,22 @@ sign, a leading zero, a decimal point or an exponent, or that literal's own
 value carried unchanged through variables, arguments, returns and
 collections.
 
-## 48. Writing to a transient stream
+## 48. Withdrawn
 
-A write to a transient stream never seeks. On a FIFO, ooRexx fails a write
-that follows a still-buffered write, and a close after one, with NOTREADY
-`ERROR:29`.
+A write to a transient stream never seeks, and on a FIFO a write that follows a
+still-buffered write, and a close after one, succeed, as in ooRexx since
+upstream bug #2290.
 
 ## 49. Read and write positions
 
 A persistent stream keeps separate read and write positions as the reference
-manual describes, buffered or not: a write starts at the write position, and
-a relative SEEK moves from the position it names. ooRexx tracks a stale
-position on a buffered stream, so a write can land on bytes the program never
-named, and on an unbuffered stream, as the program's own standard output is, its
-relative and from-the-end seeks land elsewhere. A relative SEEK that names neither position, on a stream open for
-reading and writing, counts from the read position. ooRexx counts it from the
-position that the last read, write or SEEK used, and from the write position
-when there has been none since the stream was opened.
+manual describes, buffered or not: a relative SEEK moves from the position it
+names. On an unbuffered stream, as the program's own standard output is, the
+relative and from-the-end seeks of ooRexx land elsewhere. A relative SEEK that
+names neither position, on a stream open for reading and writing, counts from
+the read position. ooRexx counts it from the position that the last read, write
+or SEEK used, and from the write position when there has been none since the
+stream was opened.
 
 ## 50. Withdrawn
 
@@ -508,9 +507,12 @@ for reading and writing.
 
 ## 56. Line positions
 
-A line position is counted in line ends from the start of the data, whatever
-an earlier operation left. ooRexx counts from a line number it tracks, which
-a character operation resets.
+A relative SEEK by line, and a LINEIN that gives a line, count line ends from
+the start of the data, whatever an earlier character operation left. ooRexx
+counts from a line number it tracks, which a character operation resets: after
+one, a relative SEEK by line counts from the start of the data, and a LINEIN of
+the line that `QUERY POSITION READ LINE` has just answered reads from the read
+position and not from the start of that line.
 
 ## 57. QUERY POSITION by line
 
@@ -612,11 +614,10 @@ A standard output or standard error closed when the interpreter starts is
 open on `/dev/null`, so writes to it succeed. In ooRexx they fail with `ERROR:9`
 ([rule](r:bif.lineout.deviation.73)).
 
-## 74. APPEND on a write-only file
+## 74. Withdrawn
 
-A stream opened APPEND on a file it can only write writes every line at the
-file's current end. ooRexx writes at the end as it was when opened,
-overwriting what another writer appended meanwhile.
+A stream opened WRITE on a file it can only write keeps APPEND and REPLACE, as
+in ooRexx since upstream bug #2287 ([rule](r:bif.stream.open.write-only)).
 
 ## 75. A condition raised while its CALL trap is delayed
 
@@ -667,10 +668,10 @@ name on both interpreters, and SAY on an unset compound variable converts the
 default object itself on both. A trace value line shows the default's name.
 Narrowed on 2026-12-24, when Deviation 77 was withdrawn (#2124).
 
-## 82. Closing LINEOUT on a FIFO
+## 82. Withdrawn
 
-A LINEOUT that closes a FIFO consumes no input. ooRexx consumes a byte
-([rule](r:bif.lineout.deviation.82)).
+A LINEOUT that closes a FIFO consumes no input and answers 0, as in ooRexx
+r14327 ([rule](r:bif.lineout.close.fifo)).
 
 ## 83. Withdrawn
 
@@ -706,10 +707,10 @@ for the objects it hands to Java, can use it from any other
 ## 86. The API daemon
 
 The rxapi daemon starts only when a program first needs it, and prints its
-own messages. ooRexx starts it with every interpreter. The daemon runs
-detached, in a session of its own, and is no child of the program that started
-it; the one ooRexx starts is a child of that interpreter's process. Ruled by
-the owner on 2026-12-15 (#864).
+own messages. ooRexx starts it with every interpreter. Ruled by the owner on
+2026-12-15 (#864). The daemon runs detached, in a session of its own, and is
+no child of the program that started it, as ooRexx's is; narrowed to the start
+and the messages (ooRexx r14252, upstream bug #2277).
 
 Its directory (`REXX_API_DIR`) has to belong to the user and give no access
 to anyone else. A directory the group or others can use is refused, and the
@@ -729,13 +730,14 @@ it is killed. Narrowed by the owner on 2026-11-24 (ooRexx r13624, upstream
 ## 88. Extension calls that crash ooRexx
 
 RegularExpression `match` or `pos` with no pattern, and `match`, `pos` or
-`parse` after `uninit`, SysGetgrnam or SysGetgrgid of a missing group,
-SockSelect with a non-numeric entry and SysWordexp of a word list it rejects
-raise a condition. ooRexx crashes. The RegularExpression cases raise
-`SYNTAX 98.901`, ruled by the owner on 2026-12-07 (#1396). A RegularExpression
-pattern that nests groups and alternatives more than 99999 levels deep raises
-`SYNTAX 5`, where ooRexx runs out of stack, ruled by the owner on 2026-12-12
-(#1562).
+`parse` after `uninit`, and SysWordexp of a word list it rejects raise a
+condition. ooRexx crashes. The RegularExpression cases raise `SYNTAX 98.901`,
+ruled by the owner on 2026-12-07 (#1396). A RegularExpression pattern that
+nests groups and alternatives more than 99999 levels deep raises `SYNTAX 5`,
+where ooRexx runs out of stack, ruled by the owner on 2026-12-12 (#1562).
+Narrowed for a missing group of SysGetgrnam and SysGetgrgid and for a
+SockSelect entry that is no socket, which answer as ooRexx does (ooRexx
+r14327, upstream bugs #2301 and #2302).
 
 ## 89. Line numbers of rewritten extension packages
 
@@ -762,11 +764,11 @@ Like ooRexx, the routine raises `40.1` for an empty argument and answers
 an empty array for text that contains only spaces or tabs.
 ooRexx also performs shell expansions, including command substitution.
 
-## 91. A command whose child was already reaped
+## 91. Withdrawn
 
-A command whose process was reaped before the wait answers RC -10 as an
-ERROR. ooRexx answers an unpredictable negative value, or 0
-([rule](r:env.commands.rc.deviation.91)).
+A command whose process was reaped before the wait answers RC -1 as an ERROR
+on correxxt and on ooRexx r14327 (upstream bug #2284). See the
+[rule](r:env.commands.rc.reaped).
 
 ## 92. The interpreter's own descriptors
 
@@ -817,20 +819,15 @@ answers `1E-7`, and after a change to NUMERIC FORM ENGINEERING it answers
 
 ## 98. Closing a standard stream
 
-A close of the standard input, output or error is a logical close, as for a
-file, whether it is a `CLOSE` command of STREAM or a call of CHAROUT or
-LINEOUT that gives no string. The state is then `UNKNOWN`, and the next stream
-builtin that reads from it, writes to it, counts what is left in it (CHARS or
-LINES) or opens it opens it again on the same input or output, so that later
-reads and writes carry on. In ooRexx, output written to the standard output or
-error after the close does not appear at once: it appears when the program
-next closes, flushes or opens the stream, and what is written after the last
-of these is lost. Output written before the close can be lost too, as when the
-stream is a file and the later output replaces it. On the standard input, a
-`CLOSE` has the same outcome on both until the program first reads from it;
-after a read, ooRexx can lose the input not yet read. A CHAROUT or LINEOUT
-that gives no string on the standard input leaves it in the `ERROR` state in
-ooRexx and raises NOTREADY there, and LINEOUT answers 1.
+A close of the standard input is a logical close, as for a file, whether it is
+a `CLOSE` command of STREAM or a call of CHAROUT or LINEOUT that gives no
+string. The state is then `UNKNOWN`, and the next stream builtin that reads
+from it, counts what is left in it (CHARS or LINES) or opens it opens it again
+on the same input, so that later reads carry on. In ooRexx, a `CLOSE` has the same
+outcome until the program first reads from the standard input; after a read,
+ooRexx can lose the input not yet read. A CHAROUT or LINEOUT that gives no
+string on the standard input leaves it in the `ERROR` state in ooRexx and
+raises NOTREADY there, and LINEOUT answers 1.
 
 ## 99. Reading the standard output or error
 
@@ -990,8 +987,9 @@ A request('ARRAY') answer that is neither an array nor .nil: correxxt raises
 ## 116. A failing notification target is sent messageComplete once
 
 When a `messageComplete` sent to a notification target of a started message
-raises an error, that target is not sent `messageComplete` again. ooRexx sends
-it to that target three times in all.
+raises an error, that target is not sent `messageComplete` again. When the
+message itself ended without an error, ooRexx sends it to that target a second
+time; when the message ended with an error, ooRexx too sends it once.
 
 ## 117. delete ends a hiding at once
 
@@ -1175,12 +1173,24 @@ A class that a program declares as a subclass of `Alarm`, `Ticker`,
 `RexxQueue`, `Supplier`, `StreamSupplier` or `Stream`, whose `init` does not
 send `init` to its superclass, makes an object that is not set up, and every
 instance method of the class other than `init` that the object is sent raises
-`SYNTAX 98.901`. ooRexx answers `triggered` of such an alarm with the string
-`TRIGGERED` and raises `SYNTAX 34.902` from its `cancel`, answers the readers
-of such a ticker without an error and raises `SYNTAX 88.914` from its
-`cancel`, and its `empty` of such a `RexxQueue` and its `available` of such a
-`Supplier` end the interpreter with a segmentation fault, as do the `state`,
-`description`, `qualify` and `query` of such a `Stream`.
+`SYNTAX 98.901`, but for `supplier` of a `Supplier` or `StreamSupplier`, which
+answers the receiver. ooRexx differs as follows.
+
+* `Alarm`: `attachment`, `canceled`, `cancelled` and `scheduledTime` answer
+  without an error, `triggered` answers the string `TRIGGERED`, and `cancel`
+  raises `SYNTAX 34.902`.
+* `Ticker`: `attachment`, `canceled`, `cancelled` and `interval` answer
+  without an error, and `cancel` raises `SYNTAX 88.914`.
+* `RexxQueue`: `delete` answers `9`, and `get` and `set` answer `NAMED_QUEUE`,
+  without an error. The other methods raise `SYNTAX 98.901` as correxxt does.
+* `Supplier`: the first `allItems` or `allIndexes` raises `SYNTAX 98.901`, as
+  in correxxt, and a later one of either answers an empty array. The other
+  methods raise `SYNTAX 98.901` as correxxt does.
+* `StreamSupplier`: `available` answers without an error, `allIndexes` and
+  `allItems` raise `SYNTAX 34.3`, and `index`, `item` and `next` raise `SYNTAX
+  34.901`.
+* `Stream`: `string` answers `STREAM_NAME`, `close` answers no value, and the
+  other methods raise `SYNTAX 48.1`.
 
 ## 136. A copy of a MutexSemaphore is free
 
@@ -1263,11 +1273,11 @@ that is not a string whose string value is one of these, such as an Array.
 ooRexx answers each of
 these as the object answered it, an object that is not a string included.
 
-## 145. The state after a failed open with BINARY and no RECLENGTH
+## 145. Withdrawn
 
-When `open` with `BINARY` and no `RECLENGTH` raises `SYNTAX 93.0`, as it does
-for a file that is missing or empty, the stream is `UNKNOWN` afterwards.
-ooRexx leaves it `READY`.
+When `open` with `BINARY` and no `RECLENGTH` raises `SYNTAX 93.0`, the stream
+is `UNKNOWN` afterwards, as in ooRexx since upstream bug #2298
+([rule](r:bif.stream.open.binary.failed)).
 
 ## 146. A command string with a NUL character
 
@@ -1330,13 +1340,13 @@ Widened by the owner on 2026-12-18 to the error of a later clause (#1942).
 
 ## 153. A damaged compiled image is refused
 
-An image that ends too early, one that has bytes after its end, and one that
-has any changed byte of the decoded image after its `#!` line are refused with
-`3.903`, rc 253 (the image carries a SHA-256 digest of everything after its
-header), and an encoded
+An image that has bytes after its end and one that has any changed byte of
+the decoded image after its `#!` line are refused with `3.903`, rc 253 (the
+image carries a SHA-256 digest of everything after its header), and an encoded
 image whose base64 text does not decode whole is refused with `3.905`, rc 253.
-ooRexx runs an image with bytes after its end and ignores some changed header
-bytes; it crashes on a truncated image and on other changed header bytes.
+ooRexx runs an image with bytes after its end and ignores those bytes, ignores
+some changed header bytes, crashes on other changed header bytes, and refuses
+an encoded image cut inside a group of four with `3.903`.
 
 ## 154. An entry that SysFileTree cannot examine
 
@@ -1360,10 +1370,11 @@ calls it, so that every activity, running or started later, and every command
 started afterwards has the new niceness. ooRexx changes the priority of the
 system thread that runs the calling activity.
 
-## 157. SysWait with no child
+## 157. Withdrawn
 
-SysWait answers `-1` when the program has no child process to wait for. ooRexx
-answers a number that nothing set, which differs from run to run.
+SysWait answers `-1` when the program has no child process to wait for, on
+correxxt and on ooRexx r14327 (ooRexx r14252, upstream bug #2277). See the
+[rule](r:util.syswait.no-child).
 
 ## 158. A semaphore function with a handle that names no open semaphore
 
@@ -2664,13 +2675,10 @@ number ([rule](r:util.sysfilecopy.deviation.265)). ooRexx answers 0 for both, an
 its `SysFileMove` has then deleted the source. Ruled by the owner on 2026-12-23
 (#2096), and on 2026-12-24 for `SysFileCopy`.
 
-## 266. A negative fraction that rounds to -1 keeps its sign as an exponent
+## 266. Withdrawn
 
-`**` rounds its exponent to NUMERIC DIGITS digits, and a negative fraction that
-rounds to -1 there is the exponent -1: under NUMERIC DIGITS 1, `2 ** '-0.99'` is
-0.5, as `2 ** -1` is. ooRexx loses the sign of such a fraction, takes the
-exponent as 1 and answers 2 (upstream bug #2314). An exponent from -1 down keeps
-its sign on both. Ruled by the owner on 2026-12-23 (#2103).
+A negative fraction that rounds to -1 as the exponent of `**` is the exponent
+-1, as in ooRexx since upstream bug #2314 ([rule](r:num.arithmetic.exponent.sign)).
 
 ## 267. A power within the exponent range is answered however its base is written
 
@@ -2764,13 +2772,11 @@ hold raises NOTREADY and leaves the data and the positions as they were
 where it can read another record or write over the data, and it reports nothing.
 Ruled by the owner on 2026-12-24 (#2213).
 
-## 276. An OPEN of the standard output loses nothing
+## 276. Withdrawn
 
-After an `OPEN` of the standard output or error stream, all that the program
-writes there stays ([rule](r:bif.stream.deviation.276)). Without `NOBUFFER`,
-ooRexx loses what was written after the last `FLUSH` or `CLOSE` of the stream
-when the program ends: all of a short output, and the end of a long one. Ruled
-by the owner on 2026-12-24 (#2213).
+What a program writes to its standard output or error stream after an `OPEN` of
+it stays, as in ooRexx r14327 ([rule](r:bif.stream.std.open)). Withdrawn on
+2026-12-25.
 
 ## 277. rexxc says that a full disk took the output
 

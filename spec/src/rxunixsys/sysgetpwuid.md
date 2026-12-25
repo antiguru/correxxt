@@ -20,12 +20,12 @@ the name, `U` the number, `G` the number of the primary group, `R` the real
 name or comment, `D` the home directory, `S` the login shell and `P` the
 password, which is the null string. A number is written as a whole number. The
 answer is the null string where there is no such user. An option that starts
-with another character, and the null string, raise `SYNTAX 40.1` whether the
-user exists or not.
+with another character raises `SYNTAX 40.1` where the user exists; the null
+string raises it whether the user exists or not.
 
 ```rexx
 say SysGetpwuid(0, 'n') SysGetpwuid(0, 'Name') SysGetpwuid(0, 'u') SysGetpwuid(0, 'G')
-say '['SysGetpwuid(2000000000, 'n')']' SysGeterrno()
+say '['SysGetpwuid(2000000000, 'n')']' SysGeterrno() '['SysGetpwuid(2000000000, 'x')']'
 call try "SysGetpwuid(0, 'x')"
 call try "SysGetpwuid(0, '')"
 call try "SysGetpwuid('x', 'n')"
@@ -41,7 +41,7 @@ e: say condition('o')~code
 
 ```output
 root root 0 0
-[] 0
+[] 0 []
 40.1
 40.1
 88.907

@@ -1,5 +1,5 @@
-//! A closing `LINEOUT` on a FIFO (Deviation 82), against a reader this test
-//! holds open on the FIFO before the program runs.
+//! A closing `LINEOUT` on a FIFO, against a reader this test holds open on the
+//! FIFO before the program runs.
 
 #![cfg(unix)]
 
@@ -10,9 +10,8 @@ use std::process::Command;
 use correxxt::{Invocation, run_program};
 
 /// The closing `LINEOUT` answers `0` and leaves the line the program wrote
-/// whole for the reader. The oracle answers `1` and the reader gets `ello\n`:
-/// the close consumed the line's first byte.
-// spec: bif.lineout.deviation.82
+/// whole for the reader.
+// spec: bif.lineout.close.fifo
 #[test]
 fn a_closing_lineout_on_a_fifo_consumes_nothing() {
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("fifo_close");

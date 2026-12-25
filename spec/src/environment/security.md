@@ -864,16 +864,15 @@ raises `SYNTAX 97.1`. A condition raised by `CLOSE` can be trapped in the
 owning method or program.
 The order of the close messages is unspecified. Every replacement is closed
 even if some closes fail, and the first failure is offered to the owner's traps.
-A close that fails can replace a method's outcome, except for an error
-that [came back to the method](r:env.security.stream.close.kept), a thrown
-condition and one [the caller takes](r:env.security.stream.close.taken). The
-same holds for the program, with the same exceptions: a close that fails as
-the program ends replaces an untrapped error that the main program raised
-itself, as the thirteenth example shows, and an error that came back to it,
-such as from an internal routine or an `INTERPRET` string, stands, as the
-fourteenth shows. So does an untrapped error of a program that a caller ran,
-by `CALL`, by a function call or by `::REQUIRES`: the error goes back to the
-caller. A close
+A close that fails replaces the outcome of a method that returns, exits or
+runs off its end. A method that ends on an
+[error](r:env.security.stream.close.kept) keeps it, and so does one that ends
+on a condition [the caller takes](r:env.security.stream.close.taken): the
+close's error is dropped. The same holds for the program: an untrapped error
+stands, whether the main program raised it itself, as the thirteenth example
+shows, or it came back from an internal routine, as the fourteenth shows. So
+does an untrapped error of a program that a caller ran, by `CALL`, by a
+function call or by `::REQUIRES`: the error goes back to the caller. A close
 error that the owner does not trap is reported at the clause that ended the
 owner: the `EXIT` or `RETURN`,
 or the clause that called the routine or ran the `INTERPRET` holding it. Its
@@ -886,13 +885,9 @@ ninth and eleventh examples show. Where FINALLY clauses ran as the `EXIT` or
 owner. The condition's `POSITION` and the owner's stack frame name the line of
 that clause too, as the eleventh example shows.
 Where the `CLOSE` method is Rexx code that fails, its own lines come first in
-the traceback, above the owner's, as the ninth and tenth examples show. Where
-the close replaces an error the owner was ending on, the report, the
-condition's traceback and its stack frames keep that error's levels below the
-close's own: the clauses it was raised at in an internal routine or an
-`INTERPRET` string of the owner, and then the owner's clause, at its own
-indent, and the condition's `POSITION` is the line of the first of those
-clauses, as the twelfth example shows. Where the code ran off its end, the
+the traceback, above the owner's, as the ninth and tenth examples show. An
+error that stands keeps its own code, `POSITION`, traceback and stack frames,
+as the twelfth example shows. Where the code ran off its end, the
 error is reported at the last clause it ran, with no indent, as every block has
 been left. That clause is the `END` of the outermost `DO` or `LOOP` holding the
 last clause the code reached, as each such block ran its `END` on the way out,
@@ -1399,7 +1394,7 @@ failed:
 ```
 
 ```output
-97.1 4
+98.900 4
      4 *-*   raise syntax 98.900 array("raised")
      2 *-* call inner
     11 *-*   .worker~new(r)~run
@@ -1408,14 +1403,14 @@ INTERNALCALL 4
 METHOD 2
 INTERNALCALL 11
 PROGRAM 2
-97.1 4
+98.900 4
      4 *-*     raise syntax 98.900 array("raised")
     11 *-*   .worker~new(r)~run
      3 *-* call try .array~of(line, 'do i = 1 to 1', 'do', 'raise syntax 98.900 array("raised")', 'end', 'end')
 METHOD 4
 INTERNALCALL 11
 PROGRAM 3
-97.1 2
+99.924 2
      2 *-* reply 5
      2 *-* interpret "reply 5"
     11 *-*   .worker~new(r)~run
@@ -1452,7 +1447,7 @@ say 1/0
   return 0
 ```
 
-```output rc=159
+```output rc=214
 write a line
      6 *-* say 1/0
 ```
@@ -1492,30 +1487,22 @@ write a line
 ```
 
 r[env.security.stream.close.kept]
-A close that fails does not replace an error that came back to the method from
-Rexx code the method ran: an internal routine or function, an `INTERPRET`
-string, a `CALL ON` handler, or another method or routine. That error stands,
-and every replacement is still closed, as the first and fifth calls in the
-example show. A `RAISE` with neither `PROPAGATE` nor `RETURN` raises its
-condition in the method whose code it is, also from an internal routine, an
-`INTERPRET` string or a handler of that method, as an `EXIT` there ends the
-method, and so does a `CALL ON` handler that such a `RAISE` clause runs: a
-close that fails replaces those errors, as the second, third and tenth calls
-show. A `RAISE` with `RETURN` in an internal routine or an `INTERPRET` string
-raises its condition as that code returns, and the error comes back and stands,
-as the eleventh call shows. An error that `RAISE PROPAGATE` or `THROW
-PROPAGATE` passes on stands, as the fourth and sixteenth calls show, also where
-a `RAISE` of the method raised it and the `RAISE PROPAGATE` is in an
-`INTERPRET` string, as the twelfth and thirteenth calls show, and so does one
-that a `RAISE` in another method raised, as the sixth call shows. Where no
-condition is there to pass on, the error that `RAISE PROPAGATE` or `THROW
-PROPAGATE` raises is its own, and a close that fails replaces it, as the
-fourteenth and fifteenth calls show. An error from evaluating the expressions
-of a `RAISE` clause comes back as any other does, and stands, as the seventh
-call shows. A condition that a `FINALLY` clause of the method held goes on from
-the block's `END` as one that came back, and stands, as the eighth call shows;
-one that a `FINALLY` clause of an internal routine or an `INTERPRET` string
-held goes on as it was raised, as the ninth call shows.
+A close that fails does not replace an error the method ends on, wherever it
+was raised: in the method's own code, an internal routine or function, an
+`INTERPRET` string, or another method or routine. That error stands, and every
+replacement is still closed, as the first, second, fifth and sixth calls in the
+example show. So does an error that a `RAISE` raises with `EXIT` or `RETURN`,
+as the tenth and eleventh calls show, one that `RAISE PROPAGATE` or `THROW
+PROPAGATE` passes on, as the fourth, twelfth, thirteenth and sixteenth calls
+show, and the error that `RAISE PROPAGATE` or `THROW PROPAGATE` raises where no
+condition is there to pass on, as the fourteenth and fifteenth calls show. An
+error from evaluating the expressions of a `RAISE` clause stands as well, as the
+seventh call shows, and so does a condition that a FINALLY clause held and that
+goes on from the block's `END`, as the eighth and ninth calls show. A `RAISE` of
+a condition other than `SYNTAX` that nothing takes ends the method as `EXIT`
+does, and a close that fails replaces that outcome, as the third call shows: the
+method's own `CALL ON` trap does not take the condition, which is raised in the
+caller.
 
 ```rexx
 line = 'call lineout "envsec_kept.tmp", "a line"'
@@ -1585,7 +1572,7 @@ failed:
 close failed
 caller caught 41.1
 close failed
-caller caught 40.1
+caller caught 41.1
 close failed
 caller caught 40.1
 close failed
@@ -1600,31 +1587,31 @@ finally ran
 close failed
 caller caught 41.1
 close failed
-caller caught 40.1
-close failed
-caller caught 40.1
-close failed
 caller caught 41.1
 close failed
 caller caught 41.1
 close failed
 caller caught 41.1
 close failed
-caller caught 40.1
+caller caught 41.1
 close failed
-caller caught 40.1
+caller caught 41.1
+close failed
+caller caught 98.918
+close failed
+caller caught 98.918
 close failed
 caller caught 41.1
 ```
 
 r[env.security.stream.close.taken]
-A close that fails does not replace a condition that `THROW` raises in the
-method's own code either: it stands as one that came back does, `SYNTAX`
-included and whether or not anything takes it, as the fourth and fifth calls
-show. So does a condition other than `SYNTAX` that a `RAISE` of the method
-raises, also from an internal routine, where the caller takes it with a
-`SIGNAL ON` trap or a CATCH clause, as the first three calls and the seventh
-show. Where the caller is an internal routine with no trap of its own, the
+A close that fails does not replace a condition on its way to the caller
+either: one that `THROW` raises in the method's own code stands, `SYNTAX`
+included, as the fourth and fifth calls show, and so does a condition other
+than `SYNTAX` that a `RAISE` of the method raises, also from an internal
+routine, where the caller takes it with a `SIGNAL ON` trap or a CATCH clause,
+as the first three calls and the seventh show. A `RAISE` of `SYNTAX` raises an
+error, which stands, as the sixth call shows. Where the caller is an internal routine with no trap of its own, the
 `SIGNAL ON` trap it inherited from the routine that called it takes it as one
 of the caller's would, as the eighth call shows; across a `::ROUTINE` call, as
 the tenth call shows, or where the internal routine turns the inherited trap
@@ -1728,7 +1715,7 @@ caller caught USER DONE
 close failed
 caller caught 41.1
 close failed
-caller caught 40.1
+caller caught 41.1
 close failed
 caller caught USER DONE
 close failed

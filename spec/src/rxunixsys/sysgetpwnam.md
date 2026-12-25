@@ -21,8 +21,8 @@ the name, `U` the number, `G` the number of the primary group, `R` the real
 name or comment, `D` the home directory, `S` the login shell and `P` the
 password, which is the null string. A number is written as a whole number. The
 answer is the null string where there is no such user. An option that starts
-with another character, and the null string, raise `SYNTAX 40.1` whether the
-user exists or not. A `user` that is the null string raises `SYNTAX
+with another character raises `SYNTAX 40.1` where the user exists; the null
+string raises it whether the user exists or not. A `user` that is the null string raises `SYNTAX
 40.1` too. The user with the number `0` is named `root` on a system that has the
 user at all.
 

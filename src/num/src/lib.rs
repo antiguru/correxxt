@@ -675,17 +675,7 @@ impl Number {
         if magnitude > max_value_for_digits(digits) {
             return None;
         }
-        Some(if self.negative && !self.is_fraction() {
-            -magnitude
-        } else {
-            magnitude
-        })
-    }
-
-    /// Whether the magnitude is below one. Such a number converts to a whole one
-    /// only by rounding to one, which then has no sign.
-    fn is_fraction(&self) -> bool {
-        self.adjusted_exponent() < 0
+        Some(if self.negative { -magnitude } else { magnitude })
     }
 
     /// [`whole_magnitude`](Self::whole_magnitude) as 64 bits hold it. A magnitude of
@@ -702,10 +692,11 @@ impl Number {
 
     /// The value as an `i64` under `digits` precision, or `None` where it has
     /// none. The least `i64` converts only as written without a decimal part and
-    /// with no more than `digits` digits.
+    /// with no more than `digits` digits. A fraction that rounds to one keeps its
+    /// sign (`-0.999999999999999999999` is `-1`).
     pub fn int64_value(&self, digits: usize) -> Option<i64> {
         let magnitude = self.word_magnitude(digits)?;
-        if !self.negative || self.is_fraction() {
+        if !self.negative {
             return i64::try_from(magnitude).ok();
         }
         if magnitude == i64::MIN.unsigned_abs() {

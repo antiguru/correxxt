@@ -233,9 +233,12 @@ fn a_close_that_the_program_end_makes_is_silent() {
     assert_eq!(fs::read(dir.join("t")).expect("the file").len(), LIMIT);
 }
 
-/// A stream of the program's own on standard output holds its writes too.
+/// A stream of the program's own on standard output holds no write, so the
+/// write that the descriptor refuses reports it, and the close finds nothing
+/// left to write.
+// spec: class.stream.standard.unbuffered
 #[test]
-fn the_close_of_a_standard_output_stream_reports_a_refused_write() {
+fn a_standard_output_stream_reports_a_refused_write_at_the_write() {
     let dir = scratch("stdout");
     fs::write(
         dir.join("p.rex"),
@@ -255,10 +258,7 @@ fn the_close_of_a_standard_output_stream_reports_a_refused_write() {
         .stderr(Stdio::piped())
         .output()
         .expect("rexx starts");
-    assert_eq!(
-        String::from_utf8_lossy(&output.stderr),
-        "0 ERROR:32 [] 1 0\n"
-    );
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "1 READY: [] 1 0\n");
 }
 
 /// Each write that fails raises `NOTREADY`, so a command that writes more than
