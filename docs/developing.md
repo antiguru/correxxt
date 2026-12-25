@@ -443,8 +443,9 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   "Attach to the release" job has passed: a published release takes no more assets. Run by hand for
   an existing tag, the workflow replaces that tag's assets only while its release is a draft; for a
   published release it stops before uploading. A pull request that changes the workflow, its
-  scripts, the release-plz setup or `src/correxxt/Cargo.toml` runs its builds as a dry run, without
-  a tag or a release.
+  scripts, the release-plz setup or a manifest that shapes the builds (the workspace's and those of
+  `src/correxxt`, `src/capi` and `src/capi-rxapi`) runs them as a dry run, without a tag or a
+  release.
 * Every archive and the Debian package hold `THIRD-PARTY-NOTICES.txt`, which
   `scripts/third_party_notices.py` writes during the build: the crates `Cargo.lock` resolves for the
   shipped packages on that platform, with the licence, copyright and notice files each crate's
