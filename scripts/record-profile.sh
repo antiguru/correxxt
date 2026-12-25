@@ -18,8 +18,8 @@
 # Where nothing can be recorded, the script says why, writes no OUT and succeeds, and the build
 # after it is the ordinary one. That is a build for another platform than the host's, whose programs
 # don't run here, and a toolchain without `llvm-profdata` (`rustup component add llvm-tools`). With
-# `--require` before OUT, as the release workflow has it, that is an error. A build that fails or a
-# program that doesn't end with 0 always is.
+# `--require` before OUT, as the release workflow has it when it is asked for such builds, that is
+# an error. A build that fails or a program that doesn't end with 0 always is.
 #
 #   record-profile.sh --check OUT DIR LOG
 #
