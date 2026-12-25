@@ -5213,23 +5213,31 @@ say (1 &lt; 'abc') ('abc' &lt; 1) (2 &lt; 10) ('2' &lt;&lt; '10')
 </code></pre>
 <h2 id="text"><a class="header" href="#text">Text</a></h2>
 <div class="rule" id="r-expr.comparison.blanks"><a href="expressions/comparison.html#r-expr.comparison.blanks">[expr.comparison.blanks]</a></div>
-<p>A normal comparison of text first removes the blanks and tabs at the start and
-at the end of each operand, and the blanks and tabs inside an operand stay.
-The shorter of the two is then extended with blanks to the length of the
-longer, so a trailing blank never decides the result. Other characters that
-look like blank space, such as the line feed or the carriage return, are not
-whitespace and take part like any character, as <a href="expressions/../conventions.html#r-conv.string.whitespace">the whitespace
-rule</a> says. A string of nothing but blanks and tabs
-is equal to the null string.</p>
+<p>A normal comparison of text first passes over the blanks and tabs at the start
+of each operand, and then compares the operands as far as both go. Where one
+ends and the other goes on, the blanks and tabs that come next in the longer one
+are passed over too, and the character after them is compared with a blank. When
+there is none, the operands are equal. So a string is equal to the same string
+with blanks and tabs at either end, and a string of nothing but blanks and tabs
+is equal to the null string. A blank or tab at a place that both operands reach
+takes part like any character, also at the end: <code>'a '</code> and <code>'a' || '09'x</code> are
+both equal to <code>'a'</code>, but not to each other. Other characters that look like
+blank space, such as the line feed or the carriage return, are not whitespace
+and take part everywhere, as <a href="expressions/../conventions.html#r-conv.string.whitespace">the whitespace rule</a>
+says.</p>
 <pre><code class="language-rexx">say ('a' = 'a ') ('a' = ' a') ('  a  ' = 'a') ('a b' = 'a  b')
 say ('a' = 'a' || '09'x) ('a' = '09'x || 'a') ('a' = 'a' || '0a'x)
 say ('' = ' ') ('' = ' ' || '09'x) ('' = '0') ('' = 'a')
 say ('ab' &lt; 'ab ') ('ab' &lt; 'ab!') ('ab' &lt; 'ab' || '01'x)
+say ('a' &lt; 'a' || '09'x || '!') ('a' &gt; 'a' || '09'x || '01'x)
+say ('a ' = 'a' || '09'x) ('a ' &gt; 'a' || '09'x) ('a ' = 'a  ')
 </code></pre>
 <pre><code class="language-output">1 1 1 0
 1 1 0
 1 1 0 0
 0 1 0
+1 1
+0 1 1
 </code></pre>
 <div class="rule" id="r-expr.comparison.bytes"><a href="expressions/comparison.html#r-expr.comparison.bytes">[expr.comparison.bytes]</a></div>
 <p>Text compares character by character, left to right, and the first position at
@@ -5237,9 +5245,9 @@ which the characters differ decides which operand is the lesser, by comparing
 the codes of the two characters as unsigned numbers from <code>0</code> to <code>255</code>. So a
 capital letter is lesser than any small one, a character with code above 127
 is greater than any code below it, and a comparison does not fold case. The
-padding blank of a normal comparison is the character <code>'20'x</code>, and it is
-compared like any other character, so it is greater than a control character
-and lesser than a digit.</p>
+blank that a normal comparison takes where the shorter operand has ended is the
+character <code>'20'x</code>, so it is greater than a control character and lesser than a
+digit.</p>
 <pre><code class="language-rexx">say ('a' = 'A') ('B' &lt; 'a') ('a' &lt; 'B') ('Z' &lt; 'a')
 say ('7F'x &lt; '80'x) ('c3a9'x &gt; 'z') ('ab' &gt; 'ab' || '00'x)
 say ('a' &lt; '1') (' ' &lt; '1') ('a1' &lt; 'a2') ('a10' &lt; 'a9')
@@ -5249,8 +5257,8 @@ say ('a' &lt; '1') (' ' &lt; '1') ('a1' &lt; 'a2') ('a10' &lt; 'a9')
 0 1 1 1
 </code></pre>
 <div class="rule" id="r-expr.comparison.strict"><a href="expressions/comparison.html#r-expr.comparison.strict">[expr.comparison.strict]</a></div>
-<p>A strict comparison of two strings neither strips blanks nor pads: the strings
-are compared character by character as <a href="expressions/comparison.html#r-expr.comparison.bytes">the byte
+<p>A strict comparison of two strings passes over no blanks and adds none: the
+strings are compared character by character as <a href="expressions/comparison.html#r-expr.comparison.bytes">the byte
 rule</a> says, and when one string is a leading part of
 the other, the shorter one is the lesser. <code>==</code> is true only for two strings of
 the same characters, so a blank, a tab and a case difference all make a
