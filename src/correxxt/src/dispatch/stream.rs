@@ -354,13 +354,16 @@ fn notready(
 }
 
 /// `open([options])` and the command OPEN (`bif.stream.open.*`, `class.stream.open`): `READY:`, or
-/// `ERROR:` with the host's number.
+/// `ERROR:` with the host's number. A FIFO opened for reading alone waits for a writer off the
+/// baton, so that the other activities run meanwhile ([`open_fifo_for_reading`]).
 pub(super) fn open(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
+    _scope: ObjRef,
     args: &[Option<ObjRef>],
-) -> Result<Option<ObjRef>, Failure> {
+) -> Result<super::NativeStarted, Failure> {
+    let ran = |answer: Option<ObjRef>| Ok(super::NativeStarted::Ran(answer));
     let text = match args.first().copied().flatten() {
         Some(value) => write_text(interp, value)?,
         None => Vec::new(),
@@ -373,14 +376,14 @@ pub(super) fn open(
     state.set_append_extent(0);
     let (standard, handle) = (state.standard.is_some(), state.handle.is_some());
     if let Some(error) = lost {
-        return open_failed(interp, receiver, &error);
+        return ran(open_failed(interp, receiver, &error)?);
     }
     if standard {
         if handle {
             OpenOptions::parse_for_handle(&text)?;
         }
         open_standard(interp, receiver)?;
-        return Ok(Some(interp.text(b"READY:")));
+        return ran(Some(interp.text(b"READY:")));
     }
 
     let descriptor = stream_descriptor(interp, receiver)?;
@@ -392,12 +395,27 @@ pub(super) fn open(
         None => {
             let options = OpenOptions::parse(&text)?;
             let path = qualified_path(interp, receiver)?;
+            #[cfg(unix)]
+            if options.access == Access::Read && is_fifo(&path) {
+                return open_fifo_for_reading(interp, receiver, path, options);
+            }
             (
                 options,
                 open_as_asked(&path, options.access, options.existing),
             )
         }
     };
+    ran(finish_open(interp, receiver, descriptor, options, file)?)
+}
+
+/// The rest of an OPEN once the host has answered for `file`.
+fn finish_open(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    descriptor: Option<i32>,
+    options: OpenOptions,
+    file: std::io::Result<std::fs::File>,
+) -> Result<Option<ObjRef>, Failure> {
     let opened = match file {
         Ok(file) => Opened::new(file),
         Err(error) => return open_failed(interp, receiver, &error),
@@ -433,6 +451,112 @@ pub(super) fn open(
     state.open = Some(opened.at(write_position, options.nobuffer));
     state.status = StreamStatus::Ready;
     Ok(Some(interp.text(b"READY:")))
+}
+
+/// Whether `path` names a FIFO, following symlinks.
+#[cfg(unix)]
+fn is_fifo(path: &std::path::Path) -> bool {
+    use std::os::unix::fs::FileTypeExt;
+    std::fs::metadata(path).is_ok_and(|meta| meta.file_type().is_fifo())
+}
+
+/// What an OPEN of a FIFO for reading holds while it waits: the FIFO, the options, and the
+/// file the helper thread's open answers, once it has.
+#[cfg(unix)]
+struct FifoOpening {
+    path: std::path::PathBuf,
+    options: OpenOptions,
+    mark: std::sync::Arc<crate::builtin::rxsock::EndMark>,
+    answer: std::sync::Arc<std::sync::Mutex<Option<std::io::Result<std::fs::File>>>>,
+}
+
+/// An OPEN for reading of a FIFO, which the host answers only once a writer has opened it. The open
+/// runs on a thread of its own, and the activity waits off the baton until it has answered or a
+/// halt comes (`bif.stream.open.fifo`).
+#[cfg(unix)]
+fn open_fifo_for_reading(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    path: std::path::PathBuf,
+    options: OpenOptions,
+) -> Result<super::NativeStarted, Failure> {
+    let mark = crate::builtin::rxsock::EndMark::unregistered();
+    let answer = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let opening = FifoOpening {
+        path: path.clone(),
+        options,
+        mark: std::sync::Arc::clone(&mark),
+        answer: std::sync::Arc::clone(&answer),
+    };
+    let helper_mark = std::sync::Arc::clone(&mark);
+    let spawned = std::thread::Builder::new()
+        .name("correxxt fifo open".into())
+        .spawn(move || {
+            let opened = opening::open_as_asked(&path, Access::Read, None);
+            *answer
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(opened);
+            helper_mark.end();
+        });
+    if let Err(error) = spawned {
+        return Ok(super::NativeStarted::Ran(open_failed(
+            interp, receiver, &error,
+        )?));
+    }
+    crate::builtin::rxsock::park_external_native(
+        interp,
+        mark,
+        Box::new(opening),
+        receiver,
+        fifo_opened,
+    )
+}
+
+/// [`open_fifo_for_reading`]'s continuation: the open's answer once the helper has it. A halt
+/// that comes first ends the wait: the OPEN fails as an interrupted call does, and a writer that
+/// opens the FIFO without waiting, and closes it at once, lets the helper's open answer, which the
+/// helper then drops.
+#[cfg(unix)]
+fn fifo_opened(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Failure> {
+    let Some((ended, held)) = crate::builtin::rxsock::take_external(interp) else {
+        return Err(
+            crate::Loud::scheduler_inconsistency("a FIFO's open resumed with no wait").into(),
+        );
+    };
+    let Ok(opening) = held.downcast::<FifoOpening>() else {
+        return Err(crate::Loud::scheduler_inconsistency(
+            "a FIFO's open resumed with another wait's state",
+        )
+        .into());
+    };
+    let answer = opening
+        .answer
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take();
+    if let Some(file) = answer {
+        return finish_open(interp, receiver, None, opening.options, file);
+    }
+    if ended.halted {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        let _ = std::fs::OpenOptions::new()
+            .write(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&opening.path);
+        let interrupted = std::io::Error::from_raw_os_error(libc::EINTR);
+        return open_failed(interp, receiver, &interrupted);
+    }
+    // Woken before the helper answered, and not by a halt: the wait goes on.
+    let mark = std::sync::Arc::clone(&opening.mark);
+    crate::builtin::rxsock::park_external(
+        interp,
+        Vec::new(),
+        None,
+        mark,
+        opening,
+        receiver,
+        fifo_opened,
+    )
 }
 
 /// Opens a standard stream, which reads or writes what it did before (`bif.stream.std`). It holds

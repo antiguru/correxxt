@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [49, 55, 56, 57, 59, 79, 80, 100, 167, 168, 171, 255, 265, 272, 275]
+deviations: [49, 55, 56, 57, 59, 79, 80, 100, 167, 168, 171, 255, 265, 272, 275, 280]
 ---
 
 # STREAM
@@ -580,6 +580,35 @@ call sysfiledelete f
 one two three
 READY:
 four 0
+```
+
+r[bif.stream.open.fifo]
+An `OPEN` for reading alone of a FIFO waits until a writer has opened the FIFO,
+as the system's open does, and then answers as for any other stream. The other
+activities run while it waits. A halt of the activity ends the wait
+([Deviation 280](r:bif.stream.deviation.280)).
+
+```rexx
+f = 'spec-stream-fifo.tmp'
+call sysfiledelete f
+address system 'mkfifo' f
+.environment~spec_fifo = f
+reader = .fiforeader~new~start('read')
+call syssleep 0.2
+say 'the program runs on'
+call lineout f, 'a line'
+call lineout f
+say reader~result
+call sysfiledelete f
+::class fiforeader
+::method read
+  answer = stream(.spec_fifo, 'c', 'open read')
+  return answer linein(.spec_fifo)
+```
+
+```output
+the program runs on
+READY: a line
 ```
 
 r[bif.stream.open.again]
@@ -2047,4 +2076,34 @@ call sysfiledelete f
 [] NOTREADY 1
 0 NOTREADY
 abcdef
+```
+
+r[bif.stream.deviation.280]
+A halt of an activity that waits in an `OPEN` for reading of a FIFO ends the
+wait: the `OPEN` answers `ERROR:4`, the number of `EINTR`, the stream is not
+opened and its state is `ERROR`, and the halt is raised. ooRexx goes on waiting
+until a writer opens the FIFO, and raises the halt only then. Where no writer
+comes, it waits for good.
+
+```rexx
+f = 'spec-stream-dev280.tmp'
+call sysfiledelete f
+address system 'mkfifo' f
+.environment~spec_fifo = f
+reader = .fifowaiter~new~start('read')
+call syssleep 0.2
+reader~halt
+say reader~result
+call sysfiledelete f
+::class fifowaiter
+::method read
+  call on halt
+  s = .stream~new(.spec_fifo)
+  answer = s~open('read')
+  return answer s~state
+halt: return
+```
+
+```output no-oracle
+ERROR:4 ERROR
 ```

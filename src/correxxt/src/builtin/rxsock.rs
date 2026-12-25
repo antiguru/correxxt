@@ -1125,6 +1125,39 @@ pub(crate) fn park_external(
     parked
 }
 
+/// [`park_external`] for a primitive method that answers [`NativeStarted`]
+/// (`crate::dispatch::native`), with no descriptors and no deadline: the wait
+/// is for `mark` or a halt alone. Where the activity is pinned, the wait runs
+/// the other activities here and `resume` has run before this returns.
+pub(crate) fn park_external_native(
+    interp: &mut Interp,
+    mark: Arc<EndMark>,
+    held: Box<dyn std::any::Any + Send>,
+    receiver: ObjRef,
+    resume: crate::dispatch::NativeResume,
+) -> Result<crate::dispatch::NativeStarted> {
+    let wait = SocketWait {
+        polls: Vec::new(),
+        deadline: None,
+        op: Pending::External(held),
+        helper: None,
+        close: Some(mark),
+    };
+    interp.activity.socket_wait = Some(Box::new(wait));
+    let reason = if start_helper(interp) {
+        ParkReason::Socket
+    } else {
+        ParkReason::Sleep {
+            deadline: interp.now() + WAIT_POLL,
+        }
+    };
+    let parked = interp.park_native(reason, resume, receiver);
+    if interp.activity.native_park.is_none() {
+        interp.activity.socket_wait = None;
+    }
+    parked
+}
+
 /// The running activity's external wait, taken off it by its continuation:
 /// how it ended, and what [`park_external`] was given to hold. `None` where
 /// the activity has no external wait, which no continuation of
