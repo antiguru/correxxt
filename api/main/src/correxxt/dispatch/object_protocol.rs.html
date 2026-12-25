@@ -1408,7 +1408,7 @@
 <a href=#1408 id=1408 data-nosnippet>1408</a>        interp.roots.activity_mut().push_temp(object);
 <a href=#1409 id=1409 data-nosnippet>1409</a>    }
 <a href=#1410 id=1410 data-nosnippet>1410</a>    <span class="kw">let </span>spawner = interp.spawner_of_running()<span class="question-mark">?</span>;
-<a href=#1411 id=1411 data-nosnippet>1411</a>    <span class="kw">let </span><span class="kw-2">mut </span>idle = interp.new_activity();
+<a href=#1411 id=1411 data-nosnippet>1411</a>    <span class="kw">let </span><span class="kw-2">mut </span>idle = interp.new_started_activity()<span class="question-mark">?</span>;
 <a href=#1412 id=1412 data-nosnippet>1412</a>    idle.activity.spawner = <span class="prelude-val">Some</span>(spawner);
 <a href=#1413 id=1413 data-nosnippet>1413</a>    idle.activity.first = <span class="prelude-val">Some</span>(First::Send(Box::new(send)));
 <a href=#1414 id=1414 data-nosnippet>1414</a>    idle.activity.root_then = <span class="prelude-val">Some</span>(Then::Started(message));

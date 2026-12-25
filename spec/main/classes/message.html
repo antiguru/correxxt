@@ -1428,6 +1428,13 @@ names is the case of <a href="../deviations.html#deviation-67">Deviation
 report often names the line of the activity that waits for the message, and
 the report of correxxt names the line that raised the error.</p>
 </blockquote>
+<div class="rule" id="r-class.message.start.memory"><a href="#r-class.message.start.memory">[class.message.start.memory]</a></div>
+<p>A <code>start</code> for whose new activity the host has no memory, or that would leave
+the activities already running too little to go on, raises <code>SYNTAX 48.1</code>, as
+ooRexx does where it cannot create the activity's thread. The message is not
+started, and a <code>SIGNAL ON SYNTAX</code> trap of the caller takes the condition. How
+many activities fit depends on the host's limit on the process's memory. The
+test of this rule needs such a limit, so it runs outside this page.</p>
 <div class="rule" id="r-class.message.start.report"><a href="#r-class.message.start.report">[class.message.start.report]</a></div>
 <p>The report of a started message's error is written before the message ends.
 While its lines are written, through the <a href="../instructions/trace.html#r-instr.trace.destination">trace

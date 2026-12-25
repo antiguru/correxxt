@@ -317,8 +317,10 @@ no such code is present.</p>
 <p>On a 32-bit platform the stack of each thread that such a wait gets takes the
 address space of about 255 activities. There about 3,770 activities can be
 alive at once while no wait has a thread, about 3,000 beside three that do and
-about 2,740 beside four, and a program that starts more ends with a memory
-allocation failure. Ruled by the owner on 2026-12-23 (#2062).</p>
+about 2,740 beside four, and a start beyond that raises <code>SYNTAX 48.1</code>, as one
+does that ooRexx cannot create a thread for
+(<a href="classes/message.html#r-class.message.start.memory">rule</a>). Ruled by the owner on 2026-12-23
+(#2062).</p>
 <p class="deviation-uses">Stated in <a href="concurrency/locks.html#r-conc.locks.deviation.14"><code>conc.locks.deviation.14</code></a>, <a href="concurrency/locks.html#r-conc.locks.trace.deviation.14"><code>conc.locks.trace.deviation.14</code></a>. Cited in <a href="concurrency/activities.html">Activities</a>, <a href="concurrency/halt.html">Halt and program end</a>, <a href="native/threads.html">Threads and halting</a>, <a href="#deviation-17">Deviation 17</a>, <a href="#deviation-18">Deviation 18</a>, <a href="#deviation-178">Deviation 178</a>, <a href="#deviation-238">Deviation 238</a>.</p>
 <h2 id="deviation-15"><a class="header" href="#deviation-15">15. Withdrawn</a></h2>
 <p>A REPLY inside a labelled DO group runs as it does in ooRexx.</p>

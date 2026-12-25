@@ -471,7 +471,7 @@
 <a href=#471 id=471 data-nosnippet>471</a>
 <a href=#472 id=472 data-nosnippet>472</a><span class="doccomment">/// The system-service condition for an OS thread creation failure.
 <a href=#473 id=473 data-nosnippet>473</a></span><span class="attr">#[cold]
-<a href=#474 id=474 data-nosnippet>474</a></span><span class="kw">fn </span>spawn_failed() -&gt; <span class="kw">crate</span>::Failure {
+<a href=#474 id=474 data-nosnippet>474</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>spawn_failed() -&gt; <span class="kw">crate</span>::Failure {
 <a href=#475 id=475 data-nosnippet>475</a>    <span class="kw">crate</span>::Raised::syntax(<span class="number">48</span>, <span class="number">1</span>, <span class="macro">vec!</span>[<span class="string">b"ERROR CREATING THREAD"</span>.to_vec()]).into()
 <a href=#476 id=476 data-nosnippet>476</a>}
 </code></pre></div></section></main></body></html>
