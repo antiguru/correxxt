@@ -230,7 +230,7 @@
   return .DateTime~new(stamp)
 
 -- r[class.file.lastmodified-set]: the fields of the argument, read in the
--- host's zone, which is what fullDate answers.
+-- program's zone, which is what fullDate answers.
 ::attribute lastModified set
   expose qualifiedPath
   use strict arg date
