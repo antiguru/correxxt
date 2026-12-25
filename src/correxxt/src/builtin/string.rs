@@ -11,7 +11,7 @@ use correxxt_core::{INLINE_TEXT, ObjRef};
 
 use super::{
     Args, arg, buffer, count_of, length_of, optional_string, pad_byte, position_of,
-    required_render, required_string, whole_number,
+    required_render, required_string_copy, whole_number,
 };
 use crate::Interp;
 use crate::error::{Failure, Raised};
@@ -69,7 +69,7 @@ fn reserve(out: &mut Vec<u8>, additional: usize) -> Result<(), Raised> {
 /// an answer that is the argument's whole text: the same immutable string,
 /// with no second copy of it. Any other value is answered by a copy of its
 /// text.
-fn whole_argument(interp: &Interp, args: Args<'_>, position: usize) -> Option<ObjRef> {
+pub(crate) fn whole_argument(interp: &Interp, args: Args<'_>, position: usize) -> Option<ObjRef> {
     let value = arg(args, position)?;
     matches!(
         interp.heap.get(value).map(|object| &object.body),
@@ -319,7 +319,7 @@ pub(crate) fn center_bytes(
         push_pad(&mut out, pad, width - len - left);
         out
     } else {
-        string[(len - width) / 2..][..width].to_vec()
+        unchanged(interp, &string[(len - width) / 2..][..width])?
     };
     Ok(Some(out))
 }
@@ -438,7 +438,7 @@ pub(crate) fn substr(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result
 
 /// `DELSTR(string [,n] [,length])`.
 pub(crate) fn delstr(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result<ObjRef, Failure> {
-    let mut string = required_string(interp, args, 1);
+    let string = required_render(interp, args, 1);
     let start = whole_number(interp, name, args, 2)?;
     let requested = whole_number(interp, name, args, 3)?;
 
@@ -452,8 +452,25 @@ pub(crate) fn delstr(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result
     let deleted = requested
         .map(|value| length_of(name, 3, value))
         .transpose()?;
-    delete_range(&mut string, start - 1, deleted);
-    Ok(interp.text_built(string))
+    let text = string.text(interp);
+    let begin = start - 1;
+    let end = deleted.map_or(text.len(), |deleted| {
+        begin.saturating_add(deleted).min(text.len())
+    });
+    let out = if begin >= end {
+        // Nothing deleted is the argument itself, with no copy of it to make
+        // room for.
+        match whole_argument(interp, args, 1) {
+            Some(whole) => return Ok(whole),
+            None => unchanged(interp, text)?,
+        }
+    } else {
+        let mut out = buffer(interp, text.len() - (end - begin))?;
+        out.extend_from_slice(&text[..begin]);
+        out.extend_from_slice(&text[end..]);
+        out
+    };
+    Ok(interp.text_built(out))
 }
 
 /// Appends to `out` what `INSERT` and `OVERLAY` make of three strings (`bif.insert.result`,
@@ -622,7 +639,7 @@ pub(crate) fn reverse(
     _name: &[u8],
     args: Args<'_>,
 ) -> Result<ObjRef, Failure> {
-    let mut string = required_string(interp, args, 1);
+    let mut string = required_string_copy(interp, args, 1)?;
     string.reverse();
     Ok(interp.text_built(string))
 }
@@ -1068,7 +1085,7 @@ pub(crate) fn translate(
             u8::to_ascii_uppercase,
         );
     }
-    let mut string = string.text(interp).to_vec();
+    let mut string = unchanged(interp, string.text(interp))?;
     let out_table = out_table.unwrap_or_default();
     let pad = pad.unwrap_or(b' ');
 
@@ -1342,7 +1359,9 @@ fn case_shifted(
         return Ok(ObjRef::inline_text(short).expect("as long as the handle it came from"));
     }
     let mut out = interp.take_result_buffer();
-    out.extend_from_slice(string.text(interp));
+    let text = string.text(interp);
+    reserve(&mut out, text.len())?;
+    out.extend_from_slice(text);
     case_shift_bytes(&mut out, start, range, shift);
     Ok(interp.text_built(out))
 }

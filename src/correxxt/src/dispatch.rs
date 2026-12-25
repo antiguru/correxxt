@@ -4354,6 +4354,7 @@ impl Interp {
         let Replied {
             value,
             continuation,
+            prepared,
         } = *replied;
         // Parked while the rest is filed: the spawner's frame it records is
         // a fresh allocation.
@@ -4362,7 +4363,7 @@ impl Interp {
         // rest is still spawned, and it announces itself again.
         let (callee, continuation) = match continuation {
             Some(continuation) => (callee, Some(continuation)),
-            None => self.empty_continuation(callee),
+            None => self.empty_continuation(callee, prepared),
         };
         match continuation {
             Some(continuation) => self.spawn_continuation(callee, callee_context, continuation),

@@ -1760,10 +1760,14 @@ impl Interp {
             immovable_reply!(self);
             return Err(Loud::immovable_reply().into());
         }
+        // The rest of the body's activity is made here, so that one the
+        // process has no memory for is `SYNTAX 48.1` at this clause, before
+        // anything is replied (`r[instr.reply.memory]`).
+        let continuation = self.new_started_activity()?;
         let activation = self.activation_mut();
         activation.reply = ReplyState::Owed;
         activation.replied_a_value = value.is_some();
-        Ok(ExecOutcome::Split(value))
+        Ok(ExecOutcome::Split(value, continuation))
     }
 
     /// A bare `FORWARD`, with `CONTINUE` or without, up to its send: this

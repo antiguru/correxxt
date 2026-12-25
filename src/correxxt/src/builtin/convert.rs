@@ -318,7 +318,20 @@ pub(crate) fn base64_digit(byte: u8) -> Option<u8> {
 
 /// `String~encodeBase64`.
 pub(crate) fn encode_base64_bytes(source: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(source.len().div_ceil(3) * 4);
+    let mut out = Vec::new();
+    encode_base64_into(source, &mut out);
+    out
+}
+
+/// How long [`encode_base64_bytes`]' answer for `length` bytes is.
+pub(crate) fn encoded_base64_length(length: usize) -> usize {
+    length.div_ceil(3) * 4
+}
+
+/// [`encode_base64_bytes`] appended to `out`, for a caller that reserved
+/// [`encoded_base64_length`] bytes there already.
+pub(crate) fn encode_base64_into(source: &[u8], out: &mut Vec<u8>) {
+    out.reserve(encoded_base64_length(source.len()));
     for group in source.chunks(3) {
         let held = [
             group[0],
@@ -336,17 +349,30 @@ pub(crate) fn encode_base64_bytes(source: &[u8]) -> Vec<u8> {
             _ => b'=',
         });
     }
-    out
 }
 
 /// `String~decodeBase64`. `None` is
 /// 93.962, which is the method's only refusal.
+#[cfg(test)]
 pub(crate) fn decode_base64_bytes(source: &[u8]) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    decode_base64_into(source, &mut out)?;
+    Some(out)
+}
+
+/// The most bytes [`decode_base64_bytes`] answers for `length` bytes.
+pub(crate) fn decoded_base64_room(length: usize) -> usize {
+    length / 4 * 3
+}
+
+/// [`decode_base64_bytes`] appended to `out`, for a caller that reserved
+/// [`decoded_base64_room`] bytes there already.
+pub(crate) fn decode_base64_into(source: &[u8], out: &mut Vec<u8>) -> Option<()> {
     if !source.len().is_multiple_of(4) {
         return None;
     }
     let quartets = source.len() / 4;
-    let mut out = Vec::with_capacity(quartets * 3);
+    out.reserve(decoded_base64_room(source.len()));
     for (index, group) in source.as_chunks::<4>().0.iter().enumerate() {
         let last = index + 1 == quartets;
         let mut accumulated: u32 = 0;
@@ -368,7 +394,7 @@ pub(crate) fn decode_base64_bytes(source: &[u8]) -> Option<Vec<u8>> {
         let emitted = taken.saturating_sub(1);
         out.extend_from_slice(&bytes[1..1 + emitted]);
     }
-    Some(out)
+    Some(())
 }
 
 /// `B2X`'s answer for the string `string` (`bif.b2x.*`), shared with `String~b2x`.

@@ -21,7 +21,7 @@ use std::ops::Range;
 
 use correxxt_core::ObjRef;
 
-use super::{Args, arg, length_of, position_of, required_render, required_string, whole_number};
+use super::{Args, arg, length_of, position_of, required_render, whole_number};
 use crate::Interp;
 use crate::error::Failure;
 
@@ -239,12 +239,21 @@ pub(crate) fn subword_range(text: &[u8], position: usize, count: Option<usize>) 
 /// Takes `count` words from the word `position`, which is at least 1, out of `bytes`
 /// (`bif.delword.*`). Shared with the methods.
 pub(crate) fn delword_bytes(bytes: &mut Vec<u8>, position: usize, count: Option<usize>) {
-    let Some(start) = nth_word_start(bytes, position) else {
-        return;
-    };
+    if let Some(span) = delword_span(bytes, position, count) {
+        bytes.drain(span);
+    }
+}
+
+/// The bytes [`delword_bytes`] removes, or `None` where it removes none.
+pub(crate) fn delword_span(
+    bytes: &[u8],
+    position: usize,
+    count: Option<usize>,
+) -> Option<std::ops::Range<usize>> {
+    let start = nth_word_start(bytes, position)?;
     let end = match count {
         // bif.delword.length.zero
-        Some(0) => return,
+        Some(0) => return None,
         Some(count) => {
             let mut scan = Words::new(&bytes[start..]);
             scan.skip(count);
@@ -254,7 +263,7 @@ pub(crate) fn delword_bytes(bytes: &mut Vec<u8>, position: usize, count: Option<
         }
         None => bytes.len(),
     };
-    bytes.drain(start..end);
+    Some(start..end)
 }
 
 /// `WORDPOS`'s body: which word of `string`, counting from the `start`th
@@ -581,7 +590,7 @@ pub(crate) fn subword(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Resul
 /// `DELWORD(string, n [,length])`: the argument with `length` words from the
 /// `n`th removed.
 pub(crate) fn delword(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result<ObjRef, Failure> {
-    let mut string = required_string(interp, args, 1);
+    let string = required_render(interp, args, 1);
     let n = converted_position(interp, name, args, 2)?;
     let requested = whole_number(interp, name, args, 3)?;
     let position = position_of(name, 2, n)?;
@@ -589,8 +598,22 @@ pub(crate) fn delword(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Resul
         .map(|value| length_of(name, 3, value))
         .transpose()?;
 
-    delword_bytes(&mut string, position, count);
-    Ok(interp.text_built(string))
+    let text = string.text(interp);
+    let out = match delword_span(text, position, count) {
+        // Nothing deleted is the argument itself, with no copy of it to make
+        // room for.
+        None => match super::string::whole_argument(interp, args, 1) {
+            Some(whole) => return Ok(whole),
+            None => super::string::unchanged(interp, text)?,
+        },
+        Some(span) => {
+            let mut out = super::buffer(interp, text.len() - span.len())?;
+            out.extend_from_slice(&text[..span.start]);
+            out.extend_from_slice(&text[span.end..]);
+            out
+        }
+    };
+    Ok(interp.text_built(out))
 }
 
 /// `WORDPOS(phrase, string [,start])`: which word of `string` begins a run

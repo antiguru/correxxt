@@ -3825,12 +3825,13 @@ impl Interp {
             ExecOutcome::Proceed => return Suspended::Proceed,
             ExecOutcome::Forward(send) => return self.begin_forward(*send, top),
             ExecOutcome::Park(_) => unreachable!("the loop above runs every park"),
-            ExecOutcome::Split(value) => {
+            ExecOutcome::Split(value, prepared) => {
                 #[cfg(test)]
                 count_exec_split();
                 self.activation_mut().replied = Some(Box::new(crate::activation::Replied {
                     value,
                     continuation: None,
+                    prepared: Some(prepared),
                 }));
                 self.activity.splits_owed += 1;
                 self.clause_countdown = 1;
@@ -4518,7 +4519,9 @@ impl Interp {
         at: u32,
     ) -> Result<(), Failure> {
         let spawner = self.spawner_of_running()?;
-        let mut idle = self.new_activity();
+        let prepared =
+            (self.activation_mut().replied.as_mut()).and_then(|replied| replied.prepared.take());
+        let mut idle = prepared.unwrap_or_else(|| self.new_activity());
         idle.activity.spawner = Some(spawner);
         let values = (0..registers.len())
             .map(|index| registers.get(index))
@@ -4582,6 +4585,7 @@ impl Interp {
     pub(crate) fn empty_continuation(
         &mut self,
         callee: Box<crate::activation::Activation>,
+        prepared: Option<Box<crate::scheduler::Idle>>,
     ) -> (
         Box<crate::activation::Activation>,
         Option<Box<crate::scheduler::Idle>>,
@@ -4591,9 +4595,12 @@ impl Interp {
         let callee = std::mem::replace(&mut self.activity.running, caller)
             .expect("the callee was made the running level");
         let Ok(spawner) = spawner else {
+            if let Some(prepared) = prepared {
+                self.unused_activity(prepared);
+            }
             return (callee, None);
         };
-        let mut idle = self.new_activity();
+        let mut idle = prepared.unwrap_or_else(|| self.new_activity());
         idle.activity.spawner = Some(spawner);
         let continuation = &mut idle.activity;
         continuation.clause_state = self.save_clause_state().into_state();

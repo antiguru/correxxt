@@ -336,20 +336,28 @@ pub(super) fn native_mutable_buffer_new(
     args: &[Option<ObjRef>],
 ) -> Result<super::NativeStarted, Failure> {
     let class = class_receiver(interp, receiver)?;
-    let mut initial = interp.take_result_buffer();
-    if let Some(text) = args.first().copied().flatten() {
-        let text = required_string_argument(interp, text, 1)?;
-        initial.extend_from_slice(&interp.to_text(text));
-    }
+    // Rooted while the length argument is converted, which can run a method.
+    let initial = match args.first().copied().flatten() {
+        Some(text) => {
+            let text = required_string_argument(interp, text, 1)?;
+            interp.roots.activity_mut().push_temp(text);
+            Some(text)
+        }
+        None => None,
+    };
+    let initial_len = initial.map_or(0, |text| interp.text_len(text));
     let default_size = optional_length_argument(interp, args, 1)?.unwrap_or(BUFFER_DEFAULT_LENGTH);
-    let capacity = default_size.max(initial.len());
+    let capacity = default_size.max(initial_len);
     interp.admit_bytes(capacity)?;
+    // Reserved before the text is read, so that the text is copied once,
+    // straight into the buffer.
     let mut bytes = Vec::new();
     bytes
         .try_reserve_exact(capacity)
         .map_err(|_| Failure::from(Raised::system_resources()))?;
-    bytes.extend_from_slice(&initial);
-    interp.give_result_buffer(initial);
+    if let Some(text) = initial {
+        bytes.extend_from_slice(&interp.to_text(text));
+    }
     let object = new_instance(interp, class)?;
     let Some(Object {
         body: Body::Instance { native, .. },

@@ -826,7 +826,9 @@ impl Interp {
                 // Handed to `text_bytes` as `Bytes::joined` built it, which
                 // is that function's own condition for a body built in its
                 // slot rather than copied there.
-                let bytes = Bytes::joined(left, separator, right);
+                let Some(bytes) = Bytes::joined(left, separator, right) else {
+                    return Err(Raised::system_resources().into());
+                };
                 let joined = self.text_bytes(bytes);
                 self.charge_text(total);
                 self.serve_posted_halt();
@@ -872,7 +874,9 @@ impl Interp {
         // certain. Only a result too long to live inline reaches here, and it
         // keeps the buffer, which is the same trade `text_built` always makes.
         let mut bytes = self.take_result_buffer();
-        bytes.reserve(left_bytes.len() + usize::from(separator.is_some()) + right_bytes.len());
+        if bytes.try_reserve(total).is_err() {
+            return Err(Raised::system_resources().into());
+        }
         bytes.extend_from_slice(left_bytes);
         if let Some(byte) = separator {
             bytes.push(byte);
@@ -949,12 +953,17 @@ impl Interp {
             unreachable!("checked to be a text body above");
         };
         let before = bytes.heap_len();
-        bytes.extend_from_slice(joined);
+        let grown = bytes.try_extend_from_slice(joined);
         *num = None;
         let after = bytes.heap_len();
         if let Some(buffer) = piece {
             self.give_result_buffer(buffer);
-            self.serve_posted_halt();
+            if grown.is_some() {
+                self.serve_posted_halt();
+            }
+        }
+        if grown.is_none() {
+            return Err(Raised::system_resources().into());
         }
         if after > before {
             self.charge_body_bytes(after - before);

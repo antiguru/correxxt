@@ -729,6 +729,10 @@ pub(crate) struct Replied {
     pub(crate) value: Option<ObjRef>,
     /// The activity the rest of the body moved to, once the split ran.
     pub(crate) continuation: Option<Box<crate::scheduler::Idle>>,
+    /// The activity the rest of the body is to move to, made by the `REPLY`
+    /// itself so that one that cannot be had is that clause's condition
+    /// (`r[instr.reply.memory]`), until the split takes it.
+    pub(crate) prepared: Option<Box<crate::scheduler::Idle>>,
 }
 
 impl Replied {
@@ -2234,6 +2238,7 @@ mod method_tests {
         activation.replied = Some(Box::new(Replied {
             value: None,
             continuation: None,
+            prepared: None,
         }));
         activation.flags.set_forwarded(true);
         activation.flags.set_reserved(true);
