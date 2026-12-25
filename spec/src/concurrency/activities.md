@@ -892,7 +892,8 @@ r[conc.activities.deviation.16]
 While a stream builtin waits, such as a LINEIN of a FIFO that no writer has
 written to yet, no other activity runs a clause either; they go on once it
 returns. In ooRexx the other activities run during the wait (Deviation
-16). A test shows
+16). An `OPEN` for reading of a FIFO that waits for a writer lets the others
+run, as [its rule](r:bif.stream.open.fifo) says. A test shows
 this, since the wait needs a writer outside the program.
 
 r[conc.activities.deviation.20]
