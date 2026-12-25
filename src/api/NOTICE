@@ -1,0 +1,8 @@
+correxxt-api is part of correxxt (https://github.com/antiguru/correxxt) and is
+licensed under MIT OR Apache-2.0. LICENSE-MIT and LICENSE-APACHE hold the texts.
+To our knowledge, this crate contains no ooRexx code.
+
+src/constants.rs, src/exports.rs and src/layout.rs define ooRexx's public
+programming interface: the names, constants, types and function signatures and
+the order of each structure's members are the same, so that a native library
+built for ooRexx loads here.

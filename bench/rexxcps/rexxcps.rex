@@ -1,7 +1,82 @@
-/* REXXCPS 2.2, canonicalised: the loop counts are fixed and the trial loop  */
-/* that scaled them to an elapsed-time target is gone. The 1000-clause timed */
-/* body below is REXXCPS 2.2's, verbatim. See README.md for what changed and */
-/* why this file is not in bench/programs/.                                  */
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 1995, 2004 IBM Corporation. All rights reserved.             */
+/* Copyright (c) 2005, 2006 Rexx Language Association. All rights reserved.   */
+/* Copyright (c) 1981, 2025 Mike Cowlishaw. All rights reserved.              */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+/* This measure of Rexx execution speed is based on an analysis of            */
+/* the dynamic mix of clauses found in a (subjectively chosen)                */
+/* collection of Rexx programs (including commands, macros, and               */
+/* personal programs).  Approximately 2,500,000 lines of trace                */
+/* output were analysed, and the program below recreates the                  */
+/* dynamic mix of constructs found in that analysis.                          */
+/* In view of the dramatic differences between systems in their               */
+/* efficiency of issuing commands, the timed loop does not issue              */
+/* commands (an 'RC=expression; PARSE' sequence is used instead).             */
+/* This program therefore measures the performance of a Rexx                  */
+/* implementation, exclusive of command execution overhead.                   */
+/* Elapsed (user-perceived) time is used, rather than any form of             */
+/* virtual time, with an adjustment for the inner loop overhead.              */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+/* 1.0 17 Jan 1981 Original version (Mike Cowlishaw)                          */
+/* 2.0  3 Jun 1989 Remove attempt to simulate commands                        */
+/* 2.1  7 Oct 1989 Remove use of not symbols, and correct commentary          */
+/*     12 Aug 2011 Restore lost comments + minor cleanups                     */
+/* 2.2 15 Mar 2025 Merged in changes by Rick McGuire which adjusts for modern */
+/*                 CPU speeds.  On Windows platforms in particular, the       */
+/*                 granularity of the clock makes it difficult to get         */
+/*                 accurate cps data with short runs (such as the default     */
+/*                 values.  In general, a run requires at least one second    */
+/*                 of 'wall clock' time to give a good result.  This version  */
+/*                 of RexxCPS will run with the original averaging and count  */
+/*                 values, and if the resulting total time is less than       */
+/*                 one second, the count is adjusted so that a one-second     */
+/*                 total time should be be achieved, and the run is repeated  */
+/*                 with the new values.                                       */
+/*----------------------------------------------------------------------------*/
+/* Changed by the correxxt project (https://github.com/antiguru/correxxt),    */
+/* August 20, 2026. The changes are under the same licence:                   */
+/* - The loop counts are fixed at 200 and 100. The trial run that scaled the  */
+/*   count until a run took a second is gone, and with it a level of indent.  */
+/* - The "Averaged:" line no longer shows the elapsed time.                   */
+/* - The comments follow these changes.                                       */
+/* The first line of the original, a placeholder for the path of the          */
+/* interpreter, is left out. The 1000 timed clauses are the original ones.    */
+/* README.md says why the counts are fixed.                                   */
+/*----------------------------------------------------------------------------*/
 
 rexxcps=2.2    /* REXXCPS version; quotable only if code unchanged */
 

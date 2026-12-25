@@ -1449,8 +1449,7 @@ fn clean_stdout(path: &str, source: &[u8]) -> String {
     String::from_utf8_lossy(&outcome.stdout).into_owned()
 }
 
-/// `DROP` runs its list left to right (rexxref instrc.xml, DROP: "Variables
-/// are dropped from left to right"), a `(name)` selector in its own place:
+/// `DROP` runs its list left to right (rexxref instrc.xml, DROP), a `(name)` selector in its own place:
 /// `drop list (list)` drops `LIST`, and the selector, read after it, names
 /// `LIST` again, so `X` stays set.
 #[test]
@@ -1567,8 +1566,7 @@ fn a_references_string_value_is_its_referenced_values_in_every_position() {
 /// A reference whose referenced value has a string value raises no
 /// `NOSTRING`; one whose value has none does, through a reference to a
 /// reference too, naming that value as the
-/// condition's object (rexxref condtra.xml, NOSTRING's ADDITIONAL: "The object
-/// that caused the NOSTRING condition") and its `STRING` answer as the
+/// condition's object (rexxref condtra.xml, NOSTRING's ADDITIONAL) and its `STRING` answer as the
 /// description.
 #[test]
 fn a_reference_raises_nostring_only_where_its_value_has_no_string_value() {

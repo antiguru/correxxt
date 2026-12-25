@@ -1,0 +1,7 @@
+correxxt-classes is part of correxxt (https://github.com/antiguru/correxxt) and
+is licensed under MIT OR Apache-2.0. LICENSE-MIT and LICENSE-APACHE hold the
+texts. To our knowledge, this crate contains no ooRexx code.
+
+data/builtin-classes.tsv holds what ooRexx answers when a program asks its
+built-in classes for their methods, and which class's function a method runs
+here.

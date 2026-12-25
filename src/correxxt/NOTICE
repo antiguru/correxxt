@@ -1,0 +1,14 @@
+correxxt (https://github.com/antiguru/correxxt) is licensed under MIT OR
+Apache-2.0. LICENSE-MIT and LICENSE-APACHE hold the texts. To our knowledge,
+this crate contains no ooRexx code.
+
+The packages in packages/, and their classes and methods, have the names that
+they have in ooRexx's packages, so that programs written for ooRexx run here.
+The code is correxxt's own.
+
+The calendar conversions in src/builtin/civil.rs,
+src/builtin/oosockets/tls/x509.rs and build_date.rs follow algorithms that
+Howard Hinnant published and gave to the public domain.
+
+The cases in tests/numeric_cases/rexxref-examples have the numbers of examples
+in the ooRexx reference.
