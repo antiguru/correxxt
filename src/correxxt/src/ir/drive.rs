@@ -591,16 +591,11 @@ impl Interp {
                 };
             }
             // Asserts, in debug, that the op naming instruction `$at` names
-            // the region's own clause.
+            // the region's own clause: a macro for the `index` it reads, which
+            // most arms shadow.
             macro_rules! debug_assert_names_the_clause {
                 ($at:expr, $op:literal) => {
-                    debug_assert_eq!(
-                        usize::cast_from($at),
-                        index,
-                        "a {} op names an instruction that is not the clause of the region it \
-                         sits in",
-                        $op
-                    )
+                    debug_assert_names_the_clause($at, index, $op)
                 };
             }
             let next: u32 = 'region: {
@@ -5993,6 +5988,18 @@ impl Interp {
         crate::eval::truth_without_conversion(registers.get(reg))
             .ok_or_else(|| Loud::register_not_logical().into())
     }
+}
+
+/// Asserts, in debug, that the op naming instruction `named` from inside the
+/// region of clause `index` names that region's own clause. Out of line, so
+/// that what the message needs isn't on the stack of a nested `INTERPRET`.
+#[cfg_attr(debug_assertions, inline(never))]
+fn debug_assert_names_the_clause(named: u32, index: usize, op: &str) {
+    debug_assert_eq!(
+        usize::cast_from(named),
+        index,
+        "a {op} op names an instruction that is not the clause of the region it sits in"
+    );
 }
 
 /// The op instruction `target` resumes at, or the loud failure a chunk whose
