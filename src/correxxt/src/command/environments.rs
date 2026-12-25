@@ -739,7 +739,11 @@ impl Interp {
         let code = self.string_value_text(code)?;
         let code = whole_value(&code).and_then(|code| u64::try_from(code).ok());
         let code = code.unwrap_or_default();
-        let items = additional.and_then(|array| self.array_slots_of(array));
+        // An instance of a subclass of Array keeps its items in a store of its own.
+        let items = additional.and_then(|array| {
+            let store = crate::dispatch::array_store(self, array);
+            self.array_slots_of(store)
+        });
         let texts = items.unwrap_or_default().into_iter().map(|item| {
             item.map(|item| self.unsent_string_value_text(item))
                 .unwrap_or_default()

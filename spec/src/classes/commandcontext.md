@@ -1388,8 +1388,8 @@ and `40.0` and `100.1` and `40.1000` and `x` among them, raises `SYNTAX 93.986`
 in the handler and raises nothing in the command. A well formed `code` for which
 no error has a message raises `SYNTAX 98.941` at the clause. Its `ADDITIONAL`
 array contains just that code, written as `major.sub`. For a code that has a
-message, an `Array` given as `additional` supplies the values for its places in
-order, and any other object supplies one value, so the `ADDITIONAL` entry of the
+message, an `Array` given as `additional`, or an instance of a subclass of it,
+supplies the values for its places in order, and any other object supplies one value, so the `ADDITIONAL` entry of the
 condition is always an `Array`, empty when `additional` is omitted or `.nil`.
 Whether `additional` is an `Array` is asked by sending it `isA` with `Array`,
 whose answer is read as [a truth value](r:expr.logical.truth): one that is then
@@ -1460,7 +1460,7 @@ x        went through, rc 0
 
 ```rexx
 x = .commandhandler~register('spec_cc_addl', .w~new)
-do w over 'text none nil array two bad pad exact liar'~makeArray(' ')
+do w over 'text none nil array two bad pad exact liar sub'~makeArray(' ')
   call try w
 end
 x = .commandhandler~deregister('spec_cc_addl')
@@ -1473,6 +1473,7 @@ raised:
   a = condition('o')~additional
   say arg(1)~left(5) condition('o')~code a~class~id a~items,
     a~makeString('l', '|')
+  if arg(1) == 'sub' then say '      filled:' (condition('o')~message~pos('&1') = 0)
   return
 ::class w inherit CommandHandler
 ::method command
@@ -1489,11 +1490,14 @@ raised:
     when command = 'pad' then x = caller~raise('SYNTAX', '40.0999', .array~of('a', 'b'))
     when command = 'exact' then x = caller~raise('SYNTAX', '98.941', .array~of('a', 'b'))
     when command = 'liar' then x = caller~raise('SYNTAX', 98.900, .liar~new)
+    when command = 'sub' then x = caller~raise('SYNTAX', 98.900,,
+      .sub~of('in a', 'subclass'))
   end
   return 0
 ::class liar
 ::method isA
   return 1
+::class sub subclass array
 ```
 
 ```output
@@ -1506,6 +1510,8 @@ bad   98.941 Array 1 40.999
 pad   98.941 Array 1 40.999
 exact 98.941 Array 2 a|b
 liar  98.900 Array 1 a LIAR
+sub   98.900 SUB 2 in a|subclass
+      filled: 1
 ```
 
 r[class.commandcontext.raise.once]
