@@ -177,6 +177,7 @@
 <pre><code>SysGettzname2()
 </code></pre>
 <p class="references">rexxref: Unix extensions &gt; Miscellaneous Functions</p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-286">D286</a></p>
 <p>SysGettzname2 answers the abbreviation of the daylight saving time of the time
 zone. What every function of <a href="index.html">the rxunixsys library</a> shares holds here
 too.</p>
@@ -206,6 +207,23 @@ say SysGettzname2() (SysGettzname2() == SysGettzname1())
 <pre><code class="language-output">EDT
 UTC
 XYZ 1
+</code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-rxunixsys.sysgettzname2.deviation.286"><a href="#r-rxunixsys.sysgettzname2.deviation.286">[rxunixsys.sysgettzname2.deviation.286]</a> <a class="deviation-link" href="../deviations.html#deviation-286">Deviation 286</a></div>
+<p>The answer depends on the zone alone. In a zone that once had daylight saving
+time and has none now, ooRexx answers its abbreviation until the program first
+asks for the time, and that of standard time from then on (<a href="../deviations.html#deviation-286">Deviation 286</a>).</p>
+<pre><code class="language-rexx">do zone over .array~of('Asia/Tokyo', 'Europe/Moscow', 'Europe/Berlin')
+  call value 'TZ', zone, 'ENVIRONMENT'
+  before = SysGettzname2()
+  x = time()
+  say zone before SysGettzname2()
+end
+::requires 'rxunixsys' library
+</code></pre>
+<pre><code class="language-output">Asia/Tokyo JDT JDT
+Europe/Moscow MSD MSD
+Europe/Berlin CEST CEST
 </code></pre>
 
                     </main>

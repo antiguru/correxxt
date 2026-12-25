@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="array"><a class="header" href="#array">Array</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Collection Classes &gt; Array Class; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; new (Class Method); Builtin Classes &gt; Collection Classes &gt; Array Class &gt; of (Class Method); Builtin Classes &gt; Collection Classes &gt; Array Class &gt; []; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; []=; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; allIndexes; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; allItems; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; append; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; at; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; delete; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; dimension; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; dimensions; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; empty; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; fill; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; first; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; firstItem; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; hasIndex; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; hasItem; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; index; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; insert; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; isEmpty; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; items; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; last; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; lastItem; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; makeArray; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; makeString; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; next; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; previous; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; put; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; remove; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; removeItem; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; section; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; size; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; sort; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; sortWith; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; stableSort; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; stableSortWith; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; supplier; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; toString</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-107">D107</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-120">D120</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-107">D107</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-120">D120</a>, <a href="../deviations.html#deviation-282">D282</a></p>
 <p>An <code>Array</code> is an ordered collection whose entries are addressed by positive
 whole numbers. Its indexes may have gaps, so an array can hold items at 1 and
 5 and nothing between, and it may have more than one dimension, in which case
@@ -1839,6 +1839,25 @@ say b~previous(4, 1)~makeString('L', ',') b~previous(1, 5)~makeString('L', ',')
 <pre><code class="language-output">2,2 2,2
 2,2 2,2
 3,3 3,3
+</code></pre>
+<div class="rule" id="r-class.array.deviation.282"><a href="#r-class.array.deviation.282">[class.array.deviation.282]</a> <a class="deviation-link" href="../deviations.html#deviation-282">Deviation 282</a></div>
+<p>A sort during which the comparator, or the <code>compareTo</code> of an item, changes the
+array raises no error for that: the sort goes on with the items that the array
+held when it started. <a href="#r-class.array.sort">The sort rule</a> leaves open what the
+array holds afterwards. ooRexx can raise an error, as <code>SYNTAX 97.1</code>, or end
+abnormally (<a href="../deviations.html#deviation-282">Deviation 282</a>).</p>
+<pre><code class="language-rexx">.local~a = .array~of('e', 'c', 'a', 'b', 'd')
+.local~n = 0
+.a~sortWith(.empties~new)
+say 'sorted' (.n &gt; 2)
+::class empties mixinclass comparator
+::method compare
+  use arg x, y
+  .local~n = .n + 1
+  if .n = 2 then .a~empty
+  return x~compareTo(y)
+</code></pre>
+<pre><code class="language-output">sorted 1
 </code></pre>
 
                     </main>

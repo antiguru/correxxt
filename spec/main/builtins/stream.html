@@ -177,7 +177,7 @@
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-49">D49</a>, <a href="../deviations.html#deviation-55">D55</a>, <a href="../deviations.html#deviation-56">D56</a>, <a href="../deviations.html#deviation-57">D57</a>, <a href="../deviations.html#deviation-59">D59</a>, <a href="../deviations.html#deviation-79">D79</a>, <a href="../deviations.html#deviation-80">D80</a>, <a href="../deviations.html#deviation-100">D100</a>, <a href="../deviations.html#deviation-167">D167</a>, <a href="../deviations.html#deviation-168">D168</a>, <a href="../deviations.html#deviation-171">D171</a>, <a href="../deviations.html#deviation-255">D255</a>, <a href="../deviations.html#deviation-265">D265</a>, <a href="../deviations.html#deviation-272">D272</a>, <a href="../deviations.html#deviation-275">D275</a>, <a href="../deviations.html#deviation-280">D280</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-49">D49</a>, <a href="../deviations.html#deviation-55">D55</a>, <a href="../deviations.html#deviation-56">D56</a>, <a href="../deviations.html#deviation-57">D57</a>, <a href="../deviations.html#deviation-59">D59</a>, <a href="../deviations.html#deviation-79">D79</a>, <a href="../deviations.html#deviation-80">D80</a>, <a href="../deviations.html#deviation-100">D100</a>, <a href="../deviations.html#deviation-167">D167</a>, <a href="../deviations.html#deviation-168">D168</a>, <a href="../deviations.html#deviation-171">D171</a>, <a href="../deviations.html#deviation-255">D255</a>, <a href="../deviations.html#deviation-265">D265</a>, <a href="../deviations.html#deviation-272">D272</a>, <a href="../deviations.html#deviation-275">D275</a>, <a href="../deviations.html#deviation-280">D280</a>, <a href="../deviations.html#deviation-287">D287</a>, <a href="../deviations.html#deviation-290">D290</a></p>
 <p>STREAM asks a <a href="index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -1613,7 +1613,11 @@ from the read position, and one with <code>WRITE</code> from the write position,
 operation came before. One with neither option moves from the read position.
 ooRexx counts from a position that it tracks, which can be the other one: with
 neither option, the position that the last read, write or <code>SEEK</code> used, and the
-write position when there has been none since the stream was opened.</p>
+write position when there has been none since the stream was opened. The read
+position of a stream that is closed and opened again is 1, and a relative <code>SEEK</code>
+that moves from the read position counts from there; ooRexx counts on from where
+the buffer of its earlier reads ended. One with <code>WRITE</code> counts from the write
+position that <a href="#r-bif.stream.open.mode">OPEN</a> sets.</p>
 <pre><code class="language-rexx">f = 'spec-stream-dev49.tmp'
 call sysfiledelete f
 call lineout f, 'ab'
@@ -1640,6 +1644,19 @@ READY:
 READY:
 3 3
 4 4
+</code></pre>
+<pre><code class="language-rexx">f = 'spec-stream-dev49-reopened.tmp'
+call sysfiledelete f
+call charout f, 'abcdefghij'
+call charout f
+s = .stream~new(f)
+say s~open('read') s~charin(, 3) s~close
+say s~open('read') s~query('position read') s~seek('+1') s~charin
+s~close
+call sysfiledelete f
+</code></pre>
+<pre><code class="language-output">READY: abc READY:
+READY: 1 2 b
 </code></pre>
 <div class="rule" id="r-bif.stream.deviation.55"><a href="#r-bif.stream.deviation.55">[bif.stream.deviation.55]</a> <a class="deviation-link" href="../deviations.html#deviation-55">Deviation 55</a></div>
 <p>A stream opened <code>WRITE</code> reads nothing: a read fails and the state is <code>ERROR</code>,
@@ -1678,7 +1695,10 @@ LINEIN with a <code>line</code> reads from the start of that line, whatever char
 operation came before. In ooRexx, after a character operation a relative
 <code>SEEK</code> by line counts from the start of the data, and a LINEIN of the line
 that <code>QUERY POSITION READ LINE</code> has just answered reads from the read position
-and not from the start of that line.</p>
+and not from the start of that line. LINEOUT with a <code>line</code> writes at the start of
+that line in the same way, also on a standard output that is a file opened for
+reading and writing. In ooRexx, after a CHAROUT over the end of a line that the
+program wrote, it can write on another line.</p>
 <pre><code class="language-rexx">f = 'spec-stream-dev56.tmp'
 call sysfiledelete f
 call lineout f, 'line1'
@@ -1696,10 +1716,37 @@ call sysfiledelete f
 <pre><code class="language-output">3 line3
 2 line2
 </code></pre>
+<pre><code class="language-rexx">p = 'spec-stream-dev56.rex'
+o = 'spec-stream-dev56.out'
+call sysfiledelete p
+call sysfiledelete o
+call lineout o, 'one'
+call lineout o, 'two'
+call lineout o, 'three'
+call lineout o, 'last'
+call lineout o
+call lineout p, "say 'one'"
+call lineout p, "call charout , '-+', 4"
+call lineout p, "call lineout , 'LAST', 3"
+call lineout p
+address system 'rexx' p '1&lt;&gt;' o
+do while lines(o) &gt; 0
+  say linein(o)
+end
+call lineout o
+call sysfiledelete p
+call sysfiledelete o
+</code></pre>
+<pre><code class="language-output">one-+wo
+three
+LAST
+</code></pre>
 <div class="rule" id="r-bif.stream.deviation.57"><a href="#r-bif.stream.deviation.57">[bif.stream.deviation.57]</a> <a class="deviation-link" href="../deviations.html#deviation-57">Deviation 57</a></div>
 <p><code>QUERY POSITION ... LINE</code> answers the line that the position is in, and 0 for
 the write position of a stream open for reading only. ooRexx answers a line
-number it tracks.</p>
+number it tracks. So the lines that a file had before count on a standard output
+or error that is appended to it too, as on a stream that the program opens, where
+ooRexx counts them for the latter only.</p>
 <pre><code class="language-rexx">f = 'spec-stream-dev57.tmp'
 call sysfiledelete f
 call charout f, 'ab' || '0a'x || 'cd' || '0a'x || 'ef'
@@ -1717,6 +1764,27 @@ call sysfiledelete f
 READY:
 READY:
 0 1
+</code></pre>
+<pre><code class="language-rexx">p = 'spec-stream-dev57.rex'
+o = 'spec-stream-dev57.out'
+call sysfiledelete p
+call sysfiledelete o
+call lineout o, 'one'
+call lineout o, 'two'
+call lineout o
+call lineout p, "say 'three'"
+call lineout p, "say .stdout~query('position write line')"
+call lineout p
+address system 'rexx' p '&gt;&gt;' o
+say linein(o, 4)
+call lineout o
+s = .stream~new(o)
+say s~open('write append') s~query('position write line') s~close
+call sysfiledelete p
+call sysfiledelete o
+</code></pre>
+<pre><code class="language-output">4
+READY: 5 READY:
 </code></pre>
 <div class="rule" id="r-bif.stream.deviation.59"><a href="#r-bif.stream.deviation.59">[bif.stream.deviation.59]</a> <a class="deviation-link" href="../deviations.html#deviation-59">Deviation 59</a></div>
 <p>A <code>SEEK</code> or <code>POSITION</code> to a position below 1 answers 0, raises NOTREADY and
@@ -1969,7 +2037,9 @@ for an instance whose <code>open</code> failed, and what could not be written is
 failure that <code>FLUSH</code> or a write has answered is not answered again. The stream
 that a <a href="../instructions/address.html#r-instr.address.with.stream">redirection</a> writes raises NOTREADY for
 such a failure too, once for each write that fails, so one command can raise it
-several times. ooRexx answers <code>READY:</code> or 0 in each case and raises nothing.</p>
+several times. So does one that a command handler written in Rexx writes: the
+NOTREADY goes to the code that sent the command, not to the handler (<a href="../classes/commandoutput.html#r-class.commandoutput.written">the
+rule</a>). ooRexx answers <code>READY:</code> or 0 in each case and raises nothing.</p>
 <div class="rule" id="r-bif.stream.deviation.272"><a href="#r-bif.stream.deviation.272">[bif.stream.deviation.272]</a> <a class="deviation-link" href="../deviations.html#deviation-272">Deviation 272</a></div>
 <p>Where two streams write to one open file, one of them a <code>HANDLE:n</code> stream, each
 counts only what was written through itself. A LINEOUT or CHAROUT that names a
@@ -2071,6 +2141,39 @@ the second still waits: 1
 READY: a line
 </code></pre>
 <p class="example-status">Not run on the oracle.</p>
+<div class="rule" id="r-bif.stream.deviation.287"><a href="#r-bif.stream.deviation.287">[bif.stream.deviation.287]</a> <a class="deviation-link" href="../deviations.html#deviation-287">Deviation 287</a></div>
+<p>A 0 byte in the options of OPEN, for the command and for the method <code>open</code>, is
+a character that no option has, so the word that holds it is not allowed and
+raises <code>SYNTAX 93.0</code>, as <code>write foo</code> does. ooRexx ignores the 0 byte and all
+that follows it (<a href="../deviations.html#deviation-287">Deviation 287</a>).</p>
+<pre><code class="language-rexx">f = 'spec-stream-dev287.tmp'
+s = .stream~new(f)
+call try "s~open('write foo')"
+call try "s~open('write' || '00'x || 'foo')"
+call try "s~open('write' || '00'x)"
+call try "stream(f, 'c', 'open write' || '00'x || 'foo')"
+s~close
+call sysfiledelete f
+exit
+try:
+  signal on syntax
+  interpret 'say' arg(1)
+  return
+syntax: say condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">93.0
+93.0
+93.0
+93.0
+</code></pre>
+<div class="rule" id="r-bif.stream.deviation.290"><a href="#r-bif.stream.deviation.290">[bif.stream.deviation.290]</a> <a class="deviation-link" href="../deviations.html#deviation-290">Deviation 290</a></div>
+<p>A LINEOUT to a stream of records whose string or blanks the system refuses, as
+on a full disk or at a limit for the size of files, answers 1, leaves the state
+<code>ERROR</code> with the host's number and raises
+<a href="index.html#r-bif.index.stream.notready">NOTREADY</a>. What was written before that stays in
+the file. When it is the blanks that are refused, LINEOUT does not end in ooRexx
+(<a href="../deviations.html#deviation-290">Deviation 290</a>).</p>
 
                     </main>
 

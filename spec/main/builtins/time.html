@@ -177,7 +177,7 @@
 <pre><code>TIME([option [, [string] [, informat]]])
 </code></pre>
 <p class="references">ANSI: 9.8.5; rexxref: Functions &gt; Built-in Functions &gt; TIME</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-165">D165</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-165">D165</a>, <a href="../deviations.html#deviation-292">D292</a></p>
 <p>TIME answers a time of day. With no <code>string</code> it answers the current local time,
 or the reading of an elapsed-time clock that the program can start and reset;
 with a <code>string</code> it reads a time written in one format and writes it in
@@ -301,9 +301,8 @@ in. On Unix the environment variable <code>TZ</code> can name one by a rule as P
 it: a name, how far the zone is behind UTC, and where it has summer time, its
 name, how far it is behind UTC then, and when it starts and ends. Without the
 last part, correxxt starts summer time on the second Sunday of March and ends it
-on the first of November, the days of the United States, at 02:00 local time. On
-ooRexx, the days and the hour come from the file <code>posixrules</code> of the host where
-there is one, and are these where there is none. A zone whose start or end is
+on the first Sunday of November, the days of the United States, at 02:00 local time
+(<a href="#r-bif.time.deviation.292">Deviation 292</a>). A zone whose start or end is
 there and can't be read has no summer time; ooRexx reads some of these in another
 way, and a program must not rely on them. The zone is read with the clock, at
 the clause's <a href="index.html#r-bif.index.dt.stamp">moment</a>. A program that changes it, as by
@@ -773,6 +772,30 @@ b: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">40.904
 40.904
+</code></pre>
+<div class="rule" id="r-bif.time.deviation.292"><a href="#r-bif.time.deviation.292">[bif.time.deviation.292]</a> <a class="deviation-link" href="../deviations.html#deviation-292">Deviation 292</a></div>
+<p>The summer time of a <code>TZ</code> that does not say when it starts and ends starts on the
+second Sunday of March and ends on the first Sunday of November at 02:00 local
+time. On ooRexx, the days and the hour come from the file <code>posixrules</code> of the host
+where there is one, and are these where there is none (<a href="../deviations.html#deviation-292">Deviation 292</a>).</p>
+<pre><code class="language-rexx">f = 'spec-time-dev292.tmp'
+call lineout f, 'x'
+call lineout f
+do at over .array~of('2026-03-08 00:59:59', '2026-03-08 01:00:00',,
+    '2027-11-01 00:00:00', '2027-11-06 23:59:59', '2027-11-07 00:00:00')
+  call value 'TZ', 'UTC0', 'ENVIRONMENT'
+  call SysSetFileDateTime f, word(at, 1), word(at, 2)
+  call value 'TZ', 'CET-1CEST', 'ENVIRONMENT'
+  call time
+  say at stream(f, 'c', 'query timestamp')
+end
+call SysFileDelete f
+</code></pre>
+<pre><code class="language-output">2026-03-08 00:59:59 2026-03-08 01:59:59
+2026-03-08 01:00:00 2026-03-08 03:00:00
+2027-11-01 00:00:00 2027-11-01 02:00:00
+2027-11-06 23:59:59 2027-11-07 01:59:59
+2027-11-07 00:00:00 2027-11-07 01:00:00
 </code></pre>
 <blockquote>
 <p><strong>Note.</strong> The ANSI draft (9.8.5) has neither the options F and T nor the

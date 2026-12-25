@@ -177,7 +177,7 @@
 <pre><code>ADDRESS [name | VALUE expression | (expression)] [command] [WITH redirection]
 </code></pre>
 <p class="references">ANSI: 6.3.2.21, 8.3.1; rexxref: Keyword Instructions &gt; ADDRESS</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-52">D52</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-52">D52</a>, <a href="../deviations.html#deviation-283">D283</a>, <a href="../deviations.html#deviation-284">D284</a></p>
 <p>ADDRESS chooses the environment that receives the commands of a program, and
 it can also send a single command to another environment, and redirect where a
 command reads its input and writes its output. This page specifies the forms
@@ -1115,6 +1115,60 @@ e: say 'caught' condition('o')~code rc
   raise syntax 93.900
 </code></pre>
 <pre><code class="language-output">caught 93.900 93
+</code></pre>
+<div class="rule" id="r-instr.address.deviation.283"><a href="#r-instr.address.deviation.283">[instr.address.deviation.283]</a> <a class="deviation-link" href="../deviations.html#deviation-283">Deviation 283</a></div>
+<p>A carriage return that ends the output of a command, with no line feed after
+it, is part of the last line, as LINEIN reads it from a file: only one directly
+before a line feed belongs to the line end. ooRexx drops it, for each kind of
+target (<a href="../deviations.html#deviation-283">Deviation 283</a>).</p>
+<pre><code class="language-rexx">address system 'printf "a\r\nb\r"' with output stem o.
+say o.0 c2x(o.1) c2x(o.2)
+a = .array~new
+address system 'printf "a\r\nb\r"' with output using (a)
+say a~items c2x(a[1]) c2x(a[2])
+f = 'spec-address-dev283.tmp'
+call sysfiledelete f
+address system 'printf "b\r"' with output stream (f)
+say c2x(charin(f, 1, chars(f)))
+call stream f, 'c', 'close'
+call sysfiledelete f
+</code></pre>
+<pre><code class="language-output">2 61 620D
+2 61 620D
+620D0A
+</code></pre>
+<div class="rule" id="r-instr.address.deviation.284"><a href="#r-instr.address.deviation.284">[instr.address.deviation.284]</a> <a class="deviation-link" href="../deviations.html#deviation-284">Deviation 284</a></div>
+<p>When a condition ends a command, a target that is also the input is treated as
+any other: a replace has emptied it, and it holds the lines that were written
+before the condition, as <a href="#r-instr.address.with.ended">the rule for an ended command</a>
+says. ooRexx leaves such a target as it was and loses the lines, though it
+treats a target that is not the input as correxxt does (<a href="../deviations.html#deviation-284">Deviation 284</a>).</p>
+<pre><code class="language-rexx">x = .commandhandler~register('spec_addr_dev284', .halts~new)
+do write over .array~of(0, 1)
+  .local~write = write
+  do target over .array~of('s.', 'o.')
+    s.0 = 2; s.1 = 'a'; s.2 = 'b'
+    o.0 = 2; o.1 = 'c'; o.2 = 'd'
+    call run
+    say target s.0 s.1 '|' o.0 o.1
+  end
+end
+x = .commandhandler~deregister('spec_addr_dev284')
+exit
+run:
+  signal on halt
+  interpret "address spec_addr_dev284 'x' with input stem s. output stem" target
+halt: return
+::class halts inherit commandhandler
+::method command
+  use arg command, context
+  if .write then context~output~lineOut('line')
+  raise halt return 1
+</code></pre>
+<pre><code class="language-output">s. 0 S.1 | 2 c
+o. 2 a | 0 O.1
+s. 1 line | 2 c
+o. 2 a | 1 line
 </code></pre>
 
                     </main>

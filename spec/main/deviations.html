@@ -566,7 +566,10 @@ relative and from-the-end seeks of ooRexx land elsewhere. A relative SEEK that
 names neither position, on a stream open for reading and writing, counts from
 the read position. ooRexx counts it from the position that the last read, write
 or SEEK used, and from the write position when there has been none since the
-stream was opened.</p>
+stream was opened. After a buffered stream for reading is closed and opened
+again, ooRexx counts from where its last buffer ended, though its read position
+is 1 then (<a href="builtins/stream.html#r-bif.stream.deviation.49">rule</a>). Ruled for a stream that is opened
+again by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.49"><code>bif.stream.deviation.49</code></a>.</p>
 <h2 id="deviation-50"><a class="header" href="#deviation-50">50. Withdrawn</a></h2>
 <p>A trace line that cannot be delivered stops <code>ADDRESS VALUE</code> and <code>PARSE</code> where
@@ -606,11 +609,18 @@ the start of the data, whatever an earlier character operation left. ooRexx
 counts from a line number it tracks, which a character operation resets: after
 one, a relative SEEK by line counts from the start of the data, and a LINEIN of
 the line that <code>QUERY POSITION READ LINE</code> has just answered reads from the read
-position and not from the start of that line.</p>
+position and not from the start of that line. A LINEOUT that gives a line writes
+at the start of that line in the same way, also on a standard output that is a
+file opened for reading and writing, where ooRexx can write on another line after
+a CHAROUT over the end of a line (<a href="builtins/stream.html#r-bif.stream.deviation.56">rule</a>). Ruled for
+standard output by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.56"><code>bif.stream.deviation.56</code></a>.</p>
 <h2 id="deviation-57"><a class="header" href="#deviation-57">57. QUERY POSITION by line</a></h2>
 <p><code>QUERY POSITION ... LINE</code> answers the line the position is in, and 0 for a
-READ stream's write position. ooRexx answers its tracked line number.</p>
+READ stream's write position. ooRexx answers its tracked line number. On a
+standard output or error that the system appends to a file, that number leaves
+out the lines that the file already had, which ooRexx counts for a file that the
+program opens itself. Ruled for appended output by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.57"><code>bif.stream.deviation.57</code></a>.</p>
 <h2 id="deviation-58"><a class="header" href="#deviation-58">58. LINES Count</a></h2>
 <p><code>lines(name, 'C')</code> answers the lines that remain after the read position.
@@ -1416,7 +1426,7 @@ or <code>TIME</code> is a character that is no letter, and is refused like any o
 letter against the set of letters as a search of a C string does, which finds
 a 0 byte in every set: a 0 byte <code>option</code> with an <code>osep</code> raises <code>SYNTAX 40.904</code>
 and a 0 byte <code>informat</code> with an <code>isep</code> raises <code>SYNTAX 40.44</code>.</p>
-<p class="deviation-uses">Stated in <a href="builtins/date.html#r-bif.date.deviation.165"><code>bif.date.deviation.165</code></a>, <a href="builtins/time.html#r-bif.time.deviation.165"><code>bif.time.deviation.165</code></a>.</p>
+<p class="deviation-uses">Stated in <a href="builtins/date.html#r-bif.date.deviation.165"><code>bif.date.deviation.165</code></a>, <a href="builtins/time.html#r-bif.time.deviation.165"><code>bif.time.deviation.165</code></a>. Cited in <a href="#deviation-287">Deviation 287</a>.</p>
 <h2 id="deviation-166"><a class="header" href="#deviation-166">166. Trace lines of code already running when native code first switches the trace</a></h2>
 <p>When native code first turns the external trace of the interpreter, or of one
 activity, on or off, each run of a program, method, <code>::ROUTINE</code> or internal
@@ -2494,13 +2504,14 @@ it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).</p>
 failure of a write that the stream held and raises NOTREADY
 (<a href="builtins/stream.html#r-bif.stream.deviation.265">rule</a>). ooRexx answers <code>READY:</code> or 0 and raises
 nothing, so a program that fills a disk loses lines and is told that all went
-well. Only <code>FLUSH</code> reports the failure there. A <code>SysFileMove</code> to another file
-system that cannot write the whole file removes the part it wrote
+well. Only <code>FLUSH</code> reports the failure there. The code that sent a command gets
+NOTREADY too for a line that a command handler wrote and the file cannot take,
+where ooRexx says nothing. A <code>SysFileMove</code> to another file system that cannot write the whole file removes the part it wrote
 (<a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">rule</a>), where ooRexx leaves it. When the last
 write of a copy is cut short, <code>SysFileMove</code> and <code>SysFileCopy</code> answer the system's
 number (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265">rule</a>). ooRexx answers 0 for both, and
 its <code>SysFileMove</code> has then deleted the source. Ruled by the owner on 2026-12-23
-(#2096), and on 2026-12-24 for <code>SysFileCopy</code>.</p>
+(#2096), on 2026-12-24 for <code>SysFileCopy</code>, and on 2026-12-25 for command handlers.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265"><code>util.sysfilecopy.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/commandoutput.html">CommandOutput</a>, <a href="classes/stream.html">Stream</a>.</p>
 <h2 id="deviation-266"><a class="header" href="#deviation-266">266. Withdrawn</a></h2>
 <p>A negative fraction that rounds to -1 as the exponent of <code>**</code> is the exponent
@@ -2572,14 +2583,17 @@ in another order than on ooRexx (<a href="native/loading.html#r-native.loading.u
 Up to 16 libraries unload in the order that ooRexx has. Each unloader still runs
 once. Ruled by the owner on 2026-12-24 (#2212).</p>
 <p class="deviation-uses">Stated in <a href="native/loading.html#r-native.loading.unload.deviation.273"><code>native.loading.unload.deviation.273</code></a>.</p>
-<h2 id="deviation-274"><a class="header" href="#deviation-274">274. A CHARIN count larger than memory</a></h2>
+<h2 id="deviation-274"><a class="header" href="#deviation-274">274. A CHARIN count or a record length larger than memory</a></h2>
 <p>CHARIN with a count larger than the memory the interpreter can take answers the
 characters that the stream holds, as for any count past its end, on every kind
 of stream (<a href="builtins/charin.html#r-bif.charin.deviation.274">rule</a>). ooRexx raises
 <code>SYNTAX 5</code>, system resources exhausted, for such a count, on a named file as on
 standard input. correxxt builds the answer from what it reads, not from a
-buffer of the count. Ruled by the owner on 2026-12-24 (#2216).</p>
-<p class="deviation-uses">Stated in <a href="builtins/charin.html#r-bif.charin.deviation.274"><code>bif.charin.deviation.274</code></a>.</p>
+buffer of the count. Ruled by the owner on 2026-12-24 (#2216). LINEIN of a
+stream whose record length is larger than memory answers what the file holds of
+the record that it ends in (<a href="builtins/linein.html#r-bif.linein.deviation.274">rule</a>). ooRexx raises
+<code>SYNTAX 5</code> there too. Ruled for LINEIN by the owner on 2026-12-25.</p>
+<p class="deviation-uses">Stated in <a href="builtins/charin.html#r-bif.charin.deviation.274"><code>bif.charin.deviation.274</code></a>, <a href="builtins/linein.html#r-bif.linein.deviation.274"><code>bif.linein.deviation.274</code></a>.</p>
 <h2 id="deviation-275"><a class="header" href="#deviation-275">275. A record that starts beyond 63 bits</a></h2>
 <p>A <code>LINEOUT</code>, <code>LINEIN</code> or <code>SEEK</code> of a line of records whose start 63 bits do not
 hold raises NOTREADY and leaves the data and the positions as they were
@@ -2629,13 +2643,62 @@ holds a colon (<a href="rexxutil/syssearchpath.html#r-util.syssearchpath.deviati
 name as a part of the list, so that it looks in other directories in place of
 the current one. Ruled by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/syssearchpath.html#r-util.syssearchpath.deviation.281"><code>util.syssearchpath.deviation.281</code></a>.</p>
+<h2 id="deviation-282"><a class="header" href="#deviation-282">282. A sort whose comparator changes the array</a></h2>
+<p>A comparator that changes the array while it is sorted causes no error: the sort
+goes on with the items it started with (<a href="classes/array.html#r-class.array.deviation.282">rule</a>).
+What the array holds then is not specified. ooRexx can raise an error or end
+abnormally. Ruled by the owner on 2026-12-25 (#423).</p>
+<p class="deviation-uses">Stated in <a href="classes/array.html#r-class.array.deviation.282"><code>class.array.deviation.282</code></a>.</p>
+<h2 id="deviation-283"><a class="header" href="#deviation-283">283. A carriage return at the end of a command's output</a></h2>
+<p>A carriage return at the very end of the output that ADDRESS WITH redirects is
+kept, as LINEIN keeps it (<a href="instructions/address.html#r-instr.address.deviation.283">rule</a>). ooRexx drops
+it, which is reported as ooRexx bug 2330. Ruled by the owner on 2026-12-25.</p>
+<p class="deviation-uses">Stated in <a href="instructions/address.html#r-instr.address.deviation.283"><code>instr.address.deviation.283</code></a>.</p>
+<h2 id="deviation-284"><a class="header" href="#deviation-284">284. A target that is also the input of a command that a condition ends</a></h2>
+<p>A replace empties such a target and the lines written before the condition stay
+in it, as for a target that is not the input
+(<a href="instructions/address.html#r-instr.address.deviation.284">rule</a>). ooRexx leaves it as it was and loses the
+lines, which is reported as ooRexx bug 2331. Ruled by the owner on 2026-12-25.</p>
+<p class="deviation-uses">Stated in <a href="instructions/address.html#r-instr.address.deviation.284"><code>instr.address.deviation.284</code></a>.</p>
+<h2 id="deviation-285"><a class="header" href="#deviation-285">285. FAILURE with the return code <code>.nil</code> under SIGNAL ON ANY</a></h2>
+<p>A command handler that asks for FAILURE with the return code <code>.nil</code> raises
+FAILURE for a trap for ANY too (<a href="classes/commandcontext.html#r-class.commandcontext.deviation.285">rule</a>).
+ooRexx raises NOSTRING there when the command is traced, as it is with the default
+trace setting, which is reported as ooRexx bug 2332. Ruled by the owner on
+2026-12-25.</p>
+<p class="deviation-uses">Stated in <a href="classes/commandcontext.html#r-class.commandcontext.deviation.285"><code>class.commandcontext.deviation.285</code></a>.</p>
+<h2 id="deviation-286"><a class="header" href="#deviation-286">286. The time zone after the program asked for the time</a></h2>
+<p>SysGettzname2 answers the same before and after TIME or DATE
+(<a href="rxunixsys/sysgettzname2.html#r-rxunixsys.sysgettzname2.deviation.286">rule</a>). In a zone that no longer has
+daylight saving time ooRexx answers another name after them. The times of a
+<code>File</code> follow a change of <code>TZ</code> at once (<a href="classes/file.html#r-class.file.deviation.286">rule</a>). In
+ooRexx the first one after the change can still be in the old zone.
+Ruled by the owner on 2026-12-25.</p>
+<p class="deviation-uses">Stated in <a href="classes/file.html#r-class.file.deviation.286"><code>class.file.deviation.286</code></a>, <a href="rxunixsys/sysgettzname2.html#r-rxunixsys.sysgettzname2.deviation.286"><code>rxunixsys.sysgettzname2.deviation.286</code></a>.</p>
+<h2 id="deviation-287"><a class="header" href="#deviation-287">287. A 0 byte in the options of OPEN</a></h2>
+<p>OPEN refuses a word of its options that holds a 0 byte, as it refuses any other
+word it does not know (<a href="builtins/stream.html#r-bif.stream.deviation.287">rule</a>). ooRexx ignores the 0
+byte and what follows it. <a href="builtins/date.html#r-bif.date.deviation.165">Deviation 165</a> is the same
+for DATE. Ruled by the owner on 2026-12-25.</p>
+<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.287"><code>bif.stream.deviation.287</code></a>.</p>
+<h2 id="deviation-288"><a class="header" href="#deviation-288">288. INIT among the instance methods of DateTime</a></h2>
+<p><code>instanceMethods</code> does not list <code>INIT</code> for <code>DateTime</code>, as for every other built-in
+class but <code>Object</code> (<a href="classes/datetime.html#r-class.datetime.deviation.288">rule</a>). ooRexx lists it. Ruled by the
+owner on 2026-12-25.</p>
+<p class="deviation-uses">Stated in <a href="classes/datetime.html#r-class.datetime.deviation.288"><code>class.datetime.deviation.288</code></a>.</p>
 <h2 id="deviation-289"><a class="header" href="#deviation-289">289. A RETURN after a REPLY that found no memory</a></h2>
 <p>After a REPLY that raised <code>SYNTAX 48.1</code> because its continuation could not be
 had, a RETURN with an expression hands its value to the caller
 (<a href="instructions/reply.html#r-instr.reply.deviation.289">rule</a>). ooRexx raises <code>SYNTAX 98.936</code>, as after
-a REPLY that replied, though the REPLY gave the caller no value. Proposed to
-the owner on 2026-12-25 and not yet ruled.</p>
+a REPLY that replied, though the REPLY gave the caller no value. Ruled by the
+owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="instructions/reply.html#r-instr.reply.deviation.289"><code>instr.reply.deviation.289</code></a>.</p>
+<h2 id="deviation-290"><a class="header" href="#deviation-290">290. A record that the file cannot take</a></h2>
+<p>When the system refuses the blanks that LINEOUT fills a record up with, as on a
+full disk, LINEOUT stops, answers 1 and raises NOTREADY, as for any write that
+fails (<a href="builtins/stream.html#r-bif.stream.deviation.290">rule</a>). In ooRexx the LINEOUT never ends.
+Ruled by the owner on 2026-12-25.</p>
+<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.290"><code>bif.stream.deviation.290</code></a>.</p>
 <h2 id="deviation-291"><a class="header" href="#deviation-291">291. A trace line that its setMakeString method refuses</a></h2>
 <p>A line of an error report that a <code>TraceObject~setMakeString</code> method refuses
 is written to standard output, and the rest of the report after it, and the
@@ -2648,6 +2711,13 @@ takes the condition, both go on alike
 (<a href="classes/traceobject.html#r-class.traceobject.deviation.291">rule</a>). Ruled by the owner on
 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="classes/traceobject.html#r-class.traceobject.deviation.291"><code>class.traceobject.deviation.291</code></a>.</p>
+<h2 id="deviation-292"><a class="header" href="#deviation-292">292. A TZ with summer time and no rule for its changes</a></h2>
+<p>Where <code>TZ</code> names a summer time and not when it starts and ends, it does so on the
+days of the United States at 02:00 local time, on every host
+(<a href="builtins/time.html#r-bif.time.deviation.292">rule</a>). ooRexx takes the days and the hour from the
+file <code>posixrules</code> of the host where there is one, so that one <code>TZ</code> can mean
+another time on another host. Ruled by the owner on 2026-12-25.</p>
+<p class="deviation-uses">Stated in <a href="builtins/time.html#r-bif.time.deviation.292"><code>bif.time.deviation.292</code></a>.</p>
 
                     </main>
 

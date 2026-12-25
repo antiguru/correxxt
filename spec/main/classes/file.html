@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="file"><a class="header" href="#file">File</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; File Class; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; listRoots (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; searchPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; temporaryPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; absoluteFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; absolutePath; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canRead; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canWrite; Builtin Classes &gt; Utility Classes &gt; File Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; delete; Builtin Classes &gt; Utility Classes &gt; File Class &gt; exists; Builtin Classes &gt; Utility Classes &gt; File Class &gt; extension; Builtin Classes &gt; Utility Classes &gt; File Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; File Class &gt; init; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isDirectory; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isHidden; Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastAccessed (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastModified (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; length; Builtin Classes &gt; Utility Classes &gt; File Class &gt; list; Builtin Classes &gt; Utility Classes &gt; File Class &gt; listFiles; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDir; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDirs; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; File Class &gt; name; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parent; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parentFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; path; Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; renameTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setReadOnly; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setWritable; Builtin Classes &gt; Utility Classes &gt; File Class &gt; string; Builtin Classes &gt; Utility Classes &gt; Orderable Class &gt; Comparison Methods</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-126">D126</a>, <a href="../deviations.html#deviation-137">D137</a>, <a href="../deviations.html#deviation-183">D183</a>, <a href="../deviations.html#deviation-206">D206</a>, <a href="../deviations.html#deviation-239">D239</a>, <a href="../deviations.html#deviation-242">D242</a>, <a href="../deviations.html#deviation-244">D244</a>, <a href="../deviations.html#deviation-247">D247</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-126">D126</a>, <a href="../deviations.html#deviation-137">D137</a>, <a href="../deviations.html#deviation-183">D183</a>, <a href="../deviations.html#deviation-206">D206</a>, <a href="../deviations.html#deviation-239">D239</a>, <a href="../deviations.html#deviation-242">D242</a>, <a href="../deviations.html#deviation-244">D244</a>, <a href="../deviations.html#deviation-247">D247</a>, <a href="../deviations.html#deviation-286">D286</a></p>
 <p>A <code>File</code> holds a path, and its methods ask about or change the file or
 directory that the path names. The path may name something that does not
 exist: the methods look at the file system when they are called.
@@ -3104,6 +3104,22 @@ junk = .file~new('spec-file-dev247-other.tmp')~delete
   return .file~new('spec-file-dev247-other.tmp')~absolutePath
 </code></pre>
 <pre><code class="language-output">1 0 1
+</code></pre>
+<div class="rule" id="r-class.file.deviation.286"><a href="#r-class.file.deviation.286">[class.file.deviation.286]</a> <a class="deviation-link" href="../deviations.html#deviation-286">Deviation 286</a></div>
+<p><code>lastModified</code>, <code>lastAccessed</code> and their setters use the zone that <code>TZ</code> names at
+the call, whatever was called before. In ooRexx, the first of them after the
+program changes <code>TZ</code> still uses the old zone, unless DATE or TIME has read the
+clock since (<a href="../deviations.html#deviation-286">Deviation 286</a>).</p>
+<pre><code class="language-rexx">f = .file~new('spec-file-dev286.tmp')
+call value 'TZ', 'UTC', 'ENVIRONMENT'
+call lineout f~path, 'x'
+call lineout f~path
+f~lastModified = .datetime~new(2003, 1, 15, 12, 5, 6, 0, 0)
+call value 'TZ', 'XYZ-9', 'ENVIRONMENT'
+say f~lastModified~isoDate f~lastModified~isoDate
+call sysfiledelete f~path
+</code></pre>
+<pre><code class="language-output">2003-01-15T21:05:06.000000 2003-01-15T21:05:06.000000
 </code></pre>
 
                     </main>

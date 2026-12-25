@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="commandcontext"><a class="header" href="#commandcontext">CommandContext</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; CommandContext Class; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; [ ]; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; [ ]=; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; dropVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; environment; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; error; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; getVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; hasVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; input; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; isRedirected; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; isValid; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; output; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; raise; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; raiseError; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; raiseFailure; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; setVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; variables</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-183">D183</a>, <a href="../deviations.html#deviation-206">D206</a>, <a href="../deviations.html#deviation-239">D239</a>, <a href="../deviations.html#deviation-264">D264</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-183">D183</a>, <a href="../deviations.html#deviation-206">D206</a>, <a href="../deviations.html#deviation-239">D239</a>, <a href="../deviations.html#deviation-264">D264</a>, <a href="../deviations.html#deviation-285">D285</a></p>
 <p>When a command reaches a handler written in Rexx, the interpreter makes a
 <code>CommandContext</code> for that one command and passes it to the method <code>command</code> of
 the <a href="commandhandler.html"><code>CommandHandler</code></a> as the second argument. The context
@@ -2105,6 +2105,33 @@ DROPVAR 1
 ISREDIRECTED 1
 ISVALID 1
 VARIABLES 1
+</code></pre>
+<div class="rule" id="r-class.commandcontext.deviation.285"><a href="#r-class.commandcontext.deviation.285">[class.commandcontext.deviation.285]</a> <a class="deviation-link" href="../deviations.html#deviation-285">Deviation 285</a></div>
+<p>A FAILURE that a handler asks for with the return code <code>.nil</code> is what a trap
+for ANY takes, with <code>.nil</code> in <code>RC</code>, as it is for every other condition with this
+return code, and as a trap for FAILURE takes it. When the command is traced, as
+one that fails is with the default trace setting, ooRexx raises NOSTRING in place
+of the condition (<a href="../deviations.html#deviation-285">Deviation 285</a>).</p>
+<pre><code class="language-rexx">x = .commandhandler~register('spec_cc_dev285', .asks~new)
+do name over .array~of('FAILURE', 'ERROR', 'NOTREADY')
+  call run name
+end
+x = .commandhandler~deregister('spec_cc_dev285')
+exit
+run: procedure
+  signal on any
+  address spec_cc_dev285 arg(1)
+  return
+any: say arg(1)':' condition('c') rc
+  return
+::class asks inherit commandhandler
+::method command
+  use arg command, context
+  return context~raise(command, .nil)
+</code></pre>
+<pre><code class="language-output">FAILURE: FAILURE The NIL object
+ERROR: ERROR The NIL object
+NOTREADY: NOTREADY The NIL object
 </code></pre>
 
                     </main>
