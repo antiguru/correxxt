@@ -467,7 +467,9 @@ relative and from-the-end seeks of ooRexx land elsewhere. A relative SEEK that
 names neither position, on a stream open for reading and writing, counts from
 the read position. ooRexx counts it from the position that the last read, write
 or SEEK used, and from the write position when there has been none since the
-stream was opened.
+stream was opened. After a buffered stream for reading is closed and opened
+again, ooRexx counts from where its last buffer ended, though its read position
+is 1 then. Ruled for a stream that is opened again by the owner on 2026-12-25.
 
 ## 50. Withdrawn
 
@@ -516,12 +518,19 @@ the start of the data, whatever an earlier character operation left. ooRexx
 counts from a line number it tracks, which a character operation resets: after
 one, a relative SEEK by line counts from the start of the data, and a LINEIN of
 the line that `QUERY POSITION READ LINE` has just answered reads from the read
-position and not from the start of that line.
+position and not from the start of that line. A LINEOUT that gives a line writes
+at the start of that line in the same way, also on a standard output that is a
+file opened for reading and writing, where ooRexx can write on another line after
+a CHAROUT that gave a position. Ruled for standard output by the owner on
+2026-12-25.
 
 ## 57. QUERY POSITION by line
 
 `QUERY POSITION ... LINE` answers the line the position is in, and 0 for a
-READ stream's write position. ooRexx answers its tracked line number.
+READ stream's write position. ooRexx answers its tracked line number. On a
+standard output or error that the system appends to a file, that number leaves
+out the lines that the file already had, which ooRexx counts for a file that the
+program opens itself. Ruled for appended output by the owner on 2026-12-25.
 
 ## 58. LINES Count
 
@@ -2672,13 +2681,14 @@ An operation that closes a stream, or opens an open one again, answers the
 failure of a write that the stream held and raises NOTREADY
 ([rule](r:bif.stream.deviation.265)). ooRexx answers `READY:` or 0 and raises
 nothing, so a program that fills a disk loses lines and is told that all went
-well. Only `FLUSH` reports the failure there. A `SysFileMove` to another file
-system that cannot write the whole file removes the part it wrote
+well. Only `FLUSH` reports the failure there. The code that sent a command gets
+NOTREADY too for a line that a command handler wrote and the file cannot take,
+where ooRexx says nothing. A `SysFileMove` to another file system that cannot write the whole file removes the part it wrote
 ([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. When the last
 write of a copy is cut short, `SysFileMove` and `SysFileCopy` answer the system's
 number ([rule](r:util.sysfilecopy.deviation.265)). ooRexx answers 0 for both, and
 its `SysFileMove` has then deleted the source. Ruled by the owner on 2026-12-23
-(#2096), and on 2026-12-24 for `SysFileCopy`.
+(#2096), on 2026-12-24 for `SysFileCopy`, and on 2026-12-25 for command handlers.
 
 ## 266. Withdrawn
 
@@ -2760,14 +2770,17 @@ in another order than on ooRexx ([rule](r:native.loading.unload.deviation.273)).
 Up to 16 libraries unload in the order that ooRexx has. Each unloader still runs
 once. Ruled by the owner on 2026-12-24 (#2212).
 
-## 274. A CHARIN count larger than memory
+## 274. A CHARIN count or a record larger than memory
 
 CHARIN with a count larger than the memory the interpreter can take answers the
 characters that the stream holds, as for any count past its end, on every kind
 of stream ([rule](r:bif.charin.deviation.274)). ooRexx raises
 `SYNTAX 5`, system resources exhausted, for such a count, on a named file as on
 standard input. correxxt builds the answer from what it reads, not from a
-buffer of the count. Ruled by the owner on 2026-12-24 (#2216).
+buffer of the count. Ruled by the owner on 2026-12-24 (#2216). LINEIN of a
+record that is longer than memory answers what the file holds of it
+([rule](r:bif.linein.deviation.274)), as for any record that the file ends in.
+ooRexx raises `SYNTAX 5` there too. Ruled for LINEIN by the owner on 2026-12-25.
 
 ## 275. A record that starts beyond 63 bits
 
@@ -2825,3 +2838,67 @@ of the current directory whatever the name of that directory is, also when it
 holds a colon ([rule](r:util.syssearchpath.deviation.281)). ooRexx reads the
 name as a part of the list, so that it looks in other directories in place of
 the current one. Ruled by the owner on 2026-12-25.
+
+## 282. A sort whose comparator changes the array
+
+A comparator that changes the array while it is sorted causes no error: the sort
+goes on with the items it started with ([rule](r:class.array.deviation.282)).
+What the array holds then is not specified. ooRexx can raise an error or end
+abnormally. Ruled by the owner on 2026-12-25 (#423).
+
+## 283. A carriage return at the end of a command's output
+
+A carriage return at the very end of the output that ADDRESS WITH redirects is
+kept, as LINEIN keeps it ([rule](r:instr.address.deviation.283)). ooRexx drops
+it, which is reported as ooRexx bug 2330. Ruled by the owner on 2026-12-25.
+
+## 284. A target that is also the input of a command that a condition ends
+
+A replace empties such a target and the lines written before the condition stay
+in it, as for a target that is not the input
+([rule](r:instr.address.deviation.284)). ooRexx leaves it as it was and loses the
+lines, which is reported as ooRexx bug 2331. Ruled by the owner on 2026-12-25.
+
+## 285. FAILURE with the return code `.nil` under SIGNAL ON ANY
+
+A command handler that asks for FAILURE with the return code `.nil` raises
+FAILURE for a trap for ANY too ([rule](r:class.commandcontext.deviation.285)).
+ooRexx raises NOSTRING there, which is reported as ooRexx bug 2332. Ruled by the
+owner on 2026-12-25.
+
+## 286. The time zone after the program asked for the time
+
+SysGettzname2 answers the same before and after TIME or DATE
+([rule](r:rxunixsys.sysgettzname2.deviation.286)). In a zone that no longer has
+daylight saving time ooRexx answers another name after them. The times of a
+`File` follow a change of `TZ` at once ([rule](r:class.file.deviation.286)). In
+ooRexx the first one after the change can still be in the old zone.
+Ruled by the owner on 2026-12-25.
+
+## 287. A 0 byte in the options of OPEN
+
+OPEN refuses a word of its options that holds a 0 byte, as it refuses any other
+word it does not know ([rule](r:bif.stream.deviation.287)). ooRexx ignores the 0
+byte and what follows it. [Deviation 165](r:bif.date.deviation.165) is the same
+for DATE. Ruled by the owner on 2026-12-25.
+
+## 288. INIT among the instance methods of DateTime
+
+`instanceMethods` does not list `INIT` for `DateTime`, as for every other built-in
+class but `Object` ([rule](r:class.datetime.deviation.288)). ooRexx lists it. Ruled by the
+owner on 2026-12-25.
+
+## 290. A record that the file cannot take
+
+When the system refuses the blanks that LINEOUT fills a record up with, as on a
+full disk, LINEOUT stops, answers 1 and raises NOTREADY, as for any write that
+fails ([rule](r:bif.stream.deviation.290)). In ooRexx the LINEOUT never ends.
+Ruled by the owner on 2026-12-25.
+
+## 292. A TZ with summer time and no rule for its changes
+
+Where `TZ` names a summer time and not when it starts and ends, it does so on the
+days of the United States at 02:00 local time, on every host
+([rule](r:bif.time.deviation.292)). ooRexx takes the days and the hour from the
+file `posixrules` of the host where there is one, so that one `TZ` can mean
+another time on another host. Ruled by the owner on 2026-12-25.

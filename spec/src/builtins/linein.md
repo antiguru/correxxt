@@ -4,6 +4,7 @@ kind: builtin
 syntax: "LINEIN([name] [, [line] [, count]])"
 ansi: "9.7.4"
 rexxref: "Functions > Built-in Functions > LINEIN (Line Input)"
+deviations: [274]
 ---
 
 # LINEIN
@@ -319,3 +320,33 @@ the end of the clause that waited. The part of the line that had come is kept
 for the next read of the stream, which returns it first, and CHARS and LINES
 count it (Deviation 10). Another HALT does not end the wait, as
 [CHARS](r:bif.chars.transient) says.
+
+## Deviations
+
+r[bif.linein.deviation.274]
+A record can be longer than the memory the interpreter can take. LINEIN answers
+the characters of it that the file holds, as it does for any record that the
+file ends in, and raises NOTREADY (Deviation 274). ooRexx raises `SYNTAX 5`
+there.
+
+```rexx
+f = 'spec-linein-memory.tmp'
+call sysfiledelete f
+call charout f, 'hello'
+call charout f
+say stream(f, 'c', 'open read binary reclength 99999999999')
+signal on syntax
+say linein(f) stream(f, 'd')
+call charout f
+call sysfiledelete f
+exit
+syntax:
+say 'SYNTAX' condition('o')~code
+call charout f
+call sysfiledelete f
+```
+
+```output
+READY:
+hello NOTREADY:EOF
+```
