@@ -755,7 +755,8 @@ number can name another socket by then: a receive answers <code>0</code> and set
 variable to the null string, as at the end of the stream; a send answers the
 count it sent where it sent any, and <code>-1</code> with the error <code>9</code> where not; the
 others answer <code>-1</code> with the error <code>9</code>. ooRexx leaves the call waiting after
-the close: in the example below it prints <code>0 0</code> and goes on waiting
+the close: in the example below it prints <code>0 0</code> and goes on waiting. A
+<code>SockSelect</code> there answers <code>1</code> and reports the closed socket ready instead
 (<a href="../deviations.html#deviation-204">Deviation 204</a>).</p>
 <pre><code class="language-rexx">a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
 srv = SockSocket('AF_INET', 'SOCK_STREAM', 0)

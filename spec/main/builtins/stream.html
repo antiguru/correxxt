@@ -177,7 +177,7 @@
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-49">D49</a>, <a href="../deviations.html#deviation-55">D55</a>, <a href="../deviations.html#deviation-56">D56</a>, <a href="../deviations.html#deviation-57">D57</a>, <a href="../deviations.html#deviation-59">D59</a>, <a href="../deviations.html#deviation-79">D79</a>, <a href="../deviations.html#deviation-80">D80</a>, <a href="../deviations.html#deviation-100">D100</a>, <a href="../deviations.html#deviation-167">D167</a>, <a href="../deviations.html#deviation-168">D168</a>, <a href="../deviations.html#deviation-171">D171</a>, <a href="../deviations.html#deviation-255">D255</a>, <a href="../deviations.html#deviation-265">D265</a>, <a href="../deviations.html#deviation-272">D272</a>, <a href="../deviations.html#deviation-275">D275</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-49">D49</a>, <a href="../deviations.html#deviation-55">D55</a>, <a href="../deviations.html#deviation-56">D56</a>, <a href="../deviations.html#deviation-57">D57</a>, <a href="../deviations.html#deviation-59">D59</a>, <a href="../deviations.html#deviation-79">D79</a>, <a href="../deviations.html#deviation-80">D80</a>, <a href="../deviations.html#deviation-100">D100</a>, <a href="../deviations.html#deviation-167">D167</a>, <a href="../deviations.html#deviation-168">D168</a>, <a href="../deviations.html#deviation-171">D171</a>, <a href="../deviations.html#deviation-255">D255</a>, <a href="../deviations.html#deviation-265">D265</a>, <a href="../deviations.html#deviation-272">D272</a>, <a href="../deviations.html#deviation-275">D275</a>, <a href="../deviations.html#deviation-280">D280</a></p>
 <p>STREAM asks a <a href="index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -677,6 +677,61 @@ call sysfiledelete f
 <pre><code class="language-output">one two three
 READY:
 four 0
+</code></pre>
+<div class="rule" id="r-bif.stream.open.fifo"><a href="#r-bif.stream.open.fifo">[bif.stream.open.fifo]</a></div>
+<p>An <code>OPEN</code> for reading alone of a FIFO waits until a writer has opened the FIFO,
+as the system's open does, and then answers as for any other stream. The other
+activities run while it waits, and a <code>CLOSE</code> or <code>OPEN</code> of the same stream object
+by another of them waits for it, as it waits for any other <code>OPEN</code>. A halt of the
+activity that comes once a writer has opened the FIFO is raised after the
+<code>OPEN</code> has answered <code>READY:</code>, and one that comes before can end the wait
+(<a href="#r-bif.stream.deviation.280">Deviation 280</a>).</p>
+<pre><code class="language-rexx">f = 'spec-stream-fifo.tmp'
+call sysfiledelete f
+address system 'mkfifo' f
+.environment~spec_fifo = f
+reader = .fiforeader~new~start('read')
+call syssleep 0.2
+say 'the program runs on'
+call lineout f, 'a line'
+call lineout f
+say reader~result
+call sysfiledelete f
+::class fiforeader
+::method read
+  answer = stream(.spec_fifo, 'c', 'open read')
+  return answer linein(.spec_fifo)
+</code></pre>
+<pre><code class="language-output">the program runs on
+READY: a line
+</code></pre>
+<pre><code class="language-rexx">f = 'spec-stream-fifo-halt.tmp'
+.environment~spec_fifo = f
+read = 0
+do i = 1 to 5
+  call sysfiledelete f
+  address system 'mkfifo' f
+  reader = .fifohalted~new~start('read')
+  call syssleep 0.1
+  writer = .stream~new(f)
+  x = writer~open('write')
+  reader~halt
+  x = writer~lineout('line' i)
+  x = writer~close
+  if reader~result == 'READY: line' i then read += 1
+end
+say read 'of 5 read their line'
+call sysfiledelete f
+::class fifohalted
+::method read
+  call on halt
+  s = .stream~new(.spec_fifo)
+  answer = s~open('read')
+  if answer == 'READY:' then return answer s~linein
+  return answer
+halt: return
+</code></pre>
+<pre><code class="language-output">5 of 5 read their line
 </code></pre>
 <div class="rule" id="r-bif.stream.open.again"><a href="#r-bif.stream.open.again">[bif.stream.open.again]</a></div>
 <p><code>OPEN</code> of a stream that is open opens it afresh: the positions are those
@@ -1930,6 +1985,46 @@ call sysfiledelete f
 0 NOTREADY
 abcdef
 </code></pre>
+<div class="rule" id="r-bif.stream.deviation.280"><a href="#r-bif.stream.deviation.280">[bif.stream.deviation.280]</a> <a class="deviation-link" href="../deviations.html#deviation-280">Deviation 280</a></div>
+<p>A halt of an activity that waits in an <code>OPEN</code> for reading of a FIFO ends the
+wait: the <code>OPEN</code> answers <code>ERROR:4</code>, the number of <code>EINTR</code>, the stream is not
+opened and its state is <code>ERROR</code>, and the halt is raised. Another activity that
+waits to open the same FIFO goes on waiting. ooRexx goes on waiting until a
+writer opens the FIFO, and raises the halt only then; where no writer comes, it
+waits for good. A halt by a signal while one activity runs ends the wait with
+<code>ERROR:4</code> on both. Where the process ignores or blocks the signal that correxxt
+breaks the system's open off with, or a program that embeds correxxt has the
+open restarted after that signal, the <code>OPEN</code> waits for a writer as ooRexx's
+does, and the halt is raised once it has answered.</p>
+<pre><code class="language-rexx">f = 'spec-stream-dev280.tmp'
+call sysfiledelete f
+address system 'mkfifo' f
+.environment~spec_fifo = f
+first = .fifowaiter~new~start('read')
+second = .fifowaiter~new~start('read')
+call syssleep 0.2
+first~halt
+call syssleep 0.2
+say first~result
+say 'the second still waits:' (\second~completed)
+call lineout f, 'a line'
+call lineout f
+say second~result
+call sysfiledelete f
+::class fifowaiter
+::method read
+  call on halt
+  s = .stream~new(.spec_fifo)
+  answer = s~open('read')
+  if answer == 'READY:' then return answer s~linein
+  return answer s~state
+halt: return
+</code></pre>
+<pre><code class="language-output no-oracle">ERROR:4 ERROR
+the second still waits: 1
+READY: a line
+</code></pre>
+<p class="example-status">Not run on the oracle.</p>
 
                     </main>
 
