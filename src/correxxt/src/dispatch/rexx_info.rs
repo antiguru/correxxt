@@ -130,7 +130,7 @@ fn executable(
     _receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let path = executable_path().map(|path| path.into_os_string().into_encoded_bytes());
+    let path = executable_path(interp).map(|path| path.into_os_string().into_encoded_bytes());
     file_object(interp, path)
 }
 
@@ -143,7 +143,7 @@ fn library_path(
     _receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let directory = executable_path().and_then(|path| {
+    let directory = executable_path(interp).and_then(|path| {
         let mut bytes = path.parent()?.as_os_str().as_encoded_bytes().to_vec();
         bytes.extend_from_slice(std::path::MAIN_SEPARATOR_STR.as_bytes());
         Some(bytes)
@@ -151,9 +151,14 @@ fn library_path(
     file_object(interp, directory)
 }
 
-/// The running executable's full path, resolved.
-fn executable_path() -> Option<std::path::PathBuf> {
-    std::env::current_exe().and_then(std::fs::canonicalize).ok()
+/// The interpreter's executable, the invocation's where it named one
+/// ([`crate::Invocation::with_executable`]) and the running one otherwise: its
+/// full path, resolved.
+fn executable_path(interp: &Interp) -> Option<std::path::PathBuf> {
+    match &interp.executable {
+        Some(named) => std::fs::canonicalize(named).ok(),
+        None => std::env::current_exe().and_then(std::fs::canonicalize).ok(),
+    }
 }
 
 /// `.File~new(path)`, or `.nil` for no path.
@@ -426,4 +431,41 @@ fn version(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     Ok(Some(interp.text(version::VERSION_NUMBER)))
+}
+
+#[cfg(test)]
+mod tests {
+    /// **An invocation that names an executable has `.RexxInfo~executable`
+    /// name it, and `libraryPath` its directory**, so that a harness running
+    /// the interpreter inside a test binary names the `rexx` a program should
+    /// start. Without one, they name the running executable.
+    #[test]
+    fn an_invocation_names_the_executable_rexxinfo_answers() {
+        let dir = std::env::temp_dir().join(format!("correxxt-executable-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a scratch directory");
+        let named = dir.join("rexx");
+        std::fs::write(&named, b"").expect("a stand-in executable");
+        let named = std::fs::canonicalize(&named).expect("the stand-in's path");
+        let source = b"say .rexxinfo~executable\nsay .rexxinfo~libraryPath\n".to_vec();
+        let outcome = crate::run_program(
+            "/t.rex",
+            source.clone(),
+            crate::Invocation::none().with_executable(named.clone()),
+        );
+        let directory = named.parent().expect("a directory").display();
+        assert_eq!(
+            String::from_utf8_lossy(&outcome.stdout),
+            format!("{}\n{directory}\n", named.display())
+        );
+        let outcome = crate::run_program("/t.rex", source, crate::Invocation::none());
+        let running = std::fs::canonicalize(std::env::current_exe().expect("the test binary"))
+            .expect("its path");
+        assert!(
+            String::from_utf8_lossy(&outcome.stdout)
+                .starts_with(&format!("{}\n", running.display())),
+            "{:?}",
+            String::from_utf8_lossy(&outcome.stdout)
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -33,8 +33,8 @@ base/class/DateTime.testGroup	whole	0	70	0	5007	8448	-	-
 base/class/DateTime.testGroup	derived	0	70	14	55	66	-	-
 base/class/EventSemaphore.testGroup	whole	6	70	0	50	55	-	-
 base/class/EventSemaphore.testGroup	derived	6	70	14	50	61	-	-
-base/class/Message.testGroup	whole	1192	70	0	66	76	-	-
-base/class/Message.testGroup	derived	1192	70	14	61	71	-	-
+base/class/Message.testGroup	whole	129	70	0	66	76	-	-
+base/class/Message.testGroup	derived	129	70	14	61	71	-	-
 base/class/Method.testGroup	whole	0	70	0	61	121	-	-
 base/class/Method.testGroup	derived	0	70	14	56	61	-	-
 base/class/MethodArgs.testGroup	whole	48486	70	0	152	192	-	-
@@ -44,8 +44,8 @@ base/class/MethodArgs.testGroup	derived	48485	70	14	163	197	-	-
 base/class/MutexSemaphore.testGroup	whole	0	70	0	50	66	-	TEST_EXCLUSION
 base/class/MutexSemaphore.testGroup	derived	0	70	14	56	61	-	TEST_EXCLUSION
 base/class/MutexSemaphore.testGroup	single	21	70	14	50	51	-	TEST_EXCLUSION
-base/class/Object.testGroup	whole	320	70	0	81	91	-	-
-base/class/Object.testGroup	derived	320	70	14	66	76	-	-
+base/class/Object.testGroup	whole	16	70	0	81	91	-	-
+base/class/Object.testGroup	derived	16	70	14	66	76	-	-
 base/class/RexxContext.testGroup	whole	7	70	0	61	66	-	-
 base/class/RexxContext.testGroup	derived	7	70	14	51	56	-	-
 base/class/Stem.testGroup	whole	0	70	0	71	71	-	-
@@ -238,8 +238,8 @@ corpus/lang/trace_destinations_two_threads.rex	program	15220	70	0	60	56	-	-
 corpus/lang/trace_destination_waits_calling_a_method.rex	program	414098	70	0	110	475	-	-
 corpus/lang/trace_destination_waits_calling_a_label.rex	program	414097	70	0	110	253	-	-
 corpus/lang/trace_guarded_destination_two_tracers.rex	program	9076	70	14	10	10	-	-
-corpus/lang/throw_started.rex	program	166	70	14	16	17	-	-
-corpus/lang/throw_message_state.rex	program	166	70	14	12	21	-	-
+corpus/lang/throw_started.rex	program	1	70	14	16	17	-	-
+corpus/lang/throw_message_state.rex	program	1	70	14	12	21	-	-
 corpus/lang/throw_after_reply.rex	program	1	70	14	21	14	-	-
 corpus/lang/throw_after_reply_caught.rex	program	1	70	14	18	16	-	-
 corpus/lang/reply_throw_propagate_traceback.rex	program	3	70	14	18	15	-	-

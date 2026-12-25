@@ -1637,6 +1637,9 @@ struct Interp {
     /// `std::env::set_current_dir` is process-wide. `DIRECTORY()` moves this
     /// and nothing else.
     cwd: std::path::PathBuf,
+    /// The executable `.RexxInfo~executable` names, where the invocation gave
+    /// one ([`Invocation::with_executable`]); the running one otherwise.
+    pub(crate) executable: Option<std::path::PathBuf>,
     /// The next [`ActivationId`] to hand out. Monotonic, never reset, never
     /// reused -- see that type for the two defects that needed an identity a
     /// stack depth could not supply.
@@ -2879,6 +2882,7 @@ impl Interp {
             name_server_attempts: None,
             zone_cache: None,
             cwd: std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("/")),
+            executable: None,
             programs: plan::Programs::default(),
             option_writes: crate::options::OptionWrites::default(),
             security_armed: false,
@@ -4300,6 +4304,7 @@ impl Interp {
             library_search: _,
             external_trace: _,
             cwd: _,
+            executable: _,
             // The embedding's own writers, which take bytes and hold nothing
             // of this interpreter's.
             sinks: _,
@@ -5442,6 +5447,7 @@ fn execute_kept(
     if let Some(directory) = parts.directory {
         interp.cwd = directory;
     }
+    interp.executable = parts.executable;
     if let Some(environment) = parts.environment {
         interp.adopt_environment(environment);
     }

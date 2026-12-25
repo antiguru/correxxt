@@ -592,6 +592,10 @@ pub(crate) struct Activities {
     /// Until when the callbacks held back for want of room stay so
     /// ([`Interp::holds_back`]), once one is.
     room_by: Option<Instant>,
+    /// How many times a callback was held back for want of room and none had
+    /// begun ([`Interp::await_room`]), for a test to see that it was.
+    #[cfg(test)]
+    held_back: u64,
     /// The activities whose native call waits for a guard lock on its own
     /// thread, off the baton, each with what ends the wait as it drops
     /// ([`Interp::reserve_call_guard`]).
@@ -837,6 +841,8 @@ impl Activities {
             parked_running: None,
             leaves_callbacks: false,
             room_by: None,
+            #[cfg(test)]
+            held_back: 0,
             call_waits: Vec::new(),
             nobody: None,
             resumed_woken: false,
@@ -2869,6 +2875,10 @@ impl Interp {
                 .any(|(recall, waited)| waited.is_none() && self.holds_back(recall))
         {
             self.activities.room_by = Some(self.now() + ROOM_WAIT);
+            #[cfg(test)]
+            {
+                self.activities.held_back += 1;
+            }
         }
     }
 
@@ -6137,10 +6147,24 @@ pub(crate) fn abandoned_held() -> usize {
     ABANDONED_HELD.with(std::cell::Cell::get)
 }
 
-/// Sets [`ABANDONED_HELD`] from `activities`.
+/// Sets [`ABANDONED_HELD`] and [`HELD_BACK`] from `activities`.
 #[cfg(test)]
 pub(crate) fn note_abandoned_held(activities: &Activities) {
     ABANDONED_HELD.with(|held| held.set(activities.abandoned.len()));
+    HELD_BACK.with(|held| held.set(activities.held_back));
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many times the last run on this thread held a callback back for
+    /// want of room ([`Activities::held_back`]).
+    static HELD_BACK: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// [`HELD_BACK`]'s count.
+#[cfg(test)]
+pub(crate) fn held_back() -> u64 {
+    HELD_BACK.with(std::cell::Cell::get)
 }
 
 #[cfg(test)]

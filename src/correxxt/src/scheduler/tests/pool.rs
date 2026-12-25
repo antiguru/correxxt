@@ -213,6 +213,8 @@ pub(super) struct Ran {
     pub(super) thread: ThreadId,
     pub(super) takes: u64,
     pub(super) abandoned: usize,
+    /// How many times the run held a callback back for want of room.
+    pub(super) held_back: u64,
     /// Whether the run's interpreter was dropped once it had served its calls: its pool,
     /// which the interpreter and each pool thread hold, was released within ten seconds of the
     /// run's end. `None` where the run made no pool.
@@ -302,6 +304,7 @@ pub(super) fn run_shaped(source: &str, shape: Shape) -> std::thread::Result<Ran>
                 thread: std::thread::current().id(),
                 takes: crate::dispatch::library::callback_takes(),
                 abandoned: crate::scheduler::abandoned_held(),
+                held_back: crate::scheduler::held_back(),
                 pool_released: pool_released(),
             }
         })
@@ -1163,6 +1166,59 @@ fn a_blocked_calls_callback_meets_a_callback_served_in_its_vacancy() {
     let _ = std::fs::remove_file(&called);
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "main blocked 1\n");
+}
+
+/// #2248: more callbacks than strands may be set aside for, each waiting for a lock that another
+/// activity holds, are held back until room comes, and each still gets the lock once it is
+/// released. Six activities' `SENDTHENAWAIT` send `TAKE`, a guarded method of an object whose
+/// lock `HOLD` keeps until main lets it go; with two strands, a callback under way is as many as
+/// may be, so the others are held back.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn callbacks_beyond_the_room_for_strands_are_held_back_and_each_gets_its_lock() {
+    let ran = run_shaped(
+        ".environment~held = 0\n\
+         .environment~go = 0\n\
+         o = .k~new\n\
+         h = o~start('hold')\n\
+         do until .environment~held = 1\n\
+           call syssleep 0.01\n\
+         end\n\
+         a = .array~new\n\
+         do i = 1 to 6\n\
+           a~append(.t~new~start('call', o))\n\
+         end\n\
+         call syssleep 0.5\n\
+         .environment~go = 1\n\
+         n = 0\n\
+         do r over a\n\
+           n = n + (r~result \\= '')\n\
+         end\n\
+         say 'calls' n 'took' .environment~took 'hold' h~result\n\
+         ::requires 'pooltest' LIBRARY\n\
+         ::class k\n\
+         ::method hold\n\
+           .environment~took = 0\n\
+           .environment~held = 1\n\
+           do until .environment~go = 1\n\
+             call syssleep 0.01\n\
+           end\n\
+           return 'held'\n\
+         ::method take\n\
+           .environment~took = .environment~took + 1\n\
+         ::class t\n\
+         ::method call\n\
+           use arg o\n\
+           return SENDTHENAWAIT(o, 'TAKE', '/nonexistent/correxxt-never')\n",
+        Shape {
+            strands: Some(2),
+            ..SHAPE
+        },
+    )
+    .expect("the run did not panic");
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "calls 6 took 6 hold held\n");
+    assert!(ran.held_back > 0, "no callback was held back");
 }
 
 /// Where the pool is disabled, a call runs on the releasing thread
