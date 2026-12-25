@@ -114538,15 +114538,61 @@ opened the pipe for reading, and writes the text that the search waits for
 only later. In the second each native entry sends the signal to the process
 it runs in and returns three tenths of a second later.</p>
 </blockquote>
+<div class="rule" id="r-conc.halt.signal.work"><a href="concurrency/halt.html#r-conc.halt.signal.work">[conc.halt.signal.work]</a></div>
+<p>A request that the host makes while a clause works through long strings or
+long numbers without a call is taken at the end of that clause in the same
+way: a <a href="concurrency/../expressions/comparison.html#r-expr.comparison.operators">comparison</a>, a concatenation or a
+calculation with many digits, a <code>PARSE</code> of a long string, a compound variable
+with a long tail, or a <code>DO</code> with a long number in its header. A request that
+comes while the text of an <code>INTERPRET</code> is translated is taken at the end of the
+<code>INTERPRET</code>, after the whole text has run. Where the text ends the program with
+<code>EXIT</code>, it is not taken, and where that <code>EXIT</code> ends a <code>::ROUTINE</code> or a method,
+the clause that called it takes the request. A request that comes just before
+the work is done may be noticed some clauses later.</p>
+<pre><code class="language-rexx">kinds = .array~of('comparison', 'concatenation', 'addition', 'PARSE', 'compound')
+clauses = .array~of('x = (a = b)', 'x = c || c', 'x = d + d', -
+  "parse var a x 'b' y", 'x = u.c')
+do with index i item kind over kinds
+  f = SysTempFileName('conc-halt-????.rex')
+  call lineout f, 'signal on halt; numeric digits 3000000'
+  call lineout f, "a = copies('a', 50000000); b = copies('a', 50000000)"
+  call lineout f, "c = copies('a', 10000000); d = copies('1', 3000000)"
+  call lineout f, "address system '(sleep 0.2; kill -INT $PPID) &gt; /dev/null 2&gt;&amp;1 &amp;'"
+  call lineout f, 'do 400;' clauses[i]'; end'
+  do line over .resources~child
+    call lineout f, line
+  end
+  call lineout f
+  address system 'rexx' f with output stem out.
+  say kind':' out.1
+  call SysFileDelete f
+end
+::resource child
+say 'the loop ended with no HALT'
+exit
+halt: say condition('c') 'in line' sigl
+::END
+</code></pre>
+<pre><code class="language-output">comparison: HALT in line 5
+concatenation: HALT in line 5
+addition: HALT in line 5
+PARSE: HALT in line 5
+compound: HALT in line 5
+</code></pre>
+<blockquote>
+<p><strong>Note.</strong> Each clause takes some milliseconds, and the signal comes while the
+loop runs one of its 400 passes.</p>
+</blockquote>
 <div class="rule" id="r-conc.halt.signal.trap"><a href="concurrency/halt.html#r-conc.halt.signal.trap">[conc.halt.signal.trap]</a></div>
-<p>A <code>SIGNAL</code> trap takes a HALT that was asked for <a href="concurrency/halt.html#r-conc.halt.signal.call">during a
-call</a> at the end of the calling clause, and with no
+<p>A <code>SIGNAL</code> trap takes a HALT that was asked for during <a href="concurrency/halt.html#r-conc.halt.signal.call">a
+call</a> or <a href="concurrency/halt.html#r-conc.halt.signal.work">the work of a
+clause</a> at the end of that clause, and with no
 trap it becomes SYNTAX <code>4.1</code> there. Under a <code>CALL</code> trap the activity runs its
 next clause first: the routine of the trap is called at the end of that one,
-and <code>SIGL</code> is its line. Where the calling clause is itself the instruction of
+and <code>SIGL</code> is its line. Where the clause is itself the instruction of
 a THEN, an ELSE or a WHEN, the routine is called before the next clause
-instead, and <code>SIGL</code> is the line of the calling clause. Whether and when the
-routine is called is not specified where the calling clause is in the text of
+instead, and <code>SIGL</code> is the line of the clause. Whether and when the
+routine is called is not specified where the clause is in the text of
 an INTERPRET or a label follows it.</p>
 <pre><code class="language-rexx">f = SysTempFileName('conc-halt-????.rex')
 do line over .resources~child
