@@ -254,7 +254,7 @@ impl Interp {
         // `DO` blocks echoes the method's clauses at 0.
         let saved_clause_state = self.save_clause_state();
         let saved_base = std::mem::replace(&mut self.activity.activation_indent, 0);
-        let saved_line = std::mem::take(&mut self.activity.clause_line_override);
+        let saved_line = self.activity.replace_clause_line_override(None);
         self.activity.call_tails.push(crate::run::CallTail::method(
             saved_context,
             saved_clause_state,

@@ -469,7 +469,7 @@ enum StreamCommand {
 /// The command a `STREAM` command string names: its first word, in any case,
 /// shortened to any of its leading letters (r[bif.stream.command]). Words
 /// later in the string never count, so `query position close` is a `QUERY`
-/// (r[bif.stream.command]).
+/// (r[bif.stream.command]). POSITION is a second name for SEEK (r[bif.stream.seek]).
 fn first_command(command: &[u8]) -> Option<StreamCommand> {
     let word = command
         .split(|byte| matches!(byte, b' ' | b'\t'))
@@ -479,6 +479,7 @@ fn first_command(command: &[u8]) -> Option<StreamCommand> {
         (&b"OPEN"[..], StreamCommand::Open),
         (&b"CLOSE"[..], StreamCommand::Close),
         (&b"SEEK"[..], StreamCommand::Seek),
+        (&b"POSITION"[..], StreamCommand::Seek),
     ]
     .into_iter()
     .find(|(name, _)| name.starts_with(&upper))

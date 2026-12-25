@@ -118,15 +118,15 @@ pub(crate) struct CivilTime {
     pub(crate) second: i64,
 }
 
-pub(crate) use super::timezone::program_zone;
+pub(crate) use super::timezone::{Zone, program_zone};
 
 /// The local time type `zone` has in force at `seconds` since the epoch.
-fn zone_type(zone: &tz::TimeZone, seconds: i64) -> Option<tz::LocalTimeType> {
-    zone.find_local_time_type(seconds).ok().copied()
+fn zone_type(zone: &Zone, seconds: i64) -> Option<tz::LocalTimeType> {
+    zone.at(seconds)
 }
 
 /// The local time in `zone` at `seconds` since the epoch.
-pub(crate) fn local_time(zone: &tz::TimeZone, seconds: i64) -> Option<CivilTime> {
+pub(crate) fn local_time(zone: &Zone, seconds: i64) -> Option<CivilTime> {
     let offset = i64::from(zone_type(zone, seconds)?.ut_offset());
     let at = civil::from_seconds(seconds.checked_add(offset)?)?;
     Some(CivilTime {
@@ -146,7 +146,7 @@ pub(crate) fn local_time(zone: &tz::TimeZone, seconds: i64) -> Option<CivilTime>
 /// skip in most zones, the one after it where the zone flags winter time as
 /// daylight saving (`Europe/Dublin`). `-1` where the result is outside what the
 /// calendar holds.
-fn make_time(zone: &tz::TimeZone, fields: CivilTime) -> i64 {
+fn make_time(zone: &Zone, fields: CivilTime) -> i64 {
     let months = fields.year * 12 + fields.month0;
     let seconds =
         (fields.day - 1) * 86_400 + fields.hour * 3_600 + fields.minute * 60 + fields.second;

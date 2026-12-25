@@ -7,6 +7,7 @@ use crate::activation::{
     Activation, AutoExpose, CallType, Entry, ExtraNames, Inherited, InstanceVar, ReplyState,
     StreamEntry, TraceEntry, Trap, TrappedCondition, body_of,
 };
+use crate::activity::Opening;
 use crate::builtin;
 use crate::clause::{ClauseEntry, ClauseOutcome, ClauseValue, HandlerExit};
 use crate::error::{FailureSite, FailureSites, Raised, Search};
@@ -677,8 +678,8 @@ impl Interp {
     /// only readers of.
     pub(crate) fn grant_procedure_permission(&mut self, instruction: &Instruction) {
         if !matches!(instruction.kind, InstructionKind::Label { .. }) {
-            self.activity.procedure_permitted =
-                std::mem::take(&mut self.activation_mut().first_instruction_pending);
+            let pending = std::mem::take(&mut self.activation_mut().first_instruction_pending);
+            self.activity.permit_procedure(pending);
         }
     }
 
@@ -2335,9 +2336,9 @@ impl Interp {
         &mut self,
         code: &Code<'_>,
         index: usize,
-        instruction: &Instruction,
         source: Option<&ProgramSource>,
         position: (bool, crate::ir::ClausePosition),
+        grants: bool,
         counted: crate::clause::DeadlineCounted,
     ) -> SteppedClause {
         // Every clause has one moment for `DATE` and `TIME`
@@ -2347,8 +2348,6 @@ impl Interp {
         // later tests begin theirs in `run/loops.rs`.
         let activation = self.activation_mut();
         activation.clock.begin_clause();
-        // Read here, where the activation is at hand; the indent below needs it.
-        let landed = activation.landed_at();
         // `>I>`'s own "am I still on the first instruction" decay
         // (`TraceEntry`, `activation.rs`), spent **here** and not in
         // `run_activation`'s loop. The flag is cleared at the bottom of the
@@ -2359,24 +2358,34 @@ impl Interp {
         // the only site that counts them all. Before the move, `if 1=1 then
         // trace l` as a routine's first clause announced the pair here where it
         // should announce nothing.
-        // Written only where it changes: past an activation's second clause
-        // the state is settled, and a store per clause is what it would cost.
-        if activation.trace_entry.steps() {
-            activation.trace_entry = activation.trace_entry.stepped();
-        }
+        // Past an activation's second clause the state is settled, and one
+        // test finds that and that no landing moves the indent below.
+        let landed = if activation.is_settled() {
+            None
+        } else {
+            activation.settle()
+        };
         // `TRACE`'s own `*-*` clause echo, and the single insertion point for
         // it, since this is the one place `run_bounded`'s loop (this function's
         // only non-test caller) visits every flat instruction position it
         // steps, markers (`Then`/`Else`/ `Otherwise`/`When`/`WhenCase`/`Label`)
         // included, so every one of those is traced from its own execution.
         let (tabled, position) = position;
+        // One test for every state of the activity an opening acts on. The
+        // permission to be a `PROCEDURE` is taken on entry, because it is spent
+        // by whichever clause the activation granted it to; where `grants` does
+        // not hold there is none to take.
+        let opening = self.activity.opening();
+        let ordinary = if opening.is_ordinary() {
+            true
+        } else {
+            self.activity.take_procedure_permission(grants);
+            !opening.has(Opening::RERUN) && !opening.has(Opening::LINE_OVERRIDE)
+        };
         // One branch tells an ordinary clause, whose line and indent the
         // chunk's table has, from every other. The rest is behind a call, so
         // that the driver holds no value of it across the opening.
-        let shortcut = tabled
-            && source.is_some()
-            && self.activity.clause_line_override.is_none()
-            && !self.activity.rerun_pending();
+        let shortcut = ordinary && tabled && source.is_some();
         let (line, indent) = if shortcut {
             let mut indent = usize::cast_from(position.indent);
             if let Some(landed) = landed {
@@ -2391,14 +2400,17 @@ impl Interp {
             let line = usize::cast_from(position.line);
             debug_assert_eq!(
                 Some(line),
-                self.clause_line_at(code, index, instruction, source),
+                code.body
+                    .instructions
+                    .get(index)
+                    .and_then(|instruction| self.clause_line_at(code, index, instruction, source)),
                 "the chunk's line table disagrees with the plan's for instruction {index}"
             );
             // [`Interp::enter_clause_index`] where no fragment is running.
             self.activity.clause_state.current_clause_index = index;
             (line, indent)
         } else {
-            self.enter_untabled_clause(code, index, instruction, source)
+            self.enter_untabled_clause(code, index, source)
         };
         self.activity.clause_state.current_value_indent = indent;
         // Set here with the indent, and for the same reason that one is: this
@@ -2440,7 +2452,6 @@ impl Interp {
         &mut self,
         code: &Code<'_>,
         index: usize,
-        instruction: &Instruction,
         source: Option<&ProgramSource>,
     ) -> (usize, usize) {
         let rerun = if self.activity.rerun_pending() {
@@ -2449,8 +2460,11 @@ impl Interp {
             None
         };
         let indent = rerun.unwrap_or_else(|| self.printed_indent(code, index));
-        let line = self
-            .clause_line_at(code, index, instruction, source)
+        let line = code
+            .body
+            .instructions
+            .get(index)
+            .and_then(|instruction| self.clause_line_at(code, index, instruction, source))
             .unwrap_or_else(|| self.activity.clause_state.line());
         // The frame readers' own view of this clause
         // ([`crate::activation::ClauseSnapshot`], which carries where this has
@@ -2538,7 +2552,7 @@ impl Interp {
         // as running.
         self.allow_entry_after_own_exposes();
         let saved_base = std::mem::replace(&mut self.activity.activation_indent, base_indent);
-        let saved_line = std::mem::replace(&mut self.activity.clause_line_override, base_line);
+        let saved_line = self.activity.replace_clause_line_override(base_line);
         // **The fragment's own condition queue**, which the depth is the
         // key to rather than a second collection --
         // `Activity::fragment_depth` has why a fragment has one.
@@ -2631,7 +2645,7 @@ impl Interp {
         // The `INTERPRET` clause is the one stopped on again.
         self.activity.clause_state.current_value_indent = base_indent;
         self.activity.activation_indent = saved_base;
-        self.activity.clause_line_override = saved_line;
+        self.activity.replace_clause_line_override(saved_line);
         match (self.settle_text_sends(flow), typed) {
             (Ok(Flow::Next), Some(typed)) => Ok(typed),
             // An error in the text that no trap takes is reported as an error
@@ -2763,7 +2777,7 @@ impl Interp {
                 index,
                 instruction,
                 source,
-                self.activity.region_procedure_permitted,
+                self.activity.region_procedure_permitted(),
             ),
             Some(src) => self.exec_with(code, registers, index, instruction, source, src),
         }
@@ -3007,7 +3021,7 @@ impl Interp {
     /// the activation's own, or the running fragment's.
     #[inline(always)]
     pub(crate) fn enter_clause_index(&mut self, index: usize) {
-        if self.activity.clause_line_override.is_none() {
+        if self.activity.clause_line_override().is_none() {
             self.activity.clause_state.current_clause_index = index;
         } else {
             self.activity.fragment_clause = index;
@@ -3107,9 +3121,13 @@ impl Interp {
     #[inline(never)]
     pub(crate) fn open_with_runtime_trace(
         &mut self,
+        code: &Code<'_>,
         source: Option<&ProgramSource>,
-        instruction: &Instruction,
+        index: usize,
     ) -> bool {
+        let Some(instruction) = code.body.instructions.get(index) else {
+            return false;
+        };
         let indent = self.activity.clause_state.current_value_indent;
         let is_label = matches!(instruction.kind, InstructionKind::Label { .. });
         let is_command = crate::trace::echoes_as_command(&instruction.kind);
@@ -4089,7 +4107,7 @@ impl Interp {
         let source = source?;
         Some(
             self.activity
-                .clause_line_override
+                .clause_line_override()
                 .unwrap_or_else(|| source.line_of(instruction.clause_span.start)),
         )
     }
@@ -4105,7 +4123,7 @@ impl Interp {
         source: Option<&ProgramSource>,
     ) -> Option<usize> {
         let source = source?;
-        if let Some(line) = self.activity.clause_line_override {
+        if let Some(line) = self.activity.clause_line_override() {
             return Some(line);
         }
         debug_assert!(

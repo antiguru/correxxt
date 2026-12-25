@@ -254,6 +254,29 @@ impl Tails {
         Some((ordinal, store.values.get(ordinal)?.value()))
     }
 
+    /// The hash [`Tails::lookup_hashed`] finds `key` by, the same for every
+    /// stem of one interpreter: `None` where the stem has no tail at all.
+    pub fn hash_of(&self, key: &[u8]) -> Option<u64> {
+        let store = self.0.as_deref()?;
+        Some(store.ordinals.hasher().hash_one(key))
+    }
+
+    /// [`Tails::lookup`] for a caller that has `key`'s hash
+    /// ([`Tails::hash_of`]) already.
+    pub fn lookup_hashed(&self, hash: u64, key: &[u8]) -> Option<(usize, Option<ObjRef>)> {
+        let store = self.0.as_deref()?;
+        debug_assert_eq!(
+            hash,
+            store.ordinals.hasher().hash_one(key),
+            "a tail looked up by another tail's hash"
+        );
+        let (_, &ordinal) = store
+            .ordinals
+            .raw_entry()
+            .from_hash(hash, |filed| filed.as_slice() == key)?;
+        Some((ordinal, store.values.get(ordinal)?.value()))
+    }
+
     /// The tail `key`'s value: `None` where the stem has no such tail,
     /// `Some(None)` where it is a tombstone.
     #[inline]
@@ -426,13 +449,6 @@ impl Tails {
     pub fn map_len(&self) -> usize {
         self.0.as_ref().map_or(0, |store| store.ordinals.len())
     }
-
-    /// The hash the map gives `key`.
-    #[cfg(test)]
-    fn tail_hash(&self, key: &[u8]) -> Option<u64> {
-        let store = self.0.as_deref()?;
-        Some(store.ordinals.hasher().hash_one(key))
-    }
 }
 
 #[cfg(test)]
@@ -573,7 +589,7 @@ mod tests {
             tails.set(SEED, key, None);
             let mut bytes_alone = state.build_hasher();
             bytes_alone.write(key);
-            assert_eq!(tails.tail_hash(key), Some(bytes_alone.finish()));
+            assert_eq!(tails.hash_of(key), Some(bytes_alone.finish()));
         }
     }
 
@@ -584,9 +600,9 @@ mod tests {
         let mut second = Tails::new();
         first.set(HashSeed::new(1, 2), b"X", None);
         second.set(HashSeed::new(3, 4), b"X", None);
-        assert_ne!(first.tail_hash(b"X"), second.tail_hash(b"X"));
+        assert_ne!(first.hash_of(b"X"), second.hash_of(b"X"));
         first.clear();
         first.set(HashSeed::new(3, 4), b"X", None);
-        assert_ne!(first.tail_hash(b"X"), second.tail_hash(b"X"));
+        assert_ne!(first.hash_of(b"X"), second.hash_of(b"X"));
     }
 }

@@ -390,9 +390,11 @@ pub(super) fn write(
 ) -> Answer {
     let stream = string_argument(interp, args, 0)?;
     let line = string_argument(interp, args, 1)?;
-    let at = live(interp, receiver)?;
+    live(interp, receiver)?;
     let error = matches!(stream.first(), Some(b'E' | b'e'));
-    interp.command_write_line(at, error, line);
+    if let Some(cself) = cself_of(interp, receiver) {
+        interp.command_write_lines(cself, error, vec![line])?;
+    }
     Ok(None)
 }
 

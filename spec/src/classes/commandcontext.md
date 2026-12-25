@@ -1025,7 +1025,9 @@ condition that no trap answers is treated as [the page of that
 condition](../conditions/index.md) says. The method answers `rc`. What
 `command` answers is not used when a condition was raised: `RC` holds `rc` as
 it is, whatever object it is, the number or the text, `.nil` too, so a handler
-may return the answer of the call or anything else. A HALT is delayed like any
+may return the answer of the call or anything else. The routine of a CALL trap
+that answers the condition finds `rc` in `RC` too, also where the routine of
+another trap changed `RC` in between. A HALT is delayed like any
 HALT ([the HALT rule](r:cond.halt.raise)), so the clause after the command is
 run before a trap for it. `condition` is a string: `ERROR`, `FAILURE`, `HALT`,
 `LOSTDIGITS`, `NOMETHOD`, `NOSTRING`, `NOTREADY`, `NOVALUE`, or `USER` followed
@@ -1522,6 +1524,37 @@ condition stays as it was asked for. A call that raised an error, because its
 arguments were wrong or its condition unknown, asked for nothing, and a good
 call may follow it. The condition is raised in the code that sent the command
 only when the handler returns, so the handler sees no trap run in between.
+A handler that also ends with a `RAISE` of its own raises that condition
+first, and the one it asked for after it. Where one CALL trap answers both and
+the second is ERROR or FAILURE, the second is ignored, as [the delay
+rule](r:cond.traps.delay) says, and the trap runs once.
+
+```rexx
+x = .commandhandler~register('spec_cc_both', .both~new)
+call on error name trap
+call on notready name trap
+address spec_cc_both 'ERROR'
+say 'after' rc
+address spec_cc_both 'NOTREADY'
+say 'after' rc
+x = .commandhandler~deregister('spec_cc_both')
+exit
+trap: say 'trap' condition('c') '<'condition('d')'>' rc
+  return
+::class both inherit CommandHandler
+::method command
+  use arg condition, caller
+  x = caller~raise(condition, 5, 'asked for')
+  raise error 44 description('raised') return 7
+```
+
+```output
+trap ERROR <raised> 44
+after 44
+trap ERROR <raised> 44
+trap NOTREADY <asked for> 5
+after 5
+```
 
 ```rexx
 x = .commandhandler~register('spec_cc_once', .once~new)

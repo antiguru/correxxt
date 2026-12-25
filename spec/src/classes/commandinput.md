@@ -430,6 +430,52 @@ CommandInput 0 1 6
 first second third 0 0
 ```
 
+## Commands that the handler forwards
+
+r[class.commandinput.forwarded]
+A handler and the commands that it forwards to a native environment with
+[`command`](r:class.nativecommandhandler.command) share the input. A forwarded
+command reads the lines that the handler has not taken, from the first of them
+on, and a line that the handler has begun, or that its `lines` or `chars` has
+looked at, is taken. After it the handler is at the end of the input, also when
+the command read little of it or nothing: what it left is lost to the handler. A
+second forwarded command reads the same lines as the first, from their
+beginning.
+
+```rexx
+x = .commandhandler~register('spec_ci_forwarded', .reader~new)
+do command over .array~of('cat', 'exit 5', 'read, cat', 'lines, cat', 'cat, cat')
+  address spec_ci_forwarded command,
+    with input using (.array~of('a', 'b', 'c')) output stem o.
+  shown = ''
+  do i = 1 to o.0
+    shown = shown o.i
+  end
+  say command':' strip(shown) '| then' .local~then
+end
+x = .commandhandler~deregister('spec_ci_forwarded')
+::class reader inherit CommandHandler
+::method command
+  use arg commands, caller
+  in = caller~input
+  do command over commands~makeArray(', ')
+    if command = 'read' then in~lineIn
+    else if command = 'lines' then in~lines
+    else .commandhandler~handler('SYSTEM')~command(command, caller)
+  end
+  .local~then = in~lines
+  if .local~then then .local~then = in~lineIn
+  return 0
+```
+
+```output
+cat: a b c | then 0
+exit 5:  | then 0
+read, cat: b c | then 0
+lines, cat: b c | then a
+cat, cat: a b c a b c | then 0
+```
+
 r[class.commandinput.valid]
 A `CommandInput` belongs to the command it was made for, as its
 [context](r:class.commandcontext.valid) does. When the command is over, or on

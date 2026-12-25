@@ -800,7 +800,9 @@ r[cond.traps.delay]
 While the state of a CALL trap is `DELAY`, a condition that is raised for it
 again does not call the routine. ERROR and FAILURE raised again are ignored
 from the moment the first is raised, so of two in one clause only the first
-calls the routine. NOTREADY raised again is ignored while the routine runs,
+calls the routine. A trap for ANY is one trap for all the conditions it
+answers, so an ERROR or FAILURE is ignored once any condition waits for it.
+NOTREADY raised again is ignored while the routine runs,
 and one raised in the same clause as an earlier one, before the routine has
 been called, is held like any other. Every other condition that is raised is held, and the held ones are
 answered in the order raised when the state of the trap changes. A CALL OFF
@@ -842,6 +844,37 @@ h: say 'enter h' rc
 enter h 3
 in h after 4 DELAY
 main 4
+```
+
+```rexx
+address system
+call on any name h
+'exit' value3('notready')
+say 'main' rc
+x = value3('error') value3('failure')
+say 'main' rc
+call off any
+call on error name h
+call on notready name h
+'exit' value3('notready')
+say 'main' rc
+exit
+value3:
+  if arg(1) = 'notready' then raise notready description('n') return 3
+  if arg(1) = 'error' then raise error 8 description('e') return 3
+  raise failure 9 description('f') return 3
+h: say condition('c') condition('d') rc
+  return
+```
+
+```output
+NOTREADY n 3
+main 3
+ERROR e 8
+main 8
+ERROR exit 3 3
+NOTREADY n 3
+main 3
 ```
 
 ```rexx

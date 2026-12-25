@@ -473,12 +473,25 @@ impl Interp {
     /// `.context~stackFrames` lists: the level that every
     /// primitive runs under. The level's method
     /// is found when a frame is built ([`Interp::running_primitive`]).
-    #[cold]
-    #[inline(never)]
+    #[inline]
     pub(crate) fn primitive_level<T>(
         &mut self,
         receiver: ObjRef,
         name: &[u8],
+        args: &[Option<ObjRef>],
+        body: impl FnOnce(&mut Interp) -> Result<T, Failure>,
+    ) -> Result<T, Failure> {
+        self.listed_level(receiver, name, None, args, body)
+    }
+
+    /// [`Interp::primitive_level`] for a method that is found already, where `resolution` gives it.
+    #[cold]
+    #[inline(never)]
+    fn listed_level<T>(
+        &mut self,
+        receiver: ObjRef,
+        name: &[u8],
+        resolution: Option<Resolution>,
         args: &[Option<ObjRef>],
         body: impl FnOnce(&mut Interp) -> Result<T, Failure>,
     ) -> Result<T, Failure> {
@@ -492,7 +505,7 @@ impl Interp {
             .push(crate::activity::MethodLevel {
                 caller,
                 name: name.into(),
-                resolution: None,
+                resolution,
                 receiver,
                 arguments: args.into(),
             });
@@ -608,22 +621,10 @@ impl Interp {
         Some(found)
     }
 
-    /// The `StackFrame` of the primitive method that entered the running
-    /// activation and its `Method` object (`.nil`
-    /// where this crate has none), where one did.
-    pub(crate) fn entering_native_frame(&mut self) -> Option<(ObjRef, ObjRef)> {
-        let depth = self.activity.call_tails.len();
-        let row = self.activity.native_tails.len().checked_sub(1)?;
-        if self.activity.native_tails[row].depth != depth {
-            return None;
-        }
-        self.entering_frame_at(row)
-    }
-
     /// The `StackFrame` of the sent primitive method in row `row` of
-    /// [`Activity::native_tails`](crate::activity::Activity), and its
-    /// `Method` object, or `None` for a row no send made.
-    pub(crate) fn entering_frame_at(&mut self, row: usize) -> Option<(ObjRef, ObjRef)> {
+    /// [`Activity::native_tails`](crate::activity::Activity), or `None` for a
+    /// row no send made.
+    pub(crate) fn entering_frame_at(&mut self, row: usize) -> Option<ObjRef> {
         let blame = self.activity.native_tails.get(row)?.blame.as_ref()?;
         let (name, scope, receiver, args) = (
             blame.name.clone(),
@@ -643,7 +644,7 @@ impl Interp {
             &trace_text,
             executable,
         );
-        Some((frame, executable.unwrap_or(ObjRef::NIL)))
+        Some(frame)
     }
 }
 
@@ -3307,6 +3308,13 @@ impl Interp {
                 self.serve_posted_halt();
                 ran.map(NativeStarted::Ran)
             }
+            // The body that `begin` enters may be announced before this method is
+            // listed behind it, and the announcement names its caller.
+            (_, NativeBody::Begin(begin)) if self.package_entries_traced => {
+                self.listed_level(receiver, name, Some(resolution), args, |interp| {
+                    begin(interp, cleared, receiver, args)
+                })
+            }
             (_, NativeBody::Begin(begin)) => begin(self, cleared, receiver, args),
         };
         self.activity.native_method = outer;
@@ -4404,11 +4412,11 @@ impl Interp {
             .activity_mut()
             .move_frame(activation.frame, &mut continuation.roots);
         activation.reply = ReplyState::Issued;
-        activation.trace_entry = if activation.trace_entry == TraceEntry::Done {
+        activation.set_trace_entry(if activation.trace_entry() == TraceEntry::Done {
             TraceEntry::Allowed
         } else {
             TraceEntry::Spent
-        };
+        });
         activation.first_instruction_pending = false;
         self.guards_go_live(Some(&activation));
         let transfer = self.transfer_on_reply(&mut activation);

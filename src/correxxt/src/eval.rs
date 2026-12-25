@@ -277,10 +277,26 @@ impl Interp {
                     self.shared_key_for = Some(id);
                 }
                 let mut key = self.take_key_buffer();
-                if let Err(failure) = self.tail_key_into(code, id, &mut key) {
-                    self.give_key_buffer(key);
-                    self.shared_key_for = None;
-                    return Err(failure);
+                match self.tail_key_or_long(code, id, &mut key) {
+                    Ok(None) => {}
+                    Ok(Some(tail)) => {
+                        // A very long tail is looked up where it lies. The
+                        // write after a shared read finds it as fast again, so
+                        // nothing is held for it.
+                        if !self.tracing_intermediates()
+                            && let Some((value, _)) = self.find_long_tail(stem_name, stem_at, tail)
+                        {
+                            self.give_key_buffer(key);
+                            self.shared_key_for = None;
+                            return Ok(value);
+                        }
+                        self.write_text(tail, &mut key);
+                    }
+                    Err(failure) => {
+                        self.give_key_buffer(key);
+                        self.shared_key_for = None;
+                        return Err(failure);
+                    }
                 }
                 // `>C>`, here rather than in `echo_symbol_read_line`, so that
                 // the tail is resolved once per reference -- that function's

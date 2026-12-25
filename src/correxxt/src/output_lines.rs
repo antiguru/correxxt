@@ -4,6 +4,7 @@
 use std::ops::Range;
 
 use crate::Interp;
+use correxxt_core::StandardStream;
 
 /// The lines that SAY and LINEOUT have written to the program's own standard output, one after the
 /// other. A stream that the program makes for standard output goes by lines of its own instead
@@ -124,11 +125,51 @@ impl OutputLines {
 /// The offset of the process's standard output, or `None` where the host can't say.
 pub(crate) fn output_offset() -> Option<u64> {
     #[cfg(unix)]
-    return rustix::fs::seek(std::io::stdout(), rustix::fs::SeekFrom::Current(0)).ok();
+    return offset_of(std::io::stdout());
     #[cfg(windows)]
     {
         use std::io::Seek as _;
         crate::host::standard_file(1).ok()?.stream_position().ok()
+    }
+}
+
+/// [`output_offset`] for standard error.
+pub(crate) fn error_offset() -> Option<u64> {
+    #[cfg(unix)]
+    return offset_of(std::io::stderr());
+    #[cfg(windows)]
+    {
+        use std::io::Seek as _;
+        crate::host::standard_file(2).ok()?.stream_position().ok()
+    }
+}
+
+#[cfg(unix)]
+fn offset_of(descriptor: impl std::os::fd::AsFd) -> Option<u64> {
+    rustix::fs::seek(descriptor, rustix::fs::SeekFrom::Current(0)).ok()
+}
+
+/// The size of the file of `which`, standard output or error, where every write goes to its end.
+/// `None` where writes go to the offset, or where the host can't say.
+pub(crate) fn end_to_append(which: StandardStream) -> Option<u64> {
+    #[cfg(unix)]
+    {
+        fn end_of(descriptor: impl std::os::fd::AsFd) -> Option<u64> {
+            let flags = rustix::fs::fcntl_getfl(&descriptor).ok()?;
+            let size = rustix::fs::fstat(&descriptor).ok()?.st_size;
+            flags
+                .contains(rustix::fs::OFlags::APPEND)
+                .then_some(u64::try_from(size).ok()?)
+        }
+        match which {
+            StandardStream::Err => end_of(std::io::stderr()),
+            _ => end_of(std::io::stdout()),
+        }
+    }
+    #[cfg(windows)]
+    {
+        let _ = which;
+        None
     }
 }
 
@@ -220,7 +261,16 @@ impl Interp {
 
     /// Whether standard output is this process's own, and a file.
     pub(crate) fn output_is_a_file(&self) -> bool {
-        !self.standard_transient[1]
+        self.is_own_file(1)
+    }
+
+    /// Whether standard error is this process's own, and a file.
+    pub(crate) fn error_is_a_file(&self) -> bool {
+        self.is_own_file(2)
+    }
+
+    fn is_own_file(&self, descriptor: usize) -> bool {
+        !self.standard_transient[descriptor]
             && self
                 .sinks
                 .as_ref()
