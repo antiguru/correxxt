@@ -320,6 +320,7 @@ version = "0.1.0"
 dependencies = [
  "correxxt",
  "correxxt-api",
+ "correxxt-capi",
  "correxxt-cast",
  "correxxt-names",
  "libc",
@@ -330,6 +331,7 @@ name = "correxxt-capi-rxapi"
 version = "0.1.0"
 dependencies = [
  "correxxt-api",
+ "correxxt-capi-rxapi",
  "correxxt-cast",
  "correxxt-names",
  "libc",

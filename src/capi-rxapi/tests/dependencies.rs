@@ -5,6 +5,8 @@
 //! the interpreter or of the API client linked in would keep state of its own. Such a copy need
 //! export no name, so the library's exported symbols cannot show it, and this test keeps the
 //! crates out by name instead of by reading symbols.
+//!
+//! The same manifests say whether cargo optimizes the two libraries at link time.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -33,9 +35,9 @@ fn manifest_dir() -> PathBuf {
         .map_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")), PathBuf::from)
 }
 
-/// Each workspace member's name and the names of its normal dependencies on any target, from
-/// `cargo metadata --no-deps`, which reads the workspace's manifests and no registry.
-fn workspace_dependencies() -> BTreeMap<String, Vec<String>> {
+/// The workspace's packages, from `cargo metadata --no-deps`, which reads the manifests and no
+/// registry.
+fn workspace_packages() -> Vec<Value> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = Command::new(&cargo)
         .args([
@@ -54,11 +56,17 @@ fn workspace_dependencies() -> BTreeMap<String, Vec<String>> {
         "cargo metadata failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let metadata: Value =
+    let mut metadata: Value =
         serde_json::from_slice(&output.stdout).expect("cargo metadata prints JSON");
-    metadata["packages"]
-        .as_array()
-        .expect("a package list")
+    match metadata["packages"].take() {
+        Value::Array(packages) => packages,
+        other => panic!("not a package list: {other}"),
+    }
+}
+
+/// Each workspace member's name and the names of its normal dependencies on any target.
+fn workspace_dependencies() -> BTreeMap<String, Vec<String>> {
+    workspace_packages()
         .iter()
         .map(|package| {
             let name = package["name"].as_str().expect("a package name").to_owned();
@@ -77,6 +85,33 @@ fn workspace_dependencies() -> BTreeMap<String, Vec<String>> {
             (name, dependencies)
         })
         .collect()
+}
+
+/// The `lto` of the release profile reaches a library only when each of its crate types can take
+/// it: cargo builds a `cdylib` that is also an `rlib` without. `rexx` runs the interpreter in
+/// `librexx`, so with a second crate type there the whole interpreter would lose it, with nothing
+/// failing and no warning.
+#[test]
+fn both_libraries_are_a_cdylib_alone() {
+    let packages = workspace_packages();
+    for name in ["correxxt-capi", "correxxt-capi-rxapi"] {
+        let package = packages
+            .iter()
+            .find(|package| package["name"] == name)
+            .expect("the crate is a workspace member");
+        let libraries: Vec<&Value> = package["targets"]
+            .as_array()
+            .expect("a target list")
+            .iter()
+            .map(|target| &target["crate_types"])
+            .filter(|types| {
+                types
+                    .as_array()
+                    .is_some_and(|types| types.iter().any(|kind| kind == "cdylib"))
+            })
+            .collect();
+        assert_eq!(libraries, [&serde_json::json!(["cdylib"])], "{name}");
+    }
 }
 
 #[test]
