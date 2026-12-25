@@ -84,7 +84,7 @@ fn buffered_invocations_do_not_query_the_hosts_stdout() {
         Invocation::none().with_standard_transient([true, false, true]),
     );
     assert_eq!(result.exit_code, 0);
-    assert_eq!(result.stdout, b"[][][]\n");
+    assert_eq!(result.stdout, b"[0][][]\n");
     assert!(result.stderr.is_empty());
 }
 
