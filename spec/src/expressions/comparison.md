@@ -110,20 +110,26 @@ say (1 < 'abc') ('abc' < 1) (2 < 10) ('2' << '10')
 ## Text
 
 r[expr.comparison.blanks]
-A normal comparison of text first removes the blanks and tabs at the start and
-at the end of each operand, and the blanks and tabs inside an operand stay.
-The shorter of the two is then extended with blanks to the length of the
-longer, so a trailing blank never decides the result. Other characters that
-look like blank space, such as the line feed or the carriage return, are not
-whitespace and take part like any character, as [the whitespace
-rule](r:conv.string.whitespace) says. A string of nothing but blanks and tabs
-is equal to the null string.
+A normal comparison of text first passes over the blanks and tabs at the start
+of each operand, and then compares the operands as far as both go. Where one
+ends and the other goes on, the blanks and tabs that come next in the longer one
+are passed over too, and the character after them is compared with a blank. When
+there is none, the operands are equal. So a string is equal to the same string
+with blanks and tabs at either end, and a string of nothing but blanks and tabs
+is equal to the null string. A blank or tab at a place that both operands reach
+takes part like any character, also at the end: `'a '` and `'a' || '09'x` are
+both equal to `'a'`, but not to each other. Other characters that look like
+blank space, such as the line feed or the carriage return, are not whitespace
+and take part everywhere, as [the whitespace rule](r:conv.string.whitespace)
+says.
 
 ```rexx
 say ('a' = 'a ') ('a' = ' a') ('  a  ' = 'a') ('a b' = 'a  b')
 say ('a' = 'a' || '09'x) ('a' = '09'x || 'a') ('a' = 'a' || '0a'x)
 say ('' = ' ') ('' = ' ' || '09'x) ('' = '0') ('' = 'a')
 say ('ab' < 'ab ') ('ab' < 'ab!') ('ab' < 'ab' || '01'x)
+say ('a' < 'a' || '09'x || '!') ('a' > 'a' || '09'x || '01'x)
+say ('a ' = 'a' || '09'x) ('a ' > 'a' || '09'x) ('a ' = 'a  ')
 ```
 
 ```output
@@ -131,6 +137,8 @@ say ('ab' < 'ab ') ('ab' < 'ab!') ('ab' < 'ab' || '01'x)
 1 1 0
 1 1 0 0
 0 1 0
+1 1
+0 1 1
 ```
 
 r[expr.comparison.bytes]
@@ -139,9 +147,9 @@ which the characters differ decides which operand is the lesser, by comparing
 the codes of the two characters as unsigned numbers from `0` to `255`. So a
 capital letter is lesser than any small one, a character with code above 127
 is greater than any code below it, and a comparison does not fold case. The
-padding blank of a normal comparison is the character `'20'x`, and it is
-compared like any other character, so it is greater than a control character
-and lesser than a digit.
+blank that a normal comparison takes where the shorter operand has ended is the
+character `'20'x`, so it is greater than a control character and lesser than a
+digit.
 
 ```rexx
 say ('a' = 'A') ('B' < 'a') ('a' < 'B') ('Z' < 'a')
@@ -156,8 +164,8 @@ say ('a' < '1') (' ' < '1') ('a1' < 'a2') ('a10' < 'a9')
 ```
 
 r[expr.comparison.strict]
-A strict comparison of two strings neither strips blanks nor pads: the strings
-are compared character by character as [the byte
+A strict comparison of two strings passes over no blanks and adds none: the
+strings are compared character by character as [the byte
 rule](r:expr.comparison.bytes) says, and when one string is a leading part of
 the other, the shorter one is the lesser. `==` is true only for two strings of
 the same characters, so a blank, a tab and a case difference all make a
