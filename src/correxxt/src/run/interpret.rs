@@ -103,7 +103,7 @@ impl Interp {
         // it has to propagate rather than stop here -- `run_bounded`'s own
         // catch-all does exactly that for anything it does not own, `Exit`
         // included, with nothing fragment-specific to add.
-        let ran = self.run_bounded(
+        let mut ran = self.run_bounded(
             &code,
             0,
             code.body.instructions.len(),
@@ -114,64 +114,83 @@ impl Interp {
         // behind would keep its registers rooted for the rest of the run.
         arena.release(registers);
         self.roots.activity_mut().pop_frame(temps);
+        self.release_fragment_literals(chunk, interned_from);
+        if matches!(ran, Err(_) | Ok(Flow::Leave(..) | Flow::Iterate(..)))
+            || !self.uninit_ready.is_empty()
+        {
+            self.settle_fragment_end(&mut ran, fragment);
+        }
+        ran
+    }
+
+    /// Lets go of the values that a fragment's chunk interned. Out of line, so
+    /// that a nested `INTERPRET` keeps nothing of it on the stack.
+    #[inline(never)]
+    fn release_fragment_literals(&mut self, chunk: &crate::ir::Chunk, interned_from: usize) {
         self.heap.release_immortal(interned_from, |handle| {
             chunk.interned_values().any(|value| value == handle)
         });
         if !self.pinned_copies.is_empty() || self.site_hold_count != 0 {
             self.unpin_chunk_copies(chunk);
         }
-        let flow = match ran {
-            Ok(flow) => flow,
-            Err(mut failure) => {
-                super::mark_level_left(&mut failure, true);
-                self.capture_fragment_frame(&failure);
-                self.seal_site_level();
-                return Err(failure);
+    }
+
+    /// Runs the `UNINIT`s a fragment that ended leaves ready, or makes `ran`
+    /// the failure that ends it: its own, or 28 for a `LEAVE` or an `ITERATE`
+    /// that found no loop in it. Out of line and in place, so that a nested
+    /// `INTERPRET` keeps nothing of it on the stack.
+    ///
+    /// The exhausted search, at the fragment's own boundary rather than the
+    /// program's: the `LEAVE`/`ITERATE` search does not cross an `INTERPRET`
+    /// ([`Interp::run_fragment`] has the transcripts). Byte-identical in shape
+    /// to `run_activation`'s own four arms, with the same four constructors,
+    /// same `record_leave_failure` call -- because it is the same event
+    /// happening at a different boundary.
+    #[cold]
+    #[inline(never)]
+    fn settle_fragment_end(&mut self, ran: &mut Result<Flow, Failure>, fragment: &Fragment) {
+        let left = match ran {
+            Err(failure) => {
+                super::mark_level_left(failure, true);
+                None
+            }
+            Ok(Flow::Leave(name, origin)) => {
+                self.record_leave_failure(origin);
+                Some(match name {
+                    None => raised_leave_no_loop(),
+                    Some(id) => raised_leave_no_match(fragment.symbols.name(*id).as_bytes()),
+                })
+            }
+            Ok(Flow::Iterate(name, origin)) => {
+                self.record_leave_failure(origin);
+                Some(match name {
+                    None => raised_iterate_no_loop(),
+                    Some(id) => raised_iterate_no_match(fragment.symbols.name(*id).as_bytes()),
+                })
+            }
+            Ok(flow) => {
+                if !self.uninit_ready.is_empty()
+                    && let Err(failure) = self.drain_leaving_fragment(flow)
+                {
+                    *ran = Err(failure);
+                }
+                return;
             }
         };
-
-        // The exhausted search, at the fragment's own boundary rather than the
-        // program's: the `LEAVE`/`ITERATE` search does not cross an `INTERPRET`
-        // (this function's own doc comment has the six transcripts).
-        // Byte-identical in shape to `run_activation`'s own four arms,
-        // with the same four constructors, same `record_leave_failure`
-        // call -- because it is the same event happening at a different
-        // boundary.
-        match flow {
-            Flow::Leave(name, origin) => {
-                self.record_leave_failure(&origin);
-                let failure = match name {
-                    None => raised_leave_no_loop(),
-                    Some(id) => raised_leave_no_match(fragment.symbols.name(id).as_bytes()),
-                }
-                .into();
-                self.capture_fragment_frame(&failure);
-                self.seal_site_level();
-                Err(failure)
-            }
-            Flow::Iterate(name, origin) => {
-                self.record_leave_failure(&origin);
-                let failure = match name {
-                    None => raised_iterate_no_loop(),
-                    Some(id) => raised_iterate_no_match(fragment.symbols.name(id).as_bytes()),
-                }
-                .into();
-                self.capture_fragment_frame(&failure);
-                self.seal_site_level();
-                Err(failure)
-            }
-            other => {
-                if !self.uninit_ready.is_empty() {
-                    self.drain_leaving_fragment(&other)?;
-                }
-                Ok(other)
-            }
+        if let Some(raised) = left {
+            *ran = Err(raised.into());
+        }
+        if let Err(failure) = ran {
+            self.capture_fragment_frame(failure);
+            self.seal_site_level();
         }
     }
 
     /// Serves a halt posted while the text was translated: it belongs to the
     /// `INTERPRET` clause, so it is queued at the depth outside the text,
     /// whose own clauses don't take it (`r[conc.halt.signal.work]`).
+    /// Out of line, so that a nested `INTERPRET` keeps nothing of it on the stack.
+    #[inline(never)]
     fn serve_halt_outside_fragment(&mut self) {
         self.activity.fragment_depth -= 1;
         self.serve_posted_halt();
