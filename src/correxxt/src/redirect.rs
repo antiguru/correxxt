@@ -1096,11 +1096,15 @@ impl Interp {
             let name = self.stem_object_name(object);
             return Err(Raised::stem_without_a_size(&name).into());
         };
-        let mut lines = Vec::with_capacity(count);
+        let mut lines = Vec::new();
+        lines
+            .try_reserve_exact(count)
+            .map_err(|_| Failure::from(Raised::system_resources()))?;
         for index in 1..=count {
             let key = index.to_string().into_bytes();
             let value = self.stem_object_read(object, &key);
-            lines.push(self.string_value_text(value)?);
+            let line = self.required_string_value(value)?;
+            lines.push(self.string_value_text(line)?);
         }
         Ok(lines)
     }
@@ -1562,11 +1566,14 @@ impl Interp {
         let Some(value) = self.stem_object_tail(object, b"0") else {
             return Ok(None);
         };
-        let text = self.string_value_text(value)?;
+        self.roots.activity_mut().push_temp(value);
+        let converted = self.number_string_value(value)?;
+        let text = self.string_value_text(converted)?;
         match whole_number(&text) {
             Some(count) => Ok(Some(count)),
             None => {
                 let name = self.stem_object_name(object);
+                let text = self.string_value_text(value)?;
                 Err(Raised::stem_size_not_whole(&name, &text).into())
             }
         }

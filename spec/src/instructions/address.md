@@ -194,7 +194,10 @@ after the number that its `0` tail holds. A line is the text up to a line end,
 without it; a carriage return directly before a line feed is not part of the
 line, text after the last line end is a line, and an empty line is kept. An
 input line that holds a line feed is sent as it is, and the command reads it
-as two lines.
+as two lines. A tail of an input stem that is not a string is replaced by a
+string as [the string argument rule](r:conv.string.object) says: an array is
+the lines of its items, and an object with a `makeString` method is what that
+method answers.
 
 ```rexx
 address system 'echo a; echo; echo c d' with output stem b.
@@ -231,6 +234,30 @@ say c.0 c.1 c.2
 2 u v
 ```
 
+```rexx
+s.0 = 3
+s.1 = .array~of('q', 'r')
+s.2 = .m~new
+s.3 = .nil
+address system 'cat' with input stem s. output stem o.
+say o.0 o.1 o.2 o.3 '['o.4']'
+address system 'cat' with input using (s.) output stem o.
+say o.0 o.1 o.2 o.3 '['o.4']'
+signal on nostring
+address system 'cat' with input stem s. output stem o.
+say 'not reached'
+nostring: say 'nostring' condition('d')
+::class m
+::method makeString
+  return 'made'
+```
+
+```output
+4 q r made [The NIL object]
+4 q r made [The NIL object]
+nostring The NIL object
+```
+
 r[instr.address.with.stem.count]
 The `0` tail of an input stem is the number of lines, a whole number of zero
 or more, in any form that [the whole-number form](r:conv.whole.form) allows
@@ -240,7 +267,10 @@ stem does not count as an assignment. One that is not a whole number of zero
 or more raises `SYNTAX 26.904`; so does a count too large to be a number of
 lines, such as one of twenty digits. The NUMERIC DIGITS setting plays no part,
 and the error is not the `SYNTAX 40.12` of [the digits
-rule](r:conv.whole.digits). A count of 0 sends nothing, and a tail
+rule](r:conv.whole.digits). An object is read as the string that [the string
+argument rule](r:conv.string.object) makes of it, so `.nil` takes NOSTRING
+where a trap is set for it, and raises `SYNTAX 26.904` where none is. A count
+of 0 sends nothing, and a tail
 from 1 to the count that is not set sends the stem's own default value, which
 for a stem that was never assigned is the stem's name with its period. For an
 append, a `0` tail that was not assigned, or that holds only the default value
@@ -311,6 +341,39 @@ say m.0 m.2
 ```output
 a
 2 z
+```
+
+```rexx
+s.0 = .array~of(2)
+s.1 = 'a'
+s.2 = 'b'
+address system 'cat' with input stem s.
+s.0 = .nil
+do how over .array~of('input stem s.', 'input using (s.)', 'output append stem s.')
+  call try how, 'syntax'
+  call try how, 'nostring'
+end
+exit
+try: procedure expose s.
+  signal on syntax
+  if arg(2) = 'nostring' then signal on nostring
+  interpret "address system 'echo x' with" arg(1)
+  return
+syntax: say arg(1)':' condition('c') condition('o')~code
+  return
+nostring: say arg(1)':' condition('c') condition('d')
+  return
+```
+
+```output
+a
+b
+input stem s.: SYNTAX 26.904
+input stem s.: NOSTRING The NIL object
+input using (s.): SYNTAX 26.904
+input using (s.): NOSTRING The NIL object
+output append stem s.: SYNTAX 26.904
+output append stem s.: NOSTRING The NIL object
 ```
 
 r[instr.address.with.stream]

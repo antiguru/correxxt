@@ -1762,7 +1762,16 @@ impl Interp {
         };
         let description = held.description_is_nil.then_some(ObjRef::NIL);
         match trap {
+            // The handler's own `RAISE` can have queued a call of the same
+            // trap (`r[class.commandcontext.raise.once]`).
+            Some(trap) if trap.call && command_status && self.call_trap_delayed(name) => Ok(()),
             Some(trap) if trap.call => {
+                // A handler of the clause that runs before this one can give
+                // `RC` another value, so the call sets it.
+                let delivered = held
+                    .result
+                    .filter(|_| !held.result_entry)
+                    .map(|result| self.unsent_string_value_text(result));
                 self.activity.pending_rc = rc;
                 self.activity.pending_entries = held.entries;
                 self.activity.pending_additional = held.additional;
@@ -1771,7 +1780,7 @@ impl Interp {
                 let object = self.build_condition_object(&raised, Some(true))?;
                 self.activity.pending_traps.push_back(crate::PendingTrap {
                     condition: name.into(),
-                    rc: None,
+                    rc: delivered,
                     description: held.description.clone(),
                     object: Some(object),
                     activation: self.activation().id,
