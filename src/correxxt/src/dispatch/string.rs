@@ -650,12 +650,14 @@ fn native_string_delword(
 ) -> Result<Option<ObjRef>, Failure> {
     let (position, count) = delword_arguments(interp, args)?;
     let mut out = interp.take_result_buffer();
-    let deleted = {
+    let built = {
         let bytes = interp.to_text(receiver);
         match crate::builtin::word::delword_span(&bytes, position, count) {
-            // Nothing deleted is the receiver itself, with no copy of it to
-            // make room for.
-            None => false,
+            // Nothing deleted from a string with words is the receiver
+            // itself, with no copy of it to make room for. An empty receiver
+            // answers a new empty `String`, as ooRexx's does for a subclass
+            // instance.
+            None => bytes.is_empty(),
             Some(span) => {
                 out.try_reserve(bytes.len() - span.len())
                     .map_err(|_| Failure::from(Raised::system_resources()))?;
@@ -665,7 +667,7 @@ fn native_string_delword(
             }
         }
     };
-    if !deleted {
+    if !built {
         interp.give_result_buffer(out);
         return Ok(Some(receiver));
     }
