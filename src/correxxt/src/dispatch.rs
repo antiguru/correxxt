@@ -1348,7 +1348,7 @@ pub(crate) const MESSAGE_CONDITION: &[u8] = b"ERRORCONDITION";
 pub(crate) const MESSAGE_RECORD: &[u8] = b"CONDITIONRECORD";
 
 /// The entries a `Message~new` object keeps its unsent message in:
-/// the `receiver`, `message`, `startscope` and `args`.
+/// the receiver, the message name, the scope and the arguments.
 const MESSAGE_TARGET: &[u8] = b"TARGET";
 const MESSAGE_NAME: &[u8] = b"MESSAGENAME";
 const MESSAGE_SCOPE: &[u8] = b"SCOPE";

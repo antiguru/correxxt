@@ -8,8 +8,8 @@ const REQUIRES_EXTENSION: &str = ".cls";
 /// The extensions appended, in order.
 const DEFAULT_EXTENSIONS: [&str; 2] = [".REX", ".rex"];
 
-/// The current directory's entry, which `SysSearchPath` adds as this literal
-/// rather than as an expanded path.
+/// The current directory's entry, which stays this literal rather than an
+/// expanded path.
 const CURRENT_DIRECTORY: &str = ".";
 
 /// The path entries a `::REQUIRES` inside a package at `program_dir` is
@@ -86,7 +86,7 @@ pub(crate) fn candidates_with(
     requires: bool,
     instance_extensions: &[String],
 ) -> Vec<Vec<String>> {
-    // **ASCII, because `strlower` is.** A name with a non-ASCII letter lowers
+    // **Only ASCII letters are lowered.** A name with a non-ASCII letter lowers
     // to itself here and takes one pass, where Unicode lowercasing would invent
     // a second spelling that is never tried.
     let lower = name.to_ascii_lowercase();
@@ -159,8 +159,7 @@ pub(crate) enum Found {
 /// holds one.
 ///
 /// **A group is abandoned whole the moment one of its paths exists and is not
-/// a regular file.** `searchPath` returns false there rather than trying its
-/// remaining entries, so a directory named like the target hides a real file
+/// a regular file.** Its remaining entries are not tried, so a directory named like the target hides a real file
 /// further along the path -- measured, a `main/zdir.rex` directory makes a
 /// call find nothing even though `cwd/zdir.rex` is a file. The next
 /// spelling-and-extension group still runs.
@@ -225,7 +224,7 @@ fn has_directory(name: &str) -> bool {
 /// **Every input is bytes and every candidate is `stat`ed as bytes.** Each
 /// byte is carried through the `str` functions above as the `char` of the
 /// same value, so a path that is not ASCII is never re-encoded, and the
-/// lowercased candidate keeps every byte above 127, as `strlower` does.
+/// lowercased candidate keeps every byte above 127.
 pub(crate) fn search(
     program: Option<&[u8]>,
     name: &[u8],
@@ -417,7 +416,7 @@ mod tests {
 
     /// The second spelling is the ASCII lowering, so a name whose only
     /// upper-case letter is outside ASCII lowers to itself and takes one pass.
-    /// Unicode lowercasing would add a spelling `strlower` never produces.
+    /// Unicode lowercasing would add a spelling that is never tried.
     #[test]
     fn the_lower_case_pass_is_ascii_only() {
         assert_eq!(

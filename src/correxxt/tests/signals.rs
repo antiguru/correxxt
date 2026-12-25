@@ -1960,7 +1960,7 @@ fn call_on_halt_sees_an_interrupted_read() {
 }
 
 /// The halt withdraws main's untimed `SysWaitEventSem`, which answers `0` as
-/// the oracle's interrupted `sem_wait` does, and main takes 4.1 there; the
+/// the oracle's interrupted wait does, and main takes 4.1 there; the
 /// started activity is woken from its sleep and takes its own.
 #[test]
 fn sigint_ends_a_semaphore_wait() {

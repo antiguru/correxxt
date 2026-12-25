@@ -974,8 +974,7 @@ pub(crate) struct Args<'a> {
 }
 
 impl<'a> Args<'a> {
-    /// How many argument positions the call wrote, omissions included -- the
-    /// call's `argcount`.
+    /// How many argument positions the call wrote, omissions included.
     fn len(self) -> usize {
         self.objects.len()
     }
