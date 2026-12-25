@@ -779,13 +779,14 @@ r[conc.halt.signal.work]
 A request that the host makes while a clause works through long strings or
 long numbers without a call is taken at the end of that clause in the same
 way: a [comparison](r:expr.comparison.operators), a concatenation or a
-calculation with many digits, a `PARSE` of a long string, or a `DO` with a long
-number in its header. A request that comes just before the work is done may be
+calculation with many digits, a `PARSE` of a long string, a compound variable
+with a long tail, or a `DO` with a long number in its header. A request that comes just before the work is done may be
 noticed some clauses later.
 
 ```rexx
-kinds = .array~of('comparison', 'concatenation', 'addition', 'PARSE')
-clauses = .array~of('x = (a = b)', 'x = c || c', 'x = d + d', "parse var a x 'b' y")
+kinds = .array~of('comparison', 'concatenation', 'addition', 'PARSE', 'compound')
+clauses = .array~of('x = (a = b)', 'x = c || c', 'x = d + d', -
+  "parse var a x 'b' y", 'x = u.c')
 do with index i item kind over kinds
   f = SysTempFileName('conc-halt-????.rex')
   call lineout f, 'signal on halt; numeric digits 3000000'
@@ -813,6 +814,7 @@ comparison: HALT in line 5
 concatenation: HALT in line 5
 addition: HALT in line 5
 PARSE: HALT in line 5
+compound: HALT in line 5
 ```
 
 > **Note.** Each clause takes some milliseconds, and the signal comes while the

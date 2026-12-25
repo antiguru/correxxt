@@ -1180,6 +1180,7 @@ impl Interp {
                 self.trace_exposed_tail(&name, &stem_name, &key);
             }
         }
+        self.serve_posted_halt();
         Ok(())
     }
 
@@ -1312,6 +1313,7 @@ impl Interp {
             }
         };
         self.expose_tail(home, &stem_name, &key);
+        self.serve_posted_halt();
         self.trace_exposed_tail(name, &stem_name, &key);
         Ok(())
     }

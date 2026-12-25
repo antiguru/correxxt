@@ -223,6 +223,7 @@ impl Interp {
                 }
             }
         }
+        self.serve_posted_halt();
         Ok(())
     }
 

@@ -1284,11 +1284,59 @@ fn sigint_during_a_long_calculation_halts_at_the_end_of_its_clause() {
 #[test]
 fn sigint_during_a_long_parse_halts_at_the_end_of_its_clause() {
     let letters = "a = copies('a', 50000000); p.1 = 'zq'";
-    halts_a_long_clause("search", letters, "parse var a x 'zq' y");
+    halts_a_long_clause("literal_search", letters, "parse var a x 'zq' y");
     halts_a_long_clause("variable", letters, "parse var a x (p.1) y");
     let blanks = "a = copies(' ', 10000000)'a'";
     halts_a_long_clause("words", blanks, "parse var a x y");
     halts_a_long_clause("folded", blanks, "parse upper var a x y");
+}
+
+/// A compound variable with a long tail, read, assigned and dropped.
+// spec: conc.halt.signal.work
+#[test]
+fn sigint_during_a_long_tail_halts_at_the_end_of_its_clause() {
+    let tail = "c = copies('a', 30000000); s.c = 1";
+    halts_a_long_clause("read", tail, "x = s.c");
+    halts_a_long_clause("assign", tail, "s.c = 2");
+    halts_a_long_clause("drop", tail, "drop s.c");
+}
+
+/// A compound variable with a long tail that an instruction takes over: set
+/// and dropped by `USE ARG`, exposed by `PROCEDURE` and by a method.
+// spec: conc.halt.signal.work
+#[test]
+fn sigint_during_a_long_tail_halts_at_the_end_of_its_instruction() {
+    let halts = |name: &str, call: &str, clause: &str, at: &str| {
+        halts_after(
+            name,
+            &format!(
+                "c = copies('a', 30000000); o = .k~new(c)\nsay 'a'; call SysSleep 0.01\n\
+                 do i = 1 to 200\n  {call}\nend\nsay 'b'\nexit\nr:\n  {clause}\n  \
+                 y = abs(1)\n  return\n::class k\n::method init\n  expose c\n  \
+                 use arg c\n::method m\n  expose c s.c\n  y = abs(1)\n",
+            ),
+            "a\n",
+            &[Step::Pause(Duration::from_millis(200)), Step::Signal("INT")],
+            Launch::Plain,
+            &Ended {
+                code: Some(252),
+                stdout: "a\n".to_string(),
+                stderr: expand(&format!(
+                    "{at}\n     4 *-*   {call}\n\
+                     Error 4 running PROGRAM line {}:  ⟨4⟩\n\
+                     Error 4.1:  ⟨4.1¦HALT⟩\n",
+                    at.trim_start().split(' ').next().unwrap_or_default(),
+                ))
+                .to_string(),
+            },
+        );
+    };
+    let used = "     9 *-*     use arg s.c";
+    halts("use_set", "call r 5", "use arg s.c", used);
+    halts("use_drop", "call r", "use arg s.c", used);
+    let procedure = "     9 *-*     procedure expose s.c";
+    halts("exposed", "call r", "procedure expose s.c", procedure);
+    halts("exposed_by_method", "o~m", "nop", "    17 *-* expose c s.c");
 }
 
 /// The conversion of a long number that bounds a loop.
