@@ -13,7 +13,8 @@ env:
   RUSTDOCFLAGS: -D warnings
 
 jobs:
-  # No tracked file may name the ooRexx licence (scripts/check-licence-text.sh).
+  # No tracked file but the REXXCPS benchmark and NOTICE may name the ooRexx licence
+  # (scripts/check-licence-text.sh).
   licence-text:
     name: no ooRexx licence text
     runs-on: ubuntu-26.04

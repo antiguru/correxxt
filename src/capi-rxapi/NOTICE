@@ -1,0 +1,7 @@
+correxxt-capi-rxapi is part of correxxt (https://github.com/antiguru/correxxt)
+and is licensed under MIT OR Apache-2.0. LICENSE-MIT and LICENSE-APACHE hold the
+texts. To our knowledge, this crate contains no ooRexx code.
+
+The functions that this library exports have the names of ooRexx's public
+programming interface, so that a program or library built for ooRexx links to
+it.

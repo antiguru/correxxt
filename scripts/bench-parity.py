@@ -29,10 +29,10 @@ LOCAL_CASES = {
     "listops": ("bench/programs/listops.rex", b"100000 1 100000 4800000\n"),
     "parse-delimiters": (
         "bench/parity/parse-delimiters.rex",
-        b"[This is an awfully ][oring program]\n"
-        b"[is an awfully ][oring program This]\n"
-        b"[an awfully ][oring program This is]\n"
-        b"[awfully ][oring program This is an]\n",
+        b"[Soup in my largest ][ettle bubbles]\n"
+        b"[in my largest ][ettle bubbles Soup]\n"
+        b"[my largest ][ettle bubbles Soup in]\n"
+        b"[largest ][ettle bubbles Soup in my]\n",
     ),
 }
 CASES = (*DEFAULT_CASES, "mqzos", "shipment-rollup", "forum-rank", *LOCAL_CASES)

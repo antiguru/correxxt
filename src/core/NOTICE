@@ -1,0 +1,7 @@
+correxxt-core is part of correxxt (https://github.com/antiguru/correxxt) and is
+licensed under MIT OR Apache-2.0. LICENSE-MIT and LICENSE-APACHE hold the texts.
+To our knowledge, this crate contains no ooRexx code.
+
+src/name_hash.rs is adapted from version 2.1.3 of the rustc-hash crate
+(https://github.com/rust-lang/rustc-hash), which is licensed under Apache-2.0 OR
+MIT. third-party/rustc-hash/ holds its licence texts.

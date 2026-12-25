@@ -1,0 +1,8 @@
+correxxt-inventory is part of correxxt (https://github.com/antiguru/correxxt)
+and is licensed under MIT OR Apache-2.0. LICENSE-MIT and LICENSE-APACHE hold the
+texts. To our knowledge, this crate contains no ooRexx code.
+
+data/errors.tsv and data/builtins.txt are tables of interface facts, error
+numbers and the names of the built-in functions, derived from ooRexx's sources
+at the revision that their first lines name. The texts of the error messages in
+messages/ are correxxt's own.

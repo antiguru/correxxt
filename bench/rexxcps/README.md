@@ -3,6 +3,17 @@
 `rexxcps.rex` is REXXCPS 2.2 with its loop counts fixed.
 `rexx-bench-suite` runs it on both interpreters and reports each side's wall time and the clauses-per-second figure the program prints for itself.
 
+## Licence
+
+This directory is the exception in this repository.
+REXXCPS is Mike Cowlishaw's program, and `rexxcps.rex` is under the Common Public License 1.0, the changes made here included, and not under MIT or Apache-2.0.
+`LICENSE-CPL` holds the licence, and a comment in the program lists the changes.
+The original is `samples/rexxcps.rex` of ooRexx, and it is also at <https://speleotrove.com/misc/rexxcps.rex>.
+
+No binary, package or crate of correxxt contains the program.
+
+The clauses-per-second figure is not a REXXCPS score to quote: the original reserves that for unchanged code.
+
 ## What changed from `samples/rexxcps.rex`, and why
 
 The original **calibrates itself against the clock**: it runs a first trial, times it, and if that came in at or under a second it runs a second trial at a scaled `count`.
