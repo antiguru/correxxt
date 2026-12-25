@@ -2813,3 +2813,12 @@ of the current directory whatever the name of that directory is, also when it
 holds a colon ([rule](r:util.syssearchpath.deviation.281)). ooRexx reads the
 name as a part of the list, so that it looks in other directories in place of
 the current one. Ruled by the owner on 2026-12-25.
+
+## 291. A trace line that its setMakeString method refuses
+
+A condition that a `TraceObject~setMakeString` method raises while it renders
+a trace line or a line of an error report refuses the line: the line is
+written to standard output and the condition is raised in the program, which
+a trap can take ([rule](r:class.traceobject.deviation.291)). ooRexx ends the
+run with no output and the exit code 207. Proposed to the owner on 2026-12-25
+and not yet ruled.

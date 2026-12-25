@@ -16,6 +16,16 @@ enum Delivered {
     ToStandardErrorAs(Vec<u8>),
 }
 
+/// Whether a failed rendering of a trace line is a condition of the program's, which refuses the
+/// line: any condition but an exhausted control stack, which is the interpreter's own, as a refusal
+/// of this crate's is.
+fn refused_rendering(failure: &Failure) -> bool {
+    match failure {
+        Failure::Raised(raised) => !(raised.condition == "SYNTAX" && raised.number == 11),
+        _ => false,
+    }
+}
+
 impl Interp {
     /// What `.local` holds for one of the route names, or `None` when it holds
     /// nothing.
@@ -213,10 +223,11 @@ impl Interp {
         let temps = self.roots.activity_mut().push_frame();
         let outer = self.copy_failure_levels();
         let (values, mark) = self.take_value_buffer();
+        let mut rendering_refused = false;
         let delivered = pinned!(
             self,
             crate::pinning::PinKind::TraceWrapper,
-            self.deliver_trace_line(class, &line, entry, variable)
+            self.deliver_trace_line(class, &line, entry, variable, &mut rendering_refused)
         );
         self.give_value_buffer(values, mark);
         (
@@ -225,7 +236,10 @@ impl Interp {
         ) = permitted;
         self.activity.routing_trace = false;
         self.activity.delivery = None;
-        let to_standard_error = delivered.is_err() && self.routes_to_standard_error();
+        // A line whose rendering the program refused is refused whatever the destination; any other
+        // failure of a delivery to standard error leaves the line there.
+        let to_standard_error =
+            delivered.is_err() && !rendering_refused && self.routes_to_standard_error();
         let queued =
             delivered.is_err() && !to_standard_error && self.running_activation().is_some();
         if !queued {
@@ -449,6 +463,7 @@ impl Interp {
         line: &[u8],
         entry: bool,
         variable: Option<crate::trace::TracedVariable>,
+        rendering_refused: &mut bool,
     ) -> Result<Delivered, Failure> {
         let waiting = self.activity.waiting_traced.take();
         let thread = self.activity_number();
@@ -546,10 +561,13 @@ impl Interp {
                 return Ok(Delivered::KeptBack);
             }
             if self.routes_to_standard_error() {
-                // Even option N can have a custom MAKESTRING formatter.
+                // Even option N can have a custom MAKESTRING formatter. A condition the rendering
+                // raises refuses the line, as a destination's does, unless it is the interpreter's
+                // own (`r[class.traceobject.setmakestring.fails]`).
                 let caller_ref = self.caller();
                 let shown = self
-                    .send_message(object, b"MAKESTRING", None, &[], caller_ref)?
+                    .send_message(object, b"MAKESTRING", None, &[], caller_ref)
+                    .inspect_err(|failure| *rendering_refused = refused_rendering(failure))?
                     .unwrap_or(ObjRef::NIL);
                 let shown = self.to_text(shown).to_vec();
                 return Ok(Delivered::ToStandardErrorAs(shown));
