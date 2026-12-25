@@ -331,7 +331,9 @@ impl Invocation {
     }
 
     /// The same invocation, carving register frames from blocks of
-    /// `frame_block`. The size is validated when the `FrameBlock` is built.
+    /// initial capacity `frame_block`. Later blocks grow, and each frame
+    /// fits entirely within one block. The initial size is validated when
+    /// the `FrameBlock` is built.
     #[doc(hidden)]
     pub fn with_frame_block(self, frame_block: FrameBlock) -> Invocation {
         Invocation {

@@ -81,6 +81,30 @@ fn compiled_loops_print_what_the_interpreter_prints() {
     });
 }
 
+/// Compiled register accesses must fit the actual frame, even when the
+/// initial arena block is smaller than a single compiled chunk.
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn compiled_loops_run_with_minimum_frame_block() {
+    let (outcome, runs) = crate::on_thread_of(crate::INTERPRETER_STACK_BYTES, || {
+        reset_compiled_runs();
+        let outcome = crate::execute_kept(
+            b"t.rex",
+            b"t = 0\ndo i = 1 to 40000\n  t = t + i\nend\nsay t\n".to_vec(),
+            crate::Entry::Run,
+            crate::Invocation::none().with_frame_block(
+                correxxt_core::FrameBlock::new(correxxt_core::FrameBlock::MIN).unwrap(),
+            ),
+            Some(crate::INTERPRETER_STACK_BYTES),
+        );
+        (outcome, compiled_runs())
+    });
+    assert_eq!(outcome.exit_code, 0, "{:?}", outcome.stderr);
+    assert_eq!(outcome.stdout, b"800020000\n");
+    assert!(outcome.stderr.is_empty());
+    assert!(runs > 0, "the witness never entered compiled code");
+}
+
 /// Runs `source` as a program on this thread, as `run::tests::run_source`
 /// does, and answers the interpreter after it.
 fn ran(source: &[u8]) -> crate::Interp {

@@ -18,8 +18,8 @@ fn run(block: FrameBlock, collect: bool) -> Outcome {
     }
 }
 
-/// With one frame start per block, every level's registers sit in a block
-/// below the current one while the collector runs after every allocation.
+/// With the smallest initial capacity, frames span growing blocks while
+/// the collector runs after every allocation.
 #[test]
 fn registers_in_every_block_stay_rooted_under_the_smallest_block() {
     let reference = run(FrameBlock::DEFAULT, false);

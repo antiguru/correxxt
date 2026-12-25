@@ -1,27 +1,25 @@
 //! Register frames carved from blocks that never move while their arena
-//! lives, read and written through a base pointer with no bound check. Each
-//! activity owns one arena (D-U4).
+//! lives. Each activity owns one arena (D-U4).
 //!
-//! Every access is in bounds whatever index or release order the caller
-//! uses, by properties this module alone establishes for each arena:
+//! Memory safety is local to this module, independently of IR validation
+//! and the caller's release order:
 //!
-//! 1. a block is one zeroed allocation of `cells + GUARD` cells, freed only by
-//!    `FrameArena`'s `Drop`;
-//! 2. a frame starts at an offset `<= cells` of its block (`FrameArena::reserve`
-//!    opens a fresh block otherwise, and `FrameArena::unpark` checks it);
-//! 3. an index is a `u16`, so below `GUARD`, and `start + index < cells + GUARD`;
-//! 4. a `RegFrame<'a>` borrows its arena for `'a`, so it cannot be used once the
-//!    arena is dropped;
-//! 5. `FrameArena::iter` clamps every used length it walks to `cells + GUARD`,
-//!    so bookkeeping a misordered release corrupted cannot widen its slices.
+//! 1. Each block owns a nonzero zeroed allocation of its recorded capacity,
+//!    freed only by the arena's Drop. Replaced blocks remain allocated too,
+//!    because a copied RegFrame may still borrow their storage.
+//! 2. reserve checks the entire frame fits before forming its base pointer;
+//!    unpark checks the current used length and the requested length. An
+//!    empty frame may have a one-past-end base.
+//! 3. get/set check the index against the frame's length in all builds.
+//!    All register accesses are through Cell and every ObjRef bit pattern is
+//!    valid. as_ptr exposes a raw pointer, not a safe unchecked access.
+//! 4. RegFrame borrows the arena, so it cannot outlive the allocation.
+//! 5. iter clamps each used length to the actual block capacity.
 //!
-//! None of these depends on release order, so LIFO within an arena is a
-//! logical property, not a safety one: an out-of-order release, or a frame
-//! released into another activity's arena, trips the debug assertion and at
-//! worst mis-scans roots. A `FrameArena` value may move with its activity; its
-//! blocks never do, and no `RegFrame` is live across the move, since it borrows
-//! the arena. Staying inside a frame's own `len` is a logical property, not a
-//! safety one; the chunk validator in `correxxt` establishes it.
+//! LIFO is still a logical invariant, not a safety precondition. Incorrect
+//! release or park order may lose roots, but cannot widen an allocation or
+//! unchecked access. In particular, release's wrapping subtraction is
+//! checked again on reserve/unpark, and no block is freed on replacement.
 
 // The invariant above is the whole argument for this `unsafe`.
 #![allow(unsafe_code)]
@@ -33,11 +31,8 @@ use std::ptr::NonNull;
 
 use crate::ObjRef;
 
-/// Cells every block carries past the last offset a frame may start at: one
-/// more than the largest `u16` index.
-const GUARD: usize = correxxt_cast::usize_from_u16(u16::MAX) + 1;
-
-/// How many cells of a block new frames may start in, validated when built.
+/// Initial block capacity in cells, validated when built. Later blocks may
+/// grow; a frame larger than the initial capacity gets enough cells to fit.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct FrameBlock(usize);
 
@@ -46,10 +41,10 @@ impl FrameBlock {
     pub const MIN: usize = 1;
     /// The largest accepted size.
     pub const MAX: usize = 1 << 24;
-    /// The size the interpreter uses unless an embedding picks another.
-    pub const DEFAULT: FrameBlock = FrameBlock(1 << 16);
+    /// The initial capacity the interpreter uses unless an embedding picks another.
+    pub const DEFAULT: FrameBlock = FrameBlock(1 << 9);
 
-    /// A block size of `cells`, or `None` outside `MIN..=MAX`.
+    /// An initial capacity of `cells`, or `None` outside `MIN..=MAX`.
     pub fn new(cells: usize) -> Option<FrameBlock> {
         (Self::MIN..=Self::MAX)
             .contains(&cells)
@@ -58,10 +53,6 @@ impl FrameBlock {
 
     pub fn cells(self) -> usize {
         self.0
-    }
-
-    fn layout(self) -> Layout {
-        Layout::array::<Cell<ObjRef>>(self.0 + GUARD).expect("MAX keeps the layout in range")
     }
 }
 
@@ -114,7 +105,7 @@ impl RegFrame<'_> {
     /// Reads register `index`.
     #[inline(always)]
     pub fn get(self, index: u16) -> ObjRef {
-        debug_assert!(index < self.len);
+        assert!(index < self.len, "register index outside frame");
         // SAFETY: properties 1-4 of the module doc put `base + index` inside a
         // live, zeroed block, and every bit pattern is a valid `ObjRef`. Cells
         // are only ever reached through `Cell`, so this shared access cannot
@@ -125,7 +116,7 @@ impl RegFrame<'_> {
     /// Writes register `index`.
     #[inline(always)]
     pub fn set(self, index: u16, value: ObjRef) {
-        debug_assert!(index < self.len);
+        assert!(index < self.len, "register index outside frame");
         // SAFETY: as in `get`.
         unsafe { (*self.base.as_ptr().add(usize::from(index))).set(value) }
     }
@@ -141,6 +132,7 @@ impl RegFrame<'_> {
     /// The address of register 0. Registers are consecutive `ObjRef`s, so
     /// register `i` is at `i` elements past it, for `i < len`; the address
     /// stays valid for as long as this frame's arena lives (property 1).
+    /// It must not be dereferenced for an empty frame.
     pub fn as_ptr(self) -> *mut ObjRef {
         self.base.as_ptr().cast()
     }
@@ -162,6 +154,25 @@ impl RegFrame<'_> {
 pub struct ParkedFrame {
     len: u16,
     opened: bool,
+}
+
+#[derive(Clone, Copy)]
+struct Block {
+    base: NonNull<Cell<ObjRef>>,
+    cells: usize,
+}
+
+impl Block {
+    fn layout(cells: usize) -> Layout {
+        Layout::array::<Cell<ObjRef>>(cells).expect("MAX keeps the layout in range")
+    }
+
+    fn allocate(cells: usize) -> Option<Self> {
+        let layout = Self::layout(cells);
+        // SAFETY: capacities are nonzero and bounded by FrameBlock::MAX.
+        let base = NonNull::new(unsafe { alloc_zeroed(layout) }.cast())?;
+        Some(Self { base, cells })
+    }
 }
 
 /// The stack of live register frames, reserved and released in LIFO order.
@@ -188,15 +199,16 @@ pub struct ParkedFrame {
 /// ```
 pub struct FrameArena {
     size: FrameBlock,
-    /// Every block allocated so far, each of `size.layout()`.
-    blocks: RefCell<Vec<NonNull<Cell<ObjRef>>>>,
+    /// One reusable block per stack depth.
+    blocks: RefCell<Vec<Block>>,
+    /// Replaced blocks still borrowed by potentially copied frames.
+    retired: RefCell<Vec<Block>>,
     /// The used length of each block below `current`, saved when it was left.
     tops: RefCell<Vec<usize>>,
     current: Cell<usize>,
     /// `blocks[current]`, dangling before the first block.
-    block: Cell<NonNull<Cell<ObjRef>>>,
-    /// The used length of `block`; above `size` when the next frame must open
-    /// a block, which includes every state with no frame reserved.
+    block: Cell<Block>,
+    /// The used length of `block`; usize::MAX while idle.
     top: Cell<usize>,
     /// Whether a frame is reserved: set when a frame opens the first block,
     /// cleared when that frame is released. A frame of length 0 at the start
@@ -210,9 +222,13 @@ impl FrameArena {
         FrameArena {
             size,
             blocks: RefCell::new(Vec::new()),
+            retired: RefCell::new(Vec::new()),
             tops: RefCell::new(Vec::new()),
             current: Cell::new(0),
-            block: Cell::new(NonNull::dangling()),
+            block: Cell::new(Block {
+                base: NonNull::dangling(),
+                cells: 0,
+            }),
             top: Cell::new(usize::MAX),
             entered: Cell::new(false),
         }
@@ -226,14 +242,18 @@ impl FrameArena {
     #[inline]
     pub fn reserve(&self, len: u16) -> RegFrame<'_> {
         let mut start = self.top.get();
-        let opened = start > self.size.0;
+        let length = usize::from(len);
+        let opened = !self.entered.get()
+            || start
+                .checked_add(length)
+                .is_none_or(|end| end > self.block.get().cells);
         if opened {
-            start = self.open_block();
+            start = self.open_block(length);
         }
-        // SAFETY: `start <= size`, so this stays inside the block (property 2).
-        let base = unsafe { self.block.get().add(start) };
+        // SAFETY: the whole frame fits, including a one-past-end empty frame (2).
+        let base = unsafe { self.block.get().base.add(start) };
         for index in 0..usize::from(len) {
-            // SAFETY: `index < GUARD` (property 3).
+            // SAFETY: reserve established that the entire frame fits (2).
             unsafe { (*base.as_ptr().add(index)).set(ObjRef::NIL) }
         }
         self.top.set(start + usize::from(len));
@@ -250,42 +270,51 @@ impl FrameArena {
     /// starts at.
     #[cold]
     #[inline(never)]
-    fn open_block(&self) -> usize {
+    fn open_block(&self, len: usize) -> usize {
         let mut blocks = self.blocks.borrow_mut();
         if self.entered.replace(true) {
             self.tops.borrow_mut().push(self.top.get());
             self.current.set(self.current.get() + 1);
         }
-        if self.current.get() == blocks.len() {
-            let layout = self.size.layout();
-            // SAFETY: `layout` is at least `GUARD` cells, so not zero-sized.
-            let raw = unsafe { alloc_zeroed(layout) }.cast::<Cell<ObjRef>>();
-            let Some(raw) = NonNull::new(raw) else {
-                handle_alloc_error(layout)
-            };
-            blocks.push(raw);
+        let depth = self.current.get();
+        if blocks.get(depth).is_none_or(|block| block.cells < len) {
+            // Grow later blocks geometrically up to the former 512 KiB payload
+            // (or the embedding's larger initial capacity). A repeated call
+            // across a boundary reuses its block.
+            let growth_cap = self.size.0.max(1 << 16);
+            let previous = depth
+                .checked_sub(1)
+                .map_or(self.size.0, |i| (blocks[i].cells * 2).min(growth_cap));
+            let replaced = blocks
+                .get(depth)
+                .map_or(0, |b| (b.cells * 2).min(growth_cap));
+            let cells = previous.max(replaced).max(len);
+            let block =
+                Block::allocate(cells).unwrap_or_else(|| handle_alloc_error(Block::layout(cells)));
+            if depth == blocks.len() {
+                blocks.push(block);
+            } else {
+                self.retired
+                    .borrow_mut()
+                    .push(std::mem::replace(&mut blocks[depth], block));
+            }
         }
-        self.block.set(blocks[self.current.get()]);
+        self.block.set(blocks[depth]);
         self.top.set(0);
         0
     }
 
-    /// Allocates the first block of an arena that has none, so that the first
-    /// frame reserved finds it, and answers whether the arena now has one:
-    /// `false` where the allocator refused the block. An arena that has a
-    /// block already answers `true` and is left as it was.
+    /// Allocates the initial block if there is none. Returns false where
+    /// the allocator refuses it. Larger frames may need another allocation.
     pub fn try_allocate_first(&self) -> bool {
         let mut blocks = self.blocks.borrow_mut();
         if !blocks.is_empty() {
             return true;
         }
-        let layout = self.size.layout();
-        // SAFETY: `layout` is at least `GUARD` cells, so not zero-sized.
-        let raw = unsafe { alloc_zeroed(layout) }.cast::<Cell<ObjRef>>();
-        let Some(raw) = NonNull::new(raw) else {
+        let Some(block) = Block::allocate(self.size.0) else {
             return false;
         };
-        blocks.push(raw);
+        blocks.push(block);
         true
     }
 
@@ -294,10 +323,11 @@ impl FrameArena {
     pub fn release(&self, frame: RegFrame<'_>) {
         let start = self.top.get().wrapping_sub(usize::from(frame.len));
         debug_assert!(
-            self.top.get() >= usize::from(frame.len)
+            self.entered.get()
+                && self.top.get() >= usize::from(frame.len)
                 && std::ptr::eq(
                     frame.base.as_ptr(),
-                    self.block.get().as_ptr().wrapping_add(start)
+                    self.block.get().base.as_ptr().wrapping_add(start)
                 ),
             "frame arena released out of order"
         );
@@ -314,7 +344,7 @@ impl FrameArena {
         debug_assert!(
             std::ptr::eq(
                 frame.base.as_ptr().wrapping_add(usize::from(frame.len)),
-                self.block.get().as_ptr().wrapping_add(self.top.get())
+                self.block.get().base.as_ptr().wrapping_add(self.top.get())
             ),
             "frame arena parked a frame that is not the most recent"
         );
@@ -334,12 +364,14 @@ impl FrameArena {
     pub fn unpark(&self, parked: ParkedFrame) -> RegFrame<'_> {
         let start = self.top.get().wrapping_sub(usize::from(parked.len));
         assert!(
-            self.top.get() >= usize::from(parked.len) && start <= self.size.0,
+            self.entered.get()
+                && self.top.get() >= usize::from(parked.len)
+                && self.top.get() <= self.block.get().cells,
             "frame arena unparked a frame that is not the most recent"
         );
         RegFrame {
-            // SAFETY: `start <= size`, checked just above (property 2).
-            base: unsafe { self.block.get().add(start) },
+            // SAFETY: the complete frame fits as checked above (property 2).
+            base: unsafe { self.block.get().base.add(start) },
             len: parked.len,
             opened: parked.opened,
             arena: PhantomData,
@@ -361,9 +393,19 @@ impl FrameArena {
         }
     }
 
-    /// How many blocks have been allocated.
+    /// How many blocks remain allocated, including any replaced blocks.
     pub fn blocks(&self) -> usize {
-        self.blocks.borrow().len()
+        self.blocks.borrow().len() + self.retired.borrow().len()
+    }
+
+    /// Total allocated register cells, including inactive and replaced blocks.
+    pub fn allocated_cells(&self) -> usize {
+        self.blocks
+            .borrow()
+            .iter()
+            .chain(self.retired.borrow().iter())
+            .map(|block| block.cells)
+            .fold(0, usize::saturating_add)
     }
 
     /// Whether no frame is reserved, of any length: the state a new arena is
@@ -393,11 +435,11 @@ impl FrameArena {
             } else {
                 self.tops.borrow()[index]
             }
-            .min(self.size.0 + GUARD);
-            // SAFETY: `used <= size + GUARD` (property 5), the block's length,
+            .min(block.cells);
+            // SAFETY: `used <= block.cells` (property 5), the block's length,
             // and the block lives as long as `self` (property 1). The cells are
             // `Cell`s, so this shared slice cannot alias a `&mut`.
-            let cells = unsafe { std::slice::from_raw_parts(block.as_ptr(), used) };
+            let cells = unsafe { std::slice::from_raw_parts(block.base.as_ptr(), used) };
             cells.iter().map(Cell::get)
         })
     }
@@ -405,22 +447,26 @@ impl FrameArena {
 
 impl Drop for FrameArena {
     fn drop(&mut self) {
-        let layout = self.size.layout();
-        for block in self.blocks.get_mut().drain(..) {
-            // SAFETY: allocated in `open_block` with this same layout, and no
-            // `RegFrame` borrowing `self` can still exist (property 4).
-            unsafe { dealloc(block.as_ptr().cast(), layout) }
+        for block in self
+            .blocks
+            .get_mut()
+            .drain(..)
+            .chain(self.retired.get_mut().drain(..))
+        {
+            // SAFETY: recorded layout matches allocation, and no RegFrame
+            // borrowing self can still exist (property 4).
+            unsafe { dealloc(block.base.as_ptr().cast(), Block::layout(block.cells)) }
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{FrameArena, FrameBlock, GUARD, ParkedFrame};
+    use super::{FrameArena, FrameBlock, ParkedFrame};
     use crate::ObjRef;
 
     fn offset(arena: &FrameArena, frame: super::RegFrame<'_>) -> usize {
-        (frame.base.as_ptr().addr() - arena.block.get().as_ptr().addr())
+        (frame.base.as_ptr().addr() - arena.block.get().base.as_ptr().addr())
             / std::mem::size_of::<std::cell::Cell<ObjRef>>()
     }
 
@@ -431,7 +477,7 @@ mod tests {
             let mut frames = Vec::new();
             for len in [0, 2, 5, 1, 2, 0, 7, 3].iter().cycle().take(40) {
                 let frame = arena.reserve(*len);
-                assert!(offset(&arena, frame) <= cells);
+                assert!(offset(&arena, frame) + usize::from(*len) <= arena.block.get().cells);
                 frames.push(frame);
             }
             while let Some(frame) = frames.pop() {
@@ -450,9 +496,9 @@ mod tests {
         small.set(0, value);
         assert_eq!(big.get(u16::MAX - 1), value);
         assert_eq!(arena.iter().filter(|v| *v == value).count(), 2);
-        assert_eq!(arena.blocks(), 1);
-        assert_eq!(offset(&arena, big), 1);
-        assert!(offset(&arena, big) + usize::from(u16::MAX) <= 1 + GUARD);
+        assert_eq!(arena.blocks(), 2);
+        assert_eq!(offset(&arena, big), 0);
+        assert_eq!(arena.allocated_cells(), 1 + usize::from(u16::MAX));
         arena.release(big);
         arena.release(small);
         assert_eq!(arena.iter().count(), 0);
@@ -542,7 +588,7 @@ mod tests {
         assert!(arena.is_idle());
         let held = arena.reserve(3);
         let empty = arena.reserve(0);
-        assert_eq!(arena.top.get(), 0);
+        assert_eq!(arena.top.get(), 3);
         assert!(!arena.is_idle());
         arena.release(empty);
         arena.release(held);
@@ -562,6 +608,61 @@ mod tests {
             opened: false,
         });
         arena.release(short);
+    }
+
+    #[test]
+    fn ordinary_activity_allocates_only_the_initial_payload() {
+        let arena = FrameArena::new(FrameBlock::DEFAULT);
+        assert!(arena.try_allocate_first());
+        assert_eq!(arena.allocated_cells(), 512);
+        let frame = arena.reserve(4);
+        assert_eq!(arena.allocated_cells(), 512);
+        arena.release(frame);
+    }
+
+    #[test]
+    fn crossing_a_boundary_reuses_a_sufficient_block() {
+        let arena = FrameArena::new(FrameBlock::new(4).unwrap());
+        let outer = arena.reserve(3);
+        for _ in 0..100 {
+            let inner = arena.reserve(2);
+            assert_eq!(offset(&arena, inner), 0);
+            arena.release(inner);
+        }
+        assert_eq!(arena.blocks(), 2);
+        assert_eq!(arena.allocated_cells(), 12);
+        arena.release(outer);
+    }
+
+    #[test]
+    fn replacing_a_block_keeps_copied_frame_pointers_valid() {
+        let arena = FrameArena::new(FrameBlock::new(2).unwrap());
+        let old = arena.reserve(2);
+        let value = ObjRef::small_int(7).unwrap();
+        old.set(1, value);
+        arena.release(old);
+        let large = arena.reserve(7);
+        assert_eq!(old.get(1), value);
+        assert_eq!(large.get(1), ObjRef::NIL);
+        assert_eq!(arena.allocated_cells(), 9);
+        assert_eq!(arena.blocks(), 2);
+        assert_eq!(arena.iter().count(), 7);
+        arena.release(large);
+        assert!(arena.is_idle());
+    }
+
+    #[test]
+    #[should_panic(expected = "register index outside frame")]
+    fn register_read_outside_frame_is_refused_in_all_builds() {
+        let arena = FrameArena::new(FrameBlock::DEFAULT);
+        arena.reserve(1).get(1);
+    }
+
+    #[test]
+    #[should_panic(expected = "register index outside frame")]
+    fn register_write_outside_frame_is_refused_in_all_builds() {
+        let arena = FrameArena::new(FrameBlock::DEFAULT);
+        arena.reserve(0).set(0, ObjRef::NIL);
     }
 
     #[test]
@@ -596,9 +697,9 @@ mod tests {
         arena.release(frame);
         arena.release(frame);
         let read = |arena: &FrameArena| arena.iter().filter(|v| *v != ObjRef::NIL).count();
-        assert!(read(&arena) <= 4 + GUARD);
+        assert!(read(&arena) <= arena.allocated_cells());
         let opener = arena.reserve(1);
-        assert!(read(&arena) <= 2 * (4 + GUARD));
+        assert!(read(&arena) <= arena.allocated_cells());
         arena.release(opener);
     }
 }

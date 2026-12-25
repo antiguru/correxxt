@@ -767,6 +767,7 @@ impl Activities {
     fn pool_frames(&mut self, roots: &mut ActivityRoots) {
         if self.frame_arenas.len() < MAX_POOLED_ARENAS
             && roots.frames().size().cells() <= FrameBlock::DEFAULT.cells()
+            && roots.frames().allocated_cells() <= FrameBlock::DEFAULT.cells()
             && let Some(arena) = roots.take_idle_frames()
         {
             self.frame_arenas.push(arena);
@@ -1545,7 +1546,7 @@ impl Interp {
     }
 
     /// [`Interp::new_activity`] for a start, which raises `SYNTAX 48.1` where
-    /// the memory of the new activity's first frames cannot be had, as a
+    /// the initial register block or start headroom cannot be reserved, as a
     /// thread that cannot be created does (`r[class.message.start.memory]`).
     pub(crate) fn new_started_activity(&mut self) -> Result<Box<Idle>, Failure> {
         let idle = self.activity_record(true);
