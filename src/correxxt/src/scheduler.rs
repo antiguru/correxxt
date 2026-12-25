@@ -1943,8 +1943,9 @@ impl Interp {
         // The send runs again from its entry, which announces the method once
         // per message: this run leaves without `<I<`, and the next enters
         // without `>I>`.
-        if entered && self.activation().trace_entry == crate::activation::TraceEntry::Done {
-            self.activation_mut().trace_entry = crate::activation::TraceEntry::Spent;
+        if entered && self.activation().trace_entry() == crate::activation::TraceEntry::Done {
+            self.activation_mut()
+                .set_trace_entry(crate::activation::TraceEntry::Spent);
             self.activity.retraced = Some(key);
         }
         true

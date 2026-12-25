@@ -1153,7 +1153,7 @@ impl Interp {
             Entered::Routine(_) => 0,
         };
         let saved_base = std::mem::replace(&mut self.activity.activation_indent, callee_indent);
-        let saved_line = std::mem::take(&mut self.activity.clause_line_override);
+        let saved_line = self.activity.replace_clause_line_override(None);
         let inherited = entered_receiver(entered, self.activity.call_context.receiver);
         let arguments = self.shared_arguments(&arguments[from..]);
         let name = self.activity.invocation_name(name);
@@ -1307,7 +1307,7 @@ impl Interp {
             }
         }
         self.activity.activation_indent = saved_base;
-        self.activity.clause_line_override = saved_line;
+        self.activity.replace_clause_line_override(saved_line);
         self.restore_clause_state(saved_clause_state);
         match stack {
             LentStack::Kept => {}

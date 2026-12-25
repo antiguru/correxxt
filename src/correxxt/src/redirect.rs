@@ -1438,7 +1438,7 @@ impl Interp {
             }
             Err(crate::ir::Refused::Operand) => return Err(Loud::chunk_refused().into()),
         };
-        self.run_value_chunk(code, &chunk, issuing.clause, issuing.index, issuing.source)
+        self.run_value_chunk(code, &chunk, issuing.index, issuing.source)
     }
 
     /// The qualified name a `STREAM expr` redirection resolves to, echoed as

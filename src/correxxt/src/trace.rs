@@ -188,7 +188,7 @@ impl Interp {
     /// Seven blanks, `+++`, a blank and the `PARSE SOURCE` string in double
     /// quotes -- measured, `       +++ "LINUX COMMAND /abs/t.rex"`.
     pub(crate) fn trace_debug_source(&mut self) {
-        if self.activation().trace_entry == crate::activation::TraceEntry::External {
+        if self.activation().trace_entry() == crate::activation::TraceEntry::External {
             self.trace_invocation_entry();
         }
         if !self.traced_mode().debug

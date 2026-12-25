@@ -334,7 +334,15 @@ pub(crate) struct Activation {
     /// announced -- the "allowed" and "done" flags as one value, because the
     /// two are read together everywhere and a separate pair admits states that
     /// never arise.
-    pub(crate) trace_entry: TraceEntry,
+    /// Written by [`Activation::set_trace_entry`] alone, which keeps
+    /// `settled`.
+    trace_entry: TraceEntry,
+    /// Whether a clause's opening has nothing to do for this activation beyond
+    /// its ordinary writes: its trace entry has taken its last step
+    /// ([`TraceEntry::steps`]) and no landing inside a block is on record
+    /// ([`Activation::landed_at`]). May be `false` where both hold, until the
+    /// next opening finds out ([`Activation::settle`]).
+    settled: bool,
     pub(crate) pc: usize,
     /// This activation's own `NUMERIC DIGITS`/`FUZZ`/`FORM`.
     pub(crate) settings: Settings,
@@ -847,6 +855,7 @@ impl Activation {
             flags: ActivationFlags::default(),
             first_instruction_pending: true,
             trace_entry: TraceEntry::Pending,
+            settled: false,
             pc: 0,
             settings: Settings::default(),
             condition_syntax: ConditionSyntax::default(),
@@ -917,6 +926,7 @@ impl Activation {
             flags: ActivationFlags::default(),
             first_instruction_pending: true,
             trace_entry: TraceEntry::Pending,
+            settled: false,
             pc,
             settings: inherited.settings,
             condition_syntax: inherited.condition_syntax,
@@ -972,6 +982,7 @@ impl Activation {
             flags: ActivationFlags::default(),
             first_instruction_pending: true,
             trace_entry: TraceEntry::Pending,
+            settled: false,
             pc: 0,
             settings: Settings::default(),
             condition_syntax: ConditionSyntax::default(),
@@ -1025,6 +1036,7 @@ impl Activation {
             flags: ActivationFlags::default(),
             first_instruction_pending: true,
             trace_entry: TraceEntry::Pending,
+            settled: false,
             pc: 0,
             settings: Settings::default(),
             condition_syntax: ConditionSyntax::default(),
@@ -1086,6 +1098,7 @@ impl Activation {
             flags,
             first_instruction_pending,
             trace_entry,
+            settled,
             pc,
             settings,
             condition_syntax,
@@ -1123,6 +1136,7 @@ impl Activation {
         *flags = ActivationFlags::default();
         *first_instruction_pending = true;
         *trace_entry = TraceEntry::Pending;
+        *settled = false;
         *pc = 0;
         *settings = Settings::default();
         *condition_syntax = ConditionSyntax::default();
@@ -1203,6 +1217,7 @@ impl Activation {
             .is_none_or(|&indent| indent > 0);
         if in_block {
             self.cold_mut().landed_at = Some(target);
+            self.settled = false;
         } else if let Some(cold) = self.cold.as_deref_mut() {
             cold.landed_at = None;
         }
@@ -1212,6 +1227,40 @@ impl Activation {
     #[inline(always)]
     pub(crate) fn landed_at(&self) -> Option<usize> {
         self.cold.as_deref().and_then(|cold| cold.landed_at)
+    }
+
+    /// How far this activation is past the point where a `>I>` could still be
+    /// announced.
+    #[inline(always)]
+    pub(crate) fn trace_entry(&self) -> TraceEntry {
+        self.trace_entry
+    }
+
+    /// Sets what [`Activation::trace_entry`] answers.
+    pub(crate) fn set_trace_entry(&mut self, entry: TraceEntry) {
+        self.trace_entry = entry;
+        self.settled = false;
+    }
+
+    /// Whether a clause's opening has nothing to do for this activation beyond
+    /// its ordinary writes.
+    #[inline(always)]
+    pub(crate) fn is_settled(&self) -> bool {
+        debug_assert!(
+            !self.settled || (!self.trace_entry.steps() && self.landed_at().is_none()),
+            "a settled activation whose trace entry steps, or that has a landing on record"
+        );
+        self.settled
+    }
+
+    /// Steps the trace entry for a clause that opens, answers where a run
+    /// landed inside a block, and notes whether the next opening has either to
+    /// do.
+    pub(crate) fn settle(&mut self) -> Option<usize> {
+        self.trace_entry = self.trace_entry.stepped();
+        let landed = self.landed_at();
+        self.settled = landed.is_none() && !self.trace_entry.steps();
+        landed
     }
 
     /// Appends every `ObjRef` this activation holds to `out`.
@@ -1236,6 +1285,7 @@ impl Activation {
             flags: _,
             first_instruction_pending: _,
             trace_entry: _,
+            settled: _,
             pc: _,
             settings: _,
             condition_syntax: _,
@@ -2238,7 +2288,7 @@ mod method_tests {
         activation.flags.set_forwarded(true);
         activation.flags.set_reserved(true);
         activation.first_instruction_pending = false;
-        activation.trace_entry = TraceEntry::Allowed;
+        activation.set_trace_entry(TraceEntry::Allowed);
         activation.pc = 5;
         activation.settings.set_digits(5).unwrap();
         activation.trace_mode = TraceMode::RESULTS;
@@ -2285,6 +2335,7 @@ mod method_tests {
             flags,
             first_instruction_pending,
             trace_entry,
+            settled,
             pc,
             settings,
             condition_syntax,
@@ -2334,6 +2385,7 @@ mod method_tests {
             "first_instruction_pending"
         );
         assert!(*trace_entry == b.trace_entry, "trace_entry");
+        assert!(*settled == b.settled, "settled");
         assert!(*pc == b.pc, "pc");
         assert!(*settings == b.settings, "settings");
         assert!(*condition_syntax == b.condition_syntax, "condition_syntax");

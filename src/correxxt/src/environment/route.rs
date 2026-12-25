@@ -205,8 +205,8 @@ impl Interp {
         // that `p: procedure` under `trace i` with a Rexx destination raised
         // 17.1.
         let permitted = (
-            self.activity.procedure_permitted,
-            self.activity.region_procedure_permitted,
+            self.activity.procedure_permitted(),
+            self.activity.region_procedure_permitted(),
         );
         // A failure the delivery leaves no trace of must not leave its levels
         // either: they would join the report the line may be part of.
@@ -219,10 +219,8 @@ impl Interp {
             self.deliver_trace_line(class, &line, entry, variable)
         );
         self.give_value_buffer(values, mark);
-        (
-            self.activity.procedure_permitted,
-            self.activity.region_procedure_permitted,
-        ) = permitted;
+        self.activity.permit_procedure(permitted.0);
+        self.activity.permit_region_procedure(permitted.1);
         self.activity.routing_trace = false;
         self.activity.delivery = None;
         let to_standard_error = delivered.is_err() && self.routes_to_standard_error();

@@ -3613,7 +3613,7 @@ impl Interp {
         let caller_levels = own_level.then(|| {
             (
                 std::mem::take(&mut self.activity.activation_indent),
-                self.activity.clause_line_override.take(),
+                self.activity.replace_clause_line_override(None),
             )
         });
         self.push_activation(main);
@@ -3714,7 +3714,7 @@ impl Interp {
         self.restore_clause_state(caller_clause);
         if let Some((base, line)) = caller_levels {
             self.activity.activation_indent = base;
-            self.activity.clause_line_override = line;
+            self.activity.replace_clause_line_override(line);
         }
         let exit = if !nested && let Some(refusal) = self.trace_refusal.take() {
             Err(refusal)

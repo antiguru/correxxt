@@ -1,5 +1,5 @@
 use super::*;
-use correxxt_parse::{ExprId, Exprs, Instruction, InstructionKind};
+use correxxt_parse::{ExprId, Exprs};
 
 /// A `::CONSTANT` expression ready to run: its arena, wrapped in a code body
 /// of no clauses so ops read its nodes as any code's, and its value chunk.
@@ -210,8 +210,8 @@ impl Interp {
         // may announce the level's `>I>`, one in a later expression may not,
         // as on ooRexx.
         let activation = self.activation_mut();
-        if activation.trace_entry.steps() {
-            activation.trace_entry = activation.trace_entry.stepped();
+        if !activation.is_settled() {
+            activation.settle();
         }
         self.trace_clause(line, 0, &text);
         let constant = self.constant_chunk(id, directive, exprs, root)?;
@@ -223,14 +223,9 @@ impl Interp {
             symbols: &program.symbols,
             plan: None,
         };
-        // The step function's clause, which a value chunk's ops never read: it
-        // holds an expression's ops and its answer, none of them an op of a
-        // clause.
-        let clause = Instruction {
-            kind: InstructionKind::Nop,
-            clause_span: 0..0,
-        };
-        let value = self.run_kept_value_chunk(&code, &constant.chunk, &clause, 0, None)?;
+        // The body holds no instruction 0: a value chunk's ops are an
+        // expression's and its answer, and none of them reads a clause.
+        let value = self.run_kept_value_chunk(&code, &constant.chunk, 0, None)?;
         if let Some(rendered) = self.result_text(value)? {
             self.trace_result(0, &rendered);
         }
