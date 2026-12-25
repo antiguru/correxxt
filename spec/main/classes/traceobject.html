@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="traceobject"><a class="header" href="#traceobject">TraceObject</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; TraceObject Class; Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; activate (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; collector (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; collector= (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; counter (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; makeStringImpl (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; new (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; notify (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; notify= (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; option (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; option= (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; setMakeString (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; unsetMakeString (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; makeString</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-7">D7</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-184">D184</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-7">D7</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-184">D184</a>, <a href="../deviations.html#deviation-291">D291</a></p>
 <p>Every line that <a href="../instructions/trace.html#r-instr.trace.destination">TRACE</a> writes is first an object,
 a <code>TraceObject</code>: a <a href="stringtable.html"><code>StringTable</code></a> whose entries describe the
 line, the code that produced it and the moment, and whose string value is the
@@ -1507,6 +1507,51 @@ makeString sent
 from makeString
 from makeArray 1
 </code></pre>
+<div class="rule" id="r-class.traceobject.setmakestring.fails"><a href="#r-class.traceobject.setmakestring.fails">[class.traceobject.setmakestring.fails]</a></div>
+<p>A condition that the method raises while it renders a trace line or a line of
+an error report refuses the line, whatever the destination: the line is
+written to standard output in the format the <code>option</code> gives, the condition is
+raised in the program where the traced clause stands, and that clause does not
+run, as <a href="../instructions/trace.html#r-instr.trace.destination">the trace destination rule</a> says of a
+destination that raises. A line of an error report that the method refuses is
+written to standard output, and the lines after it go there without being
+rendered (<a href="../environment/objects.html#r-env.objects.error.report">the error report rule</a>), so a method that
+fails on every line still leaves the whole report. An exhausted control stack
+while the line is rendered, <code>SYNTAX 11</code>, is the interpreter's own: the line
+goes to its destination in the format the <code>option</code> gives, standard error or
+standard output alike, and no condition is raised (<a href="#r-class.traceobject.deviation.291">Deviation
+291</a>).</p>
+<div class="rule" id="r-class.traceobject.deviation.291"><a href="#r-class.traceobject.deviation.291">[class.traceobject.deviation.291]</a> <a class="deviation-link" href="../deviations.html#deviation-291">Deviation 291</a></div>
+<p>ooRexx differs in three cases. Where the method refuses a line of an error
+report, ooRexx ends the run at once with the exit code 207 and writes nothing
+more, also with no <code>TRACE</code> on, so a method that fails on every line leaves only
+what the program wrote before the error; here the refused line and the rest of
+the report go to standard output, and the exit code is the error's own. Where
+the control stack is exhausted while a line is rendered, ooRexx ends the run in
+the same way; here the line goes to its destination and the program goes on.
+And ooRexx writes a trace line that the method refuses nowhere, where here it
+goes to standard output, as a line that a destination refuses does on both.
+Where a trap takes the condition, both go on alike. In the example, the method
+refuses only the line of the clause <code>x = 1</code>: the other lines go to standard
+error as the method renders them, the refused one is written to standard
+output, where ooRexx leaves it out, and the program's trap takes the condition
+at that clause on both.</p>
+<pre><code class="language-rexx">.traceobject~setMakeString('use arg o; if o~traceline~pos("x = 1") &gt; 0 then return 1/0; return "R:" o~traceline~strip')
+signal on syntax
+trace r
+y = 2
+x = 1
+trace off
+say 'not reached'
+exit
+syntax:
+trace off
+say 'trapped' condition('o')~code 'at' sigl
+</code></pre>
+<pre><code class="language-output no-oracle">     5 *-* x = 1
+trapped 42.3 at 5
+</code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <h2 id="instance-methods"><a class="header" href="#instance-methods">Instance methods</a></h2>
 <div class="rule" id="r-class.traceobject.compareto"><a href="#r-class.traceobject.compareto">[class.traceobject.compareto]</a></div>
 <p><code>compareTo</code> compares the receiver with its argument, usually another

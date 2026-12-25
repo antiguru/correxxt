@@ -2633,6 +2633,18 @@ had, a RETURN with an expression hands its value to the caller
 a REPLY that replied, though the REPLY gave the caller no value. Proposed to
 the owner on 2026-12-25 and not yet ruled.</p>
 <p class="deviation-uses">Stated in <a href="instructions/reply.html#r-instr.reply.deviation.289"><code>instr.reply.deviation.289</code></a>.</p>
+<h2 id="deviation-291"><a class="header" href="#deviation-291">291. A trace line that its setMakeString method refuses</a></h2>
+<p>A line of an error report that a <code>TraceObject~setMakeString</code> method refuses
+is written to standard output, and the rest of the report after it, and the
+run ends with the error's own exit code; ooRexx ends the run at that line with
+the exit code 207 and writes nothing more, also with no <code>TRACE</code> on. An
+exhausted control stack while a line is rendered leaves the line at its
+destination, where ooRexx ends the run in the same way. A refused trace line
+is written to standard output, where ooRexx writes it nowhere. Where a trap
+takes the condition, both go on alike
+(<a href="classes/traceobject.html#r-class.traceobject.deviation.291">rule</a>). Ruled by the owner on
+2026-12-25.</p>
+<p class="deviation-uses">Stated in <a href="classes/traceobject.html#r-class.traceobject.deviation.291"><code>class.traceobject.deviation.291</code></a>.</p>
 
                     </main>
 
