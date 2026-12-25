@@ -403,9 +403,7 @@ impl Interp {
     /// Binds a fresh stem named `stem_name`, with no default and no tails, to
     /// `slot` of `frame`, which holds no value. Every use of a stem variable or
     /// of a compound variable naming it creates the stem variable (rexxref,
-    /// "Stems": the Stem object "is automatically created the first time you
-    /// use the stem variable or a compound variable containing the stem
-    /// variable name"), so after `say a.1` or `drop a.1` the stem `A.` is a
+    /// "Stems"), so after `say a.1` or `drop a.1` the stem `A.` is a
     /// variable.
     #[cold]
     #[inline(never)]

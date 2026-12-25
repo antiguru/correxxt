@@ -59,15 +59,17 @@ impl Bytes {
 
     /// `left`, then `separator` if there is one, then `right`, inline when the
     /// whole fits: a concatenation's result written straight into its body
-    /// rather than joined somewhere else and copied in.
-    pub fn joined(left: &[u8], separator: Option<u8>, right: &[u8]) -> Bytes {
+    /// rather than joined somewhere else and copied in. `None` where the
+    /// allocator has no room for a join too long to be inline.
+    pub fn joined(left: &[u8], separator: Option<u8>, right: &[u8]) -> Option<Bytes> {
         let total = left.len() + usize::from(separator.is_some()) + right.len();
         if total > INLINE_BYTES {
-            let mut joined = Vec::with_capacity(total);
+            let mut joined = Vec::new();
+            joined.try_reserve_exact(total).ok()?;
             joined.extend_from_slice(left);
             joined.extend(separator);
             joined.extend_from_slice(right);
-            return Bytes(Repr::Heap(joined));
+            return Some(Bytes(Repr::Heap(joined)));
         }
         let mut buf = [MaybeUninit::<u8>::uninit(); INLINE_BYTES];
         for (slot, byte) in buf.iter_mut().zip(left) {
@@ -85,10 +87,10 @@ impl Bytes {
         for slot in &mut buf[total..] {
             slot.write(POISON);
         }
-        Bytes(Repr::Inline {
+        Some(Bytes(Repr::Inline {
             len: u8::try_from(total).expect("at most INLINE_BYTES"),
             buf,
-        })
+        }))
     }
 
     /// [`from_slice`](Self::from_slice), for a caller that already owns the bytes.
@@ -161,6 +163,44 @@ impl Bytes {
             }
             Repr::Heap(vec) => vec.extend_from_slice(more),
         }
+    }
+
+    /// A clone, or `None` where the allocator has no room for a copy too
+    /// long to be inline.
+    pub fn try_clone(&self) -> Option<Bytes> {
+        match &self.0 {
+            Repr::Heap(vec) => {
+                let mut copy = Vec::new();
+                copy.try_reserve_exact(vec.len()).ok()?;
+                copy.extend_from_slice(vec);
+                Some(Bytes(Repr::Heap(copy)))
+            }
+            Repr::Inline { .. } => Some(self.clone()),
+        }
+    }
+
+    /// [`Bytes::extend_from_slice`], or `None` with the bytes unchanged
+    /// where the allocator has no room for the longer string.
+    pub fn try_extend_from_slice(&mut self, more: &[u8]) -> Option<()> {
+        let total = self.as_slice().len().checked_add(more.len())?;
+        match &mut self.0 {
+            Repr::Heap(vec) => vec.try_reserve(more.len()).ok()?,
+            Repr::Inline { .. } if total > INLINE_BYTES => {
+                let mut grown = Vec::new();
+                // Room for appends to come where there is some, and for this
+                // one alone where there is not.
+                if grown.try_reserve_exact(total.saturating_mul(2)).is_err() {
+                    grown.try_reserve_exact(total).ok()?;
+                }
+                grown.extend_from_slice(self.as_slice());
+                grown.extend_from_slice(more);
+                self.0 = Repr::Heap(grown);
+                return Some(());
+            }
+            Repr::Inline { .. } => {}
+        }
+        self.extend_from_slice(more);
+        Some(())
     }
 
     /// Whether these bytes are held inline rather than in a separate
@@ -236,7 +276,7 @@ mod tests {
                         .map(|i| u8::try_from(i % 13).expect("below 13") + 100)
                         .collect();
                     let expected = [&a[..], separator.as_slice(), &b[..]].concat();
-                    let joined = Bytes::joined(&a, separator, &b);
+                    let joined = Bytes::joined(&a, separator, &b).expect("room for a short join");
                     let shape = format!("{left} {separator:?} {right}");
                     assert_eq!(joined.as_slice(), &expected[..], "{shape}");
                     assert_eq!(

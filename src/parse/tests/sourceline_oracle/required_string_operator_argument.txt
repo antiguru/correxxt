@@ -1,7 +1,7 @@
 count 90
 /* provide.xml `reqstr`'s dyadic-operator context is the operand on the *right*:
- * the section names "Rexx dyadic operators when the receiving object (the
- * object to the left of the operator) is a string", and it is the receiver's
+ * the section asks for a string there where the object on the left, which
+ * receives the operator as a message, is a string itself. It is the receiver's
  * own method that converts its argument.
  *
  * So the left operand is never converted -- it is the receiver, and a class

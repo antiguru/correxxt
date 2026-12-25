@@ -25,7 +25,8 @@ Use a new output directory each time. Reuse the input cache and omit --fetch on
 later runs. The runner checks the pinned SHA-256 hashes even with cached files.
 The inputs are ooRexx documentation tooling and the utility classes grammar at
 SVN r13932, a pinned Rosetta Code word-frequency program, and a pinned
-rexx-parser archive. No external program or generated output belongs in Git.
+rexx-parser archive. No external program or generated output belongs in Git,
+apart from REXXCPS, which has its licence beside it.
 
 The four rows are the repository's fixed-work REXXCPS, railroad-diagram SVG
 generation, word frequency on 64 copies of the same grammar, and rxcheck
@@ -75,8 +76,8 @@ stdout, without downloading new inputs:
   number of visited cells, and distance checksum over twelve passes.
 - `interpret`: compile and run 20,000 short fragments with a heap string.
 - `listops`: rotate, insert, remove and traverse a list with 100,000 live items.
-- `parse-delimiters`: check both fields for all four variable-delimiter shapes
-  used by REXXCPS. The existing mixed `parse.rex` remains a separate benchmark.
+- `parse-delimiters`: check both fields of four texts that a variable delimiter
+  splits at different places. The existing mixed `parse.rex` remains a separate benchmark.
 
 Compare candidate/oracle process CPU below or above 1 separately for each row.
 The runs.jsonl file also records wall time, process peak RSS (KiB), and the

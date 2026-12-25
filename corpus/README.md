@@ -202,17 +202,16 @@ literal, so the line concatenates `a` with `""` and never reads `b`
 `LEAVE name`/`ITERATE name` accept two different kinds of name, and a *clause*
 label is neither of them. `outer: do i = 1 to 3` then `leave outer` fails the
 same way wherever the clause label sits relative to the `DO`: `rexxc` accepts
-the program, and at run time `LEAVE`/`ITERATE` refuse the name with error 28.3
-("must either match the label of a current loop or block instruction"). A
-clause label is a `SIGNAL` target, and 28.3 does not distinguish "wrong kind of
-name" from "right kind, wrong loop". Error 47.2 ("Labels are not allowed within
-a DO/LOOP block") is unrelated: a translate-time rejection of a clause label
-written *inside* a loop's body. What works is the loop's own **control
-variable** (`do outer = 1 to 3` / `leave outer`, used throughout
-`leave_nested_outer.rex` and `leave_iterate_variants.rex`) or the explicit **`DO
-LABEL name`** form (`do label outer i = 1 to 3` / `leave outer`, which also
-works on a plain non-repetitive block and is the only corpus program that
-constructs the parser's `Loop::label` field -- see `do_label.rex`).
+the program, and at run time `LEAVE`/`ITERATE` refuse the name with error 28.3.
+A clause label is a `SIGNAL` target, and 28.3 does not distinguish "wrong kind
+of name" from "right kind, wrong loop". Error 47.2 is unrelated: a
+translate-time rejection of a clause label written *inside* a loop's body. What
+works is the loop's own **control variable** (`do outer = 1 to 3` / `leave
+outer`, used throughout `leave_nested_outer.rex` and
+`leave_iterate_variants.rex`) or the explicit **`DO LABEL name`** form (`do
+label outer i = 1 to 3` / `leave outer`, which also works on a plain
+non-repetitive block and is the only corpus program that constructs the parser's
+`Loop::label` field -- see `do_label.rex`).
 
 **Editing a `corpus/lang/*.rex` file invalidates its `sourceline_oracle`
 expectation, even if you only touched a comment.**

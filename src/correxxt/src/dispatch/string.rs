@@ -458,6 +458,8 @@ fn native_string_subword(
     {
         let bytes = interp.to_text(receiver);
         let found = crate::builtin::word::subword_range(&bytes, position, count);
+        out.try_reserve(found.len())
+            .map_err(|_| Failure::from(Raised::system_resources()))?;
         out.extend_from_slice(&bytes[found]);
     }
     Ok(Some(interp.text_built(out)))
@@ -493,6 +495,8 @@ fn native_string_word(
     {
         let bytes = interp.to_text(receiver);
         let found = crate::builtin::word::word_range(&bytes, position).unwrap_or(0..0);
+        out.try_reserve(found.len())
+            .map_err(|_| Failure::from(Raised::system_resources()))?;
         out.extend_from_slice(&bytes[found]);
     }
     Ok(Some(interp.text_built(out)))
@@ -614,6 +618,19 @@ fn native_string_replaceat(
     Ok(Some(interp.text_built(out)))
 }
 
+/// The receiver's text copied into the lent result buffer, for a method that
+/// builds its answer from a copy: a system-resources failure where the
+/// allocator has no room for it, rather than an end of the process
+/// (`r[env.invocation.heap-limit.raise]`).
+fn receiver_copy(interp: &mut Interp, receiver: ObjRef) -> Result<Vec<u8>, Failure> {
+    let mut out = interp.take_result_buffer();
+    let bytes = interp.to_text(receiver);
+    out.try_reserve(bytes.len())
+        .map_err(|_| Failure::from(Raised::system_resources()))?;
+    out.extend_from_slice(&bytes);
+    Ok(out)
+}
+
 fn native_string_delstr(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -624,12 +641,19 @@ fn native_string_delstr(
     if begin >= interp.text_len(receiver) {
         return Ok(Some(receiver));
     }
+    // Only what stays is copied, so that a deletion of nearly all of a long
+    // string needs room for little.
     let mut out = interp.take_result_buffer();
     {
         let bytes = interp.to_text(receiver);
-        out.extend_from_slice(&bytes);
+        let end = range.map_or(bytes.len(), |range| {
+            begin.saturating_add(range).min(bytes.len())
+        });
+        out.try_reserve(bytes.len() - (end - begin))
+            .map_err(|_| Failure::from(Raised::system_resources()))?;
+        out.extend_from_slice(&bytes[..begin]);
+        out.extend_from_slice(&bytes[end..]);
     }
-    crate::builtin::string::delete_range(&mut out, begin, range);
     Ok(Some(interp.text_built(out)))
 }
 
@@ -641,14 +665,24 @@ fn native_string_delword(
 ) -> Result<Option<ObjRef>, Failure> {
     let (position, count) = delword_arguments(interp, args)?;
     let mut out = interp.take_result_buffer();
-    {
+    let built = {
         let bytes = interp.to_text(receiver);
-        out.extend_from_slice(&bytes);
-    }
-    let length = out.len();
-    crate::builtin::word::delword_bytes(&mut out, position, count);
-    // `delword_bytes` removes at least one byte whenever it removes anything.
-    if length > 0 && out.len() == length {
+        match crate::builtin::word::delword_span(&bytes, position, count) {
+            // Nothing deleted from a string with words is the receiver
+            // itself, with no copy of it to make room for. An empty receiver
+            // answers a new empty `String`, as ooRexx's does for a subclass
+            // instance.
+            None => bytes.is_empty(),
+            Some(span) => {
+                out.try_reserve(bytes.len() - span.len())
+                    .map_err(|_| Failure::from(Raised::system_resources()))?;
+                out.extend_from_slice(&bytes[..span.start]);
+                out.extend_from_slice(&bytes[span.end..]);
+                true
+            }
+        }
+    };
+    if !built {
         interp.give_result_buffer(out);
         return Ok(Some(receiver));
     }
@@ -729,11 +763,7 @@ fn native_string_translate(
     if untouched_window(interp.text_len(receiver), start, range) {
         return Ok(Some(receiver));
     }
-    let mut out = interp.take_result_buffer();
-    {
-        let bytes = interp.to_text(receiver);
-        out.extend_from_slice(&bytes);
-    }
+    let mut out = receiver_copy(interp, receiver)?;
     // A supplied input table is one even when it is empty, which matches no
     // byte: `String~translate` reads the table only where it was omitted,
     // where `MutableBuffer`'s reads its length.
@@ -770,11 +800,7 @@ fn string_case_shift(
     if untouched_window(interp.text_len(receiver), start, range) {
         return Ok(Some(receiver));
     }
-    let mut out = interp.take_result_buffer();
-    {
-        let bytes = interp.to_text(receiver);
-        out.extend_from_slice(&bytes);
-    }
+    let mut out = receiver_copy(interp, receiver)?;
     crate::builtin::string::case_shift_bytes(&mut out, start, range, shift);
     Ok(Some(interp.text_built(out)))
 }
@@ -1634,8 +1660,14 @@ fn native_string_encode_base64(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let source = interp.to_text(receiver).into_owned();
-    let answer = convert::encode_base64_bytes(&source);
+    let mut answer = Vec::new();
+    {
+        let source = interp.to_text(receiver);
+        answer
+            .try_reserve_exact(convert::encoded_base64_length(source.len()))
+            .map_err(|_| Failure::from(Raised::system_resources()))?;
+        convert::encode_base64_into(&source, &mut answer);
+    }
     Ok(Some(interp.text_built(answer)))
 }
 
@@ -1646,10 +1678,18 @@ fn native_string_decode_base64(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let source = interp.to_text(receiver).into_owned();
-    let Some(answer) = convert::decode_base64_bytes(&source) else {
-        return Err(Raised::invalid_base64().into());
-    };
+    let mut answer = Vec::new();
+    {
+        let source = interp.to_text(receiver);
+        if source.len().is_multiple_of(4) {
+            answer
+                .try_reserve_exact(convert::decoded_base64_room(source.len()))
+                .map_err(|_| Failure::from(Raised::system_resources()))?;
+        }
+        if convert::decode_base64_into(&source, &mut answer).is_none() {
+            return Err(Raised::invalid_base64().into());
+        }
+    }
     Ok(Some(interp.text_built(answer)))
 }
 
@@ -1966,7 +2006,7 @@ pub(super) fn native_string_upper(
         }
         None => 1,
     } - 1;
-    let text = interp.to_text(receiver).into_owned();
+    let text = receiver_copy(interp, receiver)?;
     let range = match whole_method_argument(interp, args, 1, Raised::invalid_length)? {
         Some(value) if value >= 0 => extent(value),
         Some(_) => {
@@ -2010,7 +2050,7 @@ pub(super) fn native_string_makearray(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let separator = super::method_arguments::optional_string_or_none_argument(interp, args, 0)?;
-    let bytes = interp.to_text(receiver).to_vec();
+    let bytes = receiver_copy(interp, receiver)?;
     let lines = match &separator {
         Some(separator) => crate::builtin::string::split_slices(&bytes, separator),
         None => crate::builtin::string::line_slices(&bytes),
@@ -2025,7 +2065,11 @@ pub(super) fn native_string_makearray(
     // at all.
     let mut slots: Vec<Option<ObjRef>> = Vec::with_capacity(lines.len());
     for line in lines {
-        let text = interp.text_built(line.to_vec());
+        let mut copy = Vec::new();
+        copy.try_reserve_exact(line.len())
+            .map_err(|_| Failure::from(Raised::system_resources()))?;
+        copy.extend_from_slice(line);
+        let text = interp.text_built(copy);
         interp.roots.activity_mut().push_temp(text);
         slots.push(Some(text));
     }
@@ -2052,7 +2096,7 @@ pub(super) fn native_reverse(
     if interp.text_len(receiver) <= 1 {
         return Ok(Some(receiver));
     }
-    let mut bytes = interp.to_text(receiver).to_vec();
+    let mut bytes = receiver_copy(interp, receiver)?;
     bytes.reverse();
     Ok(Some(interp.text_built(bytes)))
 }

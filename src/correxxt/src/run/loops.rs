@@ -2449,8 +2449,8 @@ impl Interp {
                     }
                 }
                 // **The same pass for control values in `Scaled` form**, the
-                // decimal steps `Number::plain_integer` refuses (`do j = 1.1
-                // to 2.2 by 1.1`).
+                // decimal steps `Number::plain_integer` refuses (`do j = 0.5
+                // to 4 by 0.5`).
                 if *stepped
                     && *shape == NameShape::Simple
                     && *cached_digits == digits

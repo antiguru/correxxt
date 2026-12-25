@@ -89,11 +89,10 @@ fn a_collection_is_written_in_itself_and_after_an_error() {
          value~~append(value)~append(.Array~of(value))\n\
          say .Yaml~toYaml(value)~makeArray~toString('L', '/')\n\
          emitter = .YamlEmitter~new\n\
-         tagged = .YamlTagged~new('!t', .nil)\n\
-         list = .Array~of(tagged)\n\
-         tagged~value = list\n\
+         list = .Array~new\n\
+         list~append(.YamlTagged~new('!t', list))\n\
          call try list\n\
-         tagged~value = 2\n\
+         list[1] = .YamlTagged~new('!t', 2)\n\
          call try list\n\
          exit\n\
          try: signal on syntax\n\

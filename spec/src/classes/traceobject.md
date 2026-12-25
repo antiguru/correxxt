@@ -2,7 +2,7 @@
 element: "TraceObject"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > TraceObject Class; Builtin Classes > Utility Classes > TraceObject Class > activate (Class Method); Builtin Classes > Utility Classes > TraceObject Class > collector (Class Method); Builtin Classes > Utility Classes > TraceObject Class > collector= (Class Method); Builtin Classes > Utility Classes > TraceObject Class > counter (Class Method); Builtin Classes > Utility Classes > TraceObject Class > makeStringImpl (Class Method); Builtin Classes > Utility Classes > TraceObject Class > new (Class Method); Builtin Classes > Utility Classes > TraceObject Class > notify (Class Method); Builtin Classes > Utility Classes > TraceObject Class > notify= (Class Method); Builtin Classes > Utility Classes > TraceObject Class > option (Class Method); Builtin Classes > Utility Classes > TraceObject Class > option= (Class Method); Builtin Classes > Utility Classes > TraceObject Class > setMakeString (Class Method); Builtin Classes > Utility Classes > TraceObject Class > unsetMakeString (Class Method); Builtin Classes > Utility Classes > TraceObject Class > compareTo; Builtin Classes > Utility Classes > TraceObject Class > makeString"
-deviations: [7, 109, 184]
+deviations: [7, 109, 184, 291]
 ---
 
 # TraceObject
@@ -1471,6 +1471,56 @@ from makeString
 makeString sent
 from makeString
 from makeArray 1
+```
+
+r[class.traceobject.setmakestring.fails]
+A condition that the method raises while it renders a trace line or a line of
+an error report refuses the line, whatever the destination: the line is
+written to standard output in the format the `option` gives, the condition is
+raised in the program where the traced clause stands, and that clause does not
+run, as [the trace destination rule](r:instr.trace.destination) says of a
+destination that raises. A line of an error report that the method refuses is
+written to standard output, and the lines after it go there without being
+rendered ([the error report rule](r:env.objects.error.report)), so a method that
+fails on every line still leaves the whole report. An exhausted control stack
+while the line is rendered, `SYNTAX 11`, is the interpreter's own: the line
+goes to its destination in the format the `option` gives, standard error or
+standard output alike, and no condition is raised ([Deviation
+291](r:class.traceobject.deviation.291)).
+
+r[class.traceobject.deviation.291]
+ooRexx differs in three cases. Where the method refuses a line of an error
+report, ooRexx ends the run at once with the exit code 207 and writes nothing
+more, also with no `TRACE` on, so a method that fails on every line leaves only
+what the program wrote before the error; here the refused line and the rest of
+the report go to standard output, and the exit code is the error's own. Where
+the control stack is exhausted while a line is rendered, ooRexx ends the run in
+the same way; here the line goes to its destination and the program goes on.
+And ooRexx writes a trace line that the method refuses nowhere, where here it
+goes to standard output, as a line that a destination refuses does on both.
+Where a trap takes the condition, both go on alike. In the example, the method
+refuses only the line of the clause `x = 1`: the other lines go to standard
+error as the method renders them, the refused one is written to standard
+output, where ooRexx leaves it out, and the program's trap takes the condition
+at that clause on both.
+
+```rexx
+.traceobject~setMakeString('use arg o; if o~traceline~pos("x = 1") > 0 then return 1/0; return "R:" o~traceline~strip')
+signal on syntax
+trace r
+y = 2
+x = 1
+trace off
+say 'not reached'
+exit
+syntax:
+trace off
+say 'trapped' condition('o')~code 'at' sigl
+```
+
+```output no-oracle
+     5 *-* x = 1
+trapped 42.3 at 5
 ```
 
 ## Instance methods

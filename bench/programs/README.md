@@ -16,8 +16,8 @@ One `.rex` file per performance dimension, each sized to run roughly 0.5-2s unde
 | `parse.rex` | `PARSE` in the shapes a real program uses: a positional pattern, a **variable** pattern, and `PARSE VAR` with several targets. |
 | `textnum.rex` | Values that arrive as **text** and are then used as numbers, with fresh handles each iteration so a handle-keyed cache cannot answer from the previous one. |
 | `bigdigits.rex` | Arithmetic at `NUMERIC DIGITS 1000` (issue #58): a modular multiply-and-remainder loop over 77-digit values, 20,000 passes, then a series and a Newton iteration whose quotients fill all 1000 digits, and powers. The one axis where an operation's cost grows with its operands. 1.5s on the oracle |
-| `decloop.rex` | A **decimal-controlled** `DO` -- `do j=1.1 to 2.2 by 1.1`. `emptyloop.rex` and every other loop here use integer control, and the two are not the same axis |
-| `decrender.rex` | The same decimal control plus the renderings a real program performs on the control value (`length(j)`, `j='foobar'`), which is `rexxcps`' inner-loop shape |
+| `decloop.rex` | A **decimal-controlled** `DO` -- `do j=1.3 to 2.6 by 1.3`. `emptyloop.rex` and every other loop here use integer control, and the two are not the same axis |
+| `decrender.rex` | The same decimal control plus the renderings a real program performs on the control value (`length(j)`, `j='teapot'`), which is `rexxcps`' inner-loop shape |
 | `nop.rex` | The fixed cost every clause pays: a counted loop whose body is 100 `nop` clauses, one per line, so the loop step is amortised over them. 1,000,000 passes |
 | `assign.rex` | The same shape with 100 `x = y` clauses, `y` assigned once before the loop: the per-clause cost plus one variable read and one write. 1,000,000 passes |
 | `fibcall.rex` | Recursive fib(22) by internal `CALL`, 30 times |
@@ -39,6 +39,7 @@ One `.rex` file per performance dimension, each sized to run roughly 0.5-2s unde
 | `interpret.rex` | `INTERPRET` of a fragment holding a literal longer than a handle carries inline, 20,000 passes, so each compiles a chunk that interns a heap string. Measured 0.45s on this crate and 0.09s on the oracle |
 | `define.rex` | `Class~define` replaces one method 3,000 times, with allocation between defines and some instances held live. Collections release replaced methods that are no longer named or running. Sized against this crate (0.3s) |
 | `listops.rex` | `List` operations on a 100,000-item list: rotation through remove-first/append and remove-last/insert-at-front, insert after a handle in the middle and its removal, and walks by `next` and `previous`, 24 passes. Each operation is constant time, so the run is linear in the operation count |
+| `traps.rex` | Conditions: a SYNTAX error that `SIGNAL ON` catches in an internal routine, then a user condition that a called routine raises and `CALL ON` traps, 60,000 of each |
 | `startup.rex` | `say 1` — cold-start timing (D2's gate), timed separately with `rexx-time`, not through criterion's statistical sampling |
 | `pingpong/pingmsg.rex` | Message round trip: `~start` on a new activity and its `~result` awaited, 80,000 times. Recorded against the oracle; in a subdirectory, so the criterion harness does not run it; `callgrind.sh` runs it as `pingmsg` |
 | `pingpong/pingsem.rex` | Semaphore post/wait: two activities hand a turn back and forth through two `EventSemaphore`s, 100,000 times each way. As `pingmsg.rex`; `callgrind.sh` runs it by its name |

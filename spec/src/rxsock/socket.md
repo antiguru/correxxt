@@ -211,6 +211,44 @@ The NIL object 9
 The NIL object 9
 ```
 
+r[rxsock.socket.activities]
+While one activity waits in `send`, `recv` or `connect` of a socket, `close`,
+`string`, `errno`, `getOption`, `getPeerName` and `getSockName` of it answer in
+another, and so does `send` while it is `recv` that waits.
+
+```rexx
+srv = .Socket~new
+srv~~bind(.InetAddress~new('127.0.0.1', 0))~listen(5)
+do waits over .array~of('send', copies('x', 30000000)), .array~of('recv', 10)
+  cli = .Socket~new
+  cli~connect(.InetAddress~new('127.0.0.1', srv~getSockName~port))
+  peer = srv~accept
+  sent = .Message~new(cli, waits[1], 'i', waits[2])~~start
+  call SysSleep 0.3
+  waiting = \sent~completed
+  asked = .Message~new(.asker~new, 'ask', 'i', cli)~~start
+  do 100 until asked~completed
+    call SysSleep 0.05
+  end
+  say waits[1] 'waits' waiting 'answered' asked~completed
+  peer~close
+  sent~result
+  asked~result
+end
+srv~close
+::class asker
+::method ask
+  use arg socket
+  return socket~string socket~errno socket~getOption('SO_TYPE') -
+    socket~getSockName~port socket~getPeerName~port socket~close
+::requires "socket.cls"
+```
+
+```output
+send waits 1 answered 1
+recv waits 1 answered 1
+```
+
 ## Options
 
 r[rxsock.socket.options]
