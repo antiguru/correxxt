@@ -2816,9 +2816,13 @@ the current one. Ruled by the owner on 2026-12-25.
 
 ## 291. A trace line that its setMakeString method refuses
 
-A condition that a `TraceObject~setMakeString` method raises while it renders
-a trace line or a line of an error report refuses the line: the line is
-written to standard output and the condition is raised in the program, which
-a trap can take ([rule](r:class.traceobject.deviation.291)). ooRexx ends the
-run with no output and the exit code 207. Proposed to the owner on 2026-12-25
-and not yet ruled.
+A line of an error report that a `TraceObject~setMakeString` method refuses
+is written to standard output, and the rest of the report after it, and the
+run ends with the error's own exit code; ooRexx ends the run at that line with
+the exit code 207 and writes nothing more, also with no `TRACE` on. An
+exhausted control stack while a line is rendered leaves the line at its
+destination, where ooRexx ends the run in the same way. A refused trace line
+is written to standard output, where ooRexx writes it nowhere. Where a trap
+takes the condition, both go on alike
+([rule](r:class.traceobject.deviation.291)). Proposed to the owner on
+2026-12-25 and not yet ruled.

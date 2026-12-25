@@ -237,11 +237,20 @@ impl Interp {
         self.activity.routing_trace = false;
         self.activity.delivery = None;
         // A line whose rendering the program refused is refused whatever the destination; any other
-        // failure of a delivery to standard error leaves the line there.
+        // failure of a delivery to standard error leaves the line there. An exhausted stack in a
+        // delivery to standard output can only come of the rendering, which is the interpreter's
+        // own there too, and leaves the line on standard output.
         let to_standard_error =
             delivered.is_err() && !rendering_refused && self.routes_to_standard_error();
-        let queued =
-            delivered.is_err() && !to_standard_error && self.running_activation().is_some();
+        let to_standard_output = !to_standard_error
+            && delivered.as_ref().is_err_and(|failure| {
+                matches!(failure, Failure::Raised(_)) && !refused_rendering(failure)
+            })
+            && self.routes_to_standard_output();
+        let queued = delivered.is_err()
+            && !to_standard_error
+            && !to_standard_output
+            && self.running_activation().is_some();
         if !queued {
             self.restore_failure_levels(outer);
             self.roots.activity_mut().pop_frame(temps);
@@ -269,6 +278,7 @@ impl Interp {
                     self.trace.push(b'\n');
                 }
             }
+            Err(_) if to_standard_output => self.write_out_line(&line),
             Err(failure) => {
                 self.queue_trace_failure(failure, &line);
                 return true;
@@ -284,6 +294,16 @@ impl Interp {
                 self.route_ends_at(route, self.bootstrap_stderr)
             }
             _ => true,
+        }
+    }
+
+    /// Whether `.TRACEOUTPUT` writes to standard output.
+    fn routes_to_standard_output(&mut self) -> bool {
+        match self.local_route(b"TRACEOUTPUT") {
+            Ok(Some(route)) if route != ObjRef::NIL => {
+                self.route_ends_at(route, self.bootstrap_stdout)
+            }
+            _ => false,
         }
     }
 

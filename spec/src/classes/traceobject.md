@@ -1454,16 +1454,25 @@ written to standard output, and the lines after it go there without being
 rendered ([the error report rule](r:env.objects.error.report)), so a method that
 fails on every line still leaves the whole report. An exhausted control stack
 while the line is rendered, `SYNTAX 11`, is the interpreter's own: the line
-goes to its destination in the format the `option` gives, and no condition is
-raised ([Deviation 291](r:class.traceobject.deviation.291)).
+goes to its destination in the format the `option` gives, standard error or
+standard output alike, and no condition is raised ([Deviation
+291](r:class.traceobject.deviation.291)).
 
 r[class.traceobject.deviation.291]
-ooRexx ends the run with no output and the exit code 207 where the method
-raises a condition for a trace line or a report line, also for a condition
-that a trap of the program would take. In the first example, the method
+ooRexx differs in three cases. Where the method refuses a line of an error
+report, ooRexx ends the run at once with the exit code 207 and writes nothing
+more, also with no `TRACE` on, so a method that fails on every line leaves only
+what the program wrote before the error; here the refused line and the rest of
+the report go to standard output, and the exit code is the error's own. Where
+the control stack is exhausted while a line is rendered, ooRexx ends the run in
+the same way; here the line goes to its destination and the program goes on.
+And ooRexx writes a trace line that the method refuses nowhere, where here it
+goes to standard output, as a line that a destination refuses does on both.
+Where a trap takes the condition, both go on alike. In the example, the method
 refuses only the line of the clause `x = 1`: the other lines go to standard
 error as the method renders them, the refused one is written to standard
-output, and the program's trap takes the condition at that clause.
+output, where ooRexx leaves it out, and the program's trap takes the condition
+at that clause on both.
 
 ```rexx
 .traceobject~setMakeString('use arg o; if o~traceline~pos("x = 1") > 0 then return 1/0; return "R:" o~traceline~strip')

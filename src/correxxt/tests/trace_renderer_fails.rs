@@ -127,22 +127,55 @@ fn a_report_the_method_refuses_is_written_whole() {
 
 /// **An exhausted control stack while a line is rendered is the
 /// interpreter's own**: the line goes to its destination in the default
-/// format and nothing is raised. The method here renders by asking for the
-/// rendering again, without end.
+/// format and nothing is raised, for the default destination, `.error` and
+/// `.output` alike. The method here renders by asking for the rendering
+/// again, without end.
 // spec: class.traceobject.setmakestring.fails
 #[test]
 fn an_exhausted_stack_while_rendering_raises_nothing() {
-    let dir = fixture(
-        "renderer-exhausts-stack",
-        ".traceobject~setMakeString('use arg o; return o~makeString')\n\
-         say 'before'\n\
-         trace r\n\
-         x = 1\n\
-         trace off\n\
-         say 'after'\n",
-    );
-    let (code, stdout, stderr) = run(&dir);
-    assert_eq!(code, Some(0), "{stdout:?} {stderr:?}");
-    assert_eq!(stdout, "before\nafter\n");
-    assert!(stderr.starts_with("     4 *-* x = 1\n"), "{stderr:?}");
+    for (name, destination, on_output) in [
+        ("default", "", false),
+        ("error", ".traceoutput~destination(.error)", false),
+        ("output", ".traceoutput~destination(.output)", true),
+    ] {
+        let dir = fixture(
+            &format!("renderer-exhausts-stack-{name}"),
+            &format!(
+                "{destination}\n\
+                 .traceobject~setMakeString('use arg o; return o~makeString')\n\
+                 say 'before'\n\
+                 trace r\n\
+                 x = 1\n\
+                 trace off\n\
+                 say 'after'\n"
+            ),
+        );
+        let (code, stdout, stderr) = run(&dir);
+        // A wrong run writes a report as deep as the stack: its start says enough.
+        let start = |text: &str| text.chars().take(300).collect::<String>();
+        assert_eq!(
+            code,
+            Some(0),
+            "{name}: {:?} {:?}",
+            start(&stdout),
+            start(&stderr)
+        );
+        let (shown, other) = if on_output {
+            (&stdout, &stderr)
+        } else {
+            (&stderr, &stdout)
+        };
+        assert!(
+            shown.contains("     5 *-* x = 1\n"),
+            "{name}: {:?}",
+            start(shown)
+        );
+        assert!(
+            stdout.starts_with("before\n"),
+            "{name}: {:?}",
+            start(&stdout)
+        );
+        assert!(stdout.ends_with("after\n"), "{name}: {:?}", start(&stdout));
+        assert!(!other.contains("x = 1"), "{name}: {:?}", start(other));
+    }
 }
