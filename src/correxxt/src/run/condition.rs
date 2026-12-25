@@ -236,6 +236,18 @@ impl Interp {
         if self.input_dispatcher_takes(running) {
             return Ok(());
         }
+        if let Some(write) = &mut self.activity.target_write
+            && Some(write.writer) == running
+        {
+            write
+                .refused
+                .push(crate::command::environments::RefusedWrite {
+                    name: name.to_vec(),
+                    stream,
+                    result,
+                });
+            return Ok(());
+        }
         // One `Raised` for both branches, so the queued form can build its
         // condition object here rather than at delivery.
         let raised = Raised {

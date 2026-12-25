@@ -233,6 +233,35 @@ fn a_close_that_the_program_end_makes_is_silent() {
     assert_eq!(fs::read(dir.join("t")).expect("the file").len(), LIMIT);
 }
 
+/// A write that fails while a command handler written in Rexx runs is told to
+/// the program that sent the command, by the time its clause has ended, and not
+/// to the handler.
+// spec: class.commandoutput.written
+#[test]
+fn a_write_that_fails_in_a_handler_is_told_to_the_sender_of_its_command() {
+    let dir = scratch("handler");
+    let answer = dir.rexx(
+        "x = .commandhandler~register('H', .h~new)\n\
+         call on notready name nr\n\
+         told = 0\n\
+         address h 'x' with output stream 't'\n\
+         say (told > 0) rc\n\
+         exit\n\
+         nr: told = told + 1\n\
+         return\n\
+         ::class h inherit commandhandler\n\
+         ::method command\n\
+         use arg command, context\n\
+         signal on notready\n\
+         do 100; context~output~lineOut(copies('d', 99)); end\n\
+         say 'ended'\n\
+         return 7\n\
+         notready: say 'told the handler'\n\
+         return 8\n",
+    );
+    assert_eq!(answer, "ended\n1 7\n");
+}
+
 /// A stream of the program's own on standard output holds no write, so the
 /// write that the descriptor refuses reports it, and the close finds nothing
 /// left to write.

@@ -22,7 +22,7 @@ use crate::security::{key, message};
 use crate::{Code, Interp};
 
 mod collector;
-mod environments;
+pub(crate) mod environments;
 mod internal;
 
 use collector::collect;

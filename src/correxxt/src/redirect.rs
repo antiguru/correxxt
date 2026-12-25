@@ -182,6 +182,8 @@ impl Streams {
         };
         IoContext {
             input: RefCell::new(self.input),
+            read: Cell::new(0),
+            handed_on: Cell::new(false),
             output: self.output,
             error: self.error,
             deferred,
@@ -231,6 +233,12 @@ pub(crate) struct IoContext {
     /// input and its output at once: the doc's `sort` example reads the array
     /// before the target empties it.
     input: RefCell<Input>,
+    /// How many of those lines a handler written in Rexx has read itself.
+    /// Every command it forwards reads the ones after them.
+    read: Cell<usize>,
+    /// Whether the handler has forwarded a command, which leaves none of the
+    /// input for the handler itself.
+    handed_on: Cell<bool>,
     output: Option<Target>,
     error: Option<Target>,
     /// The output target that is also the input source, which is buffered: it
@@ -280,9 +288,9 @@ enum Origin {
     Other,
 }
 
-/// Where one redirected output stream's lines end up. Every write happens at
-/// [`IoContext::finish`] rather than as the bytes arrive, which is what keeps
-/// a target that is also the input source readable until the child has run.
+/// Where one redirected output stream's lines end up. A target that is also
+/// the input source is written after the command has ended
+/// (`IoContext::deferred`), any other as the lines come.
 enum Target {
     /// A stem object, whose tails this rewrites.
     Stem { object: ObjRef, append: bool },
@@ -361,8 +369,32 @@ impl IoContext {
         );
     }
 
-    /// What a child reads on standard input: every line with its terminator,
-    /// the last one included -- measured, `'cat -A' with input using 'x'`
+    /// The next line of the input for a handler written in Rexx, `None` at
+    /// its end or with none.
+    pub(crate) fn read_line(&self) -> Option<Vec<u8>> {
+        if self.handed_on.get() {
+            return None;
+        }
+        let line = match &*self.input.borrow() {
+            Input::Ready(lines) => lines.get(self.read.get())?.clone(),
+            _ => return None,
+        };
+        self.read.set(self.read.get() + 1);
+        Some(line)
+    }
+
+    /// Notes that the handler forwards a command, which takes the rest of the
+    /// input, whether it reads it or not.
+    pub(crate) fn hand_on_input(&self) {
+        self.handed_on.set(true);
+    }
+
+    pub(crate) fn redirects_input(&self) -> bool {
+        matches!(&*self.input.borrow(), Input::Ready(_))
+    }
+
+    /// What a child reads on standard input: every line not read yet, each
+    /// with its terminator, the last one included -- measured, `'cat -A' with input using 'x'`
     /// prints `x$`.
     pub(crate) fn input_bytes(&self) -> Option<Vec<u8>> {
         let input = self.input.borrow();
@@ -370,18 +402,18 @@ impl IoContext {
             return None;
         };
         let mut buffer = Vec::new();
-        for line in lines {
+        for line in lines.iter().skip(self.read.get()) {
             buffer.extend_from_slice(line);
             buffer.push(b'\n');
         }
         Some(buffer)
     }
 
-    /// Every input line, gathered before the command started, or `None`
-    /// with no input redirected.
-    pub(crate) fn input_lines(&self) -> Option<Vec<Vec<u8>>> {
+    /// Every input line not read yet, gathered before the command started, or
+    /// `None` with no input redirected.
+    fn input_lines(&self) -> Option<Vec<Vec<u8>>> {
         match &*self.input.borrow() {
-            Input::Ready(lines) => Some(lines.clone()),
+            Input::Ready(lines) => Some(lines.iter().skip(self.read.get()).cloned().collect()),
             _ => None,
         }
     }
@@ -575,6 +607,30 @@ impl IoContext {
             }
         }
         Ok(())
+    }
+
+    /// Hands `lines`, which a handler written in Rexx or a command it
+    /// forwarded wrote to standard error where `error` says so and otherwise to
+    /// standard output, to their target at once. Those for a deferred target
+    /// are answered back, for [`IoContext::finish_lines`].
+    pub(crate) fn write_now(
+        &self,
+        interp: &mut Interp,
+        error: bool,
+        lines: Vec<Vec<u8>>,
+    ) -> Result<Vec<Vec<u8>>, Failure> {
+        let (target, stream, at) = match error && !self.shares_one_target() {
+            true => (&self.error, Stream::Error, 1),
+            false => (&self.output, Stream::Output, 0),
+        };
+        match target {
+            None => Ok(Vec::new()),
+            Some(_) if self.deferred == Some(stream) => Ok(lines),
+            Some(target) => {
+                self.write_lines(interp, target, at, &lines)?;
+                Ok(Vec::new())
+            }
+        }
     }
 
     /// Hands each redirected stream's remaining lines to its target, then

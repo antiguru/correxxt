@@ -308,6 +308,9 @@ pub(crate) struct Activity {
     /// for as long as that send runs. A condition
     /// raised straight into it is taken by the reader and ends the input.
     pub(crate) input_dispatch: Option<crate::activation::ActivationId>,
+    /// The innermost write of a command handler's lines to a redirection's
+    /// target that is running.
+    pub(crate) target_write: Option<crate::command::environments::TargetWrite>,
     /// The `CallRoutine` and `CallProgram` calls in progress, innermost last:
     /// each runs its code on a fresh activation stack, with no Rexx caller.
     pub(crate) api_bases: Vec<ApiBase>,
@@ -802,6 +805,7 @@ impl Activity {
             native_reraise: _,
             native_reported_on_return: _,
             input_dispatch: _,
+            target_write: _,
             api_bases: _,
             input_dispatch_trapped: _,
             input_dispatch_syntax: _,
@@ -990,6 +994,7 @@ impl Activity {
             native_reraise: false,
             native_reported_on_return: false,
             input_dispatch: None,
+            target_write: None,
             api_bases: Vec::new(),
             input_dispatch_trapped: false,
             input_dispatch_syntax: None,
@@ -1215,6 +1220,7 @@ impl Activity {
             native_reraise: _,
             native_reported_on_return: _,
             input_dispatch: _,
+            target_write,
             // Activation identities and native rows.
             api_bases: _,
             input_dispatch_trapped: _,
@@ -1405,6 +1411,9 @@ impl Activity {
         } in pending_traps
         {
             out.extend(*object);
+        }
+        for write in target_write.iter().flat_map(|write| &write.refused) {
+            out.extend([write.stream, write.result]);
         }
         // Everything each activation on the stack holds
         // (`Activation::object_roots`). Among it: the context object, which
