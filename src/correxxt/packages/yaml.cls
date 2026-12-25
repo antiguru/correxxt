@@ -188,8 +188,8 @@
 /* A value with the tag it had.                                               */
 ::class YamlTagged public
 
-::attribute tag
-::attribute value
+::attribute tag get
+::attribute value get
 
 ::method init
   expose tag value

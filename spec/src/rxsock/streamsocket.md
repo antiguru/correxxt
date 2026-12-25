@@ -22,7 +22,8 @@ from a host and a port, the stream makes a socket of its own that is not
 connected yet, though its `state` is already `READY`; `open` connects that
 socket to the host and port and answers `READY:`.
 Made from a `Socket` that has no peer, `new` raises `SYNTAX 97.1`, and made from
-one argument that is not a `Socket`, it raises `SYNTAX 93.914`.
+one argument that is not a `Socket`, it raises `SYNTAX 93.914`. A buffer size that
+is not a whole number, or is negative, raises `SYNTAX 93.923`.
 
 ```rexx
 srv = .Socket~new
@@ -42,10 +43,13 @@ say (other \== .nil)
 call close s, t, conn, other, srv
 call make .Socket~new
 call make 'not a socket'
+call make '127.0.0.1', port, 0
+call make '127.0.0.1', port, -1
+call make '127.0.0.1', port, 'many'
 exit
 make: procedure
   signal on syntax
-  s = .StreamSocket~new(arg(1))
+  s = .StreamSocket~sendWith('new', arg(1, 'A'))
   say 'made'
   return
 syntax: say condition('o')~code
@@ -68,6 +72,9 @@ READY READY:
 1
 97.1
 93.914
+made
+93.923
+93.923
 ```
 
 ## Writing

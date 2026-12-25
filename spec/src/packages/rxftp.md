@@ -15,7 +15,7 @@ shows every line that it is sent.
 ## The session
 
 r[pkg.rxftp.creation]
-`new` takes no argument. The names of all methods begin with `Ftp`, but for six
+`new` ignores its arguments. The names of all methods begin with `Ftp`, but for six
 attributes. `BufSize` is the greatest number of bytes that one read takes. It has
 to be a whole number that is not negative. `CR_Remove` says whether [an ASCII
 transfer](r:pkg.rxftp.type) loses its carriage returns, and `Debug` whether the
@@ -24,7 +24,7 @@ class shows what it does. What it shows then is unspecified. `CmdResponse`,
 `FtpVersion` answers the version of the class.
 
 ```rexx
-ftp = .rxftp~new
+ftp = .rxftp~new('ignored')
 say ftp~class~superclass~id ftp~ftpVersion
 say ftp~bufSize ftp~cr_remove ftp~debug '['ftp~ftpErrno']' ftp~response
 say ftp~cmdResponse~class~id ftp~cmdResponse~items ftp~ftpGetType ftp~ftpGetMode
