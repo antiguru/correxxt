@@ -152,15 +152,15 @@ const DIFFERING: &[(&str, &str, &str, &str, &str)] = &[
         "base/class/Stream.testGroup",
         "whole",
         "normal",
-        "failure, assertions 25853, rc 1, last started TEST_WRITE_FIFO, failing [TEST_FLUSH_ON_CLOSE_XXXXXX TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
-        "the oracle's outcome but for the last test started and TEST_FLUSH_ON_CLOSE_XXXXXX: the group's three test classes share one index of the framework's Relation, which lists them oldest first here and newest first on the oracle (r[class.relation.oldest.deviation.33]), so the classes run the other way round; TEST_FLUSH_ON_CLOSE_XXXXXX starts .RexxInfo~executable, which in this in-process run is the test binary, so the child program never runs (#2034; it passes in the suite gate and in the simulation gate's own process); TEST_RELATIVE_EXISTS2 and _EXISTS3 fail on the oracle too",
+        "failure, assertions 25856, rc 1, last started TEST_WRITE_FIFO, failing [TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
+        "the oracle's outcome but for the last test started: the group's three test classes share one index of the framework's Relation, which lists them oldest first here and newest first on the oracle (r[class.relation.oldest.deviation.33]), so the classes run the other way round; TEST_RELATIVE_EXISTS2 and _EXISTS3 fail on the oracle too",
     ),
     (
         "base/class/Stream.testGroup",
         "whole",
         "every",
-        "failure, assertions 25853, rc 1, last started TEST_WRITE_FIFO, failing [TEST_FLUSH_ON_CLOSE_XXXXXX TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
-        "the oracle's outcome but for the last test started and TEST_FLUSH_ON_CLOSE_XXXXXX: the group's three test classes share one index of the framework's Relation, which lists them oldest first here and newest first on the oracle (r[class.relation.oldest.deviation.33]), so the classes run the other way round; TEST_FLUSH_ON_CLOSE_XXXXXX starts .RexxInfo~executable, which in this in-process run is the test binary, so the child program never runs (#2034; it passes in the suite gate and in the simulation gate's own process); TEST_RELATIVE_EXISTS2 and _EXISTS3 fail on the oracle too",
+        "failure, assertions 25856, rc 1, last started TEST_WRITE_FIFO, failing [TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
+        "the oracle's outcome but for the last test started: the group's three test classes share one index of the framework's Relation, which lists them oldest first here and newest first on the oracle (r[class.relation.oldest.deviation.33]), so the classes run the other way round; TEST_RELATIVE_EXISTS2 and _EXISTS3 fail on the oracle too",
     ),
     (
         "base/keyword/FINALLY.testGroup",
@@ -2255,11 +2255,27 @@ mod sim_gate {
             })
         });
         let mut broken = Vec::new();
+        let mut undecided = Vec::new();
         for (unit, [first, second]) in sample.iter().zip(&pairs) {
             let hash = |ran: &ProcessRun| {
                 sim_line(&ran.run.stderr)
                     .and_then(|line| sim_field(&line, "trace").map(str::to_string))
             };
+            // A run that took no decision has the hash of an empty trace, and two such runs agree
+            // whatever their schedules would have been: the comparison then rests on the output
+            // alone. That is honest only for a row listed as taking none.
+            if hash(first).as_deref() == Some(EMPTY_TRACE)
+                && !UNDECIDED_ROWS.contains(&(unit.row.group.as_str(), unit.row.part.as_str()))
+            {
+                let steps = sim_line(&first.run.stderr)
+                    .and_then(|line| sim_field(&line, "steps").map(str::to_string));
+                undecided.push(format!(
+                    "{} {} (steps {})",
+                    unit.row.group,
+                    unit.row.part,
+                    steps.as_deref().unwrap_or("?")
+                ));
+            }
             let same = hash(first).is_some()
                 && hash(first) == hash(second)
                 && compared(&unit.row, &first.run).stdout
@@ -2285,7 +2301,19 @@ mod sim_gate {
             }
         }
         assert!(broken.is_empty(), "{}", broken.join("\n"));
+        assert!(
+            undecided.is_empty(),
+            "these rows took no scheduling decision, so their trace hash compares nothing: {}",
+            undecided.join(", ")
+        );
     }
+
+    /// The hash of a run's trace that holds no decision: FNV-1a's offset basis.
+    const EMPTY_TRACE: &str = "cbf29ce484222325";
+
+    /// The rows of the determinism self-test whose run takes no scheduling decision, by group and
+    /// part, so that the hash of their empty trace is honest.
+    const UNDECIDED_ROWS: &[(&str, &str)] = &[];
 
     /// The units the determinism self-test runs twice: each of
     /// [`self_test_rows`] as [`without_exempted_checks`] leaves it, at its
