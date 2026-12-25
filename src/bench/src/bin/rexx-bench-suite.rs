@@ -221,6 +221,10 @@ const AXES: &[Axis] = &[
         role: Role::Loop,
     },
     Axis {
+        name: "traps",
+        role: Role::Loop,
+    },
+    Axis {
         name: "varlookup",
         role: Role::Loop,
     },
