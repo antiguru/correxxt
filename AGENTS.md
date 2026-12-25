@@ -1,6 +1,6 @@
 # correxxt
 
-Read `docs/developing.md` before working here; design notes are in `docs/design/`. The standing decisions and their reasons are in `docs/design/decisions.md`: read it before proposing to change one.
+Read `docs/developing.md` before working here, and the page it names for your task (CI, generated files, a pin bump, a release); design notes are in `docs/design/`. The standing decisions and their reasons are in `docs/design/decisions.md`: read it before proposing to change one.
 
 * Run ooRexx and correxxt only under a memory cap (`systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 ...`; on macOS, `scripts/rss-cap.sh 8388608 ...`).
 * Never modify `third_party/`, `ootest/` or `oodocs/`, and keep to the clean-room rule in `docs/developing.md`. Only `scripts/setup-third-party.sh` and `scripts/fetch-corpus.sh` write there (`third_party/ooRexx`, `third_party/oracle`, `third_party/corpus`).
