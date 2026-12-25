@@ -1773,7 +1773,10 @@ LINEIN with a `line` reads from the start of that line, whatever character
 operation came before. In ooRexx, after a character operation a relative
 `SEEK` by line counts from the start of the data, and a LINEIN of the line
 that `QUERY POSITION READ LINE` has just answered reads from the read position
-and not from the start of that line.
+and not from the start of that line. LINEOUT with a `line` writes at the start of
+that line in the same way, also on a standard output that is a file opened for
+reading and writing. In ooRexx, after a CHAROUT over the end of a line that the
+program wrote, it can write on another line.
 
 ```rexx
 f = 'spec-stream-dev56.tmp'
@@ -1794,6 +1797,35 @@ call sysfiledelete f
 ```output
 3 line3
 2 line2
+```
+
+```rexx
+p = 'spec-stream-dev56.rex'
+o = 'spec-stream-dev56.out'
+call sysfiledelete p
+call sysfiledelete o
+call lineout o, 'one'
+call lineout o, 'two'
+call lineout o, 'three'
+call lineout o, 'last'
+call lineout o
+call lineout p, "say 'one'"
+call lineout p, "call charout , '-+', 4"
+call lineout p, "call lineout , 'LAST', 3"
+call lineout p
+address system 'rexx' p '1<>' o
+do while lines(o) > 0
+  say linein(o)
+end
+call lineout o
+call sysfiledelete p
+call sysfiledelete o
+```
+
+```output
+one-+wo
+three
+LAST
 ```
 
 r[bif.stream.deviation.57]

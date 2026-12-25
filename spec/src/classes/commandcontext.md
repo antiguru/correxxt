@@ -2145,8 +2145,9 @@ VARIABLES 1
 r[class.commandcontext.deviation.285]
 A FAILURE that a handler asks for with the return code `.nil` is what a trap
 for ANY takes, with `.nil` in `RC`, as it is for every other condition with this
-return code, and as a trap for FAILURE takes it. ooRexx raises NOSTRING there in
-place of the FAILURE (Deviation 285).
+return code, and as a trap for FAILURE takes it. When the command is traced, as
+one that fails is with the default trace setting, ooRexx raises NOSTRING in place
+of the condition (Deviation 285).
 
 ```rexx
 x = .commandhandler~register('spec_cc_dev285', .asks~new)
@@ -2156,7 +2157,6 @@ end
 x = .commandhandler~deregister('spec_cc_dev285')
 exit
 run: procedure
-  trace off
   signal on any
   address spec_cc_dev285 arg(1)
   return

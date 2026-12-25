@@ -521,8 +521,8 @@ the line that `QUERY POSITION READ LINE` has just answered reads from the read
 position and not from the start of that line. A LINEOUT that gives a line writes
 at the start of that line in the same way, also on a standard output that is a
 file opened for reading and writing, where ooRexx can write on another line after
-a CHAROUT that gave a position. Ruled for standard output by the owner on
-2026-12-25.
+a CHAROUT over the end of a line ([rule](r:bif.stream.deviation.56)). Ruled for
+standard output by the owner on 2026-12-25.
 
 ## 57. QUERY POSITION by line
 
@@ -2863,8 +2863,9 @@ lines, which is reported as ooRexx bug 2331. Ruled by the owner on 2026-12-25.
 
 A command handler that asks for FAILURE with the return code `.nil` raises
 FAILURE for a trap for ANY too ([rule](r:class.commandcontext.deviation.285)).
-ooRexx raises NOSTRING there, which is reported as ooRexx bug 2332. Ruled by the
-owner on 2026-12-25.
+ooRexx raises NOSTRING there when the command is traced, as it is with the default
+trace setting, which is reported as ooRexx bug 2332. Ruled by the owner on
+2026-12-25.
 
 ## 286. The time zone after the program asked for the time
 
