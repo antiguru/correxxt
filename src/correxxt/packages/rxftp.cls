@@ -14,11 +14,11 @@
 ::class 'rxftp' public
 
 ::attribute cmdResponse
-::attribute cr_remove
-::attribute debug
+::attribute cr_remove unguarded
+::attribute debug unguarded
 ::attribute ftpErrno
 ::attribute response
-::attribute bufSize get
+::attribute bufSize get unguarded
 ::attribute bufSize set
   expose bufSize
   use strict arg size
@@ -27,7 +27,6 @@
   bufSize = size
 
 ::method init
-  use strict arg
   self~startOver
 
 ::method startOver private

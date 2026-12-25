@@ -59,8 +59,11 @@
   use strict arg
   return SockGetHostName()
 
+/* The methods that only ask, SEND, RECV and CLOSE are unguarded, so that one  */
+/* activity can use the socket while another waits in a call on it.           */
+
 /* The object's errno: what the last rxsock call it made set.                 */
-::attribute errno get
+::attribute errno get unguarded
 
 ::method init
   expose socket errno
@@ -88,11 +91,10 @@
     raise syntax 93.914 array('protocol', allowed('0 IPPROTO_UDP IPPROTO_TCP'), protocol)
   socket = SockSocket(domain, type, protocol)
 
-::method string
+::method string unguarded
   expose socket
   return socket
 
-/* Unguarded, so that a close from another activity runs while it waits.     */
 ::method accept unguarded
   expose socket errno
   use strict arg
@@ -116,15 +118,15 @@
   address. = hostaddr~makeStem
   return SockConnect(socket, 'address.!')
 
-::method close
+::method close unguarded
   expose socket errno
   use strict arg
-  call SockShutDown socket, 2
-  closed = SockClose(socket)
+  number = socket
   socket = -1
-  return closed
+  call SockShutDown number, 2
+  return SockClose(number)
 
-::method getOption
+::method getOption unguarded
   expose socket errno
   use strict arg name
   name = name~upper
@@ -144,13 +146,13 @@
   if SockSetSockOpt(socket, 'SOL_SOCKET', name, value) = -1 then return .nil
   return 0
 
-::method getPeerName
+::method getPeerName unguarded
   expose socket errno
   use strict arg
   if SockGetPeerName(socket, 'address.!') = -1 then return .nil
   return addressOf(address.)
 
-::method getSockName
+::method getSockName unguarded
   expose socket errno
   use strict arg
   if SockGetSockName(socket, 'address.!') = -1 then return .nil
@@ -177,8 +179,6 @@
     raise syntax 88.904 array('backlog', backlog)
   return SockListen(socket, backlog)
 
-/* Unguarded, so that a send or a close from another activity runs while it */
-/* waits.                                                                     */
 ::method recv unguarded
   expose socket errno
   use strict arg length
@@ -239,7 +239,7 @@
   call keepReady excepts, e.
   return ready
 
-::method send
+::method send unguarded
   expose socket errno
   use strict arg data
   return SockSend(socket, data)

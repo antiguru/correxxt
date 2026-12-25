@@ -30,6 +30,8 @@
     return
   end
   use strict arg host, port, bufsize = 4096
+  if \datatype(bufsize, 'W') then raise syntax 93.923 array(bufsize)
+  if bufsize < 0 then raise syntax 93.923 array(bufsize)
   isOpen = .false
   socket = .Socket~new
   if socket~errno \= 0 then do

@@ -271,7 +271,7 @@ numbers read a plain scalar as one without a tag. Where the second argument of
 `new` is `.true`, a node with a tag is an instance of `YamlTagged`, whose attribute
 `tag` is the tag as it is written and whose attribute `value` is the object, and
 which is the string of that object, or the null string for `.nil`, where a string
-is needed.
+is needed. An assignment to `tag` or `value` raises `SYNTAX 97.1`.
 
 ```rexx
 text = '[!!int 012, !shape {sides: 3}, !<tag:x.org,2026:y> "z"]'
@@ -281,6 +281,10 @@ do item over value
 end
 say value[1]~value value[3]
 say '['.YamlTagged~new('!x', .nil)']' .Yaml~new~parseString(text)[3]
+signal on syntax
+value[1]~value = 13
+say value[1]
+syntax: say condition('o')~code
 ::requires "yaml.cls"
 ```
 
@@ -290,6 +294,7 @@ YAMLTAGGED !shape Table
 YAMLTAGGED !<tag:x.org,2026:y> String
 12 z
 [] z
+97.1
 ```
 
 r[pkg.yaml.read.directives]
