@@ -3,6 +3,7 @@ element: "SysSearchPath"
 kind: function
 syntax: "SysSearchPath(path, name [, option])"
 rexxref: "Rexx Utilities (RexxUtil) > SysSearchPath"
+deviations: [281]
 ---
 
 # SysSearchPath
@@ -201,10 +202,16 @@ When it is anything else, such as a directory or a fifo, the answer is the
 null string, even when a later directory holds a file of the name. A symbolic
 link that points to nothing, and a name in a directory that the program may
 not search, are no entry, and the search goes on. A `name` that is not found,
-or is the null string or `.`, has no answer: the call answers the null
+or is the null string, has no answer: the call answers the null
 string. A `name` that ends in a slash names a directory, so it finds no file:
-`g/` is not `g`. Blanks, `*` and `?` are characters of the name, so `g ` is
-not `g` and no pattern is expanded. The name is not found in another case.
+`g/` is not `g`. A `name` that is cleaned up to nothing, such as `.`, `./.` or
+`x/..`, stands for the directory that it is joined to, which is no file. When an
+entry of the list is the name of a file, it stands for that file, and the answer
+is the name of the file. Blanks, `*` and `?` are characters of the name, so `g ` is
+not `g` and no pattern is expanded. The name is not found in another case, unless
+the file system takes names that differ only in case for the same name, as that of
+macOS usually does. Then the answer has the case in which `name` and the directory
+are written.
 
 ```rexx
 here = directory()
@@ -280,6 +287,37 @@ call SysRmDir 'c1zqsfb'
 1 []
 ```
 
+```rexx
+here = directory()
+call SysMkDir 'c1zqsfa'
+call lineout 'c1zqsfa/f', 'x'
+call lineout 'c1zqsfa/f'
+call value 'C1ZQSF', here || '/c1zqsfa/f', 'ENVIRONMENT'
+do name over '.', './.', 'x/..', './x/../.'
+  say '[' || changestr(here, SysSearchPath('C1ZQSF', name, 'N'), '') || ']' '[' || SysSearchPath('C1ZQSF', name) || ']'
+end
+do name over './', 'x/../', '..', ''
+  say '[' || SysSearchPath('C1ZQSF', name, 'N') || ']'
+end
+call value 'C1ZQSF', here || '/c1zqsfa:' || here || '/c1zqsfa/f', 'ENVIRONMENT'
+say '[' || SysSearchPath('C1ZQSF', '.', 'N') || ']'
+call value 'C1ZQSF', .nil, 'ENVIRONMENT'
+call SysFileDelete 'c1zqsfa/f'
+call SysRmDir 'c1zqsfa'
+```
+
+```output
+[/c1zqsfa/f] []
+[/c1zqsfa/f] []
+[/c1zqsfa/f] []
+[/c1zqsfa/f] []
+[]
+[]
+[]
+[]
+[]
+```
+
 r[util.syssearchpath.name]
 A `name` is read as [every name is](r:util.index.names): a `..` component is
 resolved first, and `~` is the home directory. A `name` that starts with a
@@ -330,5 +368,29 @@ call SysRmDir 'c1zqsnh'
 []
 [] 1
 1
+1
+```
+
+## Deviations
+
+r[util.syssearchpath.deviation.281]
+The current directory is searched whatever its name is, also when the name
+holds a colon: only the value of the variable is read as a list. ooRexx reads
+such a name as a list too, so that it looks in the directories that the parts
+of the name stand for, and not in the current one (Deviation 281).
+
+```rexx
+here = directory()
+call SysMkDir 'c1zqso:lon'
+call directory here'/c1zqso:lon'
+call lineout 'f', 'x'
+call lineout 'f'
+say SysSearchPath('C1ZQSO', 'f') == here'/c1zqso:lon/f'
+call SysFileDelete 'f'
+call directory here
+call SysRmDir 'c1zqso:lon'
+```
+
+```output
 1
 ```

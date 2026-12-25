@@ -2816,3 +2816,11 @@ wait: the `OPEN` fails with `EINTR` and the halt is raised
 ([rule](r:bif.stream.deviation.280)). ooRexx raises the halt only once a writer
 opens the FIFO, and waits for good where none comes. Ruled by the owner on
 2026-12-25.
+
+## 281. A current directory with a colon in its name
+
+`SysSearchPath` with the option `C`, which is also the default, finds a file
+of the current directory whatever the name of that directory is, also when it
+holds a colon ([rule](r:util.syssearchpath.deviation.281)). ooRexx reads the
+name as a part of the list, so that it looks in other directories in place of
+the current one. Ruled by the owner on 2026-12-25.
