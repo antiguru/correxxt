@@ -2,6 +2,17 @@
 
 ## Install
 
+For a published release, follow the [download quickstart](../README.md#from-a-release-download)
+for your platform: select an asset, check its SHA-256 sum, unpack it or install
+the Debian package, and run a program. Downloads need no Rust toolchain.
+Use an extracted archive and its full executable path to keep correxxt and
+ooRexx side by side. The release archives on Unix include the compiler and SDK;
+the Windows ZIP has the SDK but no `rexxc.exe` or `rexx-ir.exe`. The Debian
+runtime package contains no SDK headers; install the optional matching
+`correxxt-dev` package for [native C and C++ development](#debian-sdk).
+
+### From source
+
 The source build needs Cargo and Rust 1.95 or later. On Debian, use
 `cargo-deb` to build an installable package.
 
@@ -17,7 +28,7 @@ sudo apt install ./target/debian/correxxt_*.deb
 
 The package replaces an installed `oorexx` package because both install
 `rexx`, `rexxc` and shared libraries under the same names. If you want to
-keep both interpreters, build from source and invoke each by its full path.
+keep both interpreters, use an archive or a source build and invoke each by its full path.
 The README lists the package contents. [Debian package](../README.md#debian-package)
 
 For a source build, run this from the repository root.
@@ -64,11 +75,19 @@ parse arg name
 say 'Hello,' name
 ```
 
-Run it from source, check that it translates, or compile it to an image and
-run that image.
+Run it from source:
 
 ```sh
 rexx hello.rex Ada
+```
+
+Expected output: `Hello, Ada`. Correxxt provides no sandbox; do not run
+untrusted programs without operating-system isolation (see [Security](../SECURITY.md)).
+
+If your installation includes `rexxc` (not the Windows ZIP), check that it
+translates or compile it to an image and run that image:
+
+```sh
 rexxc hello.rex
 rexxc hello.rex hello.rxo
 rexx hello.rxo Ada
@@ -92,8 +111,9 @@ Debian package already includes its headers and libraries, and the Correxxt
 runtime replaces it. Removing the development package leaves already linked
 programs and the runtime usable.
 
-Verify the downloaded files against that release's `SHA256SUMS`, then install
-both packages with the same version. For example, for the planned first
+Verify the downloaded files against that release's `SHA256SUMS` as shown in
+the [Debian download quickstart](../README.md#debian-package-download), then
+install both packages with the same version. For example, for the planned first
 release, in the directory containing the verified downloads:
 
 ```sh
