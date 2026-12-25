@@ -739,9 +739,9 @@ impl<'a> Activation<'a> {
             let (message, errortext, program) =
                 (entry(b"MESSAGE"), entry(b"ERRORTEXT"), entry(b"PROGRAM"));
             let (description, additional) = (entry(b"DESCRIPTION"), entry(b"ADDITIONAL"));
-            // `RAISE` allows any object as the description and, but for
-            // `SYNTAX`, as the additional information: each is given only
-            // where it is of the type the structure declares.
+            // The structure's `description` is a String and its `additional`
+            // an Array. A program can raise a condition with other objects
+            // there, and those are left out.
             let description = description.filter(|&object| surface.is_string(object));
             let additional = additional.filter(|&object| surface.is_of_class(object, "Array"));
             let mut handle = |found: Option<ObjRef>| {
@@ -764,9 +764,9 @@ impl<'a> Activation<'a> {
                 Some(cx.host.string_value_text(found?))
             };
             let syntax = text(name, cx).is_some_and(|name| name == b"SYNTAX");
-            // Only a `SYNTAX` condition has an error code, and its `RC` is the
-            // error number; `ERROR` and `FAILURE` have a command's return
-            // code, any value, given where it is a whole number.
+            // `CODE` is read for `SYNTAX` alone, whose `RC` names the major
+            // error. The `RC` of `ERROR` and `FAILURE` is what a command
+            // returned: any value, given where it is a whole number.
             let (code, rc) = match syntax {
                 true => (
                     text(code, cx).map_or(0, |code| message_number(&code)),

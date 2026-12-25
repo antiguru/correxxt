@@ -119,7 +119,7 @@ pub(super) fn environments(
     Ok(Some(table))
 }
 
-/// `cmdhandler_handler(name)`: the object of the handler in use, or `.nil`.
+/// `cmdhandler_handler(name)`: who handles environment `name` now, or `.nil`.
 pub(super) fn handler(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -130,7 +130,7 @@ pub(super) fn handler(
     or_nil(interp.environment_handler(&name)?)
 }
 
-/// `cmdhandler_handlers(name)`: the handlers' objects, the one in use first.
+/// `cmdhandler_handlers(name)`: everything registered for `name`, newest first.
 pub(super) fn handlers(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -214,7 +214,7 @@ pub(super) fn is_redirected(
     flag(interp, answer)
 }
 
-/// `cmdcontext_isValid`: whether the context's command is still running.
+/// `cmdcontext_isValid`: `1` until the context's command has ended, then `0`.
 pub(super) fn is_valid(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -326,9 +326,10 @@ pub(super) fn variables(
     in_sender(interp, receiver, |interp| local_variables(interp, 0))?.map(Some)
 }
 
-/// `cmdcontext_forward(target, command)`: the command sent to the native
-/// handler `target` stands for, as the code that issued it; its condition
-/// becomes the context's `PENDING`. Answers `RC`.
+/// `cmdcontext_forward(target, command)`: runs `command` in the
+/// native handler behind `target`, with the sending program's variables and
+/// redirection. A condition it raises is kept in the context's `PENDING`.
+/// Answers `RC`.
 pub(super) fn forward(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -365,8 +366,8 @@ pub(super) fn count_value(
     Ok(Some(interp.required_string_value(count)?))
 }
 
-/// `cmdcontext_lineIn`: the next line of the redirected input, `.nil` at its
-/// end.
+/// `cmdcontext_lineIn`: reads a line of the command's input, or answers `.nil`
+/// when none is left.
 pub(super) fn line_in(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -380,8 +381,8 @@ pub(super) fn line_in(
     }
 }
 
-/// `cmdcontext_write(stream, line)`: one line to the redirected output
-/// (`O`) or error (`E`).
+/// `cmdcontext_write(stream, line)`: writes `line` where the command's output
+/// goes (`O`), or its error output (`E`).
 pub(super) fn write(
     interp: &mut Interp,
     _cleared: Cleared,

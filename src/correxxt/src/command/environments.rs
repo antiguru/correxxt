@@ -82,9 +82,9 @@ enum Entry {
     Rexx(ObjRef),
     /// An index into [`Environments::natives`].
     Native(usize),
-    /// The marker a classic subcommand handler's `deregister` leaves alone on
-    /// its stack, which keeps the API service from bringing it back in this
-    /// instance.
+    /// No handler, and none is asked of the API service: what is left when a
+    /// classic subcommand handler that nothing else covers is deregistered, so
+    /// that the name stays unknown to this interpreter.
     Unresolved,
 }
 
@@ -328,8 +328,8 @@ impl Interp {
         Ok(object)
     }
 
-    /// `.CommandHandler~handler(name)`: the object of the handler in use, or
-    /// `None`.
+    /// The answer of `.CommandHandler~handler(name)`: who handles the
+    /// environment now, or `None`.
     pub(crate) fn environment_handler(
         &mut self,
         environment: &[u8],
