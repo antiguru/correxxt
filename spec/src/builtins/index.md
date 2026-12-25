@@ -1535,6 +1535,38 @@ own LINEOUTs alone. When a query of the write position's line has told the
 program the line of such a stream, a later line is the stream's write position,
 and it writes over what other output has been written behind that since.
 
+r[bif.index.stream.counted.line-seek]
+A `SEEK` by line of the standard output or error that is a file, through any
+stream on it, answers 0 and moves no position, and the stream's state stays
+`READY`: the next output goes where it would have gone without it.
+
+```rexx
+p = 'spec-stdout-line-seek.rex'
+o = 'spec-stdout-line-seek.out'
+call SysFileDelete p
+call SysFileDelete o
+call lineout p, "s = .stream~new('stdout')"
+call lineout p, "s~charout('T1', 1)"
+call lineout p, "say 'T2'"
+call lineout p, "a = .stdout~seek('2 line') s~seek('1 write line') s~state"
+call lineout p, "say 'T7'"
+call lineout p, "say a"
+call lineout p
+address system 'rexx' p '1<>' o
+do while lines(o) > 0
+  say linein(o)
+end
+call stream o, 'c', 'close'
+call SysFileDelete p
+call SysFileDelete o
+```
+
+```output
+T1T2
+T7
+0 0 READY
+```
+
 r[bif.index.stream.shared]
 Where a program writes through a `HANDLE:1` stream and through another stream on
 the same file, it is not specified which output comes first in the file, nor

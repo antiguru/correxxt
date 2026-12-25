@@ -1927,6 +1927,11 @@ pub(super) fn position(
 
     let moved = if let Some(which) = standard_opened(interp, receiver)? {
         refuse_transient_position(interp, which, true)?;
+        if which != StandardStream::In && options.unit == Unit::Line {
+            // A SEEK by line of standard output or error finds no line: it answers 0, and
+            // nothing moves (`r[bif.index.stream.counted.line-seek]`).
+            return Ok(Some(interp.text(b"0")));
+        }
         if which == StandardStream::In {
             let Some(open) = interp.input_file() else {
                 return Err(Raised::transient_positioning().into());
