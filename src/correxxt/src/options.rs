@@ -227,6 +227,11 @@ impl PackageOptions {
         self.syntax.raises(b"LOSTDIGITS")
     }
 
+    /// Whether the trace setting announces each body of the package with `>I>`.
+    pub(crate) fn traces_entries(&self) -> bool {
+        self.trace.is_some_and(|trace| trace.labels)
+    }
+
     /// These settings as an `::OPTIONS` directive (`class.package.options`), with `trace` as the
     /// setting of TRACE.
     pub(crate) fn to_options_string(&self, trace: Option<TraceMode>) -> Vec<u8> {
@@ -499,7 +504,8 @@ impl Interp {
     }
 
     /// The latches `Interp::install_directives` arms for an escalated
-    /// `NOSTRING` or `LOSTDIGITS`, armed for a change that escalates one.
+    /// `NOSTRING` or `LOSTDIGITS`, armed for a change that escalates one, and
+    /// the one for a trace setting that announces bodies.
     pub(crate) fn arm_option_latches(&mut self, package: ObjRef) {
         let Some(settings) = self
             .package_data(package)
@@ -507,12 +513,14 @@ impl Interp {
         else {
             return;
         };
-        let (nostring, lostdigits) = (
+        let (nostring, lostdigits, entries) = (
             settings.escalates_nostring(),
             settings.escalates_lostdigits(),
+            settings.traces_entries(),
         );
         self.reqstr_armed |= nostring;
         self.lostdigits_armed |= lostdigits;
+        self.package_entries_traced |= entries;
     }
 
     /// The package-settings override, which every compile of a package runs

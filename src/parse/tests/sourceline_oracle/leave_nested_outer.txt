@@ -3,10 +3,10 @@ count 23
    a control-flow target wired to the wrong index. LEAVE/ITERATE name a loop
    by its control variable, not by a clause label -- `outer: do i = 1 to 3`
    then `leave outer` compiles fine (rexxc accepts it) and fails only at run
-   time, with error 28.3 ("must either match the label of a current loop or
-   block instruction"), regardless of where the label sits. (Error 47.2,
-   "Labels are not allowed within a DO/LOOP block", is a different, unrelated
-   rejection: a clause label written inside a loop's body, not a label used
+   time, with error 28.3, which every name gets that no current loop or
+   block has, regardless of where the label sits. (Error 47.2 is a
+   different, unrelated rejection: a clause label written inside a
+   loop's body, not a label used
    to name the loop.) Only the control variable, or an explicit DO LABEL
    (see do_label.rex), works for LEAVE/ITERATE to name a loop.
 

@@ -84,32 +84,33 @@ and only the inserts the row renders, so a regenerated table that gains a messag
 until the message has its text.
 
 These trees are read-only and under their own licences: never modify them. **Clean room:** the API
-service, `rxqueue`, `rxsubcom`, `librexxapi` and the extension libraries are written from
-behaviour descriptions, public headers (`api/`), `oodocs`, ooTest and running ooRexx, never from
-reading ooRexx's `rexxapi/`, `utilities/` or `extensions/` sources, and ooRexx is never traced or
-disassembled. Nothing in correxxt copies ooRexx source or documentation text. Error message texts
-are correxxt's own data, written to the rules in
-`src/inventory/messages/STYLE.md`. A text is written fresh unless it is ANSI's
-text for the code, one of the canonical phrases with only names filled in, or the plain statement
-anyone given only the meaning of the code would write nearly word for word: a subject, then `must`,
-`must not`, `is` or `expected`, then an object, with no adverb, no parenthetical remark, no second
-clause and no turn of phrase peculiar to ooRexx.
+service, `rxqueue`, `rxsubcom`, `librexxapi` and the extension libraries are written from behaviour
+descriptions, public headers (`api/`), `oodocs`, ooTest and running ooRexx, never from reading
+ooRexx's `rexxapi/`, `utilities/` or `extensions/` sources, and ooRexx is never traced or
+disassembled. To our knowledge, nothing in correxxt is copied or translated from ooRexx's source or
+documentation text, apart from the REXXCPS benchmark in `bench/rexxcps/`. New code is written from
+the specification in `spec/`, which says what a program sees. Error message texts are correxxt's own
+data, written to the rules in `src/inventory/messages/STYLE.md`. A text is written fresh unless it
+is ANSI's text for the code, one of the canonical phrases with only names filled in, or the plain
+statement anyone given only the meaning of the code would write nearly word for word: a subject,
+then `must`, `must not`, `is` or `expected`, then an object, with no adverb, no parenthetical
+remark, no second clause and no turn of phrase peculiar to ooRexx.
 
-No text under ooRexx's licence enters the repository, recorded runs included: a recorded oracle
-run keeps the code of an error line, not the text after it. No tool in the repository compares
-texts with ooRexx's. The check was run once, by hand, with a throwaway script, and the method is
-recorded here for whoever repeats it. The script read ooRexx's message catalogue (each text, explanation
-and user action, with the inserts as `&k`) and the comments of the pinned `api/` headers, normalised
+No other text under ooRexx's licence enters the repository, recorded runs included
+(`scripts/check-licence-text.sh` lists the files that may name it): a recorded oracle run keeps the
+code of an error line, not the text after it. No tool in the repository compares texts with
+ooRexx's. The check was run once, by hand, with a throwaway script, and the method is recorded here
+for whoever repeats it. The script read ooRexx's message catalogue (each text, explanation and user
+action, with the inserts as `&k`) and the comments of the pinned `api/` headers, normalised
 whitespace, case, quote glyphs and comment markers so that hard-wrapped prose rejoins, and searched
 every tracked file outside `third_party/`, `ootest/` and `oodocs/`, fixtures and recorded runs
 included. A catalogue text was found by each literal piece of 12 or more characters and by its whole
 template with the inserts as wildcards; a header comment was found by sentence. Catalogue texts
-identical to our own were skipped, and every hit outside the message files was read by hand,
-because short pieces match generic phrases. The limit: a text with no literal piece of 12
-characters cannot be found, and neither can a text that was reworded, or quoted in fragments
-shorter than that. The scan did not read oodocs prose, so sentences quoted from the documentation
-were found by reading. To repeat it, write the script again against the catalogue of the pinned
-revision.
+identical to our own were skipped, and every hit outside the message files was read by hand, because
+short pieces match generic phrases. The limit: a text with no literal piece of 12 characters cannot
+be found, and neither can a text that was reworded, or quoted in fragments shorter than that. The
+scan did not read oodocs prose, so sentences quoted from the documentation were found by reading. To
+repeat it, write the script again against the catalogue of the pinned revision.
 
 `include/` is not hand-maintained where it is generated. After a change to the Rust definitions
 in `correxxt-api` (`layout.rs`, `constants.rs`, `exports.rs`), rewrite the generated sections of
@@ -386,6 +387,8 @@ From the repository root, under the memory cap:
   stays supported. `cargo nextest run -p correxxt --test NAME` or `-E 'test(NAME)'` runs a
   subset; `cargo nextest list` shows what a filter matches.
 * `REXX_SPEC_ORACLE=1 cargo test -p correxxt --test spec` after changing `spec/`.
+  `REXX_SPEC_REXX=PATH` runs the examples with the `rexx` at that path, such as an unpacked release
+  archive's, in place of the test's own interpreter.
   `REXX_SPEC_ONLY=native/` runs only the examples of the pages under that path of `spec/src`,
   and a path with the `.md` suffix (`REXX_SPEC_ONLY=rexxutil/syseventsem.md`) those of one page;
   the other checks still cover every page. The native chapter's examples load fixture libraries
@@ -467,6 +470,27 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   scripts, the release-plz setup or a manifest that shapes the builds (the workspace's and those of
   `src/correxxt`, `src/capi` and `src/capi-rxapi`) runs them as a dry run, without a tag or a
   release.
+  Its `spec` job runs the specification's examples with the x86-64 archive's `rexx`. Run by hand with
+  no tag, the workflow is a dry run of the chosen branch.
+* Releases are ordinary builds. Laying them out by a recorded run (profile-guided optimization) is
+  opt-in: tick `recorded` when you run `release.yml` by hand for the tag, while its release is a
+  draft. `scripts/record-profile.sh` then builds the interpreter with counters and runs the programs
+  of `bench/programs` with it, and the build after it inlines and places code by those counts. A job
+  that can't record, or whose build doesn't match the recording, fails.
+  * It wins: most benchmarks take 5 to 25% less time, `rexxcps` 15% (Linux x86-64). Work of a kind
+    that no recorded program does can get slower, so add a program for it.
+  * It costs: about twice the time for each build job, and the exact rebuild. Two ordinary builds
+    of a commit in one directory are the same with `SOURCE_DATE_EPOCH` set. The counts differ a little
+    from run to run, so a recorded build comes out the same only with the same recording, which the
+    workflow doesn't keep.
+  * Locally, run `rustup component add llvm-tools`, then `scripts/record-profile.sh
+    target/recorded.profdata -p correxxt -p correxxt-capi` and
+    `RUSTFLAGS="-Cprofile-use=$PWD/target/recorded.profdata" cargo build --release --locked -p correxxt
+    -p correxxt-capi --lib --bins`, both with the same packages and environment: the script's header
+    says why, and how `--check` tells that the build matched. Compare benchmarks on ordinary builds,
+    which don't change with what was recorded.
+  * A pull request's dry run makes ordinary builds. After a change to `scripts/record-profile.sh` or to
+    how the workflow uses it, run the workflow by hand on the branch, with no tag and with `recorded`.
 * Before claiming macOS browser-install support, download the final tagged archive and
   `SHA256SUMS` on Apple silicon through a browser, verify the archive, extract it and
   test the [download quickstart](../README.md#linux-and-macos-archives), including the
@@ -489,3 +513,11 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   outside its directory, and a dev-dependency on a crate that depends on it is path-only, without
   a version, so packaging drops it. `cargo publish --workspace --dry-run` checks this without the
   `third_party/` submodule; the `packaged crates build` CI job runs it.
+* Each of these crates also holds `LICENSE-MIT`, `LICENSE-APACHE` and a `NOTICE` of its own, since
+  its package is published without the files of the root. The two licences are symbolic links to the
+  root's, and packaging puts the texts in their place: publish from Linux, as `release-plz.yml` does,
+  since a Windows checkout can hold the path of a link in place of the text. Code or data adapted
+  from elsewhere is named in the crate's `NOTICE` and in the root's, with the licence text it needs
+  under `third-party/` in the crate. The same CI job runs `scripts/crate_licences.py`, which builds
+  the packages and fails when one lacks a file, holds a licence that isn't the root's text, or has a
+  `NOTICE` that names a path the package doesn't hold.

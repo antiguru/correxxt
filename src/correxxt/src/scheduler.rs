@@ -28,9 +28,9 @@ pub(crate) enum ExecOutcome {
     /// The instruction parks the activity for this reason, and runs again
     /// once it wakes.
     Park(ParkReason),
-    /// A `REPLY` with this value: the rest of its body goes to a new
-    /// activity at the next clause boundary.
-    Split(Option<ObjRef>),
+    /// A `REPLY` with this value: the rest of its body goes to the new
+    /// activity, made already, at the next clause boundary.
+    Split(Option<ObjRef>, Box<Idle>),
     /// A `FORWARD` whose send the driver begins. Boxed so that the outcome
     /// every [`crate::ir::Op::Exec`] instruction answers keeps its size.
     Forward(Box<crate::run::ForwardSend>),
@@ -1552,10 +1552,17 @@ impl Interp {
         if idle.roots.frames().try_allocate_first() && room_to_run() {
             return Ok(idle);
         }
+        self.unused_activity(idle);
+        Err(pool::spawn_failed())
+    }
+
+    /// Gives back the pooled number of an activity record made and never
+    /// started, so that the next activity is numbered as if it had never
+    /// been made.
+    pub(crate) fn unused_activity(&mut self, idle: Box<Idle>) {
         if let Some(number) = idle.activity.number {
             self.activities.pooled.push_front(Some(number));
         }
-        Err(pool::spawn_failed())
     }
 
     /// A record for a new activity, as [`Interp::new_activity`] makes one but
@@ -1975,8 +1982,9 @@ impl Interp {
         // The send runs again from its entry, which announces the method once
         // per message: this run leaves without `<I<`, and the next enters
         // without `>I>`.
-        if entered && self.activation().trace_entry == crate::activation::TraceEntry::Done {
-            self.activation_mut().trace_entry = crate::activation::TraceEntry::Spent;
+        if entered && self.activation().trace_entry() == crate::activation::TraceEntry::Done {
+            self.activation_mut()
+                .set_trace_entry(crate::activation::TraceEntry::Spent);
             self.activity.retraced = Some(key);
         }
         true

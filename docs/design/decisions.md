@@ -140,7 +140,9 @@ page records why they are the way they are.
 * **No text under ooRexx's licence enters the repository** (2026-11-05, enforced by #216).
   correxxt is MIT OR Apache-2.0. The specification is written in our own words and cites the
   reference manual and the ANSI standard by section. A short name with no other natural wording
-  may coincide with ooRexx's (2026-11-08).
+  may coincide with ooRexx's (2026-11-08). The one exception is the REXXCPS benchmark in
+  `bench/rexxcps/`, which stays under its own licence, with its notices and the licence text beside
+  it, and goes into no binary or package (2026-12-25).
 * **Error message texts are correxxt's own data** (2026-11-14, #388). The texts live in the
   inventory crate's message files, written to `STYLE.md`. A text keeps ooRexx's wording only where
   it is ANSI's, is one of the canonical phrases with names filled in, or is a plain statement a

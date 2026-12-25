@@ -236,6 +236,18 @@ impl Interp {
         if self.input_dispatcher_takes(running) {
             return Ok(());
         }
+        if let Some(write) = &mut self.activity.target_write
+            && Some(write.writer) == running
+        {
+            write
+                .refused
+                .push(crate::command::environments::RefusedWrite {
+                    name: name.to_vec(),
+                    stream,
+                    result,
+                });
+            return Ok(());
+        }
         // One `Raised` for both branches, so the queued form can build its
         // condition object here rather than at delivery.
         let raised = Raised {
@@ -1449,17 +1461,33 @@ impl Interp {
         }
     }
 
-    /// Whether a `CALL ON` delivery of `condition` is already queued for
-    /// `activation`, which puts its trap in the delayed state.
+    /// Whether a delivery is already queued for the trap of `activation` that
+    /// answers `condition`, which puts that trap in the delayed state. The
+    /// trap for `ANY` is one trap, whichever condition it waits to answer
+    /// (`r[cond.traps.delay]`).
     pub(crate) fn call_trap_delayed_at(
         &self,
         activation: crate::activation::ActivationId,
         condition: &[u8],
     ) -> bool {
-        self.activity.pending_traps.iter().any(|pending| {
+        if self.activity.pending_traps.is_empty() {
+            return false;
+        }
+        let activity = &self.activity;
+        let frame = activity
+            .running
+            .iter()
+            .chain(activity.suspended.iter().rev())
+            .find(|frame| frame.id == activation);
+        let Some(trap) = frame.and_then(|frame| trap_in_force(frame, condition)) else {
+            return false;
+        };
+        activity.pending_traps.iter().any(|pending| {
             !pending.request
                 && pending.activation == activation
-                && pending.condition.eq_ignore_ascii_case(condition)
+                && frame
+                    .and_then(|frame| trap_in_force(frame, &pending.condition))
+                    .is_some_and(|queued| queued.name == trap.name)
         })
     }
 

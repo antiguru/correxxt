@@ -17,8 +17,8 @@ type Routes<'a> = (&'a (dyn Fn(Piece, Vec<u8>) + Sync), Piece, Piece);
 /// and the rest, which only a process the command left running can write, is
 /// read and dropped by a thread of its own, so that process's writes do not
 /// fail. A command completes when its process does (rexxref intro.xml,
-/// "Commands to External Environments": the environment "returns control to
-/// the language processor after setting a return code").
+/// "Commands to External Environments": the program goes on once the
+/// environment has set the return code).
 #[cfg(unix)]
 fn read_all<R: Read + AsFd + Send + 'static>(
     mut reader: R,

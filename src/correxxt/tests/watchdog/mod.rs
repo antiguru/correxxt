@@ -223,13 +223,25 @@ pub fn run_bounded_child(
     environment: Vec<(Vec<u8>, Vec<u8>)>,
     input: &[u8],
 ) -> Outcome {
+    let rexx = Path::new(env!("CARGO_BIN_EXE_rexx"));
+    run_bounded_child_of(rexx, program, directory, environment, input)
+}
+
+/// [`run_bounded_child`] with the `rexx` at a path of the caller's.
+pub fn run_bounded_child_of(
+    rexx: &Path,
+    program: &Path,
+    directory: &Path,
+    environment: Vec<(Vec<u8>, Vec<u8>)>,
+    input: &[u8],
+) -> Outcome {
     use std::io::Write as _;
     use std::process::{Command, Stdio};
     let mut command = Command::new(env!("CARGO_BIN_EXE_bounded-run"));
     command
         .args(["-v", CHILD_MEMORY_LIMIT_KIB, "-s", "KILL"])
         .arg(ROW_DEADLINE.as_secs().to_string())
-        .arg(env!("CARGO_BIN_EXE_rexx"))
+        .arg(rexx)
         .arg(program)
         .current_dir(directory)
         .env_clear()

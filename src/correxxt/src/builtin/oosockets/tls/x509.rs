@@ -36,7 +36,8 @@ impl Moment {
     /// The seconds since 1970-01-01T00:00:00 UTC, negative before it.
     pub(crate) fn unix_seconds(&self) -> i64 {
         let (year, month) = (i64::from(self.year), i64::from(self.month));
-        // Days from the civil date, counting years from March.
+        // Days from the civil date by Howard Hinnant's `days_from_civil`, which
+        // counts years from March.
         let shifted = if month <= 2 { year - 1 } else { year };
         let era = shifted.div_euclid(400);
         let of_era = shifted - era * 400;

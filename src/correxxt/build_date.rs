@@ -7,7 +7,7 @@ const MONTHS: [&str; 12] = [
 /// The UTC date of `seconds` since the Unix epoch, the day without a leading zero.
 pub fn format(seconds: i64) -> String {
     let days = seconds.div_euclid(86_400);
-    // Civil-from-days over eras of 400 years starting 0000-03-01.
+    // Howard Hinnant's `civil_from_days`, over eras of 400 years starting 0000-03-01.
     let shifted = days + 719_468;
     let era = shifted.div_euclid(146_097);
     let day_of_era = shifted.rem_euclid(146_097);

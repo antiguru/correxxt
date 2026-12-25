@@ -705,7 +705,10 @@ pub(crate) fn live_levels_of(interp: &mut Interp, from: usize, count: usize) -> 
         levels.extend(methods.of(id).map(LiveLevel::Method));
         levels.extend(fragments.of(id).map(LiveLevel::Fragment));
         levels.push(LiveLevel::Activation(depth));
+        // The method that entered the activation has the first row, before those that sent it.
+        let from = levels.len();
         levels.extend(entering.of(id).map(LiveLevel::Entering));
+        levels[from..].reverse();
     }
     if !interp.activity.method_levels.is_empty() {
         retain_found_primitives(interp, &mut levels);
@@ -739,7 +742,6 @@ pub(crate) fn build_live_frame(interp: &mut Interp, level: LiveLevel) -> Result<
         LiveLevel::Fragment(row) => build_fragment_frame(interp, row),
         LiveLevel::Entering(row) => interp
             .entering_frame_at(row)
-            .map(|(frame, _)| frame)
             .ok_or_else(|| Loud::unknown_receiver("a native level no send made").into()),
     }
 }
@@ -757,7 +759,9 @@ fn build_method_level_frame(interp: &mut Interp, row: usize) -> Result<ObjRef, F
     let (scope_name, executable) = match resolution {
         Some(found) => (
             interp.scope_id(found.scope),
-            interp.running_native_executable(found.scope, found.method, &name, receiver),
+            interp
+                .running_native_executable(found.scope, found.method, &name, receiver)
+                .or_else(|| interp.method_executable(found.scope, &name).ok()),
         ),
         None => (interp.scope_id(ObjRef::NIL), None),
     };
@@ -1548,6 +1552,11 @@ fn frame_arguments(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     frame_entry(interp, receiver, key::ARGUMENTS).map(Some)
+}
+
+/// The `Method` or `Routine` that `frame`, a `StackFrame`, was built with, if any.
+pub(crate) fn executable_of(interp: &Interp, frame: ObjRef) -> Option<ObjRef> {
+    frame_entry(interp, frame, key::EXECUTABLE).ok()
 }
 
 /// The `Method` or `Routine` the frame's level was running, `.nil` for a

@@ -1,0 +1,6 @@
+correxxt-upstream is part of correxxt (https://github.com/antiguru/correxxt) and
+is licensed under MIT OR Apache-2.0. LICENSE-MIT and LICENSE-APACHE hold the
+texts. To our knowledge, this crate contains no ooRexx code.
+
+The program reads a checkout of ooRexx's sources that it is given, and this
+crate holds none of them.

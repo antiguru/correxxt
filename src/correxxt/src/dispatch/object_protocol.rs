@@ -300,6 +300,15 @@ pub(super) fn native_string(
     if super::string::subclass_text(interp, receiver).is_some() {
         return Ok(Some(super::string::base_string(interp, receiver)));
     }
+    // A string is its own string value, answered as itself rather than as a
+    // copy, which is what ooRexx answers too: measured, `a~string~identityHash
+    // = a~identityHash` is 1 for a long string, a whole number and `1/3`.
+    if matches!(
+        interp.receiver_kind(receiver),
+        Ok(Primitive::String | Primitive::SmallInt)
+    ) {
+        return Ok(Some(receiver));
+    }
     if let Some(store) = interp.stem_subclass_store(receiver) {
         let text = interp.stem_string_representation(store)?;
         return Ok(Some(interp.text_built(text)));
@@ -676,7 +685,17 @@ fn copy_object(interp: &mut Interp, receiver: ObjRef) -> Result<ObjRef, Failure>
     let Some(source) = interp.heap.get(receiver) else {
         return Err(Loud::unknown_receiver("a value whose object is no longer live").into());
     };
-    let mut body = source.body.clone();
+    // A string's text is copied where the allocator has room for it, and is
+    // a system-resources failure where it has none.
+    let mut body = match &source.body {
+        Body::Text { bytes, num } => Body::Text {
+            bytes: bytes
+                .try_clone()
+                .ok_or_else(|| Failure::from(Raised::system_resources()))?,
+            num: num.clone(),
+        },
+        body => body.clone(),
+    };
     // A stem copy copies each tail's own value, so an exposed tail comes over
     // as one that holds none.
     if let Body::Stem { exposed, .. } = &mut body {

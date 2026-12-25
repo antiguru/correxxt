@@ -184,7 +184,9 @@ A REPLY inside a labelled DO group runs as it does in ooRexx.
 While a stream builtin, SAY to a redirected `.OUTPUT`, trace output, ADDRESS
 WITH redirection, condition handling, package loading or a library routine
 call is blocked, every other activity waits. In ooRexx the others run
-([rule](r:conc.activities.deviation.16)).
+([rule](r:conc.activities.deviation.16)). An `OPEN` for reading of a FIFO that
+waits for a writer is not among them: the others run during it, as in ooRexx
+([rule](r:bif.stream.open.fifo)). Narrowed by the owner on 2026-12-25.
 
 ## 17. Withdrawn
 
@@ -1970,8 +1972,9 @@ A call of the `rxsock` library that waits on a socket lets other activities run,
 and a close of that socket from another of them, or from an activity of another
 interpreter instance of the process, ends the wait: the call answers
 as for a closed socket, a receive as at the end of the stream, without looking
-at the socket's number again. ooRexx leaves the call waiting after the close
-([rule](r:rxsock.sockets.deviation.204)). Ruled by the owner on 2026-12-04 for
+at the socket's number again. ooRexx leaves the call waiting after the close,
+but for `SockSelect`, which answers `1` there and reports the closed socket
+ready ([rule](r:rxsock.sockets.deviation.204)). Ruled by the owner on 2026-12-04 for
 a close from another activity of the same instance, and widened to a close from
 another interpreter instance on 2026-12-08 (#1448).
 
@@ -2806,6 +2809,15 @@ finds, it answers the message it reads there, says that the catalog or the
 message is not found, or ends, depending on the damage. Ruled by the owner on
 2026-12-24.
 
+## 280. A halt ends the open of a FIFO
+
+A halt of an activity that waits in an `OPEN` for reading of a FIFO ends the
+wait: the `OPEN` fails with `EINTR` and the halt is raised
+([rule](r:bif.stream.deviation.280)). ooRexx raises the halt only once a writer
+opens the FIFO, and waits for good where none comes; a halt by a signal while
+one activity runs ends the wait with `EINTR` on both. Ruled by the owner on
+2026-12-25.
+
 ## 281. A current directory with a colon in its name
 
 `SysSearchPath` with the option `C`, which is also the default, finds a file
@@ -2813,6 +2825,14 @@ of the current directory whatever the name of that directory is, also when it
 holds a colon ([rule](r:util.syssearchpath.deviation.281)). ooRexx reads the
 name as a part of the list, so that it looks in other directories in place of
 the current one. Ruled by the owner on 2026-12-25.
+
+## 289. A RETURN after a REPLY that found no memory
+
+After a REPLY that raised `SYNTAX 48.1` because its continuation could not be
+had, a RETURN with an expression hands its value to the caller
+([rule](r:instr.reply.deviation.289)). ooRexx raises `SYNTAX 98.936`, as after
+a REPLY that replied, though the REPLY gave the caller no value. Proposed to
+the owner on 2026-12-25 and not yet ruled.
 
 ## 291. A trace line that its setMakeString method refuses
 
@@ -2824,5 +2844,5 @@ exhausted control stack while a line is rendered leaves the line at its
 destination, where ooRexx ends the run in the same way. A refused trace line
 is written to standard output, where ooRexx writes it nowhere. Where a trap
 takes the condition, both go on alike
-([rule](r:class.traceobject.deviation.291)). Proposed to the owner on
-2026-12-25 and not yet ruled.
+([rule](r:class.traceobject.deviation.291)). Ruled by the owner on
+2026-12-25.

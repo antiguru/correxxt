@@ -1344,8 +1344,9 @@ again: -rw-rw-rw-
 
 r[class.file.lastmodified]
 `lastModified` answers when the file or directory at the absolute path was
-last changed, as a [`DateTime`](r:class.datetime.creation) in the time zone of
-the host, with the host's offset, which is not specified; it answers `.nil`
+last changed, as a [`DateTime`](r:class.datetime.creation) in the program's time
+zone at the time of the call ([the TIME rule](r:bif.time.zone)), with the offset
+that the zone has now; it answers `.nil`
 where nothing is. It takes no argument; one raises `SYNTAX 93.902`. A file
 system may keep a time with less precision than a microsecond, so the examples
 use whole seconds. The answer after [the set
@@ -1372,10 +1373,39 @@ DateTime 2003-01-15T12:05:06.000000
 93.902
 ```
 
+```rexx
+f = .file~new('spec-file-zone.tmp')
+call value 'TZ', 'UTC', 'ENVIRONMENT'
+call lineout f~path, 'x'
+call lineout f~path
+f~lastModified = .datetime~new(2003, 1, 15, 12, 5, 6, 0, 0)
+do zone over .array~of('XYZ-9', 'XYZ5', 'UTC')
+  call value 'TZ', zone, 'ENVIRONMENT'
+  offset = time('O')
+  say zone offset f~lastModified~isoDate stream(f~path, 'c', 'query timestamp')
+end
+call value 'TZ', 'XYZ-9', 'ENVIRONMENT'
+offset = time('O')
+f~lastModified = .datetime~new(2003, 1, 15, 12, 5, 6, 0, 0)
+say f~lastModified~isoDate
+call value 'TZ', 'UTC', 'ENVIRONMENT'
+offset = time('O')
+say f~lastModified~isoDate
+call sysfiledelete f~path
+```
+
+```output
+XYZ-9 32400000000 2003-01-15T21:05:06.000000 2003-01-15 21:05:06
+XYZ5 -18000000000 2003-01-15T07:05:06.000000 2003-01-15 07:05:06
+UTC 0 2003-01-15T12:05:06.000000 2003-01-15 12:05:06
+2003-01-15T12:05:06.000000
+2003-01-15T03:05:06.000000
+```
+
 r[class.file.lastmodified-set]
 `lastModified=` takes a `DateTime` and sets the time at which the file or
 directory at the absolute path was last changed to the date and the time of
-day of its fields, as read in the host's time zone: the offset of the argument
+day of its fields, as read in the program's time zone: the offset of the argument
 plays no part. It does nothing where nothing is, and makes no file. It answers
 `1` where it set the time and `0` where it did not, as where nothing is. The
 argument is sent `isA` with `.DateTime`; one that answers false raises

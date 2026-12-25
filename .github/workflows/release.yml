@@ -13,7 +13,15 @@ name: Release assets
 #  * the release-plz workflow, through `workflow_call`, once its release job has made the tag and
 #    the release: those are made with `GITHUB_TOKEN`, whose events start no workflows, so the push
 #    of that tag does not;
-#  * by hand (`workflow_dispatch`) for a tag that already exists, to rebuild its assets.
+#  * by hand (`workflow_dispatch`) for a tag that already exists, to rebuild its assets. With no tag
+#    it is a dry run of the chosen branch.
+#
+# A run by hand can ask for builds laid out by a recorded run (`recorded`); every other run makes
+# ordinary builds. `scripts/record-profile.sh` then builds the interpreter with counters, runs the
+# benchmark programs with it on the job's own runner, and gives the steps after it the option for
+# what it recorded. It must be given the packages of the build after it, or that build doesn't find
+# its code in what was recorded. Such a job that can't record, or whose build doesn't match what was
+# recorded, fails: it never passes an ordinary build off as a recorded one.
 #
 # A pull request that changes this workflow, its scripts, the release-plz setup or a manifest that
 # shapes these builds runs them as a dry run, on its own commit, with `dry-run` in place of the
@@ -38,9 +46,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: The existing tag to build and attach assets for, such as v0.1.0
-        required: true
+        description: The existing tag to build and attach assets for, such as v0.1.0. Empty for a dry run
+        required: false
         type: string
+      recorded:
+        description: Lay the builds out by a recorded run (faster programs, jobs twice as long, no exact rebuild without the recording)
+        required: false
+        default: false
+        type: boolean
   workflow_call:
     inputs:
       tag:
@@ -68,9 +81,14 @@ env:
   # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
   RUSTFLAGS: -D warnings
   RUSTDOCFLAGS: -D warnings
-  DRY_RUN: ${{ github.event_name == 'pull_request' }}
-  TAG: ${{ inputs.tag || (github.event_name == 'pull_request' && 'dry-run' || github.ref_name) }}
-  REF: ${{ github.event_name == 'pull_request' && github.sha || format('refs/tags/{0}', inputs.tag || github.ref_name) }}
+  # What the archives' builds build, and the recorded runs before them.
+  PACKAGES: >-
+    -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi
+  RECORDED: ${{ inputs.recorded == true }}
+  # A run with a tag has it as its input or, for a tag's push, as its ref.
+  DRY_RUN: ${{ !inputs.tag && github.event_name != 'push' }}
+  TAG: ${{ inputs.tag || (github.event_name == 'push' && github.ref_name || 'dry-run') }}
+  REF: ${{ (inputs.tag || github.event_name == 'push') && format('refs/tags/{0}', inputs.tag || github.ref_name) || github.sha }}
 
 jobs:
   # The tag names a release of the workspace's version: `vX.Y.Z` with X.Y.Z the `correxxt`
@@ -150,10 +168,22 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           rustc -vV | grep -qx "host: $TARGET"
+      - name: Record a run
+        if: env.RECORDED == 'true'
+        run: |
+          rustup component add llvm-tools
+          scripts/record-profile.sh --require target/recorded.profdata $PACKAGES
       - name: Build
-        run: >-
-          cargo build --release --locked
-          -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bins
+        shell: bash
+        env:
+          CARGO_TERM_VERBOSE: ${{ env.RECORDED }}
+        run: |
+          mkdir -p target
+          cargo build --release --locked $PACKAGES --lib --bins 2>&1 | tee target/build.log
+      - name: The build is laid out by the recorded run
+        if: env.RECORDED == 'true'
+        shell: bash
+        run: scripts/record-profile.sh --check target/recorded.profdata target/release target/build.log
       - name: The Linux binaries need glibc 2.39 at most
         if: runner.os == 'Linux'
         run: scripts/check-glibc-floor.sh 2.39 target/release
@@ -187,8 +217,24 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
           cache: false
+      - name: Record a run
+        if: env.RECORDED == 'true'
+        shell: bash
+        run: |
+          rustup component add llvm-tools
+          scripts/record-profile.sh --require target/recorded.profdata $PACKAGES
       - name: Build
-        run: cargo build --release --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bin rexx --bin rxapi --bin rxqueue --bin rxsubcom
+        shell: bash
+        env:
+          CARGO_TERM_VERBOSE: ${{ env.RECORDED }}
+        run: |
+          mkdir -p target
+          cargo build --release --locked $PACKAGES \
+            --lib --bin rexx --bin rxapi --bin rxqueue --bin rxsubcom 2>&1 | tee target/build.log
+      - name: The build is laid out by the recorded run
+        if: env.RECORDED == 'true'
+        shell: bash
+        run: scripts/record-profile.sh --check target/recorded.profdata target/release target/build.log
       - name: Stage, check and pack
         shell: pwsh
         run: |
@@ -242,8 +288,23 @@ jobs:
         run: cargo install cargo-deb --locked --version 3.8.0
       - name: Write the third-party notices
         run: python3 scripts/third_party_notices.py
+      # `cargo deb` builds the whole workspace, as the package holds other members' files.
+      - name: Record a run
+        if: env.RECORDED == 'true'
+        run: |
+          rustup component add llvm-tools
+          scripts/record-profile.sh --require target/recorded.profdata --workspace
       - name: Build the package
-        run: cargo deb -p correxxt
+        shell: bash
+        env:
+          CARGO_TERM_VERBOSE: ${{ env.RECORDED }}
+        run: |
+          mkdir -p target
+          cargo deb -p correxxt 2>&1 | tee target/build.log
+      - name: The build is laid out by the recorded run
+        if: env.RECORDED == 'true'
+        shell: bash
+        run: scripts/record-profile.sh --check target/recorded.profdata target/release target/build.log
       - name: Split and check the packages
         run: |
           set -- target/debian/correxxt_*.deb
@@ -285,6 +346,44 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
+
+  # The specification's examples on the x86-64 archive's own files, since the other workflows run them
+  # on the test profile's builds. The harness is an ordinary build of the tests, which runs each
+  # example with the archive's `rexx`.
+  spec:
+    name: Specification examples (x86_64-unknown-linux-gnu)
+    needs: unix
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+          submodules: false
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-x86_64-unknown-linux-gnu
+          path: ${{ runner.temp }}/asset
+      # One example copies a `librxmath.so` that it finds on the loader path, ooRexx's elsewhere: any
+      # Rexx library does.
+      - name: Run the examples with the archive's rexx
+        run: |
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP"/asset/correxxt-*.tar.gz
+          scripts/build-spec-fixture.sh --out "$RUNNER_TEMP/fixture"
+          mkdir "$RUNNER_TEMP/library"
+          cp "$RUNNER_TEMP/fixture/libspecfixture.so" "$RUNNER_TEMP/library/librxmath.so"
+          rexx=$(echo "$RUNNER_TEMP"/correxxt-*/bin/rexx)
+          "$rexx" -v
+          LD_LIBRARY_PATH="$RUNNER_TEMP/library" REXX_SPEC_REXX="$rexx" \
+            cargo test --locked -p correxxt --test spec -- --exact the_specification_holds
 
   # Acceptance: the exact assets of this run, as a user downloads them, on clean systems with no
   # checkout, no Cargo tree and no ooRexx: each Linux archive and the Debian package in fresh
@@ -534,8 +633,8 @@ jobs:
   # out nothing and runs only `gh` and `sha256sum` on the files the jobs above made.
   publish:
     name: Attach to the release
-    needs: [unix, windows, debian, accept-unix, accept-windows]
-    if: github.event_name != 'pull_request'
+    needs: [unix, windows, debian, spec, accept-unix, accept-windows]
+    if: inputs.tag || github.event_name == 'push'
     runs-on: ubuntu-26.04
     permissions:
       contents: write

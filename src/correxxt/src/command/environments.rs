@@ -82,9 +82,9 @@ enum Entry {
     Rexx(ObjRef),
     /// An index into [`Environments::natives`].
     Native(usize),
-    /// The marker a classic subcommand handler's `deregister` leaves alone on
-    /// its stack, which keeps the API service from bringing it back in this
-    /// instance.
+    /// No handler, and none is asked of the API service: what is left when a
+    /// classic subcommand handler that nothing else covers is deregistered, so
+    /// that the name stays unknown to this interpreter.
     Unresolved,
 }
 
@@ -97,14 +97,35 @@ fn in_use(stack: &[Entry]) -> Option<Entry> {
 }
 
 /// The `ADDRESS ... WITH` redirection of a command a handler written in Rexx
-/// runs: the input lines, read one at a time, and the
-/// lines written, which reach their targets when the command returns.
+/// runs, whose input lines are read one at a time and whose lines are written
+/// as they come.
 struct CommandIo {
     context: Rc<IoContext>,
-    input: Option<Vec<Vec<u8>>>,
-    next: usize,
+    /// The lines for a target that is the input too, which are written when
+    /// the command returns.
     out: Vec<Vec<u8>>,
     err: Vec<Vec<u8>>,
+    /// The writes that a stream refused, told to the code that sent the
+    /// command once it is over.
+    refused: Vec<RefusedWrite>,
+}
+
+/// A write that a stream could not do, as its `NOTREADY` tells it.
+pub(crate) struct RefusedWrite {
+    /// The stream's name, the condition's `DESCRIPTION`.
+    pub(crate) name: Vec<u8>,
+    /// The stream object, its `ADDITIONAL`.
+    pub(crate) stream: ObjRef,
+    /// What the write answered, its `RESULT`.
+    pub(crate) result: ObjRef,
+}
+
+/// A write of a handler's lines to their target that is running.
+pub(crate) struct TargetWrite {
+    /// The activation that a `NOTREADY` of the target's own `LINEOUT` is
+    /// raised in.
+    pub(crate) writer: ActivationId,
+    pub(crate) refused: Vec<RefusedWrite>,
 }
 
 /// The command state: what a `.CommandContext` reaches while its command runs,
@@ -171,6 +192,9 @@ impl Environments {
             out.push(state.cself);
             if let Some(io) = &state.io {
                 io.context.object_roots(out);
+                for write in &io.refused {
+                    out.extend([write.stream, write.result]);
+                }
             }
         }
     }
@@ -328,8 +352,8 @@ impl Interp {
         Ok(object)
     }
 
-    /// `.CommandHandler~handler(name)`: the object of the handler in use, or
-    /// `None`.
+    /// The answer of `.CommandHandler~handler(name)`: who handles the
+    /// environment now, or `None`.
     pub(crate) fn environment_handler(
         &mut self,
         environment: &[u8],
@@ -511,7 +535,7 @@ impl Interp {
         match &self.environments.states[at].io {
             None => [false; 4],
             Some(io) => [
-                io.input.is_some(),
+                io.context.redirects_input(),
                 io.context.redirects_output(),
                 io.context.redirects_error(),
                 io.context.shares_one_target(),
@@ -521,25 +545,53 @@ impl Interp {
 
     /// The next line of the running command `at`'s input, or `None` at its
     /// end or with none.
-    pub(crate) fn command_read_line(&mut self, at: usize) -> Option<Vec<u8>> {
-        let io = self.environments.states[at].io.as_mut()?;
-        let line = io.input.as_ref()?.get(io.next)?.clone();
-        io.next += 1;
-        Some(line)
+    pub(crate) fn command_read_line(&self, at: usize) -> Option<Vec<u8>> {
+        self.environments.states[at]
+            .io
+            .as_ref()?
+            .context
+            .read_line()
     }
 
-    pub(crate) fn command_write_line(&mut self, at: usize, error: bool, line: Vec<u8>) {
-        let Some(io) = self.environments.states[at].io.as_mut() else {
-            return;
+    /// Writes `lines` to the output, or the error where `error` says so, of
+    /// the running command whose `CSELF` is `cself`, as
+    /// `class.commandoutput.written` says.
+    ///
+    /// The target's own method runs as one that the running native method
+    /// calls: a `SYNTAX` that it raises leaves that method, and no trap takes
+    /// another condition of its `RAISE`. A `NOTREADY` of a stream's own write
+    /// is kept for the code that sent the command.
+    pub(crate) fn command_write_lines(
+        &mut self,
+        cself: ObjRef,
+        error: bool,
+        lines: Vec<Vec<u8>>,
+    ) -> Result<(), Failure> {
+        let Some(io) = self.environments.io_of(cself) else {
+            return Ok(());
         };
-        let shared = io.context.shares_one_target();
-        if error && !shared {
-            if io.context.redirects_error() {
-                io.err.push(line);
-            }
-        } else if (!error && io.context.redirects_output()) || (error && shared) {
-            io.out.push(line);
+        let context = Rc::clone(&io.context);
+        let write = TargetWrite {
+            writer: self.activation().id,
+            refused: Vec::new(),
+        };
+        let outer = self.activity.target_write.replace(write);
+        for write in outer.iter().flat_map(|outer| &outer.refused) {
+            self.roots.activity_mut().push_temp(write.stream);
+            self.roots.activity_mut().push_temp(write.result);
         }
+        let written = context.write_now(self, error, lines);
+        let write = std::mem::replace(&mut self.activity.target_write, outer);
+        let later = written?;
+        if let Some(io) = self.environments.io_of(cself) {
+            io.refused
+                .extend(write.into_iter().flat_map(|write| write.refused));
+            match error && !context.shares_one_target() {
+                true => io.err.extend(later),
+                false => io.out.extend(later),
+            }
+        }
+        Ok(())
     }
 
     /// The command `command` sent to `handler`, an object registered for `environment`, as
@@ -567,10 +619,9 @@ impl Interp {
             fragment_depth: self.activity.fragment_depth,
             io: io.map(|context| CommandIo {
                 context: Rc::clone(context),
-                input: context.input_lines(),
-                next: 0,
                 out: Vec::new(),
                 err: Vec::new(),
+                refused: Vec::new(),
             }),
         });
         let handled = self.hand_over_command(cself, handler, environment, command);
@@ -589,8 +640,9 @@ impl Interp {
         }
     }
 
-    /// Writes what the handler wrote to the targets of `io` while `raised` may hold the condition
-    /// that ended its method. That condition keeps the objects that it brings, such as its
+    /// Tells of the writes that a target of `io` refused, writes what the handler wrote to a target
+    /// that is the input too, and closes the files, while `raised` may hold the condition that ended
+    /// the handler's method. That condition keeps the objects that it brings, such as its
     /// `ADDITIONAL`, whatever conditions the targets' own methods meet, and a condition of a target
     /// that takes its place gets none of them.
     fn write_lines_of(
@@ -610,8 +662,18 @@ impl Interp {
             self.roots.activity_mut().push_temp(object);
         }
         let mut replaced = false;
+        for write in &io.refused {
+            self.roots.activity_mut().push_temp(write.stream);
+            self.roots.activity_mut().push_temp(write.result);
+        }
         let written = self.write_holding_last(raised, |interp| {
-            let written = io.context.finish_lines(interp, &io.out, &io.err);
+            let written = io
+                .refused
+                .iter()
+                .try_for_each(|write| {
+                    interp.raise_notready(&write.name, write.stream, write.result)
+                })
+                .and_then(|()| io.context.finish_lines(interp, &io.out, &io.err));
             replaced = written.is_err();
             written
         });
@@ -879,23 +941,17 @@ impl Interp {
                 if io.is_some() && !handler.redirects() {
                     return Err(Raised::redirection_not_supported(name).into());
                 }
-                let redirector = match &self.environments.states[at].io {
+                let redirector = match &io {
                     None => Redirector::unrequested(),
-                    Some(io) => Redirector::new(
-                        io.input
-                            .as_ref()
-                            .map(|lines| lines[io.next.min(lines.len())..].to_vec()),
-                        io.context.redirects_output(),
-                        io.context.redirects_error(),
-                        io.context.shares_one_target(),
-                    ),
+                    Some(io) => io.redirector(),
                 };
+                if let Some(io) = &io {
+                    io.hand_on_input();
+                }
                 let handled = self.run_command_handler(&handler, name, command, &redirector)?;
                 let (out, err) = redirector.finish();
-                if let Some(io) = self.environments.io_of(cself) {
-                    io.out.extend(out);
-                    io.err.extend(err);
-                }
+                self.command_write_lines(cself, false, out)?;
+                self.command_write_lines(cself, true, err)?;
                 self.registered_outcome(handled)
             }
             NativeKind::Classic(entry) => {
@@ -945,7 +1001,12 @@ impl Interp {
             io.as_ref().is_some_and(|io| io.redirects_output()),
             io.as_ref().is_some_and(|io| io.redirects_error()),
         ];
-        let waited = match start(self, handler, command, io.as_deref(), switch_mode)? {
+        let started = start(self, handler, command, io.as_deref(), switch_mode)?;
+        if let Some(io) = &io {
+            io.hand_on_input();
+        }
+        let shared = io.as_ref().is_some_and(|io| io.shares_one_target());
+        let waited = match started {
             Child::Ran(waited) => waited,
             Child::Running {
                 worker: Some(worker),
@@ -969,19 +1030,17 @@ impl Interp {
             },
         };
         self.adopt_input_offset();
-        if let Some(io) = self.environments.io_of(cself) {
-            if redirects[0] {
-                io.out.extend(split_lines(&waited.out));
-            }
-            if redirects[1] && !io.context.shares_one_target() {
-                io.err.extend(split_lines(&waited.err));
-            }
-        }
         if !redirects[0] {
             self.write_out(&waited.out);
         }
         if !redirects[1] {
             self.write_err(&waited.err);
+        }
+        if redirects[0] {
+            self.command_write_lines(cself, false, split_lines(&waited.out))?;
+        }
+        if redirects[1] && !shared {
+            self.command_write_lines(cself, true, split_lines(&waited.err))?;
         }
         Ok(CommandOutcome::of(waited.rc))
     }

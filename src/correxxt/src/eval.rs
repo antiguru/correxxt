@@ -277,10 +277,26 @@ impl Interp {
                     self.shared_key_for = Some(id);
                 }
                 let mut key = self.take_key_buffer();
-                if let Err(failure) = self.tail_key_into(code, id, &mut key) {
-                    self.give_key_buffer(key);
-                    self.shared_key_for = None;
-                    return Err(failure);
+                match self.tail_key_or_long(code, id, &mut key) {
+                    Ok(None) => {}
+                    Ok(Some(tail)) => {
+                        // A very long tail is looked up where it lies. The
+                        // write after a shared read finds it as fast again, so
+                        // nothing is held for it.
+                        if !self.tracing_intermediates()
+                            && let Some((value, _)) = self.find_long_tail(stem_name, stem_at, tail)
+                        {
+                            self.give_key_buffer(key);
+                            self.shared_key_for = None;
+                            return Ok(value);
+                        }
+                        self.write_text(tail, &mut key);
+                    }
+                    Err(failure) => {
+                        self.give_key_buffer(key);
+                        self.shared_key_for = None;
+                        return Err(failure);
+                    }
                 }
                 // `>C>`, here rather than in `echo_symbol_read_line`, so that
                 // the tail is resolved once per reference -- that function's
@@ -826,7 +842,9 @@ impl Interp {
                 // Handed to `text_bytes` as `Bytes::joined` built it, which
                 // is that function's own condition for a body built in its
                 // slot rather than copied there.
-                let bytes = Bytes::joined(left, separator, right);
+                let Some(bytes) = Bytes::joined(left, separator, right) else {
+                    return Err(Raised::system_resources().into());
+                };
                 let joined = self.text_bytes(bytes);
                 self.charge_text(total);
                 self.serve_posted_halt();
@@ -872,7 +890,9 @@ impl Interp {
         // certain. Only a result too long to live inline reaches here, and it
         // keeps the buffer, which is the same trade `text_built` always makes.
         let mut bytes = self.take_result_buffer();
-        bytes.reserve(left_bytes.len() + usize::from(separator.is_some()) + right_bytes.len());
+        if bytes.try_reserve(total).is_err() {
+            return Err(Raised::system_resources().into());
+        }
         bytes.extend_from_slice(left_bytes);
         if let Some(byte) = separator {
             bytes.push(byte);
@@ -949,12 +969,17 @@ impl Interp {
             unreachable!("checked to be a text body above");
         };
         let before = bytes.heap_len();
-        bytes.extend_from_slice(joined);
+        let grown = bytes.try_extend_from_slice(joined);
         *num = None;
         let after = bytes.heap_len();
         if let Some(buffer) = piece {
             self.give_result_buffer(buffer);
-            self.serve_posted_halt();
+            if grown.is_some() {
+                self.serve_posted_halt();
+            }
+        }
+        if grown.is_none() {
+            return Err(Raised::system_resources().into());
         }
         if after > before {
             self.charge_body_bytes(after - before);

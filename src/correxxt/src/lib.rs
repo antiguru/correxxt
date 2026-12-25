@@ -1564,6 +1564,10 @@ struct Interp {
     /// key, see [`Interp::stem_set_held`]. Read only beside `shared_key_for`,
     /// so every rule that drops the key drops this with it.
     shared_tail: Option<crate::stem::HeldTail>,
+    /// The last very long string a compound's tail was, with its length and
+    /// the hash stems file it under ([`Interp::find_long_tail`]). Dropped by a
+    /// collection, after which the handle may name another string.
+    long_tail_hash: Option<(ObjRef, usize, u64)>,
     /// What a `.local~novalue` hook a read sent came to, answered or failed,
     /// held from that read to the `novalue_check` after it.
     novalue_hooked: std::cell::Cell<Option<Result<(), Failure>>>,
@@ -1611,9 +1615,12 @@ struct Interp {
     /// `Network~nameServerAttempts` as set; `None` while it is the system's
     /// (`r[oosockets.dns.nameserverattempts]`).
     pub(crate) name_server_attempts: Option<u32>,
-    /// The `TZ` value the program's zone was last parsed from, and that zone,
-    /// so `DATE` and `TIME` parse it again only when `TZ` changes.
-    zone_cache: Option<(Option<Vec<u8>>, tz::TimeZone)>,
+    /// The values of `TZ` and `TZDIR` the program's zone was last parsed from, and that zone,
+    /// so `DATE` and `TIME` parse it again only when one of them changes.
+    zone_cache: Option<(
+        [Option<Vec<u8>>; 2],
+        crate::builtin::rexxutil::timezone::Zone,
+    )>,
     /// The directories `LD_LIBRARY_PATH` named in the environment this
     /// interpreter was started with, which a bare library name is looked for
     /// in before the undecorated `dlopen`.
@@ -2218,6 +2225,11 @@ struct Interp {
     /// LOSTDIGITS SYNTAX` or a `Package~options` write. It only ever sets.
     /// The gate on [`Interp::lostdigits_check`].
     lostdigits_armed: bool,
+    /// Whether any package's own settings announce its bodies with `>I>` before their first clause,
+    /// which is while the primitive method that enters one, such as `NEW`, hasn't been listed on
+    /// [`Activity::native_tails`](crate::activity::Activity::native_tails) yet. Like the two before
+    /// it, this only ever sets.
+    package_entries_traced: bool,
     /// The running program's own location, as `PARSE SOURCE`'s third word.
     program_path: Vec<u8>,
     /// The resolved location of each program a `::REQUIRES` loaded, which is
@@ -2848,6 +2860,7 @@ impl Interp {
             shared_key: Vec::new(),
             shared_key_for: None,
             shared_tail: None,
+            long_tail_hash: None,
             novalue_hooked: std::cell::Cell::new(None),
             parse_buffers: Vec::new(),
             text_scratch: [0; crate::value::TEXT_SCRATCH],
@@ -3043,6 +3056,7 @@ impl Interp {
             word_index: crate::builtin::word::WordIndex::default(),
             forwardings: Vec::new(),
             lostdigits_armed: false,
+            package_entries_traced: false,
             program_path: Vec::new(),
             required_paths: FxHashMap::default(),
             shipped_programs: rustc_hash::FxHashSet::default(),
@@ -3611,7 +3625,7 @@ impl Interp {
         let caller_levels = own_level.then(|| {
             (
                 std::mem::take(&mut self.activity.activation_indent),
-                self.activity.clause_line_override.take(),
+                self.activity.replace_clause_line_override(None),
             )
         });
         self.push_activation(main);
@@ -3712,7 +3726,7 @@ impl Interp {
         self.restore_clause_state(caller_clause);
         if let Some((base, line)) = caller_levels {
             self.activity.activation_indent = base;
-            self.activity.clause_line_override = line;
+            self.activity.replace_clause_line_override(line);
         }
         let exit = if !nested && let Some(refusal) = self.trace_refusal.take() {
             Err(refusal)
@@ -4005,6 +4019,8 @@ impl Interp {
             // Compared with the stem variable's value before it is used, and
             // never read through, so it keeps nothing alive.
             shared_tail: _,
+            // Dropped by every collection.
+            long_tail_hash: _,
             // Held only from a read to the check right after it, which
             // allocates nothing in between.
             novalue_hooked: _,
@@ -4260,6 +4276,7 @@ impl Interp {
             // collector has freed.
             forwardings,
             lostdigits_armed: _,
+            package_entries_traced: _,
             program_path: _,
             required_paths: _,
             shipped_programs: _,
@@ -4359,6 +4376,7 @@ impl Interp {
         // A class keeps its superclasses, mixins and metaclass alive through
         // the class graph, which names them outside the heap.
         let model = self.object_model.as_ref();
+        self.long_tail_hash = None;
         let stats = self.heap.collect_with(&self.roots, &mut |class, out| {
             if let Some(model) = model {
                 model.class_references(class, out);

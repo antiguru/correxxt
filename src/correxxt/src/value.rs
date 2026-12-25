@@ -513,7 +513,21 @@ impl Interp {
         if let Some(text) = object(self, value)? {
             return Ok(text);
         }
-        Ok(self.default_string_value_text(value))
+        if matches!(
+            self.heap.get(value).map(|object| &object.body),
+            Some(Body::Array { .. })
+        ) {
+            return Ok(self.default_string_value_text(value));
+        }
+        // The text copied where the allocator has room for it, and a
+        // system-resources failure where it has none
+        // (`r[env.invocation.heap-limit.raise]`).
+        let text = self.to_text(value);
+        let mut copy = Vec::new();
+        copy.try_reserve_exact(text.len())
+            .map_err(|_| Failure::from(crate::error::Raised::system_resources()))?;
+        copy.extend_from_slice(&text);
+        Ok(copy)
     }
 
     /// [`Interp::string_value_text`] for a TRACE line, out of line of the

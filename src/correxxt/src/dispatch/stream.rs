@@ -255,14 +255,11 @@ pub(super) fn handle_set(
     Ok(None)
 }
 
-/// Whether `receiver` is `.STDIN`, opened, and standard input is a regular
+/// Whether `receiver` is a stream on standard input, opened, and standard input is a regular
 /// file, which it then reads as a persistent stream.
 fn standard_input_file(interp: &mut Interp, receiver: ObjRef) -> Result<bool, Failure> {
     let state = require(interp, receiver)?;
-    if state.standard != Some(StandardStream::In)
-        || state.handle.is_some()
-        || state.status == StreamStatus::Unknown
-    {
+    if state.standard != Some(StandardStream::In) || state.status == StreamStatus::Unknown {
         return Ok(false);
     }
     Ok(interp.input_file().is_some())
@@ -354,13 +351,16 @@ fn notready(
 }
 
 /// `open([options])` and the command OPEN (`bif.stream.open.*`, `class.stream.open`): `READY:`, or
-/// `ERROR:` with the host's number.
+/// `ERROR:` with the host's number. A FIFO opened for reading alone waits for a writer off the
+/// baton, so that the other activities run meanwhile ([`open_fifo_for_reading`]).
 pub(super) fn open(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
+    _scope: ObjRef,
     args: &[Option<ObjRef>],
-) -> Result<Option<ObjRef>, Failure> {
+) -> Result<super::NativeStarted, Failure> {
+    let ran = |answer: Option<ObjRef>| Ok(super::NativeStarted::Ran(answer));
     let text = match args.first().copied().flatten() {
         Some(value) => write_text(interp, value)?,
         None => Vec::new(),
@@ -373,14 +373,14 @@ pub(super) fn open(
     state.set_append_extent(0);
     let (standard, handle) = (state.standard.is_some(), state.handle.is_some());
     if let Some(error) = lost {
-        return open_failed(interp, receiver, &error);
+        return ran(open_failed(interp, receiver, &error)?);
     }
     if standard {
         if handle {
             OpenOptions::parse_for_handle(&text)?;
         }
         open_standard(interp, receiver)?;
-        return Ok(Some(interp.text(b"READY:")));
+        return ran(Some(interp.text(b"READY:")));
     }
 
     let descriptor = stream_descriptor(interp, receiver)?;
@@ -392,12 +392,27 @@ pub(super) fn open(
         None => {
             let options = OpenOptions::parse(&text)?;
             let path = qualified_path(interp, receiver)?;
+            #[cfg(unix)]
+            if options.access == Access::Read && is_fifo(&path) {
+                return open_fifo_for_reading(interp, receiver, path, options);
+            }
             (
                 options,
                 open_as_asked(&path, options.access, options.existing),
             )
         }
     };
+    ran(finish_open(interp, receiver, descriptor, options, file)?)
+}
+
+/// The rest of an OPEN once the host has answered for `file`.
+fn finish_open(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    descriptor: Option<i32>,
+    options: OpenOptions,
+    file: std::io::Result<std::fs::File>,
+) -> Result<Option<ObjRef>, Failure> {
     let opened = match file {
         Ok(file) => Opened::new(file),
         Err(error) => return open_failed(interp, receiver, &error),
@@ -433,6 +448,283 @@ pub(super) fn open(
     state.open = Some(opened.at(write_position, options.nobuffer));
     state.status = StreamStatus::Ready;
     Ok(Some(interp.text(b"READY:")))
+}
+
+/// Whether `path` names a FIFO, following symlinks.
+#[cfg(unix)]
+fn is_fifo(path: &std::path::Path) -> bool {
+    use std::os::unix::fs::FileTypeExt;
+    std::fs::metadata(path).is_ok_and(|meta| meta.file_type().is_fifo())
+}
+
+/// What the thread that opens a FIFO for reading and the waiting activity share
+/// ([`open_fifo_for_reading`]).
+#[cfg(unix)]
+#[derive(Default)]
+struct FifoShared {
+    /// The host's answer, once the thread has it and the activity still wants it.
+    answer: Option<std::io::Result<std::fs::File>>,
+    /// The activity was halted: an open the system breaks off with `EINTR` is not tried again.
+    halting: bool,
+    /// The thread has stopped trying: it has stored its answer, or given up after a halt.
+    done: bool,
+    /// The thread, to break off the open it waits in.
+    interrupter: Option<crate::signal::Interrupter>,
+}
+
+/// What an OPEN of a FIFO for reading holds while it waits.
+#[cfg(unix)]
+struct FifoOpening {
+    options: OpenOptions,
+    mark: std::sync::Arc<crate::builtin::rxsock::EndMark>,
+    shared: std::sync::Arc<std::sync::Mutex<FifoShared>>,
+    /// The stream's guard lock, held for the wait as for any other OPEN, so that another
+    /// activity's CLOSE or OPEN of the stream waits for this one: the bits of its object and its
+    /// scope, since a handle is not sent to the helper's side of the wait. Both stay live, the
+    /// object as the receiver and the scope as its class.
+    guard: Option<(u64, u64)>,
+    /// How often a halt has broken the helper's open off without its stopping yet; 0 where no halt
+    /// is being served.
+    halt_tries: u32,
+}
+
+/// An open given up before its helper stopped, as a pinned wait is when a halt ends it: the helper
+/// is told to stop and signalled until it has, from a thread of its own, so that no reader of the
+/// FIFO stays behind.
+#[cfg(unix)]
+impl Drop for FifoOpening {
+    fn drop(&mut self) {
+        {
+            let mut state = fifo_shared(&self.shared);
+            if state.done {
+                return;
+            }
+            state.halting = true;
+        }
+        let shared = std::sync::Arc::clone(&self.shared);
+        let _ = std::thread::Builder::new()
+            .name("correxxt fifo stop".into())
+            .spawn(move || signal_until_stopped(&shared));
+    }
+}
+
+/// Signals a FIFO open's helper, told to stop, until it has, for at most [`FIFO_HALT_TRIES`]
+/// pauses; one the signal cannot reach drops what it opens once a writer comes.
+#[cfg(unix)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a pause of a host thread between signals to the helper, not a wait of the program"
+)]
+fn signal_until_stopped(shared: &std::sync::Mutex<FifoShared>) {
+    for _ in 0..FIFO_HALT_TRIES {
+        {
+            let state = fifo_shared(shared);
+            if state.done {
+                return;
+            }
+            if let Some(interrupter) = state.interrupter.as_ref() {
+                interrupter.interrupt();
+            }
+        }
+        std::thread::sleep(FIFO_HALT_PAUSE);
+    }
+}
+
+/// How often a halted FIFO open signals its helper before it gives up on the signal reaching the
+/// open, a process that ignores or blocks the signal, or restarts the open after it, and waits for
+/// a writer, as ooRexx does: with [`FIFO_HALT_PAUSE`], about half a second.
+#[cfg(unix)]
+const FIFO_HALT_TRIES: u32 = 250;
+
+/// The pause between two signals to a halted FIFO open's helper, which the activity spends off the
+/// baton.
+#[cfg(unix)]
+const FIFO_HALT_PAUSE: std::time::Duration = std::time::Duration::from_millis(2);
+
+/// The shared state of a FIFO's open, whoever poisoned its lock.
+#[cfg(unix)]
+fn fifo_shared(shared: &std::sync::Mutex<FifoShared>) -> std::sync::MutexGuard<'_, FifoShared> {
+    shared
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// An OPEN for reading of a FIFO, which the host answers only once a writer has opened it. The open
+/// runs on a thread of its own, and the activity waits off the baton until it has answered or a
+/// halt comes (`bif.stream.open.fifo`, `bif.stream.deviation.280`).
+#[cfg(unix)]
+fn open_fifo_for_reading(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    path: std::path::PathBuf,
+    options: OpenOptions,
+) -> Result<super::NativeStarted, Failure> {
+    let mark = crate::builtin::rxsock::EndMark::unregistered();
+    let shared = std::sync::Arc::new(std::sync::Mutex::new(FifoShared::default()));
+    let opening = FifoOpening {
+        options,
+        mark: std::sync::Arc::clone(&mark),
+        shared: std::sync::Arc::clone(&shared),
+        guard: None,
+        halt_tries: 0,
+    };
+    let helper_mark = std::sync::Arc::clone(&mark);
+    let spawned = std::thread::Builder::new()
+        .name("correxxt fifo open".into())
+        .spawn(move || open_fifo_on_helper(&path, &shared, &helper_mark));
+    if let Err(error) = spawned {
+        return Ok(super::NativeStarted::Ran(open_failed(
+            interp, receiver, &error,
+        )?));
+    }
+    // The stream's guard lock goes with a wait off the stack, and is released once the OPEN has
+    // answered. A pinned wait runs inside this call, whose end releases it as for any OPEN.
+    let mut opening = opening;
+    if interp.activity.pin_depth == 0 {
+        opening.guard =
+            (interp.activity.scoped_guard.take()).map(|key| (key.object.bits(), key.scope.bits()));
+    }
+    crate::builtin::rxsock::park_external_native(
+        interp,
+        mark,
+        Box::new(opening),
+        receiver,
+        fifo_opened,
+    )
+}
+
+/// The helper thread of [`open_fifo_for_reading`]: opens `path` for reading, which waits for a
+/// writer, and stores the answer. A halt breaks the open off with a signal; the thread then stops
+/// without opening anything, so that no reader stays behind for a writer to find.
+#[cfg(unix)]
+fn open_fifo_on_helper(
+    path: &std::path::Path,
+    shared: &std::sync::Mutex<FifoShared>,
+    mark: &crate::builtin::rxsock::EndMark,
+) {
+    use rustix::fs::{Mode, OFlags};
+    fifo_shared(shared).interrupter = Some(crate::signal::Interrupter::here());
+    let answer = loop {
+        match rustix::fs::open(path, OFlags::RDONLY | OFlags::CLOEXEC, Mode::empty()) {
+            Err(rustix::io::Errno::INTR) => {
+                let mut state = fifo_shared(shared);
+                if state.halting {
+                    state.done = true;
+                    state.interrupter = None;
+                    drop(state);
+                    mark.end();
+                    return;
+                }
+            }
+            opened => {
+                break opened
+                    .map(std::fs::File::from)
+                    .map_err(std::io::Error::from);
+            }
+        }
+    };
+    {
+        let mut state = fifo_shared(shared);
+        state.answer = Some(answer);
+        state.done = true;
+        state.interrupter = None;
+    }
+    mark.end();
+}
+
+/// The handle whose bits are `bits`, as [`ObjRef::bits`] gave them.
+#[cfg(unix)]
+fn handle_from_bits(bits: u64) -> Option<ObjRef> {
+    ObjRef::heap_bits(bits).or_else(|| ObjRef::carried(bits))
+}
+
+/// [`open_fifo_for_reading`]'s continuation: the open's answer once the helper has it, after which
+/// the stream's guard lock is released. A halt that comes first breaks the helper's open off with a
+/// signal, sent again after each short pause off the baton until the helper has stopped. An open
+/// that had already succeeded wins, and the stream is opened; otherwise the OPEN fails as an
+/// interrupted call does (`bif.stream.deviation.280`). Where the signal does not end the open
+/// within [`FIFO_HALT_TRIES`] pauses, the OPEN waits for a writer, as ooRexx's does, and the halt
+/// is raised once it has answered.
+#[cfg(unix)]
+fn fifo_opened(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Failure> {
+    let Some((mut ended, held)) = crate::builtin::rxsock::take_external(interp) else {
+        return Err(
+            crate::Loud::scheduler_inconsistency("a FIFO's open resumed with no wait").into(),
+        );
+    };
+    let Ok(mut opening) = held.downcast::<FifoOpening>() else {
+        return Err(crate::Loud::scheduler_inconsistency(
+            "a FIFO's open resumed with another wait's state",
+        )
+        .into());
+    };
+    // A continuation the root driver resumed records its next park; one a pinned wait resumed
+    // waits here, in a loop, so that no wait nests in another.
+    let pinned = !interp.activity.resuming;
+    loop {
+        if ended.halted {
+            opening.halt_tries = opening.halt_tries.max(1);
+        }
+        let pause = {
+            let mut state = fifo_shared(&opening.shared);
+            if state.done || opening.halt_tries == 0 {
+                None
+            } else if opening.halt_tries <= FIFO_HALT_TRIES {
+                state.halting = true;
+                if let Some(interrupter) = state.interrupter.as_ref() {
+                    interrupter.interrupt();
+                }
+                opening.halt_tries += 1;
+                Some(interp.now() + FIFO_HALT_PAUSE)
+            } else {
+                // The signal does not reach the open: the helper goes on waiting for a writer.
+                state.halting = false;
+                opening.halt_tries = 0;
+                None
+            }
+        };
+        if fifo_shared(&opening.shared).done {
+            break;
+        }
+        // Woken before the helper stopped: the wait goes on, until the next signal where a halt
+        // is served.
+        let mark = std::sync::Arc::clone(&opening.mark);
+        if !pinned {
+            return crate::builtin::rxsock::park_external(
+                interp,
+                Vec::new(),
+                pause,
+                mark,
+                opening,
+                receiver,
+                fifo_opened,
+            );
+        }
+        let (again, held) =
+            crate::builtin::rxsock::wait_external_pinned(interp, pause, mark, opening, receiver)?;
+        let Ok(held) = held.downcast::<FifoOpening>() else {
+            return Err(crate::Loud::scheduler_inconsistency(
+                "a FIFO's open resumed with another wait's state",
+            )
+            .into());
+        };
+        (ended, opening) = (again, held);
+    }
+    let answer = fifo_shared(&opening.shared).answer.take();
+    let guard = opening.guard;
+    let answered = match answer {
+        Some(file) => finish_open(interp, receiver, None, opening.options, file),
+        None => {
+            let interrupted = std::io::Error::from_raw_os_error(libc::EINTR);
+            open_failed(interp, receiver, &interrupted)
+        }
+    };
+    if let Some((object, scope)) = guard
+        && let (Some(object), Some(scope)) = (handle_from_bits(object), handle_from_bits(scope))
+    {
+        interp.release_guard(crate::guards::GuardKey { object, scope });
+    }
+    answered
 }
 
 /// Opens a standard stream, which reads or writes what it did before (`bif.stream.std`). It holds
@@ -622,6 +914,22 @@ fn output_file() -> std::io::Result<std::fs::File> {
     return Ok(rustix::io::dup(std::io::stdout())?.into());
     #[cfg(windows)]
     return crate::host::standard_file(1);
+}
+
+/// [`output_file`] for `which`, standard output or error.
+fn written_descriptor(which: StandardStream) -> std::io::Result<std::fs::File> {
+    match which {
+        StandardStream::Err => descriptor_file(2),
+        _ => output_file(),
+    }
+}
+
+/// Hands over what the program has written to `which`, standard output or error.
+fn hand_over_written(interp: &mut Interp, which: StandardStream) {
+    match which {
+        StandardStream::Err => interp.hand_over_stderr(),
+        _ => interp.hand_over_stdout(),
+    }
 }
 
 /// Installs the owned stdout duplicate if absent, returning an OS error to the
@@ -1007,10 +1315,40 @@ fn record_length(interp: &Interp, receiver: ObjRef) -> Result<Option<u64>, Failu
 
 /// What is left of the record holding `position`: a whole record unless a
 /// character operation stopped inside one.
-fn record_remainder(position: i64, record_length: u64) -> usize {
+fn rest_of_record(position: i64, record_length: u64) -> u64 {
     let length = as_position(record_length);
-    let left = length - (position - 1).rem_euclid(length);
-    usize::try_from(left).unwrap_or(usize::MAX)
+    offset_of(length - (position - 1).rem_euclid(length))
+}
+
+/// [`rest_of_record`] as the length of a read, which gets no more than memory holds.
+fn record_remainder(position: i64, record_length: u64) -> usize {
+    usize::try_from(rest_of_record(position, record_length)).unwrap_or(usize::MAX)
+}
+
+/// Writes `data` at `at` and blanks behind it, `room` characters in all. A record can be longer than
+/// memory (`bif.stream.open.binary`), so no more than a part of the blanks is built at a time.
+fn write_with_blanks(
+    open: &mut correxxt_core::OpenFile,
+    at: i64,
+    mut data: Vec<u8>,
+    room: u64,
+) -> std::io::Result<()> {
+    const BLANKS: [u8; CHUNK] = [b' '; CHUNK];
+    let mut left = room - u64::cast_from(data.len());
+    let part = |left: &mut u64| {
+        let part = usize::try_from(*left).map_or(CHUNK, |left| left.min(CHUNK));
+        *left -= u64::cast_from(part);
+        &BLANKS[..part]
+    };
+    data.extend_from_slice(part(&mut left));
+    write_open(open, at, &data)?;
+    let mut at = position_after(at, data.len());
+    while left > 0 {
+        let blanks = part(&mut left);
+        write_open(open, at, blanks)?;
+        at = position_after(at, blanks.len());
+    }
+    Ok(())
 }
 
 /// One record read from the read position.
@@ -1255,9 +1593,9 @@ fn standard_charout(
     if which != StandardStream::In {
         refuse_transient_position(interp, which, start.is_some())?;
         start.map(positive).transpose()?;
-        // Of the standard streams only the output has a write position to set.
+        // Output that is no file of the process has no write position to set.
         if let Some(start) = start
-            && query::owned_standard_output(interp, receiver)?
+            && query::written_file(interp, receiver)?.is_some()
         {
             return moving_output(interp, receiver, None, |interp| {
                 let options = SeekOptions::to_write(Unit::Char);
@@ -1400,7 +1738,7 @@ fn standard_lineout(
     refuse_transient_position(interp, which, line.is_some())?;
     line.map(positive).transpose()?;
     if let Some(line) = line
-        && query::owned_standard_output(interp, receiver)?
+        && query::written_file(interp, receiver)?.is_some()
     {
         return moving_output(interp, receiver, Some(line), |interp| {
             let place = place_after_a_seek(interp, receiver, line)?;
@@ -1410,7 +1748,7 @@ fn standard_lineout(
             };
             if moved == Err(StreamStatus::Error(NOT_FOR_READING)) {
                 moved = seek_unread_line(interp, receiver, line)?;
-            } else if place.is_none() && require(interp, receiver)?.local {
+            } else if place.is_none() && is_own_output(interp, receiver)? {
                 interp.output_lines.found_from_the_start();
             }
             match (moved, data) {
@@ -1431,7 +1769,7 @@ fn place_after_a_seek(
     receiver: ObjRef,
     line: i64,
 ) -> Result<Option<i64>, Failure> {
-    if !require(interp, receiver)?.local {
+    if !is_own_output(interp, receiver)? {
         return Ok(None);
     }
     interp.hand_over_stdout();
@@ -1458,8 +1796,8 @@ fn write_output_line(
     mut line: Vec<u8>,
 ) -> Result<Option<ObjRef>, Failure> {
     line.push(b'\n');
-    let to_file = query::owned_standard_output(interp, receiver)?;
-    let local = require(interp, receiver)?.local;
+    let to_file = query::written_file(interp, receiver)?.is_some();
+    let local = is_own_output(interp, receiver)?;
     if to_file && local && interp.sink_errors[0].is_none() {
         let end = interp.out.len() + line.len();
         interp.output_lines.wrote(end);
@@ -1471,8 +1809,16 @@ fn write_output_line(
     Ok(answer)
 }
 
-/// Runs `act`, which moves the write position of standard output on a file, for `receiver`, and may
-/// write there: to `line`, or to a character for `None`.
+/// Whether `receiver` is `.STDOUT`, the program's own standard output, which has the lines of every
+/// SAY and LINEOUT to it. Any other stream has those of its own LINEOUTs, `.STDERR` too, as nothing
+/// else writes lines there.
+fn is_own_output(interp: &Interp, receiver: ObjRef) -> Result<bool, Failure> {
+    let state = require(interp, receiver)?;
+    Ok(state.local && state.standard == Some(StandardStream::Out))
+}
+
+/// Runs `act`, which moves the write position of standard output or error on a file, for `receiver`,
+/// and may write there: to `line`, or to a character for `None`.
 ///
 /// What `HANDLE:1` streams have written and not handed over yet would be written over, as the other
 /// streams don't count it. So it goes behind what `act` writes, with what came after it. A
@@ -1485,6 +1831,9 @@ fn moving_output<T>(
     act: impl FnOnce(&mut Interp) -> Result<T, Failure>,
 ) -> Result<T, Failure> {
     let state = require(interp, receiver)?;
+    if state.standard == Some(StandardStream::Err) {
+        return act(interp);
+    }
     let local = state.local;
     let mut taken = TakenOutput::default();
     if state.handle.is_none() {
@@ -1501,14 +1850,14 @@ fn moving_output<T>(
     answer
 }
 
-/// Whether `line` is one after those that a stream that the program made for standard output has
+/// Whether `line` is one after those that a stream other than `.STDOUT` has
 /// written there with LINEOUT, or after the one that a query has told the program.
 fn follows_line_outs(state: &StreamState, line: i64) -> bool {
     let written = state.line_outs();
     line > 1 && line > written.count && (written.count > 0 || written.told)
 }
 
-/// Counts the line that a LINEOUT of a stream that the program made for standard output has just
+/// Counts the line that a LINEOUT of a stream other than `.STDOUT` has just
 /// written there, unless the write failed.
 fn count_line_out(state: &mut StreamState) {
     if state.status == StreamStatus::Ready {
@@ -1522,11 +1871,11 @@ fn count_line_out(state: &mut StreamState) {
     }
 }
 
-/// Sets the write position of standard output to `line` where the file is open for writing only, so
+/// Sets the write position of standard output or error to `line` where the file is open for writing only, so
 /// that no line can be found in it. A line after those that have been written is where the last of
 /// them ended, and any other one the start of the file, from where they are counted anew
 /// (`bif.index.stream.transient`). The program's own standard output has the lines of every SAY and
-/// LINEOUT to it, and a stream that the program made only those of its own LINEOUTs.
+/// LINEOUT to it, and any other stream only those of its own LINEOUTs.
 fn seek_unread_line(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -1534,7 +1883,7 @@ fn seek_unread_line(
 ) -> Result<Result<i64, StreamStatus>, Failure> {
     let state = require(interp, receiver)?;
     let written = state.line_outs();
-    let start = if state.local {
+    let start = if is_own_output(interp, receiver)? {
         interp.hand_over_stdout();
         as_position(interp.output_lines.place(line)).saturating_add(1)
     } else if follows_line_outs(state, line) {
@@ -1579,13 +1928,13 @@ fn complete_record(interp: &mut Interp, receiver: ObjRef) -> Result<Option<i32>,
         return Ok(None);
     }
     let at = landing(open, append, open.write_position);
-    let room = record_remainder(at, record_length);
-    if u64::cast_from(room) >= record_length {
+    let room = rest_of_record(at, record_length);
+    if room >= record_length {
         return Ok(None);
     }
-    match write_open(open, at, &vec![b' '; room]) {
+    match write_with_blanks(open, at, Vec::new(), room) {
         Ok(()) => {
-            open.write_position = position_after(at, room);
+            open.write_position = at.saturating_add(as_position(room));
             Ok(None)
         }
         Err(error) => Ok(Some(error.raw_os_error().unwrap_or(0))),
@@ -1616,7 +1965,7 @@ fn write_record(
     interp: &mut Interp,
     receiver: ObjRef,
     record_length: u64,
-    mut data: Vec<u8>,
+    data: Vec<u8>,
 ) -> Result<Option<ObjRef>, Failure> {
     let state = require_mut(interp, receiver)?;
     let append = state.mode.append;
@@ -1624,14 +1973,13 @@ fn write_record(
         return Ok(Some(interp.text(b"1")));
     };
     let at = landing(open, append, open.write_position);
-    let room = record_remainder(at, record_length);
-    if data.len() > room {
+    let room = rest_of_record(at, record_length);
+    if u64::cast_from(data.len()) > room {
         return Err(Raised::syntax(93, 0, Vec::new()).into());
     }
-    data.resize(room, b' ');
-    match write_open(open, at, &data) {
+    match write_with_blanks(open, at, data, room) {
         Ok(()) => {
-            open.write_position = position_after(at, data.len());
+            open.write_position = at.saturating_add(as_position(room));
             Ok(Some(interp.text(b"0")))
         }
         Err(error) => {
@@ -1947,18 +2295,16 @@ pub(super) fn position(
             moving_output(interp, receiver, None, |interp| {
                 seek_output(interp, receiver, options, offset)
             })?
-        } else if query::owned_standard_output(interp, receiver)?
-            && require(interp, receiver)?.local
-        {
+        } else if query::written_file(interp, receiver)?.is_some() {
             let moved = moving_output(interp, receiver, None, |interp| {
                 seek_output(interp, receiver, options, offset)
             })?;
-            if moved.is_ok() && options.side.is_none() {
+            if moved.is_ok() && options.side.is_none() && is_own_output(interp, receiver)? {
                 interp.output_lines.count_anew();
             }
             moved
         } else {
-            // A stream with no file of its own there has no position to set.
+            // Output that is no file of the process has no position to set.
             Err(StreamStatus::Error(libc::ESPIPE))
         }
     } else {
@@ -1988,18 +2334,19 @@ pub(super) fn position(
     }
 }
 
-/// [`seek_standard_output`] for `receiver`, a stream on standard output that is a file, once what
-/// the program has written there by other ways is in the file.
+/// [`seek_standard_output`] for `receiver`, a stream on standard output or error that is a file, once
+/// what the program has written there by other ways is in the file.
 fn seek_output(
     interp: &mut Interp,
     receiver: ObjRef,
     options: SeekOptions,
     offset: i64,
 ) -> Result<Result<i64, StreamStatus>, Failure> {
-    interp.hand_over_stdout();
+    let which = standard_of(interp, receiver)?.unwrap_or(StandardStream::Out);
+    hand_over_written(interp, which);
     if !owned_stdout_alias(interp, receiver)? {
         // The offset is all the position that such a stream has.
-        return Ok(match output_file() {
+        return Ok(match written_descriptor(which) {
             Ok(file) => {
                 let mut open = correxxt_core::OpenFile::standard_output(file);
                 // Nothing is read there, so a command that names no position is for this one.
