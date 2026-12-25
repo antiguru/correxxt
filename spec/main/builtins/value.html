@@ -346,6 +346,23 @@ Object The NIL object 1
 A
 NOVALUE N
 </code></pre>
+<div class="rule" id="r-bif.value.get.period"><a href="#r-bif.value.get.period">[bif.value.get.period]</a></div>
+<p>A name that is a period followed by digits, by an <code>E</code> or by both, with digits
+and maybe a sign after the <code>E</code>, as <code>.12</code>, <code>.E</code>, <code>.E5</code>, <code>.1E</code> and <code>.1E+5</code> are,
+is answered as it is, in uppercase, even where the environment has an entry
+for the name after the period, and so is a period alone, though the
+environment has an entry for the null name. Any other name that starts with a
+period, such as <code>.EX</code> or <code>.E1E1</code>, answers the entry, as the symbol does in a
+program.</p>
+<pre><code class="language-rexx">.local['E'] = 'entry'
+.local['E1'] = 'entry'
+.local['EX'] = 'entry'
+.local['12'] = 'entry'
+.local[''] = 'entry'
+say value('.E') value('.e1') value('.12') value('.') value('.EX') .E .E1
+</code></pre>
+<pre><code class="language-output">.E .E1 .12 . entry entry entry
+</code></pre>
 <div class="rule" id="r-bif.value.set"><a href="#r-bif.value.set">[bif.value.set]</a></div>
 <p>When <code>newvalue</code> is given, even as the null string, the variable named by
 <code>name</code> is given it as its value, after the result has been found: the result is

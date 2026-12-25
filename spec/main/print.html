@@ -6485,6 +6485,74 @@ show:
 8 l1||l3|e|l1||l3|e
 6 x y e x y e
 </code></pre>
+<div class="rule" id="r-instr.address.with.shared"><a href="instructions/address.html#r-instr.address.with.shared">[instr.address.with.shared]</a></div>
+<p>When the output and the error go to one target, its lines keep the order the
+command wrote them in, and <code>REPLACE</code> or <code>APPEND</code> of the output alone says
+whether its old contents stay. The option of the error is not used. One target
+is the same stem, the same object of <code>USING</code>, or a file whose name qualifies to
+the same path, such as <code>f</code> and <code>./f</code>, whether <code>STREAM</code> or a File object names it
+on either side. A link to the file has a path of its own: the error's option
+then empties the file or keeps it, after the output's has.</p>
+<pre><code class="language-rexx">f = 'spec-address-shared.tmp'
+link = 'spec-address-shared.lnk'
+address system 'ln -s' f link
+command = 'echo o1; echo e1 &gt;&amp;2; echo o2'
+do error over '', 'append', 'replace'
+  call fill
+  interpret 'address system command with output append stream (f) error' error 'stream (f)'
+  call show 'append,' error
+  call fill
+  interpret 'address system command with output append using (.File~new(f)) error' error 'stream (f)'
+  call show 'File,' error
+  call fill
+  interpret 'address system command with output append stream (f) error' error 'stream ("./"f)'
+  call show 'path,' error
+  call fill
+  interpret 'address system command with output stream (f) error' error 'stream (f)'
+  call show 'replace,' error
+  call fill
+  interpret 'address system "echo e1 &gt;&amp;2" with output append stream (f) error' error 'stream (link)'
+  call show 'link,' error
+  drop s.
+  s.0 = 1
+  s.1 = 'old'
+  interpret 'address system command with output append stem s. error' error 'stem s.'
+  say 'stem,' error||':' s.0 s.1 s.2 s.3 s.4
+end
+call sysFileDelete link
+call sysFileDelete f
+exit
+fill:
+  call sysFileDelete f
+  call lineOut f, 'old'
+  call lineOut f
+  return
+show:
+  s = .stream~new(f)
+  s~open('read shared')
+  say arg(1)':' s~arrayIn~toString(, '|')
+  s~close
+  return
+</code></pre>
+<pre><code class="language-output">append, : old|o1|e1|o2
+File, : old|o1|e1|o2
+path, : old|o1|e1|o2
+replace, : o1|e1|o2
+link, : e1
+stem, : 4 old o1 e1 o2
+append, append: old|o1|e1|o2
+File, append: old|o1|e1|o2
+path, append: old|o1|e1|o2
+replace, append: o1|e1|o2
+link, append: old|e1
+stem, append: 4 old o1 e1 o2
+append, replace: old|o1|e1|o2
+File, replace: old|o1|e1|o2
+path, replace: old|o1|e1|o2
+replace, replace: o1|e1|o2
+link, replace: e1
+stem, replace: 4 old o1 e1 o2
+</code></pre>
 <div class="rule" id="r-instr.address.with.untaken"><a href="instructions/address.html#r-instr.address.with.untaken">[instr.address.with.untaken]</a></div>
 <p>What a redirection names is used only by an environment that takes the
 redirection. For a command to an environment that does not exist, or to one
@@ -38291,6 +38359,31 @@ snapshot: 2 HELLO=Method M2=Method
 after: 3 HELLO=Method M2=Method M3=Method
 HELLO listed 2 times
 hidden HELLO listed 2 times 0
+</code></pre>
+<div class="rule" id="r-class.object.instancemethods.class"><a href="classes/object.html#r-class.object.instancemethods.class">[class.object.instancemethods.class]</a></div>
+<p>The <code>Class</code> object is the one class object whose listing from <code>Object</code> holds
+the methods that <code>Object</code> has for its instances and not the class methods of
+<code>Object</code>: it lists no <code>NEW</code> from <code>Object</code>, while every other class object, a
+subclass of <code>Class</code> among them, lists it, and the <code>NEW</code> of <code>Class</code> stays in
+its listing.</p>
+<pre><code class="language-rexx">do c over .array~of(.class, .meta, .string)
+  say c~id':' count(c~instanceMethods(.object), 'NEW'),
+    count(c~instanceMethods(.object), 'COPY') count(c~instanceMethods, 'NEW')
+end
+exit
+count:
+  t = arg(1)
+  n = 0
+  do while t~available
+    if t~index == arg(2) then n = n + 1
+    t~next
+  end
+  return n
+::class meta subclass class
+</code></pre>
+<pre><code class="language-output">Class: 0 1 1
+META: 1 1 2
+String: 1 1 2
 </code></pre>
 <div class="rule" id="r-class.object.isa"><a href="classes/object.html#r-class.object.isa">[class.object.isa]</a></div>
 <p><code>isA</code> answers 1 when the argument is the class of the receiver, or a class in
@@ -109846,6 +109939,187 @@ probe signal lab result from lab
 probe say 1; return 8 result 8
 </code></pre>
 <p class="example-status">Exit code 4.</p>
+<div class="rule" id="r-env.debugging.input.transfer.interpret"><a href="environment/debugging.html#r-env.debugging.input.transfer.interpret">[env.debugging.input.transfer.interpret]</a></div>
+<p>At the stop that follows an INTERPRET clause, before the first clause of its
+string, a line that runs EXIT, RETURN or SIGNAL carries it out once the string
+has run, because the clause ends there: the clauses of the string run first,
+and a transfer that one of them carries out goes first and the line's is
+dropped. An EXIT typed where the code stopped is an internal routine, or the
+string of another INTERPRET, ends the program at once, without the string. In
+the example the string of each <code>body</code> sets <code>a</code> before the typed <code>signal lab</code>
+or <code>return 7</code> is carried out, a <code>return 5</code> in the string goes first, and the
+<code>exit 4</code> typed in the internal routine <code>inner</code> skips the string.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.quiet~new)
+call probe 'signal lab', 'say "text"; a = 1'
+call probe 'return 7', 'say "text"; a = 2'
+call probe 'return 7', 'say "text"; return 5'
+.debuginput~destination(.feed~new('exit 4'))
+call inner
+say 'not reached'
+exit
+probe: procedure
+  .debuginput~destination(.feed~new(arg(1)))
+  call body arg(2)
+  say 'probe' arg(1) 'result' result
+  return
+body:
+  a = 0
+  trace ?a
+  interpret arg(1)
+  say 'after the text' a
+  return 'normal'
+lab: say 'at lab' a
+  return 'from lab'
+inner:
+  trace ?a
+  interpret 'say "skipped"'
+  return
+::class quiet
+::method lineout
+  return 0
+::class feed
+::attribute count class
+::method init
+  expose line
+  use arg line
+  .feed~count = 0
+::method linein
+  expose line
+  .feed~count += 1
+  if .feed~count = 1 then return line
+  return ''
+</code></pre>
+<pre><code class="language-output rc=4">text
+at lab 1
+probe signal lab result from lab
+text
+probe return 7 result 7
+text
+probe return 7 result 5
+</code></pre>
+<p class="example-status">Exit code 4.</p>
+<div class="rule" id="r-env.debugging.input.transfer.interpret.nested"><a href="environment/debugging.html#r-env.debugging.input.transfer.interpret.nested">[env.debugging.input.transfer.interpret.nested]</a></div>
+<p>An EXIT typed at the stop of an INTERPRET clause in the string of another
+INTERPRET ends the program without the inner string, too.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.quiet~new)
+.debuginput~destination(.feed~new('exit 4'))
+say 'start'
+interpret 'trace ?a; interpret ''say "skipped"''; say "not reached"'
+say 'not reached'
+::class quiet
+::method lineout
+  return 0
+::class feed
+::attribute count class
+::method init
+  expose line
+  use arg line
+  .feed~count = 0
+::method linein
+  expose line
+  .feed~count += 1
+  if .feed~count = 1 then return line
+  return ''
+</code></pre>
+<pre><code class="language-output rc=4">start
+</code></pre>
+<p class="example-status">Exit code 4.</p>
+<div class="rule" id="r-env.debugging.input.transfer.interpret.error"><a href="environment/debugging.html#r-env.debugging.input.transfer.interpret.error">[env.debugging.input.transfer.interpret.error]</a></div>
+<p>When the string of such an INTERPRET raises an error that no SIGNAL ON trap
+takes, after an EXIT was typed at its stop, the error is reported as the error
+of a line read at a stop is (<a href="environment/debugging.html#r-env.debugging.input.error">the rule for a line's
+error</a>), and the typed EXIT then ends the program
+with its value, also inside a block whose CATCH clause would take the error.
+So does an error that a RAISE of SYNTAX without RETURN in the string raises,
+and an error in reading the string, though a SIGNAL ON trap would take them.
+A SIGNAL ON trap that takes any other error goes first. After a typed RETURN
+or SIGNAL the error is raised as it would be without the stop. In the second
+and third examples the trap takes neither the RAISE nor the string that can't
+be read, of which no clause runs.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.quiet~new)
+.debuginput~destination(.feed~new('exit 4'))
+do
+  trace ?a
+  interpret 'say "text"; x = 1/0; say "more"'
+catch syntax
+  say 'not reached'
+end
+say 'not reached'
+::class quiet
+::method lineout
+  return 0
+::class feed
+::attribute count class
+::method init
+  expose line
+  use arg line
+  .feed~count = 0
+::method linein
+  expose line
+  .feed~count += 1
+  if .feed~count = 1 then return line
+  return ''
+</code></pre>
+<pre><code class="language-output rc=4">text
+</code></pre>
+<p class="example-status">Exit code 4.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.quiet~new)
+.debuginput~destination(.feed~new('exit 4'))
+signal on syntax name trapped
+trace ?a
+interpret 'say "raised"; raise syntax 40.1; say "more"'
+say 'not reached'
+exit
+trapped:
+  trace off
+  say 'trapped' rc
+  exit 1
+::class quiet
+::method lineout
+  return 0
+::class feed
+::attribute count class
+::method init
+  expose line
+  use arg line
+  .feed~count = 0
+::method linein
+  expose line
+  .feed~count += 1
+  if .feed~count = 1 then return line
+  return ''
+</code></pre>
+<pre><code class="language-output rc=4">raised
+</code></pre>
+<p class="example-status">Exit code 4.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.quiet~new)
+.debuginput~destination(.feed~new('exit 4'))
+signal on syntax name trapped
+trace ?a
+interpret 'say "not read"; x = ('
+say 'not reached'
+exit
+trapped:
+  trace off
+  say 'trapped' rc
+  exit 1
+::class quiet
+::method lineout
+  return 0
+::class feed
+::attribute count class
+::method init
+  expose line
+  use arg line
+  .feed~count = 0
+::method linein
+  expose line
+  .feed~count += 1
+  if .feed~count = 1 then return line
+  return ''
+</code></pre>
+<pre><code class="language-output rc=4"></code></pre>
+<p class="example-status">No output. Exit code 4.</p>
 <div class="rule" id="r-env.debugging.input.sigl"><a href="environment/debugging.html#r-env.debugging.input.sigl">[env.debugging.input.sigl]</a></div>
 <p>A line is run at the line of the clause that the stop follows, so a routine
 that a <code>CALL</code> in it enters reads that line in <code>SIGL</code>. In the example <code>SIGL</code>
@@ -158189,6 +158463,23 @@ Array 2 1
 Object The NIL object 1
 A
 NOVALUE N
+</code></pre>
+<div class="rule" id="r-bif.value.get.period"><a href="builtins/value.html#r-bif.value.get.period">[bif.value.get.period]</a></div>
+<p>A name that is a period followed by digits, by an <code>E</code> or by both, with digits
+and maybe a sign after the <code>E</code>, as <code>.12</code>, <code>.E</code>, <code>.E5</code>, <code>.1E</code> and <code>.1E+5</code> are,
+is answered as it is, in uppercase, even where the environment has an entry
+for the name after the period, and so is a period alone, though the
+environment has an entry for the null name. Any other name that starts with a
+period, such as <code>.EX</code> or <code>.E1E1</code>, answers the entry, as the symbol does in a
+program.</p>
+<pre><code class="language-rexx">.local['E'] = 'entry'
+.local['E1'] = 'entry'
+.local['EX'] = 'entry'
+.local['12'] = 'entry'
+.local[''] = 'entry'
+say value('.E') value('.e1') value('.12') value('.') value('.EX') .E .E1
+</code></pre>
+<pre><code class="language-output">.E .E1 .12 . entry entry entry
 </code></pre>
 <div class="rule" id="r-bif.value.set"><a href="builtins/value.html#r-bif.value.set">[bif.value.set]</a></div>
 <p>When <code>newvalue</code> is given, even as the null string, the variable named by

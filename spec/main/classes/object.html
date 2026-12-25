@@ -946,6 +946,31 @@ after: 3 HELLO=Method M2=Method M3=Method
 HELLO listed 2 times
 hidden HELLO listed 2 times 0
 </code></pre>
+<div class="rule" id="r-class.object.instancemethods.class"><a href="#r-class.object.instancemethods.class">[class.object.instancemethods.class]</a></div>
+<p>The <code>Class</code> object is the one class object whose listing from <code>Object</code> holds
+the methods that <code>Object</code> has for its instances and not the class methods of
+<code>Object</code>: it lists no <code>NEW</code> from <code>Object</code>, while every other class object, a
+subclass of <code>Class</code> among them, lists it, and the <code>NEW</code> of <code>Class</code> stays in
+its listing.</p>
+<pre><code class="language-rexx">do c over .array~of(.class, .meta, .string)
+  say c~id':' count(c~instanceMethods(.object), 'NEW'),
+    count(c~instanceMethods(.object), 'COPY') count(c~instanceMethods, 'NEW')
+end
+exit
+count:
+  t = arg(1)
+  n = 0
+  do while t~available
+    if t~index == arg(2) then n = n + 1
+    t~next
+  end
+  return n
+::class meta subclass class
+</code></pre>
+<pre><code class="language-output">Class: 0 1 1
+META: 1 1 2
+String: 1 1 2
+</code></pre>
 <div class="rule" id="r-class.object.isa"><a href="#r-class.object.isa">[class.object.isa]</a></div>
 <p><code>isA</code> answers 1 when the argument is the class of the receiver, or a class in
 the order of that class: a superclass, an ancestor, or an inherited mixin

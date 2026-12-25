@@ -707,6 +707,74 @@ show:
 8 l1||l3|e|l1||l3|e
 6 x y e x y e
 </code></pre>
+<div class="rule" id="r-instr.address.with.shared"><a href="#r-instr.address.with.shared">[instr.address.with.shared]</a></div>
+<p>When the output and the error go to one target, its lines keep the order the
+command wrote them in, and <code>REPLACE</code> or <code>APPEND</code> of the output alone says
+whether its old contents stay. The option of the error is not used. One target
+is the same stem, the same object of <code>USING</code>, or a file whose name qualifies to
+the same path, such as <code>f</code> and <code>./f</code>, whether <code>STREAM</code> or a File object names it
+on either side. A link to the file has a path of its own: the error's option
+then empties the file or keeps it, after the output's has.</p>
+<pre><code class="language-rexx">f = 'spec-address-shared.tmp'
+link = 'spec-address-shared.lnk'
+address system 'ln -s' f link
+command = 'echo o1; echo e1 &gt;&amp;2; echo o2'
+do error over '', 'append', 'replace'
+  call fill
+  interpret 'address system command with output append stream (f) error' error 'stream (f)'
+  call show 'append,' error
+  call fill
+  interpret 'address system command with output append using (.File~new(f)) error' error 'stream (f)'
+  call show 'File,' error
+  call fill
+  interpret 'address system command with output append stream (f) error' error 'stream ("./"f)'
+  call show 'path,' error
+  call fill
+  interpret 'address system command with output stream (f) error' error 'stream (f)'
+  call show 'replace,' error
+  call fill
+  interpret 'address system "echo e1 &gt;&amp;2" with output append stream (f) error' error 'stream (link)'
+  call show 'link,' error
+  drop s.
+  s.0 = 1
+  s.1 = 'old'
+  interpret 'address system command with output append stem s. error' error 'stem s.'
+  say 'stem,' error||':' s.0 s.1 s.2 s.3 s.4
+end
+call sysFileDelete link
+call sysFileDelete f
+exit
+fill:
+  call sysFileDelete f
+  call lineOut f, 'old'
+  call lineOut f
+  return
+show:
+  s = .stream~new(f)
+  s~open('read shared')
+  say arg(1)':' s~arrayIn~toString(, '|')
+  s~close
+  return
+</code></pre>
+<pre><code class="language-output">append, : old|o1|e1|o2
+File, : old|o1|e1|o2
+path, : old|o1|e1|o2
+replace, : o1|e1|o2
+link, : e1
+stem, : 4 old o1 e1 o2
+append, append: old|o1|e1|o2
+File, append: old|o1|e1|o2
+path, append: old|o1|e1|o2
+replace, append: o1|e1|o2
+link, append: old|e1
+stem, append: 4 old o1 e1 o2
+append, replace: old|o1|e1|o2
+File, replace: old|o1|e1|o2
+path, replace: old|o1|e1|o2
+replace, replace: o1|e1|o2
+link, replace: e1
+stem, replace: 4 old o1 e1 o2
+</code></pre>
 <div class="rule" id="r-instr.address.with.untaken"><a href="#r-instr.address.with.untaken">[instr.address.with.untaken]</a></div>
 <p>What a redirection names is used only by an environment that takes the
 redirection. For a command to an environment that does not exist, or to one

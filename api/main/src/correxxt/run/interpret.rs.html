@@ -564,7 +564,7 @@
 <a href=#564 id=564 data-nosnippet>564</a>
 <a href=#565 id=565 data-nosnippet>565</a>    <span class="doccomment">/// The two lines a failing pause line prints: the major and the sub, each
 <a href=#566 id=566 data-nosnippet>566</a>    /// behind the debug prefix (101.4).
-<a href=#567 id=567 data-nosnippet>567</a>    </span><span class="kw">fn </span>report_debug_error(<span class="kw-2">&amp;mut </span><span class="self">self</span>, raised: <span class="kw-2">&amp;</span><span class="kw">crate</span>::error::Raised) {
+<a href=#567 id=567 data-nosnippet>567</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>report_debug_error(<span class="kw-2">&amp;mut </span><span class="self">self</span>, raised: <span class="kw-2">&amp;</span><span class="kw">crate</span>::error::Raised) {
 <a href=#568 id=568 data-nosnippet>568</a>        <span class="kw">for </span>line <span class="kw">in </span>raised.debug_error_lines() {
 <a href=#569 id=569 data-nosnippet>569</a>            <span class="kw">let </span>start = <span class="self">self</span>.trace.len();
 <a href=#570 id=570 data-nosnippet>570</a>            <span class="self">self</span>.trace.extend_from_slice(<span class="kw-2">&amp;</span>line);
