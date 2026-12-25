@@ -154,11 +154,14 @@ pub(crate) fn within_jiff_years(unix_micros: i64) -> Option<i64> {
 
 /// Microseconds the host's local zone is ahead of UTC at `utc_micros`,
 /// which is [`UNIX_BASE_TIME`]-based like every other reading here.
-///
-/// `.File`'s timestamps read through this too: a file's stamp is encoded at
-/// the offset in force **at that stamp**, not at the offset in force now.
 pub(crate) fn local_offset_micros(utc_micros: i64) -> i64 {
-    i64::from(zone_offset_seconds(&Zone::of_host(), utc_micros)) * MICROSECONDS
+    zone_offset_micros(&Zone::of_host(), utc_micros)
+}
+
+/// Microseconds `zone` is ahead of UTC at `utc_micros`. A file's stamp is read
+/// at the offset in force **at that stamp**, not at the one in force now.
+pub(crate) fn zone_offset_micros(zone: &Zone, utc_micros: i64) -> i64 {
+    i64::from(zone_offset_seconds(zone, utc_micros)) * MICROSECONDS
 }
 
 /// Seconds the program's zone is ahead of UTC at `utc_micros`. The zone is

@@ -129,6 +129,49 @@ jobs:
           Write-Host 'The staged launcher rejected a mismatched DLL.'
           exit 0
 
+      # DATE, TIME and a File object's times are in the zone that Windows is set to, or in the one that
+      # `TZ` names. The zones have summer time, none, and one with half an hour.
+      - name: Check the time zone of the clock
+        shell: pwsh
+        run: |
+          $rexx = (Resolve-Path sdk/bin/rexx.exe).Path
+          function Check-Rexx($expected, $program) {
+            $output = @(& $rexx -e $program)
+            if ($LASTEXITCODE -ne 0 -or $output.Count -ne 1 -or $output[0] -cne $expected) {
+              throw "Expected '$expected', got '$($output -join '|')' (exit $LASTEXITCODE)"
+            }
+          }
+          $file = Join-Path $env:RUNNER_TEMP 'time-zone-probe.txt'
+          'probe' | Set-Content -Encoding ascii $file
+          Remove-Item Env:TZ -ErrorAction SilentlyContinue
+          $before = tzutil.exe /g
+          try {
+            foreach ($id in 'W. Europe Standard Time', 'Tokyo Standard Time', 'India Standard Time', 'Pacific Standard Time') {
+              tzutil.exe /s $id
+              if ($LASTEXITCODE -ne 0) { throw "Could not set the zone '$id'" }
+              $zone = [TimeZoneInfo]::FindSystemTimeZoneById($id)
+              $offset = [long]($zone.GetUtcOffset([DateTime]::UtcNow).Ticks / 10)
+              Check-Rexx "$offset" "say time('O')"
+              foreach ($month in 1, 7) {
+                $changed = [DateTime]::new(2003, $month, 15, 12, 5, 6, [DateTimeKind]::Utc)
+                [IO.File]::SetLastWriteTimeUtc($file, $changed)
+                $local = $changed.Add($zone.GetUtcOffset($changed)).ToString('yyyy-MM-ddTHH:mm:ss')
+                Check-Rexx "$local.000000" "say .file~new('$file')~lastModified~isoDate"
+              }
+            }
+            $env:TZ = 'XYZ-9XYS,M3.2.0,M11.1.0'
+            Check-Rexx '2003-01-15T12:05:06 2003-07-15T12:05:06' (
+              "f = .file~new('$file'); r = ''; do m over .array~of(1, 7); " +
+              "f~lastModified = .datetime~new(2003, m, 15, 12, 5, 6, 0, 0); " +
+              "r = r f~lastModified~isoDate~left(19); end; say r~strip")
+            $env:TZ = 'XYZ-9'
+            Check-Rexx '32400000000' "say time('O')"
+          } finally {
+            Remove-Item Env:TZ -ErrorAction SilentlyContinue
+            tzutil.exe /s $before
+          }
+          exit 0
+
       - uses: actions/upload-artifact@v7
         with:
           name: rexx-windows-x64

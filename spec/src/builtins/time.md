@@ -166,8 +166,11 @@ the string gives. This book does not specify which time zone a program runs
 in. On Unix the environment variable `TZ` can name one by a rule as POSIX has
 it: a name, how far the zone is behind UTC, and where it has summer time, its
 name, how far it is behind UTC then, and when it starts and ends. Without the
-last part the system decides when, and the rest of the rule holds. The zone is read with the clock, at the clause's
-[moment](r:bif.index.dt.stamp). A program that changes it, as by setting `TZ`
+last part the days are those of the United States, the second Sunday of March
+and the first of November, and the hour is not specified: correxxt changes at
+02:00 local time, as a C library does by itself, and ooRexx at the hour of the
+zone that the host names for such rules, where it names one. The zone is read
+with the clock, at the clause's [moment](r:bif.index.dt.stamp). A program that changes it, as by setting `TZ`
 with [VALUE](r:bif.value.os) in the environment, has the new zone at the next
 reading of the clock: in the same clause when no DATE or TIME call came
 before the change there, and from the next clause otherwise.

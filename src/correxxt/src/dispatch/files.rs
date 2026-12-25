@@ -12,7 +12,8 @@ use correxxt_core::{BehaviourId, Body, Decoded, ObjRef};
 use correxxt_num::{DIGITS64, Number};
 
 use super::{Cleared, Primitive};
-use crate::builtin::datetime::{UNIX_BASE_TIME, local_offset_micros};
+use crate::builtin::datetime::{UNIX_BASE_TIME, zone_offset_micros};
+use crate::builtin::rexxutil::timezone::{Zone, program_zone};
 use crate::error::Raised;
 use crate::paths::os_path;
 use crate::{Failure, Interp};
@@ -217,25 +218,25 @@ fn stamp(interp: &mut Interp, path: &Path, accessed: bool) -> Result<Option<ObjR
         }
     });
     let answer = match read {
-        Ok(time) => local_base_time(time),
+        Ok(time) => local_base_time(&program_zone(interp), time),
         Err(_) => MISSING_TIMESTAMP,
     };
     Ok(Some(interp.text_built(answer.to_string().into_bytes())))
 }
 
-/// A `SystemTime` as local civil microseconds since year 1.
+/// A `SystemTime` as civil microseconds since year 1, local to `zone`.
 ///
 /// **At the offset in force at that instant**, not the one in force now:
 /// measured, a March stamp and a November stamp both encode `+3600` here, and
 /// a summer reading of the same file would be an hour out if today's offset
 /// were used.
-fn local_base_time(time: std::time::SystemTime) -> i64 {
+fn local_base_time(zone: &Zone, time: std::time::SystemTime) -> i64 {
     let unix_micros = match time.duration_since(std::time::UNIX_EPOCH) {
         Ok(since) => i64::try_from(since.as_micros()).unwrap_or(i64::MAX),
         Err(before) => -i64::try_from(before.duration().as_micros()).unwrap_or(i64::MAX),
     };
     let utc = UNIX_BASE_TIME + unix_micros;
-    utc + local_offset_micros(utc)
+    utc + zone_offset_micros(zone, utc)
 }
 
 /// The `SystemTime` a local civil basetime names -- [`local_base_time`]
@@ -246,9 +247,9 @@ fn local_base_time(time: std::time::SystemTime) -> i64 {
 /// off by the offset; re-reading it at the resulting instant settles every
 /// case except the hour a DST jump repeats, where either reading is a real
 /// local time.
-fn system_time_of(base_time: i64) -> std::time::SystemTime {
-    let mut utc = base_time - local_offset_micros(base_time);
-    utc = base_time - local_offset_micros(utc);
+fn system_time_of(zone: &Zone, base_time: i64) -> std::time::SystemTime {
+    let mut utc = base_time - zone_offset_micros(zone, base_time);
+    utc = base_time - zone_offset_micros(zone, utc);
     let unix_micros = utc - UNIX_BASE_TIME;
     let magnitude = std::time::Duration::from_micros(unix_micros.unsigned_abs());
     if unix_micros >= 0 {
@@ -312,8 +313,8 @@ enum Stamp {
 /// set, answering `1` (`class.file.lastmodified-set`), which an implementation
 /// going through an open writable handle could not do.
 #[cfg(unix)]
-fn set_one_stamp(path: &Path, when: i64, which: Stamp) -> bool {
-    let target = system_time_of(when);
+fn set_one_stamp(zone: &Zone, path: &Path, when: i64, which: Stamp) -> bool {
+    let target = system_time_of(zone, when);
     let spec = match target.duration_since(std::time::UNIX_EPOCH) {
         Ok(since) => rustix::fs::Timespec {
             tv_sec: i64::try_from(since.as_secs()).expect("from microseconds in an i64"),
@@ -357,15 +358,15 @@ fn set_one_stamp(path: &Path, when: i64, which: Stamp) -> bool {
 }
 
 #[cfg(windows)]
-fn set_one_stamp(path: &Path, when: i64, which: Stamp) -> bool {
+fn set_one_stamp(zone: &Zone, path: &Path, when: i64, which: Stamp) -> bool {
     use std::os::windows::fs::OpenOptionsExt as _;
     use windows_sys::Win32::Storage::FileSystem::{
         FILE_FLAG_BACKUP_SEMANTICS, FILE_WRITE_ATTRIBUTES,
     };
     let times = std::fs::FileTimes::new();
     let times = match which {
-        Stamp::Modified => times.set_modified(system_time_of(when)),
-        Stamp::Accessed => times.set_accessed(system_time_of(when)),
+        Stamp::Modified => times.set_modified(system_time_of(zone, when)),
+        Stamp::Accessed => times.set_accessed(system_time_of(zone, when)),
     };
     std::fs::OpenOptions::new()
         .access_mode(FILE_WRITE_ATTRIBUTES)
@@ -387,7 +388,7 @@ pub(super) fn set_last_modified(
 ) -> Result<Option<ObjRef>, Failure> {
     let path = path_argument(interp, args)?;
     let when = base_time_argument(interp, args)?;
-    let done = set_one_stamp(&path, when, Stamp::Modified);
+    let done = set_one_stamp(&program_zone(interp), &path, when, Stamp::Modified);
     flag(interp, done)
 }
 
@@ -401,7 +402,7 @@ pub(super) fn set_last_accessed(
 ) -> Result<Option<ObjRef>, Failure> {
     let path = path_argument(interp, args)?;
     let when = base_time_argument(interp, args)?;
-    let done = set_one_stamp(&path, when, Stamp::Accessed);
+    let done = set_one_stamp(&program_zone(interp), &path, when, Stamp::Accessed);
     flag(interp, done)
 }
 
