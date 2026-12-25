@@ -2894,8 +2894,8 @@ owner on 2026-12-25.
 After a REPLY that raised `SYNTAX 48.1` because its continuation could not be
 had, a RETURN with an expression hands its value to the caller
 ([rule](r:instr.reply.deviation.289)). ooRexx raises `SYNTAX 98.936`, as after
-a REPLY that replied, though the REPLY gave the caller no value. Proposed to
-the owner on 2026-12-25 and not yet ruled.
+a REPLY that replied, though the REPLY gave the caller no value. Ruled by the
+owner on 2026-12-25.
 
 ## 290. A record that the file cannot take
 
