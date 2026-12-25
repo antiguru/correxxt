@@ -293,7 +293,7 @@ fn a_standard_output_stream_reports_a_refused_write_at_the_write() {
 /// A record is filled up with blanks a part at a time, so a record length far
 /// above the memory of the machine writes what the file has room for and
 /// reports the refused rest.
-// spec: bif.stream.open.binary
+// spec: bif.stream.open.binary, bif.stream.deviation.290
 #[test]
 fn a_record_longer_than_memory_is_written_as_far_as_the_file_takes_it() {
     let dir = scratch("record");

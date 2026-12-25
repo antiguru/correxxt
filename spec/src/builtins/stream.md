@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [49, 55, 56, 57, 59, 79, 80, 100, 167, 168, 171, 255, 265, 272, 275, 280]
+deviations: [49, 55, 56, 57, 59, 79, 80, 100, 167, 168, 171, 255, 265, 272, 275, 280, 287, 290]
 ---
 
 # STREAM
@@ -1678,7 +1678,11 @@ from the read position, and one with `WRITE` from the write position, whatever
 operation came before. One with neither option moves from the read position.
 ooRexx counts from a position that it tracks, which can be the other one: with
 neither option, the position that the last read, write or `SEEK` used, and the
-write position when there has been none since the stream was opened.
+write position when there has been none since the stream was opened. The read
+position of a stream that is closed and opened again is 1, and a relative `SEEK`
+that moves from the read position counts from there; ooRexx counts on from where
+the buffer of its earlier reads ended. One with `WRITE` counts from the write
+position that [OPEN](r:bif.stream.open.mode) sets.
 
 ```rexx
 f = 'spec-stream-dev49.tmp'
@@ -1709,6 +1713,23 @@ READY:
 READY:
 3 3
 4 4
+```
+
+```rexx
+f = 'spec-stream-dev49-reopened.tmp'
+call sysfiledelete f
+call charout f, 'abcdefghij'
+call charout f
+s = .stream~new(f)
+say s~open('read') s~charin(, 3) s~close
+say s~open('read') s~query('position read') s~seek('+1') s~charin
+s~close
+call sysfiledelete f
+```
+
+```output
+READY: abc READY:
+READY: 1 2 b
 ```
 
 r[bif.stream.deviation.55]
@@ -1753,7 +1774,10 @@ LINEIN with a `line` reads from the start of that line, whatever character
 operation came before. In ooRexx, after a character operation a relative
 `SEEK` by line counts from the start of the data, and a LINEIN of the line
 that `QUERY POSITION READ LINE` has just answered reads from the read position
-and not from the start of that line.
+and not from the start of that line. LINEOUT with a `line` writes at the start of
+that line in the same way, also on a standard output that is a file opened for
+reading and writing. In ooRexx, after a CHAROUT over the end of a line that the
+program wrote, it can write on another line.
 
 ```rexx
 f = 'spec-stream-dev56.tmp'
@@ -1776,10 +1800,41 @@ call sysfiledelete f
 2 line2
 ```
 
+```rexx
+p = 'spec-stream-dev56.rex'
+o = 'spec-stream-dev56.out'
+call sysfiledelete p
+call sysfiledelete o
+call lineout o, 'one'
+call lineout o, 'two'
+call lineout o, 'three'
+call lineout o, 'last'
+call lineout o
+call lineout p, "say 'one'"
+call lineout p, "call charout , '-+', 4"
+call lineout p, "call lineout , 'LAST', 3"
+call lineout p
+address system 'rexx' p '1<>' o
+do while lines(o) > 0
+  say linein(o)
+end
+call lineout o
+call sysfiledelete p
+call sysfiledelete o
+```
+
+```output
+one-+wo
+three
+LAST
+```
+
 r[bif.stream.deviation.57]
 `QUERY POSITION ... LINE` answers the line that the position is in, and 0 for
 the write position of a stream open for reading only. ooRexx answers a line
-number it tracks.
+number it tracks. So the lines that a file had before count on a standard output
+or error that is appended to it too, as on a stream that the program opens, where
+ooRexx counts them for the latter only.
 
 ```rexx
 f = 'spec-stream-dev57.tmp'
@@ -1801,6 +1856,31 @@ READY:
 READY:
 READY:
 0 1
+```
+
+```rexx
+p = 'spec-stream-dev57.rex'
+o = 'spec-stream-dev57.out'
+call sysfiledelete p
+call sysfiledelete o
+call lineout o, 'one'
+call lineout o, 'two'
+call lineout o
+call lineout p, "say 'three'"
+call lineout p, "say .stdout~query('position write line')"
+call lineout p
+address system 'rexx' p '>>' o
+say linein(o, 4)
+call lineout o
+s = .stream~new(o)
+say s~open('write append') s~query('position write line') s~close
+call sysfiledelete p
+call sysfiledelete o
+```
+
+```output
+4
+READY: 5 READY:
 ```
 
 r[bif.stream.deviation.59]
@@ -2094,7 +2174,9 @@ for an instance whose `open` failed, and what could not be written is lost. A
 failure that `FLUSH` or a write has answered is not answered again. The stream
 that a [redirection](r:instr.address.with.stream) writes raises NOTREADY for
 such a failure too, once for each write that fails, so one command can raise it
-several times. ooRexx answers `READY:` or 0 in each case and raises nothing.
+several times. So does one that a command handler written in Rexx writes: the
+NOTREADY goes to the code that sent the command, not to the handler ([the
+rule](r:class.commandoutput.written)). ooRexx answers `READY:` or 0 in each case and raises nothing.
 
 r[bif.stream.deviation.272]
 Where two streams write to one open file, one of them a `HANDLE:n` stream, each
@@ -2210,3 +2292,42 @@ ERROR:4 ERROR
 the second still waits: 1
 READY: a line
 ```
+
+r[bif.stream.deviation.287]
+A 0 byte in the options of OPEN, for the command and for the method `open`, is
+a character that no option has, so the word that holds it is not allowed and
+raises `SYNTAX 93.0`, as `write foo` does. ooRexx ignores the 0 byte and all
+that follows it (Deviation 287).
+
+```rexx
+f = 'spec-stream-dev287.tmp'
+s = .stream~new(f)
+call try "s~open('write foo')"
+call try "s~open('write' || '00'x || 'foo')"
+call try "s~open('write' || '00'x)"
+call try "stream(f, 'c', 'open write' || '00'x || 'foo')"
+s~close
+call sysfiledelete f
+exit
+try:
+  signal on syntax
+  interpret 'say' arg(1)
+  return
+syntax: say condition('o')~code
+  return
+```
+
+```output
+93.0
+93.0
+93.0
+93.0
+```
+
+r[bif.stream.deviation.290]
+A LINEOUT to a stream of records whose string or blanks the system refuses, as
+on a full disk or at a limit for the size of files, answers 1, leaves the state
+`ERROR` with the host's number and raises
+[NOTREADY](r:bif.index.stream.notready). What was written before that stays in
+the file. When it is the blanks that are refused, LINEOUT does not end in ooRexx
+(Deviation 290).
