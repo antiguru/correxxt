@@ -8,7 +8,7 @@ use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags, Stat, statat};
 use super::TreeOptions;
 use crate::Interp;
 use crate::builtin::platform::expand_tilde;
-use crate::builtin::rexxutil::files::{CivilTime, local_time, program_zone};
+use crate::builtin::rexxutil::files::{CivilTime, Zone, local_time, program_zone};
 use crate::paths::normalize_bytes;
 
 /// The largest size that the narrow field shows (`util.sysfiletree.size`).
@@ -97,7 +97,7 @@ struct Search<'a> {
     pattern: &'a CStr,
     options: TreeOptions,
     /// The zone for the times, where lines are asked for.
-    zone: Option<tz::TimeZone>,
+    zone: Option<Zone>,
 }
 
 /// An entry of a directory, as reading the directory tells it.
@@ -201,7 +201,7 @@ impl Search<'_> {
     fn write_line_start(
         &self,
         line: &mut Vec<u8>,
-        zone: &tz::TimeZone,
+        zone: &Zone,
         stat: &Stat,
     ) -> std::io::Result<()> {
         let CivilTime {

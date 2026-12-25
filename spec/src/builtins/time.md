@@ -163,7 +163,10 @@ local like the rest: the UTC reading of F is `F - O`. A call that gives O
 with a `string` reads the string as usual and answers the same offset, except
 with the [informat O](r:bif.time.in.offset), whose answer is the offset that
 the string gives. This book does not specify which time zone a program runs
-in. The zone is read with the clock, at the clause's
+in. On Unix the environment variable `TZ` can name one by a rule as POSIX has
+it: a name, how far the zone is behind UTC, and where it has summer time, its
+name, how far it is behind UTC then, and when it starts and ends. Without the
+last part the system decides when, and the rest of the rule holds. The zone is read with the clock, at the clause's
 [moment](r:bif.index.dt.stamp). A program that changes it, as by setting `TZ`
 with [VALUE](r:bif.value.os) in the environment, has the new zone at the next
 reading of the clock: in the same clause when no DATE or TIME call came
@@ -205,6 +208,20 @@ say value('TZ', 'UTC-2', 'ENVIRONMENT') time('O')
 7200000000 UTC-2 7200000000
 0
 UTC 7200000000
+```
+
+```rexx
+numeric digits 20
+-- summer time without its start and its end: 3 or 4 hours, by the time of the year
+call value 'TZ', 'XYZ-3ABC', 'ENVIRONMENT'
+say (wordpos(time('O'), '10800000000 14400000000') > 0)
+call value 'TZ', 'CET-1CEST-1', 'ENVIRONMENT'
+say time('O')
+```
+
+```output
+1
+3600000000
 ```
 
 ```rexx

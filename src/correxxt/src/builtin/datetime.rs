@@ -7,10 +7,11 @@ use correxxt_num::Number;
 use super::civil::{civil_from_days, days_from_civil};
 use super::{Args, arg, optional_string};
 use crate::Interp;
+use crate::builtin::rexxutil::timezone::{Zone, program_zone};
 use crate::error::{Failure, Raised};
 
 const SECONDS_IN_DAY: i64 = 86_400;
-const MICROSECONDS: i64 = 1_000_000;
+pub(crate) const MICROSECONDS: i64 = 1_000_000;
 pub(crate) const MICROSECONDS_IN_DAY: i64 = SECONDS_IN_DAY * MICROSECONDS;
 
 /// The days from 0001-01-01 to 9999-12-31, the last date there is.
@@ -123,19 +124,6 @@ fn now_base_time(interp: &mut Interp) -> i64 {
     micros
 }
 
-/// The host's zone: the process's `TZ`, else the system's (`/etc/localtime`
-/// on Unix, the zone Windows is set to). A `TZ` that names no zone reads as UTC.
-///
-/// jiff keeps the zone it read for up to five minutes, so a change to the
-/// system's zone during a run shows within that time rather than at once. On
-/// Windows the zone Windows is set to is looked up by its IANA name in the
-/// database jiff bundles, a `TZ` holding an IANA name is honoured, and a
-/// Windows zone with no IANA name reads as UTC. The spec leaves the host's
-/// zone unspecified, so none of these is a Deviation.
-fn host_zone() -> jiff::tz::TimeZone {
-    jiff::tz::TimeZone::try_system().unwrap_or(jiff::tz::TimeZone::UTC)
-}
-
 /// Microseconds in 400 Gregorian years, after which the calendar, and so a
 /// zone's rule for the years past its last transition, repeats.
 const CYCLE_MICROS: i64 = 146_097 * MICROSECONDS_IN_DAY;
@@ -148,7 +136,7 @@ const OFFSET_LAST: i64 = 8_210_266_876_800 * MICROSECONDS - 1;
 /// -9,999 to 9,999, where the zone answers as it does at `unix_micros`: past
 /// the zone's last transition (or before its first) either way. `None`
 /// outside [`OFFSET_FIRST`] to [`OFFSET_LAST`].
-fn within_jiff_years(unix_micros: i64) -> Option<i64> {
+pub(crate) fn within_jiff_years(unix_micros: i64) -> Option<i64> {
     if !(OFFSET_FIRST..=OFFSET_LAST).contains(&unix_micros) {
         return None;
     }
@@ -170,23 +158,23 @@ fn within_jiff_years(unix_micros: i64) -> Option<i64> {
 /// `.File`'s timestamps read through this too: a file's stamp is encoded at
 /// the offset in force **at that stamp**, not at the offset in force now.
 pub(crate) fn local_offset_micros(utc_micros: i64) -> i64 {
-    within_jiff_years(utc_micros - UNIX_BASE_TIME)
-        .and_then(|at| jiff::Timestamp::from_microsecond(at).ok())
-        .map_or(0, |at| {
-            i64::from(host_zone().to_offset(at).seconds()) * MICROSECONDS
-        })
+    i64::from(zone_offset_seconds(&Zone::of_host(), utc_micros)) * MICROSECONDS
 }
 
 /// Seconds the program's zone is ahead of UTC at `utc_micros`. The zone is
-/// parsed again only when the program's `TZ` differs from the last parse.
+/// parsed again only when the program's `TZ` or `TZDIR` differs from the last parse.
 fn program_zone_offset(interp: &mut Interp, utc_micros: i64) -> i32 {
+    const NAMES: [&[u8]; 2] = [b"TZ", b"TZDIR"];
     let fresh = match &interp.zone_cache {
-        Some((held, _)) => held.as_deref() == interp.env_get(b"TZ"),
+        Some((held, _)) => NAMES
+            .iter()
+            .zip(held)
+            .all(|(name, held)| held.as_deref() == interp.env_get(name)),
         None => false,
     };
     if !fresh {
-        let zone = super::rexxutil::timezone::program_zone(interp);
-        let held = interp.env_get(b"TZ").map(<[u8]>::to_vec);
+        let zone = program_zone(interp);
+        let held = NAMES.map(|name| interp.env_get(name).map(<[u8]>::to_vec));
         interp.zone_cache = Some((held, zone));
     }
     match &interp.zone_cache {
@@ -195,10 +183,9 @@ fn program_zone_offset(interp: &mut Interp, utc_micros: i64) -> i32 {
     }
 }
 
-fn zone_offset_seconds(zone: &tz::TimeZone, utc_micros: i64) -> i32 {
+fn zone_offset_seconds(zone: &Zone, utc_micros: i64) -> i32 {
     let secs = (utc_micros - UNIX_BASE_TIME).div_euclid(MICROSECONDS);
-    zone.find_local_time_type(secs)
-        .map_or(0, |kind| kind.ut_offset())
+    zone.at(secs).map_or(0, |kind| kind.ut_offset())
 }
 
 /// The clause's reading, and how many microseconds the program's zone is ahead of

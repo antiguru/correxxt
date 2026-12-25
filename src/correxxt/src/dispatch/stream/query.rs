@@ -197,7 +197,7 @@ pub(in crate::dispatch) fn query_time(
     };
     let at = i64::try_from(seconds).ok().and_then(|seconds| {
         let zone = program_zone(interp);
-        let offset = i64::from(zone.find_local_time_type(seconds).ok()?.ut_offset());
+        let offset = i64::from(zone.at(seconds)?.ut_offset());
         crate::builtin::civil::from_seconds(seconds.checked_add(offset)?)
     });
     let Some(at) = at else {

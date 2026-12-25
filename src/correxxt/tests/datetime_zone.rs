@@ -13,7 +13,16 @@ use support::oracle::{assert_finished, locate};
 const MEMORY_LIMIT_KIB: &str = "4194304";
 
 /// The zones each probe is run under, with why each earns its place.
-const ZONES: &[&str] = &["UTC", "Asia/Kolkata", "Etc/GMT+12", "America/New_York"];
+const ZONES: &[&str] = &[
+    "UTC",
+    "Asia/Kolkata",
+    "Etc/GMT+12",
+    "America/New_York",
+    // Rules with a summer time, without and with the days of its changes.
+    "CET-1CEST",
+    "EST5EDT4",
+    "<-02>2<-01>,M3.5.0/-1,M10.5.0/0",
+];
 
 /// One line per probe, each a program and what it is the witness for.
 const PROBES: &[(&str, &str)] = &[

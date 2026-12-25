@@ -1612,9 +1612,12 @@ struct Interp {
     /// `Network~nameServerAttempts` as set; `None` while it is the system's
     /// (`r[oosockets.dns.nameserverattempts]`).
     pub(crate) name_server_attempts: Option<u32>,
-    /// The `TZ` value the program's zone was last parsed from, and that zone,
-    /// so `DATE` and `TIME` parse it again only when `TZ` changes.
-    zone_cache: Option<(Option<Vec<u8>>, tz::TimeZone)>,
+    /// The values of `TZ` and `TZDIR` the program's zone was last parsed from, and that zone,
+    /// so `DATE` and `TIME` parse it again only when one of them changes.
+    zone_cache: Option<(
+        [Option<Vec<u8>>; 2],
+        crate::builtin::rexxutil::timezone::Zone,
+    )>,
     /// The directories `LD_LIBRARY_PATH` named in the environment this
     /// interpreter was started with, which a bare library name is looked for
     /// in before the undecorated `dlopen`.
