@@ -142,13 +142,13 @@ compiled: line 2
 run
 total = 0
 do i = 1 to 10000
-  parse value 'Foo Bar' with p +5 q .
+  parse value 'Tin Cup' with p +5 q .
   parse value 'alpha beta gamma delta' with a b c d
   total = total + i
 end
 say total p'|'q a b c d
 ----
-50005000 Foo B|ar alpha beta gamma delta
+50005000 Tin C|up alpha beta gamma delta
 compiled: line 2
 
 # the terminating FOR boundary still steps the control variable
