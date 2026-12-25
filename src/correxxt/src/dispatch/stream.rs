@@ -1317,7 +1317,7 @@ fn park_read(
 ) -> Result<super::NativeStarted, Failure> {
     #[cfg(not(unix))]
     {
-        let _ = (receiver, args, reading, descriptor);
+        let _ = (&interp, receiver, args, reading, descriptor);
         return Err(crate::Loud::scheduler_inconsistency("a read parked off Unix").into());
     }
     #[cfg(unix)]
