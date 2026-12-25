@@ -32,7 +32,8 @@ name: Release assets
 # Immutable releases are on for this repository, so a published release takes no new assets. The
 # assets go to a draft: release-plz makes its release as one (`git_release_draft` in
 # `release-plz.toml`), and the last job makes one when the tag has none. A draft gets the assets
-# added or replaced; a published release is refused before anything is uploaded. The release is
+# added, and a run by hand replaces those it has, while the run a tag starts by itself refuses to; a
+# published release is refused before anything is built, and again before the upload. The release is
 # left as a draft for the owner to publish once its notes are written. The builds use no cache,
 # take no secrets and have read access only; only the last job can write, and it runs no code
 # from the repository.
@@ -115,6 +116,20 @@ jobs:
             jq -r '.packages[] | select(.name == "correxxt") | .version')
           if [ "v$version" != "$TAG" ]; then
             echo "::error::the tag is $TAG, the correxxt package is $version"
+            exit 1
+          fi
+      # Before anything is built for it. This job's token finds published releases only, and answers
+      # for a draft as for no release. The last job asks again, as the owner may publish meanwhile.
+      - name: The tag's release isn't published
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if answer=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .html_url 2>&1); then
+            echo "::error::The release $TAG is published, and immutable releases take no new assets"
+            exit 1
+          elif [[ "$answer" != *"HTTP 404"* ]]; then
+            echo "::error::Whether the release $TAG is published can't be read: $answer"
             exit 1
           fi
 
@@ -656,13 +671,21 @@ jobs:
           cd "$RUNNER_TEMP/dist"
           sha256sum -- * > SHA256SUMS
           cat SHA256SUMS
-      - name: Make the draft release if the tag has none, and check that it is a draft
+      # The run that a tag starts by itself attaches assets only where there are none, so it can't
+      # replace those of a run by hand, such as recorded builds, however late it ends. Two runs for
+      # one tag don't do this at the same time (`concurrency` above).
+      - name: Make the draft release if the tag has none, and check that it takes these assets
         run: |
           if ! gh release view "$TAG" > /dev/null 2>&1; then
             gh release create "$TAG" --verify-tag --draft --title "$TAG" --notes ""
           fi
           if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != true ]; then
             echo "::error::The release $TAG is published, and immutable releases take no new assets"
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = push ] &&
+            [ "$(gh release view "$TAG" --json assets --jq '.assets | length')" != 0 ]; then
+            echo "::error::The draft release $TAG has assets already, which only a run by hand replaces"
             exit 1
           fi
       - name: Attach the assets
