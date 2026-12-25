@@ -1,7 +1,7 @@
 //! `INTERPRET` fragments, `DROP`, and the interactive debug pause.
 
 use super::{
-    BodyEngine, Code, Failure, Flow, Fragment, Instruction, InstructionKind, Interp, Loud,
+    BodyEngine, Code, Entry, Failure, Flow, Fragment, Instruction, InstructionKind, Interp, Loud,
     NameShape, ProgramSource, Rc, TraceEntry, VariableRef, raised_iterate_no_loop,
     raised_iterate_no_match, raised_leave_no_loop, raised_leave_no_match, shape_of,
     split_indirect_words, validate_indirect_word,
@@ -78,6 +78,7 @@ impl Interp {
     /// ```
     pub(super) fn run_fragment(&mut self, text: Vec<u8>) -> Result<Flow, Failure> {
         let prepared = self.prepare_fragment(text)?;
+        self.serve_halt_outside_fragment();
         let PreparedFragment {
             fragment,
             plan,
@@ -163,9 +164,62 @@ impl Interp {
                 if !self.uninit_ready.is_empty() {
                     self.drain_leaving_fragment(&other)?;
                 }
-                // A signal that came while the text was translated.
-                self.serve_posted_halt();
                 Ok(other)
+            }
+        }
+    }
+
+    /// Serves a halt posted while the text was translated: it belongs to the
+    /// `INTERPRET` clause, so it is queued at the depth outside the text,
+    /// whose own clauses don't take it (`r[conc.halt.signal.work]`).
+    fn serve_halt_outside_fragment(&mut self) {
+        self.activity.fragment_depth -= 1;
+        self.serve_posted_halt();
+        self.activity.fragment_depth += 1;
+    }
+
+    /// Where an `EXIT` in the text of an `INTERPRET` ends the running routine
+    /// or method, a halt that the `INTERPRET` clause owes passes to the clause
+    /// that called it, and is lost where the program or a message's activity
+    /// ends (`r[conc.halt.signal.work]`). The `EXIT` ends the internal calls on
+    /// the way too.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn pass_halt_out_of_exit(&mut self) {
+        let here = self.activation().id;
+        let Some(at) = self
+            .activity
+            .pending_traps
+            .iter()
+            .position(|pending| pending.request && pending.activation == here)
+        else {
+            return;
+        };
+        let mut fragments = self.activity.fragments.iter().rev().peekable();
+        let mut depth = self.activity.fragment_depth;
+        let mut callers = self.activity.suspended.iter().rev();
+        let mut ending = self.activation();
+        let caller = loop {
+            while fragments
+                .next_if(|level| level.owner == ending.id)
+                .is_some()
+            {
+                depth -= 1;
+            }
+            let caller = callers.next();
+            match caller {
+                Some(caller) if ending.entry == Entry::InternalCall => ending = caller,
+                _ => break caller.map(|caller| caller.id),
+            }
+        };
+        match caller {
+            Some(caller) => {
+                let halt = &mut self.activity.pending_traps[at];
+                halt.activation = caller;
+                halt.fragment_depth = depth;
+            }
+            None => {
+                self.activity.pending_traps.remove(at);
             }
         }
     }

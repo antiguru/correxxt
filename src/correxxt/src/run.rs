@@ -2587,6 +2587,11 @@ impl Interp {
             self.activity
                 .pending_traps
                 .retain(|pending| pending.fragment_depth != depth);
+            if !self.activity.pending_traps.is_empty()
+                && matches!(&flow, Ok(Flow::Exit(_)) | Err(Failure::Exited(_)))
+            {
+                self.pass_halt_out_of_exit();
+            }
         }
         // **Nothing deeper than the fragment just left may survive
         // it**, which is the invariant that lets the delivery key be

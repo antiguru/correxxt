@@ -780,8 +780,12 @@ A request that the host makes while a clause works through long strings or
 long numbers without a call is taken at the end of that clause in the same
 way: a [comparison](r:expr.comparison.operators), a concatenation or a
 calculation with many digits, a `PARSE` of a long string, a compound variable
-with a long tail, or a `DO` with a long number in its header. A request that comes just before the work is done may be
-noticed some clauses later.
+with a long tail, or a `DO` with a long number in its header. A request that
+comes while the text of an `INTERPRET` is translated is taken at the end of the
+`INTERPRET`, after the whole text has run. Where the text ends the program with
+`EXIT`, it is not taken, and where that `EXIT` ends a `::ROUTINE` or a method,
+the clause that called it takes the request. A request that comes just before
+the work is done may be noticed some clauses later.
 
 ```rexx
 kinds = .array~of('comparison', 'concatenation', 'addition', 'PARSE', 'compound')

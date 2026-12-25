@@ -1363,20 +1363,21 @@ fn sigint_during_a_long_loop_header_halts_at_the_end_of_its_clause() {
     );
 }
 
-/// The translation of a long text for `INTERPRET`: the text runs, and the halt
-/// is taken when its clause ends.
+/// The translation of a long text for `INTERPRET`: the whole text runs, its
+/// clauses being more than run between two looks for a signal, and the halt
+/// is taken when the `INTERPRET` ends.
+// spec: conc.halt.signal.work
 #[test]
 fn sigint_during_a_long_translation_halts_at_the_end_of_the_interpret() {
     halts_after(
         "translation",
-        "t = \"say 'text'; if 0 then do;\" copies('nop;', 2000000) 'end'\n\
-         say 'a'; call SysSleep 0.01\ninterpret t\nsay 'b'\n",
+        &long_translation("do 5000; nop; end; say 'more'"),
         "a\n",
         &[Step::Pause(Duration::from_millis(100)), Step::Signal("INT")],
         Launch::Plain,
         &Ended {
             code: Some(252),
-            stdout: "a\ntext\n".to_string(),
+            stdout: "a\ntext\nmore\n".to_string(),
             stderr: expand(
                 "     3 *-* interpret t\n\
                  Error 4 running PROGRAM line 3:  ⟨4⟩\n\
@@ -1385,6 +1386,59 @@ fn sigint_during_a_long_translation_halts_at_the_end_of_the_interpret() {
             .to_string(),
         },
     );
+}
+
+/// As above, for a text that ends the program: no halt is taken.
+// spec: conc.halt.signal.work
+#[test]
+fn sigint_during_a_long_translation_is_lost_when_the_text_exits() {
+    halts_after(
+        "translation_exit",
+        &long_translation("exit 3"),
+        "a\n",
+        &[Step::Pause(Duration::from_millis(100)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(3),
+            stdout: "a\ntext\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
+/// As above, where the `EXIT` ends an internal call and the routine that made
+/// it: the halt is taken at the clause that called the routine.
+// spec: conc.halt.signal.work
+#[test]
+fn sigint_during_a_long_translation_passes_to_the_caller_of_a_routine_that_exits() {
+    let program =
+        long_translation("interpret 'exit 3'").replace("interpret t", "call q; q: interpret t");
+    halts_after(
+        "translation_routine",
+        &format!("interpret 'call w'\nsay 'c' result\n::routine w\n{program}"),
+        "a\n",
+        &[Step::Pause(Duration::from_millis(100)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(252),
+            stdout: "a\ntext\n".to_string(),
+            stderr: expand(
+                "     1 *-* call w\n     1 *-* interpret 'call w'\n\
+                 Error 4 running PROGRAM line 1:  ⟨4⟩\n\
+                 Error 4.1:  ⟨4.1¦HALT⟩\n",
+            )
+            .to_string(),
+        },
+    );
+}
+
+/// A program whose `INTERPRET` takes some hundred milliseconds to translate a
+/// text that says `text` and runs `clauses`.
+fn long_translation(clauses: &str) -> String {
+    format!(
+        "t = \"say 'text'; {clauses}; if 0 then do;\" copies('nop;', 2000000) 'end'\n\
+         say 'a'; call SysSleep 0.01\ninterpret t\nsay 'b'\n"
+    )
 }
 
 /// A command that a handler written in Rexx forwards to the native SYSTEM
