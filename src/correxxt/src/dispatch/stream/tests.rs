@@ -498,7 +498,10 @@ fn a_halted_fifo_open_keeps_an_answer_the_helper_has_yet_to_store() {
     // Read as the continuation reads it, at once and before the helper is joined.
     let kept = super::fifo_shared(&shared).answer.take();
     helper.join().expect("the helper ends");
-    assert!(kept.is_some_and(|answer| answer.is_ok()), "the granted open was kept");
+    assert!(
+        kept.is_some_and(|answer| answer.is_ok()),
+        "the granted open was kept"
+    );
 }
 
 /// A halt breaks off the helper's open of a FIFO no writer has opened, and the helper stops with
