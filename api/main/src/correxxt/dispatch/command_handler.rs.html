@@ -390,20 +390,22 @@
 <a href=#390 id=390 data-nosnippet>390</a>) -&gt; Answer {
 <a href=#391 id=391 data-nosnippet>391</a>    <span class="kw">let </span>stream = string_argument(interp, args, <span class="number">0</span>)<span class="question-mark">?</span>;
 <a href=#392 id=392 data-nosnippet>392</a>    <span class="kw">let </span>line = string_argument(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#393 id=393 data-nosnippet>393</a>    <span class="kw">let </span>at = live(interp, receiver)<span class="question-mark">?</span>;
+<a href=#393 id=393 data-nosnippet>393</a>    live(interp, receiver)<span class="question-mark">?</span>;
 <a href=#394 id=394 data-nosnippet>394</a>    <span class="kw">let </span>error = <span class="macro">matches!</span>(stream.first(), <span class="prelude-val">Some</span>(<span class="string">b'E' </span>| <span class="string">b'e'</span>));
-<a href=#395 id=395 data-nosnippet>395</a>    interp.command_write_line(at, error, line);
-<a href=#396 id=396 data-nosnippet>396</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)
-<a href=#397 id=397 data-nosnippet>397</a>}
-<a href=#398 id=398 data-nosnippet>398</a>
-<a href=#399 id=399 data-nosnippet>399</a><span class="doccomment">/// `cmdnative_kind`: `SUBCOM`, `DIRECT` or `REDIRECTING`.
-<a href=#400 id=400 data-nosnippet>400</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>kind(
-<a href=#401 id=401 data-nosnippet>401</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#402 id=402 data-nosnippet>402</a>    _cleared: Cleared,
-<a href=#403 id=403 data-nosnippet>403</a>    receiver: ObjRef,
-<a href=#404 id=404 data-nosnippet>404</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#405 id=405 data-nosnippet>405</a>) -&gt; Answer {
-<a href=#406 id=406 data-nosnippet>406</a>    <span class="kw">let </span>(kind, <span class="kw">_</span>) = interp.native_handler_of(receiver)<span class="question-mark">?</span>;
-<a href=#407 id=407 data-nosnippet>407</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(kind.kind_name().as_bytes())))
-<a href=#408 id=408 data-nosnippet>408</a>}
+<a href=#395 id=395 data-nosnippet>395</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(cself) = cself_of(interp, receiver) {
+<a href=#396 id=396 data-nosnippet>396</a>        interp.command_write_lines(cself, error, <span class="macro">vec!</span>[line])<span class="question-mark">?</span>;
+<a href=#397 id=397 data-nosnippet>397</a>    }
+<a href=#398 id=398 data-nosnippet>398</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)
+<a href=#399 id=399 data-nosnippet>399</a>}
+<a href=#400 id=400 data-nosnippet>400</a>
+<a href=#401 id=401 data-nosnippet>401</a><span class="doccomment">/// `cmdnative_kind`: `SUBCOM`, `DIRECT` or `REDIRECTING`.
+<a href=#402 id=402 data-nosnippet>402</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>kind(
+<a href=#403 id=403 data-nosnippet>403</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#404 id=404 data-nosnippet>404</a>    _cleared: Cleared,
+<a href=#405 id=405 data-nosnippet>405</a>    receiver: ObjRef,
+<a href=#406 id=406 data-nosnippet>406</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#407 id=407 data-nosnippet>407</a>) -&gt; Answer {
+<a href=#408 id=408 data-nosnippet>408</a>    <span class="kw">let </span>(kind, <span class="kw">_</span>) = interp.native_handler_of(receiver)<span class="question-mark">?</span>;
+<a href=#409 id=409 data-nosnippet>409</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(kind.kind_name().as_bytes())))
+<a href=#410 id=410 data-nosnippet>410</a>}
 </code></pre></div></section></main></body></html>

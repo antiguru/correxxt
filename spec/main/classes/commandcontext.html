@@ -1102,7 +1102,9 @@ condition that no trap answers is treated as <a href="../conditions/index.html">
 condition</a> says. The method answers <code>rc</code>. What
 <code>command</code> answers is not used when a condition was raised: <code>RC</code> holds <code>rc</code> as
 it is, whatever object it is, the number or the text, <code>.nil</code> too, so a handler
-may return the answer of the call or anything else. A HALT is delayed like any
+may return the answer of the call or anything else. The routine of a CALL trap
+that answers the condition finds <code>rc</code> in <code>RC</code> too, also where the routine of
+another trap changed <code>RC</code> in between. A HALT is delayed like any
 HALT (<a href="../conditions/halt.html#r-cond.halt.raise">the HALT rule</a>), so the clause after the command is
 run before a trap for it. <code>condition</code> is a string: <code>ERROR</code>, <code>FAILURE</code>, <code>HALT</code>,
 <code>LOSTDIGITS</code>, <code>NOMETHOD</code>, <code>NOSTRING</code>, <code>NOTREADY</code>, <code>NOVALUE</code>, or <code>USER</code> followed
@@ -1557,7 +1559,34 @@ of any of them for the same command raises <code>SYNTAX 98.957</code>, and the f
 condition stays as it was asked for. A call that raised an error, because its
 arguments were wrong or its condition unknown, asked for nothing, and a good
 call may follow it. The condition is raised in the code that sent the command
-only when the handler returns, so the handler sees no trap run in between.</p>
+only when the handler returns, so the handler sees no trap run in between.
+A handler that also ends with a <code>RAISE</code> of its own raises that condition
+first, and the one it asked for after it. Where one CALL trap answers both and
+the second is ERROR or FAILURE, the second is ignored, as <a href="../conditions/traps.html#r-cond.traps.delay">the delay
+rule</a> says, and the trap runs once.</p>
+<pre><code class="language-rexx">x = .commandhandler~register('spec_cc_both', .both~new)
+call on error name trap
+call on notready name trap
+address spec_cc_both 'ERROR'
+say 'after' rc
+address spec_cc_both 'NOTREADY'
+say 'after' rc
+x = .commandhandler~deregister('spec_cc_both')
+exit
+trap: say 'trap' condition('c') '&lt;'condition('d')'&gt;' rc
+  return
+::class both inherit CommandHandler
+::method command
+  use arg condition, caller
+  x = caller~raise(condition, 5, 'asked for')
+  raise error 44 description('raised') return 7
+</code></pre>
+<pre><code class="language-output">trap ERROR &lt;raised&gt; 44
+after 44
+trap ERROR &lt;raised&gt; 44
+trap NOTREADY &lt;asked for&gt; 5
+after 5
+</code></pre>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_once', .once~new)
 call on error name trap
 address spec_cc_once 'go'

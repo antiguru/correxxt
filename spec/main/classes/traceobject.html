@@ -391,9 +391,10 @@ which answer what the <a href="stackframe.html"><code>StackFrame</code></a> meth
 answer. A line traced in a method adds <code>ATTRIBUTEPOOL</code>, <code>HASSCOPELOCK</code>,
 <code>ISGUARDED</code>, <code>RECEIVER</code> and <code>SCOPELOCKCOUNT</code>, and the line that announces a
 method or a routine, flagged <code>&gt;I&gt;</code>, adds <code>CALLERSTACKFRAME</code>, the frame of the
-code that called it. A line that shows a variable being read or assigned adds <code>VARIABLE</code>,
-a <code>StringTable</code> with the entries <code>NAME</code>, <code>VALUE</code> and <code>ASSIGNMENT</code>, which is <code>1</code>
-for an assignment and <code>0</code> for a read. Which clause the <code>STACKFRAME</code> of the <code>&gt;I&gt;</code>
+code that called it, which is the second one of the announced code's own
+<a href="rexxcontext.html#r-class.rexxcontext.stackframes"><code>stackFrames</code></a>. A line that shows a variable
+being read or assigned adds <code>VARIABLE</code>, a <code>StringTable</code> with the entries <code>NAME</code>,
+<code>VALUE</code> and <code>ASSIGNMENT</code>, which is <code>1</code> for an assignment and <code>0</code> for a read. Which clause the <code>STACKFRAME</code> of the <code>&gt;I&gt;</code>
 line, and of the <code>&lt;I&lt;</code> line that ends a method or a routine, shows, in its <code>LINE</code>
 and its <code>TRACELINE</code>, how far that <code>TRACELINE</code> is indented, and the values of
 <code>HASSCOPELOCK</code> and <code>SCOPELOCKCOUNT</code> of the lines that follow an <code>EXPOSE</code> in a
@@ -401,8 +402,9 @@ method, are not specified. The <code>NAME</code> of the <code>STACKFRAME</code> 
 <a href="stackframe.html#r-class.stackframe.name"><code>name</code></a> answers for the level it announces, the name a
 routine was called by or the message name of a method, and its <code>ARGUMENTS</code>
 are the arguments the level was called with, also where the package's <code>::OPTIONS TRACE</code> announces it before its first clause runs. The first example shows
-each set of entries once, with the first word of the line that has it, and the
-second the <code>NAME</code> of the announcements.</p>
+each set of entries once, with the first word of the line that has it, the
+second the <code>NAME</code> of the announcements, and the third compares the caller with
+the <code>stackFrames</code>.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.sink~new)
 .traceobject~notify = .rec~new
 trace i
@@ -515,6 +517,30 @@ exit
 <pre><code class="language-output">ROUTINE OHA 0
 ROUTINE Oha 1
 METHOD M 2
+</code></pre>
+<pre><code class="language-rexx">.local~called = .array~new
+log = .array~new
+.traceobject~option = 'P'
+.traceobject~collector = log
+x = .o~new~m
+.message~new(x, 'm')~send
+.traceobject~collector = .nil
+do t over log
+  if t~traceline~word(1) = '&gt;I&gt;' then
+    say t~stackframe~name (t~callerstackframe~name == .called~delete(1))
+end
+exit
+::class o
+::method init
+  .called~append(.context~stackFrames[2]~name)
+::method m
+  .called~append(.context~stackFrames[2]~name)
+  return self
+::options trace label
+</code></pre>
+<pre><code class="language-output">INIT 1
+M 1
+M 1
 </code></pre>
 <h2 id="class-attributes"><a class="header" href="#class-attributes">Class attributes</a></h2>
 <div class="rule" id="r-class.traceobject.collector"><a href="#r-class.traceobject.collector">[class.traceobject.collector]</a></div>

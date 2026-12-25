@@ -293,7 +293,9 @@ gets for the command it is running. Both arguments are required
 command to the native environment that it covers. The example covers <code>SYSTEM</code>
 with a handler that writes the command and forwards it, runs a command with its
 output and error redirected, shows the error for a third argument, and shows
-ERROR reaching the code that sent the command.</p>
+ERROR reaching the code that sent the command. What a forwarded command and the
+handler each read of a redirected input is <a href="commandinput.html#r-class.commandinput.forwarded">the forwarding
+rule</a>.</p>
 <pre><code class="language-rexx">sys = .commandhandler~handler('system')
 x = .commandhandler~register('system', .logger~new(sys))
 address system 'echo forwarded'

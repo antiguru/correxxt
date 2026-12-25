@@ -6112,7 +6112,10 @@ after the number that its <code>0</code> tail holds. A line is the text up to a 
 without it; a carriage return directly before a line feed is not part of the
 line, text after the last line end is a line, and an empty line is kept. An
 input line that holds a line feed is sent as it is, and the command reads it
-as two lines.</p>
+as two lines. A tail of an input stem that is not a string is replaced by a
+string as <a href="instructions/../conventions.html#r-conv.string.object">the string argument rule</a> says: an array is
+the lines of its items, and an object with a <code>makeString</code> method is what that
+method answers.</p>
 <pre><code class="language-rexx">address system 'echo a; echo; echo c d' with output stem b.
 say b.0 '['b.1']' '['b.2']' b.3
 o.0 = 3
@@ -6144,6 +6147,26 @@ say c.0 c.1 c.2
 2 70 71
 2 u v
 </code></pre>
+<pre><code class="language-rexx">s.0 = 3
+s.1 = .array~of('q', 'r')
+s.2 = .m~new
+s.3 = .nil
+address system 'cat' with input stem s. output stem o.
+say o.0 o.1 o.2 o.3 '['o.4']'
+address system 'cat' with input using (s.) output stem o.
+say o.0 o.1 o.2 o.3 '['o.4']'
+signal on nostring
+address system 'cat' with input stem s. output stem o.
+say 'not reached'
+nostring: say 'nostring' condition('d')
+::class m
+::method makeString
+  return 'made'
+</code></pre>
+<pre><code class="language-output">4 q r made [The NIL object]
+4 q r made [The NIL object]
+nostring The NIL object
+</code></pre>
 <div class="rule" id="r-instr.address.with.stem.count"><a href="instructions/address.html#r-instr.address.with.stem.count">[instr.address.with.stem.count]</a></div>
 <p>The <code>0</code> tail of an input stem is the number of lines, a whole number of zero
 or more, in any form that <a href="instructions/../conventions.html#r-conv.whole.form">the whole-number form</a> allows
@@ -6153,7 +6176,10 @@ stem does not count as an assignment. One that is not a whole number of zero
 or more raises <code>SYNTAX 26.904</code>; so does a count too large to be a number of
 lines, such as one of twenty digits. The NUMERIC DIGITS setting plays no part,
 and the error is not the <code>SYNTAX 40.12</code> of <a href="instructions/../conventions.html#r-conv.whole.digits">the digits
-rule</a>. A count of 0 sends nothing, and a tail
+rule</a>. An object is read as the string that <a href="instructions/../conventions.html#r-conv.string.object">the string
+argument rule</a> makes of it, so <code>.nil</code> takes NOSTRING
+where a trap is set for it, and raises <code>SYNTAX 26.904</code> where none is. A count
+of 0 sends nothing, and a tail
 from 1 to the count that is not set sends the stem's own default value, which
 for a stem that was never assigned is the stem's name with its period. For an
 append, a <code>0</code> tail that was not assigned, or that holds only the default value
@@ -6216,6 +6242,35 @@ say m.0 m.2
 </code></pre>
 <pre><code class="language-output">a
 2 z
+</code></pre>
+<pre><code class="language-rexx">s.0 = .array~of(2)
+s.1 = 'a'
+s.2 = 'b'
+address system 'cat' with input stem s.
+s.0 = .nil
+do how over .array~of('input stem s.', 'input using (s.)', 'output append stem s.')
+  call try how, 'syntax'
+  call try how, 'nostring'
+end
+exit
+try: procedure expose s.
+  signal on syntax
+  if arg(2) = 'nostring' then signal on nostring
+  interpret "address system 'echo x' with" arg(1)
+  return
+syntax: say arg(1)':' condition('c') condition('o')~code
+  return
+nostring: say arg(1)':' condition('c') condition('d')
+  return
+</code></pre>
+<pre><code class="language-output">a
+b
+input stem s.: SYNTAX 26.904
+input stem s.: NOSTRING The NIL object
+input using (s.): SYNTAX 26.904
+input using (s.): NOSTRING The NIL object
+output append stem s.: SYNTAX 26.904
+output append stem s.: NOSTRING The NIL object
 </code></pre>
 <div class="rule" id="r-instr.address.with.stream"><a href="instructions/address.html#r-instr.address.with.stream">[instr.address.with.stream]</a></div>
 <p><code>STREAM</code> names a stream by the name that the stream functions take. An output
@@ -30998,7 +31053,9 @@ address system 'exit 3'
 <p>While the state of a CALL trap is <code>DELAY</code>, a condition that is raised for it
 again does not call the routine. ERROR and FAILURE raised again are ignored
 from the moment the first is raised, so of two in one clause only the first
-calls the routine. NOTREADY raised again is ignored while the routine runs,
+calls the routine. A trap for ANY is one trap for all the conditions it
+answers, so an ERROR or FAILURE is ignored once any condition waits for it.
+NOTREADY raised again is ignored while the routine runs,
 and one raised in the same clause as an earlier one, before the routine has
 been called, is held like any other. Every other condition that is raised is held, and the held ones are
 answered in the order raised when the state of the trap changes. A CALL OFF
@@ -31032,6 +31089,33 @@ h: say 'enter h' rc
 <pre><code class="language-output">enter h 3
 in h after 4 DELAY
 main 4
+</code></pre>
+<pre><code class="language-rexx">address system
+call on any name h
+'exit' value3('notready')
+say 'main' rc
+x = value3('error') value3('failure')
+say 'main' rc
+call off any
+call on error name h
+call on notready name h
+'exit' value3('notready')
+say 'main' rc
+exit
+value3:
+  if arg(1) = 'notready' then raise notready description('n') return 3
+  if arg(1) = 'error' then raise error 8 description('e') return 3
+  raise failure 9 description('f') return 3
+h: say condition('c') condition('d') rc
+  return
+</code></pre>
+<pre><code class="language-output">NOTREADY n 3
+main 3
+ERROR e 8
+main 8
+ERROR exit 3 3
+NOTREADY n 3
+main 3
 </code></pre>
 <pre><code class="language-rexx">n = 0
 call on notready name h
@@ -85994,9 +86078,10 @@ which answer what the <a href="classes/stackframe.html"><code>StackFrame</code><
 answer. A line traced in a method adds <code>ATTRIBUTEPOOL</code>, <code>HASSCOPELOCK</code>,
 <code>ISGUARDED</code>, <code>RECEIVER</code> and <code>SCOPELOCKCOUNT</code>, and the line that announces a
 method or a routine, flagged <code>&gt;I&gt;</code>, adds <code>CALLERSTACKFRAME</code>, the frame of the
-code that called it. A line that shows a variable being read or assigned adds <code>VARIABLE</code>,
-a <code>StringTable</code> with the entries <code>NAME</code>, <code>VALUE</code> and <code>ASSIGNMENT</code>, which is <code>1</code>
-for an assignment and <code>0</code> for a read. Which clause the <code>STACKFRAME</code> of the <code>&gt;I&gt;</code>
+code that called it, which is the second one of the announced code's own
+<a href="classes/rexxcontext.html#r-class.rexxcontext.stackframes"><code>stackFrames</code></a>. A line that shows a variable
+being read or assigned adds <code>VARIABLE</code>, a <code>StringTable</code> with the entries <code>NAME</code>,
+<code>VALUE</code> and <code>ASSIGNMENT</code>, which is <code>1</code> for an assignment and <code>0</code> for a read. Which clause the <code>STACKFRAME</code> of the <code>&gt;I&gt;</code>
 line, and of the <code>&lt;I&lt;</code> line that ends a method or a routine, shows, in its <code>LINE</code>
 and its <code>TRACELINE</code>, how far that <code>TRACELINE</code> is indented, and the values of
 <code>HASSCOPELOCK</code> and <code>SCOPELOCKCOUNT</code> of the lines that follow an <code>EXPOSE</code> in a
@@ -86004,8 +86089,9 @@ method, are not specified. The <code>NAME</code> of the <code>STACKFRAME</code> 
 <a href="classes/stackframe.html#r-class.stackframe.name"><code>name</code></a> answers for the level it announces, the name a
 routine was called by or the message name of a method, and its <code>ARGUMENTS</code>
 are the arguments the level was called with, also where the package's <code>::OPTIONS TRACE</code> announces it before its first clause runs. The first example shows
-each set of entries once, with the first word of the line that has it, and the
-second the <code>NAME</code> of the announcements.</p>
+each set of entries once, with the first word of the line that has it, the
+second the <code>NAME</code> of the announcements, and the third compares the caller with
+the <code>stackFrames</code>.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.sink~new)
 .traceobject~notify = .rec~new
 trace i
@@ -86118,6 +86204,30 @@ exit
 <pre><code class="language-output">ROUTINE OHA 0
 ROUTINE Oha 1
 METHOD M 2
+</code></pre>
+<pre><code class="language-rexx">.local~called = .array~new
+log = .array~new
+.traceobject~option = 'P'
+.traceobject~collector = log
+x = .o~new~m
+.message~new(x, 'm')~send
+.traceobject~collector = .nil
+do t over log
+  if t~traceline~word(1) = '&gt;I&gt;' then
+    say t~stackframe~name (t~callerstackframe~name == .called~delete(1))
+end
+exit
+::class o
+::method init
+  .called~append(.context~stackFrames[2]~name)
+::method m
+  .called~append(.context~stackFrames[2]~name)
+  return self
+::options trace label
+</code></pre>
+<pre><code class="language-output">INIT 1
+M 1
+M 1
 </code></pre>
 <h2 id="class-attributes-1"><a class="header" href="#class-attributes-1">Class attributes</a></h2>
 <div class="rule" id="r-class.traceobject.collector"><a href="classes/traceobject.html#r-class.traceobject.collector">[class.traceobject.collector]</a></div>
@@ -91711,13 +91821,14 @@ user went through, rc 0
 </code></pre>
 <div class="rule" id="r-class.commandhandler.conditions.redirected"><a href="classes/commandhandler.html#r-class.commandhandler.conditions.redirected">[class.commandhandler.conditions.redirected]</a></div>
 <p>When such a condition ends <code>command</code> after the method wrote lines to the
-<a href="classes/commandcontext.html#r-class.commandcontext.output">output or error</a> of a command sent with <code>WITH OUTPUT</code> or <code>WITH ERROR</code>, those lines reach their targets as they would if the
+<a href="classes/commandcontext.html#r-class.commandcontext.output">output or error</a> of a command sent with <code>WITH OUTPUT</code> or <code>WITH ERROR</code>, those lines are in their targets as they would be if the
 method had returned, and then the condition is raised: a halt that ends a
 command keeps what the command wrote too (<a href="classes/../concurrency/halt.html#r-conc.halt.deviation.12">the halt
 rule</a>). The text that <code>charOut</code> has kept after the
 last line end is not written, since the method did not return (<a href="classes/commandoutput.html#r-class.commandoutput.pending">the pending
 rule</a>). When a target raises a condition of its
-own while it takes one of these lines, which of the two conditions is raised
+own after the method has ended, as <a href="classes/commandoutput.html#r-class.commandoutput.written">one that gets its lines
+then</a> may, which of the two conditions is raised
 is unspecified.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_ch_kept', .writer~new)
 signal on syntax name s
@@ -92535,7 +92646,9 @@ gets for the command it is running. Both arguments are required
 command to the native environment that it covers. The example covers <code>SYSTEM</code>
 with a handler that writes the command and forwards it, runs a command with its
 output and error redirected, shows the error for a third argument, and shows
-ERROR reaching the code that sent the command.</p>
+ERROR reaching the code that sent the command. What a forwarded command and the
+handler each read of a redirected input is <a href="classes/commandinput.html#r-class.commandinput.forwarded">the forwarding
+rule</a>.</p>
 <pre><code class="language-rexx">sys = .commandhandler~handler('system')
 x = .commandhandler~register('system', .logger~new(sys))
 address system 'echo forwarded'
@@ -93719,7 +93832,9 @@ condition that no trap answers is treated as <a href="classes/../conditions/inde
 condition</a> says. The method answers <code>rc</code>. What
 <code>command</code> answers is not used when a condition was raised: <code>RC</code> holds <code>rc</code> as
 it is, whatever object it is, the number or the text, <code>.nil</code> too, so a handler
-may return the answer of the call or anything else. A HALT is delayed like any
+may return the answer of the call or anything else. The routine of a CALL trap
+that answers the condition finds <code>rc</code> in <code>RC</code> too, also where the routine of
+another trap changed <code>RC</code> in between. A HALT is delayed like any
 HALT (<a href="classes/../conditions/halt.html#r-cond.halt.raise">the HALT rule</a>), so the clause after the command is
 run before a trap for it. <code>condition</code> is a string: <code>ERROR</code>, <code>FAILURE</code>, <code>HALT</code>,
 <code>LOSTDIGITS</code>, <code>NOMETHOD</code>, <code>NOSTRING</code>, <code>NOTREADY</code>, <code>NOVALUE</code>, or <code>USER</code> followed
@@ -94174,7 +94289,34 @@ of any of them for the same command raises <code>SYNTAX 98.957</code>, and the f
 condition stays as it was asked for. A call that raised an error, because its
 arguments were wrong or its condition unknown, asked for nothing, and a good
 call may follow it. The condition is raised in the code that sent the command
-only when the handler returns, so the handler sees no trap run in between.</p>
+only when the handler returns, so the handler sees no trap run in between.
+A handler that also ends with a <code>RAISE</code> of its own raises that condition
+first, and the one it asked for after it. Where one CALL trap answers both and
+the second is ERROR or FAILURE, the second is ignored, as <a href="classes/../conditions/traps.html#r-cond.traps.delay">the delay
+rule</a> says, and the trap runs once.</p>
+<pre><code class="language-rexx">x = .commandhandler~register('spec_cc_both', .both~new)
+call on error name trap
+call on notready name trap
+address spec_cc_both 'ERROR'
+say 'after' rc
+address spec_cc_both 'NOTREADY'
+say 'after' rc
+x = .commandhandler~deregister('spec_cc_both')
+exit
+trap: say 'trap' condition('c') '&lt;'condition('d')'&gt;' rc
+  return
+::class both inherit CommandHandler
+::method command
+  use arg condition, caller
+  x = caller~raise(condition, 5, 'asked for')
+  raise error 44 description('raised') return 7
+</code></pre>
+<pre><code class="language-output">trap ERROR &lt;raised&gt; 44
+after 44
+trap ERROR &lt;raised&gt; 44
+trap NOTREADY &lt;asked for&gt; 5
+after 5
+</code></pre>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_once', .once~new)
 call on error name trap
 address spec_cc_once 'go'
@@ -95072,6 +95214,46 @@ x = .commandhandler~deregister('spec_ci_copy')
 <pre><code class="language-output">CommandInput 0 1 6
 first second third 0 0
 </code></pre>
+<h2 id="commands-that-the-handler-forwards"><a class="header" href="#commands-that-the-handler-forwards">Commands that the handler forwards</a></h2>
+<div class="rule" id="r-class.commandinput.forwarded"><a href="classes/commandinput.html#r-class.commandinput.forwarded">[class.commandinput.forwarded]</a></div>
+<p>A handler and the commands that it forwards to a native environment with
+<a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.command"><code>command</code></a> share the input. A forwarded
+command reads the lines that the handler has not taken, from the first of them
+on, and a line that the handler has begun, or that its <code>lines</code> or <code>chars</code> has
+looked at, is taken. After it the handler is at the end of the input, also when
+the command read little of it or nothing: what it left is lost to the handler. A
+second forwarded command reads the same lines as the first, from their
+beginning.</p>
+<pre><code class="language-rexx">x = .commandhandler~register('spec_ci_forwarded', .reader~new)
+do command over .array~of('cat', 'exit 5', 'read, cat', 'lines, cat', 'cat, cat')
+  address spec_ci_forwarded command,
+    with input using (.array~of('a', 'b', 'c')) output stem o.
+  shown = ''
+  do i = 1 to o.0
+    shown = shown o.i
+  end
+  say command':' strip(shown) '| then' .local~then
+end
+x = .commandhandler~deregister('spec_ci_forwarded')
+::class reader inherit CommandHandler
+::method command
+  use arg commands, caller
+  in = caller~input
+  do command over commands~makeArray(', ')
+    if command = 'read' then in~lineIn
+    else if command = 'lines' then in~lines
+    else .commandhandler~handler('SYSTEM')~command(command, caller)
+  end
+  .local~then = in~lines
+  if .local~then then .local~then = in~lineIn
+  return 0
+</code></pre>
+<pre><code class="language-output">cat: a b c | then 0
+exit 5:  | then 0
+read, cat: b c | then 0
+lines, cat: b c | then a
+cat, cat: a b c a b c | then 0
+</code></pre>
 <div class="rule" id="r-class.commandinput.valid"><a href="classes/commandinput.html#r-class.commandinput.valid">[class.commandinput.valid]</a></div>
 <p>A <code>CommandInput</code> belongs to the command it was made for, as its
 <a href="classes/commandcontext.html#r-class.commandcontext.valid">context</a> does. When the command is over, or on
@@ -95420,6 +95602,72 @@ say c.0 '&lt;'c.1'&gt;' '&lt;'c.2'&gt;' d.0 '&lt;'d.1'&gt;' '&lt;'d.2'&gt;'
 </code></pre>
 <pre><code class="language-output">1 &lt;left over&gt; 2 &lt;one two&gt; &lt;three&gt;
 2 &lt;flushed&gt; &lt;then more&gt; 2 &lt;closed&gt; &lt;after close&gt;
+</code></pre>
+<div class="rule" id="r-class.commandoutput.written"><a href="classes/commandoutput.html#r-class.commandoutput.written">[class.commandoutput.written]</a></div>
+<p>A line is written when it ends: before <code>lineOut</code> or <code>charOut</code> answers, the
+target has it, so a stem, an array, a queue or an object of the program shows
+it while the handler still runs, and the lines of a command that the handler
+<a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.command">forwards</a> are there when that call
+answers. A file may keep a line back until the command is over, and a target
+that is also the input gets its lines then (<a href="classes/../instructions/address.html#r-instr.address.with.same">the same-target
+rule</a>). The method of a target that takes the line
+runs as one that <code>lineOut</code> called: a SYNTAX that it raises leaves <code>lineOut</code> and
+goes on to the handler, and any other condition that it raises for its caller
+meets no trap. When a file or an object of the class <code>Stream</code> cannot write a
+line, its NOTREADY is raised in the code that sent the command, once the command
+is over, so that a full disk is not hidden (ooRexx says nothing there,
+<a href="classes/../builtins/stream.html#r-bif.stream.deviation.265">Deviation 265</a>).</p>
+<pre><code class="language-rexx">x = .commandhandler~register('spec_co_written', .writer~new)
+address spec_co_written 'stem' with output stem o.
+.local~seen = .array~new
+address spec_co_written 'array' with output using (.seen)
+.local~seen = .target~new
+address spec_co_written 'object' with output using (.seen)
+x = .commandhandler~deregister('spec_co_written')
+::class writer inherit CommandHandler
+::method command
+  use arg command, caller
+  signal on syntax
+  signal on user full
+  o = caller~output
+  o~lineOut('one')
+  o~charOut('tw')
+  if command = 'stem' then say 'stem:' caller~getVar('O.0') caller~getVar('O.1')
+  else say command':' .seen~items
+  o~charOut('o' || '0a'x || 'three')
+  r = .commandhandler~handler('SYSTEM')~command('echo four', caller)
+  if command = 'stem' then say 'stem:' caller~getVar('O.0') caller~getVar('O.3')
+  else say command':' .seen~items
+  if command \= 'object' then return 0
+  o~lineOut('user')
+  say 'after user:' .seen~items
+  o~lineOut('syntax')
+  say 'not reached'
+syntax: say condition('c') condition('o')~code .seen~items
+  return 0
+full: say 'not reached'
+  return 0
+::class target inherit OutputStream
+::method init
+  expose items
+  items = 0
+::attribute items get
+::method lineOut
+  expose items
+  use arg line
+  items = items + 1
+  if line~right(4) = 'user' then raise user full return 1
+  if line~right(6) = 'syntax' then raise syntax 93.900
+  return 0
+</code></pre>
+<pre><code class="language-output">stem: 1 one
+stem: 3 four
+array: 1
+array: 3
+object: 1
+object: 3
+after user: 4
+SYNTAX 93.900 5
 </code></pre>
 <div class="rule" id="r-class.commandoutput.flush"><a href="classes/commandoutput.html#r-class.commandoutput.flush">[class.commandoutput.flush]</a></div>
 <p><code>flush</code> writes the text that <code>charOut</code> has kept as a line, as <a href="classes/commandoutput.html#r-class.commandoutput.pending">the pending
@@ -144205,6 +144453,79 @@ of the file until a LINEOUT has written there.</p>
 own LINEOUTs alone. When a query of the write position's line has told the
 program the line of such a stream, a later line is the stream's write position,
 and it writes over what other output has been written behind that since.</p>
+<div class="rule" id="r-bif.index.stream.counted.error"><a href="builtins/index.html#r-bif.index.stream.counted.error">[bif.index.stream.counted.error]</a></div>
+<p>On a standard error that is a file, CHAROUT's start and LINEOUT's line number
+are the write position too, and all that the program writes there goes on from
+there, its trace and its error reports as well. Where the lines of that file
+cannot be found, each stream on it, <code>.STDERR</code> among them, has the lines of its
+own LINEOUTs alone. A standard output or error that the system appends to,
+as after <code>&gt;&gt;</code> in a shell, takes each write at its end wherever the write
+position was, and the write position is behind that write then.</p>
+<pre><code class="language-rexx">p = 'spec-stderr-position.rex'
+o = 'spec-stderr-position.out'
+call SysFileDelete p
+call SysFileDelete o
+call lineout p, "call charout 'stderr', 'abcdef'"
+call lineout p, "say .stderr~query('position') .stderr~query('position write')"
+call lineout p, "call charout 'stderr', 'X', 2"
+call lineout p, "say stream('stderr', 'c', 'query position write')"
+call lineout p, "say .stderr~seek(5) .stderr~state"
+call lineout p, "call charout 'stderr', 'Y'"
+call lineout p, "h = .stream~new('HANDLE:2')"
+call lineout p, "say h~seek('4 write') h~query('position write')"
+call lineout p, "call charout 'stderr', 'Z'"
+call lineout p
+address system 'rexx' p '2&gt;' o
+say charin(o, 1, 9)
+call charout o
+call SysFileDelete p
+call lineout p, "do i = 1 to 3; call lineout 'stderr', i; end"
+call lineout p, "call lineout 'stderr', 'X', 5"
+call lineout p, "call lineout 'stderr', 'Y', 1"
+call lineout p, "call lineout 'stderr', 'Z'"
+call lineout p
+address system 'rexx' p '2&gt;' o
+do while lines(o) &gt; 0
+  say linein(o)
+end
+call lineout o
+call SysFileDelete p
+call SysFileDelete o
+</code></pre>
+<pre><code class="language-output">1 7
+3
+5 READY
+4 4
+aXcZYf
+Y
+Z
+3
+X
+</code></pre>
+<pre><code class="language-rexx">p = 'spec-stderr-append.rex'
+o = 'spec-stderr-append.out'
+call SysFileDelete p
+call SysFileDelete o
+call lineout o, 'before'
+call lineout o
+call lineout p, "call charout 'stderr', 'abc'"
+call lineout p, "say .stderr~query('position write')"
+call lineout p, "call charout 'stderr', 'X', 2"
+call lineout p, "say .stderr~query('position write')"
+call lineout p
+address system 'rexx' p '2&gt;&gt;' o
+do while lines(o) &gt; 0
+  say linein(o)
+end
+call lineout o
+call SysFileDelete p
+call SysFileDelete o
+</code></pre>
+<pre><code class="language-output">11
+12
+before
+abcX
+</code></pre>
 <div class="rule" id="r-bif.index.stream.counted.line-seek"><a href="builtins/index.html#r-bif.index.stream.counted.line-seek">[bif.index.stream.counted.line-seek]</a></div>
 <p>A <code>SEEK</code> by line of the standard output or error that is a file, through any
 stream on it, answers 0 and moves no position, and the stream's state stays
@@ -155651,7 +155972,10 @@ short. <a href="builtins/lines.html#r-bif.lines.count">LINES</a> counts records.
 <a href="builtins/lineout.html#r-bif.lineout.result">LINEOUT</a> writes its string and then blanks up to the
 end of the record that the write position is in, with no line end; a string
 that is longer than the rest of that record raises <code>SYNTAX 93.0</code> and writes
-nothing, and the stream stays <code>READY</code>. <code>RECLENGTH</code> that does not come after
+nothing, and the stream stays <code>READY</code>. A record can be longer than what the
+memory of the machine holds: when the file cannot take all of it, LINEOUT fails
+as for any write that the system refuses, with NOTREADY and the state <code>ERROR</code>,
+and what was written before that stays. <code>RECLENGTH</code> that does not come after
 <code>BINARY</code>, an <code>n</code> that is not a whole number of 1 or more, <code>BINARY</code> or
 <code>RECLENGTH</code> given twice, and <code>BINARY</code> with <code>REPLACE</code> and no <code>RECLENGTH</code> raise
 <code>SYNTAX 93.0</code>; so does <code>RECLENGTH</code> with no <code>n</code> after it, and the stream is
@@ -155874,12 +156198,13 @@ for writing only, and it sets both of a stream that had no <code>OPEN</code>. Wh
 cannot be opened, <code>SEEK</code> answers 0, raises
 <a href="builtins/index.html#r-bif.index.stream.notready">NOTREADY</a>, leaves the state <code>ERROR</code>, and creates
 nothing. The characters written to the stream before a <code>SEEK</code> are in
-the file when it returns. On a stream that the program made for the standard
-output, when that is a file, a <code>SEEK</code> of the write position moves the place
-where all output of the program goes next. So does a <code>SEEK</code> of the program's
-own standard output, when that is a file. That has a write position only: a
-command that names neither <code>READ</code> nor <code>WRITE</code> sets it, and a <code>+</code> or <code>-</code> counts
-from it. An offset that is not a whole number or is too large for 63
+the file when it returns. When the standard output is a file, a <code>SEEK</code> of the
+write position moves the place where all output of the program goes next,
+through any stream on it: the program's own standard output, a stream that the
+program made for it or <code>HANDLE:1</code>. So does one of the standard error. Such a
+stream has a write position only, unless the program made it with the name
+<code>STDOUT</code>: a command that names neither <code>READ</code> nor <code>WRITE</code> sets it, and a <code>+</code> or
+<code>-</code> counts from it. An offset that is not a whole number or is too large for 63
 bits, an option that is not one of these, a word given twice, <code>READ</code> with <code>WRITE</code>, <code>CHAR</code> with
 <code>LINE</code>, a second offset, and a second prefix raise <code>SYNTAX 93.0</code>, and a
 missing offset <code>SYNTAX 93.903</code>. A <code>SEEK</code> of a stream that is
@@ -155930,6 +156255,19 @@ call sysfiledelete f
 position <code>&lt;2</code> is the one two characters back from the end of the data, the
 character <code>8</code>.</p>
 </blockquote>
+<pre><code class="language-rexx">f = 'spec-stream-position.tmp'
+call sysfiledelete f
+call charout f, 'abcdef'
+call charout f
+say stream(f, 'c', 'position 3') stream(f) charin(f)
+call charout f
+say stream(f, 'c', 'p 5') stream(f) charin(f)
+call charout f
+call sysfiledelete f
+</code></pre>
+<pre><code class="language-output">3 READY c
+5 READY e
+</code></pre>
 <pre><code class="language-rexx">f = 'spec-stream-seekmore.tmp'
 none = 'spec-stream-seekmore-none.tmp'
 call sysfiledelete f
@@ -156174,9 +156512,11 @@ STDIN STDERR
 </code></pre>
 <div class="rule" id="r-bif.stream.query.size"><a href="builtins/stream.html#r-bif.stream.query.size">[bif.stream.query.size]</a></div>
 <p><code>QUERY SIZE</code> answers the number of characters of the file, 0 for
-an empty file and for a directory, and the null string for a name that is not
-a file. Characters written are counted at once, whether or not the stream is
-open.</p>
+an empty file, for a directory and for a device, and the null string for a name
+that is not a file. Characters written are counted at once, whether or not the stream is
+open. For a standard stream that is not closed it is the file that the standard
+input, output or error is connected to, whatever other files there are of the
+stream's name, and the answer is 0 when that is not a file, as for a pipe.</p>
 <pre><code class="language-rexx">f = 'spec-stream-size.tmp'
 call sysfiledelete f
 say '['stream(f, 'c', 'query size')']' stream('.', 'c', 'query size')
@@ -156193,6 +156533,29 @@ call sysfiledelete f
 0
 3
 5 5
+</code></pre>
+<pre><code class="language-rexx">p = 'spec-stream-size-standard.rex'
+o = 'spec-stream-size-standard.out'
+call sysfiledelete p
+call sysfiledelete 'stdout'
+call lineout './stdout', 'a file of that name'
+call lineout './stdout'
+call lineout p, "call charout 'stderr', 'abc'"
+call lineout p, "say stream('stderr', 'c', 'query size') .stderr~query('size')"
+call lineout p, "parse value stream('stderr', 'c', 'query timestamp') with now '-'"
+call lineout p, "say (now &gt;= 2024) (.stderr~query('datetime') \== '')"
+call lineout p, "say .stdout~query('size') .stream~new('stdout')~~open~query('size')"
+call lineout p, "say '['.stdout~query('datetime')']'"
+call lineout p
+address system 'rexx' p '2&gt;' o
+call sysfiledelete p
+call sysfiledelete o
+call sysfiledelete 'stdout'
+</code></pre>
+<pre><code class="language-output">3 3
+1 1
+0 0
+[]
 </code></pre>
 <div class="rule" id="r-bif.stream.query.type"><a href="builtins/stream.html#r-bif.stream.query.type">[bif.stream.query.type]</a></div>
 <p><code>QUERY STREAMTYPE</code> answers <code>PERSISTENT</code> for an open file, a stream that can be
@@ -156217,8 +156580,10 @@ UNKNOWN
 <div class="rule" id="r-bif.stream.query.time"><a href="builtins/stream.html#r-bif.stream.query.time">[bif.stream.query.time]</a></div>
 <p><code>QUERY TIMESTAMP</code> answers the date and time that the file was last changed
 as <code>yyyy-mm-dd hh:mm:ss</code>, and <code>QUERY DATETIME</code> the same moment as
-<code>mm-dd-yy hh:mm:ss</code>; the null string for a name that is not a file. For a
-directory they answer its time. Both queries use the program's time zone
+<code>mm-dd-yy hh:mm:ss</code>; the null string for a name that is not a file, as
+that of a device. For a directory they answer its time. For a standard stream that is not closed they
+answer for the file that <code>QUERY SIZE</code> measures, and the null string when it is
+not connected to a file. Both queries use the program's time zone
 from <code>TZ</code>, as <a href="builtins/time.html#r-bif.time.zone">the TIME rule</a> says.</p>
 <pre><code class="language-rexx">f = 'spec-stream-time.tmp'
 call sysfiledelete f
@@ -156231,12 +156596,14 @@ say translate(ts, copies('9', 10), '0123456789') translate(dt, copies('9', 10), 
 say (substr(dt, 1, 2) == substr(ts, 6, 2)) (substr(dt, 4, 2) == substr(ts, 9, 2)),
     (substr(dt, 7, 2) == substr(ts, 3, 2)) (substr(dt, 10) == substr(ts, 12))
 say length(stream('.', 'c', 'query timestamp')) length(stream('.', 'c', 'query datetime'))
+say '['stream('/dev/null', 'c', 'query timestamp')']' stream('/dev/null', 'c', 'query size')
 call sysfiledelete f
 </code></pre>
 <pre><code class="language-output">[] []
 9999-99-99 99:99:99 99-99-99 99:99:99
 1 1 1 1
 19 17
+[] 0
 </code></pre>
 <pre><code class="language-rexx">f = 'spec-stream-time-zone.tmp'
 call value 'TZ', 'UTC0', 'ENVIRONMENT'
@@ -163228,7 +163595,7 @@ write of a copy is cut short, <code>SysFileMove</code> and <code>SysFileCopy</co
 number (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265">rule</a>). ooRexx answers 0 for both, and
 its <code>SysFileMove</code> has then deleted the source. Ruled by the owner on 2026-12-23
 (#2096), and on 2026-12-24 for <code>SysFileCopy</code>.</p>
-<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265"><code>util.sysfilecopy.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/stream.html">Stream</a>.</p>
+<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265"><code>util.sysfilecopy.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/commandoutput.html">CommandOutput</a>, <a href="classes/stream.html">Stream</a>.</p>
 <h2 id="deviation-266"><a class="header" href="#deviation-266">266. Withdrawn</a></h2>
 <p>A negative fraction that rounds to -1 as the exponent of <code>**</code> is the exponent
 -1, as in ooRexx since upstream bug #2314 (<a href="numbers/arithmetic.html#r-num.arithmetic.exponent.sign">rule</a>).</p>

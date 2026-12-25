@@ -329,7 +329,10 @@ after the number that its <code>0</code> tail holds. A line is the text up to a 
 without it; a carriage return directly before a line feed is not part of the
 line, text after the last line end is a line, and an empty line is kept. An
 input line that holds a line feed is sent as it is, and the command reads it
-as two lines.</p>
+as two lines. A tail of an input stem that is not a string is replaced by a
+string as <a href="../conventions.html#r-conv.string.object">the string argument rule</a> says: an array is
+the lines of its items, and an object with a <code>makeString</code> method is what that
+method answers.</p>
 <pre><code class="language-rexx">address system 'echo a; echo; echo c d' with output stem b.
 say b.0 '['b.1']' '['b.2']' b.3
 o.0 = 3
@@ -361,6 +364,26 @@ say c.0 c.1 c.2
 2 70 71
 2 u v
 </code></pre>
+<pre><code class="language-rexx">s.0 = 3
+s.1 = .array~of('q', 'r')
+s.2 = .m~new
+s.3 = .nil
+address system 'cat' with input stem s. output stem o.
+say o.0 o.1 o.2 o.3 '['o.4']'
+address system 'cat' with input using (s.) output stem o.
+say o.0 o.1 o.2 o.3 '['o.4']'
+signal on nostring
+address system 'cat' with input stem s. output stem o.
+say 'not reached'
+nostring: say 'nostring' condition('d')
+::class m
+::method makeString
+  return 'made'
+</code></pre>
+<pre><code class="language-output">4 q r made [The NIL object]
+4 q r made [The NIL object]
+nostring The NIL object
+</code></pre>
 <div class="rule" id="r-instr.address.with.stem.count"><a href="#r-instr.address.with.stem.count">[instr.address.with.stem.count]</a></div>
 <p>The <code>0</code> tail of an input stem is the number of lines, a whole number of zero
 or more, in any form that <a href="../conventions.html#r-conv.whole.form">the whole-number form</a> allows
@@ -370,7 +393,10 @@ stem does not count as an assignment. One that is not a whole number of zero
 or more raises <code>SYNTAX 26.904</code>; so does a count too large to be a number of
 lines, such as one of twenty digits. The NUMERIC DIGITS setting plays no part,
 and the error is not the <code>SYNTAX 40.12</code> of <a href="../conventions.html#r-conv.whole.digits">the digits
-rule</a>. A count of 0 sends nothing, and a tail
+rule</a>. An object is read as the string that <a href="../conventions.html#r-conv.string.object">the string
+argument rule</a> makes of it, so <code>.nil</code> takes NOSTRING
+where a trap is set for it, and raises <code>SYNTAX 26.904</code> where none is. A count
+of 0 sends nothing, and a tail
 from 1 to the count that is not set sends the stem's own default value, which
 for a stem that was never assigned is the stem's name with its period. For an
 append, a <code>0</code> tail that was not assigned, or that holds only the default value
@@ -433,6 +459,35 @@ say m.0 m.2
 </code></pre>
 <pre><code class="language-output">a
 2 z
+</code></pre>
+<pre><code class="language-rexx">s.0 = .array~of(2)
+s.1 = 'a'
+s.2 = 'b'
+address system 'cat' with input stem s.
+s.0 = .nil
+do how over .array~of('input stem s.', 'input using (s.)', 'output append stem s.')
+  call try how, 'syntax'
+  call try how, 'nostring'
+end
+exit
+try: procedure expose s.
+  signal on syntax
+  if arg(2) = 'nostring' then signal on nostring
+  interpret "address system 'echo x' with" arg(1)
+  return
+syntax: say arg(1)':' condition('c') condition('o')~code
+  return
+nostring: say arg(1)':' condition('c') condition('d')
+  return
+</code></pre>
+<pre><code class="language-output">a
+b
+input stem s.: SYNTAX 26.904
+input stem s.: NOSTRING The NIL object
+input using (s.): SYNTAX 26.904
+input using (s.): NOSTRING The NIL object
+output append stem s.: SYNTAX 26.904
+output append stem s.: NOSTRING The NIL object
 </code></pre>
 <div class="rule" id="r-instr.address.with.stream"><a href="#r-instr.address.with.stream">[instr.address.with.stream]</a></div>
 <p><code>STREAM</code> names a stream by the name that the stream functions take. An output

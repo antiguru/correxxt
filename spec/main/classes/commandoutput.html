@@ -401,6 +401,72 @@ say c.0 '&lt;'c.1'&gt;' '&lt;'c.2'&gt;' d.0 '&lt;'d.1'&gt;' '&lt;'d.2'&gt;'
 <pre><code class="language-output">1 &lt;left over&gt; 2 &lt;one two&gt; &lt;three&gt;
 2 &lt;flushed&gt; &lt;then more&gt; 2 &lt;closed&gt; &lt;after close&gt;
 </code></pre>
+<div class="rule" id="r-class.commandoutput.written"><a href="#r-class.commandoutput.written">[class.commandoutput.written]</a></div>
+<p>A line is written when it ends: before <code>lineOut</code> or <code>charOut</code> answers, the
+target has it, so a stem, an array, a queue or an object of the program shows
+it while the handler still runs, and the lines of a command that the handler
+<a href="nativecommandhandler.html#r-class.nativecommandhandler.command">forwards</a> are there when that call
+answers. A file may keep a line back until the command is over, and a target
+that is also the input gets its lines then (<a href="../instructions/address.html#r-instr.address.with.same">the same-target
+rule</a>). The method of a target that takes the line
+runs as one that <code>lineOut</code> called: a SYNTAX that it raises leaves <code>lineOut</code> and
+goes on to the handler, and any other condition that it raises for its caller
+meets no trap. When a file or an object of the class <code>Stream</code> cannot write a
+line, its NOTREADY is raised in the code that sent the command, once the command
+is over, so that a full disk is not hidden (ooRexx says nothing there,
+<a href="../builtins/stream.html#r-bif.stream.deviation.265">Deviation 265</a>).</p>
+<pre><code class="language-rexx">x = .commandhandler~register('spec_co_written', .writer~new)
+address spec_co_written 'stem' with output stem o.
+.local~seen = .array~new
+address spec_co_written 'array' with output using (.seen)
+.local~seen = .target~new
+address spec_co_written 'object' with output using (.seen)
+x = .commandhandler~deregister('spec_co_written')
+::class writer inherit CommandHandler
+::method command
+  use arg command, caller
+  signal on syntax
+  signal on user full
+  o = caller~output
+  o~lineOut('one')
+  o~charOut('tw')
+  if command = 'stem' then say 'stem:' caller~getVar('O.0') caller~getVar('O.1')
+  else say command':' .seen~items
+  o~charOut('o' || '0a'x || 'three')
+  r = .commandhandler~handler('SYSTEM')~command('echo four', caller)
+  if command = 'stem' then say 'stem:' caller~getVar('O.0') caller~getVar('O.3')
+  else say command':' .seen~items
+  if command \= 'object' then return 0
+  o~lineOut('user')
+  say 'after user:' .seen~items
+  o~lineOut('syntax')
+  say 'not reached'
+syntax: say condition('c') condition('o')~code .seen~items
+  return 0
+full: say 'not reached'
+  return 0
+::class target inherit OutputStream
+::method init
+  expose items
+  items = 0
+::attribute items get
+::method lineOut
+  expose items
+  use arg line
+  items = items + 1
+  if line~right(4) = 'user' then raise user full return 1
+  if line~right(6) = 'syntax' then raise syntax 93.900
+  return 0
+</code></pre>
+<pre><code class="language-output">stem: 1 one
+stem: 3 four
+array: 1
+array: 3
+object: 1
+object: 3
+after user: 4
+SYNTAX 93.900 5
+</code></pre>
 <div class="rule" id="r-class.commandoutput.flush"><a href="#r-class.commandoutput.flush">[class.commandoutput.flush]</a></div>
 <p><code>flush</code> writes the text that <code>charOut</code> has kept as a line, as <a href="#r-class.commandoutput.pending">the pending
 text rule</a> says, and does nothing when none is

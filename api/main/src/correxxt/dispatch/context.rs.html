@@ -705,890 +705,899 @@
 <a href=#705 id=705 data-nosnippet>705</a>        levels.extend(methods.of(id).map(LiveLevel::Method));
 <a href=#706 id=706 data-nosnippet>706</a>        levels.extend(fragments.of(id).map(LiveLevel::Fragment));
 <a href=#707 id=707 data-nosnippet>707</a>        levels.push(LiveLevel::Activation(depth));
-<a href=#708 id=708 data-nosnippet>708</a>        levels.extend(entering.of(id).map(LiveLevel::Entering));
-<a href=#709 id=709 data-nosnippet>709</a>    }
-<a href=#710 id=710 data-nosnippet>710</a>    <span class="kw">if </span>!interp.activity.method_levels.is_empty() {
-<a href=#711 id=711 data-nosnippet>711</a>        retain_found_primitives(interp, <span class="kw-2">&amp;mut </span>levels);
+<a href=#708 id=708 data-nosnippet>708</a>        <span class="comment">// The method that entered the activation has the first row, before those that sent it.
+<a href=#709 id=709 data-nosnippet>709</a>        </span><span class="kw">let </span>from = levels.len();
+<a href=#710 id=710 data-nosnippet>710</a>        levels.extend(entering.of(id).map(LiveLevel::Entering));
+<a href=#711 id=711 data-nosnippet>711</a>        levels[from..].reverse();
 <a href=#712 id=712 data-nosnippet>712</a>    }
-<a href=#713 id=713 data-nosnippet>713</a>    levels
-<a href=#714 id=714 data-nosnippet>714</a>}
-<a href=#715 id=715 data-nosnippet>715</a>
-<a href=#716 id=716 data-nosnippet>716</a><span class="doccomment">/// Drops from `levels` each primitive level whose method is not found.
-<a href=#717 id=717 data-nosnippet>717</a></span><span class="attr">#[cold]
-<a href=#718 id=718 data-nosnippet>718</a>#[inline(never)]
-<a href=#719 id=719 data-nosnippet>719</a></span><span class="kw">fn </span>retain_found_primitives(interp: <span class="kw-2">&amp;mut </span>Interp, levels: <span class="kw-2">&amp;mut </span>Vec&lt;LiveLevel&gt;) {
-<a href=#720 id=720 data-nosnippet>720</a>    levels.retain(|level| <span class="kw">match </span><span class="kw-2">*</span>level {
-<a href=#721 id=721 data-nosnippet>721</a>        LiveLevel::Method(row) =&gt; {
-<a href=#722 id=722 data-nosnippet>722</a>            <span class="kw">let </span>level = <span class="kw-2">&amp;</span>interp.activity.method_levels[row];
-<a href=#723 id=723 data-nosnippet>723</a>            level.resolution.is_some() || {
-<a href=#724 id=724 data-nosnippet>724</a>                <span class="kw">let </span>(receiver, name) = (level.receiver, level.name.clone());
-<a href=#725 id=725 data-nosnippet>725</a>                interp.running_primitive(receiver, <span class="kw-2">&amp;</span>name).is_some()
-<a href=#726 id=726 data-nosnippet>726</a>            }
-<a href=#727 id=727 data-nosnippet>727</a>        }
-<a href=#728 id=728 data-nosnippet>728</a>        <span class="kw">_ </span>=&gt; <span class="bool-val">true</span>,
-<a href=#729 id=729 data-nosnippet>729</a>    });
-<a href=#730 id=730 data-nosnippet>730</a>}
-<a href=#731 id=731 data-nosnippet>731</a>
-<a href=#732 id=732 data-nosnippet>732</a><span class="doccomment">/// The `StackFrame` of one live level.
-<a href=#733 id=733 data-nosnippet>733</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>build_live_frame(interp: <span class="kw-2">&amp;mut </span>Interp, level: LiveLevel) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#734 id=734 data-nosnippet>734</a>    <span class="kw">match </span>level {
-<a href=#735 id=735 data-nosnippet>735</a>        LiveLevel::Activation(depth) =&gt; build_frame(interp, depth),
-<a href=#736 id=736 data-nosnippet>736</a>        LiveLevel::Native(row) =&gt; build_native_frame_at(interp, row),
-<a href=#737 id=737 data-nosnippet>737</a>        LiveLevel::Method(row) =&gt; build_method_level_frame(interp, row),
-<a href=#738 id=738 data-nosnippet>738</a>        LiveLevel::Internal(row) =&gt; build_internal_frame_at(interp, row),
-<a href=#739 id=739 data-nosnippet>739</a>        LiveLevel::Fragment(row) =&gt; build_fragment_frame(interp, row),
-<a href=#740 id=740 data-nosnippet>740</a>        LiveLevel::Entering(row) =&gt; interp
-<a href=#741 id=741 data-nosnippet>741</a>            .entering_frame_at(row)
-<a href=#742 id=742 data-nosnippet>742</a>            .map(|(frame, <span class="kw">_</span>)| frame)
-<a href=#743 id=743 data-nosnippet>743</a>            .ok_or_else(|| Loud::unknown_receiver(<span class="string">"a native level no send made"</span>).into()),
-<a href=#744 id=744 data-nosnippet>744</a>    }
-<a href=#745 id=745 data-nosnippet>745</a>}
-<a href=#746 id=746 data-nosnippet>746</a>
-<a href=#747 id=747 data-nosnippet>747</a><span class="doccomment">/// The `StackFrame` of the primitive method in row `row` of
-<a href=#748 id=748 data-nosnippet>748</a>/// [`Activity::method_levels`]: no line, no invocation and no context, and
-<a href=#749 id=749 data-nosnippet>749</a>/// its built-in method line as its traceback.
-<a href=#750 id=750 data-nosnippet>750</a>///
-<a href=#751 id=751 data-nosnippet>751</a>/// [`Activity::method_levels`]: crate::activity::Activity::method_levels
-<a href=#752 id=752 data-nosnippet>752</a></span><span class="kw">fn </span>build_method_level_frame(interp: <span class="kw-2">&amp;mut </span>Interp, row: usize) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#753 id=753 data-nosnippet>753</a>    <span class="kw">let </span>level = <span class="kw-2">&amp;</span>interp.activity.method_levels[row];
-<a href=#754 id=754 data-nosnippet>754</a>    <span class="kw">let </span>(resolution, receiver) = (level.resolution, level.receiver);
-<a href=#755 id=755 data-nosnippet>755</a>    <span class="kw">let </span>(name, arguments) = (level.name.clone(), level.arguments.clone());
-<a href=#756 id=756 data-nosnippet>756</a>    <span class="kw">let </span>resolution = resolution.or_else(|| interp.running_primitive(receiver, <span class="kw-2">&amp;</span>name));
-<a href=#757 id=757 data-nosnippet>757</a>    <span class="kw">let </span>(scope_name, executable) = <span class="kw">match </span>resolution {
-<a href=#758 id=758 data-nosnippet>758</a>        <span class="prelude-val">Some</span>(found) =&gt; (
-<a href=#759 id=759 data-nosnippet>759</a>            interp.scope_id(found.scope),
-<a href=#760 id=760 data-nosnippet>760</a>            interp.running_native_executable(found.scope, found.method, <span class="kw-2">&amp;</span>name, receiver),
-<a href=#761 id=761 data-nosnippet>761</a>        ),
-<a href=#762 id=762 data-nosnippet>762</a>        <span class="prelude-val">None </span>=&gt; (interp.scope_id(ObjRef::NIL), <span class="prelude-val">None</span>),
-<a href=#763 id=763 data-nosnippet>763</a>    };
-<a href=#764 id=764 data-nosnippet>764</a>    <span class="prelude-val">Ok</span>(build_native_level_frame(
-<a href=#765 id=765 data-nosnippet>765</a>        interp,
-<a href=#766 id=766 data-nosnippet>766</a>        <span class="prelude-val">None</span>,
-<a href=#767 id=767 data-nosnippet>767</a>        <span class="kw-2">&amp;</span>name,
-<a href=#768 id=768 data-nosnippet>768</a>        receiver,
-<a href=#769 id=769 data-nosnippet>769</a>        <span class="kw-2">&amp;</span>arguments,
-<a href=#770 id=770 data-nosnippet>770</a>        <span class="kw-2">&amp;</span>Raised::compiled_method_line(<span class="kw-2">&amp;</span>name, <span class="kw-2">&amp;</span>scope_name),
-<a href=#771 id=771 data-nosnippet>771</a>        executable,
-<a href=#772 id=772 data-nosnippet>772</a>    ))
-<a href=#773 id=773 data-nosnippet>773</a>}
-<a href=#774 id=774 data-nosnippet>774</a>
-<a href=#775 id=775 data-nosnippet>775</a><span class="doccomment">/// The `StackFrame` of the running fragment in row `row`, stopped on its
-<a href=#776 id=776 data-nosnippet>776</a>/// clause being stepped, or the one that entered the fragment above it.
-<a href=#777 id=777 data-nosnippet>777</a></span><span class="kw">fn </span>build_fragment_frame(interp: <span class="kw-2">&amp;mut </span>Interp, row: usize) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#778 id=778 data-nosnippet>778</a>    <span class="kw">let </span>level = <span class="kw-2">&amp;</span>interp.activity.fragments[row];
-<a href=#779 id=779 data-nosnippet>779</a>    <span class="kw">let </span>(line, owner) = (level.line, level.owner);
-<a href=#780 id=780 data-nosnippet>780</a>    <span class="kw">let </span>inner = interp.activity.fragments.get(row + <span class="number">1</span>);
-<a href=#781 id=781 data-nosnippet>781</a>    <span class="kw">let </span>clause = inner.map_or(interp.activity.fragment_clause, |inner| inner.outer_clause);
-<a href=#782 id=782 data-nosnippet>782</a>    <span class="comment">// The fragment's own clause's indent: the `INTERPRET` clause of the
-<a href=#783 id=783 data-nosnippet>783</a>    // owner's next fragment, else the owner's clause, live or as it was left
-<a href=#784 id=784 data-nosnippet>784</a>    // for a call.
-<a href=#785 id=785 data-nosnippet>785</a>    </span><span class="kw">let </span>indent = <span class="kw">match </span>inner {
-<a href=#786 id=786 data-nosnippet>786</a>        <span class="prelude-val">Some</span>(inner) <span class="kw">if </span>inner.owner == owner =&gt; inner.indent,
-<a href=#787 id=787 data-nosnippet>787</a>        <span class="kw">_ </span>=&gt; <span class="kw">match </span>interp.running_activation() {
-<a href=#788 id=788 data-nosnippet>788</a>            <span class="prelude-val">Some</span>(running) <span class="kw">if </span>running.id == owner =&gt; {
-<a href=#789 id=789 data-nosnippet>789</a>                interp.activity.clause_state.current_value_indent
-<a href=#790 id=790 data-nosnippet>790</a>            }
-<a href=#791 id=791 data-nosnippet>791</a>            <span class="kw">_ </span>=&gt; interp
-<a href=#792 id=792 data-nosnippet>792</a>                .depth_of(owner)
-<a href=#793 id=793 data-nosnippet>793</a>                .and_then(|depth| interp.frame_at(depth))
-<a href=#794 id=794 data-nosnippet>794</a>                .map_or(<span class="number">0</span>, |activation| activation.clause.indent),
-<a href=#795 id=795 data-nosnippet>795</a>        },
-<a href=#796 id=796 data-nosnippet>796</a>    };
-<a href=#797 id=797 data-nosnippet>797</a>    <span class="kw">let </span>level = <span class="kw-2">&amp;</span>interp.activity.fragments[row];
-<a href=#798 id=798 data-nosnippet>798</a>    <span class="kw">let </span>text = level
-<a href=#799 id=799 data-nosnippet>799</a>        .fragment
-<a href=#800 id=800 data-nosnippet>800</a>        .as_ref()
-<a href=#801 id=801 data-nosnippet>801</a>        .and_then(|fragment| {
-<a href=#802 id=802 data-nosnippet>802</a>            <span class="kw">let </span>span = fragment.body.instructions.get(clause)<span class="question-mark">?</span>.clause_span.clone();
-<a href=#803 id=803 data-nosnippet>803</a>            fragment.source.join_span(span)
-<a href=#804 id=804 data-nosnippet>804</a>        })
-<a href=#805 id=805 data-nosnippet>805</a>        .map(std::borrow::Cow::into_owned)
-<a href=#806 id=806 data-nosnippet>806</a>        .unwrap_or_default();
-<a href=#807 id=807 data-nosnippet>807</a>    <span class="kw">let </span>owner = level.owner;
-<a href=#808 id=808 data-nosnippet>808</a>    <span class="kw">let </span><span class="kw-2">mut </span>trace_text = Vec::new();
-<a href=#809 id=809 data-nosnippet>809</a>    <span class="kw">crate</span>::trace::push_clause(<span class="kw-2">&amp;mut </span>trace_text, line, indent, <span class="kw-2">&amp;</span>text);
-<a href=#810 id=810 data-nosnippet>810</a>    <span class="kw">while </span>trace_text.last() == <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b'\n'</span>) {
-<a href=#811 id=811 data-nosnippet>811</a>        trace_text.pop();
-<a href=#812 id=812 data-nosnippet>812</a>    }
-<a href=#813 id=813 data-nosnippet>813</a>    <span class="kw">let </span>depth = interp.depth_of(owner);
-<a href=#814 id=814 data-nosnippet>814</a>    <span class="kw">let </span>executable = depth.and_then(|depth| executable_at(interp, depth).ok());
-<a href=#815 id=815 data-nosnippet>815</a>    <span class="kw">let </span>invocation = fragment_invocation(interp, row);
-<a href=#816 id=816 data-nosnippet>816</a>    build_ended_frame(
-<a href=#817 id=817 data-nosnippet>817</a>        interp,
-<a href=#818 id=818 data-nosnippet>818</a>        <span class="string">b"INTERPRET"</span>,
-<a href=#819 id=819 data-nosnippet>819</a>        <span class="string">b""</span>,
-<a href=#820 id=820 data-nosnippet>820</a>        line,
-<a href=#821 id=821 data-nosnippet>821</a>        <span class="kw-2">&amp;</span>[],
-<a href=#822 id=822 data-nosnippet>822</a>        <span class="kw-2">&amp;</span>trace_text,
-<a href=#823 id=823 data-nosnippet>823</a>        executable,
-<a href=#824 id=824 data-nosnippet>824</a>        <span class="prelude-val">Some</span>(invocation),
-<a href=#825 id=825 data-nosnippet>825</a>    )
-<a href=#826 id=826 data-nosnippet>826</a>}
-<a href=#827 id=827 data-nosnippet>827</a>
-<a href=#828 id=828 data-nosnippet>828</a><span class="doccomment">/// The `~invocation` of the fragment in row `row` of
-<a href=#829 id=829 data-nosnippet>829</a>/// [`Activity::fragments`], minted on the first ask and kept for the
-<a href=#830 id=830 data-nosnippet>830</a>/// fragment's life, as an interpret activation keeps its own.
-<a href=#831 id=831 data-nosnippet>831</a>///
-<a href=#832 id=832 data-nosnippet>832</a>/// [`Activity::fragments`]: crate::activity::Activity::fragments
-<a href=#833 id=833 data-nosnippet>833</a></span><span class="kw">fn </span>fragment_invocation(interp: <span class="kw-2">&amp;mut </span>Interp, row: usize) -&gt; u32 {
-<a href=#834 id=834 data-nosnippet>834</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(minted) = interp.activity.fragments[row].invocation {
-<a href=#835 id=835 data-nosnippet>835</a>        <span class="kw">return </span>minted;
-<a href=#836 id=836 data-nosnippet>836</a>    }
-<a href=#837 id=837 data-nosnippet>837</a>    interp.next_invocation += <span class="number">1</span>;
-<a href=#838 id=838 data-nosnippet>838</a>    <span class="kw">let </span>minted = interp.next_invocation;
-<a href=#839 id=839 data-nosnippet>839</a>    interp.activity.fragments[row].invocation = <span class="prelude-val">Some</span>(minted);
-<a href=#840 id=840 data-nosnippet>840</a>    minted
-<a href=#841 id=841 data-nosnippet>841</a>}
-<a href=#842 id=842 data-nosnippet>842</a>
-<a href=#843 id=843 data-nosnippet>843</a><span class="doccomment">/// One `StackFrame` for the activation at `depth`.
-<a href=#844 id=844 data-nosnippet>844</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>build_frame(interp: <span class="kw-2">&amp;mut </span>Interp, depth: usize) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#845 id=845 data-nosnippet>845</a>    build_frame_with(interp, depth, <span class="bool-val">true</span>)
-<a href=#846 id=846 data-nosnippet>846</a>}
-<a href=#847 id=847 data-nosnippet>847</a>
-<a href=#848 id=848 data-nosnippet>848</a><span class="doccomment">/// [`build_frame`], with the arguments left out where `arguments` is false: an
-<a href=#849 id=849 data-nosnippet>849</a>/// internal call a tail-less `RAISE` left has had its argument list cleared by
-<a href=#850 id=850 data-nosnippet>850</a>/// the time the frame is taken. For example, a call with two arguments reports
-<a href=#851 id=851 data-nosnippet>851</a>/// none in the condition object.
-<a href=#852 id=852 data-nosnippet>852</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>build_frame_with(
-<a href=#853 id=853 data-nosnippet>853</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#854 id=854 data-nosnippet>854</a>    depth: usize,
-<a href=#855 id=855 data-nosnippet>855</a>    arguments: bool,
-<a href=#856 id=856 data-nosnippet>856</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#857 id=857 data-nosnippet>857</a>    <span class="kw">let </span>invocation = interp.invocation_of(depth);
-<a href=#858 id=858 data-nosnippet>858</a>    <span class="comment">// Created here when the activation never asked for one, which is what frame
-<a href=#859 id=859 data-nosnippet>859</a>    // creation does for the context object -- see `Interp::context_object_at`.
-<a href=#860 id=860 data-nosnippet>860</a>    </span><span class="kw">let </span>context = interp.context_object_at(depth);
-<a href=#861 id=861 data-nosnippet>861</a>    <span class="kw">let </span>executable = executable_at(interp, depth).ok();
-<a href=#862 id=862 data-nosnippet>862</a>    <span class="kw">let </span><span class="kw-2">mut </span>snapshot = read_snapshot(interp, depth)<span class="question-mark">?</span>;
-<a href=#863 id=863 data-nosnippet>863</a>    <span class="kw">if </span>!arguments {
-<a href=#864 id=864 data-nosnippet>864</a>        snapshot.arguments.clear();
-<a href=#865 id=865 data-nosnippet>865</a>        <span class="comment">// A RAISE unwinding through INTERPRET leaves its immediately
-<a href=#866 id=866 data-nosnippet>866</a>        // enclosing internal-call frame unnamed. Outer calls keep their names.
-<a href=#867 id=867 data-nosnippet>867</a>        </span><span class="kw">let </span>previous_kind = interp
-<a href=#868 id=868 data-nosnippet>868</a>            .activity
-<a href=#869 id=869 data-nosnippet>869</a>            .failure_frames
-<a href=#870 id=870 data-nosnippet>870</a>            .last()
-<a href=#871 id=871 data-nosnippet>871</a>            .and_then(|frame| frame_entry(interp, <span class="kw-2">*</span>frame, key::TYPE).ok());
-<a href=#872 id=872 data-nosnippet>872</a>        <span class="kw">if </span>previous_kind.is_some_and(|kind| {
-<a href=#873 id=873 data-nosnippet>873</a>            <span class="macro">matches!</span>(interp.heap.get(kind).map(|object| <span class="kw-2">&amp;</span>object.body),
-<a href=#874 id=874 data-nosnippet>874</a>                <span class="prelude-val">Some</span>(Body::Text { bytes, .. }) <span class="kw">if </span>bytes.as_slice() == <span class="string">b"INTERPRET"</span>)
-<a href=#875 id=875 data-nosnippet>875</a>        }) {
-<a href=#876 id=876 data-nosnippet>876</a>            snapshot.name.clear();
-<a href=#877 id=877 data-nosnippet>877</a>        }
-<a href=#878 id=878 data-nosnippet>878</a>    }
-<a href=#879 id=879 data-nosnippet>879</a>    <span class="kw">let </span>frame = interp.roots.activity_mut().push_frame();
-<a href=#880 id=880 data-nosnippet>880</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(executable) = executable {
-<a href=#881 id=881 data-nosnippet>881</a>        interp.roots.activity_mut().push_temp(executable);
+<a href=#713 id=713 data-nosnippet>713</a>    <span class="kw">if </span>!interp.activity.method_levels.is_empty() {
+<a href=#714 id=714 data-nosnippet>714</a>        retain_found_primitives(interp, <span class="kw-2">&amp;mut </span>levels);
+<a href=#715 id=715 data-nosnippet>715</a>    }
+<a href=#716 id=716 data-nosnippet>716</a>    levels
+<a href=#717 id=717 data-nosnippet>717</a>}
+<a href=#718 id=718 data-nosnippet>718</a>
+<a href=#719 id=719 data-nosnippet>719</a><span class="doccomment">/// Drops from `levels` each primitive level whose method is not found.
+<a href=#720 id=720 data-nosnippet>720</a></span><span class="attr">#[cold]
+<a href=#721 id=721 data-nosnippet>721</a>#[inline(never)]
+<a href=#722 id=722 data-nosnippet>722</a></span><span class="kw">fn </span>retain_found_primitives(interp: <span class="kw-2">&amp;mut </span>Interp, levels: <span class="kw-2">&amp;mut </span>Vec&lt;LiveLevel&gt;) {
+<a href=#723 id=723 data-nosnippet>723</a>    levels.retain(|level| <span class="kw">match </span><span class="kw-2">*</span>level {
+<a href=#724 id=724 data-nosnippet>724</a>        LiveLevel::Method(row) =&gt; {
+<a href=#725 id=725 data-nosnippet>725</a>            <span class="kw">let </span>level = <span class="kw-2">&amp;</span>interp.activity.method_levels[row];
+<a href=#726 id=726 data-nosnippet>726</a>            level.resolution.is_some() || {
+<a href=#727 id=727 data-nosnippet>727</a>                <span class="kw">let </span>(receiver, name) = (level.receiver, level.name.clone());
+<a href=#728 id=728 data-nosnippet>728</a>                interp.running_primitive(receiver, <span class="kw-2">&amp;</span>name).is_some()
+<a href=#729 id=729 data-nosnippet>729</a>            }
+<a href=#730 id=730 data-nosnippet>730</a>        }
+<a href=#731 id=731 data-nosnippet>731</a>        <span class="kw">_ </span>=&gt; <span class="bool-val">true</span>,
+<a href=#732 id=732 data-nosnippet>732</a>    });
+<a href=#733 id=733 data-nosnippet>733</a>}
+<a href=#734 id=734 data-nosnippet>734</a>
+<a href=#735 id=735 data-nosnippet>735</a><span class="doccomment">/// The `StackFrame` of one live level.
+<a href=#736 id=736 data-nosnippet>736</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>build_live_frame(interp: <span class="kw-2">&amp;mut </span>Interp, level: LiveLevel) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#737 id=737 data-nosnippet>737</a>    <span class="kw">match </span>level {
+<a href=#738 id=738 data-nosnippet>738</a>        LiveLevel::Activation(depth) =&gt; build_frame(interp, depth),
+<a href=#739 id=739 data-nosnippet>739</a>        LiveLevel::Native(row) =&gt; build_native_frame_at(interp, row),
+<a href=#740 id=740 data-nosnippet>740</a>        LiveLevel::Method(row) =&gt; build_method_level_frame(interp, row),
+<a href=#741 id=741 data-nosnippet>741</a>        LiveLevel::Internal(row) =&gt; build_internal_frame_at(interp, row),
+<a href=#742 id=742 data-nosnippet>742</a>        LiveLevel::Fragment(row) =&gt; build_fragment_frame(interp, row),
+<a href=#743 id=743 data-nosnippet>743</a>        LiveLevel::Entering(row) =&gt; interp
+<a href=#744 id=744 data-nosnippet>744</a>            .entering_frame_at(row)
+<a href=#745 id=745 data-nosnippet>745</a>            .ok_or_else(|| Loud::unknown_receiver(<span class="string">"a native level no send made"</span>).into()),
+<a href=#746 id=746 data-nosnippet>746</a>    }
+<a href=#747 id=747 data-nosnippet>747</a>}
+<a href=#748 id=748 data-nosnippet>748</a>
+<a href=#749 id=749 data-nosnippet>749</a><span class="doccomment">/// The `StackFrame` of the primitive method in row `row` of
+<a href=#750 id=750 data-nosnippet>750</a>/// [`Activity::method_levels`]: no line, no invocation and no context, and
+<a href=#751 id=751 data-nosnippet>751</a>/// its built-in method line as its traceback.
+<a href=#752 id=752 data-nosnippet>752</a>///
+<a href=#753 id=753 data-nosnippet>753</a>/// [`Activity::method_levels`]: crate::activity::Activity::method_levels
+<a href=#754 id=754 data-nosnippet>754</a></span><span class="kw">fn </span>build_method_level_frame(interp: <span class="kw-2">&amp;mut </span>Interp, row: usize) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#755 id=755 data-nosnippet>755</a>    <span class="kw">let </span>level = <span class="kw-2">&amp;</span>interp.activity.method_levels[row];
+<a href=#756 id=756 data-nosnippet>756</a>    <span class="kw">let </span>(resolution, receiver) = (level.resolution, level.receiver);
+<a href=#757 id=757 data-nosnippet>757</a>    <span class="kw">let </span>(name, arguments) = (level.name.clone(), level.arguments.clone());
+<a href=#758 id=758 data-nosnippet>758</a>    <span class="kw">let </span>resolution = resolution.or_else(|| interp.running_primitive(receiver, <span class="kw-2">&amp;</span>name));
+<a href=#759 id=759 data-nosnippet>759</a>    <span class="kw">let </span>(scope_name, executable) = <span class="kw">match </span>resolution {
+<a href=#760 id=760 data-nosnippet>760</a>        <span class="prelude-val">Some</span>(found) =&gt; (
+<a href=#761 id=761 data-nosnippet>761</a>            interp.scope_id(found.scope),
+<a href=#762 id=762 data-nosnippet>762</a>            interp
+<a href=#763 id=763 data-nosnippet>763</a>                .running_native_executable(found.scope, found.method, <span class="kw-2">&amp;</span>name, receiver)
+<a href=#764 id=764 data-nosnippet>764</a>                .or_else(|| interp.method_executable(found.scope, <span class="kw-2">&amp;</span>name).ok()),
+<a href=#765 id=765 data-nosnippet>765</a>        ),
+<a href=#766 id=766 data-nosnippet>766</a>        <span class="prelude-val">None </span>=&gt; (interp.scope_id(ObjRef::NIL), <span class="prelude-val">None</span>),
+<a href=#767 id=767 data-nosnippet>767</a>    };
+<a href=#768 id=768 data-nosnippet>768</a>    <span class="prelude-val">Ok</span>(build_native_level_frame(
+<a href=#769 id=769 data-nosnippet>769</a>        interp,
+<a href=#770 id=770 data-nosnippet>770</a>        <span class="prelude-val">None</span>,
+<a href=#771 id=771 data-nosnippet>771</a>        <span class="kw-2">&amp;</span>name,
+<a href=#772 id=772 data-nosnippet>772</a>        receiver,
+<a href=#773 id=773 data-nosnippet>773</a>        <span class="kw-2">&amp;</span>arguments,
+<a href=#774 id=774 data-nosnippet>774</a>        <span class="kw-2">&amp;</span>Raised::compiled_method_line(<span class="kw-2">&amp;</span>name, <span class="kw-2">&amp;</span>scope_name),
+<a href=#775 id=775 data-nosnippet>775</a>        executable,
+<a href=#776 id=776 data-nosnippet>776</a>    ))
+<a href=#777 id=777 data-nosnippet>777</a>}
+<a href=#778 id=778 data-nosnippet>778</a>
+<a href=#779 id=779 data-nosnippet>779</a><span class="doccomment">/// The `StackFrame` of the running fragment in row `row`, stopped on its
+<a href=#780 id=780 data-nosnippet>780</a>/// clause being stepped, or the one that entered the fragment above it.
+<a href=#781 id=781 data-nosnippet>781</a></span><span class="kw">fn </span>build_fragment_frame(interp: <span class="kw-2">&amp;mut </span>Interp, row: usize) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#782 id=782 data-nosnippet>782</a>    <span class="kw">let </span>level = <span class="kw-2">&amp;</span>interp.activity.fragments[row];
+<a href=#783 id=783 data-nosnippet>783</a>    <span class="kw">let </span>(line, owner) = (level.line, level.owner);
+<a href=#784 id=784 data-nosnippet>784</a>    <span class="kw">let </span>inner = interp.activity.fragments.get(row + <span class="number">1</span>);
+<a href=#785 id=785 data-nosnippet>785</a>    <span class="kw">let </span>clause = inner.map_or(interp.activity.fragment_clause, |inner| inner.outer_clause);
+<a href=#786 id=786 data-nosnippet>786</a>    <span class="comment">// The fragment's own clause's indent: the `INTERPRET` clause of the
+<a href=#787 id=787 data-nosnippet>787</a>    // owner's next fragment, else the owner's clause, live or as it was left
+<a href=#788 id=788 data-nosnippet>788</a>    // for a call.
+<a href=#789 id=789 data-nosnippet>789</a>    </span><span class="kw">let </span>indent = <span class="kw">match </span>inner {
+<a href=#790 id=790 data-nosnippet>790</a>        <span class="prelude-val">Some</span>(inner) <span class="kw">if </span>inner.owner == owner =&gt; inner.indent,
+<a href=#791 id=791 data-nosnippet>791</a>        <span class="kw">_ </span>=&gt; <span class="kw">match </span>interp.running_activation() {
+<a href=#792 id=792 data-nosnippet>792</a>            <span class="prelude-val">Some</span>(running) <span class="kw">if </span>running.id == owner =&gt; {
+<a href=#793 id=793 data-nosnippet>793</a>                interp.activity.clause_state.current_value_indent
+<a href=#794 id=794 data-nosnippet>794</a>            }
+<a href=#795 id=795 data-nosnippet>795</a>            <span class="kw">_ </span>=&gt; interp
+<a href=#796 id=796 data-nosnippet>796</a>                .depth_of(owner)
+<a href=#797 id=797 data-nosnippet>797</a>                .and_then(|depth| interp.frame_at(depth))
+<a href=#798 id=798 data-nosnippet>798</a>                .map_or(<span class="number">0</span>, |activation| activation.clause.indent),
+<a href=#799 id=799 data-nosnippet>799</a>        },
+<a href=#800 id=800 data-nosnippet>800</a>    };
+<a href=#801 id=801 data-nosnippet>801</a>    <span class="kw">let </span>level = <span class="kw-2">&amp;</span>interp.activity.fragments[row];
+<a href=#802 id=802 data-nosnippet>802</a>    <span class="kw">let </span>text = level
+<a href=#803 id=803 data-nosnippet>803</a>        .fragment
+<a href=#804 id=804 data-nosnippet>804</a>        .as_ref()
+<a href=#805 id=805 data-nosnippet>805</a>        .and_then(|fragment| {
+<a href=#806 id=806 data-nosnippet>806</a>            <span class="kw">let </span>span = fragment.body.instructions.get(clause)<span class="question-mark">?</span>.clause_span.clone();
+<a href=#807 id=807 data-nosnippet>807</a>            fragment.source.join_span(span)
+<a href=#808 id=808 data-nosnippet>808</a>        })
+<a href=#809 id=809 data-nosnippet>809</a>        .map(std::borrow::Cow::into_owned)
+<a href=#810 id=810 data-nosnippet>810</a>        .unwrap_or_default();
+<a href=#811 id=811 data-nosnippet>811</a>    <span class="kw">let </span>owner = level.owner;
+<a href=#812 id=812 data-nosnippet>812</a>    <span class="kw">let </span><span class="kw-2">mut </span>trace_text = Vec::new();
+<a href=#813 id=813 data-nosnippet>813</a>    <span class="kw">crate</span>::trace::push_clause(<span class="kw-2">&amp;mut </span>trace_text, line, indent, <span class="kw-2">&amp;</span>text);
+<a href=#814 id=814 data-nosnippet>814</a>    <span class="kw">while </span>trace_text.last() == <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b'\n'</span>) {
+<a href=#815 id=815 data-nosnippet>815</a>        trace_text.pop();
+<a href=#816 id=816 data-nosnippet>816</a>    }
+<a href=#817 id=817 data-nosnippet>817</a>    <span class="kw">let </span>depth = interp.depth_of(owner);
+<a href=#818 id=818 data-nosnippet>818</a>    <span class="kw">let </span>executable = depth.and_then(|depth| executable_at(interp, depth).ok());
+<a href=#819 id=819 data-nosnippet>819</a>    <span class="kw">let </span>invocation = fragment_invocation(interp, row);
+<a href=#820 id=820 data-nosnippet>820</a>    build_ended_frame(
+<a href=#821 id=821 data-nosnippet>821</a>        interp,
+<a href=#822 id=822 data-nosnippet>822</a>        <span class="string">b"INTERPRET"</span>,
+<a href=#823 id=823 data-nosnippet>823</a>        <span class="string">b""</span>,
+<a href=#824 id=824 data-nosnippet>824</a>        line,
+<a href=#825 id=825 data-nosnippet>825</a>        <span class="kw-2">&amp;</span>[],
+<a href=#826 id=826 data-nosnippet>826</a>        <span class="kw-2">&amp;</span>trace_text,
+<a href=#827 id=827 data-nosnippet>827</a>        executable,
+<a href=#828 id=828 data-nosnippet>828</a>        <span class="prelude-val">Some</span>(invocation),
+<a href=#829 id=829 data-nosnippet>829</a>    )
+<a href=#830 id=830 data-nosnippet>830</a>}
+<a href=#831 id=831 data-nosnippet>831</a>
+<a href=#832 id=832 data-nosnippet>832</a><span class="doccomment">/// The `~invocation` of the fragment in row `row` of
+<a href=#833 id=833 data-nosnippet>833</a>/// [`Activity::fragments`], minted on the first ask and kept for the
+<a href=#834 id=834 data-nosnippet>834</a>/// fragment's life, as an interpret activation keeps its own.
+<a href=#835 id=835 data-nosnippet>835</a>///
+<a href=#836 id=836 data-nosnippet>836</a>/// [`Activity::fragments`]: crate::activity::Activity::fragments
+<a href=#837 id=837 data-nosnippet>837</a></span><span class="kw">fn </span>fragment_invocation(interp: <span class="kw-2">&amp;mut </span>Interp, row: usize) -&gt; u32 {
+<a href=#838 id=838 data-nosnippet>838</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(minted) = interp.activity.fragments[row].invocation {
+<a href=#839 id=839 data-nosnippet>839</a>        <span class="kw">return </span>minted;
+<a href=#840 id=840 data-nosnippet>840</a>    }
+<a href=#841 id=841 data-nosnippet>841</a>    interp.next_invocation += <span class="number">1</span>;
+<a href=#842 id=842 data-nosnippet>842</a>    <span class="kw">let </span>minted = interp.next_invocation;
+<a href=#843 id=843 data-nosnippet>843</a>    interp.activity.fragments[row].invocation = <span class="prelude-val">Some</span>(minted);
+<a href=#844 id=844 data-nosnippet>844</a>    minted
+<a href=#845 id=845 data-nosnippet>845</a>}
+<a href=#846 id=846 data-nosnippet>846</a>
+<a href=#847 id=847 data-nosnippet>847</a><span class="doccomment">/// One `StackFrame` for the activation at `depth`.
+<a href=#848 id=848 data-nosnippet>848</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>build_frame(interp: <span class="kw-2">&amp;mut </span>Interp, depth: usize) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#849 id=849 data-nosnippet>849</a>    build_frame_with(interp, depth, <span class="bool-val">true</span>)
+<a href=#850 id=850 data-nosnippet>850</a>}
+<a href=#851 id=851 data-nosnippet>851</a>
+<a href=#852 id=852 data-nosnippet>852</a><span class="doccomment">/// [`build_frame`], with the arguments left out where `arguments` is false: an
+<a href=#853 id=853 data-nosnippet>853</a>/// internal call a tail-less `RAISE` left has had its argument list cleared by
+<a href=#854 id=854 data-nosnippet>854</a>/// the time the frame is taken. For example, a call with two arguments reports
+<a href=#855 id=855 data-nosnippet>855</a>/// none in the condition object.
+<a href=#856 id=856 data-nosnippet>856</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>build_frame_with(
+<a href=#857 id=857 data-nosnippet>857</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#858 id=858 data-nosnippet>858</a>    depth: usize,
+<a href=#859 id=859 data-nosnippet>859</a>    arguments: bool,
+<a href=#860 id=860 data-nosnippet>860</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#861 id=861 data-nosnippet>861</a>    <span class="kw">let </span>invocation = interp.invocation_of(depth);
+<a href=#862 id=862 data-nosnippet>862</a>    <span class="comment">// Created here when the activation never asked for one, which is what frame
+<a href=#863 id=863 data-nosnippet>863</a>    // creation does for the context object -- see `Interp::context_object_at`.
+<a href=#864 id=864 data-nosnippet>864</a>    </span><span class="kw">let </span>context = interp.context_object_at(depth);
+<a href=#865 id=865 data-nosnippet>865</a>    <span class="kw">let </span>executable = executable_at(interp, depth).ok();
+<a href=#866 id=866 data-nosnippet>866</a>    <span class="kw">let </span><span class="kw-2">mut </span>snapshot = read_snapshot(interp, depth)<span class="question-mark">?</span>;
+<a href=#867 id=867 data-nosnippet>867</a>    <span class="kw">if </span>!arguments {
+<a href=#868 id=868 data-nosnippet>868</a>        snapshot.arguments.clear();
+<a href=#869 id=869 data-nosnippet>869</a>        <span class="comment">// A RAISE unwinding through INTERPRET leaves its immediately
+<a href=#870 id=870 data-nosnippet>870</a>        // enclosing internal-call frame unnamed. Outer calls keep their names.
+<a href=#871 id=871 data-nosnippet>871</a>        </span><span class="kw">let </span>previous_kind = interp
+<a href=#872 id=872 data-nosnippet>872</a>            .activity
+<a href=#873 id=873 data-nosnippet>873</a>            .failure_frames
+<a href=#874 id=874 data-nosnippet>874</a>            .last()
+<a href=#875 id=875 data-nosnippet>875</a>            .and_then(|frame| frame_entry(interp, <span class="kw-2">*</span>frame, key::TYPE).ok());
+<a href=#876 id=876 data-nosnippet>876</a>        <span class="kw">if </span>previous_kind.is_some_and(|kind| {
+<a href=#877 id=877 data-nosnippet>877</a>            <span class="macro">matches!</span>(interp.heap.get(kind).map(|object| <span class="kw-2">&amp;</span>object.body),
+<a href=#878 id=878 data-nosnippet>878</a>                <span class="prelude-val">Some</span>(Body::Text { bytes, .. }) <span class="kw">if </span>bytes.as_slice() == <span class="string">b"INTERPRET"</span>)
+<a href=#879 id=879 data-nosnippet>879</a>        }) {
+<a href=#880 id=880 data-nosnippet>880</a>            snapshot.name.clear();
+<a href=#881 id=881 data-nosnippet>881</a>        }
 <a href=#882 id=882 data-nosnippet>882</a>    }
-<a href=#883 id=883 data-nosnippet>883</a>    <span class="kw">let </span>kind = interp.text(snapshot.kind);
-<a href=#884 id=884 data-nosnippet>884</a>    interp.roots.activity_mut().push_temp(kind);
-<a href=#885 id=885 data-nosnippet>885</a>    <span class="kw">let </span>name = interp.text_built(std::mem::take(<span class="kw-2">&amp;mut </span>snapshot.name));
-<a href=#886 id=886 data-nosnippet>886</a>    interp.roots.activity_mut().push_temp(name);
-<a href=#887 id=887 data-nosnippet>887</a>    <span class="kw">let </span>line = interp.counted(snapshot.clause.line);
-<a href=#888 id=888 data-nosnippet>888</a>    <span class="kw">let </span>invocation = <span class="kw">match </span>invocation {
-<a href=#889 id=889 data-nosnippet>889</a>        <span class="comment">// A zero id answers `.nil` for the invocation, which is the frame
-<a href=#890 id=890 data-nosnippet>890</a>        // kinds a native activation builds and which this crate has none of;
-<a href=#891 id=891 data-nosnippet>891</a>        // the id is minted here rather than left at zero.
-<a href=#892 id=892 data-nosnippet>892</a>        </span><span class="prelude-val">None </span>=&gt; ObjRef::NIL,
-<a href=#893 id=893 data-nosnippet>893</a>        <span class="prelude-val">Some</span>(id) =&gt; interp.counted(usize::cast_from(id)),
-<a href=#894 id=894 data-nosnippet>894</a>    };
-<a href=#895 id=895 data-nosnippet>895</a>    interp.roots.activity_mut().push_temp(invocation);
-<a href=#896 id=896 data-nosnippet>896</a>    <span class="kw">let </span>(trace_text, trace_line) = rendered_trace_line(interp, depth, <span class="kw-2">&amp;</span>snapshot);
-<a href=#897 id=897 data-nosnippet>897</a>    <span class="kw">let </span>trace_line = <span class="kw">if </span>names_a_clause(interp, depth, <span class="kw-2">&amp;</span>snapshot) {
-<a href=#898 id=898 data-nosnippet>898</a>        trace_line
-<a href=#899 id=899 data-nosnippet>899</a>    } <span class="kw">else </span>{
-<a href=#900 id=900 data-nosnippet>900</a>        ObjRef::NIL
-<a href=#901 id=901 data-nosnippet>901</a>    };
-<a href=#902 id=902 data-nosnippet>902</a>    interp.roots.activity_mut().push_temp(trace_line);
-<a href=#903 id=903 data-nosnippet>903</a>    <span class="kw">let </span>arguments = array_of_slots(interp, std::mem::take(<span class="kw-2">&amp;mut </span>snapshot.arguments));
-<a href=#904 id=904 data-nosnippet>904</a>    interp.roots.activity_mut().push_temp(arguments);
-<a href=#905 id=905 data-nosnippet>905</a>    <span class="kw">let </span>entries = [
-<a href=#906 id=906 data-nosnippet>906</a>        (key::TYPE, kind),
-<a href=#907 id=907 data-nosnippet>907</a>        (key::NAME, name),
-<a href=#908 id=908 data-nosnippet>908</a>        (key::LINE, line),
-<a href=#909 id=909 data-nosnippet>909</a>        (key::INVOCATION, invocation),
-<a href=#910 id=910 data-nosnippet>910</a>        (key::TARGET, snapshot.target.unwrap_or(ObjRef::NIL)),
-<a href=#911 id=911 data-nosnippet>911</a>        (key::ARGUMENTS, arguments),
-<a href=#912 id=912 data-nosnippet>912</a>        (key::CONTEXT, context.unwrap_or(ObjRef::NIL)),
-<a href=#913 id=913 data-nosnippet>913</a>        (key::TRACE_LINE, trace_line),
-<a href=#914 id=914 data-nosnippet>914</a>        (key::EXECUTABLE, executable.unwrap_or(ObjRef::NIL)),
-<a href=#915 id=915 data-nosnippet>915</a>    ];
-<a href=#916 id=916 data-nosnippet>916</a>    <span class="kw">let </span>set = <span class="kw">if </span>executable.is_some() {
-<a href=#917 id=917 data-nosnippet>917</a>        <span class="kw-2">&amp;</span>entries[..]
-<a href=#918 id=918 data-nosnippet>918</a>    } <span class="kw">else </span>{
-<a href=#919 id=919 data-nosnippet>919</a>        <span class="kw-2">&amp;</span>entries[..entries.len() - <span class="number">1</span>]
-<a href=#920 id=920 data-nosnippet>920</a>    };
-<a href=#921 id=921 data-nosnippet>921</a>    <span class="prelude-val">Ok</span>(frame_object(interp, frame, set, trace_text))
-<a href=#922 id=922 data-nosnippet>922</a>}
-<a href=#923 id=923 data-nosnippet>923</a>
-<a href=#924 id=924 data-nosnippet>924</a><span class="doccomment">/// A `StackFrame` equal to `frame`, one that [`build_live_frame`] built, and
-<a href=#925 id=925 data-nosnippet>925</a>/// sharing nothing with it that another call would not have shared. It is
-<a href=#926 id=926 data-nosnippet>926</a>/// rooted as a temp.
-<a href=#927 id=927 data-nosnippet>927</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>copy_of_live_frame(interp: <span class="kw-2">&amp;mut </span>Interp, frame: ObjRef) -&gt; ObjRef {
-<a href=#928 id=928 data-nosnippet>928</a>    <span class="kw">let </span>temps = interp.roots.activity_mut().push_frame();
-<a href=#929 id=929 data-nosnippet>929</a>    <span class="comment">// Only a fragment's frame has a context object of its own.
-<a href=#930 id=930 data-nosnippet>930</a>    </span><span class="kw">let </span>fragment = frame_entry(interp, frame, key::TYPE)
-<a href=#931 id=931 data-nosnippet>931</a>        .is_ok_and(|kind| interp.to_text(kind).as_ref() == <span class="string">b"INTERPRET"</span>);
-<a href=#932 id=932 data-nosnippet>932</a>    <span class="kw">let </span><span class="kw-2">mut </span>entries = Vec::new();
-<a href=#933 id=933 data-nosnippet>933</a>    <span class="kw">for </span>name <span class="kw">in </span>[
-<a href=#934 id=934 data-nosnippet>934</a>        key::TYPE,
-<a href=#935 id=935 data-nosnippet>935</a>        key::NAME,
-<a href=#936 id=936 data-nosnippet>936</a>        key::LINE,
-<a href=#937 id=937 data-nosnippet>937</a>        key::INVOCATION,
-<a href=#938 id=938 data-nosnippet>938</a>        key::TARGET,
-<a href=#939 id=939 data-nosnippet>939</a>        key::ARGUMENTS,
-<a href=#940 id=940 data-nosnippet>940</a>        key::CONTEXT,
-<a href=#941 id=941 data-nosnippet>941</a>        key::TRACE_LINE,
-<a href=#942 id=942 data-nosnippet>942</a>        key::EXECUTABLE,
-<a href=#943 id=943 data-nosnippet>943</a>    ] {
-<a href=#944 id=944 data-nosnippet>944</a>        <span class="comment">// Some frames have no `EXECUTABLE`.
-<a href=#945 id=945 data-nosnippet>945</a>        </span><span class="kw">let </span><span class="prelude-val">Ok</span>(value) = frame_entry(interp, frame, name) <span class="kw">else </span>{
-<a href=#946 id=946 data-nosnippet>946</a>            <span class="kw">continue</span>;
-<a href=#947 id=947 data-nosnippet>947</a>        };
-<a href=#948 id=948 data-nosnippet>948</a>        <span class="kw">let </span>value = <span class="kw">match </span>name {
-<a href=#949 id=949 data-nosnippet>949</a>            key::ARGUMENTS =&gt; {
-<a href=#950 id=950 data-nosnippet>950</a>                <span class="kw">let </span>slots = interp.array_slots_of(value).unwrap_or_default();
-<a href=#951 id=951 data-nosnippet>951</a>                array_of_slots(interp, slots)
-<a href=#952 id=952 data-nosnippet>952</a>            }
-<a href=#953 id=953 data-nosnippet>953</a>            key::CONTEXT <span class="kw">if </span>fragment =&gt; interp.ended_context_object(),
-<a href=#954 id=954 data-nosnippet>954</a>            key::TYPE | key::NAME | key::TRACE_LINE <span class="kw">if </span>value != ObjRef::NIL =&gt; {
-<a href=#955 id=955 data-nosnippet>955</a>                <span class="kw">let </span>text = interp.to_text(value).into_owned();
-<a href=#956 id=956 data-nosnippet>956</a>                interp.text(<span class="kw-2">&amp;</span>text)
-<a href=#957 id=957 data-nosnippet>957</a>            }
-<a href=#958 id=958 data-nosnippet>958</a>            <span class="kw">_ </span>=&gt; value,
-<a href=#959 id=959 data-nosnippet>959</a>        };
-<a href=#960 id=960 data-nosnippet>960</a>        interp.roots.activity_mut().push_temp(value);
-<a href=#961 id=961 data-nosnippet>961</a>        entries.push((name, value));
-<a href=#962 id=962 data-nosnippet>962</a>    }
-<a href=#963 id=963 data-nosnippet>963</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(Body::Native(native)) = interp.heap.get(frame).map(|held| <span class="kw-2">&amp;</span>held.body) <span class="kw">else </span>{
-<a href=#964 id=964 data-nosnippet>964</a>        <span class="macro">unreachable!</span>(<span class="string">"a StackFrame is a native object"</span>)
-<a href=#965 id=965 data-nosnippet>965</a>    };
-<a href=#966 id=966 data-nosnippet>966</a>    <span class="kw">let </span>trace_text = native.string_value().to_vec();
-<a href=#967 id=967 data-nosnippet>967</a>    frame_object(interp, temps, <span class="kw-2">&amp;</span>entries, trace_text)
-<a href=#968 id=968 data-nosnippet>968</a>}
-<a href=#969 id=969 data-nosnippet>969</a>
-<a href=#970 id=970 data-nosnippet>970</a><span class="doccomment">/// The `StackFrame` holding `entries`, whose values the caller rooted inside
-<a href=#971 id=971 data-nosnippet>971</a>/// `frame`, which this closes.
-<a href=#972 id=972 data-nosnippet>972</a></span><span class="kw">fn </span>frame_object(
-<a href=#973 id=973 data-nosnippet>973</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#974 id=974 data-nosnippet>974</a>    frame: correxxt_core::FrameId,
-<a href=#975 id=975 data-nosnippet>975</a>    entries: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span><span class="lifetime">'static </span>[u8], ObjRef)],
-<a href=#976 id=976 data-nosnippet>976</a>    trace_text: <span class="kw">impl </span>Into&lt;Rc&lt;[u8]&gt;&gt;,
-<a href=#977 id=977 data-nosnippet>977</a>) -&gt; ObjRef {
-<a href=#978 id=978 data-nosnippet>978</a>    <span class="kw">let </span>class = interp.object_model().held.stack_frame;
-<a href=#979 id=979 data-nosnippet>979</a>    <span class="kw">let </span>object = interp.native_instance(class);
-<a href=#980 id=980 data-nosnippet>980</a>    <span class="kw">let </span>held = interp
-<a href=#981 id=981 data-nosnippet>981</a>        .heap
-<a href=#982 id=982 data-nosnippet>982</a>        .get_mut(object)
-<a href=#983 id=983 data-nosnippet>983</a>        .expect(<span class="string">"just allocated and rooted"</span>);
-<a href=#984 id=984 data-nosnippet>984</a>    <span class="kw">let </span>Body::Native(native) = <span class="kw-2">&amp;mut </span>held.body <span class="kw">else </span>{
-<a href=#985 id=985 data-nosnippet>985</a>        <span class="macro">unreachable!</span>(<span class="string">"allocated as Body::Native by native_instance"</span>)
-<a href=#986 id=986 data-nosnippet>986</a>    };
-<a href=#987 id=987 data-nosnippet>987</a>    native.reserve_entries(entries.len());
-<a href=#988 id=988 data-nosnippet>988</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>(name, value) <span class="kw">in </span>entries {
-<a href=#989 id=989 data-nosnippet>989</a>        native.set_entry(name, value);
-<a href=#990 id=990 data-nosnippet>990</a>    }
-<a href=#991 id=991 data-nosnippet>991</a>    <span class="comment">// `StackFrame` answers the traceback line for `string` and `makeString`
-<a href=#992 id=992 data-nosnippet>992</a>    // where `defaultName` answers `a StackFrame` -- the one native class in
-<a href=#993 id=993 data-nosnippet>993</a>    // this crate that separates the two. Without it an `Array` holding a frame
-<a href=#994 id=994 data-nosnippet>994</a>    // joins on the default name: `say .array~of(f)` is the traceback line where
-<a href=#995 id=995 data-nosnippet>995</a>    // `f~objectName` is `a StackFrame`.
-<a href=#996 id=996 data-nosnippet>996</a>    </span>native.set_shared_string_value(trace_text.into());
-<a href=#997 id=997 data-nosnippet>997</a>    interp.roots.activity_mut().pop_frame(frame);
-<a href=#998 id=998 data-nosnippet>998</a>    <span class="comment">// Re-pushed above the frame that has just closed, which is the shape
-<a href=#999 id=999 data-nosnippet>999</a>    // `Interp::line_array` and `array_of_texts` already have: the temp
-<a href=#1000 id=1000 data-nosnippet>1000</a>    // `native_instance` took for this object was inside that frame, so
-<a href=#1001 id=1001 data-nosnippet>1001</a>    // without this the frame comes back to its caller rooted by nothing.
-<a href=#1002 id=1002 data-nosnippet>1002</a>    </span>interp.roots.activity_mut().push_temp(object);
-<a href=#1003 id=1003 data-nosnippet>1003</a>    object
-<a href=#1004 id=1004 data-nosnippet>1004</a>}
-<a href=#1005 id=1005 data-nosnippet>1005</a>
-<a href=#1006 id=1006 data-nosnippet>1006</a><span class="doccomment">/// The `StackFrame` of an `INTERPRET` fragment of the running activation,
-<a href=#1007 id=1007 data-nosnippet>1007</a>/// executing `line`, whose traceback line is `trace_text`: an interpret-kind
-<a href=#1008 id=1008 data-nosnippet>1008</a>/// frame with no name, target or arguments, and an invocation and a context of
-<a href=#1009 id=1009 data-nosnippet>1009</a>/// its own. The context is one whose activation has ended, as the fragment's
-<a href=#1010 id=1010 data-nosnippet>1010</a>/// has by the time anything reads it; the executable is the running
-<a href=#1011 id=1011 data-nosnippet>1011</a>/// activation's.
-<a href=#1012 id=1012 data-nosnippet>1012</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>build_interpret_frame(
-<a href=#1013 id=1013 data-nosnippet>1013</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1014 id=1014 data-nosnippet>1014</a>    line: usize,
-<a href=#1015 id=1015 data-nosnippet>1015</a>    trace_text: <span class="kw-2">&amp;</span>[u8],
-<a href=#1016 id=1016 data-nosnippet>1016</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#1017 id=1017 data-nosnippet>1017</a>    <span class="kw">let </span>executable = executable_at(interp, <span class="number">0</span>).ok();
-<a href=#1018 id=1018 data-nosnippet>1018</a>    <span class="kw">let </span>running = interp.running_activation().map(|activation| activation.id);
-<a href=#1019 id=1019 data-nosnippet>1019</a>    <span class="kw">let </span>invocation = interp
-<a href=#1020 id=1020 data-nosnippet>1020</a>        .activity
-<a href=#1021 id=1021 data-nosnippet>1021</a>        .fragments
-<a href=#1022 id=1022 data-nosnippet>1022</a>        .len()
-<a href=#1023 id=1023 data-nosnippet>1023</a>        .checked_sub(<span class="number">1</span>)
-<a href=#1024 id=1024 data-nosnippet>1024</a>        .filter(|<span class="kw-2">&amp;</span>row| <span class="prelude-val">Some</span>(interp.activity.fragments[row].owner) == running)
-<a href=#1025 id=1025 data-nosnippet>1025</a>        .map(|row| fragment_invocation(interp, row));
-<a href=#1026 id=1026 data-nosnippet>1026</a>    build_ended_frame(
-<a href=#1027 id=1027 data-nosnippet>1027</a>        interp,
-<a href=#1028 id=1028 data-nosnippet>1028</a>        <span class="string">b"INTERPRET"</span>,
-<a href=#1029 id=1029 data-nosnippet>1029</a>        <span class="string">b""</span>,
-<a href=#1030 id=1030 data-nosnippet>1030</a>        line,
-<a href=#1031 id=1031 data-nosnippet>1031</a>        <span class="kw-2">&amp;</span>[],
-<a href=#1032 id=1032 data-nosnippet>1032</a>        trace_text,
-<a href=#1033 id=1033 data-nosnippet>1033</a>        executable,
-<a href=#1034 id=1034 data-nosnippet>1034</a>        invocation,
-<a href=#1035 id=1035 data-nosnippet>1035</a>    )
-<a href=#1036 id=1036 data-nosnippet>1036</a>}
-<a href=#1037 id=1037 data-nosnippet>1037</a>
-<a href=#1038 id=1038 data-nosnippet>1038</a><span class="doccomment">/// A `StackFrame` of type `kind` for a level that has ended, built from its
-<a href=#1039 id=1039 data-nosnippet>1039</a>/// parts: `invocation`, or one of its own where that is `None`, no target,
-<a href=#1040 id=1040 data-nosnippet>1040</a>/// and a context whose activation has ended. `executable` is what
-<a href=#1041 id=1041 data-nosnippet>1041</a>/// `~executable` answers, `None` where this crate does not know it.
-<a href=#1042 id=1042 data-nosnippet>1042</a></span><span class="attr">#[allow(
-<a href=#1043 id=1043 data-nosnippet>1043</a>    clippy::too_many_arguments,
-<a href=#1044 id=1044 data-nosnippet>1044</a>    reason = <span class="string">"each is one entry of the frame it builds"
-<a href=#1045 id=1045 data-nosnippet>1045</a></span>)]
-<a href=#1046 id=1046 data-nosnippet>1046</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>build_ended_frame(
-<a href=#1047 id=1047 data-nosnippet>1047</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1048 id=1048 data-nosnippet>1048</a>    kind: <span class="kw-2">&amp;</span>[u8],
-<a href=#1049 id=1049 data-nosnippet>1049</a>    name: <span class="kw-2">&amp;</span>[u8],
-<a href=#1050 id=1050 data-nosnippet>1050</a>    line: usize,
-<a href=#1051 id=1051 data-nosnippet>1051</a>    arguments: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#1052 id=1052 data-nosnippet>1052</a>    trace_text: <span class="kw-2">&amp;</span>[u8],
-<a href=#1053 id=1053 data-nosnippet>1053</a>    executable: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
-<a href=#1054 id=1054 data-nosnippet>1054</a>    invocation: <span class="prelude-ty">Option</span>&lt;u32&gt;,
-<a href=#1055 id=1055 data-nosnippet>1055</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#1056 id=1056 data-nosnippet>1056</a>    <span class="kw">let </span>frame = interp.roots.activity_mut().push_frame();
-<a href=#1057 id=1057 data-nosnippet>1057</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(executable) = executable {
-<a href=#1058 id=1058 data-nosnippet>1058</a>        interp.roots.activity_mut().push_temp(executable);
-<a href=#1059 id=1059 data-nosnippet>1059</a>    }
-<a href=#1060 id=1060 data-nosnippet>1060</a>    <span class="comment">// A `COMPILE` frame belongs to no activation, so it has neither an
-<a href=#1061 id=1061 data-nosnippet>1061</a>    // invocation nor a context: both answer `.nil`.
-<a href=#1062 id=1062 data-nosnippet>1062</a>    </span><span class="kw">let </span>compile = kind == <span class="string">b"COMPILE"</span>;
-<a href=#1063 id=1063 data-nosnippet>1063</a>    <span class="kw">let </span>kind = interp.text(kind);
-<a href=#1064 id=1064 data-nosnippet>1064</a>    interp.roots.activity_mut().push_temp(kind);
-<a href=#1065 id=1065 data-nosnippet>1065</a>    <span class="kw">let </span>name = interp.text(name);
-<a href=#1066 id=1066 data-nosnippet>1066</a>    interp.roots.activity_mut().push_temp(name);
-<a href=#1067 id=1067 data-nosnippet>1067</a>    <span class="kw">let </span>line = interp.counted(line);
-<a href=#1068 id=1068 data-nosnippet>1068</a>    <span class="kw">let </span>invocation = <span class="kw">if </span>compile {
-<a href=#1069 id=1069 data-nosnippet>1069</a>        ObjRef::NIL
-<a href=#1070 id=1070 data-nosnippet>1070</a>    } <span class="kw">else </span>{
-<a href=#1071 id=1071 data-nosnippet>1071</a>        <span class="kw">let </span>invocation = invocation.unwrap_or_else(|| {
-<a href=#1072 id=1072 data-nosnippet>1072</a>            interp.next_invocation += <span class="number">1</span>;
-<a href=#1073 id=1073 data-nosnippet>1073</a>            interp.next_invocation
-<a href=#1074 id=1074 data-nosnippet>1074</a>        });
-<a href=#1075 id=1075 data-nosnippet>1075</a>        <span class="kw">let </span>invocation = interp.counted(usize::cast_from(invocation));
-<a href=#1076 id=1076 data-nosnippet>1076</a>        interp.roots.activity_mut().push_temp(invocation);
-<a href=#1077 id=1077 data-nosnippet>1077</a>        invocation
-<a href=#1078 id=1078 data-nosnippet>1078</a>    };
-<a href=#1079 id=1079 data-nosnippet>1079</a>    <span class="kw">let </span>context = <span class="kw">if </span>compile {
-<a href=#1080 id=1080 data-nosnippet>1080</a>        ObjRef::NIL
-<a href=#1081 id=1081 data-nosnippet>1081</a>    } <span class="kw">else </span>{
-<a href=#1082 id=1082 data-nosnippet>1082</a>        interp.ended_context_object()
-<a href=#1083 id=1083 data-nosnippet>1083</a>    };
-<a href=#1084 id=1084 data-nosnippet>1084</a>    <span class="kw">let </span>trace_line = interp.text(trace_text);
-<a href=#1085 id=1085 data-nosnippet>1085</a>    interp.roots.activity_mut().push_temp(trace_line);
-<a href=#1086 id=1086 data-nosnippet>1086</a>    <span class="kw">let </span>arguments = array_of_slots(interp, arguments.to_vec());
-<a href=#1087 id=1087 data-nosnippet>1087</a>    interp.roots.activity_mut().push_temp(arguments);
-<a href=#1088 id=1088 data-nosnippet>1088</a>    <span class="kw">let </span><span class="kw-2">mut </span>entries = <span class="macro">vec!</span>[
-<a href=#1089 id=1089 data-nosnippet>1089</a>        (key::TYPE, kind),
-<a href=#1090 id=1090 data-nosnippet>1090</a>        (key::NAME, name),
-<a href=#1091 id=1091 data-nosnippet>1091</a>        (key::LINE, line),
-<a href=#1092 id=1092 data-nosnippet>1092</a>        (key::INVOCATION, invocation),
-<a href=#1093 id=1093 data-nosnippet>1093</a>        (key::TARGET, ObjRef::NIL),
-<a href=#1094 id=1094 data-nosnippet>1094</a>        (key::ARGUMENTS, arguments),
-<a href=#1095 id=1095 data-nosnippet>1095</a>        (key::CONTEXT, context),
-<a href=#1096 id=1096 data-nosnippet>1096</a>        (key::TRACE_LINE, trace_line),
-<a href=#1097 id=1097 data-nosnippet>1097</a>    ];
-<a href=#1098 id=1098 data-nosnippet>1098</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(executable) = executable {
-<a href=#1099 id=1099 data-nosnippet>1099</a>        entries.push((key::EXECUTABLE, executable));
-<a href=#1100 id=1100 data-nosnippet>1100</a>    }
-<a href=#1101 id=1101 data-nosnippet>1101</a>    <span class="prelude-val">Ok</span>(frame_object(interp, frame, <span class="kw-2">&amp;</span>entries, trace_text))
-<a href=#1102 id=1102 data-nosnippet>1102</a>}
-<a href=#1103 id=1103 data-nosnippet>1103</a>
-<a href=#1104 id=1104 data-nosnippet>1104</a><span class="doccomment">/// The `StackFrame` of a native method or routine that `target` (`.nil` for a
-<a href=#1105 id=1105 data-nosnippet>1105</a>/// routine) was sent with `arguments`, with no line or invocation and its
-<a href=#1106 id=1106 data-nosnippet>1106</a>/// built-in method or routine line as its traceback. A routine's
-<a href=#1107 id=1107 data-nosnippet>1107</a>/// context is the calling activation's and a method's is `.nil`: `SysSleep`,
-<a href=#1108 id=1108 data-nosnippet>1108</a>/// `SysFileExists` and an `EXTERNAL` routine answer one, `SUBSTR` and an `EXTERNAL`
-<a href=#1109 id=1109 data-nosnippet>1109</a>/// method none. `caller` is `None` for a method, and for a routine the depth of
-<a href=#1110 id=1110 data-nosnippet>1110</a>/// the activation that called it.
-<a href=#1111 id=1111 data-nosnippet>1111</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>build_native_level_frame(
-<a href=#1112 id=1112 data-nosnippet>1112</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1113 id=1113 data-nosnippet>1113</a>    caller: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#1114 id=1114 data-nosnippet>1114</a>    name: <span class="kw-2">&amp;</span>[u8],
-<a href=#1115 id=1115 data-nosnippet>1115</a>    target: ObjRef,
-<a href=#1116 id=1116 data-nosnippet>1116</a>    arguments: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#1117 id=1117 data-nosnippet>1117</a>    trace_text: <span class="kw-2">&amp;</span>[u8],
-<a href=#1118 id=1118 data-nosnippet>1118</a>    executable: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
-<a href=#1119 id=1119 data-nosnippet>1119</a>) -&gt; ObjRef {
-<a href=#1120 id=1120 data-nosnippet>1120</a>    <span class="comment">// A routine a `CallRoutine` call runs has no caller, and no context.
-<a href=#1121 id=1121 data-nosnippet>1121</a>    </span><span class="kw">let </span>hidden = |depth| {
-<a href=#1122 id=1122 data-nosnippet>1122</a>        interp
-<a href=#1123 id=1123 data-nosnippet>1123</a>            .frame_at(depth)
-<a href=#1124 id=1124 data-nosnippet>1124</a>            .is_some_and(|activation| interp.below_api_base(activation.id))
-<a href=#1125 id=1125 data-nosnippet>1125</a>    };
-<a href=#1126 id=1126 data-nosnippet>1126</a>    <span class="kw">let </span>context = <span class="kw">match </span>caller {
-<a href=#1127 id=1127 data-nosnippet>1127</a>        <span class="prelude-val">Some</span>(depth) <span class="kw">if </span>!hidden(depth) =&gt; interp.context_object_at(depth).unwrap_or(ObjRef::NIL),
-<a href=#1128 id=1128 data-nosnippet>1128</a>        <span class="kw">_ </span>=&gt; ObjRef::NIL,
+<a href=#883 id=883 data-nosnippet>883</a>    <span class="kw">let </span>frame = interp.roots.activity_mut().push_frame();
+<a href=#884 id=884 data-nosnippet>884</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(executable) = executable {
+<a href=#885 id=885 data-nosnippet>885</a>        interp.roots.activity_mut().push_temp(executable);
+<a href=#886 id=886 data-nosnippet>886</a>    }
+<a href=#887 id=887 data-nosnippet>887</a>    <span class="kw">let </span>kind = interp.text(snapshot.kind);
+<a href=#888 id=888 data-nosnippet>888</a>    interp.roots.activity_mut().push_temp(kind);
+<a href=#889 id=889 data-nosnippet>889</a>    <span class="kw">let </span>name = interp.text_built(std::mem::take(<span class="kw-2">&amp;mut </span>snapshot.name));
+<a href=#890 id=890 data-nosnippet>890</a>    interp.roots.activity_mut().push_temp(name);
+<a href=#891 id=891 data-nosnippet>891</a>    <span class="kw">let </span>line = interp.counted(snapshot.clause.line);
+<a href=#892 id=892 data-nosnippet>892</a>    <span class="kw">let </span>invocation = <span class="kw">match </span>invocation {
+<a href=#893 id=893 data-nosnippet>893</a>        <span class="comment">// A zero id answers `.nil` for the invocation, which is the frame
+<a href=#894 id=894 data-nosnippet>894</a>        // kinds a native activation builds and which this crate has none of;
+<a href=#895 id=895 data-nosnippet>895</a>        // the id is minted here rather than left at zero.
+<a href=#896 id=896 data-nosnippet>896</a>        </span><span class="prelude-val">None </span>=&gt; ObjRef::NIL,
+<a href=#897 id=897 data-nosnippet>897</a>        <span class="prelude-val">Some</span>(id) =&gt; interp.counted(usize::cast_from(id)),
+<a href=#898 id=898 data-nosnippet>898</a>    };
+<a href=#899 id=899 data-nosnippet>899</a>    interp.roots.activity_mut().push_temp(invocation);
+<a href=#900 id=900 data-nosnippet>900</a>    <span class="kw">let </span>(trace_text, trace_line) = rendered_trace_line(interp, depth, <span class="kw-2">&amp;</span>snapshot);
+<a href=#901 id=901 data-nosnippet>901</a>    <span class="kw">let </span>trace_line = <span class="kw">if </span>names_a_clause(interp, depth, <span class="kw-2">&amp;</span>snapshot) {
+<a href=#902 id=902 data-nosnippet>902</a>        trace_line
+<a href=#903 id=903 data-nosnippet>903</a>    } <span class="kw">else </span>{
+<a href=#904 id=904 data-nosnippet>904</a>        ObjRef::NIL
+<a href=#905 id=905 data-nosnippet>905</a>    };
+<a href=#906 id=906 data-nosnippet>906</a>    interp.roots.activity_mut().push_temp(trace_line);
+<a href=#907 id=907 data-nosnippet>907</a>    <span class="kw">let </span>arguments = array_of_slots(interp, std::mem::take(<span class="kw-2">&amp;mut </span>snapshot.arguments));
+<a href=#908 id=908 data-nosnippet>908</a>    interp.roots.activity_mut().push_temp(arguments);
+<a href=#909 id=909 data-nosnippet>909</a>    <span class="kw">let </span>entries = [
+<a href=#910 id=910 data-nosnippet>910</a>        (key::TYPE, kind),
+<a href=#911 id=911 data-nosnippet>911</a>        (key::NAME, name),
+<a href=#912 id=912 data-nosnippet>912</a>        (key::LINE, line),
+<a href=#913 id=913 data-nosnippet>913</a>        (key::INVOCATION, invocation),
+<a href=#914 id=914 data-nosnippet>914</a>        (key::TARGET, snapshot.target.unwrap_or(ObjRef::NIL)),
+<a href=#915 id=915 data-nosnippet>915</a>        (key::ARGUMENTS, arguments),
+<a href=#916 id=916 data-nosnippet>916</a>        (key::CONTEXT, context.unwrap_or(ObjRef::NIL)),
+<a href=#917 id=917 data-nosnippet>917</a>        (key::TRACE_LINE, trace_line),
+<a href=#918 id=918 data-nosnippet>918</a>        (key::EXECUTABLE, executable.unwrap_or(ObjRef::NIL)),
+<a href=#919 id=919 data-nosnippet>919</a>    ];
+<a href=#920 id=920 data-nosnippet>920</a>    <span class="kw">let </span>set = <span class="kw">if </span>executable.is_some() {
+<a href=#921 id=921 data-nosnippet>921</a>        <span class="kw-2">&amp;</span>entries[..]
+<a href=#922 id=922 data-nosnippet>922</a>    } <span class="kw">else </span>{
+<a href=#923 id=923 data-nosnippet>923</a>        <span class="kw-2">&amp;</span>entries[..entries.len() - <span class="number">1</span>]
+<a href=#924 id=924 data-nosnippet>924</a>    };
+<a href=#925 id=925 data-nosnippet>925</a>    <span class="prelude-val">Ok</span>(frame_object(interp, frame, set, trace_text))
+<a href=#926 id=926 data-nosnippet>926</a>}
+<a href=#927 id=927 data-nosnippet>927</a>
+<a href=#928 id=928 data-nosnippet>928</a><span class="doccomment">/// A `StackFrame` equal to `frame`, one that [`build_live_frame`] built, and
+<a href=#929 id=929 data-nosnippet>929</a>/// sharing nothing with it that another call would not have shared. It is
+<a href=#930 id=930 data-nosnippet>930</a>/// rooted as a temp.
+<a href=#931 id=931 data-nosnippet>931</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>copy_of_live_frame(interp: <span class="kw-2">&amp;mut </span>Interp, frame: ObjRef) -&gt; ObjRef {
+<a href=#932 id=932 data-nosnippet>932</a>    <span class="kw">let </span>temps = interp.roots.activity_mut().push_frame();
+<a href=#933 id=933 data-nosnippet>933</a>    <span class="comment">// Only a fragment's frame has a context object of its own.
+<a href=#934 id=934 data-nosnippet>934</a>    </span><span class="kw">let </span>fragment = frame_entry(interp, frame, key::TYPE)
+<a href=#935 id=935 data-nosnippet>935</a>        .is_ok_and(|kind| interp.to_text(kind).as_ref() == <span class="string">b"INTERPRET"</span>);
+<a href=#936 id=936 data-nosnippet>936</a>    <span class="kw">let </span><span class="kw-2">mut </span>entries = Vec::new();
+<a href=#937 id=937 data-nosnippet>937</a>    <span class="kw">for </span>name <span class="kw">in </span>[
+<a href=#938 id=938 data-nosnippet>938</a>        key::TYPE,
+<a href=#939 id=939 data-nosnippet>939</a>        key::NAME,
+<a href=#940 id=940 data-nosnippet>940</a>        key::LINE,
+<a href=#941 id=941 data-nosnippet>941</a>        key::INVOCATION,
+<a href=#942 id=942 data-nosnippet>942</a>        key::TARGET,
+<a href=#943 id=943 data-nosnippet>943</a>        key::ARGUMENTS,
+<a href=#944 id=944 data-nosnippet>944</a>        key::CONTEXT,
+<a href=#945 id=945 data-nosnippet>945</a>        key::TRACE_LINE,
+<a href=#946 id=946 data-nosnippet>946</a>        key::EXECUTABLE,
+<a href=#947 id=947 data-nosnippet>947</a>    ] {
+<a href=#948 id=948 data-nosnippet>948</a>        <span class="comment">// Some frames have no `EXECUTABLE`.
+<a href=#949 id=949 data-nosnippet>949</a>        </span><span class="kw">let </span><span class="prelude-val">Ok</span>(value) = frame_entry(interp, frame, name) <span class="kw">else </span>{
+<a href=#950 id=950 data-nosnippet>950</a>            <span class="kw">continue</span>;
+<a href=#951 id=951 data-nosnippet>951</a>        };
+<a href=#952 id=952 data-nosnippet>952</a>        <span class="kw">let </span>value = <span class="kw">match </span>name {
+<a href=#953 id=953 data-nosnippet>953</a>            key::ARGUMENTS =&gt; {
+<a href=#954 id=954 data-nosnippet>954</a>                <span class="kw">let </span>slots = interp.array_slots_of(value).unwrap_or_default();
+<a href=#955 id=955 data-nosnippet>955</a>                array_of_slots(interp, slots)
+<a href=#956 id=956 data-nosnippet>956</a>            }
+<a href=#957 id=957 data-nosnippet>957</a>            key::CONTEXT <span class="kw">if </span>fragment =&gt; interp.ended_context_object(),
+<a href=#958 id=958 data-nosnippet>958</a>            key::TYPE | key::NAME | key::TRACE_LINE <span class="kw">if </span>value != ObjRef::NIL =&gt; {
+<a href=#959 id=959 data-nosnippet>959</a>                <span class="kw">let </span>text = interp.to_text(value).into_owned();
+<a href=#960 id=960 data-nosnippet>960</a>                interp.text(<span class="kw-2">&amp;</span>text)
+<a href=#961 id=961 data-nosnippet>961</a>            }
+<a href=#962 id=962 data-nosnippet>962</a>            <span class="kw">_ </span>=&gt; value,
+<a href=#963 id=963 data-nosnippet>963</a>        };
+<a href=#964 id=964 data-nosnippet>964</a>        interp.roots.activity_mut().push_temp(value);
+<a href=#965 id=965 data-nosnippet>965</a>        entries.push((name, value));
+<a href=#966 id=966 data-nosnippet>966</a>    }
+<a href=#967 id=967 data-nosnippet>967</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(Body::Native(native)) = interp.heap.get(frame).map(|held| <span class="kw-2">&amp;</span>held.body) <span class="kw">else </span>{
+<a href=#968 id=968 data-nosnippet>968</a>        <span class="macro">unreachable!</span>(<span class="string">"a StackFrame is a native object"</span>)
+<a href=#969 id=969 data-nosnippet>969</a>    };
+<a href=#970 id=970 data-nosnippet>970</a>    <span class="kw">let </span>trace_text = native.string_value().to_vec();
+<a href=#971 id=971 data-nosnippet>971</a>    frame_object(interp, temps, <span class="kw-2">&amp;</span>entries, trace_text)
+<a href=#972 id=972 data-nosnippet>972</a>}
+<a href=#973 id=973 data-nosnippet>973</a>
+<a href=#974 id=974 data-nosnippet>974</a><span class="doccomment">/// The `StackFrame` holding `entries`, whose values the caller rooted inside
+<a href=#975 id=975 data-nosnippet>975</a>/// `frame`, which this closes.
+<a href=#976 id=976 data-nosnippet>976</a></span><span class="kw">fn </span>frame_object(
+<a href=#977 id=977 data-nosnippet>977</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#978 id=978 data-nosnippet>978</a>    frame: correxxt_core::FrameId,
+<a href=#979 id=979 data-nosnippet>979</a>    entries: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span><span class="lifetime">'static </span>[u8], ObjRef)],
+<a href=#980 id=980 data-nosnippet>980</a>    trace_text: <span class="kw">impl </span>Into&lt;Rc&lt;[u8]&gt;&gt;,
+<a href=#981 id=981 data-nosnippet>981</a>) -&gt; ObjRef {
+<a href=#982 id=982 data-nosnippet>982</a>    <span class="kw">let </span>class = interp.object_model().held.stack_frame;
+<a href=#983 id=983 data-nosnippet>983</a>    <span class="kw">let </span>object = interp.native_instance(class);
+<a href=#984 id=984 data-nosnippet>984</a>    <span class="kw">let </span>held = interp
+<a href=#985 id=985 data-nosnippet>985</a>        .heap
+<a href=#986 id=986 data-nosnippet>986</a>        .get_mut(object)
+<a href=#987 id=987 data-nosnippet>987</a>        .expect(<span class="string">"just allocated and rooted"</span>);
+<a href=#988 id=988 data-nosnippet>988</a>    <span class="kw">let </span>Body::Native(native) = <span class="kw-2">&amp;mut </span>held.body <span class="kw">else </span>{
+<a href=#989 id=989 data-nosnippet>989</a>        <span class="macro">unreachable!</span>(<span class="string">"allocated as Body::Native by native_instance"</span>)
+<a href=#990 id=990 data-nosnippet>990</a>    };
+<a href=#991 id=991 data-nosnippet>991</a>    native.reserve_entries(entries.len());
+<a href=#992 id=992 data-nosnippet>992</a>    <span class="kw">for </span><span class="kw-2">&amp;</span>(name, value) <span class="kw">in </span>entries {
+<a href=#993 id=993 data-nosnippet>993</a>        native.set_entry(name, value);
+<a href=#994 id=994 data-nosnippet>994</a>    }
+<a href=#995 id=995 data-nosnippet>995</a>    <span class="comment">// `StackFrame` answers the traceback line for `string` and `makeString`
+<a href=#996 id=996 data-nosnippet>996</a>    // where `defaultName` answers `a StackFrame` -- the one native class in
+<a href=#997 id=997 data-nosnippet>997</a>    // this crate that separates the two. Without it an `Array` holding a frame
+<a href=#998 id=998 data-nosnippet>998</a>    // joins on the default name: `say .array~of(f)` is the traceback line where
+<a href=#999 id=999 data-nosnippet>999</a>    // `f~objectName` is `a StackFrame`.
+<a href=#1000 id=1000 data-nosnippet>1000</a>    </span>native.set_shared_string_value(trace_text.into());
+<a href=#1001 id=1001 data-nosnippet>1001</a>    interp.roots.activity_mut().pop_frame(frame);
+<a href=#1002 id=1002 data-nosnippet>1002</a>    <span class="comment">// Re-pushed above the frame that has just closed, which is the shape
+<a href=#1003 id=1003 data-nosnippet>1003</a>    // `Interp::line_array` and `array_of_texts` already have: the temp
+<a href=#1004 id=1004 data-nosnippet>1004</a>    // `native_instance` took for this object was inside that frame, so
+<a href=#1005 id=1005 data-nosnippet>1005</a>    // without this the frame comes back to its caller rooted by nothing.
+<a href=#1006 id=1006 data-nosnippet>1006</a>    </span>interp.roots.activity_mut().push_temp(object);
+<a href=#1007 id=1007 data-nosnippet>1007</a>    object
+<a href=#1008 id=1008 data-nosnippet>1008</a>}
+<a href=#1009 id=1009 data-nosnippet>1009</a>
+<a href=#1010 id=1010 data-nosnippet>1010</a><span class="doccomment">/// The `StackFrame` of an `INTERPRET` fragment of the running activation,
+<a href=#1011 id=1011 data-nosnippet>1011</a>/// executing `line`, whose traceback line is `trace_text`: an interpret-kind
+<a href=#1012 id=1012 data-nosnippet>1012</a>/// frame with no name, target or arguments, and an invocation and a context of
+<a href=#1013 id=1013 data-nosnippet>1013</a>/// its own. The context is one whose activation has ended, as the fragment's
+<a href=#1014 id=1014 data-nosnippet>1014</a>/// has by the time anything reads it; the executable is the running
+<a href=#1015 id=1015 data-nosnippet>1015</a>/// activation's.
+<a href=#1016 id=1016 data-nosnippet>1016</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>build_interpret_frame(
+<a href=#1017 id=1017 data-nosnippet>1017</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1018 id=1018 data-nosnippet>1018</a>    line: usize,
+<a href=#1019 id=1019 data-nosnippet>1019</a>    trace_text: <span class="kw-2">&amp;</span>[u8],
+<a href=#1020 id=1020 data-nosnippet>1020</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#1021 id=1021 data-nosnippet>1021</a>    <span class="kw">let </span>executable = executable_at(interp, <span class="number">0</span>).ok();
+<a href=#1022 id=1022 data-nosnippet>1022</a>    <span class="kw">let </span>running = interp.running_activation().map(|activation| activation.id);
+<a href=#1023 id=1023 data-nosnippet>1023</a>    <span class="kw">let </span>invocation = interp
+<a href=#1024 id=1024 data-nosnippet>1024</a>        .activity
+<a href=#1025 id=1025 data-nosnippet>1025</a>        .fragments
+<a href=#1026 id=1026 data-nosnippet>1026</a>        .len()
+<a href=#1027 id=1027 data-nosnippet>1027</a>        .checked_sub(<span class="number">1</span>)
+<a href=#1028 id=1028 data-nosnippet>1028</a>        .filter(|<span class="kw-2">&amp;</span>row| <span class="prelude-val">Some</span>(interp.activity.fragments[row].owner) == running)
+<a href=#1029 id=1029 data-nosnippet>1029</a>        .map(|row| fragment_invocation(interp, row));
+<a href=#1030 id=1030 data-nosnippet>1030</a>    build_ended_frame(
+<a href=#1031 id=1031 data-nosnippet>1031</a>        interp,
+<a href=#1032 id=1032 data-nosnippet>1032</a>        <span class="string">b"INTERPRET"</span>,
+<a href=#1033 id=1033 data-nosnippet>1033</a>        <span class="string">b""</span>,
+<a href=#1034 id=1034 data-nosnippet>1034</a>        line,
+<a href=#1035 id=1035 data-nosnippet>1035</a>        <span class="kw-2">&amp;</span>[],
+<a href=#1036 id=1036 data-nosnippet>1036</a>        trace_text,
+<a href=#1037 id=1037 data-nosnippet>1037</a>        executable,
+<a href=#1038 id=1038 data-nosnippet>1038</a>        invocation,
+<a href=#1039 id=1039 data-nosnippet>1039</a>    )
+<a href=#1040 id=1040 data-nosnippet>1040</a>}
+<a href=#1041 id=1041 data-nosnippet>1041</a>
+<a href=#1042 id=1042 data-nosnippet>1042</a><span class="doccomment">/// A `StackFrame` of type `kind` for a level that has ended, built from its
+<a href=#1043 id=1043 data-nosnippet>1043</a>/// parts: `invocation`, or one of its own where that is `None`, no target,
+<a href=#1044 id=1044 data-nosnippet>1044</a>/// and a context whose activation has ended. `executable` is what
+<a href=#1045 id=1045 data-nosnippet>1045</a>/// `~executable` answers, `None` where this crate does not know it.
+<a href=#1046 id=1046 data-nosnippet>1046</a></span><span class="attr">#[allow(
+<a href=#1047 id=1047 data-nosnippet>1047</a>    clippy::too_many_arguments,
+<a href=#1048 id=1048 data-nosnippet>1048</a>    reason = <span class="string">"each is one entry of the frame it builds"
+<a href=#1049 id=1049 data-nosnippet>1049</a></span>)]
+<a href=#1050 id=1050 data-nosnippet>1050</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>build_ended_frame(
+<a href=#1051 id=1051 data-nosnippet>1051</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1052 id=1052 data-nosnippet>1052</a>    kind: <span class="kw-2">&amp;</span>[u8],
+<a href=#1053 id=1053 data-nosnippet>1053</a>    name: <span class="kw-2">&amp;</span>[u8],
+<a href=#1054 id=1054 data-nosnippet>1054</a>    line: usize,
+<a href=#1055 id=1055 data-nosnippet>1055</a>    arguments: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#1056 id=1056 data-nosnippet>1056</a>    trace_text: <span class="kw-2">&amp;</span>[u8],
+<a href=#1057 id=1057 data-nosnippet>1057</a>    executable: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
+<a href=#1058 id=1058 data-nosnippet>1058</a>    invocation: <span class="prelude-ty">Option</span>&lt;u32&gt;,
+<a href=#1059 id=1059 data-nosnippet>1059</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#1060 id=1060 data-nosnippet>1060</a>    <span class="kw">let </span>frame = interp.roots.activity_mut().push_frame();
+<a href=#1061 id=1061 data-nosnippet>1061</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(executable) = executable {
+<a href=#1062 id=1062 data-nosnippet>1062</a>        interp.roots.activity_mut().push_temp(executable);
+<a href=#1063 id=1063 data-nosnippet>1063</a>    }
+<a href=#1064 id=1064 data-nosnippet>1064</a>    <span class="comment">// A `COMPILE` frame belongs to no activation, so it has neither an
+<a href=#1065 id=1065 data-nosnippet>1065</a>    // invocation nor a context: both answer `.nil`.
+<a href=#1066 id=1066 data-nosnippet>1066</a>    </span><span class="kw">let </span>compile = kind == <span class="string">b"COMPILE"</span>;
+<a href=#1067 id=1067 data-nosnippet>1067</a>    <span class="kw">let </span>kind = interp.text(kind);
+<a href=#1068 id=1068 data-nosnippet>1068</a>    interp.roots.activity_mut().push_temp(kind);
+<a href=#1069 id=1069 data-nosnippet>1069</a>    <span class="kw">let </span>name = interp.text(name);
+<a href=#1070 id=1070 data-nosnippet>1070</a>    interp.roots.activity_mut().push_temp(name);
+<a href=#1071 id=1071 data-nosnippet>1071</a>    <span class="kw">let </span>line = interp.counted(line);
+<a href=#1072 id=1072 data-nosnippet>1072</a>    <span class="kw">let </span>invocation = <span class="kw">if </span>compile {
+<a href=#1073 id=1073 data-nosnippet>1073</a>        ObjRef::NIL
+<a href=#1074 id=1074 data-nosnippet>1074</a>    } <span class="kw">else </span>{
+<a href=#1075 id=1075 data-nosnippet>1075</a>        <span class="kw">let </span>invocation = invocation.unwrap_or_else(|| {
+<a href=#1076 id=1076 data-nosnippet>1076</a>            interp.next_invocation += <span class="number">1</span>;
+<a href=#1077 id=1077 data-nosnippet>1077</a>            interp.next_invocation
+<a href=#1078 id=1078 data-nosnippet>1078</a>        });
+<a href=#1079 id=1079 data-nosnippet>1079</a>        <span class="kw">let </span>invocation = interp.counted(usize::cast_from(invocation));
+<a href=#1080 id=1080 data-nosnippet>1080</a>        interp.roots.activity_mut().push_temp(invocation);
+<a href=#1081 id=1081 data-nosnippet>1081</a>        invocation
+<a href=#1082 id=1082 data-nosnippet>1082</a>    };
+<a href=#1083 id=1083 data-nosnippet>1083</a>    <span class="kw">let </span>context = <span class="kw">if </span>compile {
+<a href=#1084 id=1084 data-nosnippet>1084</a>        ObjRef::NIL
+<a href=#1085 id=1085 data-nosnippet>1085</a>    } <span class="kw">else </span>{
+<a href=#1086 id=1086 data-nosnippet>1086</a>        interp.ended_context_object()
+<a href=#1087 id=1087 data-nosnippet>1087</a>    };
+<a href=#1088 id=1088 data-nosnippet>1088</a>    <span class="kw">let </span>trace_line = interp.text(trace_text);
+<a href=#1089 id=1089 data-nosnippet>1089</a>    interp.roots.activity_mut().push_temp(trace_line);
+<a href=#1090 id=1090 data-nosnippet>1090</a>    <span class="kw">let </span>arguments = array_of_slots(interp, arguments.to_vec());
+<a href=#1091 id=1091 data-nosnippet>1091</a>    interp.roots.activity_mut().push_temp(arguments);
+<a href=#1092 id=1092 data-nosnippet>1092</a>    <span class="kw">let </span><span class="kw-2">mut </span>entries = <span class="macro">vec!</span>[
+<a href=#1093 id=1093 data-nosnippet>1093</a>        (key::TYPE, kind),
+<a href=#1094 id=1094 data-nosnippet>1094</a>        (key::NAME, name),
+<a href=#1095 id=1095 data-nosnippet>1095</a>        (key::LINE, line),
+<a href=#1096 id=1096 data-nosnippet>1096</a>        (key::INVOCATION, invocation),
+<a href=#1097 id=1097 data-nosnippet>1097</a>        (key::TARGET, ObjRef::NIL),
+<a href=#1098 id=1098 data-nosnippet>1098</a>        (key::ARGUMENTS, arguments),
+<a href=#1099 id=1099 data-nosnippet>1099</a>        (key::CONTEXT, context),
+<a href=#1100 id=1100 data-nosnippet>1100</a>        (key::TRACE_LINE, trace_line),
+<a href=#1101 id=1101 data-nosnippet>1101</a>    ];
+<a href=#1102 id=1102 data-nosnippet>1102</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(executable) = executable {
+<a href=#1103 id=1103 data-nosnippet>1103</a>        entries.push((key::EXECUTABLE, executable));
+<a href=#1104 id=1104 data-nosnippet>1104</a>    }
+<a href=#1105 id=1105 data-nosnippet>1105</a>    <span class="prelude-val">Ok</span>(frame_object(interp, frame, <span class="kw-2">&amp;</span>entries, trace_text))
+<a href=#1106 id=1106 data-nosnippet>1106</a>}
+<a href=#1107 id=1107 data-nosnippet>1107</a>
+<a href=#1108 id=1108 data-nosnippet>1108</a><span class="doccomment">/// The `StackFrame` of a native method or routine that `target` (`.nil` for a
+<a href=#1109 id=1109 data-nosnippet>1109</a>/// routine) was sent with `arguments`, with no line or invocation and its
+<a href=#1110 id=1110 data-nosnippet>1110</a>/// built-in method or routine line as its traceback. A routine's
+<a href=#1111 id=1111 data-nosnippet>1111</a>/// context is the calling activation's and a method's is `.nil`: `SysSleep`,
+<a href=#1112 id=1112 data-nosnippet>1112</a>/// `SysFileExists` and an `EXTERNAL` routine answer one, `SUBSTR` and an `EXTERNAL`
+<a href=#1113 id=1113 data-nosnippet>1113</a>/// method none. `caller` is `None` for a method, and for a routine the depth of
+<a href=#1114 id=1114 data-nosnippet>1114</a>/// the activation that called it.
+<a href=#1115 id=1115 data-nosnippet>1115</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>build_native_level_frame(
+<a href=#1116 id=1116 data-nosnippet>1116</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1117 id=1117 data-nosnippet>1117</a>    caller: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#1118 id=1118 data-nosnippet>1118</a>    name: <span class="kw-2">&amp;</span>[u8],
+<a href=#1119 id=1119 data-nosnippet>1119</a>    target: ObjRef,
+<a href=#1120 id=1120 data-nosnippet>1120</a>    arguments: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#1121 id=1121 data-nosnippet>1121</a>    trace_text: <span class="kw-2">&amp;</span>[u8],
+<a href=#1122 id=1122 data-nosnippet>1122</a>    executable: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
+<a href=#1123 id=1123 data-nosnippet>1123</a>) -&gt; ObjRef {
+<a href=#1124 id=1124 data-nosnippet>1124</a>    <span class="comment">// A routine a `CallRoutine` call runs has no caller, and no context.
+<a href=#1125 id=1125 data-nosnippet>1125</a>    </span><span class="kw">let </span>hidden = |depth| {
+<a href=#1126 id=1126 data-nosnippet>1126</a>        interp
+<a href=#1127 id=1127 data-nosnippet>1127</a>            .frame_at(depth)
+<a href=#1128 id=1128 data-nosnippet>1128</a>            .is_some_and(|activation| interp.below_api_base(activation.id))
 <a href=#1129 id=1129 data-nosnippet>1129</a>    };
-<a href=#1130 id=1130 data-nosnippet>1130</a>    <span class="kw">let </span>frame = interp.roots.activity_mut().push_frame();
-<a href=#1131 id=1131 data-nosnippet>1131</a>    <span class="kw">let </span>kind = interp.text(<span class="kw">if </span>caller.is_none() {
-<a href=#1132 id=1132 data-nosnippet>1132</a>        <span class="string">b"METHOD"
-<a href=#1133 id=1133 data-nosnippet>1133</a>    </span>} <span class="kw">else </span>{
-<a href=#1134 id=1134 data-nosnippet>1134</a>        <span class="string">b"ROUTINE"
-<a href=#1135 id=1135 data-nosnippet>1135</a>    </span>});
-<a href=#1136 id=1136 data-nosnippet>1136</a>    interp.roots.activity_mut().push_temp(kind);
-<a href=#1137 id=1137 data-nosnippet>1137</a>    <span class="kw">let </span>name = interp.text(name);
-<a href=#1138 id=1138 data-nosnippet>1138</a>    interp.roots.activity_mut().push_temp(name);
-<a href=#1139 id=1139 data-nosnippet>1139</a>    <span class="kw">let </span>trace_line = interp.text(trace_text);
-<a href=#1140 id=1140 data-nosnippet>1140</a>    interp.roots.activity_mut().push_temp(trace_line);
-<a href=#1141 id=1141 data-nosnippet>1141</a>    <span class="kw">let </span>arguments = array_of_slots(interp, arguments.to_vec());
-<a href=#1142 id=1142 data-nosnippet>1142</a>    <span class="kw">let </span><span class="kw-2">mut </span>entries = <span class="macro">vec!</span>[
-<a href=#1143 id=1143 data-nosnippet>1143</a>        (key::TYPE, kind),
-<a href=#1144 id=1144 data-nosnippet>1144</a>        (key::NAME, name),
-<a href=#1145 id=1145 data-nosnippet>1145</a>        (key::LINE, ObjRef::NIL),
-<a href=#1146 id=1146 data-nosnippet>1146</a>        (key::INVOCATION, ObjRef::NIL),
-<a href=#1147 id=1147 data-nosnippet>1147</a>        (key::TARGET, target),
-<a href=#1148 id=1148 data-nosnippet>1148</a>        (key::ARGUMENTS, arguments),
-<a href=#1149 id=1149 data-nosnippet>1149</a>        (key::CONTEXT, context),
-<a href=#1150 id=1150 data-nosnippet>1150</a>        (key::TRACE_LINE, trace_line),
-<a href=#1151 id=1151 data-nosnippet>1151</a>    ];
-<a href=#1152 id=1152 data-nosnippet>1152</a>    entries.extend(executable.map(|executable| (key::EXECUTABLE, executable)));
-<a href=#1153 id=1153 data-nosnippet>1153</a>    frame_object(interp, frame, <span class="kw-2">&amp;</span>entries, trace_text)
-<a href=#1154 id=1154 data-nosnippet>1154</a>}
-<a href=#1155 id=1155 data-nosnippet>1155</a>
-<a href=#1156 id=1156 data-nosnippet>1156</a><span class="doccomment">/// The `Method` object a native method level runs: the dictionary entry `name`
-<a href=#1157 id=1157 data-nosnippet>1157</a>/// resolves to for `target`, which is what `Class~method` answers. For example,
-<a href=#1158 id=1158 data-nosnippet>1158</a>/// a `CHARIN` frame's executable is `.Stream~method('CHARIN')` and a `SORTWITH`
-<a href=#1159 id=1159 data-nosnippet>1159</a>/// frame's `.Array~method('SORTWITH')`.
-<a href=#1160 id=1160 data-nosnippet>1160</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>native_method_executable(
-<a href=#1161 id=1161 data-nosnippet>1161</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1162 id=1162 data-nosnippet>1162</a>    target: ObjRef,
-<a href=#1163 id=1163 data-nosnippet>1163</a>    name: <span class="kw-2">&amp;</span>[u8],
-<a href=#1164 id=1164 data-nosnippet>1164</a>) -&gt; <span class="prelude-ty">Option</span>&lt;ObjRef&gt; {
-<a href=#1165 id=1165 data-nosnippet>1165</a>    <span class="kw">let </span>resolution = interp.lookup(target, name, <span class="prelude-val">None</span>)<span class="question-mark">?</span>;
-<a href=#1166 id=1166 data-nosnippet>1166</a>    interp.method_executable(resolution.scope, name).ok()
-<a href=#1167 id=1167 data-nosnippet>1167</a>}
-<a href=#1168 id=1168 data-nosnippet>1168</a>
-<a href=#1169 id=1169 data-nosnippet>1169</a><span class="doccomment">/// The `StackFrame` of the native call in row `row` of
-<a href=#1170 id=1170 data-nosnippet>1170</a>/// [`Activity::native_handles`]: no line and no invocation, the calling
-<a href=#1171 id=1171 data-nosnippet>1171</a>/// activation's context, and the built-in routine or method line
-<a href=#1172 id=1172 data-nosnippet>1172</a>/// as its traceback.
-<a href=#1173 id=1173 data-nosnippet>1173</a>///
-<a href=#1174 id=1174 data-nosnippet>1174</a>/// # Panics
-<a href=#1175 id=1175 data-nosnippet>1175</a>/// If no native call is in that row.
-<a href=#1176 id=1176 data-nosnippet>1176</a>///
-<a href=#1177 id=1177 data-nosnippet>1177</a>/// [`Activity::native_handles`]: crate::activity::Activity::native_handles
-<a href=#1178 id=1178 data-nosnippet>1178</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>build_native_frame_at(interp: <span class="kw-2">&amp;mut </span>Interp, row: usize) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#1179 id=1179 data-nosnippet>1179</a>    <span class="kw">let </span>native = <span class="kw-2">&amp;</span>interp.activity.native_handles[row];
-<a href=#1180 id=1180 data-nosnippet>1180</a>    <span class="kw">let </span>(caller, callerless) = (native.caller, native.callerless);
-<a href=#1181 id=1181 data-nosnippet>1181</a>    <span class="kw">let </span>(method, name, receiver, scope, arguments, code, ran) = (
-<a href=#1182 id=1182 data-nosnippet>1182</a>        native.method,
-<a href=#1183 id=1183 data-nosnippet>1183</a>        native.name.clone(),
-<a href=#1184 id=1184 data-nosnippet>1184</a>        native.receiver,
-<a href=#1185 id=1185 data-nosnippet>1185</a>        native.scope,
-<a href=#1186 id=1186 data-nosnippet>1186</a>        native.arguments.clone(),
-<a href=#1187 id=1187 data-nosnippet>1187</a>        native.code,
-<a href=#1188 id=1188 data-nosnippet>1188</a>        native.executable,
-<a href=#1189 id=1189 data-nosnippet>1189</a>    );
-<a href=#1190 id=1190 data-nosnippet>1190</a>    <span class="kw">let </span>(kind, target, trace_text) = <span class="kw">if </span>method {
-<a href=#1191 id=1191 data-nosnippet>1191</a>        <span class="kw">let </span>scope = interp.scope_id(scope);
-<a href=#1192 id=1192 data-nosnippet>1192</a>        (
-<a href=#1193 id=1193 data-nosnippet>1193</a>            <span class="kw-2">&amp;</span><span class="string">b"METHOD"</span>[..],
-<a href=#1194 id=1194 data-nosnippet>1194</a>            receiver,
-<a href=#1195 id=1195 data-nosnippet>1195</a>            Raised::compiled_method_line(<span class="kw-2">&amp;</span>name, <span class="kw-2">&amp;</span>scope),
-<a href=#1196 id=1196 data-nosnippet>1196</a>        )
-<a href=#1197 id=1197 data-nosnippet>1197</a>    } <span class="kw">else </span>{
-<a href=#1198 id=1198 data-nosnippet>1198</a>        (
-<a href=#1199 id=1199 data-nosnippet>1199</a>            <span class="kw-2">&amp;</span><span class="string">b"ROUTINE"</span>[..],
-<a href=#1200 id=1200 data-nosnippet>1200</a>            ObjRef::NIL,
-<a href=#1201 id=1201 data-nosnippet>1201</a>            Raised::compiled_routine_line(<span class="kw-2">&amp;</span>name),
-<a href=#1202 id=1202 data-nosnippet>1202</a>        )
-<a href=#1203 id=1203 data-nosnippet>1203</a>    };
-<a href=#1204 id=1204 data-nosnippet>1204</a>    <span class="comment">// Only a routine with a calling activation has a context.
-<a href=#1205 id=1205 data-nosnippet>1205</a>    </span><span class="kw">let </span>context = <span class="kw">match </span>method || callerless {
-<a href=#1206 id=1206 data-nosnippet>1206</a>        <span class="bool-val">true </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#1207 id=1207 data-nosnippet>1207</a>        <span class="bool-val">false </span>=&gt; {
-<a href=#1208 id=1208 data-nosnippet>1208</a>            <span class="kw">let </span>depth = caller_depth(interp, caller)<span class="question-mark">?</span>;
-<a href=#1209 id=1209 data-nosnippet>1209</a>            interp.context_object_at(depth)
-<a href=#1210 id=1210 data-nosnippet>1210</a>        }
-<a href=#1211 id=1211 data-nosnippet>1211</a>    };
-<a href=#1212 id=1212 data-nosnippet>1212</a>    <span class="kw">let </span>frame = interp.roots.activity_mut().push_frame();
-<a href=#1213 id=1213 data-nosnippet>1213</a>    <span class="kw">let </span>kind = interp.text(kind);
-<a href=#1214 id=1214 data-nosnippet>1214</a>    interp.roots.activity_mut().push_temp(kind);
-<a href=#1215 id=1215 data-nosnippet>1215</a>    <span class="kw">let </span>name = interp.text_built(name);
-<a href=#1216 id=1216 data-nosnippet>1216</a>    interp.roots.activity_mut().push_temp(name);
-<a href=#1217 id=1217 data-nosnippet>1217</a>    <span class="kw">let </span>trace_line = interp.text(<span class="kw-2">&amp;</span>trace_text);
-<a href=#1218 id=1218 data-nosnippet>1218</a>    interp.roots.activity_mut().push_temp(trace_line);
-<a href=#1219 id=1219 data-nosnippet>1219</a>    <span class="kw">let </span>arguments = array_of_slots(interp, arguments);
-<a href=#1220 id=1220 data-nosnippet>1220</a>    interp.roots.activity_mut().push_temp(arguments);
-<a href=#1221 id=1221 data-nosnippet>1221</a>    <span class="kw">let </span>executable = <span class="kw">if </span>method {
-<a href=#1222 id=1222 data-nosnippet>1222</a>        <span class="kw">let </span>name = interp.to_text(name).to_vec();
-<a href=#1223 id=1223 data-nosnippet>1223</a>        interp.method_executable(scope, <span class="kw-2">&amp;</span>name).ok()
-<a href=#1224 id=1224 data-nosnippet>1224</a>    } <span class="kw">else </span>{
-<a href=#1225 id=1225 data-nosnippet>1225</a>        interp.routine_executable(ran, code)
-<a href=#1226 id=1226 data-nosnippet>1226</a>    };
-<a href=#1227 id=1227 data-nosnippet>1227</a>    <span class="kw">let </span><span class="kw-2">mut </span>entries = <span class="macro">vec!</span>[
-<a href=#1228 id=1228 data-nosnippet>1228</a>        (key::TYPE, kind),
-<a href=#1229 id=1229 data-nosnippet>1229</a>        (key::NAME, name),
-<a href=#1230 id=1230 data-nosnippet>1230</a>        (key::LINE, ObjRef::NIL),
-<a href=#1231 id=1231 data-nosnippet>1231</a>        (key::INVOCATION, ObjRef::NIL),
-<a href=#1232 id=1232 data-nosnippet>1232</a>        (key::TARGET, target),
-<a href=#1233 id=1233 data-nosnippet>1233</a>        (key::ARGUMENTS, arguments),
-<a href=#1234 id=1234 data-nosnippet>1234</a>        (key::CONTEXT, context.unwrap_or(ObjRef::NIL)),
-<a href=#1235 id=1235 data-nosnippet>1235</a>        (key::TRACE_LINE, trace_line),
-<a href=#1236 id=1236 data-nosnippet>1236</a>    ];
-<a href=#1237 id=1237 data-nosnippet>1237</a>    entries.extend(executable.map(|executable| (key::EXECUTABLE, executable)));
-<a href=#1238 id=1238 data-nosnippet>1238</a>    <span class="prelude-val">Ok</span>(frame_object(interp, frame, <span class="kw-2">&amp;</span>entries, trace_text))
-<a href=#1239 id=1239 data-nosnippet>1239</a>}
-<a href=#1240 id=1240 data-nosnippet>1240</a>
-<a href=#1241 id=1241 data-nosnippet>1241</a><span class="doccomment">/// The `StackFrame` of the internal package routine in row `row` of
-<a href=#1242 id=1242 data-nosnippet>1242</a>/// [`Activity::internal_levels`], built as a failing one's is.
-<a href=#1243 id=1243 data-nosnippet>1243</a>///
-<a href=#1244 id=1244 data-nosnippet>1244</a>/// # Panics
-<a href=#1245 id=1245 data-nosnippet>1245</a>/// If no internal level is in that row.
-<a href=#1246 id=1246 data-nosnippet>1246</a>///
-<a href=#1247 id=1247 data-nosnippet>1247</a>/// [`Activity::internal_levels`]: crate::activity::Activity::internal_levels
-<a href=#1248 id=1248 data-nosnippet>1248</a></span><span class="kw">fn </span>build_internal_frame_at(interp: <span class="kw-2">&amp;mut </span>Interp, row: usize) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#1249 id=1249 data-nosnippet>1249</a>    <span class="kw">let </span>level = <span class="kw-2">&amp;</span>interp.activity.internal_levels[row];
-<a href=#1250 id=1250 data-nosnippet>1250</a>    <span class="kw">let </span>name = <span class="kw">match </span>level.name {
-<a href=#1251 id=1251 data-nosnippet>1251</a>        <span class="kw">crate</span>::activity::LevelName::Upper =&gt; level.row.name.to_ascii_uppercase().into_bytes(),
-<a href=#1252 id=1252 data-nosnippet>1252</a>        <span class="kw">crate</span>::activity::LevelName::Row =&gt; level.row.name.as_bytes().to_vec(),
-<a href=#1253 id=1253 data-nosnippet>1253</a>        <span class="kw">crate</span>::activity::LevelName::Called =&gt; level.called.clone(),
-<a href=#1254 id=1254 data-nosnippet>1254</a>    };
-<a href=#1255 id=1255 data-nosnippet>1255</a>    <span class="kw">let </span>arguments = level.arguments[level.from..].to_vec();
-<a href=#1256 id=1256 data-nosnippet>1256</a>    <span class="kw">let </span>(caller, row, given) = (level.caller, level.row, level.executable);
-<a href=#1257 id=1257 data-nosnippet>1257</a>    <span class="kw">let </span>depth = caller_depth(interp, caller)<span class="question-mark">?</span>;
-<a href=#1258 id=1258 data-nosnippet>1258</a>    <span class="kw">let </span>executable = <span class="kw">match </span>given {
-<a href=#1259 id=1259 data-nosnippet>1259</a>        ObjRef::NIL =&gt; interp.internal_routine_object(<span class="kw">crate</span>::internal_routines::index_of(row)),
-<a href=#1260 id=1260 data-nosnippet>1260</a>        given =&gt; given,
-<a href=#1261 id=1261 data-nosnippet>1261</a>    };
-<a href=#1262 id=1262 data-nosnippet>1262</a>    <span class="prelude-val">Ok</span>(build_native_level_frame(
-<a href=#1263 id=1263 data-nosnippet>1263</a>        interp,
-<a href=#1264 id=1264 data-nosnippet>1264</a>        <span class="prelude-val">Some</span>(depth),
-<a href=#1265 id=1265 data-nosnippet>1265</a>        <span class="kw-2">&amp;</span>name,
-<a href=#1266 id=1266 data-nosnippet>1266</a>        ObjRef::NIL,
-<a href=#1267 id=1267 data-nosnippet>1267</a>        <span class="kw-2">&amp;</span>arguments,
-<a href=#1268 id=1268 data-nosnippet>1268</a>        <span class="kw-2">&amp;</span>Raised::compiled_routine_line(<span class="kw-2">&amp;</span>name),
-<a href=#1269 id=1269 data-nosnippet>1269</a>        <span class="prelude-val">Some</span>(executable),
-<a href=#1270 id=1270 data-nosnippet>1270</a>    ))
-<a href=#1271 id=1271 data-nosnippet>1271</a>}
-<a href=#1272 id=1272 data-nosnippet>1272</a>
-<a href=#1273 id=1273 data-nosnippet>1273</a><span class="doccomment">/// The depth of the running activation `caller` names. Refuses one that is
-<a href=#1274 id=1274 data-nosnippet>1274</a>/// not running: [`live_levels`] lists a native or internal level only beside
-<a href=#1275 id=1275 data-nosnippet>1275</a>/// its caller.
-<a href=#1276 id=1276 data-nosnippet>1276</a></span><span class="kw">fn </span>caller_depth(
-<a href=#1277 id=1277 data-nosnippet>1277</a>    interp: <span class="kw-2">&amp;</span>Interp,
-<a href=#1278 id=1278 data-nosnippet>1278</a>    caller: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::activation::ActivationId&gt;,
-<a href=#1279 id=1279 data-nosnippet>1279</a>) -&gt; <span class="prelude-ty">Result</span>&lt;usize, Failure&gt; {
-<a href=#1280 id=1280 data-nosnippet>1280</a>    <span class="kw">let </span>depth = interp
-<a href=#1281 id=1281 data-nosnippet>1281</a>        .frames()
-<a href=#1282 id=1282 data-nosnippet>1282</a>        .position(|activation| <span class="prelude-val">Some</span>(activation.id) == caller);
-<a href=#1283 id=1283 data-nosnippet>1283</a>    <span class="macro">debug_assert!</span>(
-<a href=#1284 id=1284 data-nosnippet>1284</a>        depth.is_some(),
-<a href=#1285 id=1285 data-nosnippet>1285</a>        <span class="string">"a level's caller {caller:?} is not running"
-<a href=#1286 id=1286 data-nosnippet>1286</a>    </span>);
-<a href=#1287 id=1287 data-nosnippet>1287</a>    depth.ok_or_else(|| {
-<a href=#1288 id=1288 data-nosnippet>1288</a>        Loud::unknown_receiver(<span class="string">"a stack frame whose calling activation is no longer live"</span>).into()
-<a href=#1289 id=1289 data-nosnippet>1289</a>    })
-<a href=#1290 id=1290 data-nosnippet>1290</a>}
-<a href=#1291 id=1291 data-nosnippet>1291</a>
-<a href=#1292 id=1292 data-nosnippet>1292</a><span class="doccomment">/// The activation at `depth` read out in one pass, before anything allocates.
-<a href=#1293 id=1293 data-nosnippet>1293</a></span><span class="kw">fn </span>read_snapshot(interp: <span class="kw-2">&amp;</span>Interp, depth: usize) -&gt; <span class="prelude-ty">Result</span>&lt;Snapshot, Failure&gt; {
-<a href=#1294 id=1294 data-nosnippet>1294</a>    <span class="kw">let </span>activation = interp
-<a href=#1295 id=1295 data-nosnippet>1295</a>        .frame_at(depth)
-<a href=#1296 id=1296 data-nosnippet>1296</a>        .ok_or_else(|| Failure::from(Raised::context_not_active()))<span class="question-mark">?</span>;
-<a href=#1297 id=1297 data-nosnippet>1297</a>    <span class="comment">// The cascade whose whole value set is the frame-kind constants. The
-<a href=#1298 id=1298 data-nosnippet>1298</a>    // interpret kind is a fragment's, which `run_fragment` pushes no
-<a href=#1299 id=1299 data-nosnippet>1299</a>    // activation for and `live_levels` lists beside them, and the compile kind
-<a href=#1300 id=1300 data-nosnippet>1300</a>    // belongs to the parser.
-<a href=#1301 id=1301 data-nosnippet>1301</a>    </span><span class="kw">let </span>(kind, target) = <span class="kw">match </span>activation.entry {
-<a href=#1302 id=1302 data-nosnippet>1302</a>        Entry::TopLevel
-<a href=#1303 id=1303 data-nosnippet>1303</a>            <span class="kw">if </span><span class="macro">matches!</span>(
-<a href=#1304 id=1304 data-nosnippet>1304</a>                activation.call_type,
-<a href=#1305 id=1305 data-nosnippet>1305</a>                <span class="kw">crate</span>::activation::CallType::Subroutine
-<a href=#1306 id=1306 data-nosnippet>1306</a>                    | <span class="kw">crate</span>::activation::CallType::Function
-<a href=#1307 id=1307 data-nosnippet>1307</a>                    | <span class="kw">crate</span>::activation::CallType::Requires
-<a href=#1308 id=1308 data-nosnippet>1308</a>            ) =&gt;
-<a href=#1309 id=1309 data-nosnippet>1309</a>        {
-<a href=#1310 id=1310 data-nosnippet>1310</a>            (<span class="kw-2">&amp;</span><span class="string">b"ROUTINE"</span>[..], <span class="prelude-val">None</span>)
-<a href=#1311 id=1311 data-nosnippet>1311</a>        }
-<a href=#1312 id=1312 data-nosnippet>1312</a>        Entry::TopLevel =&gt; (<span class="kw-2">&amp;</span><span class="string">b"PROGRAM"</span>[..], <span class="prelude-val">None</span>),
-<a href=#1313 id=1313 data-nosnippet>1313</a>        Entry::InternalCall =&gt; (<span class="kw-2">&amp;</span><span class="string">b"INTERNALCALL"</span>[..], <span class="prelude-val">None</span>),
-<a href=#1314 id=1314 data-nosnippet>1314</a>        Entry::Routine =&gt; (<span class="kw-2">&amp;</span><span class="string">b"ROUTINE"</span>[..], <span class="prelude-val">None</span>),
-<a href=#1315 id=1315 data-nosnippet>1315</a>        Entry::Method =&gt; (
-<a href=#1316 id=1316 data-nosnippet>1316</a>            <span class="kw-2">&amp;</span><span class="string">b"METHOD"</span>[..],
-<a href=#1317 id=1317 data-nosnippet>1317</a>            activation
-<a href=#1318 id=1318 data-nosnippet>1318</a>                .method_identity
-<a href=#1319 id=1319 data-nosnippet>1319</a>                .as_ref()
-<a href=#1320 id=1320 data-nosnippet>1320</a>                .map(|identity| identity.receiver),
-<a href=#1321 id=1321 data-nosnippet>1321</a>        ),
-<a href=#1322 id=1322 data-nosnippet>1322</a>    };
-<a href=#1323 id=1323 data-nosnippet>1323</a>    <span class="kw">let </span>arguments = activation.invoked_with().to_vec();
-<a href=#1324 id=1324 data-nosnippet>1324</a>    <span class="comment">// A `::REQUIRES` prologue's frame is named for its package, measured.
-<a href=#1325 id=1325 data-nosnippet>1325</a>    </span><span class="kw">let </span>name = <span class="kw">match </span>(activation.entry, activation.call_type) {
-<a href=#1326 id=1326 data-nosnippet>1326</a>        (Entry::TopLevel, <span class="kw">crate</span>::activation::CallType::Requires) =&gt; {
-<a href=#1327 id=1327 data-nosnippet>1327</a>            interp.program_display_name(activation.program_id).to_vec()
-<a href=#1328 id=1328 data-nosnippet>1328</a>        }
-<a href=#1329 id=1329 data-nosnippet>1329</a>        <span class="kw">_ </span>=&gt; activation.invoked_as().to_vec(),
-<a href=#1330 id=1330 data-nosnippet>1330</a>    };
-<a href=#1331 id=1331 data-nosnippet>1331</a>    <span class="prelude-val">Ok</span>(Snapshot {
-<a href=#1332 id=1332 data-nosnippet>1332</a>        kind,
-<a href=#1333 id=1333 data-nosnippet>1333</a>        name,
-<a href=#1334 id=1334 data-nosnippet>1334</a>        clause: interp.clause_of(depth),
-<a href=#1335 id=1335 data-nosnippet>1335</a>        body: activation.body,
-<a href=#1336 id=1336 data-nosnippet>1336</a>        program: activation.program_id,
-<a href=#1337 id=1337 data-nosnippet>1337</a>        target,
-<a href=#1338 id=1338 data-nosnippet>1338</a>        arguments,
-<a href=#1339 id=1339 data-nosnippet>1339</a>    })
-<a href=#1340 id=1340 data-nosnippet>1340</a>}
-<a href=#1341 id=1341 data-nosnippet>1341</a>
-<a href=#1342 id=1342 data-nosnippet>1342</a><span class="doccomment">/// This frame's traceback line, and the string that carries it as the frame's
-<a href=#1343 id=1343 data-nosnippet>1343</a>/// `TRACELINE`. A clause shown from its program's source is rendered once and
-<a href=#1344 id=1344 data-nosnippet>1344</a>/// shared by every frame built for it at the same line and indent, as the
-<a href=#1345 id=1345 data-nosnippet>1345</a>/// frames of the lines `TRACE I` writes for one clause are
-<a href=#1346 id=1346 data-nosnippet>1346</a>/// ([`crate::activity::FrameLine`]).
-<a href=#1347 id=1347 data-nosnippet>1347</a></span><span class="kw">fn </span>rendered_trace_line(
-<a href=#1348 id=1348 data-nosnippet>1348</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1349 id=1349 data-nosnippet>1349</a>    depth: usize,
-<a href=#1350 id=1350 data-nosnippet>1350</a>    snapshot: <span class="kw-2">&amp;</span>Snapshot,
-<a href=#1351 id=1351 data-nosnippet>1351</a>) -&gt; (Rc&lt;[u8]&gt;, ObjRef) {
-<a href=#1352 id=1352 data-nosnippet>1352</a>    <span class="kw">let </span>key = <span class="kw">crate</span>::activity::FrameLineKey {
-<a href=#1353 id=1353 data-nosnippet>1353</a>        program: snapshot.program,
-<a href=#1354 id=1354 data-nosnippet>1354</a>        body: snapshot.body,
-<a href=#1355 id=1355 data-nosnippet>1355</a>        index: snapshot.clause.index,
-<a href=#1356 id=1356 data-nosnippet>1356</a>        line: snapshot.clause.line,
-<a href=#1357 id=1357 data-nosnippet>1357</a>        indent: snapshot.clause.indent,
-<a href=#1358 id=1358 data-nosnippet>1358</a>    };
-<a href=#1359 id=1359 data-nosnippet>1359</a>    <span class="comment">// A key names one rendering: a program's source does not change under
-<a href=#1360 id=1360 data-nosnippet>1360</a>    // its id, which a freed program's successor does not reuse, and a key is
-<a href=#1361 id=1361 data-nosnippet>1361</a>    // kept only for a line rendered from that source.
-<a href=#1362 id=1362 data-nosnippet>1362</a>    </span><span class="kw">if let </span><span class="prelude-val">Some</span>(kept) = interp.activity.frame_line.as_ref()
-<a href=#1363 id=1363 data-nosnippet>1363</a>        &amp;&amp; kept.key == key
-<a href=#1364 id=1364 data-nosnippet>1364</a>    {
-<a href=#1365 id=1365 data-nosnippet>1365</a>        <span class="kw">return </span>(Rc::clone(<span class="kw-2">&amp;</span>kept.text), kept.string);
-<a href=#1366 id=1366 data-nosnippet>1366</a>    }
-<a href=#1367 id=1367 data-nosnippet>1367</a>    <span class="kw">let </span>(text, from_source) = trace_line_text(interp, depth, snapshot);
-<a href=#1368 id=1368 data-nosnippet>1368</a>    <span class="kw">let </span>text: Rc&lt;[u8]&gt; = text.into();
-<a href=#1369 id=1369 data-nosnippet>1369</a>    <span class="kw">let </span>string = interp.text(<span class="kw-2">&amp;</span>text);
-<a href=#1370 id=1370 data-nosnippet>1370</a>    <span class="kw">if </span>from_source {
-<a href=#1371 id=1371 data-nosnippet>1371</a>        interp.activity.frame_line = <span class="prelude-val">Some</span>(<span class="kw">crate</span>::activity::FrameLine {
-<a href=#1372 id=1372 data-nosnippet>1372</a>            key,
-<a href=#1373 id=1373 data-nosnippet>1373</a>            text: Rc::clone(<span class="kw-2">&amp;</span>text),
-<a href=#1374 id=1374 data-nosnippet>1374</a>            string,
-<a href=#1375 id=1375 data-nosnippet>1375</a>        });
-<a href=#1376 id=1376 data-nosnippet>1376</a>    }
-<a href=#1377 id=1377 data-nosnippet>1377</a>    (text, string)
-<a href=#1378 id=1378 data-nosnippet>1378</a>}
-<a href=#1379 id=1379 data-nosnippet>1379</a>
-<a href=#1380 id=1380 data-nosnippet>1380</a><span class="doccomment">/// This frame's own clause as `TRACE` prints it, over the instruction's source
-<a href=#1381 id=1381 data-nosnippet>1381</a>/// location and the trace indent in force, and whether it was rendered from
-<a href=#1382 id=1382 data-nosnippet>1382</a>/// the instruction's span in the program's source: the one case
-<a href=#1383 id=1383 data-nosnippet>1383</a>/// [`rendered_trace_line`] keeps the line for, since its key decides nothing else.
-<a href=#1384 id=1384 data-nosnippet>1384</a></span><span class="kw">fn </span>trace_line_text(interp: <span class="kw-2">&amp;mut </span>Interp, depth: usize, snapshot: <span class="kw-2">&amp;</span>Snapshot) -&gt; (Vec&lt;u8&gt;, bool) {
-<a href=#1385 id=1385 data-nosnippet>1385</a>    <span class="kw">let </span>traceable = interp
-<a href=#1386 id=1386 data-nosnippet>1386</a>        .programs
-<a href=#1387 id=1387 data-nosnippet>1387</a>        .get(snapshot.program)
-<a href=#1388 id=1388 data-nosnippet>1388</a>        .is_none_or(|program| program.source.is_traceable());
-<a href=#1389 id=1389 data-nosnippet>1389</a>    <span class="comment">// The interpreter's own library has no source to show, as
-<a href=#1390 id=1390 data-nosnippet>1390</a>    // `Interp::sourceless_site` reports it.
-<a href=#1391 id=1391 data-nosnippet>1391</a>    </span><span class="kw">let </span>library = interp.library_programs.contains(<span class="kw-2">&amp;</span>snapshot.program);
-<a href=#1392 id=1392 data-nosnippet>1392</a>    <span class="kw">let </span><span class="kw-2">mut </span>from_source = <span class="bool-val">false</span>;
-<a href=#1393 id=1393 data-nosnippet>1393</a>    <span class="kw">let </span>text = <span class="kw">if </span>library {
-<a href=#1394 id=1394 data-nosnippet>1394</a>        interp.sourceless_line(depth, <span class="kw">crate</span>::LIBRARY_PACKAGE_NAME)
-<a href=#1395 id=1395 data-nosnippet>1395</a>    } <span class="kw">else if </span>!traceable {
-<a href=#1396 id=1396 data-nosnippet>1396</a>        <span class="kw">let </span>package = interp.program_display_name(snapshot.program).to_vec();
-<a href=#1397 id=1397 data-nosnippet>1397</a>        interp.sourceless_line(depth, <span class="kw-2">&amp;</span>package)
-<a href=#1398 id=1398 data-nosnippet>1398</a>    } <span class="kw">else </span>{
-<a href=#1399 id=1399 data-nosnippet>1399</a>        interp
-<a href=#1400 id=1400 data-nosnippet>1400</a>            .programs
-<a href=#1401 id=1401 data-nosnippet>1401</a>            .get(snapshot.program)
-<a href=#1402 id=1402 data-nosnippet>1402</a>            .and_then(|program| {
-<a href=#1403 id=1403 data-nosnippet>1403</a>                <span class="kw">let </span>span = <span class="kw">crate</span>::activation::body_of(program, snapshot.body)<span class="question-mark">?
-<a href=#1404 id=1404 data-nosnippet>1404</a>                    </span>.instructions
-<a href=#1405 id=1405 data-nosnippet>1405</a>                    .get(snapshot.clause.index)<span class="question-mark">?
-<a href=#1406 id=1406 data-nosnippet>1406</a>                    </span>.clause_span
-<a href=#1407 id=1407 data-nosnippet>1407</a>                    .clone();
-<a href=#1408 id=1408 data-nosnippet>1408</a>                program.source.join_span(span)
-<a href=#1409 id=1409 data-nosnippet>1409</a>            })
-<a href=#1410 id=1410 data-nosnippet>1410</a>            .map(|text| {
-<a href=#1411 id=1411 data-nosnippet>1411</a>                from_source = <span class="bool-val">true</span>;
-<a href=#1412 id=1412 data-nosnippet>1412</a>                text.into_owned()
+<a href=#1130 id=1130 data-nosnippet>1130</a>    <span class="kw">let </span>context = <span class="kw">match </span>caller {
+<a href=#1131 id=1131 data-nosnippet>1131</a>        <span class="prelude-val">Some</span>(depth) <span class="kw">if </span>!hidden(depth) =&gt; interp.context_object_at(depth).unwrap_or(ObjRef::NIL),
+<a href=#1132 id=1132 data-nosnippet>1132</a>        <span class="kw">_ </span>=&gt; ObjRef::NIL,
+<a href=#1133 id=1133 data-nosnippet>1133</a>    };
+<a href=#1134 id=1134 data-nosnippet>1134</a>    <span class="kw">let </span>frame = interp.roots.activity_mut().push_frame();
+<a href=#1135 id=1135 data-nosnippet>1135</a>    <span class="kw">let </span>kind = interp.text(<span class="kw">if </span>caller.is_none() {
+<a href=#1136 id=1136 data-nosnippet>1136</a>        <span class="string">b"METHOD"
+<a href=#1137 id=1137 data-nosnippet>1137</a>    </span>} <span class="kw">else </span>{
+<a href=#1138 id=1138 data-nosnippet>1138</a>        <span class="string">b"ROUTINE"
+<a href=#1139 id=1139 data-nosnippet>1139</a>    </span>});
+<a href=#1140 id=1140 data-nosnippet>1140</a>    interp.roots.activity_mut().push_temp(kind);
+<a href=#1141 id=1141 data-nosnippet>1141</a>    <span class="kw">let </span>name = interp.text(name);
+<a href=#1142 id=1142 data-nosnippet>1142</a>    interp.roots.activity_mut().push_temp(name);
+<a href=#1143 id=1143 data-nosnippet>1143</a>    <span class="kw">let </span>trace_line = interp.text(trace_text);
+<a href=#1144 id=1144 data-nosnippet>1144</a>    interp.roots.activity_mut().push_temp(trace_line);
+<a href=#1145 id=1145 data-nosnippet>1145</a>    <span class="kw">let </span>arguments = array_of_slots(interp, arguments.to_vec());
+<a href=#1146 id=1146 data-nosnippet>1146</a>    <span class="kw">let </span><span class="kw-2">mut </span>entries = <span class="macro">vec!</span>[
+<a href=#1147 id=1147 data-nosnippet>1147</a>        (key::TYPE, kind),
+<a href=#1148 id=1148 data-nosnippet>1148</a>        (key::NAME, name),
+<a href=#1149 id=1149 data-nosnippet>1149</a>        (key::LINE, ObjRef::NIL),
+<a href=#1150 id=1150 data-nosnippet>1150</a>        (key::INVOCATION, ObjRef::NIL),
+<a href=#1151 id=1151 data-nosnippet>1151</a>        (key::TARGET, target),
+<a href=#1152 id=1152 data-nosnippet>1152</a>        (key::ARGUMENTS, arguments),
+<a href=#1153 id=1153 data-nosnippet>1153</a>        (key::CONTEXT, context),
+<a href=#1154 id=1154 data-nosnippet>1154</a>        (key::TRACE_LINE, trace_line),
+<a href=#1155 id=1155 data-nosnippet>1155</a>    ];
+<a href=#1156 id=1156 data-nosnippet>1156</a>    entries.extend(executable.map(|executable| (key::EXECUTABLE, executable)));
+<a href=#1157 id=1157 data-nosnippet>1157</a>    frame_object(interp, frame, <span class="kw-2">&amp;</span>entries, trace_text)
+<a href=#1158 id=1158 data-nosnippet>1158</a>}
+<a href=#1159 id=1159 data-nosnippet>1159</a>
+<a href=#1160 id=1160 data-nosnippet>1160</a><span class="doccomment">/// The `Method` object a native method level runs: the dictionary entry `name`
+<a href=#1161 id=1161 data-nosnippet>1161</a>/// resolves to for `target`, which is what `Class~method` answers. For example,
+<a href=#1162 id=1162 data-nosnippet>1162</a>/// a `CHARIN` frame's executable is `.Stream~method('CHARIN')` and a `SORTWITH`
+<a href=#1163 id=1163 data-nosnippet>1163</a>/// frame's `.Array~method('SORTWITH')`.
+<a href=#1164 id=1164 data-nosnippet>1164</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>native_method_executable(
+<a href=#1165 id=1165 data-nosnippet>1165</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1166 id=1166 data-nosnippet>1166</a>    target: ObjRef,
+<a href=#1167 id=1167 data-nosnippet>1167</a>    name: <span class="kw-2">&amp;</span>[u8],
+<a href=#1168 id=1168 data-nosnippet>1168</a>) -&gt; <span class="prelude-ty">Option</span>&lt;ObjRef&gt; {
+<a href=#1169 id=1169 data-nosnippet>1169</a>    <span class="kw">let </span>resolution = interp.lookup(target, name, <span class="prelude-val">None</span>)<span class="question-mark">?</span>;
+<a href=#1170 id=1170 data-nosnippet>1170</a>    interp.method_executable(resolution.scope, name).ok()
+<a href=#1171 id=1171 data-nosnippet>1171</a>}
+<a href=#1172 id=1172 data-nosnippet>1172</a>
+<a href=#1173 id=1173 data-nosnippet>1173</a><span class="doccomment">/// The `StackFrame` of the native call in row `row` of
+<a href=#1174 id=1174 data-nosnippet>1174</a>/// [`Activity::native_handles`]: no line and no invocation, the calling
+<a href=#1175 id=1175 data-nosnippet>1175</a>/// activation's context, and the built-in routine or method line
+<a href=#1176 id=1176 data-nosnippet>1176</a>/// as its traceback.
+<a href=#1177 id=1177 data-nosnippet>1177</a>///
+<a href=#1178 id=1178 data-nosnippet>1178</a>/// # Panics
+<a href=#1179 id=1179 data-nosnippet>1179</a>/// If no native call is in that row.
+<a href=#1180 id=1180 data-nosnippet>1180</a>///
+<a href=#1181 id=1181 data-nosnippet>1181</a>/// [`Activity::native_handles`]: crate::activity::Activity::native_handles
+<a href=#1182 id=1182 data-nosnippet>1182</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>build_native_frame_at(interp: <span class="kw-2">&amp;mut </span>Interp, row: usize) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#1183 id=1183 data-nosnippet>1183</a>    <span class="kw">let </span>native = <span class="kw-2">&amp;</span>interp.activity.native_handles[row];
+<a href=#1184 id=1184 data-nosnippet>1184</a>    <span class="kw">let </span>(caller, callerless) = (native.caller, native.callerless);
+<a href=#1185 id=1185 data-nosnippet>1185</a>    <span class="kw">let </span>(method, name, receiver, scope, arguments, code, ran) = (
+<a href=#1186 id=1186 data-nosnippet>1186</a>        native.method,
+<a href=#1187 id=1187 data-nosnippet>1187</a>        native.name.clone(),
+<a href=#1188 id=1188 data-nosnippet>1188</a>        native.receiver,
+<a href=#1189 id=1189 data-nosnippet>1189</a>        native.scope,
+<a href=#1190 id=1190 data-nosnippet>1190</a>        native.arguments.clone(),
+<a href=#1191 id=1191 data-nosnippet>1191</a>        native.code,
+<a href=#1192 id=1192 data-nosnippet>1192</a>        native.executable,
+<a href=#1193 id=1193 data-nosnippet>1193</a>    );
+<a href=#1194 id=1194 data-nosnippet>1194</a>    <span class="kw">let </span>(kind, target, trace_text) = <span class="kw">if </span>method {
+<a href=#1195 id=1195 data-nosnippet>1195</a>        <span class="kw">let </span>scope = interp.scope_id(scope);
+<a href=#1196 id=1196 data-nosnippet>1196</a>        (
+<a href=#1197 id=1197 data-nosnippet>1197</a>            <span class="kw-2">&amp;</span><span class="string">b"METHOD"</span>[..],
+<a href=#1198 id=1198 data-nosnippet>1198</a>            receiver,
+<a href=#1199 id=1199 data-nosnippet>1199</a>            Raised::compiled_method_line(<span class="kw-2">&amp;</span>name, <span class="kw-2">&amp;</span>scope),
+<a href=#1200 id=1200 data-nosnippet>1200</a>        )
+<a href=#1201 id=1201 data-nosnippet>1201</a>    } <span class="kw">else </span>{
+<a href=#1202 id=1202 data-nosnippet>1202</a>        (
+<a href=#1203 id=1203 data-nosnippet>1203</a>            <span class="kw-2">&amp;</span><span class="string">b"ROUTINE"</span>[..],
+<a href=#1204 id=1204 data-nosnippet>1204</a>            ObjRef::NIL,
+<a href=#1205 id=1205 data-nosnippet>1205</a>            Raised::compiled_routine_line(<span class="kw-2">&amp;</span>name),
+<a href=#1206 id=1206 data-nosnippet>1206</a>        )
+<a href=#1207 id=1207 data-nosnippet>1207</a>    };
+<a href=#1208 id=1208 data-nosnippet>1208</a>    <span class="comment">// Only a routine with a calling activation has a context.
+<a href=#1209 id=1209 data-nosnippet>1209</a>    </span><span class="kw">let </span>context = <span class="kw">match </span>method || callerless {
+<a href=#1210 id=1210 data-nosnippet>1210</a>        <span class="bool-val">true </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#1211 id=1211 data-nosnippet>1211</a>        <span class="bool-val">false </span>=&gt; {
+<a href=#1212 id=1212 data-nosnippet>1212</a>            <span class="kw">let </span>depth = caller_depth(interp, caller)<span class="question-mark">?</span>;
+<a href=#1213 id=1213 data-nosnippet>1213</a>            interp.context_object_at(depth)
+<a href=#1214 id=1214 data-nosnippet>1214</a>        }
+<a href=#1215 id=1215 data-nosnippet>1215</a>    };
+<a href=#1216 id=1216 data-nosnippet>1216</a>    <span class="kw">let </span>frame = interp.roots.activity_mut().push_frame();
+<a href=#1217 id=1217 data-nosnippet>1217</a>    <span class="kw">let </span>kind = interp.text(kind);
+<a href=#1218 id=1218 data-nosnippet>1218</a>    interp.roots.activity_mut().push_temp(kind);
+<a href=#1219 id=1219 data-nosnippet>1219</a>    <span class="kw">let </span>name = interp.text_built(name);
+<a href=#1220 id=1220 data-nosnippet>1220</a>    interp.roots.activity_mut().push_temp(name);
+<a href=#1221 id=1221 data-nosnippet>1221</a>    <span class="kw">let </span>trace_line = interp.text(<span class="kw-2">&amp;</span>trace_text);
+<a href=#1222 id=1222 data-nosnippet>1222</a>    interp.roots.activity_mut().push_temp(trace_line);
+<a href=#1223 id=1223 data-nosnippet>1223</a>    <span class="kw">let </span>arguments = array_of_slots(interp, arguments);
+<a href=#1224 id=1224 data-nosnippet>1224</a>    interp.roots.activity_mut().push_temp(arguments);
+<a href=#1225 id=1225 data-nosnippet>1225</a>    <span class="kw">let </span>executable = <span class="kw">if </span>method {
+<a href=#1226 id=1226 data-nosnippet>1226</a>        <span class="kw">let </span>name = interp.to_text(name).to_vec();
+<a href=#1227 id=1227 data-nosnippet>1227</a>        interp.method_executable(scope, <span class="kw-2">&amp;</span>name).ok()
+<a href=#1228 id=1228 data-nosnippet>1228</a>    } <span class="kw">else </span>{
+<a href=#1229 id=1229 data-nosnippet>1229</a>        interp.routine_executable(ran, code)
+<a href=#1230 id=1230 data-nosnippet>1230</a>    };
+<a href=#1231 id=1231 data-nosnippet>1231</a>    <span class="kw">let </span><span class="kw-2">mut </span>entries = <span class="macro">vec!</span>[
+<a href=#1232 id=1232 data-nosnippet>1232</a>        (key::TYPE, kind),
+<a href=#1233 id=1233 data-nosnippet>1233</a>        (key::NAME, name),
+<a href=#1234 id=1234 data-nosnippet>1234</a>        (key::LINE, ObjRef::NIL),
+<a href=#1235 id=1235 data-nosnippet>1235</a>        (key::INVOCATION, ObjRef::NIL),
+<a href=#1236 id=1236 data-nosnippet>1236</a>        (key::TARGET, target),
+<a href=#1237 id=1237 data-nosnippet>1237</a>        (key::ARGUMENTS, arguments),
+<a href=#1238 id=1238 data-nosnippet>1238</a>        (key::CONTEXT, context.unwrap_or(ObjRef::NIL)),
+<a href=#1239 id=1239 data-nosnippet>1239</a>        (key::TRACE_LINE, trace_line),
+<a href=#1240 id=1240 data-nosnippet>1240</a>    ];
+<a href=#1241 id=1241 data-nosnippet>1241</a>    entries.extend(executable.map(|executable| (key::EXECUTABLE, executable)));
+<a href=#1242 id=1242 data-nosnippet>1242</a>    <span class="prelude-val">Ok</span>(frame_object(interp, frame, <span class="kw-2">&amp;</span>entries, trace_text))
+<a href=#1243 id=1243 data-nosnippet>1243</a>}
+<a href=#1244 id=1244 data-nosnippet>1244</a>
+<a href=#1245 id=1245 data-nosnippet>1245</a><span class="doccomment">/// The `StackFrame` of the internal package routine in row `row` of
+<a href=#1246 id=1246 data-nosnippet>1246</a>/// [`Activity::internal_levels`], built as a failing one's is.
+<a href=#1247 id=1247 data-nosnippet>1247</a>///
+<a href=#1248 id=1248 data-nosnippet>1248</a>/// # Panics
+<a href=#1249 id=1249 data-nosnippet>1249</a>/// If no internal level is in that row.
+<a href=#1250 id=1250 data-nosnippet>1250</a>///
+<a href=#1251 id=1251 data-nosnippet>1251</a>/// [`Activity::internal_levels`]: crate::activity::Activity::internal_levels
+<a href=#1252 id=1252 data-nosnippet>1252</a></span><span class="kw">fn </span>build_internal_frame_at(interp: <span class="kw-2">&amp;mut </span>Interp, row: usize) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#1253 id=1253 data-nosnippet>1253</a>    <span class="kw">let </span>level = <span class="kw-2">&amp;</span>interp.activity.internal_levels[row];
+<a href=#1254 id=1254 data-nosnippet>1254</a>    <span class="kw">let </span>name = <span class="kw">match </span>level.name {
+<a href=#1255 id=1255 data-nosnippet>1255</a>        <span class="kw">crate</span>::activity::LevelName::Upper =&gt; level.row.name.to_ascii_uppercase().into_bytes(),
+<a href=#1256 id=1256 data-nosnippet>1256</a>        <span class="kw">crate</span>::activity::LevelName::Row =&gt; level.row.name.as_bytes().to_vec(),
+<a href=#1257 id=1257 data-nosnippet>1257</a>        <span class="kw">crate</span>::activity::LevelName::Called =&gt; level.called.clone(),
+<a href=#1258 id=1258 data-nosnippet>1258</a>    };
+<a href=#1259 id=1259 data-nosnippet>1259</a>    <span class="kw">let </span>arguments = level.arguments[level.from..].to_vec();
+<a href=#1260 id=1260 data-nosnippet>1260</a>    <span class="kw">let </span>(caller, row, given) = (level.caller, level.row, level.executable);
+<a href=#1261 id=1261 data-nosnippet>1261</a>    <span class="kw">let </span>depth = caller_depth(interp, caller)<span class="question-mark">?</span>;
+<a href=#1262 id=1262 data-nosnippet>1262</a>    <span class="kw">let </span>executable = <span class="kw">match </span>given {
+<a href=#1263 id=1263 data-nosnippet>1263</a>        ObjRef::NIL =&gt; interp.internal_routine_object(<span class="kw">crate</span>::internal_routines::index_of(row)),
+<a href=#1264 id=1264 data-nosnippet>1264</a>        given =&gt; given,
+<a href=#1265 id=1265 data-nosnippet>1265</a>    };
+<a href=#1266 id=1266 data-nosnippet>1266</a>    <span class="prelude-val">Ok</span>(build_native_level_frame(
+<a href=#1267 id=1267 data-nosnippet>1267</a>        interp,
+<a href=#1268 id=1268 data-nosnippet>1268</a>        <span class="prelude-val">Some</span>(depth),
+<a href=#1269 id=1269 data-nosnippet>1269</a>        <span class="kw-2">&amp;</span>name,
+<a href=#1270 id=1270 data-nosnippet>1270</a>        ObjRef::NIL,
+<a href=#1271 id=1271 data-nosnippet>1271</a>        <span class="kw-2">&amp;</span>arguments,
+<a href=#1272 id=1272 data-nosnippet>1272</a>        <span class="kw-2">&amp;</span>Raised::compiled_routine_line(<span class="kw-2">&amp;</span>name),
+<a href=#1273 id=1273 data-nosnippet>1273</a>        <span class="prelude-val">Some</span>(executable),
+<a href=#1274 id=1274 data-nosnippet>1274</a>    ))
+<a href=#1275 id=1275 data-nosnippet>1275</a>}
+<a href=#1276 id=1276 data-nosnippet>1276</a>
+<a href=#1277 id=1277 data-nosnippet>1277</a><span class="doccomment">/// The depth of the running activation `caller` names. Refuses one that is
+<a href=#1278 id=1278 data-nosnippet>1278</a>/// not running: [`live_levels`] lists a native or internal level only beside
+<a href=#1279 id=1279 data-nosnippet>1279</a>/// its caller.
+<a href=#1280 id=1280 data-nosnippet>1280</a></span><span class="kw">fn </span>caller_depth(
+<a href=#1281 id=1281 data-nosnippet>1281</a>    interp: <span class="kw-2">&amp;</span>Interp,
+<a href=#1282 id=1282 data-nosnippet>1282</a>    caller: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::activation::ActivationId&gt;,
+<a href=#1283 id=1283 data-nosnippet>1283</a>) -&gt; <span class="prelude-ty">Result</span>&lt;usize, Failure&gt; {
+<a href=#1284 id=1284 data-nosnippet>1284</a>    <span class="kw">let </span>depth = interp
+<a href=#1285 id=1285 data-nosnippet>1285</a>        .frames()
+<a href=#1286 id=1286 data-nosnippet>1286</a>        .position(|activation| <span class="prelude-val">Some</span>(activation.id) == caller);
+<a href=#1287 id=1287 data-nosnippet>1287</a>    <span class="macro">debug_assert!</span>(
+<a href=#1288 id=1288 data-nosnippet>1288</a>        depth.is_some(),
+<a href=#1289 id=1289 data-nosnippet>1289</a>        <span class="string">"a level's caller {caller:?} is not running"
+<a href=#1290 id=1290 data-nosnippet>1290</a>    </span>);
+<a href=#1291 id=1291 data-nosnippet>1291</a>    depth.ok_or_else(|| {
+<a href=#1292 id=1292 data-nosnippet>1292</a>        Loud::unknown_receiver(<span class="string">"a stack frame whose calling activation is no longer live"</span>).into()
+<a href=#1293 id=1293 data-nosnippet>1293</a>    })
+<a href=#1294 id=1294 data-nosnippet>1294</a>}
+<a href=#1295 id=1295 data-nosnippet>1295</a>
+<a href=#1296 id=1296 data-nosnippet>1296</a><span class="doccomment">/// The activation at `depth` read out in one pass, before anything allocates.
+<a href=#1297 id=1297 data-nosnippet>1297</a></span><span class="kw">fn </span>read_snapshot(interp: <span class="kw-2">&amp;</span>Interp, depth: usize) -&gt; <span class="prelude-ty">Result</span>&lt;Snapshot, Failure&gt; {
+<a href=#1298 id=1298 data-nosnippet>1298</a>    <span class="kw">let </span>activation = interp
+<a href=#1299 id=1299 data-nosnippet>1299</a>        .frame_at(depth)
+<a href=#1300 id=1300 data-nosnippet>1300</a>        .ok_or_else(|| Failure::from(Raised::context_not_active()))<span class="question-mark">?</span>;
+<a href=#1301 id=1301 data-nosnippet>1301</a>    <span class="comment">// The cascade whose whole value set is the frame-kind constants. The
+<a href=#1302 id=1302 data-nosnippet>1302</a>    // interpret kind is a fragment's, which `run_fragment` pushes no
+<a href=#1303 id=1303 data-nosnippet>1303</a>    // activation for and `live_levels` lists beside them, and the compile kind
+<a href=#1304 id=1304 data-nosnippet>1304</a>    // belongs to the parser.
+<a href=#1305 id=1305 data-nosnippet>1305</a>    </span><span class="kw">let </span>(kind, target) = <span class="kw">match </span>activation.entry {
+<a href=#1306 id=1306 data-nosnippet>1306</a>        Entry::TopLevel
+<a href=#1307 id=1307 data-nosnippet>1307</a>            <span class="kw">if </span><span class="macro">matches!</span>(
+<a href=#1308 id=1308 data-nosnippet>1308</a>                activation.call_type,
+<a href=#1309 id=1309 data-nosnippet>1309</a>                <span class="kw">crate</span>::activation::CallType::Subroutine
+<a href=#1310 id=1310 data-nosnippet>1310</a>                    | <span class="kw">crate</span>::activation::CallType::Function
+<a href=#1311 id=1311 data-nosnippet>1311</a>                    | <span class="kw">crate</span>::activation::CallType::Requires
+<a href=#1312 id=1312 data-nosnippet>1312</a>            ) =&gt;
+<a href=#1313 id=1313 data-nosnippet>1313</a>        {
+<a href=#1314 id=1314 data-nosnippet>1314</a>            (<span class="kw-2">&amp;</span><span class="string">b"ROUTINE"</span>[..], <span class="prelude-val">None</span>)
+<a href=#1315 id=1315 data-nosnippet>1315</a>        }
+<a href=#1316 id=1316 data-nosnippet>1316</a>        Entry::TopLevel =&gt; (<span class="kw-2">&amp;</span><span class="string">b"PROGRAM"</span>[..], <span class="prelude-val">None</span>),
+<a href=#1317 id=1317 data-nosnippet>1317</a>        Entry::InternalCall =&gt; (<span class="kw-2">&amp;</span><span class="string">b"INTERNALCALL"</span>[..], <span class="prelude-val">None</span>),
+<a href=#1318 id=1318 data-nosnippet>1318</a>        Entry::Routine =&gt; (<span class="kw-2">&amp;</span><span class="string">b"ROUTINE"</span>[..], <span class="prelude-val">None</span>),
+<a href=#1319 id=1319 data-nosnippet>1319</a>        Entry::Method =&gt; (
+<a href=#1320 id=1320 data-nosnippet>1320</a>            <span class="kw-2">&amp;</span><span class="string">b"METHOD"</span>[..],
+<a href=#1321 id=1321 data-nosnippet>1321</a>            activation
+<a href=#1322 id=1322 data-nosnippet>1322</a>                .method_identity
+<a href=#1323 id=1323 data-nosnippet>1323</a>                .as_ref()
+<a href=#1324 id=1324 data-nosnippet>1324</a>                .map(|identity| identity.receiver),
+<a href=#1325 id=1325 data-nosnippet>1325</a>        ),
+<a href=#1326 id=1326 data-nosnippet>1326</a>    };
+<a href=#1327 id=1327 data-nosnippet>1327</a>    <span class="kw">let </span>arguments = activation.invoked_with().to_vec();
+<a href=#1328 id=1328 data-nosnippet>1328</a>    <span class="comment">// A `::REQUIRES` prologue's frame is named for its package, measured.
+<a href=#1329 id=1329 data-nosnippet>1329</a>    </span><span class="kw">let </span>name = <span class="kw">match </span>(activation.entry, activation.call_type) {
+<a href=#1330 id=1330 data-nosnippet>1330</a>        (Entry::TopLevel, <span class="kw">crate</span>::activation::CallType::Requires) =&gt; {
+<a href=#1331 id=1331 data-nosnippet>1331</a>            interp.program_display_name(activation.program_id).to_vec()
+<a href=#1332 id=1332 data-nosnippet>1332</a>        }
+<a href=#1333 id=1333 data-nosnippet>1333</a>        <span class="kw">_ </span>=&gt; activation.invoked_as().to_vec(),
+<a href=#1334 id=1334 data-nosnippet>1334</a>    };
+<a href=#1335 id=1335 data-nosnippet>1335</a>    <span class="prelude-val">Ok</span>(Snapshot {
+<a href=#1336 id=1336 data-nosnippet>1336</a>        kind,
+<a href=#1337 id=1337 data-nosnippet>1337</a>        name,
+<a href=#1338 id=1338 data-nosnippet>1338</a>        clause: interp.clause_of(depth),
+<a href=#1339 id=1339 data-nosnippet>1339</a>        body: activation.body,
+<a href=#1340 id=1340 data-nosnippet>1340</a>        program: activation.program_id,
+<a href=#1341 id=1341 data-nosnippet>1341</a>        target,
+<a href=#1342 id=1342 data-nosnippet>1342</a>        arguments,
+<a href=#1343 id=1343 data-nosnippet>1343</a>    })
+<a href=#1344 id=1344 data-nosnippet>1344</a>}
+<a href=#1345 id=1345 data-nosnippet>1345</a>
+<a href=#1346 id=1346 data-nosnippet>1346</a><span class="doccomment">/// This frame's traceback line, and the string that carries it as the frame's
+<a href=#1347 id=1347 data-nosnippet>1347</a>/// `TRACELINE`. A clause shown from its program's source is rendered once and
+<a href=#1348 id=1348 data-nosnippet>1348</a>/// shared by every frame built for it at the same line and indent, as the
+<a href=#1349 id=1349 data-nosnippet>1349</a>/// frames of the lines `TRACE I` writes for one clause are
+<a href=#1350 id=1350 data-nosnippet>1350</a>/// ([`crate::activity::FrameLine`]).
+<a href=#1351 id=1351 data-nosnippet>1351</a></span><span class="kw">fn </span>rendered_trace_line(
+<a href=#1352 id=1352 data-nosnippet>1352</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1353 id=1353 data-nosnippet>1353</a>    depth: usize,
+<a href=#1354 id=1354 data-nosnippet>1354</a>    snapshot: <span class="kw-2">&amp;</span>Snapshot,
+<a href=#1355 id=1355 data-nosnippet>1355</a>) -&gt; (Rc&lt;[u8]&gt;, ObjRef) {
+<a href=#1356 id=1356 data-nosnippet>1356</a>    <span class="kw">let </span>key = <span class="kw">crate</span>::activity::FrameLineKey {
+<a href=#1357 id=1357 data-nosnippet>1357</a>        program: snapshot.program,
+<a href=#1358 id=1358 data-nosnippet>1358</a>        body: snapshot.body,
+<a href=#1359 id=1359 data-nosnippet>1359</a>        index: snapshot.clause.index,
+<a href=#1360 id=1360 data-nosnippet>1360</a>        line: snapshot.clause.line,
+<a href=#1361 id=1361 data-nosnippet>1361</a>        indent: snapshot.clause.indent,
+<a href=#1362 id=1362 data-nosnippet>1362</a>    };
+<a href=#1363 id=1363 data-nosnippet>1363</a>    <span class="comment">// A key names one rendering: a program's source does not change under
+<a href=#1364 id=1364 data-nosnippet>1364</a>    // its id, which a freed program's successor does not reuse, and a key is
+<a href=#1365 id=1365 data-nosnippet>1365</a>    // kept only for a line rendered from that source.
+<a href=#1366 id=1366 data-nosnippet>1366</a>    </span><span class="kw">if let </span><span class="prelude-val">Some</span>(kept) = interp.activity.frame_line.as_ref()
+<a href=#1367 id=1367 data-nosnippet>1367</a>        &amp;&amp; kept.key == key
+<a href=#1368 id=1368 data-nosnippet>1368</a>    {
+<a href=#1369 id=1369 data-nosnippet>1369</a>        <span class="kw">return </span>(Rc::clone(<span class="kw-2">&amp;</span>kept.text), kept.string);
+<a href=#1370 id=1370 data-nosnippet>1370</a>    }
+<a href=#1371 id=1371 data-nosnippet>1371</a>    <span class="kw">let </span>(text, from_source) = trace_line_text(interp, depth, snapshot);
+<a href=#1372 id=1372 data-nosnippet>1372</a>    <span class="kw">let </span>text: Rc&lt;[u8]&gt; = text.into();
+<a href=#1373 id=1373 data-nosnippet>1373</a>    <span class="kw">let </span>string = interp.text(<span class="kw-2">&amp;</span>text);
+<a href=#1374 id=1374 data-nosnippet>1374</a>    <span class="kw">if </span>from_source {
+<a href=#1375 id=1375 data-nosnippet>1375</a>        interp.activity.frame_line = <span class="prelude-val">Some</span>(<span class="kw">crate</span>::activity::FrameLine {
+<a href=#1376 id=1376 data-nosnippet>1376</a>            key,
+<a href=#1377 id=1377 data-nosnippet>1377</a>            text: Rc::clone(<span class="kw-2">&amp;</span>text),
+<a href=#1378 id=1378 data-nosnippet>1378</a>            string,
+<a href=#1379 id=1379 data-nosnippet>1379</a>        });
+<a href=#1380 id=1380 data-nosnippet>1380</a>    }
+<a href=#1381 id=1381 data-nosnippet>1381</a>    (text, string)
+<a href=#1382 id=1382 data-nosnippet>1382</a>}
+<a href=#1383 id=1383 data-nosnippet>1383</a>
+<a href=#1384 id=1384 data-nosnippet>1384</a><span class="doccomment">/// This frame's own clause as `TRACE` prints it, over the instruction's source
+<a href=#1385 id=1385 data-nosnippet>1385</a>/// location and the trace indent in force, and whether it was rendered from
+<a href=#1386 id=1386 data-nosnippet>1386</a>/// the instruction's span in the program's source: the one case
+<a href=#1387 id=1387 data-nosnippet>1387</a>/// [`rendered_trace_line`] keeps the line for, since its key decides nothing else.
+<a href=#1388 id=1388 data-nosnippet>1388</a></span><span class="kw">fn </span>trace_line_text(interp: <span class="kw-2">&amp;mut </span>Interp, depth: usize, snapshot: <span class="kw-2">&amp;</span>Snapshot) -&gt; (Vec&lt;u8&gt;, bool) {
+<a href=#1389 id=1389 data-nosnippet>1389</a>    <span class="kw">let </span>traceable = interp
+<a href=#1390 id=1390 data-nosnippet>1390</a>        .programs
+<a href=#1391 id=1391 data-nosnippet>1391</a>        .get(snapshot.program)
+<a href=#1392 id=1392 data-nosnippet>1392</a>        .is_none_or(|program| program.source.is_traceable());
+<a href=#1393 id=1393 data-nosnippet>1393</a>    <span class="comment">// The interpreter's own library has no source to show, as
+<a href=#1394 id=1394 data-nosnippet>1394</a>    // `Interp::sourceless_site` reports it.
+<a href=#1395 id=1395 data-nosnippet>1395</a>    </span><span class="kw">let </span>library = interp.library_programs.contains(<span class="kw-2">&amp;</span>snapshot.program);
+<a href=#1396 id=1396 data-nosnippet>1396</a>    <span class="kw">let </span><span class="kw-2">mut </span>from_source = <span class="bool-val">false</span>;
+<a href=#1397 id=1397 data-nosnippet>1397</a>    <span class="kw">let </span>text = <span class="kw">if </span>library {
+<a href=#1398 id=1398 data-nosnippet>1398</a>        interp.sourceless_line(depth, <span class="kw">crate</span>::LIBRARY_PACKAGE_NAME)
+<a href=#1399 id=1399 data-nosnippet>1399</a>    } <span class="kw">else if </span>!traceable {
+<a href=#1400 id=1400 data-nosnippet>1400</a>        <span class="kw">let </span>package = interp.program_display_name(snapshot.program).to_vec();
+<a href=#1401 id=1401 data-nosnippet>1401</a>        interp.sourceless_line(depth, <span class="kw-2">&amp;</span>package)
+<a href=#1402 id=1402 data-nosnippet>1402</a>    } <span class="kw">else </span>{
+<a href=#1403 id=1403 data-nosnippet>1403</a>        interp
+<a href=#1404 id=1404 data-nosnippet>1404</a>            .programs
+<a href=#1405 id=1405 data-nosnippet>1405</a>            .get(snapshot.program)
+<a href=#1406 id=1406 data-nosnippet>1406</a>            .and_then(|program| {
+<a href=#1407 id=1407 data-nosnippet>1407</a>                <span class="kw">let </span>span = <span class="kw">crate</span>::activation::body_of(program, snapshot.body)<span class="question-mark">?
+<a href=#1408 id=1408 data-nosnippet>1408</a>                    </span>.instructions
+<a href=#1409 id=1409 data-nosnippet>1409</a>                    .get(snapshot.clause.index)<span class="question-mark">?
+<a href=#1410 id=1410 data-nosnippet>1410</a>                    </span>.clause_span
+<a href=#1411 id=1411 data-nosnippet>1411</a>                    .clone();
+<a href=#1412 id=1412 data-nosnippet>1412</a>                program.source.join_span(span)
 <a href=#1413 id=1413 data-nosnippet>1413</a>            })
-<a href=#1414 id=1414 data-nosnippet>1414</a>            .or_else(|| directive_clause_text(interp, depth, snapshot))
-<a href=#1415 id=1415 data-nosnippet>1415</a>            .unwrap_or_default()
-<a href=#1416 id=1416 data-nosnippet>1416</a>    };
-<a href=#1417 id=1417 data-nosnippet>1417</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = Vec::new();
-<a href=#1418 id=1418 data-nosnippet>1418</a>    <span class="kw">crate</span>::trace::push_clause_bytes(
-<a href=#1419 id=1419 data-nosnippet>1419</a>        <span class="kw-2">&amp;mut </span>out,
-<a href=#1420 id=1420 data-nosnippet>1420</a>        snapshot.clause.line,
-<a href=#1421 id=1421 data-nosnippet>1421</a>        snapshot.clause.indent,
-<a href=#1422 id=1422 data-nosnippet>1422</a>        <span class="kw-2">&amp;</span>text,
-<a href=#1423 id=1423 data-nosnippet>1423</a>    );
-<a href=#1424 id=1424 data-nosnippet>1424</a>    <span class="kw">while </span>out.last() == <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b'\n'</span>) {
-<a href=#1425 id=1425 data-nosnippet>1425</a>        out.pop();
-<a href=#1426 id=1426 data-nosnippet>1426</a>    }
-<a href=#1427 id=1427 data-nosnippet>1427</a>    (out, from_source)
-<a href=#1428 id=1428 data-nosnippet>1428</a>}
-<a href=#1429 id=1429 data-nosnippet>1429</a>
-<a href=#1430 id=1430 data-nosnippet>1430</a><span class="doccomment">/// Whether this frame is stopped on a clause it can show. An empty body has
-<a href=#1431 id=1431 data-nosnippet>1431</a>/// none, and its `TRACELINE` is `.nil`. A frame that shows no source, of the
-<a href=#1432 id=1432 data-nosnippet>1432</a>/// interpreter's library or of a program without its source, still names one.
-<a href=#1433 id=1433 data-nosnippet>1433</a></span><span class="kw">fn </span>names_a_clause(interp: <span class="kw-2">&amp;</span>Interp, depth: usize, snapshot: <span class="kw-2">&amp;</span>Snapshot) -&gt; bool {
-<a href=#1434 id=1434 data-nosnippet>1434</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(program) = interp.programs.get(snapshot.program) <span class="kw">else </span>{
-<a href=#1435 id=1435 data-nosnippet>1435</a>        <span class="kw">return </span><span class="bool-val">true</span>;
-<a href=#1436 id=1436 data-nosnippet>1436</a>    };
-<a href=#1437 id=1437 data-nosnippet>1437</a>    <span class="kw">if </span>interp.library_programs.contains(<span class="kw-2">&amp;</span>snapshot.program) || !program.source.is_traceable() {
-<a href=#1438 id=1438 data-nosnippet>1438</a>        <span class="kw">return </span><span class="bool-val">true</span>;
-<a href=#1439 id=1439 data-nosnippet>1439</a>    }
-<a href=#1440 id=1440 data-nosnippet>1440</a>    <span class="kw">crate</span>::activation::body_of(program, snapshot.body)
-<a href=#1441 id=1441 data-nosnippet>1441</a>        .is_none_or(|body| body.instructions.get(snapshot.clause.index).is_some())
-<a href=#1442 id=1442 data-nosnippet>1442</a>        || interp
-<a href=#1443 id=1443 data-nosnippet>1443</a>            .frame_at(depth)
-<a href=#1444 id=1444 data-nosnippet>1444</a>            .and_then(|frame| frame.cold.as_deref())
-<a href=#1445 id=1445 data-nosnippet>1445</a>            .is_some_and(|cold| cold.directive_clause.is_some())
-<a href=#1446 id=1446 data-nosnippet>1446</a>}
-<a href=#1447 id=1447 data-nosnippet>1447</a>
-<a href=#1448 id=1448 data-nosnippet>1448</a><span class="doccomment">/// The clause of the directive a level that runs no body is stopped on
-<a href=#1449 id=1449 data-nosnippet>1449</a>/// ([`crate::activation::ActivationCold::directive_clause`]), whose clause
-<a href=#1450 id=1450 data-nosnippet>1450</a>/// index names no instruction.
-<a href=#1451 id=1451 data-nosnippet>1451</a></span><span class="attr">#[cold]
-<a href=#1452 id=1452 data-nosnippet>1452</a>#[inline(never)]
-<a href=#1453 id=1453 data-nosnippet>1453</a></span><span class="kw">fn </span>directive_clause_text(interp: <span class="kw-2">&amp;</span>Interp, depth: usize, snapshot: <span class="kw-2">&amp;</span>Snapshot) -&gt; <span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt; {
-<a href=#1454 id=1454 data-nosnippet>1454</a>    <span class="kw">let </span>directive = interp.frame_at(depth)<span class="question-mark">?</span>.cold.as_deref()<span class="question-mark">?</span>.directive_clause<span class="question-mark">?</span>;
-<a href=#1455 id=1455 data-nosnippet>1455</a>    <span class="kw">let </span>program = interp.programs.get(snapshot.program)<span class="question-mark">?</span>;
-<a href=#1456 id=1456 data-nosnippet>1456</a>    <span class="kw">let </span>span = program.directives.get(directive)<span class="question-mark">?</span>.clause_span.clone();
-<a href=#1457 id=1457 data-nosnippet>1457</a>    program
-<a href=#1458 id=1458 data-nosnippet>1458</a>        .source
-<a href=#1459 id=1459 data-nosnippet>1459</a>        .join_span(span)
-<a href=#1460 id=1460 data-nosnippet>1460</a>        .map(std::borrow::Cow::into_owned)
-<a href=#1461 id=1461 data-nosnippet>1461</a>}
-<a href=#1462 id=1462 data-nosnippet>1462</a>
-<a href=#1463 id=1463 data-nosnippet>1463</a><span class="doccomment">/// A fresh `Array` over `slots`, an omitted position left empty.
-<a href=#1464 id=1464 data-nosnippet>1464</a></span><span class="kw">fn </span>array_of_slots(interp: <span class="kw-2">&amp;mut </span>Interp, slots: Vec&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;&gt;) -&gt; ObjRef {
-<a href=#1465 id=1465 data-nosnippet>1465</a>    <span class="kw">let </span>array = interp.alloc_charged(
-<a href=#1466 id=1466 data-nosnippet>1466</a>        BehaviourId::ARRAY,
-<a href=#1467 id=1467 data-nosnippet>1467</a>        Body::Array {
-<a href=#1468 id=1468 data-nosnippet>1468</a>            dimensions: <span class="prelude-val">None</span>,
-<a href=#1469 id=1469 data-nosnippet>1469</a>            slots: slots.into(),
-<a href=#1470 id=1470 data-nosnippet>1470</a>        },
-<a href=#1471 id=1471 data-nosnippet>1471</a>    );
-<a href=#1472 id=1472 data-nosnippet>1472</a>    interp.roots.activity_mut().push_temp(array);
-<a href=#1473 id=1473 data-nosnippet>1473</a>    array
-<a href=#1474 id=1474 data-nosnippet>1474</a>}
-<a href=#1475 id=1475 data-nosnippet>1475</a>
-<a href=#1476 id=1476 data-nosnippet>1476</a><span class="doccomment">/// The class a receiver has to be, for the `SYNTAX 98.907` a `StackFrame`
-<a href=#1477 id=1477 data-nosnippet>1477</a>/// method raises on one of another class.
-<a href=#1478 id=1478 data-nosnippet>1478</a></span><span class="kw">const </span>NOT_A_FRAME: <span class="kw-2">&amp;</span>str = <span class="string">"StackFrame"</span>;
+<a href=#1414 id=1414 data-nosnippet>1414</a>            .map(|text| {
+<a href=#1415 id=1415 data-nosnippet>1415</a>                from_source = <span class="bool-val">true</span>;
+<a href=#1416 id=1416 data-nosnippet>1416</a>                text.into_owned()
+<a href=#1417 id=1417 data-nosnippet>1417</a>            })
+<a href=#1418 id=1418 data-nosnippet>1418</a>            .or_else(|| directive_clause_text(interp, depth, snapshot))
+<a href=#1419 id=1419 data-nosnippet>1419</a>            .unwrap_or_default()
+<a href=#1420 id=1420 data-nosnippet>1420</a>    };
+<a href=#1421 id=1421 data-nosnippet>1421</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = Vec::new();
+<a href=#1422 id=1422 data-nosnippet>1422</a>    <span class="kw">crate</span>::trace::push_clause_bytes(
+<a href=#1423 id=1423 data-nosnippet>1423</a>        <span class="kw-2">&amp;mut </span>out,
+<a href=#1424 id=1424 data-nosnippet>1424</a>        snapshot.clause.line,
+<a href=#1425 id=1425 data-nosnippet>1425</a>        snapshot.clause.indent,
+<a href=#1426 id=1426 data-nosnippet>1426</a>        <span class="kw-2">&amp;</span>text,
+<a href=#1427 id=1427 data-nosnippet>1427</a>    );
+<a href=#1428 id=1428 data-nosnippet>1428</a>    <span class="kw">while </span>out.last() == <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b'\n'</span>) {
+<a href=#1429 id=1429 data-nosnippet>1429</a>        out.pop();
+<a href=#1430 id=1430 data-nosnippet>1430</a>    }
+<a href=#1431 id=1431 data-nosnippet>1431</a>    (out, from_source)
+<a href=#1432 id=1432 data-nosnippet>1432</a>}
+<a href=#1433 id=1433 data-nosnippet>1433</a>
+<a href=#1434 id=1434 data-nosnippet>1434</a><span class="doccomment">/// Whether this frame is stopped on a clause it can show. An empty body has
+<a href=#1435 id=1435 data-nosnippet>1435</a>/// none, and its `TRACELINE` is `.nil`. A frame that shows no source, of the
+<a href=#1436 id=1436 data-nosnippet>1436</a>/// interpreter's library or of a program without its source, still names one.
+<a href=#1437 id=1437 data-nosnippet>1437</a></span><span class="kw">fn </span>names_a_clause(interp: <span class="kw-2">&amp;</span>Interp, depth: usize, snapshot: <span class="kw-2">&amp;</span>Snapshot) -&gt; bool {
+<a href=#1438 id=1438 data-nosnippet>1438</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(program) = interp.programs.get(snapshot.program) <span class="kw">else </span>{
+<a href=#1439 id=1439 data-nosnippet>1439</a>        <span class="kw">return </span><span class="bool-val">true</span>;
+<a href=#1440 id=1440 data-nosnippet>1440</a>    };
+<a href=#1441 id=1441 data-nosnippet>1441</a>    <span class="kw">if </span>interp.library_programs.contains(<span class="kw-2">&amp;</span>snapshot.program) || !program.source.is_traceable() {
+<a href=#1442 id=1442 data-nosnippet>1442</a>        <span class="kw">return </span><span class="bool-val">true</span>;
+<a href=#1443 id=1443 data-nosnippet>1443</a>    }
+<a href=#1444 id=1444 data-nosnippet>1444</a>    <span class="kw">crate</span>::activation::body_of(program, snapshot.body)
+<a href=#1445 id=1445 data-nosnippet>1445</a>        .is_none_or(|body| body.instructions.get(snapshot.clause.index).is_some())
+<a href=#1446 id=1446 data-nosnippet>1446</a>        || interp
+<a href=#1447 id=1447 data-nosnippet>1447</a>            .frame_at(depth)
+<a href=#1448 id=1448 data-nosnippet>1448</a>            .and_then(|frame| frame.cold.as_deref())
+<a href=#1449 id=1449 data-nosnippet>1449</a>            .is_some_and(|cold| cold.directive_clause.is_some())
+<a href=#1450 id=1450 data-nosnippet>1450</a>}
+<a href=#1451 id=1451 data-nosnippet>1451</a>
+<a href=#1452 id=1452 data-nosnippet>1452</a><span class="doccomment">/// The clause of the directive a level that runs no body is stopped on
+<a href=#1453 id=1453 data-nosnippet>1453</a>/// ([`crate::activation::ActivationCold::directive_clause`]), whose clause
+<a href=#1454 id=1454 data-nosnippet>1454</a>/// index names no instruction.
+<a href=#1455 id=1455 data-nosnippet>1455</a></span><span class="attr">#[cold]
+<a href=#1456 id=1456 data-nosnippet>1456</a>#[inline(never)]
+<a href=#1457 id=1457 data-nosnippet>1457</a></span><span class="kw">fn </span>directive_clause_text(interp: <span class="kw-2">&amp;</span>Interp, depth: usize, snapshot: <span class="kw-2">&amp;</span>Snapshot) -&gt; <span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt; {
+<a href=#1458 id=1458 data-nosnippet>1458</a>    <span class="kw">let </span>directive = interp.frame_at(depth)<span class="question-mark">?</span>.cold.as_deref()<span class="question-mark">?</span>.directive_clause<span class="question-mark">?</span>;
+<a href=#1459 id=1459 data-nosnippet>1459</a>    <span class="kw">let </span>program = interp.programs.get(snapshot.program)<span class="question-mark">?</span>;
+<a href=#1460 id=1460 data-nosnippet>1460</a>    <span class="kw">let </span>span = program.directives.get(directive)<span class="question-mark">?</span>.clause_span.clone();
+<a href=#1461 id=1461 data-nosnippet>1461</a>    program
+<a href=#1462 id=1462 data-nosnippet>1462</a>        .source
+<a href=#1463 id=1463 data-nosnippet>1463</a>        .join_span(span)
+<a href=#1464 id=1464 data-nosnippet>1464</a>        .map(std::borrow::Cow::into_owned)
+<a href=#1465 id=1465 data-nosnippet>1465</a>}
+<a href=#1466 id=1466 data-nosnippet>1466</a>
+<a href=#1467 id=1467 data-nosnippet>1467</a><span class="doccomment">/// A fresh `Array` over `slots`, an omitted position left empty.
+<a href=#1468 id=1468 data-nosnippet>1468</a></span><span class="kw">fn </span>array_of_slots(interp: <span class="kw-2">&amp;mut </span>Interp, slots: Vec&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;&gt;) -&gt; ObjRef {
+<a href=#1469 id=1469 data-nosnippet>1469</a>    <span class="kw">let </span>array = interp.alloc_charged(
+<a href=#1470 id=1470 data-nosnippet>1470</a>        BehaviourId::ARRAY,
+<a href=#1471 id=1471 data-nosnippet>1471</a>        Body::Array {
+<a href=#1472 id=1472 data-nosnippet>1472</a>            dimensions: <span class="prelude-val">None</span>,
+<a href=#1473 id=1473 data-nosnippet>1473</a>            slots: slots.into(),
+<a href=#1474 id=1474 data-nosnippet>1474</a>        },
+<a href=#1475 id=1475 data-nosnippet>1475</a>    );
+<a href=#1476 id=1476 data-nosnippet>1476</a>    interp.roots.activity_mut().push_temp(array);
+<a href=#1477 id=1477 data-nosnippet>1477</a>    array
+<a href=#1478 id=1478 data-nosnippet>1478</a>}
 <a href=#1479 id=1479 data-nosnippet>1479</a>
-<a href=#1480 id=1480 data-nosnippet>1480</a><span class="doccomment">/// The value one `StackFrame` snapshot entry holds.
-<a href=#1481 id=1481 data-nosnippet>1481</a></span><span class="kw">fn </span>frame_entry(interp: <span class="kw-2">&amp;</span>Interp, receiver: ObjRef, name: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#1482 id=1482 data-nosnippet>1482</a>    <span class="kw">match </span>interp.heap.get(receiver).map(|held| <span class="kw-2">&amp;</span>held.body) {
-<a href=#1483 id=1483 data-nosnippet>1483</a>        <span class="prelude-val">Some</span>(Body::Native(native)) =&gt; native
-<a href=#1484 id=1484 data-nosnippet>1484</a>            .entry(name)
-<a href=#1485 id=1485 data-nosnippet>1485</a>            .ok_or_else(|| <span class="kw">crate</span>::Raised::receiver_kind(NOT_A_FRAME).into()),
-<a href=#1486 id=1486 data-nosnippet>1486</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(NOT_A_FRAME).into()),
-<a href=#1487 id=1487 data-nosnippet>1487</a>    }
-<a href=#1488 id=1488 data-nosnippet>1488</a>}
-<a href=#1489 id=1489 data-nosnippet>1489</a>
-<a href=#1490 id=1490 data-nosnippet>1490</a><span class="doccomment">/// `PROGRAM`, `INTERNALCALL`, `ROUTINE` or `METHOD` -- see [`read_snapshot`]
-<a href=#1491 id=1491 data-nosnippet>1491</a>/// for the two of the six kinds this crate cannot reach.
-<a href=#1492 id=1492 data-nosnippet>1492</a></span><span class="kw">fn </span>frame_type(
-<a href=#1493 id=1493 data-nosnippet>1493</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1494 id=1494 data-nosnippet>1494</a>    _cleared: Cleared,
-<a href=#1495 id=1495 data-nosnippet>1495</a>    receiver: ObjRef,
-<a href=#1496 id=1496 data-nosnippet>1496</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#1497 id=1497 data-nosnippet>1497</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#1498 id=1498 data-nosnippet>1498</a>    frame_entry(interp, receiver, key::TYPE).map(<span class="prelude-val">Some</span>)
-<a href=#1499 id=1499 data-nosnippet>1499</a>}
-<a href=#1500 id=1500 data-nosnippet>1500</a>
-<a href=#1501 id=1501 data-nosnippet>1501</a><span class="doccomment">/// The routine or method name this frame was invoked under, and the program's
-<a href=#1502 id=1502 data-nosnippet>1502</a>/// own path for a `PROGRAM` frame.
-<a href=#1503 id=1503 data-nosnippet>1503</a></span><span class="kw">fn </span>frame_name(
-<a href=#1504 id=1504 data-nosnippet>1504</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1505 id=1505 data-nosnippet>1505</a>    _cleared: Cleared,
-<a href=#1506 id=1506 data-nosnippet>1506</a>    receiver: ObjRef,
-<a href=#1507 id=1507 data-nosnippet>1507</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#1508 id=1508 data-nosnippet>1508</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#1509 id=1509 data-nosnippet>1509</a>    frame_entry(interp, receiver, key::NAME).map(<span class="prelude-val">Some</span>)
-<a href=#1510 id=1510 data-nosnippet>1510</a>}
-<a href=#1511 id=1511 data-nosnippet>1511</a>
-<a href=#1512 id=1512 data-nosnippet>1512</a><span class="doccomment">/// The line the frame was executing when the snapshot was taken.
-<a href=#1513 id=1513 data-nosnippet>1513</a></span><span class="kw">fn </span>frame_line(
-<a href=#1514 id=1514 data-nosnippet>1514</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1515 id=1515 data-nosnippet>1515</a>    _cleared: Cleared,
-<a href=#1516 id=1516 data-nosnippet>1516</a>    receiver: ObjRef,
-<a href=#1517 id=1517 data-nosnippet>1517</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#1518 id=1518 data-nosnippet>1518</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#1519 id=1519 data-nosnippet>1519</a>    frame_entry(interp, receiver, key::LINE).map(<span class="prelude-val">Some</span>)
-<a href=#1520 id=1520 data-nosnippet>1520</a>}
-<a href=#1521 id=1521 data-nosnippet>1521</a>
-<a href=#1522 id=1522 data-nosnippet>1522</a><span class="kw">fn </span>frame_invocation(
-<a href=#1523 id=1523 data-nosnippet>1523</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1524 id=1524 data-nosnippet>1524</a>    _cleared: Cleared,
-<a href=#1525 id=1525 data-nosnippet>1525</a>    receiver: ObjRef,
-<a href=#1526 id=1526 data-nosnippet>1526</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#1527 id=1527 data-nosnippet>1527</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#1528 id=1528 data-nosnippet>1528</a>    frame_entry(interp, receiver, key::INVOCATION).map(<span class="prelude-val">Some</span>)
-<a href=#1529 id=1529 data-nosnippet>1529</a>}
-<a href=#1530 id=1530 data-nosnippet>1530</a>
-<a href=#1531 id=1531 data-nosnippet>1531</a><span class="doccomment">/// The receiver of the send, and `.nil` on any frame that is not a `METHOD`
-<a href=#1532 id=1532 data-nosnippet>1532</a>/// one.
-<a href=#1533 id=1533 data-nosnippet>1533</a></span><span class="kw">fn </span>frame_target(
-<a href=#1534 id=1534 data-nosnippet>1534</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1535 id=1535 data-nosnippet>1535</a>    _cleared: Cleared,
-<a href=#1536 id=1536 data-nosnippet>1536</a>    receiver: ObjRef,
-<a href=#1537 id=1537 data-nosnippet>1537</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#1538 id=1538 data-nosnippet>1538</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#1539 id=1539 data-nosnippet>1539</a>    frame_entry(interp, receiver, key::TARGET).map(<span class="prelude-val">Some</span>)
-<a href=#1540 id=1540 data-nosnippet>1540</a>}
-<a href=#1541 id=1541 data-nosnippet>1541</a>
-<a href=#1542 id=1542 data-nosnippet>1542</a><span class="doccomment">/// The arguments, where an absent list answers an empty array rather than
-<a href=#1543 id=1543 data-nosnippet>1543</a>/// `.nil`.
-<a href=#1544 id=1544 data-nosnippet>1544</a></span><span class="kw">fn </span>frame_arguments(
-<a href=#1545 id=1545 data-nosnippet>1545</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1546 id=1546 data-nosnippet>1546</a>    _cleared: Cleared,
-<a href=#1547 id=1547 data-nosnippet>1547</a>    receiver: ObjRef,
-<a href=#1548 id=1548 data-nosnippet>1548</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#1549 id=1549 data-nosnippet>1549</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#1550 id=1550 data-nosnippet>1550</a>    frame_entry(interp, receiver, key::ARGUMENTS).map(<span class="prelude-val">Some</span>)
-<a href=#1551 id=1551 data-nosnippet>1551</a>}
-<a href=#1552 id=1552 data-nosnippet>1552</a>
-<a href=#1553 id=1553 data-nosnippet>1553</a><span class="doccomment">/// The `Method` or `Routine` the frame's level was running, `.nil` for a
-<a href=#1554 id=1554 data-nosnippet>1554</a>/// `COMPILE` frame. A frame built without one refuses: a package hook's, one
-<a href=#1555 id=1555 data-nosnippet>1555</a>/// built from a failure's site rather than from an activation, and one whose
-<a href=#1556 id=1556 data-nosnippet>1556</a>/// [`executable_at`] failed.
-<a href=#1557 id=1557 data-nosnippet>1557</a></span><span class="kw">fn </span>frame_executable(
-<a href=#1558 id=1558 data-nosnippet>1558</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1559 id=1559 data-nosnippet>1559</a>    _cleared: Cleared,
-<a href=#1560 id=1560 data-nosnippet>1560</a>    receiver: ObjRef,
-<a href=#1561 id=1561 data-nosnippet>1561</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#1562 id=1562 data-nosnippet>1562</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#1563 id=1563 data-nosnippet>1563</a>    <span class="kw">match </span>interp.heap.get(receiver).map(|held| <span class="kw-2">&amp;</span>held.body) {
-<a href=#1564 id=1564 data-nosnippet>1564</a>        <span class="prelude-val">Some</span>(Body::Native(native)) =&gt; native
-<a href=#1565 id=1565 data-nosnippet>1565</a>            .entry(key::EXECUTABLE)
-<a href=#1566 id=1566 data-nosnippet>1566</a>            .map(<span class="prelude-val">Some</span>)
-<a href=#1567 id=1567 data-nosnippet>1567</a>            .ok_or_else(|| Loud::frame_without_executable().into()),
-<a href=#1568 id=1568 data-nosnippet>1568</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(NOT_A_FRAME).into()),
-<a href=#1569 id=1569 data-nosnippet>1569</a>    }
-<a href=#1570 id=1570 data-nosnippet>1570</a>}
-<a href=#1571 id=1571 data-nosnippet>1571</a>
-<a href=#1572 id=1572 data-nosnippet>1572</a><span class="doccomment">/// The `RexxContext` of the activation this frame was taken from -- which may
-<a href=#1573 id=1573 data-nosnippet>1573</a>/// since have ended, and then raises `98.981` on its own next send while this
-<a href=#1574 id=1574 data-nosnippet>1574</a>/// frame goes on answering.
-<a href=#1575 id=1575 data-nosnippet>1575</a></span><span class="kw">fn </span>frame_context(
-<a href=#1576 id=1576 data-nosnippet>1576</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1577 id=1577 data-nosnippet>1577</a>    _cleared: Cleared,
-<a href=#1578 id=1578 data-nosnippet>1578</a>    receiver: ObjRef,
-<a href=#1579 id=1579 data-nosnippet>1579</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#1580 id=1580 data-nosnippet>1580</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#1581 id=1581 data-nosnippet>1581</a>    frame_entry(interp, receiver, key::CONTEXT).map(<span class="prelude-val">Some</span>)
-<a href=#1582 id=1582 data-nosnippet>1582</a>}
-<a href=#1583 id=1583 data-nosnippet>1583</a>
-<a href=#1584 id=1584 data-nosnippet>1584</a><span class="doccomment">/// The trace line, which `String` and `MakeString` are bound to as well -- one
-<a href=#1585 id=1585 data-nosnippet>1585</a>/// function under three names, so the three cannot disagree.
-<a href=#1586 id=1586 data-nosnippet>1586</a></span><span class="kw">fn </span>frame_trace_line(
-<a href=#1587 id=1587 data-nosnippet>1587</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1588 id=1588 data-nosnippet>1588</a>    _cleared: Cleared,
-<a href=#1589 id=1589 data-nosnippet>1589</a>    receiver: ObjRef,
-<a href=#1590 id=1590 data-nosnippet>1590</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#1591 id=1591 data-nosnippet>1591</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#1592 id=1592 data-nosnippet>1592</a>    frame_entry(interp, receiver, key::TRACE_LINE).map(<span class="prelude-val">Some</span>)
-<a href=#1593 id=1593 data-nosnippet>1593</a>}
+<a href=#1480 id=1480 data-nosnippet>1480</a><span class="doccomment">/// The class a receiver has to be, for the `SYNTAX 98.907` a `StackFrame`
+<a href=#1481 id=1481 data-nosnippet>1481</a>/// method raises on one of another class.
+<a href=#1482 id=1482 data-nosnippet>1482</a></span><span class="kw">const </span>NOT_A_FRAME: <span class="kw-2">&amp;</span>str = <span class="string">"StackFrame"</span>;
+<a href=#1483 id=1483 data-nosnippet>1483</a>
+<a href=#1484 id=1484 data-nosnippet>1484</a><span class="doccomment">/// The value one `StackFrame` snapshot entry holds.
+<a href=#1485 id=1485 data-nosnippet>1485</a></span><span class="kw">fn </span>frame_entry(interp: <span class="kw-2">&amp;</span>Interp, receiver: ObjRef, name: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#1486 id=1486 data-nosnippet>1486</a>    <span class="kw">match </span>interp.heap.get(receiver).map(|held| <span class="kw-2">&amp;</span>held.body) {
+<a href=#1487 id=1487 data-nosnippet>1487</a>        <span class="prelude-val">Some</span>(Body::Native(native)) =&gt; native
+<a href=#1488 id=1488 data-nosnippet>1488</a>            .entry(name)
+<a href=#1489 id=1489 data-nosnippet>1489</a>            .ok_or_else(|| <span class="kw">crate</span>::Raised::receiver_kind(NOT_A_FRAME).into()),
+<a href=#1490 id=1490 data-nosnippet>1490</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(NOT_A_FRAME).into()),
+<a href=#1491 id=1491 data-nosnippet>1491</a>    }
+<a href=#1492 id=1492 data-nosnippet>1492</a>}
+<a href=#1493 id=1493 data-nosnippet>1493</a>
+<a href=#1494 id=1494 data-nosnippet>1494</a><span class="doccomment">/// `PROGRAM`, `INTERNALCALL`, `ROUTINE` or `METHOD` -- see [`read_snapshot`]
+<a href=#1495 id=1495 data-nosnippet>1495</a>/// for the two of the six kinds this crate cannot reach.
+<a href=#1496 id=1496 data-nosnippet>1496</a></span><span class="kw">fn </span>frame_type(
+<a href=#1497 id=1497 data-nosnippet>1497</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1498 id=1498 data-nosnippet>1498</a>    _cleared: Cleared,
+<a href=#1499 id=1499 data-nosnippet>1499</a>    receiver: ObjRef,
+<a href=#1500 id=1500 data-nosnippet>1500</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#1501 id=1501 data-nosnippet>1501</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#1502 id=1502 data-nosnippet>1502</a>    frame_entry(interp, receiver, key::TYPE).map(<span class="prelude-val">Some</span>)
+<a href=#1503 id=1503 data-nosnippet>1503</a>}
+<a href=#1504 id=1504 data-nosnippet>1504</a>
+<a href=#1505 id=1505 data-nosnippet>1505</a><span class="doccomment">/// The routine or method name this frame was invoked under, and the program's
+<a href=#1506 id=1506 data-nosnippet>1506</a>/// own path for a `PROGRAM` frame.
+<a href=#1507 id=1507 data-nosnippet>1507</a></span><span class="kw">fn </span>frame_name(
+<a href=#1508 id=1508 data-nosnippet>1508</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1509 id=1509 data-nosnippet>1509</a>    _cleared: Cleared,
+<a href=#1510 id=1510 data-nosnippet>1510</a>    receiver: ObjRef,
+<a href=#1511 id=1511 data-nosnippet>1511</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#1512 id=1512 data-nosnippet>1512</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#1513 id=1513 data-nosnippet>1513</a>    frame_entry(interp, receiver, key::NAME).map(<span class="prelude-val">Some</span>)
+<a href=#1514 id=1514 data-nosnippet>1514</a>}
+<a href=#1515 id=1515 data-nosnippet>1515</a>
+<a href=#1516 id=1516 data-nosnippet>1516</a><span class="doccomment">/// The line the frame was executing when the snapshot was taken.
+<a href=#1517 id=1517 data-nosnippet>1517</a></span><span class="kw">fn </span>frame_line(
+<a href=#1518 id=1518 data-nosnippet>1518</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1519 id=1519 data-nosnippet>1519</a>    _cleared: Cleared,
+<a href=#1520 id=1520 data-nosnippet>1520</a>    receiver: ObjRef,
+<a href=#1521 id=1521 data-nosnippet>1521</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#1522 id=1522 data-nosnippet>1522</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#1523 id=1523 data-nosnippet>1523</a>    frame_entry(interp, receiver, key::LINE).map(<span class="prelude-val">Some</span>)
+<a href=#1524 id=1524 data-nosnippet>1524</a>}
+<a href=#1525 id=1525 data-nosnippet>1525</a>
+<a href=#1526 id=1526 data-nosnippet>1526</a><span class="kw">fn </span>frame_invocation(
+<a href=#1527 id=1527 data-nosnippet>1527</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1528 id=1528 data-nosnippet>1528</a>    _cleared: Cleared,
+<a href=#1529 id=1529 data-nosnippet>1529</a>    receiver: ObjRef,
+<a href=#1530 id=1530 data-nosnippet>1530</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#1531 id=1531 data-nosnippet>1531</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#1532 id=1532 data-nosnippet>1532</a>    frame_entry(interp, receiver, key::INVOCATION).map(<span class="prelude-val">Some</span>)
+<a href=#1533 id=1533 data-nosnippet>1533</a>}
+<a href=#1534 id=1534 data-nosnippet>1534</a>
+<a href=#1535 id=1535 data-nosnippet>1535</a><span class="doccomment">/// The receiver of the send, and `.nil` on any frame that is not a `METHOD`
+<a href=#1536 id=1536 data-nosnippet>1536</a>/// one.
+<a href=#1537 id=1537 data-nosnippet>1537</a></span><span class="kw">fn </span>frame_target(
+<a href=#1538 id=1538 data-nosnippet>1538</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1539 id=1539 data-nosnippet>1539</a>    _cleared: Cleared,
+<a href=#1540 id=1540 data-nosnippet>1540</a>    receiver: ObjRef,
+<a href=#1541 id=1541 data-nosnippet>1541</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#1542 id=1542 data-nosnippet>1542</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#1543 id=1543 data-nosnippet>1543</a>    frame_entry(interp, receiver, key::TARGET).map(<span class="prelude-val">Some</span>)
+<a href=#1544 id=1544 data-nosnippet>1544</a>}
+<a href=#1545 id=1545 data-nosnippet>1545</a>
+<a href=#1546 id=1546 data-nosnippet>1546</a><span class="doccomment">/// The arguments, where an absent list answers an empty array rather than
+<a href=#1547 id=1547 data-nosnippet>1547</a>/// `.nil`.
+<a href=#1548 id=1548 data-nosnippet>1548</a></span><span class="kw">fn </span>frame_arguments(
+<a href=#1549 id=1549 data-nosnippet>1549</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1550 id=1550 data-nosnippet>1550</a>    _cleared: Cleared,
+<a href=#1551 id=1551 data-nosnippet>1551</a>    receiver: ObjRef,
+<a href=#1552 id=1552 data-nosnippet>1552</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#1553 id=1553 data-nosnippet>1553</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#1554 id=1554 data-nosnippet>1554</a>    frame_entry(interp, receiver, key::ARGUMENTS).map(<span class="prelude-val">Some</span>)
+<a href=#1555 id=1555 data-nosnippet>1555</a>}
+<a href=#1556 id=1556 data-nosnippet>1556</a>
+<a href=#1557 id=1557 data-nosnippet>1557</a><span class="doccomment">/// The `Method` or `Routine` that `frame`, a `StackFrame`, was built with, if any.
+<a href=#1558 id=1558 data-nosnippet>1558</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>executable_of(interp: <span class="kw-2">&amp;</span>Interp, frame: ObjRef) -&gt; <span class="prelude-ty">Option</span>&lt;ObjRef&gt; {
+<a href=#1559 id=1559 data-nosnippet>1559</a>    frame_entry(interp, frame, key::EXECUTABLE).ok()
+<a href=#1560 id=1560 data-nosnippet>1560</a>}
+<a href=#1561 id=1561 data-nosnippet>1561</a>
+<a href=#1562 id=1562 data-nosnippet>1562</a><span class="doccomment">/// The `Method` or `Routine` the frame's level was running, `.nil` for a
+<a href=#1563 id=1563 data-nosnippet>1563</a>/// `COMPILE` frame. A frame built without one refuses: a package hook's, one
+<a href=#1564 id=1564 data-nosnippet>1564</a>/// built from a failure's site rather than from an activation, and one whose
+<a href=#1565 id=1565 data-nosnippet>1565</a>/// [`executable_at`] failed.
+<a href=#1566 id=1566 data-nosnippet>1566</a></span><span class="kw">fn </span>frame_executable(
+<a href=#1567 id=1567 data-nosnippet>1567</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1568 id=1568 data-nosnippet>1568</a>    _cleared: Cleared,
+<a href=#1569 id=1569 data-nosnippet>1569</a>    receiver: ObjRef,
+<a href=#1570 id=1570 data-nosnippet>1570</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#1571 id=1571 data-nosnippet>1571</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#1572 id=1572 data-nosnippet>1572</a>    <span class="kw">match </span>interp.heap.get(receiver).map(|held| <span class="kw-2">&amp;</span>held.body) {
+<a href=#1573 id=1573 data-nosnippet>1573</a>        <span class="prelude-val">Some</span>(Body::Native(native)) =&gt; native
+<a href=#1574 id=1574 data-nosnippet>1574</a>            .entry(key::EXECUTABLE)
+<a href=#1575 id=1575 data-nosnippet>1575</a>            .map(<span class="prelude-val">Some</span>)
+<a href=#1576 id=1576 data-nosnippet>1576</a>            .ok_or_else(|| Loud::frame_without_executable().into()),
+<a href=#1577 id=1577 data-nosnippet>1577</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(NOT_A_FRAME).into()),
+<a href=#1578 id=1578 data-nosnippet>1578</a>    }
+<a href=#1579 id=1579 data-nosnippet>1579</a>}
+<a href=#1580 id=1580 data-nosnippet>1580</a>
+<a href=#1581 id=1581 data-nosnippet>1581</a><span class="doccomment">/// The `RexxContext` of the activation this frame was taken from -- which may
+<a href=#1582 id=1582 data-nosnippet>1582</a>/// since have ended, and then raises `98.981` on its own next send while this
+<a href=#1583 id=1583 data-nosnippet>1583</a>/// frame goes on answering.
+<a href=#1584 id=1584 data-nosnippet>1584</a></span><span class="kw">fn </span>frame_context(
+<a href=#1585 id=1585 data-nosnippet>1585</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1586 id=1586 data-nosnippet>1586</a>    _cleared: Cleared,
+<a href=#1587 id=1587 data-nosnippet>1587</a>    receiver: ObjRef,
+<a href=#1588 id=1588 data-nosnippet>1588</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#1589 id=1589 data-nosnippet>1589</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#1590 id=1590 data-nosnippet>1590</a>    frame_entry(interp, receiver, key::CONTEXT).map(<span class="prelude-val">Some</span>)
+<a href=#1591 id=1591 data-nosnippet>1591</a>}
+<a href=#1592 id=1592 data-nosnippet>1592</a>
+<a href=#1593 id=1593 data-nosnippet>1593</a><span class="doccomment">/// The trace line, which `String` and `MakeString` are bound to as well -- one
+<a href=#1594 id=1594 data-nosnippet>1594</a>/// function under three names, so the three cannot disagree.
+<a href=#1595 id=1595 data-nosnippet>1595</a></span><span class="kw">fn </span>frame_trace_line(
+<a href=#1596 id=1596 data-nosnippet>1596</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1597 id=1597 data-nosnippet>1597</a>    _cleared: Cleared,
+<a href=#1598 id=1598 data-nosnippet>1598</a>    receiver: ObjRef,
+<a href=#1599 id=1599 data-nosnippet>1599</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#1600 id=1600 data-nosnippet>1600</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#1601 id=1601 data-nosnippet>1601</a>    frame_entry(interp, receiver, key::TRACE_LINE).map(<span class="prelude-val">Some</span>)
+<a href=#1602 id=1602 data-nosnippet>1602</a>}
 </code></pre></div></section></main></body></html>

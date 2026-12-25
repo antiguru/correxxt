@@ -423,13 +423,14 @@ user went through, rc 0
 </code></pre>
 <div class="rule" id="r-class.commandhandler.conditions.redirected"><a href="#r-class.commandhandler.conditions.redirected">[class.commandhandler.conditions.redirected]</a></div>
 <p>When such a condition ends <code>command</code> after the method wrote lines to the
-<a href="commandcontext.html#r-class.commandcontext.output">output or error</a> of a command sent with <code>WITH OUTPUT</code> or <code>WITH ERROR</code>, those lines reach their targets as they would if the
+<a href="commandcontext.html#r-class.commandcontext.output">output or error</a> of a command sent with <code>WITH OUTPUT</code> or <code>WITH ERROR</code>, those lines are in their targets as they would be if the
 method had returned, and then the condition is raised: a halt that ends a
 command keeps what the command wrote too (<a href="../concurrency/halt.html#r-conc.halt.deviation.12">the halt
 rule</a>). The text that <code>charOut</code> has kept after the
 last line end is not written, since the method did not return (<a href="commandoutput.html#r-class.commandoutput.pending">the pending
 rule</a>). When a target raises a condition of its
-own while it takes one of these lines, which of the two conditions is raised
+own after the method has ended, as <a href="commandoutput.html#r-class.commandoutput.written">one that gets its lines
+then</a> may, which of the two conditions is raised
 is unspecified.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_ch_kept', .writer~new)
 signal on syntax name s
