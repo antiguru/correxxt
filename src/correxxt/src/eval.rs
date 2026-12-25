@@ -1443,7 +1443,7 @@ impl Interp {
         }
         // **A string or number compared with `.nil` answers without reading it.** String
         // equality returns false for `.nil` before it looks at any bytes, and every other
-        // comparison operator of `String`, `Integer` and `NumberString` answers `.false`
+        // comparison operator of a string or number answers `.false`
         // for it, except `\=`, `<>`, `><` and `\==`, which answer `.true`. So `'The NIL
         // object' == .nil` is `0`, `'a' < .nil` is `0` with no NOSTRING, and `'a' ||
         // .nil`, which is not a comparison, reads the string value.

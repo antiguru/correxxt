@@ -70,7 +70,7 @@ pub(super) static NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
 /// The platform's `PATH_MAX`, from which the maximum path length is taken.
 const PATH_MAX: usize = 4096;
 
-/// `ORX_BLD`: the source-control revision the interpreter was configured at.
+/// The source-control revision the interpreter was configured at.
 const BUILD_LEVEL: i64 = 0;
 
 /// The largest value a whole-number conversion can produce, and the ceiling on
@@ -293,7 +293,7 @@ fn language_level(
     Ok(Some(interp.text(version::LANGUAGE_LEVEL)))
 }
 
-/// `ORX_VER`.
+/// The first field of the version number.
 fn major_version(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -346,7 +346,7 @@ fn min_exponent(
     Ok(Some(whole(interp, i64::from(correxxt_num::MIN_EXPONENT))))
 }
 
-/// `ORX_MOD`.
+/// The third field of the version number.
 fn modification(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -398,7 +398,7 @@ fn platform(
     Ok(Some(interp.text(version::PLATFORM)))
 }
 
-/// `ORX_REL`.
+/// The second field of the version number.
 fn release(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -408,7 +408,7 @@ fn release(
     Ok(Some(interp.text(version::RELEASE)))
 }
 
-/// `ORX_BLD` -- see [`BUILD_LEVEL`].
+/// The build number: see [`BUILD_LEVEL`].
 fn revision(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -418,7 +418,7 @@ fn revision(
     Ok(Some(whole(interp, BUILD_LEVEL)))
 }
 
-/// `ORX_VER.ORX_REL.ORX_MOD`.
+/// Version, release and modification, with dots between.
 fn version(
     interp: &mut Interp,
     _cleared: Cleared,

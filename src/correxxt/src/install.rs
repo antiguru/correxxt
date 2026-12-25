@@ -1057,7 +1057,7 @@ impl Interp {
     }
 
     /// The file `name` resolves to from package `id`, or `None` when no route
-    /// holds one: as `Package~resolveProgramName` does, searched from the
+    /// holds one: searched from the
     /// directory and extension of the name each package was given, its own
     /// first and then each parent's. The REXX package has no name and
     /// searches the global context.

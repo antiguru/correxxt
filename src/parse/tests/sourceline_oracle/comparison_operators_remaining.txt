@@ -4,7 +4,7 @@ count 21
    negated-strict-ordering forms (\>, \<, \>>, \<<), the two strict
    greater/less-than-or-equal forms (>>=, <<=), the two "not equal to
    either side of an ordering" forms (<>, ><), and the logical Or (|) and
-   Xor (&&) operators -- plus EndStyle::LabeledOtherwise, a labelled
+   Xor (&&) operators -- plus a labelled
    SELECT whose END has an OTHERWISE. */
 say 1 \> 2
 say 1 \< 2

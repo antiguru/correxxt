@@ -40,7 +40,7 @@ pub(crate) fn whole_value(text: &[u8]) -> Option<i32> {
 #[cfg(unix)]
 const SHELL_DIRECTORY: &str = "/bin";
 
-/// `UNKNOWN_COMMAND`: what a shell answers for a command it could not find,
+/// What a shell answers for a command it could not find,
 /// and the one non-zero code raising `FAILURE` rather than `ERROR`.
 const UNKNOWN_COMMAND: i32 = 127;
 
