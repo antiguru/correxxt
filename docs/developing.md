@@ -339,8 +339,9 @@ and the subcode are specified, not the message text or the items of `ADDITIONAL`
 
 ## Clean-room rule
 
-`third_party/`, `ootest/` and `oodocs/` hold ooRexx's source, its tests and its documentation.
-These trees are read-only and under their own licences: never modify them.
+`third_party/` holds ooRexx's source, its build and the program corpus. `ootest/` holds ooRexx's
+tests, and `oodocs/` its documentation. These trees are read-only and under their own licences:
+never modify them.
 
 **Clean room:** the API service, `rxqueue`, `rxsubcom`, `librexxapi` and the extension libraries are
 written from behaviour descriptions, public headers (`api/`), `oodocs`, ooTest and running ooRexx,
