@@ -62,6 +62,21 @@ pub(super) fn owned_standard_output(interp: &Interp, receiver: ObjRef) -> Result
     )
 }
 
+/// Which of standard output and error `receiver` writes to, where that is the embedding's own and a
+/// file, so that it has a write position: the offset of the descriptor, which all that is written
+/// there shares.
+pub(super) fn written_file(
+    interp: &Interp,
+    receiver: ObjRef,
+) -> Result<Option<StandardStream>, Failure> {
+    let which = require(interp, receiver)?.standard;
+    Ok(which.filter(|which| match which {
+        StandardStream::In => false,
+        StandardStream::Out => interp.output_is_a_file(),
+        StandardStream::Err => interp.error_is_a_file(),
+    }))
+}
+
 pub(in crate::dispatch) fn query_size(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -69,43 +84,15 @@ pub(in crate::dispatch) fn query_size(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let unopened = unopened_standard(interp, receiver)?;
-    if !unopened && let Some(handle) = require(interp, receiver)?.handle {
-        let size = standard_handle_size(interp, handle);
+    if !unopened && let Some(which) = standard_of(interp, receiver)? {
+        let file = standard_file(interp, receiver, which)?;
+        let size = file.map_or(0, |meta| meta.len());
         return Ok(Some(interp.text_built(size.to_string().into_bytes())));
     }
-    if !unopened && owned_standard_output(interp, receiver)? {
-        interp.hand_over_stdout();
-        if owned_stdout_alias(interp, receiver)? {
-            if let Some(error) = ensure_owned_stdout_file(interp, receiver)? {
-                return open_failed(interp, receiver, &error);
-            }
-        } else {
-            #[cfg(unix)]
-            let size = rustix::fs::fstat(std::io::stdout()).ok().and_then(|stat| {
-                (rustix::fs::FileType::from_raw_mode(stat.st_mode)
-                    == rustix::fs::FileType::RegularFile)
-                    .then_some(stat.st_size)
-            });
-            #[cfg(windows)]
-            let size = crate::host::standard_file(1)
-                .ok()
-                .and_then(|file| file.metadata().ok())
-                .filter(std::fs::Metadata::is_file)
-                .map(|meta| meta.len());
-            return Ok(Some(match size {
-                Some(size) => interp.text_built(size.to_string().into_bytes()),
-                None => interp.text(b""),
-            }));
-        }
-    }
-    let open = if unopened {
-        None
-    } else if standard_input_file(interp, receiver)? {
-        interp.input_file()
-    } else {
-        require_mut(interp, receiver)?.open.as_mut()
-    };
-    if let Some(open) = open {
+    // A closed stream on standard output keeps its file, but answers for its name.
+    if let Some(open) = require_mut(interp, receiver)?.open.as_mut()
+        && !unopened
+    {
         let size = open
             .flushed()
             .metadata()
@@ -124,10 +111,20 @@ pub(in crate::dispatch) fn query_size(
     }
 }
 
-/// Standard handles may refer to a regular file or to an embedding's
-/// in-memory streams, which have no file size.
-fn standard_handle_size(interp: &mut Interp, handle: StandardStream) -> u64 {
-    let metadata = match handle {
+/// The file behind standard input, output or error, with what `receiver`, an open stream on it, and
+/// the rest of the program have written in it. `None` for one that is no regular file, as a pipe or
+/// an embedding's own stream in memory.
+fn standard_file(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    which: StandardStream,
+) -> Result<Option<std::fs::Metadata>, Failure> {
+    if owned_stdout_alias(interp, receiver)?
+        && let Some(open) = require_mut(interp, receiver)?.open.as_mut()
+    {
+        open.flushed();
+    }
+    let metadata = match which {
         StandardStream::In => interp
             .input_file()
             .and_then(|open| open.file().metadata().ok()),
@@ -137,26 +134,15 @@ fn standard_handle_size(interp: &mut Interp, handle: StandardStream) -> u64 {
                 .as_ref()
                 .is_some_and(|sinks| sinks.own_descriptors)
             {
-                return 0;
+                return Ok(None);
             }
-            let descriptor = match handle {
-                StandardStream::Out => {
-                    interp.hand_over_stdout();
-                    1
-                }
-                _ => {
-                    interp.hand_over_stderr();
-                    2
-                }
-            };
-            descriptor_file(descriptor)
+            hand_over_written(interp, which);
+            written_descriptor(which)
                 .and_then(|file| file.metadata())
                 .ok()
         }
     };
-    metadata
-        .filter(std::fs::Metadata::is_file)
-        .map_or(0, |meta| meta.len())
+    Ok(metadata.filter(std::fs::Metadata::is_file))
 }
 
 /// `query_time`: the modification time as `ctime` renders it, which the Rexx
@@ -169,10 +155,15 @@ pub(in crate::dispatch) fn query_time(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let metadata = match standard_input_file(interp, receiver)? {
-        true => interp.input_file().map(|open| open.file().metadata()),
+    let metadata = match standard_of(interp, receiver)? {
+        Some(which) if !unopened_standard(interp, receiver)? => {
+            let Some(file) = standard_file(interp, receiver, which)? else {
+                return Ok(Some(interp.text(b"")));
+            };
+            Some(Ok(file))
+        }
         // An open `HANDLE:n` stream has the times of its descriptor.
-        false => {
+        _ => {
             let state = require(interp, receiver)?;
             match (&state.open, state.descriptor) {
                 (Some(open), true) => Some(open.file().metadata()),
@@ -184,7 +175,12 @@ pub(in crate::dispatch) fn query_time(
         Some(metadata) => metadata,
         None => std::fs::metadata(qualified_path(interp, receiver)?),
     };
-    let Ok(modified) = metadata.and_then(|meta| meta.modified()) else {
+    // A device is no file, so the time of its name is not told.
+    let modified = metadata
+        .ok()
+        .filter(|meta| meta.is_file() || meta.is_dir())
+        .and_then(|meta| meta.modified().ok());
+    let Some(modified) = modified else {
         return Ok(Some(interp.text(b"")));
     };
     let seconds = match modified.duration_since(std::time::UNIX_EPOCH) {
@@ -197,7 +193,7 @@ pub(in crate::dispatch) fn query_time(
     };
     let at = i64::try_from(seconds).ok().and_then(|seconds| {
         let zone = program_zone(interp);
-        let offset = i64::from(zone.find_local_time_type(seconds).ok()?.ut_offset());
+        let offset = i64::from(zone.at(seconds)?.ut_offset());
         crate::builtin::civil::from_seconds(seconds.checked_add(offset)?)
     });
     let Some(at) = at else {
@@ -309,21 +305,26 @@ pub(in crate::dispatch) fn supplier_mid_line(
     Ok(Some(interp.text(if inside { b"1" } else { b"0" })))
 }
 
-/// Where the program's standard output stands, for a stream that has no file of its own there: the
-/// offset of the descriptor, counted from 0, with `sys`, and otherwise the position of the next
-/// character, counted from 1. `None` where the host can't say.
-fn standard_output_position(interp: &mut Interp, sys: bool) -> Option<u64> {
+/// Where the program's standard output or error stands, for a stream that has no file of its own
+/// there: the offset of the descriptor, counted from 0, with `sys`, and otherwise the position of the
+/// next character, counted from 1. `None` where the host can't say.
+fn standard_output_position(interp: &mut Interp, which: StandardStream, sys: bool) -> Option<u64> {
     if sys {
-        interp.hand_over_stdout();
+        hand_over_written(interp, which);
     }
-    let at = crate::output_lines::output_offset()?;
+    let (at, held) = match which {
+        StandardStream::Err => (crate::output_lines::error_offset()?, interp.trace.len()),
+        _ => (crate::output_lines::output_offset()?, interp.out.len()),
+    };
     if sys {
         return Some(at);
     }
-    Some(
-        at.saturating_add(u64::cast_from(interp.out.len()))
-            .saturating_add(1),
-    )
+    // What is held goes to the end of a file that is appended to, wherever the offset is.
+    let at = match held {
+        0 => at,
+        _ => crate::output_lines::end_to_append(which).unwrap_or(at),
+    };
+    Some(at.saturating_add(u64::cast_from(held)).saturating_add(1))
 }
 
 /// `query('position' options)` and its command (`bif.stream.query.position`).
@@ -342,9 +343,9 @@ pub(in crate::dispatch) fn query_position(
         return Ok(Some(interp.text(b"")));
     }
     let shares_offset = owned_stdout_alias(interp, receiver)?;
-    if owned_standard_output(interp, receiver)? {
+    if let Some(which) = written_file(interp, receiver)? {
         if !shares_offset {
-            return match output_position(interp, query) {
+            return match output_position(interp, which, query) {
                 Ok(at) => {
                     let answer = at.map_or(Vec::new(), |at| at.to_string().into_bytes());
                     Ok(Some(interp.text_built(answer)))
@@ -457,20 +458,24 @@ fn line_of_unwritten_output(
     Ok(line + memory_count(line_ends))
 }
 
-/// What `query` asks of standard output on a file, for a stream that has no file of its own there.
-/// Nothing is read from it, so its read position stays 1.
-fn output_position(interp: &mut Interp, query: PositionQuery) -> std::io::Result<Option<i64>> {
+/// What `query` asks of standard output or error on a file, for a stream that has no file of its own
+/// there. Nothing is read from it, so its read position stays 1.
+fn output_position(
+    interp: &mut Interp,
+    which: StandardStream,
+    query: PositionQuery,
+) -> std::io::Result<Option<i64>> {
     let at = match query {
-        PositionQuery::Host => standard_output_position(interp, true),
+        PositionQuery::Host => standard_output_position(interp, which, true),
         PositionQuery::Own(Some(Side::Write), Unit::Char) => {
-            standard_output_position(interp, false)
+            standard_output_position(interp, which, false)
         }
         PositionQuery::Own(Some(Side::Write), Unit::Line) => {
-            interp.hand_over_stdout();
-            let Some(at) = standard_output_position(interp, false) else {
+            hand_over_written(interp, which);
+            let Some(at) = standard_output_position(interp, which, false) else {
                 return Ok(None);
             };
-            return line_of_output(&mut descriptor_file(1)?, as_position(at)).map(Some);
+            return line_of_output(&mut written_descriptor(which)?, as_position(at)).map(Some);
         }
         PositionQuery::Own(Some(Side::Read) | None, _) => Some(1),
     };

@@ -184,7 +184,7 @@ static LIBRARY_REXX_METHODS: &[NativeExternal] = &[
         super::stream::init,
         Receiver::Read,
     ),
-    implemented(
+    scoped(
         "stream_open",
         Family::Stream,
         Arity::Counted,

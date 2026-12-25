@@ -284,13 +284,14 @@ user went through, rc 0
 r[class.commandhandler.conditions.redirected]
 When such a condition ends `command` after the method wrote lines to the
 [output or error](r:class.commandcontext.output) of a command sent with `WITH
-OUTPUT` or `WITH ERROR`, those lines reach their targets as they would if the
+OUTPUT` or `WITH ERROR`, those lines are in their targets as they would be if the
 method had returned, and then the condition is raised: a halt that ends a
 command keeps what the command wrote too ([the halt
 rule](r:conc.halt.deviation.12)). The text that `charOut` has kept after the
 last line end is not written, since the method did not return ([the pending
 rule](r:class.commandoutput.pending)). When a target raises a condition of its
-own while it takes one of these lines, which of the two conditions is raised
+own after the method has ended, as [one that gets its lines
+then](r:class.commandoutput.written) may, which of the two conditions is raised
 is unspecified.
 
 ```rexx

@@ -13,7 +13,27 @@ pub(super) struct Slot(pub(super) usize);
 pub(super) enum Stands {
     InstanceMethods,
     ClassMethods,
+    /// Both, the class methods first.
     Both,
+    /// Both, the instance methods first.
+    InstanceThenClass,
+}
+
+impl Stands {
+    pub(super) fn has_instance_methods(self) -> bool {
+        self != Stands::ClassMethods
+    }
+
+    /// What a place that stood for this and comes again further back, where it
+    /// stands for `later`, is left with (`class.methods.class-side.roles`).
+    fn and_later(self, later: Stands) -> Stands {
+        match (self, later) {
+            (Stands::InstanceMethods | Stands::InstanceThenClass, Stands::ClassMethods) => {
+                Stands::InstanceThenClass
+            }
+            _ => later,
+        }
+    }
 }
 
 /// One class in an order.
@@ -94,7 +114,11 @@ impl ClassTables {
             places.extend_from_slice(&self.class_order(superclass).places);
             return places;
         }
-        places.extend_from_slice(&self.instance_order(self.slot(record.metaclass)).places);
+        // The metaclass of a metaclass is its superclass, which brings each of
+        // these classes for its class methods.
+        if !record.is_metaclass {
+            places.extend_from_slice(&self.instance_order(self.slot(record.metaclass)).places);
+        }
         for &superclass in &record.superclasses {
             places.extend_from_slice(&self.class_order(self.slot(superclass)).places);
         }
@@ -141,15 +165,16 @@ impl ClassTables {
     }
 }
 
-/// Leaves each class its last place only, and with it what it stands for there
-/// (`class.methods.class-side.roles`).
+/// Leaves each class its last place only, with what it stands for there and
+/// the instance methods of an earlier place (`class.methods.class-side.roles`).
 fn keep_last(places: &mut Vec<Place>) {
     let mut kept: Vec<Place> = Vec::with_capacity(places.len());
-    for &place in places.iter().rev() {
-        if !kept.iter().any(|k| k.slot == place.slot) {
-            kept.push(place);
-        }
+    for &place in places.iter() {
+        let stands = match kept.iter().position(|k| k.slot == place.slot) {
+            Some(at) => kept.remove(at).stands.and_later(place.stands),
+            None => place.stands,
+        };
+        kept.push(Place { stands, ..place });
     }
-    kept.reverse();
     *places = kept;
 }

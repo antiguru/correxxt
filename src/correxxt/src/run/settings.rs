@@ -165,7 +165,7 @@ impl Interp {
         // A `>I>` the destination refused owes no `<I<` on this route, where
         // it does on the `TRACE` function's and the package's, as on ooRexx.
         if self.announce_entry() {
-            self.activation_mut().trace_entry = TraceEntry::Spent;
+            self.activation_mut().set_trace_entry(TraceEntry::Spent);
         }
     }
 
@@ -197,8 +197,8 @@ impl Interp {
     /// those `EXPOSE`s can have run before it: any other way to reach it passes
     /// a label, a `DO` or another instruction first.
     fn allow_entry_after_exposes(&mut self, code: &Code<'_>) {
-        if self.activation().trace_entry != TraceEntry::Spent
-            || self.activity.clause_line_override.is_some()
+        if self.activation().trace_entry() != TraceEntry::Spent
+            || self.activity.clause_line_override().is_some()
         {
             return;
         }
@@ -210,7 +210,7 @@ impl Interp {
                 })
         });
         if exposes_only {
-            self.activation_mut().trace_entry = TraceEntry::Allowed;
+            self.activation_mut().set_trace_entry(TraceEntry::Allowed);
         }
     }
 
@@ -244,7 +244,7 @@ impl Interp {
     /// setting traces labels, including a queued external announcement.
     /// Answers whether the destination refused the line.
     pub(crate) fn trace_invocation_entry(&mut self) -> bool {
-        let entry = self.activation().trace_entry;
+        let entry = self.activation().trace_entry();
         if !entry.may_announce() && entry != TraceEntry::External {
             return false;
         }
@@ -254,7 +254,7 @@ impl Interp {
         if !self.traced_mode().labels {
             return false;
         }
-        self.activation_mut().trace_entry = TraceEntry::Done;
+        self.activation_mut().set_trace_entry(TraceEntry::Done);
         self.activation_mut().debug.source_traced = true;
         if self.entry_traced_before_retry() {
             return false;
@@ -268,13 +268,13 @@ impl Interp {
     /// `>I>` for a body whose package's `::OPTIONS TRACE` put a
     /// label-tracing setting in force before its first clause.
     pub(crate) fn trace_package_invocation_entry(&mut self) {
-        if !self.traced_mode().labels || self.activation().trace_entry != TraceEntry::Pending {
+        if !self.traced_mode().labels || self.activation().trace_entry() != TraceEntry::Pending {
             return;
         }
         let Some(subject) = self.invocation_subject() else {
             return;
         };
-        self.activation_mut().trace_entry = TraceEntry::Done;
+        self.activation_mut().set_trace_entry(TraceEntry::Done);
         self.activation_mut().debug.source_traced = true;
         if self.entry_traced_before_retry() {
             return;
@@ -376,7 +376,7 @@ impl Interp {
         ending: impl FnOnce() -> Option<ObjRef>,
         returned: bool,
     ) {
-        let entry = self.activation().trace_entry;
+        let entry = self.activation().trace_entry();
         if !matches!(entry, TraceEntry::Done | TraceEntry::External) {
             return;
         }

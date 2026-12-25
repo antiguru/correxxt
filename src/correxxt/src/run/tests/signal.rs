@@ -466,3 +466,28 @@ fn signal_value_targets_that_match_no_label_all_raise_16_1_naming_the_rendered_t
         "a lowercase value must not match the upcased label THERE: {failure:?}"
     );
 }
+
+/// A jump into a block past an activation's first clauses echoes the clause it
+/// lands on, and those after it, with none of the block's indent: the opening
+/// of a clause that had nothing to do for the activation has the landing to
+/// see to again.
+#[test]
+fn a_jump_into_a_block_echoes_without_the_blocks_indent() {
+    let outcome = crate::run_program(
+        "/t.rex",
+        b"nop\nnop\ntrace r\nsignal deep\ndo\n  if 0 then nop\n  deep: say 'x'\nend\n".to_vec(),
+        crate::Invocation::none(),
+    );
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    let echoed: Vec<&str> = stderr.lines().take(5).collect();
+    assert_eq!(
+        echoed,
+        [
+            "     4 *-* signal deep",
+            "     7 *-* deep:",
+            "     7 *-* say 'x'",
+            "       >>>   \"x\"",
+            "     8 *-* end",
+        ]
+    );
+}

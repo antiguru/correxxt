@@ -256,6 +256,77 @@ say c.0 '<'c.1'>' '<'c.2'>' d.0 '<'d.1'>' '<'d.2'>'
 2 <flushed> <then more> 2 <closed> <after close>
 ```
 
+r[class.commandoutput.written]
+A line is written when it ends: before `lineOut` or `charOut` answers, the
+target has it, so a stem, an array, a queue or an object of the program shows
+it while the handler still runs, and the lines of a command that the handler
+[forwards](r:class.nativecommandhandler.command) are there when that call
+answers. A file may keep a line back until the command is over, and a target
+that is also the input gets its lines then ([the same-target
+rule](r:instr.address.with.same)). The method of a target that takes the line
+runs as one that `lineOut` called: a SYNTAX that it raises leaves `lineOut` and
+goes on to the handler, and any other condition that it raises for its caller
+meets no trap. When a file or an object of the class `Stream` cannot write a
+line, its NOTREADY is raised in the code that sent the command, once the command
+is over, so that a full disk is not hidden (ooRexx says nothing there,
+[Deviation 265](r:bif.stream.deviation.265)).
+
+```rexx
+x = .commandhandler~register('spec_co_written', .writer~new)
+address spec_co_written 'stem' with output stem o.
+.local~seen = .array~new
+address spec_co_written 'array' with output using (.seen)
+.local~seen = .target~new
+address spec_co_written 'object' with output using (.seen)
+x = .commandhandler~deregister('spec_co_written')
+::class writer inherit CommandHandler
+::method command
+  use arg command, caller
+  signal on syntax
+  signal on user full
+  o = caller~output
+  o~lineOut('one')
+  o~charOut('tw')
+  if command = 'stem' then say 'stem:' caller~getVar('O.0') caller~getVar('O.1')
+  else say command':' .seen~items
+  o~charOut('o' || '0a'x || 'three')
+  r = .commandhandler~handler('SYSTEM')~command('echo four', caller)
+  if command = 'stem' then say 'stem:' caller~getVar('O.0') caller~getVar('O.3')
+  else say command':' .seen~items
+  if command \= 'object' then return 0
+  o~lineOut('user')
+  say 'after user:' .seen~items
+  o~lineOut('syntax')
+  say 'not reached'
+syntax: say condition('c') condition('o')~code .seen~items
+  return 0
+full: say 'not reached'
+  return 0
+::class target inherit OutputStream
+::method init
+  expose items
+  items = 0
+::attribute items get
+::method lineOut
+  expose items
+  use arg line
+  items = items + 1
+  if line~right(4) = 'user' then raise user full return 1
+  if line~right(6) = 'syntax' then raise syntax 93.900
+  return 0
+```
+
+```output
+stem: 1 one
+stem: 3 four
+array: 1
+array: 3
+object: 1
+object: 3
+after user: 4
+SYNTAX 93.900 5
+```
+
 r[class.commandoutput.flush]
 `flush` writes the text that `charOut` has kept as a line, as [the pending
 text rule](r:class.commandoutput.pending) says, and does nothing when none is

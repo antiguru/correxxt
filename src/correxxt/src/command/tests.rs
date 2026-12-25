@@ -272,10 +272,10 @@ fn with_handler(program: &str, body: &str) -> String {
     ran.into_iter().next().unwrap_or_default()
 }
 
-/// The lines of a command reach their targets once it is over, when its context is no longer
-/// valid, and before the description of its condition is found.
+/// A target takes a line as the handler writes it, and an open line once the command is over: both
+/// while the context is valid, and before the description of the command's condition is found.
 #[test]
-fn the_targets_take_the_lines_after_the_command_and_before_its_condition() {
+fn the_targets_take_the_lines_before_the_condition_of_the_command() {
     let printed = with_handler(
         "signal on user mine name w\n\
          address h 'go' with output using (.target~new)\n\
@@ -284,10 +284,10 @@ fn the_targets_take_the_lines_after_the_command_and_before_its_condition() {
          ::method lineout\n  say arg(1) .kept~isValid; return 0\n\
          ::class description\n\
          ::method string\n  say 'asked' .kept~isValid; return 'text'",
-        "  .local~kept = ctx; ctx~output~lineout('one'); ctx~output~charout('two')\n\
+        "  .local~kept = ctx; ctx~output~lineout('one'); ctx~output~charout('two')\n  say 'over'\n\
          return ctx~raise('user mine', 1, .description~new)",
     );
-    assert_eq!(printed, "one 0\ntwo 0\nasked 0\ntext 0\n");
+    assert_eq!(printed, "one 1\nover\ntwo 1\nasked 0\ntext 0\n");
 }
 
 /// A condition that ends the handler's method keeps its own objects while a method of the target

@@ -659,7 +659,8 @@ number can name another socket by then: a receive answers `0` and sets its
 variable to the null string, as at the end of the stream; a send answers the
 count it sent where it sent any, and `-1` with the error `9` where not; the
 others answer `-1` with the error `9`. ooRexx leaves the call waiting after
-the close: in the example below it prints `0 0` and goes on waiting
+the close: in the example below it prints `0 0` and goes on waiting. A
+`SockSelect` there answers `1` and reports the closed socket ready instead
 (Deviation 204).
 
 ```rexx

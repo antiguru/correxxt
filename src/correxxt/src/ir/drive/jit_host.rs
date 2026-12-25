@@ -1420,24 +1420,16 @@ impl Host for Driven<'_, '_> {
             Err(failure) => return self.stop(JitExit::Fail(failure)),
         };
         let index = usize::cast_from(index);
-        let Some(clause) = self.code.body.instructions.get(index) else {
-            return self.stop(JitExit::Fail(Loud::chunk_map_too_short().into()));
-        };
         let opening = self.chunk.opening_at(index);
         self.registers.clear_from(opening.register_top);
         let entry = self.interp.enter_stepped_clause(
             self.code,
             index,
-            clause,
             self.source,
             (opening.tabled, opening.position),
+            self.top,
             counted,
         );
-        self.interp.activity.region_procedure_permitted = if self.top {
-            std::mem::take(&mut self.interp.activity.procedure_permitted)
-        } else {
-            false
-        };
         self.open = Some(Open {
             pc,
             index,
@@ -2032,13 +2024,10 @@ impl Driven<'_, '_> {
             && !sink.debugging()
             && activity.pending_traps.is_empty()
             && !interp.clause_exits
-            && !activity.rerun_pending()
-            && activity.clause_line_override.is_none()
-            && !activity.procedure_permitted
-            && !activity.region_procedure_permitted
+            && activity.opening().is_ordinary()
             && activity.value_buffer.is_empty()
             && activation.clock.moment().is_none()
-            && !activation.trace_entry.steps()
+            && !activation.trace_entry().steps()
     }
 }
 
@@ -2261,9 +2250,6 @@ impl Driven<'_, '_> {
         let source = self.source;
         let top = self.top;
         let stale = false;
-        let Some(clause) = code.body.instructions.get(index) else {
-            return self.stop(JitExit::Fail(Loud::chunk_map_too_short().into()));
-        };
         let Some(ops) = chunk.ops_in(pc, to) else {
             return self.stop(JitExit::Fail(Loud::chunk_map_too_short().into()));
         };
@@ -2277,7 +2263,6 @@ impl Driven<'_, '_> {
                         chunk,
                         registers,
                         source,
-                        clause,
                         index,
                         stale,
                         &mut header,

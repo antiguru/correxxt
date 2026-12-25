@@ -543,18 +543,18 @@ impl Interp {
         if let Some(level) = self.activity.fragments.last_mut() {
             level.pause = true;
         }
-        let nested = self.activity.clause_line_override.is_some();
+        let nested = self.activity.clause_line_override().is_some();
         let saved_entry = self.enter_fragment(nested);
         // The clauses of the line answer to the paused clause's line, as the
         // clauses of an `INTERPRET` do: a `CALL` of a label in the line sets
         // `SIGL` to it.
-        let saved_override = self.activity.clause_line_override.replace(line);
+        let saved_override = self.activity.replace_clause_line_override(Some(line));
         let outcome = pinned!(
             self,
             crate::pinning::PinKind::Interpret,
             self.run_fragment(text)
         );
-        self.activity.clause_line_override = saved_override;
+        self.activity.replace_clause_line_override(saved_override);
         let depth = self.activity.fragment_depth;
         self.activity
             .pending_traps
@@ -673,21 +673,21 @@ impl Interp {
     /// Gives a fragment its own `>I>` count, and answers with the enclosing
     /// state for [`Interp::leave_fragment`] to put back.
     pub(super) fn enter_fragment(&mut self, nested: bool) -> TraceEntry {
-        let enclosing = self.activation().trace_entry;
+        let enclosing = self.activation().trace_entry();
         let entry = if enclosing.may_announce() && !nested {
             TraceEntry::Pending
         } else {
             TraceEntry::Spent
         };
-        self.activation_mut().trace_entry = entry;
+        self.activation_mut().set_trace_entry(entry);
         enclosing
     }
 
     /// Puts the enclosing state back after a fragment, **except** that a
     /// fragment which announced leaves the activation `Done`.
     pub(super) fn leave_fragment(&mut self, enclosing: TraceEntry) {
-        if self.activation().trace_entry != TraceEntry::Done {
-            self.activation_mut().trace_entry = enclosing;
+        if self.activation().trace_entry() != TraceEntry::Done {
+            self.activation_mut().set_trace_entry(enclosing);
         }
     }
 }

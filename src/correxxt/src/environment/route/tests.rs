@@ -83,3 +83,55 @@ end
     ];
     assert_eq!(out, expected.concat());
 }
+
+/// A `>I>` line's caller is the second of the body's own `stackFrames`, also where that is the
+/// built-in method that entered it, and also where the package's setting announces the body.
+#[test]
+fn the_caller_of_an_announced_body_is_the_level_below_it() {
+    let program = |entry: &str, options: &str| {
+        format!(
+            "\
+.local~log = .array~new
+.local~levels = .array~new
+.traceObject~option = 'P'
+.traceObject~collector = .log
+o = .o~new(1)
+o~m
+o = .o~send('NEW')
+o~start('m')~wait
+.message~new(o, 'm')~send
+.traceObject~collector = .nil
+do line over .log
+  if line~traceLine~word(1) \\= '>I>' then iterate
+  caller = line~callerStackFrame
+  names = ''
+  do frame over .levels~delete(1)
+    names = names frame~name
+  end
+  say line~stackFrame~name caller~name~word(1) caller~arguments~items caller~hasIndex('THREAD') -
+    '|' names~strip
+end
+::class o
+::method init
+  {entry}
+  .levels~append(.context~stackFrames)
+::method m
+  {entry}
+  .levels~append(.context~stackFrames)
+{options}
+"
+        )
+    };
+    let expected = "\
+INIT NEW 1 0 | INIT NEW /t.rex
+M /t.rex 0 0 | M /t.rex
+INIT NEW 0 0 | INIT NEW SEND /t.rex
+M /t.rex 0 1 | M
+M SEND 0 0 | M SEND /t.rex
+";
+    assert_eq!(output_of(&program("trace l", "")), expected);
+    assert_eq!(
+        output_of(&program("nop", "::options trace label")),
+        expected
+    );
+}

@@ -69,7 +69,7 @@ fn run_root(interp: &mut Interp, program: &Program, root: ExprId) -> Result<ObjR
         Err(crate::ir::Refused::Body(_)) => return Err(Raised::system_resources().into()),
         Err(refused) => panic!("the expression did not compile: {refused:?}"),
     };
-    interp.run_value_chunk(&code, &chunk, &program.main.instructions[0], 0, None)
+    interp.run_value_chunk(&code, &chunk, 0, None)
 }
 
 /// The expression of `program`'s first clause, a `SAY`.
