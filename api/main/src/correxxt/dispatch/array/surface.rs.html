@@ -526,9 +526,9 @@
 <a href=#526 id=526 data-nosnippet>526</a>            }
 <a href=#527 id=527 data-nosnippet>527</a>            <span class="kw">let </span>position = single_subscript(interp, receiver, index, <span class="number">2</span>)<span class="question-mark">?
 <a href=#528 id=528 data-nosnippet>528</a>                </span>.ok_or_else(|| Raised::too_many_subscripts(<span class="number">1</span>))<span class="question-mark">?</span>;
-<a href=#529 id=529 data-nosnippet>529</a>            <span class="comment">// "the position must be location of an existing item within the
-<a href=#530 id=530 data-nosnippet>530</a>            // bounds of the queue, unlike an array which can insert at empty
-<a href=#531 id=531 data-nosnippet>531</a>            // slots or beyond the existing bounds". `insert` validates the
+<a href=#529 id=529 data-nosnippet>529</a>            <span class="comment">// A queue takes a new item only after one it holds
+<a href=#530 id=530 data-nosnippet>530</a>            // (`r[class.queue.insert]`), where an array also takes one after
+<a href=#531 id=531 data-nosnippet>531</a>            // an empty slot or past its last item. `insert` validates the
 <a href=#532 id=532 data-nosnippet>532</a>            // index for an update, which extends rather than refusing, so a
 <a href=#533 id=533 data-nosnippet>533</a>            // position past the queue's extent is 93.966 too and never `put`'s
 <a href=#534 id=534 data-nosnippet>534</a>            // 93.918.

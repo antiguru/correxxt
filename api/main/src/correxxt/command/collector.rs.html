@@ -17,8 +17,8 @@
 <a href=#17 id=17 data-nosnippet>17</a>/// and the rest, which only a process the command left running can write, is
 <a href=#18 id=18 data-nosnippet>18</a>/// read and dropped by a thread of its own, so that process's writes do not
 <a href=#19 id=19 data-nosnippet>19</a>/// fail. A command completes when its process does (rexxref intro.xml,
-<a href=#20 id=20 data-nosnippet>20</a>/// "Commands to External Environments": the environment "returns control to
-<a href=#21 id=21 data-nosnippet>21</a>/// the language processor after setting a return code").
+<a href=#20 id=20 data-nosnippet>20</a>/// "Commands to External Environments": the program goes on once the
+<a href=#21 id=21 data-nosnippet>21</a>/// environment has set the return code).
 <a href=#22 id=22 data-nosnippet>22</a></span><span class="attr">#[cfg(unix)]
 <a href=#23 id=23 data-nosnippet>23</a></span><span class="kw">fn </span>read_all&lt;R: Read + AsFd + Send + <span class="lifetime">'static</span>&gt;(
 <a href=#24 id=24 data-nosnippet>24</a>    <span class="kw-2">mut </span>reader: R,

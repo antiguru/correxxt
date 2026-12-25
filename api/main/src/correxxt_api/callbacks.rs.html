@@ -739,9 +739,9 @@
 <a href=#739 id=739 data-nosnippet>739</a>            <span class="kw">let </span>(message, errortext, program) =
 <a href=#740 id=740 data-nosnippet>740</a>                (entry(<span class="string">b"MESSAGE"</span>), entry(<span class="string">b"ERRORTEXT"</span>), entry(<span class="string">b"PROGRAM"</span>));
 <a href=#741 id=741 data-nosnippet>741</a>            <span class="kw">let </span>(description, additional) = (entry(<span class="string">b"DESCRIPTION"</span>), entry(<span class="string">b"ADDITIONAL"</span>));
-<a href=#742 id=742 data-nosnippet>742</a>            <span class="comment">// `RAISE` allows any object as the description and, but for
-<a href=#743 id=743 data-nosnippet>743</a>            // `SYNTAX`, as the additional information: each is given only
-<a href=#744 id=744 data-nosnippet>744</a>            // where it is of the type the structure declares.
+<a href=#742 id=742 data-nosnippet>742</a>            <span class="comment">// The structure's `description` is a String and its `additional`
+<a href=#743 id=743 data-nosnippet>743</a>            // an Array. A program can raise a condition with other objects
+<a href=#744 id=744 data-nosnippet>744</a>            // there, and those are left out.
 <a href=#745 id=745 data-nosnippet>745</a>            </span><span class="kw">let </span>description = description.filter(|<span class="kw-2">&amp;</span>object| surface.is_string(object));
 <a href=#746 id=746 data-nosnippet>746</a>            <span class="kw">let </span>additional = additional.filter(|<span class="kw-2">&amp;</span>object| surface.is_of_class(object, <span class="string">"Array"</span>));
 <a href=#747 id=747 data-nosnippet>747</a>            <span class="kw">let </span><span class="kw-2">mut </span>handle = |found: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;| {
@@ -764,9 +764,9 @@
 <a href=#764 id=764 data-nosnippet>764</a>                <span class="prelude-val">Some</span>(cx.host.string_value_text(found<span class="question-mark">?</span>))
 <a href=#765 id=765 data-nosnippet>765</a>            };
 <a href=#766 id=766 data-nosnippet>766</a>            <span class="kw">let </span>syntax = text(name, cx).is_some_and(|name| name == <span class="string">b"SYNTAX"</span>);
-<a href=#767 id=767 data-nosnippet>767</a>            <span class="comment">// Only a `SYNTAX` condition has an error code, and its `RC` is the
-<a href=#768 id=768 data-nosnippet>768</a>            // error number; `ERROR` and `FAILURE` have a command's return
-<a href=#769 id=769 data-nosnippet>769</a>            // code, any value, given where it is a whole number.
+<a href=#767 id=767 data-nosnippet>767</a>            <span class="comment">// `CODE` is read for `SYNTAX` alone, whose `RC` names the major
+<a href=#768 id=768 data-nosnippet>768</a>            // error. The `RC` of `ERROR` and `FAILURE` is what a command
+<a href=#769 id=769 data-nosnippet>769</a>            // returned: any value, given where it is a whole number.
 <a href=#770 id=770 data-nosnippet>770</a>            </span><span class="kw">let </span>(code, rc) = <span class="kw">match </span>syntax {
 <a href=#771 id=771 data-nosnippet>771</a>                <span class="bool-val">true </span>=&gt; (
 <a href=#772 id=772 data-nosnippet>772</a>                    text(code, cx).map_or(<span class="number">0</span>, |code| message_number(<span class="kw-2">&amp;</span>code)),
