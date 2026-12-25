@@ -48,7 +48,7 @@ pub(super) fn native_hash_collection_new(
 }
 
 /// `Directory~new`: the hash body above for `.Directory` itself, and
-/// [`native_new`]'s plain instance for a subclass.
+/// [`native_collection_new`](super::class_protocol::native_collection_new) for a subclass.
 pub(super) fn native_directory_new(
     interp: &mut Interp,
     cleared: Cleared,
