@@ -461,6 +461,7 @@ impl Interp {
         if result.is_err() {
             self.blame_forwarded_operator(op.spelling().as_bytes(), value);
         }
+        self.serve_posted_halt();
         result
     }
 
@@ -651,7 +652,9 @@ impl Interp {
         }
         .map_err(Raised::from)?;
 
-        Ok(self.number(result, saturate_digits(digits), form))
+        let answer = self.number(result, saturate_digits(digits), form);
+        self.serve_posted_halt();
+        Ok(answer)
     }
 
     /// [`Interp::arith_general_body`]'s `+`, `-`, `*`, `%` or `//` on two short
@@ -826,6 +829,7 @@ impl Interp {
                 let bytes = Bytes::joined(left, separator, right);
                 let joined = self.text_bytes(bytes);
                 self.charge_text(total);
+                self.serve_posted_halt();
                 joined
             };
             self.fresh_concat = joined;
@@ -876,6 +880,7 @@ impl Interp {
         bytes.extend_from_slice(right_bytes);
         let joined = self.text_built(bytes);
         self.fresh_concat = joined;
+        self.serve_posted_halt();
         Ok(joined)
     }
 
@@ -949,6 +954,7 @@ impl Interp {
         let after = bytes.heap_len();
         if let Some(buffer) = piece {
             self.give_result_buffer(buffer);
+            self.serve_posted_halt();
         }
         if after > before {
             self.charge_body_bytes(after - before);
@@ -1099,6 +1105,7 @@ impl Interp {
             self.lostdigits_check_compare(left, left_value, right, right_value, fuzz)?;
             let holds = correxxt_num::compare_numbers(left, right, digits, fuzz, compare_op(op))
                 .map_err(Raised::from)?;
+            self.serve_posted_halt();
             return Ok(logical(holds));
         }
         // Either operand failed to parse, or the operator is strict and neither
@@ -1122,9 +1129,8 @@ impl Interp {
             "a right operand to_number refused parses from its own rendering"
         );
         let holds = correxxt_num::compare_strings(left_bytes, right_bytes, compare_op(op));
-
-        let result = logical(holds);
-        Ok(result)
+        self.serve_posted_halt();
+        Ok(logical(holds))
     }
 
     /// `&`/`|`/`&&`. **Both operands are always evaluated and checked,
@@ -1354,7 +1360,10 @@ impl Interp {
         right: ObjRef,
     ) -> Result<ObjRef, Failure> {
         match self.compare_plain_strings(op, left, right) {
-            Some(holds) => Ok(logical(holds)),
+            Some(holds) => {
+                self.serve_posted_halt();
+                Ok(logical(holds))
+            }
             None => self.apply_binary(op, left, right),
         }
     }

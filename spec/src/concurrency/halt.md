@@ -775,15 +775,65 @@ command: HALT in line 3
 > only later. In the second each native entry sends the signal to the process
 > it runs in and returns three tenths of a second later.
 
+r[conc.halt.signal.work]
+A request that the host makes while a clause works through long strings or
+long numbers without a call is taken at the end of that clause in the same
+way: a [comparison](r:expr.comparison.operators), a concatenation or a
+calculation with many digits, a `PARSE` of a long string, a compound variable
+with a long tail, or a `DO` with a long number in its header. A request that
+comes while the text of an `INTERPRET` is translated is taken at the end of the
+`INTERPRET`, after the whole text has run. Where the text ends the program with
+`EXIT`, it is not taken, and where that `EXIT` ends a `::ROUTINE` or a method,
+the clause that called it takes the request. A request that comes just before
+the work is done may be noticed some clauses later.
+
+```rexx
+kinds = .array~of('comparison', 'concatenation', 'addition', 'PARSE', 'compound')
+clauses = .array~of('x = (a = b)', 'x = c || c', 'x = d + d', -
+  "parse var a x 'b' y", 'x = u.c')
+do with index i item kind over kinds
+  f = SysTempFileName('conc-halt-????.rex')
+  call lineout f, 'signal on halt; numeric digits 3000000'
+  call lineout f, "a = copies('a', 50000000); b = copies('a', 50000000)"
+  call lineout f, "c = copies('a', 10000000); d = copies('1', 3000000)"
+  call lineout f, "address system '(sleep 0.2; kill -INT $PPID) > /dev/null 2>&1 &'"
+  call lineout f, 'do 400;' clauses[i]'; end'
+  do line over .resources~child
+    call lineout f, line
+  end
+  call lineout f
+  address system 'rexx' f with output stem out.
+  say kind':' out.1
+  call SysFileDelete f
+end
+::resource child
+say 'the loop ended with no HALT'
+exit
+halt: say condition('c') 'in line' sigl
+::END
+```
+
+```output
+comparison: HALT in line 5
+concatenation: HALT in line 5
+addition: HALT in line 5
+PARSE: HALT in line 5
+compound: HALT in line 5
+```
+
+> **Note.** Each clause takes some milliseconds, and the signal comes while the
+> loop runs one of its 400 passes.
+
 r[conc.halt.signal.trap]
-A `SIGNAL` trap takes a HALT that was asked for [during a
-call](r:conc.halt.signal.call) at the end of the calling clause, and with no
+A `SIGNAL` trap takes a HALT that was asked for during [a
+call](r:conc.halt.signal.call) or [the work of a
+clause](r:conc.halt.signal.work) at the end of that clause, and with no
 trap it becomes SYNTAX `4.1` there. Under a `CALL` trap the activity runs its
 next clause first: the routine of the trap is called at the end of that one,
-and `SIGL` is its line. Where the calling clause is itself the instruction of
+and `SIGL` is its line. Where the clause is itself the instruction of
 a THEN, an ELSE or a WHEN, the routine is called before the next clause
-instead, and `SIGL` is the line of the calling clause. Whether and when the
-routine is called is not specified where the calling clause is in the text of
+instead, and `SIGL` is the line of the clause. Whether and when the
+routine is called is not specified where the clause is in the text of
 an INTERPRET or a label follows it.
 
 ```rexx

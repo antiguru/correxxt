@@ -1051,6 +1051,7 @@ impl Interp {
         if result.is_err() {
             self.blame_forwarded_operator(b"+", value);
         }
+        self.serve_posted_halt();
         result
     }
 

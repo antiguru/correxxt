@@ -54,9 +54,17 @@ impl Interp {
         buffer
     }
 
-    /// Hands the buffer back for the next builder.
+    /// Hands the buffer back for the next builder. The reference that built
+    /// the key is done with it, so a signal's halt posted while it hashed a
+    /// long one is served here (`r[conc.halt.signal.work]`); a short key takes
+    /// less time than the post.
     pub(crate) fn give_key_buffer(&mut self, buffer: Vec<u8>) {
+        const LONG: usize = 4096;
+        let long = buffer.len() >= LONG;
         self.key_buffer = buffer;
+        if long {
+            self.serve_posted_halt();
+        }
     }
 
     /// [`Interp::tail_key`], building into a caller's buffer rather than a
