@@ -386,6 +386,8 @@ From the repository root, under the memory cap:
   stays supported. `cargo nextest run -p correxxt --test NAME` or `-E 'test(NAME)'` runs a
   subset; `cargo nextest list` shows what a filter matches.
 * `REXX_SPEC_ORACLE=1 cargo test -p correxxt --test spec` after changing `spec/`.
+  `REXX_SPEC_REXX=PATH` runs the examples with the `rexx` at that path, such as an unpacked release
+  archive's, in place of the test's own interpreter.
   `REXX_SPEC_ONLY=native/` runs only the examples of the pages under that path of `spec/src`,
   and a path with the `.md` suffix (`REXX_SPEC_ONLY=rexxutil/syseventsem.md`) those of one page;
   the other checks still cover every page. The native chapter's examples load fixture libraries
@@ -473,7 +475,9 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   then `scripts/record-profile.sh target/recorded.profdata -p correxxt -p correxxt-capi` and
   `RUSTFLAGS="-Cprofile-use=$PWD/target/recorded.profdata" cargo build --release --locked -p correxxt
   -p correxxt-capi --lib --bins`, both with the same packages and environment: the script's header
-  says why. An ordinary `cargo build --release` stays what benchmarks compare, as it doesn't change
+  says why, and how `--check` tells that the build matched. A release job fails when it can't record or
+  its build doesn't match, and the release's `spec` job runs the specification's examples with the
+  x86-64 archive's `rexx`. An ordinary `cargo build --release` stays what benchmarks compare, as it doesn't change
   with what was recorded.
 * Before claiming macOS browser-install support, download the final tagged archive and
   `SHA256SUMS` on Apple silicon through a browser, verify the archive, extract it and

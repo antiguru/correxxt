@@ -17,29 +17,74 @@
 #
 # Where nothing can be recorded, the script says why, writes no OUT and succeeds, and the build
 # after it is the ordinary one. That is a build for another platform than the host's, whose programs
-# don't run here, and a toolchain without `llvm-profdata` (`rustup component add llvm-tools`). A
-# build that fails or a program that doesn't end with 0 is an error.
+# don't run here, and a toolchain without `llvm-profdata` (`rustup component add llvm-tools`). With
+# `--require` before OUT, as the release workflow has it, that is an error. A build that fails or a
+# program that doesn't end with 0 always is.
+#
+#   record-profile.sh --check OUT DIR LOG
+#
+# Fails unless the build that Cargo left in DIR, such as target/release, was laid out by OUT: at
+# least half of the interpreter's functions among the 200 that ran most have the same names in that
+# build, where another set of names has none of them. (Not all: the compiler drops one that it has
+# inlined everywhere.) It also fails if LOG, that build's output, says that the counts of a function
+# with the same name were of other code (`hash mismatch`), which is only a warning to rustc.
 set -euo pipefail
 
-if [ $# -lt 1 ]; then
-    echo "usage: record-profile.sh OUT [CARGO-BUILD-ARGUMENT...]" >&2
+usage() {
+    echo "usage: record-profile.sh [--require] OUT [CARGO-BUILD-ARGUMENT...]" >&2
+    echo "       record-profile.sh --check OUT DIR LOG" >&2
     exit 2
+}
+fail() {
+    echo "record-profile.sh: $*" >&2
+    exit 1
+}
+host=$(rustc -vV | sed -n 's/^host: //p')
+exe=
+case $host in *-windows-*) exe=.exe ;; esac
+tools=$(rustc --print sysroot)/lib/rustlib/$host/bin
+profdata=$tools/llvm-profdata$exe
+
+if [ "${1:-}" = --check ]; then
+    [ $# = 4 ] || usage
+    out=$2
+    build=$3
+    log=$4
+    [ -s "$out" ] || fail "there is no recorded run at $out"
+    mismatches=$(grep -c 'hash mismatch' "$log" || true)
+    [ "$mismatches" = 0 ] || fail "$mismatches functions of the build differ from the recorded ones"
+    # The functions of a crate named `correxxt`: a symbol has the length of a name before it. Apple's
+    # symbols can have one more underscore in front.
+    own() { tr -d '\r' | sed -E 's/^_(_R|_ZN)/\1/' | grep -E '(^|[^0-9])8correxxt[^_]' | sort -u; }
+    recorded=$("$profdata" show --topn=200 "$out" |
+        sed -n 's/^  \(.*\), max count = .*/\1/p' | sed 's/^.*;//' | own || true)
+    built=$("$tools/llvm-nm$exe" --quiet --defined-only --just-symbol-name "$build/libcorrexxt.rlib" |
+        own || true)
+    all=$(printf '%s' "$recorded" | grep -c '' || true)
+    found=$(comm -12 <(printf '%s\n' "$recorded") <(printf '%s\n' "$built") | grep -c . || true)
+    echo "record-profile.sh: the build has $found of the $all functions of correxxt that ran most"
+    [ "$found" -gt 0 ] && [ "$((found * 2))" -ge "$all" ] ||
+        fail "the build in $build is not laid out by $out"
+    exit 0
 fi
+
+required=
+if [ "${1:-}" = --require ]; then
+    required=1
+    shift
+fi
+[ $# -ge 1 ] || usage
 out=$1
 shift
 root=$(cd "$(dirname "$0")/.." && pwd)
 
 ordinary() {
-    if [ -n "${GITHUB_ACTIONS:-}" ]; then
-        echo "::warning::no recorded run, so the build is laid out as usual: $*"
-    else
-        echo "record-profile.sh: no recorded run, so build as usual: $*" >&2
-    fi
+    [ -z "$required" ] || fail "no recorded run: $*"
+    echo "record-profile.sh: no recorded run, so build as usual: $*" >&2
     exit 0
 }
 
 rm -f "$out"
-host=$(rustc -vV | sed -n 's/^host: //p')
 target=${CARGO_BUILD_TARGET:-}
 previous=
 for argument in "$@"; do
@@ -48,9 +93,6 @@ for argument in "$@"; do
     previous=$argument
 done
 [ "${target:-$host}" = "$host" ] || ordinary "a build for $target can't run on $host"
-exe=
-case $host in *-windows-*) exe=.exe ;; esac
-profdata=$(rustc --print sysroot)/lib/rustlib/$host/bin/llvm-profdata$exe
 [ -x "$profdata" ] || ordinary "the toolchain has no llvm-profdata (rustup component add llvm-tools)"
 
 mkdir -p "$(dirname "$out")"
@@ -86,15 +128,13 @@ for program in bench/programs/*.rex bench/programs/pingpong/*.rex; do
     "$rexx" "$program" > "$output" 2>&1 || {
         status=$?
         cat "$output" >&2
-        echo "record-profile.sh: $program ended with $status" >&2
-        exit 1
+        fail "$program ended with $status"
     }
 done
-if [ -z "$(find "$counts" -name '*.profraw' -size +0)" ]; then
-    echo "record-profile.sh: the programs left no counts" >&2
-    exit 1
-fi
-"$profdata" merge -o "$(native "$out")" "$(native "$counts")"
+[ -n "$(find "$counts" -name '*.profraw' -size +0)" ] || fail "the programs left no counts"
+# Without the C API's `Rexx...` functions: `librexx` and `librexxapi` define them under the same
+# names, so the counts of one would be taken for the other's.
+"$profdata" merge --no-function='^Rexx' -o "$(native "$out")" "$(native "$counts")"
 
 use=-Cprofile-use=$(native "$out")
 if [ -n "${GITHUB_ENV:-}" ]; then

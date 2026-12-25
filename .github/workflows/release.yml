@@ -17,9 +17,9 @@ name: Release assets
 #
 # Each build is laid out by a recorded run: `scripts/record-profile.sh` builds the interpreter with
 # counters, runs the benchmark programs with it on the job's own runner, and gives the steps after
-# it the option for what it recorded. Where it can't record, it warns and the build is an ordinary
-# one. It must be given the packages of the build after it, or that build doesn't find its code in
-# what was recorded.
+# it the option for what it recorded. It must be given the packages of the build after it, or that
+# build doesn't find its code in what was recorded. A job that can't record, or whose build doesn't
+# match what was recorded, fails: it never ships an ordinary build.
 #
 # A pull request that changes this workflow, its scripts, the release-plz setup or a manifest that
 # shapes these builds runs them as a dry run, on its own commit, with `dry-run` in place of the
@@ -162,11 +162,13 @@ jobs:
           rustc -vV | grep -qx "host: $TARGET"
       - name: Record a run
         run: |
-          rustup component add llvm-tools || true
-          scripts/record-profile.sh target/recorded.profdata $PACKAGES
+          rustup component add llvm-tools
+          scripts/record-profile.sh --require target/recorded.profdata $PACKAGES
       - name: Build
-        run: >-
-          cargo build --release --locked $PACKAGES --lib --bins
+        shell: bash
+        run: |
+          cargo build --release --locked $PACKAGES --lib --bins 2>&1 | tee target/build.log
+          scripts/record-profile.sh --check target/recorded.profdata target/release target/build.log
       - name: The Linux binaries need glibc 2.39 at most
         if: runner.os == 'Linux'
         run: scripts/check-glibc-floor.sh 2.39 target/release
@@ -203,11 +205,14 @@ jobs:
       - name: Record a run
         shell: bash
         run: |
-          rustup component add llvm-tools || true
-          scripts/record-profile.sh target/recorded.profdata $PACKAGES
+          rustup component add llvm-tools
+          scripts/record-profile.sh --require target/recorded.profdata $PACKAGES
       - name: Build
         shell: bash
-        run: cargo build --release --locked $PACKAGES --lib --bin rexx --bin rxapi --bin rxqueue --bin rxsubcom
+        run: |
+          cargo build --release --locked $PACKAGES \
+            --lib --bin rexx --bin rxapi --bin rxqueue --bin rxsubcom 2>&1 | tee target/build.log
+          scripts/record-profile.sh --check target/recorded.profdata target/release target/build.log
       - name: Stage, check and pack
         shell: pwsh
         run: |
@@ -264,10 +269,13 @@ jobs:
       # `cargo deb` builds the whole workspace, as the package holds other members' files.
       - name: Record a run
         run: |
-          rustup component add llvm-tools || true
-          scripts/record-profile.sh target/recorded.profdata --workspace
+          rustup component add llvm-tools
+          scripts/record-profile.sh --require target/recorded.profdata --workspace
       - name: Build the package
-        run: cargo deb -p correxxt
+        shell: bash
+        run: |
+          cargo deb -p correxxt 2>&1 | tee target/build.log
+          scripts/record-profile.sh --check target/recorded.profdata target/release target/build.log
       - name: Split and check the packages
         run: |
           set -- target/debian/correxxt_*.deb
@@ -309,6 +317,44 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
+
+  # The specification's examples on the x86-64 archive's own files, since the other workflows test
+  # builds that no recorded run laid out. The harness is an ordinary build of the tests, which runs
+  # each example with the archive's `rexx`.
+  spec:
+    name: Specification examples (x86_64-unknown-linux-gnu)
+    needs: unix
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+          submodules: false
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-x86_64-unknown-linux-gnu
+          path: ${{ runner.temp }}/asset
+      # One example copies a `librxmath.so` that it finds on the loader path, ooRexx's elsewhere: any
+      # Rexx library does.
+      - name: Run the examples with the archive's rexx
+        run: |
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP"/asset/correxxt-*.tar.gz
+          scripts/build-spec-fixture.sh --out "$RUNNER_TEMP/fixture"
+          mkdir "$RUNNER_TEMP/library"
+          cp "$RUNNER_TEMP/fixture/libspecfixture.so" "$RUNNER_TEMP/library/librxmath.so"
+          rexx=$(echo "$RUNNER_TEMP"/correxxt-*/bin/rexx)
+          "$rexx" -v
+          LD_LIBRARY_PATH="$RUNNER_TEMP/library" REXX_SPEC_REXX="$rexx" \
+            cargo test --locked -p correxxt --test spec -- --exact the_specification_holds
 
   # Acceptance: the exact assets of this run, as a user downloads them, on clean systems with no
   # checkout, no Cargo tree and no ooRexx: each Linux archive and the Debian package in fresh
@@ -558,7 +604,7 @@ jobs:
   # out nothing and runs only `gh` and `sha256sum` on the files the jobs above made.
   publish:
     name: Attach to the release
-    needs: [unix, windows, debian, accept-unix, accept-windows]
+    needs: [unix, windows, debian, spec, accept-unix, accept-windows]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     permissions:

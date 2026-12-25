@@ -528,7 +528,7 @@ fn private_service() {
 
 /// The `rxapi` binary beside the interpreter binary.
 fn daemon_path() -> PathBuf {
-    Path::new(env!("CARGO_BIN_EXE_rexx")).with_file_name("rxapi")
+    rexx_path().with_file_name("rxapi")
 }
 
 /// Starts, once per process, a watcher that stops this process's API service and removes its
@@ -626,6 +626,19 @@ fn library_lines_normalised(bytes: &[u8]) -> String {
     String::from_utf8_lossy(&support::normalize_library_lines(&cut)).into_owned()
 }
 
+/// The `rexx` that `REXX_SPEC_REXX` names, where it is set and not empty: the examples then run on
+/// that build, such as a release's unpacked archive, and not on this one's.
+fn given_rexx() -> Option<PathBuf> {
+    std::env::var_os("REXX_SPEC_REXX")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+}
+
+/// The `rexx` command the examples run on or find on their `PATH`.
+fn rexx_path() -> PathBuf {
+    given_rexx().unwrap_or_else(|| PathBuf::from(env!("CARGO_BIN_EXE_rexx")))
+}
+
 /// Runs one example in process with an empty standard input, bounded as the
 /// corpus runs are. `None` when stdout is exactly the output block (its lines,
 /// each followed by one `\n`) and the exit code is `rc`. An example marked
@@ -643,7 +656,7 @@ fn run_example(
     private_service();
     let name = format!("{}:{}", page.path.display(), example.line);
     let text = example.program.clone().into_bytes();
-    let outcome = if watchdog::changes_priority(&text) {
+    let outcome = if given_rexx().is_some() || watchdog::changes_priority(&text) {
         run_in_a_child(&text, example.line, directory)
     } else {
         let invocation = correxxt::Invocation::none()
@@ -696,14 +709,21 @@ fn run_example(
     Some(message)
 }
 
-/// An example that changes the priority of the process ([`watchdog::changes_priority`]), run
-/// as [`run_example`] runs the others but by `rexx` in a process of its own, from a file named for
-/// its `line` in `directory` that is removed afterwards: in this process every example run after
-/// it would run at the priority it set, which this process cannot raise again.
+/// An example run as [`run_example`] runs the others but by [`rexx_path`] in a process of its own,
+/// from a file named for its `line` in `directory` that is removed afterwards: every example of a
+/// [`given_rexx`], and one that changes the priority of the process
+/// ([`watchdog::changes_priority`]), since in this process every example run after it would run at
+/// the priority it set, which this process cannot raise again.
 fn run_in_a_child(text: &[u8], line: usize, directory: &Path) -> correxxt::Outcome {
-    let program = directory.join(format!("priority-example-{line}.rex"));
+    let program = directory.join(format!("example-{line}.rex"));
     fs::write(&program, text).expect("the example's program is writable");
-    let outcome = watchdog::run_bounded_child(&program, directory, environment_with_tools(), b"");
+    let outcome = watchdog::run_bounded_child_of(
+        &rexx_path(),
+        &program,
+        directory,
+        environment_with_tools(),
+        b"",
+    );
     fs::remove_file(&program).expect("the example's program is removable");
     outcome
 }
@@ -726,7 +746,7 @@ fn service_dir_of(pid: u32) -> PathBuf {
 /// find the oracle's (see [`path_with_oracle_bin`]).
 fn environment_with_tools() -> Vec<(Vec<u8>, Vec<u8>)> {
     use std::os::unix::ffi::OsStrExt;
-    let bin = Path::new(env!("CARGO_BIN_EXE_rexx"))
+    let bin = rexx_path()
         .parent()
         .expect("rexx has a directory")
         .to_path_buf();
