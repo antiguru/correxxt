@@ -118,8 +118,8 @@ jobs:
             echo "::error::the tag is $TAG, the correxxt package is $version"
             exit 1
           fi
-      # Before anything is built for it. This job's token finds published releases only, and answers
-      # for a draft as for no release. The last job asks again, as the owner may publish meanwhile.
+      # Before anything is built for it. GitHub finds only published releases by their tag, so a draft
+      # is a 404 as no release is. The last job asks again, as the owner may publish meanwhile.
       - name: The tag's release isn't published
         if: env.DRY_RUN != 'true'
         env:
