@@ -51,11 +51,11 @@ class Problems(unittest.TestCase):
     def test_a_path_outside_the_package_is_named(self):
         for path in ("src/a.rs", "third-party/x/LICENSE"):
             self.assertIn("which the package doesn't hold", "\n".join(self.found(PACKAGED - {path})))
-        (self.crate / "NOTICE").write_text("demo (https://example.org/a-b/c-d) has src/b.rs and c.rs.\n")
+        (self.crate / "NOTICE").write_text("demo (https://example.org/a-b/c-d) has src/b.rs, c.rs and gone/.\n")
         self.assertEqual(
             self.found(),
             [f"demo: NOTICE names {path}, which the package doesn't hold"
-             for path in ("src/b.rs", "c.rs")],
+             for path in ("src/b.rs", "c.rs", "gone")],
         )
 
 

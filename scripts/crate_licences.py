@@ -20,13 +20,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 COPIES = ("LICENSE-MIT", "LICENSE-APACHE")
 URL = re.compile(r"https?://\S+")
-# A path in a notice: a word with a slash in it, or the name of a source or data file.
-PATH = re.compile(r"\b[\w.-]+/[\w./-]*\w|\b[\w-]+\.(?:rs|rex|tsv|txt)\b")
+# A path in a notice: a word with a slash in or after it, or the name of a source or data file.
+PATH = re.compile(r"\b[\w.-]+/[\w./-]*|\b[\w-]+\.(?:rs|rex|tsv|txt)\b")
 
 
 def lines(path):
     """The lines of a file, whichever line ends a checkout gave it."""
     return path.read_text(encoding="utf-8").splitlines()
+
+
+def paths(text):
+    """The paths a notice names, without the slash or full stop at their end."""
+    return [path.rstrip("./") for path in PATH.findall(URL.sub("", text))]
 
 
 def holds(packaged, path):
@@ -46,7 +51,7 @@ def problems(name, directory, packaged, root=ROOT):
         if not text.startswith(f"{name} "):
             found.append(f"{name}: NOTICE doesn't start with the crate's name")
         found += [f"{name}: NOTICE names {path}, which the package doesn't hold"
-                  for path in PATH.findall(URL.sub("", text)) if not holds(packaged, path)]
+                  for path in paths(text) if not holds(packaged, path)]
     return found
 
 

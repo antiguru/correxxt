@@ -31,6 +31,10 @@ names, constants, types and function signatures and the order of each
 structure's members are the same, so that a native library built for ooRexx
 loads here. The comments are correxxt's own.
 
+The classes in src/lib/rexx/ and the packages in src/correxxt/packages/, and
+their methods, have the names that they have in ooRexx, so that programs written
+for ooRexx run here. The code is correxxt's own.
+
 src/core/src/name_hash.rs is adapted from the rustc-hash crate (MIT OR
 Apache-2.0), whose licence texts are in src/core/third-party/rustc-hash/ and in
 the THIRD-PARTY-NOTICES.txt of a release. The calendar conversions in
