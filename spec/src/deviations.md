@@ -2811,11 +2811,12 @@ message is not found, or ends, depending on the damage. Ruled by the owner on
 
 ## 280. A halt ends the open of a FIFO
 
-A halt of an activity that waits in an `OPEN` for reading of a FIFO ends the
-wait: the `OPEN` fails with `EINTR` and the halt is raised
-([rule](r:bif.stream.deviation.280)). ooRexx raises the halt only once a writer
-opens the FIFO, and waits for good where none comes. Ruled by the owner on
-2026-12-25.
+A `halt` sent to an activity that waits in a stream object's `OPEN` method for
+reading of a FIFO ends the wait: the `OPEN` fails with `EINTR` and the halt is
+raised ([rule](r:bif.stream.deviation.280)). ooRexx raises the halt only once
+a writer opens the FIFO, and waits for good where none comes. A halt by a
+signal while one activity runs ends the wait with `EINTR` on both. Ruled by the
+owner on 2026-12-25.
 
 ## 281. A current directory with a colon in its name
 

@@ -585,10 +585,11 @@ four 0
 r[bif.stream.open.fifo]
 An `OPEN` for reading alone of a FIFO waits until a writer has opened the FIFO,
 as the system's open does, and then answers as for any other stream. The other
-activities run while it waits, and a `CLOSE` or `OPEN` of the stream by another
-of them does not wait for it. A halt of the activity that comes once a writer
-has opened the FIFO is raised after the `OPEN` has answered `READY:`, and one
-that comes before ends the wait ([Deviation 280](r:bif.stream.deviation.280)).
+activities run while it waits, and a `CLOSE` or `OPEN` of the same stream object
+by another of them waits for it, as it waits for any other `OPEN`. A halt of the
+activity that comes once a writer has opened the FIFO is raised after the
+`OPEN` has answered `READY:`, and one that comes before can end the wait
+([Deviation 280](r:bif.stream.deviation.280)).
 
 ```rexx
 f = 'spec-stream-fifo.tmp'
@@ -2113,12 +2114,16 @@ abcdef
 ```
 
 r[bif.stream.deviation.280]
-A halt of an activity that waits in an `OPEN` for reading of a FIFO ends the
-wait: the `OPEN` answers `ERROR:4`, the number of `EINTR`, the stream is not
-opened and its state is `ERROR`, and the halt is raised. Another activity that
-waits to open the same FIFO goes on waiting. ooRexx goes on waiting
-until a writer opens the FIFO, and raises the halt only then. Where no writer
-comes, it waits for good.
+A `halt` sent to an activity that waits in a stream object's `OPEN` method for
+reading of a FIFO ends the wait: the `OPEN` answers `ERROR:4`, the number of
+`EINTR`, the stream is not opened and its state is `ERROR`, and the halt is
+raised. Another activity that waits to open the same FIFO goes on waiting.
+ooRexx goes on waiting until a writer opens the FIFO, and raises the halt only
+then; where no writer comes, it waits for good. The `OPEN` of the `STREAM`
+function waits on as ooRexx's does, and so does any `OPEN` where the process
+ignores or blocks the signal that correxxt breaks the system's open off with,
+or a program that embeds correxxt has the open restarted after that signal:
+there the halt is raised once a writer has come and the `OPEN` has answered.
 
 ```rexx
 f = 'spec-stream-dev280.tmp'

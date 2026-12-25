@@ -1125,10 +1125,12 @@ pub(crate) fn park_external(
     parked
 }
 
-/// [`park_external`] for a primitive method that answers [`NativeStarted`]
-/// (`crate::dispatch::native`), with no descriptors and no deadline: the wait
-/// is for `mark` or a halt alone. Where the activity is pinned, the wait runs
-/// the other activities here and `resume` has run before this returns.
+/// [`park_external`] for a primitive method that answers
+/// [`NativeStarted`](crate::dispatch::NativeStarted), with no descriptors and
+/// no deadline: the wait is for `mark` or a halt alone. Where the activity is
+/// pinned, the wait runs the other activities here and `resume` has run before
+/// this returns. Only a FIFO's open waits so, which Windows has none of.
+#[cfg(unix)]
 pub(crate) fn park_external_native(
     interp: &mut Interp,
     mark: Arc<EndMark>,

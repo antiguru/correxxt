@@ -474,34 +474,27 @@ fn own_fifo(test: &str) -> std::path::PathBuf {
     path
 }
 
-/// A halt that comes after the system has granted the helper's open, but before the helper has
-/// stored it, waits for the answer and keeps it: an open that succeeded wins over the halt
-/// (`bif.stream.open.fifo`). The helper here stores its answer a tenth of a second late.
+/// What a halted FIFO open does to its helper, here on the test's own thread: signals it until it
+/// has stopped.
 #[cfg(unix)]
-#[test]
 #[expect(
     clippy::disallowed_methods,
-    reason = "a helper that answers late on purpose"
+    reason = "a pause between two signals to the helper"
 )]
-fn a_halted_fifo_open_keeps_an_answer_the_helper_has_yet_to_store() {
-    use std::sync::{Arc, Mutex};
-    let shared = Arc::new(Mutex::new(super::FifoShared::default()));
-    let late = Arc::clone(&shared);
-    let helper = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(100));
-        let file = std::fs::File::open("/dev/null").expect("/dev/null opens");
-        let mut state = super::fifo_shared(&late);
-        state.answer = Some(Ok(file));
-        state.done = true;
-    });
-    super::stop_fifo_helper(&shared);
-    // Read as the continuation reads it, at once and before the helper is joined.
-    let kept = super::fifo_shared(&shared).answer.take();
-    helper.join().expect("the helper ends");
-    assert!(
-        kept.is_some_and(|answer| answer.is_ok()),
-        "the granted open was kept"
-    );
+fn halt_until_stopped(shared: &std::sync::Mutex<super::FifoShared>) {
+    super::fifo_shared(shared).halting = true;
+    loop {
+        {
+            let state = super::fifo_shared(shared);
+            if state.done {
+                return;
+            }
+            if let Some(interrupter) = state.interrupter.as_ref() {
+                interrupter.interrupt();
+            }
+        }
+        std::thread::sleep(super::FIFO_HALT_PAUSE);
+    }
 }
 
 /// A halt breaks off the helper's open of a FIFO no writer has opened, and the helper stops with
@@ -526,7 +519,7 @@ fn a_halted_fifo_open_leaves_no_reader_behind() {
     while super::fifo_shared(&shared).interrupter.is_none() {
         std::thread::yield_now();
     }
-    super::stop_fifo_helper(&shared);
+    halt_until_stopped(&shared);
     helper.join().expect("the helper ends");
     assert!(
         super::fifo_shared(&shared).answer.is_none(),
@@ -542,5 +535,5 @@ fn a_halted_fifo_open_leaves_no_reader_behind() {
         Some(libc::ENXIO),
         "no reader is left"
     );
-    assert!(!mark.ended(), "a broken-off open does not end the wait");
+    assert!(mark.ended(), "a broken-off open wakes the halted activity");
 }

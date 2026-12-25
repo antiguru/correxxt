@@ -481,7 +481,68 @@ struct FifoOpening {
     options: OpenOptions,
     mark: std::sync::Arc<crate::builtin::rxsock::EndMark>,
     shared: std::sync::Arc<std::sync::Mutex<FifoShared>>,
+    /// The stream's guard lock, held for the wait as for any other OPEN, so that another
+    /// activity's CLOSE or OPEN of the stream waits for this one: the bits of its object and its
+    /// scope, since a handle is not sent to the helper's side of the wait. Both stay live, the
+    /// object as the receiver and the scope as its class.
+    guard: Option<(u64, u64)>,
+    /// How often a halt has broken the helper's open off without its stopping yet; 0 where no halt
+    /// is being served.
+    halt_tries: u32,
 }
+
+/// An open given up before its helper stopped, as a pinned wait is when a halt ends it: the helper
+/// is told to stop and signalled until it has, from a thread of its own, so that no reader of the
+/// FIFO stays behind.
+#[cfg(unix)]
+impl Drop for FifoOpening {
+    fn drop(&mut self) {
+        {
+            let mut state = fifo_shared(&self.shared);
+            if state.done {
+                return;
+            }
+            state.halting = true;
+        }
+        let shared = std::sync::Arc::clone(&self.shared);
+        let _ = std::thread::Builder::new()
+            .name("correxxt fifo stop".into())
+            .spawn(move || signal_until_stopped(&shared));
+    }
+}
+
+/// Signals a FIFO open's helper, told to stop, until it has, for at most [`FIFO_HALT_TRIES`]
+/// pauses; one the signal cannot reach drops what it opens once a writer comes.
+#[cfg(unix)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a pause of a host thread between signals to the helper, not a wait of the program"
+)]
+fn signal_until_stopped(shared: &std::sync::Mutex<FifoShared>) {
+    for _ in 0..FIFO_HALT_TRIES {
+        {
+            let state = fifo_shared(shared);
+            if state.done {
+                return;
+            }
+            if let Some(interrupter) = state.interrupter.as_ref() {
+                interrupter.interrupt();
+            }
+        }
+        std::thread::sleep(FIFO_HALT_PAUSE);
+    }
+}
+
+/// How often a halted FIFO open signals its helper before it gives up on the signal reaching the
+/// open, a process that ignores or blocks the signal, or restarts the open after it, and waits for
+/// a writer, as ooRexx does: with [`FIFO_HALT_PAUSE`], about half a second.
+#[cfg(unix)]
+const FIFO_HALT_TRIES: u32 = 250;
+
+/// The pause between two signals to a halted FIFO open's helper, which the activity spends off the
+/// baton.
+#[cfg(unix)]
+const FIFO_HALT_PAUSE: std::time::Duration = std::time::Duration::from_millis(2);
 
 /// The shared state of a FIFO's open, whoever poisoned its lock.
 #[cfg(unix)]
@@ -507,6 +568,8 @@ fn open_fifo_for_reading(
         options,
         mark: std::sync::Arc::clone(&mark),
         shared: std::sync::Arc::clone(&shared),
+        guard: None,
+        halt_tries: 0,
     };
     let helper_mark = std::sync::Arc::clone(&mark);
     let spawned = std::thread::Builder::new()
@@ -517,10 +580,12 @@ fn open_fifo_for_reading(
             interp, receiver, &error,
         )?));
     }
-    // The stream's guard lock is given up for the wait, so that another activity's CLOSE or OPEN
-    // of the stream goes ahead meanwhile, as in ooRexx.
-    if let Some(key) = interp.activity.scoped_guard.take() {
-        interp.release_guard(key);
+    // The stream's guard lock goes with a wait off the stack, and is released once the OPEN has
+    // answered. A pinned wait runs inside this call, whose end releases it as for any OPEN.
+    let mut opening = opening;
+    if interp.activity.pin_depth == 0 {
+        opening.guard =
+            (interp.activity.scoped_guard.take()).map(|key| (key.object.bits(), key.scope.bits()));
     }
     crate::builtin::rxsock::park_external_native(
         interp,
@@ -549,6 +614,8 @@ fn open_fifo_on_helper(
                 if state.halting {
                     state.done = true;
                     state.interrupter = None;
+                    drop(state);
+                    mark.end();
                     return;
                 }
             }
@@ -568,35 +635,19 @@ fn open_fifo_on_helper(
     mark.end();
 }
 
-/// Tells the helper of a halted FIFO open to give up, and waits until it has: until it has stored
-/// the answer of an open that the system had already granted, or has broken its open off. The
-/// signal can come before the helper is inside the open, so it is sent again until the helper has
-/// stopped; each pause between two is short.
+/// The handle whose bits are `bits`, as [`ObjRef::bits`] gave them.
 #[cfg(unix)]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a pause of the host thread between signals to the helper, not a wait of the program"
-)]
-fn stop_fifo_helper(shared: &std::sync::Mutex<FifoShared>) {
-    fifo_shared(shared).halting = true;
-    loop {
-        {
-            let state = fifo_shared(shared);
-            if state.done {
-                return;
-            }
-            if let Some(interrupter) = state.interrupter.as_ref() {
-                interrupter.interrupt();
-            }
-        }
-        std::thread::sleep(std::time::Duration::from_millis(1));
-    }
+fn handle_from_bits(bits: u64) -> Option<ObjRef> {
+    ObjRef::heap_bits(bits).or_else(|| ObjRef::carried(bits))
 }
 
-/// [`open_fifo_for_reading`]'s continuation: the open's answer once the helper has it. A halt
-/// that comes first breaks the helper's open off and waits for the helper to stop. An open that
-/// had already succeeded wins, and the stream is opened; otherwise the OPEN fails as an
-/// interrupted call does (`bif.stream.deviation.280`).
+/// [`open_fifo_for_reading`]'s continuation: the open's answer once the helper has it, after which
+/// the stream's guard lock is released. A halt that comes first breaks the helper's open off with a
+/// signal, sent again after each short pause off the baton until the helper has stopped. An open
+/// that had already succeeded wins, and the stream is opened; otherwise the OPEN fails as an
+/// interrupted call does (`bif.stream.deviation.280`). Where the signal does not end the open
+/// within [`FIFO_HALT_TRIES`] pauses, the OPEN waits for a writer, as ooRexx's does, and the halt
+/// is raised once it has answered.
 #[cfg(unix)]
 fn fifo_opened(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Failure> {
     let Some((ended, held)) = crate::builtin::rxsock::take_external(interp) else {
@@ -604,34 +655,64 @@ fn fifo_opened(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, 
             crate::Loud::scheduler_inconsistency("a FIFO's open resumed with no wait").into(),
         );
     };
-    let Ok(opening) = held.downcast::<FifoOpening>() else {
+    let Ok(mut opening) = held.downcast::<FifoOpening>() else {
         return Err(crate::Loud::scheduler_inconsistency(
             "a FIFO's open resumed with another wait's state",
         )
         .into());
     };
     if ended.halted {
-        stop_fifo_helper(&opening.shared);
+        opening.halt_tries = opening.halt_tries.max(1);
     }
+    let pause = {
+        let mut state = fifo_shared(&opening.shared);
+        if state.done || opening.halt_tries == 0 {
+            None
+        } else if opening.halt_tries <= FIFO_HALT_TRIES {
+            state.halting = true;
+            if let Some(interrupter) = state.interrupter.as_ref() {
+                interrupter.interrupt();
+            }
+            opening.halt_tries += 1;
+            Some(interp.now() + FIFO_HALT_PAUSE)
+        } else {
+            // The signal does not reach the open: the helper goes on waiting for a writer.
+            state.halting = false;
+            opening.halt_tries = 0;
+            None
+        }
+    };
+    let state = fifo_shared(&opening.shared);
+    if !state.done {
+        drop(state);
+        // Woken before the helper stopped: the wait goes on, until the next signal where a halt
+        // is served.
+        let mark = std::sync::Arc::clone(&opening.mark);
+        return crate::builtin::rxsock::park_external(
+            interp,
+            Vec::new(),
+            pause,
+            mark,
+            opening,
+            receiver,
+            fifo_opened,
+        );
+    }
+    drop(state);
     let answer = fifo_shared(&opening.shared).answer.take();
-    if let Some(file) = answer {
-        return finish_open(interp, receiver, None, opening.options, file);
+    let answered = match answer {
+        Some(file) => finish_open(interp, receiver, None, opening.options, file),
+        None => {
+            let interrupted = std::io::Error::from_raw_os_error(libc::EINTR);
+            open_failed(interp, receiver, &interrupted)
+        }
+    };
+    if let Some((object, scope)) = opening.guard
+        && let (Some(object), Some(scope)) = (handle_from_bits(object), handle_from_bits(scope))
+    {
+        interp.release_guard(crate::guards::GuardKey { object, scope });
     }
-    if ended.halted {
-        let interrupted = std::io::Error::from_raw_os_error(libc::EINTR);
-        return open_failed(interp, receiver, &interrupted);
-    }
-    // Woken before the helper answered, and not by a halt: the wait goes on.
-    let mark = std::sync::Arc::clone(&opening.mark);
-    crate::builtin::rxsock::park_external(
-        interp,
-        Vec::new(),
-        None,
-        mark,
-        opening,
-        receiver,
-        fifo_opened,
-    )
+    answered
 }
 
 /// Opens a standard stream, which reads or writes what it did before (`bif.stream.std`). It holds
