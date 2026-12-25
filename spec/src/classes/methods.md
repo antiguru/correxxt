@@ -1741,13 +1741,21 @@ new class: sbase later2 mxm later3
 
 r[class.methods.class-side.roles]
 A class that stands in a class-side order both as a metaclass and as a class
-with class methods occupies one place, the last one, and stands there for what
-that place is: for its class methods where it is reached as a superclass or an
-inherited class, and for its instance methods where it is a metaclass or stands
-behind one. The other methods are not found there (`97.1` in the example). `Object` and `Class` are different, as
-[the root rule](r:class.methods.class-side.root) says. In the example, `T` is both the superclass and the metaclass of `W`. In
-the second example, `T` is the superclass of `W` and the metaclass of its mixin
-class `MX`, which comes later in the order.
+with class methods occupies one place, the last one. It stands there for its
+instance methods if any of its places is that of a metaclass or behind one, and
+for its class methods if the last of them is that of a superclass or an
+inherited class. Where it stands for both, an instance method comes before a
+class method of the same name. So the instance methods that a class gets from
+the metaclass of a mixin class don't depend on where INHERIT names that mixin
+class. Methods for which it does not stand are not found (`97.1` in the
+examples). The metaclass of a class that is a metaclass itself is its superclass
+([the rule](r:class.class.metaclass.subclass)), which is behind it for its class methods
+alone. `Object` and `Class` are different, as [the root
+rule](r:class.methods.class-side.root) says. In the first example, `T` is both
+the superclass and the metaclass of `W`. In the second example, `T` is the
+superclass of `W` and the metaclass of its mixin class `MX`, which comes later
+in the order. In the third, `GREETER` is behind the metaclass of `X`, and `Y`
+inherits it.
 
 ```rexx
 say .w~who
@@ -1788,6 +1796,37 @@ e: say condition('o')~code
 ```output
 instance method of t
 97.1
+```
+
+```rexx
+do c over .array~of(.xy, .yx, .y)
+  say c~id':' try(c, 'HI') try(c, 'WHO') try(c, 'CLASSHI')
+end
+exit
+try: procedure
+  signal on syntax
+  return arg(1)~send(arg(2))
+syntax: return condition('o')~code
+::class greeter mixinclass class
+::method hi
+  return 'hi'
+::method who
+  return 'instance'
+::method who class
+  return 'class'
+::method classhi class
+  return 'class hi'
+::class meta subclass class inherit greeter
+::class x mixinclass object metaclass meta
+::class y mixinclass class inherit greeter
+::class xy subclass class inherit x y
+::class yx subclass class inherit y x
+```
+
+```output
+XY: hi instance class hi
+YX: hi instance 97.1
+Y: 97.1 class class hi
 ```
 
 r[class.methods.class-side.root]
