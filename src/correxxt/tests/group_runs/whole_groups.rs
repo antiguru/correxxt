@@ -2263,17 +2263,18 @@ mod sim_gate {
             };
             // A run that took no decision has the hash of an empty trace, and two such runs agree
             // whatever their schedules would have been: the comparison then rests on the output
-            // alone. That is honest only for a row listed as taking none.
-            if hash(first).as_deref() == Some(EMPTY_TRACE)
-                && !UNDECIDED_ROWS.contains(&(unit.row.group.as_str(), unit.row.part.as_str()))
-            {
-                let steps = sim_line(&first.run.stderr)
-                    .and_then(|line| sim_field(&line, "steps").map(str::to_string));
+            // alone. That is honest only for a run with no contended step, where no decision
+            // could be drawn; one with contended steps lost its decisions, as to a row's `k`
+            // that no longer matches its run.
+            let contended = sim_line(&first.run.stderr)
+                .and_then(|line| sim_field(&line, "contended").map(str::to_string));
+            if hash(first).as_deref() == Some(EMPTY_TRACE) && contended.as_deref() != Some("0") {
                 undecided.push(format!(
-                    "{} {} (steps {})",
+                    "{} {} (contended {}, k {})",
                     unit.row.group,
                     unit.row.part,
-                    steps.as_deref().unwrap_or("?")
+                    contended.as_deref().unwrap_or("?"),
+                    unit.row.k
                 ));
             }
             let same = hash(first).is_some()
@@ -2303,36 +2304,14 @@ mod sim_gate {
         assert!(broken.is_empty(), "{}", broken.join("\n"));
         assert!(
             undecided.is_empty(),
-            "these rows took no scheduling decision, so their trace hash compares nothing: {}",
+            "these runs had contended steps and took no scheduling decision, so their trace hash \
+             compares nothing (is the row's k stale?): {}",
             undecided.join(", ")
         );
     }
 
     /// The hash of a run's trace that holds no decision: FNV-1a's offset basis.
     const EMPTY_TRACE: &str = "cbf29ce484222325";
-
-    /// The rows of the determinism self-test whose run takes no scheduling decision, by group and
-    /// part, so that the hash of their empty trace is honest: their runs record no decision in
-    /// the trace, though their activities switch, so the self-test compares their output alone.
-    const UNDECIDED_ROWS: &[(&str, &str)] = &[
-        ("base/bif/TIME.testGroup", "derived"),
-        ("base/class/Class.testGroup", "derived"),
-        ("base/class/DateTime.testGroup", "derived"),
-        ("base/class/Message.testGroup", "derived"),
-        ("base/class/Method.testGroup", "derived"),
-        ("base/class/MutexSemaphore.testGroup", "derived"),
-        ("base/class/Object.testGroup", "derived"),
-        ("base/class/Stem.testGroup", "derived"),
-        ("base/class/Stream.testGroup", "derived"),
-        ("base/directives/ATTRIBUTE.testGroup", "derived"),
-        ("base/directives/CONSTANT.testGroup", "derived"),
-        ("base/rexxutil/SysEventSem.testGroup", "derived"),
-        ("base/rexxutil/SysMutexSem.testGroup", "derived"),
-        ("base/rexxutil/SysQueryProcess.testGroup", "derived"),
-        ("regressions/bug2003_guard_when.testGroup", "derived"),
-        ("corpus/lang/throw_started.rex", "program"),
-        ("corpus/lang/throw_message_state.rex", "program"),
-    ];
 
     /// The units the determinism self-test runs twice: each of
     /// [`self_test_rows`] as [`without_exempted_checks`] leaves it, at its
