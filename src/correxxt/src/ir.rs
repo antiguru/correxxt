@@ -968,6 +968,8 @@ pub(crate) struct Chunk {
     /// per field, so opening a clause pays for one bounds check and one base
     /// pointer.
     openings: Box<[ClauseOpening]>,
+    /// What [`Chunk::plain_at`] answers, per instruction.
+    plain: Box<[Cell<drive::plain::Plain>]>,
     /// The literal values [`Op::Const`] loads, **one entry per distinct
     /// literal** rather than one per occurrence.
     consts: Vec<Box<[u8]>>,
@@ -1050,6 +1052,22 @@ impl Chunk {
     /// shorter than the body it belongs to.
     fn op_at(&self, index: usize) -> Option<u32> {
         self.op_of.get(index).copied()
+    }
+
+    /// Whether the clause at instruction `index` can be part of a run of plain
+    /// clauses (`drive/plain.rs`).
+    #[inline(always)]
+    fn plain_at(&self, index: usize) -> drive::plain::Plain {
+        self.plain
+            .get(index)
+            .map_or(drive::plain::Plain::No, Cell::get)
+    }
+
+    /// Sets what [`Chunk::plain_at`] answers.
+    fn set_plain(&self, index: usize, plain: drive::plain::Plain) {
+        if let Some(slot) = self.plain.get(index) {
+            slot.set(plain);
+        }
     }
 
     /// The clause at instruction index `index`'s own [`ClauseOpening`], or,
