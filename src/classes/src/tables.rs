@@ -121,17 +121,19 @@ impl ClassRecord {
             (ObjRef::NIL, &self.front),
             (self.class, &self.instance_methods),
         ];
-        let of_class = (stands != Stands::InstanceMethods).then_some(of_class);
-        let of_instances = (stands != Stands::ClassMethods).then_some(of_instances);
-        let of_class = of_class.into_iter().flatten();
-        of_class.chain(of_instances.into_iter().flatten())
+        let first = matches!(stands, Stands::ClassMethods | Stands::Both).then_some(of_class);
+        let last = (stands == Stands::InstanceThenClass).then_some(of_class);
+        let of_instances = stands.has_instance_methods().then_some(of_instances);
+        let first = first.into_iter().flatten();
+        let first = first.chain(of_instances.into_iter().flatten());
+        first.chain(last.into_iter().flatten())
     }
 
     /// What the first of these tables that has an entry for `name` holds for
     /// it. Every search comes here, so this doesn't go through [`Self::tables`].
     #[inline]
     fn first_entry(&self, stands: Stands, name: NameId) -> Option<(ObjRef, OwnEntry)> {
-        if stands != Stands::InstanceMethods
+        if matches!(stands, Stands::ClassMethods | Stands::Both)
             && let Some(&entry) = self.class_methods.get(&name)
         {
             return Some((self.class, entry));
@@ -142,7 +144,13 @@ impl ClassRecord {
         if let Some(&entry) = self.front.get(&name) {
             return Some((ObjRef::NIL, entry));
         }
-        let entry = self.instance_methods.get(&name)?;
+        if let Some(&entry) = self.instance_methods.get(&name) {
+            return Some((self.class, entry));
+        }
+        if stands != Stands::InstanceThenClass {
+            return None;
+        }
+        let entry = self.class_methods.get(&name)?;
         Some((self.class, *entry))
     }
 }

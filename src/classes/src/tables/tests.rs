@@ -160,6 +160,40 @@ fn a_metaclass_that_is_also_a_superclass_stands_for_what_its_last_place_says() {
     assert_eq!(w.find_class(below, "INSTANCE"), Some((t, instance_only)));
 }
 
+// `GREETER` is behind the metaclass of the mixin class `X`, and the mixin class
+// `Y` inherits it.
+#[test]
+fn the_instance_methods_behind_a_metaclass_stay_wherever_the_mixin_is_named() {
+    let mut w = World::new();
+    let (object, class) = (w.object, w.class);
+    let greeter = w.mixin(class);
+    let hi = w.method(greeter, "HI");
+    let instance_who = w.method(greeter, "WHO");
+    let who = w.class_method(greeter, "WHO");
+    let class_hi = w.class_method(greeter, "CLASSHI");
+    let meta = w.sub(class);
+    w.tables.inherit(meta, greeter, NONE).unwrap();
+    let x = w.make(object, ClassKind::Mixin, meta);
+    let y = w.mixin(class);
+    w.tables.inherit(y, greeter, NONE).unwrap();
+    let both = |first, second, w: &mut World| {
+        let below = w.sub(class);
+        w.tables.inherit(below, first, NONE).unwrap();
+        w.tables.inherit(below, second, NONE).unwrap();
+        below
+    };
+    let xy = both(x, y, &mut w);
+    assert_eq!(w.class_order(xy), [xy, x, meta, y, greeter, class, object]);
+    assert_eq!(w.find_class(xy, "HI"), Some((greeter, hi)));
+    assert_eq!(w.find_class(xy, "WHO"), Some((greeter, instance_who)));
+    assert_eq!(w.find_class(xy, "CLASSHI"), Some((greeter, class_hi)));
+    let yx = both(y, x, &mut w);
+    assert_eq!(w.find_class(yx, "HI"), Some((greeter, hi)));
+    assert_eq!(w.find_class(yx, "CLASSHI"), None);
+    assert_eq!(w.find_class(y, "HI"), None);
+    assert_eq!(w.find_class(y, "WHO"), Some((greeter, who)));
+}
+
 #[test]
 fn new_of_class_is_for_metaclasses() {
     let mut w = World::new();
