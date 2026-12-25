@@ -1,62 +1,76 @@
 #!/usr/bin/env python3
 """Controls for the check of the licence files in the published crates."""
 
+import io
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
 
-from crate_licences import problems
+from crate_licences import problems, read_package
 
-FILES = {
-    "LICENSE-MIT": "mit\n",
-    "LICENSE-APACHE": "apache\n",
-    "NOTICE": "demo is ours.\n\nsrc/a.rs follows a crate, see third-party/x/.\n",
+LICENCES = {"LICENSE-MIT": b"mit\nterms\n", "LICENSE-APACHE": b"apache\n"}
+PACKAGE = {
+    **LICENCES,
+    "NOTICE": b"demo is ours.\n\nsrc/a.rs follows a crate, see third-party/x/.\n",
+    "src/a.rs": b"",
+    "third-party/x/LICENSE": b"",
 }
-PACKAGED = {*FILES, "src/a.rs", "third-party/x/LICENSE"}
+
+
+def found(**changed):
+    """The problems of the package with some files changed, or left out where None is given."""
+    files = {**PACKAGE, **{name.replace("_", "-"): data for name, data in changed.items()}}
+    return without(files, *(name for name, data in files.items() if data is None))
+
+
+def without(files, *names):
+    return problems("demo", {k: v for k, v in files.items() if k not in names}, LICENCES)
 
 
 class Problems(unittest.TestCase):
-    def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
-        self.crate = self.root / "demo"
-        self.crate.mkdir()
-        for name, text in FILES.items():
-            (self.root / name).write_text(text)
-            (self.crate / name).write_text(text)
-
-    def found(self, packaged=PACKAGED):
-        return problems("demo", self.crate, set(packaged), self.root)
-
     def test_a_complete_package_has_none(self):
-        self.assertEqual(self.found(), [])
+        self.assertEqual(found(), [])
 
     def test_each_missing_file_is_named(self):
-        for name in FILES:
-            self.assertEqual(self.found(PACKAGED - {name}), [f"demo: the package has no {name}"])
+        for name in (*LICENCES, "NOTICE"):
+            self.assertEqual(without(PACKAGE, name), [f"demo: the package has no {name}"])
 
-    def test_a_changed_copy_is_named_and_line_ends_do_not_count(self):
-        (self.crate / "LICENSE-MIT").write_bytes(b"mit\r\n")
-        self.assertEqual(self.found(), [])
-        (self.crate / "LICENSE-MIT").write_text("other\n")
+    def test_a_link_packaged_as_its_target_is_named(self):
         self.assertEqual(
-            self.found(), ["demo: LICENSE-MIT differs from the root's (run with --write)"]
+            found(LICENSE_MIT=b"../../LICENSE-MIT"),
+            ["demo: LICENSE-MIT in the package isn't the root's text"],
         )
 
+    def test_line_ends_do_not_count(self):
+        self.assertEqual(found(LICENSE_MIT=b"mit\r\nterms\r\n"), [])
+
     def test_a_notice_of_another_crate_is_named(self):
-        (self.crate / "NOTICE").write_text("other is ours.\n")
-        self.assertEqual(self.found(), ["demo: NOTICE doesn't start with the crate's name"])
+        self.assertEqual(
+            found(NOTICE=b"other is ours.\n"), ["demo: NOTICE doesn't start with the crate's name"]
+        )
 
     def test_a_path_outside_the_package_is_named(self):
-        for path in ("src/a.rs", "third-party/x/LICENSE"):
-            self.assertIn("which the package doesn't hold", "\n".join(self.found(PACKAGED - {path})))
-        (self.crate / "NOTICE").write_text("demo (https://example.org/a-b/c-d) has src/b.rs, c.rs and gone/.\n")
+        for path, named in (("src/a.rs", "src/a.rs"), ("third-party/x/LICENSE", "third-party/x")):
+            self.assertEqual(
+                without(PACKAGE, path),
+                [f"demo: NOTICE names {named}, which the package doesn't hold"],
+            )
         self.assertEqual(
-            self.found(),
+            found(NOTICE=b"demo (https://example.org/a-b/c-d) has src/b.rs, c.rs and gone/.\n"),
             [f"demo: NOTICE names {path}, which the package doesn't hold"
              for path in ("src/b.rs", "c.rs", "gone")],
         )
+
+    def test_an_archive_is_read_by_the_paths_in_the_package(self):
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory, "demo-0.1.0.crate")
+            with tarfile.open(archive, "w:gz") as files:
+                for name, data in PACKAGE.items():
+                    member = tarfile.TarInfo(f"demo-0.1.0/{name}")
+                    member.size = len(data)
+                    files.addfile(member, io.BytesIO(data))
+            self.assertEqual(read_package(archive), PACKAGE)
 
 
 if __name__ == "__main__":

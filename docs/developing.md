@@ -490,10 +490,11 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   outside its directory, and a dev-dependency on a crate that depends on it is path-only, without
   a version, so packaging drops it. `cargo publish --workspace --dry-run` checks this without the
   `third_party/` submodule; the `packaged crates build` CI job runs it.
-* Each of these crates also holds copies of `LICENSE-MIT` and `LICENSE-APACHE` and a `NOTICE` of its
-  own, since its package is published without the files of the root. The copies are not symbolic
-  links, which a Windows checkout can turn into text files. `scripts/crate_licences.py --write`
-  makes them again. Code or data adapted from elsewhere is named in the crate's `NOTICE` and in the
-  root's, with the licence text it needs under `third-party/` in the crate. The same CI job runs
-  `scripts/crate_licences.py`, which fails when a package lacks a file, a copy differs or a `NOTICE`
-  names a path that the package doesn't hold.
+* Each of these crates also holds `LICENSE-MIT`, `LICENSE-APACHE` and a `NOTICE` of its own, since
+  its package is published without the files of the root. The two licences are symbolic links to the
+  root's, and packaging puts the texts in their place: publish from Linux, as `release-plz.yml` does,
+  since a Windows checkout can hold the path of a link in place of the text. Code or data adapted
+  from elsewhere is named in the crate's `NOTICE` and in the root's, with the licence text it needs
+  under `third-party/` in the crate. The same CI job runs `scripts/crate_licences.py`, which builds
+  the packages and fails when one lacks a file, holds a licence that isn't the root's text, or has a
+  `NOTICE` that names a path the package doesn't hold.
