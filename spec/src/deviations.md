@@ -2833,3 +2833,16 @@ had, a RETURN with an expression hands its value to the caller
 ([rule](r:instr.reply.deviation.289)). ooRexx raises `SYNTAX 98.936`, as after
 a REPLY that replied, though the REPLY gave the caller no value. Proposed to
 the owner on 2026-12-25 and not yet ruled.
+
+## 291. A trace line that its setMakeString method refuses
+
+A line of an error report that a `TraceObject~setMakeString` method refuses
+is written to standard output, and the rest of the report after it, and the
+run ends with the error's own exit code; ooRexx ends the run at that line with
+the exit code 207 and writes nothing more, also with no `TRACE` on. An
+exhausted control stack while a line is rendered leaves the line at its
+destination, where ooRexx ends the run in the same way. A refused trace line
+is written to standard output, where ooRexx writes it nowhere. Where a trap
+takes the condition, both go on alike
+([rule](r:class.traceobject.deviation.291)). Ruled by the owner on
+2026-12-25.
