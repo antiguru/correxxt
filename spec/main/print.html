@@ -94017,8 +94017,8 @@ and <code>40.0</code> and <code>100.1</code> and <code>40.1000</code> and <code>
 in the handler and raises nothing in the command. A well formed <code>code</code> for which
 no error has a message raises <code>SYNTAX 98.941</code> at the clause. Its <code>ADDITIONAL</code>
 array contains just that code, written as <code>major.sub</code>. For a code that has a
-message, an <code>Array</code> given as <code>additional</code> supplies the values for its places in
-order, and any other object supplies one value, so the <code>ADDITIONAL</code> entry of the
+message, an <code>Array</code> given as <code>additional</code>, or an instance of a subclass of it,
+supplies the values for its places in order, and any other object supplies one value, so the <code>ADDITIONAL</code> entry of the
 condition is always an <code>Array</code>, empty when <code>additional</code> is omitted or <code>.nil</code>.
 Whether <code>additional</code> is an <code>Array</code> is asked by sending it <code>isA</code> with <code>Array</code>,
 whose answer is read as <a href="classes/../expressions/logical.html#r-expr.logical.truth">a truth value</a>: one that is then
@@ -94083,7 +94083,7 @@ refused:
 x        went through, rc 0
 </code></pre>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_addl', .w~new)
-do w over 'text none nil array two bad pad exact liar'~makeArray(' ')
+do w over 'text none nil array two bad pad exact liar sub'~makeArray(' ')
   call try w
 end
 x = .commandhandler~deregister('spec_cc_addl')
@@ -94096,6 +94096,7 @@ raised:
   a = condition('o')~additional
   say arg(1)~left(5) condition('o')~code a~class~id a~items,
     a~makeString('l', '|')
+  if arg(1) == 'sub' then say '      filled:' (condition('o')~message~pos('&amp;1') = 0)
   return
 ::class w inherit CommandHandler
 ::method command
@@ -94112,11 +94113,14 @@ raised:
     when command = 'pad' then x = caller~raise('SYNTAX', '40.0999', .array~of('a', 'b'))
     when command = 'exact' then x = caller~raise('SYNTAX', '98.941', .array~of('a', 'b'))
     when command = 'liar' then x = caller~raise('SYNTAX', 98.900, .liar~new)
+    when command = 'sub' then x = caller~raise('SYNTAX', 98.900,,
+      .sub~of('in a', 'subclass'))
   end
   return 0
 ::class liar
 ::method isA
   return 1
+::class sub subclass array
 </code></pre>
 <pre><code class="language-output">text  98.900 Array 1 some text
 none  98.900 Array 0 
@@ -94127,6 +94131,8 @@ bad   98.941 Array 1 40.999
 pad   98.941 Array 1 40.999
 exact 98.941 Array 2 a|b
 liar  98.900 Array 1 a LIAR
+sub   98.900 SUB 2 in a|subclass
+      filled: 1
 </code></pre>
 <div class="rule" id="r-class.commandcontext.raise.once"><a href="classes/commandcontext.html#r-class.commandcontext.raise.once">[class.commandcontext.raise.once]</a></div>
 <p>A command raises at most one condition. After a call of <code>raise</code>, <code>raiseError</code>
@@ -132438,7 +132444,11 @@ looks at no sockets. <code>timeout</code> is a number of seconds, which may have
 fraction, and <code>0</code> asks without waiting; without it the call waits until a socket
 is ready. The call answers the number of sockets that are ready. Where that is not <code>0</code>, it
 sets each stem to the sockets of it that are ready, its tail <code>0</code> first, which is <code>0</code> for a
-stem none of whose sockets is ready; a call that answers <code>0</code> leaves the stems as they were. A socket is
+stem none of whose sockets is ready. A call that answers <code>0</code>, and one that answers <code>-1</code> because the
+wait itself fails, as it does with <code>errno</code> <code>9</code>, the number of <code>EBADF</code>, for a socket that is
+closed, set each stem to the sockets it lists, written as numbers: its tail <code>0</code> to their count,
+and each of its tails from <code>1</code> to the socket it holds, so that <code>7</code> and <code>+7</code> become <code>7</code> and <code>1E1</code>
+becomes <code>10</code>. A socket is
 ready for reading where a read would not wait, which is also true of a listening
 socket with a connection to accept and of a socket whose peer has closed it, and
 ready for writing where a write would not wait. A call that finds no socket ready
@@ -132456,6 +132466,8 @@ call SockListen srv, 5
 call SockGetSockName srv, 'name.'
 r.0 = 1; r.1 = srv
 say SockSelect('r.', '', '', 0) r.0
+r.0 = ' 1 '; r.1 = '+'srv
+say SockSelect('r.', '', '', 0) '['r.0']' (r.1 == srv)
 cli = SockSocket('AF_INET', 'SOCK_STREAM', 0)
 call SockConnect cli, 'name.'
 r.0 = 1; r.1 = srv
@@ -132474,10 +132486,15 @@ e.0 = 1; e.1 = 'z'
 say SockSelect('', 'w.', 'e.', 0) errno e.0 e.1
 w.2 = -1
 say SockSelect('', 'w.', '', 0) errno
+gone = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockClose gone
+r.0 = '1.0'; r.1 = gone'.0'
+say SockSelect('r.', '', '', 0) errno '['r.0']' (r.1 == gone)
 say SockClose(conn) SockClose(cli) SockClose(srv)
 ::requires 'rxsock' library
 </code></pre>
 <pre><code class="language-output">0 1
+0 [1] 1
 1 1 1
 2 0 2 1 1
 3
@@ -132486,6 +132503,7 @@ say SockClose(conn) SockClose(cli) SockClose(srv)
 -1 22 2 1 5000
 -1 ENOTSOCK 1 z
 -1 ENOTSOCK
+-1 9 [1] 1
 0 0 0
 </code></pre>
 <h2 id="hosts"><a class="header" href="#hosts">Hosts</a></h2>

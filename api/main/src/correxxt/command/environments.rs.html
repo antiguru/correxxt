@@ -739,247 +739,251 @@
 <a href=#739 id=739 data-nosnippet>739</a>        <span class="kw">let </span>code = <span class="self">self</span>.string_value_text(code)<span class="question-mark">?</span>;
 <a href=#740 id=740 data-nosnippet>740</a>        <span class="kw">let </span>code = whole_value(<span class="kw-2">&amp;</span>code).and_then(|code| u64::try_from(code).ok());
 <a href=#741 id=741 data-nosnippet>741</a>        <span class="kw">let </span>code = code.unwrap_or_default();
-<a href=#742 id=742 data-nosnippet>742</a>        <span class="kw">let </span>items = additional.and_then(|array| <span class="self">self</span>.array_slots_of(array));
-<a href=#743 id=743 data-nosnippet>743</a>        <span class="kw">let </span>texts = items.unwrap_or_default().into_iter().map(|item| {
-<a href=#744 id=744 data-nosnippet>744</a>            item.map(|item| <span class="self">self</span>.unsent_string_value_text(item))
-<a href=#745 id=745 data-nosnippet>745</a>                .unwrap_or_default()
+<a href=#742 id=742 data-nosnippet>742</a>        <span class="comment">// An instance of a subclass of Array keeps its items in a store of its own.
+<a href=#743 id=743 data-nosnippet>743</a>        </span><span class="kw">let </span>items = additional.and_then(|array| {
+<a href=#744 id=744 data-nosnippet>744</a>            <span class="kw">let </span>store = <span class="kw">crate</span>::dispatch::array_store(<span class="self">self</span>, array);
+<a href=#745 id=745 data-nosnippet>745</a>            <span class="self">self</span>.array_slots_of(store)
 <a href=#746 id=746 data-nosnippet>746</a>        });
-<a href=#747 id=747 data-nosnippet>747</a>        <span class="kw">let </span>raised = raised_for_code(code, texts.collect());
-<a href=#748 id=748 data-nosnippet>748</a>        <span class="comment">// An error without a message raises another one, which has an ADDITIONAL of its own.
-<a href=#749 id=749 data-nosnippet>749</a>        </span><span class="kw">if </span>u64::from(raised.number) * <span class="number">1000 </span>+ u64::from(raised.sub) == code {
-<a href=#750 id=750 data-nosnippet>750</a>            <span class="self">self</span>.activity.pending_additional = additional;
-<a href=#751 id=751 data-nosnippet>751</a>        }
-<a href=#752 id=752 data-nosnippet>752</a>        <span class="prelude-val">Ok</span>(raised.into())
-<a href=#753 id=753 data-nosnippet>753</a>    }
-<a href=#754 id=754 data-nosnippet>754</a>
-<a href=#755 id=755 data-nosnippet>755</a>    <span class="doccomment">/// The outcome of a command whose `RC` is `object`, raising `condition`
-<a href=#756 id=756 data-nosnippet>756</a>    /// where there is one.
-<a href=#757 id=757 data-nosnippet>757</a>    </span><span class="kw">fn </span>supplied_outcome(
-<a href=#758 id=758 data-nosnippet>758</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#759 id=759 data-nosnippet>759</a>        object: ObjRef,
-<a href=#760 id=760 data-nosnippet>760</a>        condition: <span class="prelude-ty">Option</span>&lt;Box&lt;HandlerCondition&gt;&gt;,
-<a href=#761 id=761 data-nosnippet>761</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;CommandOutcome, Failure&gt; {
-<a href=#762 id=762 data-nosnippet>762</a>        <span class="self">self</span>.roots.activity_mut().push_temp(object);
-<a href=#763 id=763 data-nosnippet>763</a>        <span class="kw">let </span>text = <span class="self">self</span>.string_value_text(object)<span class="question-mark">?</span>;
-<a href=#764 id=764 data-nosnippet>764</a>        <span class="kw">let </span>status = <span class="kw">match </span>condition.as_ref().map(|held| held.name.as_slice()) {
-<a href=#765 id=765 data-nosnippet>765</a>            <span class="prelude-val">Some</span>(<span class="string">b"FAILURE"</span>) =&gt; ReturnStatus::Failure,
-<a href=#766 id=766 data-nosnippet>766</a>            <span class="prelude-val">Some</span>(<span class="string">b"ERROR"</span>) =&gt; ReturnStatus::Error,
-<a href=#767 id=767 data-nosnippet>767</a>            <span class="kw">_ </span>=&gt; ReturnStatus::Normal,
-<a href=#768 id=768 data-nosnippet>768</a>        };
-<a href=#769 id=769 data-nosnippet>769</a>        <span class="prelude-val">Ok</span>(CommandOutcome {
-<a href=#770 id=770 data-nosnippet>770</a>            shown: <span class="prelude-val">None</span>,
-<a href=#771 id=771 data-nosnippet>771</a>            rc: whole_value(<span class="kw-2">&amp;</span>text).unwrap_or(<span class="number">0</span>),
-<a href=#772 id=772 data-nosnippet>772</a>            status,
-<a href=#773 id=773 data-nosnippet>773</a>            supplied: <span class="prelude-val">Some</span>(Supplied { object, text }),
-<a href=#774 id=774 data-nosnippet>774</a>            condition,
-<a href=#775 id=775 data-nosnippet>775</a>            raised_before_return: <span class="bool-val">false</span>,
-<a href=#776 id=776 data-nosnippet>776</a>        })
-<a href=#777 id=777 data-nosnippet>777</a>    }
-<a href=#778 id=778 data-nosnippet>778</a>
-<a href=#779 id=779 data-nosnippet>779</a>    <span class="doccomment">/// The running command `at` sent to the native handler `kind` registered
-<a href=#780 id=780 data-nosnippet>780</a>    /// under `name`, with the redirection the handler written in Rexx was
-<a href=#781 id=781 data-nosnippet>781</a>    /// given, already begun and written back by it. Answers `RC` and the
-<a href=#782 id=782 data-nosnippet>782</a>    /// condition the native handler raised as `[name, rc, description,
-<a href=#783 id=783 data-nosnippet>783</a>    /// additional]`, or `None`.
-<a href=#784 id=784 data-nosnippet>784</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>forward_command(
-<a href=#785 id=785 data-nosnippet>785</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#786 id=786 data-nosnippet>786</a>        at: usize,
-<a href=#787 id=787 data-nosnippet>787</a>        kind: NativeKind,
-<a href=#788 id=788 data-nosnippet>788</a>        name: <span class="kw-2">&amp;</span>[u8],
-<a href=#789 id=789 data-nosnippet>789</a>        command: <span class="kw-2">&amp;</span>[u8],
-<a href=#790 id=790 data-nosnippet>790</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(ObjRef, <span class="prelude-ty">Option</span>&lt;[ObjRef; <span class="number">4</span>]&gt;), Failure&gt; {
-<a href=#791 id=791 data-nosnippet>791</a>        <span class="comment">// A halt asked for while the clause of `NativeCommandHandler`'s
-<a href=#792 id=792 data-nosnippet>792</a>        // `command` that forwards the command runs, which ends the wait as it
-<a href=#793 id=793 data-nosnippet>793</a>        // ends a direct command's, is the code's that issued the command, as
-<a href=#794 id=794 data-nosnippet>794</a>        // for a command it issues directly; the handler goes on
-<a href=#795 id=795 data-nosnippet>795</a>        // (`r[class.nativecommandhandler.command.halt]`). Nothing takes it
-<a href=#796 id=796 data-nosnippet>796</a>        // before the forward returns: the method written in Rexx reaches no
-<a href=#797 id=797 data-nosnippet>797</a>        // clause boundary meanwhile.
-<a href=#798 id=798 data-nosnippet>798</a>        // The issuer is read before the forward, while `at` still names this
-<a href=#799 id=799 data-nosnippet>799</a>        // command's state: another activity's command can end meanwhile and
-<a href=#800 id=800 data-nosnippet>800</a>        // take its state out of the table.
-<a href=#801 id=801 data-nosnippet>801</a>        </span><span class="kw">let </span>forwarding = <span class="self">self</span>.activation().id;
-<a href=#802 id=802 data-nosnippet>802</a>        <span class="kw">let </span>depth = <span class="self">self</span>.activity.fragment_depth;
-<a href=#803 id=803 data-nosnippet>803</a>        <span class="kw">let </span>state = <span class="kw-2">&amp;</span><span class="self">self</span>.environments.states[at];
-<a href=#804 id=804 data-nosnippet>804</a>        <span class="kw">let </span>issuer = (state.activity == <span class="self">self</span>.running_activity())
-<a href=#805 id=805 data-nosnippet>805</a>            .then_some((state.activation, state.fragment_depth));
-<a href=#806 id=806 data-nosnippet>806</a>        <span class="kw">let </span>outcome = <span class="self">self</span>.forwarded_outcome(at, kind, name, command);
-<a href=#807 id=807 data-nosnippet>807</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(issuer) = issuer
-<a href=#808 id=808 data-nosnippet>808</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(pending) = <span class="self">self</span>.activity.pending_traps.iter_mut().find(|pending| {
-<a href=#809 id=809 data-nosnippet>809</a>                pending.request
-<a href=#810 id=810 data-nosnippet>810</a>                    &amp;&amp; pending.activation == forwarding
-<a href=#811 id=811 data-nosnippet>811</a>                    &amp;&amp; pending.fragment_depth == depth
-<a href=#812 id=812 data-nosnippet>812</a>            })
-<a href=#813 id=813 data-nosnippet>813</a>        {
-<a href=#814 id=814 data-nosnippet>814</a>            pending.activation = issuer.<span class="number">0</span>;
-<a href=#815 id=815 data-nosnippet>815</a>            pending.fragment_depth = issuer.<span class="number">1</span>;
-<a href=#816 id=816 data-nosnippet>816</a>        }
-<a href=#817 id=817 data-nosnippet>817</a>        <span class="kw">let </span>outcome = outcome<span class="question-mark">?</span>;
-<a href=#818 id=818 data-nosnippet>818</a>        <span class="kw">let </span>result = <span class="kw">match </span><span class="kw-2">&amp;</span>outcome.supplied {
-<a href=#819 id=819 data-nosnippet>819</a>            <span class="prelude-val">Some</span>(supplied) =&gt; supplied.object,
-<a href=#820 id=820 data-nosnippet>820</a>            <span class="prelude-val">None </span>=&gt; <span class="self">self</span>.text(outcome.rc.to_string().as_bytes()),
-<a href=#821 id=821 data-nosnippet>821</a>        };
-<a href=#822 id=822 data-nosnippet>822</a>        <span class="self">self</span>.roots.activity_mut().push_temp(result);
-<a href=#823 id=823 data-nosnippet>823</a>        <span class="kw">let </span>pending = <span class="kw">match </span>(<span class="kw-2">&amp;</span>outcome.condition, outcome.status.condition()) {
-<a href=#824 id=824 data-nosnippet>824</a>            (<span class="prelude-val">Some</span>(held), <span class="kw">_</span>) =&gt; <span class="prelude-val">Some</span>((
-<a href=#825 id=825 data-nosnippet>825</a>                held.name.clone(),
-<a href=#826 id=826 data-nosnippet>826</a>                held.result.unwrap_or(result),
-<a href=#827 id=827 data-nosnippet>827</a>                held.description.clone(),
-<a href=#828 id=828 data-nosnippet>828</a>                held.additional,
-<a href=#829 id=829 data-nosnippet>829</a>            )),
-<a href=#830 id=830 data-nosnippet>830</a>            (<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(condition)) =&gt; <span class="prelude-val">Some</span>((
-<a href=#831 id=831 data-nosnippet>831</a>                condition.as_bytes().to_vec(),
-<a href=#832 id=832 data-nosnippet>832</a>                result,
-<a href=#833 id=833 data-nosnippet>833</a>                <span class="prelude-val">Some</span>(outcome.shown.as_deref().unwrap_or(command).to_vec()),
-<a href=#834 id=834 data-nosnippet>834</a>                <span class="prelude-val">None</span>,
-<a href=#835 id=835 data-nosnippet>835</a>            )),
-<a href=#836 id=836 data-nosnippet>836</a>            (<span class="prelude-val">None</span>, <span class="prelude-val">None</span>) =&gt; <span class="prelude-val">None</span>,
-<a href=#837 id=837 data-nosnippet>837</a>        };
-<a href=#838 id=838 data-nosnippet>838</a>        <span class="kw">let </span><span class="prelude-val">Some</span>((condition, rc, description, additional)) = pending <span class="kw">else </span>{
-<a href=#839 id=839 data-nosnippet>839</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>((result, <span class="prelude-val">None</span>));
-<a href=#840 id=840 data-nosnippet>840</a>        };
-<a href=#841 id=841 data-nosnippet>841</a>        <span class="kw">let </span>condition = <span class="self">self</span>.text(<span class="kw-2">&amp;</span>condition);
-<a href=#842 id=842 data-nosnippet>842</a>        <span class="self">self</span>.roots.activity_mut().push_temp(condition);
-<a href=#843 id=843 data-nosnippet>843</a>        <span class="kw">let </span>description = <span class="kw">match </span>description {
-<a href=#844 id=844 data-nosnippet>844</a>            <span class="prelude-val">Some</span>(text) =&gt; <span class="self">self</span>.text(<span class="kw-2">&amp;</span>text),
-<a href=#845 id=845 data-nosnippet>845</a>            <span class="prelude-val">None </span>=&gt; ObjRef::NIL,
-<a href=#846 id=846 data-nosnippet>846</a>        };
-<a href=#847 id=847 data-nosnippet>847</a>        <span class="self">self</span>.roots.activity_mut().push_temp(description);
-<a href=#848 id=848 data-nosnippet>848</a>        <span class="prelude-val">Ok</span>((
-<a href=#849 id=849 data-nosnippet>849</a>            rc,
-<a href=#850 id=850 data-nosnippet>850</a>            <span class="prelude-val">Some</span>([
-<a href=#851 id=851 data-nosnippet>851</a>                condition,
-<a href=#852 id=852 data-nosnippet>852</a>                rc,
-<a href=#853 id=853 data-nosnippet>853</a>                description,
-<a href=#854 id=854 data-nosnippet>854</a>                additional.unwrap_or(ObjRef::NIL),
-<a href=#855 id=855 data-nosnippet>855</a>            ]),
-<a href=#856 id=856 data-nosnippet>856</a>        ))
-<a href=#857 id=857 data-nosnippet>857</a>    }
-<a href=#858 id=858 data-nosnippet>858</a>
-<a href=#859 id=859 data-nosnippet>859</a>    <span class="doccomment">/// The outcome of forwarding the running command `at`.
-<a href=#860 id=860 data-nosnippet>860</a>    </span><span class="kw">fn </span>forwarded_outcome(
-<a href=#861 id=861 data-nosnippet>861</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#862 id=862 data-nosnippet>862</a>        at: usize,
-<a href=#863 id=863 data-nosnippet>863</a>        kind: NativeKind,
-<a href=#864 id=864 data-nosnippet>864</a>        name: <span class="kw-2">&amp;</span>[u8],
-<a href=#865 id=865 data-nosnippet>865</a>        command: <span class="kw-2">&amp;</span>[u8],
-<a href=#866 id=866 data-nosnippet>866</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;CommandOutcome, Failure&gt; {
-<a href=#867 id=867 data-nosnippet>867</a>        <span class="kw">let </span>cself = <span class="self">self</span>.environments.states[at].cself;
-<a href=#868 id=868 data-nosnippet>868</a>        <span class="kw">let </span>io = <span class="self">self</span>.environments.states[at]
-<a href=#869 id=869 data-nosnippet>869</a>            .io
-<a href=#870 id=870 data-nosnippet>870</a>            .as_ref()
-<a href=#871 id=871 data-nosnippet>871</a>            .map(|io| Rc::clone(<span class="kw-2">&amp;</span>io.context));
-<a href=#872 id=872 data-nosnippet>872</a>        <span class="kw">match </span>kind {
-<a href=#873 id=873 data-nosnippet>873</a>            NativeKind::System(handler) =&gt; <span class="self">self</span>.forward_to_system(cself, <span class="kw-2">&amp;</span>handler, command, io),
-<a href=#874 id=874 data-nosnippet>874</a>            NativeKind::Registered(handler) =&gt; {
-<a href=#875 id=875 data-nosnippet>875</a>                <span class="kw">if </span>io.is_some() &amp;&amp; !handler.redirects() {
-<a href=#876 id=876 data-nosnippet>876</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::redirection_not_supported(name).into());
-<a href=#877 id=877 data-nosnippet>877</a>                }
-<a href=#878 id=878 data-nosnippet>878</a>                <span class="kw">let </span>redirector = <span class="kw">match </span><span class="kw-2">&amp;</span><span class="self">self</span>.environments.states[at].io {
-<a href=#879 id=879 data-nosnippet>879</a>                    <span class="prelude-val">None </span>=&gt; Redirector::unrequested(),
-<a href=#880 id=880 data-nosnippet>880</a>                    <span class="prelude-val">Some</span>(io) =&gt; Redirector::new(
-<a href=#881 id=881 data-nosnippet>881</a>                        io.input
-<a href=#882 id=882 data-nosnippet>882</a>                            .as_ref()
-<a href=#883 id=883 data-nosnippet>883</a>                            .map(|lines| lines[io.next.min(lines.len())..].to_vec()),
-<a href=#884 id=884 data-nosnippet>884</a>                        io.context.redirects_output(),
-<a href=#885 id=885 data-nosnippet>885</a>                        io.context.redirects_error(),
-<a href=#886 id=886 data-nosnippet>886</a>                        io.context.shares_one_target(),
-<a href=#887 id=887 data-nosnippet>887</a>                    ),
-<a href=#888 id=888 data-nosnippet>888</a>                };
-<a href=#889 id=889 data-nosnippet>889</a>                <span class="kw">let </span>handled = <span class="self">self</span>.run_command_handler(<span class="kw-2">&amp;</span>handler, name, command, <span class="kw-2">&amp;</span>redirector)<span class="question-mark">?</span>;
-<a href=#890 id=890 data-nosnippet>890</a>                <span class="kw">let </span>(out, err) = redirector.finish();
-<a href=#891 id=891 data-nosnippet>891</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(io) = <span class="self">self</span>.environments.io_of(cself) {
-<a href=#892 id=892 data-nosnippet>892</a>                    io.out.extend(out);
-<a href=#893 id=893 data-nosnippet>893</a>                    io.err.extend(err);
-<a href=#894 id=894 data-nosnippet>894</a>                }
-<a href=#895 id=895 data-nosnippet>895</a>                <span class="self">self</span>.registered_outcome(handled)
-<a href=#896 id=896 data-nosnippet>896</a>            }
-<a href=#897 id=897 data-nosnippet>897</a>            NativeKind::Classic(entry) =&gt; {
-<a href=#898 id=898 data-nosnippet>898</a>                <span class="self">self</span>.run_classic_command(entry, name, command, io.is_some())
-<a href=#899 id=899 data-nosnippet>899</a>            }
-<a href=#900 id=900 data-nosnippet>900</a>            NativeKind::Library(body) =&gt; {
-<a href=#901 id=901 data-nosnippet>901</a>                <span class="self">self</span>.run_library_command(body, name, command, io.is_some())
-<a href=#902 id=902 data-nosnippet>902</a>            }
-<a href=#903 id=903 data-nosnippet>903</a>            NativeKind::Closed =&gt; <span class="prelude-val">Ok</span>(<span class="self">self</span>.not_registered()),
-<a href=#904 id=904 data-nosnippet>904</a>        }
-<a href=#905 id=905 data-nosnippet>905</a>    }
-<a href=#906 id=906 data-nosnippet>906</a>
-<a href=#907 id=907 data-nosnippet>907</a>    <span class="doccomment">/// A command of a library's environment that this crate runs in Rust. It
-<a href=#908 id=908 data-nosnippet>908</a>    /// takes no redirection, as a classic handler takes none.
-<a href=#909 id=909 data-nosnippet>909</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>run_library_command(
-<a href=#910 id=910 data-nosnippet>910</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#911 id=911 data-nosnippet>911</a>        body: EnvironmentBody,
-<a href=#912 id=912 data-nosnippet>912</a>        environment: <span class="kw-2">&amp;</span>[u8],
-<a href=#913 id=913 data-nosnippet>913</a>        command: <span class="kw-2">&amp;</span>[u8],
-<a href=#914 id=914 data-nosnippet>914</a>        redirected: bool,
-<a href=#915 id=915 data-nosnippet>915</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;CommandOutcome, Failure&gt; {
-<a href=#916 id=916 data-nosnippet>916</a>        <span class="kw">if </span>redirected {
-<a href=#917 id=917 data-nosnippet>917</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::redirection_not_supported(environment).into());
-<a href=#918 id=918 data-nosnippet>918</a>        }
-<a href=#919 id=919 data-nosnippet>919</a>        body(<span class="self">self</span>, command)
-<a href=#920 id=920 data-nosnippet>920</a>    }
-<a href=#921 id=921 data-nosnippet>921</a>
-<a href=#922 id=922 data-nosnippet>922</a>    <span class="doccomment">/// The built-in handler run for a forwarded command: a child waited for
-<a href=#923 id=923 data-nosnippet>923</a>    /// off the baton, as a command issued directly waits for its own, whose
-<a href=#924 id=924 data-nosnippet>924</a>    /// redirected streams become lines of the running command `cself`'s own.
-<a href=#925 id=925 data-nosnippet>925</a>    </span><span class="kw">fn </span>forward_to_system(
-<a href=#926 id=926 data-nosnippet>926</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#927 id=927 data-nosnippet>927</a>        cself: ObjRef,
-<a href=#928 id=928 data-nosnippet>928</a>        handler: <span class="kw-2">&amp;</span>Handler,
-<a href=#929 id=929 data-nosnippet>929</a>        command: <span class="kw-2">&amp;</span>[u8],
-<a href=#930 id=930 data-nosnippet>930</a>        io: <span class="prelude-ty">Option</span>&lt;Rc&lt;IoContext&gt;&gt;,
-<a href=#931 id=931 data-nosnippet>931</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;CommandOutcome, Failure&gt; {
-<a href=#932 id=932 data-nosnippet>932</a>        <span class="kw">if </span>io.is_none()
-<a href=#933 id=933 data-nosnippet>933</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(outcome) = run_internally(<span class="self">self</span>, command)
-<a href=#934 id=934 data-nosnippet>934</a>        {
-<a href=#935 id=935 data-nosnippet>935</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(outcome);
-<a href=#936 id=936 data-nosnippet>936</a>        }
-<a href=#937 id=937 data-nosnippet>937</a>        <span class="self">self</span>.share_session_queue()<span class="question-mark">?</span>;
-<a href=#938 id=938 data-nosnippet>938</a>        <span class="self">self</span>.hand_over_output();
-<a href=#939 id=939 data-nosnippet>939</a>        <span class="kw">let </span>switch_mode = <span class="self">self</span>.child_switch_mode();
-<a href=#940 id=940 data-nosnippet>940</a>        <span class="kw">let </span>redirects = [
-<a href=#941 id=941 data-nosnippet>941</a>            io.as_ref().is_some_and(|io| io.redirects_output()),
-<a href=#942 id=942 data-nosnippet>942</a>            io.as_ref().is_some_and(|io| io.redirects_error()),
-<a href=#943 id=943 data-nosnippet>943</a>        ];
-<a href=#944 id=944 data-nosnippet>944</a>        <span class="kw">let </span>waited = <span class="kw">match </span>start(<span class="self">self</span>, handler, command, io.as_deref(), switch_mode)<span class="question-mark">? </span>{
-<a href=#945 id=945 data-nosnippet>945</a>            Child::Ran(waited) =&gt; waited,
-<a href=#946 id=946 data-nosnippet>946</a>            Child::Running {
-<a href=#947 id=947 data-nosnippet>947</a>                worker: <span class="prelude-val">Some</span>(worker),
-<a href=#948 id=948 data-nosnippet>948</a>                running,
-<a href=#949 id=949 data-nosnippet>949</a>                input,
-<a href=#950 id=950 data-nosnippet>950</a>                merged,
-<a href=#951 id=951 data-nosnippet>951</a>            } =&gt; {
-<a href=#952 id=952 data-nosnippet>952</a>                <span class="kw">let </span>block = Block::new(running, input, merged, io.as_deref());
-<a href=#953 id=953 data-nosnippet>953</a>                <span class="self">self</span>.wait_for_forwarded(block, worker, io)<span class="question-mark">?
-<a href=#954 id=954 data-nosnippet>954</a>            </span>}
-<a href=#955 id=955 data-nosnippet>955</a>            Child::Running {
-<a href=#956 id=956 data-nosnippet>956</a>                worker: <span class="prelude-val">None</span>,
-<a href=#957 id=957 data-nosnippet>957</a>                running,
-<a href=#958 id=958 data-nosnippet>958</a>                input,
-<a href=#959 id=959 data-nosnippet>959</a>                merged,
-<a href=#960 id=960 data-nosnippet>960</a>            } =&gt; <span class="kw">match </span><span class="self">self</span>.sim_halt_ends_command(running) {
-<a href=#961 id=961 data-nosnippet>961</a>                <span class="prelude-val">Ok</span>(halted) =&gt; halted,
-<a href=#962 id=962 data-nosnippet>962</a>                <span class="prelude-val">Err</span>(running) =&gt; {
-<a href=#963 id=963 data-nosnippet>963</a>                    <span class="self">self</span>.collect_on_baton(running, input, merged, [!redirects[<span class="number">0</span>], !redirects[<span class="number">1</span>]])<span class="question-mark">?
-<a href=#964 id=964 data-nosnippet>964</a>                </span>}
-<a href=#965 id=965 data-nosnippet>965</a>            },
-<a href=#966 id=966 data-nosnippet>966</a>        };
-<a href=#967 id=967 data-nosnippet>967</a>        <span class="self">self</span>.adopt_input_offset();
-<a href=#968 id=968 data-nosnippet>968</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(io) = <span class="self">self</span>.environments.io_of(cself) {
-<a href=#969 id=969 data-nosnippet>969</a>            <span class="kw">if </span>redirects[<span class="number">0</span>] {
-<a href=#970 id=970 data-nosnippet>970</a>                io.out.extend(split_lines(<span class="kw-2">&amp;</span>waited.out));
-<a href=#971 id=971 data-nosnippet>971</a>            }
-<a href=#972 id=972 data-nosnippet>972</a>            <span class="kw">if </span>redirects[<span class="number">1</span>] &amp;&amp; !io.context.shares_one_target() {
-<a href=#973 id=973 data-nosnippet>973</a>                io.err.extend(split_lines(<span class="kw-2">&amp;</span>waited.err));
-<a href=#974 id=974 data-nosnippet>974</a>            }
-<a href=#975 id=975 data-nosnippet>975</a>        }
-<a href=#976 id=976 data-nosnippet>976</a>        <span class="kw">if </span>!redirects[<span class="number">0</span>] {
-<a href=#977 id=977 data-nosnippet>977</a>            <span class="self">self</span>.write_out(<span class="kw-2">&amp;</span>waited.out);
-<a href=#978 id=978 data-nosnippet>978</a>        }
-<a href=#979 id=979 data-nosnippet>979</a>        <span class="kw">if </span>!redirects[<span class="number">1</span>] {
-<a href=#980 id=980 data-nosnippet>980</a>            <span class="self">self</span>.write_err(<span class="kw-2">&amp;</span>waited.err);
-<a href=#981 id=981 data-nosnippet>981</a>        }
-<a href=#982 id=982 data-nosnippet>982</a>        <span class="prelude-val">Ok</span>(CommandOutcome::of(waited.rc))
-<a href=#983 id=983 data-nosnippet>983</a>    }
-<a href=#984 id=984 data-nosnippet>984</a>}
+<a href=#747 id=747 data-nosnippet>747</a>        <span class="kw">let </span>texts = items.unwrap_or_default().into_iter().map(|item| {
+<a href=#748 id=748 data-nosnippet>748</a>            item.map(|item| <span class="self">self</span>.unsent_string_value_text(item))
+<a href=#749 id=749 data-nosnippet>749</a>                .unwrap_or_default()
+<a href=#750 id=750 data-nosnippet>750</a>        });
+<a href=#751 id=751 data-nosnippet>751</a>        <span class="kw">let </span>raised = raised_for_code(code, texts.collect());
+<a href=#752 id=752 data-nosnippet>752</a>        <span class="comment">// An error without a message raises another one, which has an ADDITIONAL of its own.
+<a href=#753 id=753 data-nosnippet>753</a>        </span><span class="kw">if </span>u64::from(raised.number) * <span class="number">1000 </span>+ u64::from(raised.sub) == code {
+<a href=#754 id=754 data-nosnippet>754</a>            <span class="self">self</span>.activity.pending_additional = additional;
+<a href=#755 id=755 data-nosnippet>755</a>        }
+<a href=#756 id=756 data-nosnippet>756</a>        <span class="prelude-val">Ok</span>(raised.into())
+<a href=#757 id=757 data-nosnippet>757</a>    }
+<a href=#758 id=758 data-nosnippet>758</a>
+<a href=#759 id=759 data-nosnippet>759</a>    <span class="doccomment">/// The outcome of a command whose `RC` is `object`, raising `condition`
+<a href=#760 id=760 data-nosnippet>760</a>    /// where there is one.
+<a href=#761 id=761 data-nosnippet>761</a>    </span><span class="kw">fn </span>supplied_outcome(
+<a href=#762 id=762 data-nosnippet>762</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#763 id=763 data-nosnippet>763</a>        object: ObjRef,
+<a href=#764 id=764 data-nosnippet>764</a>        condition: <span class="prelude-ty">Option</span>&lt;Box&lt;HandlerCondition&gt;&gt;,
+<a href=#765 id=765 data-nosnippet>765</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;CommandOutcome, Failure&gt; {
+<a href=#766 id=766 data-nosnippet>766</a>        <span class="self">self</span>.roots.activity_mut().push_temp(object);
+<a href=#767 id=767 data-nosnippet>767</a>        <span class="kw">let </span>text = <span class="self">self</span>.string_value_text(object)<span class="question-mark">?</span>;
+<a href=#768 id=768 data-nosnippet>768</a>        <span class="kw">let </span>status = <span class="kw">match </span>condition.as_ref().map(|held| held.name.as_slice()) {
+<a href=#769 id=769 data-nosnippet>769</a>            <span class="prelude-val">Some</span>(<span class="string">b"FAILURE"</span>) =&gt; ReturnStatus::Failure,
+<a href=#770 id=770 data-nosnippet>770</a>            <span class="prelude-val">Some</span>(<span class="string">b"ERROR"</span>) =&gt; ReturnStatus::Error,
+<a href=#771 id=771 data-nosnippet>771</a>            <span class="kw">_ </span>=&gt; ReturnStatus::Normal,
+<a href=#772 id=772 data-nosnippet>772</a>        };
+<a href=#773 id=773 data-nosnippet>773</a>        <span class="prelude-val">Ok</span>(CommandOutcome {
+<a href=#774 id=774 data-nosnippet>774</a>            shown: <span class="prelude-val">None</span>,
+<a href=#775 id=775 data-nosnippet>775</a>            rc: whole_value(<span class="kw-2">&amp;</span>text).unwrap_or(<span class="number">0</span>),
+<a href=#776 id=776 data-nosnippet>776</a>            status,
+<a href=#777 id=777 data-nosnippet>777</a>            supplied: <span class="prelude-val">Some</span>(Supplied { object, text }),
+<a href=#778 id=778 data-nosnippet>778</a>            condition,
+<a href=#779 id=779 data-nosnippet>779</a>            raised_before_return: <span class="bool-val">false</span>,
+<a href=#780 id=780 data-nosnippet>780</a>        })
+<a href=#781 id=781 data-nosnippet>781</a>    }
+<a href=#782 id=782 data-nosnippet>782</a>
+<a href=#783 id=783 data-nosnippet>783</a>    <span class="doccomment">/// The running command `at` sent to the native handler `kind` registered
+<a href=#784 id=784 data-nosnippet>784</a>    /// under `name`, with the redirection the handler written in Rexx was
+<a href=#785 id=785 data-nosnippet>785</a>    /// given, already begun and written back by it. Answers `RC` and the
+<a href=#786 id=786 data-nosnippet>786</a>    /// condition the native handler raised as `[name, rc, description,
+<a href=#787 id=787 data-nosnippet>787</a>    /// additional]`, or `None`.
+<a href=#788 id=788 data-nosnippet>788</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>forward_command(
+<a href=#789 id=789 data-nosnippet>789</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#790 id=790 data-nosnippet>790</a>        at: usize,
+<a href=#791 id=791 data-nosnippet>791</a>        kind: NativeKind,
+<a href=#792 id=792 data-nosnippet>792</a>        name: <span class="kw-2">&amp;</span>[u8],
+<a href=#793 id=793 data-nosnippet>793</a>        command: <span class="kw-2">&amp;</span>[u8],
+<a href=#794 id=794 data-nosnippet>794</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(ObjRef, <span class="prelude-ty">Option</span>&lt;[ObjRef; <span class="number">4</span>]&gt;), Failure&gt; {
+<a href=#795 id=795 data-nosnippet>795</a>        <span class="comment">// A halt asked for while the clause of `NativeCommandHandler`'s
+<a href=#796 id=796 data-nosnippet>796</a>        // `command` that forwards the command runs, which ends the wait as it
+<a href=#797 id=797 data-nosnippet>797</a>        // ends a direct command's, is the code's that issued the command, as
+<a href=#798 id=798 data-nosnippet>798</a>        // for a command it issues directly; the handler goes on
+<a href=#799 id=799 data-nosnippet>799</a>        // (`r[class.nativecommandhandler.command.halt]`). Nothing takes it
+<a href=#800 id=800 data-nosnippet>800</a>        // before the forward returns: the method written in Rexx reaches no
+<a href=#801 id=801 data-nosnippet>801</a>        // clause boundary meanwhile.
+<a href=#802 id=802 data-nosnippet>802</a>        // The issuer is read before the forward, while `at` still names this
+<a href=#803 id=803 data-nosnippet>803</a>        // command's state: another activity's command can end meanwhile and
+<a href=#804 id=804 data-nosnippet>804</a>        // take its state out of the table.
+<a href=#805 id=805 data-nosnippet>805</a>        </span><span class="kw">let </span>forwarding = <span class="self">self</span>.activation().id;
+<a href=#806 id=806 data-nosnippet>806</a>        <span class="kw">let </span>depth = <span class="self">self</span>.activity.fragment_depth;
+<a href=#807 id=807 data-nosnippet>807</a>        <span class="kw">let </span>state = <span class="kw-2">&amp;</span><span class="self">self</span>.environments.states[at];
+<a href=#808 id=808 data-nosnippet>808</a>        <span class="kw">let </span>issuer = (state.activity == <span class="self">self</span>.running_activity())
+<a href=#809 id=809 data-nosnippet>809</a>            .then_some((state.activation, state.fragment_depth));
+<a href=#810 id=810 data-nosnippet>810</a>        <span class="kw">let </span>outcome = <span class="self">self</span>.forwarded_outcome(at, kind, name, command);
+<a href=#811 id=811 data-nosnippet>811</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(issuer) = issuer
+<a href=#812 id=812 data-nosnippet>812</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(pending) = <span class="self">self</span>.activity.pending_traps.iter_mut().find(|pending| {
+<a href=#813 id=813 data-nosnippet>813</a>                pending.request
+<a href=#814 id=814 data-nosnippet>814</a>                    &amp;&amp; pending.activation == forwarding
+<a href=#815 id=815 data-nosnippet>815</a>                    &amp;&amp; pending.fragment_depth == depth
+<a href=#816 id=816 data-nosnippet>816</a>            })
+<a href=#817 id=817 data-nosnippet>817</a>        {
+<a href=#818 id=818 data-nosnippet>818</a>            pending.activation = issuer.<span class="number">0</span>;
+<a href=#819 id=819 data-nosnippet>819</a>            pending.fragment_depth = issuer.<span class="number">1</span>;
+<a href=#820 id=820 data-nosnippet>820</a>        }
+<a href=#821 id=821 data-nosnippet>821</a>        <span class="kw">let </span>outcome = outcome<span class="question-mark">?</span>;
+<a href=#822 id=822 data-nosnippet>822</a>        <span class="kw">let </span>result = <span class="kw">match </span><span class="kw-2">&amp;</span>outcome.supplied {
+<a href=#823 id=823 data-nosnippet>823</a>            <span class="prelude-val">Some</span>(supplied) =&gt; supplied.object,
+<a href=#824 id=824 data-nosnippet>824</a>            <span class="prelude-val">None </span>=&gt; <span class="self">self</span>.text(outcome.rc.to_string().as_bytes()),
+<a href=#825 id=825 data-nosnippet>825</a>        };
+<a href=#826 id=826 data-nosnippet>826</a>        <span class="self">self</span>.roots.activity_mut().push_temp(result);
+<a href=#827 id=827 data-nosnippet>827</a>        <span class="kw">let </span>pending = <span class="kw">match </span>(<span class="kw-2">&amp;</span>outcome.condition, outcome.status.condition()) {
+<a href=#828 id=828 data-nosnippet>828</a>            (<span class="prelude-val">Some</span>(held), <span class="kw">_</span>) =&gt; <span class="prelude-val">Some</span>((
+<a href=#829 id=829 data-nosnippet>829</a>                held.name.clone(),
+<a href=#830 id=830 data-nosnippet>830</a>                held.result.unwrap_or(result),
+<a href=#831 id=831 data-nosnippet>831</a>                held.description.clone(),
+<a href=#832 id=832 data-nosnippet>832</a>                held.additional,
+<a href=#833 id=833 data-nosnippet>833</a>            )),
+<a href=#834 id=834 data-nosnippet>834</a>            (<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(condition)) =&gt; <span class="prelude-val">Some</span>((
+<a href=#835 id=835 data-nosnippet>835</a>                condition.as_bytes().to_vec(),
+<a href=#836 id=836 data-nosnippet>836</a>                result,
+<a href=#837 id=837 data-nosnippet>837</a>                <span class="prelude-val">Some</span>(outcome.shown.as_deref().unwrap_or(command).to_vec()),
+<a href=#838 id=838 data-nosnippet>838</a>                <span class="prelude-val">None</span>,
+<a href=#839 id=839 data-nosnippet>839</a>            )),
+<a href=#840 id=840 data-nosnippet>840</a>            (<span class="prelude-val">None</span>, <span class="prelude-val">None</span>) =&gt; <span class="prelude-val">None</span>,
+<a href=#841 id=841 data-nosnippet>841</a>        };
+<a href=#842 id=842 data-nosnippet>842</a>        <span class="kw">let </span><span class="prelude-val">Some</span>((condition, rc, description, additional)) = pending <span class="kw">else </span>{
+<a href=#843 id=843 data-nosnippet>843</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>((result, <span class="prelude-val">None</span>));
+<a href=#844 id=844 data-nosnippet>844</a>        };
+<a href=#845 id=845 data-nosnippet>845</a>        <span class="kw">let </span>condition = <span class="self">self</span>.text(<span class="kw-2">&amp;</span>condition);
+<a href=#846 id=846 data-nosnippet>846</a>        <span class="self">self</span>.roots.activity_mut().push_temp(condition);
+<a href=#847 id=847 data-nosnippet>847</a>        <span class="kw">let </span>description = <span class="kw">match </span>description {
+<a href=#848 id=848 data-nosnippet>848</a>            <span class="prelude-val">Some</span>(text) =&gt; <span class="self">self</span>.text(<span class="kw-2">&amp;</span>text),
+<a href=#849 id=849 data-nosnippet>849</a>            <span class="prelude-val">None </span>=&gt; ObjRef::NIL,
+<a href=#850 id=850 data-nosnippet>850</a>        };
+<a href=#851 id=851 data-nosnippet>851</a>        <span class="self">self</span>.roots.activity_mut().push_temp(description);
+<a href=#852 id=852 data-nosnippet>852</a>        <span class="prelude-val">Ok</span>((
+<a href=#853 id=853 data-nosnippet>853</a>            rc,
+<a href=#854 id=854 data-nosnippet>854</a>            <span class="prelude-val">Some</span>([
+<a href=#855 id=855 data-nosnippet>855</a>                condition,
+<a href=#856 id=856 data-nosnippet>856</a>                rc,
+<a href=#857 id=857 data-nosnippet>857</a>                description,
+<a href=#858 id=858 data-nosnippet>858</a>                additional.unwrap_or(ObjRef::NIL),
+<a href=#859 id=859 data-nosnippet>859</a>            ]),
+<a href=#860 id=860 data-nosnippet>860</a>        ))
+<a href=#861 id=861 data-nosnippet>861</a>    }
+<a href=#862 id=862 data-nosnippet>862</a>
+<a href=#863 id=863 data-nosnippet>863</a>    <span class="doccomment">/// The outcome of forwarding the running command `at`.
+<a href=#864 id=864 data-nosnippet>864</a>    </span><span class="kw">fn </span>forwarded_outcome(
+<a href=#865 id=865 data-nosnippet>865</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#866 id=866 data-nosnippet>866</a>        at: usize,
+<a href=#867 id=867 data-nosnippet>867</a>        kind: NativeKind,
+<a href=#868 id=868 data-nosnippet>868</a>        name: <span class="kw-2">&amp;</span>[u8],
+<a href=#869 id=869 data-nosnippet>869</a>        command: <span class="kw-2">&amp;</span>[u8],
+<a href=#870 id=870 data-nosnippet>870</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;CommandOutcome, Failure&gt; {
+<a href=#871 id=871 data-nosnippet>871</a>        <span class="kw">let </span>cself = <span class="self">self</span>.environments.states[at].cself;
+<a href=#872 id=872 data-nosnippet>872</a>        <span class="kw">let </span>io = <span class="self">self</span>.environments.states[at]
+<a href=#873 id=873 data-nosnippet>873</a>            .io
+<a href=#874 id=874 data-nosnippet>874</a>            .as_ref()
+<a href=#875 id=875 data-nosnippet>875</a>            .map(|io| Rc::clone(<span class="kw-2">&amp;</span>io.context));
+<a href=#876 id=876 data-nosnippet>876</a>        <span class="kw">match </span>kind {
+<a href=#877 id=877 data-nosnippet>877</a>            NativeKind::System(handler) =&gt; <span class="self">self</span>.forward_to_system(cself, <span class="kw-2">&amp;</span>handler, command, io),
+<a href=#878 id=878 data-nosnippet>878</a>            NativeKind::Registered(handler) =&gt; {
+<a href=#879 id=879 data-nosnippet>879</a>                <span class="kw">if </span>io.is_some() &amp;&amp; !handler.redirects() {
+<a href=#880 id=880 data-nosnippet>880</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::redirection_not_supported(name).into());
+<a href=#881 id=881 data-nosnippet>881</a>                }
+<a href=#882 id=882 data-nosnippet>882</a>                <span class="kw">let </span>redirector = <span class="kw">match </span><span class="kw-2">&amp;</span><span class="self">self</span>.environments.states[at].io {
+<a href=#883 id=883 data-nosnippet>883</a>                    <span class="prelude-val">None </span>=&gt; Redirector::unrequested(),
+<a href=#884 id=884 data-nosnippet>884</a>                    <span class="prelude-val">Some</span>(io) =&gt; Redirector::new(
+<a href=#885 id=885 data-nosnippet>885</a>                        io.input
+<a href=#886 id=886 data-nosnippet>886</a>                            .as_ref()
+<a href=#887 id=887 data-nosnippet>887</a>                            .map(|lines| lines[io.next.min(lines.len())..].to_vec()),
+<a href=#888 id=888 data-nosnippet>888</a>                        io.context.redirects_output(),
+<a href=#889 id=889 data-nosnippet>889</a>                        io.context.redirects_error(),
+<a href=#890 id=890 data-nosnippet>890</a>                        io.context.shares_one_target(),
+<a href=#891 id=891 data-nosnippet>891</a>                    ),
+<a href=#892 id=892 data-nosnippet>892</a>                };
+<a href=#893 id=893 data-nosnippet>893</a>                <span class="kw">let </span>handled = <span class="self">self</span>.run_command_handler(<span class="kw-2">&amp;</span>handler, name, command, <span class="kw-2">&amp;</span>redirector)<span class="question-mark">?</span>;
+<a href=#894 id=894 data-nosnippet>894</a>                <span class="kw">let </span>(out, err) = redirector.finish();
+<a href=#895 id=895 data-nosnippet>895</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(io) = <span class="self">self</span>.environments.io_of(cself) {
+<a href=#896 id=896 data-nosnippet>896</a>                    io.out.extend(out);
+<a href=#897 id=897 data-nosnippet>897</a>                    io.err.extend(err);
+<a href=#898 id=898 data-nosnippet>898</a>                }
+<a href=#899 id=899 data-nosnippet>899</a>                <span class="self">self</span>.registered_outcome(handled)
+<a href=#900 id=900 data-nosnippet>900</a>            }
+<a href=#901 id=901 data-nosnippet>901</a>            NativeKind::Classic(entry) =&gt; {
+<a href=#902 id=902 data-nosnippet>902</a>                <span class="self">self</span>.run_classic_command(entry, name, command, io.is_some())
+<a href=#903 id=903 data-nosnippet>903</a>            }
+<a href=#904 id=904 data-nosnippet>904</a>            NativeKind::Library(body) =&gt; {
+<a href=#905 id=905 data-nosnippet>905</a>                <span class="self">self</span>.run_library_command(body, name, command, io.is_some())
+<a href=#906 id=906 data-nosnippet>906</a>            }
+<a href=#907 id=907 data-nosnippet>907</a>            NativeKind::Closed =&gt; <span class="prelude-val">Ok</span>(<span class="self">self</span>.not_registered()),
+<a href=#908 id=908 data-nosnippet>908</a>        }
+<a href=#909 id=909 data-nosnippet>909</a>    }
+<a href=#910 id=910 data-nosnippet>910</a>
+<a href=#911 id=911 data-nosnippet>911</a>    <span class="doccomment">/// A command of a library's environment that this crate runs in Rust. It
+<a href=#912 id=912 data-nosnippet>912</a>    /// takes no redirection, as a classic handler takes none.
+<a href=#913 id=913 data-nosnippet>913</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>run_library_command(
+<a href=#914 id=914 data-nosnippet>914</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#915 id=915 data-nosnippet>915</a>        body: EnvironmentBody,
+<a href=#916 id=916 data-nosnippet>916</a>        environment: <span class="kw-2">&amp;</span>[u8],
+<a href=#917 id=917 data-nosnippet>917</a>        command: <span class="kw-2">&amp;</span>[u8],
+<a href=#918 id=918 data-nosnippet>918</a>        redirected: bool,
+<a href=#919 id=919 data-nosnippet>919</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;CommandOutcome, Failure&gt; {
+<a href=#920 id=920 data-nosnippet>920</a>        <span class="kw">if </span>redirected {
+<a href=#921 id=921 data-nosnippet>921</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::redirection_not_supported(environment).into());
+<a href=#922 id=922 data-nosnippet>922</a>        }
+<a href=#923 id=923 data-nosnippet>923</a>        body(<span class="self">self</span>, command)
+<a href=#924 id=924 data-nosnippet>924</a>    }
+<a href=#925 id=925 data-nosnippet>925</a>
+<a href=#926 id=926 data-nosnippet>926</a>    <span class="doccomment">/// The built-in handler run for a forwarded command: a child waited for
+<a href=#927 id=927 data-nosnippet>927</a>    /// off the baton, as a command issued directly waits for its own, whose
+<a href=#928 id=928 data-nosnippet>928</a>    /// redirected streams become lines of the running command `cself`'s own.
+<a href=#929 id=929 data-nosnippet>929</a>    </span><span class="kw">fn </span>forward_to_system(
+<a href=#930 id=930 data-nosnippet>930</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#931 id=931 data-nosnippet>931</a>        cself: ObjRef,
+<a href=#932 id=932 data-nosnippet>932</a>        handler: <span class="kw-2">&amp;</span>Handler,
+<a href=#933 id=933 data-nosnippet>933</a>        command: <span class="kw-2">&amp;</span>[u8],
+<a href=#934 id=934 data-nosnippet>934</a>        io: <span class="prelude-ty">Option</span>&lt;Rc&lt;IoContext&gt;&gt;,
+<a href=#935 id=935 data-nosnippet>935</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;CommandOutcome, Failure&gt; {
+<a href=#936 id=936 data-nosnippet>936</a>        <span class="kw">if </span>io.is_none()
+<a href=#937 id=937 data-nosnippet>937</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(outcome) = run_internally(<span class="self">self</span>, command)
+<a href=#938 id=938 data-nosnippet>938</a>        {
+<a href=#939 id=939 data-nosnippet>939</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(outcome);
+<a href=#940 id=940 data-nosnippet>940</a>        }
+<a href=#941 id=941 data-nosnippet>941</a>        <span class="self">self</span>.share_session_queue()<span class="question-mark">?</span>;
+<a href=#942 id=942 data-nosnippet>942</a>        <span class="self">self</span>.hand_over_output();
+<a href=#943 id=943 data-nosnippet>943</a>        <span class="kw">let </span>switch_mode = <span class="self">self</span>.child_switch_mode();
+<a href=#944 id=944 data-nosnippet>944</a>        <span class="kw">let </span>redirects = [
+<a href=#945 id=945 data-nosnippet>945</a>            io.as_ref().is_some_and(|io| io.redirects_output()),
+<a href=#946 id=946 data-nosnippet>946</a>            io.as_ref().is_some_and(|io| io.redirects_error()),
+<a href=#947 id=947 data-nosnippet>947</a>        ];
+<a href=#948 id=948 data-nosnippet>948</a>        <span class="kw">let </span>waited = <span class="kw">match </span>start(<span class="self">self</span>, handler, command, io.as_deref(), switch_mode)<span class="question-mark">? </span>{
+<a href=#949 id=949 data-nosnippet>949</a>            Child::Ran(waited) =&gt; waited,
+<a href=#950 id=950 data-nosnippet>950</a>            Child::Running {
+<a href=#951 id=951 data-nosnippet>951</a>                worker: <span class="prelude-val">Some</span>(worker),
+<a href=#952 id=952 data-nosnippet>952</a>                running,
+<a href=#953 id=953 data-nosnippet>953</a>                input,
+<a href=#954 id=954 data-nosnippet>954</a>                merged,
+<a href=#955 id=955 data-nosnippet>955</a>            } =&gt; {
+<a href=#956 id=956 data-nosnippet>956</a>                <span class="kw">let </span>block = Block::new(running, input, merged, io.as_deref());
+<a href=#957 id=957 data-nosnippet>957</a>                <span class="self">self</span>.wait_for_forwarded(block, worker, io)<span class="question-mark">?
+<a href=#958 id=958 data-nosnippet>958</a>            </span>}
+<a href=#959 id=959 data-nosnippet>959</a>            Child::Running {
+<a href=#960 id=960 data-nosnippet>960</a>                worker: <span class="prelude-val">None</span>,
+<a href=#961 id=961 data-nosnippet>961</a>                running,
+<a href=#962 id=962 data-nosnippet>962</a>                input,
+<a href=#963 id=963 data-nosnippet>963</a>                merged,
+<a href=#964 id=964 data-nosnippet>964</a>            } =&gt; <span class="kw">match </span><span class="self">self</span>.sim_halt_ends_command(running) {
+<a href=#965 id=965 data-nosnippet>965</a>                <span class="prelude-val">Ok</span>(halted) =&gt; halted,
+<a href=#966 id=966 data-nosnippet>966</a>                <span class="prelude-val">Err</span>(running) =&gt; {
+<a href=#967 id=967 data-nosnippet>967</a>                    <span class="self">self</span>.collect_on_baton(running, input, merged, [!redirects[<span class="number">0</span>], !redirects[<span class="number">1</span>]])<span class="question-mark">?
+<a href=#968 id=968 data-nosnippet>968</a>                </span>}
+<a href=#969 id=969 data-nosnippet>969</a>            },
+<a href=#970 id=970 data-nosnippet>970</a>        };
+<a href=#971 id=971 data-nosnippet>971</a>        <span class="self">self</span>.adopt_input_offset();
+<a href=#972 id=972 data-nosnippet>972</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(io) = <span class="self">self</span>.environments.io_of(cself) {
+<a href=#973 id=973 data-nosnippet>973</a>            <span class="kw">if </span>redirects[<span class="number">0</span>] {
+<a href=#974 id=974 data-nosnippet>974</a>                io.out.extend(split_lines(<span class="kw-2">&amp;</span>waited.out));
+<a href=#975 id=975 data-nosnippet>975</a>            }
+<a href=#976 id=976 data-nosnippet>976</a>            <span class="kw">if </span>redirects[<span class="number">1</span>] &amp;&amp; !io.context.shares_one_target() {
+<a href=#977 id=977 data-nosnippet>977</a>                io.err.extend(split_lines(<span class="kw-2">&amp;</span>waited.err));
+<a href=#978 id=978 data-nosnippet>978</a>            }
+<a href=#979 id=979 data-nosnippet>979</a>        }
+<a href=#980 id=980 data-nosnippet>980</a>        <span class="kw">if </span>!redirects[<span class="number">0</span>] {
+<a href=#981 id=981 data-nosnippet>981</a>            <span class="self">self</span>.write_out(<span class="kw-2">&amp;</span>waited.out);
+<a href=#982 id=982 data-nosnippet>982</a>        }
+<a href=#983 id=983 data-nosnippet>983</a>        <span class="kw">if </span>!redirects[<span class="number">1</span>] {
+<a href=#984 id=984 data-nosnippet>984</a>            <span class="self">self</span>.write_err(<span class="kw-2">&amp;</span>waited.err);
+<a href=#985 id=985 data-nosnippet>985</a>        }
+<a href=#986 id=986 data-nosnippet>986</a>        <span class="prelude-val">Ok</span>(CommandOutcome::of(waited.rc))
+<a href=#987 id=987 data-nosnippet>987</a>    }
+<a href=#988 id=988 data-nosnippet>988</a>}
 </code></pre></div></section></main></body></html>
