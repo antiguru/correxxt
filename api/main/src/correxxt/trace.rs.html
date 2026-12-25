@@ -188,7 +188,7 @@
 <a href=#188 id=188 data-nosnippet>188</a>    /// Seven blanks, `+++`, a blank and the `PARSE SOURCE` string in double
 <a href=#189 id=189 data-nosnippet>189</a>    /// quotes -- measured, `       +++ "LINUX COMMAND /abs/t.rex"`.
 <a href=#190 id=190 data-nosnippet>190</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>trace_debug_source(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#191 id=191 data-nosnippet>191</a>        <span class="kw">if </span><span class="self">self</span>.activation().trace_entry == <span class="kw">crate</span>::activation::TraceEntry::External {
+<a href=#191 id=191 data-nosnippet>191</a>        <span class="kw">if </span><span class="self">self</span>.activation().trace_entry() == <span class="kw">crate</span>::activation::TraceEntry::External {
 <a href=#192 id=192 data-nosnippet>192</a>            <span class="self">self</span>.trace_invocation_entry();
 <a href=#193 id=193 data-nosnippet>193</a>        }
 <a href=#194 id=194 data-nosnippet>194</a>        <span class="kw">if </span>!<span class="self">self</span>.traced_mode().debug

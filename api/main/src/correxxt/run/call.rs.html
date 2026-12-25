@@ -1153,7 +1153,7 @@
 <a href=#1153 id=1153 data-nosnippet>1153</a>            Entered::Routine(<span class="kw">_</span>) =&gt; <span class="number">0</span>,
 <a href=#1154 id=1154 data-nosnippet>1154</a>        };
 <a href=#1155 id=1155 data-nosnippet>1155</a>        <span class="kw">let </span>saved_base = std::mem::replace(<span class="kw-2">&amp;mut </span><span class="self">self</span>.activity.activation_indent, callee_indent);
-<a href=#1156 id=1156 data-nosnippet>1156</a>        <span class="kw">let </span>saved_line = std::mem::take(<span class="kw-2">&amp;mut </span><span class="self">self</span>.activity.clause_line_override);
+<a href=#1156 id=1156 data-nosnippet>1156</a>        <span class="kw">let </span>saved_line = <span class="self">self</span>.activity.replace_clause_line_override(<span class="prelude-val">None</span>);
 <a href=#1157 id=1157 data-nosnippet>1157</a>        <span class="kw">let </span>inherited = entered_receiver(entered, <span class="self">self</span>.activity.call_context.receiver);
 <a href=#1158 id=1158 data-nosnippet>1158</a>        <span class="kw">let </span>arguments = <span class="self">self</span>.shared_arguments(<span class="kw-2">&amp;</span>arguments[from..]);
 <a href=#1159 id=1159 data-nosnippet>1159</a>        <span class="kw">let </span>name = <span class="self">self</span>.activity.invocation_name(name);
@@ -1307,7 +1307,7 @@
 <a href=#1307 id=1307 data-nosnippet>1307</a>            }
 <a href=#1308 id=1308 data-nosnippet>1308</a>        }
 <a href=#1309 id=1309 data-nosnippet>1309</a>        <span class="self">self</span>.activity.activation_indent = saved_base;
-<a href=#1310 id=1310 data-nosnippet>1310</a>        <span class="self">self</span>.activity.clause_line_override = saved_line;
+<a href=#1310 id=1310 data-nosnippet>1310</a>        <span class="self">self</span>.activity.replace_clause_line_override(saved_line);
 <a href=#1311 id=1311 data-nosnippet>1311</a>        <span class="self">self</span>.restore_clause_state(saved_clause_state);
 <a href=#1312 id=1312 data-nosnippet>1312</a>        <span class="kw">match </span>stack {
 <a href=#1313 id=1313 data-nosnippet>1313</a>            LentStack::Kept =&gt; {}

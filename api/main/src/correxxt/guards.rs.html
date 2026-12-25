@@ -665,7 +665,7 @@
 <a href=#665 id=665 data-nosnippet>665</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(running) = <span class="self">self</span>.running_activation() <span class="kw">else </span>{
 <a href=#666 id=666 data-nosnippet>666</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(());
 <a href=#667 id=667 data-nosnippet>667</a>        };
-<a href=#668 id=668 data-nosnippet>668</a>        <span class="kw">let </span>(id, entry) = (running.id, running.trace_entry);
+<a href=#668 id=668 data-nosnippet>668</a>        <span class="kw">let </span>(id, entry) = (running.id, running.trace_entry());
 <a href=#669 id=669 data-nosnippet>669</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(at) = (<span class="self">self</span>.activity.guard_waits.iter())
 <a href=#670 id=670 data-nosnippet>670</a>            .position(|wait| wait.activation == id &amp;&amp; !wait.queued)
 <a href=#671 id=671 data-nosnippet>671</a>        <span class="kw">else </span>{

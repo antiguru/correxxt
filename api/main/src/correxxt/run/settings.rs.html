@@ -165,7 +165,7 @@
 <a href=#165 id=165 data-nosnippet>165</a>        <span class="comment">// A `&gt;I&gt;` the destination refused owes no `&lt;I&lt;` on this route, where
 <a href=#166 id=166 data-nosnippet>166</a>        // it does on the `TRACE` function's and the package's, as on ooRexx.
 <a href=#167 id=167 data-nosnippet>167</a>        </span><span class="kw">if </span><span class="self">self</span>.announce_entry() {
-<a href=#168 id=168 data-nosnippet>168</a>            <span class="self">self</span>.activation_mut().trace_entry = TraceEntry::Spent;
+<a href=#168 id=168 data-nosnippet>168</a>            <span class="self">self</span>.activation_mut().set_trace_entry(TraceEntry::Spent);
 <a href=#169 id=169 data-nosnippet>169</a>        }
 <a href=#170 id=170 data-nosnippet>170</a>    }
 <a href=#171 id=171 data-nosnippet>171</a>
@@ -197,8 +197,8 @@
 <a href=#197 id=197 data-nosnippet>197</a>    /// those `EXPOSE`s can have run before it: any other way to reach it passes
 <a href=#198 id=198 data-nosnippet>198</a>    /// a label, a `DO` or another instruction first.
 <a href=#199 id=199 data-nosnippet>199</a>    </span><span class="kw">fn </span>allow_entry_after_exposes(<span class="kw-2">&amp;mut </span><span class="self">self</span>, code: <span class="kw-2">&amp;</span>Code&lt;<span class="lifetime">'_</span>&gt;) {
-<a href=#200 id=200 data-nosnippet>200</a>        <span class="kw">if </span><span class="self">self</span>.activation().trace_entry != TraceEntry::Spent
-<a href=#201 id=201 data-nosnippet>201</a>            || <span class="self">self</span>.activity.clause_line_override.is_some()
+<a href=#200 id=200 data-nosnippet>200</a>        <span class="kw">if </span><span class="self">self</span>.activation().trace_entry() != TraceEntry::Spent
+<a href=#201 id=201 data-nosnippet>201</a>            || <span class="self">self</span>.activity.clause_line_override().is_some()
 <a href=#202 id=202 data-nosnippet>202</a>        {
 <a href=#203 id=203 data-nosnippet>203</a>            <span class="kw">return</span>;
 <a href=#204 id=204 data-nosnippet>204</a>        }
@@ -210,7 +210,7 @@
 <a href=#210 id=210 data-nosnippet>210</a>                })
 <a href=#211 id=211 data-nosnippet>211</a>        });
 <a href=#212 id=212 data-nosnippet>212</a>        <span class="kw">if </span>exposes_only {
-<a href=#213 id=213 data-nosnippet>213</a>            <span class="self">self</span>.activation_mut().trace_entry = TraceEntry::Allowed;
+<a href=#213 id=213 data-nosnippet>213</a>            <span class="self">self</span>.activation_mut().set_trace_entry(TraceEntry::Allowed);
 <a href=#214 id=214 data-nosnippet>214</a>        }
 <a href=#215 id=215 data-nosnippet>215</a>    }
 <a href=#216 id=216 data-nosnippet>216</a>
@@ -244,7 +244,7 @@
 <a href=#244 id=244 data-nosnippet>244</a>    /// setting traces labels, including a queued external announcement.
 <a href=#245 id=245 data-nosnippet>245</a>    /// Answers whether the destination refused the line.
 <a href=#246 id=246 data-nosnippet>246</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>trace_invocation_entry(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; bool {
-<a href=#247 id=247 data-nosnippet>247</a>        <span class="kw">let </span>entry = <span class="self">self</span>.activation().trace_entry;
+<a href=#247 id=247 data-nosnippet>247</a>        <span class="kw">let </span>entry = <span class="self">self</span>.activation().trace_entry();
 <a href=#248 id=248 data-nosnippet>248</a>        <span class="kw">if </span>!entry.may_announce() &amp;&amp; entry != TraceEntry::External {
 <a href=#249 id=249 data-nosnippet>249</a>            <span class="kw">return </span><span class="bool-val">false</span>;
 <a href=#250 id=250 data-nosnippet>250</a>        }
@@ -254,7 +254,7 @@
 <a href=#254 id=254 data-nosnippet>254</a>        <span class="kw">if </span>!<span class="self">self</span>.traced_mode().labels {
 <a href=#255 id=255 data-nosnippet>255</a>            <span class="kw">return </span><span class="bool-val">false</span>;
 <a href=#256 id=256 data-nosnippet>256</a>        }
-<a href=#257 id=257 data-nosnippet>257</a>        <span class="self">self</span>.activation_mut().trace_entry = TraceEntry::Done;
+<a href=#257 id=257 data-nosnippet>257</a>        <span class="self">self</span>.activation_mut().set_trace_entry(TraceEntry::Done);
 <a href=#258 id=258 data-nosnippet>258</a>        <span class="self">self</span>.activation_mut().debug.source_traced = <span class="bool-val">true</span>;
 <a href=#259 id=259 data-nosnippet>259</a>        <span class="kw">if </span><span class="self">self</span>.entry_traced_before_retry() {
 <a href=#260 id=260 data-nosnippet>260</a>            <span class="kw">return </span><span class="bool-val">false</span>;
@@ -268,13 +268,13 @@
 <a href=#268 id=268 data-nosnippet>268</a>    <span class="doccomment">/// `&gt;I&gt;` for a body whose package's `::OPTIONS TRACE` put a
 <a href=#269 id=269 data-nosnippet>269</a>    /// label-tracing setting in force before its first clause.
 <a href=#270 id=270 data-nosnippet>270</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>trace_package_invocation_entry(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#271 id=271 data-nosnippet>271</a>        <span class="kw">if </span>!<span class="self">self</span>.traced_mode().labels || <span class="self">self</span>.activation().trace_entry != TraceEntry::Pending {
+<a href=#271 id=271 data-nosnippet>271</a>        <span class="kw">if </span>!<span class="self">self</span>.traced_mode().labels || <span class="self">self</span>.activation().trace_entry() != TraceEntry::Pending {
 <a href=#272 id=272 data-nosnippet>272</a>            <span class="kw">return</span>;
 <a href=#273 id=273 data-nosnippet>273</a>        }
 <a href=#274 id=274 data-nosnippet>274</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(subject) = <span class="self">self</span>.invocation_subject() <span class="kw">else </span>{
 <a href=#275 id=275 data-nosnippet>275</a>            <span class="kw">return</span>;
 <a href=#276 id=276 data-nosnippet>276</a>        };
-<a href=#277 id=277 data-nosnippet>277</a>        <span class="self">self</span>.activation_mut().trace_entry = TraceEntry::Done;
+<a href=#277 id=277 data-nosnippet>277</a>        <span class="self">self</span>.activation_mut().set_trace_entry(TraceEntry::Done);
 <a href=#278 id=278 data-nosnippet>278</a>        <span class="self">self</span>.activation_mut().debug.source_traced = <span class="bool-val">true</span>;
 <a href=#279 id=279 data-nosnippet>279</a>        <span class="kw">if </span><span class="self">self</span>.entry_traced_before_retry() {
 <a href=#280 id=280 data-nosnippet>280</a>            <span class="kw">return</span>;
@@ -376,7 +376,7 @@
 <a href=#376 id=376 data-nosnippet>376</a>        ending: <span class="kw">impl </span>FnOnce() -&gt; <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
 <a href=#377 id=377 data-nosnippet>377</a>        returned: bool,
 <a href=#378 id=378 data-nosnippet>378</a>    ) {
-<a href=#379 id=379 data-nosnippet>379</a>        <span class="kw">let </span>entry = <span class="self">self</span>.activation().trace_entry;
+<a href=#379 id=379 data-nosnippet>379</a>        <span class="kw">let </span>entry = <span class="self">self</span>.activation().trace_entry();
 <a href=#380 id=380 data-nosnippet>380</a>        <span class="kw">if </span>!<span class="macro">matches!</span>(entry, TraceEntry::Done | TraceEntry::External) {
 <a href=#381 id=381 data-nosnippet>381</a>            <span class="kw">return</span>;
 <a href=#382 id=382 data-nosnippet>382</a>        }

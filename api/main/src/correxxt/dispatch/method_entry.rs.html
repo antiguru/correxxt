@@ -254,7 +254,7 @@
 <a href=#254 id=254 data-nosnippet>254</a>        // `DO` blocks echoes the method's clauses at 0.
 <a href=#255 id=255 data-nosnippet>255</a>        </span><span class="kw">let </span>saved_clause_state = <span class="self">self</span>.save_clause_state();
 <a href=#256 id=256 data-nosnippet>256</a>        <span class="kw">let </span>saved_base = std::mem::replace(<span class="kw-2">&amp;mut </span><span class="self">self</span>.activity.activation_indent, <span class="number">0</span>);
-<a href=#257 id=257 data-nosnippet>257</a>        <span class="kw">let </span>saved_line = std::mem::take(<span class="kw-2">&amp;mut </span><span class="self">self</span>.activity.clause_line_override);
+<a href=#257 id=257 data-nosnippet>257</a>        <span class="kw">let </span>saved_line = <span class="self">self</span>.activity.replace_clause_line_override(<span class="prelude-val">None</span>);
 <a href=#258 id=258 data-nosnippet>258</a>        <span class="self">self</span>.activity.call_tails.push(<span class="kw">crate</span>::run::CallTail::method(
 <a href=#259 id=259 data-nosnippet>259</a>            saved_context,
 <a href=#260 id=260 data-nosnippet>260</a>            saved_clause_state,

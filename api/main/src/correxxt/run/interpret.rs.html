@@ -543,18 +543,18 @@
 <a href=#543 id=543 data-nosnippet>543</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(level) = <span class="self">self</span>.activity.fragments.last_mut() {
 <a href=#544 id=544 data-nosnippet>544</a>            level.pause = <span class="bool-val">true</span>;
 <a href=#545 id=545 data-nosnippet>545</a>        }
-<a href=#546 id=546 data-nosnippet>546</a>        <span class="kw">let </span>nested = <span class="self">self</span>.activity.clause_line_override.is_some();
+<a href=#546 id=546 data-nosnippet>546</a>        <span class="kw">let </span>nested = <span class="self">self</span>.activity.clause_line_override().is_some();
 <a href=#547 id=547 data-nosnippet>547</a>        <span class="kw">let </span>saved_entry = <span class="self">self</span>.enter_fragment(nested);
 <a href=#548 id=548 data-nosnippet>548</a>        <span class="comment">// The clauses of the line answer to the paused clause's line, as the
 <a href=#549 id=549 data-nosnippet>549</a>        // clauses of an `INTERPRET` do: a `CALL` of a label in the line sets
 <a href=#550 id=550 data-nosnippet>550</a>        // `SIGL` to it.
-<a href=#551 id=551 data-nosnippet>551</a>        </span><span class="kw">let </span>saved_override = <span class="self">self</span>.activity.clause_line_override.replace(line);
+<a href=#551 id=551 data-nosnippet>551</a>        </span><span class="kw">let </span>saved_override = <span class="self">self</span>.activity.replace_clause_line_override(<span class="prelude-val">Some</span>(line));
 <a href=#552 id=552 data-nosnippet>552</a>        <span class="kw">let </span>outcome = <span class="macro">pinned!</span>(
 <a href=#553 id=553 data-nosnippet>553</a>            <span class="self">self</span>,
 <a href=#554 id=554 data-nosnippet>554</a>            <span class="kw">crate</span>::pinning::PinKind::Interpret,
 <a href=#555 id=555 data-nosnippet>555</a>            <span class="self">self</span>.run_fragment(text)
 <a href=#556 id=556 data-nosnippet>556</a>        );
-<a href=#557 id=557 data-nosnippet>557</a>        <span class="self">self</span>.activity.clause_line_override = saved_override;
+<a href=#557 id=557 data-nosnippet>557</a>        <span class="self">self</span>.activity.replace_clause_line_override(saved_override);
 <a href=#558 id=558 data-nosnippet>558</a>        <span class="kw">let </span>depth = <span class="self">self</span>.activity.fragment_depth;
 <a href=#559 id=559 data-nosnippet>559</a>        <span class="self">self</span>.activity
 <a href=#560 id=560 data-nosnippet>560</a>            .pending_traps
@@ -673,21 +673,21 @@
 <a href=#673 id=673 data-nosnippet>673</a>    <span class="doccomment">/// Gives a fragment its own `&gt;I&gt;` count, and answers with the enclosing
 <a href=#674 id=674 data-nosnippet>674</a>    /// state for [`Interp::leave_fragment`] to put back.
 <a href=#675 id=675 data-nosnippet>675</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>enter_fragment(<span class="kw-2">&amp;mut </span><span class="self">self</span>, nested: bool) -&gt; TraceEntry {
-<a href=#676 id=676 data-nosnippet>676</a>        <span class="kw">let </span>enclosing = <span class="self">self</span>.activation().trace_entry;
+<a href=#676 id=676 data-nosnippet>676</a>        <span class="kw">let </span>enclosing = <span class="self">self</span>.activation().trace_entry();
 <a href=#677 id=677 data-nosnippet>677</a>        <span class="kw">let </span>entry = <span class="kw">if </span>enclosing.may_announce() &amp;&amp; !nested {
 <a href=#678 id=678 data-nosnippet>678</a>            TraceEntry::Pending
 <a href=#679 id=679 data-nosnippet>679</a>        } <span class="kw">else </span>{
 <a href=#680 id=680 data-nosnippet>680</a>            TraceEntry::Spent
 <a href=#681 id=681 data-nosnippet>681</a>        };
-<a href=#682 id=682 data-nosnippet>682</a>        <span class="self">self</span>.activation_mut().trace_entry = entry;
+<a href=#682 id=682 data-nosnippet>682</a>        <span class="self">self</span>.activation_mut().set_trace_entry(entry);
 <a href=#683 id=683 data-nosnippet>683</a>        enclosing
 <a href=#684 id=684 data-nosnippet>684</a>    }
 <a href=#685 id=685 data-nosnippet>685</a>
 <a href=#686 id=686 data-nosnippet>686</a>    <span class="doccomment">/// Puts the enclosing state back after a fragment, **except** that a
 <a href=#687 id=687 data-nosnippet>687</a>    /// fragment which announced leaves the activation `Done`.
 <a href=#688 id=688 data-nosnippet>688</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>leave_fragment(<span class="kw-2">&amp;mut </span><span class="self">self</span>, enclosing: TraceEntry) {
-<a href=#689 id=689 data-nosnippet>689</a>        <span class="kw">if </span><span class="self">self</span>.activation().trace_entry != TraceEntry::Done {
-<a href=#690 id=690 data-nosnippet>690</a>            <span class="self">self</span>.activation_mut().trace_entry = enclosing;
+<a href=#689 id=689 data-nosnippet>689</a>        <span class="kw">if </span><span class="self">self</span>.activation().trace_entry() != TraceEntry::Done {
+<a href=#690 id=690 data-nosnippet>690</a>            <span class="self">self</span>.activation_mut().set_trace_entry(enclosing);
 <a href=#691 id=691 data-nosnippet>691</a>        }
 <a href=#692 id=692 data-nosnippet>692</a>    }
 <a href=#693 id=693 data-nosnippet>693</a>}
