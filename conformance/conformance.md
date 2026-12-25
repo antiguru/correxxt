@@ -1,6 +1,6 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `3493c00fac6a6a29c76f7145144a359b80ce1448`
+- Correxxt inventory commit `3ff6dd2ea784f8c9af4d29e476b524146fd2ed21`
 - ooRexx pin `153481d4493bffcf82470892d33c7f2beea3509a` from `third_party/ooRexx`
 - ooTest pin r14328
 
@@ -10,7 +10,7 @@ These counts describe recorded coverage and exclusions.
 
 - 1618 programs are listed in `differential.txt`.
 - 22 programs are outside the differential in `unfiled.txt`.
-- `deviations.tsv` lists 224 active and 55 withdrawn Deviations.
+- `deviations.tsv` lists 225 active and 55 withdrawn Deviations.
 
 | Recorded built-in probe status | Names | Detail |
 | --- | --- | --- |
