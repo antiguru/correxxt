@@ -2202,10 +2202,13 @@ started message the targets are sent it in the activity that ran the message.
 Where the message ends without an error, when that happens relative to the
 activity that waits for the message is a matter of scheduling; where it ends
 with one, they are sent it before that activity goes on, once [its
-report](r:class.message.start.report) has been written. For a started message, an error that a `messageComplete`
-raises becomes the error of the message: `hasError` answers 1, `errorCondition`
-answers the condition of that error and `result` raises it, while `hasResult`
-keeps the 1 of the run. The targets after the one that raised it are not sent
+report](r:class.message.start.report) has been written. For a started message
+that ended without an error, an error that a `messageComplete` raises becomes
+the error of the message: `hasError` answers 1, `errorCondition` answers the
+condition of that error and `result` raises it, while `hasResult` keeps the 1
+of the run. A started message that ended with an error keeps that error: the
+error of the `messageComplete` is reported after the report of the message's
+own, and `errorCondition` and `result` are those of the message's own. The targets after the one that raised it are not sent
 `messageComplete`, and the target that raised it is sent it that once
 ([Deviation 116](r:class.message.deviation.116)). `hasError` answers 1 once the
 error has been recorded, which may be after `wait` has returned. A copy made by
@@ -2389,6 +2392,46 @@ failing target sent: 1 next target sent: 0
 1 1 1
 error 93.900
 result raised 93.900
+```
+
+```rexx
+s = .message~new(.t~new, 'boom')
+b = .bad~new
+s~notify(b)
+s~start
+s~wait
+do until b~count > 0 & s~hasError
+  call syssleep 0.01
+end
+call syssleep 0.2
+say 'failing target sent:' b~count
+say s~completed s~hasError s~hasResult
+say 'error' s~errorCondition~code
+signal on syntax name c1
+say s~result
+c1: say 'result raised' condition('o')~code
+exit
+::class t
+::method boom unguarded
+  return 1/0
+::class bad inherit MessageNotification
+::method init
+  expose n
+  n = 0
+::method count unguarded
+  expose n
+  return n
+::method messageComplete unguarded
+  expose n
+  n = n + 1
+  raise syntax 93.900 array('refused')
+```
+
+```output
+failing target sent: 1
+1 1 0
+error 42.3
+result raised 42.3
 ```
 
 r[class.message.notify.sends]
@@ -2850,8 +2893,8 @@ say .message~new(t, 'show')~sendWith(t, b)
 r[class.message.deviation.116]
 A target of a started message whose `messageComplete` raises an error is sent
 `messageComplete` once for that message, and no target after it is sent it.
-ooRexx sends the target that raised the error `messageComplete` three times in
-all, and none after it. The example counts the sends to the failing target after
+Where the message ended without an error, ooRexx sends the target that raised
+the error `messageComplete` a second time, and none after it. The example counts the sends to the failing target after
 the error has been recorded, and gives the activity that runs the notifications
 time to send any further one.
 

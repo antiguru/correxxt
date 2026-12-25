@@ -366,8 +366,32 @@ impl Oracle {
         stdin: Option<&[u8]>,
         deadline: Duration,
     ) -> CppOutcome {
+        self.run_in_under(
+            path,
+            cwd,
+            environment,
+            stdin,
+            deadline,
+            ORACLE_MEMORY_LIMIT_KIB,
+        )
+    }
+
+    /// [`Oracle::run_in_within`] under an address-space limit of
+    /// `address_space_kib` instead of [`ORACLE_MEMORY_LIMIT_KIB`], for a
+    /// program compared with a crate run that has a larger one: a program
+    /// that starts many threads reserves a stack for each, and is refused a
+    /// thread under a limit its resident set is far below.
+    pub fn run_in_under(
+        &self,
+        path: &Path,
+        cwd: &Path,
+        environment: &[(&str, &str)],
+        stdin: Option<&[u8]>,
+        deadline: Duration,
+        address_space_kib: u64,
+    ) -> CppOutcome {
         self.invocations.fetch_add(1, Ordering::Relaxed);
-        let mut command = self.wrapped(path, &[]);
+        let mut command = self.wrapped_under(path, &[], address_space_kib);
         command.current_dir(cwd);
         for (name, value) in environment {
             command.env(name, value);
@@ -395,11 +419,16 @@ impl Oracle {
     /// The `sh -c 'ulimit … && exec "$0" "$@"'` invocation, the library path
     /// and the working directory, with standard input left for the caller.
     fn wrapped(&self, path: &Path, args: &[&str]) -> Command {
+        self.wrapped_under(path, args, ORACLE_MEMORY_LIMIT_KIB)
+    }
+
+    /// [`Oracle::wrapped`] under `address_space_kib` of address space.
+    fn wrapped_under(&self, path: &Path, args: &[&str], address_space_kib: u64) -> Command {
         let mut command = Command::new("sh");
         command
             .arg("-c")
             .arg(format!(
-                "ulimit -v {ORACLE_MEMORY_LIMIT_KIB} && exec \"$0\" \"$@\""
+                "ulimit -v {address_space_kib} && exec \"$0\" \"$@\""
             ))
             .arg(&self.binary)
             .arg(path)

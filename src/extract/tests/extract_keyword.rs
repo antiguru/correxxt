@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 /// The ooTest revision every absolute literal below was measured at. Named
 /// in each failure message so a red count is diagnosable as `svn up` rather
 /// than as a regression in this repository.
-const OOTEST_REVISION: &str = "r14231";
+const OOTEST_REVISION: &str = "r14328";
 
 /// What a red absolute-literal test most likely means, appended to every
 /// such failure.
@@ -66,7 +66,7 @@ fn measure() -> Vec<(String, usize, usize, usize)> {
 /// The absolute committed literals: per-group row counts, and the four
 /// totals. Measured at [`OOTEST_REVISION`].
 const PER_GROUP: &[(&str, usize, usize)] = &[
-    ("ADDRESS", 252, 19),
+    ("ADDRESS", 253, 19),
     ("ASSIGNMENT", 265, 265),
     ("Assignments", 0, 0),
     ("CALL", 147, 50),
@@ -99,7 +99,7 @@ const PER_GROUP: &[(&str, usize, usize)] = &[
     ("REPLY", 12, 0),
     ("SAY", 3, 0),
     ("SELECT", 12, 8),
-    ("SIGNAL", 28, 0),
+    ("SIGNAL", 29, 0),
     ("SelectCase", 5, 1),
     ("ShortCircuitAnd", 0, 0),
     ("THROW", 50, 2),
@@ -113,11 +113,11 @@ const PER_GROUP: &[(&str, usize, usize)] = &[
 /// `.testGroup` files scanned.
 const TOTAL_FILES: usize = 42;
 /// Exact-spelling `self~assertSame` occurrences across all of them.
-const TOTAL_CALLS: usize = 2714;
+const TOTAL_CALLS: usize = 2716;
 /// Calls carried by a body this extractor turned into a runnable program.
 const TOTAL_ROWS: usize = 1834;
 /// Calls in a method this extractor could not turn into one.
-const TOTAL_DROPPED: usize = 880;
+const TOTAL_DROPPED: usize = 882;
 
 /// **Criterion 2, the absolute literals.** Everything a percentage would
 /// hide: the file count, the independently-counted call total, the row and
@@ -210,12 +210,12 @@ fn the_row_floor() {
 fn the_drop_reasons_account_for_every_call_outside_the_population() {
     /// `(reason, methods, calls)`, measured at [`OOTEST_REVISION`].
     const BY_REASON: &[(DropReason, usize, usize)] = &[
-        (DropReason::OutsideTestMethod, 7, 18),
+        (DropReason::OutsideTestMethod, 8, 19),
         (DropReason::InsideComment, 2, 2),
         (DropReason::ContinuedLine, 3, 4),
         (DropReason::AssertSameList, 0, 0),
         (DropReason::OtherAssertion, 138, 169),
-        (DropReason::MessageSend, 216, 687),
+        (DropReason::MessageSend, 217, 688),
         (DropReason::UnparsedCallShape, 0, 0),
         (DropReason::NotAClause, 0, 0),
     ];

@@ -6,7 +6,7 @@ use super::{
     Arity, ArrayArgument, Body, Cleared, Failure, Interp, Loud, MESSAGE_ARGUMENTS, MESSAGE_NAME,
     MESSAGE_SCOPE, MESSAGE_TARGET, NativeMethod, ObjRef, Raised, SourceTaker, array_argument,
     class_receiver, compile_method_source_in, compile_routine_source, decode_message_name, hash,
-    native, native_new, new_instance, optional_length_argument, required_string_argument,
+    native, new_instance, optional_length_argument, required_string_argument,
     required_string_named_argument,
 };
 
@@ -48,7 +48,7 @@ pub(super) fn native_hash_collection_new(
 }
 
 /// `Directory~new`: the hash body above for `.Directory` itself, and
-/// [`native_new`]'s plain instance for a subclass.
+/// [`native_collection_new`](super::class_protocol::native_collection_new) for a subclass.
 pub(super) fn native_directory_new(
     interp: &mut Interp,
     cleared: Cleared,
@@ -59,7 +59,7 @@ pub(super) fn native_directory_new(
     if class == interp.object_model().held.directory {
         native_hash_collection_new(interp, cleared, receiver, args)
     } else {
-        native_new(interp, cleared, receiver, args)
+        super::class_protocol::native_collection_new(interp, cleared, receiver, args)
     }
 }
 

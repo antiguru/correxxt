@@ -525,17 +525,16 @@ impl Interp {
     }
 
     /// The name an error message gives `value`: its
-    /// [`Interp::string_value_text`], or, where an `OBJECTNAME` method of
-    /// its own raises a condition, the default name its class gives it. The
-    /// condition that method raised is not raised, and the levels it unwound
-    /// leave no traceback line, so the error the message belongs to is raised
-    /// with its own code and its own clause (`r[conv.string.answer.raised]`).
-    /// A condition the `DEFAULTNAME` an object with no `OBJECTNAME` of its
-    /// own is sent raises is raised, in place of the error.
+    /// [`Interp::string_value_text`], or, where the `OBJECTNAME` or
+    /// `DEFAULTNAME` method that rendering sends raises a condition, the
+    /// default name its class gives it. The condition that method raised is
+    /// not raised, and the levels it unwound leave no traceback line, so the
+    /// error the message belongs to is raised with its own code and its own
+    /// clause (`r[conv.string.answer.raised]`).
     #[cold]
     #[inline(never)]
     pub(crate) fn error_name_text(&mut self, value: ObjRef) -> Result<Vec<u8>, Failure> {
-        if !self.names_itself(value) {
+        if !self.renders_by_send(value) {
             return self.string_value_text(value);
         }
         match self.string_value_text_aside(value)? {
@@ -544,16 +543,19 @@ impl Interp {
         }
     }
 
-    /// Whether `value` renders through an `OBJECTNAME` method of its own, as
-    /// [`Interp::sent_string_value`] sends it.
-    fn names_itself(&mut self, value: ObjRef) -> bool {
-        let object = matches!(
-            self.heap.get(value).map(|object| &object.body),
-            Some(Body::Instance { native: None, .. } | Body::Class { .. })
-        );
-        object
-            && self.stem_subclass_store(value).is_none()
-            && self.answers_by_method(value, crate::dispatch::OBJECTNAME)
+    /// Whether [`Interp::sent_string_value`] renders `value` by sending it
+    /// `OBJECTNAME` or `DEFAULTNAME`.
+    fn renders_by_send(&mut self, value: ObjRef) -> bool {
+        let named = match self.heap.get(value).map(|object| &object.body) {
+            Some(Body::Instance {
+                native: None, name, ..
+            }) => name.is_some(),
+            Some(Body::Class { .. }) => self.classes().set_name(value).is_some(),
+            _ => return false,
+        };
+        self.stem_subclass_store(value).is_none()
+            && (self.answers_by_method(value, crate::dispatch::OBJECTNAME)
+                || !named && self.answers_by_method(value, crate::dispatch::DEFAULTNAME))
     }
 
     /// `raise` with `value`'s [`Interp::error_name_text`] as its insert.

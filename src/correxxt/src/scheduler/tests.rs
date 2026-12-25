@@ -2499,24 +2499,29 @@ fn a_store_wakes_every_guard_when_waiter() {
     );
 }
 
-/// A started send's failure whose notifier fails is replaced by the
-/// notifier's failure: the send's own failure is reported first, before the
-/// message ends (`r[class.message.start.report]`), then the message is told of
-/// the notifier's, which runs once and is reported in turn (Deviation 116);
-/// the waiter the completion woke runs once the notifier failure has unwound.
+/// A started send's failure whose notifier fails stays the message's: the
+/// send's own failure is reported first, before the message ends
+/// (`r[class.message.start.report]`), then the notifier's, which runs once
+/// (Deviation 116), is reported in turn and leaves the message's
+/// `errorCondition` as it was (`r[class.message.notify]`); the waiter the
+/// completion woke runs once the notifier failure has unwound.
 /// `oracle-crashes.txt` entry 75 is the same program.
 #[test]
-fn a_notifier_failing_in_a_started_activity_replaces_its_failure() {
+fn a_notifier_failing_in_a_started_activity_leaves_its_failure() {
     let outcome = run(
         "m = .message~new(.t~new, 'boom')\nm~notify(.bad~new)\nm~start\nm~wait\n\
                        say 'main' m~hasError m~completed m~errorCondition~code\n\
+                       call SysSleep 0.2\nsay 'later' m~errorCondition~code\n\
                        ::class t\n::method boom\n  return 1/0\n\
                        ::class bad inherit MessageNotification\n::method messageComplete\n  \
                        use arg msg\n  say 'notifier sees' msg~errorCondition~code\n  \
                        return .nil~foo\n",
     );
     assert_eq!(outcome.exit_code, 0, "{}", stderr(&outcome));
-    assert_eq!(stdout(&outcome), "notifier sees 42.3\nmain 1 1 42.3\n");
+    assert_eq!(
+        stdout(&outcome),
+        "notifier sees 42.3\nmain 1 1 42.3\nlater 42.3\n"
+    );
     let reports = stderr(&outcome);
     assert_eq!(reports.matches("Error 97.1:").count(), 1, "{reports}");
     assert_eq!(reports.matches("Error 42.3:").count(), 1, "{reports}");
@@ -2562,10 +2567,10 @@ fn notifier_failures_in_several_started_activities_each_end_their_own() {
 }
 
 /// A notifier that fails in a started activity while main waits inside a
-/// notifier of its own replaces the message's outcome once it has unwound: main
-/// reads the message's own outcome first, as the oracle mostly does.
+/// notifier of its own: main reads the message's own outcome, which a
+/// notifier failure after a failed send leaves (`r[class.message.notify]`).
 #[test]
-fn a_waiter_in_a_notifier_reads_the_outcome_before_a_failing_notifier_replaces_it() {
+fn a_waiter_in_a_notifier_reads_the_outcome_a_failing_notifier_leaves() {
     let outer = |body: &str, bad: &str| {
         run(&format!(
             "m0 = .message~new('a', 'length')\nm0~notify(.outer~new)\nm0~send\n\

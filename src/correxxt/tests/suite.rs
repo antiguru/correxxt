@@ -1690,7 +1690,7 @@ mod row_checks {
         ),
         (
             LICENCES,
-            "base/bif/ERRORTEXT\tTEST_ERRORTEXT\tUnspecified\tassertions 56 61-62; asserts a wording, r[conv.error.text]",
+            "base/bif/ERRORTEXT\tTEST_ERRORTEXT\tUnspecified\tassertions 57 62-63; asserts a wording, r[conv.error.text]",
         ),
         // An IF of an assertion, in a helper method that is no test.
         (
@@ -1751,11 +1751,11 @@ mod row_checks {
         ),
         (
             LICENCES,
-            "base/bif/ERRORTEXT\tTEST_ERRORTEXT\tUnspecified\tassertions 56; asserts a wording",
+            "base/bif/ERRORTEXT\tTEST_ERRORTEXT\tUnspecified\tassertions 57; asserts a wording",
         ),
         (
             LICENCES,
-            "base/bif/ERRORTEXT\tTEST_ERRORTEXT\tUnspecified\tassertions 56; r[conv.no.such.rule]",
+            "base/bif/ERRORTEXT\tTEST_ERRORTEXT\tUnspecified\tassertions 57; r[conv.no.such.rule]",
         ),
         // No assertions named, or named badly.
         (
@@ -1764,11 +1764,11 @@ mod row_checks {
         ),
         (
             LICENCES,
-            "base/bif/ERRORTEXT\tTEST_ERRORTEXT\tUnspecified\tassertions 62-61; r[conv.error.text]",
+            "base/bif/ERRORTEXT\tTEST_ERRORTEXT\tUnspecified\tassertions 63-62; r[conv.error.text]",
         ),
         (
             LICENCES,
-            "base/bif/ERRORTEXT\tTEST_ERRORTEXT\tUnspecified\tassertions 56 56; r[conv.error.text]",
+            "base/bif/ERRORTEXT\tTEST_ERRORTEXT\tUnspecified\tassertions 57 57; r[conv.error.text]",
         ),
         (
             LICENCES,
@@ -1782,7 +1782,7 @@ mod row_checks {
         ),
         (
             LICENCES,
-            "base/bif/ERRORTEXT\tTEST_ERRORTEXT\tUnspecified\tassertions 55; r[conv.error.text]",
+            "base/bif/ERRORTEXT\tTEST_ERRORTEXT\tUnspecified\tassertions 56; r[conv.error.text]",
         ),
         (
             LICENCES,

@@ -5006,11 +5006,11 @@ impl Interp {
 
     /// Reports and then settles `failed`, the failure a started activity ended
     /// with: the message `started` is told of it once the report has been
-    /// written, and where a notifier fails, that failure replaces it and is
-    /// reported in turn. A target is sent `messageComplete` once for
-    /// the message (Deviation 116): where `notified` says the failure is that
-    /// of a notifier, the targets are not sent it again, and a replacement is
-    /// not told to them.
+    /// written, and where a notifier then fails, that failure is reported in
+    /// turn and the message keeps its own (`r[class.message.notify]`). A
+    /// target is sent `messageComplete` once for the message (Deviation 116):
+    /// where `notified` says the failure is that of a notifier, the targets
+    /// are not sent it again.
     fn end_failed_started(
         &mut self,
         started: Option<ObjRef>,
@@ -5032,9 +5032,6 @@ impl Interp {
             };
             if let Some(replaced) = replaced {
                 self.yield_after_notifier_failure()?;
-                self.activity.failed_sends.push(message);
-                self.message_outcomes
-                    .insert(message, Some(replaced.clone()));
                 self.activity.reporting_for = Some(message);
                 self.report_started_failure(&replaced);
                 self.activity.reporting_for = None;

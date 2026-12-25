@@ -6,8 +6,9 @@
 //! standard output that refuses writes reaches the error. The buffered
 //! standard output (Deviation 40) learns the error when it is handed over, so
 //! the write before the first hand-over still answers `0`; the command here
-//! is a hand-over. A program's own `STDOUT` stream holds its writes, and its
-//! `FLUSH` is a hand-over that answers the error, as the oracle's does.
+//! is a hand-over. A program's own `STDOUT` stream holds no write
+//! (`r[class.stream.standard.unbuffered]`), so its write answers the error, as
+//! the oracle's does.
 
 use std::io::Read;
 use std::path::PathBuf;
@@ -73,7 +74,7 @@ fn a_closed_pipe_is_error_32() {
     assert_eq!(status, Some(0), "{stderr}");
     assert_eq!(
         stderr,
-        "0 READY: | 1 ERROR:32 Broken pipe | 1 ERROR:32 Broken pipe | 0 READY:\n"
+        "0 READY: | 1 ERROR:32 Broken pipe | 1 ERROR:32 Broken pipe | 1 ERROR:32 Broken pipe\n"
     );
 }
 
@@ -96,13 +97,14 @@ fn a_full_device_is_error_28() {
     assert_eq!(status, Some(0), "{stderr}");
     assert_eq!(
         stderr,
-        "0 READY: | 1 ERROR:28 No space left on device | 1 ERROR:28 No space left on device | 0 READY:\n"
+        "0 READY: | 1 ERROR:28 No space left on device | 1 ERROR:28 No space left on device | \
+         1 ERROR:28 No space left on device\n"
     );
 }
 
-/// A program's own `STDOUT` stream answers its `FLUSH` with the closed pipe's
-/// error, and so does the flush after it, until it writes again; an unopened
-/// one and `.STDOUT`, which holds nothing, answer `READY:`.
+/// A program's own `STDOUT` stream answers its write with the closed pipe's
+/// error, and its `FLUSH`, with nothing left to write, answers `READY:`; the
+/// description keeps the error until it writes again.
 #[test]
 fn a_flush_into_a_closed_pipe_is_error_32() {
     let (reader, writer) = std::io::pipe().expect("a pipe");
@@ -111,8 +113,8 @@ fn a_flush_into_a_closed_pipe_is_error_32() {
     assert_eq!(status, Some(0), "{stderr}");
     assert_eq!(
         stderr,
-        "h\nREADY: UNKNOWN: | 0 ERROR:32 ERROR:32 Broken pipe | ERROR:32 ERROR:32 Broken pipe | \
-         0 READY: | READY: READY: | 0 READY:\n"
+        "h\nREADY: UNKNOWN: | 1 READY: ERROR:32 Broken pipe | READY: ERROR:32 Broken pipe | \
+         1 ERROR:32 Broken pipe | READY: READY: | 0 READY:\n"
     );
 }
 
@@ -124,8 +126,9 @@ fn a_flush_into_a_full_device_is_error_28() {
     assert_eq!(status, Some(0), "{stderr}");
     assert_eq!(
         stderr,
-        "h\nREADY: UNKNOWN: | 0 ERROR:28 ERROR:28 No space left on device | \
-         ERROR:28 ERROR:28 No space left on device | 0 READY: | READY: READY: | 0 READY:\n"
+        "h\nREADY: UNKNOWN: | 1 READY: ERROR:28 No space left on device | \
+         READY: ERROR:28 No space left on device | 1 ERROR:28 No space left on device | \
+         READY: READY: | 0 READY:\n"
     );
 }
 

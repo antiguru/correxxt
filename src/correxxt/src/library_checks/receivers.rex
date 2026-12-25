@@ -54,7 +54,6 @@ end
 
 a = make('SUPPLIER', .array~of(1, 2), .array~of(3, 4)); a~allItems
 b = make('SUPPLIER', .array~of(5), .array~of(6)); call t 'correxxt_supplier_collected', a, b
-a = make('SUPPLIER', .array~of(1), .array~of(2)); b = makeu('SUPPLIER'); call t 'correxxt_supplier_check', a, b
 s = .stream~new(.fa); s~open('READ'); .local~sa = s
 a = make('STREAMSUPPLIER', .sa); b = makeu('STREAMSUPPLIER'); call t 'correxxt_stream_mid_line', a, b
 a = make('LOCALSERVER'); b = makeu('LOCALSERVER'); call t 'correxxt_standard_stream', a, b
@@ -249,8 +248,6 @@ syntax: return 'SYNTAX' condition('o')~code
 
 ::method 'E.correxxt_supplier_collected'
   x = self~correxxt_collected; if x == .nil then return 'nil'; return x[1]~items
-::method 'E.correxxt_supplier_check'
-  self~correxxt_check; return 'done'
 ::method 'E.correxxt_stream_mid_line'
   return self~correxxt_mid_line(.sa)
 ::method 'E.correxxt_standard_stream'

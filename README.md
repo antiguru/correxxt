@@ -8,7 +8,7 @@ Deviation ([`spec/src/deviations.md`](spec/src/deviations.md)) or leaves the
 difference unspecified, as it does for the text of error messages.
 
 That is a goal, not a measured result. The reference is ooRexx at SVN revision
-14230 of its trunk, run on Linux. How far correxxt reaches it is measured
+14327 of its trunk, run on Linux. How far correxxt reaches it is measured
 nightly against that revision on Linux x86-64, with the ooTest suite and a
 corpus of programs run by both interpreters, and the
 [conformance summary](https://antiguru.github.io/correxxt/conformance/) shows
@@ -71,10 +71,11 @@ ln -sf librexxapi.dylib librexxapi.4.dylib
 cargo install cargo-deb --locked
 python3 scripts/third_party_notices.py
 cargo deb -p correxxt
+scripts/split-debian-package.sh target/debian/correxxt_*.deb target/debian
 sudo apt install ./target/debian/correxxt_*.deb
 ```
 
-The package installs `rexx`, `rexxc`, `rexx-ir`, `rxapi`, `rxqueue` and `rxsubcom` into `/usr/bin` and `librexx.so` and `librexxapi.so`, with their `.so.4` SONAME links, into `/usr/lib`. Debug symbols go into a separate `correxxt-dbgsym_*.ddeb` package beside it. It replaces an installed `oorexx` package, whose commands and library names it shares. The `[package.metadata.deb]` table in `src/correxxt/Cargo.toml` lists the contents.
+The package installs `rexx`, `rexxc`, `rexx-ir`, `rxapi`, `rxqueue` and `rxsubcom` into `/usr/bin` and the ABI-versioned libraries `librexx.so.4` and `librexxapi.so.4` into `/usr/lib`. Debug symbols go into a separate `correxxt-dbgsym_*.ddeb` package beside it. It replaces an installed `oorexx` package, whose commands and library names it shares. The `[package.metadata.deb]` table in `src/correxxt/Cargo.toml` lists the build's assets; the split script moves the stripped libraries to their SONAMEs and creates the optional `correxxt-dev_*_amd64.deb` with headers and unversioned linker symlinks. Native C and C++ users install that package as well, at the same Debian package version as the runtime. See the [Debian SDK quickstart](docs/user-guide.md#debian-sdk).
 
 ## Run a program
 

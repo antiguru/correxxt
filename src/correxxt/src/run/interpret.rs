@@ -150,10 +150,7 @@ impl Interp {
     #[inline(never)]
     fn settle_fragment_end(&mut self, ran: &mut Result<Flow, Failure>, fragment: &Fragment) {
         let left = match ran {
-            Err(failure) => {
-                super::mark_level_left(failure, true);
-                None
-            }
+            Err(_) => None,
             Ok(Flow::Leave(name, origin)) => {
                 self.record_leave_failure(origin);
                 Some(match name {

@@ -88,9 +88,8 @@ say 'abcdef'~pos(.own~new('cd')) .sent
     assert_eq!(out, "bcdef** aX\n3 0\n");
 }
 
-/// An error keeps its code where the object's own `OBJECTNAME` raises a condition: the object then
-/// has its default name. A condition from `DEFAULTNAME` goes through
-/// (r[conv.string.answer.raised]).
+/// An error keeps its code where the object's own `OBJECTNAME` or `DEFAULTNAME` raises a condition:
+/// the object then has its default name (r[conv.string.answer.raised]).
 #[test]
 fn a_name_that_cannot_be_read() {
     let out = output_of(
@@ -112,7 +111,7 @@ end
         "\
 93.923 [an OWN] 93.922 [an OWN]
 93.915 [BLT] [xx]
-40.900 [no default] 40.900 [no default]
+93.923 [an INHERITED] 93.922 [an INHERITED]
 93.915 [BLT] [xx]
 "
     );

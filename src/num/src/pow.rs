@@ -18,24 +18,16 @@ impl Number {
     }
 
     /// `self ** exponent` at `digits`: num.arithmetic.exponent,
-    /// num.arithmetic.power, num.arithmetic.power.error, num.limits.power,
+    /// num.arithmetic.exponent.sign, num.arithmetic.power, num.arithmetic.power.error, num.limits.power,
     /// num.limits.underflow.
     pub fn pow(&self, exponent: &Number, digits: u64) -> Result<Number, ArithError> {
         let precision = usize::try_from(digits.max(1)).unwrap_or(usize::MAX);
-        let power = exponent
-            .whole_value(precision)
-            // A fraction that rounds to one has no sign there, and keeps it here:
-            // num.arithmetic.deviation.266.
-            .map(|value| {
-                if exponent.negative {
-                    -value.abs()
-                } else {
-                    value
-                }
-            })
-            .ok_or_else(|| ArithError::PowerExponentNotWhole {
-                exponent: exponent.clone(),
-            })?;
+        let power =
+            exponent
+                .whole_value(precision)
+                .ok_or_else(|| ArithError::PowerExponentNotWhole {
+                    exponent: exponent.clone(),
+                })?;
         if self.is_zero() {
             return match power {
                 0 => Ok(Number::one()),

@@ -112,7 +112,7 @@ fn supplier_state(
     };
     let (Some(items), Some(indexes), Some(position)) = found else {
         // An instance of a subclass whose `init` never reached `Supplier`'s
-        // has no state yet (r[class.supplier.deviation.135]); a receiver that
+        // has no state yet (r[class.supplier.uninitialised]); a receiver that
         // is no supplier at all is a borrowed method.
         let supplier = interp.class_of_value(receiver);
         if supplier.is_some_and(|class| interp.classes().is_a(class, scope)) {
@@ -291,19 +291,6 @@ pub(in crate::dispatch) fn collected(
             pool_variable(interp, receiver, scope, SUPPLIER_COLLECTED).unwrap_or(ObjRef::NIL),
         )),
     }
-}
-
-/// `correxxt_supplier_check`: nothing where the supplier is set up, and the
-/// refusal of one that is not (r[class.supplier.deviation.135]). It sends
-/// nothing.
-pub(in crate::dispatch) fn check_set_up(
-    interp: &mut Interp,
-    _cleared: Cleared,
-    receiver: ObjRef,
-    _args: &[Option<ObjRef>],
-) -> Result<Option<ObjRef>, Failure> {
-    supplier_state(interp, receiver)?;
-    Ok(None)
 }
 
 /// `Supplier`'s primitive methods, chained into `ObjectModel::build` beside

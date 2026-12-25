@@ -52,8 +52,8 @@ redirect.rs write_target b"APPEND"
 redirect.rs write_target b"LINEOUT"
 redirect.rs write_target b"QUEUE"
 run.rs close_stream_replacements b"CLOSE"
+run.rs new_stream_object b"NEW"
 run.rs queue_evaluated message
-run.rs resolve_stream b"NEW"
 run.rs say_evaluated crate::dispatch::SAY
 run.rs send_forward_nested message
 run/condition.rs novalue_hook b"NOVALUE"

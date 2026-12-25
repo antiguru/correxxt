@@ -43,7 +43,10 @@ fn dropping_a_runtime_service_stops_its_daemon_on_any_unix() {
     let (_, dir) = service.variable();
     let dir = dir.to_path_buf();
     let renamed = dir.join("other-name");
-    std::fs::copy(&rxapi, &renamed).unwrap();
+    // A link, not a copy: the test binary's other threads fork while a copy is open for writing,
+    // and a child that has not yet executed holds that descriptor, so executing the copy then
+    // fails with ETXTBSY. The kernel names the process after the path it was started by.
+    std::os::unix::fs::symlink(&rxapi, &renamed).unwrap();
     let mut command = Command::new(&renamed);
     service.configure(&mut command);
     let mut daemon = command

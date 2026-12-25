@@ -8,8 +8,6 @@ pub const STREAM_BUFFER: usize = 4096;
 enum WriteBuffering {
     None,
     Positioned,
-    StandardFirstWrite,
-    Standard,
 }
 
 /// What a look for data on a transient stream leaves for the next read.
@@ -54,8 +52,7 @@ struct Rare {
 pub struct OpenFile {
     file: std::fs::File,
     /// Written bytes the file does not hold yet, which land at byte offset
-    /// `held_at` (where the file stands, on a transient stream or standard
-    /// output). Standard output retains `held_at` as its buffered position.
+    /// `held_at` (where the file stands, on a transient stream).
     held: Vec<u8>,
     held_at: u64,
     buffering: WriteBuffering,
@@ -158,38 +155,17 @@ impl OpenFile {
     }
 
     /// An owned duplicate of a persistent standard output descriptor, with
-    /// independent logical positions and a buffer written at the shared offset.
-    pub fn standard_output(file: std::fs::File, buffered: bool) -> OpenFile {
-        let mut open = Self::new(file, 1, false, false);
-        open.reopen_standard_output(buffered);
-        open
-    }
-
-    /// Reopens already flushed standard output with its retained positions.
-    pub fn reopen_standard_output(&mut self, buffered: bool) {
-        debug_assert!(self.held.is_empty());
-        self.buffering = if buffered {
-            WriteBuffering::StandardFirstWrite
-        } else {
-            WriteBuffering::None
-        };
+    /// independent logical positions. It holds no writes: SAY and trace
+    /// output write to the same descriptor.
+    pub fn standard_output(file: std::fs::File) -> OpenFile {
+        Self::new(file, 1, false, false)
     }
 
     /// Writes standard output at its shared descriptor offset and updates this
-    /// stream's logical write position, without seeking on subsequent flushes.
+    /// stream's logical write position.
     pub fn write_standard_output(&mut self, bytes: &[u8]) -> std::io::Result<()> {
-        use std::io::{Seek, SeekFrom, Write};
-        if self.buffering == WriteBuffering::None {
-            self.file.write_all(bytes)?;
-        } else {
-            if self.buffering == WriteBuffering::StandardFirstWrite && !bytes.is_empty() {
-                // SysFile switches its first buffered write from its cached
-                // read position. Later flushes follow the shared descriptor.
-                self.file.seek(SeekFrom::Start(self.held_at))?;
-                self.buffering = WriteBuffering::Standard;
-            }
-            self.write(self.held_at + u64::cast_from(self.held.len()), bytes)?;
-        }
+        use std::io::Write;
+        self.file.write_all(bytes)?;
         self.write_position = self.offset().cast_signed() + 1;
         Ok(())
     }
@@ -202,13 +178,6 @@ impl OpenFile {
         self.flushed().seek(SeekFrom::Start(offset))?;
         self.held_at = offset;
         Ok(())
-    }
-
-    /// Whether the next write to standard output is the first of a buffered
-    /// stream, which moves the shared offset to where the stream's own writes
-    /// go on.
-    pub fn moves_at_next_write(&self) -> bool {
-        self.buffering == WriteBuffering::StandardFirstWrite
     }
 
     /// The descriptor as it stands, the writes still held, and the byte offset
@@ -253,9 +222,6 @@ impl OpenFile {
     /// writes, which have not moved the descriptor yet.
     pub fn offset(&mut self) -> u64 {
         use std::io::Seek;
-        if self.buffering == WriteBuffering::StandardFirstWrite {
-            return self.held_at;
-        }
         match self.held.is_empty() || self.transient {
             true => self.file.stream_position().unwrap_or(0),
             false => self.held_at + u64::cast_from(self.held.len()),
@@ -315,18 +281,10 @@ impl OpenFile {
 
     fn write_through(&mut self, offset: u64, bytes: &[u8]) -> std::io::Result<()> {
         use std::io::{Seek, SeekFrom, Write};
-        let standard = matches!(
-            self.buffering,
-            WriteBuffering::Standard | WriteBuffering::StandardFirstWrite
-        );
-        if !self.transient && !standard {
+        if !self.transient {
             self.file.seek(SeekFrom::Start(offset))?;
         }
-        self.file.write_all(bytes)?;
-        if standard {
-            self.held_at += u64::cast_from(bytes.len());
-        }
-        Ok(())
+        self.file.write_all(bytes)
     }
 }
 

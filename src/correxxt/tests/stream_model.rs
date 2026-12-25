@@ -122,12 +122,6 @@ const ORACLE_DEPARTURES: &[(&str, u32, &str, &str)] = &[
         "S_+2_read=14 READY 12 14",
     ),
     (
-        "transient-buffered-writes",
-        48,
-        "transient-no-seek",
-        "CO_de=2 ERROR 1 1",
-    ),
-    (
         "write-line-query",
         57,
         "line-query",
@@ -839,7 +833,7 @@ fn oracle_rule(
         _ => by_line,
     };
     if scenario.transient {
-        return (!opened.contains("nobuffer")).then_some((48, "transient-no-seek"));
+        return None;
     }
     let appending = opened.contains("append");
     let ctrlz = scenario.initial == "ctrlz";

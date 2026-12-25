@@ -470,18 +470,6 @@ pub(crate) struct FailureLevels {
 pub(crate) type ThrownObjects = [Option<ObjRef>; 3];
 
 impl FailureLevels {
-    /// Keeps the levels of `replaced`, the error a failed stream close
-    /// replaces, below these, the close's own: its sites and frames go on
-    /// after these, and the owner's site, which a close that fails in native
-    /// code leaves unset, is its (`r[env.security.stream.close]`).
-    fn keep_replaced(&mut self, replaced: FailureLevels) {
-        self.sites.extend(replaced.sites);
-        self.frames.extend(replaced.frames);
-        if self.site.is_none() {
-            self.site = replaced.site;
-        }
-    }
-
     /// Puts the condition's thrown objects back on `activity` for the
     /// condition object built from them, where it was thrown with any.
     pub(crate) fn thrown_objects_pending(&self, activity: &mut crate::activity::Activity) {
@@ -2251,12 +2239,8 @@ impl Interp {
         if self.exits.is_some() && self.push_exit(&line, keyword == QueueKeyword::Push)? {
             return Ok(());
         }
+        // Without the entry the line goes nowhere (r[env.objects.missing]).
         let Some(queue) = self.local_route(b"STDQUE")? else {
-            match keyword {
-                QueueKeyword::Push => self.queue.push(line),
-                QueueKeyword::Queue => self.queue.queue(line),
-            }
-            self.queue_line_added();
             return Ok(());
         };
         let message: &[u8] = match keyword {
@@ -4251,29 +4235,27 @@ impl Interp {
     /// builtin passes it except `STATE`, `DESCRIPTION` and a `STREAM` command
     /// that is not OPEN, CLOSE or SEEK, which is why `stream(n,'S')` on an
     /// unknown name leaves nothing behind.
+    ///
+    /// `None` is a standard stream whose entry `.local` does not hold: each
+    /// builtin answers that itself (r[env.objects.missing]).
     pub(crate) fn resolve_stream(
         &mut self,
         name: &[u8],
         input: bool,
         added: bool,
-    ) -> Result<ObjRef, Failure> {
-        if let Some(standard) = standard_stream_name(name, input) {
-            // **The entry of `.local`, not the symbol**: a class of that name
-            // or a package's `local` entry changes what `.OUTPUT` finds and
-            // not where the builtins write. A `.local` without the entry
-            // falls back to the symbol.
-            let entry = standard.strip_prefix(b".").unwrap_or(standard);
-            return match self.local_route(entry)? {
-                Some(found) => Ok(found),
-                None => self.dot_variable(standard),
-            };
+    ) -> Result<Option<ObjRef>, Failure> {
+        if let Some(entry) = standard_stream_name(name, input) {
+            // **The entry of `.local`, not the symbol**: a class of that name,
+            // a package's `local` entry or an `.environment` entry changes what
+            // `.OUTPUT` finds and not where the builtins write.
+            return self.local_route(entry);
         }
         let qualified = crate::builtin::platform::qualify_name(self, name);
         if let Some(found) = self
             .stream_table()
             .and_then(|table| table.get(qualified.as_slice()))
         {
-            return Ok(found.object());
+            return Ok(Some(found.object()));
         }
         // **The manager sees the qualified name, and only a table miss.**
         // `.Stream~new` reaches none of this, so a program that builds its
@@ -4285,8 +4267,19 @@ impl Interp {
                     StreamEntry::Replacement(replacement),
                 );
             }
-            return Ok(replacement);
+            return Ok(Some(replacement));
         }
+        let built = self.new_stream_object(name)?;
+        if added && let Some(table) = self.stream_table_mut() {
+            table
+                .get_or_insert_with(Box::default)
+                .insert(qualified.into_boxed_slice(), StreamEntry::Opened(built));
+        }
+        Ok(Some(built))
+    }
+
+    /// `.Stream~new(name)`, with the name as written, in no table.
+    pub(crate) fn new_stream_object(&mut self, name: &[u8]) -> Result<ObjRef, Failure> {
         let Some(class) = self.rexx_package_class(b"STREAM") else {
             // Only before the stream class library has installed, which is the
             // library bootstrap's own step.
@@ -4295,18 +4288,12 @@ impl Interp {
         let argument = self.text(name);
         self.roots.activity_mut().push_temp(argument);
         let caller = self.caller();
-        let built = pinned!(
+        pinned!(
             self,
             crate::pinning::PinKind::StreamWrapper,
             self.send_message(class, b"NEW", None, &[Some(argument)], caller)
         )?
-        .ok_or_else(|| Failure::from(Raised::no_result(b"NEW")))?;
-        if added && let Some(table) = self.stream_table_mut() {
-            table
-                .get_or_insert_with(Box::default)
-                .insert(qualified.into_boxed_slice(), StreamEntry::Opened(built));
-        }
-        Ok(built)
+        .ok_or_else(|| Failure::from(Raised::no_result(b"NEW")))
     }
 }
 
@@ -4349,19 +4336,6 @@ impl Interp {
         &mut self,
         ended: &Result<Ended, Failure>,
     ) -> Option<Failure> {
-        // An error that came back from Rexx code the owner ran stands, and a
-        // close that fails is dropped, unless a `RAISE` of the owner's own
-        // code raised it. So does a thrown condition, and any condition but
-        // `SYNTAX`, which only fails here on its way to a trap of the caller
-        // that takes it (`r[env.security.stream.close.taken]`).
-        let kept = matches!(
-            ended,
-            Err(Failure::Raised(raised))
-                if !raised.delivery.marks.raise_owned()
-                    && (raised.delivery.marks.came_back()
-                        || raised.delivery.marks.thrown()
-                        || raised.condition != "SYNTAX")
-        );
         let table = self.activation_mut().streams.as_deref_mut()?;
         let mut replacements = Vec::new();
         table.retain(|_, entry| match *entry {
@@ -4384,20 +4358,14 @@ impl Interp {
         for object in replacements.iter().copied().chain(returned) {
             self.roots.activity_mut().push_temp(object);
         }
-        // The program's own close replaces the error it ends on, but not a program that a
-        // caller ran (by `CALL`, a function call or `::REQUIRES`), whose error goes back to
-        // its caller (`r[env.security.stream.close]`). Such a program borrows its caller's
-        // table where a program or method lies below it (#1615), so it closes one here only
-        // where it owns the table itself. A run abandoned at its deadline reached no error.
-        let failure_stands = kept
-            || matches!(ended, Err(Failure::Deadline | Failure::Slice))
-            || (self.activation().entry == Entry::TopLevel
-                && !self.activity.suspended.is_empty()
-                && matches!(ended, Err(failure) if !matches!(failure, Failure::Exited(_))));
+        // A close that fails ends an owner that returned, exited or ran off
+        // its end; one that ends on an error or a condition keeps it, and the
+        // close's error is dropped (`r[env.security.stream.close.kept]`).
         let previous = match ended {
             Ok(_) | Err(Failure::Exited(_)) => None,
             Err(_) => Some(self.take_stream_close_condition()),
         };
+        let failure_stands = previous.is_some();
         let mut first = None;
         for stream in replacements {
             let caller = self.caller();
@@ -4413,27 +4381,8 @@ impl Interp {
                 }
             }
         }
-        // A close that fails replaces the error the owner was ending on, and
-        // keeps that error's levels under its own: the clauses it was raised
-        // at, in a routine or an `INTERPRET` string of the owner, and the
-        // owner's clause, at their own indents. The condition's `POSITION` is
-        // the innermost of those clauses' lines, as its traceback's first.
         let (failure, condition) = match first {
-            Some((mut failure, (mut levels, pending))) => {
-                if let Some((replaced, _)) = previous {
-                    levels.keep_replaced(replaced);
-                    if let Failure::Raised(raised) = &mut failure
-                        && let Some(line) = levels
-                            .sites
-                            .outward()
-                            .into_iter()
-                            .find_map(FailureSite::line)
-                    {
-                        raised.position = u32::try_from(line).unwrap_or(0);
-                    }
-                }
-                (Some(failure), Some((levels, pending)))
-            }
+            Some((failure, condition)) => (Some(failure), Some(condition)),
             None => (None, previous),
         };
         if let Some((levels, [additional, result, description, rc, entries])) = condition {
@@ -4482,16 +4431,16 @@ fn standard_stream_name(name: &[u8], input: bool) -> Option<&'static [u8]> {
     // `linein()` reads `l1` and `chars()` answers 9, while `charout( ,'W')`
     // writes `W` to stdout.
     if bare.is_empty() {
-        return Some(if input { b".INPUT" } else { b".OUTPUT" });
+        return Some(if input { b"INPUT" } else { b"OUTPUT" });
     }
     if bare.eq_ignore_ascii_case(b"STDIN") {
-        return Some(b".INPUT");
+        return Some(b"INPUT");
     }
     if bare.eq_ignore_ascii_case(b"STDOUT") {
-        return Some(b".OUTPUT");
+        return Some(b"OUTPUT");
     }
     if bare.eq_ignore_ascii_case(b"STDERR") {
-        return Some(b".ERROR");
+        return Some(b"ERROR");
     }
     None
 }
@@ -4513,21 +4462,6 @@ fn simple_slot(code: &Code<'_>, id: SymbolId) -> Option<usize> {
 /// instruction at `index`.
 fn block_holds(opener: usize, end: Option<usize>, index: usize) -> bool {
     opener < index && end.is_none_or(|end| end > index)
-}
-
-/// Marks `failure` as it leaves a level: it has come back from Rexx code
-/// below the level it unwinds into, and where the level it leaves is a
-/// method, a routine or a program, rather than an internal routine or a
-/// `CALL ON` handler, a `RAISE` it left there no longer counts
-/// (`r[env.security.stream.close.kept]`).
-pub(crate) fn mark_level_left(failure: &mut Failure, internal: bool) {
-    let Failure::Raised(raised) = failure else {
-        return;
-    };
-    raised.delivery.marks.set_came_back();
-    if !internal {
-        raised.delivery.marks.set_raise_owned(false);
-    }
 }
 
 /// The clause an activation that ran off the end of its body last ran, when

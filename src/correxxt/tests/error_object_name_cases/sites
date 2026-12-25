@@ -5,8 +5,7 @@
 # trapped error has its own code at the INTERPRET's clause, as in `raised`,
 # except the propagated NOMETHOD, reported at the RAISE PROPAGATE.
 # Each code was checked on the oracle with an object whose OBJECTNAME does not
-# raise, except supplier_state's 98.901 (ooRexx crashes there; see
-# Deviation 135, r[class.supplier.deviation.135]).
+# raise (supplier_state's 98.901 included, r[class.supplier.uninitialised]).
 #
 # `strname` objects give a STRING, so that the conversion before the message
 # succeeds and the message itself has to name the object.

@@ -560,7 +560,6 @@ pub struct OpenMode {
     pub write_only: bool,
     pub read_write: bool,
     pub append: bool,
-    pub nobuffer: bool,
     pub record_based: bool,
     /// `RECLENGTH`, or the file's own size for a `BINARY` open that gave none.
     pub record_length: u64,
@@ -597,13 +596,8 @@ pub struct StreamState {
     /// and per-stream positions across close and reopen, gated by `status`.
     pub open: Option<OpenFile>,
     pub mode: OpenMode,
-    /// What a sink-backed standard output or error stream opened without
-    /// `NOBUFFER` has written and not yet handed to its descriptor, as
-    /// [`OpenFile`] holds a file's or an owned stdout alias's writes.
-    pub held: Vec<u8>,
     /// Set for `.local`'s `.STDIN`, `.STDOUT` and `.STDERR`, which write
-    /// where `SAY` and trace output go and so never hold a write, whatever
-    /// a reopen's options say.
+    /// through the interpreter's own buffers and never own a descriptor.
     pub local: bool,
     /// What few streams have, behind a thin pointer that keeps the state at
     /// its size.
@@ -656,7 +650,6 @@ impl Clone for StreamState {
             status: StreamStatus::Unknown,
             open: None,
             mode: OpenMode::default(),
-            held: Vec::new(),
             local: false,
             rare: None,
         }
@@ -675,7 +668,6 @@ impl StreamState {
             status: StreamStatus::Unknown,
             open: None,
             mode: OpenMode::default(),
-            held: Vec::new(),
             local: false,
             rare: None,
         }
