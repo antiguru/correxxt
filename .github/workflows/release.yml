@@ -15,6 +15,12 @@ name: Release assets
 #    of that tag does not;
 #  * by hand (`workflow_dispatch`) for a tag that already exists, to rebuild its assets.
 #
+# Each build is laid out by a recorded run: `scripts/record-profile.sh` builds the interpreter with
+# counters, runs the benchmark programs with it on the job's own runner, and gives the steps after
+# it the option for what it recorded. Where it can't record, it warns and the build is an ordinary
+# one. It must be given the packages of the build after it, or that build doesn't find its code in
+# what was recorded.
+#
 # A pull request that changes this workflow, its scripts, the release-plz setup or a manifest that
 # shapes these builds runs them as a dry run, on its own commit, with `dry-run` in place of the
 # tag; the tag check and the release are skipped. The manifests are the workspace's (the release
@@ -53,6 +59,7 @@ on:
       - .github/workflows/release.yml
       - .github/workflows/release-plz.yml
       - release-plz.toml
+      - scripts/record-profile.sh
       - scripts/stage-release.sh
       - scripts/split-debian-package.sh
       - scripts/third_party_notices.py
@@ -68,6 +75,9 @@ env:
   # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
   RUSTFLAGS: -D warnings
   RUSTDOCFLAGS: -D warnings
+  # What the archives' builds and the recorded runs before them build.
+  PACKAGES: >-
+    -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi
   DRY_RUN: ${{ github.event_name == 'pull_request' }}
   TAG: ${{ inputs.tag || (github.event_name == 'pull_request' && 'dry-run' || github.ref_name) }}
   REF: ${{ github.event_name == 'pull_request' && github.sha || format('refs/tags/{0}', inputs.tag || github.ref_name) }}
@@ -150,10 +160,13 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           rustc -vV | grep -qx "host: $TARGET"
+      - name: Record a run
+        run: |
+          rustup component add llvm-tools || true
+          scripts/record-profile.sh target/recorded.profdata $PACKAGES
       - name: Build
         run: >-
-          cargo build --release --locked
-          -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bins
+          cargo build --release --locked $PACKAGES --lib --bins
       - name: The Linux binaries need glibc 2.39 at most
         if: runner.os == 'Linux'
         run: scripts/check-glibc-floor.sh 2.39 target/release
@@ -187,8 +200,14 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
           cache: false
+      - name: Record a run
+        shell: bash
+        run: |
+          rustup component add llvm-tools || true
+          scripts/record-profile.sh target/recorded.profdata $PACKAGES
       - name: Build
-        run: cargo build --release --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bin rexx --bin rxapi --bin rxqueue --bin rxsubcom
+        shell: bash
+        run: cargo build --release --locked $PACKAGES --lib --bin rexx --bin rxapi --bin rxqueue --bin rxsubcom
       - name: Stage, check and pack
         shell: pwsh
         run: |
@@ -242,6 +261,11 @@ jobs:
         run: cargo install cargo-deb --locked --version 3.8.0
       - name: Write the third-party notices
         run: python3 scripts/third_party_notices.py
+      # `cargo deb` builds the whole workspace, as the package holds other members' files.
+      - name: Record a run
+        run: |
+          rustup component add llvm-tools || true
+          scripts/record-profile.sh target/recorded.profdata --workspace
       - name: Build the package
         run: cargo deb -p correxxt
       - name: Split and check the packages

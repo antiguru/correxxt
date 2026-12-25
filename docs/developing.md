@@ -467,6 +467,14 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   scripts, the release-plz setup or a manifest that shapes the builds (the workspace's and those of
   `src/correxxt`, `src/capi` and `src/capi-rxapi`) runs them as a dry run, without a tag or a
   release.
+* Each release build is laid out by a recorded run: `scripts/record-profile.sh` builds the interpreter
+  with counters, runs the programs of `bench/programs` with it, and the build after it inlines and
+  places code by those counts. To build that way locally, run `rustup component add llvm-tools`,
+  then `scripts/record-profile.sh target/recorded.profdata -p correxxt -p correxxt-capi` and
+  `RUSTFLAGS="-Cprofile-use=$PWD/target/recorded.profdata" cargo build --release --locked -p correxxt
+  -p correxxt-capi --lib --bins`, both with the same packages and environment: the script's header
+  says why. An ordinary `cargo build --release` stays what benchmarks compare, as it doesn't change
+  with what was recorded.
 * Before claiming macOS browser-install support, download the final tagged archive and
   `SHA256SUMS` on Apple silicon through a browser, verify the archive, extract it and
   test the [download quickstart](../README.md#linux-and-macos-archives), including the
