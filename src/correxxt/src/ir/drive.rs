@@ -5239,6 +5239,17 @@ impl Interp {
                             if GRANTING && !granting {
                                 return Ok(Exit::At(pc));
                             }
+                            if !GRANTING
+                                && chunk.plain_at(usize::cast_from(*op_index))
+                                    == plain::Plain::Starts
+                            {
+                                let next =
+                                    self.plain_run(code, chunk, registers, source, stream, pc);
+                                if next != pc {
+                                    pc = next;
+                                    continue 'ops;
+                                }
+                            }
                             // Counted ahead of everything the clause's opening does, so a slice
                             // that ends here leaves it to be opened afresh from `pc`.
                             let counted = match self.count_clause_against_deadline(TOP) {
@@ -6093,6 +6104,7 @@ impl Interp {
 pub(crate) mod jit_host;
 
 mod catch;
+pub(crate) mod plain;
 pub(crate) use catch::{CallersCaught, CatchCompares, Caught, GuardInfo, RaisedCode};
 mod finally;
 pub(crate) use finally::ClaimedTrap;

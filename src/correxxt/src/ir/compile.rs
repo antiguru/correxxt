@@ -2455,6 +2455,7 @@ fn finish_chunk(
         })
         .max();
     let registers = registers.high_water();
+    let plain = super::drive::plain::plain_clauses(&ops, &openings);
     Ok(Chunk {
         trace,
         settled,
@@ -2465,6 +2466,7 @@ fn finish_chunk(
         jit: Box::new(super::drive::jit_host::Loops::new(op_of.len())),
         op_of,
         registers,
+        plain,
         openings,
         interned: vec![std::cell::Cell::new(correxxt_core::ObjRef::NIL); consts.len()],
         interned_symbols: vec![
