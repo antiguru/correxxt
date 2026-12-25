@@ -182,7 +182,9 @@ A REPLY inside a labelled DO group runs as it does in ooRexx.
 While a stream builtin, SAY to a redirected `.OUTPUT`, trace output, ADDRESS
 WITH redirection, condition handling, package loading or a library routine
 call is blocked, every other activity waits. In ooRexx the others run
-([rule](r:conc.activities.deviation.16)).
+([rule](r:conc.activities.deviation.16)). An `OPEN` for reading of a FIFO that
+waits for a writer is not among them: the others run during it, as in ooRexx
+([rule](r:bif.stream.open.fifo)). Narrowed by the owner on 2026-12-25.
 
 ## 17. Withdrawn
 

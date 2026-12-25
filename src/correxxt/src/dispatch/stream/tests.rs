@@ -460,3 +460,84 @@ fn the_lines_of_standard_output_are_counted_in_its_file() {
     assert_eq!(file.stream_position().expect("a position"), 11);
     let _ = std::fs::remove_file(&path);
 }
+
+/// A FIFO of `test`'s own, made with `mkfifo`.
+#[cfg(unix)]
+fn own_fifo(test: &str) -> std::path::PathBuf {
+    let path = own_path(test);
+    let _ = std::fs::remove_file(&path);
+    let made = std::process::Command::new("mkfifo")
+        .arg(&path)
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "a FIFO");
+    path
+}
+
+/// A halt that comes after the system has granted the helper's open, but before the helper has
+/// stored it, waits for the answer and keeps it: an open that succeeded wins over the halt
+/// (`bif.stream.open.fifo`). The helper here stores its answer a tenth of a second late.
+#[cfg(unix)]
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a helper that answers late on purpose"
+)]
+fn a_halted_fifo_open_keeps_an_answer_the_helper_has_yet_to_store() {
+    use std::sync::{Arc, Mutex};
+    let shared = Arc::new(Mutex::new(super::FifoShared::default()));
+    let late = Arc::clone(&shared);
+    let helper = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let file = std::fs::File::open("/dev/null").expect("/dev/null opens");
+        let mut state = super::fifo_shared(&late);
+        state.answer = Some(Ok(file));
+        state.done = true;
+    });
+    super::stop_fifo_helper(&shared);
+    // Read as the continuation reads it, at once and before the helper is joined.
+    let kept = super::fifo_shared(&shared).answer.take();
+    helper.join().expect("the helper ends");
+    assert!(kept.is_some_and(|answer| answer.is_ok()), "the granted open was kept");
+}
+
+/// A halt breaks off the helper's open of a FIFO no writer has opened, and the helper stops with
+/// nothing opened, so that no reader of the FIFO is left behind: a writer that opens it without
+/// waiting then finds none (`ENXIO`), and another program's reader isn't woken by a writer of
+/// ours (`bif.stream.deviation.280`).
+#[cfg(unix)]
+#[test]
+fn a_halted_fifo_open_leaves_no_reader_behind() {
+    use std::os::unix::fs::OpenOptionsExt as _;
+    use std::sync::{Arc, Mutex};
+    let path = own_fifo("halted-open");
+    let shared = Arc::new(Mutex::new(super::FifoShared::default()));
+    let mark = crate::builtin::rxsock::EndMark::unregistered();
+    let (helper_shared, helper_path, helper_mark) =
+        (Arc::clone(&shared), path.clone(), Arc::clone(&mark));
+    let helper = std::thread::spawn(move || {
+        super::open_fifo_on_helper(&helper_path, &helper_shared, &helper_mark);
+    });
+    // The helper is inside its open once the FIFO has a reader that waits; a writer that does not
+    // wait would then succeed, so the test asks nothing of the FIFO before the halt.
+    while super::fifo_shared(&shared).interrupter.is_none() {
+        std::thread::yield_now();
+    }
+    super::stop_fifo_helper(&shared);
+    helper.join().expect("the helper ends");
+    assert!(
+        super::fifo_shared(&shared).answer.is_none(),
+        "nothing was opened"
+    );
+    let writer = std::fs::OpenOptions::new()
+        .write(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(&path);
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(
+        writer.err().and_then(|error| error.raw_os_error()),
+        Some(libc::ENXIO),
+        "no reader is left"
+    );
+    assert!(!mark.ended(), "a broken-off open does not end the wait");
+}

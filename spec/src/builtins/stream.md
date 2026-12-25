@@ -585,8 +585,10 @@ four 0
 r[bif.stream.open.fifo]
 An `OPEN` for reading alone of a FIFO waits until a writer has opened the FIFO,
 as the system's open does, and then answers as for any other stream. The other
-activities run while it waits. A halt of the activity ends the wait
-([Deviation 280](r:bif.stream.deviation.280)).
+activities run while it waits, and a `CLOSE` or `OPEN` of the stream by another
+of them does not wait for it. A halt of the activity that comes once a writer
+has opened the FIFO is raised after the `OPEN` has answered `READY:`, and one
+that comes before ends the wait ([Deviation 280](r:bif.stream.deviation.280)).
 
 ```rexx
 f = 'spec-stream-fifo.tmp'
@@ -609,6 +611,38 @@ call sysfiledelete f
 ```output
 the program runs on
 READY: a line
+```
+
+```rexx
+f = 'spec-stream-fifo-halt.tmp'
+.environment~spec_fifo = f
+read = 0
+do i = 1 to 5
+  call sysfiledelete f
+  address system 'mkfifo' f
+  reader = .fifohalted~new~start('read')
+  call syssleep 0.1
+  writer = .stream~new(f)
+  x = writer~open('write')
+  reader~halt
+  x = writer~lineout('line' i)
+  x = writer~close
+  if reader~result == 'READY: line' i then read += 1
+end
+say read 'of 5 read their line'
+call sysfiledelete f
+::class fifohalted
+::method read
+  call on halt
+  s = .stream~new(.spec_fifo)
+  answer = s~open('read')
+  if answer == 'READY:' then return answer s~linein
+  return answer
+halt: return
+```
+
+```output
+5 of 5 read their line
 ```
 
 r[bif.stream.open.again]
@@ -2081,7 +2115,8 @@ abcdef
 r[bif.stream.deviation.280]
 A halt of an activity that waits in an `OPEN` for reading of a FIFO ends the
 wait: the `OPEN` answers `ERROR:4`, the number of `EINTR`, the stream is not
-opened and its state is `ERROR`, and the halt is raised. ooRexx goes on waiting
+opened and its state is `ERROR`, and the halt is raised. Another activity that
+waits to open the same FIFO goes on waiting. ooRexx goes on waiting
 until a writer opens the FIFO, and raises the halt only then. Where no writer
 comes, it waits for good.
 
@@ -2090,20 +2125,29 @@ f = 'spec-stream-dev280.tmp'
 call sysfiledelete f
 address system 'mkfifo' f
 .environment~spec_fifo = f
-reader = .fifowaiter~new~start('read')
+first = .fifowaiter~new~start('read')
+second = .fifowaiter~new~start('read')
 call syssleep 0.2
-reader~halt
-say reader~result
+first~halt
+call syssleep 0.2
+say first~result
+say 'the second still waits:' (\second~completed)
+call lineout f, 'a line'
+call lineout f
+say second~result
 call sysfiledelete f
 ::class fifowaiter
 ::method read
   call on halt
   s = .stream~new(.spec_fifo)
   answer = s~open('read')
+  if answer == 'READY:' then return answer s~linein
   return answer s~state
 halt: return
 ```
 
 ```output no-oracle
 ERROR:4 ERROR
+the second still waits: 1
+READY: a line
 ```
