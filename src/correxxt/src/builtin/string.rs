@@ -958,7 +958,15 @@ pub(crate) fn changestr_bytes(
     replacement: &[u8],
     limit: usize,
 ) -> Result<(), Raised> {
-    changestr_with(out, haystack, needle, replacement, limit, find_forward)
+    changestr_with(
+        out,
+        haystack,
+        needle,
+        replacement,
+        limit,
+        find_forward,
+        None,
+    )
 }
 
 /// [`changestr_bytes`] with ASCII case folded away.
@@ -976,6 +984,7 @@ pub(crate) fn caseless_changestr_bytes(
         replacement,
         limit,
         caseless_find_forward,
+        None,
     )
 }
 
@@ -987,6 +996,7 @@ fn changestr_with(
     replacement: &[u8],
     limit: usize,
     find: impl Fn(&[u8], &[u8], usize, usize) -> usize,
+    mut first: Option<usize>,
 ) -> Result<(), Raised> {
     // **One search, and the answer written as it is found.** Sizing the result
     // before writing it means counting the occurrences first, and counting
@@ -999,7 +1009,10 @@ fn changestr_with(
     let mut next = 0;
     let mut changes = 0;
     while changes < limit {
-        let found = find(haystack, needle, next, haystack.len());
+        // The first occurrence where the caller has already found it.
+        let found = first
+            .take()
+            .unwrap_or_else(|| find(haystack, needle, next, haystack.len()));
         if found == 0 {
             break;
         }
@@ -1026,9 +1039,6 @@ fn changestr_with(
     Ok(())
 }
 
-/// The length past which CHANGESTR looks for a change before it copies.
-const WHOLE_ANSWER_FLOOR: usize = 64 * 1024;
-
 /// `CHANGESTR(needle, haystack, newneedle [,count])`.
 pub(crate) fn changestr(
     interp: &mut Interp,
@@ -1051,25 +1061,31 @@ pub(crate) fn changestr(
     // wanting a byte more grew it again. Measured on
     // `bench/programs/strings.rex`, that pair was the whole of what the
     // program still allocated.
-    // Nothing to change in a long haystack is the argument itself, with no
-    // copy of it to make room for. A short one is not searched for that
-    // first: the search below writes the answer as it goes, and a second
-    // search costs what the copy saves.
-    let unchanged_text = {
+    // Nothing to change is the argument itself, as on ooRexx, with no copy
+    // of it to make room for. The first occurrence found here is where the
+    // rebuild below starts, so the haystack is still searched once.
+    let first = {
         let (hay, wanted) = (haystack.text(interp), needle.text(interp));
-        hay.len() > WHOLE_ANSWER_FLOOR
-            && (limit == 0 || wanted.is_empty() || find_forward(hay, wanted, 0, hay.len()) == 0)
+        if limit == 0 || wanted.is_empty() {
+            0
+        } else {
+            find_forward(hay, wanted, 0, hay.len())
+        }
     };
-    if unchanged_text && let Some(whole) = whole_argument(interp, args, 2) {
+    if first == 0
+        && let Some(whole) = whole_argument(interp, args, 2)
+    {
         return Ok(whole);
     }
     let mut out = interp.take_result_buffer();
-    changestr_bytes(
+    changestr_with(
         &mut out,
         haystack.text(interp),
         needle.text(interp),
         replacement.text(interp),
         limit,
+        find_forward,
+        (first != 0).then_some(first),
     )?;
     Ok(interp.text_built(out))
 }
