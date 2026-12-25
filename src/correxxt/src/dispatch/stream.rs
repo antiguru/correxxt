@@ -1538,13 +1538,14 @@ fn seek_unread_line(
         interp.hand_over_stdout();
         as_position(interp.output_lines.place(line)).saturating_add(1)
     } else if follows_line_outs(state, line) {
-        let at = state.open.as_ref().map_or(0, |open| open.write_position);
-        if written.end == 0 || written.told && written.end == at {
-            // The place that the output has reached. It is all the position that a stream with no
-            // file of its own has, and what the stream has written lies before it where a query has
-            // told its position.
+        if written.end == 0 {
+            // The place that the output has reached, which is all the position that a stream with
+            // no file of its own has.
             return Ok(Ok(line));
         }
+        // Where the last LINEOUT ended, or the write position that a query told: the stream's
+        // own output is in the file already (`r[class.stream.standard.unbuffered]`), so a later
+        // line goes on from there, over what other output came after it.
         written.end
     } else {
         require_mut(interp, receiver)?.set_line_outs(LineOuts::default());

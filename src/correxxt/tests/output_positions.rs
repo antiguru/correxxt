@@ -307,10 +307,10 @@ fn a_line_of_the_programs_own_output_counts_what_say_and_lineout_wrote() {
     }
 }
 
-/// A query of the line that a stream writes next changes nothing about where its output goes, and a
-/// line after the one that it answered is where the output then stands. The stream's own output is
-/// in the file at once (`r[class.stream.standard.unbuffered]`), so a write at the start of the file
-/// goes over it.
+/// A query of the line that a stream writes next changes nothing about where its output goes. The
+/// stream's own output is in the file at once (`r[class.stream.standard.unbuffered]`), so a write at
+/// the start of the file goes over it, and a line after the one that the query answered starts at
+/// the stream's own write position, over what other output came after it.
 #[test]
 fn a_query_of_the_write_line_moves_no_output() {
     for (source, left) in [
@@ -340,7 +340,7 @@ fn a_query_of_the_write_line_moves_no_output() {
         ),
         (
             "s~charOut('AAA'); say 'BBB'; x = s~query('position write line'); s~lineOut('CCC', n + 1)",
-            ["AAABBB\nCCC\n"; 4],
+            ["AAACCC\n"; 4],
         ),
     ] {
         check_lines(source, left);

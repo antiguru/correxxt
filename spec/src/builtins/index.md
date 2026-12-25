@@ -1532,7 +1532,8 @@ of the file until a LINEOUT has written there.
 r[bif.index.stream.counted.own]
 A stream that the program makes for such a standard output has the lines of its
 own LINEOUTs alone. When a query of the write position's line has told the
-program the line of such a stream, a later line is where the stream stands.
+program the line of such a stream, a later line is the stream's write position,
+and it writes over what other output has been written behind that since.
 
 r[bif.index.stream.shared]
 Where a program writes through a `HANDLE:1` stream and through another stream on
