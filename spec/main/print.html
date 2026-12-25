@@ -82674,8 +82674,9 @@ again: -rw-rw-rw-
 <h2 id="times"><a class="header" href="#times">Times</a></h2>
 <div class="rule" id="r-class.file.lastmodified"><a href="classes/file.html#r-class.file.lastmodified">[class.file.lastmodified]</a></div>
 <p><code>lastModified</code> answers when the file or directory at the absolute path was
-last changed, as a <a href="classes/datetime.html#r-class.datetime.creation"><code>DateTime</code></a> in the time zone of
-the host, with the host's offset, which is not specified; it answers <code>.nil</code>
+last changed, as a <a href="classes/datetime.html#r-class.datetime.creation"><code>DateTime</code></a> in the program's time
+zone at the time of the call (<a href="classes/../builtins/time.html#r-bif.time.zone">the TIME rule</a>), with the offset
+that the zone has now; it answers <code>.nil</code>
 where nothing is. It takes no argument; one raises <code>SYNTAX 93.902</code>. A file
 system may keep a time with less precision than a microsecond, so the examples
 use whole seconds. The answer after <a href="classes/file.html#r-class.file.lastmodified-set">the set
@@ -82697,10 +82698,35 @@ junk = f~delete
 DateTime 2003-01-15T12:05:06.000000
 93.902
 </code></pre>
+<pre><code class="language-rexx">f = .file~new('spec-file-zone.tmp')
+call value 'TZ', 'UTC', 'ENVIRONMENT'
+call lineout f~path, 'x'
+call lineout f~path
+f~lastModified = .datetime~new(2003, 1, 15, 12, 5, 6, 0, 0)
+do zone over .array~of('XYZ-9', 'XYZ5', 'UTC')
+  call value 'TZ', zone, 'ENVIRONMENT'
+  offset = time('O')
+  say zone offset f~lastModified~isoDate stream(f~path, 'c', 'query timestamp')
+end
+call value 'TZ', 'XYZ-9', 'ENVIRONMENT'
+offset = time('O')
+f~lastModified = .datetime~new(2003, 1, 15, 12, 5, 6, 0, 0)
+say f~lastModified~isoDate
+call value 'TZ', 'UTC', 'ENVIRONMENT'
+offset = time('O')
+say f~lastModified~isoDate
+call sysfiledelete f~path
+</code></pre>
+<pre><code class="language-output">XYZ-9 32400000000 2003-01-15T21:05:06.000000 2003-01-15 21:05:06
+XYZ5 -18000000000 2003-01-15T07:05:06.000000 2003-01-15 07:05:06
+UTC 0 2003-01-15T12:05:06.000000 2003-01-15 12:05:06
+2003-01-15T12:05:06.000000
+2003-01-15T03:05:06.000000
+</code></pre>
 <div class="rule" id="r-class.file.lastmodified-set"><a href="classes/file.html#r-class.file.lastmodified-set">[class.file.lastmodified-set]</a></div>
 <p><code>lastModified=</code> takes a <code>DateTime</code> and sets the time at which the file or
 directory at the absolute path was last changed to the date and the time of
-day of its fields, as read in the host's time zone: the offset of the argument
+day of its fields, as read in the program's time zone: the offset of the argument
 plays no part. It does nothing where nothing is, and makes no file. It answers
 <code>1</code> where it set the time and <code>0</code> where it did not, as where nothing is. The
 argument is sent <code>isA</code> with <code>.DateTime</code>; one that answers false raises
@@ -157623,10 +157649,18 @@ local like the rest: the UTC reading of F is <code>F - O</code>. A call that giv
 with a <code>string</code> reads the string as usual and answers the same offset, except
 with the <a href="builtins/time.html#r-bif.time.in.offset">informat O</a>, whose answer is the offset that
 the string gives. This book does not specify which time zone a program runs
-in. The zone is read with the clock, at the clause's
-<a href="builtins/index.html#r-bif.index.dt.stamp">moment</a>. A program that changes it, as by setting <code>TZ</code>
-with <a href="builtins/value.html#r-bif.value.os">VALUE</a> in the environment, has the new zone at the next
-reading of the clock: in the same clause when no DATE or TIME call came
+in. On Unix the environment variable <code>TZ</code> can name one by a rule as POSIX has
+it: a name, how far the zone is behind UTC, and where it has summer time, its
+name, how far it is behind UTC then, and when it starts and ends. Without the
+last part, correxxt starts summer time on the second Sunday of March and ends it
+on the first of November, the days of the United States, at 02:00 local time. On
+ooRexx, the days and the hour come from the file <code>posixrules</code> of the host where
+there is one, and are these where there is none. A zone whose start or end is
+there and can't be read has no summer time; ooRexx reads some of these in another
+way, and a program must not rely on them. The zone is read with the clock, at
+the clause's <a href="builtins/index.html#r-bif.index.dt.stamp">moment</a>. A program that changes it, as by
+setting <code>TZ</code> with <a href="builtins/value.html#r-bif.value.os">VALUE</a> in the environment, has the new zone at
+the next reading of the clock: in the same clause when no DATE or TIME call came
 before the change there, and from the next clause otherwise.</p>
 <pre><code class="language-rexx">numeric digits 20
 o = time('O')
@@ -157657,6 +157691,16 @@ say value('TZ', 'UTC-2', 'ENVIRONMENT') time('O')
 7200000000 UTC-2 7200000000
 0
 UTC 7200000000
+</code></pre>
+<pre><code class="language-rexx">numeric digits 20
+-- summer time without its start and its end: 3 or 4 hours, by the time of the year
+call value 'TZ', 'XYZ-3ABC', 'ENVIRONMENT'
+say (wordpos(time('O'), '10800000000 14400000000') &gt; 0)
+call value 'TZ', 'CET-1CEST-1', 'ENVIRONMENT'
+say time('O')
+</code></pre>
+<pre><code class="language-output">1
+3600000000
 </code></pre>
 <pre><code class="language-rexx">numeric digits 20
 -- every informat answers the offset, F and T included

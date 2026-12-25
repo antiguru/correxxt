@@ -8,7 +8,7 @@
 <a href=#8 id=8 data-nosnippet>8</a><span class="kw">use </span><span class="kw">super</span>::TreeOptions;
 <a href=#9 id=9 data-nosnippet>9</a><span class="kw">use </span><span class="kw">crate</span>::Interp;
 <a href=#10 id=10 data-nosnippet>10</a><span class="kw">use </span><span class="kw">crate</span>::builtin::platform::expand_tilde;
-<a href=#11 id=11 data-nosnippet>11</a><span class="kw">use </span><span class="kw">crate</span>::builtin::rexxutil::files::{CivilTime, local_time, program_zone};
+<a href=#11 id=11 data-nosnippet>11</a><span class="kw">use </span><span class="kw">crate</span>::builtin::rexxutil::files::{CivilTime, Zone, local_time, program_zone};
 <a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span><span class="kw">crate</span>::paths::normalize_bytes;
 <a href=#13 id=13 data-nosnippet>13</a>
 <a href=#14 id=14 data-nosnippet>14</a><span class="doccomment">/// The largest size that the narrow field shows (`util.sysfiletree.size`).
@@ -97,7 +97,7 @@
 <a href=#97 id=97 data-nosnippet>97</a>    pattern: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>CStr,
 <a href=#98 id=98 data-nosnippet>98</a>    options: TreeOptions,
 <a href=#99 id=99 data-nosnippet>99</a>    <span class="doccomment">/// The zone for the times, where lines are asked for.
-<a href=#100 id=100 data-nosnippet>100</a>    </span>zone: <span class="prelude-ty">Option</span>&lt;tz::TimeZone&gt;,
+<a href=#100 id=100 data-nosnippet>100</a>    </span>zone: <span class="prelude-ty">Option</span>&lt;Zone&gt;,
 <a href=#101 id=101 data-nosnippet>101</a>}
 <a href=#102 id=102 data-nosnippet>102</a>
 <a href=#103 id=103 data-nosnippet>103</a><span class="doccomment">/// An entry of a directory, as reading the directory tells it.
@@ -201,7 +201,7 @@
 <a href=#201 id=201 data-nosnippet>201</a>    </span><span class="kw">fn </span>write_line_start(
 <a href=#202 id=202 data-nosnippet>202</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
 <a href=#203 id=203 data-nosnippet>203</a>        line: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;,
-<a href=#204 id=204 data-nosnippet>204</a>        zone: <span class="kw-2">&amp;</span>tz::TimeZone,
+<a href=#204 id=204 data-nosnippet>204</a>        zone: <span class="kw-2">&amp;</span>Zone,
 <a href=#205 id=205 data-nosnippet>205</a>        stat: <span class="kw-2">&amp;</span>Stat,
 <a href=#206 id=206 data-nosnippet>206</a>    ) -&gt; std::io::Result&lt;()&gt; {
 <a href=#207 id=207 data-nosnippet>207</a>        <span class="kw">let </span>CivilTime {

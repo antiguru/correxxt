@@ -1382,8 +1382,9 @@ again: -rw-rw-rw-
 <h2 id="times"><a class="header" href="#times">Times</a></h2>
 <div class="rule" id="r-class.file.lastmodified"><a href="#r-class.file.lastmodified">[class.file.lastmodified]</a></div>
 <p><code>lastModified</code> answers when the file or directory at the absolute path was
-last changed, as a <a href="datetime.html#r-class.datetime.creation"><code>DateTime</code></a> in the time zone of
-the host, with the host's offset, which is not specified; it answers <code>.nil</code>
+last changed, as a <a href="datetime.html#r-class.datetime.creation"><code>DateTime</code></a> in the program's time
+zone at the time of the call (<a href="../builtins/time.html#r-bif.time.zone">the TIME rule</a>), with the offset
+that the zone has now; it answers <code>.nil</code>
 where nothing is. It takes no argument; one raises <code>SYNTAX 93.902</code>. A file
 system may keep a time with less precision than a microsecond, so the examples
 use whole seconds. The answer after <a href="#r-class.file.lastmodified-set">the set
@@ -1405,10 +1406,35 @@ junk = f~delete
 DateTime 2003-01-15T12:05:06.000000
 93.902
 </code></pre>
+<pre><code class="language-rexx">f = .file~new('spec-file-zone.tmp')
+call value 'TZ', 'UTC', 'ENVIRONMENT'
+call lineout f~path, 'x'
+call lineout f~path
+f~lastModified = .datetime~new(2003, 1, 15, 12, 5, 6, 0, 0)
+do zone over .array~of('XYZ-9', 'XYZ5', 'UTC')
+  call value 'TZ', zone, 'ENVIRONMENT'
+  offset = time('O')
+  say zone offset f~lastModified~isoDate stream(f~path, 'c', 'query timestamp')
+end
+call value 'TZ', 'XYZ-9', 'ENVIRONMENT'
+offset = time('O')
+f~lastModified = .datetime~new(2003, 1, 15, 12, 5, 6, 0, 0)
+say f~lastModified~isoDate
+call value 'TZ', 'UTC', 'ENVIRONMENT'
+offset = time('O')
+say f~lastModified~isoDate
+call sysfiledelete f~path
+</code></pre>
+<pre><code class="language-output">XYZ-9 32400000000 2003-01-15T21:05:06.000000 2003-01-15 21:05:06
+XYZ5 -18000000000 2003-01-15T07:05:06.000000 2003-01-15 07:05:06
+UTC 0 2003-01-15T12:05:06.000000 2003-01-15 12:05:06
+2003-01-15T12:05:06.000000
+2003-01-15T03:05:06.000000
+</code></pre>
 <div class="rule" id="r-class.file.lastmodified-set"><a href="#r-class.file.lastmodified-set">[class.file.lastmodified-set]</a></div>
 <p><code>lastModified=</code> takes a <code>DateTime</code> and sets the time at which the file or
 directory at the absolute path was last changed to the date and the time of
-day of its fields, as read in the host's time zone: the offset of the argument
+day of its fields, as read in the program's time zone: the offset of the argument
 plays no part. It does nothing where nothing is, and makes no file. It answers
 <code>1</code> where it set the time and <code>0</code> where it did not, as where nothing is. The
 argument is sent <code>isA</code> with <code>.DateTime</code>; one that answers false raises

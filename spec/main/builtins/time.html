@@ -297,10 +297,18 @@ local like the rest: the UTC reading of F is <code>F - O</code>. A call that giv
 with a <code>string</code> reads the string as usual and answers the same offset, except
 with the <a href="#r-bif.time.in.offset">informat O</a>, whose answer is the offset that
 the string gives. This book does not specify which time zone a program runs
-in. The zone is read with the clock, at the clause's
-<a href="index.html#r-bif.index.dt.stamp">moment</a>. A program that changes it, as by setting <code>TZ</code>
-with <a href="value.html#r-bif.value.os">VALUE</a> in the environment, has the new zone at the next
-reading of the clock: in the same clause when no DATE or TIME call came
+in. On Unix the environment variable <code>TZ</code> can name one by a rule as POSIX has
+it: a name, how far the zone is behind UTC, and where it has summer time, its
+name, how far it is behind UTC then, and when it starts and ends. Without the
+last part, correxxt starts summer time on the second Sunday of March and ends it
+on the first of November, the days of the United States, at 02:00 local time. On
+ooRexx, the days and the hour come from the file <code>posixrules</code> of the host where
+there is one, and are these where there is none. A zone whose start or end is
+there and can't be read has no summer time; ooRexx reads some of these in another
+way, and a program must not rely on them. The zone is read with the clock, at
+the clause's <a href="index.html#r-bif.index.dt.stamp">moment</a>. A program that changes it, as by
+setting <code>TZ</code> with <a href="value.html#r-bif.value.os">VALUE</a> in the environment, has the new zone at
+the next reading of the clock: in the same clause when no DATE or TIME call came
 before the change there, and from the next clause otherwise.</p>
 <pre><code class="language-rexx">numeric digits 20
 o = time('O')
@@ -331,6 +339,16 @@ say value('TZ', 'UTC-2', 'ENVIRONMENT') time('O')
 7200000000 UTC-2 7200000000
 0
 UTC 7200000000
+</code></pre>
+<pre><code class="language-rexx">numeric digits 20
+-- summer time without its start and its end: 3 or 4 hours, by the time of the year
+call value 'TZ', 'XYZ-3ABC', 'ENVIRONMENT'
+say (wordpos(time('O'), '10800000000 14400000000') &gt; 0)
+call value 'TZ', 'CET-1CEST-1', 'ENVIRONMENT'
+say time('O')
+</code></pre>
+<pre><code class="language-output">1
+3600000000
 </code></pre>
 <pre><code class="language-rexx">numeric digits 20
 -- every informat answers the offset, F and T included
