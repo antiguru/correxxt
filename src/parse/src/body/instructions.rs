@@ -104,14 +104,11 @@ impl<'t> BodyReader<'_, 't, '_, '_> {
     /// Reads what a message assignment assigns, from its operator on. With `(op, term)` that
     /// is `term op value`, over a copy of the term (instr.message.assign.extended).
     fn assigned(&mut self, operation: Option<(Operator, ExprId)>) -> Result<ExprId, ParseError> {
-        let operator = self.reader.position();
+        // instr.message.error: the value is missed at the operator.
+        let missing = self.unexpected(errors::E35_1);
         self.reader.next_token();
         let read = operation.map(|(op, term)| (op, self.parser.exprs_mut().copy(term)));
-        let Some(value) = self.expression()? else {
-            // instr.message.error: the value is missed at the operator.
-            self.reader.go_to(operator);
-            return Err(self.unexpected(errors::E35_1));
-        };
+        let value = self.parser.expression(self.reader, &[])?.ok_or(missing)?;
         Ok(match read {
             Some((op, read)) => self.parser.binary(op, read, value),
             None => value,

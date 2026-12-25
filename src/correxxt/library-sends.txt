@@ -32,6 +32,7 @@ environment/route.rs deliver_trace_line b"MAKESTRING"
 environment/route.rs deliver_trace_line b"NEW"
 environment/route.rs deliver_trace_line b"NOTIFY"
 environment/route.rs deliver_trace_line b"[]"
+environment/route.rs frame_table b"TARGET"
 environment/route.rs frame_table name
 environment/route.rs trace_object_put b"PUT"
 input.rs linein_line crate::dispatch::LINEIN
