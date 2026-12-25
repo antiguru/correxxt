@@ -2486,11 +2486,20 @@ impl Interp {
         //      3 *-* nop
         // ```
         self.trace_result(self.activity.clause_state.current_value_indent, &text);
-        match self.debug_pause_instruction()? {
-            interpret::Pause::Go => {}
+        // A transfer typed at the pause waits for the text, and a transfer in
+        // the text goes first, but for an EXIT typed in an internal routine or
+        // in the text of another INTERPRET, which ends the program at once
+        // (`r[env.debugging.input.transfer.interpret]`).
+        let typed = match self.debug_pause_instruction()? {
+            interpret::Pause::Go => None,
             interpret::Pause::Again => return Ok(Flow::Goto(index)),
-            interpret::Pause::Transfer(flow) => return Ok(flow),
-        }
+            interpret::Pause::Transfer(flow @ Flow::Exit(_))
+                if self.exit_typed_leaves_at_once() =>
+            {
+                return Ok(flow);
+            }
+            interpret::Pause::Transfer(flow) => Some(flow),
+        };
         // **Nested fragments are bounded by the stack, as calls are.** A
         // fragment runs on this activation, so no activation count grows, and
         // `Op::ExecWith` hands over a value read from a register, so no
@@ -2611,7 +2620,51 @@ impl Interp {
         self.activity.clause_state.current_value_indent = base_indent;
         self.activity.activation_indent = saved_base;
         self.activity.clause_line_override = saved_line;
-        self.settle_text_sends(flow)
+        match (self.settle_text_sends(flow), typed) {
+            (Ok(Flow::Next), Some(typed)) => Ok(typed),
+            // An error in the text that no trap takes is reported as an error
+            // of a line read at the stop, and a typed EXIT still ends the
+            // program (`r[env.debugging.input.transfer.interpret.error]`).
+            (Err(Failure::Raised(raised)), Some(exit @ Flow::Exit(_)))
+                if self.untrapped_syntax(&raised) =>
+            {
+                self.report_debug_error(&raised);
+                Ok(exit)
+            }
+            // The mark of an error in reading the text is this clause's alone,
+            // so it does not reach an INTERPRET that runs this one.
+            (Err(Failure::Raised(mut raised)), _) if raised.delivery.marks.unread_text() => {
+                raised.delivery.marks.clear_unread_text();
+                Err(Failure::Raised(raised))
+            }
+            (flow, _) => flow,
+        }
+    }
+
+    /// Whether `raised` is a `SYNTAX` error that the typed EXIT goes before:
+    /// one that no trap of the running code takes, and, though a trap would
+    /// take them, one that a RAISE without RETURN raised and the error of
+    /// reading the text. A CATCH clause does not count.
+    #[cold]
+    #[inline(never)]
+    fn untrapped_syntax(&self, raised: &crate::error::Raised) -> bool {
+        raised.condition == "SYNTAX"
+            && (raised.delivery.search != crate::error::Search::Here
+                || raised.delivery.marks.unread_text()
+                || self.trap_for(b"SYNTAX").is_none())
+    }
+
+    /// Whether the code stopped at an `INTERPRET` clause is an internal
+    /// routine or the text of another `INTERPRET`, where an EXIT typed at the
+    /// stop does not wait for the clause's text.
+    fn exit_typed_leaves_at_once(&self) -> bool {
+        let activation = self.activation();
+        activation.entry == crate::activation::Entry::InternalCall
+            || self
+                .activity
+                .fragments
+                .last()
+                .is_some_and(|level| level.owner == activation.id)
     }
 
     /// `OPTIONS`'s work after its expression, from its value: the string
@@ -3365,7 +3418,10 @@ impl Interp {
                 rejected.error.line(source)
             }
         };
-        let (raised, text) = Raised::parse_failure(&rejected.error, source, line);
+        let (mut raised, text) = Raised::parse_failure(&rejected.error, source, line);
+        if source.kind() == correxxt_parse::SourceKind::Interpret {
+            raised.delivery.marks.set_unread_text();
+        }
         self.untranslated_origin(source, line, name);
         self.raise_translation_failure(raised, line, text, name)
     }
