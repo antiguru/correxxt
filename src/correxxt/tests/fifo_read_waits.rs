@@ -115,9 +115,8 @@ fn a_close_from_another_activity_waits_for_the_read() {
 /// **A `halt` of the message ends a LINEIN or CHARIN that waits for the rest
 /// of its input as a read that fails** (Deviation 10): NOTREADY with the
 /// state `ERROR:4`, after the HALT's own trap, as a signal does. LINEIN keeps
-/// the part of its line for the next read; what CHARIN had read is lost, also
-/// where it came in two pieces, and the next read gets what came after. ooRexx
-/// goes on waiting.
+/// the part of its line for the next read, and CHARIN what it had read, also
+/// where it came in two pieces. ooRexx goes on waiting.
 // spec: bif.linein.transient
 // spec: bif.charin.transient
 #[test]
@@ -139,13 +138,13 @@ fn a_halt_of_the_message_ends_the_read() {
             "charin",
             "charin('f', , 10)",
             "stream('f', 'd') '['charin('f', , 4)']'",
-            " [wxyz]",
+            " [a li]",
         ),
         (
             "charin-method",
             "s~charin(, 10)",
             "s~description '['s~charin(, 4)']'",
-            " [wxyz]",
+            " [a li]",
         ),
     ] {
         let dir = fixture(

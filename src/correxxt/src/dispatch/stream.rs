@@ -1261,16 +1261,11 @@ impl Reading {
     fn halted(self, interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Failure> {
         let interrupted = StreamStatus::Error(libc::EINTR);
         match self {
-            // What a CHARIN took from the input before the halt is lost, as when a signal
-            // interrupts the read, and what an earlier read kept stays (`r[bif.charin.transient]`);
-            // a LINEIN keeps the part of its line.
-            Reading::CharIn => {
-                if let Some(open) = require_mut(interp, receiver)?.open.as_mut() {
-                    open.drop_fresh();
-                }
+            // What the read had taken stays for the next read (`r[bif.charin.transient]`,
+            // `r[bif.linein.transient]`).
+            Reading::CharIn | Reading::LineIn => {
                 notready(interp, receiver, interrupted, Vec::new())
             }
-            Reading::LineIn => notready(interp, receiver, interrupted, Vec::new()),
             Reading::ArrayIn => {
                 notready(interp, receiver, interrupted, Vec::new())?;
                 Ok(None)

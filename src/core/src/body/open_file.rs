@@ -31,10 +31,6 @@ struct Rare {
     /// part of a line that a LINEIN had read when a signal ended its wait.
     /// [`OpenFile::keep_unread`] keeps them.
     unread: Vec<u8>,
-    /// How many of the last bytes of `unread` a read that waits off the baton took from the input
-    /// before it parked: a halt that ends a CHARIN's wait drops them, as a signal that interrupts
-    /// the read loses what it took ([`OpenFile::keep_parked`]).
-    fresh: usize,
     /// The system's number for a write of held bytes that failed where nobody
     /// was told, which [`OpenFile::flush`] answers.
     lost_write: Option<i32>,
@@ -327,45 +323,6 @@ impl OpenFile {
         let Some(rare) = &mut self.rare else {
             return Vec::new();
         };
-        let taken = len.min(rare.unread.len());
-        let kept = rare.unread.len() - rare.fresh;
-        rare.fresh -= taken.saturating_sub(kept);
-        rare.unread.drain(..taken).collect()
-    }
-
-    /// How many of the bytes kept for the next read an earlier read kept, ahead of those a read
-    /// that parked took from the input ([`OpenFile::keep_parked`]).
-    pub fn unread_kept(&self) -> usize {
-        self.rare
-            .as_ref()
-            .map_or(0, |rare| rare.unread.len() - rare.fresh)
-    }
-
-    /// Keeps `bytes`, what a read that waits off the baton had when it parked, for its next run:
-    /// the read took all it kept, so these are all there is, and the last `fresh` of them came
-    /// from the input.
-    pub fn keep_parked(&mut self, bytes: Vec<u8>, fresh: usize) {
-        debug_assert!(
-            !self.has_unread(),
-            "a read parked with bytes it did not take"
-        );
-        debug_assert!(
-            fresh <= bytes.len(),
-            "more bytes from the input than were kept"
-        );
-        self.keep_unread(bytes);
-        if let Some(rare) = &mut self.rare {
-            rare.fresh = fresh;
-        }
-    }
-
-    /// Drops the bytes a CHARIN that waited took from the input ([`OpenFile::keep_parked`]),
-    /// once a halt has ended its wait; what an earlier read kept stays.
-    pub fn drop_fresh(&mut self) {
-        if let Some(rare) = &mut self.rare {
-            let kept = rare.unread.len() - rare.fresh;
-            rare.unread.truncate(kept);
-            rare.fresh = 0;
-        }
+        rare.unread.drain(..len.min(rare.unread.len())).collect()
     }
 }

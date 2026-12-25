@@ -2165,6 +2165,32 @@ fn a_halt_from_rexx_set_halt_ends_a_line_wait_on_a_pipe() {
     );
 }
 
+/// The same halt while the program waits in CHARIN for characters of a named pipe: CHARIN fails as
+/// an interrupted read, answers the null string and leaves the state `ERROR`, and the characters
+/// it had taken stay for the next read. The oracle goes on waiting (Deviation 10).
+// spec: bif.charin.transient
+#[test]
+fn a_halt_from_rexx_set_halt_ends_a_character_wait_on_a_pipe() {
+    // A directory of its own, so that it runs beside the other two.
+    let output = run_binary(
+        &driver("latehalt"),
+        "latehalt-char",
+        &[(
+            "late.rex",
+            "address system 'rm -f f; mkfifo f; (printf a; sleep 1.5; printf b) > f &'\n\
+             signal on halt\nc = 'unset'\nc = charin('f', , 4)\n\
+             say 'after' c\nreturn 'not halted'\n\
+             halt: return 'halted ['c']' stream('f', 's') '['charin('f', , 2)']'\n",
+        )],
+        &["late.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "halt from another thread=0\nrc=0 result=halted [] ERROR [ab]\n"
+    );
+}
+
 /// The `haltclear` driver, built as `out` (a name no other test builds, so that one test does
 /// not write it while another runs it), run once for each of `files`: what a program says can
 /// reach standard output after the driver's line for the next program. The runs' standard
