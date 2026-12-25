@@ -90,7 +90,7 @@ fn a_long_pattern_costs_time_in_proportion_to_the_text() {
             count.set(count.get() + 1);
             byte
         };
-        assert_eq!(find_folded(text, pattern, fold), None);
+        assert_eq!(find_long(text, pattern, fold), None);
         count.get()
     };
     let text = b"a".repeat(20_000);

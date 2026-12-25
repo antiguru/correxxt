@@ -9,8 +9,9 @@ description = "The shared library librexxapi.so forwarding the classic API names
 
 [lib]
 name = "rexxapi"
-# `rlib` beside the `cdylib` so `cargo test` builds the shared object its tests read.
-crate-type = ["cdylib", "rlib"]
+# A `cdylib` alone, as `correxxt-capi` is: cargo turns link-time optimization off for a library
+# that is also an `rlib`.
+crate-type = ["cdylib"]
 
 [build-dependencies]
 # The file names the build script records and links by.
@@ -31,6 +32,8 @@ windows-sys = { version = "0.101.0", features = ["Win32_System_LibraryLoader"] }
 correxxt-cast.workspace = true
 
 [dev-dependencies]
+# This package itself, as in `correxxt-capi`: its tests read the library.
+correxxt-capi-rxapi = { path = "." }
 # Reads `cargo metadata` in the dependency test.
 serde_json = "1"
 

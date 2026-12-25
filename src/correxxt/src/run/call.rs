@@ -1069,10 +1069,12 @@ impl Interp {
                 );
                 callee.extra = extra;
                 callee.exposed = exposed;
-                // A label inside a block starts the callee in a block it
-                // never opened (`r[instr.signal.ends]`).
-                callee.land_at(target);
                 self.push_activation(callee);
+                // A label inside a block starts the callee in a block it
+                // never opened (`r[instr.signal.ends]`). Once it is in its
+                // box: a borrow of the local first would copy the whole of it
+                // once more on every call.
+                self.activation_mut().land_at(target);
             }
             // **A pool of its own, and not one of the five inheritances**
             // -- `Activation::routine` is where that is stated and

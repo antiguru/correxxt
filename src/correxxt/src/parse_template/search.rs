@@ -4,8 +4,10 @@
 //! Matching, 1991), which reads the string a bounded number of times whatever the two contain, and
 //! needs no memory of its own.
 
-/// The longest pattern that is compared at every place where its first byte occurs. The number
-/// bounds how often a byte of the string is read.
+use crate::short_search::find_short;
+
+/// The longest pattern that is compared at every place where its first and last byte occur. The
+/// number bounds how often a byte of the string is read.
 const COMPARED_IN_PLACE: usize = 8;
 
 /// The offset of the first occurrence of `pattern` in `text`, with ASCII letters alike in both cases
@@ -13,45 +15,25 @@ const COMPARED_IN_PLACE: usize = 8;
 #[inline]
 pub(super) fn find(text: &[u8], pattern: &[u8], caseless: bool) -> Option<usize> {
     if caseless {
-        find_folded(text, pattern, |byte| byte.to_ascii_lowercase())
-    } else {
-        find_folded(text, pattern, |byte| byte)
+        return find_caseless(text, pattern);
     }
-}
-
-/// [`find`], where two bytes are the same if `fold` answers the same for them.
-#[inline]
-fn find_folded(text: &[u8], pattern: &[u8], fold: impl Fn(u8) -> u8 + Copy) -> Option<usize> {
-    let (&first, others) = pattern.split_first()?;
-    // How many places there are for the pattern to start at.
-    let places = text.len().checked_sub(others.len())?;
     if pattern.len() > COMPARED_IN_PLACE {
-        return find_long(text, pattern, fold);
+        return find_long(text, pattern, |byte| byte);
     }
-    let first = fold(first);
-    let starts = &text[..places];
-    let mut from = 0;
-    loop {
-        // Eight places at a time, as long as none of them can be the one.
-        while let Some(eight) = starts[from..].first_chunk::<8>()
-            && !eight
-                .iter()
-                .fold(false, |any, byte| any | (fold(*byte) == first))
-        {
-            from += 8;
-        }
-        from += starts[from..]
-            .iter()
-            .position(|byte| fold(*byte) == first)?;
-        let same = |(left, right): (&u8, &u8)| fold(*left) == fold(*right);
-        if text[from + 1..].iter().zip(others).all(same) {
-            return Some(from);
-        }
-        from += 1;
-    }
+    find_short::<false>(text, pattern)
 }
 
-/// [`find_folded`] for a pattern that is not empty, in time proportional to the two lengths.
+/// [`find`] with ASCII letters alike in both cases, out of line since few templates ask for it.
+#[inline(never)]
+fn find_caseless(text: &[u8], pattern: &[u8]) -> Option<usize> {
+    if pattern.len() > COMPARED_IN_PLACE {
+        return find_long(text, pattern, |byte| byte.to_ascii_lowercase());
+    }
+    find_short::<true>(text, pattern)
+}
+
+/// [`find`], where two bytes are the same if `fold` answers the same for them, in time proportional
+/// to the two lengths. The pattern is not empty.
 ///
 /// The pattern is cut in two at a critical place. The right part is compared first, forwards. A
 /// mismatch there moves the pattern past the byte that differs, since the cut is critical. Then the

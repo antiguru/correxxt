@@ -61,11 +61,6 @@ pub(crate) mod rxsock_wait;
 #[cfg(unix)]
 pub(crate) mod rxunixsys;
 pub(crate) mod state;
-/// Crate-visible because the builtins are not the only place this
-/// interpreter searches a haystack for a byte: a `PARSE` template's
-/// one-byte string pattern wants [`string::find_byte`] too, and a second
-/// copy of a scan whose correctness argument is as delicate as that one's
-/// is the wrong way to give it one.
 pub(crate) mod stream;
 pub(crate) mod string;
 pub(crate) mod word;

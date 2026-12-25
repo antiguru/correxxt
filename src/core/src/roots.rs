@@ -568,8 +568,14 @@ impl ActivityRoots {
     }
 
     /// Discards every temporary pushed since `frame` was taken.
+    ///
+    /// Every clause ends here, most with nothing to discard. Those write no
+    /// length: the next clause reads it, and would wait for the write.
+    #[inline(always)]
     pub fn pop_frame(&mut self, frame: FrameId) {
-        self.temps.truncate(frame.0);
+        if self.temps.len() > frame.0 {
+            self.temps.truncate(frame.0);
+        }
     }
 
     pub fn push_temp(&mut self, value: ObjRef) {
