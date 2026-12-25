@@ -287,8 +287,8 @@ releases, and the known limits, supported platforms among them.
 
 ## License
 
-MIT OR Apache-2.0. See `NOTICE` for how correxxt relates to ooRexx's code, which
-built binaries do not contain.
+MIT OR Apache-2.0. correxxt contains no ooRexx code. `NOTICE` says which facts,
+such as class names and error numbers, its tables take from ooRexx.
 
 The release archives and the Debian package also hold `THIRD-PARTY-NOTICES.txt`,
 the licences of the Rust crates and the Rust standard library built into them.
