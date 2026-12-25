@@ -2626,6 +2626,13 @@ holds a colon (<a href="rexxutil/syssearchpath.html#r-util.syssearchpath.deviati
 name as a part of the list, so that it looks in other directories in place of
 the current one. Ruled by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/syssearchpath.html#r-util.syssearchpath.deviation.281"><code>util.syssearchpath.deviation.281</code></a>.</p>
+<h2 id="deviation-289"><a class="header" href="#deviation-289">289. A RETURN after a REPLY that found no memory</a></h2>
+<p>After a REPLY that raised <code>SYNTAX 48.1</code> because its continuation could not be
+had, a RETURN with an expression hands its value to the caller
+(<a href="instructions/reply.html#r-instr.reply.deviation.289">rule</a>). ooRexx raises <code>SYNTAX 98.936</code>, as after
+a REPLY that replied, though the REPLY gave the caller no value. Proposed to
+the owner on 2026-12-25 and not yet ruled.</p>
+<p class="deviation-uses">Stated in <a href="instructions/reply.html#r-instr.reply.deviation.289"><code>instr.reply.deviation.289</code></a>.</p>
 
                     </main>
 

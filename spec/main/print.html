@@ -19307,6 +19307,7 @@ s2 3 USER C2 SIGNAL
 <pre><code>REPLY [expression]
 </code></pre>
 <p class="references">rexxref: Keyword Instructions &gt; REPLY</p>
+<p class="deviations">Deviations: <a href="instructions/../deviations.html#deviation-289">D289</a></p>
 <p>REPLY ends a method call early. The caller gets the answer at once and goes
 on, and the method goes on with the clauses after the REPLY, on an activity
 of its own. It is how a method hands out a result and then does the slow part
@@ -19552,6 +19553,22 @@ e: say 'caller trapped' condition('o')~code
 </code></pre>
 <pre><code class="language-output">caller trapped 42.3
 </code></pre>
+<div class="rule" id="r-instr.reply.memory"><a href="instructions/reply.html#r-instr.reply.memory">[instr.reply.memory]</a></div>
+<p>A REPLY for whose continuation the host has no memory, or that would leave
+the activities already running too little to go on, raises <code>SYNTAX 48.1</code> at
+the REPLY, as ooRexx does where it cannot create the continuation's thread.
+Nothing is replied: the method goes on in the caller's call, so a trap in the
+method takes the condition, and the method's RETURN or EXIT ends the call as
+it would have with no REPLY
+(<a href="instructions/reply.html#r-instr.reply.deviation.289">Deviation 289</a>). Untrapped, the condition ends
+the method and reaches the caller, with the REPLY's line in its traceback. How
+many activities fit depends on the host's limit on the process's memory, so
+the test of this rule runs outside this page.</p>
+<div class="rule" id="r-instr.reply.deviation.289"><a href="instructions/reply.html#r-instr.reply.deviation.289">[instr.reply.deviation.289]</a> <a class="deviation-link" href="instructions/../deviations.html#deviation-289">Deviation 289</a></div>
+<p>After a REPLY that raised <code>SYNTAX 48.1</code>, a RETURN with an expression hands its
+value to the caller. ooRexx raises <code>SYNTAX 98.936</code> for it, as it does after a
+REPLY that replied, though the caller has no value from the REPLY: a RETURN
+without an expression leaves the caller with none, <code>SYNTAX 91.999</code>, on both.</p>
 <h2 id="where-reply-may-appear"><a class="header" href="#where-reply-may-appear">Where REPLY may appear</a></h2>
 <div class="rule" id="r-instr.reply.method"><a href="instructions/reply.html#r-instr.reply.method">[instr.reply.method]</a></div>
 <p>REPLY works in the code of a method, anywhere among its own clauses, in a DO,
@@ -163758,6 +163775,13 @@ holds a colon (<a href="rexxutil/syssearchpath.html#r-util.syssearchpath.deviati
 name as a part of the list, so that it looks in other directories in place of
 the current one. Ruled by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/syssearchpath.html#r-util.syssearchpath.deviation.281"><code>util.syssearchpath.deviation.281</code></a>.</p>
+<h2 id="deviation-289"><a class="header" href="#deviation-289">289. A RETURN after a REPLY that found no memory</a></h2>
+<p>After a REPLY that raised <code>SYNTAX 48.1</code> because its continuation could not be
+had, a RETURN with an expression hands its value to the caller
+(<a href="instructions/reply.html#r-instr.reply.deviation.289">rule</a>). ooRexx raises <code>SYNTAX 98.936</code>, as after
+a REPLY that replied, though the REPLY gave the caller no value. Proposed to
+the owner on 2026-12-25 and not yet ruled.</p>
+<p class="deviation-uses">Stated in <a href="instructions/reply.html#r-instr.reply.deviation.289"><code>instr.reply.deviation.289</code></a>.</p>
 
                     </main>
 
