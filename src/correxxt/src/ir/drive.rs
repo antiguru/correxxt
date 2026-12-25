@@ -2291,11 +2291,17 @@ impl Interp {
                     // Measured: `trace -2` then suppressed every later clause
                     // instead of two.
                     if self.activity.pending_traps.is_empty() && !debugging && !self.clause_exits {
+                        debug_assert!(
+                            header.is_none(),
+                            "a region ran to its end with header values that no `LoopRun` took"
+                        );
                         self.finish_plain_clause(entry);
                         return Ok(ClauseExit::At(next));
                     }
                     Ok(RegionEnd::At(next))
                 };
+                // A header that failed leaves the values it had.
+                *header = None;
                 let ran = if debugging || self.activity.debug_stop_owed.is_some() {
                     self.debug_pause_in_region(ran, code, chunk, index, clause, source, clause_pc)
                 } else {
@@ -5169,6 +5175,10 @@ impl Interp {
         // the first clause that finds it spent hands the rest of the range to
         // the instance that never asks.
         let mut granting = GRANTING;
+        // The `DO`/`LOOP` header values of the region that runs. One place for
+        // every region, `None` between them, so that a region without any
+        // neither stores nor drops one.
+        let mut header: Option<LoopHeaderValues> = None;
         // A parked region to resume starts the counter past `stop`, so the
         // bound check every op already makes is what finds it.
         let mut pc = if resume.is_some() { u32::MAX } else { at };
@@ -5185,8 +5195,6 @@ impl Interp {
                 let debugging;
                 let entry;
                 let from;
-                // A resumed region's `DO`/`LOOP` header values so far.
-                let header: Option<Box<LoopHeaderValues>>;
                 'calling: {
                     // **A branch that runs out exactly at this range's own end.**
                     // `stop` is `Chunk::op_of`'s entry for `end`, which is where the
@@ -5204,7 +5212,10 @@ impl Interp {
                             stale = parked.stale;
                             debugging = parked.debugging;
                             entry = parked.entry;
-                            header = parked.header;
+                            // A move of the whole only where there is one.
+                            if let Some(values) = parked.header {
+                                header = Some(*values);
+                            }
                             from = parked.at;
                             break 'calling;
                         }
@@ -5293,8 +5304,20 @@ impl Interp {
                             let from = opened.from;
                             let end = region_end;
                             match self.clause_region(
-                                code, chunk, registers, source, clause_pc, index, clause, stale,
-                                debugging, entry, end, from, &mut None, TOP,
+                                code,
+                                chunk,
+                                registers,
+                                source,
+                                clause_pc,
+                                index,
+                                clause,
+                                stale,
+                                debugging,
+                                entry,
+                                end,
+                                from,
+                                &mut header,
+                                TOP,
                             )? {
                                 ClauseExit::At(next) => {
                                     pc = next;
@@ -5340,7 +5363,6 @@ impl Interp {
                             debugging = opened.debugging;
                             entry = opened.entry;
                             from = opened.from;
-                            header = None;
                         }
                         // **A jump past this range's end is loud rather than a
                         // stop.** `absorb` cannot check it -- a jump target is an op
@@ -5521,7 +5543,7 @@ impl Interp {
                     entry,
                     end,
                     from,
-                    &mut header.map(|header| *header),
+                    &mut header,
                     TOP,
                 )? {
                     ClauseExit::At(next) => {

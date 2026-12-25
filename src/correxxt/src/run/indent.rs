@@ -30,15 +30,25 @@ impl Interp {
     /// before then has at least that indent.
     #[inline]
     pub(crate) fn landed_indent(&self, code: &Code<'_>) -> usize {
+        match self.activation().landed_at() {
+            Some(landed) => self.indent_landed_at(code, landed),
+            None => 0,
+        }
+    }
+
+    /// [`Interp::landed_indent`] for an activation that landed on `landed`.
+    /// Behind a call: every clause asks as it opens whether there was a
+    /// landing, and almost none has one.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn indent_landed_at(&self, code: &Code<'_>, landed: usize) -> usize {
         let activation = self.activation();
-        match activation.landed_at() {
-            Some(landed)
-                if body_of(&activation.program, activation.body)
-                    .is_some_and(|body| std::ptr::eq(body, code.body)) =>
-            {
-                activation.plan.indents.get(landed).copied().unwrap_or(0)
-            }
-            _ => 0,
+        if body_of(&activation.program, activation.body)
+            .is_some_and(|body| std::ptr::eq(body, code.body))
+        {
+            activation.plan.indents.get(landed).copied().unwrap_or(0)
+        } else {
+            0
         }
     }
 

@@ -2361,6 +2361,8 @@ impl Interp {
         // later tests begin theirs in `run/loops.rs`.
         let activation = self.activation_mut();
         activation.clock.begin_clause();
+        // Read here, where the activation is at hand; the indent below needs it.
+        let landed = activation.landed_at();
         // `>I>`'s own "am I still on the first instruction" decay
         // (`TraceEntry`, `activation.rs`), spent **here** and not in
         // `run_activation`'s loop. The flag is cleared at the bottom of the
@@ -2382,30 +2384,36 @@ impl Interp {
         // steps, markers (`Then`/`Else`/ `Otherwise`/`When`/`WhenCase`/`Label`)
         // included, so every one of those is traced from its own execution.
         let (tabled, position) = position;
-        // Both halves are about a clause an interactive-debug `=` re-runs, so
-        // a clause with neither pending reads the two fields and writes
-        // nothing.
-        let rerun = if self.activity.rerun_pending() {
-            self.note_rerun(index)
-        } else {
-            None
-        };
+        // One branch tells an ordinary clause, whose line and indent the
+        // chunk's table has, from every other. The rest is behind a call, so
+        // that the driver holds no value of it across the opening.
         let shortcut = tabled
             && source.is_some()
             && self.activity.clause_line_override.is_none()
-            && rerun.is_none();
-        let indent = if let Some(indent) = rerun {
-            indent
-        } else if shortcut {
-            usize::cast_from(position.indent).saturating_sub(self.landed_indent(code))
-                + self.activity.activation_indent
+            && !self.activity.rerun_pending();
+        let (line, indent) = if shortcut {
+            let mut indent = usize::cast_from(position.indent);
+            if let Some(landed) = landed {
+                indent = indent.saturating_sub(self.indent_landed_at(code, landed));
+            }
+            indent += self.activity.activation_indent;
+            debug_assert_eq!(
+                indent,
+                self.printed_indent(code, index),
+                "the chunk's indent table disagrees with the plan's for instruction {index}"
+            );
+            let line = usize::cast_from(position.line);
+            debug_assert_eq!(
+                Some(line),
+                self.clause_line_at(code, index, instruction, source),
+                "the chunk's line table disagrees with the plan's for instruction {index}"
+            );
+            // [`Interp::enter_clause_index`] where no fragment is running.
+            self.activity.clause_state.current_clause_index = index;
+            (line, indent)
         } else {
-            self.printed_indent(code, index)
+            self.enter_untabled_clause(code, index, instruction, source)
         };
-        debug_assert!(
-            rerun.is_some() || indent == self.printed_indent(code, index),
-            "the chunk's indent table disagrees with the plan's for instruction {index}"
-        );
         self.activity.clause_state.current_value_indent = indent;
         // Set here with the indent, and for the same reason that one is: this
         // is the one place every stepped instruction passes before its `step`
@@ -2421,25 +2429,6 @@ impl Interp {
         // the clause boundary are one operation (`clause.rs`), and the
         // `ClauseEntry` this hands back is what `leave_stepped_clause` spends
         // on the matching half.
-        let line = if shortcut {
-            usize::cast_from(position.line)
-        } else {
-            self.clause_line_at(code, index, instruction, source)
-                .unwrap_or_else(|| self.activity.clause_state.line())
-        };
-        debug_assert_eq!(
-            line,
-            self.clause_line_at(code, index, instruction, source)
-                .unwrap_or_else(|| self.activity.clause_state.line()),
-            "the chunk's line table disagrees with the plan's for instruction {index}"
-        );
-        // The frame readers' own view of this clause
-        // ([`crate::activation::ClauseSnapshot`], which carries where this has
-        // to be and why the line cannot come from `Activation::pc`). **Skipped
-        // while a fragment is running**, so the enclosing `INTERPRET` clause
-        // stays in force for this activation -- the answer given for the frame
-        // beneath the `FRAME_INTERPRET` one.
-        self.enter_clause_index(index);
         let entry = self.enter_clause(line, counted);
         // The debug tripwire I22 asks for, alongside `ActivityRoots::temps_len`, its
         // one prerequisite. `SteppedClause` carries the watermark and the
@@ -2453,6 +2442,38 @@ impl Interp {
             frame,
             temps_at_entry,
         }
+    }
+
+    /// Makes the clause at `index` the one the frame readers see, and answers
+    /// the line and the printed indent of a clause that
+    /// [`Interp::enter_stepped_clause`] opens without the chunk's table: one of
+    /// an `INTERPRET` fragment, one with no table or source, or any clause while
+    /// an interactive-debug `=` has something pending ([`Interp::note_rerun`]).
+    #[inline(never)]
+    fn enter_untabled_clause(
+        &mut self,
+        code: &Code<'_>,
+        index: usize,
+        instruction: &Instruction,
+        source: Option<&ProgramSource>,
+    ) -> (usize, usize) {
+        let rerun = if self.activity.rerun_pending() {
+            self.note_rerun(index)
+        } else {
+            None
+        };
+        let indent = rerun.unwrap_or_else(|| self.printed_indent(code, index));
+        let line = self
+            .clause_line_at(code, index, instruction, source)
+            .unwrap_or_else(|| self.activity.clause_state.line());
+        // The frame readers' own view of this clause
+        // ([`crate::activation::ClauseSnapshot`], which carries where this has
+        // to be and why the line cannot come from `Activation::pc`). **Skipped
+        // while a fragment is running**, so the enclosing `INTERPRET` clause
+        // stays in force for this activation -- the answer given for the frame
+        // beneath the `FRAME_INTERPRET` one.
+        self.enter_clause_index(index);
+        (line, indent)
     }
 
     /// `INTERPRET`'s work after its expression, from its value: the string

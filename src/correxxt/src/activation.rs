@@ -1209,6 +1209,7 @@ impl Activation {
     }
 
     /// Where [`Activation::land_at`] last recorded a landing inside a block.
+    #[inline(always)]
     pub(crate) fn landed_at(&self) -> Option<usize> {
         self.cold.as_deref().and_then(|cold| cold.landed_at)
     }
@@ -1638,6 +1639,7 @@ impl Interp {
     /// The NUMERIC settings in force: the running activation's, or the
     /// defaults on an activity that runs a started message's built-in method,
     /// which has no activation of its own (`r[class.message.start.settings]`).
+    #[inline(always)]
     pub(crate) fn numeric_settings(&self) -> &Settings {
         static DEFAULT: std::sync::LazyLock<Settings> = std::sync::LazyLock::new(Settings::default);
         match self.activity.running.as_deref() {
