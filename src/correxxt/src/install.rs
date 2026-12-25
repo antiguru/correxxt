@@ -1384,7 +1384,7 @@ impl Interp {
         //      6 *-* ::constant c (self~m)
         //      3 *-* ::class K
         // ```
-        // `ConstantDirective`'s method runs as `::CONSTANT`.
+        // The method a `::CONSTANT` expression runs in is named `::CONSTANT`.
         if !self.seal_constant_level(&failure, id, program, index, b"::CONSTANT", &[]) {
             return failure;
         }
@@ -1613,7 +1613,7 @@ impl Interp {
             dispatch::charge_class(self, id);
         }
         // A metaclass cannot be made abstract, and any other class takes the
-        // keyword by setting the flag `~new`'s `checkAbstract` reads.
+        // keyword by setting the flag that `~new` checks.
         if class.abstract_ {
             if self.classes().is_metaclass(id) {
                 let class_id = self.class_id_text(id).to_vec();

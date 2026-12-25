@@ -237,7 +237,7 @@ impl Interp {
     }
 
     /// The `ARGUMENTS` array a `METHOD` or `CALL` checkpoint carries, holes
-    /// and all -- `new_array(count, arguments)`, which copies the argument
+    /// and all: a copy of the argument
     /// list as it stands.
     pub(crate) fn security_arguments_array(&mut self, args: &[Option<ObjRef>]) -> ObjRef {
         let array = self.alloc_charged(BehaviourId::ARRAY, Body::array(args.to_vec()));

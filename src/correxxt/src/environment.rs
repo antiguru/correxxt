@@ -382,7 +382,7 @@ impl Interp {
             .registered()
             .map(|(name, id)| (name.as_bytes().into(), id))
             .collect();
-        // The entries that no class is.
+        // These entries are not classes, so they are added by hand.
         let true_value = crate::eval::LOGICAL_TRUE;
         let false_value = crate::eval::LOGICAL_FALSE;
         // `REXXINFO` is a pre-built *instance* of a class no environment name
@@ -707,7 +707,7 @@ impl Interp {
     /// `INHERIT` or `METACLASS` keyword names, when the file's own directives
     /// do not declare it. A `ns:Name` target never comes here --
     /// `Interp::resolve_class_target` answers it from the namespace table
-    /// instead, which is `ClassResolver::lookup`'s own split.
+    /// instead.
     ///
     /// Fails with what a directory lookup raised, which a stored method or an
     /// `UNKNOWN` method there can.
@@ -732,11 +732,11 @@ impl Interp {
         if let Some(found) = self.chain_public_class(parent, upper) {
             return Ok(Some(found));
         }
-        // The rest of `findClass`: the REXX package's public classes, then
+        // Then the REXX package's public classes, then
         // the package's own local directory, `.local` and `.environment`, the
         // first of them holding the name deciding. Uncached, because a
-        // directive's target is resolved once. `ClassDirective`'s own search
-        // reads the two directories without the security manager.
+        // directive's target is resolved once. The search for a `::CLASS`
+        // target does not ask the security manager.
         //
         // The directory model is built here even when the REXX package
         // answers, so that the bootstrap's first directive builds it. Built at
@@ -758,8 +758,8 @@ impl Interp {
                 &env_seam::Access::Direct,
             )?;
         }
-        // A name that answers an object which is not a class is 99.949,
-        // `ClassResolver::lookup`. For example, `::class k subclass rexxinfo`,
+        // A name that answers an object which is not a class is 99.949.
+        // For example, `::class k subclass rexxinfo`,
         // and `::class t subclass input`, `.INPUT` being `.local`'s stream.
         match entry {
             hash::DirectoryEntry::Absent => Ok(None),

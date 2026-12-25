@@ -5,10 +5,10 @@
  * in: SUBSTR reads its length and its pad before its subject, and the say
  * lines from its makeStrings still come out 1, 2, 3.
  *
- * SUBSTR fetches its pad through `optional_pad` unconditionally, so the pad is
+ * SUBSTR converts its pad unconditionally, so the pad is
  * converted whether or not the length reaches past the subject -- the pad's
  * own line prints for both calls below and only the second one pads with it.
- * **That is a property of this fetch and not of builtin arguments in
+ * **That is a property of this argument and not of builtin arguments in
  * general**: a position the oracle only looks at is never
  * converted, and `required_string_builtin_raw_argument.rex` is the one such
  * position in the whole set.

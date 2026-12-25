@@ -2,8 +2,8 @@
  * Directory a program makes does.
  *
  * The whole-collection reads are compared as ordered output: the contents
- * come back in bucket order and LOCAL comes last, because the oracle installs
- * it with setMethod and a Directory appends its method table after its
+ * come back in the oracle's order and LOCAL comes last, because it is a method
+ * set with setMethod and a Directory lists those after its
  * contents. A program-added entry lands where its hash puts it on the oracle
  * and last here (Deviation 33), so the lists taken after one is added are
  * sorted.

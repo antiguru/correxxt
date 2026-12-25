@@ -55,7 +55,7 @@ pub(crate) struct PackageData {
     pub(crate) local: Option<ObjRef>,
     /// The packages it imports, in the order they were added.
     pub(crate) imports: Vec<ObjRef>,
-    /// `parentPackage`: the package a routine or class lookup that misses
+    /// The package a routine or class lookup that misses
     /// this one's own tables walks next.
     pub(crate) parent: Option<ObjRef>,
     /// The `Routine` object standing for the program's main section.

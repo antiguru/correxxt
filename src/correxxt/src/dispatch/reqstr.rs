@@ -207,7 +207,7 @@ impl Interp {
         // and ADDITIONAL).
         let value = self.conversion_subject(value)?;
         self.roots.activity_mut().push_temp(value);
-        // `sendMessage(STRING)`. An instance's or a class's `STRING` can be a
+        // The message `STRING` is sent. An instance's or a class's `STRING` can be a
         // Rexx method, so it is sent; the shortcut below is what the send
         // answers wherever `STRING` resolves to `native_string`. For example,
         // with `::METHOD string` returning `from-string`, `say o`, `'x' o` and

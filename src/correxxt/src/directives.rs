@@ -356,7 +356,7 @@ fn is_attribute_method(kind: &DirectiveKind) -> bool {
     }
 }
 
-/// `annotateDirective`'s target resolution: which directives an `::ANNOTATE`
+/// The target of an annotation: which directives an `::ANNOTATE`
 /// annotates, or the target it could not find.
 pub(super) fn annotation_target<'a>(
     program: &Program,

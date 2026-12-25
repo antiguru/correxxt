@@ -10,7 +10,7 @@ count 77
  * a name no symbol could hold.
  *
  * The source is an array of lines, a string being the one-line case of it that
- * the executable-source handling wraps. So a
+ * is taken as well. So a
  * number is a source and a `#!` first line is skipped as it is in a file.
  *
  * `~define` answers nothing, so it cannot sit in an expression: 91.999.
@@ -20,10 +20,10 @@ count 77
  * empty, and two compiled methods do not share one.
  *
  * The file ends untrapped on an array whose last item is not the last index
- * filled: the oracle walks from 1 to the last index
- * and reports the position string `~define`
- * hands it. `method_from_source_table.rex` is the other caller, which hands
- * down a different one. rc 163.
+ * filled: every index up to the last one must hold a line,
+ * and the error names the argument in the words that `~define`
+ * uses. `method_from_source_table.rex` is the other sender, which uses
+ * different ones. rc 163.
  */
 
 signal on syntax name trapped

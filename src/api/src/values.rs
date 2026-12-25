@@ -554,7 +554,7 @@ pub trait Host {
     /// A whole number, as `WholeNumberToObject` and `Int64ToObject` make one.
     fn whole_number(&mut self, value: i64) -> ObjRef;
 
-    /// A `.Pointer` wrapping `value`, which is `new_pointer`.
+    /// A `.Pointer` wrapping `value`.
     fn new_pointer(&mut self, value: POINTER) -> ObjRef;
 
     /// The `NUMERIC` settings of the Rexx activation that made the call,

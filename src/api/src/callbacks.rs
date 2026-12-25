@@ -1357,7 +1357,7 @@ impl<'a> Activation<'a> {
     }
 
     /// `NewArray`: an array of that size and no items, or 93.959 for a size
-    /// above the largest fixed array size, as `new_array` raises it.
+    /// above the largest fixed array size.
     pub fn new_array_sized(&self, size: usize) -> RexxObjectPtr {
         const SLOT: &str = "RexxThreadInterface.NewArray";
         const MAX_FIXED_ARRAY_SIZE: u64 = 100_000_000_000_000_000;

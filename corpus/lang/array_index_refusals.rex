@@ -3,7 +3,7 @@
  * no subscript at all, 93.926 for more than one -- raised by the method's own
  * body, because `[]` and `At` take any number and so the send refuses no
  * count of its own -- and 93.907 for one subscript that is not a positive
- * whole number within ARGUMENT_DIGITS.
+ * whole number of up to 18 digits.
  *
  * `~size` and `~items` are the contrast: they declare a count, so an extra
  * argument to either is 93.902 from the send rather than 93.926 from a body.

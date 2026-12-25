@@ -277,7 +277,7 @@ impl Surface for Interp {
     fn new_mutable_buffer(&mut self, capacity: usize) -> Option<ObjRef> {
         // An allocation this large, or one past the heap limit
         // (r[env.invocation.heap-limit.raise]), fails the call, as
-        // `new_buffer`'s does: a buffer that reported room it doesn't have
+        // it does for a `.Buffer`: a buffer that reported room it doesn't have
         // would let the extension write past it.
         self.admit_bytes(capacity).ok()?;
         let mut bytes = Vec::new();

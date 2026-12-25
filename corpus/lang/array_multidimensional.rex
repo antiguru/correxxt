@@ -67,7 +67,7 @@ say 'single' s~size s~items s[1] s[5] s[3]~isNil s~dimension s~dimension(1)
 zero~put('v', 3)
 say 'grew' zero~size zero~items zero~dimension zero~dimension(1) zero~dimension(2) zero[3]
 
-/* A subscript converts under ARGUMENT_DIGITS, and a lone array is the
+/* A subscript converts under 18 digits, and a lone array is the
    subscript list here too. */
 p = .array~new(2, 3)
 p[1, 2] = 'v'

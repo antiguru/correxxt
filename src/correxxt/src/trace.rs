@@ -342,7 +342,7 @@ impl Interp {
         self.chunk_trace().intermediates()
     }
 
-    /// `>L>` (`TRACE_PREFIX_LITERAL`): a literal's own value, untagged.
+    /// `>L>`: a literal's own value, untagged.
     /// `Interp::echo_literal` calls this for `NodeKind::Literal` and
     /// `NodeKind::Constant` alike -- a constant symbol's own upcased spelling
     /// is not distinguished from a quoted literal here, matching how little
@@ -381,7 +381,7 @@ impl Interp {
         self.trace_literal(indent, &text);
     }
 
-    /// `>V>` (`TRACE_PREFIX_VARIABLE`): a simple variable or bare stem's own
+    /// `>V>`: a simple variable or bare stem's own
     /// read value, tagged with its own name, unquoted. `object` is the value
     /// read.
     #[inline(always)]
@@ -409,7 +409,7 @@ impl Interp {
         self.traced_variable = None;
     }
 
-    /// `>E>` (`TRACE_PREFIX_DOTVARIABLE`): `.NIL`/`.TRUE`/`.FALSE`, tagged
+    /// `>E>`: `.NIL`/`.TRUE`/`.FALSE`, tagged
     /// with the environment symbol's own spelling, unquoted. Measured, `trace i` /
     /// `say .nil` shows `>E>   .NIL => "The NIL object"` *and* `>>>`.
     pub(crate) fn trace_dotvar(&mut self, indent: usize, tag: &[u8], value: &[u8]) {
@@ -421,7 +421,7 @@ impl Interp {
         self.route_trace_line(start);
     }
 
-    /// `>N>` (`TRACE_PREFIX_NAMESPACE`): a namespace-qualified class lookup's
+    /// `>N>`: a namespace-qualified class lookup's
     /// result, tagged with `namespace:class` and unquoted.
     pub(crate) fn trace_namespace(&mut self, indent: usize, tag: &[u8], value: &[u8]) {
         if !self.traced_mode().intermediates {
@@ -443,7 +443,7 @@ impl Interp {
         self.trace_operator(indent, op.spelling().as_bytes(), &text);
     }
 
-    /// `>O>` (`TRACE_PREFIX_OPERATOR`): a binary operator's own result,
+    /// `>O>`: a binary operator's own result,
     /// tagged with the operator's own spelling, quoted
     /// (an operator's tag always is, unlike that of `>V>`/`>=>`).
     pub(crate) fn trace_operator(&mut self, indent: usize, op: &[u8], value: &[u8]) {
@@ -466,7 +466,7 @@ impl Interp {
         self.trace_prefix_op(indent, op.spelling().as_bytes(), &text);
     }
 
-    /// `>P>` (`TRACE_PREFIX_PREFIX`): a prefix operator's own result, the
+    /// `>P>`: a prefix operator's own result, the
     /// identical shape to `>O>` with its own prefix byte (traced through the
     /// same path as `>O>`, differing only in the prefix).
     pub(crate) fn trace_prefix_op(&mut self, indent: usize, op: &[u8], value: &[u8]) {
@@ -478,7 +478,7 @@ impl Interp {
         self.route_trace_line(start);
     }
 
-    /// `>=>` (`TRACE_PREFIX_ASSIGNMENT`): a variable was just written. `tag`
+    /// `>=>`: a variable was just written. `tag`
     /// is unquoted (unlike a keyword's own tag) -- the read site's own name
     /// for a simple variable or a bare stem, or the whole compound's own
     /// source spelling for a compound (`run.rs`'s `Assignment` arm is the one
@@ -503,7 +503,7 @@ impl Interp {
         self.traced_variable = None;
     }
 
-    /// `>A>` (`TRACE_PREFIX_ARGUMENT`): one call argument's own evaluated
+    /// `>A>`: one call argument's own evaluated
     /// value, untagged, emitted at the *call site* once the argument
     /// expression has produced a value (traced right after each evaluation,
     /// and as an empty value line, not a skipped one, for an omitted
@@ -517,7 +517,7 @@ impl Interp {
         self.route_trace_line(start);
     }
 
-    /// `>F>` (`TRACE_PREFIX_FUNCTION`): a **function-form** call's own
+    /// `>F>`: a **function-form** call's own
     /// returned value, tagged with the routine's name, unquoted (like `>V>`
     /// and unlike `>K>`).
     pub(crate) fn trace_function(&mut self, indent: usize, name: &[u8], value: &[u8]) {
@@ -529,7 +529,7 @@ impl Interp {
         self.route_trace_line(start);
     }
 
-    /// `>M>` (`TRACE_PREFIX_MESSAGE`): a message send's own result, tagged
+    /// `>M>`: a message send's own result, tagged
     /// with the message name, **quoted** (unlike `>F>`).
     pub(crate) fn trace_message(&mut self, indent: usize, name: &[u8], value: &[u8]) {
         if !self.traced_mode().intermediates {
@@ -540,7 +540,7 @@ impl Interp {
         self.route_trace_line(start);
     }
 
-    /// `>R>` (`TRACE_PREFIX_ALIAS`): a `USE ARG >name` target has just been
+    /// `>R>`: a `USE ARG >name` target has just been
     /// aliased onto the caller's variable. `tag` is the **caller's** own
     /// variable name and the value is the **callee's** target name (in that
     /// order), so `orig = 'PP'; call sub >orig` into `use arg >q` traces `>R>
@@ -562,7 +562,7 @@ impl Interp {
         self.route_trace_line(start);
     }
 
-    /// `>.>` (`TRACE_PREFIX_DUMMY`): what a `PARSE` template's `.`
+    /// `>.>`: what a `PARSE` template's `.`
     /// placeholder just consumed, untagged, with no assignment behind it.
     pub(crate) fn trace_dummy(&mut self, indent: usize, value: &[u8]) {
         if !self.traced_mode().intermediates {
@@ -573,7 +573,7 @@ impl Interp {
         self.route_trace_line(start);
     }
 
-    /// `>C>` (`TRACE_PREFIX_COMPOUND`): announces which fully-resolved
+    /// `>C>`: announces which fully-resolved
     /// compound name a read or write just used, before `>V>`/`>=>` shows what
     /// is actually stored there -- `tag` is the compound's own *unresolved*
     /// source spelling (`code.symbols.name(id)`, e.g. `A.I`), `resolved` is
@@ -611,7 +611,7 @@ impl Interp {
         self.traced_string_value_text(value).map(Some)
     }
 
-    /// `>I>`/`<I<` (`TRACE_PREFIX_INVOCATION`/`_INVOCATION_EXIT`): a routine
+    /// `>I>`/`<I<`: a routine
     /// activation's own entry and exit announcement.
     /// ```text
     ///        >I> <101.18: RTN, /abs/path/own_a.rex>$
