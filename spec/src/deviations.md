@@ -106,12 +106,14 @@ the wait for a command of the activity that the program began on, and can
 leave the other waits waiting for ever; its LINEIN on a named pipe goes on
 waiting until a line end or the end of the input comes. A halted wait for a command sets RC to -4, where
 ooRexx's RC is unpredictable. When native code asks for a halt of every
-activity, that halt wakes the same waits, and ooRexx ends none of them. A
+activity, that halt wakes the same waits, and ends a LINEIN, CHARIN, CHARS or
+LINES waiting for input of a named pipe, and ooRexx ends none of them. A
 `halt` sent to the message an activity runs ends that activity's LINEIN or
 CHARIN waiting for input of a named pipe in the same way, with the state
 `ERROR:4`, LINEIN keeping the part of its line; ooRexx goes on waiting. The
 LINEIN wait was added by the owner on 2026-12-21 (#1960), and the `halt` of a
-waiting LINEIN or CHARIN was ruled by the owner on 2026-12-25.
+waiting LINEIN or CHARIN, by a message's `halt` or by native code, was ruled
+by the owner on 2026-12-25.
 
 ## 11. SIGPIPE in a command's child
 

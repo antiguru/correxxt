@@ -282,10 +282,11 @@ wait as a read that fails: CHARIN answers the null string, also when some of
 the characters had come, leaves the state `ERROR` with the system's reason for
 the interrupted read, and raises NOTREADY, and the HALT is taken at the end of
 the clause that waited. On a stream other than the standard input, a HALT that
-`halt` sends to the message the waiting activity runs ends the wait in the same
-way (Deviation 10). The other activities
-run while CHARIN waits on a stream other than the standard input. Any other
-HALT does not end the wait, as [CHARS](r:bif.chars.transient) says.
+`halt` sends to the message the waiting activity runs, and one that native code
+asks for of every activity, such as one of `RexxSetHalt`, end the wait in the
+same way (Deviation 10), and the other activities run while CHARIN waits. On
+the standard input any other HALT does not end the wait: it is taken once the
+wait has ended, as for the [other waits](r:conc.halt.pending).
 
 ## Deviations
 
