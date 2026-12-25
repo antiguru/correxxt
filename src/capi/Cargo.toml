@@ -9,8 +9,10 @@ description = "The shared library librexx.so exporting correxxt's C entry points
 
 [lib]
 name = "rexx"
-# `rlib` beside the `cdylib` so `cargo test` builds the shared object its tests read.
-crate-type = ["cdylib", "rlib"]
+# A `cdylib` alone: cargo turns link-time optimization off for a library that is also an `rlib`,
+# and the interpreter that `rexx` runs is linked here. A test of
+# `correxxt-capi-rxapi` (`tests/dependencies.rs`) keeps it so.
+crate-type = ["cdylib"]
 
 [build-dependencies]
 # The file names the build script records and links by.
@@ -25,6 +27,10 @@ correxxt-api.workspace = true
 correxxt-cast.workspace = true
 # `malloc` and `free`, which `librexxapi`'s exports, owned here, use.
 libc = "0.2.192"
+
+[dev-dependencies]
+# This package itself: cargo builds a package's own `cdylib` for its tests only as a dependency.
+correxxt-capi = { path = "." }
 
 [lints]
 workspace = true

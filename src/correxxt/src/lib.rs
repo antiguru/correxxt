@@ -145,6 +145,9 @@ mod value;
 // and the "replace the object, mutate a tail in place" split.
 mod stem;
 
+// The search for a short pattern that `PARSE`, `POS` and their like share.
+mod short_search;
+
 // The in-process external data queue (I15) `PUSH`/`QUEUE` write to and
 // `PULL`/`PARSE PULL` read back.
 mod queue;

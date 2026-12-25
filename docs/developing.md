@@ -464,8 +464,9 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   "Attach to the release" job has passed: a published release takes no more assets. Run by hand for
   an existing tag, the workflow replaces that tag's assets only while its release is a draft; for a
   published release it stops before uploading. A pull request that changes the workflow, its
-  scripts, the release-plz setup or `src/correxxt/Cargo.toml` runs its builds as a dry run, without
-  a tag or a release.
+  scripts, the release-plz setup or a manifest that shapes the builds (the workspace's and those of
+  `src/correxxt`, `src/capi` and `src/capi-rxapi`) runs them as a dry run, without a tag or a
+  release.
 * Before claiming macOS browser-install support, download the final tagged archive and
   `SHA256SUMS` on Apple silicon through a browser, verify the archive, extract it and
   test the [download quickstart](../README.md#linux-and-macos-archives), including the

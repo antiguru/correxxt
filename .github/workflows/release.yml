@@ -15,9 +15,11 @@ name: Release assets
 #    of that tag does not;
 #  * by hand (`workflow_dispatch`) for a tag that already exists, to rebuild its assets.
 #
-# A pull request that changes this workflow, its scripts, the release-plz setup or the
-# `correxxt` manifest (which lists the Debian package's files) runs the builds as a dry run, on its
-# own commit, with `dry-run` in place of the tag; the tag check and the release are skipped.
+# A pull request that changes this workflow, its scripts, the release-plz setup or a manifest that
+# shapes these builds runs them as a dry run, on its own commit, with `dry-run` in place of the
+# tag; the tag check and the release are skipped. The manifests are the workspace's (the release
+# profile), the `correxxt` one (the Debian package's files) and those of the two shared libraries
+# (their crate types, which decide whether they are optimized at link time).
 #
 # Immutable releases are on for this repository, so a published release takes no new assets. The
 # assets go to a draft: release-plz makes its release as one (`git_release_draft` in
@@ -56,6 +58,9 @@ on:
       - scripts/third_party_notices.py
       - scripts/check-glibc-floor.sh
       - scripts/apt-install.sh
+      - Cargo.toml
+      - src/capi/Cargo.toml
+      - src/capi-rxapi/Cargo.toml
       - src/correxxt/Cargo.toml
 
 env:
