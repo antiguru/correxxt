@@ -324,10 +324,10 @@ count it (Deviation 10). Another HALT does not end the wait, as
 ## Deviations
 
 r[bif.linein.deviation.274]
-A record can be longer than the memory the interpreter can take. LINEIN answers
-the characters of it that the file holds, as it does for any record that the
-file ends in, and raises NOTREADY (Deviation 274). ooRexx raises `SYNTAX 5`
-there.
+The record length of a stream can be larger than the memory the interpreter can
+take. Where the file ends in such a record, LINEIN answers the characters of it
+that the file holds, as for any other record length, and raises NOTREADY
+(Deviation 274). ooRexx raises `SYNTAX 5` there.
 
 ```rexx
 f = 'spec-linein-memory.tmp'

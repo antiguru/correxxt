@@ -1678,10 +1678,11 @@ from the read position, and one with `WRITE` from the write position, whatever
 operation came before. One with neither option moves from the read position.
 ooRexx counts from a position that it tracks, which can be the other one: with
 neither option, the position that the last read, write or `SEEK` used, and the
-write position when there has been none since the stream was opened. A stream
-that is closed and opened again starts at position 1, and so does the count of
-its next relative `SEEK`; ooRexx counts on from where the buffer of its earlier
-reads ended.
+write position when there has been none since the stream was opened. The read
+position of a stream that is closed and opened again is 1, and a relative `SEEK`
+that moves from the read position counts from there; ooRexx counts on from where
+the buffer of its earlier reads ended. One with `WRITE` counts from the write
+position that [OPEN](r:bif.stream.open.mode) sets.
 
 ```rexx
 f = 'spec-stream-dev49.tmp'

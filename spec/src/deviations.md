@@ -469,7 +469,8 @@ the read position. ooRexx counts it from the position that the last read, write
 or SEEK used, and from the write position when there has been none since the
 stream was opened. After a buffered stream for reading is closed and opened
 again, ooRexx counts from where its last buffer ended, though its read position
-is 1 then. Ruled for a stream that is opened again by the owner on 2026-12-25.
+is 1 then ([rule](r:bif.stream.deviation.49)). Ruled for a stream that is opened
+again by the owner on 2026-12-25.
 
 ## 50. Withdrawn
 
@@ -2770,7 +2771,7 @@ in another order than on ooRexx ([rule](r:native.loading.unload.deviation.273)).
 Up to 16 libraries unload in the order that ooRexx has. Each unloader still runs
 once. Ruled by the owner on 2026-12-24 (#2212).
 
-## 274. A CHARIN count or a record larger than memory
+## 274. A CHARIN count or a record length larger than memory
 
 CHARIN with a count larger than the memory the interpreter can take answers the
 characters that the stream holds, as for any count past its end, on every kind
@@ -2778,9 +2779,9 @@ of stream ([rule](r:bif.charin.deviation.274)). ooRexx raises
 `SYNTAX 5`, system resources exhausted, for such a count, on a named file as on
 standard input. correxxt builds the answer from what it reads, not from a
 buffer of the count. Ruled by the owner on 2026-12-24 (#2216). LINEIN of a
-record that is longer than memory answers what the file holds of it
-([rule](r:bif.linein.deviation.274)), as for any record that the file ends in.
-ooRexx raises `SYNTAX 5` there too. Ruled for LINEIN by the owner on 2026-12-25.
+stream whose record length is larger than memory answers what the file holds of
+the record that it ends in ([rule](r:bif.linein.deviation.274)). ooRexx raises
+`SYNTAX 5` there too. Ruled for LINEIN by the owner on 2026-12-25.
 
 ## 275. A record that starts beyond 63 bits
 
