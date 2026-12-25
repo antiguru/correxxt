@@ -358,7 +358,7 @@ impl Interp {
                 BehaviourId::OBJECT,
                 Body::Native(Box::new(NativeObject::new(
                     object_class,
-                    b"an entry the library bootstrap fills",
+                    *b"an entry the library bootstrap fills",
                 ))),
             );
             self.roots.add_global(&format!(".owed{at}"), *held);
@@ -395,7 +395,7 @@ impl Interp {
             .expect("RexxInfo is a native class in the kernel directory");
         let rexx_info = self.alloc_with(
             BehaviourId::OBJECT,
-            Body::Native(Box::new(NativeObject::new(rexx_info_class, b"a RexxInfo"))),
+            Body::Native(Box::new(NativeObject::new(rexx_info_class, *b"a RexxInfo"))),
         );
         self.roots.activity_mut().push_temp(rexx_info);
         // `.ENDOFLINE` is the platform's line terminator as a String --
@@ -1465,7 +1465,7 @@ impl Interp {
         let rendered = default_object_name(self.classes().id_string(class));
         let object = self.alloc_with(
             BehaviourId::OBJECT,
-            Body::Native(Box::new(NativeObject::new(class, &rendered))),
+            Body::Native(Box::new(NativeObject::new(class, rendered))),
         );
         self.roots.activity_mut().push_temp(object);
         object

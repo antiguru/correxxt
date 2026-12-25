@@ -108,6 +108,7 @@ mod files;
 
 // `.CommandHandler`'s and `.CommandContext`'s entry points.
 mod command_handler;
+pub(crate) use collection::list::list_of;
 pub(crate) use command_handler::new_identity;
 use files::{native_file_path_separator, native_file_separator};
 pub(crate) use string::subclass_text;

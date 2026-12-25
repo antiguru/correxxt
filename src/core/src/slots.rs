@@ -121,6 +121,12 @@ impl ArraySlots {
         self.last = self.last.max(written);
     }
 
+    /// Room for `additional` more slots, for a builder that knows how many it
+    /// adds.
+    pub fn reserve(&mut self, additional: usize) {
+        self.items.reserve(additional);
+    }
+
     /// Appends one slot.
     pub fn push(&mut self, item: Option<ObjRef>) {
         self.items.push(item);

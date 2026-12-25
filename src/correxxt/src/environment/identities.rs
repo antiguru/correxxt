@@ -197,7 +197,7 @@ impl Interp {
             Package::Rexx => b"The REXX Package".to_vec(),
             Package::Program(_) => default_object_name(self.class_id_text(package_class)),
         };
-        let mut native = NativeObject::new(package_class, &rendered);
+        let mut native = NativeObject::new(package_class, rendered);
         native.set_package(crate::package_state::PackageData::state(match package {
             Package::Rexx => None,
             Package::Program(program) => Some(program),
