@@ -79,7 +79,9 @@ native interface calls that read or write the collection by its index. The
 error leaves the object as it was, so that it is a usable empty collection once
 `init` has reached its superclass. A subclass whose `init` never sends `init`
 to its superclass makes a usable empty collection too, from the time its `init`
-returns on.
+returns on. A subclass whose `init` runs a `REPLY` makes one from the `REPLY`
+on: the rest of that `init` finds it empty and raises no `SYNTAX 98.901`, and
+a later `self~init:super` keeps the entries it holds by then.
 
 ```rexx
 t = .early~new
@@ -107,6 +109,26 @@ ready:
 ```output
 98.901 0
 0
+```
+
+```rexx
+t = .late~new
+say t~code t~items
+::class late subclass table
+::method init
+  expose code
+  reply
+  code = self~items
+  self~put('v', 'k')
+  self~init:super
+  code = code self~items
+::method code
+  expose code
+  return code
+```
+
+```output
+0 1 1
 ```
 
 ## The abstract methods

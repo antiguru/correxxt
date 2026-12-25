@@ -491,8 +491,8 @@ main
 > `src/correxxt/tests/compiled/cases`, and by the tests of `rexxc.rs`
 > and `compiled.rs`, which run both interpreters on copies of their images
 > whose base64 text is laid out anew or holds a character that is not base64,
-> and correxxt alone on images that are cut, extended or changed ([Deviation
-> 153](r:env.invocation.deviation.153)); each rule is cited there.
+> or that are cut, and correxxt alone on images that are extended or changed
+> ([Deviation 153](r:env.invocation.deviation.153)); each rule is cited there.
 
 ### What rexxc takes
 
@@ -701,12 +701,23 @@ the base64 lines only: the line feed after the `@` stands alone, so a copy in
 which that line too ends with a carriage return is source
 ([the run rule](r:env.invocation.rexxc.run)) and stops at its `@` with `SYNTAX
 13.1`. An encoded image whose decoded bytes lack the binary tag is the case of
-[Deviation 41](r:env.invocation.deviation.41). Otherwise an image that ends
-too early, one that has a changed byte in its header or a changed second byte
-of 0 in the binary form, one that has a changed byte anywhere after its
-header, and one that has bytes after its end, an encoded one once its text is
-decoded, are refused with the error `3.903` and the status 253, before any of
-its code runs ([Deviation 153](r:env.invocation.deviation.153)).
+[Deviation 41](r:env.invocation.deviation.41). Otherwise an image that has a
+changed byte in its header or a changed second byte of 0 in the binary form,
+one that has a changed byte anywhere after its header, and one that has bytes
+after its end, an encoded one once its text is decoded, are refused with the
+error `3.903` and the status 253, before any of its code runs ([Deviation
+153](r:env.invocation.deviation.153)).
+
+r[env.invocation.rexxc.cut]
+An image that ends too early is refused with the error `3.903` and the status
+253, before any of its code runs. That is a binary image cut anywhere after
+the characters `/**/@REXX` and the byte of 0 that follows them, and an encoded
+image cut between two groups of four base64 characters, at a line end or
+inside a line, once its decoded bytes hold `/**/@REXX` and the two bytes of 0.
+An encoded image cut inside a group of four does not decode whole, the case of
+[Deviation 153](r:env.invocation.deviation.153), and one cut between groups
+before its decoded bytes hold those bytes is the case of [Deviation
+41](r:env.invocation.deviation.41).
 
 ## Deviations
 
@@ -737,9 +748,8 @@ unpredictable results (Deviation
 `new`.
 
 r[env.invocation.deviation.153]
-An image that ends too early, one that has bytes after its end, and one that
-has a changed byte in its header, the second byte of 0 of the binary form
-included, are refused with the error `3.903` and the status 253, before any of
+An image that has bytes after its end and one that has a changed byte in its
+header, the second byte of 0 of the binary form included, are refused with the error `3.903` and the status 253, before any of
 its code runs. So is an image with any other changed byte of the decoded image
 after the `#!` line: `rexxc` writes a SHA-256 digest of everything after the
 image's header into it, and `rexx` refuses an image whose bytes do not give
@@ -749,8 +759,8 @@ base64 text does not decode whole, because characters follow the `=` that
 closes it, an `=` stands inside it, it ends with a group of fewer than four
 characters, or a group closed by `=` has bits left over that are not zero, is
 refused with the error `3.905` and the status 253. For an encoded image that
-rule decides first: one cut inside a group of four is `3.905`, and one cut
-between groups is `3.903`. ooRexx runs an image that has bytes after its end
+rule decides first, so that one cut inside a group of four is `3.905` ([the
+cut rule](r:env.invocation.rexxc.cut)). ooRexx runs an image that has bytes after its end
 and ignores those bytes, and it ignores some changed header bytes and crashes
 on others (Deviation 153).
 
