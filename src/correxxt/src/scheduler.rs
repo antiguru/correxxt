@@ -736,6 +736,19 @@ const ROOM_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// The memory that must be free, past the new activity's first frames, for a
 /// start to go ahead ([`room_to_run`]).
+///
+/// On 64-bit hosts it is larger than 32 MiB, glibc's highest dynamic `mmap`
+/// threshold there. glibc raises the threshold to the size of each mapped
+/// block it frees, up to that limit, so a smaller probe would move later
+/// blocks below it onto the heap, where `alloc_zeroed` clears them by hand:
+/// each activity's 1 MiB frame block would then cost its full size in resident
+/// memory, about 400 MB for 400 activities instead of about 25 MB. Don't lower
+/// it below the limit. On 32-bit hosts the limit is 512 KiB, which 16 MiB
+/// already passes, and a larger probe would only leave less room in a small
+/// address space.
+#[cfg(target_pointer_width = "64")]
+const START_HEADROOM: usize = 33 * 1024 * 1024;
+#[cfg(not(target_pointer_width = "64"))]
 const START_HEADROOM: usize = 16 * 1024 * 1024;
 
 /// Whether the allocator still has [`START_HEADROOM`] to give: asked by
@@ -743,7 +756,8 @@ const START_HEADROOM: usize = 16 * 1024 * 1024;
 /// address-space limit is refused while the activities already running, and
 /// the condition it raises, still have room for what they allocate. The pages
 /// are never touched, so on a system that maps them lazily the question costs
-/// no memory.
+/// no memory, and the probe is large enough that freeing it leaves glibc's
+/// `mmap` threshold as it was ([`START_HEADROOM`]).
 fn room_to_run() -> bool {
     let mut headroom = Vec::<u8>::new();
     let room = headroom.try_reserve_exact(START_HEADROOM).is_ok();
