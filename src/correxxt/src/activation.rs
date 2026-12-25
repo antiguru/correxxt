@@ -393,8 +393,8 @@ pub(crate) struct Activation {
     pub(crate) clause: ClauseSnapshot,
     /// This activation's `~invocation` id, minted on the first ask.
     pub(crate) invocation: Option<u32>,
-    /// The name this activation was invoked under -- `settings.messageName`,
-    /// which `StackFrame~name` and `RexxContext~name` both answer.
+    /// The name this activation was invoked under, which `StackFrame~name` and
+    /// `RexxContext~name` both answer.
     pub(crate) call_name: Option<Rc<[u8]>>,
     /// The arguments this activation was entered with, the other half of
     /// [`call_name`](Self::call_name)'s snapshot -- `StackFrame~arguments` and
