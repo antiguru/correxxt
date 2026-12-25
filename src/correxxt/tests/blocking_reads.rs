@@ -1,4 +1,5 @@
-//! A read that blocks holds every activity (Deviations 13 and 16). Each test
+//! A read of the default input stream holds every activity (Deviation 13), and
+//! a stream builtin's read of a FIFO does not (`bif.linein.transient`). Each test
 //! runs `rexx` as a process of its own, starts an activity that counts about
 //! a hundred times a second, and has its main activity write the file
 //! `reading` and then read a line that this test writes a second after it sees
@@ -121,10 +122,10 @@ fn reading_the_default_input_stream_holds_every_activity() {
 }
 
 /// While the main activity's LINEIN waits on a FIFO, the counting activity
-/// does not run. The oracle counts about 95 during the read.
-// spec: conc.activities.deviation.16
+/// runs on, as on the oracle, which counts about 95 during the read.
+// spec: bif.linein.transient
 #[test]
-fn a_blocked_stream_builtin_holds_every_activity() {
+fn a_stream_builtin_waiting_on_a_fifo_lets_the_others_run() {
     let dir = fixture("blocking-read-fifo", &program("line = linein('f')"));
     let made = Command::new("mkfifo")
         .arg(dir.join("f"))
@@ -142,7 +143,7 @@ fn a_blocked_stream_builtin_holds_every_activity() {
     drop(file);
     let count = counted(child);
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(count < 10, "the count went {count} during the read");
+    assert!(count > 50, "the count went only {count} during the read");
 }
 
 /// A program that never reaches its read fails the test, and is not left running: the

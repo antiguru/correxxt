@@ -787,6 +787,16 @@ pub(super) fn charin(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Result<super::NativeStarted, Failure> {
+    read_off_baton(interp, receiver, args, Reading::CharIn)
+}
+
+/// The read of [`charin`] itself.
+fn charin_now(
+    interp: &mut Interp,
+    receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let start = optional_position(interp, args.first().copied().flatten(), 1)?;
@@ -879,6 +889,8 @@ pub(super) fn charin(
     let transient = open.transient;
     let read = match read_at(open, offset_of(at), wanted) {
         Ok(read) => read,
+        // The data has yet to come: the activity waits off the baton, and the read runs again.
+        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => return Ok(None),
         Err(error) => {
             // A HALT that a signal asks for ends the wait of a transient
             // stream as a failed read, and is taken at the end of this
@@ -902,6 +914,140 @@ pub(super) fn charin(
     Ok(Some(interp.text_built(read)))
 }
 
+/// The reads that wait off the baton for a pipe or FIFO's data ([`read_off_baton`]).
+#[derive(Clone, Copy)]
+enum Reading {
+    CharIn,
+    LineIn,
+    ArrayIn,
+    Chars,
+    Lines,
+}
+
+impl Reading {
+    /// The read itself, as the entry point of its name runs it.
+    fn run(
+        self,
+        interp: &mut Interp,
+        receiver: ObjRef,
+        args: &[Option<ObjRef>],
+    ) -> Result<Option<ObjRef>, Failure> {
+        match self {
+            Reading::CharIn => charin_now(interp, receiver, args),
+            Reading::LineIn => linein_now(interp, receiver, args),
+            Reading::ArrayIn => arrayin_now(interp, receiver, args),
+            Reading::Chars => chars_now(interp, receiver, args),
+            Reading::Lines => lines_now(interp, receiver, args),
+        }
+    }
+
+    /// What the read answers when a halt has ended its wait: the answer of a read that fails.
+    fn halted(self, interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Failure> {
+        let interrupted = StreamStatus::Error(libc::EINTR);
+        match self {
+            Reading::CharIn | Reading::LineIn => {
+                notready(interp, receiver, interrupted, Vec::new())
+            }
+            Reading::ArrayIn => {
+                notready(interp, receiver, interrupted, Vec::new())?;
+                Ok(None)
+            }
+            Reading::Chars | Reading::Lines => {
+                require_mut(interp, receiver)?.status = interrupted;
+                Ok(Some(interp.text(b"0")))
+            }
+        }
+    }
+}
+
+/// Runs `reading` with a read of a pipe or FIFO that would wait for data parking the activity
+/// instead, until the data or the end of input comes or a halt ends the wait, and then running
+/// the read again; the other activities run meanwhile (`bif.linein.transient`). A stream of
+/// records reads as before.
+fn read_off_baton(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    args: &[Option<ObjRef>],
+    reading: Reading,
+) -> Result<super::NativeStarted, Failure> {
+    let answer = run_off_baton(interp, receiver, args, reading)?;
+    let Some(descriptor) = read::take_wait() else {
+        return Ok(super::NativeStarted::Ran(answer));
+    };
+    #[cfg(not(unix))]
+    return Err(crate::Loud::scheduler_inconsistency("a read parked off Unix").into());
+    #[cfg(unix)]
+    let kept = read_kept(interp, receiver, args);
+    #[cfg(unix)]
+    crate::builtin::rxsock::park_descriptor_native(
+        interp,
+        descriptor,
+        Box::new(reading),
+        kept,
+        read_resumed,
+    )
+}
+
+/// `reading` run once, with a wait for data parking it where the stream is not one of records.
+fn run_off_baton(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    args: &[Option<ObjRef>],
+    reading: Reading,
+) -> Result<Option<ObjRef>, Failure> {
+    let records = require(interp, receiver)?.mode.record_based;
+    let _off = (!records).then(read::OffBaton::enter);
+    reading.run(interp, receiver, args)
+}
+
+/// The receiver and the arguments of a read that waits, in one array that the wait keeps.
+fn read_kept(interp: &mut Interp, receiver: ObjRef, args: &[Option<ObjRef>]) -> ObjRef {
+    let mut slots = Vec::with_capacity(args.len() + 1);
+    slots.push(Some(receiver));
+    slots.extend_from_slice(args);
+    let kept = interp.alloc_charged(correxxt_core::BehaviourId::ARRAY, Body::array(slots));
+    interp.roots.activity_mut().push_temp(kept);
+    kept
+}
+
+/// [`read_off_baton`]'s continuation: the read again, or the answer of a read that fails where
+/// a halt ended the wait.
+fn read_resumed(interp: &mut Interp, kept: ObjRef) -> Result<Option<ObjRef>, Failure> {
+    let Some((ended, held)) = crate::builtin::rxsock::take_external(interp) else {
+        return Err(
+            crate::Loud::scheduler_inconsistency("a stream read resumed with no wait").into(),
+        );
+    };
+    let Ok(reading) = held.downcast::<Reading>() else {
+        return Err(crate::Loud::scheduler_inconsistency(
+            "a stream read resumed with another wait's state",
+        )
+        .into());
+    };
+    let reading = *reading;
+    let slots = interp.array_slots_of(kept).unwrap_or_default();
+    let Some(Some(receiver)) = slots.first().copied() else {
+        return Err(crate::Loud::scheduler_inconsistency("a stream read lost its stream").into());
+    };
+    if ended.halted {
+        return reading.halted(interp, receiver);
+    }
+    let answer = run_off_baton(interp, receiver, &slots[1..], reading)?;
+    let Some(descriptor) = read::take_wait() else {
+        return Ok(answer);
+    };
+    #[cfg(not(unix))]
+    return Err(crate::Loud::scheduler_inconsistency("a read parked off Unix").into());
+    #[cfg(unix)]
+    crate::builtin::rxsock::park_descriptor(
+        interp,
+        descriptor,
+        Box::new(reading),
+        kept,
+        read_resumed,
+    )
+}
+
 /// A read on a stream opened WRITE, which is write-only (rexxref
 /// funct.xml:4302): nothing is read, and the stream raises `NOTREADY` in the
 /// `ERROR` state with the errno a read of a write-only descriptor gets.
@@ -920,6 +1066,16 @@ const EBADF: i32 = libc::EBADF;
 pub(super) fn linein(
     interp: &mut Interp,
     _cleared: Cleared,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Result<super::NativeStarted, Failure> {
+    read_off_baton(interp, receiver, args, Reading::LineIn)
+}
+
+/// The read of [`linein`] itself.
+fn linein_now(
+    interp: &mut Interp,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
@@ -976,10 +1132,11 @@ pub(super) fn linein(
         }
         return Ok(Some(interp.text_built(read.bytes)));
     }
-    Ok(Some(match next_line(interp, receiver)? {
-        Some(text) => interp.text_built(text),
-        None => interp.text(b""),
-    }))
+    Ok(match next_line(interp, receiver)? {
+        Some(text) => Some(interp.text_built(text)),
+        None if read::waits() => None,
+        None => Some(interp.text(b"")),
+    })
 }
 
 /// Whether the stream is open WRITE, and so reads nothing.
@@ -1088,6 +1245,9 @@ fn next_line(interp: &mut Interp, receiver: ObjRef) -> Result<Option<Vec<u8>>, F
             open.read_position = next;
             Ok(Some(text))
         }
+        // The rest of the line has yet to come: the activity waits off the baton, and the read
+        // runs again with what it read kept.
+        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(None),
         // A HALT that a signal asks for ends the wait of a transient stream as
         // a read that fails, taken at the end of this clause; the part of the
         // line read so far waits for the next read (`r[bif.linein.transient]`).
@@ -1114,6 +1274,16 @@ fn next_line(interp: &mut Interp, receiver: ObjRef) -> Result<Option<Vec<u8>>, F
 pub(super) fn arrayin(
     interp: &mut Interp,
     _cleared: Cleared,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Result<super::NativeStarted, Failure> {
+    read_off_baton(interp, receiver, args, Reading::ArrayIn)
+}
+
+/// The read of [`arrayin`] itself.
+fn arrayin_now(
+    interp: &mut Interp,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
@@ -1686,6 +1856,16 @@ pub(super) fn chars(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Result<super::NativeStarted, Failure> {
+    read_off_baton(interp, receiver, args, Reading::Chars)
+}
+
+/// The read of [`chars`] itself.
+fn chars_now(
+    interp: &mut Interp,
+    receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     if let Some(which) = standard_opened(interp, receiver)? {
@@ -1711,6 +1891,9 @@ pub(super) fn chars(
     }
     if open.transient {
         let waiting = transient_has_data(open);
+        if read::waits() {
+            return Ok(None);
+        }
         // The halt of a signal that ended the wait belongs to this clause.
         if open.lookahead == correxxt_core::Lookahead::Interrupted {
             interp.serve_signal_now();
@@ -1726,6 +1909,16 @@ pub(super) fn chars(
 pub(super) fn lines(
     interp: &mut Interp,
     _cleared: Cleared,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Result<super::NativeStarted, Failure> {
+    read_off_baton(interp, receiver, args, Reading::Lines)
+}
+
+/// The read of [`lines`] itself.
+fn lines_now(
+    interp: &mut Interp,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
@@ -1766,6 +1959,9 @@ pub(super) fn lines(
     }
     if open.transient {
         let waiting = transient_has_data(open);
+        if read::waits() {
+            return Ok(None);
+        }
         // The halt of a signal that ended the wait belongs to this clause.
         if open.lookahead == correxxt_core::Lookahead::Interrupted {
             interp.serve_signal_now();
