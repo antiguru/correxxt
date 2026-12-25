@@ -177,6 +177,7 @@
 <pre><code>SysSearchPath(path, name [, option])
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysSearchPath</p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-281">D281</a></p>
 <p>SysSearchPath finds a file along a list of directories that an environment
 variable holds, and answers the full name of the first one it finds, or the
 null string when it finds none. The variable is <code>path</code>, and the file is
@@ -350,10 +351,16 @@ When it is anything else, such as a directory or a fifo, the answer is the
 null string, even when a later directory holds a file of the name. A symbolic
 link that points to nothing, and a name in a directory that the program may
 not search, are no entry, and the search goes on. A <code>name</code> that is not found,
-or is the null string or <code>.</code>, has no answer: the call answers the null
+or is the null string, has no answer: the call answers the null
 string. A <code>name</code> that ends in a slash names a directory, so it finds no file:
-<code>g/</code> is not <code>g</code>. Blanks, <code>*</code> and <code>?</code> are characters of the name, so <code>g </code> is
-not <code>g</code> and no pattern is expanded. The name is not found in another case.</p>
+<code>g/</code> is not <code>g</code>. A <code>name</code> that is cleaned up to nothing, such as <code>.</code>, <code>./.</code> or
+<code>x/..</code>, stands for the directory that it is joined to, which is no file. When an
+entry of the list is the name of a file, it stands for that file, and the answer
+is the name of the file. Blanks, <code>*</code> and <code>?</code> are characters of the name, so <code>g </code> is
+not <code>g</code> and no pattern is expanded. The name is not found in another case, unless
+the file system takes names that differ only in case for the same name, as that of
+macOS usually does. Then the answer has the case in which <code>name</code> and the directory
+are written.</p>
 <pre><code class="language-rexx">here = directory()
 call SysMkDir 'c1zqsfa'
 call SysMkDir 'c1zqsfb'
@@ -420,6 +427,33 @@ call SysRmDir 'c1zqsfb'
 1
 1 []
 </code></pre>
+<pre><code class="language-rexx">here = directory()
+call SysMkDir 'c1zqsfa'
+call lineout 'c1zqsfa/f', 'x'
+call lineout 'c1zqsfa/f'
+call value 'C1ZQSF', here || '/c1zqsfa/f', 'ENVIRONMENT'
+do name over '.', './.', 'x/..', './x/../.'
+  say '[' || changestr(here, SysSearchPath('C1ZQSF', name, 'N'), '') || ']' '[' || SysSearchPath('C1ZQSF', name) || ']'
+end
+do name over './', 'x/../', '..', ''
+  say '[' || SysSearchPath('C1ZQSF', name, 'N') || ']'
+end
+call value 'C1ZQSF', here || '/c1zqsfa:' || here || '/c1zqsfa/f', 'ENVIRONMENT'
+say '[' || SysSearchPath('C1ZQSF', '.', 'N') || ']'
+call value 'C1ZQSF', .nil, 'ENVIRONMENT'
+call SysFileDelete 'c1zqsfa/f'
+call SysRmDir 'c1zqsfa'
+</code></pre>
+<pre><code class="language-output">[/c1zqsfa/f] []
+[/c1zqsfa/f] []
+[/c1zqsfa/f] []
+[/c1zqsfa/f] []
+[]
+[]
+[]
+[]
+[]
+</code></pre>
 <div class="rule" id="r-util.syssearchpath.name"><a href="#r-util.syssearchpath.name">[util.syssearchpath.name]</a></div>
 <p>A <code>name</code> is read as <a href="index.html#r-util.index.names">every name is</a>: a <code>..</code> component is
 resolved first, and <code>~</code> is the home directory. A <code>name</code> that starts with a
@@ -467,6 +501,24 @@ call SysRmDir 'c1zqsnh'
 [] 1
 1
 1
+</code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-util.syssearchpath.deviation.281"><a href="#r-util.syssearchpath.deviation.281">[util.syssearchpath.deviation.281]</a> <a class="deviation-link" href="../deviations.html#deviation-281">Deviation 281</a></div>
+<p>The current directory is searched whatever its name is, also when the name
+holds a colon: only the value of the variable is read as a list. ooRexx reads
+such a name as a list too, so that it looks in the directories that the parts
+of the name stand for, and not in the current one (<a href="../deviations.html#deviation-281">Deviation 281</a>).</p>
+<pre><code class="language-rexx">here = directory()
+call SysMkDir 'c1zqso:lon'
+call directory here'/c1zqso:lon'
+call lineout 'f', 'x'
+call lineout 'f'
+say SysSearchPath('C1ZQSO', 'f') == here'/c1zqso:lon/f'
+call SysFileDelete 'f'
+call directory here
+call SysRmDir 'c1zqso:lon'
+</code></pre>
+<pre><code class="language-output">1
 </code></pre>
 
                     </main>

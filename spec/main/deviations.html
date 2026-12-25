@@ -2608,6 +2608,13 @@ finds, it answers the message it reads there, says that the catalog or the
 message is not found, or ends, depending on the damage. Ruled by the owner on
 2026-12-24.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/sysgetmessage.html#r-util.sysgetmessage.deviation.279"><code>util.sysgetmessage.deviation.279</code></a>.</p>
+<h2 id="deviation-281"><a class="header" href="#deviation-281">281. A current directory with a colon in its name</a></h2>
+<p><code>SysSearchPath</code> with the option <code>C</code>, which is also the default, finds a file
+of the current directory whatever the name of that directory is, also when it
+holds a colon (<a href="rexxutil/syssearchpath.html#r-util.syssearchpath.deviation.281">rule</a>). ooRexx reads the
+name as a part of the list, so that it looks in other directories in place of
+the current one. Ruled by the owner on 2026-12-25.</p>
+<p class="deviation-uses">Stated in <a href="rexxutil/syssearchpath.html#r-util.syssearchpath.deviation.281"><code>util.syssearchpath.deviation.281</code></a>.</p>
 
                     </main>
 
