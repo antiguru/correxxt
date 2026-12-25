@@ -166,6 +166,8 @@ jobs:
           scripts/record-profile.sh --require target/recorded.profdata $PACKAGES
       - name: Build
         shell: bash
+        env:
+          CARGO_TERM_VERBOSE: "true"
         run: |
           cargo build --release --locked $PACKAGES --lib --bins 2>&1 | tee target/build.log
           scripts/record-profile.sh --check target/recorded.profdata target/release target/build.log
@@ -209,6 +211,8 @@ jobs:
           scripts/record-profile.sh --require target/recorded.profdata $PACKAGES
       - name: Build
         shell: bash
+        env:
+          CARGO_TERM_VERBOSE: "true"
         run: |
           cargo build --release --locked $PACKAGES \
             --lib --bin rexx --bin rxapi --bin rxqueue --bin rxsubcom 2>&1 | tee target/build.log
@@ -273,6 +277,8 @@ jobs:
           scripts/record-profile.sh --require target/recorded.profdata --workspace
       - name: Build the package
         shell: bash
+        env:
+          CARGO_TERM_VERBOSE: "true"
         run: |
           cargo deb -p correxxt 2>&1 | tee target/build.log
           scripts/record-profile.sh --check target/recorded.profdata target/release target/build.log

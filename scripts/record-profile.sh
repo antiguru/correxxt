@@ -23,11 +23,15 @@
 #
 #   record-profile.sh --check OUT DIR LOG
 #
-# Fails unless the build that Cargo left in DIR, such as target/release, was laid out by OUT: at
-# least half of the interpreter's functions among the 200 that ran most have the same names in that
-# build, where another set of names has none of them. (Not all: the compiler drops one that it has
-# inlined everywhere.) It also fails if LOG, that build's output, says that the counts of a function
-# with the same name were of other code (`hash mismatch`), which is only a warning to rustc.
+# Fails unless the build that Cargo left in DIR, such as target/release, was laid out by OUT. LOG is
+# that build's output with `CARGO_TERM_VERBOSE=true`, which shows the options of each compilation.
+# Three things have to hold, as rustc says nothing where the first two don't:
+#  * the interpreter was compiled with `-Cprofile-use=OUT`;
+#  * at least half of its functions among the 200 that ran most have the same names in the build,
+#    where another set of names has none of them. (Not all: the compiler drops one that it has
+#    inlined everywhere.)
+#  * no function has the name of a recorded one and other code (`hash mismatch`), which is only a
+#    warning to rustc.
 set -euo pipefail
 
 usage() {
@@ -39,6 +43,10 @@ fail() {
     echo "record-profile.sh: $*" >&2
     exit 1
 }
+# The absolute path of a file whose directory exists.
+absolute() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
+# A path that a Windows program takes too.
+native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
 host=$(rustc -vV | sed -n 's/^host: //p')
 exe=
 case $host in *-windows-*) exe=.exe ;; esac
@@ -51,6 +59,13 @@ if [ "${1:-}" = --check ]; then
     build=$3
     log=$4
     [ -s "$out" ] || fail "there is no recorded run at $out"
+    compiled=$(grep -F -- '--crate-name correxxt ' "$log" || true)
+    [ -n "$compiled" ] ||
+        fail "$log shows no compilation of correxxt: build anew, with CARGO_TERM_VERBOSE=true"
+    use=-Cprofile-use=$(native "$(absolute "$out")")
+    if printf '%s\n' "$compiled" | grep -qvF -- "$use"; then
+        fail "correxxt was compiled without $use"
+    fi
     mismatches=$(grep -c 'hash mismatch' "$log" || true)
     [ "$mismatches" = 0 ] || fail "$mismatches functions of the build differ from the recorded ones"
     # The functions of a crate named `correxxt`: a symbol has the length of a name before it. Apple's
@@ -96,10 +111,7 @@ done
 [ -x "$profdata" ] || ordinary "the toolchain has no llvm-profdata (rustup component add llvm-tools)"
 
 mkdir -p "$(dirname "$out")"
-out=$(cd "$(dirname "$out")" && pwd)/$(basename "$out")
-# A path that a Windows program takes too.
-native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
-
+out=$(absolute "$out")
 # In a target directory of its own, so that the build after it doesn't find these binaries.
 cd "$root"
 target_dir=${CARGO_TARGET_DIR:-target}/recording
