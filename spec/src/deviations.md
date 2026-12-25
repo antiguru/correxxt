@@ -107,7 +107,8 @@ leave the other waits waiting for ever; its LINEIN on a named pipe goes on
 waiting until a line end or the end of the input comes. A halted wait for a command sets RC to -4, where
 ooRexx's RC is unpredictable. When native code asks for a halt of every
 activity, that halt wakes the same waits, and ends a LINEIN, CHARIN, CHARS or
-LINES waiting for input of a named pipe, and ooRexx ends none of them. A
+LINES waiting for input of a named pipe and a LINEIN or CHARIN waiting for the
+standard input, and ooRexx ends none of them. A
 `halt` sent to the message an activity runs ends that activity's LINEIN,
 CHARIN, CHARS or LINES waiting for input of a named pipe in the same way, with
 the state `ERROR:4` for LINEIN and CHARIN, LINEIN keeping the part of its line

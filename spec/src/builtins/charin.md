@@ -282,12 +282,11 @@ wait as a read that fails: CHARIN answers the null string, also when some of
 the characters had come, and those characters are lost, as in ooRexx, while
 characters that an earlier LINEIN kept stay for the next read. It leaves the
 state `ERROR` with the system's reason for the interrupted read and raises
-NOTREADY, and the HALT is taken at the end of the clause that waited. On a stream other than the standard input, a HALT that
-`halt` sends to the message the waiting activity runs, and one that native code
-asks for of every activity, such as one of `RexxSetHalt`, end the wait in the
-same way (Deviation 10), and the other activities run while CHARIN waits. On
-the standard input any other HALT does not end the wait: it is taken once the
-wait has ended, as for the [other waits](r:conc.halt.pending).
+NOTREADY, and the HALT is taken at the end of the clause that waited. A HALT
+that native code asks for of every activity, such as one of `RexxSetHalt`,
+ends the wait in the same way (Deviation 10). On a stream other than the
+standard input, so does a HALT that `halt` sends to the message the waiting
+activity runs, and the other activities run while CHARIN waits.
 
 ## Deviations
 

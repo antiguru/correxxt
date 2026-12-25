@@ -427,8 +427,10 @@ that waits in `SysSleep`, for a `GUARD ... WHEN` condition, for the post of an
 `EventSemaphore`, for a `MutexSemaphore`, or in `SysWaitEventSem` or
 `SysRequestMutexSem` stops waiting and takes the HALT at once, as for [a HALT
 that a signal asks for](r:conc.halt.deviation.10) (Deviation
-10). A LINEIN, CHARIN, CHARS or LINES that waits for input of a named pipe
-ends as a read that fails, as [the LINEIN rule](r:bif.linein.transient) says.
+10). A LINEIN, CHARIN, CHARS or LINES that waits for input of a named pipe,
+and a LINEIN or CHARIN that waits for the standard input, end as they end for
+a HALT that a signal asks for ([the LINEIN rule](r:bif.linein.transient), [the
+CHARIN rule](r:bif.charin.transient)).
 So does the first such wait
 that the activity begins after the halt was asked for and before it takes the
 HALT, in the call it was running then. A `SysWaitEventSem` or
