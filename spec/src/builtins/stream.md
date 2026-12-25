@@ -619,7 +619,10 @@ short. [LINES](r:bif.lines.count) counts records.
 [LINEOUT](r:bif.lineout.result) writes its string and then blanks up to the
 end of the record that the write position is in, with no line end; a string
 that is longer than the rest of that record raises `SYNTAX 93.0` and writes
-nothing, and the stream stays `READY`. `RECLENGTH` that does not come after
+nothing, and the stream stays `READY`. A record can be longer than what the
+memory of the machine holds: when the file cannot take all of it, LINEOUT fails
+as for any write that the system refuses, with NOTREADY and the state `ERROR`,
+and what was written before that stays. `RECLENGTH` that does not come after
 `BINARY`, an `n` that is not a whole number of 1 or more, `BINARY` or
 `RECLENGTH` given twice, and `BINARY` with `REPLACE` and no `RECLENGTH` raise
 `SYNTAX 93.0`; so does `RECLENGTH` with no `n` after it, and the stream is
@@ -877,12 +880,13 @@ for writing only, and it sets both of a stream that had no `OPEN`. When the stre
 cannot be opened, `SEEK` answers 0, raises
 [NOTREADY](r:bif.index.stream.notready), leaves the state `ERROR`, and creates
 nothing. The characters written to the stream before a `SEEK` are in
-the file when it returns. On a stream that the program made for the standard
-output, when that is a file, a `SEEK` of the write position moves the place
-where all output of the program goes next. So does a `SEEK` of the program's
-own standard output, when that is a file. That has a write position only: a
-command that names neither `READ` nor `WRITE` sets it, and a `+` or `-` counts
-from it. An offset that is not a whole number or is too large for 63
+the file when it returns. When the standard output is a file, a `SEEK` of the
+write position moves the place where all output of the program goes next,
+through any stream on it: the program's own standard output, a stream that the
+program made for it or `HANDLE:1`. So does one of the standard error. Such a
+stream has a write position only, unless the program made it with the name
+`STDOUT`: a command that names neither `READ` nor `WRITE` sets it, and a `+` or
+`-` counts from it. An offset that is not a whole number or is too large for 63
 bits, an option that is not one of these, a word given twice, `READ` with `WRITE`, `CHAR` with
 `LINE`, a second offset, and a second prefix raise `SYNTAX 93.0`, and a
 missing offset `SYNTAX 93.903`. A `SEEK` of a stream that is
@@ -936,6 +940,23 @@ call sysfiledelete f
 > `seek 2 write` is `W`, in place of the `1`, as the hex string shows. The
 > position `<2` is the one two characters back from the end of the data, the
 > character `8`.
+
+```rexx
+f = 'spec-stream-position.tmp'
+call sysfiledelete f
+call charout f, 'abcdef'
+call charout f
+say stream(f, 'c', 'position 3') stream(f) charin(f)
+call charout f
+say stream(f, 'c', 'p 5') stream(f) charin(f)
+call charout f
+call sysfiledelete f
+```
+
+```output
+3 READY c
+5 READY e
+```
 
 ```rexx
 f = 'spec-stream-seekmore.tmp'

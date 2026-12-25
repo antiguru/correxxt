@@ -62,6 +62,21 @@ pub(super) fn owned_standard_output(interp: &Interp, receiver: ObjRef) -> Result
     )
 }
 
+/// Which of standard output and error `receiver` writes to, where that is the embedding's own and a
+/// file, so that it has a write position: the offset of the descriptor, which all that is written
+/// there shares.
+pub(super) fn written_file(
+    interp: &Interp,
+    receiver: ObjRef,
+) -> Result<Option<StandardStream>, Failure> {
+    let which = require(interp, receiver)?.standard;
+    Ok(which.filter(|which| match which {
+        StandardStream::In => false,
+        StandardStream::Out => interp.output_is_a_file(),
+        StandardStream::Err => interp.error_is_a_file(),
+    }))
+}
+
 pub(in crate::dispatch) fn query_size(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -309,21 +324,21 @@ pub(in crate::dispatch) fn supplier_mid_line(
     Ok(Some(interp.text(if inside { b"1" } else { b"0" })))
 }
 
-/// Where the program's standard output stands, for a stream that has no file of its own there: the
-/// offset of the descriptor, counted from 0, with `sys`, and otherwise the position of the next
-/// character, counted from 1. `None` where the host can't say.
-fn standard_output_position(interp: &mut Interp, sys: bool) -> Option<u64> {
+/// Where the program's standard output or error stands, for a stream that has no file of its own
+/// there: the offset of the descriptor, counted from 0, with `sys`, and otherwise the position of the
+/// next character, counted from 1. `None` where the host can't say.
+fn standard_output_position(interp: &mut Interp, which: StandardStream, sys: bool) -> Option<u64> {
     if sys {
-        interp.hand_over_stdout();
+        hand_over_written(interp, which);
     }
-    let at = crate::output_lines::output_offset()?;
+    let (at, held) = match which {
+        StandardStream::Err => (crate::output_lines::error_offset()?, interp.trace.len()),
+        _ => (crate::output_lines::output_offset()?, interp.out.len()),
+    };
     if sys {
         return Some(at);
     }
-    Some(
-        at.saturating_add(u64::cast_from(interp.out.len()))
-            .saturating_add(1),
-    )
+    Some(at.saturating_add(u64::cast_from(held)).saturating_add(1))
 }
 
 /// `query('position' options)` and its command (`bif.stream.query.position`).
@@ -342,9 +357,9 @@ pub(in crate::dispatch) fn query_position(
         return Ok(Some(interp.text(b"")));
     }
     let shares_offset = owned_stdout_alias(interp, receiver)?;
-    if owned_standard_output(interp, receiver)? {
+    if let Some(which) = written_file(interp, receiver)? {
         if !shares_offset {
-            return match output_position(interp, query) {
+            return match output_position(interp, which, query) {
                 Ok(at) => {
                     let answer = at.map_or(Vec::new(), |at| at.to_string().into_bytes());
                     Ok(Some(interp.text_built(answer)))
@@ -457,20 +472,24 @@ fn line_of_unwritten_output(
     Ok(line + memory_count(line_ends))
 }
 
-/// What `query` asks of standard output on a file, for a stream that has no file of its own there.
-/// Nothing is read from it, so its read position stays 1.
-fn output_position(interp: &mut Interp, query: PositionQuery) -> std::io::Result<Option<i64>> {
+/// What `query` asks of standard output or error on a file, for a stream that has no file of its own
+/// there. Nothing is read from it, so its read position stays 1.
+fn output_position(
+    interp: &mut Interp,
+    which: StandardStream,
+    query: PositionQuery,
+) -> std::io::Result<Option<i64>> {
     let at = match query {
-        PositionQuery::Host => standard_output_position(interp, true),
+        PositionQuery::Host => standard_output_position(interp, which, true),
         PositionQuery::Own(Some(Side::Write), Unit::Char) => {
-            standard_output_position(interp, false)
+            standard_output_position(interp, which, false)
         }
         PositionQuery::Own(Some(Side::Write), Unit::Line) => {
-            interp.hand_over_stdout();
-            let Some(at) = standard_output_position(interp, false) else {
+            hand_over_written(interp, which);
+            let Some(at) = standard_output_position(interp, which, false) else {
                 return Ok(None);
             };
-            return line_of_output(&mut descriptor_file(1)?, as_position(at)).map(Some);
+            return line_of_output(&mut written_descriptor(which)?, as_position(at)).map(Some);
         }
         PositionQuery::Own(Some(Side::Read) | None, _) => Some(1),
     };

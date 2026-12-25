@@ -261,6 +261,27 @@ fn a_standard_output_stream_reports_a_refused_write_at_the_write() {
     assert_eq!(String::from_utf8_lossy(&output.stderr), "1 READY: [] 1 0\n");
 }
 
+/// A record is filled up with blanks a part at a time, so a record length far
+/// above the memory of the machine writes what the file has room for and
+/// reports the refused rest.
+// spec: bif.stream.open.binary
+#[test]
+fn a_record_longer_than_memory_is_written_as_far_as_the_file_takes_it() {
+    let dir = scratch("record");
+    let answer = dir.rexx(
+        "call on notready name nr\n\
+         say stream('t', 'c', 'open write binary reclength 1099511627776')\n\
+         say lineout('t', 'Z') stream('t', 'd')\n\
+         exit\n\
+         nr: say 'told' condition('d')\n\
+         return\n",
+    );
+    assert_eq!(answer, "READY:\n1 ERROR:27 File too large\ntold t\n");
+    let mut record = vec![b' '; LIMIT];
+    record[0] = b'Z';
+    assert_eq!(fs::read(dir.join("t")).expect("the file"), record);
+}
+
 /// Each write that fails raises `NOTREADY`, so a command that writes more than
 /// the stream holds at once raises it more than once.
 // spec: bif.stream.deviation.265

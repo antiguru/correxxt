@@ -124,12 +124,28 @@ impl OutputLines {
 /// The offset of the process's standard output, or `None` where the host can't say.
 pub(crate) fn output_offset() -> Option<u64> {
     #[cfg(unix)]
-    return rustix::fs::seek(std::io::stdout(), rustix::fs::SeekFrom::Current(0)).ok();
+    return offset_of(std::io::stdout());
     #[cfg(windows)]
     {
         use std::io::Seek as _;
         crate::host::standard_file(1).ok()?.stream_position().ok()
     }
+}
+
+/// [`output_offset`] for standard error.
+pub(crate) fn error_offset() -> Option<u64> {
+    #[cfg(unix)]
+    return offset_of(std::io::stderr());
+    #[cfg(windows)]
+    {
+        use std::io::Seek as _;
+        crate::host::standard_file(2).ok()?.stream_position().ok()
+    }
+}
+
+#[cfg(unix)]
+fn offset_of(descriptor: impl std::os::fd::AsFd) -> Option<u64> {
+    rustix::fs::seek(descriptor, rustix::fs::SeekFrom::Current(0)).ok()
 }
 
 /// Whether standard output is open for writing only, and not for appending. A host that can't say
@@ -220,7 +236,16 @@ impl Interp {
 
     /// Whether standard output is this process's own, and a file.
     pub(crate) fn output_is_a_file(&self) -> bool {
-        !self.standard_transient[1]
+        self.is_own_file(1)
+    }
+
+    /// Whether standard error is this process's own, and a file.
+    pub(crate) fn error_is_a_file(&self) -> bool {
+        self.is_own_file(2)
+    }
+
+    fn is_own_file(&self, descriptor: usize) -> bool {
+        !self.standard_transient[descriptor]
             && self
                 .sinks
                 .as_ref()

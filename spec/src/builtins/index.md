@@ -1535,6 +1535,58 @@ own LINEOUTs alone. When a query of the write position's line has told the
 program the line of such a stream, a later line is the stream's write position,
 and it writes over what other output has been written behind that since.
 
+r[bif.index.stream.counted.error]
+On a standard error that is a file, CHAROUT's start and LINEOUT's line number
+are the write position too, and all that the program writes there goes on from
+there, its trace and its error reports as well. Where the lines of that file
+cannot be found, each stream on it, `.STDERR` among them, has the lines of its
+own LINEOUTs alone.
+
+```rexx
+p = 'spec-stderr-position.rex'
+o = 'spec-stderr-position.out'
+call SysFileDelete p
+call SysFileDelete o
+call lineout p, "call charout 'stderr', 'abcdef'"
+call lineout p, "say .stderr~query('position') .stderr~query('position write')"
+call lineout p, "call charout 'stderr', 'X', 2"
+call lineout p, "say stream('stderr', 'c', 'query position write')"
+call lineout p, "say .stderr~seek(5) .stderr~state"
+call lineout p, "call charout 'stderr', 'Y'"
+call lineout p, "h = .stream~new('HANDLE:2')"
+call lineout p, "say h~seek('4 write') h~query('position write')"
+call lineout p, "call charout 'stderr', 'Z'"
+call lineout p
+address system 'rexx' p '2>' o
+say charin(o, 1, 9)
+call charout o
+call SysFileDelete p
+call lineout p, "do i = 1 to 3; call lineout 'stderr', i; end"
+call lineout p, "call lineout 'stderr', 'X', 5"
+call lineout p, "call lineout 'stderr', 'Y', 1"
+call lineout p, "call lineout 'stderr', 'Z'"
+call lineout p
+address system 'rexx' p '2>' o
+do while lines(o) > 0
+  say linein(o)
+end
+call lineout o
+call SysFileDelete p
+call SysFileDelete o
+```
+
+```output
+1 7
+3
+5 READY
+4 4
+aXcZYf
+Y
+Z
+3
+X
+```
+
 r[bif.index.stream.counted.line-seek]
 A `SEEK` by line of the standard output or error that is a file, through any
 stream on it, answers 0 and moves no position, and the stream's state stays
