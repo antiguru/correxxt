@@ -453,9 +453,10 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
 * `.github/workflows/release.yml` builds the release's binaries and attaches them to its GitHub
   release with a `SHA256SUMS` file: an archive for each supported platform (Linux on x86-64 and
   32-bit x86, macOS 15 on Apple silicon, Windows x64), packed by `scripts/stage-release.sh` on Linux
-  and macOS, and the Debian package with its debug symbols package. The Linux builds run on Ubuntu
-  24.04, older than CI's 26.04, so that they need glibc 2.39 at most (the floor the user guide
-  gives); `scripts/check-glibc-floor.sh` fails the build if they need more. release-plz's own tag
+  and macOS, and the Debian runtime, development (`correxxt-dev`) and debug symbols packages.
+  The Linux builds run on Ubuntu 24.04, older than CI's 26.04, so that they need glibc 2.39
+  at most (the floor the user guide gives); `scripts/check-glibc-floor.sh` fails the build if
+  they need more. release-plz's own tag
   starts no workflow, so `release-plz.yml` calls it once a release is made. A tag pushed by a person
   starts it too, and makes a draft release when the tag has none. Immutable releases are on for this
   repository, so the assets go to a draft: release-plz makes its release as one
@@ -465,6 +466,12 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   published release it stops before uploading. A pull request that changes the workflow, its
   scripts, the release-plz setup or `src/correxxt/Cargo.toml` runs its builds as a dry run, without
   a tag or a release.
+* Before claiming macOS browser-install support, download the final tagged archive and
+  `SHA256SUMS` on Apple silicon through a browser, verify the archive, extract it and
+  test the [download quickstart](../README.md#linux-and-macos-archives), including the
+  documented per-executable approval path if Gatekeeper refuses an unsigned/unnotarized
+  executable. Do not remove quarantine marks or disable Gatekeeper. The CI acceptance job
+  downloads an Actions artifact, not a quarantined browser download.
 * Every archive and the Debian package hold `THIRD-PARTY-NOTICES.txt`, which
   `scripts/third_party_notices.py` writes during the build: the crates `Cargo.lock` resolves for the
   shipped packages on that platform, with the licence, copyright and notice files each crate's
