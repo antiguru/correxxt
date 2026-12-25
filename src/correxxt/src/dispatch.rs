@@ -4404,11 +4404,11 @@ impl Interp {
             .activity_mut()
             .move_frame(activation.frame, &mut continuation.roots);
         activation.reply = ReplyState::Issued;
-        activation.trace_entry = if activation.trace_entry == TraceEntry::Done {
+        activation.set_trace_entry(if activation.trace_entry() == TraceEntry::Done {
             TraceEntry::Allowed
         } else {
             TraceEntry::Spent
-        };
+        });
         activation.first_instruction_pending = false;
         self.guards_go_live(Some(&activation));
         let transfer = self.transfer_on_reply(&mut activation);

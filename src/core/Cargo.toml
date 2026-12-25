@@ -32,8 +32,9 @@ ahash = { version = "0.8.17", default-features = false }
 
 # The table behind std's `HashMap`, used directly for a stem's tail map: its
 # `entry_ref` finds or files a borrowed key with one hash, where std needs a
-# lookup and then an insert. No default features, so it brings no hasher.
-hashbrown = { version = "0.17.2", default-features = false }
+# lookup and then an insert. `raw-entry` finds a very long tail by a hash
+# computed before. No default features, so it brings no hasher.
+hashbrown = { version = "0.17.2", default-features = false, features = ["raw-entry"] }
 
 [features]
 # The sharing-fraction instrument's tags, `Heap::sharing_counts`.

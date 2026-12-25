@@ -390,11 +390,11 @@ impl Interp {
             return;
         };
         if frame.entry == Entry::Routine {
-            frame.trace_entry = match (on, frame.trace_entry) {
+            frame.set_trace_entry(match (on, frame.trace_entry()) {
                 (true, TraceEntry::Allowed) => TraceEntry::External,
                 (false, TraceEntry::External) => TraceEntry::Spent,
                 (_, entry) => entry,
-            };
+            });
         }
     }
 

@@ -26,6 +26,45 @@ pub(crate) struct Delivery {
     pub(crate) guarded_slices: u32,
 }
 
+/// The states of an activity that a clause's opening has to act on, as one
+/// word, so that an opening tests all of them at once. An ordinary clause finds
+/// none.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Opening(u8);
+
+impl Opening {
+    /// `rerun_indent` or `rerun_failure_indent` is set: an interactive-debug
+    /// re-run is pending for some clause.
+    pub(crate) const RERUN: Opening = Opening(1);
+    /// An `INTERPRET` fragment runs, whose clauses echo another line.
+    pub(crate) const LINE_OVERRIDE: Opening = Opening(2);
+    /// The next clause is allowed to be a `PROCEDURE`.
+    const PERMITTED: Opening = Opening(4);
+    /// The running clause was opened with that permission.
+    const REGION_PERMITTED: Opening = Opening(8);
+
+    /// Whether nothing is to be acted on.
+    #[inline(always)]
+    pub(crate) fn is_ordinary(self) -> bool {
+        self.0 == 0
+    }
+
+    /// Whether any state of `states` holds.
+    #[inline(always)]
+    pub(crate) fn has(self, states: Opening) -> bool {
+        self.0 & states.0 != 0
+    }
+
+    #[inline(always)]
+    fn set(&mut self, states: Opening, on: bool) {
+        self.0 = if on {
+            self.0 | states.0
+        } else {
+            self.0 & !states.0
+        };
+    }
+}
+
 /// What each execution of the interpreter needs its own copy of.
 pub(crate) struct Activity {
     /// Set by a stream builtin whose message answered nothing, just before it
@@ -270,10 +309,9 @@ pub(crate) struct Activity {
     /// methods), so it is matched by activation and index and cleared when that
     /// clause next starts without a rerun.
     rerun_failure_indent: Option<(ActivationId, usize, usize)>,
-    /// Whether `rerun_indent` or `rerun_failure_indent` is set: the one test
-    /// a clause's opening makes for an interactive-debug re-run. Kept by the
-    /// two fields' setters, which are their only writers.
-    rerun_pending: bool,
+    /// What makes a clause's opening more than its ordinary writes, in one
+    /// word: the one test an opening makes for all of it.
+    opening: Opening,
     /// The absolute printed indent every clause of the **current activation
     /// level** starts from -- `0` for a program's own body, and an
     /// `INTERPRET` fragment's enclosing clause's own printed indent for the
@@ -328,8 +366,9 @@ pub(crate) struct Activity {
     pub(crate) failure_reraised: bool,
     /// The line number every clause echo prints while an `INTERPRET`
     /// fragment is running, overriding the clause's own line in its own
-    /// source.
-    pub(crate) clause_line_override: Option<usize>,
+    /// source. Written by [`Activity::replace_clause_line_override`] alone,
+    /// which keeps [`Opening::LINE_OVERRIDE`].
+    clause_line_override: Option<usize>,
     /// How many `INTERPRET` fragments are running, counted from zero outside
     /// any of them.
     pub(crate) fragment_depth: usize,
@@ -396,13 +435,6 @@ pub(crate) struct Activity {
     /// `max_depth`, written together so they can never disagree.
     pub(crate) stack_first: usize,
     pub(crate) stack_deepest: usize,
-    /// Whether the instruction about to be stepped is allowed to be a
-    /// `PROCEDURE` -- and, read the other way, whether it is the first
-    /// instruction executed in its activation.
-    pub(crate) procedure_permitted: bool,
-    /// What [`Activity::procedure_permitted`] held when the running
-    /// [`crate::ir::Op::Clause`] region opened, for the one op that needs it.
-    pub(crate) region_procedure_permitted: bool,
     /// The call that entered the running activation: what `USE ARG` reads.
     pub(crate) call_context: CallContext,
     /// The name the last invocation entered under, which the next one under
@@ -715,7 +747,69 @@ impl Activity {
     /// [`Activity::rerun_failure_indent`] is set.
     #[inline(always)]
     pub(crate) fn rerun_pending(&self) -> bool {
-        self.rerun_pending
+        self.opening.has(Opening::RERUN)
+    }
+
+    /// What the next clause's opening has to do beyond its ordinary writes.
+    #[inline(always)]
+    pub(crate) fn opening(&self) -> Opening {
+        self.opening
+    }
+
+    /// The line every clause echo prints while an `INTERPRET` fragment is
+    /// running, or `None` outside one.
+    #[inline(always)]
+    pub(crate) fn clause_line_override(&self) -> Option<usize> {
+        self.clause_line_override
+    }
+
+    /// Sets the line [`Activity::clause_line_override`] answers, answering the
+    /// one it replaces.
+    #[inline]
+    pub(crate) fn replace_clause_line_override(&mut self, line: Option<usize>) -> Option<usize> {
+        self.opening.set(Opening::LINE_OVERRIDE, line.is_some());
+        std::mem::replace(&mut self.clause_line_override, line)
+    }
+
+    /// Whether the instruction about to be stepped is allowed to be a
+    /// `PROCEDURE` -- and, read the other way, whether it is the first
+    /// instruction executed in its activation.
+    #[inline(always)]
+    pub(crate) fn procedure_permitted(&self) -> bool {
+        self.opening.has(Opening::PERMITTED)
+    }
+
+    /// Sets what [`Activity::procedure_permitted`] answers.
+    #[inline(always)]
+    pub(crate) fn permit_procedure(&mut self, permitted: bool) {
+        self.opening.set(Opening::PERMITTED, permitted);
+    }
+
+    /// What [`Activity::procedure_permitted`] answered when the running
+    /// [`crate::ir::Op::Clause`] region opened, for the one op that needs it.
+    #[inline(always)]
+    pub(crate) fn region_procedure_permitted(&self) -> bool {
+        self.opening.has(Opening::REGION_PERMITTED)
+    }
+
+    /// Sets what [`Activity::region_procedure_permitted`] answers.
+    #[inline(always)]
+    pub(crate) fn permit_region_procedure(&mut self, permitted: bool) {
+        self.opening.set(Opening::REGION_PERMITTED, permitted);
+    }
+
+    /// Moves the permission to the clause that opens, which spends it, where
+    /// `grants`; a clause outside a driven body has none.
+    pub(crate) fn take_procedure_permission(&mut self, grants: bool) {
+        debug_assert!(
+            grants || !self.procedure_permitted(),
+            "a permission granted outside a driven body"
+        );
+        let permitted = grants && self.procedure_permitted();
+        self.permit_region_procedure(permitted);
+        if grants {
+            self.permit_procedure(false);
+        }
     }
 
     /// Whether the activity allows a leaf method to skip activation entry.
@@ -729,7 +823,7 @@ impl Activity {
             deferred_level,
             routing_trace,
             delivery: _,
-            rerun_pending,
+            opening,
             // State the shortcut does not consult.
             // A quiet method raises nothing, so no trap a FINALLY clause
             // claimed is released in it.
@@ -826,8 +920,6 @@ impl Activity {
             stack_entry: _,
             stack_first: _,
             stack_deepest: _,
-            procedure_permitted: _,
-            region_procedure_permitted: _,
             call_context: _,
             last_name: _,
             random_source: _,
@@ -881,14 +973,21 @@ impl Activity {
             && *splits_owed == 0
             && deferred_level.is_none()
             && !*routing_trace
-            && !*rerun_pending
+            && !opening.has(Opening::RERUN)
     }
 
     /// Sets [`Activity::rerun_indent`], answering the one it replaces.
     pub(crate) fn replace_rerun_indent(&mut self, indent: Option<usize>) -> Option<usize> {
         let old = std::mem::replace(&mut self.rerun_indent, indent);
-        self.rerun_pending = self.rerun_indent.is_some() || self.rerun_failure_indent.is_some();
+        self.note_rerun_pending();
         old
+    }
+
+    /// Keeps [`Opening::RERUN`] in step with the two fields it stands for,
+    /// after a write of either.
+    fn note_rerun_pending(&mut self) {
+        let pending = self.rerun_indent.is_some() || self.rerun_failure_indent.is_some();
+        self.opening.set(Opening::RERUN, pending);
     }
 
     /// The clause a re-run's indent also applies to in an error report.
@@ -899,7 +998,7 @@ impl Activity {
     /// Sets [`Activity::rerun_failure_indent`].
     pub(crate) fn set_rerun_failure_indent(&mut self, at: Option<(ActivationId, usize, usize)>) {
         self.rerun_failure_indent = at;
-        self.rerun_pending = self.rerun_indent.is_some() || self.rerun_failure_indent.is_some();
+        self.note_rerun_pending();
     }
 
     /// `name` for an invocation's calling convention, shared with the last
@@ -978,7 +1077,7 @@ impl Activity {
             pending_entries: None,
             rerun_indent: None,
             rerun_failure_indent: None,
-            rerun_pending: false,
+            opening: Opening::default(),
             activation_indent: 0,
             failure_site: None,
             failure_sites: FailureSites::default(),
@@ -1013,8 +1112,6 @@ impl Activity {
             stack_entry: 0,
             stack_first: 0,
             stack_deepest: 0,
-            procedure_permitted: false,
-            region_procedure_permitted: false,
             call_context: CallContext::default(),
             last_name: None,
             random_source: None,
@@ -1201,7 +1298,7 @@ impl Activity {
             pending_entries,
             rerun_indent: _,
             rerun_failure_indent: _,
-            rerun_pending: _,
+            opening: _,
             activation_indent: _,
             failure_site: _,
             failure_sites: _,
@@ -1240,8 +1337,6 @@ impl Activity {
             stack_entry: _,
             stack_first: _,
             stack_deepest: _,
-            procedure_permitted: _,
-            region_procedure_permitted: _,
             // A running call's arguments and receiver are the caller's temps;
             // `CallContext::object_roots` is the parked case's other route.
             call_context: _,

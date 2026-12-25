@@ -566,7 +566,6 @@ impl Interp {
         chunk: &'c Chunk,
         registers: RegFrame<'_>,
         source: Option<&ProgramSource>,
-        clause: &Instruction,
         index: usize,
         stale: bool,
         header: &mut Option<LoopHeaderValues>,
@@ -575,6 +574,30 @@ impl Interp {
         top: bool,
     ) -> RegionExit {
         let ran: Result<RegionEnd, Failure> = 'cold: {
+            // The clause the region is of, read by the ops that need more of
+            // it than its index: an ordinary one runs without.
+            macro_rules! region_clause {
+                () => {
+                    match code.body.instructions.get(index) {
+                        Some(clause) => clause,
+                        None => break 'cold Err(Loud::chunk_map_too_short().into()),
+                    }
+                };
+            }
+            // What a debug assertion reads of it.
+            macro_rules! region_kind {
+                () => {
+                    &code.body.instructions[index].kind
+                };
+            }
+            // Asserts, in debug, that the op naming instruction `$at` names
+            // the region's own clause: a macro for the `index` it reads, which
+            // most arms shadow.
+            macro_rules! debug_assert_names_the_clause {
+                ($at:expr, $op:literal) => {
+                    debug_assert_names_the_clause($at, index, $op)
+                };
+            }
             let next: u32 = 'region: {
                 let park: Park = 'park: {
                     let mut remaining = ops.iter();
@@ -587,12 +610,8 @@ impl Interp {
                                 // can withdraw it, and then the clause unit has
                                 // already asked the current setting instead.
                                 Op::TraceClause { index } => {
-                                    debug_assert_names_the_clause(
-                                        code,
-                                        *index,
-                                        clause,
-                                        "TraceClause",
-                                    );
+                                    let clause = region_clause!();
+                                    debug_assert_names_the_clause!(*index, "TraceClause");
                                     if !stale && !self.echo_withheld(code, usize::cast_from(*index))
                                     {
                                         #[cfg(test)]
@@ -1173,7 +1192,7 @@ impl Interp {
                                         "op reads register {src} outside the region the chunk \
                              reserved"
                                     );
-                                    debug_assert_names_the_clause(code, *index, clause, "Store");
+                                    debug_assert_names_the_clause!(*index, "Store");
                                     let at = at.resolved();
                                     let value = registers.get(*src);
                                     // **A resolved slot is a simple target's slot write**, taken
@@ -1193,7 +1212,7 @@ impl Interp {
                                         // mismatch is two different plans for one body -- which
                                         // would write into somebody else's slot rather than fail.
                                         debug_assert!(
-                                            match &clause.kind {
+                                            match region_kind!() {
                                                 InstructionKind::Assignment { target, .. } => {
                                                     matches!(
                                                         code.body.expr(*target).kind(),
@@ -1209,6 +1228,7 @@ impl Interp {
                                         let frame = self.activation().frame;
                                         self.set_variable(frame, slot, value);
                                     } else {
+                                        let clause = region_clause!();
                                         let InstructionKind::Assignment { target, .. } =
                                             &clause.kind
                                         else {
@@ -1232,7 +1252,8 @@ impl Interp {
                                 // through with whatever `exec_condition_trap`
                                 // answers.
                                 Op::Signal { index, src } => {
-                                    debug_assert_names_the_clause(code, *index, clause, "Signal");
+                                    let clause = region_clause!();
+                                    debug_assert_names_the_clause!(*index, "Signal");
                                     let InstructionKind::Signal(signal) = &clause.kind else {
                                         break 'cold Err(Loud::instruction(&clause.kind).into());
                                     };
@@ -1281,12 +1302,8 @@ impl Interp {
                                     to,
                                     opening,
                                 } => {
-                                    debug_assert_names_the_clause(
-                                        code,
-                                        *index,
-                                        clause,
-                                        "ParseBegin",
-                                    );
+                                    let clause = region_clause!();
+                                    debug_assert_names_the_clause!(*index, "ParseBegin");
                                     match self.parse_begin(
                                         code, clause, registers, *src, *base, *to, *opening,
                                     ) {
@@ -1306,7 +1323,8 @@ impl Interp {
                                     to,
                                     operand,
                                 } => {
-                                    debug_assert_names_the_clause(code, *index, clause, "ParseRun");
+                                    let clause = region_clause!();
+                                    debug_assert_names_the_clause!(*index, "ParseRun");
                                     if let Err(failure) = self.parse_run(
                                         code, clause, registers, *base, *from, *to, *operand,
                                     ) {
@@ -1325,7 +1343,8 @@ impl Interp {
                                 // then one stream at a time, each after the
                                 // ops of its own expression.
                                 Op::CommandOpen { index: at, src } => {
-                                    debug_assert_names_the_clause(code, *at, clause, "CommandOpen");
+                                    let clause = region_clause!();
+                                    debug_assert_names_the_clause!(*at, "CommandOpen");
                                     let value = registers.get(*src);
                                     if let Err(failure) = pinned!(
                                         self,
@@ -1340,7 +1359,8 @@ impl Interp {
                                     stream,
                                     src,
                                 } => {
-                                    debug_assert_names_the_clause(code, *at, clause, "Redirect");
+                                    let clause = region_clause!();
+                                    debug_assert_names_the_clause!(*at, "Redirect");
                                     let value =
                                         (*src != Op::ARG_OMITTED).then(|| registers.get(*src));
                                     let issuing = crate::redirect::Issuing {
@@ -1367,10 +1387,10 @@ impl Interp {
                                     }
                                 }
                                 Op::Say { index, src } => {
-                                    debug_assert_names_the_clause(code, *index, clause, "Say");
+                                    debug_assert_names_the_clause!(*index, "Say");
                                     debug_assert!(
                                         matches!(
-                                            &clause.kind,
+                                            region_kind!(),
                                             InstructionKind::Say { expression }
                                                 if expression.is_some() == src.is_some()
                                         ),
@@ -1401,10 +1421,10 @@ impl Interp {
                                     src,
                                     keyword,
                                 } => {
-                                    debug_assert_names_the_clause(code, *index, clause, "Return");
+                                    debug_assert_names_the_clause!(*index, "Return");
                                     debug_assert!(
                                         matches!(
-                                            &clause.kind,
+                                            region_kind!(),
                                             InstructionKind::Return { expression }
                                                 | InstructionKind::Exit { expression }
                                                 if expression.is_some() == src.is_some()
@@ -1414,7 +1434,7 @@ impl Interp {
                                     );
                                     debug_assert!(
                                         matches!(
-                                            (&clause.kind, keyword),
+                                            (region_kind!(), keyword),
                                             (InstructionKind::Return { .. }, ReturnKeyword::Return)
                                                 | (
                                                     InstructionKind::Exit { .. },
@@ -1458,10 +1478,10 @@ impl Interp {
                                     src,
                                     keyword,
                                 } => {
-                                    debug_assert_names_the_clause(code, *index, clause, "Queue");
+                                    debug_assert_names_the_clause!(*index, "Queue");
                                     debug_assert!(
                                         matches!(
-                                            &clause.kind,
+                                            region_kind!(),
                                             InstructionKind::Push { expression }
                                                 | InstructionKind::Queue { expression }
                                                 if expression.is_some() == src.is_some()
@@ -1471,7 +1491,7 @@ impl Interp {
                                     );
                                     debug_assert!(
                                         matches!(
-                                            (&clause.kind, keyword),
+                                            (region_kind!(), keyword),
                                             (InstructionKind::Push { .. }, QueueKeyword::Push)
                                                 | (
                                                     InstructionKind::Queue { .. },
@@ -1496,7 +1516,7 @@ impl Interp {
                                 // A `CALL (expr)`'s target, converted and traced
                                 // before its arguments' ops run.
                                 Op::CallTarget { index: at, src } => {
-                                    debug_assert_names_the_clause(code, *at, clause, "CallTarget");
+                                    debug_assert_names_the_clause!(*at, "CallTarget");
                                     debug_assert!(
                                         chunk.holds_register(*src),
                                         "op reads register {src} outside the region the chunk reserved"
@@ -1512,12 +1532,8 @@ impl Interp {
                                 // `Op::CallArgs`'s arm gives.
                                 Op::CallNamed { index: at, .. }
                                 | Op::CallDynamic { index: at, .. } => {
-                                    debug_assert_names_the_clause(
-                                        code,
-                                        *at,
-                                        clause,
-                                        "CallNamed or CallDynamic",
-                                    );
+                                    let clause = region_clause!();
+                                    debug_assert_names_the_clause!(*at, "CallNamed or CallDynamic");
                                     if top {
                                         match self.begin_call_op(
                                             code, clause, chunk, registers, region_op,
@@ -1543,7 +1559,8 @@ impl Interp {
                                 // `EXPOSE`, through `exec_expose` with the one
                                 // field it reads.
                                 Op::Expose { index } => {
-                                    debug_assert_names_the_clause(code, *index, clause, "Expose");
+                                    let clause = region_clause!();
+                                    debug_assert_names_the_clause!(*index, "Expose");
                                     let InstructionKind::Expose { variables } = &clause.kind else {
                                         break 'cold Err(Loud::instruction(&clause.kind).into());
                                     };
@@ -1558,7 +1575,8 @@ impl Interp {
                                 // difference, and a second copy of the outcome handling here
                                 // costs every op of every clause in the driver's codegen.
                                 Op::Exec { index: at } | Op::ExecWith { index: at, .. } => {
-                                    debug_assert_names_the_clause(code, *at, clause, "Exec");
+                                    let clause = region_clause!();
+                                    debug_assert_names_the_clause!(*at, "Exec");
                                     let src = match region_op {
                                         Op::ExecWith { src, .. } => {
                                             debug_assert!(
@@ -1598,7 +1616,7 @@ impl Interp {
                                 // A clause past a width of one clause raises `SYNTAX 5` as it
                                 // runs, so the failing clause is this region's.
                                 Op::Exhausted { index: at } => {
-                                    debug_assert_names_the_clause(code, *at, clause, "Exhausted");
+                                    debug_assert_names_the_clause!(*at, "Exhausted");
                                     break 'cold Err(Raised::system_resources().into());
                                 }
                                 // `LEAVE`/`ITERATE`, through `leave_origin`
@@ -1606,7 +1624,8 @@ impl Interp {
                                 // carries it is the only thing the two keywords
                                 // differ in, and the clause is what says which.
                                 Op::Escape { index: at } => {
-                                    debug_assert_names_the_clause(code, *at, clause, "Escape");
+                                    let clause = region_clause!();
+                                    debug_assert_names_the_clause!(*at, "Escape");
                                     let origin =
                                         Box::new(self.leave_origin(code, index, source, clause));
                                     let flow = match clause.kind {
@@ -1646,15 +1665,10 @@ impl Interp {
                                         "op reads register {reg} outside the region the chunk \
                              reserved"
                                     );
-                                    debug_assert_names_the_clause(
-                                        code,
-                                        *index,
-                                        clause,
-                                        "ConditionJump",
-                                    );
+                                    debug_assert_names_the_clause!(*index, "ConditionJump");
                                     debug_assert!(
                                         matches!(
-                                            (&clause.kind, keyword),
+                                            (region_kind!(), keyword),
                                             (InstructionKind::If { .. }, ConditionKeyword::If)
                                                 | (
                                                     InstructionKind::When { .. },
@@ -1736,7 +1750,7 @@ impl Interp {
                                             && chunk.holds_register(*dst),
                                         "op uses a register outside the region the chunk reserved"
                                     );
-                                    debug_assert_names_the_clause(code, *index, clause, "CaseTest");
+                                    debug_assert_names_the_clause!(*index, "CaseTest");
                                     if let Err(failure) =
                                         self.case_test_op(registers, *case, *src, *dst)
                                     {
@@ -1763,6 +1777,7 @@ impl Interp {
                                 // is observable (`Op::LoopHeaderValue`'s own doc
                                 // comment).
                                 Op::LoopHeaderValue { role, src } => {
+                                    let clause = region_clause!();
                                     debug_assert!(
                                         chunk.holds_register(*src),
                                         "op reads register {src} outside the region the chunk \
@@ -1780,7 +1795,8 @@ impl Interp {
                                 // The construct itself, from the values the ops
                                 // above filed, started by `flat_loop_start`.
                                 Op::LoopRun { index } => {
-                                    debug_assert_names_the_clause(code, *index, clause, "LoopRun");
+                                    let clause = region_clause!();
+                                    debug_assert_names_the_clause!(*index, "LoopRun");
                                     let index = usize::cast_from(*index);
                                     let (InstructionKind::Do(body) | InstructionKind::Loop(body)) =
                                         &clause.kind
@@ -1845,6 +1861,7 @@ impl Interp {
                                     }
                                 }
                                 Op::UseArg(step) => {
+                                    let clause = region_clause!();
                                     match self.use_arg_op(code, clause, registers, *step) {
                                         Ok(0) => {}
                                         Ok(skip) => {
@@ -1876,12 +1893,8 @@ impl Interp {
                                 Op::ExecValue { index, .. }
                                 | Op::RaisePart { index, .. }
                                 | Op::ForwardPart { index, .. } => {
-                                    debug_assert_names_the_clause(
-                                        code,
-                                        *index,
-                                        clause,
-                                        "ExecValue",
-                                    );
+                                    let clause = region_clause!();
+                                    debug_assert_names_the_clause!(*index, "ExecValue");
                                     if let Err(failure) =
                                         self.exec_value(code, clause, registers, region_op)
                                     {
@@ -1889,12 +1902,7 @@ impl Interp {
                                     }
                                 }
                                 Op::ReplyCheck { index } => {
-                                    debug_assert_names_the_clause(
-                                        code,
-                                        *index,
-                                        clause,
-                                        "ReplyCheck",
-                                    );
+                                    debug_assert_names_the_clause!(*index, "ReplyCheck");
                                     // The test is inline and only the refusal is out of line:
                                     // a call from this arm costs every op of every clause in
                                     // the driver's codegen, as a second copy of `Exec`'s arm
@@ -1904,12 +1912,7 @@ impl Interp {
                                     }
                                 }
                                 Op::SelectCase { index, src } => {
-                                    debug_assert_names_the_clause(
-                                        code,
-                                        *index,
-                                        clause,
-                                        "SelectCase",
-                                    );
+                                    debug_assert_names_the_clause!(*index, "SelectCase");
                                     debug_assert!(
                                         chunk.holds_register(*src),
                                         "op reads register {src} outside the region the chunk \
@@ -1926,12 +1929,7 @@ impl Interp {
                                 // clause's boundary. A loop that is over leaves its frame
                                 // here, as `Op::LoopNext` leaves it when its step is.
                                 Op::LoopTested { index, src, list } => {
-                                    debug_assert_names_the_clause(
-                                        code,
-                                        *index,
-                                        clause,
-                                        "LoopTested",
-                                    );
+                                    debug_assert_names_the_clause!(*index, "LoopTested");
                                     debug_assert!(
                                         chunk.holds_register(*src),
                                         "op reads register {src} outside the region the chunk \
@@ -2001,7 +1999,7 @@ impl Interp {
                                     list,
                                     exec,
                                 } => {
-                                    debug_assert_names_the_clause(code, *at, clause, "GuardTest");
+                                    debug_assert_names_the_clause!(*at, "GuardTest");
                                     debug_assert!(
                                         chunk.holds_register(*src),
                                         "op reads register {src} outside the region the chunk reserved"
@@ -2034,12 +2032,10 @@ impl Interp {
 }
 
 /// A clause region as [`Interp::open_clause`] opens it.
-struct OpenedClause<'a> {
+struct OpenedClause {
     index: usize,
     /// One past the region's last op.
     region_end: u32,
-    /// The instruction `index` names, fetched once for every op of the region.
-    clause: &'a Instruction,
     /// Whether the setting in force is not the one the chunk's trace ops were
     /// emitted for.
     stale: bool,
@@ -2058,9 +2054,9 @@ impl Interp {
         clippy::too_many_arguments,
         reason = "the clause op's fields and the loop's state, which the caller holds as locals"
     )]
-    fn open_clause<'a>(
+    fn open_clause(
         &mut self,
-        code: &'a Code<'_>,
+        code: &Code<'_>,
         chunk: &Chunk,
         source: Option<&ProgramSource>,
         registers: RegFrame<'_>,
@@ -2070,31 +2066,25 @@ impl Interp {
         granting: &mut bool,
         grants: bool,
         counted: crate::clause::DeadlineCounted,
-    ) -> Result<OpenedClause<'a>, Failure> {
+    ) -> Result<OpenedClause, Failure> {
         #[cfg(test)]
         count_clause_op_entry();
         let index = usize::cast_from(op_index);
         let region_end = op_end;
-        // **The instruction this whole region names**, fetched once
-        // and read by every index-bearing op inside the region
-        // rather than each resolving its own `index` against the
-        // body, which is a bounds-checked lookup of the same
-        // instruction per op that would do it.
-        // `compile::invariants::assert_region_ops_name_their_clause` is what
-        // makes the two the same instruction by checking rather
-        // than by assuming, and [`debug_assert_names_the_clause`]
-        // is the same check per op in debug.
-        let clause = match code.body.instructions.get(index) {
-            Some(found) => found,
-            None => return Err(Loud::chunk_map_too_short().into()),
-        };
+        // The instruction this whole region names is not fetched here: an
+        // ordinary clause never reads it, and the ops that do look it up.
+        // `compile::invariants::assert_region_ops_name_their_clause` checks
+        // that every op of the region names the same one.
         if *granting {
+            let Some(clause) = code.body.instructions.get(index) else {
+                return Err(Loud::chunk_map_too_short().into());
+            };
             self.grant_procedure_permission(clause);
             // **A label leaves the permission alone**, so a label
             // reading `false` here is not the permission being
             // spent: `sub: procedure expose zg` grants at the
             // `PROCEDURE`, one clause after the label.
-            *granting = self.activity.procedure_permitted
+            *granting = self.activity.procedure_permitted()
                 || matches!(clause.kind, InstructionKind::Label { .. });
         }
         // **Whether the setting in force is still the one this
@@ -2159,38 +2149,23 @@ impl Interp {
         let entry = self.enter_stepped_clause(
             code,
             index,
-            clause,
             source,
             (opening.tabled, opening.position),
+            grants,
             counted,
         );
         let from = if stale
             && !self.echo_withheld(code, index)
-            && self.open_with_runtime_trace(source, clause)
+            && self.open_with_runtime_trace(code, source, index)
         {
             // Route the refusal through the region's existing cold exit.
             u32::MAX
         } else {
             pc + 1
         };
-        // Taken on entry exactly as `step` takes it, because a
-        // promoted clause is a clause and the permission is spent
-        // by whichever clause the activation granted it to.
-        // Outside a body the driver runs nothing has granted it, so
-        // there is nothing to take.
-        self.activity.region_procedure_permitted = if grants {
-            std::mem::take(&mut self.activity.procedure_permitted)
-        } else {
-            debug_assert!(
-                !self.activity.procedure_permitted,
-                "a permission granted outside a driven body"
-            );
-            false
-        };
         Ok(OpenedClause {
             index,
             region_end,
-            clause,
             stale,
             debugging,
             entry,
@@ -2230,7 +2205,6 @@ impl Interp {
         source: Option<&ProgramSource>,
         clause_pc: u32,
         index: usize,
-        clause: &Instruction,
         stale: bool,
         debugging: bool,
         entry: SteppedClause,
@@ -2267,8 +2241,7 @@ impl Interp {
                             break 'cold Err(Loud::chunk_map_too_short().into());
                         };
                         match self.region_ops(
-                            code, chunk, registers, source, clause, index, stale, header, end, ops,
-                            top,
+                            code, chunk, registers, source, index, stale, header, end, ops, top,
                         ) {
                             RegionExit::Done => end,
                             RegionExit::Next(next) => next,
@@ -2302,6 +2275,9 @@ impl Interp {
                 };
                 // A header that failed leaves the values it had.
                 *header = None;
+                let Some(clause) = code.body.instructions.get(index) else {
+                    return Err(Loud::chunk_map_too_short().into());
+                };
                 let ran = if debugging || self.activity.debug_stop_owed.is_some() {
                     self.debug_pause_in_region(ran, code, chunk, index, clause, source, clause_pc)
                 } else {
@@ -3278,9 +3254,8 @@ impl Interp {
     }
 
     /// The value chunk `chunk` ([`crate::ir::compile_value`]) of an
-    /// expression of `code`, run for the step function of the clause
-    /// `clause` at `index` of the code that is running, which need not be
-    /// `code`: a stored `ADDRESS ... WITH` redirection is read in the code it
+    /// expression of `code`, run for the step function of the clause at
+    /// `index` of the code that is running, which need not be `code`: a stored `ADDRESS ... WITH` redirection is read in the code it
     /// was stored from and evaluated for the command that issues it. It runs
     /// as [`Interp::run_kept_value_chunk`] runs it, and then gives back what
     /// the chunk took, since nothing runs it again.
@@ -3288,13 +3263,12 @@ impl Interp {
         &mut self,
         code: &Code<'_>,
         chunk: &Chunk,
-        clause: &Instruction,
         index: usize,
         source: Option<&ProgramSource>,
     ) -> Result<ObjRef, Failure> {
         // The literals this chunk interns are interned after this count.
         let interned_from = self.heap.immortal_count();
-        let ran = self.run_kept_value_chunk(code, chunk, clause, index, source);
+        let ran = self.run_kept_value_chunk(code, chunk, index, source);
         // Released on both paths, as `INTERPRET` releases its chunk's.
         self.heap.release_immortal(interned_from, |handle| {
             chunk.interned_values().any(|value| value == handle)
@@ -3314,7 +3288,6 @@ impl Interp {
         &mut self,
         code: &Code<'_>,
         chunk: &Chunk,
-        clause: &Instruction,
         index: usize,
         source: Option<&ProgramSource>,
     ) -> Result<ObjRef, Failure> {
@@ -3323,7 +3296,7 @@ impl Interp {
         };
         let arena = self.roots.activity().frames();
         let registers = arena.reserve(chunk.registers);
-        let ran = self.run_value(code, chunk, registers, clause, index, root, source);
+        let ran = self.run_value(code, chunk, registers, index, root, source);
         arena.release(registers);
         ran
     }
@@ -3339,16 +3312,11 @@ impl Interp {
     /// caller as its `Err`, and the clause that asked for the value is where
     /// a CATCH clause meets it, once. It leaves the construct frames and the
     /// temporaries as it found them, on both paths.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the chunk and its registers, the region's root, and the clause it runs for"
-    )]
     pub(crate) fn run_value(
         &mut self,
         code: &Code<'_>,
         chunk: &Chunk,
         registers: RegFrame<'_>,
-        clause: &Instruction,
         index: usize,
         root: ExprId,
         source: Option<&ProgramSource>,
@@ -3365,7 +3333,7 @@ impl Interp {
         let ran = pinned!(
             self,
             crate::pinning::PinKind::ValueRegion,
-            self.value_region_ops(code, chunk, registers, clause, index, start, end, source)
+            self.value_region_ops(code, chunk, registers, index, start, end, source)
         );
         self.roots.activity_mut().pop_frame(temps);
         if self.activity.frames.len() > frames {
@@ -3391,7 +3359,6 @@ impl Interp {
         code: &Code<'_>,
         chunk: &Chunk,
         registers: RegFrame<'_>,
-        clause: &Instruction,
         index: usize,
         from: u32,
         end: u32,
@@ -3410,7 +3377,6 @@ impl Interp {
                         chunk,
                         registers,
                         source,
-                        clause,
                         index,
                         stale,
                         &mut header,
@@ -4353,7 +4319,7 @@ impl Interp {
                     // allocates no cold part for the flag.
                     if ran_off
                         && !matches!(
-                            self.activation().trace_entry,
+                            self.activation().trace_entry(),
                             crate::activation::TraceEntry::Pending
                                 | crate::activation::TraceEntry::Spent
                         )
@@ -4565,7 +4531,7 @@ impl Interp {
         );
         continuation.clause_state = self.save_clause_state().into_state();
         continuation.activation_indent = self.activity.activation_indent;
-        continuation.clause_line_override = self.activity.clause_line_override;
+        continuation.replace_clause_line_override(self.activity.clause_line_override());
         if let Some(replied) = self.activation_mut().replied.as_mut() {
             replied.continuation = Some(idle);
         }
@@ -4598,7 +4564,7 @@ impl Interp {
         let continuation = &mut idle.activity;
         continuation.clause_state = self.save_clause_state().into_state();
         continuation.activation_indent = self.activity.activation_indent;
-        continuation.clause_line_override = self.activity.clause_line_override;
+        continuation.replace_clause_line_override(self.activity.clause_line_override());
         self.activity.splits_owed -= 1;
         (callee, Some(idle))
     }
@@ -5187,7 +5153,6 @@ impl Interp {
                 let clause_pc;
                 let index;
                 let region_end;
-                let clause;
                 let stale;
                 let debugging;
                 let entry;
@@ -5199,10 +5164,6 @@ impl Interp {
                     // this range drives and the boundary owes the close itself.
                     if usize::cast_from(pc) >= stream.len() {
                         if let Some(parked) = resume.take() {
-                            clause = match code.body.instructions.get(parked.index) {
-                                Some(clause) => clause,
-                                None => return Err(Loud::chunk_map_too_short().into()),
-                            };
                             clause_pc = parked.clause_pc;
                             index = parked.index;
                             region_end = parked.end;
@@ -5219,9 +5180,10 @@ impl Interp {
                         if stream.len() < full.len() {
                             stream = full;
                             if pc == grant {
-                                self.activity.procedure_permitted = std::mem::take(
+                                let pending = std::mem::take(
                                     &mut self.activation_mut().first_instruction_pending,
                                 );
+                                self.activity.permit_procedure(pending);
                             }
                             continue 'ops;
                         }
@@ -5294,7 +5256,6 @@ impl Interp {
                             let clause_pc = pc;
                             let index = opened.index;
                             let region_end = opened.region_end;
-                            let clause = opened.clause;
                             let stale = opened.stale;
                             let debugging = opened.debugging;
                             let entry = opened.entry;
@@ -5307,7 +5268,6 @@ impl Interp {
                                 source,
                                 clause_pc,
                                 index,
-                                clause,
                                 stale,
                                 debugging,
                                 entry,
@@ -5355,7 +5315,6 @@ impl Interp {
                             clause_pc = pc;
                             index = opened.index;
                             region_end = opened.region_end;
-                            clause = opened.clause;
                             stale = opened.stale;
                             debugging = opened.debugging;
                             entry = opened.entry;
@@ -5534,7 +5493,6 @@ impl Interp {
                     source,
                     clause_pc,
                     index,
-                    clause,
                     stale,
                     debugging,
                     entry,
@@ -6032,15 +5990,14 @@ impl Interp {
     }
 }
 
-/// Asserts, in debug, that the op naming instruction `index` from inside a
-/// clause region names that region's own clause.
-fn debug_assert_names_the_clause(code: &Code<'_>, index: u32, clause: &Instruction, op: &str) {
+/// Asserts, in debug, that the op naming instruction `named` from inside the
+/// region of clause `index` names that region's own clause. Out of line, so
+/// that what the message needs isn't on the stack of a nested `INTERPRET`.
+#[cfg_attr(debug_assertions, inline(never))]
+fn debug_assert_names_the_clause(named: u32, index: usize, op: &str) {
     debug_assert_eq!(
-        code.body
-            .instructions
-            .get(usize::cast_from(index))
-            .map(std::ptr::from_ref),
-        Some(std::ptr::from_ref(clause)),
+        usize::cast_from(named),
+        index,
         "a {op} op names an instruction that is not the clause of the region it sits in"
     );
 }

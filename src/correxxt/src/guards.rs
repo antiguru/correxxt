@@ -665,7 +665,7 @@ impl Interp {
         let Some(running) = self.running_activation() else {
             return Ok(());
         };
-        let (id, entry) = (running.id, running.trace_entry);
+        let (id, entry) = (running.id, running.trace_entry());
         let Some(at) = (self.activity.guard_waits.iter())
             .position(|wait| wait.activation == id && !wait.queued)
         else {

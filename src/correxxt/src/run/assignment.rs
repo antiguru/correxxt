@@ -69,9 +69,25 @@ impl Interp {
         if shared_key && self.shared_key_for.take() == Some(id) {
             std::mem::swap(&mut key, &mut self.shared_key);
             held = self.shared_tail.take();
-        } else if let Err(failure) = self.tail_key_into(code, id, &mut key) {
-            self.give_key_buffer(key);
-            return Err(failure);
+        } else {
+            match self.tail_key_or_long(code, id, &mut key) {
+                Ok(None) => {}
+                Ok(Some(tail)) => {
+                    // A very long tail that holds a value is written where the
+                    // lookup finds it, its key never built.
+                    if !self.trace_mode().intermediates
+                        && self.set_long_tail(stem_name, stem_at, tail, value)
+                    {
+                        self.give_key_buffer(key);
+                        return Ok(());
+                    }
+                    self.write_text(tail, &mut key);
+                }
+                Err(failure) => {
+                    self.give_key_buffer(key);
+                    return Err(failure);
+                }
+            }
         }
         // The tail the read found, written by its ordinal where it is still
         // that tail, and by its key otherwise.

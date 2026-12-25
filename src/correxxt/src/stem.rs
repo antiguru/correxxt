@@ -28,6 +28,11 @@ fn body_variant_name(body: &Body) -> &'static str {
 /// ([`Interp::stem_set_held`]).
 pub(crate) type HeldTail = (ObjRef, usize, u64);
 
+/// From how many bytes on a string that is a compound's whole tail is looked
+/// up where it lies ([`Interp::find_long_tail`]), neither copied nor hashed
+/// again, and that a lookup serves a posted halt behind.
+const LONG_TAIL: usize = 4096;
+
 /// The stem an `EXPOSE` made `key` of a stem whose exposed tails are
 /// `exposed` belong to, if one did.
 #[inline(always)]
@@ -59,8 +64,7 @@ impl Interp {
     /// long one is served here (`r[conc.halt.signal.work]`); a short key takes
     /// less time than the post.
     pub(crate) fn give_key_buffer(&mut self, buffer: Vec<u8>) {
-        const LONG: usize = 4096;
-        let long = buffer.len() >= LONG;
+        let long = buffer.len() >= LONG_TAIL;
         self.key_buffer = buffer;
         if long {
             self.serve_posted_halt();
@@ -77,19 +81,34 @@ impl Interp {
         out: &mut Vec<u8>,
     ) -> Result<(), Failure> {
         out.clear();
-        self.append_tail_key(code, id, out)
+        self.append_tail_key::<false>(code, id, out).map(|_| ())
     }
 
-    /// [`Interp::tail_key`]'s body, appending to a caller's buffer.
-    fn append_tail_key(
+    /// [`Interp::tail_key_into`], but answering a tail that is one very long
+    /// string, for [`Interp::find_long_tail`], in place of building its key.
+    pub(crate) fn tail_key_or_long(
         &mut self,
         code: &Code<'_>,
         id: SymbolId,
         out: &mut Vec<u8>,
-    ) -> Result<(), Failure> {
+    ) -> Result<Option<ObjRef>, Failure> {
+        out.clear();
+        self.append_tail_key::<true>(code, id, out)
+    }
+
+    /// [`Interp::tail_key`]'s body, appending to a caller's buffer.
+    #[inline]
+    fn append_tail_key<const LONG: bool>(
+        &mut self,
+        code: &Code<'_>,
+        id: SymbolId,
+        out: &mut Vec<u8>,
+    ) -> Result<Option<ObjRef>, Failure> {
         match code.compound(id) {
-            Some(entry) => self.append_tails(&entry.tails, out),
-            None => self.append_tails(&CompoundName::split(code.symbols.name(id)).tails, out),
+            Some(entry) => self.append_tails::<LONG>(&entry.tails, out),
+            None => {
+                self.append_tails::<LONG>(&CompoundName::split(code.symbols.name(id)).tails, out)
+            }
         }
     }
 
@@ -112,12 +131,18 @@ impl Interp {
     /// keyed by, resolving each `Variable` piece against the current frame.
     fn join_tails(&mut self, tails: &[TailPiece]) -> Result<Vec<u8>, Failure> {
         let mut key = Vec::new();
-        self.append_tails(tails, &mut key)?;
+        self.append_tails::<false>(tails, &mut key)?;
         Ok(key)
     }
 
-    /// [`Interp::join_tails`], appending to a caller's buffer.
-    fn append_tails(&mut self, tails: &[TailPiece], key: &mut Vec<u8>) -> Result<(), Failure> {
+    /// [`Interp::join_tails`], appending to a caller's buffer. Where `LONG`
+    /// holds, a tail that is one very long string is answered, and nothing
+    /// appended.
+    fn append_tails<const LONG: bool>(
+        &mut self,
+        tails: &[TailPiece],
+        key: &mut Vec<u8>,
+    ) -> Result<Option<ObjRef>, Failure> {
         for (index, piece) in tails.iter().enumerate() {
             if index > 0 {
                 key.push(b'.');
@@ -147,11 +172,75 @@ impl Interp {
                     // with a class-side `makeString` returning `'MS'` prints
                     // `hit`.
                     let value = self.required_string_value(value)?;
+                    if LONG
+                        && let Decoded::Heap { .. } = value.decode()
+                        && tails.len() == 1
+                        && self.is_long_text(value)
+                    {
+                        return Ok(Some(value));
+                    }
                     self.write_text(value, key);
                 }
             }
         }
-        Ok(())
+        Ok(None)
+    }
+
+    /// Whether `value` is a string of [`LONG_TAIL`] bytes or more.
+    fn is_long_text(&self, value: ObjRef) -> bool {
+        matches!(
+            self.heap.get(value).map(|object| &object.body),
+            Some(Body::Text { bytes, .. }) if bytes.len() >= LONG_TAIL
+        )
+    }
+
+    /// The value of the tail that is the very long string `tail`, and, where it
+    /// is the tail's own and not the stem's default, what
+    /// [`Interp::set_long_tail`] writes it by. `None` where the lookup takes
+    /// more than that: the stem is unused or has exposed tails, or the tail is
+    /// unset. The string's bytes are compared where they lie, and hashed only
+    /// where the last such tail was another string: a program that reads one
+    /// long tail again and again would spend most of its time on both.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn find_long_tail(
+        &mut self,
+        stem_name: &[u8],
+        at: Option<usize>,
+        tail: ObjRef,
+    ) -> Option<(ObjRef, Option<HeldTail>)> {
+        let slot = self.stem_slot(stem_name, at);
+        let frame = self.activation().frame;
+        let stem = self.variable(frame, slot)?;
+        let Body::Stem {
+            default,
+            tails,
+            exposed: None,
+            ..
+        } = &self.heap.get(stem)?.body
+        else {
+            return None;
+        };
+        let Body::Text { bytes, .. } = &self.heap.get(tail)?.body else {
+            return None;
+        };
+        let key: &[u8] = bytes;
+        // The length is part of what is kept because a concatenation may still
+        // append to the string it is building, under the same handle.
+        let hash = match self.long_tail_hash {
+            Some((last, length, hash)) if last == tail && length == key.len() => hash,
+            _ => tails.hash_of(key)?,
+        };
+        self.long_tail_hash = Some((tail, key.len(), hash));
+        let found = match tails.lookup_hashed(hash, key) {
+            Some((ordinal, value)) => {
+                value.map(|value| (value, Some((stem, ordinal, tails.epoch()))))
+            }
+            None => default.map(|value| (value, None)),
+        };
+        // Hashing and comparing the string took as long as it is.
+        self.serve_posted_halt();
+        found
     }
 
     /// [`Interp::tail_key_into`] where no piece's value needs a string request
@@ -437,6 +526,30 @@ impl Interp {
             || tails.epoch() != epoch
             || !tails.set_at(ordinal, Some(value))
         {
+            return false;
+        }
+        self.stem_changed(stem);
+        true
+    }
+
+    /// Writes `value` to the tail that is the very long string `tail`, where
+    /// [`Interp::find_long_tail`] finds it holding a value of its own. Answers
+    /// `false`, writing nothing, anywhere else.
+    pub(crate) fn set_long_tail(
+        &mut self,
+        stem_name: &[u8],
+        at: Option<usize>,
+        tail: ObjRef,
+        value: ObjRef,
+    ) -> bool {
+        let Some((_, Some((stem, ordinal, _)))) = self.find_long_tail(stem_name, at, tail) else {
+            return false;
+        };
+        let Some(Body::Stem { tails, .. }) = self.heap.get_mut(stem).map(|object| &mut object.body)
+        else {
+            return false;
+        };
+        if !tails.set_at(ordinal, Some(value)) {
             return false;
         }
         self.stem_changed(stem);
@@ -1107,6 +1220,120 @@ mod tests {
         interp.stem_set(b"T.", b"A", zero);
         interp.stem_drop_tail(b"T.", b"A");
         assert_eq!(interp.stem_get_holding(b"T.", None, b"A").2, None);
+    }
+
+    /// A very long string of one letter, and the stem `T.` it is a tail of
+    /// where `value` says so.
+    fn long_tail(interp: &mut Interp, letter: u8, value: Option<ObjRef>) -> ObjRef {
+        let bytes = vec![letter; LONG_TAIL];
+        if let Some(value) = value {
+            interp.stem_set(b"T.", &bytes, value);
+        }
+        interp.text(&bytes)
+    }
+
+    /// A very long tail is found holding what the same key finds, and is
+    /// written in place of what it held.
+    #[test]
+    fn a_very_long_tail_is_read_and_written_where_it_lies() {
+        let mut interp = Interp::new();
+        activated(&mut interp);
+        let one = interp.text(b"one");
+        let two = interp.text(b"two");
+        let held = long_tail(&mut interp, b'A', Some(one));
+        let other = long_tail(&mut interp, b'B', Some(two));
+        for (tail, value) in [(held, one), (other, two), (other, two), (held, one)] {
+            let (found, ordinal) = interp.find_long_tail(b"T.", None, tail).expect("found");
+            assert_eq!(found, value);
+            assert!(ordinal.is_some());
+        }
+        assert!(interp.set_long_tail(b"T.", None, held, two));
+        assert_eq!(interp.stem_get(b"T.", &[b'A'; LONG_TAIL]).0, two);
+        assert_eq!(interp.stem_get(b"T.", &[b'B'; LONG_TAIL]).0, two);
+    }
+
+    /// The hash kept for a very long string is not taken for the same handle's
+    /// once a concatenation has appended to it, and is gone after a collection.
+    #[test]
+    fn the_hash_of_a_very_long_tail_is_not_kept_for_other_bytes() {
+        let mut interp = Interp::new();
+        activated(&mut interp);
+        let one = interp.text(b"one");
+        let two = interp.text(b"two");
+        let tail = long_tail(&mut interp, b'A', Some(one));
+        interp.stem_set(b"T.", &[b'A'; LONG_TAIL + 1], two);
+        let found = interp.find_long_tail(b"T.", None, tail);
+        assert_eq!(found.map(|(value, _)| value), Some(one));
+        assert!(interp.long_tail_hash.is_some());
+        let letter = interp.text(b"A");
+        interp.fresh_concat = tail;
+        let grown = interp.concat_onto(correxxt_parse::Operator::Abuttal, tail, letter);
+        assert!(matches!(grown, Ok(same) if same == tail));
+        let found = interp.find_long_tail(b"T.", None, tail);
+        assert_eq!(found.map(|(value, _)| value), Some(two));
+        interp.collect_now();
+        assert_eq!(interp.long_tail_hash, None);
+    }
+
+    /// A program finds no difference between a short tail and a very long one.
+    #[test]
+    fn a_program_uses_a_very_long_tail_as_any_other() {
+        let outcome = crate::run_program(
+            "/t.rex",
+            b"do n over .array~of(3, 5000)\n\
+              c = copies('x', n); s. = 0; other.c = 7\n\
+              s.c = 1; s.c = s.c + 1; say s.c s.d\n\
+              c = c || 'y'; say s.c; s.c = 5\n\
+              c = left(c, n); say s.c other.c symbol('OTHER.C')\n\
+              call inner; say s.c\n\
+              t = .tail~new(c); say s.t; s.t = 8; say s.c\n\
+              drop s.c; say (s.c == 'S.'c)\n\
+              call unset\n\
+              end\n\
+              exit\n\
+              inner: procedure expose s. c; s.c = s.c * 3; return\n\
+              unset: procedure expose c; signal on novalue; say other.c; return\n\
+              novalue: say condition('D') == 'OTHER.'c; return\n\
+              ::class tail\n\
+              ::method init; expose text; use arg text\n\
+              ::method makeString; expose text; return text\n"
+                .to_vec(),
+            crate::Invocation::none(),
+        );
+        let printed = String::from_utf8_lossy(&outcome.stdout);
+        eprintln!("{printed} {}", String::from_utf8_lossy(&outcome.stderr));
+        assert_eq!(outcome.exit_code, 0);
+        let lines: Vec<&str> = printed.lines().collect();
+        let (short, long) = lines.split_at(lines.len() / 2);
+        assert_eq!(short, long);
+        assert_eq!(short, ["2 0", "0", "2 7 VAR", "6", "6", "8", "1", "1"]);
+    }
+
+    /// Where a very long tail has no value of its own, the lookup answers the
+    /// stem's default or leaves the tail to the lookup by key, and the write is
+    /// left to the write by key.
+    #[test]
+    fn a_very_long_tail_without_its_own_value_is_left_to_its_key() {
+        let mut interp = Interp::new();
+        activated(&mut interp);
+        let zero = interp.text(b"0");
+        let one = interp.text(b"one");
+        let tail = long_tail(&mut interp, b'A', None);
+        // No stem at all, and a stem with neither the tail nor a default.
+        assert_eq!(interp.find_long_tail(b"T.", None, tail), None);
+        interp.stem_set(b"T.", b"B", one);
+        assert_eq!(interp.find_long_tail(b"T.", None, tail), None);
+        assert!(!interp.set_long_tail(b"T.", None, tail, one));
+        // The default, and a dropped tail that hides it.
+        interp.stem_assign(b"T.", zero);
+        interp.stem_set(b"T.", b"B", one);
+        assert_eq!(interp.find_long_tail(b"T.", None, tail), Some((zero, None)));
+        assert!(!interp.set_long_tail(b"T.", None, tail, one));
+        interp.stem_set(b"T.", &[b'A'; LONG_TAIL], one);
+        interp.stem_drop_tail(b"T.", &[b'A'; LONG_TAIL]);
+        assert_eq!(interp.find_long_tail(b"T.", None, tail), None);
+        assert!(!interp.set_long_tail(b"T.", None, tail, one));
+        assert_eq!(interp.stem_get(b"T.", &[b'A'; LONG_TAIL]).1, Novalue::Unset);
     }
 
     /// The write by ordinal refuses, writing nothing, where the pair no
