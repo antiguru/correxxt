@@ -2232,7 +2232,11 @@ mod sim_gate {
 
     /// Step 4's self-test: each row with debug seeds, seed 0 under
     /// `pre:2`, run twice, each in a process of its own, gives one
-    /// trace hash and one outcome.
+    /// trace hash and one outcome. A failed check that [`EXEMPT`]
+    /// excuses may differ between the two runs, so both runs leave out
+    /// each test a `check` row of it names for the row's part, and a row
+    /// such an entry covers whole is not run (see
+    /// [`without_exempted_checks`]); the rest of the part is compared.
     #[test]
     fn a_seeded_run_repeats_in_a_fresh_process() {
         if !gate_mode() {
@@ -2240,8 +2244,10 @@ mod sim_gate {
             return;
         }
         let derived = derived_tests();
+        let exempt = read_exempt();
         let sample: Vec<Unit> = self_test_rows(read_table())
             .into_iter()
+            .filter_map(|row| without_exempted_checks(&exempt, row))
             .map(|row| Unit {
                 seed: seed(&row.group, &row.part, 0),
                 policy: with_k("pre:2", row.k),
@@ -2288,6 +2294,49 @@ mod sim_gate {
             }
         }
         assert!(broken.is_empty(), "{}", broken.join("\n"));
+    }
+
+    /// `row` as the determinism self-test runs it: with each test that a
+    /// `check` row of [`EXEMPT`] names for its group and part left out
+    /// too, whatever text that row asks of the red's line. `None` when
+    /// such a row covers all the row runs: a program, a `single` row's
+    /// one test, or any test (`*`).
+    fn without_exempted_checks(exempt: &[Exempt], mut row: Row) -> Option<Row> {
+        let matches = |cell: &str, wanted: &str| cell == "*" || cell == wanted;
+        for one in exempt.iter().filter(|one| {
+            matches(&one.cells[0], &row.group)
+                && matches(&one.cells[1], &row.part)
+                && matches(&one.cells[3], Kind::Check.label())
+        }) {
+            let test = one.cells[2].as_str();
+            if row.program() || test == "*" {
+                return None;
+            }
+            if row.part == "single" {
+                if row.left_out.iter().any(|single| single == test) {
+                    return None;
+                }
+            } else if !row.left_out.iter().any(|out| out == test) {
+                row.left_out.push(test.to_string());
+            }
+        }
+        Some(row)
+    }
+
+    /// The self-test leaves out of the Stream group's derived part the
+    /// test whose failed check [`EXEMPT`] excuses, and only that one.
+    #[test]
+    fn the_self_test_leaves_out_exempted_checks() {
+        let exempt = read_exempt();
+        let row = read_table()
+            .into_iter()
+            .find(|row| row.group == "base/class/Stream.testGroup" && row.part == "derived")
+            .expect("the table has the Stream group's derived part");
+        let before = row.left_out.clone();
+        let run = without_exempted_checks(&exempt, row).expect("the part is run");
+        let mut expected = before;
+        expected.push("TEST_WRITE_FIFO".to_string());
+        assert_eq!(run.left_out, expected);
     }
 
     /// The rows the determinism self-test runs: those with debug seeds
