@@ -2312,8 +2312,27 @@ mod sim_gate {
     const EMPTY_TRACE: &str = "cbf29ce484222325";
 
     /// The rows of the determinism self-test whose run takes no scheduling decision, by group and
-    /// part, so that the hash of their empty trace is honest.
-    const UNDECIDED_ROWS: &[(&str, &str)] = &[];
+    /// part, so that the hash of their empty trace is honest: their runs record no decision in
+    /// the trace, though their activities switch, so the self-test compares their output alone.
+    const UNDECIDED_ROWS: &[(&str, &str)] = &[
+        ("base/bif/TIME.testGroup", "derived"),
+        ("base/class/Class.testGroup", "derived"),
+        ("base/class/DateTime.testGroup", "derived"),
+        ("base/class/Message.testGroup", "derived"),
+        ("base/class/Method.testGroup", "derived"),
+        ("base/class/MutexSemaphore.testGroup", "derived"),
+        ("base/class/Object.testGroup", "derived"),
+        ("base/class/Stem.testGroup", "derived"),
+        ("base/class/Stream.testGroup", "derived"),
+        ("base/directives/ATTRIBUTE.testGroup", "derived"),
+        ("base/directives/CONSTANT.testGroup", "derived"),
+        ("base/rexxutil/SysEventSem.testGroup", "derived"),
+        ("base/rexxutil/SysMutexSem.testGroup", "derived"),
+        ("base/rexxutil/SysQueryProcess.testGroup", "derived"),
+        ("regressions/bug2003_guard_when.testGroup", "derived"),
+        ("corpus/lang/throw_started.rex", "program"),
+        ("corpus/lang/throw_message_state.rex", "program"),
+    ];
 
     /// The units the determinism self-test runs twice: each of
     /// [`self_test_rows`] as [`without_exempted_checks`] leaves it, at its
