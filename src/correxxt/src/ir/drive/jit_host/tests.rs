@@ -97,7 +97,10 @@ fn compiled_loops_run_with_minimum_frame_block() {
             ),
             Some(crate::INTERPRETER_STACK_BYTES),
         );
-        assert!(compiled_runs() > 0, "the witness never entered compiled code");
+        assert!(
+            compiled_runs() > 0,
+            "the witness never entered compiled code"
+        );
         outcome
     });
     assert_eq!(outcome.exit_code, 0, "{:?}", outcome.stderr);

@@ -7,13 +7,13 @@
 //! 1. Each block owns a nonzero zeroed allocation of its recorded capacity,
 //!    freed only by the arena's Drop. Replaced blocks remain allocated too,
 //!    because a copied RegFrame may still borrow their storage.
-//! 2. reserve checks the entire frame fits before forming its base pointer;
+//! 2. reserve checks the entire frame fits before constructing its slice;
 //!    unpark checks the current used length and the requested length. An
-//!    empty frame may have a one-past-end base.
-//! 3. get/set check the index against the frame's length in all builds.
-//!    All register accesses are through Cell and every ObjRef bit pattern is
-//!    valid. as_ptr exposes a raw pointer, not a safe unchecked access.
-//! 4. RegFrame borrows the arena, so it cannot outlive the allocation.
+//!    empty slice may start one past the end of its block.
+//! 3. RegFrame holds a borrowed slice of Cell; get/set use safe slice
+//!    indexing, checking the bounds in all builds. Every ObjRef bit pattern
+//!    is valid. as_ptr exposes a raw pointer, not a safe unchecked access.
+//! 4. RegFrame's slice borrows the arena, so it cannot outlive the allocation.
 //! 5. iter clamps each used length to the actual block capacity.
 //!
 //! LIFO is still a logical invariant, not a safety precondition. Incorrect
@@ -25,9 +25,10 @@
 #![allow(unsafe_code)]
 
 use std::alloc::{Layout, alloc_zeroed, dealloc, handle_alloc_error};
-use std::cell::{Cell, RefCell};
-use std::marker::PhantomData;
+use std::cell::{Cell, RefCell, UnsafeCell};
 use std::ptr::NonNull;
+
+use correxxt_cast::CastTruncate;
 
 use crate::ObjRef;
 
@@ -92,40 +93,47 @@ impl Default for FrameBlock {
 /// keep(Box::new(frame.get(0)));
 /// arena.release(frame);
 /// ```
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone)]
 pub struct RegFrame<'a> {
-    base: NonNull<Cell<ObjRef>>,
-    len: u16,
+    cells: &'a [Cell<ObjRef>],
     /// Whether reserving this frame opened its block.
     opened: bool,
-    arena: PhantomData<&'a FrameArena>,
+}
+
+impl std::fmt::Debug for RegFrame<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RegFrame")
+            .field("base", &self.cells.as_ptr())
+            .field("len", &self.cells.len())
+            .field("opened", &self.opened)
+            .finish()
+    }
 }
 
 impl RegFrame<'_> {
     /// Reads register `index`.
     #[inline(always)]
     pub fn get(self, index: u16) -> ObjRef {
-        assert!(index < self.len, "register index outside frame");
-        // SAFETY: properties 1-4 of the module doc put `base + index` inside a
-        // live, zeroed block, and every bit pattern is a valid `ObjRef`. Cells
-        // are only ever reached through `Cell`, so this shared access cannot
-        // alias a `&mut`.
-        unsafe { (*self.base.as_ptr().add(usize::from(index))).get() }
+        self.cells
+            .get(usize::from(index))
+            .expect("register index outside frame")
+            .get()
     }
 
     /// Writes register `index`.
     #[inline(always)]
     pub fn set(self, index: u16, value: ObjRef) {
-        assert!(index < self.len, "register index outside frame");
-        // SAFETY: as in `get`.
-        unsafe { (*self.base.as_ptr().add(usize::from(index))).set(value) }
+        self.cells
+            .get(usize::from(index))
+            .expect("register index outside frame")
+            .set(value);
     }
 
     /// Writes [`ObjRef::NIL`] to every register from `from` to the end.
     #[inline(always)]
     pub fn clear_from(self, from: u16) {
-        for index in from..self.len {
-            self.set(index, ObjRef::NIL);
+        for cell in self.cells.iter().skip(usize::from(from)) {
+            cell.set(ObjRef::NIL);
         }
     }
 
@@ -134,16 +142,20 @@ impl RegFrame<'_> {
     /// stays valid for as long as this frame's arena lives (property 1).
     /// It must not be dereferenced for an empty frame.
     pub fn as_ptr(self) -> *mut ObjRef {
-        self.base.as_ptr().cast()
+        // Cell<T> is layout-compatible with UnsafeCell<T>. Derive the raw
+        // pointer from the entire slice, not a reference to its first cell:
+        // the JIT may access any register within the frame.
+        UnsafeCell::raw_get(self.cells.as_ptr().cast())
     }
 
     /// How many registers this frame holds.
     pub fn len(self) -> u16 {
-        self.len
+        // reserve and unpark construct the slice with a u16 length.
+        u16::cast_truncate(self.cells.len())
     }
 
     pub fn is_empty(self) -> bool {
-        self.len == 0
+        self.cells.is_empty()
     }
 }
 
@@ -250,19 +262,16 @@ impl FrameArena {
         if opened {
             start = self.open_block(length);
         }
-        // SAFETY: the whole frame fits, including a one-past-end empty frame (2).
-        let base = unsafe { self.block.get().base.add(start) };
-        for index in 0..usize::from(len) {
-            // SAFETY: reserve established that the entire frame fits (2).
-            unsafe { (*base.as_ptr().add(index)).set(ObjRef::NIL) }
+        // SAFETY: the complete frame fits in an arena-owned live allocation
+        // (properties 1-2). The slice's borrow cannot outlive the arena.
+        let cells = unsafe {
+            std::slice::from_raw_parts(self.block.get().base.as_ptr().add(start), length)
+        };
+        for cell in cells {
+            cell.set(ObjRef::NIL);
         }
-        self.top.set(start + usize::from(len));
-        RegFrame {
-            base,
-            len,
-            opened,
-            arena: PhantomData,
-        }
+        self.top.set(start + length);
+        RegFrame { cells, opened }
     }
 
     /// Moves to the next block, or to the first when no frame is reserved,
@@ -321,12 +330,12 @@ impl FrameArena {
     /// Releases `frame`, which must be the most recently reserved live one.
     #[inline]
     pub fn release(&self, frame: RegFrame<'_>) {
-        let start = self.top.get().wrapping_sub(usize::from(frame.len));
+        let start = self.top.get().wrapping_sub(frame.cells.len());
         debug_assert!(
             self.entered.get()
-                && self.top.get() >= usize::from(frame.len)
+                && self.top.get() >= frame.cells.len()
                 && std::ptr::eq(
-                    frame.base.as_ptr(),
+                    frame.cells.as_ptr(),
                     self.block.get().base.as_ptr().wrapping_add(start)
                 ),
             "frame arena released out of order"
@@ -343,13 +352,13 @@ impl FrameArena {
     pub fn park(&self, frame: RegFrame<'_>) -> ParkedFrame {
         debug_assert!(
             std::ptr::eq(
-                frame.base.as_ptr().wrapping_add(usize::from(frame.len)),
+                frame.cells.as_ptr().wrapping_add(frame.cells.len()),
                 self.block.get().base.as_ptr().wrapping_add(self.top.get())
             ),
             "frame arena parked a frame that is not the most recent"
         );
         ParkedFrame {
-            len: frame.len,
+            len: frame.len(),
             opened: frame.opened,
         }
     }
@@ -370,11 +379,15 @@ impl FrameArena {
             "frame arena unparked a frame that is not the most recent"
         );
         RegFrame {
-            // SAFETY: the complete frame fits as checked above (property 2).
-            base: unsafe { self.block.get().base.add(start) },
-            len: parked.len,
+            // SAFETY: the complete frame fits as checked above (property 2)
+            // and its allocation lives at least as long as the arena.
+            cells: unsafe {
+                std::slice::from_raw_parts(
+                    self.block.get().base.as_ptr().add(start),
+                    usize::from(parked.len),
+                )
+            },
             opened: parked.opened,
-            arena: PhantomData,
         }
     }
 
@@ -466,7 +479,7 @@ mod tests {
     use crate::ObjRef;
 
     fn offset(arena: &FrameArena, frame: super::RegFrame<'_>) -> usize {
-        (frame.base.as_ptr().addr() - arena.block.get().base.as_ptr().addr())
+        (frame.cells.as_ptr().addr() - arena.block.get().base.as_ptr().addr())
             / std::mem::size_of::<std::cell::Cell<ObjRef>>()
     }
 
@@ -649,6 +662,25 @@ mod tests {
         assert_eq!(arena.iter().count(), 7);
         arena.release(large);
         assert!(arena.is_idle());
+    }
+
+    #[test]
+    fn raw_frame_pointer_and_safe_slice_see_the_same_registers() {
+        let arena = FrameArena::new(FrameBlock::new(2).unwrap());
+        let frame = arena.reserve(4);
+        let value = ObjRef::small_int(7).unwrap();
+        // SAFETY: the frame is live, register 3 is in range, and ObjRef
+        // is the transparent value stored in each Cell (the JIT contract).
+        unsafe { frame.as_ptr().add(3).write(value) };
+        assert_eq!(frame.get(3), value);
+        frame.set(0, value);
+        frame.clear_from(4);
+        frame.clear_from(u16::MAX);
+        assert_eq!(frame.get(3), value);
+        frame.clear_from(1);
+        assert_eq!(frame.get(0), value);
+        assert_eq!(frame.get(3), ObjRef::NIL);
+        arena.release(frame);
     }
 
     #[test]
