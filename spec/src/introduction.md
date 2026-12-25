@@ -116,6 +116,14 @@ an upstream change that open issue N is to follow. The oracle gate expects the
 difference, and reports the marker for removal when the oracle answers as
 shown. An example the oracle does not finish is reported, marked or not.
 
+An output marked `alike` is an example under a Deviation's rule that the
+oracle answers as shown: it shows the rule's context, such as what both
+interpreters agree on, and not the difference. The oracle gate runs every
+other example of a Deviation's rule too, and reports one the oracle answers as
+shown, since that Deviation may no longer hold; it reports an `alike` example
+the oracle answers otherwise. The line under it reads "The oracle answers this
+example as shown."
+
 An output marked `escaped` (combinable with the other markers) writes a
 character that cannot be shown as itself with an escape: `\a` or `\x07` is the
 bell character, `\xNN` is the ASCII character of code `NN` in hexadecimal,
