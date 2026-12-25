@@ -2596,7 +2596,7 @@ in qualifiers already is written as it is, so it is read back without them. With
 column names only and loses it when it writes the header. To close
 a stream with a header that was never opened does nothing, and ooRexx raises `SYNTAX
 97.1`. Ruled
-by the owner on 2026-12-23 (#2070, #2082).
+by the owner on 2026-12-23 (#2070, #2082), and for `skipBOM?` on 2026-12-25 (#2270).
 
 ## 262. EXECIO loses no data
 

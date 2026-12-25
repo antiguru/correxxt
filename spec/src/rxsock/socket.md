@@ -212,9 +212,9 @@ The NIL object 9
 ```
 
 r[rxsock.socket.activities]
-While one activity waits in `send` or `recv` of a socket, `close`, `string`,
-`errno`, `getOption`, `getPeerName` and `getSockName` of it answer in another, and
-so does `send` while it is `recv` that waits.
+While one activity waits in `send`, `recv` or `connect` of a socket, `close`,
+`string`, `errno`, `getOption`, `getPeerName` and `getSockName` of it answer in
+another, and so does `send` while it is `recv` that waits.
 
 ```rexx
 srv = .Socket~new

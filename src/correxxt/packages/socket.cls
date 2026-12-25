@@ -59,8 +59,10 @@
   use strict arg
   return SockGetHostName()
 
-/* The methods that only ask, SEND, RECV and CLOSE are unguarded, so that one  */
-/* activity can use the socket while another waits in a call on it.           */
+/* The methods that can wait and those that only ask are unguarded, so that    */
+/* one activity can use or close the socket while another waits in a call on  */
+/* it. CLOSE is guarded, so that of two closes at once only one gets the      */
+/* descriptor, whose number may soon be that of another socket.               */
 
 /* The object's errno: what the last rxsock call it made set.                 */
 ::attribute errno get unguarded
@@ -110,7 +112,7 @@
   address. = hostaddr~makeStem
   return SockBind(socket, 'address.!')
 
-::method connect
+::method connect unguarded
   expose socket errno
   use strict arg hostaddr
   if \hostaddr~isA(.InetAddress) then
@@ -118,7 +120,7 @@
   address. = hostaddr~makeStem
   return SockConnect(socket, 'address.!')
 
-::method close unguarded
+::method close
   expose socket errno
   use strict arg
   number = socket
