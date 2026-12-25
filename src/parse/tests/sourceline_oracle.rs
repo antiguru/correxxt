@@ -2,35 +2,30 @@
 //! every `corpus/lang/` program, including the last line of a file
 //! without a trailing newline (`no_trailing_newline.rex`, which the oracle
 //! counts as a full line).
+//!
+//! The expectations are regenerated with the driver below, which reads each
+//! program with LINEIN and runs none of it: a `.Package~new(f)` would run code
+//! of the program too, writing files where it runs, and it captured nothing
+//! for `rexxutil_stem_sort`. Run from the repository root, it reproduces every
+//! committed file on ooRexx r14327 and leaves nothing behind.
 //! ```rexx
 //! parse arg f
-//! signal on any name fallback
-//! a = .Package~new(f)~source
-//! call report a
+//! lines = .array~new
+//! do while lines(f) \== 0
+//!   lines~append(linein(f))
+//! end
+//! call stream f, "c", "close"
+//! say "%SRCG%COUNT" lines~items
+//! do i = 1 to lines~items
+//!   say "%SRCG%L" || lines[i]
+//! end
 //! exit 0
-//!
-//! fallback:
-//!   lines = .array~new
-//!   do while lines(f) \== 0
-//!     lines~append(linein(f))
-//!   end
-//!   call stream f, "c", "close"
-//!   call report lines
-//!   exit 0
-//!
-//! report: procedure
-//!   use arg a
-//!   say "%SRCG%COUNT" a~items
-//!   do i = 1 to a~items
-//!     say "%SRCG%L" || a[i]
-//!   end
-//!   return
 //! ```
 //! ```bash
 //! for f in corpus/lang/*.rex; do
 //!   name=$(basename "$f" .rex)
 //!   out=$( ( ulimit -v 1048576; build/bin/rexx SCRATCH/srclines.rex "$f" \
-//!             </dev/null ) 2>/dev/null | grep '^%SRCG%' )
+//!             </dev/null ) 2>/dev/null | grep -a '^%SRCG%' )
 //!   count=$(printf '%s\n' "$out" | sed -n 's/^%SRCG%COUNT //p')
 //!   { echo "count $count"; printf '%s\n' "$out" | sed -n 's/^%SRCG%L//p'; } \
 //!     > src/parse/tests/sourceline_oracle/$name.txt
