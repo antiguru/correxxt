@@ -177,7 +177,7 @@
 <pre><code>SysFileCopy(source, target)
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysFileCopy</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-155">D155</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-155">D155</a>, <a href="../deviations.html#deviation-265">D265</a></p>
 <p>SysFileCopy copies the bytes of a file to another file. It answers <code>0</code> when
 the copy was made and a number that is not zero when it was not. Both names
 are read as <a href="index.html">the chapter page</a> says for every name.</p>
@@ -292,7 +292,8 @@ call answers <code>2</code> when the directory of <code>target</code> does not e
 component of <code>target</code> before the last is a file, <code>21</code> when <code>target</code> is a
 directory, and <code>13</code> when <code>target</code> is a file that may not be written or a name
 in a directory that may not be changed, and a file found at <code>target</code> keeps its
-bytes.</p>
+bytes. When <code>target</code> cannot take all of the bytes, as on a full disk, the call
+<a href="#r-util.sysfilecopy.deviation.265">answers the system's number</a>.</p>
 <pre><code class="language-rexx">call charout 'c1zqcfa', 'AAA'
 call charout 'c1zqcfa'
 call charout 'c1zqcfb', 'BBBBBB'
@@ -381,6 +382,12 @@ call SysRmDir 'c1zqcgd'
 17 3 3
 17 3 3
 </code></pre>
+<div class="rule" id="r-util.sysfilecopy.deviation.265"><a href="#r-util.sysfilecopy.deviation.265">[util.sysfilecopy.deviation.265]</a> <a class="deviation-link" href="../deviations.html#deviation-265">Deviation 265</a></div>
+<p>When SysFileCopy cannot write all of <code>source</code> to <code>target</code>, it answers the
+system's number for the failure, and the part it wrote stays at <code>target</code>. ooRexx
+does the same when a write fails, but takes a write that the system cut short
+for a whole one: when that is the last write of the copy, it answers <code>0</code>,
+though the end of the file is missing from <code>target</code>.</p>
 
                     </main>
 

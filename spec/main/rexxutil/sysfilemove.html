@@ -361,8 +361,10 @@ call SysRmDir 'c1zqmfd'
 <div class="rule" id="r-util.sysfilemove.deviation.265"><a href="#r-util.sysfilemove.deviation.265">[util.sysfilemove.deviation.265]</a> <a class="deviation-link" href="../deviations.html#deviation-265">Deviation 265</a></div>
 <p>When SysFileMove moves a file to another file system and cannot write all of
 it, it removes the part it wrote to <code>target</code>, so that <code>target</code> names nothing, as
-before the call. ooRexx answers the same number and keeps <code>source</code> too, but
-leaves that part at <code>target</code>.</p>
+before the call, and it keeps <code>source</code>. ooRexx leaves the part at <code>target</code>. It
+answers the number and keeps <code>source</code> when a write fails, but takes a write
+that the system cut short for a whole one: when that is the last write of the
+copy, it answers <code>0</code> and deletes <code>source</code>, so the rest of the file is lost.</p>
 
                     </main>
 

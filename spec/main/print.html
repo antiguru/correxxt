@@ -104077,7 +104077,8 @@ image that ends too early (<a href="environment/../deviations.html#deviation-153
 <p>An output file of <code>rexxc</code> that cannot be written, as on a full disk or to
 <code>/dev/full</code>, gives the error <code>3.902</code> and the status 253, as <a href="environment/invocation.html#r-env.invocation.rexxc.output">the output
 rule</a> says. ooRexx writes no report and ends
-with 0, though the file holds nothing of the image (<a href="environment/../deviations.html#deviation-277">Deviation 277</a>).</p>
+with 0, though the file holds nothing of the image, or only its start
+(<a href="environment/../deviations.html#deviation-277">Deviation 277</a>).</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="search"><a class="header" href="#search">Search</a></h1>
 <p class="references">rexxref: Functions &gt; Search Order; Functions &gt; Search Order &gt; Locating External Rexx Files; Directives &gt; ::REQUIRES</p>
 <p class="deviations">Deviations: <a href="environment/../deviations.html#deviation-236">D236</a>, <a href="environment/../deviations.html#deviation-238">D238</a></p>
@@ -119841,7 +119842,7 @@ call SysRmDir 'c1zqrmd'
 <pre><code>SysFileCopy(source, target)
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysFileCopy</p>
-<p class="deviations">Deviations: <a href="rexxutil/../deviations.html#deviation-155">D155</a></p>
+<p class="deviations">Deviations: <a href="rexxutil/../deviations.html#deviation-155">D155</a>, <a href="rexxutil/../deviations.html#deviation-265">D265</a></p>
 <p>SysFileCopy copies the bytes of a file to another file. It answers <code>0</code> when
 the copy was made and a number that is not zero when it was not. Both names
 are read as <a href="rexxutil/index.html">the chapter page</a> says for every name.</p>
@@ -119956,7 +119957,8 @@ call answers <code>2</code> when the directory of <code>target</code> does not e
 component of <code>target</code> before the last is a file, <code>21</code> when <code>target</code> is a
 directory, and <code>13</code> when <code>target</code> is a file that may not be written or a name
 in a directory that may not be changed, and a file found at <code>target</code> keeps its
-bytes.</p>
+bytes. When <code>target</code> cannot take all of the bytes, as on a full disk, the call
+<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265">answers the system's number</a>.</p>
 <pre><code class="language-rexx">call charout 'c1zqcfa', 'AAA'
 call charout 'c1zqcfa'
 call charout 'c1zqcfb', 'BBBBBB'
@@ -120045,6 +120047,12 @@ call SysRmDir 'c1zqcgd'
 17 3 3
 17 3 3
 </code></pre>
+<div class="rule" id="r-util.sysfilecopy.deviation.265"><a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265">[util.sysfilecopy.deviation.265]</a> <a class="deviation-link" href="rexxutil/../deviations.html#deviation-265">Deviation 265</a></div>
+<p>When SysFileCopy cannot write all of <code>source</code> to <code>target</code>, it answers the
+system's number for the failure, and the part it wrote stays at <code>target</code>. ooRexx
+does the same when a write fails, but takes a write that the system cut short
+for a whole one: when that is the last write of the copy, it answers <code>0</code>,
+though the end of the file is missing from <code>target</code>.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="sysfilemove"><a class="header" href="#sysfilemove">SysFileMove</a></h1>
 <pre><code>SysFileMove(source, target)
 </code></pre>
@@ -120233,8 +120241,10 @@ call SysRmDir 'c1zqmfd'
 <div class="rule" id="r-util.sysfilemove.deviation.265"><a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">[util.sysfilemove.deviation.265]</a> <a class="deviation-link" href="rexxutil/../deviations.html#deviation-265">Deviation 265</a></div>
 <p>When SysFileMove moves a file to another file system and cannot write all of
 it, it removes the part it wrote to <code>target</code>, so that <code>target</code> names nothing, as
-before the call. ooRexx answers the same number and keeps <code>source</code> too, but
-leaves that part at <code>target</code>.</p>
+before the call, and it keeps <code>source</code>. ooRexx leaves the part at <code>target</code>. It
+answers the number and keeps <code>source</code> when a write fails, but takes a write
+that the system cut short for a whole one: when that is the last write of the
+copy, it answers <code>0</code> and deletes <code>source</code>, so the rest of the file is lost.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="systempfilename"><a class="header" href="#systempfilename">SysTempFileName</a></h1>
 <pre><code>SysTempFileName(template [, filler])
 </code></pre>
@@ -156251,8 +156261,8 @@ stream is closed all the same: its state is <code>UNKNOWN</code> afterwards, but
 for an instance whose <code>open</code> failed, and what could not be written is lost. A
 failure that <code>FLUSH</code> or a write has answered is not answered again. The stream
 that a <a href="builtins/../instructions/address.html#r-instr.address.with.stream">redirection</a> writes raises NOTREADY for
-such a failure too. ooRexx answers <code>READY:</code> or 0 in each case and raises
-nothing.</p>
+such a failure too, once for each write that fails, so one command can raise it
+several times. ooRexx answers <code>READY:</code> or 0 in each case and raises nothing.</p>
 <div class="rule" id="r-bif.stream.deviation.272"><a href="builtins/stream.html#r-bif.stream.deviation.272">[bif.stream.deviation.272]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-272">Deviation 272</a></div>
 <p>Where two streams write to one open file, one of them a <code>HANDLE:n</code> stream, each
 counts only what was written through itself. A LINEOUT or CHAROUT that names a
@@ -162611,9 +162621,12 @@ failure of a write that the stream held and raises NOTREADY
 nothing, so a program that fills a disk loses lines and is told that all went
 well. Only <code>FLUSH</code> reports the failure there. A <code>SysFileMove</code> to another file
 system that cannot write the whole file removes the part it wrote
-(<a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">rule</a>), where ooRexx leaves it. Ruled by the
-owner on 2026-12-23 (#2096).</p>
-<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/stream.html">Stream</a>.</p>
+(<a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">rule</a>), where ooRexx leaves it. When the last
+write of a copy is cut short, <code>SysFileMove</code> and <code>SysFileCopy</code> answer the system's
+number (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265">rule</a>). ooRexx answers 0 for both, and
+its <code>SysFileMove</code> has then deleted the source. Ruled by the owner on 2026-12-23
+(#2096), and on 2026-12-24 for <code>SysFileCopy</code>.</p>
+<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265"><code>util.sysfilecopy.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/stream.html">Stream</a>.</p>
 <h2 id="deviation-266"><a class="header" href="#deviation-266">266. A negative fraction that rounds to -1 keeps its sign as an exponent</a></h2>
 <p><code>**</code> rounds its exponent to NUMERIC DIGITS digits, and a negative fraction that
 rounds to -1 there is the exponent -1: under NUMERIC DIGITS 1, <code>2 ** '-0.99'</code> is
@@ -162714,7 +162727,8 @@ by the owner on 2026-12-24 (#2213).</p>
 <p><code>rexxc</code> whose output file cannot be written, as on a full disk or to
 <code>/dev/full</code>, ends with the error <code>3.902</code> and the status 253
 (<a href="environment/invocation.html#r-env.invocation.deviation.277">rule</a>). ooRexx says nothing and ends with 0,
-though the file holds nothing of the image. Ruled by the owner on 2026-12-24.</p>
+though the file holds nothing of the image, or only its start. Ruled by the
+owner on 2026-12-24.</p>
 <p class="deviation-uses">Stated in <a href="environment/invocation.html#r-env.invocation.deviation.277"><code>env.invocation.deviation.277</code></a>.</p>
 <h2 id="deviation-278"><a class="header" href="#deviation-278">278. The trace setting <code>?</code> of a package</a></h2>
 <p><code>options('Trace', '?')</code> of a package answers the setting before it and sets

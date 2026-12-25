@@ -1834,8 +1834,8 @@ stream is closed all the same: its state is <code>UNKNOWN</code> afterwards, but
 for an instance whose <code>open</code> failed, and what could not be written is lost. A
 failure that <code>FLUSH</code> or a write has answered is not answered again. The stream
 that a <a href="../instructions/address.html#r-instr.address.with.stream">redirection</a> writes raises NOTREADY for
-such a failure too. ooRexx answers <code>READY:</code> or 0 in each case and raises
-nothing.</p>
+such a failure too, once for each write that fails, so one command can raise it
+several times. ooRexx answers <code>READY:</code> or 0 in each case and raises nothing.</p>
 <div class="rule" id="r-bif.stream.deviation.272"><a href="#r-bif.stream.deviation.272">[bif.stream.deviation.272]</a> <a class="deviation-link" href="../deviations.html#deviation-272">Deviation 272</a></div>
 <p>Where two streams write to one open file, one of them a <code>HANDLE:n</code> stream, each
 counts only what was written through itself. A LINEOUT or CHAROUT that names a

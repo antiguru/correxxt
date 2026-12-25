@@ -2482,9 +2482,12 @@ failure of a write that the stream held and raises NOTREADY
 nothing, so a program that fills a disk loses lines and is told that all went
 well. Only <code>FLUSH</code> reports the failure there. A <code>SysFileMove</code> to another file
 system that cannot write the whole file removes the part it wrote
-(<a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">rule</a>), where ooRexx leaves it. Ruled by the
-owner on 2026-12-23 (#2096).</p>
-<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/stream.html">Stream</a>.</p>
+(<a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">rule</a>), where ooRexx leaves it. When the last
+write of a copy is cut short, <code>SysFileMove</code> and <code>SysFileCopy</code> answer the system's
+number (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265">rule</a>). ooRexx answers 0 for both, and
+its <code>SysFileMove</code> has then deleted the source. Ruled by the owner on 2026-12-23
+(#2096), and on 2026-12-24 for <code>SysFileCopy</code>.</p>
+<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265"><code>util.sysfilecopy.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/stream.html">Stream</a>.</p>
 <h2 id="deviation-266"><a class="header" href="#deviation-266">266. A negative fraction that rounds to -1 keeps its sign as an exponent</a></h2>
 <p><code>**</code> rounds its exponent to NUMERIC DIGITS digits, and a negative fraction that
 rounds to -1 there is the exponent -1: under NUMERIC DIGITS 1, <code>2 ** '-0.99'</code> is
@@ -2585,7 +2588,8 @@ by the owner on 2026-12-24 (#2213).</p>
 <p><code>rexxc</code> whose output file cannot be written, as on a full disk or to
 <code>/dev/full</code>, ends with the error <code>3.902</code> and the status 253
 (<a href="environment/invocation.html#r-env.invocation.deviation.277">rule</a>). ooRexx says nothing and ends with 0,
-though the file holds nothing of the image. Ruled by the owner on 2026-12-24.</p>
+though the file holds nothing of the image, or only its start. Ruled by the
+owner on 2026-12-24.</p>
 <p class="deviation-uses">Stated in <a href="environment/invocation.html#r-env.invocation.deviation.277"><code>env.invocation.deviation.277</code></a>.</p>
 <h2 id="deviation-278"><a class="header" href="#deviation-278">278. The trace setting <code>?</code> of a package</a></h2>
 <p><code>options('Trace', '?')</code> of a package answers the setting before it and sets
