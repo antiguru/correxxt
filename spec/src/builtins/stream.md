@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [49, 55, 56, 57, 59, 79, 80, 100, 167, 168, 171, 255, 265, 272, 275]
+deviations: [49, 55, 56, 57, 59, 79, 80, 100, 167, 168, 171, 255, 265, 272, 275, 280]
 ---
 
 # STREAM
@@ -580,6 +580,70 @@ call sysfiledelete f
 one two three
 READY:
 four 0
+```
+
+r[bif.stream.open.fifo]
+An `OPEN` for reading alone of a FIFO waits until a writer has opened the FIFO,
+as the system's open does, and then answers as for any other stream. The other
+activities run while it waits, and a `CLOSE` or `OPEN` of the same stream object
+by another of them waits for it, as it waits for any other `OPEN`. A halt of the
+activity that comes once a writer has opened the FIFO is raised after the
+`OPEN` has answered `READY:`, and one that comes before can end the wait
+([Deviation 280](r:bif.stream.deviation.280)).
+
+```rexx
+f = 'spec-stream-fifo.tmp'
+call sysfiledelete f
+address system 'mkfifo' f
+.environment~spec_fifo = f
+reader = .fiforeader~new~start('read')
+call syssleep 0.2
+say 'the program runs on'
+call lineout f, 'a line'
+call lineout f
+say reader~result
+call sysfiledelete f
+::class fiforeader
+::method read
+  answer = stream(.spec_fifo, 'c', 'open read')
+  return answer linein(.spec_fifo)
+```
+
+```output
+the program runs on
+READY: a line
+```
+
+```rexx
+f = 'spec-stream-fifo-halt.tmp'
+.environment~spec_fifo = f
+read = 0
+do i = 1 to 5
+  call sysfiledelete f
+  address system 'mkfifo' f
+  reader = .fifohalted~new~start('read')
+  call syssleep 0.1
+  writer = .stream~new(f)
+  x = writer~open('write')
+  reader~halt
+  x = writer~lineout('line' i)
+  x = writer~close
+  if reader~result == 'READY: line' i then read += 1
+end
+say read 'of 5 read their line'
+call sysfiledelete f
+::class fifohalted
+::method read
+  call on halt
+  s = .stream~new(.spec_fifo)
+  answer = s~open('read')
+  if answer == 'READY:' then return answer s~linein
+  return answer
+halt: return
+```
+
+```output
+5 of 5 read their line
 ```
 
 r[bif.stream.open.again]
@@ -2047,4 +2111,48 @@ call sysfiledelete f
 [] NOTREADY 1
 0 NOTREADY
 abcdef
+```
+
+r[bif.stream.deviation.280]
+A halt of an activity that waits in an `OPEN` for reading of a FIFO ends the
+wait: the `OPEN` answers `ERROR:4`, the number of `EINTR`, the stream is not
+opened and its state is `ERROR`, and the halt is raised. Another activity that
+waits to open the same FIFO goes on waiting. ooRexx goes on waiting until a
+writer opens the FIFO, and raises the halt only then; where no writer comes, it
+waits for good. A halt by a signal while one activity runs ends the wait with
+`ERROR:4` on both. Where the process ignores or blocks the signal that correxxt
+breaks the system's open off with, or a program that embeds correxxt has the
+open restarted after that signal, the `OPEN` waits for a writer as ooRexx's
+does, and the halt is raised once it has answered.
+
+```rexx
+f = 'spec-stream-dev280.tmp'
+call sysfiledelete f
+address system 'mkfifo' f
+.environment~spec_fifo = f
+first = .fifowaiter~new~start('read')
+second = .fifowaiter~new~start('read')
+call syssleep 0.2
+first~halt
+call syssleep 0.2
+say first~result
+say 'the second still waits:' (\second~completed)
+call lineout f, 'a line'
+call lineout f
+say second~result
+call sysfiledelete f
+::class fifowaiter
+::method read
+  call on halt
+  s = .stream~new(.spec_fifo)
+  answer = s~open('read')
+  if answer == 'READY:' then return answer s~linein
+  return answer s~state
+halt: return
+```
+
+```output no-oracle
+ERROR:4 ERROR
+the second still waits: 1
+READY: a line
 ```
