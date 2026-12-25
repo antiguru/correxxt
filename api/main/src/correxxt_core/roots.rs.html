@@ -618,8 +618,8 @@
 <a href=#618 id=618 data-nosnippet>618</a>    }
 <a href=#619 id=619 data-nosnippet>619</a>
 <a href=#620 id=620 data-nosnippet>620</a>    <span class="doccomment">/// The register frame arena, for another activity to adopt, where it has
-<a href=#621 id=621 data-nosnippet>621</a>    /// exactly one block (so a pool of arenas holds a bounded amount of
-<a href=#622 id=622 data-nosnippet>622</a>    /// memory), no frame reserved ([`FrameArena::is_idle`], which counts a
+<a href=#621 id=621 data-nosnippet>621</a>    /// exactly one allocation (pool callers also bound its actual capacity),
+<a href=#622 id=622 data-nosnippet>622</a>    /// no frame reserved ([`FrameArena::is_idle`], which counts a
 <a href=#623 id=623 data-nosnippet>623</a>    /// parked frame and a frame of length 0) and no other handle, so that no
 <a href=#624 id=624 data-nosnippet>624</a>    /// `RegFrame` borrows it; this activity is left an empty arena of the
 <a href=#625 id=625 data-nosnippet>625</a>    /// same size.
