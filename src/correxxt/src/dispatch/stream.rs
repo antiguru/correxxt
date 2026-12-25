@@ -1240,6 +1240,7 @@ enum Reading {
 
 impl Reading {
     /// The read itself, as the entry point of its name runs it.
+    #[inline(always)]
     fn run(
         self,
         interp: &mut Interp,
@@ -1256,18 +1257,30 @@ impl Reading {
     }
 
     /// What the read answers when a halt has ended its wait: the answer of a read that fails.
+    #[cfg(unix)]
     fn halted(self, interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Failure> {
         let interrupted = StreamStatus::Error(libc::EINTR);
         match self {
-            Reading::CharIn | Reading::LineIn => {
+            // What a CHARIN took from the input before the halt is lost, as when a signal
+            // interrupts the read, and what an earlier read kept stays (`r[bif.charin.transient]`);
+            // a LINEIN keeps the part of its line.
+            Reading::CharIn => {
+                if let Some(open) = require_mut(interp, receiver)?.open.as_mut() {
+                    open.drop_fresh();
+                }
                 notready(interp, receiver, interrupted, Vec::new())
             }
+            Reading::LineIn => notready(interp, receiver, interrupted, Vec::new()),
             Reading::ArrayIn => {
                 notready(interp, receiver, interrupted, Vec::new())?;
                 Ok(None)
             }
+            // CHARS and LINES answer 0 without waiting until the next read, as after a signal
+            // that ended their read (`r[bif.chars.transient]`).
             Reading::Chars | Reading::Lines => {
-                require_mut(interp, receiver)?.status = interrupted;
+                if let Some(open) = require_mut(interp, receiver)?.open.as_mut() {
+                    open.lookahead = correxxt_core::Lookahead::Interrupted;
+                }
                 Ok(Some(interp.text(b"0")))
             }
         }
@@ -1278,18 +1291,35 @@ impl Reading {
 /// instead, until the data or the end of input comes or a halt ends the wait, and then running
 /// the read again; the other activities run meanwhile (`bif.linein.transient`). A stream of
 /// records reads as before.
+#[inline(always)]
 fn read_off_baton(
     interp: &mut Interp,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
     reading: Reading,
 ) -> Result<super::NativeStarted, Failure> {
-    let answer = run_off_baton(interp, receiver, args, reading)?;
-    let Some(descriptor) = read::take_wait() else {
-        return Ok(super::NativeStarted::Ran(answer));
-    };
+    let (answer, wait) = run_off_baton(interp, receiver, args, reading)?;
+    match wait {
+        None => Ok(super::NativeStarted::Ran(answer)),
+        Some(descriptor) => park_read(interp, receiver, args, reading, descriptor),
+    }
+}
+
+/// [`read_off_baton`]'s park, once its read would have waited on `descriptor`.
+#[cold]
+#[inline(never)]
+fn park_read(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    args: &[Option<ObjRef>],
+    reading: Reading,
+    descriptor: i32,
+) -> Result<super::NativeStarted, Failure> {
     #[cfg(not(unix))]
-    return Err(crate::Loud::scheduler_inconsistency("a read parked off Unix").into());
+    {
+        let _ = (receiver, args, reading, descriptor);
+        return Err(crate::Loud::scheduler_inconsistency("a read parked off Unix").into());
+    }
     #[cfg(unix)]
     let kept = read_kept(interp, receiver, args);
     // The stream's guard lock goes with a wait off the stack, and is released once the read has
@@ -1319,16 +1349,29 @@ struct ReadWait {
     guard: Option<(u64, u64)>,
 }
 
-/// `reading` run once, with a wait for data parking it where the stream is not one of records.
+/// `reading` run once, with a wait for data parking it where the stream is not one of records:
+/// its answer, and the descriptor a read that would have waited waits on instead.
+#[inline(always)]
 fn run_off_baton(
     interp: &mut Interp,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
     reading: Reading,
-) -> Result<Option<ObjRef>, Failure> {
-    let records = require(interp, receiver)?.mode.record_based;
-    let _off = (!records).then(read::OffBaton::enter);
-    reading.run(interp, receiver, args)
+) -> Result<(Option<ObjRef>, Option<i32>), Failure> {
+    let state = require(interp, receiver)?;
+    // A stream open on a file that is not transient never waits, so its read skips the
+    // bookkeeping of one that might: an ordinary file reads as fast as before.
+    let may_wait =
+        !state.mode.record_based && state.open.as_ref().is_none_or(|open| open.transient);
+    if !may_wait {
+        return Ok((reading.run(interp, receiver, args)?, None));
+    }
+    let off = read::OffBaton::enter();
+    let answer = reading.run(interp, receiver, args);
+    drop(off);
+    // Taken also where the read failed, so that no later read finds it.
+    let wait = read::take_wait();
+    Ok((answer?, wait))
 }
 
 /// The receiver and the arguments of a read that waits, in one array that the wait keeps.
@@ -1362,11 +1405,12 @@ fn read_resumed(interp: &mut Interp, kept: ObjRef) -> Result<Option<ObjRef>, Fai
         if ended.halted {
             break wait.reading.halted(interp, receiver);
         }
-        let answer = match run_off_baton(interp, receiver, &slots[1..], wait.reading) {
-            Ok(answer) => answer,
+        let (answer, descriptor) = match run_off_baton(interp, receiver, &slots[1..], wait.reading)
+        {
+            Ok(ran) => ran,
             Err(failure) => break Err(failure),
         };
-        let Some(descriptor) = read::take_wait() else {
+        let Some(descriptor) = descriptor else {
             break Ok(answer);
         };
         if !pinned {

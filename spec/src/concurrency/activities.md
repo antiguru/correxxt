@@ -893,8 +893,8 @@ While a stream builtin waits, other than those named below, such as a CHARIN
 of a FIFO opened as a stream of records, no other activity runs a clause
 either; they go on once it returns. In ooRexx the other activities run during the wait (Deviation
 16). An `OPEN` for reading of a FIFO that waits for a writer lets the others
-run, as [its rule](r:bif.stream.open.fifo) says, and so do a LINEIN, a
-CHARIN, a CHARS and a LINES that wait for input of a named pipe ([the LINEIN
+run, as [its rule](r:bif.stream.open.fifo) says, and so do LINEIN, CHARIN,
+CHARS, LINES and ARRAYIN waiting for input of a named pipe ([the LINEIN
 rule](r:bif.linein.transient), [the CHARIN rule](r:bif.charin.transient)). A test shows
 this, since the wait needs a writer outside the program.
 

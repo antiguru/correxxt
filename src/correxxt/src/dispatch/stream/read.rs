@@ -17,8 +17,12 @@ pub(super) fn read_at(
     if !open.transient {
         return read_from(open.flushed(), position, len);
     }
+    let earlier = open.unread_kept();
     let mut out = open.take_unread(len);
     let kept = out.len();
+    // Of these, what an earlier read kept; the rest this read took from the input before it
+    // parked, and a halt that ends its wait drops them again.
+    let earlier = earlier.min(kept);
     let mut len = len - kept;
     if len > 0 {
         if let correxxt_core::Lookahead::Byte(byte) = open.lookahead {
@@ -42,7 +46,7 @@ pub(super) fn read_at(
             // read kept for the one after; what this read took from the input
             // is lost, as in ooRexx (`r[bif.charin.transient]`).
             Err(error) => {
-                out.truncate(kept);
+                out.truncate(earlier);
                 open.keep_unread(out);
                 return Err(error);
             }
@@ -54,8 +58,10 @@ pub(super) fn read_at(
         len -= read;
     }
     if waits {
-        // Everything read so far waits for the read that runs once data has come.
-        open.keep_unread(out);
+        // Everything read so far waits for the read that runs once data has come; a halt that
+        // ends the wait drops what came from the input, as a signal's interrupted read does.
+        let fresh = out.len() - earlier;
+        open.keep_parked(out, fresh);
         return Err(std::io::ErrorKind::WouldBlock.into());
     }
     Ok(out)

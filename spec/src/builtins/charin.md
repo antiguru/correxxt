@@ -281,9 +281,9 @@ HALT that a signal asks for ([the host's request](r:conc.halt.signal)) ends the
 wait as a read that fails: CHARIN answers the null string, also when some of
 the characters had come, leaves the state `ERROR` with the system's reason for
 the interrupted read, and raises NOTREADY, and the HALT is taken at the end of
-the clause that waited. A HALT that `halt` sends to the message the waiting
-activity runs ends the wait in the same way, and the characters that had come
-are kept for the next read of the stream (Deviation 10). The other activities
+the clause that waited. On a stream other than the standard input, a HALT that
+`halt` sends to the message the waiting activity runs ends the wait in the same
+way (Deviation 10). The other activities
 run while CHARIN waits on a stream other than the standard input. Any other
 HALT does not end the wait, as [CHARS](r:bif.chars.transient) says.
 

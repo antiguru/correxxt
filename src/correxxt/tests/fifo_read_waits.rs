@@ -114,38 +114,44 @@ fn a_close_from_another_activity_waits_for_the_read() {
 
 /// **A `halt` of the message ends a LINEIN or CHARIN that waits for the rest
 /// of its input as a read that fails** (Deviation 10): NOTREADY with the
-/// state `ERROR:4`, after the HALT's own trap, and the characters that had
-/// come are kept for the next read. ooRexx goes on waiting.
+/// state `ERROR:4`, after the HALT's own trap, as a signal does. LINEIN keeps
+/// the part of its line for the next read; what CHARIN had read is lost, also
+/// where it came in two pieces, and the next read gets what came after. ooRexx
+/// goes on waiting.
 // spec: bif.linein.transient
 // spec: bif.charin.transient
 #[test]
 fn a_halt_of_the_message_ends_the_read() {
-    for (name, read, after) in [
+    for (name, read, after, kept) in [
         (
             "linein",
             "linein('f')",
             "stream('f', 'd') '['charin('f', , 4)']'",
+            " [a li]",
         ),
         (
             "linein-method",
             "s~linein",
             "s~description '['s~charin(, 4)']'",
+            " [a li]",
         ),
         (
             "charin",
             "charin('f', , 10)",
             "stream('f', 'd') '['charin('f', , 4)']'",
+            " [wxyz]",
         ),
         (
             "charin-method",
             "s~charin(, 10)",
             "s~description '['s~charin(, 4)']'",
+            " [wxyz]",
         ),
     ] {
         let dir = fixture(
             &format!("fifo-read-halt-{name}"),
             &format!(
-                "address system '(printf \"a li\"; sleep 3) > f &'\n\
+                "address system '(printf \"a \"; sleep 0.2; printf \"li\"; sleep 1; printf \"wxyz\"; sleep 3) > f &'\n\
                  m = .message~new(.rd~new, 'go')\n\
                  m~start\n\
                  call syssleep 0.6\n\
@@ -164,7 +170,7 @@ fn a_halt_of_the_message_ends_the_read() {
         );
         assert_eq!(
             output(&dir),
-            "halted\nresult: ERROR:4 Interrupted system call [a li]\n",
+            format!("halted\nresult: ERROR:4 Interrupted system call{kept}\n"),
             "{name}"
         );
     }
