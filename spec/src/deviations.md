@@ -2599,10 +2599,13 @@ correxxt's `csvStream.cls` writes valid CSV and reads all of it
 and rows so that the file cannot be read back or a row is lost, and answers
 `ERROR` as its state after a valid field with a line end in it. Its book promises
 the closing qualifier and fields with line ends. As there, a value that is a field
-in qualifiers already is written as it is, so it is read back without them. To close
+in qualifiers already is written as it is, so it is read back without them. With
+`skipBOM?`, a byte order mark is left out of every row and kept in the file
+([rule](r:pkg.csvstream.read.bom.deviation.261)), where ooRexx leaves it out of the
+column names only and loses it when it writes the header. To close
 a stream with a header that was never opened does nothing, and ooRexx raises `SYNTAX
 97.1`. Ruled
-by the owner on 2026-12-23 (#2070, #2082).
+by the owner on 2026-12-23 (#2070, #2082), and for `skipBOM?` on 2026-12-25 (#2270).
 
 ## 262. EXECIO loses no data
 
@@ -2842,3 +2845,16 @@ had, a RETURN with an expression hands its value to the caller
 ([rule](r:instr.reply.deviation.289)). ooRexx raises `SYNTAX 98.936`, as after
 a REPLY that replied, though the REPLY gave the caller no value. Proposed to
 the owner on 2026-12-25 and not yet ruled.
+
+## 291. A trace line that its setMakeString method refuses
+
+A line of an error report that a `TraceObject~setMakeString` method refuses
+is written to standard output, and the rest of the report after it, and the
+run ends with the error's own exit code; ooRexx ends the run at that line with
+the exit code 207 and writes nothing more, also with no `TRACE` on. An
+exhausted control stack while a line is rendered leaves the line at its
+destination, where ooRexx ends the run in the same way. A refused trace line
+is written to standard output, where ooRexx writes it nowhere. Where a trap
+takes the condition, both go on alike
+([rule](r:class.traceobject.deviation.291)). Ruled by the owner on
+2026-12-25.

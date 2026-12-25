@@ -1575,6 +1575,21 @@ fn small_int_operand(value: ObjRef) -> Option<i64> {
     }
 }
 
+/// [`small_int_arith`] of two tagged operands, or `None` for any other pair.
+pub(crate) fn tagged_int_arith(
+    op: Operator,
+    left: ObjRef,
+    right: ObjRef,
+    digits: u64,
+) -> Option<ObjRef> {
+    match (left.decode(), right.decode()) {
+        (Decoded::SmallInt(left), Decoded::SmallInt(right)) => {
+            small_int_arith(op, left, right, digits)
+        }
+        _ => None,
+    }
+}
+
 fn small_int_arith(op: Operator, left: i64, right: i64, digits: u64) -> Option<ObjRef> {
     if !within_digits(left, digits) || !within_digits(right, digits) {
         return None;

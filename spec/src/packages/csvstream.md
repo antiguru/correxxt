@@ -205,11 +205,68 @@ call SysFileDelete name
 The NIL object
 ```
 
+r[pkg.csvstream.read.lineend]
+`lineEnd` is what `csvLineIn` puts between two lines of a field that has more than
+one, at first `.endOfLine`. `rawText` has it too. It says nothing about what is
+written.
+
+```rexx
+name = 'lines.csv'
+file = .Stream~new(name)
+file~~open('write replace')~~lineOut('"x')~~lineOut('y",2')~close
+csv = .csvStream~new(name)
+say (csv~lineEnd == .endOfLine)
+csv~lineEnd = ' / '
+csv~open('read')
+say csv~csvLineIn[1]
+say csv~rawText
+csv~close
+call SysFileDelete name
+::requires "csvStream.cls"
+```
+
+```output
+1
+x / y
+"x / y",2
+```
+
+r[pkg.csvstream.read.bom]
+Where `skipBOM?` is `.true`, a UTF-8 byte order mark, `EFBBBF`, at the start of a
+file is not part of its header. It is `.false` at first, and then the mark is the
+start of the name of the first column.
+
+```rexx
+name = 'mark.csv'
+file = .Stream~new(name)
+file~~open('write replace')~~lineOut('EFBBBF'x'name,age')~~lineOut('Ada,36')~close
+csv = .csvStream~new(name, .true)
+say csv~skipBOM?
+do skip over .false, .true
+  csv~skipBOM? = skip
+  csv~open('read')
+  row = csv~csvLineIn
+  say csv~headers~field(1)~name~c2x row[1]
+  csv~close
+end
+call SysFileDelete name
+::requires "csvStream.cls"
+```
+
+```output
+0
+EFBBBF6E616D65 Ada
+6E616D65 Ada
+```
+
 r[pkg.csvstream.read.errors]
 After a field that has a qualifier but does not begin with one, `state` is `ERROR`
-and `description` says which field it was. The field is what the text has. The
-rows after it can be read, but the state stays `ERROR`, also when the stream is
-closed and opened again. How the rest of a text is read that is no CSV is not
+and `description` says which field it was. `lastDataError`, `.nil` before, is what
+`description` has after `ERROR:`. The field is what the text has. The
+rows after it can be read, but the state stays `ERROR` and `lastDataError` as it
+is, also when the stream is closed and opened again. An assignment to
+`lastDataError` changes the description and not the state.
+ How the rest of a text is read that is no CSV is not
 specified.
 
 ```rexx
@@ -218,23 +275,26 @@ file = .Stream~new(name)
 file~~open('write replace')~~lineOut('5, "a" ,b')~~lineOut('c,d')~close
 csv = .csvStream~new(name)
 csv~open('read')
-say csv~state
+say csv~state csv~lastDataError
 do 2
   say '['csv~csvLineIn~toString('L', '][')']' csv~state csv~description~left(6)
 end
 csv~close
 csv~open('read')
-say csv~state
+say csv~state (csv~description == 'ERROR:'csv~lastDataError)
+csv~lastDataError = 'seen'
+say csv~state csv~description
 csv~close
 call SysFileDelete name
 ::requires "csvStream.cls"
 ```
 
 ```output
-READY
+READY The NIL object
 [5][ "a" ][b] ERROR ERROR:
 [c][d] ERROR ERROR:
-ERROR
+ERROR 1
+ERROR ERROR:seen
 ```
 
 ## Writing
@@ -569,4 +629,40 @@ a,1 "b",""""
 a ERROR
 "n"/1
 UNKNOWN 0
+```
+
+r[pkg.csvstream.read.bom.deviation.261]
+With [`skipBOM?`](r:pkg.csvstream.read.bom) the byte order mark at the start of the
+file is in no field of the first row and not in `rawText`, whether the file has a
+header or not, and a header that `close` writes anew has it again before it. ooRexx
+takes it off the names of the columns alone. There it is in the first field of a
+file without a header and of a header that is read as a row, and `close` writes the
+header without it (Deviation 261).
+
+```rexx
+name = 'mark.csv'
+file = .Stream~new(name)
+file~~open('write replace')~~lineOut('EFBBBF'x'name,age')~~lineOut('Ada,36')~close
+csv = .csvStream~new(name)
+csv~skipBOM? = .true
+csv~open('read')
+say csv~csvLineIn[1] csv~rawText
+csv~close
+csv = .csvStream~new(name, .true)
+csv~skipBOM? = .true
+csv~skipHeaders = .false
+csv~open('both')
+say csv~csvLineIn[1] csv~values['name']
+csv~headers~field(2)~name = 'years'
+csv~close
+say file~lineIn~c2x
+file~close
+call SysFileDelete name
+::requires "csvStream.cls"
+```
+
+```output
+name name,age
+name name
+EFBBBF226E616D65222C22796561727322
 ```

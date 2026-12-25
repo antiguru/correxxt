@@ -17,6 +17,12 @@
 ::attribute headers
 ::attribute values
 ::attribute rawText
+/* What stands between the lines of a field that has more than one.           */
+::attribute lineEnd
+/* .true leaves out a UTF-8 byte order mark at the start of the file.         */
+::attribute skipBOM?
+/* What was wrong with the last row that is no CSV, or .nil.                  */
+::attribute lastDataError
 
 ::attribute stripOption get
 ::attribute stripOption set
@@ -31,7 +37,8 @@
 /* first row has the names of the columns.                                    */
 ::method init
   expose delimiter qualifier stripOption stripChar skipHeaders values rawText -
-    hasHeaders isOpen startsLine headerEnd fault
+    lineEnd skipBOM? lastDataError hasHeaders isOpen startsLine headerEnd -
+    mark begun faulty
   use arg name = "", headersExist = .false
   delimiter = ','
   qualifier = '"'
@@ -40,21 +47,30 @@
   skipHeaders = .true
   values = .nil
   rawText = ''
-  fault = .nil
+  lineEnd = .endOfLine
+  skipBOM? = .false
+  lastDataError = .nil
+  faulty = .false
   isOpen = .false
   startsLine = .false
   headerEnd = 0
+  mark = ''
+  begun = .false
   hasHeaders = headersExist = .true | 'HEADERS'~abbrev(headersExist~upper)
   self~init:super(name)
 
-/* HEADEREND is the number of characters that the header takes in the file,   */
-/* and MAYWRITE says whether CLOSE may change it.                             */
+/* HEADEREND is the number of characters that the header takes in the file    */
+/* with the byte order mark before it, MARK is that mark where it was left    */
+/* out, and MAYWRITE says whether CLOSE may change the header.                */
 ::method open
-  expose headers hasHeaders skipHeaders isOpen mayWrite headerEnd startsLine
+  expose headers hasHeaders skipHeaders isOpen mayWrite headerEnd startsLine -
+    mark begun
   options = arg(1, 'a')
   self~open:super(options~allItems~toString('L', ' '))
   isOpen = .true
   startsLine = .false
+  mark = ''
+  begun = .false
   if \hasHeaders then return
   headers = .csvStreamHeader~new
   headerEnd = 0
@@ -77,7 +93,7 @@
   if onlyWrites then reader~close
 
 ::method close
-  expose headers hasHeaders isOpen mayWrite headerEnd
+  expose headers hasHeaders isOpen mayWrite headerEnd mark
   self~close:super
   if \isOpen then return
   isOpen = .false
@@ -88,7 +104,7 @@
   do number = 1 to headers~last
     fields~append(self~quoted(headers~field(number)~name~string))
   end
-  header = fields~toString('L', self~delimiter)
+  header = mark || fields~toString('L', self~delimiter)
   file = .Stream~new(self~qualify)
   file~open('read')
   old = ''
@@ -111,13 +127,13 @@
   if isOpen == .true then self~close
 
 ::method state
-  expose fault
-  if fault \== .nil then return 'ERROR'
+  expose faulty
+  if faulty then return 'ERROR'
   return self~state:super
 
 ::method description
-  expose fault
-  if fault \== .nil then return 'ERROR:'fault
+  expose faulty lastDataError
+  if faulty then return 'ERROR:'lastDataError
   return self~description:super
 
 /* Both hold the same fields as the stream's own list, but a list of its own. */
@@ -149,9 +165,22 @@
 /* Reads the fields of the next row from READER.  A field that isn't CSV is   */
 /* kept as it stands, and makes the stream's state ERROR.                     */
 ::method readRow private
-  expose delimiter qualifier rawText fault headers
+  expose delimiter qualifier rawText lineEnd skipBOM? lastDataError faulty -
+    headers mark begun
   use strict arg reader
+  atStart = .false
+  if skipBOM? = .true then do
+    /* A pipe has no position, nor has a stream before it is opened.          */
+    atStart = \begun
+    if reader~query('streamType') == 'PERSISTENT' then
+      atStart = reader~query('seek read') = 1
+  end
+  begun = .true
   text = reader~lineIn
+  if atStart, text~startsWith('efbbbf'x) then do
+    mark = 'efbbbf'x
+    text = text~substr(4)
+  end
   row = .Array~new
   if text~pos(qualifier) = 0 then do
     /* The commonest row has no qualifier at all.                             */
@@ -179,7 +208,7 @@
           if reader~chars = 0 then leave closing
           from = text~length + 1
           if text~isA(.String) then text = .MutableBuffer~new(text)
-          text~append(.endOfLine, reader~lineIn)
+          text~append('' || lineEnd, reader~lineIn)
           iterate closing
         end
         from = end + qualifier~length
@@ -215,8 +244,10 @@
     if qualifier \== '' then
       field = field~changeStr(qualifier || qualifier, qualifier)
     row~append(self~stripped(field))
-    if fieldFault \== .nil then
-      fault = 'Field' number 'of the CSV row' fieldFault '('qualifier')'
+    if fieldFault \== .nil then do
+      faulty = .true
+      lastDataError = 'Field' number 'of the CSV row' fieldFault '('qualifier')'
+    end
     if literal, reader == self, headers~isA(.csvStreamHeader), -
       number <= headers~last then headers~field(number)~literal = .true
     start = next + delimiter~length
