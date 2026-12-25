@@ -3,6 +3,7 @@ element: REPLY
 kind: instruction
 syntax: "REPLY [expression]"
 rexxref: "Keyword Instructions > REPLY"
+deviations: [289]
 ---
 
 # REPLY
@@ -279,6 +280,24 @@ e: say 'caller trapped' condition('o')~code
 ```output
 caller trapped 42.3
 ```
+
+r[instr.reply.memory]
+A REPLY for whose continuation the host has no memory, or that would leave
+the activities already running too little to go on, raises `SYNTAX 48.1` at
+the REPLY, as ooRexx does where it cannot create the continuation's thread.
+Nothing is replied: the method goes on in the caller's call, so a trap in the
+method takes the condition, and the method's RETURN or EXIT ends the call as
+it would have with no REPLY
+([Deviation 289](r:instr.reply.deviation.289)). Untrapped, the condition ends
+the method and reaches the caller, with the REPLY's line in its traceback. How
+many activities fit depends on the host's limit on the process's memory, so
+the test of this rule runs outside this page.
+
+r[instr.reply.deviation.289]
+After a REPLY that raised `SYNTAX 48.1`, a RETURN with an expression hands its
+value to the caller. ooRexx raises `SYNTAX 98.936` for it, as it does after a
+REPLY that replied, though the caller has no value from the REPLY: a RETURN
+without an expression leaves the caller with none, `SYNTAX 91.999`, on both.
 
 ## Where REPLY may appear
 

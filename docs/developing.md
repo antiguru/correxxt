@@ -386,6 +386,8 @@ From the repository root, under the memory cap:
   stays supported. `cargo nextest run -p correxxt --test NAME` or `-E 'test(NAME)'` runs a
   subset; `cargo nextest list` shows what a filter matches.
 * `REXX_SPEC_ORACLE=1 cargo test -p correxxt --test spec` after changing `spec/`.
+  `REXX_SPEC_REXX=PATH` runs the examples with the `rexx` at that path, such as an unpacked release
+  archive's, in place of the test's own interpreter.
   `REXX_SPEC_ONLY=native/` runs only the examples of the pages under that path of `spec/src`,
   and a path with the `.md` suffix (`REXX_SPEC_ONLY=rexxutil/syseventsem.md`) those of one page;
   the other checks still cover every page. The native chapter's examples load fixture libraries
@@ -467,6 +469,27 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   scripts, the release-plz setup or a manifest that shapes the builds (the workspace's and those of
   `src/correxxt`, `src/capi` and `src/capi-rxapi`) runs them as a dry run, without a tag or a
   release.
+  Its `spec` job runs the specification's examples with the x86-64 archive's `rexx`. Run by hand with
+  no tag, the workflow is a dry run of the chosen branch.
+* Releases are ordinary builds. Laying them out by a recorded run (profile-guided optimization) is
+  opt-in: tick `recorded` when you run `release.yml` by hand for the tag, while its release is a
+  draft. `scripts/record-profile.sh` then builds the interpreter with counters and runs the programs
+  of `bench/programs` with it, and the build after it inlines and places code by those counts. A job
+  that can't record, or whose build doesn't match the recording, fails.
+  * It wins: most benchmarks take 5 to 25% less time, `rexxcps` 15% (Linux x86-64). Work of a kind
+    that no recorded program does can get slower, so add a program for it.
+  * It costs: about twice the time for each build job, and the exact rebuild. Two ordinary builds
+    of a commit in one directory are the same with `SOURCE_DATE_EPOCH` set. The counts differ a little
+    from run to run, so a recorded build comes out the same only with the same recording, which the
+    workflow doesn't keep.
+  * Locally, run `rustup component add llvm-tools`, then `scripts/record-profile.sh
+    target/recorded.profdata -p correxxt -p correxxt-capi` and
+    `RUSTFLAGS="-Cprofile-use=$PWD/target/recorded.profdata" cargo build --release --locked -p correxxt
+    -p correxxt-capi --lib --bins`, both with the same packages and environment: the script's header
+    says why, and how `--check` tells that the build matched. Compare benchmarks on ordinary builds,
+    which don't change with what was recorded.
+  * A pull request's dry run makes ordinary builds. After a change to `scripts/record-profile.sh` or to
+    how the workflow uses it, run the workflow by hand on the branch, with no tag and with `recorded`.
 * Before claiming macOS browser-install support, download the final tagged archive and
   `SHA256SUMS` on Apple silicon through a browser, verify the archive, extract it and
   test the [download quickstart](../README.md#linux-and-macos-archives), including the

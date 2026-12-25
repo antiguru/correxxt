@@ -95,6 +95,8 @@ pub static PROGRAMS: &[&str] = &[
     // digits: the only axis where an operation's cost grows with its
     // operands' length rather than staying constant (issue #58).
     "bigdigits",
+    // Conditions that a `SIGNAL ON` and a `CALL ON` trap take.
+    "traps",
 ];
 
 /// Programs in `bench/programs/` that the criterion harness deliberately does
