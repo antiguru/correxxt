@@ -526,9 +526,9 @@ fn native_array_insert(
             }
             let position = single_subscript(interp, receiver, index, 2)?
                 .ok_or_else(|| Raised::too_many_subscripts(1))?;
-            // "the position must be location of an existing item within the
-            // bounds of the queue, unlike an array which can insert at empty
-            // slots or beyond the existing bounds". `insert` validates the
+            // A queue takes a new item only after one it holds
+            // (`r[class.queue.insert]`), where an array also takes one after
+            // an empty slot or past its last item. `insert` validates the
             // index for an update, which extends rather than refusing, so a
             // position past the queue's extent is 93.966 too and never `put`'s
             // 93.918.

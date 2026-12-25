@@ -1,16 +1,49 @@
-correxxt is licensed under MIT OR Apache-2.0.
+correxxt is licensed under MIT OR Apache-2.0, apart from the directory
+bench/rexxcps/.
 
-ooRexx (third_party/ooRexx, a pinned unmodified submodule) is not part of this
-repository's source, and built binaries contain none of its code. Its
-interpreter is the reference the tests compare against. A regular build does
-not read the submodule. correxxt-inventory builds from checked-in tables of
-interface facts (error numbers and the names of the built-in functions), which
-`correxxt-upstream` derived from BuiltinFunctions.cpp and rexxmsg.xml when the
-pinned revision changed. The table of the built-in classes that
-correxxt-classes builds from holds what ooRexx answers when a program asks its
-classes for their methods, and which class's function a method runs here. The
-directive options table of the extracted documentation derives from
-DirectiveParser.cpp. The texts of the error messages are correxxt's own.
+bench/rexxcps/ holds the REXXCPS benchmark, a program of ooRexx's samples, with
+changes. It is Copyright (c) 1995, 2004 IBM Corporation, 2005, 2006 Rexx
+Language Association and 1981, 2025 Mike Cowlishaw, and it is licensed under the
+Common Public License 1.0, whose text is in bench/rexxcps/LICENSE-CPL. Only the
+repository and source archives of it hold this program: the release archives
+with the binaries, the Debian packages and the published crates do not.
+
+ooRexx is the reference the tests compare against. third_party/ooRexx is a
+submodule that names a pinned, unmodified revision of it, whose files are not
+part of this repository. To our knowledge, the source here contains no ooRexx
+code apart from the REXXCPS benchmark, and built binaries contain none. A
+regular build does not read the submodule. correxxt-inventory builds from
+checked-in tables of interface facts (error numbers and the names of the
+built-in functions), which `correxxt-upstream` derived from BuiltinFunctions.cpp
+and rexxmsg.xml when the pinned revision changed. The table of the built-in
+classes that correxxt-classes builds from holds what ooRexx answers when a
+program asks its classes for their methods, and which class's function a method
+runs here. The tables in corpus/docs/, which only tests read, hold names taken
+from the ooRexx documentation (classes, methods, directives, options and section
+titles) and which class inherits from which; directive-options.txt also derives
+from DirectiveParser.cpp. The cases in
+src/correxxt/tests/numeric_cases/rexxref-examples have the numbers of examples
+in the ooRexx reference. The texts of the error messages are correxxt's own.
+
+The C and C++ headers in include/, and the definitions in src/api/ that parts of
+them are generated from, declare ooRexx's public programming interface: the
+names, constants, types and function signatures and the order of each
+structure's members are the same, so that a native library built for ooRexx
+loads here. The comments are correxxt's own.
+
+The classes in src/lib/rexx/ and the packages in src/correxxt/packages/, and
+their methods, have the names that they have in ooRexx, so that programs written
+for ooRexx run here. The code is correxxt's own.
+
+src/core/src/name_hash.rs is adapted from the rustc-hash crate (MIT OR
+Apache-2.0), whose licence texts are in src/core/third-party/rustc-hash/ and in
+the THIRD-PARTY-NOTICES.txt of a release. The calendar conversions in
+src/correxxt/src/builtin/civil.rs,
+src/correxxt/src/builtin/oosockets/tls/x509.rs and src/correxxt/build_date.rs
+follow algorithms that Howard Hinnant published and gave to the public domain.
 
 ooTest and the ooRexx documentation are fetched by scripts/setup-third-party.sh
 and are not redistributed here.
+
+Each published crate holds a NOTICE of its own, which says what of this applies
+to that crate.

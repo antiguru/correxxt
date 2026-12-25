@@ -2825,3 +2825,11 @@ of the current directory whatever the name of that directory is, also when it
 holds a colon ([rule](r:util.syssearchpath.deviation.281)). ooRexx reads the
 name as a part of the list, so that it looks in other directories in place of
 the current one. Ruled by the owner on 2026-12-25.
+
+## 289. A RETURN after a REPLY that found no memory
+
+After a REPLY that raised `SYNTAX 48.1` because its continuation could not be
+had, a RETURN with an expression hands its value to the caller
+([rule](r:instr.reply.deviation.289)). ooRexx raises `SYNTAX 98.936`, as after
+a REPLY that replied, though the REPLY gave the caller no value. Proposed to
+the owner on 2026-12-25 and not yet ruled.

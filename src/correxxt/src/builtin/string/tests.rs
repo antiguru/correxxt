@@ -969,3 +969,36 @@ fn copies_fills_every_count_exactly() {
         assert_eq!(out, b"abc".repeat(count), "count {count}");
     }
 }
+
+/// **CHANGESTR with nothing to change answers its haystack itself**, at any
+/// length, as ooRexx does: a needle that is absent or null, or a count of 0.
+/// One with a change answers a new string. The haystack is longer than a
+/// string kept in its handle, so that the handles tell the objects apart.
+#[test]
+fn changestr_with_nothing_to_change_answers_the_haystack_itself() {
+    let mut interp = Interp::new();
+    let text = b"abc".repeat(30);
+    let haystack = interp.text(&text);
+    for (needle, count) in [(&b"x"[..], None), (b"", None), (b"b", Some(&b"0"[..]))] {
+        let mut args = vec![
+            Some(interp.text(needle)),
+            Some(haystack),
+            Some(interp.text(b"y")),
+        ];
+        args.extend(count.map(|count| Some(interp.text(count))));
+        let result = dispatch(&mut interp, b"CHANGESTR", &args)
+            .expect("a builtin name")
+            .expect("this call succeeds");
+        assert_eq!(result, haystack, "needle {needle:?} count {count:?}");
+    }
+    let args = [
+        Some(interp.text(b"b")),
+        Some(haystack),
+        Some(interp.text(b"y")),
+    ];
+    let result = dispatch(&mut interp, b"CHANGESTR", &args)
+        .expect("a builtin name")
+        .expect("this call succeeds");
+    assert_ne!(result, haystack);
+    assert_eq!(&*interp.to_text(result), &b"ayc".repeat(30)[..]);
+}

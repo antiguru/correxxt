@@ -77,8 +77,8 @@ fn write_small_int_spells_every_digit_count_as_display_does() {
 #[test]
 fn a_remembered_parse_answers_what_a_fresh_one_does() {
     let spellings: Vec<Vec<u8>> = [
-        "0", "1", "-1", "7", "05", "+5", " 5 ", "1.1", "2.2", "1.50", "99.7", "1e2", "1E-2", "67",
-        "1234567", "-999999", "foobar", "Key", "?", "string", "", "1.2.3", "0x1f", "e", ".5",
+        "0", "1", "-1", "7", "05", "+5", " 5 ", "3.4", "6.8", "1.50", "41.3", "1e2", "1E-2", "67",
+        "1234567", "-999999", "teapot", "Cup", "!", "kettle", "", "1.2.3", "0x1f", "e", ".5",
         "-.5", "1.",
     ]
     .iter()

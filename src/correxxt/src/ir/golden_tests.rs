@@ -732,7 +732,7 @@ fn a_template_of_literals_is_one_parse_begin() {
 
 #[test]
 fn precomputed_parse_requires_fixed_inline_pieces() {
-    let literal = b"parse value 'Foo Bar' with p +5 q .\n";
+    let literal = b"parse value 'Tin Cup' with p +5 q .\n";
     let chunk = compile_for_test(literal).expect("the chunk fits");
     let writes: Vec<_> = chunk
         .ops
@@ -745,11 +745,11 @@ fn precomputed_parse_requires_fixed_inline_pieces() {
     assert_eq!(
         writes,
         [
-            crate::ObjRef::inline_text(b"Foo B").unwrap(),
-            crate::ObjRef::inline_text(b"ar").unwrap(),
+            crate::ObjRef::inline_text(b"Tin C").unwrap(),
+            crate::ObjRef::inline_text(b"up").unwrap(),
         ]
     );
-    let unsettled = compile_for_test(b"trace value arg(1)\nparse value 'Foo Bar' with p +5 q .\n")
+    let unsettled = compile_for_test(b"trace value arg(1)\nparse value 'Tin Cup' with p +5 q .\n")
         .expect("the chunk fits");
     assert!(
         unsettled
@@ -765,7 +765,7 @@ fn precomputed_parse_requires_fixed_inline_pieces() {
             ChunkTrace::of(TraceMode::NORMAL),
         ),
         (
-            b"parse value 'Foo Bar' with p +10 q\n",
+            b"parse value 'Tin Cup' with p +10 q\n",
             ChunkTrace::of(TraceMode::NORMAL),
         ),
         (
@@ -773,11 +773,11 @@ fn precomputed_parse_requires_fixed_inline_pieces() {
             ChunkTrace::of(TraceMode::NORMAL),
         ),
         (
-            b"parse value 'Foo Bar' with p (sep) q\n",
+            b"parse value 'Tin Cup' with p (sep) q\n",
             ChunkTrace::of(TraceMode::NORMAL),
         ),
         (
-            b"parse value 'Foo Bar' with p. q\n",
+            b"parse value 'Tin Cup' with p. q\n",
             ChunkTrace::of(TraceMode::NORMAL),
         ),
     ] {
