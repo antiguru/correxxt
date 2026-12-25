@@ -49,19 +49,134 @@ pub const TESTS_FILE: &str = "tests.tsv";
 /// by `REXX_SUITE_GROUPS` writes `# groups ` and the names instead.
 pub const ALL_GROUPS_LINE: &str = "# groups all";
 
-/// Whether the per-test record `text` is of a run of every group at the ootest
-/// revision `revision`.
-pub fn full_run_record(text: &str, revision: &str) -> Result<(), String> {
-    let wanted = format!("# ootest revision {revision}");
-    if !text.lines().any(|line| line == wanted) {
-        return Err(format!("the record does not say `{wanted}`"));
-    }
-    if !text.lines().any(|line| line == ALL_GROUPS_LINE) {
+/// The independently maintained census of groups at the pin.
+pub fn expected_groups(revision: &str) -> Result<BTreeSet<String>, String> {
+    manifest_groups(
+        include_str!("../../../../../corpus/suite-groups.txt"),
+        revision,
+    )
+}
+
+fn manifest_groups(text: &str, revision: &str) -> Result<BTreeSet<String>, String> {
+    let mut lines = text.lines();
+    if lines.next() != Some(format!("# ootest revision {revision}").as_str()) {
         return Err(format!(
-            "the record is not of every group (no `{ALL_GROUPS_LINE}`)"
+            "suite-groups.txt does not name revision {revision}"
         ));
     }
-    Ok(())
+    let mut groups = BTreeSet::new();
+    for line in lines {
+        if line.is_empty() || !groups.insert(line.to_string()) {
+            return Err(format!(
+                "suite-groups.txt has an empty or repeated path: {line}"
+            ));
+        }
+    }
+    if groups.is_empty() {
+        return Err("suite-groups.txt has no group paths".into());
+    }
+    Ok(groups)
+}
+
+/// Compare identities, not merely counts, of the groups found or judged.
+pub fn check_group_census(
+    expected: &BTreeSet<String>,
+    actual: &BTreeSet<String>,
+) -> Result<(), String> {
+    if expected == actual {
+        return Ok(());
+    }
+    Err(format!(
+        "group census differs: missing {:?}; extra {:?}",
+        expected.difference(actual).collect::<Vec<_>>(),
+        actual.difference(expected).collect::<Vec<_>>()
+    ))
+}
+
+/// Whether the per-test record is complete over every group at the pin.
+pub fn full_run_record(text: &str, revision: &str) -> Result<(), String> {
+    check_full_run(text, revision, &expected_groups(revision)?)
+}
+
+fn check_full_run(text: &str, revision: &str, expected: &BTreeSet<String>) -> Result<(), String> {
+    let wanted = format!("# ootest revision {revision}");
+    if text
+        .lines()
+        .filter(|line| line.starts_with("# ootest revision "))
+        .collect::<Vec<_>>()
+        != [wanted.as_str()]
+    {
+        return Err(format!("the record does not say exactly one `{wanted}`"));
+    }
+    if text
+        .lines()
+        .filter(|line| line.starts_with("# groups "))
+        .collect::<Vec<_>>()
+        != [ALL_GROUPS_LINE]
+    {
+        return Err(format!(
+            "the record is not of every group (no unique `{ALL_GROUPS_LINE}`)"
+        ));
+    }
+    let mut judged = BTreeSet::new();
+    let mut footer = None;
+    let mut row_groups = BTreeSet::new();
+    let mut header_seen = false;
+    for line in text.lines().filter(|line| !line.trim().is_empty()) {
+        if footer.is_some() {
+            return Err("the completion line must be last".into());
+        }
+        if let Some(path) = line.strip_prefix("# judged ") {
+            if path.is_empty() || !judged.insert(path.to_string()) {
+                return Err(format!("empty or repeated judged group: {path}"));
+            }
+        } else if let Some(count) = line.strip_prefix("# complete ") {
+            footer = count.parse::<usize>().ok();
+            if footer.is_none() {
+                return Err("invalid completion count".into());
+            }
+        } else if line == "group\ttest\trow\toracle\tcrate" {
+            if header_seen {
+                return Err("repeated per-test header".into());
+            }
+            header_seen = true;
+        } else if !line.starts_with('#') {
+            let group = line.split_once('\t').ok_or("malformed test row")?.0;
+            row_groups.insert(group.to_string());
+        }
+    }
+    if !header_seen {
+        return Err("missing per-test header".into());
+    }
+    if footer != Some(judged.len()) {
+        return Err("missing or incorrect completion count".into());
+    }
+    if !row_groups.is_subset(&judged) {
+        return Err("test rows name groups not judged".into());
+    }
+    check_group_census(expected, &judged)
+}
+
+#[test]
+fn a_full_run_requires_the_exact_group_census() {
+    let expected = manifest_groups("# ootest revision 1\na/A\nb/B\n", "1").unwrap();
+    let header = "# ootest revision 1\n# groups all\ngroup\ttest\trow\toracle\tcrate\na/A\tTEST\t-\tpassed\tpassed\n";
+    let run = |tail: &str| check_full_run(&format!("{header}{tail}"), "1", &expected);
+    // B can have no test rows (a legitimately excluded group).
+    assert!(run("# judged b/B\n# judged a/A\n# complete 2\n").is_ok());
+    for bad in [
+        "",
+        "# judged a/A\n# judged b/B\n",
+        "# judged a/A\n# complete 1\n",
+        "# judged a/A\n# judged b/B\n# judged c/C\n# complete 3\n",
+        "# judged a/A\n# judged c/C\n# complete 2\n",
+        "# judged a/A\n# judged a/A\n# complete 2\n",
+        "# judged a/A\n# judged b/B\n# complete 1\n",
+        "# judged a/A\n# judged b/B\n# complete 2\n# complete 2\n",
+    ] {
+        assert!(run(bad).is_err(), "{bad}");
+    }
+    assert!(manifest_groups("# ootest revision 2\na/A\n", "1").is_err());
 }
 
 /// Where the table goes: [`TABLE_ENV`]'s path, else `target/suite/table.tsv`.
