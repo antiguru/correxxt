@@ -471,6 +471,6 @@ fn work(shared: &Arc<Shared>, mailbox: &Arc<Mailbox>) {
 
 /// The system-service condition for an OS thread creation failure.
 #[cold]
-fn spawn_failed() -> crate::Failure {
+pub(crate) fn spawn_failed() -> crate::Failure {
     crate::Raised::syntax(48, 1, vec![b"ERROR CREATING THREAD".to_vec()]).into()
 }

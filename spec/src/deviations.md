@@ -170,8 +170,10 @@ no such code is present.
 On a 32-bit platform the stack of each thread that such a wait gets takes the
 address space of about 255 activities. There about 3,770 activities can be
 alive at once while no wait has a thread, about 3,000 beside three that do and
-about 2,740 beside four, and a program that starts more ends with a memory
-allocation failure. Ruled by the owner on 2026-12-23 (#2062).
+about 2,740 beside four, and a start beyond that raises `SYNTAX 48.1`, as one
+does that ooRexx cannot create a thread for
+([rule](r:class.message.start.memory)). Ruled by the owner on 2026-12-23
+(#2062).
 
 ## 15. Withdrawn
 

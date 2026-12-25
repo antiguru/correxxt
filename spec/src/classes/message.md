@@ -1388,6 +1388,14 @@ worked on job
 > report often names the line of the activity that waits for the message, and
 > the report of correxxt names the line that raised the error.
 
+r[class.message.start.memory]
+A `start` for whose new activity the host has no memory, or that would leave
+the activities already running too little to go on, raises `SYNTAX 48.1`, as
+ooRexx does where it cannot create the activity's thread. The message is not
+started, and a `SIGNAL ON SYNTAX` trap of the caller takes the condition. How
+many activities fit depends on the host's limit on the process's memory. The
+test of this rule needs such a limit, so it runs outside this page.
+
 r[class.message.start.report]
 The report of a started message's error is written before the message ends.
 While its lines are written, through the [trace
