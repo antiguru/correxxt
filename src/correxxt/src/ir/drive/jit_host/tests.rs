@@ -86,7 +86,7 @@ fn compiled_loops_print_what_the_interpreter_prints() {
 #[cfg(target_pointer_width = "64")]
 #[test]
 fn compiled_loops_run_with_minimum_frame_block() {
-    let (outcome, runs) = crate::on_thread_of(crate::INTERPRETER_STACK_BYTES, || {
+    let outcome = crate::on_thread_of(crate::INTERPRETER_STACK_BYTES, || {
         reset_compiled_runs();
         let outcome = crate::execute_kept(
             b"t.rex",
@@ -97,12 +97,12 @@ fn compiled_loops_run_with_minimum_frame_block() {
             ),
             Some(crate::INTERPRETER_STACK_BYTES),
         );
-        (outcome, compiled_runs())
+        assert!(compiled_runs() > 0, "the witness never entered compiled code");
+        outcome
     });
     assert_eq!(outcome.exit_code, 0, "{:?}", outcome.stderr);
     assert_eq!(outcome.stdout, b"800020000\n");
     assert!(outcome.stderr.is_empty());
-    assert!(runs > 0, "the witness never entered compiled code");
 }
 
 /// Runs `source` as a program on this thread, as `run::tests::run_source`
