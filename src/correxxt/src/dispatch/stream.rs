@@ -703,8 +703,14 @@ fn fifo_opened(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, 
                 fifo_opened,
             );
         }
-        let (again, held) =
-            crate::builtin::rxsock::wait_external_pinned(interp, pause, mark, opening, receiver)?;
+        let (again, held) = crate::builtin::rxsock::wait_external_pinned(
+            interp,
+            Vec::new(),
+            pause,
+            mark,
+            opening,
+            receiver,
+        )?;
         let Ok(held) = held.downcast::<FifoOpening>() else {
             return Err(crate::Loud::scheduler_inconsistency(
                 "a FIFO's open resumed with another wait's state",
@@ -1273,14 +1279,31 @@ fn read_off_baton(
     return Err(crate::Loud::scheduler_inconsistency("a read parked off Unix").into());
     #[cfg(unix)]
     let kept = read_kept(interp, receiver, args);
+    // The stream's guard lock goes with a wait off the stack, and is released once the read has
+    // answered. A pinned wait runs inside this call, whose end releases it as for any read.
+    #[cfg(unix)]
+    let guard = if interp.activity.pin_depth == 0 {
+        (interp.activity.scoped_guard.take()).map(|key| (key.object.bits(), key.scope.bits()))
+    } else {
+        None
+    };
     #[cfg(unix)]
     crate::builtin::rxsock::park_descriptor_native(
         interp,
         descriptor,
-        Box::new(reading),
+        Box::new(ReadWait { reading, guard }),
         kept,
         read_resumed,
     )
+}
+
+/// What a read that waits for a pipe or FIFO's data holds while it waits.
+#[cfg(unix)]
+struct ReadWait {
+    reading: Reading,
+    /// The stream's guard lock, held for the wait, so that another activity's CLOSE of the stream
+    /// waits for the read: the bits of its object and its scope, as [`FifoOpening`]'s.
+    guard: Option<(u64, u64)>,
 }
 
 /// `reading` run once, with a wait for data parking it where the stream is not one of records.
@@ -1296,6 +1319,7 @@ fn run_off_baton(
 }
 
 /// The receiver and the arguments of a read that waits, in one array that the wait keeps.
+#[cfg(unix)]
 fn read_kept(interp: &mut Interp, receiver: ObjRef, args: &[Option<ObjRef>]) -> ObjRef {
     let mut slots = Vec::with_capacity(args.len() + 1);
     slots.push(Some(receiver));
@@ -1306,41 +1330,60 @@ fn read_kept(interp: &mut Interp, receiver: ObjRef, args: &[Option<ObjRef>]) -> 
 }
 
 /// [`read_off_baton`]'s continuation: the read again, or the answer of a read that fails where
-/// a halt ended the wait.
+/// a halt ended the wait; then the stream's guard lock is released. A continuation that a pinned
+/// wait resumed waits for more data in a loop of pinned waits of its own, as [`fifo_opened`] does.
+#[cfg(unix)]
 fn read_resumed(interp: &mut Interp, kept: ObjRef) -> Result<Option<ObjRef>, Failure> {
-    let Some((ended, held)) = crate::builtin::rxsock::take_external(interp) else {
+    let Some((mut ended, held)) = crate::builtin::rxsock::take_external(interp) else {
         return Err(
             crate::Loud::scheduler_inconsistency("a stream read resumed with no wait").into(),
         );
     };
-    let Ok(reading) = held.downcast::<Reading>() else {
-        return Err(crate::Loud::scheduler_inconsistency(
-            "a stream read resumed with another wait's state",
-        )
-        .into());
-    };
-    let reading = *reading;
+    let mut wait = read_wait(held)?;
     let slots = interp.array_slots_of(kept).unwrap_or_default();
     let Some(Some(receiver)) = slots.first().copied() else {
         return Err(crate::Loud::scheduler_inconsistency("a stream read lost its stream").into());
     };
-    if ended.halted {
-        return reading.halted(interp, receiver);
-    }
-    let answer = run_off_baton(interp, receiver, &slots[1..], reading)?;
-    let Some(descriptor) = read::take_wait() else {
-        return Ok(answer);
+    let pinned = !interp.activity.resuming;
+    let answered = loop {
+        if ended.halted {
+            break wait.reading.halted(interp, receiver);
+        }
+        let answer = match run_off_baton(interp, receiver, &slots[1..], wait.reading) {
+            Ok(answer) => answer,
+            Err(failure) => break Err(failure),
+        };
+        let Some(descriptor) = read::take_wait() else {
+            break Ok(answer);
+        };
+        if !pinned {
+            return crate::builtin::rxsock::park_descriptor(
+                interp,
+                descriptor,
+                wait,
+                kept,
+                read_resumed,
+            );
+        }
+        let (again, held) =
+            crate::builtin::rxsock::wait_descriptor_pinned(interp, descriptor, wait, kept)?;
+        (ended, wait) = (again, read_wait(held)?);
     };
-    #[cfg(not(unix))]
-    return Err(crate::Loud::scheduler_inconsistency("a read parked off Unix").into());
-    #[cfg(unix)]
-    crate::builtin::rxsock::park_descriptor(
-        interp,
-        descriptor,
-        Box::new(reading),
-        kept,
-        read_resumed,
-    )
+    if let Some((object, scope)) = wait.guard
+        && let (Some(object), Some(scope)) = (handle_from_bits(object), handle_from_bits(scope))
+    {
+        interp.release_guard(crate::guards::GuardKey { object, scope });
+    }
+    answered
+}
+
+/// The state a read's wait held, back from the wait.
+#[cfg(unix)]
+fn read_wait(held: Box<dyn std::any::Any + Send>) -> Result<Box<ReadWait>, Failure> {
+    held.downcast::<ReadWait>().map_err(|_| {
+        crate::Loud::scheduler_inconsistency("a stream read resumed with another wait's state")
+            .into()
+    })
 }
 
 /// A read on a stream opened WRITE, which is write-only (rexxref

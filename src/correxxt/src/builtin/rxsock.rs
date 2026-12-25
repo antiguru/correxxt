@@ -1161,19 +1161,20 @@ pub(crate) fn park_external_native(
 }
 
 /// [`park_external`] for a continuation a pinned wait resumed, which cannot
-/// record a park of its own: the wait for `mark`, a halt or `deadline` runs
+/// record a park of its own: the wait for `polls`, `mark`, a halt or `deadline` runs
 /// the other activities here, and how it ended is answered with what it held.
 /// A failure that ends the wait drops what it held.
 #[cfg(unix)]
 pub(crate) fn wait_external_pinned(
     interp: &mut Interp,
+    polls: Vec<PollRequest>,
     deadline: Option<Instant>,
     mark: Arc<EndMark>,
     held: Box<dyn std::any::Any + Send>,
     receiver: ObjRef,
 ) -> Result<(Ended, Box<dyn std::any::Any + Send>)> {
     let wait = SocketWait {
-        polls: Vec::new(),
+        polls,
         deadline,
         op: Pending::External(held),
         helper: None,
@@ -2635,6 +2636,24 @@ pub(crate) fn park_descriptor_native(
         interp.activity.socket_wait = None;
     }
     parked
+}
+
+/// [`wait_external_pinned`] for the data of `descriptor`.
+#[cfg(unix)]
+pub(crate) fn wait_descriptor_pinned(
+    interp: &mut Interp,
+    descriptor: SocketId,
+    held: Box<dyn std::any::Any + Send>,
+    receiver: ObjRef,
+) -> Result<(Ended, Box<dyn std::any::Any + Send>)> {
+    wait_external_pinned(
+        interp,
+        vec![(descriptor, PollFlags::IN)],
+        None,
+        EndMark::unregistered(),
+        held,
+        receiver,
+    )
 }
 
 /// [`park_descriptor_native`] from a continuation, which answers as [`park_external`] does.
