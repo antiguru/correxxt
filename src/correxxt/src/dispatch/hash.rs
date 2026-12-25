@@ -50,8 +50,8 @@ const OWNED: &[&str] = &[
     "Properties",
 ];
 
-/// The classes whose `put` takes its index from its value --
-/// `IndexOnlyHashCollection`, whose only two subclasses are `Set` and `Bag`.
+/// The classes whose `put` takes its index from its value: only `Set` and
+/// `Bag`.
 const INDEX_ONLY: &[&str] = &["Set", "Bag"];
 
 /// The classes whose `put` adds a second entry under an existing index instead
@@ -297,13 +297,12 @@ fn holds_store_class(interp: &mut Interp, class: ObjRef) -> bool {
 /// Which key protocol a receiver's class uses.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Keys {
-    /// `IdentityHashContents`: reference identity, hashed by the object's own
-    /// hash value rather than by the identity hash, which would lose its
-    /// lookups in a saved image.
+    /// Reference identity, hashed by the object's own
+    /// hash value.
     Identity,
-    /// `EqualityHashContents`: `equalValue`, hashed by `hash()`.
+    /// Equality by `==`, hashed by the object's `HASHCODE`.
     Equality,
-    /// `StringHashContents`: the index's STRING VALUE, compared as bytes and
+    /// The index's STRING VALUE, compared as bytes and
     /// hashed by the seed's store hash, which no `HASHCODE` answer meets.
     StringValue,
 }
@@ -662,8 +661,8 @@ fn index_argument(args: &[Option<ObjRef>], position: usize) -> Result<ObjRef, Fa
         .ok_or_else(|| Raised::missing_named_argument("index").into())
 }
 
-/// `validateIndex`: a string-keyed collection takes its index as
-/// `stringArgument(index, "index")`, and every other collection takes it as
+/// The index of a send: a string-keyed collection takes it as
+/// a string argument named `index`, and every other collection takes it as
 /// given.
 fn validated_index(
     interp: &mut Interp,
@@ -736,13 +735,13 @@ pub(super) fn store_put(
         return Err(Raised::missing_named_argument("item").into());
     };
     // **A `Set`'s index is its value.**
-    // `IndexOnlyHashCollection::validateValueIndex`: the value is required,
+    // The value is required, and
     // the index is optional, and an index that is given must equal the value
     // or the send is 93.949. Measured: `s~put('a')` twice leaves `items` at 1,
     // `s~put('b','b')` is accepted, and `s~put('c','d')` raises.
     let index = if kind.has(HashKind::INDEX_ONLY) {
         match args.get(1).copied().flatten() {
-            // The index-equality test is `isIndexEqual(value, index)` -- the
+            // The value is compared with the index and not the other way round: the
             // VALUE receives the `==`.
             Some(given) if !super::collection::same_item(interp, item, given)? => {
                 return Err(Raised::index_does_not_match().into());
@@ -941,7 +940,7 @@ fn native_hash_index(
     }
     let wanted = super::collection::item_argument(args)?;
     if index_only(interp, receiver) {
-        // `IndexOnlyHashCollection` looks the item up as an index -- one
+        // Such a collection looks the item up as an index -- one
         // `hashCode` to it, `==` against the stored indexes of that hash --
         // and answers the stored object, `.nil` for none.
         let (store, found) = probe(interp, receiver, wanted)?;
@@ -1415,7 +1414,7 @@ fn hash_at(
     name: &'static [u8],
 ) -> Result<Option<ObjRef>, Failure> {
     // **One body, two stores.** `IdentityTable`'s `At`, `Put` and `[]` rows are
-    // donated to `StringTable` and that whole set on to `Directory`, so
+    // those of `StringTable` too, and that whole set is `Directory`'s, so
     // `Table`, `IdentityTable`, `StringTable` and `Directory` share one method
     // identity. A table this crate built on `NativeObject`'s map reads that
     // map; everything else reads the store.
@@ -1527,7 +1526,7 @@ fn hash_put(
 }
 
 /// `~unknown(message, arguments)` on a `Directory` or a `StringTable`: **the
-/// entry-method mechanism**, `StringHashCollection::unknown`.
+/// entry-method mechanism**.
 pub(super) fn native_hash_unknown(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -1905,7 +1904,7 @@ pub(super) const NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
     // is why adding `Set` to [`OWNED`] alone left it refusing.
     ("Set", "HASITEM", Arity::Fixed(1), native_hash_has_index),
     ("Set", "REMOVEITEM", Arity::Fixed(1), native_hash_remove),
-    // `StringHashCollection`'s four, which read the same store the index
+    // The four of the string-keyed classes, which read the same store the index
     // family reads and upper-case the name on the way in.
     ("Directory", "ENTRY", Arity::Fixed(1), native_hash_entry),
     (

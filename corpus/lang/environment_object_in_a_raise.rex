@@ -9,8 +9,8 @@
  *
  * Everything here is the other side. The ARRAY and USER lines were rc 120
  * for a while: the first version of that fix checked ARRAY elements, and
- * checked ADDITIONAL under every condition. The ARRAY form builds a real
- * ArrayClass from its elements first, so the requestArray below it gets an
+ * checked ADDITIONAL under every condition. The ARRAY form makes an
+ * Array from its elements first, so the conversion below it gets an
  * array and returns it unchanged; the elements are rendered, never
  * converted. DESCRIPTION is a different keyword and is never converted
  * either.

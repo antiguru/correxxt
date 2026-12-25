@@ -192,7 +192,7 @@ pub(super) fn ordered_pairs(
     Ok(pairs)
 }
 
-/// `ArrayClass`'s `lastItem`: the 1-based index of the outermost occupied
+/// The last item's place: the 1-based index of the outermost occupied
 /// slot, or 0 for a collection holding nothing.
 pub(super) fn last_item(interp: &mut Interp, receiver: ObjRef) -> Result<usize, Failure> {
     let store = store_of(interp, receiver)?;

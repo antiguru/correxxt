@@ -1,6 +1,6 @@
 /* An explicit UNINIT send does not stop the collector sending another, so
    the extension's own guard is what a second finalization reaches: with
-   CSELF dropped, CSELF arrives as a null pointer and RegExp_Uninit deletes
+   CSELF dropped, RegExp_Uninit gets a null pointer and must free
    nothing. */
 r = .Sub~new('a*b')
 r~uninit

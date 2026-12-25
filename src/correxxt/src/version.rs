@@ -24,17 +24,17 @@ pub(crate) const VERSION: &[u8] = concat!(
 )
 .as_bytes();
 
-/// `RexxInfo~version`: `ORX_VER.ORX_REL.ORX_MOD`, rendered with the same
+/// `RexxInfo~version`: version, release and modification, rendered with the same
 /// `%d.%d.%d` that the version string embeds in [`VERSION`].
 pub(crate) const VERSION_NUMBER: &[u8] = part(VERSION, UNDERSCORE + 1, PAREN);
 
-/// `RexxInfo~majorVersion`: `ORX_VER`, [`VERSION_NUMBER`]'s first field.
+/// `RexxInfo~majorVersion`: [`VERSION_NUMBER`]'s first field.
 pub(crate) const MAJOR_VERSION: &[u8] = part(VERSION_NUMBER, 0, FIRST_DOT);
 
-/// `RexxInfo~release`: `ORX_REL`, [`VERSION_NUMBER`]'s second field.
+/// `RexxInfo~release`: [`VERSION_NUMBER`]'s second field.
 pub(crate) const RELEASE: &[u8] = part(VERSION_NUMBER, FIRST_DOT + 1, SECOND_DOT);
 
-/// `RexxInfo~modification`: `ORX_MOD`, [`VERSION_NUMBER`]'s third field.
+/// `RexxInfo~modification`: [`VERSION_NUMBER`]'s third field.
 pub(crate) const MODIFICATION: &[u8] = part(VERSION_NUMBER, SECOND_DOT + 1, VERSION_NUMBER.len());
 
 /// `RexxInfo~languageLevel`: the word the version string carries after the

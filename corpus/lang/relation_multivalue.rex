@@ -93,8 +93,8 @@ rp = .Relation~new
 rp~putAll(ra)
 say 'rel putAll' rp~items
 
-/* RelationClass's own methods take their index POSITIONALLY where
- * HashCollection's take it as a named argument, so the two families raise
+/* Relation's own methods take their index POSITIONALLY where
+ * those of the other collections name the argument, so the two families raise
  * different errors for the same omission: 93.903 here against `at()`'s
  * 88.901.  The last send is untrapped so the 93.903 text and the frame line
  * are compared as bytes.  rc 163.

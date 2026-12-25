@@ -5,7 +5,7 @@
  * answer, so each line is a place a wrong answer could hide. The ones here
  * are the ones the two implementations agree on, and the agreement is
  * structural rather than lucky: all of them reach the object through
- * stringValue(), which is the default name for a class and the
+ * its name, which is the default name for a class and the
  * assigned ~objectName for a directory -- the same bytes this crate renders.
  *
  * The operator is sent to the LEFT operand on the oracle, so an object on
@@ -19,8 +19,8 @@
  * `do i = 1 to .ARRAY` is refused with the object on the right.
  * environment_object_in_a_loop_header.rex carries that boundary.
  *
- * The concatenation family is the exception in the other direction: it calls
- * stringValue() on both sides whichever operand is the object, so all three
+ * The concatenation family is the exception in the other direction: it asks
+ * for the name on both sides whichever operand is the object, so all three
  * spellings agree with the object on the left.
  *
  * The last clause raises deliberately: 93.943 substitutes the object's own

@@ -5,7 +5,7 @@ count 52
    "not found" text can reach standard error.
 
    The 127 commands also trace themselves on standard error under the default
-   setting, which is `TRACE N`: `defaultTraceFlags` carries `traceFailures`,
+   setting, which is `TRACE N`: that setting traces failures,
    so a failing command echoes its clause, its string and `+++ "RC(127)"` in a
    program that names no `TRACE` at all. */
 

@@ -44,7 +44,7 @@ say 'isEmpty' t~isEmpty '/' .Queue~new~isEmpty
 
 /* A section of a Queue is a QUEUE and not an Array, which is
    what the oracle allocates.  The proof is that the result does NOT
-   answer `makeString`: RemoveMethod stripped it from Queue. */
+   answer `makeString`: Queue doesn't have that method. */
 sec = t~section(1, 1)
 say 'section class' sec~class~id 'items' sec~items
 say sec~makeString('L', ',')

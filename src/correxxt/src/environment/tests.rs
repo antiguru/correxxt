@@ -61,7 +61,7 @@ fn every_name_the_oracle_answers_resolves_or_is_loud() {
 }
 
 /// The environment holds the classes the registry registered, and the
-/// entries `addToEnvironment` adds by hand.
+/// entries added by hand.
 #[test]
 fn the_environment_holds_the_native_classes_and_the_hand_registered_entries() {
     let mut interp = Interp::new();

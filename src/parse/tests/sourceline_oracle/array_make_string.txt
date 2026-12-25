@@ -8,7 +8,7 @@ count 55
  * reason: makeString('C') concatenates where the string context joins with
  * the line ending, which is makeString's own default. A third answer, the one
  * Object's own string method gives, is not asked for here: ~string reports
- * stringValue(), which for an array is its default name, and
+ * the object's name, which for an array is its default name, and
  * array_unknown_method.rex beside it is where those bytes are compared.
  *
  * T below has more than one superclass so a separator has somewhere to

@@ -270,6 +270,25 @@ impl FrameArena {
         0
     }
 
+    /// Allocates the first block of an arena that has none, so that the first
+    /// frame reserved finds it, and answers whether the arena now has one:
+    /// `false` where the allocator refused the block. An arena that has a
+    /// block already answers `true` and is left as it was.
+    pub fn try_allocate_first(&self) -> bool {
+        let mut blocks = self.blocks.borrow_mut();
+        if !blocks.is_empty() {
+            return true;
+        }
+        let layout = self.size.layout();
+        // SAFETY: `layout` is at least `GUARD` cells, so not zero-sized.
+        let raw = unsafe { alloc_zeroed(layout) }.cast::<Cell<ObjRef>>();
+        let Some(raw) = NonNull::new(raw) else {
+            return false;
+        };
+        blocks.push(raw);
+        true
+    }
+
     /// Releases `frame`, which must be the most recently reserved live one.
     #[inline]
     pub fn release(&self, frame: RegFrame<'_>) {

@@ -1,4 +1,4 @@
-/* A List index is converted with unsignedNumberValue at ARGUMENT_DIGITS, not
+/* A List index is converted to a whole number at the argument digits, not
  * compared as an object: every spelling of one names entry 1, and a spelling
  * that will not convert is 93.918 rather than an answer.
  *

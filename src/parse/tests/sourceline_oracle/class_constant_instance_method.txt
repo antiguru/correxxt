@@ -1,7 +1,7 @@
 count 38
 /* A ::CONSTANT installs its getter on the instance side as well as the class
    side, and ~method is a reader for the instance
-   side: it retrieves from the class's own instanceMethodDictionary
+   side: it answers from the methods the class gives its instances
    (Class~method).
 
    The class-only ::METHOD under the same ::CLASS is what makes the constant's

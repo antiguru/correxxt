@@ -32,15 +32,15 @@ const SYSTEM_NAMES: &[&[u8]] = &[
 #[cfg(windows)]
 const SYSTEM_NAMES: &[&[u8]] = &[b"CMD", b"", b"COMMAND", b"SYSTEM", b"PATH"];
 
-/// A native command handler: what a `CommandHandler` holds for every handler
-/// type but `REXX_OBJECT`.
+/// A native command handler: what is held for every kind of
+/// handler but one written in Rexx.
 #[derive(Clone)]
 pub(crate) enum NativeKind {
     System(Handler),
     /// One an extension registered (`AddCommandEnvironment`), `DIRECT` or
     /// `REDIRECTING`.
     Registered(Rc<CommandHandler>),
-    /// A classic subcommand handler (`REGISTERED_NAME`).
+    /// A classic subcommand handler, registered by name.
     Classic(ClassicEntry),
     /// One of a library this crate runs in Rust, whose own is a classic one.
     Library(EnvironmentBody),
@@ -97,7 +97,7 @@ fn in_use(stack: &[Entry]) -> Option<Entry> {
 }
 
 /// The `ADDRESS ... WITH` redirection of a command a handler written in Rexx
-/// runs (`CommandIOContext`): the input lines, read one at a time, and the
+/// runs: the input lines, read one at a time, and the
 /// lines written, which reach their targets when the command returns.
 struct CommandIo {
     context: Rc<IoContext>,
@@ -739,7 +739,11 @@ impl Interp {
         let code = self.string_value_text(code)?;
         let code = whole_value(&code).and_then(|code| u64::try_from(code).ok());
         let code = code.unwrap_or_default();
-        let items = additional.and_then(|array| self.array_slots_of(array));
+        // An instance of a subclass of Array keeps its items in a store of its own.
+        let items = additional.and_then(|array| {
+            let store = crate::dispatch::array_store(self, array);
+            self.array_slots_of(store)
+        });
         let texts = items.unwrap_or_default().into_iter().map(|item| {
             item.map(|item| self.unsent_string_value_text(item))
                 .unwrap_or_default()

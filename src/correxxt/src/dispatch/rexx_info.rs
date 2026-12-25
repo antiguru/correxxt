@@ -70,7 +70,7 @@ pub(super) static NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
 /// The platform's `PATH_MAX`, from which the maximum path length is taken.
 const PATH_MAX: usize = 4096;
 
-/// `ORX_BLD`: the source-control revision the interpreter was configured at.
+/// The source-control revision the interpreter was configured at.
 const BUILD_LEVEL: i64 = 0;
 
 /// The largest value a whole-number conversion can produce, and the ceiling on
@@ -85,7 +85,7 @@ const MAX_WHOLENUMBER: i64 = {
     power - 1
 };
 
-/// A whole number as the object a `new_integer` answers, falling back to the
+/// A whole number as a whole-number object, falling back to the
 /// digits when it is wider than a tagged small integer.
 fn whole(interp: &mut Interp, value: i64) -> ObjRef {
     ObjRef::small_int(value).unwrap_or_else(|| interp.text_built(value.to_string().into_bytes()))
@@ -111,7 +111,7 @@ fn case_sensitive_files(
     Ok(Some(crate::eval::logical(true)))
 }
 
-/// `RexxInfo::copyRexx`, whose whole body is the 93.970 raise.
+/// `RexxInfo~copy`, which only raises 93.970.
 fn copy(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -151,7 +151,7 @@ fn library_path(
     file_object(interp, directory)
 }
 
-/// `SysProcess::getExecutableFullPath`: the running executable, resolved.
+/// The running executable's full path, resolved.
 fn executable_path() -> Option<std::path::PathBuf> {
     std::env::current_exe().and_then(std::fs::canonicalize).ok()
 }
@@ -183,7 +183,7 @@ fn date(
     Ok(Some(interp.text(version::BUILD_DATE)))
 }
 
-/// `#ifdef _DEBUG`.
+/// Whether this is a debug build.
 fn debug(
     _interp: &mut Interp,
     _cleared: Cleared,
@@ -225,8 +225,8 @@ fn end_of_line(
     Ok(Some(interp.text(b"\n")))
 }
 
-/// `GlobalNames::SCIENTIFIC`, which that function returns unconditionally --
-/// its own comment is "always scientific". Not the default setting's form,
+/// Always `SCIENTIFIC`.
+/// Not the default setting's form,
 /// which would agree on this interpreter and stop matching on one where they
 /// parted.
 fn form(
@@ -282,7 +282,7 @@ fn internal_min_number(
     Ok(Some(whole(interp, -MAX_WHOLENUMBER)))
 }
 
-/// `Interpreter::getLanguageLevelString()`, which is also the word `PARSE
+/// The language level, which is also the word `PARSE
 /// VERSION` carries.
 fn language_level(
     interp: &mut Interp,
@@ -293,7 +293,7 @@ fn language_level(
     Ok(Some(interp.text(version::LANGUAGE_LEVEL)))
 }
 
-/// `ORX_VER`.
+/// The first field of the version number.
 fn major_version(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -346,7 +346,7 @@ fn min_exponent(
     Ok(Some(whole(interp, i64::from(correxxt_num::MIN_EXPONENT))))
 }
 
-/// `ORX_MOD`.
+/// The third field of the version number.
 fn modification(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -356,7 +356,7 @@ fn modification(
     Ok(Some(interp.text(version::MODIFICATION)))
 }
 
-/// `Interpreter::getVersionString()`, the same string `PARSE VERSION` answers
+/// The interpreter's version, the same string `PARSE VERSION` answers
 /// and the same constant.
 fn name(
     interp: &mut Interp,
@@ -387,7 +387,7 @@ fn path_separator(
     Ok(Some(interp.text(b":")))
 }
 
-/// `SystemInterpreter::getPlatformName()`, which is `ORX_SYS_STR` -- the same
+/// The platform's name -- the same
 /// constant `PARSE SOURCE`'s first word reads.
 fn platform(
     interp: &mut Interp,
@@ -398,7 +398,7 @@ fn platform(
     Ok(Some(interp.text(version::PLATFORM)))
 }
 
-/// `ORX_REL`.
+/// The second field of the version number.
 fn release(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -408,7 +408,7 @@ fn release(
     Ok(Some(interp.text(version::RELEASE)))
 }
 
-/// `ORX_BLD` -- see [`BUILD_LEVEL`].
+/// The build number: see [`BUILD_LEVEL`].
 fn revision(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -418,7 +418,7 @@ fn revision(
     Ok(Some(whole(interp, BUILD_LEVEL)))
 }
 
-/// `ORX_VER.ORX_REL.ORX_MOD`.
+/// Version, release and modification, with dots between.
 fn version(
     interp: &mut Interp,
     _cleared: Cleared,

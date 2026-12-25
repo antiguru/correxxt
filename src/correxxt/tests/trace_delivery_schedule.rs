@@ -1,7 +1,7 @@
 //! A trace line's delivery to a short Rexx destination lets no other
 //! activity's lines in, and one to a guarded destination that runs nested
 //! code delivers every line, under any schedule of the simulation mode. The oracle
-//! gives up the kernel only in an activation past `yieldInstructions` or at a
+//! gives up the kernel only after an activation has run for a while or at a
 //! native call, and this destination's `lineOut` has neither.
 
 use std::process::Command;

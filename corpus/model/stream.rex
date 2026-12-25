@@ -430,7 +430,7 @@ lines: procedure expose m.
   if m.0record > 0 then
     return (length(m.0data) + m.0record - 1) % m.0record - (m.0read - 1) % m.0record
   /* Counting text lines reads the stream, so the stream is READY after it
-     (the documentation is silent; the oracle's `readSetup`). */
+     (the documentation is silent; measured on the oracle). */
   m.0state = 'READY'
   rest = substr(m.0data, m.0read)
   n = countstr('0a'x, rest)

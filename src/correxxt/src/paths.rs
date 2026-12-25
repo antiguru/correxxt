@@ -160,7 +160,7 @@ mod tests {
             .expect("UTF-8 in, UTF-8 out")
     }
 
-    /// `normalizePathName`'s reductions, each with its expected answer.
+    /// The reductions of a path, each with its expected answer.
     #[test]
     fn normalize_makes_one_spelling_of_a_path() {
         assert_eq!(normalize("lib.rex", "/a/b"), "/a/b/lib.rex");

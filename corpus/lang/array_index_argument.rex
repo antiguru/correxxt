@@ -1,4 +1,4 @@
-/* The index-taking half.  These go through validateIndex and raise a
+/* The index-taking half.  These read an array index and raise a
    different error from the item-taking three in `array_item_argument.rex` --
    measured, and invisible to any zero-argument probe because both families
    are loud until the bodies exist. */

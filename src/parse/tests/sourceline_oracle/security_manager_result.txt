@@ -1,7 +1,7 @@
 count 33
 /* What a manager has to answer, and what happens when it does not.
 
-   `callSecurityManager` requires a result and requires it to be a logical
+   A call of the security manager requires a result, and one that is a logical
    value, so a manager that returns nothing raises 91.999 and one that returns
    anything else raises 34.903. Both are raised at the checkpoint, inside the
    agent, and reach this program as ordinary SYNTAX conditions. */

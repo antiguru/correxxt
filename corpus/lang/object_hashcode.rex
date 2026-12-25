@@ -2,8 +2,8 @@
  * rendered as its own eight
  * bytes, little-endian.
  *
- * getHashValue is virtual. NilObject, String, Pointer, Integer, NumberString
- * and Class override it with a value; every other receiver takes the identity
+ * The hash depends on the class. .nil, strings, pointers, whole numbers
+ * and classes have one of their value; every other receiver takes the identity
  * hash, which is the complement of an address and cannot be compared across
  * processes. So the identity rows below print RELATIONS rather than values --
  * that a hash equals itself, that two objects differ, and that the width is

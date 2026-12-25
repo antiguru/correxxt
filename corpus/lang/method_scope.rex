@@ -15,8 +15,8 @@
  *     methods);
  *   - ::ATTRIBUTE's two accessors and ::CONSTANT, whose names no ::METHOD in
  *     this file spells;
- *   - a class built natively, and a name donated to one class out of
- *     another's dictionary, whose scope is the receiving class.
+ *   - a class built natively, and a name that one class took over from
+ *     another, whose scope is the receiving class.
  *
  * The .nil row is what a build that fills the scope in unconditionally gets
  * wrong, and no other program here asks a method object that has no scope.
@@ -47,8 +47,8 @@ say 'attribute-set' .base~method('A=')~scope~id
 say 'constant' .base~method('C')~scope~id
 say 'render' .base~method('M')~scope
 
-/* APPEND is .Array's own, and AT is .StringTable's, donated into .Directory's
-   own dictionary by inheriting StringTable's instance methods. */
+/* APPEND is .Array's own, and AT is .StringTable's, which .Directory
+   has as a method of its own. */
 say 'library' .Array~method('APPEND')~scope~id
 say 'donated' .Directory~method('AT')~scope~id
 

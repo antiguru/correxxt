@@ -1,7 +1,7 @@
 count 29
 /* A condition raised inside the interpreter's own library.
  *
- * The oracle runs these methods out of a saved image, which carries no
+ * On the oracle these methods carry no
  * source, so its traceback cannot echo a clause and uses the
  * sourceless trace-line format instead.
  * This crate has the library's text --

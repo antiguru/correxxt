@@ -2,10 +2,10 @@
  * echoed with the ordinary *-* prefix, and nothing else is.
  *
  * THE RULE IS ABOUT EXECUTION, NOT ABOUT ROUTES, and stating it the other
- * way round is what this header got wrong. The oracle's
- * RexxInstructionLabel::execute traces through traceLabel and nothing else,
- * and traceLabel's gate is tracingLabels() -- so a label echoes whenever
- * control reaches it, however it got there. That one C++ site is the whole
+ * way round is what this header got wrong. The oracle traces a
+ * label when it runs and nowhere else, and the only
+ * condition is that labels are traced -- so a label echoes whenever
+ * control reaches it, however it got there. That is the whole
  * condition; nothing anywhere enumerates the ways control can arrive.
  *
  * The routes below are examples that have been probed, never a closed set;

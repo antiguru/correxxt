@@ -1,4 +1,4 @@
-/* The cd command run in this process, as sys_process_cd runs it: the home
+/* The cd command run in this process, as the oracle runs it: the home
    directory and the tilde forms, quotes and backslash escapes, an account
    name, the null target, leading and trailing blanks, a link and the
    directory beyond its parent, and DIRECTORY() reporting the physical path

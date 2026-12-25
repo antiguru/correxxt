@@ -327,7 +327,7 @@ pub(super) static NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
 
 /// `MutableBuffer~new(string, size, ...)`: an instance carrying the string and
 /// the capacities derived from the arguments: `default_size` is the second
-/// argument or `DEFAULT_BUFFER_LENGTH`, and the capacity is that or the
+/// argument or the default length, and the capacity is that or the
 /// string's length, whichever is larger.
 pub(super) fn native_mutable_buffer_new(
     interp: &mut Interp,

@@ -66,7 +66,7 @@ pub trait Surface {
     /// Whether `object` is an instance of `String` that is not a number.
     fn is_string(&mut self, object: ObjRef) -> bool;
 
-    /// `raw_string`: a string of `length` zero bytes, which
+    /// A string of `length` zero bytes, which
     /// [`Surface::finish_string`] fills.
     fn new_raw_string(&mut self, length: usize) -> ObjRef;
 
@@ -626,7 +626,7 @@ impl<'a> Activation<'a> {
         });
     }
 
-    /// `RaiseCondition`, with `name` upper-cased as `new_upper_string` does.
+    /// `RaiseCondition`, with `name` in upper case.
     /// A null `description`, `additional` or `result` is an argument not
     /// given; a handle this call does not hold is 93.911 naming its argument,
     /// as `throw` reports one, and no condition is raised.
@@ -1357,7 +1357,7 @@ impl<'a> Activation<'a> {
     }
 
     /// `NewArray`: an array of that size and no items, or 93.959 for a size
-    /// above the largest fixed array size, as `new_array` raises it.
+    /// above the largest fixed array size.
     pub fn new_array_sized(&self, size: usize) -> RexxObjectPtr {
         const SLOT: &str = "RexxThreadInterface.NewArray";
         const MAX_FIXED_ARRAY_SIZE: u64 = 100_000_000_000_000_000;

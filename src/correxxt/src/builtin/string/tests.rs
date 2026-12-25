@@ -208,10 +208,8 @@ fn the_searching_builtins_answer_the_oracles_own_bytes() {
     // to see the difference, and the explicit range is the other half.
     assert_eq!(answer(b"LASTPOS", &[b"b", b"banana", b"5"]), b"1");
     assert_eq!(answer(b"LASTPOS", &[b"b", b"banana", b"5", b"2"]), b"0");
-    // The pair that rules out `find_forward`'s rescan here: a decoy
-    // sharing the needle's first byte, at the same position a POS window
-    // this size would have let it reach one range further back.
-    // `find_backward`'s own doc has the oracle source citation.
+    // The whole match has to lie in the range, also where an earlier byte
+    // of the range is the needle's first byte.
     assert_eq!(
         answer(b"LASTPOS", &[b"345", b"Y3Y345YYYYYY", b"8", b"4"]),
         b"0"
@@ -457,7 +455,7 @@ fn a_bad_argument_kind_names_the_routine_and_the_call_position() {
         )
     );
     // A pad is refused whether or not it could be used, and a value
-    // needing more than ARGUMENT_DIGITS is not a whole number.
+    // needing more than 18 digits is not a whole number.
     assert_eq!(
         raised(b"LEFT", &[Some(b""), Some(b"0"), Some(b"xx")]),
         (
@@ -707,7 +705,7 @@ fn a_result_too_large_to_allocate_is_the_oracles_own_error_5() {
     }
 }
 
-/// The whole-number conversion runs at `ARGUMENT_DIGITS`, not at the
+/// The whole-number conversion runs at 18 digits, not at the
 /// caller's `NUMERIC DIGITS`, and the two disagree in both directions.
 #[test]
 fn the_whole_number_conversion_uses_the_argument_precision() {

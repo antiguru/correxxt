@@ -11,10 +11,10 @@
  * Which operand an operator's own error message names differs by family, and
  * the pair that shows it is the `&` row inside the SELECT against the
  * arithmetic clause after `done`. A logical operator reports the *conversion*
- * -- `andOp` converts and then checks the string's truth value -- and a
+ * -- `&` converts and then checks the string's truth value -- and a
  * trapped row cannot show a message at all, which is why the arithmetic one is
  * the untrapped clause: it reports the *object*, because string arithmetic
- * is handed `otherObj` and never the string it converted to.
+ * reports the operand and never the string it converted to.
  *
  *.
  */

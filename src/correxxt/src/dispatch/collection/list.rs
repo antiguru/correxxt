@@ -188,7 +188,7 @@ fn list_position(
         let written = interp.to_text(handle);
         return Err(Raised::incorrect_list_index(&written).into());
     };
-    // `isIndexValid` is `isInUse`, so `validateIndex` answers NoLink
+    // An index is valid only while its entry is in use, so there is no index
     // for an entry holding nothing and every lookup reads it as
     // absent. No program makes one any more (`r[class.list.nothing]`);
     // the test is kept so that the layout's empty item is never read as a

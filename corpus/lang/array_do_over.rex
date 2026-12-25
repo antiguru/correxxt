@@ -1,6 +1,6 @@
 /* DO OVER an Array.
  *
- * The target is handed to requestArray, so an array iterates its own
+ * The target is converted to an array, so an array iterates its own
  * non-empty slots -- an omitted position is skipped where an explicit .nil is
  * yielded -- and a value that is not an array iterates once yielding itself.
  *

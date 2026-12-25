@@ -1,5 +1,5 @@
 count 30
-/* RAISE SYNTAX ADDITIONAL takes requestArray's array, which the condition
+/* RAISE SYNTAX ADDITIONAL is converted to an array, which the condition
    object carries; 98.939 where there is none or it is not
    single-dimensional. Under USER nothing converts. */
 call t '.environment', .environment

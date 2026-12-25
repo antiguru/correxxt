@@ -681,12 +681,12 @@ impl Interp {
                 b"INVOCATION",
                 b"LINE",
                 b"NAME",
-                b"TARGET",
                 b"TRACELINE",
                 b"TYPE",
             ] {
                 self.frame_entry_into(table, frame, name)?;
             }
+            self.frame_entry_into(table, frame, b"TARGET")?;
             crate::dispatch::hash::directory_put(self, table, b"EXECUTABLE", executable)?;
         }
         Ok(table)

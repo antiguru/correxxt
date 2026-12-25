@@ -1288,7 +1288,10 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             };
             answer(interp, sent_in_all(sent, result))
         }
-        Pending::Select { .. } if closed => answer(interp, Err(EBADF)),
+        Pending::Select { sets } if closed => {
+            renumber(interp, &sets);
+            answer(interp, Err(EBADF))
+        }
         // Never parked with this continuation; answered as a failed call.
         Pending::External(_) => answer(interp, Err(EINTR)),
         Pending::Select { sets } => {
@@ -2494,6 +2497,7 @@ fn finish_select(interp: &mut Interp, sets: &[Option<Set>; 3]) -> ObjRef {
     let reached = reached(sets);
     let polls = select_polls(sets, &reached);
     let Some(revents) = poll_now(&polls) else {
+        renumber(interp, sets);
         return answer(interp, Err(EBADF));
     };
     let mut revents = revents.into_iter();
@@ -2521,7 +2525,9 @@ fn finish_select(interp: &mut Interp, sets: &[Option<Set>; 3]) -> ObjRef {
         count += counted.len();
         kept.push(Some(ready));
     }
-    if count > 0 {
+    if count == 0 {
+        renumber(interp, sets);
+    } else {
         for (set, ready) in sets.iter().zip(kept) {
             let (Some(set), Some(ready)) = (set, ready) else {
                 continue;
@@ -2535,6 +2541,21 @@ fn finish_select(interp: &mut Interp, sets: &[Option<Set>; 3]) -> ObjRef {
         }
     }
     answer(interp, Ok(i64::try_from(count).unwrap_or(i64::MAX)))
+}
+
+/// Writes each stem of `sets` back with the sockets it listed, as numbers:
+/// its tail `0` the count and its tails from `1` the entries, as a call that
+/// answers `0`, or `-1` from the wait itself, leaves them
+/// (`r[rxsock.sockets.select]`).
+fn renumber(interp: &mut Interp, sets: &[Option<Set>; 3]) {
+    for set in sets.iter().flatten() {
+        let total = i64::try_from(set.sockets.len()).unwrap_or(i64::MAX);
+        set.stem.set_number(interp, b"0", total);
+        for (index, fd) in set.sockets.iter().enumerate() {
+            set.stem
+                .set_number(interp, (index + 1).to_string().as_bytes(), i128::from(*fd));
+        }
+    }
 }
 
 #[cfg(all(test, unix))]

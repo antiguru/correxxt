@@ -170,8 +170,10 @@ no such code is present.
 On a 32-bit platform the stack of each thread that such a wait gets takes the
 address space of about 255 activities. There about 3,770 activities can be
 alive at once while no wait has a thread, about 3,000 beside three that do and
-about 2,740 beside four, and a program that starts more ends with a memory
-allocation failure. Ruled by the owner on 2026-12-23 (#2062).
+about 2,740 beside four, and a start beyond that raises `SYNTAX 48.1`, as one
+does that ooRexx cannot create a thread for
+([rule](r:class.message.start.memory)). Ruled by the owner on 2026-12-23
+(#2062).
 
 ## 15. Withdrawn
 
@@ -285,7 +287,7 @@ Withdrawn by the owner on 2026-12-13 (#1618).
 ## 28. A written entry or answer of the wrong class
 
 A `.ROUTINES` entry written to a package that is not a routine is refused when
-it is called, exit code 120. ooRexx casts the object unchecked and crashes.
+it is called, exit code 120. ooRexx does not check the object and crashes.
 Not covered: a metaclass `NEW` that answers something other than a class
 raises `SYNTAX 99.927` ([its rule](r:class.class.metaclass-new)), and a
 native method run on a receiver of the wrong kind raises a trappable

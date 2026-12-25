@@ -1281,7 +1281,7 @@ impl Raised {
     }
 
     /// 93.974: a method that is neither a string, an array nor a `Method`
-    /// object -- `newMethodObject`'s refusal.
+    /// object.
     pub(crate) fn not_a_method_or_source(position: &str) -> Raised {
         Raised::syntax(93, 974, vec![position.as_bytes().to_vec()])
     }
@@ -1512,8 +1512,8 @@ impl Raised {
         )
     }
 
-    /// 88.914 for a class other than `.Class`: `classArgument(routine,
-    /// TheRoutineClass, "routine")` and its neighbours, which substitute the
+    /// 88.914 for a class other than `.Class`: an argument that has to
+    /// be a `Routine`, and its neighbours, which substitute the
     /// argument's name and the required class's id.
     pub(crate) fn argument_not_an_instance(argument: &str, class: &str) -> Raised {
         Raised::syntax(
@@ -2083,8 +2083,7 @@ impl Raised {
         )
     }
 
-    /// The same for a routine activation: `formatSourcelessTraceLine`'s
-    /// `isRoutine()` arm.
+    /// The same for a routine activation.
     pub(crate) fn sourceless_routine_line(name: &[u8], package: &[u8]) -> Vec<u8> {
         message_text(
             correxxt_inventory::errors::E101_25,
@@ -2093,7 +2092,7 @@ impl Raised {
     }
 
     /// The same for an activation that is a whole program rather than a
-    /// method -- `formatSourcelessTraceLine`'s `else` arm.
+    /// method.
     pub(crate) fn sourceless_program_line(package: &[u8]) -> Vec<u8> {
         message_text(correxxt_inventory::errors::E101_26, [package.to_vec()])
     }
@@ -2231,14 +2230,14 @@ impl Raised {
         Raised::syntax(98, 947, Vec::new())
     }
 
-    /// 98.946: a `FORWARD ARGUMENTS` value `requestArray` cannot answer as a
+    /// 98.946: a `FORWARD ARGUMENTS` value that does not convert to a
     /// single-dimensional array. No substitutions.
     pub(crate) fn forward_arguments() -> Raised {
         Raised::syntax(98, 946, Vec::new())
     }
 
-    /// 98.939: a `RAISE SYNTAX ... ADDITIONAL` value `requestArray` cannot
-    /// answer as a single-dimensional array. No substitutions.
+    /// 98.939: a `RAISE SYNTAX ... ADDITIONAL` value that does not
+    /// convert to a single-dimensional array. No substitutions.
     pub(crate) fn syntax_additional() -> Raised {
         Raised::syntax(98, 939, Vec::new())
     }
@@ -2417,7 +2416,7 @@ impl Failure {
     /// Whether a native call this left re-raises it in its caller: any SYNTAX
     /// condition, one its boundary raised for itself
     /// ([`Delivery::lineless`]) too: an argument refusal is trapped by the
-    /// activation and re-raised by `checkConditions` like any other error.
+    /// activation and re-raised at the call's end like any other error.
     pub(crate) fn reraised_by_native_call(&self) -> bool {
         matches!(self, Failure::Raised(raised) if raised.condition == "SYNTAX")
     }

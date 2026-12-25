@@ -886,7 +886,7 @@ fn method_bodies_names_each_directive_by_its_minted_identity() {
 }
 
 /// **Every class the interpreter's own library declares carries
-/// `REXX_DEFINED`** -- asserted over the set the bootstrap leaves behind
+/// the lock** -- asserted over the set the bootstrap leaves behind
 /// rather than on the classes a corpus row happens to name.
 #[test]
 fn every_class_the_library_declares_carries_the_rexx_defined_flag() {

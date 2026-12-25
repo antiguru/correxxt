@@ -166,7 +166,7 @@ impl Interp {
         let bytes = match answered {
             Some(RequiredString::Object(text)) => self.to_text(text).into_owned(),
             Some(RequiredString::Bytes(bytes)) => bytes,
-            // `stringValue()`, which is what the fast path's own rendering of
+            // The object's name, which is what the fast path's own rendering of
             // an object with no string value comes to.
             None => match self.string_value_text(value) {
                 Ok(bytes) => bytes,
@@ -207,7 +207,7 @@ impl Interp {
         // and ADDITIONAL).
         let value = self.conversion_subject(value)?;
         self.roots.activity_mut().push_temp(value);
-        // `sendMessage(STRING)`. An instance's or a class's `STRING` can be a
+        // The message `STRING` is sent. An instance's or a class's `STRING` can be a
         // Rexx method, so it is sent; the shortcut below is what the send
         // answers wherever `STRING` resolves to `native_string`. For example,
         // with `::METHOD string` returning `from-string`, `say o`, `'x' o` and

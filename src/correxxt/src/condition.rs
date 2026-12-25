@@ -978,7 +978,7 @@ impl Interp {
         Ok(copy)
     }
 
-    /// `conditionobj->copy()`, what `CONDITION('O')` answers.
+    /// A copy of the condition object, what `CONDITION('O')` answers.
     pub(crate) fn condition_copy(&mut self, object: ObjRef) -> Result<ObjRef, Failure> {
         let caller = self.caller();
         let copy = self

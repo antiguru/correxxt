@@ -530,7 +530,11 @@ looks at no sockets. `timeout` is a number of seconds, which may have a
 fraction, and `0` asks without waiting; without it the call waits until a socket
 is ready. The call answers the number of sockets that are ready. Where that is not `0`, it
 sets each stem to the sockets of it that are ready, its tail `0` first, which is `0` for a
-stem none of whose sockets is ready; a call that answers `0` leaves the stems as they were. A socket is
+stem none of whose sockets is ready. A call that answers `0`, and one that answers `-1` because the
+wait itself fails, as it does with `errno` `9`, the number of `EBADF`, for a socket that is
+closed, set each stem to the sockets it lists, written as numbers: its tail `0` to their count,
+and each of its tails from `1` to the socket it holds, so that ` 7 ` and `+7` become `7` and `1E1`
+becomes `10`. A socket is
 ready for reading where a read would not wait, which is also true of a listening
 socket with a connection to accept and of a socket whose peer has closed it, and
 ready for writing where a write would not wait. A call that finds no socket ready
@@ -550,6 +554,8 @@ call SockListen srv, 5
 call SockGetSockName srv, 'name.'
 r.0 = 1; r.1 = srv
 say SockSelect('r.', '', '', 0) r.0
+r.0 = ' 1 '; r.1 = '+'srv
+say SockSelect('r.', '', '', 0) '['r.0']' (r.1 == srv)
 cli = SockSocket('AF_INET', 'SOCK_STREAM', 0)
 call SockConnect cli, 'name.'
 r.0 = 1; r.1 = srv
@@ -568,12 +574,17 @@ e.0 = 1; e.1 = 'z'
 say SockSelect('', 'w.', 'e.', 0) errno e.0 e.1
 w.2 = -1
 say SockSelect('', 'w.', '', 0) errno
+gone = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockClose gone
+r.0 = '1.0'; r.1 = gone'.0'
+say SockSelect('r.', '', '', 0) errno '['r.0']' (r.1 == gone)
 say SockClose(conn) SockClose(cli) SockClose(srv)
 ::requires 'rxsock' library
 ```
 
 ```output
 0 1
+0 [1] 1
 1 1 1
 2 0 2 1 1
 3
@@ -582,6 +593,7 @@ say SockClose(conn) SockClose(cli) SockClose(srv)
 -1 22 2 1 5000
 -1 ENOTSOCK 1 z
 -1 ENOTSOCK
+-1 9 [1] 1
 0 0 0
 ```
 

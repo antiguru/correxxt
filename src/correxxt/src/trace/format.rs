@@ -9,14 +9,14 @@ use super::{Number, Raised, Trace};
 /// [`TraceMode::debug`] and the letter decide it together.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub(crate) struct TraceMode {
-    /// `TRACE_PREFIX_CLAUSE` (`*-*`): every stepped instruction's own clause
+    /// `*-*`: every stepped instruction's own clause
     /// is echoed.
     pub(crate) all: bool,
-    /// `TRACE_PREFIX_RESULT`/`_KEYWORD` (`>>>`/`>K>`): a traced instruction's
+    /// `>>>` and `>K>`: a traced instruction's
     /// own top-level computed value is shown once.
     pub(crate) results: bool,
     /// Every other value prefix (`>L>`/`>V>`/`>O>`/`>P>`/`>C>`) plus
-    /// `>=>` (`TRACE_PREFIX_ASSIGNMENT`): every step of *evaluating* a
+    /// `>=>`: every step of *evaluating* a
     /// traced instruction's expression is shown, not only its final value.
     pub(crate) intermediates: bool,
     /// A `LABEL` clause is echoed, with the ordinary `*-*` prefix. A `LABEL`
@@ -500,7 +500,7 @@ pub(super) fn make_displayable(out: &mut [u8], line_start: usize) {
 /// The widest indent a `*-*` clause echo ever prints, in spaces.
 pub(crate) const MAX_CLAUSE_INDENT: usize = 40;
 
-/// `TRACE_PREFIX_CLAUSE` (`*-*`): `line`'s own clause, `text`, indented by
+/// `*-*`: `line`'s own clause, `text`, indented by
 /// `indent` spaces (`static_indent`), clamped at [`MAX_CLAUSE_INDENT`].
 pub(crate) fn push_clause(out: &mut Vec<u8>, line: usize, indent: usize, text: &[u8]) {
     let line_start = out.len();
@@ -519,8 +519,8 @@ pub(crate) fn push_clause_bytes(out: &mut Vec<u8>, line: usize, indent: usize, t
     out.push(b'\n');
 }
 
-/// `TRACE_PREFIX_RESULT` (`>>>`) or `TRACE_PREFIX_LITERAL`/`_VARIABLE`/
-/// `_PREFIX` when called with the matching `prefix` and no tag: an
+/// `>>>`, or `>L>`, `>V>` or
+/// `>P>` when called with the matching `prefix` and no tag: an
 /// untagged, quoted value alone -- `push_prefixed_blanks` builds the header
 /// and its own fixed-plus-indent gap, this just quotes `value` after it.
 pub(crate) fn push_value(out: &mut Vec<u8>, prefix: &str, indent: usize, value: &[u8]) {
@@ -531,8 +531,8 @@ pub(crate) fn push_value(out: &mut Vec<u8>, prefix: &str, indent: usize, value: 
 }
 
 /// The shared header every formatter in this module builds first: 7 blanks
-/// (the unused six-wide line-number field plus its trailing space,
-/// `PREFIX_OFFSET = 7`), then `prefix`, then a further blank run out to
+/// (the unused six-wide line-number field plus its trailing space, so
+/// a prefix starts at offset 7), then `prefix`, then a further blank run out to
 /// where the quoted value or tag starts.
 fn push_prefixed_blanks(out: &mut Vec<u8>, prefix: &str, indent: usize) {
     debug_assert_eq!(prefix.len(), 3, "every trace prefix is exactly 3 bytes");
@@ -549,7 +549,7 @@ fn push_quoted(out: &mut Vec<u8>, value: &[u8]) {
     out.push(b'\n');
 }
 
-/// `TRACE_PREFIX_VARIABLE`/`_ASSIGNMENT`/`_KEYWORD` (`>V>`/`>=>`/`>K>`), the
+/// `>V>`, `>=>` and `>K>`, the
 /// `tag marker "value"` shape. `quote_tag` controls whether `tag` itself is
 /// wrapped in quotes (a keyword result quotes it, `>K> "TO" => "2"`; a variable
 /// read and an assignment do not, `>V> X => "2"` and `>=> X <= "2"`, no quotes
@@ -584,7 +584,7 @@ fn push_quoted_tag(out: &mut Vec<u8>, tag: &[u8]) {
     out.push(b'"');
 }
 
-/// `TRACE_PREFIX_OPERATOR`/`_PREFIX` (`>O>`/`>P>`): the shape `"op" =>
+/// `>O>` and `>P>`: the shape `"op" =>
 /// "value"` -- always a quoted tag (measured: `>O> "+" => "2"`, unlike
 /// `>V>`/`>=>`), so this is `push_tagged` with `quote_tag` fixed to `true`
 /// and the arithmetic/comparison/logical operator's own spelling as the tag.

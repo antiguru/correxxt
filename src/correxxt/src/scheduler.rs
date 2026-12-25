@@ -734,6 +734,24 @@ const STACK_MARGIN: usize = 32 * 1024 * 1024;
 /// under way as strands may be set aside ([`Interp::holds_back`]).
 const ROOM_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 
+/// The memory that must be free, past the new activity's first frames, for a
+/// start to go ahead ([`room_to_run`]).
+const START_HEADROOM: usize = 16 * 1024 * 1024;
+
+/// Whether the allocator still has [`START_HEADROOM`] to give: asked by
+/// allocating that much and freeing it at once, so that a start under an
+/// address-space limit is refused while the activities already running, and
+/// the condition it raises, still have room for what they allocate. The pages
+/// are never touched, so on a system that maps them lazily the question costs
+/// no memory.
+fn room_to_run() -> bool {
+    let mut headroom = Vec::<u8>::new();
+    let room = headroom.try_reserve_exact(START_HEADROOM).is_ok();
+    // Kept from the optimizer, which may otherwise drop an allocation nothing reads.
+    std::hint::black_box(&headroom);
+    room
+}
+
 /// An ended activity is pooled while the pool holds no more than this.
 const MAX_POOLED: usize = 5;
 
@@ -1524,6 +1542,20 @@ impl Interp {
     /// oldest pooled number.
     pub(crate) fn new_activity(&mut self) -> Box<Idle> {
         self.activity_record(true)
+    }
+
+    /// [`Interp::new_activity`] for a start, which raises `SYNTAX 48.1` where
+    /// the memory of the new activity's first frames cannot be had, as a
+    /// thread that cannot be created does (`r[class.message.start.memory]`).
+    pub(crate) fn new_started_activity(&mut self) -> Result<Box<Idle>, Failure> {
+        let idle = self.activity_record(true);
+        if idle.roots.frames().try_allocate_first() && room_to_run() {
+            return Ok(idle);
+        }
+        if let Some(number) = idle.activity.number {
+            self.activities.pooled.push_front(Some(number));
+        }
+        Err(pool::spawn_failed())
     }
 
     /// A record for a new activity, as [`Interp::new_activity`] makes one but
