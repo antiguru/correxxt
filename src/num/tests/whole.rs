@@ -93,10 +93,14 @@ fn a_negative_whole_number_keeps_its_sign() {
     assert_eq!(whole("-999999999.4", TRACE_DIGITS), Some(-999_999_999));
 }
 
+/// A value whose every digit rounds away into a carry keeps its sign.
 #[test]
-fn a_fraction_that_rounds_to_one_is_one_for_either_sign() {
+fn the_carry_only_path_keeps_the_sign() {
     assert_eq!(whole("0.9999999999", TRACE_DIGITS), Some(1));
-    assert_eq!(whole("-0.9999999999", TRACE_DIGITS), Some(1));
+    assert_eq!(whole("-0.9999999999", TRACE_DIGITS), Some(-1));
+    // Its companion, where the carry did not happen, is zero either way, so the
+    // sign is invisible there and this row is not evidence of anything but
+    // consistency.
     assert_eq!(whole("0.0000000000", TRACE_DIGITS), Some(0));
 }
 

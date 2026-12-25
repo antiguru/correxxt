@@ -61,7 +61,7 @@ fn a_reopened_standard_stream_keeps_its_writes_in_order() {
 
 /// `SAY` after a reopen, past what two of the oracle's buffers hold: every
 /// line arrives, the last one included.
-// spec: bif.stream.deviation.276
+// spec: bif.stream.std.open
 #[test]
 fn say_after_a_reopen_writes_every_line() {
     let program = "say 'a'\n.stdout~open('write')\n\

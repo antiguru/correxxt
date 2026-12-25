@@ -2672,7 +2672,7 @@ Error 3.901:  ⟨3.901¦nothere.rex⟩
 fn the_rust_extension_library_groups_match_the_oracles_counts() {
     for (dir, group, ran, assertions) in [
         ("extensions/rxmath", "RxMath", 289, 478),
-        ("extensions/rxregexp", "rxregexp", 37, 16520),
+        ("extensions/rxregexp", "rxregexp", 38, 16526),
     ] {
         let outcome = run_group(dir, group, library_path(false));
         assert_eq!(
@@ -2692,7 +2692,7 @@ fn the_rxsock_group_matches_the_oracles_counts() {
     let outcome = run_group("extensions/rxsock", "socketClass", library_path(false));
     assert_eq!(
         (outcome.ran, outcome.assertions, outcome.failed.len()),
-        (32, 177, 0),
+        (33, 259, 0),
         "{}",
         outcome.stdout
     );
@@ -2852,10 +2852,9 @@ fn the_extension_check_refuses_the_oracles_librexx() {
 /// `TEST_SYSCRYPT`, for want of `SysCrypt`. The six `TEST_SYSSTAT_*` failures are
 /// the group's `socket` constant, `$XDG_RUNTIME_DIR/.ooRexx-...service`: the oracle's `rxapi`
 /// socket, which this crate's service, under `REXX_API_DIR`, does not create. The run is given
-/// an empty `XDG_RUNTIME_DIR` so that the path is absent whatever the host runs; measured, with
-/// a socket there both engines pass those six, 30 / 176 / 0 + 1. `TEST_WORDEXP` passes on the
-/// oracle and fails here, where `SysWordexp("*")` is refused (Deviation 90): 30 / 156 / 7
-/// here at r13532.
+/// an empty `XDG_RUNTIME_DIR` so that the path is absent whatever the host runs; with a socket
+/// there both engines pass those six. `TEST_WORDEXP` passes on the oracle and fails here, where
+/// `SysWordexp("*")` is refused (Deviation 90).
 #[test]
 fn the_rxunixsys_group_matches_the_oracle_but_for_the_refused_wordexp() {
     let runtime = scratch().join("rxunixsys-runtime");
@@ -2871,8 +2870,8 @@ fn the_rxunixsys_group_matches_the_oracle_but_for_the_refused_wordexp() {
     assert_eq!(
         (outcome.ran, outcome.assertions, failed),
         (
-            30,
-            156,
+            31,
+            164,
             vec![
                 "TEST_SYSSTAT_DEVICE",
                 "TEST_SYSSTAT_IDS",

@@ -534,8 +534,13 @@ stem none of whose sockets is ready; a call that answers `0` leaves the stems as
 ready for reading where a read would not wait, which is also true of a listening
 socket with a connection to accept and of a socket whose peer has closed it, and
 ready for writing where a write would not wait. A call that finds no socket ready
-before the time is up answers `0`. The sockets of the stems are those of this program;
-a stem entry that is not a whole number raises `SYNTAX 40.1`.
+before the time is up answers `0`. The sockets of the stems are those of this program.
+An entry that has no value, that is not a whole number, that is negative or
+that is greater than 2147483647 can be no socket: the call answers `-1` and
+sets `errno` to `ENOTSOCK`. On Unix, an entry from 1024 up is more than a set
+of descriptors holds: the call answers `-1` and sets `errno` to `22`, the
+number of `EINVAL`. `ENOTSOCK` comes first, whichever of the three stems has
+its entry, and either answer leaves the stems as they were.
 
 ```rexx
 srv = SockSocket('AF_INET', 'SOCK_STREAM', 0)
@@ -557,6 +562,12 @@ say SockSend(conn, 'abc')
 r.0 = 3; r.1 = srv; r.2 = cli; r.3 = conn
 say SockSelect('r.', '', '', 1) r.0 (r.1 == cli)
 say SockSelect('', '', '', 0) SockSelect('nostem.', 'none', '', 0)
+w.0 = 2; w.1 = cli; w.2 = 5000
+say SockSelect('', 'w.', '', 0) errno w.0 (w.1 == cli) w.2
+e.0 = 1; e.1 = 'z'
+say SockSelect('', 'w.', 'e.', 0) errno e.0 e.1
+w.2 = -1
+say SockSelect('', 'w.', '', 0) errno
 say SockClose(conn) SockClose(cli) SockClose(srv)
 ::requires 'rxsock' library
 ```
@@ -568,6 +579,9 @@ say SockClose(conn) SockClose(cli) SockClose(srv)
 3
 1 1 1
 0 0
+-1 22 2 1 5000
+-1 ENOTSOCK 1 z
+-1 ENOTSOCK
 0 0 0
 ```
 

@@ -3,7 +3,7 @@ element: "SysFileCopy"
 kind: function
 syntax: "SysFileCopy(source, target)"
 rexxref: "Rexx Utilities (RexxUtil) > SysFileCopy"
-deviations: [155]
+deviations: [155, 265]
 ---
 
 # SysFileCopy
@@ -140,7 +140,8 @@ call answers `2` when the directory of `target` does not exist, `20` when a
 component of `target` before the last is a file, `21` when `target` is a
 directory, and `13` when `target` is a file that may not be written or a name
 in a directory that may not be changed, and a file found at `target` keeps its
-bytes.
+bytes. When `target` cannot take all of the bytes, as on a full disk, the call
+[answers the system's number](r:util.sysfilecopy.deviation.265).
 
 ```rexx
 call charout 'c1zqcfa', 'AAA'
@@ -238,3 +239,10 @@ call SysRmDir 'c1zqcgd'
 17 3 3
 17 3 3
 ```
+
+r[util.sysfilecopy.deviation.265]
+When SysFileCopy cannot write all of `source` to `target`, it answers the
+system's number for the failure, and the part it wrote stays at `target`. ooRexx
+does the same when a write fails, but takes a write that the system cut short
+for a whole one: when that is the last write of the copy, it answers `0`,
+though the end of the file is missing from `target`.

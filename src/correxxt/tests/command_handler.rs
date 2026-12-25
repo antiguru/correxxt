@@ -83,7 +83,7 @@ fn count(stdout: &str, label: &str) -> usize {
 }
 
 /// `base/class/CommandHandler.testGroup` through `testOORexx.rex`: the
-/// oracle runs 68 tests making 150 assertions, none failing.
+/// counts are the oracle's, none failing.
 #[test]
 fn the_command_handler_group_passes_with_the_oracles_counts() {
     let run = scratch("group");
@@ -127,7 +127,7 @@ fn the_command_handler_group_passes_with_the_oracles_counts() {
     ];
     assert_eq!(
         counts,
-        [69, 154, 0, 0],
+        [70, 157, 0, 0],
         "tests, assertions, failures, errors:\n{stdout}\n{}",
         String::from_utf8_lossy(&output.stderr)
     );

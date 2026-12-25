@@ -4,7 +4,7 @@ kind: instruction
 syntax: "SAY [expression]"
 ansi: "6.3.2.81, 8.3.23"
 rexxref: "Keyword Instructions > SAY"
-deviations: [40, 98]
+deviations: [40]
 ---
 
 # SAY
@@ -165,6 +165,29 @@ got given
 given mine
 ```
 
+r[instr.say.after-close]
+After a close of the standard output (see [the stream lifetime
+rule](r:bif.index.stream.lifetime)), SAY writes its line as usual, and the
+output is opened again. SAY raises no
+[`NOTREADY`](r:cond.notready.information) condition, whatever the state of the
+standard output, so the trap in the example does not run.
+
+```rexx
+say 'one'
+call stream 'stdout', 'c', 'close'
+signal on notready name nr
+say 'two'
+say 'three'
+exit
+nr: say 'notready'
+```
+
+```output
+one
+two
+three
+```
+
 ## Syntax
 
 r[instr.say.keyword]
@@ -261,29 +284,4 @@ say 'four'
 one
 two three
 four
-```
-
-r[instr.say.deviation.98]
-After a close of the standard output (see [the stream lifetime
-rule](r:bif.index.stream.lifetime.deviation.98)), SAY writes its line as
-usual, and the output is opened again. In ooRexx the line does not
-appear at once, and what is written after the last close, flush or open is
-lost. SAY raises no [`NOTREADY`](r:cond.notready.information) condition in
-either, whatever the state of the standard output, so the trap in the example
-does not run.
-
-```rexx
-say 'one'
-call stream 'stdout', 'c', 'close'
-signal on notready name nr
-say 'two'
-say 'three'
-exit
-nr: say 'notready'
-```
-
-```output
-one
-two
-three
 ```

@@ -301,15 +301,14 @@ enhanced Object | The UNNAMED class
 r[conv.string.answer.raised]
 Where an error that the interpreter raises has a message that names an object,
 or ERRORTEXT puts an item in as [the item rule](r:bif.errortext.values.item)
-says, and the `OBJECTNAME` method of the object's own raises a condition, the
-object is named by its default name as [the default name
-rule](r:class.object.defaultname) gives it. The condition the `OBJECTNAME`
-raised is not raised: the error is raised with its own code at its own clause,
-and the levels the `OBJECTNAME` ran in add no line to its traceback. A
-`DEFAULTNAME` method of the object's own is not sent for that name. An object
-with no `OBJECTNAME` method of its own is named as [the answer
-rule](r:conv.string.answer) names it, and a condition that its `DEFAULTNAME`
-raises is raised in place of the error.
+says, and the method that names the object raises a condition, an
+`OBJECTNAME` method of the object's own or, for an object that has none and no
+name set, a `DEFAULTNAME` method of its own ([the name
+rule](r:class.object.objectname)), the object is named by its default name as
+[the default name rule](r:class.object.defaultname) gives it. The condition
+the method raised is not raised: the error is raised with its own code at its
+own clause, and the levels the method ran in add no line to its traceback. No
+other method is sent for that name.
 
 ```rexx
 signal on syntax name e
@@ -354,7 +353,7 @@ end
 
 ```output
 OWN 97.1 [ objectname]
-INHERITED 93.900 [ defaultname]
+INHERITED 97.1 [ defaultname]
 ```
 
 r[conv.string.whitespace]
@@ -436,7 +435,8 @@ r[conv.whole.digits]
 On a 64-bit host, which is what correxxt targets, the value of a
 whole-number argument is its number rounded to 18 significant digits; when
 the first digit dropped is 5 or more, the magnitude rounds up, otherwise
-down. The caller's NUMERIC DIGITS setting plays no part. If the rounded
+down, and the sign is kept, so a number between -1 and 0 can round to -1.
+The caller's NUMERIC DIGITS setting plays no part. If the rounded
 value has a fractional part other than zero, or its magnitude is 10\*\*18 or
 more, the argument raises `SYNTAX 40.12`; otherwise its value is that
 integer. (The reference manual gives 9 digits for 32-bit hosts; this book
@@ -458,6 +458,10 @@ c: say condition('o')~code
 signal on syntax name d
 say word('a b', '999999999999999999.5')
 d: say condition('o')~code
+signal on syntax name e
+say left('abc', '-0.9999999999999999999')
+e: say condition('o')~code
+say left('abc', '0.9999999999999999999')
 ```
 
 ```output
@@ -467,6 +471,8 @@ b a
 40.12
 40.12
 40.12
+40.13
+a
 ```
 
 ## Builtins that run as String methods

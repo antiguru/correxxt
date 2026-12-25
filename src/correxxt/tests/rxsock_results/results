@@ -300,8 +300,8 @@ ERR 40.1
 # above the new count left; a timeout rewrites nothing; a negative timeout
 # is 0; a set whose count is not a whole number, that names no stem, or
 # whose name has a tail, takes no part; a closed descriptor answers -1 with
-# errno 9, one past the descriptor table is never ready; the sockets
-# written back are numbers.
+# errno 9, one from 1024 up -1 with errno 22 (EINVAL); the sockets written
+# back are numbers.
 program
 l = SockSocket('AF_INET', 'SOCK_STREAM', '0')
 a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
@@ -346,25 +346,29 @@ sel 0 1
 sel 1 1
 sel 1 1
 sel -1 9 1 50
-sel 0 0 1 9999
+sel -1 22 1 9999
 sel 1 0 1 1
 0 0 0
 [stderr]
 
-# SockSelect with an entry that is not a number: the oracle ends with
-# SIGSEGV; this crate raises 40.1 (Deviation 88).
-ruled
+# SockSelect with an entry that is not a number, or a negative one: -1 with
+# errno ENOTSOCK, and the stems as they were; a timeout that is no number is
+# refused before the entries are read.
+program
 w.0 = 2; w.1 = 1; w.2 = 'z'
+say SockSelect(, 'w.', , 0) errno w.0 w.1 w.2
+w.2 = -1
+say SockSelect(, 'w.', , 0) errno w.0 w.1 w.2
 signal on syntax
-call SockSelect , 'w.', , 0
-say 'not raised'
-exit
+call SockSelect , 'w.', , 'x'
 syntax: say condition('o')~code
 ::requires 'rxsock' LIBRARY
 ----
 rc 0
 [stdout]
-40.1
+-1 ENOTSOCK 2 1 z
+-1 ENOTSOCK 2 1 -1
+88.921
 [stderr]
 
 # Host lookups that do not depend on the host's names: a numeric name is

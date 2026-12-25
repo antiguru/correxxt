@@ -8,6 +8,8 @@ description: Use when updating correxxt's pinned ooRexx interpreter, ooTest suit
 Follow [Updating the ooRexx pin](../../../docs/developing.md#updating-the-oorexx-pin)
 for branch ownership, independent revision checks, fixture regeneration and
 validation, and verification of the strict Gate on the intended head.
+Regenerate `corpus/suite-groups.txt` from the independently pinned remote ooTest
+group census using that recipe, and review the added and removed paths.
 Observe the [repository instructions](../../../AGENTS.md) for clean-room work,
 pinned-source handling, and the memory cap. Run one Cargo command at a time.
 Compare each changed witness on correxxt and the pinned ooRexx oracle before

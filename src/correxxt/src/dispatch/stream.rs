@@ -18,13 +18,12 @@ mod seeking;
 
 use correxxt_cast::CastFrom;
 use opening::{Opened, host_number, mode_for, open_as_asked, open_unasked};
-use options::{Access, OpenOptions, Records, SeekOptions, Unit, names_nobuffer};
+use options::{Access, OpenOptions, Records, SeekOptions, Unit};
 use read::{read_at, read_line_from, transient_has_data};
 use seeking::{Seekable, seek_standard_output, start_of_line};
 
 use correxxt_core::{
-    Body, Decoded, LineOuts, NativeState, ObjRef, STREAM_BUFFER, StandardStream, StreamState,
-    StreamStatus,
+    Body, Decoded, LineOuts, NativeState, ObjRef, StandardStream, StreamState, StreamStatus,
 };
 use correxxt_num::{DIGITS64, Number};
 
@@ -117,9 +116,6 @@ pub(crate) fn standard_stream(
     let mut state = StreamState::new(name.to_vec(), name.into());
     state.standard = Some(which);
     state.status = StreamStatus::Ready;
-    // `.STDOUT` and `.STDERR` are opened `NOBUFFER` in the class library, where
-    // a program's own `.Stream~new('STDOUT')` is buffered.
-    state.mode.nobuffer = true;
     state.local = true;
     let Some(held) = interp.heap.get_mut(object) else {
         unreachable!("new_instance just allocated and rooted it")
@@ -383,7 +379,7 @@ pub(super) fn open(
         if handle {
             OpenOptions::parse_for_handle(&text)?;
         }
-        open_standard(interp, receiver, names_nobuffer(&text))?;
+        open_standard(interp, receiver)?;
         return Ok(Some(interp.text(b"READY:")));
     }
 
@@ -429,7 +425,6 @@ pub(super) fn open(
     }
     state.mode = correxxt_core::OpenMode {
         append,
-        nobuffer: options.nobuffer,
         record_based: options.records.is_some(),
         record_length,
         ..mode_for(options.access)
@@ -440,16 +435,15 @@ pub(super) fn open(
     Ok(Some(interp.text(b"READY:")))
 }
 
-/// Opens a standard stream, which reads or writes what it did before (`bif.stream.std`). It has a
-/// buffer unless `nobuffer` says otherwise or it is one of `.local`'s.
-fn open_standard(interp: &mut Interp, receiver: ObjRef, nobuffer: bool) -> Result<(), Failure> {
+/// Opens a standard stream, which reads or writes what it did before (`bif.stream.std`). It holds
+/// no writes, whatever the options say (`class.stream.standard.unbuffered`).
+fn open_standard(interp: &mut Interp, receiver: ObjRef) -> Result<(), Failure> {
     let state = require_mut(interp, receiver)?;
-    state.mode.nobuffer = nobuffer || state.local;
     state.status = StreamStatus::Ready;
     if *state.qualified != *state.name {
         state.qualified = state.name.as_slice().into();
     }
-    rebuffer_owned_output(interp, receiver)
+    Ok(())
 }
 
 /// The answer of an operation that the host refused with `error`: `ERROR:` and the number, with
@@ -611,7 +605,7 @@ fn standard_opened(
     let state = require(interp, receiver)?;
     let standard = state.standard;
     if standard.is_some() && state.status == StreamStatus::Unknown {
-        open_standard(interp, receiver, false)?;
+        open_standard(interp, receiver)?;
     }
     Ok(standard)
 }
@@ -640,13 +634,11 @@ fn ensure_owned_stdout_file(
     if state.open.is_some() {
         return Ok(None);
     }
-    let buffered = !state.mode.nobuffer;
     let file = match output_file() {
         Ok(file) => file,
         Err(error) => return Ok(Some(error)),
     };
-    require_mut(interp, receiver)?.open =
-        Some(correxxt_core::OpenFile::standard_output(file, buffered));
+    require_mut(interp, receiver)?.open = Some(correxxt_core::OpenFile::standard_output(file));
     Ok(None)
 }
 
@@ -667,18 +659,6 @@ fn close_before_open(
     Ok(close_file(state).map(std::io::Error::from_raw_os_error))
 }
 
-/// Lets a program's own stream on standard output begin again with or without a buffer, as its
-/// mode says. Does nothing for any other stream, or for one that has no file yet.
-fn rebuffer_owned_output(interp: &mut Interp, receiver: ObjRef) -> Result<(), Failure> {
-    if owned_stdout_alias(interp, receiver)? {
-        let state = require_mut(interp, receiver)?;
-        if let Some(open) = state.open.as_mut() {
-            open.reopen_standard_output(!state.mode.nobuffer);
-        }
-    }
-    Ok(())
-}
-
 /// A write of `bytes` to a standard stream: 0, or `residual` with NOTREADY raised. `.STDIN` refuses
 /// every write.
 fn standard_write(
@@ -697,18 +677,8 @@ fn standard_write(
         );
     }
     if owned_stdout_alias(interp, receiver)? {
-        // The first buffered write moves the shared offset.
-        let state = require(interp, receiver)?;
-        let moves = match &state.open {
-            Some(open) => open.moves_at_next_write(),
-            None => !state.mode.nobuffer,
-        };
-        let taken = match moves && !bytes.is_empty() {
-            true => interp.take_from_handles(false),
-            false => TakenOutput::default(),
-        };
         // Preserve writes issued to the local sink before this alias touches
-        // the shared descriptor, including its first buffered-write seek.
+        // the shared descriptor.
         interp.hand_over_stdout();
         let error = match ensure_owned_stdout_file(interp, receiver)? {
             Some(error) => Some(error),
@@ -719,7 +689,6 @@ fn standard_write(
                 .write_standard_output(bytes)
                 .err(),
         };
-        interp.put_back(&taken, true);
         if let Some(error) = error {
             return notready(
                 interp,
@@ -733,45 +702,31 @@ fn standard_write(
     }
     let state = require_mut(interp, receiver)?;
     state.status = StreamStatus::Ready;
-    if state.handle.is_some() || state.mode.nobuffer {
-        // A descriptor the sinks could not write is the stream's error from
-        // then on, and so is one the hand-over this write makes finds.
-        let sink = usize::from(which == StandardStream::Err);
-        let by_handle = state.handle.is_some();
-        if interp.sink_errors[sink].is_none() {
-            if by_handle && which == StandardStream::Out {
-                interp.write_out_by_handle(bytes);
-            } else {
-                emit(interp, which, bytes);
-            }
+    let (by_handle, local) = (state.handle.is_some(), state.local);
+    // No STDOUT or STDERR instance holds a write
+    // (r[class.stream.standard.unbuffered]): a program's own hands it over at
+    // once, after what SAY and trace output left before it, so that a refusal
+    // fails this write; `.local`'s write through the interpreter's buffers, and
+    // so do `HANDLE:n` streams. A descriptor the sinks could not write is the
+    // stream's error from then on, and so is one this hand-over finds.
+    let sink = usize::from(which == StandardStream::Err);
+    if interp.sink_errors[sink].is_none() {
+        if by_handle && which == StandardStream::Out {
+            interp.write_out_by_handle(bytes);
+        } else {
+            emit(interp, which, bytes);
         }
-        if let Some(errno) = interp.sink_errors[sink] {
-            return notready(
-                interp,
-                receiver,
-                StreamStatus::Error(errno),
-                residual.to_vec(),
-            );
+        if !local && !by_handle {
+            hand_over_standard(interp, receiver)?;
         }
-        return Ok(Some(interp.text(b"0")));
     }
-    if bytes.len() > STREAM_BUFFER {
-        let held = std::mem::take(&mut state.held);
-        emit(interp, which, &held);
-        emit(interp, which, bytes);
-        return Ok(Some(interp.text(b"0")));
-    }
-    let mut rest = bytes;
-    while !rest.is_empty() {
-        let state = require_mut(interp, receiver)?;
-        if state.held.len() == STREAM_BUFFER {
-            let held = std::mem::take(&mut state.held);
-            emit(interp, which, &held);
-            continue;
-        }
-        let take = rest.len().min(STREAM_BUFFER - state.held.len());
-        state.held.extend_from_slice(&rest[..take]);
-        rest = &rest[take..];
+    if let Some(errno) = interp.sink_errors[sink] {
+        return notready(
+            interp,
+            receiver,
+            StreamStatus::Error(errno),
+            residual.to_vec(),
+        );
     }
     Ok(Some(interp.text(b"0")))
 }
@@ -785,22 +740,13 @@ fn emit(interp: &mut Interp, which: StandardStream, bytes: &[u8]) {
     }
 }
 
-/// Hands what a buffered standard stream holds to its descriptor, as a
-/// flush, a close, a reopen and an `UNINIT` do.
+/// Hands the interpreter's standard output buffer to its descriptor before an
+/// owned stdout alias flushes, closes or reopens, so that what the alias
+/// writes follows it, as a flush, a close, a reopen and an `UNINIT` do.
 fn release_held(interp: &mut Interp, receiver: ObjRef) -> Result<(), Failure> {
     if owned_stdout_alias(interp, receiver)? {
-        // The OpenFile flush or drop follows pending local output in order.
         interp.hand_over_stdout();
     }
-    let state = require_mut(interp, receiver)?;
-    let Some(which) = state.standard else {
-        return Ok(());
-    };
-    if state.held.is_empty() {
-        return Ok(());
-    }
-    let held = std::mem::take(&mut state.held);
-    emit(interp, which, &held);
     Ok(())
 }
 
@@ -1592,13 +1538,14 @@ fn seek_unread_line(
         interp.hand_over_stdout();
         as_position(interp.output_lines.place(line)).saturating_add(1)
     } else if follows_line_outs(state, line) {
-        let at = state.open.as_ref().map_or(0, |open| open.write_position);
-        if written.end == 0 || written.told && written.end == at {
-            // The place that the output has reached. It is all the position that a stream with no
-            // file of its own has, and what the stream has written lies before it where a query has
-            // told its position.
+        if written.end == 0 {
+            // The place that the output has reached, which is all the position that a stream with
+            // no file of its own has.
             return Ok(Ok(line));
         }
+        // Where the last LINEOUT ended, or the write position that a query told: the stream's
+        // own output is in the file already (`r[class.stream.standard.unbuffered]`), so a later
+        // line goes on from there, over what other output came after it.
         written.end
     } else {
         require_mut(interp, receiver)?.set_line_outs(LineOuts::default());
@@ -1980,6 +1927,11 @@ pub(super) fn position(
 
     let moved = if let Some(which) = standard_opened(interp, receiver)? {
         refuse_transient_position(interp, which, true)?;
+        if which != StandardStream::In && options.unit == Unit::Line {
+            // A SEEK by line of standard output or error finds no line: it answers 0, and
+            // nothing moves (`r[bif.index.stream.counted.line-seek]`).
+            return Ok(Some(interp.text(b"0")));
+        }
         if which == StandardStream::In {
             let Some(open) = interp.input_file() else {
                 return Err(Raised::transient_positioning().into());
@@ -2049,7 +2001,7 @@ fn seek_output(
         // The offset is all the position that such a stream has.
         return Ok(match output_file() {
             Ok(file) => {
-                let mut open = correxxt_core::OpenFile::standard_output(file, false);
+                let mut open = correxxt_core::OpenFile::standard_output(file);
                 // Nothing is read there, so a command that names no position is for this one.
                 open.write_position = as_position(open.offset()).saturating_add(1);
                 seek_standard_output(&mut open, mode_for(Access::Write), options, offset)
@@ -2119,18 +2071,13 @@ pub(super) fn close(
 /// it was open, and the error of a write it held that failed, which closes it
 /// all the same.
 fn close_stream(interp: &mut Interp, receiver: ObjRef) -> Result<(bool, Option<i32>), Failure> {
-    let holding = !require(interp, receiver)?.held.is_empty();
     release_held(interp, receiver)?;
-    let refused = match holding {
-        true => hand_over_standard(interp, receiver)?,
-        false => None,
-    };
     let state = require_mut(interp, receiver)?;
     let (was_open, failed) = if state.standard.is_some() {
         let flushed = state.open.as_mut().map(correxxt_core::OpenFile::flush);
         (
             state.status != StreamStatus::Unknown,
-            refused.or_else(|| flushed.and_then(errno_of)),
+            flushed.and_then(errno_of),
         )
     } else {
         (state.open.is_some(), close_file(state))
@@ -2177,26 +2124,15 @@ fn errno_of(written: std::io::Result<()>) -> Option<i32> {
 }
 
 /// A standard output or error stream hands the interpreter's buffer for its
-/// descriptor over. A buffered one whose held writes that hand-over refused
-/// answers the descriptor's error, and so does every flush after it until the
-/// stream writes again: the refused bytes are kept and each retry fails.
+/// descriptor over; a write it refuses is the write's error, not the flush's.
 pub(super) fn flush(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let state = require(interp, receiver)?;
-    let buffered = state.handle.is_none() && !state.mode.nobuffer;
-    let releasing =
-        buffered && (!state.held.is_empty() || matches!(state.status, StreamStatus::Error(_)));
     release_held(interp, receiver)?;
-    if let Some(errno) = hand_over_standard(interp, receiver)?
-        && releasing
-    {
-        let answer = format!("ERROR:{errno}").into_bytes();
-        return notready(interp, receiver, StreamStatus::Error(errno), answer);
-    }
+    hand_over_standard(interp, receiver)?;
     let state = require_mut(interp, receiver)?;
     if let Some(Err(error)) = state.open.as_mut().map(correxxt_core::OpenFile::flush) {
         let errno = error.raw_os_error().unwrap_or(0);

@@ -133,6 +133,25 @@ why the selected revisions belong together. After updating the pins, follow
 fixtures, and compare the public interface.
 
 The pins live in several places, and a bump moves all of them in one commit.
+
+Regenerate `corpus/suite-groups.txt` from the **remote pinned ooTest revision** (the
+canonical paths beneath `test/trunk/ooRexx`, without the `.testGroup` suffix):
+
+```sh
+revision=$(cat corpus/suite-revision.txt)
+{
+    printf '# ootest revision %s\n' "$revision"
+    svn list -R -r "$revision" "https://svn.code.sf.net/p/oorexx/code-0/test/trunk/ooRexx" \
+        | sed -n 's/\.testGroup$//p' | LC_ALL=C sort
+} > corpus/suite-groups.txt
+```
+
+Review the census diff and commit it with the pin. The suite gate compares its local
+discovery with these paths before applying any group selection. Both the Rust
+whole-group reconciliation and the conformance summary require the complete set
+of judged paths before accepting a record marked as a full run. Do not generate
+the inventory from the checkout whose completeness is being checked.
+
 Commit the new `third_party/ooRexx` gitlink before running
 `scripts/setup-third-party.sh`, because its `git submodule update` resets an
 uncommitted gitlink. Build the oracle in the bump's own worktree, and link that
@@ -145,6 +164,7 @@ checkout that kept the old pins.
 * `corpus/suite-revision.txt`, and the `OOTEST_REVISION` constant in
   `src/correxxt/tests/bif_assertions.rs`, `keyword_assertions.rs`,
   `src/extract/tests/extract_bif.rs` and `extract_keyword.rs`.
+* The remote group inventory and revision stamp in `corpus/suite-groups.txt`.
 * The `# ootest revision N` stamp of `corpus/suite-licences.txt`,
   `corpus/suite-not-run.txt`, `corpus/keyword-groups.txt`,
   `corpus/bif-exempt.txt` and `corpus/keyword-exempt.txt`.
@@ -433,9 +453,10 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
 * `.github/workflows/release.yml` builds the release's binaries and attaches them to its GitHub
   release with a `SHA256SUMS` file: an archive for each supported platform (Linux on x86-64 and
   32-bit x86, macOS 15 on Apple silicon, Windows x64), packed by `scripts/stage-release.sh` on Linux
-  and macOS, and the Debian package with its debug symbols package. The Linux builds run on Ubuntu
-  24.04, older than CI's 26.04, so that they need glibc 2.39 at most (the floor the user guide
-  gives); `scripts/check-glibc-floor.sh` fails the build if they need more. release-plz's own tag
+  and macOS, and the Debian runtime, development (`correxxt-dev`) and debug symbols packages.
+  The Linux builds run on Ubuntu 24.04, older than CI's 26.04, so that they need glibc 2.39
+  at most (the floor the user guide gives); `scripts/check-glibc-floor.sh` fails the build if
+  they need more. release-plz's own tag
   starts no workflow, so `release-plz.yml` calls it once a release is made. A tag pushed by a person
   starts it too, and makes a draft release when the tag has none. Immutable releases are on for this
   repository, so the assets go to a draft: release-plz makes its release as one
@@ -446,6 +467,12 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   scripts, the release-plz setup or a manifest that shapes the builds (the workspace's and those of
   `src/correxxt`, `src/capi` and `src/capi-rxapi`) runs them as a dry run, without a tag or a
   release.
+* Before claiming macOS browser-install support, download the final tagged archive and
+  `SHA256SUMS` on Apple silicon through a browser, verify the archive, extract it and
+  test the [download quickstart](../README.md#linux-and-macos-archives), including the
+  documented per-executable approval path if Gatekeeper refuses an unsigned/unnotarized
+  executable. Do not remove quarantine marks or disable Gatekeeper. The CI acceptance job
+  downloads an Actions artifact, not a quarantined browser download.
 * Every archive and the Debian package hold `THIRD-PARTY-NOTICES.txt`, which
   `scripts/third_party_notices.py` writes during the build: the crates `Cargo.lock` resolves for the
   shipped packages on that platform, with the licence, copyright and notice files each crate's

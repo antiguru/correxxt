@@ -5,11 +5,9 @@
 //! `tests/compiled/cases` there. The three descriptors must agree, and the
 //! recorded block is the oracle's. A case's input is its words, one per
 //! line. Images this crate refuses are pinned against this crate alone:
-//! Deviation 153 (defects `compiled-image-truncated-crash` and
-//! `compiled-image-trailing-bytes-accepted`). The oracle crashes on a
-//! truncated image and on some changed header bytes, and runs an image with
-//! bytes after its end, so no test here hands it an image that was cut,
-//! extended or changed in its header.
+//! Deviation 153. The oracle crashes on some changed header bytes and runs
+//! an image with bytes after its end, so no test here hands it an image that
+//! was extended or changed in its header.
 
 #[path = "support/error_text.rs"]
 mod error_text;
@@ -640,9 +638,8 @@ fn an_opening_with_a_changed_byte_is_source() {
         }
         std::fs::remove_dir_all(&side.dir).expect("the directory is removed");
     }
-    // Deviation 153 (defects `compiled-image-truncated-crash` and
-    // `compiled-image-trailing-bytes-accepted`): a changed byte inside an
-    // image is tried on this crate alone, never on the oracle.
+    // Deviation 153: a changed byte inside an image is tried on this crate
+    // alone, never on the oracle.
     let side = Side::ours("changed-image");
     for (flags, offsets) in [(&[][..], 25..=29), (&["-e"][..], 25..=30)] {
         let image = hello(&side, flags);
@@ -702,14 +699,50 @@ fn both_interpreters_refuse_a_foreign_image_and_an_undecodable_line() {
     std::fs::remove_dir_all(&ours.dir).expect("the crate directory is removed");
 }
 
+// spec: env.invocation.rexxc.cut
+/// An image that ends too early is refused with 3.903 by both interpreters:
+/// the binary form cut after its opening, inside the header or the source,
+/// and the encoded form cut between groups of four, at a line end or inside
+/// a line.
+#[test]
+fn both_interpreters_refuse_an_image_that_ends_too_early() {
+    for side in [Side::oracle(), Side::ours("cut")] {
+        let binary = hello(&side, &[]);
+        let encoded = hello(&side, &["-e"]);
+        let first = binary.iter().position(|&b| b == b'\n').expect("a line") + 1;
+        let body = first + "/**/@REXX@\n".len();
+        let last_line = encoded[..encoded.len() - 1]
+            .iter()
+            .rposition(|&b| b == b'\n')
+            .expect("more than one line")
+            + 1;
+        let mut cuts: Vec<(String, &[u8])> = [first + 10, first + 11, first + 40]
+            .into_iter()
+            .chain([binary.len() / 2, binary.len() - 1])
+            .map(|length| (format!("cut{length}.rxo"), &binary[..length]))
+            .collect();
+        for length in [body + 16, body + 73, body + 73 + 8, last_line] {
+            cuts.push((format!("ecut{length}.rxo"), &encoded[..length]));
+        }
+        for (name, bytes) in cuts {
+            assert_eq!(
+                report(&side, &name, bytes),
+                refused(&name, 903),
+                "{name} on {}",
+                side.rexx.display()
+            );
+        }
+        std::fs::remove_dir_all(&side.dir).expect("the directory is removed");
+    }
+}
+
 // spec: env.invocation.deviation.153, env.invocation.rexxc.damaged
 /// Deviation 153: an image is checked as a whole. These run on this crate
-/// alone: the oracle runs an image with bytes after its end, ignores some
-/// changed header bytes and crashes on others and on a truncated image
-/// (defects `compiled-image-trailing-bytes-accepted` and
-/// `compiled-image-truncated-crash`), so it is never handed one.
+/// alone: the oracle runs an image with bytes after its end and ignores
+/// those bytes, and it ignores some changed header bytes and crashes on
+/// others, so it is never handed one.
 #[test]
-fn an_image_that_is_cut_extended_or_changed_in_its_header_is_refused() {
+fn an_image_that_is_extended_or_changed_in_its_header_is_refused() {
     let side = Side::ours("whole");
     let binary = hello(&side, &[]);
     let refusal = |name: &str, bytes: &[u8]| report(&side, name, bytes);
@@ -731,11 +764,6 @@ fn an_image_that_is_cut_extended_or_changed_in_its_header_is_refused() {
     whole.extend_from_slice(b"/**/@REXX@\n");
     whole.extend_from_slice(&encode(&binary[first..]));
     assert_eq!(refusal("ewhole.rxo", &whole), "rc> 4\nout> hello x\n");
-    // An image that ends too early.
-    for length in [first + 11, first + 40, binary.len() - 1] {
-        let name = format!("cut{length}.rxo");
-        assert_eq!(refusal(&name, &binary[..length]), refused(&name, 903));
-    }
     // A changed byte of the second byte of 0 of the opening and of each
     // byte of the header after it.
     for offset in first + 10..first + 10 + 42 {

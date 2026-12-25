@@ -67,6 +67,70 @@ Collection 1 Object
 1 0
 ```
 
+r[class.collection.init.early]
+The contents of a `Table`, an `IdentityTable`, a `Set`, a `Bag`, a
+`Relation`, a `Directory`, a `StringTable`, a `Properties` or a `List` are set
+up by the `init` of that class. A subclass whose own `init` uses the new
+object before it has sent `init` to its superclass, by `self~init:super` or
+`FORWARD`, finds the contents not yet there: every method of the object that
+needs them raises `SYNTAX 98.901`, `copy` and the methods of the collection
+that read, write or count its entries included, and the same holds for the
+native interface calls that read or write the collection by its index. The
+error leaves the object as it was, so that it is a usable empty collection once
+`init` has reached its superclass. A subclass whose `init` never sends `init`
+to its superclass makes a usable empty collection too, from the time its `init`
+returns on. A subclass whose `init` runs a `REPLY` makes one from the `REPLY`
+on: the rest of that `init` finds it empty and raises no `SYNTAX 98.901`, and
+a later `self~init:super` keeps the entries it holds by then.
+
+```rexx
+t = .early~new
+say t~code t~items
+say .quiet~new~items
+::class early subclass table
+::method init
+  expose code
+  signal on syntax name bad
+  self~items
+  code = 'no error'
+  signal ready
+bad:
+  code = condition('o')~code
+ready:
+  self~init:super
+::method code
+  expose code
+  return code
+::class quiet subclass list
+::method init
+  nop
+```
+
+```output
+98.901 0
+0
+```
+
+```rexx
+t = .late~new
+say t~code t~items
+::class late subclass table
+::method init
+  expose code
+  reply
+  code = self~items
+  self~put('v', 'k')
+  self~init:super
+  code = code self~items
+::method code
+  expose code
+  return code
+```
+
+```output
+0 1 1
+```
+
 ## The abstract methods
 
 r[class.collection.abstract]

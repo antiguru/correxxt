@@ -174,7 +174,19 @@ impl Surface for Interp {
     }
 
     fn directory_entry(&mut self, directory: ObjRef, name: &[u8]) -> Option<ObjRef> {
-        self.condition_entry(directory, name)
+        let index = self.text(name);
+        self.roots.activity_mut().push_temp(index);
+        let caller = self.caller();
+        match self.send_message(directory, b"AT", None, &[Some(index)], caller) {
+            Ok(answer) => answer.filter(|answer| *answer != ObjRef::NIL),
+            // A directory that cannot be read, as one whose `init` has not
+            // reached the collection class's own, raises its error in the
+            // caller (r[class.collection.init.early]).
+            Err(failure) => {
+                self.hold_native_condition(failure);
+                None
+            }
+        }
     }
 
     fn request_string(&mut self, object: ObjRef) -> Option<ObjRef> {

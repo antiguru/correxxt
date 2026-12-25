@@ -54,6 +54,7 @@ on:
       - .github/workflows/release-plz.yml
       - release-plz.toml
       - scripts/stage-release.sh
+      - scripts/split-debian-package.sh
       - scripts/third_party_notices.py
       - scripts/check-glibc-floor.sh
       - scripts/apt-install.sh
@@ -221,7 +222,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The Debian package for x86-64, as the README builds it, with its debug symbols package.
+  # Debian runtime and development packages for x86-64, with runtime debug symbols.
   debian:
     name: Debian package (amd64)
     needs: check
@@ -243,16 +244,39 @@ jobs:
         run: python3 scripts/third_party_notices.py
       - name: Build the package
         run: cargo deb -p correxxt
-      - name: Check the package
+      - name: Split and check the packages
         run: |
-          deb=$(ls target/debian/correxxt_*.deb)
-          dpkg-deb --contents "$deb"
-          dpkg-deb --contents "$deb" | grep -q ' \./usr/bin/rexx$'
-          dpkg-deb --contents "$deb" | grep -q ' \./usr/share/correxxt/json\.xsd$'
-          dpkg-deb --contents "$deb" | grep -q ' \./usr/share/doc/correxxt/THIRD-PARTY-NOTICES\.txt$'
-          dpkg-deb --contents "$deb" | grep -q ' \./usr/lib/librexx\.so\.4 -> librexx\.so$'
-          mkdir -p dist
-          cp target/debian/correxxt_*.deb target/debian/correxxt-dbgsym_*.ddeb dist/
+          set -- target/debian/correxxt_*.deb
+          test "$#" = 1
+          scripts/split-debian-package.sh "$1" dist
+          cp target/debian/correxxt-dbgsym_*.ddeb dist/
+          deb=$(ls dist/correxxt_*.deb)
+          dev=$(ls dist/correxxt-dev_*.deb)
+          version=$(dpkg-deb -f "$deb" Version)
+          arch=$(dpkg-deb -f "$deb" Architecture)
+          test "$(basename "$deb")" = "correxxt_${version}_${arch}.deb"
+          test "$(basename "$dev")" = "correxxt-dev_${version}_${arch}.deb"
+          test "$(dpkg-deb -f "$dev" Package)" = correxxt-dev
+          test "$(dpkg-deb -f "$dev" Version)" = "$version"
+          test "$(dpkg-deb -f "$dev" Architecture)" = "$arch"
+          test "$(dpkg-deb -f "$dev" Depends)" = "correxxt (= $version)"
+          test "$(dpkg-deb -f "$deb" Depends)" = "$(dpkg-deb -f "$1" Depends)"
+          dpkg-deb --contents "$deb" > "$RUNNER_TEMP/runtime-files"
+          dpkg-deb --contents "$dev" > "$RUNNER_TEMP/dev-files"
+          cat "$RUNNER_TEMP/runtime-files" "$RUNNER_TEMP/dev-files"
+          grep -q ' \./usr/bin/rexx$' "$RUNNER_TEMP/runtime-files"
+          grep -q ' \./usr/share/correxxt/json\.xsd$' "$RUNNER_TEMP/runtime-files"
+          grep -q ' \./usr/share/doc/correxxt/THIRD-PARTY-NOTICES\.txt$' "$RUNNER_TEMP/runtime-files"
+          for library in librexx librexxapi; do
+            grep -q "^-.* \\./usr/lib/$library\\.so\\.4$" "$RUNNER_TEMP/runtime-files"
+            if grep -Eq " \\./usr/lib/$library\\.so( |$)" "$RUNNER_TEMP/runtime-files"; then exit 1; fi
+            grep -q " \\./usr/lib/$library\\.so -> $library\\.so\\.4$" "$RUNNER_TEMP/dev-files"
+          done
+          if grep -q ' \./usr/include/' "$RUNNER_TEMP/runtime-files"; then exit 1; fi
+          for header in rexx.h oorexxapi.h rexxplatformdefs.h rexxapitypes.h rexxplatformapis.h; do
+            grep -Fq " ./usr/include/$header" "$RUNNER_TEMP/dev-files"
+          done
+          if grep -q ' \./usr/bin/' "$RUNNER_TEMP/dev-files"; then exit 1; fi
       - name: The package's programs need glibc 2.39 at most
         run: scripts/check-glibc-floor.sh 2.39 target/release
       - uses: actions/upload-artifact@v7
@@ -267,7 +291,8 @@ jobs:
   # containers of the oldest supported distributions, the macOS archive and the Windows ZIP on
   # their runners. Each unpacks into a path with a space, checks the banner, a clause, a program
   # file with an argument, the shipped commands, a shared queue through the `rxapi` service, and,
-  # where the SDK is shipped, a C host linked against it. The job summary lists the SHA-256 of
+  # a C host linked against the SDK. Debian starts with the runtime alone, then installs the
+  # matching dev package, exercises both C and C++ and removes the dev package again. The summary lists the SHA-256 of
   # every asset it accepted, which are the files the publish job attaches.
   accept-unix:
     name: Accept (${{ matrix.asset }} on ${{ matrix.system }})
@@ -316,9 +341,19 @@ jobs:
           fail() { echo "accept: $*" >&2; exit 1; }
           if ls "$dir"/correxxt_*.deb > /dev/null 2>&1; then
               apt-get update -qq
-              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$dir"/correxxt_*.deb > /dev/null
+              set -- "$dir"/correxxt_*.deb
+              [ "$#" = 1 ] || fail "expected one runtime package"
+              runtime=$1
+              DEBIAN_FRONTEND=noninteractive apt-get -o 'Dpkg::Options::=--path-include=/usr/share/doc/correxxt/*' install -y -qq "$runtime" > /dev/null
               bin=/usr/bin
-              sdk=
+              sdk=debian
+              [ ! -e /usr/include/rexx.h ] || fail "runtime contains headers"
+              for library in librexx librexxapi; do
+                  [ -f "/usr/lib/$library.so.4" ] && [ ! -L "/usr/lib/$library.so.4" ] ||
+                      fail "runtime lacks physical $library.so.4"
+                  [ ! -e "/usr/lib/$library.so" ] && [ ! -L "/usr/lib/$library.so" ] ||
+                      fail "runtime contains unversioned linker name"
+              done
           else
               tar -C "$work" -xzf "$dir"/correxxt-*.tar.gz
               prefix=$(echo "$work"/correxxt-*)
@@ -343,7 +378,22 @@ jobs:
           "$bin/rxapi" --stop || true
           [ "$answer" = "through the service" ] || fail "the queue answered '$answer'"
           if [ -n "$sdk" ]; then
-              if ! command -v cc > /dev/null; then
+              if [ "$sdk" = debian ]; then
+                  set -- "$dir"/correxxt-dev_*.deb
+                  [ "$#" = 1 ] || fail "expected one matching dev package"
+                  dev=$1
+                  version=$(dpkg-query -W -f '${Version}' correxxt)
+                  [ "$(dpkg-deb -f "$dev" Depends)" = "correxxt (= $version)" ] ||
+                      fail "dev does not depend on matching runtime"
+                  DEBIAN_FRONTEND=noninteractive apt-get -o 'Dpkg::Options::=--path-include=/usr/share/doc/correxxt-dev/*' install -y -qq "$dev" gcc g++ libc6-dev > /dev/null
+                  [ "$(dpkg-query -W -f '${Version}' correxxt-dev)" = "$version" ] ||
+                      fail "installed dev version differs"
+                  for library in librexx librexxapi; do
+                      [ "$(readlink "/usr/lib/$library.so")" = "$library.so.4" ] ||
+                          fail "dev linker name is wrong"
+                  done
+                  [ -z "$(dpkg -V correxxt correxxt-dev)" ] || fail "package verification failed"
+              elif ! command -v cc > /dev/null; then
                   apt-get update -qq
                   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc libc6-dev > /dev/null
               fi
@@ -363,8 +413,52 @@ jobs:
               return 0;
           }
           C
-              cc -o "$work/host" "$work/host.c" -I "$sdk/include" -I "$sdk/include/platform/unix" \
-                  -L "$sdk/lib" -lrexx -lrexxapi -Wl,-rpath,"$sdk/lib"
+              if [ "$sdk" = debian ]; then
+                  cc -o "$work/host" "$work/host.c" -lrexx -lrexxapi
+                  cat > "$work/host.cpp" <<'CPP'
+          #include <cstring>
+          #include <oorexxapi.h>
+          int main()
+          {
+              RexxInstance *instance = nullptr;
+              RexxThreadContext *context = nullptr;
+              if (RexxCreateInterpreter(&instance, &context, nullptr) != 1 ||
+                  !instance || !context)
+                  return 2;
+              RexxStringObject value = context->NewStringFromAsciiz("ready");
+              bool ok = value && !std::strcmp(context->StringData(value), "ready");
+              instance->Terminate();
+              // Also make a classic call through librexxapi's forwarding library.
+              void *memory = RexxAllocateMemory(8);
+              return ok && memory && RexxFreeMemory(memory) == 0 ? 0 : 3;
+          }
+          CPP
+                  c++ -o "$work/host-cpp" "$work/host.cpp" -lrexxapi -lrexx
+                  readelf -d "$work/host-cpp" > "$work/needed"
+                  grep -Fq '[librexxapi.so.4]' "$work/needed" || fail "SDK client did not link to librexxapi"
+                  grep -Fq '[librexx.so.4]' "$work/needed" || fail "SDK client did not link to librexx"
+                  ldd "$work/host-cpp" > "$work/linked"
+                  for library in librexx librexxapi; do
+                      path=$(awk -v name="$library.so.4" '$1 == name {print $3}' "$work/linked")
+                      [ "$(readlink -f "$path")" = "$(readlink -f "/usr/lib/$library.so.4")" ] ||
+                          fail "SDK client loads wrong $library"
+                      [ "$(dpkg-query -S "/usr/lib/$library.so.4")" = "correxxt: /usr/lib/$library.so.4" ] ||
+                          fail "runtime does not own $library.so.4"
+                  done
+                  answer=$(cd "$work" && ./host | tr '\n' ' ')
+                  [ "$answer" = "host ready 42 " ] || fail "the C host answered '$answer'"
+                  "$work/host-cpp"
+                  # Removing the dev package must leave the already linked host and runtime working.
+                  DEBIAN_FRONTEND=noninteractive apt-get remove -y -qq correxxt-dev > /dev/null
+                  [ ! -e /usr/include/rexx.h ] || fail "headers survive SDK removal"
+                  [ ! -L /usr/lib/librexx.so ] || fail "linker name survives SDK removal"
+                  [ "$("$bin/rexx" -e 'say 2 + 2')" = 4 ] || fail "runtime broken after SDK removal"
+                  "$work/host-cpp"
+                  "$bin/rxapi" --stop || true
+              else
+                  cc -o "$work/host" "$work/host.c" -I "$sdk/include" -I "$sdk/include/platform/unix" \
+                      -L "$sdk/lib" -lrexx -lrexxapi -Wl,-rpath,"$sdk/lib"
+              fi
               answer=$(cd "$work" && ./host | tr '\n' ' ')
               [ "$answer" = "host ready 42 " ] || fail "the C host answered '$answer'"
           fi

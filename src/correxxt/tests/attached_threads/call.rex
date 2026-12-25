@@ -1,7 +1,9 @@
 /* An attached thread calls, through CallRoutine, a routine that says a line, then reads an
    attribute through its guarded getter, of an object whose guarded method the main program runs,
-   the method that started the thread. The thread then sends TICK to a second object.
+   the method that started the thread. The method runs until the routine is about to wait for the
+   guard. The thread then sends TICK to a second object.
    spec: native.threads.attach.deviation.178 */
+.environment~waits = 0
 h = .holder~new
 t = .ticks~new
 h~holdcall(.context~package~findRoutine('READCOUNT'), t)
@@ -14,6 +16,7 @@ say 'ticked' t~count
 ::routine readcount
   use arg h
   say 'routine runs'
+  .environment~waits = 1
   return h~count
 ::class holder
 ::attribute count
@@ -23,6 +26,5 @@ say 'ticked' t~count
 ::method holdcall
   use arg routine, other
   call AtCallTick routine, self, other
-  call time 'R'
-  do until time('E') > 1
+  do until .environment~waits = 1
   end

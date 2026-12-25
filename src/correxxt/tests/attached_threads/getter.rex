@@ -1,7 +1,8 @@
 /* An attached thread's unguarded message says a line, then reads an attribute through its guarded
    getter, of an object whose guarded method the main program runs, the method that started the
-   thread.
+   thread. The method runs until the message is about to wait for the guard.
    spec: native.threads.attach.deviation.178 */
+.environment~waits = 0
 g = .holder~new
 g~holdget
 do while AtDone() < 1
@@ -16,9 +17,9 @@ say 'done'
   count = 0
 ::method holdget
   call AtSend self, 'GETLATER'
-  call time 'R'
-  do until time('E') > 1
+  do until .environment~waits = 1
   end
 ::method getlater unguarded
   say 'getlater runs'
+  .environment~waits = 1
   return self~count

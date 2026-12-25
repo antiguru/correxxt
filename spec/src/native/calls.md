@@ -20,7 +20,9 @@ The arguments are converted in order, before the routine runs, and the first
 that does not convert raises the error of its type; the routine does not run.
 A 32-bit integer is a whole number from `-2147483648` to `2147483647`, written
 in any way Rexx accepts a number, with blanks around it, a decimal point or an
-exponent, and anything else raises `SYNTAX 88.907`. The argument is the string
+exponent, and anything else raises `SYNTAX 88.907`. Its number is rounded to 20
+significant digits first, and keeps its sign, so `-0.` followed by twenty-one
+nines is `-1`. The argument is the string
 the caller passed, so an expression whose result NUMERIC DIGITS rounds is
 compared as rounded. A positive whole number that is not above 0 raises
 `88.905`, and a nonnegative whole number below 0 raises `88.904`. A binary
@@ -39,6 +41,8 @@ call t "fxadd(-2147483648, 0)"
 call t "fxadd(1, 1.5)"
 call t "fxpositive(5) fxpositive(0)"
 call t "fxnonnegative(0) fxnonnegative(-1)"
+call t "fxadd('-0.' || copies(9, 21), 0) fxadd('0.' || copies(9, 21), 0)"
+call t "fxnonnegative('-0.' || copies(9, 21))"
 call t "fxdouble(2.5) fxdouble('x')"
 call t "fxlogical(1) fxlogical(0) fxlogical('true')"
 call t "fxstring(12) fxstring(.nil)"
@@ -62,6 +66,8 @@ fxadd(-2147483648, 0) => 88.907
 fxadd(1, 1.5) => 88.907
 fxpositive(5) fxpositive(0) => 88.905
 fxnonnegative(0) fxnonnegative(-1) => 88.904
+fxadd('-0.' || copies(9, 21), 0) fxadd('0.' || copies(9, 21), 0) => -1 1
+fxnonnegative('-0.' || copies(9, 21)) => 88.904
 fxdouble(2.5) fxdouble('x') => 88.921
 fxlogical(1) fxlogical(0) fxlogical('true') => 34.901
 fxstring(12) fxstring(.nil) => 88.909

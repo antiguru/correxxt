@@ -862,7 +862,7 @@ value_union! {
     value_NAME: CSTRING,
     value_SCOPE: RexxObjectPtr,
     value_CSELF: POINTER,
-    value_OSELF: RexxClassObject,
+    value_OSELF: RexxObjectPtr,
     value_SUPER: RexxClassObject,
     value_RexxObjectPtr: RexxObjectPtr,
     value_RexxClassObject: RexxClassObject,

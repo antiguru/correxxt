@@ -1,0 +1,48 @@
+name: Fuzz program readers
+# Opt-in; the separate libFuzzer crate and nightly build are not part of every PR.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+  CARGO_BUILD_JOBS: 1
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: nightly
+          cache-key: fuzz-program-readers
+      - name: Install cargo-fuzz
+        run: cargo +nightly install --locked cargo-fuzz
+      - name: Smoke seeds
+        run: |
+          ulimit -v 8388608
+          cargo +nightly test --locked --manifest-path fuzz/Cargo.toml --lib
+      - name: Fuzz targets
+        working-directory: fuzz
+        run: |
+          ulimit -v 8388608
+          mkdir -p corpus/parser
+          cargo +nightly fuzz run -s none parser corpus/parser seeds/parser -- -max_len=4096 -timeout=10 -rss_limit_mb=2048 -max_total_time=30
+          cargo +nightly fuzz run -s none parsed_image -- -max_len=4096 -timeout=10 -rss_limit_mb=2048 -max_total_time=30
+          cargo +nightly fuzz run -s none compiled_image -- -max_len=4096 -timeout=10 -rss_limit_mb=2048 -max_total_time=30
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: fuzz-program-readers-artifacts
+          path: fuzz/artifacts/
+          if-no-files-found: ignore

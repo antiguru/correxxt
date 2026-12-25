@@ -871,6 +871,36 @@ HELLO listed 2 times
 hidden HELLO listed 2 times 0
 ```
 
+r[class.object.instancemethods.class]
+The `Class` object is the one class object whose listing from `Object` holds
+the methods that `Object` has for its instances and not the class methods of
+`Object`: it lists no `NEW` from `Object`, while every other class object, a
+subclass of `Class` among them, lists it, and the `NEW` of `Class` stays in
+its listing.
+
+```rexx
+do c over .array~of(.class, .meta, .string)
+  say c~id':' count(c~instanceMethods(.object), 'NEW'),
+    count(c~instanceMethods(.object), 'COPY') count(c~instanceMethods, 'NEW')
+end
+exit
+count:
+  t = arg(1)
+  n = 0
+  do while t~available
+    if t~index == arg(2) then n = n + 1
+    t~next
+  end
+  return n
+::class meta subclass class
+```
+
+```output
+Class: 0 1 1
+META: 1 1 2
+String: 1 1 2
+```
+
 r[class.object.isa]
 `isA` answers 1 when the argument is the class of the receiver, or a class in
 the order of that class: a superclass, an ancestor, or an inherited mixin

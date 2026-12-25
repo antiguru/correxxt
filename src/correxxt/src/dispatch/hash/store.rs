@@ -668,6 +668,7 @@ pub(super) fn store_of(interp: &mut Interp, receiver: ObjRef) -> Result<Store, F
         return Ok(store);
     }
     refuse_storeless(interp, receiver)?;
+    refuse_unreached(interp, receiver, parts.contents)?;
     // The capacity [`initialize_store`] left pending, if it left one.
     let capacity = parts.contents.kept_capacity().unwrap_or(MINIMUM_ENTRIES);
     install_store(interp, receiver, CONTENTS, capacity)
@@ -690,6 +691,7 @@ pub(super) fn store_if_built(
         return Ok(Some(store));
     }
     refuse_storeless(interp, receiver)?;
+    refuse_unreached(interp, receiver, parts.contents)?;
     if !parts.contents.is_bound() {
         keep_capacity(interp, receiver, MINIMUM_ENTRIES);
     }
@@ -705,6 +707,20 @@ pub(super) fn keep_capacity(interp: &mut Interp, receiver: ObjRef, capacity: usi
     let capacity = interp.counted(capacity);
     let name = Rc::clone(&interp.hash_names.contents);
     interp.set_pool_variables(receiver, scope, &[(&name, capacity)]);
+}
+
+/// The refusal of a receiver whose `INIT` is running and has not reached the
+/// collection class's own, which is what binds the contents
+/// (r[class.collection.init.early]).
+pub(super) fn refuse_unreached(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    contents: Found,
+) -> Result<(), Failure> {
+    if contents.is_bound() {
+        return Ok(());
+    }
+    super::super::class_protocol::refuse_pending_init(interp, receiver)
 }
 
 /// [`store_of`]'s refusal of a receiver that has no store and is not given

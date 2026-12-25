@@ -179,12 +179,12 @@ use class_protocol::{
     SourceTaker, begin_init, class_argument, class_receiver, compile_method_source,
     compile_method_source_in, compile_routine_source, is_enhanced_instance, method_name_argument,
     method_source_lines, native_annotation, native_annotations, native_base_class,
-    native_class_copy, native_class_default_name, native_class_inherit, native_define,
-    native_define_methods, native_delete, native_enhanced, native_id, native_is_subclass_of,
-    native_metaclass, native_method, native_mixin_class_factory, native_new, native_new_class,
-    native_package, native_package_add_class, native_package_add_public_class, native_scope,
-    native_subclass, native_superclass, native_superclasses, native_uninherit, new_instance,
-    scoped_method,
+    native_class_copy, native_class_default_name, native_class_inherit, native_collection_new,
+    native_define, native_define_methods, native_delete, native_enhanced, native_id,
+    native_is_subclass_of, native_metaclass, native_method, native_mixin_class_factory, native_new,
+    native_new_class, native_package, native_package_add_class, native_package_add_public_class,
+    native_scope, native_subclass, native_superclass, native_superclasses, native_uninherit,
+    new_instance, scoped_method,
 };
 pub(crate) use class_protocol::{array_store, builds_in_place, charge_class, new_subclass};
 
@@ -344,6 +344,9 @@ pub(crate) enum NativeStarted {
 pub(crate) enum Then {
     /// The activation's answer.
     Pass,
+    /// This object, whatever the activation answered, once it is no longer
+    /// listed in [`Interp::init_pending`].
+    Initialized(ObjRef),
     /// This object, whatever the activation answered.
     Answer(ObjRef),
     /// This started message, with the activation's outcome recorded on it.
@@ -395,7 +398,8 @@ impl Then {
     pub(crate) fn object_roots(self, out: &mut Vec<ObjRef>) {
         match self {
             Then::Pass => {}
-            Then::Answer(object)
+            Then::Initialized(object)
+            | Then::Answer(object)
             | Then::Started(object)
             | Then::Held(object)
             | Then::Triggered(object) => out.push(object),
@@ -1208,7 +1212,7 @@ static RESUMABLE_CLASS_METHODS: &[(&str, &str, Arity, NativeBegin)] = &[
     // allocation builds a body this crate does not model.
     ("Object", "NEW", Arity::Counted, native_new),
     ("EventSemaphore", "NEW", Arity::Counted, native_new),
-    ("List", "NEW", Arity::Counted, native_new),
+    ("List", "NEW", Arity::Counted, native_collection_new),
     ("MutexSemaphore", "NEW", Arity::Counted, native_new),
     ("Queue", "NEW", Arity::Counted, native_new),
     ("Supplier", "NEW", Arity::Counted, native_new),
@@ -4127,6 +4131,10 @@ impl Interp {
         match then {
             Then::Pass => sent,
             Then::Answer(object) => sent.map(|_| Some(object)),
+            Then::Initialized(object) => {
+                self.init_pending.retain(|pending| *pending != object);
+                sent.map(|_| Some(object))
+            }
             Then::Started(message) => object_protocol::record_started(self, message, sent),
             Then::Held(message) => object_protocol::record_held(self, message, sent),
             Then::Triggered(message) => {

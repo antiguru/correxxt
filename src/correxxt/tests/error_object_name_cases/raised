@@ -61,3 +61,20 @@ e2:
 40.912 [] 3 0
 97.1 [] 2 FOO 0
 40.912 [] 3 0
+
+# An object with no OBJECTNAME of its own whose DEFAULTNAME raises is named by
+# its default name too: the message names it, the error keeps its code and
+# clause, and the DEFAULTNAME's levels add no traceback line.
+program
+d = .baddefault~new
+call t 'd~foo', d
+call t "x = errortext('40.912', b)", d
+t = errortext('97.4', .array~of(d, 1))
+say (pos('a BADDEFAULT', t) > 0) (pos('boom', t) > 0)
+::class baddefault
+::method defaultname
+  raise syntax 93.900 array('boom')
+----
+97.1 1 3
+40.912 1 3
+1 0

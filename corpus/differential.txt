@@ -1612,6 +1612,8 @@ lang/raise_propagate_return_compiled.rex
 lang/raise_propagate_return_required.rex
 lang/names_not_utf8.rex
 lang/condition_taken_survives_collection.rex
+lang/write_position_after_buffered_read.rex
+lang/standard_entries_missing.rex
 lang/message_condition_after_unwind.rex
 lang/library_raise_object_ends_send.rex
 lang/builtin_class_names.rex

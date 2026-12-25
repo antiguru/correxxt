@@ -1,7 +1,11 @@
 //! `SysWait` and `SysQueryProcess('PGID')` in a process of their own.
 
+mod support;
+
 use std::os::unix::process::CommandExt as _;
 use std::process::Command;
+
+use support::rexx_service;
 
 /// The address-space limit in KiB each run is under, which `bounded-run -v` sets.
 const MEMORY_LIMIT_KIB: &str = "4194304";
@@ -26,9 +30,8 @@ fn rexx(name: &str, program: &str) -> (Command, std::path::PathBuf) {
 
 /// `SysWait` reaps any child of the process, so running it in a test binary
 /// whose other tests start commands would take their children. With no child
-/// it answers `-1`, where the oracle answers a status it never set
-/// (`corpus/oracle-crashes.txt` entry 45), from the main activity and from
-/// two started ones, normally and under the simulation mode.
+/// it answers `-1`, from the main activity and from two started ones,
+/// normally and under the simulation mode.
 #[test]
 fn sys_wait_with_no_child_answers_minus_one() {
     let run = |mode: Option<&str>| {
@@ -81,7 +84,7 @@ fn pgid_is_the_programs_own_group() {
 
 /// The command waiter and SysWait may each reap the command's child. Either
 /// winner is valid. When SysWait wins, the command's wait answers ECHILD and
-/// its return code is minus ECHILD with no FAILURE (Deviation 91).
+/// its return code is `-1` with no FAILURE (`r[env.commands.rc.reaped]`).
 #[test]
 fn competing_child_waiters_accept_either_valid_winner() {
     // The child announces its start and waits until the main activity
@@ -118,22 +121,20 @@ fn competing_child_waiters_accept_either_valid_winner() {
     let started = dir.join("started").exists();
     let released = dir.join("release").exists();
     std::fs::remove_dir_all(dir).expect("remove race fixture");
-    let command_lost = format!("ready 1\nwait 1280\ncmd rc {}\n", -libc::ECHILD);
+    let command_lost = b"ready 1\nwait 1280\ncmd rc -1\n";
     assert!(
         output.status.success()
             && output.stderr.is_empty()
-            && (output.stdout == command_lost.as_bytes()
-                || output.stdout == b"ready 1\nwait -1\ncmd rc 5\n"),
+            && (output.stdout == command_lost || output.stdout == b"ready 1\nwait -1\ncmd rc 5\n"),
         "waiter race: started={started} released={released} {output:?}"
     );
 }
 
 /// While `SIGCHLD` is ignored every command's process is reaped before the
-/// command waits for it, so each command answers `-10` and raises ERROR
-/// (Deviation 91). The oracle answers 0 with no condition for both commands.
-// spec: env.commands.rc.deviation.91
+/// command waits for it, so each command answers `-1` and raises ERROR.
+// spec: env.commands.rc.reaped
 #[test]
-fn a_command_whose_process_was_reaped_answers_minus_echild_as_an_error() {
+fn a_command_whose_process_was_reaped_answers_minus_one_as_an_error() {
     // SysSignal takes the platform's number, which is 20 on macOS.
     let program = format!(
         "call on error name e\n\
@@ -150,10 +151,9 @@ fn a_command_whose_process_was_reaped_answers_minus_echild_as_an_error() {
     let (mut command, dir) = rexx("reaped-command", &program);
     let output = command.output().expect("rexx runs");
     let _ = std::fs::remove_dir_all(&dir);
-    let minus = -libc::ECHILD;
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        format!("error {minus}\nrc {minus}\nerror {minus}\nrc {minus}\n"),
+        "error -1\nrc -1\nerror -1\nrc -1\n",
         "{output:?}"
     );
     assert!(output.status.success(), "{output:?}");
@@ -190,4 +190,55 @@ fn a_child_reaped_before_exec_leaves_sys_wait_none_to_wait_for() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(output.stdout, b"-1\n");
     assert!(output.stderr.is_empty(), "{output:?}");
+}
+
+/// A program that started the API daemon, here by creating a queue, still has
+/// no child for `SysWait` to wait for: the daemon is detached, on both
+/// interpreters, and `SysWait` answers `-1` at once. Each side runs with a
+/// private service, so this run is the one that starts the daemon; for this
+/// crate the daemon's lock file in the directory shows that it did.
+// spec: util.syswait.no-child
+#[test]
+fn sys_wait_after_the_api_daemon_started_answers_minus_one() {
+    let program = "q = rxqueue('create')\nsay (q <> '') SysWait()\ncall rxqueue 'delete', q\n";
+    let (_, dir) = rexx("sys-wait-daemon", program);
+    let oracle = rexx_service::oracle_rexx();
+    let mut sides = vec![false];
+    if oracle.is_file() {
+        sides.push(true);
+    }
+    for on_oracle in sides {
+        let service = rexx_service::service(on_oracle);
+        let rexx = if on_oracle {
+            oracle.as_path()
+        } else {
+            rexx_service::own_rexx()
+        };
+        let mut command =
+            rexx_service::with_service(rexx_service::bounded(rexx), on_oracle, service.dir());
+        let output = command
+            .arg(dir.join("p.rex"))
+            .current_dir(&dir)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("rexx runs");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            "1 -1\n",
+            "oracle {on_oracle}: {output:?}"
+        );
+        assert!(output.status.success(), "oracle {on_oracle}: {output:?}");
+        if !on_oracle {
+            let started = std::fs::read_dir(service.dir())
+                .expect("the service directory")
+                .flatten()
+                .any(|entry| entry.path().extension().is_some_and(|ext| ext == "lock"));
+            assert!(
+                started,
+                "the run started no daemon in {}",
+                service.dir().display()
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }

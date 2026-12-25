@@ -92,10 +92,11 @@ fn a_number_wider_than_twenty_digits_rounds_before_it_converts() {
     assert_eq!(signed("19999999999999999999.5"), None);
 }
 
+/// A value whose every digit is cut and carries is one with the value's sign.
 #[test]
-fn a_fraction_that_rounds_to_one_is_one_for_either_sign() {
+fn a_carry_past_every_digit_is_one_with_the_sign() {
     assert_eq!(signed("0.999999999999999999999"), Some(1));
-    assert_eq!(signed("-0.999999999999999999999"), Some(1));
+    assert_eq!(signed("-0.999999999999999999999"), Some(-1));
     assert_eq!(unsigned("0.999999999999999999999"), Some(1));
     assert_eq!(unsigned("-0.999999999999999999999"), None);
 }

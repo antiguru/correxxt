@@ -2,6 +2,17 @@
 
 ## Install
 
+For a published release, follow the [download quickstart](../README.md#from-a-release-download)
+for your platform: select an asset, check its SHA-256 sum, unpack it or install
+the Debian package, and run a program. Downloads need no Rust toolchain.
+Use an extracted archive and its full executable path to keep correxxt and
+ooRexx side by side. The release archives on Unix include the compiler and SDK;
+the Windows ZIP has the SDK but no `rexxc.exe` or `rexx-ir.exe`. The Debian
+runtime package contains no SDK headers; install the optional matching
+`correxxt-dev` package for [native C and C++ development](#debian-sdk).
+
+### From source
+
 The source build needs Cargo and Rust 1.95 or later. On Debian, use
 `cargo-deb` to build an installable package.
 
@@ -11,12 +22,13 @@ cd correxxt
 cargo install cargo-deb --locked
 python3 scripts/third_party_notices.py
 cargo deb -p correxxt
+scripts/split-debian-package.sh target/debian/correxxt_*.deb target/debian
 sudo apt install ./target/debian/correxxt_*.deb
 ```
 
 The package replaces an installed `oorexx` package because both install
 `rexx`, `rexxc` and shared libraries under the same names. If you want to
-keep both interpreters, build from source and invoke each by its full path.
+keep both interpreters, use an archive or a source build and invoke each by its full path.
 The README lists the package contents. [Debian package](../README.md#debian-package)
 
 For a source build, run this from the repository root.
@@ -63,11 +75,19 @@ parse arg name
 say 'Hello,' name
 ```
 
-Run it from source, check that it translates, or compile it to an image and
-run that image.
+Run it from source:
 
 ```sh
 rexx hello.rex Ada
+```
+
+Expected output: `Hello, Ada`. Correxxt provides no sandbox; do not run
+untrusted programs without operating-system isolation (see [Security](../SECURITY.md)).
+
+If your installation includes `rexxc` (not the Windows ZIP), check that it
+translates or compile it to an image and run that image:
+
+```sh
 rexxc hello.rex
 rexxc hello.rex hello.rxo
 rexx hello.rxo Ada
@@ -77,6 +97,74 @@ rexx hello.rxo Ada
 correxxt and ooRexx refuse each other's compiled images. Keep the source
 and compile it with the interpreter you will use to run it.
 [Invocation](../spec/src/environment/invocation.md#programs-without-source)
+
+## Debian SDK
+
+The main Debian package (`correxxt_*_amd64.deb`) contains the interpreter,
+commands and the ABI-versioned runtime libraries. To compile a native C or C++
+host or extension, also download `correxxt-dev_*_amd64.deb` from the same
+release. It contains the public API headers in `/usr/include` (including the
+Unix platform headers) and the unversioned linker symlinks in `/usr/lib`.
+The development package depends on the exact Debian package version of the
+runtime. It replaces no independent ooRexx SDK package: the upstream ooRexx
+Debian package already includes its headers and libraries, and the Correxxt
+runtime replaces it. Removing the development package leaves already linked
+programs and the runtime usable.
+
+Verify the downloaded files against that release's `SHA256SUMS` as shown in
+the [Debian download quickstart](../README.md#debian-package-download), then
+install both packages with the same version. For example, for the planned first
+release, in the directory containing the verified downloads:
+
+```sh
+sudo apt install ./correxxt_0.1.0-1_amd64.deb ./correxxt-dev_0.1.0-1_amd64.deb
+sudo apt install gcc g++ libc6-dev
+```
+
+Substitute the actual version in both filenames. If you previously built an
+unsplit Debian package from source before this split was introduced, reinstall
+the matching new runtime package first (with `apt install --reinstall` and its
+local filename) before installing the development package.
+
+Save `host.c`:
+
+```c
+#include <stdio.h>
+#include <rexx.h>
+
+int main(void)
+{
+    CONSTRXSTRING arg = {3, "Ada"};
+    RXSTRING result = {0, NULL};
+    short rc = 0;
+    int status = RexxStart(1, &arg, "host.rex", NULL, NULL, RXCOMMAND,
+                           NULL, &rc, &result);
+    if (status != 0 || result.strptr == NULL)
+        return 1;
+    printf("%.*s\n", (int)result.strlength, result.strptr);
+    RexxFreeMemory(result.strptr);
+    return 0;
+}
+```
+
+Save `host.rex` beside it:
+
+```rexx
+parse arg name
+return 'Hello,' name
+```
+
+Compile, link and run from that directory:
+
+```sh
+cc host.c -o host -lrexx -lrexxapi
+./host
+```
+
+Expected output: `Hello, Ada`. A C++ host can include `<oorexxapi.h>` and
+link with the same libraries using `c++`. No additional include or library
+paths are needed on the supported Debian/Ubuntu installation. For portable
+archives, use the archive's own headers and library paths instead.
 
 ## Output, memory and the shared service
 

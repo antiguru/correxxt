@@ -639,6 +639,7 @@ fn entry_count(interp: &mut Interp, receiver: ObjRef) -> Result<usize, Failure> 
         Some(store) => count_in(&store),
         None => {
             refuse_storeless(interp, receiver)?;
+            refuse_unreached(interp, receiver, parts.contents)?;
             if !parts.contents.is_bound() {
                 keep_capacity(interp, receiver, MINIMUM_ENTRIES);
             }
@@ -1001,7 +1002,7 @@ pub(super) fn native_hash_new(
 ) -> Result<super::NativeStarted, Failure> {
     let class = super::class_receiver(interp, receiver)?;
     let object = new_instance(interp, class)?;
-    super::begin_init(interp, object, args)
+    super::class_protocol::begin_collection_init(interp, object, args)
 }
 
 /// the store sized for `capacity`, unless the receiver already has one. The
@@ -1012,6 +1013,7 @@ pub(super) fn initialize_store(
     receiver: ObjRef,
     capacity: usize,
 ) -> Result<(), Failure> {
+    super::class_protocol::init_reached(interp, receiver);
     let scope = hash_scope(interp);
     let class = match interp.heap.get(receiver).map(|object| &object.body) {
         Some(Body::Instance { class, pools, .. }) if pools.get(scope, HASH_STORE).is_none() => {
@@ -1682,6 +1684,7 @@ fn native_directory_set_method(
     if !owns(interp, receiver) {
         return Err(not_this_task(interp, receiver, b"SETMETHOD"));
     }
+    super::class_protocol::refuse_pending_init(interp, receiver)?;
     let name = entry_name(interp, args)?;
     interp.roots.activity_mut().push_temp(name);
     let unknown = is_unknown_name(interp, name);

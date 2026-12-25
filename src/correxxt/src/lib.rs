@@ -1738,6 +1738,11 @@ struct Interp {
     /// holds only while its own epoch, behaviour and method rows match, so
     /// two behaviours that share one only miss.
     init_memos: [Option<dispatch::SendMemo>; dispatch::INIT_MEMOS],
+    /// The collections whose `INIT` is running and has not yet reached the
+    /// `INIT` of the collection class they inherit from, which sets their
+    /// contents up (r[class.collection.init.early]). Compared by identity
+    /// only, and each is dropped when its `INIT` send ends.
+    init_pending: Vec<ObjRef>,
     /// Whether any package's local directory has been built, which is the
     /// one test a `.NAME` makes before probing the running package's.
     package_locals: bool,
@@ -2894,6 +2899,7 @@ impl Interp {
             rexx_class_cache: NameMap::default(),
             class_lookup_stamp: 0,
             init_memos: [None; dispatch::INIT_MEMOS],
+            init_pending: Vec::new(),
             package_locals: false,
             package_local_view: None,
             package_local_miss: environment::PackageLocalMiss::default(),
@@ -4066,6 +4072,9 @@ impl Interp {
             // Class and method handles, not roots, for `rexx_class_cache`'s
             // reason: every collection empties them.
             init_memos: _,
+            // Compared by identity, and the construction that lists an object
+            // here keeps it rooted until its `INIT` send ends.
+            init_pending: _,
             package_locals: _,
             // The directory is a package's local, and its view's store
             // arrays are held as `environment`'s views' are.

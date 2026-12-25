@@ -121,8 +121,7 @@ impl Interp {
         }
         let flow = match ran {
             Ok(flow) => flow,
-            Err(mut failure) => {
-                super::mark_level_left(&mut failure, true);
+            Err(failure) => {
                 self.capture_fragment_frame(&failure);
                 self.seal_site_level();
                 return Err(failure);
@@ -564,7 +563,7 @@ impl Interp {
 
     /// The two lines a failing pause line prints: the major and the sub, each
     /// behind the debug prefix (101.4).
-    fn report_debug_error(&mut self, raised: &crate::error::Raised) {
+    pub(super) fn report_debug_error(&mut self, raised: &crate::error::Raised) {
         for line in raised.debug_error_lines() {
             let start = self.trace.len();
             self.trace.extend_from_slice(&line);

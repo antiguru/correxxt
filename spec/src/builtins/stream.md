@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [49, 55, 57, 59, 74, 79, 80, 98, 100, 145, 167, 168, 171, 255, 265, 272, 275, 276]
+deviations: [49, 55, 56, 57, 59, 79, 80, 100, 167, 168, 171, 255, 265, 272, 275]
 ---
 
 # STREAM
@@ -403,10 +403,8 @@ moved into the data that the file held when it was opened, by `SEEK` or by a
 start or line that a write gives; see [Deviation
 79](r:bif.stream.deviation.79). A position at the end of that data, or past
 it, is allowed, but a write still goes after the last character. On a file
-that the stream can only write, see [Deviation 74](r:bif.stream.deviation.74).
-`REPLACE` empties the file and begins the write position at its start; a file
-that is opened for writing only, and that allows writing and no reading, keeps
-its data, and the write position is after the last character. An
+that the stream can only write, see [the next rule](r:bif.stream.open.write-only).
+`REPLACE` empties the file and begins the write position at its start. An
 option may be shortened as far as to `REA`, `W`, `BO`, `AP` and `REP`, and its
 case does not matter. A word that is given twice, two of `READ`, `WRITE` and
 `BOTH`, `READ` with `APPEND` or `REPLACE`, and `APPEND` with `REPLACE` raise
@@ -549,6 +547,41 @@ READY:
 ERROR:2 UNKNOWN 1
 ```
 
+r[bif.stream.open.write-only]
+A stream opened `WRITE` on a file that it can only write, and not read,
+opens, and `APPEND` and `REPLACE` act on it as on any other file: `APPEND`
+writes every line at the file's current end, after what another writer
+appended since the stream was opened, and `REPLACE` empties the file.
+
+```rexx
+f = 'spec-stream-write-only.tmp'
+call sysfiledelete f
+call lineout f, 'one'
+call lineout f
+address system 'chmod 200' f
+call stream f, 'c', 'open write append'
+address system 'printf "two\n" >>' f
+call lineout f, 'three'
+call lineout f
+address system 'chmod 600' f
+say linein(f) linein(f) linein(f)
+call stream f, 'c', 'close'
+address system 'chmod 200' f
+say stream(f, 'c', 'open write replace')
+call lineout f, 'four'
+call lineout f
+address system 'chmod 600' f
+say linein(f) lines(f)
+call stream f, 'c', 'close'
+call sysfiledelete f
+```
+
+```output
+one two three
+READY:
+four 0
+```
+
 r[bif.stream.open.again]
 `OPEN` of a stream that is open opens it afresh: the positions are those
 of a stream just opened, the read position at the first character and the
@@ -591,10 +624,8 @@ nothing, and the stream stays `READY`. `RECLENGTH` that does not come after
 `RECLENGTH` given twice, and `BINARY` with `REPLACE` and no `RECLENGTH` raise
 `SYNTAX 93.0`; so does `RECLENGTH` with no `n` after it, and the stream is
 `UNKNOWN` afterwards, as after any open that fails. The option `BINARY` without
-`RECLENGTH` is not specified, except that
-when `BINARY` without `RECLENGTH` raises `SYNTAX 93.0`, as it does for a file
-that is missing or empty, the stream is `UNKNOWN` afterwards ([Deviation
-145](r:bif.stream.deviation.145)).
+`RECLENGTH` is not specified, except for the file that is missing or empty
+([its rule](r:bif.stream.open.binary.failed)).
 
 ```rexx
 f = 'spec-stream-binary.tmp'
@@ -701,6 +732,32 @@ lineout(f, 'abc') stream(f, 'c', 'query size')                 => [0 3]
 stream(f, 'c', 'close')                                        => [READY:]
 stream('spec-stream-openopts-none.tmp', 'c', 'open binary recl => [READY: 0]
 stream('spec-stream-openopts-none.tmp', 'c', 'close')          => [READY:]
+```
+
+r[bif.stream.open.binary.failed]
+When `open` with the option `BINARY` and no `RECLENGTH` raises `SYNTAX 93.0`,
+as it does for a file that is missing and for one that is empty, the stream is
+`UNKNOWN` afterwards, as after any open that fails.
+
+```rexx
+f = 'spec-stream-binary3-zq.tmp'
+call sysfiledelete f
+signal on syntax name a
+say stream(f, 'c', 'open binary')
+a: say 'missing' condition('o')~code stream(f)
+call charout f
+call charout f
+s = .stream~new(f)
+signal on syntax name b
+say s~open('binary')
+b: say 'empty' condition('o')~code s~state
+signal off syntax
+call sysfiledelete f
+```
+
+```output
+missing 93.0 UNKNOWN
+empty 93.0 UNKNOWN
 ```
 
 ## Closing and flushing
@@ -973,7 +1030,7 @@ READY:
 r[bif.stream.seek.line]
 With `LINE`, the offset counts [lines](r:bif.index.stream.line-end) and not
 characters: `=` counts from the first line, being line 1, and `+` and `-`
-from the line the position is in. The position is set to the start of the
+from the line the position is in (see [Deviation 56](r:bif.stream.deviation.56)). The position is set to the start of the
 line, and the answer is the line number. A line number past the last line
 sets the position to the end of the data, and the answer is the number of
 the line that position is in, which is [one more than the line ends before
@@ -1374,8 +1431,8 @@ program, and their state is `READY`. Their names are those of
 transient when it is a pipe, and the commands that need positions are not for
 a transient stream: a `SEEK` or `POSITION` of it raises `SYNTAX 93.958`.
 `OPEN` of a standard stream answers `READY:` whatever its options are, and the
-stream reads or writes the same input or output as before ([Deviation
-276](r:bif.stream.deviation.276)).
+stream reads or writes the same input or output as before ([its
+rule](r:bif.stream.std.open)).
 
 ```rexx
 say stream('stdin') stream('STDOUT:') stream('stderr') stream('stdin', 'd')
@@ -1395,6 +1452,23 @@ say stream('stdin', 'c', 'open') stream('stdin', 'c', 'open read write nosuch') 
 
 ```output
 READY: READY: READY
+```
+
+r[bif.stream.std.open]
+What a program writes to its standard output or error stream after an `OPEN` of
+it stays, whatever the options are, also where the program ends without a
+`FLUSH` or `CLOSE` of the stream.
+
+```rexx
+say 'before'
+say stream('stdout', 'c', 'open write')
+say 'after'
+```
+
+```output
+before
+READY:
+after
 ```
 
 r[bif.stream.handle]
@@ -1456,6 +1530,26 @@ UNKNOWN:
 0 READY:
 READY: UNKNOWN:
 | READY:
+```
+
+r[bif.stream.close.standard]
+`CLOSE` of the standard output or error closes it as it
+[closes any stream](r:bif.stream.close), and the output written after it
+appears at once. For the standard input see
+[Deviation 98](r:bif.index.stream.lifetime.deviation.98).
+
+```rexx
+say 'one'
+r = stream('stdout', 'c', 'close')
+s = stream('stdout')
+call lineout 'stdout', r s
+say 'two' stream('stdout')
+```
+
+```output
+one
+READY: UNKNOWN
+two READY
 ```
 
 ## Deviations
@@ -1535,6 +1629,35 @@ READY:
 2
 ```
 
+r[bif.stream.deviation.56]
+A `SEEK` by line with `+` or `-` counts from the line the position is in, and
+LINEIN with a `line` reads from the start of that line, whatever character
+operation came before. In ooRexx, after a character operation a relative
+`SEEK` by line counts from the start of the data, and a LINEIN of the line
+that `QUERY POSITION READ LINE` has just answered reads from the read position
+and not from the start of that line.
+
+```rexx
+f = 'spec-stream-dev56.tmp'
+call sysfiledelete f
+call lineout f, 'line1'
+call lineout f, 'line2'
+call lineout f, 'line3'
+call lineout f
+x = charin(f, 8, 1)
+say stream(f, 'c', 'seek +1 read line') linein(f)
+call stream f, 'c', 'close'
+x = charin(f, 8, 1)
+say stream(f, 'c', 'query position read line') linein(f, 2)
+call stream f, 'c', 'close'
+call sysfiledelete f
+```
+
+```output
+3 line3
+2 line2
+```
+
 r[bif.stream.deviation.57]
 `QUERY POSITION ... LINE` answers the line that the position is in, and 0 for
 the write position of a stream open for reading only. ooRexx answers a line
@@ -1590,36 +1713,6 @@ READY:
 0 1 0
 0 1 1
 0 2
-```
-
-r[bif.stream.deviation.74]
-A stream opened `APPEND` on a file it can only write writes every line at the
-file's current end, after what another writer appended since the stream was
-opened. ooRexx writes at the end as it was when the stream was opened,
-overwriting what another writer appended meanwhile.
-
-```rexx
-f = 'spec-stream-dev74.tmp'
-call sysfiledelete f
-call lineout f, 'one'
-call lineout f
-address system 'chmod 200' f
-call stream f, 'c', 'open write append'
-address system 'printf "two\n" >>' f
-call lineout f, 'three'
-call lineout f
-address system 'chmod 600' f
-do while lines(f) > 0
-  say linein(f)
-end
-call stream f, 'c', 'close'
-call sysfiledelete f
-```
-
-```output
-one
-two
-three
 ```
 
 r[bif.stream.deviation.79]
@@ -1717,29 +1810,6 @@ say stream('/dev/null')
 READY
 ```
 
-r[bif.stream.deviation.98]
-`CLOSE` of the standard output or error closes it as it
-[closes any stream](r:bif.stream.close), and the output written after it
-appears. In ooRexx, that output does not appear at once: it appears when the
-program next closes, flushes or opens the stream, and what is written after
-the last of these is lost.
-[Deviation 98](r:bif.index.stream.lifetime.deviation.98) gives the whole of
-the difference.
-
-```rexx
-say 'one'
-r = stream('stdout', 'c', 'close')
-s = stream('stdout')
-call lineout 'stdout', r s
-say 'two' stream('stdout')
-```
-
-```output
-one
-READY: UNKNOWN
-two READY
-```
-
 r[bif.stream.deviation.100]
 `QUERY POSITION` of a standard stream that is
 [transient](r:bif.index.stream.transient) answers the null string, with any
@@ -1753,33 +1823,6 @@ say '[' || stream('stdin', 'c', 'query position') || ']',
 
 ```output
 [] [] []
-```
-
-r[bif.stream.deviation.145]
-When `open` with the option `BINARY` and no `RECLENGTH` raises `SYNTAX 93.0`,
-as it does for a file that is missing and for one that is empty, the stream is
-`UNKNOWN` afterwards, as after any open that fails. ooRexx leaves it `READY`;
-the example is not run against it.
-
-```rexx
-f = 'spec-stream-binary3-zq.tmp'
-call sysfiledelete f
-signal on syntax name a
-say stream(f, 'c', 'open binary')
-a: say 'missing' condition('o')~code stream(f)
-call charout f
-call charout f
-s = .stream~new(f)
-signal on syntax name b
-say s~open('binary')
-b: say 'empty' condition('o')~code s~state
-signal off syntax
-call sysfiledelete f
-```
-
-```output
-missing 93.0 UNKNOWN
-empty 93.0 UNKNOWN
 ```
 
 r[bif.stream.deviation.167]
@@ -1932,8 +1975,8 @@ stream is closed all the same: its state is `UNKNOWN` afterwards, but `ERROR`
 for an instance whose `open` failed, and what could not be written is lost. A
 failure that `FLUSH` or a write has answered is not answered again. The stream
 that a [redirection](r:instr.address.with.stream) writes raises NOTREADY for
-such a failure too. ooRexx answers `READY:` or 0 in each case and raises
-nothing.
+such a failure too, once for each write that fails, so one command can raise it
+several times. ooRexx answers `READY:` or 0 in each case and raises nothing.
 
 r[bif.stream.deviation.272]
 Where two streams write to one open file, one of them a `HANDLE:n` stream, each
@@ -2004,23 +2047,4 @@ call sysfiledelete f
 [] NOTREADY 1
 0 NOTREADY
 abcdef
-```
-
-r[bif.stream.deviation.276]
-What a program writes to its standard output or error stream after an `OPEN` of
-it stays, whatever the options are. ooRexx loses some of it when the program
-ends, unless `NOBUFFER` is among the options. It loses what no `FLUSH` or
-`CLOSE` of the stream came after, which is all of a short output and the end of
-a long one.
-
-```rexx
-say 'before'
-say stream('stdout', 'c', 'open write')
-say 'after'
-```
-
-```output
-before
-READY:
-after
 ```

@@ -60,6 +60,9 @@ base/directives/CONSTANT.testGroup	whole	0	70	0	50	66	-	-
 base/directives/CONSTANT.testGroup	derived	0	70	14	50	55	-	-
 base/directives/METHOD.testGroup	whole	8	70	0	61	71	-	-
 base/directives/METHOD.testGroup	derived	8	70	14	55	71	-	-
+# ADDRESS runs under block=10: TEST_WITH_INPUT_NOT_INHERITED_BY_OTHER_COMMAND runs a 4 s command, past the default bound of 2 s.
+base/keyword/ADDRESS.testGroup	whole	78	70	0	5278	5314	block=10	-
+base/keyword/ADDRESS.testGroup	derived	78	70	14	5047	5054	block=10	-
 base/keyword/CALL.testGroup	whole	1	70	0	182	234	-	-
 base/keyword/CALL.testGroup	derived	1	70	14	91	112	-	-
 base/keyword/FINALLY.testGroup	whole	12	70	0	197	236	-	-

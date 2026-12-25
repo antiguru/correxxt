@@ -631,6 +631,19 @@ pub(super) fn native_new_class(
     begin_init(interp, class, rest)
 }
 
+/// `Object~new` for a collection class whose contents its own `INIT` sets up
+/// (r[class.collection.init.early]).
+pub(super) fn native_collection_new(
+    interp: &mut Interp,
+    _cleared: Cleared,
+    receiver: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Result<NativeStarted, Failure> {
+    let class = class_receiver(interp, receiver)?;
+    let object = new_instance(interp, class)?;
+    begin_collection_init(interp, object, args)
+}
+
 /// `Object~new`: what every class that declares no `NEW` of its own answers.
 pub(super) fn native_new(
     interp: &mut Interp,
@@ -654,6 +667,48 @@ pub(super) fn begin_init(
         Started::Ran(_) => NativeStarted::Ran(Some(object)),
         Started::Entered => NativeStarted::Entered(Then::Answer(object)),
     })
+}
+
+/// [`begin_init`] for a collection, which is listed in
+/// [`Interp::init_pending`] while its `INIT` runs, so that a method that needs
+/// the contents the collection class's own `INIT` sets up refuses an object
+/// that `INIT` has not reached (r[class.collection.init.early]).
+pub(super) fn begin_collection_init(
+    interp: &mut Interp,
+    object: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Result<NativeStarted, Failure> {
+    interp.init_pending.push(object);
+    let caller = interp.caller();
+    match interp.begin_init_send(object, args, caller) {
+        Ok(Started::Entered) => Ok(NativeStarted::Entered(Then::Initialized(object))),
+        Ok(Started::Ran(_)) => {
+            interp.init_pending.retain(|pending| *pending != object);
+            Ok(NativeStarted::Ran(Some(object)))
+        }
+        Err(failure) => {
+            interp.init_pending.retain(|pending| *pending != object);
+            Err(failure)
+        }
+    }
+}
+
+/// The refusal of a collection method on an object whose `INIT` is running
+/// and has not reached the collection class's own (SYNTAX 98.901).
+pub(super) fn refuse_pending_init(interp: &mut Interp, receiver: ObjRef) -> Result<(), Failure> {
+    if !interp.init_pending.contains(&receiver) {
+        return Ok(());
+    }
+    let shown = interp.error_name_text(receiver)?;
+    Err(Raised::syntax(98, 901, vec![shown]).into())
+}
+
+/// Takes `receiver` off the list [`begin_collection_init`] keeps: the
+/// collection class's own `INIT` has been reached.
+pub(super) fn init_reached(interp: &mut Interp, receiver: ObjRef) {
+    if !interp.init_pending.is_empty() {
+        interp.init_pending.retain(|pending| *pending != receiver);
+    }
 }
 
 /// Object completion up to but not including the `INIT` send: the abstract

@@ -297,7 +297,12 @@ fn run_in(
         };
         let mut theirs_environment = vec![("LD_LIBRARY_PATH", library_path.as_str())];
         theirs_environment.extend(environment.iter().copied());
-        let theirs = located.run_in_within(&program, dir, &theirs_environment, None, deadline);
+        // The oracle also gets our run's address space: a program here may start more threads
+        // than the oracle's usual limit leaves room to reserve stacks for, and its start of a
+        // thread then fails with `Error 48.1`.
+        let memory = MEMORY_LIMIT_KIB.parse().expect("a whole number of KiB");
+        let theirs =
+            located.run_in_under(&program, dir, &theirs_environment, None, deadline, memory);
         let cut = |stderr: &str| {
             String::from_utf8_lossy(&support::error_text::cut_error_texts(stderr.as_bytes()))
                 .into_owned()
@@ -1047,7 +1052,8 @@ fn a_callback_served_with_one_of_the_lock_holders_own_waits_for_the_lock() {
 
 /// Eight activities call a library whose callbacks need the lock that sixteen others take: more of
 /// the callbacks want it at once than strands may be set aside under [`MEMORY_LIMIT_KIB`], so that
-/// some are held back until others have returned, and each still gets the lock.
+/// some are held back until others have returned, and each still gets the lock. The oracle runs
+/// under the same limit, since under its usual one it cannot start the program's threads.
 // spec: native.threads.blocking.deviation.235
 #[test]
 fn more_callbacks_than_strands_get_a_lock_in_turn() {
@@ -1516,7 +1522,7 @@ fn a_callback_waiting_for_a_post_after_a_native_call_is_not_refused() {
 }
 
 /// An attached thread's message waits with `GUARD OFF WHEN` for a flag the main program sets once
-/// it has run Rexx code for a second. The main program makes no progress while the message runs,
+/// the message is about to wait. The main program makes no progress while the message runs,
 /// so the wait never ends (Deviation 178). After five seconds stderr says so, and the wait goes on
 /// until the run is killed. The oracle says `flag seen`, so it is not asked.
 // spec: native.threads.attach.deviation.178

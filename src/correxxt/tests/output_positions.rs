@@ -3,7 +3,11 @@
 
 #![cfg(unix)]
 
+use std::path::Path;
 use std::process::{Command, Stdio};
+
+#[path = "support/oracle_runtime.rs"]
+mod oracle_runtime;
 
 /// How the file is opened that standard output goes to, and what it holds then.
 #[derive(Clone, Copy, Debug)]
@@ -21,6 +25,16 @@ const OUTPUTS: [Output; 3] = [Output::Emptied, Output::Kept, Output::Appended];
 /// Runs `source` with standard output going to a file that held `data`, and answers what the file
 /// and standard error hold in the end.
 fn left_by(source: &str, output: Output, data: &str) -> (String, String) {
+    left_by_on(source, output, data, false)
+}
+
+/// Whether the comparisons with the oracle run (`REXX_CORPUS_GATE`).
+fn gate_mode() -> bool {
+    std::env::var("REXX_CORPUS_GATE").is_ok_and(|value| !value.is_empty() && value != "0")
+}
+
+/// [`left_by`] on this crate's `rexx`, or on the oracle's where `oracle`.
+fn left_by_on(source: &str, output: Output, data: &str, oracle: bool) -> (String, String) {
     use std::sync::atomic::{AtomicUsize, Ordering};
     static CALLS: AtomicUsize = AtomicUsize::new(0);
     let call = CALLS.fetch_add(1, Ordering::Relaxed);
@@ -35,9 +49,18 @@ fn left_by(source: &str, output: Output, data: &str) -> (String, String) {
         Output::Kept => options.read(true).write(true),
         Output::Appended => options.append(true),
     };
-    let ended = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
-        .args(["-v", "8388608", "-s", "KILL", "60"])
-        .arg(env!("CARGO_BIN_EXE_rexx"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_bounded-run"));
+    command.args(["-v", "8388608", "-s", "KILL", "60"]);
+    if oracle {
+        let root = Path::new(env!("REXX_ORACLE_ROOT"));
+        command
+            .arg(root.join("bin/rexx"))
+            .env("LD_LIBRARY_PATH", root.join("lib"))
+            .env("XDG_RUNTIME_DIR", oracle_runtime::dir());
+    } else {
+        command.arg(env!("CARGO_BIN_EXE_rexx"));
+    }
+    let ended = command
         .arg(&program)
         .stdin(Stdio::null())
         .stdout(options.open(&path).expect("the output file opens"))
@@ -307,30 +330,32 @@ fn a_line_of_the_programs_own_output_counts_what_say_and_lineout_wrote() {
     }
 }
 
-/// A query of the line that a stream writes next changes nothing about where its output goes, and a
-/// line after the one that it answered is where the output then stands.
+/// A query of the line that a stream writes next changes nothing about where its output goes. The
+/// stream's own output is in the file at once (`r[class.stream.standard.unbuffered]`), so a write at
+/// the start of the file goes over it, and a line after the one that the query answered starts at
+/// the stream's own write position, over what other output came after it.
 #[test]
-fn a_query_of_the_write_line_leaves_what_is_held() {
+fn a_query_of_the_write_line_moves_no_output() {
     for (source, left) in [
         (
             "s~lineOut('AAA'); x = s~query('position write line'); call lineout , 'CCC', n",
-            ["CCC\nAAA\n"; 4],
+            ["CCC\n"; 4],
         ),
         (
             "s~lineOut('AAA', 2); x = s~query('position write line'); call lineout , 'CCC', n",
-            ["CCC\nAAA\n"; 4],
+            ["CCC\n"; 4],
         ),
         (
             "s~lineOut('AAA'); x = s~query('position write line'); call charout , 'CCC', 1",
-            ["CCCAAA\n"; 4],
+            ["CCC\n"; 4],
         ),
         (
             "s~charOut('AAA'); x = s~query('position write line'); call lineout , 'CCC', n",
-            ["CCC\nAAA"; 4],
+            ["CCC\n"; 4],
         ),
         (
             "s~charOut('AAA', 1); x = s~query('position write line'); call charout , 'CCC', 1",
-            ["CCCAAA"; 4],
+            ["CCC"; 4],
         ),
         (
             "s~charOut('AAA'); x = s~query('position write line'); s~lineOut('CCC', n)",
@@ -338,7 +363,7 @@ fn a_query_of_the_write_line_leaves_what_is_held() {
         ),
         (
             "s~charOut('AAA'); say 'BBB'; x = s~query('position write line'); s~lineOut('CCC', n + 1)",
-            ["BBB\nAAACCC\n"; 4],
+            ["AAACCC\n"; 4],
         ),
     ] {
         check_lines(source, left);
@@ -388,7 +413,7 @@ fn what_a_handle_stream_writes_beside_another_one_stays() {
         ),
         (
             "s~lineOut('AAA'); t~lineOut('BBB'); call lineout , 'CCC', 2",
-            [&["AAA", "BBB", "CCC"]; 4],
+            [&["BBB", "CCC"]; 4],
         ),
         (
             "t~lineOut('AAA'); t~lineOut('BBB', 1); s~lineOut('CCC')",
@@ -564,4 +589,27 @@ fn a_query_of_the_write_line_loses_no_output() {
         "one\ntwo",
         "2 READY",
     )]);
+}
+
+/// A SEEK by line of a stream on standard output answers 0 and moves nothing, so SAY output after
+/// it goes on where the output stood, over none of what was written before
+/// (`r[bif.index.stream.counted.line-seek]`). Under `REXX_CORPUS_GATE` the oracle must leave the
+/// same.
+#[test]
+fn a_line_seek_of_standard_output_moves_no_output() {
+    let source = "s = .stream~new('stdout'); s~charOut('T1', 1); say 'T2'
+a = .stdout~seek('2 line') .stdout~state s~seek('1 write line') s~state; say 'T7'
+.error~lineOut(a)
+";
+    let left = ("T1T2\nT7\n".to_string(), "0 READY 0 READY\n".to_string());
+    for output in [Output::Kept, Output::Emptied] {
+        assert_eq!(left_by(source, output, ""), left, "{output:?}");
+        if gate_mode() {
+            assert_eq!(
+                left_by_on(source, output, "", true),
+                left,
+                "the oracle, {output:?}"
+            );
+        }
+    }
 }

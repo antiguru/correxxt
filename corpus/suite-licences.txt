@@ -9,21 +9,23 @@
 # assertions are gated. An assertion can be an expectSyntax with inserts, which
 # then expects the code alone. LINES are line numbers and FIRST-LAST ranges,
 # separated by spaces.
-# ootest revision 14231
+# ootest revision 14328
 API/oo/CONVERSION	TESTISSTRING	Deviation 173	the second and third assertions expect the oracle's false from IsString for 80+1 and 1+.1, numbers an operator made
 API/oo/FUNCTION	TEST_ADDCOMMANDENVIRONMENT_THROW_UNCAUGHT	Unspecified	assertions 1393; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]
 API/oo/METHOD	TESTISSTRING01	Deviation 173	the second assertion expects the oracle's false from IsString for 1, a number written as a literal
-API/oo/METHOD	TESTRAISECONDITIONSYNTAX	Unspecified	assertions 3454; the test compares the message text of error 93.984, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 3453
-API/oo/METHOD	TESTTHROW06	Unspecified	assertions 3981; each compares the message text of an error 93.979 to 93.982, whose wording is unspecified, r[conv.error.text]; the code and that the condition was not thrown stay checked
-API/oo/METHOD	TESTTHROW07	Unspecified	assertions 3958; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]; the nonzero return code stays checked
+API/oo/METHOD	TESTRAISECONDITIONSYNTAX	Unspecified	assertions 3498; the test compares the message text of error 93.984, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 3497
+API/oo/METHOD	TESTTHROW06	Unspecified	assertions 4025; each compares the message text of an error 93.979 to 93.982, whose wording is unspecified, r[conv.error.text]; the code and that the condition was not thrown stay checked
+API/oo/METHOD	TESTTHROW07	Unspecified	assertions 4002; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]; the nonzero return code stays checked
 API/oo/ProcessInvocation	TESTTERMINATEONOTHERTHREADUNINITWAITSFORGUARD	Deviation 85	case 6 of detach_root_terminate calls a guarded method on an object of another interpreter instance from an UNINIT method; objects belong to their owning instance
 base/bif/BEEP	TEST_RANGE_MESSAGE	Unspecified	assertions 117; the test compares the message text of error 40.927, whose wording is unspecified, r[conv.error.text]
 base/bif/CHAROUT	TEST_STDOUT_START	Flaky	common.txt: CHAROUT.testGroup/TEST_STDOUT_START
-base/bif/ERRORTEXT	TEST_ERRORTEXT	Unspecified	assertions 56 61-69 71-89 91-107 146-151 155-157; each compares ERRORTEXT's result for a number that has a message with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks
-base/bif/ERRORTEXT	TEST_ERRORTEXT_CONDITION_CODE	Unspecified	assertions 207; the call compares ERRORTEXT's result for the code of a SYNTAX condition with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks
-base/bif/ERRORTEXT	TEST_ERRORTEXT_SUBCODE	Unspecified	assertions 188-195 199; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks
-base/bif/ERRORTEXT	TEST_ERRORTEXT_VALUES	Unspecified	assertions 228-229 231 235-238 240 242-247; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[conv.error.text]
-base/bif/ERRORTEXT	TEST_ERRORTEXT_VALUES_RULES	Unspecified	assertions 253-255; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[conv.error.text]
+base/bif/ERRORTEXT	TEST_ERRORTEXT	Unspecified	assertions 57 62-70 72-90 92-108 147-152 156-158; each compares ERRORTEXT's result for a number that has a message with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks
+base/bif/ERRORTEXT	TEST_ERRORTEXT_CONDITION_CODE	Unspecified	assertions 208; the call compares ERRORTEXT's result for the code of a SYNTAX condition with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks
+base/bif/ERRORTEXT	TEST_ERRORTEXT_SUBCODE	Unspecified	assertions 189-196 200; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks
+base/bif/ERRORTEXT	TEST_ERRORTEXT_VALUES	Unspecified	assertions 229-230 232 236-239 241 243-248; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[conv.error.text]
+base/bif/ERRORTEXT	TEST_ERRORTEXT_VALUES_OBJECTNAME_RAISES	Unspecified	assertions 347 353; the first compares ERRORTEXT's result for error 97.1 with a text, the second the message text of error 40.912, whose wording is unspecified, r[conv.error.text]; the code 40.912 stays checked
+base/bif/ERRORTEXT	TEST_ERRORTEXT_VALUES_RULES	Unspecified	assertions 254-256; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[conv.error.text]
+base/bif/ERRORTEXT	TEST_MESSAGE_OBJECTNAME_MANY_OBJECTS	Unspecified	assertions 315; the child program compares the message text of error 93.924 with a text, whose wording is unspecified, r[conv.error.text]
 base/bif/FORMAT	TEST_FORMAT_RFE_834	Unspecified	assertions 2725 2727 2731 2735 2737 2745; each compares the message text of error 93.941 or 93.942, whose wording is unspecified, r[conv.error.text]
 base/bif/LINEOUT	TEST_LINE_TRANSIENT	Flaky	common.txt: LINEOUT.testGroup/TEST_LINE_TRANSIENT
 base/class/Bag	TEST_HASITEM_VALUE_NOTEQUAL_INDEX	Deviation 45	the test's one assertion expects the oracle's .nil from hasItem with an index unequal to the item
@@ -112,6 +114,7 @@ base/keyword/TRACE_TraceObject	TEST_TRACEOBJECT_COLLECTOR	Unspecified	assertions
 base/rexxutil/SysSleep	TEST_SLEEP_CONCURRENT	Flaky	common.txt: SYSSLEEP.testGroup/TEST_SLEEP_CONCURRENT
 base/rexxutil/SysSleep	TEST_SLEEP_DURATION	Flaky	common.txt: SYSSLEEP.testGroup/TEST_SLEEP_DURATION
 base/rexxutil/platform/unix/SysForkWait	TEST_FORK_AND_WAIT	Deviation 42	the program the test runs calls SysFork, which correxxt refuses
+base/rexxutil/platform/unix/SysForkWait	TEST_WAIT_WITHOUT_CHILDREN	Deviation 42	the program the test runs calls SysFork three times before it waits, which correxxt refuses
 base/security.manager/SecurityManager	TEST_REQUIRES_HANDLE	Deviation 111	the manager replaces NAME in the first REQUIRES message, so it is not sent a second; the test expects two
 base/security.manager/SecurityManager	TEST_REQUIRES_HANDLE_NAME_NOT_A_STRING	Deviation 111	the manager replaces NAME with an object that is not a string in every REQUIRES message; the first replacement chooses the file, so the test gets 43.901 naming the written name where it expects the 3.1 the second replacement gives
 base/security.manager/SecurityManager	TEST_STREAM_REPLACE_CLOSE_FAILS	Deviation 40	a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over, so the error report comes before `wrote`, the first line the test expects
@@ -145,6 +148,6 @@ extensions/yaml/yaml	TEST52_RESERVEDINDICATORS	Unspecified	assertions 3365; the 
 extensions/yaml/yaml	TEST53_COMPACTNESTEDMAPPING	Unspecified	assertions 3384 3386; each compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked
 extensions/yaml/yaml	TEST54_UNDECLAREDTAGHANDLE	Unspecified	assertions 3401; the test compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked
 utilities/rexx/rexx_command	TEST_PASSINGARGS7	Deviation 40	a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over
-utilities/rxapi	TEST_RXAPI_LOCKED	Deviation 86	the test expects rxapi already running in every Rexx process and the oracle's two lock-file lines from a second rxapi
-utilities/rxapi	TEST_RXAPI_WAIT_RELEASES_KERNEL_LOCK	Deviation 86	the helper looks for rxapi as a child of rexx (pgrep -P), and the daemon is detached and no child of the program; the lock wait the test would measure is #1672
+utilities/rexxc/rexxc	TEST_TRUNCATED	Deviation 153	line 229 expects a compiled image with two bytes after its end to run, which is refused with 3.903; the other assertions pass
+utilities/rxapi	TEST_RXAPI_IS_NOT_A_CHILD	Deviation 86	the test expects the program, whose only call is SysWait, to start an rxapi of its own, and the daemon starts only when a program first needs it; its other assertion, that SysWait answers -1 with no child, is checked with a daemon the program started by sys_wait_after_the_api_daemon_started_answers_minus_one in src/correxxt/tests/rexxutil_process.rs
 utilities/rxqueue/rxQueue	TEST_STDERR_TO_RXQUEUE	Deviation 40	a child rexx's stdout and stderr merged into one pipe interleave by hand-over

@@ -5,7 +5,7 @@
 //! the file that is open.
 
 use std::fs::File;
-use std::io;
+use std::io::{self, Read as _, Write as _};
 
 use rustix::fs::{
     Access, AtFlags, CWD, FileType, Mode, OFlags, RenameFlags, Stat, Timestamps, fstat, lstat, stat,
@@ -205,7 +205,7 @@ fn open(name: &[u8], flags: OFlags, permissions: Mode) -> Result<File, Errno> {
 /// Writes the bytes of `source` to `target`, and then the attributes (`util.sysfilecopy.attributes`). The
 /// bytes decide the answer: attributes that can't be set are left.
 fn fill(mut source: Source, mut target: Target) -> Result<(), Errno> {
-    io::copy(&mut source.file, &mut target.file).map_err(|error| number(&error))?;
+    write_all(&mut source, &mut target.file).map_err(|error| number(&error))?;
     if target.made {
         // The process mask has taken some bits away when the file was made.
         let _ = rustix::fs::fchmod(&target.file, source.permissions());
@@ -219,6 +219,24 @@ fn fill(mut source: Source, mut target: Target) -> Result<(), Errno> {
     match nix::unistd::close(target.file) {
         Ok(()) | Err(nix::errno::Errno::EINTR) => Ok(()),
         Err(error) => Err(number(&error.into())),
+    }
+}
+
+/// Writes what `source` holds to `target`. The size of the file bounds the call that copies in the
+/// system: asked for more at the end of the file, some systems refuse it when `target` is as large as the
+/// process may make a file, though nothing is left to write. The end is therefore found by a read, which
+/// also takes what the size leaves out, as of a fifo or a file that has grown.
+fn write_all(source: &mut Source, target: &mut File) -> io::Result<()> {
+    let size = u64::try_from(source.stat.st_size).unwrap_or(0);
+    io::copy(&mut (&source.file).take(size), target)?;
+    let mut block = [0; 8192];
+    loop {
+        match source.file.read(&mut block) {
+            Ok(0) => return Ok(()),
+            Ok(count) => target.write_all(&block[..count])?,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
+        }
     }
 }
 

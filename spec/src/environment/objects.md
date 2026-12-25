@@ -907,8 +907,9 @@ it takes the entry `OUTPUT`, `ERROR`, `INPUT`, `TRACEOUTPUT`, `DEBUGINPUT` or
 stores another object there makes that object the one that the rules above
 send their messages to, from then on, for every package and activity. A class
 of the same name and an entry of a package's `local` directory change what the
-symbol finds, and not where the language writes or reads; an entry of
-`.environment` under the same name is not used while `.local` holds one. In
+symbol finds, and not where the language writes or reads, and so does an entry
+of `.environment` under the same name ([what happens without the
+entry](r:env.objects.missing)). In
 the example, the object that replaces `.output` is sent `SAY`, `LINEOUT` and
 `CHAROUT`, the one that replaces `.input` is sent `LINEIN`, the one that
 replaces `.error` is sent `LINEOUT`, the one that replaces `.traceoutput` is
@@ -1057,6 +1058,87 @@ CAP
 one
 two
 three
+```
+
+r[env.objects.missing]
+A program may remove the entry `OUTPUT`, `ERROR`, `INPUT` or `STDQUE` from
+`.local`. Where the rules above send a message to an entry that `.local` does
+not hold, the language sends none, and acts on the standard streams and an
+empty queue itself. SAY writes its line to the standard output. CHAROUT and
+LINEOUT write their string, LINEOUT with a line end after it, to the standard
+error when the name is `STDERR` or `STDERR:` in any case, and otherwise to the
+standard output, whatever other name sent them to the missing entry; all the
+characters are written, null characters included, and the builtin answers 0,
+and with no string writes nothing. LINEIN and CHARIN answer the null string,
+and CHARS and LINES answer 0: there is nothing to read, and PARSE LINEIN reads
+an empty line. STREAM sends its message to a new `Stream` of the name as
+given, which no stream table keeps, and answers what that object answers.
+Without `STDQUE`, PUSH and QUEUE do nothing, and LINEOUT to `QUEUE:` answers
+0; QUEUED and LINES of `QUEUE:` answer 0 and LINEIN of `QUEUE:` the null
+string, as for an empty queue, and PULL and PARSE PULL read as PARSE LINEIN
+does. RXQUEUE with the option `GET` or `SET` raises `SYNTAX 97.1`.
+The example removes every entry, and runs with an empty standard input.
+
+```rexx
+.local~remove('INPUT')
+.local~remove('ERROR')
+.local~remove('STDQUE')
+.local~remove('OUTPUT')
+say 'one' || '00'x || 'end'
+a = lineout(, 'two' || '00'x || 'end')
+b = charout('STDOUT:', 'three ')
+c = lineout('stderr', 'not on the standard output')
+push 'lost'
+queue 'lost'
+parse pull p
+parse linein v
+say a b c '['p']' '['v']' '['linein()']' '['charin()']' chars() lines() queued()
+say lines('QUEUE:') lineout('QUEUE:', 'x') '['linein('QUEUE:')']'
+say stream('STDOUT') stream('stdin', 'd')
+say code('GET') code('SET')
+exit
+code: procedure
+  signal on syntax
+  if arg(1) == 'GET' then call rxqueue 'Get'
+  else call rxqueue 'Set', 'SESSION'
+  return 'none'
+syntax: return condition('O')~code
+```
+
+```output escaped
+one\x00end
+two\x00end
+three 0 0 0 [] [] [] [] 0 0 0
+0 0 []
+UNKNOWN UNKNOWN:
+97.1 97.1
+```
+
+r[env.objects.missing.nil]
+An entry that holds `.nil` is not missing: the language sends its messages to
+`.nil`, which raises `SYNTAX 97.1`, except for SAY, which writes its line to
+the standard output when the entry `OUTPUT` holds `.nil`.
+
+```rexx
+.local~input = .nil
+say code('LINEIN') code('PARSE')
+.local~output = .nil
+say 'still written' code('LINEOUT')
+exit
+code: procedure
+  signal on syntax
+  select
+    when arg(1) == 'LINEIN' then call linein
+    when arg(1) == 'PARSE' then parse linein line
+    otherwise call lineout , 'lost'
+  end
+  return 'none'
+syntax: return condition('O')~code
+```
+
+```output
+97.1 97.1
+still written 97.1
 ```
 
 ## Deviations
