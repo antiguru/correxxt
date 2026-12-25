@@ -40,7 +40,7 @@
 <a href=#40 id=40 data-nosnippet>40</a></span><span class="attr">#[cfg(unix)]
 <a href=#41 id=41 data-nosnippet>41</a></span><span class="kw">const </span>SHELL_DIRECTORY: <span class="kw-2">&amp;</span>str = <span class="string">"/bin"</span>;
 <a href=#42 id=42 data-nosnippet>42</a>
-<a href=#43 id=43 data-nosnippet>43</a><span class="doccomment">/// `UNKNOWN_COMMAND`: what a shell answers for a command it could not find,
+<a href=#43 id=43 data-nosnippet>43</a><span class="doccomment">/// What a shell answers for a command it could not find,
 <a href=#44 id=44 data-nosnippet>44</a>/// and the one non-zero code raising `FAILURE` rather than `ERROR`.
 <a href=#45 id=45 data-nosnippet>45</a></span><span class="kw">const </span>UNKNOWN_COMMAND: i32 = <span class="number">127</span>;
 <a href=#46 id=46 data-nosnippet>46</a>
@@ -1196,7 +1196,7 @@
 <a href=#1196 id=1196 data-nosnippet>1196</a>        } <span class="kw">else </span>{
 <a href=#1197 id=1197 data-nosnippet>1197</a>            ReturnStatus::Normal
 <a href=#1198 id=1198 data-nosnippet>1198</a>        };
-<a href=#1199 id=1199 data-nosnippet>1199</a>        <span class="comment">// No `RC` entry is `IntegerZero`. Either object is what `RC` and a
+<a href=#1199 id=1199 data-nosnippet>1199</a>        <span class="comment">// No `RC` entry is a 0. Either object is what `RC` and a
 <a href=#1200 id=1200 data-nosnippet>1200</a>        // raised condition's `RC` carry.
 <a href=#1201 id=1201 data-nosnippet>1201</a>        </span><span class="kw">let </span>object = <span class="kw">match </span><span class="self">self</span>.security_entry(info, key::RC)<span class="question-mark">? </span>{
 <a href=#1202 id=1202 data-nosnippet>1202</a>            <span class="prelude-val">Some</span>(object) =&gt; object,

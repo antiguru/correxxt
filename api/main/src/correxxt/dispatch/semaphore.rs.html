@@ -165,7 +165,7 @@
 <a href=#165 id=165 data-nosnippet>165</a>        value
 <a href=#166 id=166 data-nosnippet>166</a>    };
 <a href=#167 id=167 data-nosnippet>167</a>    <span class="kw">if let </span>Decoded::SmallInt(number) = seconds.decode() {
-<a href=#168 id=168 data-nosnippet>168</a>        <span class="comment">// `RexxInteger::doubleValue` is the same C conversion.
+<a href=#168 id=168 data-nosnippet>168</a>        <span class="comment">// The oracle converts a whole number in the same way.
 <a href=#169 id=169 data-nosnippet>169</a>        </span><span class="kw">return </span><span class="prelude-val">Ok</span>(f64::cast_lossy(number));
 <a href=#170 id=170 data-nosnippet>170</a>    }
 <a href=#171 id=171 data-nosnippet>171</a>    interp.roots.activity_mut().push_temp(seconds);

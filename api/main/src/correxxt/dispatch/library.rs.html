@@ -996,7 +996,7 @@
 <a href=#996 id=996 data-nosnippet>996</a>        })
 <a href=#997 id=997 data-nosnippet>997</a>    }
 <a href=#998 id=998 data-nosnippet>998</a>
-<a href=#999 id=999 data-nosnippet>999</a>    <span class="doccomment">/// `Interpreter::terminateInterpreter`'s two steps that run extension or
+<a href=#999 id=999 data-nosnippet>999</a>    <span class="doccomment">/// The two steps of the interpreter's end that run extension or
 <a href=#1000 id=1000 data-nosnippet>1000</a>    /// Rexx code: the last-chance `UNINIT`s, then the package unloaders.
 <a href=#1001 id=1001 data-nosnippet>1001</a>    /// Answers the refusals they met.
 <a href=#1002 id=1002 data-nosnippet>1002</a>    ///
@@ -1555,7 +1555,7 @@
 <a href=#1555 id=1555 data-nosnippet>1555</a>            Refused::NoStringValue { position } =&gt; {
 <a href=#1556 id=1556 data-nosnippet>1556</a>                Raised::native_argument_needs_a_string_value(position)
 <a href=#1557 id=1557 data-nosnippet>1557</a>            }
-<a href=#1558 id=1558 data-nosnippet>1558</a>            <span class="comment">// `found` is the argument's `stringValue()`, which is not its string
+<a href=#1558 id=1558 data-nosnippet>1558</a>            <span class="comment">// `found` is the argument's name, which is not its string
 <a href=#1559 id=1559 data-nosnippet>1559</a>            // conversion: an array is `found "an Array".` for 88.921 and 88.905
 <a href=#1560 id=1560 data-nosnippet>1560</a>            // where its string conversion joins its items. `NotLogical` below is
 <a href=#1561 id=1561 data-nosnippet>1561</a>            // the exception: its `found` is the string the conversion answered,
@@ -2614,7 +2614,7 @@
 <a href=#2614 id=2614 data-nosnippet>2614</a>
 <a href=#2615 id=2615 data-nosnippet>2615</a>    <span class="kw">fn </span>double_value(<span class="kw-2">&amp;mut </span><span class="self">self</span>, object: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;f64&gt;, Condition&gt; {
 <a href=#2616 id=2616 data-nosnippet>2616</a>        <span class="kw">if let </span>Decoded::SmallInt(number) = object.decode() {
-<a href=#2617 id=2617 data-nosnippet>2617</a>            <span class="comment">// `RexxInteger::doubleValue` is the same C conversion.
+<a href=#2617 id=2617 data-nosnippet>2617</a>            <span class="comment">// The oracle converts a whole number in the same way.
 <a href=#2618 id=2618 data-nosnippet>2618</a>            </span><span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(f64::cast_lossy(number)));
 <a href=#2619 id=2619 data-nosnippet>2619</a>        }
 <a href=#2620 id=2620 data-nosnippet>2620</a>        <span class="kw">let </span>text = <span class="self">self</span>.native_string_conversion(object)<span class="question-mark">?</span>;
@@ -2955,15 +2955,15 @@
 <a href=#2955 id=2955 data-nosnippet>2955</a>        <span class="self">self</span>.borrowed_native_handles.insert(address, object);
 <a href=#2956 id=2956 data-nosnippet>2956</a>    }
 <a href=#2957 id=2957 data-nosnippet>2957</a>
-<a href=#2958 id=2958 data-nosnippet>2958</a>    <span class="doccomment">/// A native refusal's `found` insert: the object's `stringValue()`, which
+<a href=#2958 id=2958 data-nosnippet>2958</a>    <span class="doccomment">/// A native refusal's `found` insert: the object's name, which
 <a href=#2959 id=2959 data-nosnippet>2959</a>    /// for an instance sends `OBJECTNAME` and so runs a class's own
 <a href=#2960 id=2960 data-nosnippet>2960</a>    /// `defaultName`, and which falls back to the default name where that send
 <a href=#2961 id=2961 data-nosnippet>2961</a>    /// raises, as message substitution does.
 <a href=#2962 id=2962 data-nosnippet>2962</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>native_found(<span class="kw-2">&amp;mut </span><span class="self">self</span>, object: ObjRef) -&gt; Vec&lt;u8&gt; {
 <a href=#2963 id=2963 data-nosnippet>2963</a>        <span class="kw">let </span>sends = <span class="kw">match </span><span class="self">self</span>.heap.get(object).map(|held| <span class="kw-2">&amp;</span>held.body) {
-<a href=#2964 id=2964 data-nosnippet>2964</a>            <span class="comment">// A state that renders its own `stringValue` answers without a
+<a href=#2964 id=2964 data-nosnippet>2964</a>            <span class="comment">// A state that renders its own name answers without a
 <a href=#2965 id=2965 data-nosnippet>2965</a>            // send, which is the arm `Interp::to_text` takes for one; every
-<a href=#2966 id=2966 data-nosnippet>2966</a>            // other instance is sent `stringValue`.
+<a href=#2966 id=2966 data-nosnippet>2966</a>            // other instance is sent `OBJECTNAME`.
 <a href=#2967 id=2967 data-nosnippet>2967</a>            </span><span class="prelude-val">Some</span>(Body::Instance {
 <a href=#2968 id=2968 data-nosnippet>2968</a>                native: <span class="prelude-val">Some</span>(state),
 <a href=#2969 id=2969 data-nosnippet>2969</a>                ..
@@ -3156,7 +3156,7 @@
 <a href=#3156 id=3156 data-nosnippet>3156</a>    number.format(digits)
 <a href=#3157 id=3157 data-nosnippet>3157</a>}
 <a href=#3158 id=3158 data-nosnippet>3158</a>
-<a href=#3159 id=3159 data-nosnippet>3159</a><span class="doccomment">/// `NumberString::newInstanceFromDouble(value, precision)` as its string
+<a href=#3159 id=3159 data-nosnippet>3159</a><span class="doccomment">/// The number that a double makes at a precision, as its string
 <a href=#3160 id=3160 data-nosnippet>3160</a>/// value: `%.*g` at two digits past the precision, capped at sixteen, then
 <a href=#3161 id=3161 data-nosnippet>3161</a>/// rounded to the precision and formatted at it.
 <a href=#3162 id=3162 data-nosnippet>3162</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>double_text(value: f64, precision: usize) -&gt; Vec&lt;u8&gt; {
@@ -3183,7 +3183,7 @@
 <a href=#3183 id=3183 data-nosnippet>3183</a>
 <a href=#3184 id=3184 data-nosnippet>3184</a><span class="doccomment">/// A new number at precision 0: truncation keeps no digit and moves only the
 <a href=#3185 id=3185 data-nosnippet>3185</a>/// exponent, rounding adds one to it where the first digit dropped is 5 or
-<a href=#3186 id=3186 data-nosnippet>3186</a>/// more, and `stringValue` renders the digitless number: the sign alone at
+<a href=#3186 id=3186 data-nosnippet>3186</a>/// more, and the digitless number renders so: the sign alone at
 <a href=#3187 id=3187 data-nosnippet>3187</a>/// exponent 0, else `0` with any exponent past the first place.
 <a href=#3188 id=3188 data-nosnippet>3188</a></span><span class="kw">fn </span>no_digit_text(value: f64) -&gt; Vec&lt;u8&gt; {
 <a href=#3189 id=3189 data-nosnippet>3189</a>    <span class="kw">if </span>value == <span class="number">0.0 </span>{

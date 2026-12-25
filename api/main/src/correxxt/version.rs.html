@@ -24,17 +24,17 @@
 <a href=#24 id=24 data-nosnippet>24</a>)
 <a href=#25 id=25 data-nosnippet>25</a>.as_bytes();
 <a href=#26 id=26 data-nosnippet>26</a>
-<a href=#27 id=27 data-nosnippet>27</a><span class="doccomment">/// `RexxInfo~version`: `ORX_VER.ORX_REL.ORX_MOD`, rendered with the same
+<a href=#27 id=27 data-nosnippet>27</a><span class="doccomment">/// `RexxInfo~version`: version, release and modification, rendered with the same
 <a href=#28 id=28 data-nosnippet>28</a>/// `%d.%d.%d` that the version string embeds in [`VERSION`].
 <a href=#29 id=29 data-nosnippet>29</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>VERSION_NUMBER: <span class="kw-2">&amp;</span>[u8] = part(VERSION, UNDERSCORE + <span class="number">1</span>, PAREN);
 <a href=#30 id=30 data-nosnippet>30</a>
-<a href=#31 id=31 data-nosnippet>31</a><span class="doccomment">/// `RexxInfo~majorVersion`: `ORX_VER`, [`VERSION_NUMBER`]'s first field.
+<a href=#31 id=31 data-nosnippet>31</a><span class="doccomment">/// `RexxInfo~majorVersion`: [`VERSION_NUMBER`]'s first field.
 <a href=#32 id=32 data-nosnippet>32</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>MAJOR_VERSION: <span class="kw-2">&amp;</span>[u8] = part(VERSION_NUMBER, <span class="number">0</span>, FIRST_DOT);
 <a href=#33 id=33 data-nosnippet>33</a>
-<a href=#34 id=34 data-nosnippet>34</a><span class="doccomment">/// `RexxInfo~release`: `ORX_REL`, [`VERSION_NUMBER`]'s second field.
+<a href=#34 id=34 data-nosnippet>34</a><span class="doccomment">/// `RexxInfo~release`: [`VERSION_NUMBER`]'s second field.
 <a href=#35 id=35 data-nosnippet>35</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>RELEASE: <span class="kw-2">&amp;</span>[u8] = part(VERSION_NUMBER, FIRST_DOT + <span class="number">1</span>, SECOND_DOT);
 <a href=#36 id=36 data-nosnippet>36</a>
-<a href=#37 id=37 data-nosnippet>37</a><span class="doccomment">/// `RexxInfo~modification`: `ORX_MOD`, [`VERSION_NUMBER`]'s third field.
+<a href=#37 id=37 data-nosnippet>37</a><span class="doccomment">/// `RexxInfo~modification`: [`VERSION_NUMBER`]'s third field.
 <a href=#38 id=38 data-nosnippet>38</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>MODIFICATION: <span class="kw-2">&amp;</span>[u8] = part(VERSION_NUMBER, SECOND_DOT + <span class="number">1</span>, VERSION_NUMBER.len());
 <a href=#39 id=39 data-nosnippet>39</a>
 <a href=#40 id=40 data-nosnippet>40</a><span class="doccomment">/// `RexxInfo~languageLevel`: the word the version string carries after the

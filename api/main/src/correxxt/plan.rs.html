@@ -201,8 +201,8 @@
 <a href=#201 id=201 data-nosnippet>201</a><span class="doccomment">/// Which package something belongs to.
 <a href=#202 id=202 data-nosnippet>202</a></span><span class="attr">#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 <a href=#203 id=203 data-nosnippet>203</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">enum </span>Package {
-<a href=#204 id=204 data-nosnippet>204</a>    <span class="doccomment">/// The package the interpreter's own classes belong to. `PackageClass::
-<a href=#205 id=205 data-nosnippet>205</a>    /// getProgramName` answers `REXX` for it.
+<a href=#204 id=204 data-nosnippet>204</a>    <span class="doccomment">/// The package the interpreter's own classes belong to, whose
+<a href=#205 id=205 data-nosnippet>205</a>    /// `~name` is `REXX`.
 <a href=#206 id=206 data-nosnippet>206</a>    </span>Rexx,
 <a href=#207 id=207 data-nosnippet>207</a>    <span class="doccomment">/// The package a loaded program's own directives install into.
 <a href=#208 id=208 data-nosnippet>208</a>    </span>Program(ProgramId),
@@ -214,7 +214,7 @@
 <a href=#214 id=214 data-nosnippet>214</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">enum </span>ClassPackage {
 <a href=#215 id=215 data-nosnippet>215</a>    <span class="doccomment">/// The class directive passes the installing package.
 <a href=#216 id=216 data-nosnippet>216</a>    </span>Program(ProgramId),
-<a href=#217 id=217 data-nosnippet>217</a>    <span class="doccomment">/// `OREF_NULL`, which is what `subclassRexx` and `mixinClassRexx` forward.
+<a href=#217 id=217 data-nosnippet>217</a>    <span class="doccomment">/// No package, which is what `~subclass` and `~mixinClass` pass on.
 <a href=#218 id=218 data-nosnippet>218</a>    </span>Null,
 <a href=#219 id=219 data-nosnippet>219</a>}
 <a href=#220 id=220 data-nosnippet>220</a>

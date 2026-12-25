@@ -115,7 +115,7 @@
 <a href=#115 id=115 data-nosnippet>115</a>    <span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">const </span>TRACE_LINE: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"TRACELINE"</span>;
 <a href=#116 id=116 data-nosnippet>116</a>}
 <a href=#117 id=117 data-nosnippet>117</a>
-<a href=#118 id=118 data-nosnippet>118</a><span class="doccomment">/// One activation's fields as `StackFrameClass`'s constructor copies them,
+<a href=#118 id=118 data-nosnippet>118</a><span class="doccomment">/// One activation's fields as a `StackFrame` keeps them,
 <a href=#119 id=119 data-nosnippet>119</a>/// gathered before anything is allocated.
 <a href=#120 id=120 data-nosnippet>120</a></span><span class="kw">struct </span>Snapshot {
 <a href=#121 id=121 data-nosnippet>121</a>    kind: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>[u8],
@@ -149,7 +149,7 @@
 <a href=#149 id=149 data-nosnippet>149</a>
 <a href=#150 id=150 data-nosnippet>150</a><span class="doccomment">/// `read`'s answer for the activation the `RexxContext` `receiver` names, at
 <a href=#151 id=151 data-nosnippet>151</a>/// its depth in its own activity, which is swapped in where it is idle.
-<a href=#152 id=152 data-nosnippet>152</a>/// `RexxContext::checkValid` tests only that the activation has not ended, so
+<a href=#152 id=152 data-nosnippet>152</a>/// The only test is that the activation has not ended, so
 <a href=#153 id=153 data-nosnippet>153</a>/// `98.981` is the answer where no activity holds it.
 <a href=#154 id=154 data-nosnippet>154</a></span><span class="kw">fn </span>at_context(
 <a href=#155 id=155 data-nosnippet>155</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
@@ -410,7 +410,7 @@
 <a href=#410 id=410 data-nosnippet>410</a>    <span class="prelude-val">Ok</span>(entries)
 <a href=#411 id=411 data-nosnippet>411</a>}
 <a href=#412 id=412 data-nosnippet>412</a>
-<a href=#413 id=413 data-nosnippet>413</a><span class="doccomment">/// `RexxContext::copyRexx`, whose whole body is the 93.970 raise.
+<a href=#413 id=413 data-nosnippet>413</a><span class="doccomment">/// `RexxContext~copy`, which only raises 93.970.
 <a href=#414 id=414 data-nosnippet>414</a></span><span class="kw">fn </span>context_copy(
 <a href=#415 id=415 data-nosnippet>415</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
 <a href=#416 id=416 data-nosnippet>416</a>    _cleared: Cleared,
@@ -595,7 +595,7 @@
 <a href=#595 id=595 data-nosnippet>595</a>    })
 <a href=#596 id=596 data-nosnippet>596</a>}
 <a href=#597 id=597 data-nosnippet>597</a>
-<a href=#598 id=598 data-nosnippet>598</a><span class="doccomment">/// One level of the running stack as `Activity::generateStackFrames` walks
+<a href=#598 id=598 data-nosnippet>598</a><span class="doccomment">/// One level of the running stack as `~stackFrames` walks
 <a href=#599 id=599 data-nosnippet>599</a>/// it: an activation, a native call, or an `INTERPRET` fragment.
 <a href=#600 id=600 data-nosnippet>600</a></span><span class="attr">#[derive(Clone, Copy, PartialEq, Eq)]
 <a href=#601 id=601 data-nosnippet>601</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">enum </span>LiveLevel {

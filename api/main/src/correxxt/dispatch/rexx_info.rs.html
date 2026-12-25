@@ -70,7 +70,7 @@
 <a href=#70 id=70 data-nosnippet>70</a><span class="doccomment">/// The platform's `PATH_MAX`, from which the maximum path length is taken.
 <a href=#71 id=71 data-nosnippet>71</a></span><span class="kw">const </span>PATH_MAX: usize = <span class="number">4096</span>;
 <a href=#72 id=72 data-nosnippet>72</a>
-<a href=#73 id=73 data-nosnippet>73</a><span class="doccomment">/// `ORX_BLD`: the source-control revision the interpreter was configured at.
+<a href=#73 id=73 data-nosnippet>73</a><span class="doccomment">/// The source-control revision the interpreter was configured at.
 <a href=#74 id=74 data-nosnippet>74</a></span><span class="kw">const </span>BUILD_LEVEL: i64 = <span class="number">0</span>;
 <a href=#75 id=75 data-nosnippet>75</a>
 <a href=#76 id=76 data-nosnippet>76</a><span class="doccomment">/// The largest value a whole-number conversion can produce, and the ceiling on
@@ -85,7 +85,7 @@
 <a href=#85 id=85 data-nosnippet>85</a>    power - <span class="number">1
 <a href=#86 id=86 data-nosnippet>86</a></span>};
 <a href=#87 id=87 data-nosnippet>87</a>
-<a href=#88 id=88 data-nosnippet>88</a><span class="doccomment">/// A whole number as the object a `new_integer` answers, falling back to the
+<a href=#88 id=88 data-nosnippet>88</a><span class="doccomment">/// A whole number as a whole-number object, falling back to the
 <a href=#89 id=89 data-nosnippet>89</a>/// digits when it is wider than a tagged small integer.
 <a href=#90 id=90 data-nosnippet>90</a></span><span class="kw">fn </span>whole(interp: <span class="kw-2">&amp;mut </span>Interp, value: i64) -&gt; ObjRef {
 <a href=#91 id=91 data-nosnippet>91</a>    ObjRef::small_int(value).unwrap_or_else(|| interp.text_built(value.to_string().into_bytes()))
@@ -111,7 +111,7 @@
 <a href=#111 id=111 data-nosnippet>111</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">crate</span>::eval::logical(<span class="bool-val">true</span>)))
 <a href=#112 id=112 data-nosnippet>112</a>}
 <a href=#113 id=113 data-nosnippet>113</a>
-<a href=#114 id=114 data-nosnippet>114</a><span class="doccomment">/// `RexxInfo::copyRexx`, whose whole body is the 93.970 raise.
+<a href=#114 id=114 data-nosnippet>114</a><span class="doccomment">/// `RexxInfo~copy`, which only raises 93.970.
 <a href=#115 id=115 data-nosnippet>115</a></span><span class="kw">fn </span>copy(
 <a href=#116 id=116 data-nosnippet>116</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
 <a href=#117 id=117 data-nosnippet>117</a>    _cleared: Cleared,
@@ -151,7 +151,7 @@
 <a href=#151 id=151 data-nosnippet>151</a>    file_object(interp, directory)
 <a href=#152 id=152 data-nosnippet>152</a>}
 <a href=#153 id=153 data-nosnippet>153</a>
-<a href=#154 id=154 data-nosnippet>154</a><span class="doccomment">/// `SysProcess::getExecutableFullPath`: the running executable, resolved.
+<a href=#154 id=154 data-nosnippet>154</a><span class="doccomment">/// The running executable's full path, resolved.
 <a href=#155 id=155 data-nosnippet>155</a></span><span class="kw">fn </span>executable_path() -&gt; <span class="prelude-ty">Option</span>&lt;std::path::PathBuf&gt; {
 <a href=#156 id=156 data-nosnippet>156</a>    std::env::current_exe().and_then(std::fs::canonicalize).ok()
 <a href=#157 id=157 data-nosnippet>157</a>}
@@ -183,7 +183,7 @@
 <a href=#183 id=183 data-nosnippet>183</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(version::BUILD_DATE)))
 <a href=#184 id=184 data-nosnippet>184</a>}
 <a href=#185 id=185 data-nosnippet>185</a>
-<a href=#186 id=186 data-nosnippet>186</a><span class="doccomment">/// `#ifdef _DEBUG`.
+<a href=#186 id=186 data-nosnippet>186</a><span class="doccomment">/// Whether this is a debug build.
 <a href=#187 id=187 data-nosnippet>187</a></span><span class="kw">fn </span>debug(
 <a href=#188 id=188 data-nosnippet>188</a>    _interp: <span class="kw-2">&amp;mut </span>Interp,
 <a href=#189 id=189 data-nosnippet>189</a>    _cleared: Cleared,
@@ -225,8 +225,8 @@
 <a href=#225 id=225 data-nosnippet>225</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(<span class="string">b"\n"</span>)))
 <a href=#226 id=226 data-nosnippet>226</a>}
 <a href=#227 id=227 data-nosnippet>227</a>
-<a href=#228 id=228 data-nosnippet>228</a><span class="doccomment">/// `GlobalNames::SCIENTIFIC`, which that function returns unconditionally --
-<a href=#229 id=229 data-nosnippet>229</a>/// its own comment is "always scientific". Not the default setting's form,
+<a href=#228 id=228 data-nosnippet>228</a><span class="doccomment">/// Always `SCIENTIFIC`.
+<a href=#229 id=229 data-nosnippet>229</a>/// Not the default setting's form,
 <a href=#230 id=230 data-nosnippet>230</a>/// which would agree on this interpreter and stop matching on one where they
 <a href=#231 id=231 data-nosnippet>231</a>/// parted.
 <a href=#232 id=232 data-nosnippet>232</a></span><span class="kw">fn </span>form(
@@ -282,7 +282,7 @@
 <a href=#282 id=282 data-nosnippet>282</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(whole(interp, -MAX_WHOLENUMBER)))
 <a href=#283 id=283 data-nosnippet>283</a>}
 <a href=#284 id=284 data-nosnippet>284</a>
-<a href=#285 id=285 data-nosnippet>285</a><span class="doccomment">/// `Interpreter::getLanguageLevelString()`, which is also the word `PARSE
+<a href=#285 id=285 data-nosnippet>285</a><span class="doccomment">/// The language level, which is also the word `PARSE
 <a href=#286 id=286 data-nosnippet>286</a>/// VERSION` carries.
 <a href=#287 id=287 data-nosnippet>287</a></span><span class="kw">fn </span>language_level(
 <a href=#288 id=288 data-nosnippet>288</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
@@ -293,7 +293,7 @@
 <a href=#293 id=293 data-nosnippet>293</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(version::LANGUAGE_LEVEL)))
 <a href=#294 id=294 data-nosnippet>294</a>}
 <a href=#295 id=295 data-nosnippet>295</a>
-<a href=#296 id=296 data-nosnippet>296</a><span class="doccomment">/// `ORX_VER`.
+<a href=#296 id=296 data-nosnippet>296</a><span class="doccomment">/// The first field of the version number.
 <a href=#297 id=297 data-nosnippet>297</a></span><span class="kw">fn </span>major_version(
 <a href=#298 id=298 data-nosnippet>298</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
 <a href=#299 id=299 data-nosnippet>299</a>    _cleared: Cleared,
@@ -346,7 +346,7 @@
 <a href=#346 id=346 data-nosnippet>346</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(whole(interp, i64::from(correxxt_num::MIN_EXPONENT))))
 <a href=#347 id=347 data-nosnippet>347</a>}
 <a href=#348 id=348 data-nosnippet>348</a>
-<a href=#349 id=349 data-nosnippet>349</a><span class="doccomment">/// `ORX_MOD`.
+<a href=#349 id=349 data-nosnippet>349</a><span class="doccomment">/// The third field of the version number.
 <a href=#350 id=350 data-nosnippet>350</a></span><span class="kw">fn </span>modification(
 <a href=#351 id=351 data-nosnippet>351</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
 <a href=#352 id=352 data-nosnippet>352</a>    _cleared: Cleared,
@@ -356,7 +356,7 @@
 <a href=#356 id=356 data-nosnippet>356</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(version::MODIFICATION)))
 <a href=#357 id=357 data-nosnippet>357</a>}
 <a href=#358 id=358 data-nosnippet>358</a>
-<a href=#359 id=359 data-nosnippet>359</a><span class="doccomment">/// `Interpreter::getVersionString()`, the same string `PARSE VERSION` answers
+<a href=#359 id=359 data-nosnippet>359</a><span class="doccomment">/// The interpreter's version, the same string `PARSE VERSION` answers
 <a href=#360 id=360 data-nosnippet>360</a>/// and the same constant.
 <a href=#361 id=361 data-nosnippet>361</a></span><span class="kw">fn </span>name(
 <a href=#362 id=362 data-nosnippet>362</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
@@ -387,7 +387,7 @@
 <a href=#387 id=387 data-nosnippet>387</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(<span class="string">b":"</span>)))
 <a href=#388 id=388 data-nosnippet>388</a>}
 <a href=#389 id=389 data-nosnippet>389</a>
-<a href=#390 id=390 data-nosnippet>390</a><span class="doccomment">/// `SystemInterpreter::getPlatformName()`, which is `ORX_SYS_STR` -- the same
+<a href=#390 id=390 data-nosnippet>390</a><span class="doccomment">/// The platform's name -- the same
 <a href=#391 id=391 data-nosnippet>391</a>/// constant `PARSE SOURCE`'s first word reads.
 <a href=#392 id=392 data-nosnippet>392</a></span><span class="kw">fn </span>platform(
 <a href=#393 id=393 data-nosnippet>393</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
@@ -398,7 +398,7 @@
 <a href=#398 id=398 data-nosnippet>398</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(version::PLATFORM)))
 <a href=#399 id=399 data-nosnippet>399</a>}
 <a href=#400 id=400 data-nosnippet>400</a>
-<a href=#401 id=401 data-nosnippet>401</a><span class="doccomment">/// `ORX_REL`.
+<a href=#401 id=401 data-nosnippet>401</a><span class="doccomment">/// The second field of the version number.
 <a href=#402 id=402 data-nosnippet>402</a></span><span class="kw">fn </span>release(
 <a href=#403 id=403 data-nosnippet>403</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
 <a href=#404 id=404 data-nosnippet>404</a>    _cleared: Cleared,
@@ -408,7 +408,7 @@
 <a href=#408 id=408 data-nosnippet>408</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(version::RELEASE)))
 <a href=#409 id=409 data-nosnippet>409</a>}
 <a href=#410 id=410 data-nosnippet>410</a>
-<a href=#411 id=411 data-nosnippet>411</a><span class="doccomment">/// `ORX_BLD` -- see [`BUILD_LEVEL`].
+<a href=#411 id=411 data-nosnippet>411</a><span class="doccomment">/// The build number: see [`BUILD_LEVEL`].
 <a href=#412 id=412 data-nosnippet>412</a></span><span class="kw">fn </span>revision(
 <a href=#413 id=413 data-nosnippet>413</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
 <a href=#414 id=414 data-nosnippet>414</a>    _cleared: Cleared,
@@ -418,7 +418,7 @@
 <a href=#418 id=418 data-nosnippet>418</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(whole(interp, BUILD_LEVEL)))
 <a href=#419 id=419 data-nosnippet>419</a>}
 <a href=#420 id=420 data-nosnippet>420</a>
-<a href=#421 id=421 data-nosnippet>421</a><span class="doccomment">/// `ORX_VER.ORX_REL.ORX_MOD`.
+<a href=#421 id=421 data-nosnippet>421</a><span class="doccomment">/// Version, release and modification, with dots between.
 <a href=#422 id=422 data-nosnippet>422</a></span><span class="kw">fn </span>version(
 <a href=#423 id=423 data-nosnippet>423</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
 <a href=#424 id=424 data-nosnippet>424</a>    _cleared: Cleared,

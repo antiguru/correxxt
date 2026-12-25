@@ -32,15 +32,15 @@
 <a href=#32 id=32 data-nosnippet>32</a><span class="attr">#[cfg(windows)]
 <a href=#33 id=33 data-nosnippet>33</a></span><span class="kw">const </span>SYSTEM_NAMES: <span class="kw-2">&amp;</span>[<span class="kw-2">&amp;</span>[u8]] = <span class="kw-2">&amp;</span>[<span class="string">b"CMD"</span>, <span class="string">b""</span>, <span class="string">b"COMMAND"</span>, <span class="string">b"SYSTEM"</span>, <span class="string">b"PATH"</span>];
 <a href=#34 id=34 data-nosnippet>34</a>
-<a href=#35 id=35 data-nosnippet>35</a><span class="doccomment">/// A native command handler: what a `CommandHandler` holds for every handler
-<a href=#36 id=36 data-nosnippet>36</a>/// type but `REXX_OBJECT`.
+<a href=#35 id=35 data-nosnippet>35</a><span class="doccomment">/// A native command handler: what is held for every kind of
+<a href=#36 id=36 data-nosnippet>36</a>/// handler but one written in Rexx.
 <a href=#37 id=37 data-nosnippet>37</a></span><span class="attr">#[derive(Clone)]
 <a href=#38 id=38 data-nosnippet>38</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">enum </span>NativeKind {
 <a href=#39 id=39 data-nosnippet>39</a>    System(Handler),
 <a href=#40 id=40 data-nosnippet>40</a>    <span class="doccomment">/// One an extension registered (`AddCommandEnvironment`), `DIRECT` or
 <a href=#41 id=41 data-nosnippet>41</a>    /// `REDIRECTING`.
 <a href=#42 id=42 data-nosnippet>42</a>    </span>Registered(Rc&lt;CommandHandler&gt;),
-<a href=#43 id=43 data-nosnippet>43</a>    <span class="doccomment">/// A classic subcommand handler (`REGISTERED_NAME`).
+<a href=#43 id=43 data-nosnippet>43</a>    <span class="doccomment">/// A classic subcommand handler, registered by name.
 <a href=#44 id=44 data-nosnippet>44</a>    </span>Classic(ClassicEntry),
 <a href=#45 id=45 data-nosnippet>45</a>    <span class="doccomment">/// One of a library this crate runs in Rust, whose own is a classic one.
 <a href=#46 id=46 data-nosnippet>46</a>    </span>Library(EnvironmentBody),
@@ -97,7 +97,7 @@
 <a href=#97 id=97 data-nosnippet>97</a>}
 <a href=#98 id=98 data-nosnippet>98</a>
 <a href=#99 id=99 data-nosnippet>99</a><span class="doccomment">/// The `ADDRESS ... WITH` redirection of a command a handler written in Rexx
-<a href=#100 id=100 data-nosnippet>100</a>/// runs (`CommandIOContext`): the input lines, read one at a time, and the
+<a href=#100 id=100 data-nosnippet>100</a>/// runs: the input lines, read one at a time, and the
 <a href=#101 id=101 data-nosnippet>101</a>/// lines written, which reach their targets when the command returns.
 <a href=#102 id=102 data-nosnippet>102</a></span><span class="kw">struct </span>CommandIo {
 <a href=#103 id=103 data-nosnippet>103</a>    context: Rc&lt;IoContext&gt;,

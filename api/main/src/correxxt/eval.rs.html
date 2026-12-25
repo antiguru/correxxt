@@ -177,7 +177,7 @@
 <a href=#177 id=177 data-nosnippet>177</a>            // `&gt;O&gt; "&gt;" =&gt; "PQ"`, the `&lt;` form included: the literal `"&gt;"` is
 <a href=#178 id=178 data-nosnippet>178</a>            // passed regardless of which byte was written.
 <a href=#179 id=179 data-nosnippet>179</a>            </span>ExprView::VariableReference { symbol, .. } =&gt; {
-<a href=#180 id=180 data-nosnippet>180</a>                <span class="comment">// The reference's own name, `value-&gt;getName()`: an alias
+<a href=#180 id=180 data-nosnippet>180</a>                <span class="comment">// The reference's own name: an alias
 <a href=#181 id=181 data-nosnippet>181</a>                // made by `USE ARG &gt;x` names the variable it refers to.
 <a href=#182 id=182 data-nosnippet>182</a>                </span><span class="kw">let </span>name = <span class="kw">match </span><span class="self">self</span>.as_variable_reference(value) {
 <a href=#183 id=183 data-nosnippet>183</a>                    <span class="prelude-val">Some</span>(reference) =&gt; reference.name.to_vec(),
@@ -209,8 +209,8 @@
 <a href=#209 id=209 data-nosnippet>209</a>                <span class="kw">let </span>text = <span class="self">self</span>.traced_string_value_text(value)<span class="question-mark">?</span>;
 <a href=#210 id=210 data-nosnippet>210</a>                <span class="self">self</span>.trace_function(indent, <span class="kw-2">&amp;</span>name, <span class="kw-2">&amp;</span>text);
 <a href=#211 id=211 data-nosnippet>211</a>            }
-<a href=#212 id=212 data-nosnippet>212</a>            <span class="comment">// `&gt;N&gt;`, tagged `namespace:class` -- `traceClassResolution`,
-<a href=#213 id=213 data-nosnippet>213</a>            // whose tag is the two symbols joined by a colon.
+<a href=#212 id=212 data-nosnippet>212</a>            <span class="comment">// `&gt;N&gt;`, tagged `namespace:class`:
+<a href=#213 id=213 data-nosnippet>213</a>            // the tag is the two symbols joined by a colon.
 <a href=#214 id=214 data-nosnippet>214</a>            </span>ExprView::ClassResolver { namespace, name } =&gt; {
 <a href=#215 id=215 data-nosnippet>215</a>                <span class="kw">let </span><span class="kw-2">mut </span>tag = code.symbols.name(namespace).as_bytes().to_vec();
 <a href=#216 id=216 data-nosnippet>216</a>                tag.push(<span class="string">b':'</span>);
@@ -327,8 +327,8 @@
 <a href=#327 id=327 data-nosnippet>327</a>    <span class="doccomment">/// An environment symbol's value.
 <a href=#328 id=328 data-nosnippet>328</a>    ///
 <a href=#329 id=329 data-nosnippet>329</a>    /// **The parser's own names never reach resolution and every other one
-<a href=#330 id=330 data-nosnippet>330</a>    /// does.** The parser installs a `SpecialDotVariable` retriever for `.NIL`,
-<a href=#331 id=331 data-nosnippet>331</a>    /// `.TRUE` and `.FALSE`, so those three are parse-time constants. With
+<a href=#330 id=330 data-nosnippet>330</a>    /// does.** The parser reads three names itself: `.NIL`,
+<a href=#331 id=331 data-nosnippet>331</a>    /// `.TRUE` and `.FALSE`. They are parse-time constants. With
 <a href=#332 id=332 data-nosnippet>332</a>    /// `::class True` in the file, `say .TRUE` still prints `1` where `say
 <a href=#333 id=333 data-nosnippet>333</a>    /// value('.TRUE')` prints `The TRUE class`, because only the second goes
 <a href=#334 id=334 data-nosnippet>334</a>    /// through variable resolution.
@@ -1452,7 +1452,7 @@
 <a href=#1452 id=1452 data-nosnippet>1452</a>        }
 <a href=#1453 id=1453 data-nosnippet>1453</a>        <span class="comment">// **A string or number compared with `.nil` answers without reading it.** String
 <a href=#1454 id=1454 data-nosnippet>1454</a>        // equality returns false for `.nil` before it looks at any bytes, and every other
-<a href=#1455 id=1455 data-nosnippet>1455</a>        // comparison operator of `String`, `Integer` and `NumberString` answers `.false`
+<a href=#1455 id=1455 data-nosnippet>1455</a>        // comparison operator of a string or number answers `.false`
 <a href=#1456 id=1456 data-nosnippet>1456</a>        // for it, except `\=`, `&lt;&gt;`, `&gt;&lt;` and `\==`, which answer `.true`. So `'The NIL
 <a href=#1457 id=1457 data-nosnippet>1457</a>        // object' == .nil` is `0`, `'a' &lt; .nil` is `0` with no NOSTRING, and `'a' ||
 <a href=#1458 id=1458 data-nosnippet>1458</a>        // .nil`, which is not a comparison, reads the string value.

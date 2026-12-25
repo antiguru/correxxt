@@ -117,15 +117,15 @@
 <a href=#117 id=117 data-nosnippet>117</a><span class="doccomment">/// What one activation remembers about an interactive-debug session.
 <a href=#118 id=118 data-nosnippet>118</a></span><span class="attr">#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 <a href=#119 id=119 data-nosnippet>119</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>DebugState {
-<a href=#120 id=120 data-nosnippet>120</a>    <span class="doccomment">/// `wasSourceTraced`: the banner is printed once per activation.
+<a href=#120 id=120 data-nosnippet>120</a>    <span class="doccomment">/// Whether the banner has been printed: once per activation.
 <a href=#121 id=121 data-nosnippet>121</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) source_traced: bool,
-<a href=#122 id=122 data-nosnippet>122</a>    <span class="doccomment">/// `wasDebugPromptIssued`: the prompt is printed once per period of
+<a href=#122 id=122 data-nosnippet>122</a>    <span class="doccomment">/// Whether the prompt has been printed: once per period of
 <a href=#123 id=123 data-nosnippet>123</a>    /// interactive tracing in the activation.
 <a href=#124 id=124 data-nosnippet>124</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) prompt_issued: bool,
-<a href=#125 id=125 data-nosnippet>125</a>    <span class="doccomment">/// `settings.traceSkip`: how many further pauses to skip, from a numeric
+<a href=#125 id=125 data-nosnippet>125</a>    <span class="doccomment">/// How many further pauses to skip, from a numeric
 <a href=#126 id=126 data-nosnippet>126</a>    /// `TRACE` given at a pause.
 <a href=#127 id=127 data-nosnippet>127</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) skip: i64,
-<a href=#128 id=128 data-nosnippet>128</a>    <span class="doccomment">/// `isDebugBypassed`: a setting changed from inside a pause ends that
+<a href=#128 id=128 data-nosnippet>128</a>    <span class="doccomment">/// Whether the pause is over: a setting changed from inside a pause ends that
 <a href=#129 id=129 data-nosnippet>129</a>    /// pause without reading another line.
 <a href=#130 id=130 data-nosnippet>130</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) bypass: bool,
 <a href=#131 id=131 data-nosnippet>131</a>    <span class="doccomment">/// The setting a negative skip count is suppressing, put back when the
@@ -136,7 +136,7 @@
 <a href=#136 id=136 data-nosnippet>136</a>}
 <a href=#137 id=137 data-nosnippet>137</a>
 <a href=#138 id=138 data-nosnippet>138</a><span class="doccomment">/// The `ADDRESS ... WITH` table an activation carries, keyed by the upcased
-<a href=#139 id=139 data-nosnippet>139</a>/// environment name (`settings.ioConfigs`, a `StringTable`).
+<a href=#139 id=139 data-nosnippet>139</a>/// environment name.
 <a href=#140 id=140 data-nosnippet>140</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">type </span>IoConfigs = NameMap&lt;Box&lt;[u8]&gt;, Rc&lt;<span class="kw">crate</span>::redirect::StoredIo&gt;&gt;;
 <a href=#141 id=141 data-nosnippet>141</a>
 <a href=#142 id=142 data-nosnippet>142</a><span class="kw">impl </span>AddressState {
@@ -369,8 +369,8 @@
 <a href=#369 id=369 data-nosnippet>369</a>    /// been created yet, which is every program that never writes one.
 <a href=#370 id=370 data-nosnippet>370</a>    ///
 <a href=#371 id=371 data-nosnippet>371</a>    /// Behind an `Rc` so an internal call inherits it by refcount and a write
-<a href=#372 id=372 data-nosnippet>372</a>    /// in the callee clones first: that is `checkIOConfigTable`'s own lazy
-<a href=#373 id=373 data-nosnippet>373</a>    /// copy, and it is what makes the inheritance one-way.
+<a href=#372 id=372 data-nosnippet>372</a>    /// in the callee clones first: that lazy
+<a href=#373 id=373 data-nosnippet>373</a>    /// copy is what makes the inheritance one-way.
 <a href=#374 id=374 data-nosnippet>374</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) io_configs: <span class="prelude-ty">Option</span>&lt;Rc&lt;IoConfigs&gt;&gt;,
 <a href=#375 id=375 data-nosnippet>375</a>    <span class="doccomment">/// The condition traps enabled in this activation, keyed by the exact
 <a href=#376 id=376 data-nosnippet>376</a>    /// condition name a raise carries (`Raised::condition`) -- `SYNTAX`,
@@ -393,8 +393,8 @@
 <a href=#393 id=393 data-nosnippet>393</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) clause: ClauseSnapshot,
 <a href=#394 id=394 data-nosnippet>394</a>    <span class="doccomment">/// This activation's `~invocation` id, minted on the first ask.
 <a href=#395 id=395 data-nosnippet>395</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) invocation: <span class="prelude-ty">Option</span>&lt;u32&gt;,
-<a href=#396 id=396 data-nosnippet>396</a>    <span class="doccomment">/// The name this activation was invoked under -- `settings.messageName`,
-<a href=#397 id=397 data-nosnippet>397</a>    /// which `StackFrame~name` and `RexxContext~name` both answer.
+<a href=#396 id=396 data-nosnippet>396</a>    <span class="doccomment">/// The name this activation was invoked under, which `StackFrame~name` and
+<a href=#397 id=397 data-nosnippet>397</a>    /// `RexxContext~name` both answer.
 <a href=#398 id=398 data-nosnippet>398</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) call_name: <span class="prelude-ty">Option</span>&lt;Rc&lt;[u8]&gt;&gt;,
 <a href=#399 id=399 data-nosnippet>399</a>    <span class="doccomment">/// The arguments this activation was entered with, the other half of
 <a href=#400 id=400 data-nosnippet>400</a>    /// [`call_name`](Self::call_name)'s snapshot -- `StackFrame~arguments` and
@@ -641,7 +641,7 @@
 <a href=#641 id=641 data-nosnippet>641</a>    /// the measurements for the copy-on-call, never-write-back rule it
 <a href=#642 id=642 data-nosnippet>642</a>    /// follows along with [`Activation::traps`].
 <a href=#643 id=643 data-nosnippet>643</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) condition: <span class="prelude-ty">Option</span>&lt;TrappedCondition&gt;,
-<a href=#644 id=644 data-nosnippet>644</a>    <span class="doccomment">/// The condition `RAISE PROPAGATE` re-raises here, `settings.conditionObj`.
+<a href=#644 id=644 data-nosnippet>644</a>    <span class="doccomment">/// The condition `RAISE PROPAGATE` re-raises here.
 <a href=#645 id=645 data-nosnippet>645</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) active_condition: <span class="prelude-ty">Option</span>&lt;Rc&lt;<span class="kw">crate</span>::ActiveCondition&gt;&gt;,
 <a href=#646 id=646 data-nosnippet>646</a>    <span class="doccomment">/// `RANDOM`'s state for a top-level activation, `None` before its first
 <a href=#647 id=647 data-nosnippet>647</a>    /// draw.

@@ -188,7 +188,7 @@
 <a href=#188 id=188 data-nosnippet>188</a>        <span class="kw">let </span>written = interp.to_text(handle);
 <a href=#189 id=189 data-nosnippet>189</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::incorrect_list_index(<span class="kw-2">&amp;</span>written).into());
 <a href=#190 id=190 data-nosnippet>190</a>    };
-<a href=#191 id=191 data-nosnippet>191</a>    <span class="comment">// `isIndexValid` is `isInUse`, so `validateIndex` answers NoLink
+<a href=#191 id=191 data-nosnippet>191</a>    <span class="comment">// An index is valid only while its entry is in use, so there is no index
 <a href=#192 id=192 data-nosnippet>192</a>    // for an entry holding nothing and every lookup reads it as
 <a href=#193 id=193 data-nosnippet>193</a>    // absent. No program makes one any more (`r[class.list.nothing]`);
 <a href=#194 id=194 data-nosnippet>194</a>    // the test is kept so that the layout's empty item is never read as a

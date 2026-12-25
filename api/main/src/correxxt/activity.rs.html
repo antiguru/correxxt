@@ -305,16 +305,16 @@
 <a href=#305 id=305 data-nosnippet>305</a>    /// a method's level reports itself as a routine's.
 <a href=#306 id=306 data-nosnippet>306</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) native_reported_on_return: bool,
 <a href=#307 id=307 data-nosnippet>307</a>    <span class="doccomment">/// The activation a redirection's input reader is sending `LINEIN` from,
-<a href=#308 id=308 data-nosnippet>308</a>    /// for as long as that send runs: the `RedirectionDispatcher` a condition
-<a href=#309 id=309 data-nosnippet>309</a>    /// raised straight into it meets, which takes it and ends the input.
+<a href=#308 id=308 data-nosnippet>308</a>    /// for as long as that send runs. A condition
+<a href=#309 id=309 data-nosnippet>309</a>    /// raised straight into it is taken by the reader and ends the input.
 <a href=#310 id=310 data-nosnippet>310</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) input_dispatch: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::activation::ActivationId&gt;,
 <a href=#311 id=311 data-nosnippet>311</a>    <span class="doccomment">/// The `CallRoutine` and `CallProgram` calls in progress, innermost last:
 <a href=#312 id=312 data-nosnippet>312</a>    /// each runs its code on a fresh activation stack, with no Rexx caller.
 <a href=#313 id=313 data-nosnippet>313</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) api_bases: Vec&lt;ApiBase&gt;,
 <a href=#314 id=314 data-nosnippet>314</a>    <span class="doccomment">/// Whether the dispatcher took a condition during the current send.
 <a href=#315 id=315 data-nosnippet>315</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) input_dispatch_trapped: bool,
-<a href=#316 id=316 data-nosnippet>316</a>    <span class="doccomment">/// A SYNTAX or thrown condition the dispatcher took, which `RedirectionDispatcher::
-<a href=#317 id=317 data-nosnippet>317</a>    /// handleError` hands to the command's own callout to raise once the
+<a href=#316 id=316 data-nosnippet>316</a>    <span class="doccomment">/// A SYNTAX or thrown condition the dispatcher took, which is
+<a href=#317 id=317 data-nosnippet>317</a>    /// handed to the command's own callout to raise once the
 <a href=#318 id=318 data-nosnippet>318</a>    /// command completes.
 <a href=#319 id=319 data-nosnippet>319</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) input_dispatch_syntax: <span class="prelude-ty">Option</span>&lt;Failure&gt;,
 <a href=#320 id=320 data-nosnippet>320</a>    <span class="doccomment">/// The innermost of those levels that has a package: its program, whose
@@ -411,8 +411,8 @@
 <a href=#411 id=411 data-nosnippet>411</a>    <span class="doccomment">/// The generator each top-level activation's `RANDOM` seed is drawn from,
 <a href=#412 id=412 data-nosnippet>412</a>    /// `None` until the first is drawn.
 <a href=#413 id=413 data-nosnippet>413</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) random_source: <span class="prelude-ty">Option</span>&lt;u64&gt;,
-<a href=#414 id=414 data-nosnippet>414</a>    <span class="doccomment">/// The resolved paths whose `::REQUIRES` directives are still installing
-<a href=#415 id=415 data-nosnippet>415</a>    /// -- `Activity`'s own `requiresTable`.
+<a href=#414 id=414 data-nosnippet>414</a>    <span class="doccomment">/// The resolved paths whose `::REQUIRES` directives are still installing on
+<a href=#415 id=415 data-nosnippet>415</a>    /// this activity.
 <a href=#416 id=416 data-nosnippet>416</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) requires_installing: Vec&lt;Box&lt;[u8]&gt;&gt;,
 <a href=#417 id=417 data-nosnippet>417</a>    <span class="doccomment">/// How many Rust frames pin this activity between the scheduler and its
 <a href=#418 id=418 data-nosnippet>418</a>    /// running driver.

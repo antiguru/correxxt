@@ -728,7 +728,7 @@
 <a href=#728 id=728 data-nosnippet>728</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>refuse_storeless(interp: <span class="kw-2">&amp;mut </span>Interp, receiver: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
 <a href=#729 id=729 data-nosnippet>729</a>    <span class="comment">// **A `Body::Native` receiver is not this store's**, and the check has to
 <a href=#730 id=730 data-nosnippet>730</a>    // be here because the two are one method. `IdentityTable`'s `At`, `Put` and
-<a href=#731 id=731 data-nosnippet>731</a>    // `[]` rows are donated to `StringTable` and then `StringTable`'s whole set
+<a href=#731 id=731 data-nosnippet>731</a>    // `[]` rows are those of `StringTable` too, and `StringTable`'s whole set goes
 <a href=#732 id=732 data-nosnippet>732</a>    // to `Directory`, so `Table`, `IdentityTable`, `StringTable` and `Directory`
 <a href=#733 id=733 data-nosnippet>733</a>    // share one method identity and one body -- which is why registering these
 <a href=#734 id=734 data-nosnippet>734</a>    // names for `Table` alone reached a `StringTable` during the bootstrap. `Directory`, `StringTable` and

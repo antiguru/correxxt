@@ -1937,7 +1937,7 @@
 <a href=#1937 id=1937 data-nosnippet>1937</a>    </span><span class="kw">let </span>value = <span class="kw">unsafe </span>{ std::slice::from_raw_parts(result.strptr.cast::&lt;u8&gt;(), result.strlength) }
 <a href=#1938 id=1938 data-nosnippet>1938</a>        .to_vec();
 <a href=#1939 id=1939 data-nosnippet>1939</a>    <span class="kw">if </span>result.strptr.cast::&lt;u8&gt;() != buffer {
-<a href=#1940 id=1940 data-nosnippet>1940</a>        <span class="comment">// SAFETY: a block of the handler's own, which the API releases (`releaseResultMemory`).
+<a href=#1940 id=1940 data-nosnippet>1940</a>        <span class="comment">// SAFETY: a block of the handler's own, which the API releases.
 <a href=#1941 id=1941 data-nosnippet>1941</a>        </span><span class="kw">unsafe </span>{ libc::free(result.strptr.cast()) };
 <a href=#1942 id=1942 data-nosnippet>1942</a>    }
 <a href=#1943 id=1943 data-nosnippet>1943</a>    <span class="prelude-val">Some</span>(value)

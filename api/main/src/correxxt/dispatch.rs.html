@@ -298,8 +298,8 @@
 <a href=#298 id=298 data-nosnippet>298</a>    },
 <a href=#299 id=299 data-nosnippet>299</a>}
 <a href=#300 id=300 data-nosnippet>300</a>
-<a href=#301 id=301 data-nosnippet>301</a><span class="doccomment">/// The primitives that render their items by `stringValue`, which sends a
-<a href=#302 id=302 data-nosnippet>302</a>/// `DEFAULTNAME` of an item's own.
+<a href=#301 id=301 data-nosnippet>301</a><span class="doccomment">/// The primitives that render each item by its name, which sends a
+<a href=#302 id=302 data-nosnippet>302</a>/// `DEFAULTNAME` that the item's class defines.
 <a href=#303 id=303 data-nosnippet>303</a></span><span class="kw">const </span>RENDERING_METHODS: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str)] = <span class="kw-2">&amp;</span>[(<span class="string">"Array"</span>, <span class="string">"MAKESTRING"</span>), (<span class="string">"Array"</span>, <span class="string">"TOSTRING"</span>)];
 <a href=#304 id=304 data-nosnippet>304</a>
 <a href=#305 id=305 data-nosnippet>305</a><span class="doccomment">/// The collection primitives that compare or hash an argument, which a `==` or
@@ -470,7 +470,7 @@
 <a href=#470 id=470 data-nosnippet>470</a>
 <a href=#471 id=471 data-nosnippet>471</a>    <span class="doccomment">/// Runs `body`, which a primitive method `name` of `receiver` runs and
 <a href=#472 id=472 data-nosnippet>472</a>    /// which may reach Rexx code, as that method's own level, which
-<a href=#473 id=473 data-nosnippet>473</a>    /// `.context~stackFrames` lists: the `InternalActivationFrame` every
+<a href=#473 id=473 data-nosnippet>473</a>    /// `.context~stackFrames` lists: the level that every
 <a href=#474 id=474 data-nosnippet>474</a>    /// primitive runs under. The level's method
 <a href=#475 id=475 data-nosnippet>475</a>    /// is found when a frame is built ([`Interp::running_primitive`]).
 <a href=#476 id=476 data-nosnippet>476</a>    </span><span class="attr">#[cold]
@@ -1348,7 +1348,7 @@
 <a href=#1348 id=1348 data-nosnippet>1348</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>MESSAGE_RECORD: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"CONDITIONRECORD"</span>;
 <a href=#1349 id=1349 data-nosnippet>1349</a>
 <a href=#1350 id=1350 data-nosnippet>1350</a><span class="doccomment">/// The entries a `Message~new` object keeps its unsent message in:
-<a href=#1351 id=1351 data-nosnippet>1351</a>/// the `receiver`, `message`, `startscope` and `args`.
+<a href=#1351 id=1351 data-nosnippet>1351</a>/// the receiver, the message name, the scope and the arguments.
 <a href=#1352 id=1352 data-nosnippet>1352</a></span><span class="kw">const </span>MESSAGE_TARGET: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"TARGET"</span>;
 <a href=#1353 id=1353 data-nosnippet>1353</a><span class="kw">const </span>MESSAGE_NAME: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"MESSAGENAME"</span>;
 <a href=#1354 id=1354 data-nosnippet>1354</a><span class="kw">const </span>MESSAGE_SCOPE: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"SCOPE"</span>;
@@ -5247,7 +5247,7 @@
 <a href=#5247 id=5247 data-nosnippet>5247</a>    arguments: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
 <a href=#5248 id=5248 data-nosnippet>5248</a>    <span class="doccomment">/// A routine's `Routine` object, where this crate has one.
 <a href=#5249 id=5249 data-nosnippet>5249</a>    </span>executable: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
-<a href=#5250 id=5250 data-nosnippet>5250</a>    <span class="doccomment">/// `None` for an `InternalActivationFrame`, which neither has a package nor
+<a href=#5250 id=5250 data-nosnippet>5250</a>    <span class="doccomment">/// `None` for a primitive's level, which neither has a package nor
 <a href=#5251 id=5251 data-nosnippet>5251</a>    /// re-raises.
 <a href=#5252 id=5252 data-nosnippet>5252</a>    </span>activation: <span class="prelude-ty">Option</span>&lt;NativeActivationLevel&gt;,
 <a href=#5253 id=5253 data-nosnippet>5253</a>}

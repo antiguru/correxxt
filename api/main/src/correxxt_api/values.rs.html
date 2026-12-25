@@ -554,7 +554,7 @@
 <a href=#554 id=554 data-nosnippet>554</a>    <span class="doccomment">/// A whole number, as `WholeNumberToObject` and `Int64ToObject` make one.
 <a href=#555 id=555 data-nosnippet>555</a>    </span><span class="kw">fn </span>whole_number(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: i64) -&gt; ObjRef;
 <a href=#556 id=556 data-nosnippet>556</a>
-<a href=#557 id=557 data-nosnippet>557</a>    <span class="doccomment">/// A `.Pointer` wrapping `value`, which is `new_pointer`.
+<a href=#557 id=557 data-nosnippet>557</a>    <span class="doccomment">/// A `.Pointer` wrapping `value`.
 <a href=#558 id=558 data-nosnippet>558</a>    </span><span class="kw">fn </span>new_pointer(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: POINTER) -&gt; ObjRef;
 <a href=#559 id=559 data-nosnippet>559</a>
 <a href=#560 id=560 data-nosnippet>560</a>    <span class="doccomment">/// The `NUMERIC` settings of the Rexx activation that made the call,
@@ -616,7 +616,7 @@
 <a href=#616 id=616 data-nosnippet>616</a>    <span class="doccomment">/// The address `object` holds, or `None` where it is not a `.Pointer`.
 <a href=#617 id=617 data-nosnippet>617</a>    </span><span class="kw">fn </span>pointer_value(<span class="kw-2">&amp;</span><span class="self">self</span>, object: ObjRef) -&gt; <span class="prelude-ty">Option</span>&lt;POINTER&gt;;
 <a href=#618 id=618 data-nosnippet>618</a>
-<a href=#619 id=619 data-nosnippet>619</a>    <span class="doccomment">/// `object`'s `stringValue()`, which sends nothing: a string's bytes, and
+<a href=#619 id=619 data-nosnippet>619</a>    <span class="doccomment">/// `object`'s own text, which sends nothing: a string's bytes, and
 <a href=#620 id=620 data-nosnippet>620</a>    /// the default name for an object whose class has no primitive one.
 <a href=#621 id=621 data-nosnippet>621</a>    </span><span class="kw">fn </span>string_value_text(<span class="kw-2">&amp;mut </span><span class="self">self</span>, object: ObjRef) -&gt; Vec&lt;u8&gt;;
 <a href=#622 id=622 data-nosnippet>622</a>

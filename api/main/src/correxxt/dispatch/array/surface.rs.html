@@ -209,8 +209,8 @@
 <a href=#209 id=209 data-nosnippet>209</a>
 <a href=#210 id=210 data-nosnippet>210</a><span class="doccomment">/// `Array~removeItem(item)`: clears the first slot holding it and answers it,
 <a href=#211 id=211 data-nosnippet>211</a>/// or `.nil`. On a `Queue` the slot is deleted and the items after it close
-<a href=#212 id=212 data-nosnippet>212</a>/// up, because `removeItem` reaches the virtual `remove`, which `Queue`
-<a href=#213 id=213 data-nosnippet>213</a>/// redefines as `deleteItem`.
+<a href=#212 id=212 data-nosnippet>212</a>/// up, because `removeItem` takes an item out as the receiver's
+<a href=#213 id=213 data-nosnippet>213</a>/// class does, and a `Queue` leaves no gap.
 <a href=#214 id=214 data-nosnippet>214</a></span><span class="kw">fn </span>native_array_remove_item(
 <a href=#215 id=215 data-nosnippet>215</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
 <a href=#216 id=216 data-nosnippet>216</a>    _cleared: Cleared,
@@ -691,7 +691,7 @@
 <a href=#691 id=691 data-nosnippet>691</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
 <a href=#692 id=692 data-nosnippet>692</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
 <a href=#693 id=693 data-nosnippet>693</a>    <span class="comment">// **A single-dimensional array answers its SIZE, not the extent it was
-<a href=#694 id=694 data-nosnippet>694</a>    // fixed at.** For one, `dimensions` is `new_array(new_integer(size()))`,
+<a href=#694 id=694 data-nosnippet>694</a>    // fixed at.** For one, `dimensions` is an array of its size,
 <a href=#695 id=695 data-nosnippet>695</a>    // and only an array of several dimensions, or of none for good, reports
 <a href=#696 id=696 data-nosnippet>696</a>    // the stored shape. Measured:
 <a href=#697 id=697 data-nosnippet>697</a>    // `.Array~new(0)~append('q')` then `~dimensions` is `1` -- and

@@ -192,7 +192,7 @@
 <a href=#192 id=192 data-nosnippet>192</a>    <span class="prelude-val">Ok</span>(pairs)
 <a href=#193 id=193 data-nosnippet>193</a>}
 <a href=#194 id=194 data-nosnippet>194</a>
-<a href=#195 id=195 data-nosnippet>195</a><span class="doccomment">/// `ArrayClass`'s `lastItem`: the 1-based index of the outermost occupied
+<a href=#195 id=195 data-nosnippet>195</a><span class="doccomment">/// The last item's place: the 1-based index of the outermost occupied
 <a href=#196 id=196 data-nosnippet>196</a>/// slot, or 0 for a collection holding nothing.
 <a href=#197 id=197 data-nosnippet>197</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>last_item(interp: <span class="kw-2">&amp;mut </span>Interp, receiver: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;usize, Failure&gt; {
 <a href=#198 id=198 data-nosnippet>198</a>    <span class="kw">let </span>store = store_of(interp, receiver)<span class="question-mark">?</span>;

@@ -207,7 +207,7 @@
 <a href=#207 id=207 data-nosnippet>207</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(text)))
 <a href=#208 id=208 data-nosnippet>208</a>}
 <a href=#209 id=209 data-nosnippet>209</a>
-<a href=#210 id=210 data-nosnippet>210</a><span class="doccomment">/// `TraceSetting::toString`, which is the one letter the setting is known by,
+<a href=#210 id=210 data-nosnippet>210</a><span class="doccomment">/// The trace setting as text: the one letter the setting is known by,
 <a href=#211 id=211 data-nosnippet>211</a>/// after a `?` for an interactive setting, and the null string for a setting
 <a href=#212 id=212 data-nosnippet>212</a>/// that was never made.
 <a href=#213 id=213 data-nosnippet>213</a></span><span class="kw">fn </span>trace(
@@ -1011,7 +1011,7 @@
 <a href=#1011 id=1011 data-nosnippet>1011</a>    receiver: ObjRef,
 <a href=#1012 id=1012 data-nosnippet>1012</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
 <a href=#1013 id=1013 data-nosnippet>1013</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">super</span>::NativeStarted, Failure&gt; {
-<a href=#1014 id=1014 data-nosnippet>1014</a>    <span class="comment">// `stringArgument(name, 1)`, which numbers the argument where every other
+<a href=#1014 id=1014 data-nosnippet>1014</a>    <span class="comment">// The message numbers the argument where every other
 <a href=#1015 id=1015 data-nosnippet>1015</a>    // reader here names it: measured at rc 163, `p~loadPackage` is 93.903
 <a href=#1016 id=1016 data-nosnippet>1016</a>    // (argument 1) and `p~loadPackage(.nil)` is 88.909 (argument 1).
 <a href=#1017 id=1017 data-nosnippet>1017</a>    </span><span class="kw">let </span><span class="prelude-val">Some</span>(name) = args.first().copied().flatten() <span class="kw">else </span>{

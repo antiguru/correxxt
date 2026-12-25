@@ -9,14 +9,14 @@
 <a href=#9 id=9 data-nosnippet>9</a>/// [`TraceMode::debug`] and the letter decide it together.
 <a href=#10 id=10 data-nosnippet>10</a></span><span class="attr">#[derive(Copy, Clone, PartialEq, Eq, Debug)]
 <a href=#11 id=11 data-nosnippet>11</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>TraceMode {
-<a href=#12 id=12 data-nosnippet>12</a>    <span class="doccomment">/// `TRACE_PREFIX_CLAUSE` (`*-*`): every stepped instruction's own clause
+<a href=#12 id=12 data-nosnippet>12</a>    <span class="doccomment">/// `*-*`: every stepped instruction's own clause
 <a href=#13 id=13 data-nosnippet>13</a>    /// is echoed.
 <a href=#14 id=14 data-nosnippet>14</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) all: bool,
-<a href=#15 id=15 data-nosnippet>15</a>    <span class="doccomment">/// `TRACE_PREFIX_RESULT`/`_KEYWORD` (`&gt;&gt;&gt;`/`&gt;K&gt;`): a traced instruction's
+<a href=#15 id=15 data-nosnippet>15</a>    <span class="doccomment">/// `&gt;&gt;&gt;` and `&gt;K&gt;`: a traced instruction's
 <a href=#16 id=16 data-nosnippet>16</a>    /// own top-level computed value is shown once.
 <a href=#17 id=17 data-nosnippet>17</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) results: bool,
 <a href=#18 id=18 data-nosnippet>18</a>    <span class="doccomment">/// Every other value prefix (`&gt;L&gt;`/`&gt;V&gt;`/`&gt;O&gt;`/`&gt;P&gt;`/`&gt;C&gt;`) plus
-<a href=#19 id=19 data-nosnippet>19</a>    /// `&gt;=&gt;` (`TRACE_PREFIX_ASSIGNMENT`): every step of *evaluating* a
+<a href=#19 id=19 data-nosnippet>19</a>    /// `&gt;=&gt;`: every step of *evaluating* a
 <a href=#20 id=20 data-nosnippet>20</a>    /// traced instruction's expression is shown, not only its final value.
 <a href=#21 id=21 data-nosnippet>21</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) intermediates: bool,
 <a href=#22 id=22 data-nosnippet>22</a>    <span class="doccomment">/// A `LABEL` clause is echoed, with the ordinary `*-*` prefix. A `LABEL`
@@ -500,7 +500,7 @@
 <a href=#500 id=500 data-nosnippet>500</a><span class="doccomment">/// The widest indent a `*-*` clause echo ever prints, in spaces.
 <a href=#501 id=501 data-nosnippet>501</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>MAX_CLAUSE_INDENT: usize = <span class="number">40</span>;
 <a href=#502 id=502 data-nosnippet>502</a>
-<a href=#503 id=503 data-nosnippet>503</a><span class="doccomment">/// `TRACE_PREFIX_CLAUSE` (`*-*`): `line`'s own clause, `text`, indented by
+<a href=#503 id=503 data-nosnippet>503</a><span class="doccomment">/// `*-*`: `line`'s own clause, `text`, indented by
 <a href=#504 id=504 data-nosnippet>504</a>/// `indent` spaces (`static_indent`), clamped at [`MAX_CLAUSE_INDENT`].
 <a href=#505 id=505 data-nosnippet>505</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>push_clause(out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;, line: usize, indent: usize, text: <span class="kw-2">&amp;</span>[u8]) {
 <a href=#506 id=506 data-nosnippet>506</a>    <span class="kw">let </span>line_start = out.len();
@@ -519,8 +519,8 @@
 <a href=#519 id=519 data-nosnippet>519</a>    out.push(<span class="string">b'\n'</span>);
 <a href=#520 id=520 data-nosnippet>520</a>}
 <a href=#521 id=521 data-nosnippet>521</a>
-<a href=#522 id=522 data-nosnippet>522</a><span class="doccomment">/// `TRACE_PREFIX_RESULT` (`&gt;&gt;&gt;`) or `TRACE_PREFIX_LITERAL`/`_VARIABLE`/
-<a href=#523 id=523 data-nosnippet>523</a>/// `_PREFIX` when called with the matching `prefix` and no tag: an
+<a href=#522 id=522 data-nosnippet>522</a><span class="doccomment">/// `&gt;&gt;&gt;`, or `&gt;L&gt;`, `&gt;V&gt;` or
+<a href=#523 id=523 data-nosnippet>523</a>/// `&gt;P&gt;` when called with the matching `prefix` and no tag: an
 <a href=#524 id=524 data-nosnippet>524</a>/// untagged, quoted value alone -- `push_prefixed_blanks` builds the header
 <a href=#525 id=525 data-nosnippet>525</a>/// and its own fixed-plus-indent gap, this just quotes `value` after it.
 <a href=#526 id=526 data-nosnippet>526</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>push_value(out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;, prefix: <span class="kw-2">&amp;</span>str, indent: usize, value: <span class="kw-2">&amp;</span>[u8]) {
@@ -531,8 +531,8 @@
 <a href=#531 id=531 data-nosnippet>531</a>}
 <a href=#532 id=532 data-nosnippet>532</a>
 <a href=#533 id=533 data-nosnippet>533</a><span class="doccomment">/// The shared header every formatter in this module builds first: 7 blanks
-<a href=#534 id=534 data-nosnippet>534</a>/// (the unused six-wide line-number field plus its trailing space,
-<a href=#535 id=535 data-nosnippet>535</a>/// `PREFIX_OFFSET = 7`), then `prefix`, then a further blank run out to
+<a href=#534 id=534 data-nosnippet>534</a>/// (the unused six-wide line-number field plus its trailing space, so
+<a href=#535 id=535 data-nosnippet>535</a>/// a prefix starts at offset 7), then `prefix`, then a further blank run out to
 <a href=#536 id=536 data-nosnippet>536</a>/// where the quoted value or tag starts.
 <a href=#537 id=537 data-nosnippet>537</a></span><span class="kw">fn </span>push_prefixed_blanks(out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;, prefix: <span class="kw-2">&amp;</span>str, indent: usize) {
 <a href=#538 id=538 data-nosnippet>538</a>    <span class="macro">debug_assert_eq!</span>(prefix.len(), <span class="number">3</span>, <span class="string">"every trace prefix is exactly 3 bytes"</span>);
@@ -549,7 +549,7 @@
 <a href=#549 id=549 data-nosnippet>549</a>    out.push(<span class="string">b'\n'</span>);
 <a href=#550 id=550 data-nosnippet>550</a>}
 <a href=#551 id=551 data-nosnippet>551</a>
-<a href=#552 id=552 data-nosnippet>552</a><span class="doccomment">/// `TRACE_PREFIX_VARIABLE`/`_ASSIGNMENT`/`_KEYWORD` (`&gt;V&gt;`/`&gt;=&gt;`/`&gt;K&gt;`), the
+<a href=#552 id=552 data-nosnippet>552</a><span class="doccomment">/// `&gt;V&gt;`, `&gt;=&gt;` and `&gt;K&gt;`, the
 <a href=#553 id=553 data-nosnippet>553</a>/// `tag marker "value"` shape. `quote_tag` controls whether `tag` itself is
 <a href=#554 id=554 data-nosnippet>554</a>/// wrapped in quotes (a keyword result quotes it, `&gt;K&gt; "TO" =&gt; "2"`; a variable
 <a href=#555 id=555 data-nosnippet>555</a>/// read and an assignment do not, `&gt;V&gt; X =&gt; "2"` and `&gt;=&gt; X &lt;= "2"`, no quotes
@@ -584,7 +584,7 @@
 <a href=#584 id=584 data-nosnippet>584</a>    out.push(<span class="string">b'"'</span>);
 <a href=#585 id=585 data-nosnippet>585</a>}
 <a href=#586 id=586 data-nosnippet>586</a>
-<a href=#587 id=587 data-nosnippet>587</a><span class="doccomment">/// `TRACE_PREFIX_OPERATOR`/`_PREFIX` (`&gt;O&gt;`/`&gt;P&gt;`): the shape `"op" =&gt;
+<a href=#587 id=587 data-nosnippet>587</a><span class="doccomment">/// `&gt;O&gt;` and `&gt;P&gt;`: the shape `"op" =&gt;
 <a href=#588 id=588 data-nosnippet>588</a>/// "value"` -- always a quoted tag (measured: `&gt;O&gt; "+" =&gt; "2"`, unlike
 <a href=#589 id=589 data-nosnippet>589</a>/// `&gt;V&gt;`/`&gt;=&gt;`), so this is `push_tagged` with `quote_tag` fixed to `true`
 <a href=#590 id=590 data-nosnippet>590</a>/// and the arithmetic/comparison/logical operator's own spelling as the tag.

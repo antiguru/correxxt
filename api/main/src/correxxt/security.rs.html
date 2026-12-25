@@ -21,7 +21,7 @@
 <a href=#21 id=21 data-nosnippet>21</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>METHOD: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"METHOD"</span>;
 <a href=#22 id=22 data-nosnippet>22</a>}
 <a href=#23 id=23 data-nosnippet>23</a>
-<a href=#24 id=24 data-nosnippet>24</a><span class="doccomment">/// The entry names the checkpoints read and write. `GlobalNames`' own
+<a href=#24 id=24 data-nosnippet>24</a><span class="doccomment">/// The entry names the checkpoints read and write, in the
 <a href=#25 id=25 data-nosnippet>25</a>/// spellings, which are the keys the manager sees and sets.
 <a href=#26 id=26 data-nosnippet>26</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">mod </span>key {
 <a href=#27 id=27 data-nosnippet>27</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>ADDRESS: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"ADDRESS"</span>;
@@ -237,7 +237,7 @@
 <a href=#237 id=237 data-nosnippet>237</a>    }
 <a href=#238 id=238 data-nosnippet>238</a>
 <a href=#239 id=239 data-nosnippet>239</a>    <span class="doccomment">/// The `ARGUMENTS` array a `METHOD` or `CALL` checkpoint carries, holes
-<a href=#240 id=240 data-nosnippet>240</a>    /// and all -- `new_array(count, arguments)`, which copies the argument
+<a href=#240 id=240 data-nosnippet>240</a>    /// and all: a copy of the argument
 <a href=#241 id=241 data-nosnippet>241</a>    /// list as it stands.
 <a href=#242 id=242 data-nosnippet>242</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>security_arguments_array(<span class="kw-2">&amp;mut </span><span class="self">self</span>, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; ObjRef {
 <a href=#243 id=243 data-nosnippet>243</a>        <span class="kw">let </span>array = <span class="self">self</span>.alloc_charged(BehaviourId::ARRAY, Body::array(args.to_vec()));

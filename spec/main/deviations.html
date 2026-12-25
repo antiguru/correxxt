@@ -411,7 +411,7 @@ an object with only a <code>string</code> method each give the same result on bo
 Withdrawn by the owner on 2026-12-13 (#1618).</p>
 <h2 id="deviation-28"><a class="header" href="#deviation-28">28. A written entry or answer of the wrong class</a></h2>
 <p>A <code>.ROUTINES</code> entry written to a package that is not a routine is refused when
-it is called, exit code 120. ooRexx casts the object unchecked and crashes.
+it is called, exit code 120. ooRexx does not check the object and crashes.
 Not covered: a metaclass <code>NEW</code> that answers something other than a class
 raises <code>SYNTAX 99.927</code> (<a href="classes/class.html#r-class.class.metaclass-new">its rule</a>), and a
 native method run on a receiver of the wrong kind raises a trappable

@@ -911,11 +911,11 @@
 <a href=#911 id=911 data-nosnippet>911</a>            }
 <a href=#912 id=912 data-nosnippet>912</a>            Redirect::StemSubclass(store) =&gt; <span class="kw">return </span>Cow::Owned(<span class="self">self</span>.stem_subclass_text(store)),
 <a href=#913 id=913 data-nosnippet>913</a>            <span class="comment">// **`string_value_text` and not `to_text`**, which is the
-<a href=#914 id=914 data-nosnippet>914</a>            // difference between the referent's `stringValue()` and its string
+<a href=#914 id=914 data-nosnippet>914</a>            // difference between the referent's name and its string
 <a href=#915 id=915 data-nosnippet>915</a>            // *conversion*, and the difference is observable: The string
 <a href=#916 id=916 data-nosnippet>916</a>            // request looks `MAKESTRING` up in the receiver's own behaviour and
 <a href=#917 id=917 data-nosnippet>917</a>            // a reference's holds no such name, so the conversion falls through
-<a href=#918 id=918 data-nosnippet>918</a>            // to `stringValue()`. Over a `zz` holding a two-item array, `say
+<a href=#918 id=918 data-nosnippet>918</a>            // to the name. Over a `zz` holding a two-item array, `say
 <a href=#919 id=919 data-nosnippet>919</a>            // 'p' &gt;zz` is `p an Array` where `say 'p' zz` is `p one` and `two`,
 <a href=#920 id=920 data-nosnippet>920</a>            // and over an instance whose class defines `makeString`, `say 'p'
 <a href=#921 id=921 data-nosnippet>921</a>            // &gt;k` is the default name where `say 'p' k` runs the method.
@@ -958,7 +958,7 @@
 <a href=#958 id=958 data-nosnippet>958</a>            // `stem_default` check above only short-circuits the `Some`
 <a href=#959 id=959 data-nosnippet>959</a>            // case), rendering the object's own name.
 <a href=#960 id=960 data-nosnippet>960</a>            </span>Body::Stem { name, .. } =&gt; Cow::Borrowed(<span class="kw-2">&amp;**</span>name),
-<a href=#961 id=961 data-nosnippet>961</a>            <span class="comment">// `stringValue()`, which for every native class but one is the
+<a href=#961 id=961 data-nosnippet>961</a>            <span class="comment">// The object's name, which for every native class but one is the
 <a href=#962 id=962 data-nosnippet>962</a>            // `~objectName` the object carries. `NativeObject`'s own
 <a href=#963 id=963 data-nosnippet>963</a>            // `string_value` field carries where the two part and why.
 <a href=#964 id=964 data-nosnippet>964</a>            </span>Body::Native(native) =&gt; Cow::Borrowed(native.string_value()),
@@ -1953,8 +1953,8 @@
 <a href=#1953 id=1953 data-nosnippet>1953</a>        }
 <a href=#1954 id=1954 data-nosnippet>1954</a>    }
 <a href=#1955 id=1955 data-nosnippet>1955</a>
-<a href=#1956 id=1956 data-nosnippet>1956</a>    <span class="doccomment">/// The bytes `value`, a `&gt;name` reference, renders as -- the referenced
-<a href=#1957 id=1957 data-nosnippet>1957</a>    /// variable's `stringValue()`.
+<a href=#1956 id=1956 data-nosnippet>1956</a>    <span class="doccomment">/// The bytes `value`, a `&gt;name` reference, renders as: the name of the referenced
+<a href=#1957 id=1957 data-nosnippet>1957</a>    /// variable's value, a string's own bytes.
 <a href=#1958 id=1958 data-nosnippet>1958</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>as_variable_reference(<span class="kw-2">&amp;</span><span class="self">self</span>, value: ObjRef) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>VarRef&gt; {
 <a href=#1959 id=1959 data-nosnippet>1959</a>        <span class="kw">match </span><span class="kw-2">&amp;</span><span class="self">self</span>.heap.get(value)<span class="question-mark">?</span>.body {
 <a href=#1960 id=1960 data-nosnippet>1960</a>            Body::VarRef(reference) =&gt; <span class="prelude-val">Some</span>(reference),
