@@ -11,7 +11,7 @@ use correxxt_core::{INLINE_TEXT, ObjRef};
 
 use super::{
     Args, arg, buffer, count_of, length_of, optional_string, pad_byte, position_of,
-    required_render, required_string_copy, whole_number,
+    required_render, whole_number,
 };
 use crate::Interp;
 use crate::error::{Failure, Raised};
@@ -639,9 +639,10 @@ pub(crate) fn reverse(
     _name: &[u8],
     args: Args<'_>,
 ) -> Result<ObjRef, Failure> {
-    let mut string = required_string_copy(interp, args, 1)?;
-    string.reverse();
-    Ok(interp.text_built(string))
+    let string = required_render(interp, args, 1);
+    let mut out = unchanged(interp, string.text(interp))?;
+    out.reverse();
+    Ok(interp.text_built(out))
 }
 
 /// `STRIP(string [,option] [,chars])`.
@@ -1025,6 +1026,9 @@ fn changestr_with(
     Ok(())
 }
 
+/// The length past which CHANGESTR looks for a change before it copies.
+const WHOLE_ANSWER_FLOOR: usize = 64 * 1024;
+
 /// `CHANGESTR(needle, haystack, newneedle [,count])`.
 pub(crate) fn changestr(
     interp: &mut Interp,
@@ -1047,6 +1051,18 @@ pub(crate) fn changestr(
     // wanting a byte more grew it again. Measured on
     // `bench/programs/strings.rex`, that pair was the whole of what the
     // program still allocated.
+    // Nothing to change in a long haystack is the argument itself, with no
+    // copy of it to make room for. A short one is not searched for that
+    // first: the search below writes the answer as it goes, and a second
+    // search costs what the copy saves.
+    let unchanged_text = {
+        let (hay, wanted) = (haystack.text(interp), needle.text(interp));
+        hay.len() > WHOLE_ANSWER_FLOOR
+            && (limit == 0 || wanted.is_empty() || find_forward(hay, wanted, 0, hay.len()) == 0)
+    };
+    if unchanged_text && let Some(whole) = whole_argument(interp, args, 2) {
+        return Ok(whole);
+    }
     let mut out = interp.take_result_buffer();
     changestr_bytes(
         &mut out,

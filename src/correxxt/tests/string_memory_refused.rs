@@ -107,6 +107,7 @@ fn a_builtin_or_operator_with_no_room_for_its_answer_raises_5_0() {
         "a || \"x\"",
         "a \"x\"",
         "a || \"x\" || \"y\"",
+        "word(a, 1)",
     ];
     let dir = probe("string-builtins", &program(&expressions));
     assert_eq!(
@@ -134,6 +135,12 @@ fn a_method_with_no_room_for_its_answer_raises_5_0() {
         "a~encodeBase64",
         "a~decodeBase64",
         ".mutableBuffer~new(a)",
+        "a~word(1)",
+        "a~subWord(1)",
+        "a~ljust",
+        "a~justify(1200000000)",
+        ".array~of(a)~makeString",
+        ".mutableBuffer~new~append(a)",
     ];
     let dir = probe("string-methods", &program(&expressions));
     assert_eq!(
@@ -155,11 +162,16 @@ fn an_answer_that_is_the_string_itself_needs_no_room() {
         "delword(a, 1, 0)",
         "delstr(a, 1200000001)",
         "a~delStr(1200000001)",
+        "changestr(\"b\", a, \"c\")",
     ];
-    let expected: String = expressions
+    let mut expected: String = expressions
         .iter()
         .map(|expression| format!("{expression} {LENGTH}\n"))
         .collect();
+    // What stays of a deletion of nearly all of it needs room for what stays
+    // alone.
+    let expressions = [&expressions[..], &["a~delStr(5)", "delstr(a, 5)"]].concat();
+    expected.push_str("a~delStr(5) 4\ndelstr(a, 5) 4\n");
     let dir = probe("string-itself", &program(&expressions));
     assert_eq!(
         capped_run(&dir, CAP_KIB),
@@ -169,19 +181,24 @@ fn an_answer_that_is_the_string_itself_needs_no_room() {
 
 /// **A REPLY whose continuation the host has no memory for raises 48.1 at the
 /// REPLY, which a trap in the method takes, and nothing is replied**: the
-/// method's RETURN without a value leaves the caller with none, 91.999.
+/// method's RETURN without a value leaves the caller with none, 91.999. Each
+/// continuation waits until the caller's loop has ended, so that all of them
+/// hold their memory at once however slow the machine is.
 // spec: instr.reply.memory
 #[test]
 fn a_reply_the_host_has_no_memory_for_raises_48_1_in_the_method() {
     let dir = probe(
         "reply-memory",
-        "signal on syntax name lost\n\
+        ".environment~gate = .eventsemaphore~new\n\
+         signal on syntax name lost\n\
          do i = 1 to 3000\n\
          \x20 if .r~new~go \\== 1 then leave\n\
          end\n\
+         .gate~post\n\
          say 'all replied'\n\
          exit\n\
          lost:\n\
+         .gate~post\n\
          say 'caller' condition('o')~code (i > 100) 'method' .r~refused 'line' .r~line\n\
          ::class r\n\
          ::attribute refused class\n\
@@ -189,7 +206,7 @@ fn a_reply_the_host_has_no_memory_for_raises_48_1_in_the_method() {
          ::method go\n\
          \x20 signal on syntax\n\
          \x20 reply 1\n\
-         \x20 call SysSleep 0.3\n\
+         \x20 .gate~wait\n\
          \x20 return\n\
          syntax:\n\
          \x20 .r~refused = condition('o')~code\n\
@@ -200,7 +217,7 @@ fn a_reply_the_host_has_no_memory_for_raises_48_1_in_the_method() {
         capped_run(&dir, ACTIVITY_CAP_KIB),
         (
             Some(0),
-            "caller 91.999 1 method 48.1 line 14\n".to_owned(),
+            "caller 91.999 1 method 48.1 line 17\n".to_owned(),
             String::new()
         )
     );
@@ -214,17 +231,19 @@ fn a_reply_the_host_has_no_memory_for_raises_48_1_in_the_method() {
 fn a_return_after_a_refused_reply_hands_its_value_to_the_caller() {
     let dir = probe(
         "reply-memory-return",
-        "do i = 1 to 3000\n\
+        ".environment~gate = .eventsemaphore~new\n\
+         do i = 1 to 3000\n\
          \x20 answer = .r~new~go\n\
          \x20 if answer \\== 1 then leave\n\
          end\n\
+         .gate~post\n\
          say 'caller got' answer (i > 100) 'method' .r~refused\n\
          ::class r\n\
          ::attribute refused class\n\
          ::method go\n\
          \x20 signal on syntax\n\
          \x20 reply 1\n\
-         \x20 call SysSleep 0.3\n\
+         \x20 .gate~wait\n\
          \x20 return\n\
          syntax:\n\
          \x20 .r~refused = condition('o')~code\n\

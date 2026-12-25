@@ -458,6 +458,8 @@ fn native_string_subword(
     {
         let bytes = interp.to_text(receiver);
         let found = crate::builtin::word::subword_range(&bytes, position, count);
+        out.try_reserve(found.len())
+            .map_err(|_| Failure::from(Raised::system_resources()))?;
         out.extend_from_slice(&bytes[found]);
     }
     Ok(Some(interp.text_built(out)))
@@ -493,6 +495,8 @@ fn native_string_word(
     {
         let bytes = interp.to_text(receiver);
         let found = crate::builtin::word::word_range(&bytes, position).unwrap_or(0..0);
+        out.try_reserve(found.len())
+            .map_err(|_| Failure::from(Raised::system_resources()))?;
         out.extend_from_slice(&bytes[found]);
     }
     Ok(Some(interp.text_built(out)))
@@ -637,8 +641,19 @@ fn native_string_delstr(
     if begin >= interp.text_len(receiver) {
         return Ok(Some(receiver));
     }
-    let mut out = receiver_copy(interp, receiver)?;
-    crate::builtin::string::delete_range(&mut out, begin, range);
+    // Only what stays is copied, so that a deletion of nearly all of a long
+    // string needs room for little.
+    let mut out = interp.take_result_buffer();
+    {
+        let bytes = interp.to_text(receiver);
+        let end = range.map_or(bytes.len(), |range| {
+            begin.saturating_add(range).min(bytes.len())
+        });
+        out.try_reserve(bytes.len() - (end - begin))
+            .map_err(|_| Failure::from(Raised::system_resources()))?;
+        out.extend_from_slice(&bytes[..begin]);
+        out.extend_from_slice(&bytes[end..]);
+    }
     Ok(Some(interp.text_built(out)))
 }
 

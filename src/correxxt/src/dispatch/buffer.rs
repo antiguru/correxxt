@@ -488,7 +488,13 @@ fn native_mutable_buffer_append(
         };
         let argument = required_string_argument(interp, argument, index + 1)?;
         let mut piece = interp.take_result_buffer();
-        piece.extend_from_slice(&interp.to_text(argument));
+        {
+            let text = interp.to_text(argument);
+            piece
+                .try_reserve(text.len())
+                .map_err(|_| Failure::from(Raised::system_resources()))?;
+            piece.extend_from_slice(&text);
+        }
         let state = grow_buffer(interp, receiver, piece.len())?;
         state.bytes.extend_from_slice(&piece);
         interp.give_result_buffer(piece);

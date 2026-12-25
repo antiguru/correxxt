@@ -398,8 +398,7 @@ pub(crate) fn word(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result<O
     if let Some(inline) = inline {
         return Ok(inline);
     }
-    let mut out = interp.take_result_buffer();
-    out.extend_from_slice(&string.text(interp)[found]);
+    let out = super::string::unchanged(interp, &string.text(interp)[found])?;
     Ok(interp.text_built(out))
 }
 

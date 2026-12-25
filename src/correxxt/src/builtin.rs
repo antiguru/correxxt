@@ -1032,21 +1032,6 @@ fn required_string(interp: &mut Interp, args: Args<'_>, position: usize) -> Vec<
     interp.to_text(value).into_owned()
 }
 
-/// [`required_string`] for a builtin whose argument may be as long as memory allows: the copy
-/// raises 5.0 where the allocator refuses it, rather than ending the process
-/// (`r[env.invocation.heap-limit.raise]`).
-fn required_string_copy(
-    interp: &mut Interp,
-    args: Args<'_>,
-    position: usize,
-) -> Result<Vec<u8>, Failure> {
-    let value = arg(args, position).expect("check_arity admitted this required argument");
-    let text = interp.to_text(value);
-    let mut copy = fresh_buffer(text.len())?;
-    copy.extend_from_slice(&text);
-    Ok(copy)
-}
-
 /// The argument at 1-based `position` prepared for a shared borrow, for a
 /// builtin that reads more than one string or reads one across a further call
 /// on the interpreter.
