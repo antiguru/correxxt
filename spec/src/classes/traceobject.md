@@ -248,9 +248,10 @@ which answer what the [`StackFrame`](stackframe.md) methods of the same names
 answer. A line traced in a method adds `ATTRIBUTEPOOL`, `HASSCOPELOCK`,
 `ISGUARDED`, `RECEIVER` and `SCOPELOCKCOUNT`, and the line that announces a
 method or a routine, flagged `>I>`, adds `CALLERSTACKFRAME`, the frame of the
-code that called it. A line that shows a variable being read or assigned adds `VARIABLE`,
-a `StringTable` with the entries `NAME`, `VALUE` and `ASSIGNMENT`, which is `1`
-for an assignment and `0` for a read. Which clause the `STACKFRAME` of the `>I>`
+code that called it, which is the second one of the announced code's own
+[`stackFrames`](r:class.rexxcontext.stackframes). A line that shows a variable
+being read or assigned adds `VARIABLE`, a `StringTable` with the entries `NAME`,
+`VALUE` and `ASSIGNMENT`, which is `1` for an assignment and `0` for a read. Which clause the `STACKFRAME` of the `>I>`
 line, and of the `<I<` line that ends a method or a routine, shows, in its `LINE`
 and its `TRACELINE`, how far that `TRACELINE` is indented, and the values of
 `HASSCOPELOCK` and `SCOPELOCKCOUNT` of the lines that follow an `EXPOSE` in a
@@ -259,8 +260,9 @@ method, are not specified. The `NAME` of the `STACKFRAME` of a `>I>` line is wha
 routine was called by or the message name of a method, and its `ARGUMENTS`
 are the arguments the level was called with, also where the package's `::OPTIONS
 TRACE` announces it before its first clause runs. The first example shows
-each set of entries once, with the first word of the line that has it, and the
-second the `NAME` of the announcements.
+each set of entries once, with the first word of the line that has it, the
+second the `NAME` of the announcements, and the third compares the caller with
+the `stackFrames`.
 
 ```rexx
 .traceoutput~destination(.sink~new)
@@ -381,6 +383,34 @@ exit
 ROUTINE OHA 0
 ROUTINE Oha 1
 METHOD M 2
+```
+
+```rexx
+.local~called = .array~new
+log = .array~new
+.traceobject~option = 'P'
+.traceobject~collector = log
+x = .o~new~m
+.message~new(x, 'm')~send
+.traceobject~collector = .nil
+do t over log
+  if t~traceline~word(1) = '>I>' then
+    say t~stackframe~name (t~callerstackframe~name == .called~delete(1))
+end
+exit
+::class o
+::method init
+  .called~append(.context~stackFrames[2]~name)
+::method m
+  .called~append(.context~stackFrames[2]~name)
+  return self
+::options trace label
+```
+
+```output
+INIT 1
+M 1
+M 1
 ```
 
 ## Class attributes

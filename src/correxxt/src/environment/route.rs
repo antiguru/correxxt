@@ -458,17 +458,10 @@ impl Interp {
             Some(&level) => Some(self.frame_record(level)?),
             None => None,
         };
-        let native = match (entry, levels.first()) {
-            (true, Some(crate::dispatch::context::LiveLevel::Activation(0))) => {
-                self.entering_native_frame()
-            }
-            _ => None,
-        };
-        let caller = match (entry, native, levels.get(1)) {
-            (false, ..) => None,
-            (true, Some(frame), _) => Some(CallerFrame::Of(frame)),
-            (true, None, Some(&level)) => Some(CallerFrame::Of(self.frame_record(level)?)),
-            (true, None, None) => Some(CallerFrame::Spawner),
+        let caller = match (entry, levels.get(1)) {
+            (false, _) => None,
+            (true, Some(&level)) => Some(CallerFrame::Of(self.frame_record(level)?)),
+            (true, None) => Some(CallerFrame::Spawner),
         };
         let method = match (levels.first(), self.frame_at(0)) {
             (Some(crate::dispatch::context::LiveLevel::Activation(0)), Some(activation))
@@ -742,7 +735,7 @@ impl Interp {
             crate::dispatch::context::LiveLevel::Activation(depth) => {
                 crate::dispatch::context::executable_at(self, depth).unwrap_or(ObjRef::NIL)
             }
-            _ => ObjRef::NIL,
+            _ => crate::dispatch::context::executable_of(self, frame).unwrap_or(ObjRef::NIL),
         };
         self.roots.activity_mut().push_temp(executable);
         Ok((frame, executable))
@@ -784,8 +777,12 @@ impl Interp {
     /// `CALLERSTACKFRAME`: its number and the frame of the innermost level.
     pub(crate) fn spawner_of_running(&mut self) -> Result<crate::activity::Spawner, Failure> {
         let thread = self.activity_number();
-        let frame = match crate::dispatch::context::live_levels(self).first() {
-            Some(&level) => Some(self.frame_record(level)?),
+        // The method that starts the activity can be listed itself.
+        let level = crate::dispatch::context::live_levels(self)
+            .into_iter()
+            .find(|level| !matches!(level, crate::dispatch::context::LiveLevel::Method(_)));
+        let frame = match level {
+            Some(level) => Some(self.frame_record(level)?),
             None => None,
         };
         Ok(crate::activity::Spawner::Frame { thread, frame })
