@@ -87,29 +87,30 @@ These trees are read-only and under their own licences: never modify them. **Cle
 service, `rxqueue`, `rxsubcom`, `librexxapi` and the extension libraries are written from behaviour
 descriptions, public headers (`api/`), `oodocs`, ooTest and running ooRexx, never from reading
 ooRexx's `rexxapi/`, `utilities/` or `extensions/` sources, and ooRexx is never traced or
-disassembled. Nothing in correxxt is copied or translated from ooRexx's source or documentation
-text. New code is written from the specification in `spec/`, which says what a program sees. Error
-message texts are correxxt's own data, written to the rules in `src/inventory/messages/STYLE.md`. A
-text is written fresh unless it is ANSI's text for the code, one of the canonical phrases with only
-names filled in, or the plain statement anyone given only the meaning of the code would write nearly
-word for word: a subject, then `must`, `must not`, `is` or `expected`, then an object, with no
-adverb, no parenthetical remark, no second clause and no turn of phrase peculiar to ooRexx.
+disassembled. To our knowledge, nothing in correxxt is copied or translated from ooRexx's source or
+documentation text, apart from the REXXCPS benchmark in `bench/rexxcps/`. New code is written from
+the specification in `spec/`, which says what a program sees. Error message texts are correxxt's own
+data, written to the rules in `src/inventory/messages/STYLE.md`. A text is written fresh unless it
+is ANSI's text for the code, one of the canonical phrases with only names filled in, or the plain
+statement anyone given only the meaning of the code would write nearly word for word: a subject,
+then `must`, `must not`, `is` or `expected`, then an object, with no adverb, no parenthetical
+remark, no second clause and no turn of phrase peculiar to ooRexx.
 
-No text under ooRexx's licence enters the repository, recorded runs included: a recorded oracle
-run keeps the code of an error line, not the text after it. No tool in the repository compares
-texts with ooRexx's. The check was run once, by hand, with a throwaway script, and the method is
-recorded here for whoever repeats it. The script read ooRexx's message catalogue (each text, explanation
-and user action, with the inserts as `&k`) and the comments of the pinned `api/` headers, normalised
+No other text under ooRexx's licence enters the repository, recorded runs included
+(`scripts/check-licence-text.sh` lists the files that may name it): a recorded oracle run keeps the
+code of an error line, not the text after it. No tool in the repository compares texts with
+ooRexx's. The check was run once, by hand, with a throwaway script, and the method is recorded here
+for whoever repeats it. The script read ooRexx's message catalogue (each text, explanation and user
+action, with the inserts as `&k`) and the comments of the pinned `api/` headers, normalised
 whitespace, case, quote glyphs and comment markers so that hard-wrapped prose rejoins, and searched
 every tracked file outside `third_party/`, `ootest/` and `oodocs/`, fixtures and recorded runs
 included. A catalogue text was found by each literal piece of 12 or more characters and by its whole
 template with the inserts as wildcards; a header comment was found by sentence. Catalogue texts
-identical to our own were skipped, and every hit outside the message files was read by hand,
-because short pieces match generic phrases. The limit: a text with no literal piece of 12
-characters cannot be found, and neither can a text that was reworded, or quoted in fragments
-shorter than that. The scan did not read oodocs prose, so sentences quoted from the documentation
-were found by reading. To repeat it, write the script again against the catalogue of the pinned
-revision.
+identical to our own were skipped, and every hit outside the message files was read by hand, because
+short pieces match generic phrases. The limit: a text with no literal piece of 12 characters cannot
+be found, and neither can a text that was reworded, or quoted in fragments shorter than that. The
+scan did not read oodocs prose, so sentences quoted from the documentation were found by reading. To
+repeat it, write the script again against the catalogue of the pinned revision.
 
 `include/` is not hand-maintained where it is generated. After a change to the Rust definitions
 in `correxxt-api` (`layout.rs`, `constants.rs`, `exports.rs`), rewrite the generated sections of
