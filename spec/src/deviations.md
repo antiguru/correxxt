@@ -2805,3 +2805,11 @@ damaged catalog apart only for a name with a slash. For one that `NLSPATH`
 finds, it answers the message it reads there, says that the catalog or the
 message is not found, or ends, depending on the damage. Ruled by the owner on
 2026-12-24.
+
+## 281. A current directory with a colon in its name
+
+`SysSearchPath` with the option `C`, which is also the default, finds a file
+of the current directory whatever the name of that directory is, also when it
+holds a colon ([rule](r:util.syssearchpath.deviation.281)). ooRexx reads the
+name as a part of the list, so that it looks in other directories in place of
+the current one. Ruled by the owner on 2026-12-25.
