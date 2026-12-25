@@ -439,6 +439,7 @@ impl Interp {
                 let shown = match &compound {
                     Some((stem_name, stem_at, key, spelling)) => {
                         self.stem_set_at(stem_name, *stem_at, key, value);
+                        self.serve_posted_halt();
                         if self.tracing_intermediates() {
                             self.trace_compound_name(indent, spelling, &name);
                         }
@@ -468,6 +469,7 @@ impl Interp {
                 match &compound {
                     Some((stem_name, stem_at, key, _)) => {
                         self.stem_drop_tail_at(stem_name, *stem_at, key);
+                        self.serve_posted_halt();
                     }
                     None => self.drop_by_name(&name),
                 }

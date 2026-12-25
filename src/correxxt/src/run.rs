@@ -1168,6 +1168,7 @@ impl Interp {
                 self.trace_exposed_tail(&name, &stem_name, &key);
             }
         }
+        self.serve_posted_halt();
         Ok(())
     }
 
@@ -1300,6 +1301,7 @@ impl Interp {
             }
         };
         self.expose_tail(home, &stem_name, &key);
+        self.serve_posted_halt();
         self.trace_exposed_tail(name, &stem_name, &key);
         Ok(())
     }
@@ -2590,6 +2592,11 @@ impl Interp {
             self.activity
                 .pending_traps
                 .retain(|pending| pending.fragment_depth != depth);
+            if !self.activity.pending_traps.is_empty()
+                && matches!(&flow, Ok(Flow::Exit(_)) | Err(Failure::Exited(_)))
+            {
+                self.pass_halt_out_of_exit();
+            }
         }
         // **Nothing deeper than the fragment just left may survive
         // it**, which is the invariant that lets the delivery key be

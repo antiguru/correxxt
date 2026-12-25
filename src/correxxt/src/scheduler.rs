@@ -5928,7 +5928,8 @@ impl Interp {
     }
 
     /// Serves a signal's halt posted while this thread ran outside the clause
-    /// loop, in a blocking operation that has returned: the halt is queued
+    /// loop, in a blocking operation that has returned or in one that went
+    /// through long data (`r[conc.halt.signal.work]`): the halt is queued
     /// for the end of the running clause. Everything else posted waits for
     /// the next drain.
     #[inline(always)]
