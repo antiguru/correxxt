@@ -2455,7 +2455,7 @@ impl Interp {
         // to be and why the line cannot come from `Activation::pc`). **Skipped
         // while a fragment is running**, so the enclosing `INTERPRET` clause
         // stays in force for this activation -- the answer given for the frame
-        // beneath the `FRAME_INTERPRET` one.
+        // beneath the `INTERPRET` one.
         self.enter_clause_index(index);
         (line, indent)
     }
