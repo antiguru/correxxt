@@ -87,7 +87,7 @@ fn a_mode_is_shown_as_a_long_listing_shows_it() {
 #[test]
 fn a_deep_tree_is_searched_to_the_end() {
     let scratch = Scratch::new();
-    // A name may have 1024 bytes on macOS and 4096 on Linux.
+    // A path may have 1024 bytes on macOS and 4096 on Linux.
     let depth = if cfg!(target_vendor = "apple") {
         400
     } else {
