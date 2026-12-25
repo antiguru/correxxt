@@ -284,8 +284,9 @@ impl Interp {
         value: ObjRef,
         next_argument: usize,
     ) -> Result<Walk, Failure> {
-        let Some((source, origin)) = self.folded_parse_source(parse, value) else {
-            return self.walk_asked(parse, value, next_argument);
+        let (value, source, origin) = match self.folded_parse_source(parse, value) {
+            Some((source, origin)) => (value, source, origin),
+            None => self.asked_parse_source(parse, value)?,
         };
         let mut cursor = Cursor::new(source.len());
         cursor.origin = origin;
@@ -297,17 +298,18 @@ impl Interp {
         })
     }
 
-    /// [`Interp::walk_from`] for a value that is not a string.
+    /// The string value of `value`, which is not a string, and what
+    /// [`Interp::converted_parse_source`] answers for it.
     #[cold]
     #[inline(never)]
-    fn walk_asked(
+    fn asked_parse_source(
         &mut self,
         parse: &Parse,
         value: ObjRef,
-        next_argument: usize,
-    ) -> Result<Walk, Failure> {
+    ) -> Result<(ObjRef, SourceText, Option<ObjRef>), Failure> {
         let converted = self.required_string_value(value)?;
-        Ok(self.walk_over(parse, converted, next_argument))
+        let (source, origin) = self.converted_parse_source(parse, converted);
+        Ok((converted, source, origin))
     }
 
     /// The argument `PARSE ARG` reads for template `at`, as a parse string:

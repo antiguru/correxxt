@@ -113,6 +113,24 @@ impl Interp {
         rendered: Option<&[u8]>,
         indent: usize,
     ) {
+        self.store_bound_variable(code, id, slot, value);
+        // The name is reached only where a line will print it, which is what
+        // the general path below pays on every call.
+        if let Some(rendered) = rendered {
+            self.trace_assignment(indent, code.symbols.name(id).as_bytes(), rendered, value);
+        }
+    }
+
+    /// [`Interp::assign_bound_variable`] where no line will print the write,
+    /// inlined into its caller.
+    #[inline(always)]
+    pub(crate) fn store_bound_variable(
+        &mut self,
+        code: &Code<'_>,
+        id: SymbolId,
+        slot: usize,
+        value: ObjRef,
+    ) {
         debug_assert!(
             matches!(
                 shape_of(code.symbols.name(id).as_bytes()),
@@ -123,11 +141,6 @@ impl Interp {
         );
         let frame = self.activation().frame;
         self.set_variable(frame, slot, value);
-        // The name is reached only where a line will print it, which is what
-        // the general path below pays on every call.
-        if let Some(rendered) = rendered {
-            self.trace_assignment(indent, code.symbols.name(id).as_bytes(), rendered, value);
-        }
     }
 
     /// Writes `value` through one assignment target that is a name -- a

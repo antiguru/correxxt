@@ -500,7 +500,7 @@ impl Interp {
                 .variable()
                 .and_then(|id| code.slot_for(id).map(|slot| (id, slot)));
             match bound {
-                Some((id, slot)) => self.assign_bound_variable(code, id, slot, value, None, indent),
+                Some((id, slot)) => self.store_bound_variable(code, id, slot, value),
                 None => {
                     self.assign_expr_target(code, code.body.expr(*target), value, indent, None)?
                 }
@@ -810,6 +810,14 @@ impl Interp {
                     let bound = target
                         .variable()
                         .and_then(|id| code.slot_for(id).map(|slot| (id, slot)));
+                    // Nearly every target: a plain variable, and no line.
+                    if let Some((id, slot)) = bound
+                        && !(traced.intermediates || traced.results)
+                    {
+                        self.store_bound_variable(code, id, slot, value);
+                        self.raise_refused_trace()?;
+                        continue;
+                    }
                     if bound.is_none() && matches!(target.kind(), ExprView::Message { .. }) {
                         return Ok(Some((index, value)));
                     }

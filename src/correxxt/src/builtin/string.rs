@@ -7,7 +7,6 @@
 
 use std::cmp::Ordering;
 
-use correxxt_cast::CastFrom;
 use correxxt_core::{INLINE_TEXT, ObjRef};
 
 use super::{
@@ -16,6 +15,7 @@ use super::{
 };
 use crate::Interp;
 use crate::error::{Failure, Raised};
+use crate::short_search::find_short;
 use crate::value::Rendered;
 
 /// What `STRIP` strips when no character set is given: blank and horizontal
@@ -104,7 +104,7 @@ pub(crate) fn delete_range(bytes: &mut Vec<u8>, begin: usize, range: Option<usiz
 
 mod search;
 
-// Keep the slice/word scans for small needles or very few candidates, where
+// Keep the simple searches for small needles or very few candidates, where
 // their worst-case work is already linear and a factorization buys little.
 const SHORT_SEARCH: usize = 32;
 
@@ -128,50 +128,7 @@ pub(crate) fn find_forward(haystack: &[u8], needle: &[u8], start: usize, range: 
         return search::two_way::<false, false>(window, needle)
             .map_or(0, |offset| start + offset + 1);
     }
-    // **The ends are compared before the whole**, and that is what the naive
-    // form costs: `candidate == needle` on byte slices is a `memcmp` call, and
-    // without a guard it is made at every position the needle could start at.
-    // Measured with `perf` on `bench/programs/strings.rex`, whose loop runs
-    // `pos` and `changestr` over a 43-byte haystack for a 3-byte needle,
-    // `__memcmp_evex_movbe` was 4.98% of samples -- more than `pos` itself.
-    let first = needle[0];
-    let last = needle.len() - 1;
-    // One past the last start at which the whole needle fits. The first byte
-    // is found a word at a time ([`find_byte`]) and only a position holding it
-    // is tested further.
-    let starts = range - last;
-    let mut at = 0;
-    while let Some(offset) = find_byte(&window[at..starts], first) {
-        let position = at + offset;
-        if window[position + last] == needle[last] {
-            search::note_work(needle.len());
-            if window[position..position + needle.len()] == *needle {
-                return start + position + 1;
-            }
-        }
-        at = position + 1;
-    }
-
-    0
-}
-
-/// The index of the first `byte` in `hay`, or `None`.
-pub(crate) fn find_byte(hay: &[u8], byte: u8) -> Option<usize> {
-    const LOW: u64 = 0x0101_0101_0101_0101;
-    const HIGH: u64 = 0x8080_8080_8080_8080;
-
-    let (words, tail) = hay.as_chunks::<8>();
-    let repeated = u64::from(byte) * LOW;
-    for (index, word) in words.iter().enumerate() {
-        let masked = u64::from_le_bytes(*word) ^ repeated;
-        let hits = masked.wrapping_sub(LOW) & !masked & HIGH;
-        if hits != 0 {
-            return Some(index * 8 + usize::cast_from(hits.trailing_zeros()) / 8);
-        }
-    }
-    tail.iter()
-        .position(|&candidate| candidate == byte)
-        .map(|at| words.len() * 8 + at)
+    find_short::<false>(window, needle).map_or(0, |offset| start + offset + 1)
 }
 
 /// The 1-based offset of the last `needle` that ends at or before `start`
@@ -245,13 +202,7 @@ pub(crate) fn caseless_find_forward(
         return search::two_way::<false, true>(window, needle)
             .map_or(0, |offset| start + offset + 1);
     }
-    window
-        .windows(needle.len())
-        .position(|candidate| {
-            search::note_work(needle.len());
-            caseless_eq(candidate, needle)
-        })
-        .map_or(0, |offset| start + offset + 1)
+    find_short::<true>(window, needle).map_or(0, |offset| start + offset + 1)
 }
 
 /// How many non-overlapping `needle`s `haystack` holds, stopping at `limit`.
