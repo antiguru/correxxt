@@ -118,11 +118,12 @@ post of an [`EventSemaphore`](r:class.eventsemaphore.wait), for a
 for the [result](r:class.message.result) or the [end](r:class.message.wait)
 of a message, in `SysSleep`, or for a [command](r:env.commands.rc) to end,
 goes on only when what it waits for has happened, and takes the HALT at the
-first clause boundary after the one that waited. A LINEIN or CHARIN waiting
-for input of a named pipe or another transient stream other than the standard
-input is the exception: the HALT ends it as a read that fails ([the LINEIN
-rule](r:bif.linein.transient), [the CHARIN rule](r:bif.charin.transient)), as a
-HALT that a signal asks for does (Deviation 10). `halt` answers 1 meanwhile
+first clause boundary after the one that waited. A LINEIN, CHARIN, CHARS or
+LINES waiting for input of a named pipe or another transient stream other than
+the standard input is the exception: the HALT ends it as a signal's HALT does
+([the LINEIN rule](r:bif.linein.transient), [the CHARIN
+rule](r:bif.charin.transient), [the CHARS rule](r:bif.chars.transient))
+(Deviation 10). `halt` answers 1 meanwhile
 and the message is not completed. The clause that waited is finished when the
 HALT is taken: a variable that it assigns has the answer of the wait.
 
@@ -1378,8 +1379,9 @@ ooRexx's RC for a forwarded command changes from run to run. SIGINT and
 SIGTERM halt the program with `4.1` even when SIGHUP is ignored, as under
 `nohup`; ooRexx installs no handler then and the signal ends it, and no
 example tests that. A wait for the result or the end of a message, or for the lock of an object, is
-not ended. A `halt` of a message ends no other wait than a LINEIN's or a
-CHARIN's on a named pipe ([the rule](r:conc.halt.pending)). ooRexx ends some of these waits for a
+not ended. A `halt` of a message ends no other wait than a LINEIN's, a
+CHARIN's, a CHARS's or a LINES's on a named pipe ([the
+rule](r:conc.halt.pending)). ooRexx ends some of these waits for a
 signal, and only on the activity that the `rexx` command began the program on:
 there the wait in `SysSleep`, the wait with no limit in `SysWaitEventSem` or
 `SysRequestMutexSem`, and the wait for a command end at once; its LINEIN on a

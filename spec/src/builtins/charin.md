@@ -279,9 +279,10 @@ name of the standard input waits so: `stdin`, `HANDLE:0`, `.stdin`, `.input`, a
 Stream object made for it, also one opened NOBUFFER, and the method `charIn`. A
 HALT that a signal asks for ([the host's request](r:conc.halt.signal)) ends the
 wait as a read that fails: CHARIN answers the null string, also when some of
-the characters had come, leaves the state `ERROR` with the system's reason for
-the interrupted read, and raises NOTREADY, and the HALT is taken at the end of
-the clause that waited. On a stream other than the standard input, a HALT that
+the characters had come, and those characters are lost, as in ooRexx, while
+characters that an earlier LINEIN kept stay for the next read. It leaves the
+state `ERROR` with the system's reason for the interrupted read and raises
+NOTREADY, and the HALT is taken at the end of the clause that waited. On a stream other than the standard input, a HALT that
 `halt` sends to the message the waiting activity runs, and one that native code
 asks for of every activity, such as one of `RexxSetHalt`, end the wait in the
 same way (Deviation 10), and the other activities run while CHARIN waits. On
