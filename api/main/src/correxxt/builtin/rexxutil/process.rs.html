@@ -355,87 +355,88 @@
 <a href=#355 id=355 data-nosnippet>355</a>    <span class="prelude-val">Err</span>(Loud::fork_child(name).into())
 <a href=#356 id=356 data-nosnippet>356</a>}
 <a href=#357 id=357 data-nosnippet>357</a>
-<a href=#358 id=358 data-nosnippet>358</a><span class="doccomment">/// What `SysWait` answers where there is no child to wait for.
-<a href=#359 id=359 data-nosnippet>359</a></span><span class="kw">const </span>NO_CHILD: i64 = -<span class="number">1</span>;
-<a href=#360 id=360 data-nosnippet>360</a>
-<a href=#361 id=361 data-nosnippet>361</a><span class="doccomment">/// `SysWait()`: `wait` for any child of this process, answering its raw status,
-<a href=#362 id=362 data-nosnippet>362</a>/// or [`NO_CHILD`]. Any child: another activity's command, or one of another
-<a href=#363 id=363 data-nosnippet>363</a>/// interpreter in the process, as `wait` reaps any.
-<a href=#364 id=364 data-nosnippet>364</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>wait(
-<a href=#365 id=365 data-nosnippet>365</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#366 id=366 data-nosnippet>366</a>    _name: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>[u8],
-<a href=#367 id=367 data-nosnippet>367</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#368 id=368 data-nosnippet>368</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#369 id=369 data-nosnippet>369</a>    check_arity(args, <span class="number">0</span>)<span class="question-mark">?</span>;
-<a href=#370 id=370 data-nosnippet>370</a>    <span class="kw">let </span>status = <span class="kw">match </span>rustix::process::wait(rustix::process::WaitOptions::empty()) {
-<a href=#371 id=371 data-nosnippet>371</a>        <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>((<span class="kw">_</span>, status))) =&gt; i64::from(status.as_raw()),
-<a href=#372 id=372 data-nosnippet>372</a>        <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>) | <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; NO_CHILD,
-<a href=#373 id=373 data-nosnippet>373</a>    };
-<a href=#374 id=374 data-nosnippet>374</a>    <span class="prelude-val">Ok</span>(answer(interp, status))
-<a href=#375 id=375 data-nosnippet>375</a>}
-<a href=#376 id=376 data-nosnippet>376</a>
-<a href=#377 id=377 data-nosnippet>377</a><span class="doccomment">/// `SysCreatePipe([blocking])`: a pipe as `"read write"`, its descriptors
-<a href=#378 id=378 data-nosnippet>378</a>/// left open and inherited by every child, the read end non-blocking where
-<a href=#379 id=379 data-nosnippet>379</a>/// the argument starts with `N` or `n`. A first character other than `B`,
-<a href=#380 id=380 data-nosnippet>380</a>/// `b`, `N` or `n` is 40.920.
-<a href=#381 id=381 data-nosnippet>381</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>create_pipe(
-<a href=#382 id=382 data-nosnippet>382</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#383 id=383 data-nosnippet>383</a>    _name: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>[u8],
-<a href=#384 id=384 data-nosnippet>384</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#385 id=385 data-nosnippet>385</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#386 id=386 data-nosnippet>386</a>    check_arity(args, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#387 id=387 data-nosnippet>387</a>    <span class="kw">let </span>blocking = <span class="kw">match </span>optional_text(interp, args, <span class="number">1</span>)<span class="question-mark">? </span>{
-<a href=#388 id=388 data-nosnippet>388</a>        <span class="prelude-val">None </span>=&gt; <span class="bool-val">true</span>,
-<a href=#389 id=389 data-nosnippet>389</a>        <span class="prelude-val">Some</span>(text) =&gt; <span class="kw">match </span>c_string(<span class="kw-2">&amp;</span>text).first() {
-<a href=#390 id=390 data-nosnippet>390</a>            <span class="prelude-val">Some</span>(<span class="string">b'n' </span>| <span class="string">b'N'</span>) =&gt; <span class="bool-val">false</span>,
-<a href=#391 id=391 data-nosnippet>391</a>            <span class="prelude-val">Some</span>(<span class="string">b'b' </span>| <span class="string">b'B'</span>) =&gt; <span class="bool-val">true</span>,
-<a href=#392 id=392 data-nosnippet>392</a>            <span class="kw">_ </span>=&gt; {
-<a href=#393 id=393 data-nosnippet>393</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::invalid_routine_option(
-<a href=#394 id=394 data-nosnippet>394</a>                    <span class="string">"SysCreatePipe"</span>,
-<a href=#395 id=395 data-nosnippet>395</a>                    <span class="string">"blocking"</span>,
-<a href=#396 id=396 data-nosnippet>396</a>                    <span class="string">"'B' or 'N'"</span>,
-<a href=#397 id=397 data-nosnippet>397</a>                    c_string(<span class="kw-2">&amp;</span>text),
-<a href=#398 id=398 data-nosnippet>398</a>                )
-<a href=#399 id=399 data-nosnippet>399</a>                .into());
-<a href=#400 id=400 data-nosnippet>400</a>            }
-<a href=#401 id=401 data-nosnippet>401</a>        },
-<a href=#402 id=402 data-nosnippet>402</a>    };
-<a href=#403 id=403 data-nosnippet>403</a>    <span class="kw">let </span>(reader, writer) = <span class="kw">match </span>std::io::pipe() {
-<a href=#404 id=404 data-nosnippet>404</a>        <span class="prelude-val">Ok</span>(ends) =&gt; ends,
-<a href=#405 id=405 data-nosnippet>405</a>        <span class="prelude-val">Err</span>(error) =&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>(pipe_failed(interp, <span class="string">"Creating pipe"</span>, <span class="kw-2">&amp;</span>error)),
-<a href=#406 id=406 data-nosnippet>406</a>    };
-<a href=#407 id=407 data-nosnippet>407</a>    <span class="kw">let </span>inherited = [reader.as_fd(), writer.as_fd()]
-<a href=#408 id=408 data-nosnippet>408</a>        .into_iter()
-<a href=#409 id=409 data-nosnippet>409</a>        .try_for_each(|end| rustix::io::fcntl_setfd(end, rustix::io::FdFlags::empty()));
-<a href=#410 id=410 data-nosnippet>410</a>    <span class="kw">if let </span><span class="prelude-val">Err</span>(errno) = inherited {
-<a href=#411 id=411 data-nosnippet>411</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(pipe_failed(interp, <span class="string">"Creating pipe"</span>, <span class="kw-2">&amp;</span>errno.into()));
-<a href=#412 id=412 data-nosnippet>412</a>    }
-<a href=#413 id=413 data-nosnippet>413</a>    <span class="kw">if </span>!blocking {
-<a href=#414 id=414 data-nosnippet>414</a>        <span class="kw">let </span>flags = rustix::fs::fcntl_getfl(<span class="kw-2">&amp;</span>reader).and_then(|flags| {
-<a href=#415 id=415 data-nosnippet>415</a>            rustix::fs::fcntl_setfl(<span class="kw-2">&amp;</span>reader, flags | rustix::fs::OFlags::NONBLOCK)
-<a href=#416 id=416 data-nosnippet>416</a>        });
-<a href=#417 id=417 data-nosnippet>417</a>        <span class="kw">if let </span><span class="prelude-val">Err</span>(errno) = flags {
-<a href=#418 id=418 data-nosnippet>418</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(pipe_failed(interp, <span class="string">"Setting NONBLOCK flag"</span>, <span class="kw-2">&amp;</span>errno.into()));
-<a href=#419 id=419 data-nosnippet>419</a>        }
-<a href=#420 id=420 data-nosnippet>420</a>    }
-<a href=#421 id=421 data-nosnippet>421</a>    <span class="kw">let </span>text = <span class="macro">format!</span>(<span class="string">"{} {}"</span>, reader.into_raw_fd(), writer.into_raw_fd());
-<a href=#422 id=422 data-nosnippet>422</a>    <span class="prelude-val">Ok</span>(interp.text_built(text.into_bytes()))
-<a href=#423 id=423 data-nosnippet>423</a>}
-<a href=#424 id=424 data-nosnippet>424</a>
-<a href=#425 id=425 data-nosnippet>425</a><span class="doccomment">/// A message about `what` on standard error, and the null string.
-<a href=#426 id=426 data-nosnippet>426</a></span><span class="kw">fn </span>pipe_failed(interp: <span class="kw-2">&amp;mut </span>Interp, what: <span class="kw-2">&amp;</span>str, error: <span class="kw-2">&amp;</span>std::io::Error) -&gt; ObjRef {
-<a href=#427 id=427 data-nosnippet>427</a>    <span class="kw">let </span>message = std::io::Error::from_raw_os_error(error.raw_os_error().unwrap_or(<span class="number">0</span>)).to_string();
-<a href=#428 id=428 data-nosnippet>428</a>    <span class="kw">let </span>message = message
-<a href=#429 id=429 data-nosnippet>429</a>        .rsplit_once(<span class="string">" (os error"</span>)
-<a href=#430 id=430 data-nosnippet>430</a>        .map_or(message.as_str(), |(text, <span class="kw">_</span>)| text);
-<a href=#431 id=431 data-nosnippet>431</a>    interp.write_err(<span class="macro">format!</span>(<span class="string">"*** ERROR: {what}: {message}\n"</span>).as_bytes());
-<a href=#432 id=432 data-nosnippet>432</a>    interp.text_built(Vec::new())
-<a href=#433 id=433 data-nosnippet>433</a>}
-<a href=#434 id=434 data-nosnippet>434</a>
-<a href=#435 id=435 data-nosnippet>435</a><span class="attr">#[cfg(test)]
-<a href=#436 id=436 data-nosnippet>436</a></span><span class="kw">mod </span>tests;
-<a href=#437 id=437 data-nosnippet>437</a>
-<a href=#438 id=438 data-nosnippet>438</a><span class="attr">#[cfg(test)]
-<a href=#439 id=439 data-nosnippet>439</a>#[path = <span class="string">"process/query_tests.rs"</span>]
-<a href=#440 id=440 data-nosnippet>440</a></span><span class="kw">mod </span>query_tests;
+<a href=#358 id=358 data-nosnippet>358</a><span class="doccomment">/// What `SysWait` answers where `wait` finds no child or fails
+<a href=#359 id=359 data-nosnippet>359</a>/// (`r[util.syswait.no-child]`).
+<a href=#360 id=360 data-nosnippet>360</a></span><span class="kw">const </span>NO_CHILD: i64 = -<span class="number">1</span>;
+<a href=#361 id=361 data-nosnippet>361</a>
+<a href=#362 id=362 data-nosnippet>362</a><span class="doccomment">/// `SysWait()`: `wait` for any child of this process, answering its raw status,
+<a href=#363 id=363 data-nosnippet>363</a>/// or [`NO_CHILD`]. Any child: another activity's command, or one of another
+<a href=#364 id=364 data-nosnippet>364</a>/// interpreter in the process, as `wait` reaps any.
+<a href=#365 id=365 data-nosnippet>365</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>wait(
+<a href=#366 id=366 data-nosnippet>366</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#367 id=367 data-nosnippet>367</a>    _name: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>[u8],
+<a href=#368 id=368 data-nosnippet>368</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#369 id=369 data-nosnippet>369</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#370 id=370 data-nosnippet>370</a>    check_arity(args, <span class="number">0</span>)<span class="question-mark">?</span>;
+<a href=#371 id=371 data-nosnippet>371</a>    <span class="kw">let </span>status = <span class="kw">match </span>rustix::process::wait(rustix::process::WaitOptions::empty()) {
+<a href=#372 id=372 data-nosnippet>372</a>        <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>((<span class="kw">_</span>, status))) =&gt; i64::from(status.as_raw()),
+<a href=#373 id=373 data-nosnippet>373</a>        <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>) | <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; NO_CHILD,
+<a href=#374 id=374 data-nosnippet>374</a>    };
+<a href=#375 id=375 data-nosnippet>375</a>    <span class="prelude-val">Ok</span>(answer(interp, status))
+<a href=#376 id=376 data-nosnippet>376</a>}
+<a href=#377 id=377 data-nosnippet>377</a>
+<a href=#378 id=378 data-nosnippet>378</a><span class="doccomment">/// `SysCreatePipe([blocking])`: a pipe as `"read write"`, its descriptors
+<a href=#379 id=379 data-nosnippet>379</a>/// left open and inherited by every child, the read end non-blocking where
+<a href=#380 id=380 data-nosnippet>380</a>/// the argument starts with `N` or `n`. A first character other than `B`,
+<a href=#381 id=381 data-nosnippet>381</a>/// `b`, `N` or `n` is 40.920.
+<a href=#382 id=382 data-nosnippet>382</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>create_pipe(
+<a href=#383 id=383 data-nosnippet>383</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#384 id=384 data-nosnippet>384</a>    _name: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>[u8],
+<a href=#385 id=385 data-nosnippet>385</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#386 id=386 data-nosnippet>386</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#387 id=387 data-nosnippet>387</a>    check_arity(args, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#388 id=388 data-nosnippet>388</a>    <span class="kw">let </span>blocking = <span class="kw">match </span>optional_text(interp, args, <span class="number">1</span>)<span class="question-mark">? </span>{
+<a href=#389 id=389 data-nosnippet>389</a>        <span class="prelude-val">None </span>=&gt; <span class="bool-val">true</span>,
+<a href=#390 id=390 data-nosnippet>390</a>        <span class="prelude-val">Some</span>(text) =&gt; <span class="kw">match </span>c_string(<span class="kw-2">&amp;</span>text).first() {
+<a href=#391 id=391 data-nosnippet>391</a>            <span class="prelude-val">Some</span>(<span class="string">b'n' </span>| <span class="string">b'N'</span>) =&gt; <span class="bool-val">false</span>,
+<a href=#392 id=392 data-nosnippet>392</a>            <span class="prelude-val">Some</span>(<span class="string">b'b' </span>| <span class="string">b'B'</span>) =&gt; <span class="bool-val">true</span>,
+<a href=#393 id=393 data-nosnippet>393</a>            <span class="kw">_ </span>=&gt; {
+<a href=#394 id=394 data-nosnippet>394</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::invalid_routine_option(
+<a href=#395 id=395 data-nosnippet>395</a>                    <span class="string">"SysCreatePipe"</span>,
+<a href=#396 id=396 data-nosnippet>396</a>                    <span class="string">"blocking"</span>,
+<a href=#397 id=397 data-nosnippet>397</a>                    <span class="string">"'B' or 'N'"</span>,
+<a href=#398 id=398 data-nosnippet>398</a>                    c_string(<span class="kw-2">&amp;</span>text),
+<a href=#399 id=399 data-nosnippet>399</a>                )
+<a href=#400 id=400 data-nosnippet>400</a>                .into());
+<a href=#401 id=401 data-nosnippet>401</a>            }
+<a href=#402 id=402 data-nosnippet>402</a>        },
+<a href=#403 id=403 data-nosnippet>403</a>    };
+<a href=#404 id=404 data-nosnippet>404</a>    <span class="kw">let </span>(reader, writer) = <span class="kw">match </span>std::io::pipe() {
+<a href=#405 id=405 data-nosnippet>405</a>        <span class="prelude-val">Ok</span>(ends) =&gt; ends,
+<a href=#406 id=406 data-nosnippet>406</a>        <span class="prelude-val">Err</span>(error) =&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>(pipe_failed(interp, <span class="string">"Creating pipe"</span>, <span class="kw-2">&amp;</span>error)),
+<a href=#407 id=407 data-nosnippet>407</a>    };
+<a href=#408 id=408 data-nosnippet>408</a>    <span class="kw">let </span>inherited = [reader.as_fd(), writer.as_fd()]
+<a href=#409 id=409 data-nosnippet>409</a>        .into_iter()
+<a href=#410 id=410 data-nosnippet>410</a>        .try_for_each(|end| rustix::io::fcntl_setfd(end, rustix::io::FdFlags::empty()));
+<a href=#411 id=411 data-nosnippet>411</a>    <span class="kw">if let </span><span class="prelude-val">Err</span>(errno) = inherited {
+<a href=#412 id=412 data-nosnippet>412</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(pipe_failed(interp, <span class="string">"Creating pipe"</span>, <span class="kw-2">&amp;</span>errno.into()));
+<a href=#413 id=413 data-nosnippet>413</a>    }
+<a href=#414 id=414 data-nosnippet>414</a>    <span class="kw">if </span>!blocking {
+<a href=#415 id=415 data-nosnippet>415</a>        <span class="kw">let </span>flags = rustix::fs::fcntl_getfl(<span class="kw-2">&amp;</span>reader).and_then(|flags| {
+<a href=#416 id=416 data-nosnippet>416</a>            rustix::fs::fcntl_setfl(<span class="kw-2">&amp;</span>reader, flags | rustix::fs::OFlags::NONBLOCK)
+<a href=#417 id=417 data-nosnippet>417</a>        });
+<a href=#418 id=418 data-nosnippet>418</a>        <span class="kw">if let </span><span class="prelude-val">Err</span>(errno) = flags {
+<a href=#419 id=419 data-nosnippet>419</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(pipe_failed(interp, <span class="string">"Setting NONBLOCK flag"</span>, <span class="kw-2">&amp;</span>errno.into()));
+<a href=#420 id=420 data-nosnippet>420</a>        }
+<a href=#421 id=421 data-nosnippet>421</a>    }
+<a href=#422 id=422 data-nosnippet>422</a>    <span class="kw">let </span>text = <span class="macro">format!</span>(<span class="string">"{} {}"</span>, reader.into_raw_fd(), writer.into_raw_fd());
+<a href=#423 id=423 data-nosnippet>423</a>    <span class="prelude-val">Ok</span>(interp.text_built(text.into_bytes()))
+<a href=#424 id=424 data-nosnippet>424</a>}
+<a href=#425 id=425 data-nosnippet>425</a>
+<a href=#426 id=426 data-nosnippet>426</a><span class="doccomment">/// A message about `what` on standard error, and the null string.
+<a href=#427 id=427 data-nosnippet>427</a></span><span class="kw">fn </span>pipe_failed(interp: <span class="kw-2">&amp;mut </span>Interp, what: <span class="kw-2">&amp;</span>str, error: <span class="kw-2">&amp;</span>std::io::Error) -&gt; ObjRef {
+<a href=#428 id=428 data-nosnippet>428</a>    <span class="kw">let </span>message = std::io::Error::from_raw_os_error(error.raw_os_error().unwrap_or(<span class="number">0</span>)).to_string();
+<a href=#429 id=429 data-nosnippet>429</a>    <span class="kw">let </span>message = message
+<a href=#430 id=430 data-nosnippet>430</a>        .rsplit_once(<span class="string">" (os error"</span>)
+<a href=#431 id=431 data-nosnippet>431</a>        .map_or(message.as_str(), |(text, <span class="kw">_</span>)| text);
+<a href=#432 id=432 data-nosnippet>432</a>    interp.write_err(<span class="macro">format!</span>(<span class="string">"*** ERROR: {what}: {message}\n"</span>).as_bytes());
+<a href=#433 id=433 data-nosnippet>433</a>    interp.text_built(Vec::new())
+<a href=#434 id=434 data-nosnippet>434</a>}
+<a href=#435 id=435 data-nosnippet>435</a>
+<a href=#436 id=436 data-nosnippet>436</a><span class="attr">#[cfg(test)]
+<a href=#437 id=437 data-nosnippet>437</a></span><span class="kw">mod </span>tests;
+<a href=#438 id=438 data-nosnippet>438</a>
+<a href=#439 id=439 data-nosnippet>439</a><span class="attr">#[cfg(test)]
+<a href=#440 id=440 data-nosnippet>440</a>#[path = <span class="string">"process/query_tests.rs"</span>]
+<a href=#441 id=441 data-nosnippet>441</a></span><span class="kw">mod </span>query_tests;
 </code></pre></div></section></main></body></html>

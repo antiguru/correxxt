@@ -698,6 +698,31 @@ three two three
 0 READY
 4
 </code></pre>
+<div class="rule" id="r-class.stream.standard.unbuffered"><a href="#r-class.stream.standard.unbuffered">[class.stream.standard.unbuffered]</a></div>
+<p>An instance named <code>STDOUT</code> or <code>STDERR</code>, with or without a colon after it and
+in any case, writes each string to the standard output or error as it is
+written, whatever the options of its <code>open</code>, so its output keeps its order
+among what SAY, trace output and other such instances write there, and none of
+it is lost when the program ends without closing it. A write that the
+descriptor refuses fails as it is made, and a close then has nothing left to
+write and answers <code>READY:</code>.</p>
+<pre><code class="language-rexx">o = .stream~new('STDOUT')
+o~lineout('one')
+say 'two'
+p = .stream~new('stdout:')
+p~open('write')
+p~charout('three ')
+o~lineout('four')
+call lineout 'STDOUT', 'five'
+q = .stream~new('STDOUT')
+q~lineout('six')
+</code></pre>
+<pre><code class="language-output">one
+two
+three four
+five
+six
+</code></pre>
 <h2 id="what-the-stream-functions-do"><a class="header" href="#what-the-stream-functions-do">What the stream functions do</a></h2>
 <div class="rule" id="r-class.stream.builtins"><a href="#r-class.stream.builtins">[class.stream.builtins]</a></div>
 <p>These methods do what a stream function does, with the receiver as the stream
@@ -720,9 +745,8 @@ raises</a>, and what the methods send. The answers are
 strings. A method with no counterpart among the functions, or whose messages
 another rule states, has a rule of its own. The Deviations that the rules of
 the functions state hold for the methods that do the same:
-<a href="../builtins/stream.html#r-bif.stream.deviation.49">49</a>, <a href="../builtins/lineout.html#r-bif.lineout.deviation.56">56</a>, <a href="../builtins/stream.html#r-bif.stream.deviation.57">57</a>,
-<a href="../builtins/lineout.html#r-bif.lineout.deviation.60">60</a>, <a href="../builtins/stream.html#r-bif.stream.deviation.74">74</a>,
-<a href="../builtins/stream.html#r-bif.stream.deviation.79">79</a>, <a href="../builtins/stream.html#r-bif.stream.deviation.98">98</a>,
+<a href="../builtins/stream.html#r-bif.stream.deviation.49">49</a>, <a href="../builtins/stream.html#r-bif.stream.deviation.56">56</a>, <a href="../builtins/stream.html#r-bif.stream.deviation.57">57</a>,
+<a href="../builtins/lineout.html#r-bif.lineout.deviation.60">60</a>, <a href="../builtins/stream.html#r-bif.stream.deviation.79">79</a>, <a href="../builtins/index.html#r-bif.index.stream.lifetime.deviation.98">98</a>,
 <a href="../builtins/index.html#r-bif.index.stream.notready.deviation.99">99</a> and
 <a href="../builtins/stream.html#r-bif.stream.deviation.100">100</a>. Those of <code>lines</code> and the invalid <code>seek</code>
 have rules of their own below, <a href="#r-class.stream.deviation.58">58</a> and
@@ -1519,7 +1543,7 @@ the stream is not open after it, also when it was. The state is that of <a href=
 state rule</a>. Opening a stream that is open opens it
 afresh, as <a href="../builtins/stream.html#r-bif.stream.open.again">the function does</a>. When <code>open</code> with
 <code>BINARY</code> and no <code>RECLENGTH</code> raises <code>SYNTAX 93.0</code>, the stream is <code>UNKNOWN</code>
-afterwards (<a href="../builtins/stream.html#r-bif.stream.deviation.145">Deviation 145</a>).</p>
+afterwards, as <a href="../builtins/stream.html#r-bif.stream.open.binary.failed">after the command</a>.</p>
 <pre><code class="language-rexx">f = 'spec-stream-open-zq.tmp'
 call lineout f, 'abc'
 call lineout f
@@ -3093,11 +3117,11 @@ not send <code>init</code> to its superclass, by <code>self~init:super</code> or
 stream that is not set up, and every instance method of the class other than
 <code>init</code> that it is sent raises <code>SYNTAX 98.901</code>, <code>state</code>, <code>description</code>,
 <code>qualify</code>, <code>string</code>, <code>query</code>, <code>lineIn</code>, <code>lines</code>, <code>close</code> and the others among
-them. ooRexx ends the interpreter with a segmentation fault on <code>state</code>,
-<code>description</code>, <code>qualify</code> and <code>query</code> of such a stream, answers the internal
-name <code>STREAM_NAME</code> from <code>string</code>, raises <code>SYNTAX 48.1</code> from <code>lineIn</code> and
-<code>lines</code>, and answers no value from <code>close</code>; the example is not run against it.
-Each line of the example is trapped, so that every line runs.</p>
+them. ooRexx raises <code>SYNTAX 48.1</code> from <code>state</code>, <code>description</code>, <code>qualify</code>,
+<code>query</code>, <code>lineIn</code>, <code>lines</code>, <code>lineOut</code>, <code>arrayIn</code> and <code>supplier</code>, answers the
+internal name <code>STREAM_NAME</code> from <code>string</code>, and answers no value from <code>close</code>;
+the example is not run against it. Each line of the example is trapped, so that
+every line runs.</p>
 <pre><code class="language-rexx">o = .lazy~new('spec-stream-dev135-zq.tmp')
 call try "o~state"
 call try "o~description"

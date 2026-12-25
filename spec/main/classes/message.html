@@ -2165,10 +2165,13 @@ started message the targets are sent it in the activity that ran the message.
 Where the message ends without an error, when that happens relative to the
 activity that waits for the message is a matter of scheduling; where it ends
 with one, they are sent it before that activity goes on, once <a href="#r-class.message.start.report">its
-report</a> has been written. For a started message, an error that a <code>messageComplete</code>
-raises becomes the error of the message: <code>hasError</code> answers 1, <code>errorCondition</code>
-answers the condition of that error and <code>result</code> raises it, while <code>hasResult</code>
-keeps the 1 of the run. The targets after the one that raised it are not sent
+report</a> has been written. For a started message
+that ended without an error, an error that a <code>messageComplete</code> raises becomes
+the error of the message: <code>hasError</code> answers 1, <code>errorCondition</code> answers the
+condition of that error and <code>result</code> raises it, while <code>hasResult</code> keeps the 1
+of the run. A started message that ended with an error keeps that error: the
+error of the <code>messageComplete</code> is reported after the report of the message's
+own, and <code>errorCondition</code> and <code>result</code> are those of the message's own. The targets after the one that raised it are not sent
 <code>messageComplete</code>, and the target that raised it is sent it that once
 (<a href="#r-class.message.deviation.116">Deviation 116</a>). <code>hasError</code> answers 1 once the
 error has been recorded, which may be after <code>wait</code> has returned. A copy made by
@@ -2342,6 +2345,42 @@ error 93.900
 result raised 93.900
 </code></pre>
 <p class="example-status">Not run on the oracle.</p>
+<pre><code class="language-rexx">s = .message~new(.t~new, 'boom')
+b = .bad~new
+s~notify(b)
+s~start
+s~wait
+do until b~count &gt; 0 &amp; s~hasError
+  call syssleep 0.01
+end
+call syssleep 0.2
+say 'failing target sent:' b~count
+say s~completed s~hasError s~hasResult
+say 'error' s~errorCondition~code
+signal on syntax name c1
+say s~result
+c1: say 'result raised' condition('o')~code
+exit
+::class t
+::method boom unguarded
+  return 1/0
+::class bad inherit MessageNotification
+::method init
+  expose n
+  n = 0
+::method count unguarded
+  expose n
+  return n
+::method messageComplete unguarded
+  expose n
+  n = n + 1
+  raise syntax 93.900 array('refused')
+</code></pre>
+<pre><code class="language-output">failing target sent: 1
+1 1 0
+error 42.3
+result raised 42.3
+</code></pre>
 <div class="rule" id="r-class.message.notify.sends"><a href="#r-class.message.notify.sends">[class.message.notify.sends]</a></div>
 <p><code>notify</code> sends the target no message: whether the target is a
 <code>MessageNotification</code> is decided from its class, so an override of <code>isA</code> or
@@ -2749,8 +2788,8 @@ say .message~new(t, 'show')~sendWith(t, b)
 <div class="rule" id="r-class.message.deviation.116"><a href="#r-class.message.deviation.116">[class.message.deviation.116]</a> <a class="deviation-link" href="../deviations.html#deviation-116">Deviation 116</a></div>
 <p>A target of a started message whose <code>messageComplete</code> raises an error is sent
 <code>messageComplete</code> once for that message, and no target after it is sent it.
-ooRexx sends the target that raised the error <code>messageComplete</code> three times in
-all, and none after it. The example counts the sends to the failing target after
+Where the message ended without an error, ooRexx sends the target that raised
+the error <code>messageComplete</code> a second time, and none after it. The example counts the sends to the failing target after
 the error has been recorded, and gives the activity that runs the notifications
 time to send any further one.</p>
 <pre><code class="language-rexx">s = .message~new(.t~new, 'show')

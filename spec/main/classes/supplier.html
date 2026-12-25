@@ -226,8 +226,9 @@ a subclass makes instances of itself. It makes the object and then sends
 the arrays are read and checked by <a href="#r-class.supplier.init"><code>init</code></a>, whatever
 the class. A subclass that declares its own <code>init</code> forwards to the <code>init</code> of
 <code>Supplier</code> with the two arrays; an instance whose <code>init</code> never reached that
-method raises <code>SYNTAX 98.901</code> from every other method (<a href="#r-class.supplier.deviation.135">Deviation
-135</a>).</p>
+method raises <code>SYNTAX 98.901</code> from <code>allIndexes</code>, <code>allItems</code>, <code>available</code>,
+<code>index</code>, <code>item</code> and <code>next</code> (<a href="#r-class.supplier.uninitialised">the rule</a>,
+<a href="#r-class.supplier.deviation.135">Deviation 135</a>).</p>
 <pre><code class="language-rexx">s = .supplier~new(.array~of('a', 'b'), .array~of(10, 20))
 say s~class~id s~index s~item
 t = .stamped~new('first')
@@ -726,7 +727,10 @@ bad: say arg(1) '=&gt;' condition('o')~code
 <p><code>supplier</code> answers the receiver itself, the same object and not a copy, so a
 supplier can be given where a collection's <code>supplier</code> is wanted, as <code>DO WITH</code>
 does (<a href="../instructions/do.html#r-instr.do.with">the loop rule</a>). It sends nothing. An argument raises
-<code>SYNTAX 93.902</code>. A subclass instance answers itself, whatever its class.</p>
+<code>SYNTAX 93.902</code>. A subclass instance answers itself, whatever its class, and
+so does one whose <code>init</code> never reached the <code>init</code> of <code>Supplier</code>, which the
+last loop of the example drives with its own <code>available</code>, <code>item</code>, <code>index</code> and
+<code>next</code>.</p>
 <pre><code class="language-rexx">s = .supplier~new(.array~of('p', 'q'), .array~of(1, 2))
 say (s~supplier == s) s~supplier~class~id
 do with index i item x over s
@@ -735,16 +739,38 @@ end
 say s~available
 t = .twin~new(.array~of('u'), .array~of(7))
 say t~supplier~class~id (t~supplier == t)
+do with index i item x over .countdown~new(2)
+  say i x
+end
 signal on syntax name bad
 say s~supplier(1)
 bad: say condition('o')~code
 ::class twin subclass supplier
+::class countdown subclass supplier
+::method init
+  expose n i
+  use strict arg n
+  i = 1
+::method available
+  expose n i
+  return i &lt;= n
+::method item
+  expose n i
+  return n - i + 1
+::method index
+  expose i
+  return i
+::method next
+  expose i
+  i += 1
 </code></pre>
 <pre><code class="language-output">1 Supplier
 1 p
 2 q
 0
 TWIN 1
+1 2
+2 1
 93.902
 </code></pre>
 <div class="rule" id="r-class.supplier.copy"><a href="#r-class.supplier.copy">[class.supplier.copy]</a></div>
@@ -839,22 +865,56 @@ bad: say arg(1) '=&gt;' condition('o')~code
 .supplier~new(.array~of(1), .ans~new) =&gt; 98.913
 s~init(.ans~new, .array~of(1)) =&gt; 98.913
 </code></pre>
+<div class="rule" id="r-class.supplier.uninitialised"><a href="#r-class.supplier.uninitialised">[class.supplier.uninitialised]</a></div>
+<p>A class that a program declares as a subclass of <code>Supplier</code>, whose <code>init</code> does
+not send <code>init</code> to its superclass, by <code>self~init:super</code> or <code>FORWARD</code>, makes a
+supplier that is not set up. <code>allIndexes</code>, <code>allItems</code>, <code>available</code>, <code>index</code>,
+<code>item</code> and <code>next</code> raise <code>SYNTAX 98.901</code> when they are the first of them sent to
+it, and <code>supplier</code> answers the receiver (<a href="#r-class.supplier.supplier">the supplier
+rule</a>), so that a subclass that supplies its own
+<code>available</code>, <code>item</code>, <code>index</code> and <code>next</code> drives a loop without the arrays. Each
+line of the example uses a new object.</p>
+<pre><code class="language-rexx">call try ".lazy~new~available"
+call try ".lazy~new~allIndexes"
+call try ".lazy~new~allItems"
+call try ".lazy~new~index"
+call try ".lazy~new~item"
+call try ".lazy~new~next"
+call try ".lazy~new~supplier~class~id"
+exit
+try:
+  signal on syntax name bad
+  interpret 'x =' arg(1)
+  say arg(1) '=&gt; no error'
+  return
+bad: say arg(1) '=&gt;' condition('o')~code
+  return
+::class lazy subclass supplier
+::method init
+  nop
+</code></pre>
+<pre><code class="language-output">.lazy~new~available =&gt; 98.901
+.lazy~new~allIndexes =&gt; 98.901
+.lazy~new~allItems =&gt; 98.901
+.lazy~new~index =&gt; 98.901
+.lazy~new~item =&gt; 98.901
+.lazy~new~next =&gt; 98.901
+.lazy~new~supplier~class~id =&gt; no error
+</code></pre>
 <div class="rule" id="r-class.supplier.deviation.135"><a href="#r-class.supplier.deviation.135">[class.supplier.deviation.135]</a> <a class="deviation-link" href="../deviations.html#deviation-135">Deviation 135</a></div>
-<p>A class that a program declares as a subclass of <code>Supplier</code> or
-<code>StreamSupplier</code>, whose <code>init</code> does not send <code>init</code> to its superclass, by
-<code>self~init:super</code> or <code>FORWARD</code>, makes a supplier that is not set up, and every
-instance method of the class other than <code>init</code> sent to it raises <code>SYNTAX 98.901</code>: <code>allIndexes</code>, <code>allItems</code>, <code>available</code>, <code>index</code>, <code>item</code>, <code>next</code> and
-<code>supplier</code>. ooRexx ends the interpreter with a segmentation fault on
-<code>available</code> of such a <code>Supplier</code>; the examples are not run against it. The
-second example makes the same of a <code>StreamSupplier</code>.</p>
+<p>Every <code>allItems</code> and <code>allIndexes</code> sent to a supplier that is not set up raises
+<code>SYNTAX 98.901</code>, however many were sent before. ooRexx raises it from the
+first of them only, and answers an empty array to a later <code>allItems</code> or
+<code>allIndexes</code>. A <code>StreamSupplier</code> whose <code>init</code> does not send <code>init</code> to its
+superclass raises <code>SYNTAX 98.901</code> from <code>allIndexes</code>, <code>allItems</code>, <code>available</code>,
+<code>index</code>, <code>item</code> and <code>next</code>, and answers itself to <code>supplier</code>. ooRexx answers
+<code>available</code> of it without an error and raises <code>SYNTAX 34.3</code> from <code>allIndexes</code>
+and <code>allItems</code> and <code>SYNTAX 34.901</code> from <code>index</code>, <code>item</code> and <code>next</code>. The example
+is not run against ooRexx.</p>
 <pre><code class="language-rexx">o = .lazy~new
-call try "o~available"
-call try "o~allIndexes"
 call try "o~allItems"
-call try "o~index"
-call try "o~item"
-call try "o~next"
-call try "o~supplier"
+call try "o~allItems"
+call try "o~allIndexes"
 exit
 try:
   signal on syntax name bad
@@ -867,26 +927,21 @@ bad: say arg(1) '=&gt;' condition('o')~code
 ::method init
   nop
 </code></pre>
-<pre><code class="language-output">o~available =&gt; 98.901
-o~allIndexes =&gt; 98.901
+<pre><code class="language-output">o~allItems =&gt; 98.901
 o~allItems =&gt; 98.901
-o~index =&gt; 98.901
-o~item =&gt; 98.901
-o~next =&gt; 98.901
-o~supplier =&gt; 98.901
+o~allIndexes =&gt; 98.901
 </code></pre>
-<pre><code class="language-rexx">o = .lazier~new
-call try "o~available"
-call try "o~allIndexes"
-call try "o~allItems"
-call try "o~index"
-call try "o~item"
-call try "o~next"
-call try "o~supplier"
+<pre><code class="language-rexx">call try ".lazier~new~available"
+call try ".lazier~new~allIndexes"
+call try ".lazier~new~allItems"
+call try ".lazier~new~index"
+call try ".lazier~new~item"
+call try ".lazier~new~next"
+call try ".lazier~new~supplier~class~id"
 exit
 try:
   signal on syntax name bad
-  interpret arg(1)
+  interpret 'x =' arg(1)
   say arg(1) '=&gt; no error'
   return
 bad: say arg(1) '=&gt;' condition('o')~code
@@ -895,13 +950,13 @@ bad: say arg(1) '=&gt;' condition('o')~code
 ::method init
   nop
 </code></pre>
-<pre><code class="language-output">o~available =&gt; 98.901
-o~allIndexes =&gt; 98.901
-o~allItems =&gt; 98.901
-o~index =&gt; 98.901
-o~item =&gt; 98.901
-o~next =&gt; 98.901
-o~supplier =&gt; 98.901
+<pre><code class="language-output">.lazier~new~available =&gt; 98.901
+.lazier~new~allIndexes =&gt; 98.901
+.lazier~new~allItems =&gt; 98.901
+.lazier~new~index =&gt; 98.901
+.lazier~new~item =&gt; 98.901
+.lazier~new~next =&gt; 98.901
+.lazier~new~supplier~class~id =&gt; no error
 </code></pre>
 <div class="rule" id="r-class.supplier.deviation.138"><a href="#r-class.supplier.deviation.138">[class.supplier.deviation.138]</a> <a class="deviation-link" href="../deviations.html#deviation-138">Deviation 138</a></div>
 <p>After a second <code>init</code>, <code>allItems</code> and <code>allIndexes</code> collect the entries of the

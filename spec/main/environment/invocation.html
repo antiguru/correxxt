@@ -599,8 +599,8 @@ rules of this section have no examples. Each is tested by recorded runs of
 <code>src/correxxt/tests/compiled/cases</code>, and by the tests of <code>rexxc.rs</code>
 and <code>compiled.rs</code>, which run both interpreters on copies of their images
 whose base64 text is laid out anew or holds a character that is not base64,
-and correxxt alone on images that are cut, extended or changed (<a href="#r-env.invocation.deviation.153">Deviation
-153</a>); each rule is cited there.</p>
+or that are cut, and correxxt alone on images that are extended or changed
+(<a href="#r-env.invocation.deviation.153">Deviation 153</a>); each rule is cited there.</p>
 </blockquote>
 <h3 id="what-rexxc-takes"><a class="header" href="#what-rexxc-takes">What rexxc takes</a></h3>
 <div class="rule" id="r-env.invocation.rexxc.words"><a href="#r-env.invocation.rexxc.words">[env.invocation.rexxc.words]</a></div>
@@ -788,12 +788,22 @@ blank or a tab included, before any of its code runs. The skipping holds for
 the base64 lines only: the line feed after the <code>@</code> stands alone, so a copy in
 which that line too ends with a carriage return is source
 (<a href="#r-env.invocation.rexxc.run">the run rule</a>) and stops at its <code>@</code> with <code>SYNTAX 13.1</code>. An encoded image whose decoded bytes lack the binary tag is the case of
-<a href="#r-env.invocation.deviation.41">Deviation 41</a>. Otherwise an image that ends
-too early, one that has a changed byte in its header or a changed second byte
-of 0 in the binary form, one that has a changed byte anywhere after its
-header, and one that has bytes after its end, an encoded one once its text is
-decoded, are refused with the error <code>3.903</code> and the status 253, before any of
-its code runs (<a href="#r-env.invocation.deviation.153">Deviation 153</a>).</p>
+<a href="#r-env.invocation.deviation.41">Deviation 41</a>. Otherwise an image that has a
+changed byte in its header or a changed second byte of 0 in the binary form,
+one that has a changed byte anywhere after its header, and one that has bytes
+after its end, an encoded one once its text is decoded, are refused with the
+error <code>3.903</code> and the status 253, before any of its code runs (<a href="#r-env.invocation.deviation.153">Deviation
+153</a>).</p>
+<div class="rule" id="r-env.invocation.rexxc.cut"><a href="#r-env.invocation.rexxc.cut">[env.invocation.rexxc.cut]</a></div>
+<p>An image that ends too early is refused with the error <code>3.903</code> and the status
+253, before any of its code runs. That is a binary image cut anywhere after
+the characters <code>/**/@REXX</code> and the byte of 0 that follows them, and an encoded
+image cut between two groups of four base64 characters, at a line end or
+inside a line, once its decoded bytes hold <code>/**/@REXX</code> and the two bytes of 0.
+An encoded image cut inside a group of four does not decode whole, the case of
+<a href="#r-env.invocation.deviation.153">Deviation 153</a>, and one cut between groups
+before its decoded bytes hold those bytes is the case of <a href="#r-env.invocation.deviation.41">Deviation
+41</a>.</p>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-env.invocation.deviation.96"><a href="#r-env.invocation.deviation.96">[env.invocation.deviation.96]</a> <a class="deviation-link" href="../deviations.html#deviation-96">Deviation 96</a></div>
 <p>The version banner that <code>-v</code> prints names correxxt, its version, the ooRexx
@@ -819,23 +829,22 @@ unpredictable results (<a href="../deviations.html#deviation-41">Deviation
 <a href="../classes/method.html#r-class.method.deviation.41"><code>Method</code></a> states the same for a program made by
 <code>new</code>.</p>
 <div class="rule" id="r-env.invocation.deviation.153"><a href="#r-env.invocation.deviation.153">[env.invocation.deviation.153]</a> <a class="deviation-link" href="../deviations.html#deviation-153">Deviation 153</a></div>
-<p>An image that ends too early, one that has bytes after its end, and one that
-has a changed byte in its header, the second byte of 0 of the binary form
-included, are refused with the error <code>3.903</code> and the status 253, before any of
-its code runs. So is an image with any other changed byte of the decoded image
-after the <code>#!</code> line: <code>rexxc</code> writes a SHA-256 digest of everything after the
-image's header into it, and <code>rexx</code> refuses an image whose bytes do not give
-that digest. The <code>#!</code> line is not read, and neither are the line ends between
-the groups of four characters of an encoded image. An encoded image whose
-base64 text does not decode whole, because characters follow the <code>=</code> that
-closes it, an <code>=</code> stands inside it, it ends with a group of fewer than four
-characters, or a group closed by <code>=</code> has bits left over that are not zero, is
-refused with the error <code>3.905</code> and the status 253. For an encoded image that
-rule decides first: one cut inside a group of four is <code>3.905</code>, and one cut
-between groups is <code>3.903</code>. ooRexx runs an image that has bytes after its end,
-ignores some changed header bytes and crashes on others, and crashes on an
-image that ends too early (<a href="../deviations.html#deviation-153">Deviation
-153</a>).</p>
+<p>An image that has bytes after its end and one that has a changed byte in its
+header, the second byte of 0 of the binary form included, are refused with the
+error <code>3.903</code> and the status 253, before any of its code runs. So is an image
+with any other changed byte of the decoded image after the <code>#!</code> line: <code>rexxc</code>
+writes a SHA-256 digest of everything after the image's header into it, and
+<code>rexx</code> refuses an image whose bytes do not give that digest. The <code>#!</code> line is
+not read, and neither are the line ends between the groups of four characters
+of an encoded image. An encoded image whose base64 text does not decode whole,
+because characters follow the <code>=</code> that closes it, an <code>=</code> stands inside it, it
+ends with a group of fewer than four characters, or a group closed by <code>=</code> has
+bits left over that are not zero, is refused with the error <code>3.905</code> and the
+status 253. For an encoded image that rule decides first, so that one cut
+inside a group of four is <code>3.905</code> (<a href="#r-env.invocation.rexxc.cut">the cut rule</a>).
+ooRexx runs an image that has bytes after its end and ignores those bytes, it
+ignores some changed header bytes and crashes on others, and it refuses an
+encoded image cut inside a group of four with <code>3.903</code> (<a href="../deviations.html#deviation-153">Deviation 153</a>).</p>
 <div class="rule" id="r-env.invocation.deviation.277"><a href="#r-env.invocation.deviation.277">[env.invocation.deviation.277]</a> <a class="deviation-link" href="../deviations.html#deviation-277">Deviation 277</a></div>
 <p>An output file of <code>rexxc</code> that cannot be written, as on a full disk or to
 <code>/dev/full</code>, gives the error <code>3.902</code> and the status 253, as <a href="#r-env.invocation.rexxc.output">the output

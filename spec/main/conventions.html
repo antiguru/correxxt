@@ -439,15 +439,14 @@ enhanced Object | The UNNAMED class
 <div class="rule" id="r-conv.string.answer.raised"><a href="#r-conv.string.answer.raised">[conv.string.answer.raised]</a></div>
 <p>Where an error that the interpreter raises has a message that names an object,
 or ERRORTEXT puts an item in as <a href="builtins/errortext.html#r-bif.errortext.values.item">the item rule</a>
-says, and the <code>OBJECTNAME</code> method of the object's own raises a condition, the
-object is named by its default name as <a href="classes/object.html#r-class.object.defaultname">the default name
-rule</a> gives it. The condition the <code>OBJECTNAME</code>
-raised is not raised: the error is raised with its own code at its own clause,
-and the levels the <code>OBJECTNAME</code> ran in add no line to its traceback. A
-<code>DEFAULTNAME</code> method of the object's own is not sent for that name. An object
-with no <code>OBJECTNAME</code> method of its own is named as <a href="#r-conv.string.answer">the answer
-rule</a> names it, and a condition that its <code>DEFAULTNAME</code>
-raises is raised in place of the error.</p>
+says, and the method that names the object raises a condition, an
+<code>OBJECTNAME</code> method of the object's own or, for an object that has none and no
+name set, a <code>DEFAULTNAME</code> method of its own (<a href="classes/object.html#r-class.object.objectname">the name
+rule</a>), the object is named by its default name as
+<a href="classes/object.html#r-class.object.defaultname">the default name rule</a> gives it. The condition
+the method raised is not raised: the error is raised with its own code at its
+own clause, and the levels the method ran in add no line to its traceback. No
+other method is sent for that name.</p>
 <pre><code class="language-rexx">signal on syntax name e
 x = .badname~new
 interpret 'x~foo'
@@ -484,7 +483,7 @@ end
   raise syntax 93.900 array('boom')
 </code></pre>
 <pre><code class="language-output">OWN 97.1 [ objectname]
-INHERITED 93.900 [ defaultname]
+INHERITED 97.1 [ defaultname]
 </code></pre>
 <div class="rule" id="r-conv.string.whitespace"><a href="#r-conv.string.whitespace">[conv.string.whitespace]</a></div>
 <p>Whitespace is the blank, <code>'20'x</code>, and the horizontal tab, <code>'09'x</code>, and no
@@ -549,7 +548,8 @@ d: say condition('o')~code
 <p>On a 64-bit host, which is what correxxt targets, the value of a
 whole-number argument is its number rounded to 18 significant digits; when
 the first digit dropped is 5 or more, the magnitude rounds up, otherwise
-down. The caller's NUMERIC DIGITS setting plays no part. If the rounded
+down, and the sign is kept, so a number between -1 and 0 can round to -1.
+The caller's NUMERIC DIGITS setting plays no part. If the rounded
 value has a fractional part other than zero, or its magnitude is 10**18 or
 more, the argument raises <code>SYNTAX 40.12</code>; otherwise its value is that
 integer. (The reference manual gives 9 digits for 32-bit hosts; this book
@@ -569,6 +569,10 @@ c: say condition('o')~code
 signal on syntax name d
 say word('a b', '999999999999999999.5')
 d: say condition('o')~code
+signal on syntax name e
+say left('abc', '-0.9999999999999999999')
+e: say condition('o')~code
+say left('abc', '0.9999999999999999999')
 </code></pre>
 <pre><code class="language-output">b a
 []
@@ -576,6 +580,8 @@ d: say condition('o')~code
 40.12
 40.12
 40.12
+40.13
+a
 </code></pre>
 <h2 id="builtins-that-run-as-string-methods"><a class="header" href="#builtins-that-run-as-string-methods">Builtins that run as String methods</a></h2>
 <div class="rule" id="r-conv.method"><a href="#r-conv.method">[conv.method]</a></div>

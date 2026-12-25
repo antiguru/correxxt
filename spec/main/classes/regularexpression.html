@@ -205,8 +205,10 @@ mixin class (<a href="index.html#r-class.index.hierarchy">the hierarchy rule</a>
 instance of the class that received it, so a subclass makes instances of
 itself, and sends <code>init</code> the arguments of <code>new</code> (<a href="index.html#r-class.index.new">the new
 rule</a>). A subclass that declares its own <code>init</code> forwards to
-this one, which holds the pattern. Until <code>parse</code>, <code>match</code> or <code>pos</code> has run,
-<code>position</code> answers the string <code>!POS</code>, also after a pattern was given to <code>new</code>.</p>
+this one, which holds the pattern; an instance whose <code>init</code> never reached it
+raises <code>SYNTAX 98.901</code> from <code>parse</code>, <code>match</code> and <code>pos</code>. Until <code>parse</code>, <code>match</code>
+or <code>pos</code> has run, <code>position</code> answers the string <code>!POS</code>, also after a pattern
+was given to <code>new</code>.</p>
 <pre><code class="language-rexx">re = .RegularExpression~new('ab')
 say re~class~id re~class~superclass~id .RegularExpression~queryMixinClass
 say re~hasMethod('uninit') re~hasMethod('position')
@@ -215,6 +217,18 @@ re~match('ab')
 say re~position
 t = .tagged~new('x*', 'first')
 say t~class~id t~tag t~match('xxx') t~position
+do name over 'parse', 'match', 'pos'
+  say name tryit(name)
+end
+exit
+tryit:
+  signal on syntax name bad
+  .bare~new~send(arg(1), 'a')
+  return 'no error'
+bad: return condition('o')~code
+::class bare subclass RegularExpression
+::method init
+  nop
 ::class tagged subclass RegularExpression
 ::method init
   expose tag
@@ -230,6 +244,9 @@ say t~class~id t~tag t~match('xxx') t~position
 !POS
 2
 TAGGED first 1 3
+parse 98.901
+match 98.901
+pos 98.901
 </code></pre>
 <div class="rule" id="r-class.regularexpression.new"><a href="#r-class.regularexpression.new">[class.regularexpression.new]</a></div>
 <p><code>new(pattern, mode)</code> makes an expression. Both arguments are optional. A

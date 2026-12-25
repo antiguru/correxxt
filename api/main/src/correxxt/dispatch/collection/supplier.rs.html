@@ -112,7 +112,7 @@
 <a href=#112 id=112 data-nosnippet>112</a>    };
 <a href=#113 id=113 data-nosnippet>113</a>    <span class="kw">let </span>(<span class="prelude-val">Some</span>(items), <span class="prelude-val">Some</span>(indexes), <span class="prelude-val">Some</span>(position)) = found <span class="kw">else </span>{
 <a href=#114 id=114 data-nosnippet>114</a>        <span class="comment">// An instance of a subclass whose `init` never reached `Supplier`'s
-<a href=#115 id=115 data-nosnippet>115</a>        // has no state yet (r[class.supplier.deviation.135]); a receiver that
+<a href=#115 id=115 data-nosnippet>115</a>        // has no state yet (r[class.supplier.uninitialised]); a receiver that
 <a href=#116 id=116 data-nosnippet>116</a>        // is no supplier at all is a borrowed method.
 <a href=#117 id=117 data-nosnippet>117</a>        </span><span class="kw">let </span>supplier = interp.class_of_value(receiver);
 <a href=#118 id=118 data-nosnippet>118</a>        <span class="kw">if </span>supplier.is_some_and(|class| interp.classes().is_a(class, scope)) {
@@ -293,34 +293,21 @@
 <a href=#293 id=293 data-nosnippet>293</a>    }
 <a href=#294 id=294 data-nosnippet>294</a>}
 <a href=#295 id=295 data-nosnippet>295</a>
-<a href=#296 id=296 data-nosnippet>296</a><span class="doccomment">/// `correxxt_supplier_check`: nothing where the supplier is set up, and the
-<a href=#297 id=297 data-nosnippet>297</a>/// refusal of one that is not (r[class.supplier.deviation.135]). It sends
-<a href=#298 id=298 data-nosnippet>298</a>/// nothing.
-<a href=#299 id=299 data-nosnippet>299</a></span><span class="kw">pub</span>(<span class="kw">in </span><span class="kw">crate</span>::dispatch) <span class="kw">fn </span>check_set_up(
-<a href=#300 id=300 data-nosnippet>300</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#301 id=301 data-nosnippet>301</a>    _cleared: Cleared,
-<a href=#302 id=302 data-nosnippet>302</a>    receiver: ObjRef,
-<a href=#303 id=303 data-nosnippet>303</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#304 id=304 data-nosnippet>304</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#305 id=305 data-nosnippet>305</a>    supplier_state(interp, receiver)<span class="question-mark">?</span>;
-<a href=#306 id=306 data-nosnippet>306</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)
-<a href=#307 id=307 data-nosnippet>307</a>}
-<a href=#308 id=308 data-nosnippet>308</a>
-<a href=#309 id=309 data-nosnippet>309</a><span class="doccomment">/// `Supplier`'s primitive methods, chained into `ObjectModel::build` beside
-<a href=#310 id=310 data-nosnippet>310</a>/// [`super::super::NATIVE_METHODS`].
-<a href=#311 id=311 data-nosnippet>311</a></span><span class="kw">pub</span>(<span class="kw">in </span><span class="kw">crate</span>::dispatch) <span class="kw">const </span>NATIVE_METHODS: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str, Arity, NativeMethod)] = <span class="kw-2">&amp;</span>[
-<a href=#312 id=312 data-nosnippet>312</a>    (
-<a href=#313 id=313 data-nosnippet>313</a>        <span class="string">"Supplier"</span>,
-<a href=#314 id=314 data-nosnippet>314</a>        <span class="string">"AVAILABLE"</span>,
-<a href=#315 id=315 data-nosnippet>315</a>        Arity::Fixed(<span class="number">0</span>),
-<a href=#316 id=316 data-nosnippet>316</a>        native_supplier_available,
-<a href=#317 id=317 data-nosnippet>317</a>    ),
-<a href=#318 id=318 data-nosnippet>318</a>    (<span class="string">"Supplier"</span>, <span class="string">"INIT"</span>, Arity::Fixed(<span class="number">2</span>), native_supplier_init),
-<a href=#319 id=319 data-nosnippet>319</a>    (<span class="string">"Supplier"</span>, <span class="string">"INDEX"</span>, Arity::Fixed(<span class="number">0</span>), native_supplier_index),
-<a href=#320 id=320 data-nosnippet>320</a>    (<span class="string">"Supplier"</span>, <span class="string">"ITEM"</span>, Arity::Fixed(<span class="number">0</span>), native_supplier_item),
-<a href=#321 id=321 data-nosnippet>321</a>    (<span class="string">"Supplier"</span>, <span class="string">"NEXT"</span>, Arity::Fixed(<span class="number">0</span>), native_supplier_next),
-<a href=#322 id=322 data-nosnippet>322</a>];
-<a href=#323 id=323 data-nosnippet>323</a>
-<a href=#324 id=324 data-nosnippet>324</a><span class="attr">#[cfg(test)]
-<a href=#325 id=325 data-nosnippet>325</a></span><span class="kw">mod </span>tests;
+<a href=#296 id=296 data-nosnippet>296</a><span class="doccomment">/// `Supplier`'s primitive methods, chained into `ObjectModel::build` beside
+<a href=#297 id=297 data-nosnippet>297</a>/// [`super::super::NATIVE_METHODS`].
+<a href=#298 id=298 data-nosnippet>298</a></span><span class="kw">pub</span>(<span class="kw">in </span><span class="kw">crate</span>::dispatch) <span class="kw">const </span>NATIVE_METHODS: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str, Arity, NativeMethod)] = <span class="kw-2">&amp;</span>[
+<a href=#299 id=299 data-nosnippet>299</a>    (
+<a href=#300 id=300 data-nosnippet>300</a>        <span class="string">"Supplier"</span>,
+<a href=#301 id=301 data-nosnippet>301</a>        <span class="string">"AVAILABLE"</span>,
+<a href=#302 id=302 data-nosnippet>302</a>        Arity::Fixed(<span class="number">0</span>),
+<a href=#303 id=303 data-nosnippet>303</a>        native_supplier_available,
+<a href=#304 id=304 data-nosnippet>304</a>    ),
+<a href=#305 id=305 data-nosnippet>305</a>    (<span class="string">"Supplier"</span>, <span class="string">"INIT"</span>, Arity::Fixed(<span class="number">2</span>), native_supplier_init),
+<a href=#306 id=306 data-nosnippet>306</a>    (<span class="string">"Supplier"</span>, <span class="string">"INDEX"</span>, Arity::Fixed(<span class="number">0</span>), native_supplier_index),
+<a href=#307 id=307 data-nosnippet>307</a>    (<span class="string">"Supplier"</span>, <span class="string">"ITEM"</span>, Arity::Fixed(<span class="number">0</span>), native_supplier_item),
+<a href=#308 id=308 data-nosnippet>308</a>    (<span class="string">"Supplier"</span>, <span class="string">"NEXT"</span>, Arity::Fixed(<span class="number">0</span>), native_supplier_next),
+<a href=#309 id=309 data-nosnippet>309</a>];
+<a href=#310 id=310 data-nosnippet>310</a>
+<a href=#311 id=311 data-nosnippet>311</a><span class="attr">#[cfg(test)]
+<a href=#312 id=312 data-nosnippet>312</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

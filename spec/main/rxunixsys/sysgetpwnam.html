@@ -189,8 +189,8 @@ the name, <code>U</code> the number, <code>G</code> the number of the primary gr
 name or comment, <code>D</code> the home directory, <code>S</code> the login shell and <code>P</code> the
 password, which is the null string. A number is written as a whole number. The
 answer is the null string where there is no such user. An option that starts
-with another character, and the null string, raise <code>SYNTAX 40.1</code> whether the
-user exists or not. A <code>user</code> that is the null string raises <code>SYNTAX 40.1</code> too. The user with the number <code>0</code> is named <code>root</code> on a system that has the
+with another character raises <code>SYNTAX 40.1</code> where the user exists; the null
+string raises it whether the user exists or not. A <code>user</code> that is the null string raises <code>SYNTAX 40.1</code> too. The user with the number <code>0</code> is named <code>root</code> on a system that has the
 user at all.</p>
 <pre><code class="language-rexx">say SysGetpwnam('root', 'n') SysGetpwnam('root', 'u') SysGetpwnam('root', 'g')
 say (SysGetpwnam('root', 'd') &lt;&gt; '') (SysGetpwnam('root', 's') &lt;&gt; '') '['SysGetpwnam('root', 'p')']'

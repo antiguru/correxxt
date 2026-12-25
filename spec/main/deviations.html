@@ -550,20 +550,19 @@ sign, a leading zero, a decimal point or an exponent, or that literal's own
 value carried unchanged through variables, arguments, returns and
 collections.</p>
 <p class="deviation-uses">Stated in <a href="instructions/do.html#r-instr.do.deviation.47"><code>instr.do.deviation.47</code></a>.</p>
-<h2 id="deviation-48"><a class="header" href="#deviation-48">48. Writing to a transient stream</a></h2>
-<p>A write to a transient stream never seeks. On a FIFO, ooRexx fails a write
-that follows a still-buffered write, and a close after one, with NOTREADY
-<code>ERROR:29</code>.</p>
+<h2 id="deviation-48"><a class="header" href="#deviation-48">48. Withdrawn</a></h2>
+<p>A write to a transient stream never seeks, and on a FIFO a write that follows a
+still-buffered write, and a close after one, succeed, as in ooRexx since
+upstream bug #2290.</p>
 <h2 id="deviation-49"><a class="header" href="#deviation-49">49. Read and write positions</a></h2>
 <p>A persistent stream keeps separate read and write positions as the reference
-manual describes, buffered or not: a write starts at the write position, and
-a relative SEEK moves from the position it names. ooRexx tracks a stale
-position on a buffered stream, so a write can land on bytes the program never
-named, and on an unbuffered stream, as the program's own standard output is, its
-relative and from-the-end seeks land elsewhere. A relative SEEK that names neither position, on a stream open for
-reading and writing, counts from the read position. ooRexx counts it from the
-position that the last read, write or SEEK used, and from the write position
-when there has been none since the stream was opened.</p>
+manual describes, buffered or not: a relative SEEK moves from the position it
+names. On an unbuffered stream, as the program's own standard output is, the
+relative and from-the-end seeks of ooRexx land elsewhere. A relative SEEK that
+names neither position, on a stream open for reading and writing, counts from
+the read position. ooRexx counts it from the position that the last read, write
+or SEEK used, and from the write position when there has been none since the
+stream was opened.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.49"><code>bif.stream.deviation.49</code></a>.</p>
 <h2 id="deviation-50"><a class="header" href="#deviation-50">50. Withdrawn</a></h2>
 <p>A trace line that cannot be delivered stops <code>ADDRESS VALUE</code> and <code>PARSE</code> where
@@ -598,10 +597,13 @@ answer 0, and line positioning on a text stream is NOTREADY. ooRexx opens it
 for reading and writing.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.55"><code>bif.stream.deviation.55</code></a>, <a href="classes/stream.html#r-class.stream.deviation.55"><code>class.stream.deviation.55</code></a>.</p>
 <h2 id="deviation-56"><a class="header" href="#deviation-56">56. Line positions</a></h2>
-<p>A line position is counted in line ends from the start of the data, whatever
-an earlier operation left. ooRexx counts from a line number it tracks, which
-a character operation resets.</p>
-<p class="deviation-uses">Stated in <a href="builtins/lineout.html#r-bif.lineout.deviation.56"><code>bif.lineout.deviation.56</code></a>.</p>
+<p>A relative SEEK by line, and a LINEIN that gives a line, count line ends from
+the start of the data, whatever an earlier character operation left. ooRexx
+counts from a line number it tracks, which a character operation resets: after
+one, a relative SEEK by line counts from the start of the data, and a LINEIN of
+the line that <code>QUERY POSITION READ LINE</code> has just answered reads from the read
+position and not from the start of that line.</p>
+<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.56"><code>bif.stream.deviation.56</code></a>.</p>
 <h2 id="deviation-57"><a class="header" href="#deviation-57">57. QUERY POSITION by line</a></h2>
 <p><code>QUERY POSITION ... LINE</code> answers the line the position is in, and 0 for a
 READ stream's write position. ooRexx answers its tracked line number.</p>
@@ -683,11 +685,9 @@ name unless one was set, and raises NOSTRING for it in most positions.</p>
 open on <code>/dev/null</code>, so writes to it succeed. In ooRexx they fail with <code>ERROR:9</code>
 (<a href="builtins/lineout.html#r-bif.lineout.deviation.73">rule</a>).</p>
 <p class="deviation-uses">Stated in <a href="builtins/lineout.html#r-bif.lineout.deviation.73"><code>bif.lineout.deviation.73</code></a>.</p>
-<h2 id="deviation-74"><a class="header" href="#deviation-74">74. APPEND on a write-only file</a></h2>
-<p>A stream opened APPEND on a file it can only write writes every line at the
-file's current end. ooRexx writes at the end as it was when opened,
-overwriting what another writer appended meanwhile.</p>
-<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.74"><code>bif.stream.deviation.74</code></a>.</p>
+<h2 id="deviation-74"><a class="header" href="#deviation-74">74. Withdrawn</a></h2>
+<p>A stream opened WRITE on a file it can only write keeps APPEND and REPLACE, as
+in ooRexx since upstream bug #2287 (<a href="builtins/stream.html#r-bif.stream.open.write-only">rule</a>).</p>
 <h2 id="deviation-75"><a class="header" href="#deviation-75">75. A condition raised while its CALL trap is delayed</a></h2>
 <p>An correxxt CALL ON trap <a href="conditions/traps.html#r-cond.traps.delay">holds and delivers conditions</a>
 as the reference manual describes. ooRexx can deliver a re-raised USER
@@ -729,10 +729,9 @@ name on both interpreters, and SAY on an unset compound variable converts the
 default object itself on both. A trace value line shows the default's name.
 Narrowed on 2026-12-24, when <a href="#deviation-77">Deviation 77</a> was withdrawn (#2124).</p>
 <p class="deviation-uses">Stated in <a href="classes/stem.html#r-class.stem.deviation.81"><code>class.stem.deviation.81</code></a>.</p>
-<h2 id="deviation-82"><a class="header" href="#deviation-82">82. Closing LINEOUT on a FIFO</a></h2>
-<p>A LINEOUT that closes a FIFO consumes no input. ooRexx consumes a byte
-(<a href="builtins/lineout.html#r-bif.lineout.deviation.82">rule</a>).</p>
-<p class="deviation-uses">Stated in <a href="builtins/lineout.html#r-bif.lineout.deviation.82"><code>bif.lineout.deviation.82</code></a>.</p>
+<h2 id="deviation-82"><a class="header" href="#deviation-82">82. Withdrawn</a></h2>
+<p>A LINEOUT that closes a FIFO consumes no input and answers 0, as in ooRexx
+r14327 (<a href="builtins/lineout.html#r-bif.lineout.close.fifo">rule</a>).</p>
 <h2 id="deviation-83"><a class="header" href="#deviation-83">83. Withdrawn</a></h2>
 <p>RAISE keeps its DESCRIPTION as ooRexx does: the string value of the
 expression, taken at the clause, since ooRexx r13762
@@ -761,10 +760,10 @@ for the objects it hands to Java, can use it from any other
 <p class="deviation-uses">Stated in <a href="environment/objects.html#r-env.objects.deviation.85"><code>env.objects.deviation.85</code></a>.</p>
 <h2 id="deviation-86"><a class="header" href="#deviation-86">86. The API daemon</a></h2>
 <p>The rxapi daemon starts only when a program first needs it, and prints its
-own messages. ooRexx starts it with every interpreter. The daemon runs
-detached, in a session of its own, and is no child of the program that started
-it; the one ooRexx starts is a child of that interpreter's process. Ruled by
-the owner on 2026-12-15 (#864).</p>
+own messages. ooRexx starts it with every interpreter. Ruled by the owner on
+2026-12-15 (#864). The daemon runs detached, in a session of its own, and is
+no child of the program that started it, as ooRexx's is; narrowed to the start
+and the messages (ooRexx r14252, upstream bug #2277).</p>
 <p>Its directory (<code>REXX_API_DIR</code>) has to belong to the user and give no access
 to anyone else. A directory the group or others can use is refused, and the
 first attempt to reach the service, for a queue, a registration or the
@@ -781,14 +780,15 @@ it is killed. Narrowed by the owner on 2026-11-24 (ooRexx r13624, upstream
 <p class="deviation-uses">Stated in <a href="classes/regularexpression.html#r-class.regularexpression.deviation.87"><code>class.regularexpression.deviation.87</code></a>.</p>
 <h2 id="deviation-88"><a class="header" href="#deviation-88">88. Extension calls that crash ooRexx</a></h2>
 <p>RegularExpression <code>match</code> or <code>pos</code> with no pattern, and <code>match</code>, <code>pos</code> or
-<code>parse</code> after <code>uninit</code>, SysGetgrnam or SysGetgrgid of a missing group,
-SockSelect with a non-numeric entry and SysWordexp of a word list it rejects
-raise a condition. ooRexx crashes. The RegularExpression cases raise
-<code>SYNTAX 98.901</code>, ruled by the owner on 2026-12-07 (#1396). A RegularExpression
-pattern that nests groups and alternatives more than 99999 levels deep raises
-<code>SYNTAX 5</code>, where ooRexx runs out of stack, ruled by the owner on 2026-12-12
-(#1562).</p>
-<p class="deviation-uses">Stated in <a href="classes/regularexpression.html#r-class.regularexpression.deviation.88"><code>class.regularexpression.deviation.88</code></a>, <a href="rxunixsys/sysgetgrgid.html#r-rxunixsys.sysgetgrgid.deviation.88"><code>rxunixsys.sysgetgrgid.deviation.88</code></a>, <a href="rxunixsys/sysgetgrnam.html#r-rxunixsys.sysgetgrnam.deviation.88"><code>rxunixsys.sysgetgrnam.deviation.88</code></a>.</p>
+<code>parse</code> after <code>uninit</code>, and SysWordexp of a word list it rejects raise a
+condition. ooRexx crashes. The RegularExpression cases raise <code>SYNTAX 98.901</code>,
+ruled by the owner on 2026-12-07 (#1396). A RegularExpression pattern that
+nests groups and alternatives more than 99999 levels deep raises <code>SYNTAX 5</code>,
+where ooRexx runs out of stack, ruled by the owner on 2026-12-12 (#1562).
+Narrowed for a missing group of SysGetgrnam and SysGetgrgid and for a
+SockSelect entry that is no socket, which answer as ooRexx does (ooRexx
+r14327, upstream bugs #2301 and #2302).</p>
+<p class="deviation-uses">Stated in <a href="classes/regularexpression.html#r-class.regularexpression.deviation.88"><code>class.regularexpression.deviation.88</code></a>.</p>
 <h2 id="deviation-89"><a class="header" href="#deviation-89">89. Line numbers of rewritten extension packages</a></h2>
 <p><code>rxregexp.cls</code>, <code>socket.cls</code>, <code>streamsocket.cls</code>, <code>mime.cls</code>, <code>smtp.cls</code> and
 the packages of the <a href="packages/index.html">Packages chapter</a> are written for
@@ -811,11 +811,10 @@ Like ooRexx, the routine raises <code>40.1</code> for an empty argument and answ
 an empty array for text that contains only spaces or tabs.
 ooRexx also performs shell expansions, including command substitution.</p>
 <p class="deviation-uses">Cited in <a href="rxunixsys/syswordexp.html">SysWordexp</a>.</p>
-<h2 id="deviation-91"><a class="header" href="#deviation-91">91. A command whose child was already reaped</a></h2>
-<p>A command whose process was reaped before the wait answers RC -10 as an
-ERROR. ooRexx answers an unpredictable negative value, or 0
-(<a href="environment/commands.html#r-env.commands.rc.deviation.91">rule</a>).</p>
-<p class="deviation-uses">Stated in <a href="environment/commands.html#r-env.commands.rc.deviation.91"><code>env.commands.rc.deviation.91</code></a>.</p>
+<h2 id="deviation-91"><a class="header" href="#deviation-91">91. Withdrawn</a></h2>
+<p>A command whose process was reaped before the wait answers RC -1 as an ERROR
+on correxxt and on ooRexx r14327 (upstream bug #2284). See the
+<a href="environment/commands.html#r-env.commands.rc.reaped">rule</a>.</p>
 <h2 id="deviation-92"><a class="header" href="#deviation-92">92. The interpreter's own descriptors</a></h2>
 <p>The interpreter's own descriptors are numbered 1000 or above, and rxsock and
 SysClose calls answer EBADF for them. In ooRexx a program can close them
@@ -857,21 +856,16 @@ answers <code>1E-7</code>, and after a change to NUMERIC FORM ENGINEERING it ans
 <code>0.0000001</code> where correxxt answers <code>100E-9</code>.</p>
 <p class="deviation-uses">Stated in <a href="builtins/abs.html#r-bif.abs.deviation.97"><code>bif.abs.deviation.97</code></a>.</p>
 <h2 id="deviation-98"><a class="header" href="#deviation-98">98. Closing a standard stream</a></h2>
-<p>A close of the standard input, output or error is a logical close, as for a
-file, whether it is a <code>CLOSE</code> command of STREAM or a call of CHAROUT or
-LINEOUT that gives no string. The state is then <code>UNKNOWN</code>, and the next stream
-builtin that reads from it, writes to it, counts what is left in it (CHARS or
-LINES) or opens it opens it again on the same input or output, so that later
-reads and writes carry on. In ooRexx, output written to the standard output or
-error after the close does not appear at once: it appears when the program
-next closes, flushes or opens the stream, and what is written after the last
-of these is lost. Output written before the close can be lost too, as when the
-stream is a file and the later output replaces it. On the standard input, a
-<code>CLOSE</code> has the same outcome on both until the program first reads from it;
-after a read, ooRexx can lose the input not yet read. A CHAROUT or LINEOUT
-that gives no string on the standard input leaves it in the <code>ERROR</code> state in
-ooRexx and raises NOTREADY there, and LINEOUT answers 1.</p>
-<p class="deviation-uses">Stated in <a href="builtins/index.html#r-bif.index.stream.lifetime.deviation.98"><code>bif.index.stream.lifetime.deviation.98</code></a>, <a href="builtins/stream.html#r-bif.stream.deviation.98"><code>bif.stream.deviation.98</code></a>, <a href="instructions/say.html#r-instr.say.deviation.98"><code>instr.say.deviation.98</code></a>. Cited in <a href="builtins/charout.html">CHAROUT</a>, <a href="builtins/lineout.html">LINEOUT</a>.</p>
+<p>A close of the standard input is a logical close, as for a file, whether it is
+a <code>CLOSE</code> command of STREAM or a call of CHAROUT or LINEOUT that gives no
+string. The state is then <code>UNKNOWN</code>, and the next stream builtin that reads
+from it, counts what is left in it (CHARS or LINES) or opens it opens it again
+on the same input, so that later reads carry on. In ooRexx, a <code>CLOSE</code> has the same
+outcome until the program first reads from the standard input; after a read,
+ooRexx can lose the input not yet read. A CHAROUT or LINEOUT that gives no
+string on the standard input leaves it in the <code>ERROR</code> state in ooRexx and
+raises NOTREADY there, and LINEOUT answers 1.</p>
+<p class="deviation-uses">Stated in <a href="builtins/index.html#r-bif.index.stream.lifetime.deviation.98"><code>bif.index.stream.lifetime.deviation.98</code></a>. Cited in <a href="builtins/charout.html">CHAROUT</a>, <a href="builtins/lineout.html">LINEOUT</a>, <a href="builtins/stream.html">STREAM</a>.</p>
 <h2 id="deviation-99"><a class="header" href="#deviation-99">99. Reading the standard output or error</a></h2>
 <p>A read of the standard output or the standard error, by CHARIN or LINEIN with
 a count that is not 0, reads nothing and raises NOTREADY, whatever the stream
@@ -1007,8 +1001,9 @@ positions included, in all four.</p>
 2026-11-20 (#855).</p>
 <h2 id="deviation-116"><a class="header" href="#deviation-116">116. A failing notification target is sent messageComplete once</a></h2>
 <p>When a <code>messageComplete</code> sent to a notification target of a started message
-raises an error, that target is not sent <code>messageComplete</code> again. ooRexx sends
-it to that target three times in all.</p>
+raises an error, that target is not sent <code>messageComplete</code> again. When the
+message itself ended without an error, ooRexx sends it to that target a second
+time; when the message ended with an error, ooRexx too sends it once.</p>
 <p class="deviation-uses">Stated in <a href="classes/message.html#r-class.message.deviation.116"><code>class.message.deviation.116</code></a>.</p>
 <h2 id="deviation-117"><a class="header" href="#deviation-117">117. delete ends a hiding at once</a></h2>
 <p><code>define</code> with <code>.nil</code> puts a mark in the class's method table that hides the
@@ -1172,12 +1167,24 @@ a line that is not in the source. <code>source</code> of a <code>Routine</code> 
 <code>RexxQueue</code>, <code>Supplier</code>, <code>StreamSupplier</code> or <code>Stream</code>, whose <code>init</code> does not
 send <code>init</code> to its superclass, makes an object that is not set up, and every
 instance method of the class other than <code>init</code> that the object is sent raises
-<code>SYNTAX 98.901</code>. ooRexx answers <code>triggered</code> of such an alarm with the string
-<code>TRIGGERED</code> and raises <code>SYNTAX 34.902</code> from its <code>cancel</code>, answers the readers
-of such a ticker without an error and raises <code>SYNTAX 88.914</code> from its
-<code>cancel</code>, and its <code>empty</code> of such a <code>RexxQueue</code> and its <code>available</code> of such a
-<code>Supplier</code> end the interpreter with a segmentation fault, as do the <code>state</code>,
-<code>description</code>, <code>qualify</code> and <code>query</code> of such a <code>Stream</code>.</p>
+<code>SYNTAX 98.901</code>, but for <code>supplier</code> of a <code>Supplier</code> or <code>StreamSupplier</code>, which
+answers the receiver. ooRexx differs as follows.</p>
+<ul>
+<li><code>Alarm</code>: <code>attachment</code>, <code>canceled</code>, <code>cancelled</code> and <code>scheduledTime</code> answer
+without an error, <code>triggered</code> answers the string <code>TRIGGERED</code>, and <code>cancel</code>
+raises <code>SYNTAX 34.902</code>.</li>
+<li><code>Ticker</code>: <code>attachment</code>, <code>canceled</code>, <code>cancelled</code> and <code>interval</code> answer
+without an error, and <code>cancel</code> raises <code>SYNTAX 88.914</code>.</li>
+<li><code>RexxQueue</code>: <code>delete</code> answers <code>9</code>, and <code>get</code> and <code>set</code> answer <code>NAMED_QUEUE</code>,
+without an error. The other methods raise <code>SYNTAX 98.901</code> as correxxt does.</li>
+<li><code>Supplier</code>: the first <code>allItems</code> or <code>allIndexes</code> raises <code>SYNTAX 98.901</code>, as
+in correxxt, and a later one of either answers an empty array. The other
+methods raise <code>SYNTAX 98.901</code> as correxxt does.</li>
+<li><code>StreamSupplier</code>: <code>available</code> answers without an error, <code>allIndexes</code> and
+<code>allItems</code> raise <code>SYNTAX 34.3</code>, and <code>index</code>, <code>item</code> and <code>next</code> raise <code>SYNTAX 34.901</code>.</li>
+<li><code>Stream</code>: <code>string</code> answers <code>STREAM_NAME</code>, <code>close</code> answers no value, and the
+other methods raise <code>SYNTAX 48.1</code>.</li>
+</ul>
 <p class="deviation-uses">Stated in <a href="classes/alarm.html#r-class.alarm.deviation.135"><code>class.alarm.deviation.135</code></a>, <a href="classes/rexxqueue.html#r-class.rexxqueue.deviation.135"><code>class.rexxqueue.deviation.135</code></a>, <a href="classes/stream.html#r-class.stream.deviation.135"><code>class.stream.deviation.135</code></a>, <a href="classes/supplier.html#r-class.supplier.deviation.135"><code>class.supplier.deviation.135</code></a>, <a href="classes/ticker.html#r-class.ticker.deviation.135"><code>class.ticker.deviation.135</code></a>.</p>
 <h2 id="deviation-136"><a class="header" href="#deviation-136">136. A copy of a MutexSemaphore is free</a></h2>
 <p><code>copy</code> of a <code>MutexSemaphore</code> answers a new semaphore that no activity owns,
@@ -1250,11 +1257,10 @@ that is not a string whose string value is one of these, such as an Array.
 ooRexx answers each of
 these as the object answered it, an object that is not a string included.</p>
 <p class="deviation-uses">Stated in <a href="environment/objects.html#r-env.objects.deviation.144"><code>env.objects.deviation.144</code></a>.</p>
-<h2 id="deviation-145"><a class="header" href="#deviation-145">145. The state after a failed open with BINARY and no RECLENGTH</a></h2>
-<p>When <code>open</code> with <code>BINARY</code> and no <code>RECLENGTH</code> raises <code>SYNTAX 93.0</code>, as it does
-for a file that is missing or empty, the stream is <code>UNKNOWN</code> afterwards.
-ooRexx leaves it <code>READY</code>.</p>
-<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.145"><code>bif.stream.deviation.145</code></a>. Cited in <a href="classes/stream.html">Stream</a>.</p>
+<h2 id="deviation-145"><a class="header" href="#deviation-145">145. Withdrawn</a></h2>
+<p>When <code>open</code> with <code>BINARY</code> and no <code>RECLENGTH</code> raises <code>SYNTAX 93.0</code>, the stream
+is <code>UNKNOWN</code> afterwards, as in ooRexx since upstream bug #2298
+(<a href="builtins/stream.html#r-bif.stream.open.binary.failed">rule</a>).</p>
 <h2 id="deviation-146"><a class="header" href="#deviation-146">146. A command string with a NUL character</a></h2>
 <p>A command string that holds a NUL character is not run, in any native
 environment: the command raises FAILURE with the return code 127. ooRexx cuts
@@ -1306,13 +1312,13 @@ stop, so that no trap takes it and the program ends with return code 0.
 Widened by the owner on 2026-12-18 to the error of a later clause (#1942).</p>
 <p class="deviation-uses">Stated in <a href="environment/debugging.html#r-env.debugging.deviation.152"><code>env.debugging.deviation.152</code></a>.</p>
 <h2 id="deviation-153"><a class="header" href="#deviation-153">153. A damaged compiled image is refused</a></h2>
-<p>An image that ends too early, one that has bytes after its end, and one that
-has any changed byte of the decoded image after its <code>#!</code> line are refused with
-<code>3.903</code>, rc 253 (the image carries a SHA-256 digest of everything after its
-header), and an encoded
+<p>An image that has bytes after its end and one that has any changed byte of
+the decoded image after its <code>#!</code> line are refused with <code>3.903</code>, rc 253 (the
+image carries a SHA-256 digest of everything after its header), and an encoded
 image whose base64 text does not decode whole is refused with <code>3.905</code>, rc 253.
-ooRexx runs an image with bytes after its end and ignores some changed header
-bytes; it crashes on a truncated image and on other changed header bytes.</p>
+ooRexx runs an image with bytes after its end and ignores those bytes, ignores
+some changed header bytes, crashes on other changed header bytes, and refuses
+an encoded image cut inside a group of four with <code>3.903</code>.</p>
 <p class="deviation-uses">Stated in <a href="environment/invocation.html#r-env.invocation.deviation.153"><code>env.invocation.deviation.153</code></a>.</p>
 <h2 id="deviation-154"><a class="header" href="#deviation-154">154. An entry that SysFileTree cannot examine</a></h2>
 <p>An entry of a directory that the program may read but not search is left out
@@ -1333,10 +1339,10 @@ calls it, so that every activity, running or started later, and every command
 started afterwards has the new niceness. ooRexx changes the priority of the
 system thread that runs the calling activity.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/syssetpriority.html#r-util.syssetpriority.deviation.156"><code>util.syssetpriority.deviation.156</code></a>. Cited in <a href="rexxutil/sysqueryprocess.html">SysQueryProcess</a>.</p>
-<h2 id="deviation-157"><a class="header" href="#deviation-157">157. SysWait with no child</a></h2>
-<p>SysWait answers <code>-1</code> when the program has no child process to wait for. ooRexx
-answers a number that nothing set, which differs from run to run.</p>
-<p class="deviation-uses">Stated in <a href="rexxutil/syswait.html#r-util.syswait.deviation.157"><code>util.syswait.deviation.157</code></a>.</p>
+<h2 id="deviation-157"><a class="header" href="#deviation-157">157. Withdrawn</a></h2>
+<p>SysWait answers <code>-1</code> when the program has no child process to wait for, on
+correxxt and on ooRexx r14327 (ooRexx r14252, upstream bug #2277). See the
+<a href="rexxutil/syswait.html#r-util.syswait.no-child">rule</a>.</p>
 <h2 id="deviation-158"><a class="header" href="#deviation-158">158. A semaphore function with a handle that names no open semaphore</a></h2>
 <p>A RexxUtil semaphore function called with a whole number that is not the
 handle of an open semaphore, such as the handle of a closed semaphore, a
@@ -2488,13 +2494,9 @@ number (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265">rul
 its <code>SysFileMove</code> has then deleted the source. Ruled by the owner on 2026-12-23
 (#2096), and on 2026-12-24 for <code>SysFileCopy</code>.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265"><code>util.sysfilecopy.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/stream.html">Stream</a>.</p>
-<h2 id="deviation-266"><a class="header" href="#deviation-266">266. A negative fraction that rounds to -1 keeps its sign as an exponent</a></h2>
-<p><code>**</code> rounds its exponent to NUMERIC DIGITS digits, and a negative fraction that
-rounds to -1 there is the exponent -1: under NUMERIC DIGITS 1, <code>2 ** '-0.99'</code> is
-0.5, as <code>2 ** -1</code> is. ooRexx loses the sign of such a fraction, takes the
-exponent as 1 and answers 2 (upstream bug #2314). An exponent from -1 down keeps
-its sign on both. Ruled by the owner on 2026-12-23 (#2103).</p>
-<p class="deviation-uses">Stated in <a href="numbers/arithmetic.html#r-num.arithmetic.deviation.266"><code>num.arithmetic.deviation.266</code></a>.</p>
+<h2 id="deviation-266"><a class="header" href="#deviation-266">266. Withdrawn</a></h2>
+<p>A negative fraction that rounds to -1 as the exponent of <code>**</code> is the exponent
+-1, as in ooRexx since upstream bug #2314 (<a href="numbers/arithmetic.html#r-num.arithmetic.exponent.sign">rule</a>).</p>
 <h2 id="deviation-267"><a class="header" href="#deviation-267">267. A power within the exponent range is answered however its base is written</a></h2>
 <p>A power whose result fits the exponent range answers that result. Near the
 lower end of the range, ooRexx refuses some of these with 42.902.
@@ -2577,13 +2579,10 @@ hold raises NOTREADY and leaves the data and the positions as they were
 where it can read another record or write over the data, and it reports nothing.
 Ruled by the owner on 2026-12-24 (#2213).</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.275"><code>bif.stream.deviation.275</code></a>.</p>
-<h2 id="deviation-276"><a class="header" href="#deviation-276">276. An OPEN of the standard output loses nothing</a></h2>
-<p>After an <code>OPEN</code> of the standard output or error stream, all that the program
-writes there stays (<a href="builtins/stream.html#r-bif.stream.deviation.276">rule</a>). Without <code>NOBUFFER</code>,
-ooRexx loses what was written after the last <code>FLUSH</code> or <code>CLOSE</code> of the stream
-when the program ends: all of a short output, and the end of a long one. Ruled
-by the owner on 2026-12-24 (#2213).</p>
-<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.276"><code>bif.stream.deviation.276</code></a>.</p>
+<h2 id="deviation-276"><a class="header" href="#deviation-276">276. Withdrawn</a></h2>
+<p>What a program writes to its standard output or error stream after an <code>OPEN</code> of
+it stays, as in ooRexx r14327 (<a href="builtins/stream.html#r-bif.stream.std.open">rule</a>). Withdrawn on
+2026-12-25.</p>
 <h2 id="deviation-277"><a class="header" href="#deviation-277">277. rexxc says that a full disk took the output</a></h2>
 <p><code>rexxc</code> whose output file cannot be written, as on a full disk or to
 <code>/dev/full</code>, ends with the error <code>3.902</code> and the status 253

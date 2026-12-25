@@ -227,6 +227,61 @@ say .box~new~hasMethod('UNION') .box~new~hasMethod('FIRST')
 19 0 0 0
 1 0
 </code></pre>
+<div class="rule" id="r-class.collection.init.early"><a href="#r-class.collection.init.early">[class.collection.init.early]</a></div>
+<p>The contents of a <code>Table</code>, an <code>IdentityTable</code>, a <code>Set</code>, a <code>Bag</code>, a
+<code>Relation</code>, a <code>Directory</code>, a <code>StringTable</code>, a <code>Properties</code> or a <code>List</code> are set
+up by the <code>init</code> of that class. A subclass whose own <code>init</code> uses the new
+object before it has sent <code>init</code> to its superclass, by <code>self~init:super</code> or
+<code>FORWARD</code>, finds the contents not yet there: every method of the object that
+needs them raises <code>SYNTAX 98.901</code>, <code>copy</code> and the methods of the collection
+that read, write or count its entries included, and the same holds for the
+native interface calls that read or write the collection by its index. The
+error leaves the object as it was, so that it is a usable empty collection once
+<code>init</code> has reached its superclass. A subclass whose <code>init</code> never sends <code>init</code>
+to its superclass makes a usable empty collection too, from the time its <code>init</code>
+returns on. A subclass whose <code>init</code> runs a <code>REPLY</code> makes one from the <code>REPLY</code>
+on: the rest of that <code>init</code> finds it empty and raises no <code>SYNTAX 98.901</code>, and
+a later <code>self~init:super</code> keeps the entries it holds by then.</p>
+<pre><code class="language-rexx">t = .early~new
+say t~code t~items
+say .quiet~new~items
+::class early subclass table
+::method init
+  expose code
+  signal on syntax name bad
+  self~items
+  code = 'no error'
+  signal ready
+bad:
+  code = condition('o')~code
+ready:
+  self~init:super
+::method code
+  expose code
+  return code
+::class quiet subclass list
+::method init
+  nop
+</code></pre>
+<pre><code class="language-output">98.901 0
+0
+</code></pre>
+<pre><code class="language-rexx">t = .late~new
+say t~code t~items
+::class late subclass table
+::method init
+  expose code
+  reply
+  code = self~items
+  self~put('v', 'k')
+  self~init:super
+  code = code self~items
+::method code
+  expose code
+  return code
+</code></pre>
+<pre><code class="language-output">0 1 1
+</code></pre>
 <h2 id="the-abstract-methods"><a class="header" href="#the-abstract-methods">The abstract methods</a></h2>
 <div class="rule" id="r-class.collection.abstract"><a href="#r-class.collection.abstract">[class.collection.abstract]</a></div>
 <p>The methods <code>[]</code>, <code>[]=</code>, <code>at</code>, <code>put</code>, <code>allIndexes</code>, <code>allItems</code> and <code>index</code> are

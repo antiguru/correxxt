@@ -94,9 +94,9 @@
 <a href=#94 id=94 data-nosnippet>94</a>    </span>{
 <a href=#95 id=95 data-nosnippet>95</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(interp.text(size.to_string().as_bytes()));
 <a href=#96 id=96 data-nosnippet>96</a>    }
-<a href=#97 id=97 data-nosnippet>97</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(queue) = interp.local_route(<span class="string">b"STDQUE"</span>)<span class="question-mark">? </span><span class="kw">else </span>{
-<a href=#98 id=98 data-nosnippet>98</a>        <span class="kw">let </span>count = interp.queue.len();
-<a href=#99 id=99 data-nosnippet>99</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(interp.text(count.to_string().as_bytes()));
+<a href=#97 id=97 data-nosnippet>97</a>    <span class="comment">// Without the entry the queue is empty (r[env.objects.missing]).
+<a href=#98 id=98 data-nosnippet>98</a>    </span><span class="kw">let </span><span class="prelude-val">Some</span>(queue) = interp.local_route(<span class="string">b"STDQUE"</span>)<span class="question-mark">? </span><span class="kw">else </span>{
+<a href=#99 id=99 data-nosnippet>99</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(interp.counted(<span class="number">0</span>));
 <a href=#100 id=100 data-nosnippet>100</a>    };
 <a href=#101 id=101 data-nosnippet>101</a>    <span class="kw">let </span>caller = interp.caller();
 <a href=#102 id=102 data-nosnippet>102</a>    <span class="kw">let </span>answer = <span class="macro">pinned!</span>(

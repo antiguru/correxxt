@@ -177,7 +177,6 @@
 <pre><code>SysGetgrgid(gid, option)
 </code></pre>
 <p class="references">rexxref: Unix extensions &gt; User and Group Functions</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-88">D88</a></p>
 <p>SysGetgrgid answers a field of the entry of a group found by number. What every
 function of <a href="index.html">the rxunixsys library</a> shares holds here too. The lookup
 sets <a href="index.html#r-rxunixsys.index.errno">the error number</a> to <code>0</code> before it looks.</p>
@@ -187,11 +186,14 @@ sets <a href="index.html#r-rxunixsys.index.errno">the error number</a> to <code>
 the number <code>gid</code>, a <a href="index.html#r-rxunixsys.index.whole">whole number</a>. <code>option</code> names the field by its first character in either case: <code>N</code> the
 name, <code>G</code> the number, <code>P</code> the password, which is the null string, and <code>M</code> the
 members, an <code>Array</code> of the names of the users that the entry lists, which is
-empty where it lists none. An option that starts with another character, and
-the null string, raise <code>SYNTAX 40.1</code>. The group with the number <code>0</code> is named
-<code>root</code> on Linux.</p>
+empty where it lists none. The answer is the null string where there is no such
+group. An option that starts with another character raises <code>SYNTAX 40.1</code> where
+the group exists; the null string raises it whether the group exists or not.
+The group with the number <code>0</code> is named <code>root</code> on Linux.</p>
 <pre><code class="language-rexx">say SysGetgrgid(0, 'n') SysGetgrgid(0, 'G') '['SysGetgrgid(0, 'p')']' SysGetgrgid(0, 'M')~class~id
+say '['SysGetgrgid(2000000000, 'n')']' '['SysGetgrgid(2000000000, 'x')']' SysGeterrno()
 call try "SysGetgrgid(0, 'x')"
+call try "SysGetgrgid(2000000000, '')"
 call try "SysGetgrgid('x', 'n')"
 exit
 try:
@@ -203,24 +205,10 @@ e: say condition('o')~code
 ::requires 'rxunixsys' library
 </code></pre>
 <pre><code class="language-output">root 0 [] Array
+[] [] 0
+40.1
 40.1
 88.907
-</code></pre>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-rxunixsys.sysgetgrgid.deviation.88"><a href="#r-rxunixsys.sysgetgrgid.deviation.88">[rxunixsys.sysgetgrgid.deviation.88]</a> <a class="deviation-link" href="../deviations.html#deviation-88">Deviation 88</a></div>
-<p>A group that does not exist raises <code>SYNTAX 40.1</code>, where ooRexx crashes
-(<a href="../deviations.html#deviation-88">Deviation 88</a>).</p>
-<pre><code class="language-rexx">call try "SysGetgrgid(2000000000, 'n')"
-exit
-try:
-  signal on syntax name e
-  interpret 'say' arg(1)
-  return
-e: say condition('o')~code
-  return
-::requires 'rxunixsys' library
-</code></pre>
-<pre><code class="language-output">40.1
 </code></pre>
 
                     </main>

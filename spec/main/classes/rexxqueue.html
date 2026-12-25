@@ -268,7 +268,8 @@ The queue that the object works with is therefore the business of <code>init</co
 <code>new</code> with more than one argument raises <code>SYNTAX 93.902</code>, because <code>init</code> takes
 at most one. A subclass whose <code>init</code> does not reach the <code>init</code> of <code>RexxQueue</code>,
 by <code>forward</code> or by <code>self~init:super</code>, makes an object that is not connected to a
-queue (<a href="#r-class.rexxqueue.deviation.135">Deviation 135</a>).</p>
+queue (<a href="#r-class.rexxqueue.uninitialised">the rule</a>,
+<a href="#r-class.rexxqueue.deviation.135">Deviation 135</a>).</p>
 <pre><code class="language-rexx">q = .rexxqueue~new('spec_rq_new')
 say q~class~id q~get
 s = .tagged~new('spec_rq_new_sub', 'my tag')
@@ -1216,19 +1217,16 @@ say q~delete
 1 0
 0
 </code></pre>
-<div class="rule" id="r-class.rexxqueue.deviation.135"><a href="#r-class.rexxqueue.deviation.135">[class.rexxqueue.deviation.135]</a> <a class="deviation-link" href="../deviations.html#deviation-135">Deviation 135</a></div>
+<div class="rule" id="r-class.rexxqueue.uninitialised"><a href="#r-class.rexxqueue.uninitialised">[class.rexxqueue.uninitialised]</a></div>
 <p>A subclass of <code>RexxQueue</code> whose <code>init</code> does not send <code>init</code> to its superclass,
 by <code>self~init:super</code> or <code>FORWARD</code>, makes an object that is not connected to a
-queue, and every instance method of the class other than <code>init</code> sent to it
-raises <code>SYNTAX 98.901</code>: <code>delete</code>, <code>empty</code>, <code>get</code>, <code>lineIn</code>, <code>lineOut</code>,
-<code>makeArray</code>, <code>pull</code>, <code>push</code>, <code>queue</code>, <code>queued</code>, <code>say</code> and <code>set</code>. The example
-gives each method the arguments it takes. The class methods do not depend on an
-object and are not affected. ooRexx ends the interpreter with a segmentation
-fault from <code>empty</code>, so the example is not run against it.</p>
+queue, and <code>empty</code>, <code>lineIn</code>, <code>lineOut</code>, <code>makeArray</code>, <code>pull</code>, <code>push</code>, <code>queue</code>,
+<code>queued</code> and <code>say</code> sent to it raise <code>SYNTAX 98.901</code>. The example gives each
+method the arguments it takes. The class methods do not depend on an object and
+are not affected. <code>delete</code>, <code>get</code> and <code>set</code> raise the same error, as <a href="#r-class.rexxqueue.deviation.135">the
+deviation</a> says.</p>
 <pre><code class="language-rexx">o = .lazy~new
-call try "o~delete"
 call try "o~empty"
-call try "o~get"
 call try "o~lineIn"
 call try "o~lineOut('x')"
 call try "o~makeArray"
@@ -1237,6 +1235,37 @@ call try "o~push('x')"
 call try "o~queue('x')"
 call try "o~queued"
 call try "o~say('x')"
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say arg(1) '=&gt; no error'
+  return
+bad: say arg(1) '=&gt;' condition('o')~code
+  return
+::class lazy subclass rexxqueue
+::method init
+  nop
+</code></pre>
+<pre><code class="language-output">o~empty =&gt; 98.901
+o~lineIn =&gt; 98.901
+o~lineOut('x') =&gt; 98.901
+o~makeArray =&gt; 98.901
+o~pull =&gt; 98.901
+o~push('x') =&gt; 98.901
+o~queue('x') =&gt; 98.901
+o~queued =&gt; 98.901
+o~say('x') =&gt; 98.901
+</code></pre>
+<div class="rule" id="r-class.rexxqueue.deviation.135"><a href="#r-class.rexxqueue.deviation.135">[class.rexxqueue.deviation.135]</a> <a class="deviation-link" href="../deviations.html#deviation-135">Deviation 135</a></div>
+<p><code>delete</code>, <code>get</code> and <code>set</code> sent to a <code>RexxQueue</code> subclass instance whose <code>init</code>
+did not send <code>init</code> to its superclass raise <code>SYNTAX 98.901</code>, as the other
+methods of <a href="#r-class.rexxqueue.uninitialised">the rule</a> do. ooRexx answers <code>9</code>
+from <code>delete</code> and the string <code>NAMED_QUEUE</code> from <code>get</code> and <code>set</code>, without an
+error. The example is not run against it.</p>
+<pre><code class="language-rexx">o = .lazy~new
+call try "o~delete"
+call try "o~get"
 call try "o~set('x')"
 exit
 try:
@@ -1251,16 +1280,7 @@ bad: say arg(1) '=&gt;' condition('o')~code
   nop
 </code></pre>
 <pre><code class="language-output">o~delete =&gt; 98.901
-o~empty =&gt; 98.901
 o~get =&gt; 98.901
-o~lineIn =&gt; 98.901
-o~lineOut('x') =&gt; 98.901
-o~makeArray =&gt; 98.901
-o~pull =&gt; 98.901
-o~push('x') =&gt; 98.901
-o~queue('x') =&gt; 98.901
-o~queued =&gt; 98.901
-o~say('x') =&gt; 98.901
 o~set('x') =&gt; 98.901
 </code></pre>
 <div class="rule" id="r-class.rexxqueue.deviation.206"><a href="#r-class.rexxqueue.deviation.206">[class.rexxqueue.deviation.206]</a> <a class="deviation-link" href="../deviations.html#deviation-206">Deviation 206</a></div>

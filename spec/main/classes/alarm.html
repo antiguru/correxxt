@@ -1058,8 +1058,10 @@ done
 <p>A subclass of <code>Alarm</code> whose <code>init</code> does not send <code>init</code> to its superclass, by
 <code>self~init:super</code> or <code>FORWARD</code>, makes an alarm that is not set, and every
 instance method of the class other than <code>init</code> sent to it raises <code>SYNTAX 98.901</code>: <code>attachment</code>, <code>cancel</code>, <code>canceled</code>, <code>cancelled</code>, <code>scheduledTime</code> and
-<code>triggered</code>. ooRexx answers <code>triggered</code> with the string <code>TRIGGERED</code> and raises
-<code>SYNTAX 34.902</code> from <code>cancel</code>; the example is not run against it.</p>
+<code>triggered</code>. ooRexx answers <code>attachment</code>, <code>canceled</code>, <code>cancelled</code> and
+<code>scheduledTime</code> of such an alarm without an error, answers <code>triggered</code> with the
+string <code>TRIGGERED</code>, and raises <code>SYNTAX 34.902</code> from <code>cancel</code>; the example is not
+run against it.</p>
 <pre><code class="language-rexx">o = .lazy~new
 call try "o~attachment"
 call try "o~cancel"

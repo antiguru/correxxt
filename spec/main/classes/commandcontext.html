@@ -1439,7 +1439,8 @@ condition is always an <code>Array</code>, empty when <code>additional</code> is
 Whether <code>additional</code> is an <code>Array</code> is asked by sending it <code>isA</code> with <code>Array</code>,
 whose answer is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>: one that is then
 neither 0 nor 1 raises <code>SYNTAX 34.901</code> in the handler (<a href="#r-class.commandcontext.deviation.239">Deviation
-239</a>).
+239</a>). An object that answers 1 but is
+not an instance of <code>Array</code> or of a subclass of it supplies one value.
 The text of the message is not specified. <code>code</code> is required (<code>SYNTAX 93.901</code>).
 The method reads a string by its own characters and sends other code objects
 <code>REQUEST('String')</code>. If the request gives no string, it raises <code>93.986</code> in
@@ -1498,7 +1499,7 @@ refused:
 x        went through, rc 0
 </code></pre>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_addl', .w~new)
-do w over 'text none nil array two bad pad exact'~makeArray(' ')
+do w over 'text none nil array two bad pad exact liar'~makeArray(' ')
   call try w
 end
 x = .commandhandler~deregister('spec_cc_addl')
@@ -1526,8 +1527,12 @@ raised:
     when command = 'bad' then x = caller~raise('SYNTAX', '40.999', .array~of('a', 'b'))
     when command = 'pad' then x = caller~raise('SYNTAX', '40.0999', .array~of('a', 'b'))
     when command = 'exact' then x = caller~raise('SYNTAX', '98.941', .array~of('a', 'b'))
+    when command = 'liar' then x = caller~raise('SYNTAX', 98.900, .liar~new)
   end
   return 0
+::class liar
+::method isA
+  return 1
 </code></pre>
 <pre><code class="language-output">text  98.900 Array 1 some text
 none  98.900 Array 0 
@@ -1537,6 +1542,7 @@ two   98.900 Array 2 a|b
 bad   98.941 Array 1 40.999
 pad   98.941 Array 1 40.999
 exact 98.941 Array 2 a|b
+liar  98.900 Array 1 a LIAR
 </code></pre>
 <div class="rule" id="r-class.commandcontext.raise.once"><a href="#r-class.commandcontext.raise.once">[class.commandcontext.raise.once]</a></div>
 <p>A command raises at most one condition. After a call of <code>raise</code>, <code>raiseError</code>

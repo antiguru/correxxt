@@ -177,7 +177,7 @@
 <pre><code>LINEOUT([name] [, [string] [, line]])
 </code></pre>
 <p class="references">ANSI: 9.7.5; rexxref: Functions &gt; Built-in Functions &gt; LINEOUT (Line Output)</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-56">D56</a>, <a href="../deviations.html#deviation-60">D60</a>, <a href="../deviations.html#deviation-73">D73</a>, <a href="../deviations.html#deviation-82">D82</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-60">D60</a>, <a href="../deviations.html#deviation-73">D73</a></p>
 <p>LINEOUT writes a string and a line end to a <a href="index.html#r-bif.index.stream.name">stream</a>
 and answers 0 when it did, or 1 when it could not. Given a line number it
 writes there; given neither a string nor a line number it closes the
@@ -357,8 +357,9 @@ file that does not exist is created by it, and the characters written are in
 the file afterwards. When they cannot be written, it <a href="stream.html#r-bif.stream.deviation.265">answers
 1</a>.
 A standard stream is closed in the same way, and its next use opens it again,
-as <a href="index.html#r-bif.index.stream.lifetime">the lifetime rule</a> says; ooRexx differs (see
-<a href="index.html#r-bif.index.stream.lifetime.deviation.98">Deviation 98</a>).</p>
+as <a href="index.html#r-bif.index.stream.lifetime">the lifetime rule</a> says; on the standard
+input ooRexx differs (see <a href="index.html#r-bif.index.stream.lifetime.deviation.98">Deviation
+98</a>).</p>
 <pre><code class="language-rexx">f = 'spec-lineout-close.tmp'
 call sysfiledelete f
 say lineout(f) (stream(f, 'c', 'query exists') \== '') chars(f)
@@ -372,6 +373,11 @@ call sysfiledelete f
 0 0 UNKNOWN
 4 abc
 </code></pre>
+<div class="rule" id="r-bif.lineout.close.fifo"><a href="#r-bif.lineout.close.fifo">[bif.lineout.close.fifo]</a></div>
+<p>A LINEOUT that closes a FIFO, which this program opened by writing to it,
+answers 0 and consumes none of what is in the FIFO, so a reader gets every
+line written. A test shows this, since an example has no reader to hold the
+FIFO open.</p>
 <h2 id="when-the-write-fails"><a class="header" href="#when-the-write-fails">When the write fails</a></h2>
 <div class="rule" id="r-bif.lineout.fail"><a href="#r-bif.lineout.fail">[bif.lineout.fail]</a></div>
 <p>When the stream cannot be written, LINEOUT writes nothing, answers 1 and
@@ -498,14 +504,12 @@ charout [aYXdQ   ]
 close [ZYXdQ   ]
 refused 93.907 READY: [abX efgh]
 </code></pre>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-bif.lineout.deviation.56"><a href="#r-bif.lineout.deviation.56">[bif.lineout.deviation.56]</a> <a class="deviation-link" href="../deviations.html#deviation-56">Deviation 56</a></div>
+<div class="rule" id="r-bif.lineout.line.after-characters"><a href="#r-bif.lineout.line.after-characters">[bif.lineout.line.after-characters]</a></div>
 <p>A <code>line</code> counts from the start of the data, as <a href="#r-bif.lineout.line">the line
 rule</a> says, by the line ends that are there, whichever
-operation touched the stream before. ooRexx counts from a line number that it
-tracks, which an operation on characters resets: a LINEOUT that gives a line
-past the last one then writes past the end of the data, and the characters
-between are <code>'00'x</code>.</p>
+operation touched the stream before, one on characters included: a LINEOUT
+that gives a line past the last one after a read of characters writes at the
+end of the data.</p>
 <pre><code class="language-rexx">f = 'spec-lineout-dev56.tmp'
 call sysfiledelete f
 call lineout f, 'x'
@@ -520,6 +524,7 @@ call sysfiledelete f
 </code></pre>
 <pre><code class="language-output">780A7A0A7A0A
 </code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-bif.lineout.deviation.60"><a href="#r-bif.lineout.deviation.60">[bif.lineout.deviation.60]</a> <a class="deviation-link" href="../deviations.html#deviation-60">Deviation 60</a></div>
 <p>A <code>'1a'x</code> at the end of a stream is data like any other character: a write
 without a <code>line</code> goes after it. ooRexx treats a final <code>'1a'x</code> as the end of
@@ -542,13 +547,6 @@ starts is open on <code>/dev/null</code>, so a LINEOUT to it answers 0 and the s
 <code>READY:</code>. In ooRexx the write answers 1 and the stream is <code>ERROR:9</code> (<a href="../deviations.html#deviation-73">Deviation
 73</a>). The examples
 of this book run with both open, so tests show this.</p>
-<div class="rule" id="r-bif.lineout.deviation.82"><a href="#r-bif.lineout.deviation.82">[bif.lineout.deviation.82]</a> <a class="deviation-link" href="../deviations.html#deviation-82">Deviation 82</a></div>
-<p>A LINEOUT that closes a FIFO, which this program opened by writing to it,
-answers 0 and consumes none of what is in the FIFO, so a reader gets every
-line written. ooRexx answers 1 and consumes one byte: the reader of a line
-<code>hello</code> that was written before the close gets <code>ello</code> (<a href="../deviations.html#deviation-82">Deviation
-82</a>). A test shows this, since an
-example has no reader to hold the FIFO open.</p>
 
                     </main>
 

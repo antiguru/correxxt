@@ -177,13 +177,12 @@
 <pre><code>SysWait()
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysWait (Unix-like systems only)</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-157">D157</a></p>
 <p>SysWait waits for a child process that the program has made with
 <a href="sysfork.html">SysFork</a> to end, and answers what the system reports about it.
 <a href="sysfork.html">SysFork</a> is refused (<a href="sysfork.html#r-util.sysfork.deviation.42">Deviation
 42</a>), so that a program has no child process to
-wait for. A call answers <code>-1</code> when there is no child to wait for (<a href="#r-util.syswait.deviation.157">Deviation
-157</a>).</p>
+wait for. A call answers <code>-1</code> when there is no child to wait for (<a href="#r-util.syswait.no-child">the
+rule</a>).</p>
 <h2 id="arguments"><a class="header" href="#arguments">Arguments</a></h2>
 <div class="rule" id="r-util.syswait.args"><a href="#r-util.syswait.args">[util.syswait.args]</a></div>
 <p>SysWait takes no argument. Any argument raises <code>SYNTAX 88.922</code>, whether it is
@@ -208,11 +207,10 @@ e: say condition('o')~code
 88.922
 88.922
 </code></pre>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-util.syswait.deviation.157"><a href="#r-util.syswait.deviation.157">[util.syswait.deviation.157]</a> <a class="deviation-link" href="../deviations.html#deviation-157">Deviation 157</a></div>
+<h2 id="no-child"><a class="header" href="#no-child">No child</a></h2>
+<div class="rule" id="r-util.syswait.no-child"><a href="#r-util.syswait.no-child">[util.syswait.no-child]</a></div>
 <p>A call of SysWait made when the program has no child process that it could
-wait for answers <code>-1</code>. ooRexx answers a number that nothing set, which differs
-from run to run. The example runs the calls in a program of its own, which has
+wait for answers <code>-1</code>. The example runs the calls in a program of its own, which has
 no child.</p>
 <pre><code class="language-rexx">address system 'rexx -e "say SysWait(); say SysWait()"' with output stem r.
 do i = 1 to r.0

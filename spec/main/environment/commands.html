@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="command-environments"><a class="header" href="#command-environments">Command environments</a></h1>
 <p class="references">rexxref: General Concepts &gt; Commands to External Environments &gt; Environment; Useful Services &gt; The RXQUEUE Filter</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-11">D11</a>, <a href="../deviations.html#deviation-91">D91</a>, <a href="../deviations.html#deviation-93">D93</a>, <a href="../deviations.html#deviation-146">D146</a>, <a href="../deviations.html#deviation-147">D147</a>, <a href="../deviations.html#deviation-148">D148</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-11">D11</a>, <a href="../deviations.html#deviation-93">D93</a>, <a href="../deviations.html#deviation-146">D146</a>, <a href="../deviations.html#deviation-147">D147</a>, <a href="../deviations.html#deviation-148">D148</a></p>
 <p>A command that a program sends goes to an environment, which runs it and
 answers with a return code. <a href="../instructions/command.html#r-instr.command.send">The commands page</a>
 specifies what is sent and how <code>RC</code> and <code>.RS</code> are set, <a href="../instructions/address.html">the ADDRESS
@@ -525,22 +525,19 @@ say rc .rs
 </code></pre>
 <pre><code class="language-output">-13 1
 </code></pre>
-<div class="rule" id="r-env.commands.rc.deviation.91"><a href="#r-env.commands.rc.deviation.91">[env.commands.rc.deviation.91]</a> <a class="deviation-link" href="../deviations.html#deviation-91">Deviation 91</a></div>
+<div class="rule" id="r-env.commands.rc.reaped"><a href="#r-env.commands.rc.reaped">[env.commands.rc.reaped]</a></div>
 <p>A command whose process was reaped before the interpreter waited for it has no
-exit status that the interpreter can read. Its return code is <code>-10</code>, and it
+exit status that the interpreter can read. Its return code is <code>-1</code>, and it
 raises <a href="../conditions/error.html#r-cond.error.raise">ERROR</a>. Every command's process is reaped so while
 the program has the signal <code>SIGCHLD</code> (17 on Linux, 20 on macOS) ignored with
 <a href="../rxunixsys/syssignal.html#r-rxunixsys.syssignal.action"><code>SysSignal</code></a>, and a command's process can be when
-<a href="../rexxutil/syswait.html"><code>SysWait</code></a> waits at the same time. ooRexx answers
-<code>0</code>, or a negative number that varies from run to run, and raises no
-condition (<a href="../deviations.html#deviation-91">Deviation
-91</a>). A test
-shows it in a process of its own, since ignoring <code>SIGCHLD</code> holds for every
-child of the process.</p>
+<a href="../rexxutil/syswait.html"><code>SysWait</code></a> waits at the same time. A test shows it in
+a process of its own, since ignoring <code>SIGCHLD</code> holds for every child of the
+process.</p>
 <blockquote>
 <p><strong>Note.</strong> <a href="../deviations.html#deviation-10">Deviation 10</a> says
 what the return code is when a halt interrupts the wait for a command, and
-<a href="#r-env.commands.rc.deviation.91">the rule above</a>
+<a href="#r-env.commands.rc.reaped">the rule above</a>
 what it is for a command whose process was gone before the wait. A command
 that a program sends to an environment that does not exist answers <code>30</code>, as
 <a href="#r-env.commands.names">the first rule</a> says.</p>

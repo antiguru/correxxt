@@ -41,8 +41,8 @@
 <a href=#41 id=41 data-nosnippet>41</a>
 <a href=#42 id=42 data-nosnippet>42</a><span class="doccomment">/// Opens `path` as an OPEN with these options does (`bif.stream.open.result`,
 <a href=#43 id=43 data-nosnippet>43</a>/// `bif.stream.open.mode`). A file for writing only is opened for reading too where it allows that,
-<a href=#44 id=44 data-nosnippet>44</a>/// because the line of a position is counted in it. One that can't be read keeps its data, also
-<a href=#45 id=45 data-nosnippet>45</a>/// with REPLACE.
+<a href=#44 id=44 data-nosnippet>44</a>/// because the line of a position is counted in it; one that can't be read is opened for writing
+<a href=#45 id=45 data-nosnippet>45</a>/// alone, with the same APPEND and REPLACE (`bif.stream.open.write-only`).
 <a href=#46 id=46 data-nosnippet>46</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>open_as_asked(
 <a href=#47 id=47 data-nosnippet>47</a>    path: <span class="kw-2">&amp;</span>Path,
 <a href=#48 id=48 data-nosnippet>48</a>    access: Access,
@@ -58,7 +58,7 @@
 <a href=#58 id=58 data-nosnippet>58</a>        .append(existing == <span class="prelude-val">Some</span>(Existing::Append))
 <a href=#59 id=59 data-nosnippet>59</a>        .truncate(existing == <span class="prelude-val">Some</span>(Existing::Replace));
 <a href=#60 id=60 data-nosnippet>60</a>    <span class="kw">match </span>host.open(path) {
-<a href=#61 id=61 data-nosnippet>61</a>        <span class="prelude-val">Err</span>(<span class="kw">_</span>) <span class="kw">if </span>access == Access::Write =&gt; host.read(<span class="bool-val">false</span>).truncate(<span class="bool-val">false</span>).open(path),
+<a href=#61 id=61 data-nosnippet>61</a>        <span class="prelude-val">Err</span>(<span class="kw">_</span>) <span class="kw">if </span>access == Access::Write =&gt; host.read(<span class="bool-val">false</span>).open(path),
 <a href=#62 id=62 data-nosnippet>62</a>        opened =&gt; opened,
 <a href=#63 id=63 data-nosnippet>63</a>    }
 <a href=#64 id=64 data-nosnippet>64</a>}

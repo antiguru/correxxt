@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="arithmetic"><a class="header" href="#arithmetic">Arithmetic</a></h1>
 <p class="references">ANSI: 7.4.2, 7.4.3, 7.4.4, 7.4.5, 7.4.10; rexxref: Numbers and Arithmetic &gt; Arithmetic</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-53">D53</a>, <a href="../deviations.html#deviation-174">D174</a>, <a href="../deviations.html#deviation-175">D175</a>, <a href="../deviations.html#deviation-266">D266</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-53">D53</a>, <a href="../deviations.html#deviation-174">D174</a>, <a href="../deviations.html#deviation-175">D175</a></p>
 <p>The arithmetic operators are the infix <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>, <code>//</code> and <code>**</code>,
 and the prefix <code>+</code> and <code>-</code>. Each reads its operands as numbers, works to the
 precision that NUMERIC DIGITS sets, and answers a new number. This page says
@@ -643,13 +643,12 @@ lostdigits: say 'LOSTDIGITS' condition('D')
 </code></pre>
 <pre><code class="language-output">LOSTDIGITS 1000
 </code></pre>
-<div class="rule" id="r-num.arithmetic.deviation.266"><a href="#r-num.arithmetic.deviation.266">[num.arithmetic.deviation.266]</a> <a class="deviation-link" href="../deviations.html#deviation-266">Deviation 266</a></div>
+<div class="rule" id="r-num.arithmetic.exponent.sign"><a href="#r-num.arithmetic.exponent.sign">[num.arithmetic.exponent.sign]</a></div>
 <p>The exponent of <code>**</code> keeps its sign when <a href="#r-num.arithmetic.exponent">the exponent
 rule</a> rounds it to a whole number, so a negative
-fraction that rounds to -1 answers the reciprocal, as the exponent -1 does
-(<a href="../deviations.html#deviation-266">Deviation 266</a>). ooRexx takes such an exponent as 1 and answers the base: 2 for
-the first power below and 4 for the fourth. The third is no such case, because
-its prefix <code>-</code> rounds 0.99 to -1 before the power is taken.</p>
+fraction that rounds to -1 answers the reciprocal, as the exponent -1 does. In
+the third power below, the prefix <code>-</code> rounds 0.99 to -1 before the power is
+taken.</p>
 <pre><code class="language-rexx">numeric digits 1
 say (2 ** '-0.99') (2 ** '-1') (2 ** -0.99)
 numeric digits 3

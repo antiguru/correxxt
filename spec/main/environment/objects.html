@@ -950,8 +950,9 @@ it takes the entry <code>OUTPUT</code>, <code>ERROR</code>, <code>INPUT</code>, 
 stores another object there makes that object the one that the rules above
 send their messages to, from then on, for every package and activity. A class
 of the same name and an entry of a package's <code>local</code> directory change what the
-symbol finds, and not where the language writes or reads; an entry of
-<code>.environment</code> under the same name is not used while <code>.local</code> holds one. In
+symbol finds, and not where the language writes or reads, and so does an entry
+of <code>.environment</code> under the same name (<a href="#r-env.objects.missing">what happens without the
+entry</a>). In
 the example, the object that replaces <code>.output</code> is sent <code>SAY</code>, <code>LINEOUT</code> and
 <code>CHAROUT</code>, the one that replaces <code>.input</code> is sent <code>LINEIN</code>, the one that
 replaces <code>.error</code> is sent <code>LINEOUT</code>, the one that replaces <code>.traceoutput</code> is
@@ -1082,6 +1083,78 @@ x = lineout(, 'three')
 one
 two
 three
+</code></pre>
+<div class="rule" id="r-env.objects.missing"><a href="#r-env.objects.missing">[env.objects.missing]</a></div>
+<p>A program may remove the entry <code>OUTPUT</code>, <code>ERROR</code>, <code>INPUT</code> or <code>STDQUE</code> from
+<code>.local</code>. Where the rules above send a message to an entry that <code>.local</code> does
+not hold, the language sends none, and acts on the standard streams and an
+empty queue itself. SAY writes its line to the standard output. CHAROUT and
+LINEOUT write their string, LINEOUT with a line end after it, to the standard
+error when the name is <code>STDERR</code> or <code>STDERR:</code> in any case, and otherwise to the
+standard output, whatever other name sent them to the missing entry; all the
+characters are written, null characters included, and the builtin answers 0,
+and with no string writes nothing. LINEIN and CHARIN answer the null string,
+and CHARS and LINES answer 0: there is nothing to read, and PARSE LINEIN reads
+an empty line. STREAM sends its message to a new <code>Stream</code> of the name as
+given, which no stream table keeps, and answers what that object answers.
+Without <code>STDQUE</code>, PUSH and QUEUE do nothing, and LINEOUT to <code>QUEUE:</code> answers
+0; QUEUED and LINES of <code>QUEUE:</code> answer 0 and LINEIN of <code>QUEUE:</code> the null
+string, as for an empty queue, and PULL and PARSE PULL read as PARSE LINEIN
+does. RXQUEUE with the option <code>GET</code> or <code>SET</code> raises <code>SYNTAX 97.1</code>.
+The example removes every entry, and runs with an empty standard input.</p>
+<pre><code class="language-rexx">.local~remove('INPUT')
+.local~remove('ERROR')
+.local~remove('STDQUE')
+.local~remove('OUTPUT')
+say 'one' || '00'x || 'end'
+a = lineout(, 'two' || '00'x || 'end')
+b = charout('STDOUT:', 'three ')
+c = lineout('stderr', 'not on the standard output')
+push 'lost'
+queue 'lost'
+parse pull p
+parse linein v
+say a b c '['p']' '['v']' '['linein()']' '['charin()']' chars() lines() queued()
+say lines('QUEUE:') lineout('QUEUE:', 'x') '['linein('QUEUE:')']'
+say stream('STDOUT') stream('stdin', 'd')
+say code('GET') code('SET')
+exit
+code: procedure
+  signal on syntax
+  if arg(1) == 'GET' then call rxqueue 'Get'
+  else call rxqueue 'Set', 'SESSION'
+  return 'none'
+syntax: return condition('O')~code
+</code></pre>
+<pre><code class="language-output escaped">one\x00end
+two\x00end
+three 0 0 0 [] [] [] [] 0 0 0
+0 0 []
+UNKNOWN UNKNOWN:
+97.1 97.1
+</code></pre>
+<p class="example-status">Written with escapes.</p>
+<div class="rule" id="r-env.objects.missing.nil"><a href="#r-env.objects.missing.nil">[env.objects.missing.nil]</a></div>
+<p>An entry that holds <code>.nil</code> is not missing: the language sends its messages to
+<code>.nil</code>, which raises <code>SYNTAX 97.1</code>, except for SAY, which writes its line to
+the standard output when the entry <code>OUTPUT</code> holds <code>.nil</code>.</p>
+<pre><code class="language-rexx">.local~input = .nil
+say code('LINEIN') code('PARSE')
+.local~output = .nil
+say 'still written' code('LINEOUT')
+exit
+code: procedure
+  signal on syntax
+  select
+    when arg(1) == 'LINEIN' then call linein
+    when arg(1) == 'PARSE' then parse linein line
+    otherwise call lineout , 'lost'
+  end
+  return 'none'
+syntax: return condition('O')~code
+</code></pre>
+<pre><code class="language-output">97.1 97.1
+still written 97.1
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-env.objects.deviation.85"><a href="#r-env.objects.deviation.85">[env.objects.deviation.85]</a> <a class="deviation-link" href="../deviations.html#deviation-85">Deviation 85</a></div>

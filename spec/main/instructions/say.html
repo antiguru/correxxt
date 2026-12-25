@@ -177,7 +177,7 @@
 <pre><code>SAY [expression]
 </code></pre>
 <p class="references">ANSI: 6.3.2.81, 8.3.23; rexxref: Keyword Instructions &gt; SAY</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-40">D40</a>, <a href="../deviations.html#deviation-98">D98</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-40">D40</a></p>
 <p>SAY writes one line of text to the standard output. It evaluates its
 expression, converts the result to a string and writes that string followed by
 a line end. Without an expression it writes an empty line. The instruction
@@ -302,6 +302,24 @@ return 'given'
 got given
 given mine
 </code></pre>
+<div class="rule" id="r-instr.say.after-close"><a href="#r-instr.say.after-close">[instr.say.after-close]</a></div>
+<p>After a close of the standard output (see <a href="../builtins/index.html#r-bif.index.stream.lifetime">the stream lifetime
+rule</a>), SAY writes its line as usual, and the
+output is opened again. SAY raises no
+<a href="../conditions/notready.html#r-cond.notready.information"><code>NOTREADY</code></a> condition, whatever the state of the
+standard output, so the trap in the example does not run.</p>
+<pre><code class="language-rexx">say 'one'
+call stream 'stdout', 'c', 'close'
+signal on notready name nr
+say 'two'
+say 'three'
+exit
+nr: say 'notready'
+</code></pre>
+<pre><code class="language-output">one
+two
+three
+</code></pre>
 <h2 id="syntax"><a class="header" href="#syntax">Syntax</a></h2>
 <div class="rule" id="r-instr.say.keyword"><a href="#r-instr.say.keyword">[instr.say.keyword]</a></div>
 <p>The word SAY starts the instruction in any case, and it may be followed
@@ -379,26 +397,6 @@ say 'four'
 <pre><code class="language-output">one
 two three
 four
-</code></pre>
-<div class="rule" id="r-instr.say.deviation.98"><a href="#r-instr.say.deviation.98">[instr.say.deviation.98]</a> <a class="deviation-link" href="../deviations.html#deviation-98">Deviation 98</a></div>
-<p>After a close of the standard output (see <a href="../builtins/index.html#r-bif.index.stream.lifetime.deviation.98">the stream lifetime
-rule</a>), SAY writes its line as
-usual, and the output is opened again. In ooRexx the line does not
-appear at once, and what is written after the last close, flush or open is
-lost. SAY raises no <a href="../conditions/notready.html#r-cond.notready.information"><code>NOTREADY</code></a> condition in
-either, whatever the state of the standard output, so the trap in the example
-does not run.</p>
-<pre><code class="language-rexx">say 'one'
-call stream 'stdout', 'c', 'close'
-signal on notready name nr
-say 'two'
-say 'three'
-exit
-nr: say 'notready'
-</code></pre>
-<pre><code class="language-output">one
-two
-three
 </code></pre>
 
                     </main>

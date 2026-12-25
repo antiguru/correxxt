@@ -601,21 +601,18 @@
 <a href=#601 id=601 data-nosnippet>601</a>        program
 <a href=#602 id=602 data-nosnippet>602</a>    }
 <a href=#603 id=603 data-nosnippet>603</a>
-<a href=#604 id=604 data-nosnippet>604</a>    <span class="doccomment">/// The running interpreter writes into its queue: runs the three
-<a href=#605 id=605 data-nosnippet>605</a>    /// `PUSH`/`QUEUE` clauses through `Interp::run_activation` and inspects
-<a href=#606 id=606 data-nosnippet>606</a>    /// the queue afterward, since the type-level tests above cannot see
-<a href=#607 id=607 data-nosnippet>607</a>    /// whether `Interp::queue_evaluated` ever calls `Queue::push`/`Queue::queue`.
+<a href=#604 id=604 data-nosnippet>604</a>    <span class="doccomment">/// An interpreter with no `.local` entry `STDQUE`, as `Interp::new` builds
+<a href=#605 id=605 data-nosnippet>605</a>    /// it, runs `PUSH` and `QUEUE` without writing its queue
+<a href=#606 id=606 data-nosnippet>606</a>    /// (`r[env.objects.missing]`): the queue is reached only through that
+<a href=#607 id=607 data-nosnippet>607</a>    /// entry.
 <a href=#608 id=608 data-nosnippet>608</a>    </span><span class="attr">#[test]
-<a href=#609 id=609 data-nosnippet>609</a>    </span><span class="kw">fn </span>push_and_queue_actually_write_into_the_running_interpreters_queue() {
+<a href=#609 id=609 data-nosnippet>609</a>    </span><span class="kw">fn </span>push_and_queue_without_the_stdque_entry_write_nothing() {
 <a href=#610 id=610 data-nosnippet>610</a>        <span class="kw">let </span><span class="kw-2">mut </span>interp = Interp::new();
 <a href=#611 id=611 data-nosnippet>611</a>        <span class="kw">let </span>program = parse_program(<span class="string">b"push \"a\"\nqueue \"b\"\npush \"c\"\n"</span>.to_vec())
 <a href=#612 id=612 data-nosnippet>612</a>            .expect(<span class="string">"test program parses"</span>);
 <a href=#613 id=613 data-nosnippet>613</a>        activate(<span class="kw-2">&amp;mut </span>interp, program);
 <a href=#614 id=614 data-nosnippet>614</a>        interp.run_activation().expect(<span class="string">"push/queue never fail"</span>);
-<a href=#615 id=615 data-nosnippet>615</a>        <span class="macro">assert_eq!</span>(
-<a href=#616 id=616 data-nosnippet>616</a>            interp.queue.lines,
-<a href=#617 id=617 data-nosnippet>617</a>            VecDeque::from([<span class="string">b"c"</span>.to_vec(), <span class="string">b"a"</span>.to_vec(), <span class="string">b"b"</span>.to_vec()])
-<a href=#618 id=618 data-nosnippet>618</a>        );
-<a href=#619 id=619 data-nosnippet>619</a>    }
-<a href=#620 id=620 data-nosnippet>620</a>}
+<a href=#615 id=615 data-nosnippet>615</a>        <span class="macro">assert_eq!</span>(interp.queue.lines, VecDeque::&lt;Vec&lt;u8&gt;&gt;::new());
+<a href=#616 id=616 data-nosnippet>616</a>    }
+<a href=#617 id=617 data-nosnippet>617</a>}
 </code></pre></div></section></main></body></html>
