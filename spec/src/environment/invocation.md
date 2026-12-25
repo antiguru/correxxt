@@ -2,7 +2,7 @@
 element: "Invocation"
 kind: concept
 rexxref: "Rexx Runtime Objects > The SYSCARGS Array (.SYSCARGS); Rexx Runtime Objects > The Local Directory (.LOCAL); Useful Services > Distributing Programs without Source"
-deviations: [41, 96, 141, 153]
+deviations: [41, 96, 141, 153, 277]
 ---
 
 # Invocation
@@ -753,3 +753,9 @@ rule decides first: one cut inside a group of four is `3.905`, and one cut
 between groups is `3.903`. ooRexx runs an image that has bytes after its end
 and ignores those bytes, and it ignores some changed header bytes and crashes
 on others (Deviation 153).
+
+r[env.invocation.deviation.277]
+An output file of `rexxc` that cannot be written, as on a full disk or to
+`/dev/full`, gives the error `3.902` and the status 253, as [the output
+rule](r:env.invocation.rexxc.output) says. ooRexx writes no report and ends
+with 0, though the file holds nothing of the image (Deviation 277).
