@@ -166,14 +166,15 @@ the string gives. This book does not specify which time zone a program runs
 in. On Unix the environment variable `TZ` can name one by a rule as POSIX has
 it: a name, how far the zone is behind UTC, and where it has summer time, its
 name, how far it is behind UTC then, and when it starts and ends. Without the
-last part, summer time is not specified in detail: correxxt starts and ends it
-at 02:00 local time on the days of the United States, the second Sunday of March
-and the first of November, as a C library does by itself, and ooRexx as the zone
-does that the host names for such rules, where it names one. What a rule that
-does not have this form stands for is not specified either. The zone is read
-with the clock, at the clause's [moment](r:bif.index.dt.stamp). A program that changes it, as by setting `TZ`
-with [VALUE](r:bif.value.os) in the environment, has the new zone at the next
-reading of the clock: in the same clause when no DATE or TIME call came
+last part, correxxt starts summer time on the second Sunday of March and ends it
+on the first of November, the days of the United States, at 02:00 local time. On
+ooRexx, the days and the hour come from the file `posixrules` of the host where
+there is one, and are these where there is none. A zone whose start or end is
+there and can't be read has no summer time; ooRexx reads some of these in another
+way, and a program must not rely on them. The zone is read with the clock, at
+the clause's [moment](r:bif.index.dt.stamp). A program that changes it, as by
+setting `TZ` with [VALUE](r:bif.value.os) in the environment, has the new zone at
+the next reading of the clock: in the same clause when no DATE or TIME call came
 before the change there, and from the next clause otherwise.
 
 ```rexx

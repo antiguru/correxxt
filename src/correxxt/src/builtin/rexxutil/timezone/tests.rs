@@ -36,6 +36,10 @@ fn a_rule_gives_the_offsets_in_winter_and_in_summer() {
         ("ABC5DEF4", "-300 -240s"),
         ("ABC5DEF3:30", "-300 -210s"),
         ("ABC5DEF,", "-300 -240s"),
+        ("ABC5DEFx", "-300 -240s"),
+        // Its end alone is missing.
+        ("ABC5DEF,M3.2.0", "-300 -240s"),
+        ("ABC5DEF,M8.1.0,", "-300 -300"),
         // Numbers past their range.
         ("ABC25", "-1440 -1440"),
         ("ABC-99999999999999999999", "1440 1440"),
@@ -43,8 +47,13 @@ fn a_rule_gives_the_offsets_in_winter_and_in_summer() {
         // Only what can be read counts.
         ("ABC5DE", "-300 -300"),
         ("ABC5x", "-300 -300"),
-        ("ABC5DEF,M13.1.0,M11.1.0", "-300 -240s"),
-        ("ABC5DEF,M3.2.0", "-300 -240s"),
+        ("ABC5DEF,M3.2.0,M11.1.0x", "-300 -240s"),
+        // A day that can't be read leaves no summer time.
+        ("EST5EDT,M13.1.0,M11.1.0", "-300 -300"),
+        ("EST5EDT,M3.2.0,M13.1.0", "-300 -300"),
+        ("EST5EDT,J400,J1", "-300 -300"),
+        ("EST5EDT,x", "-300 -300"),
+        ("EST5EDT,M3.2.0 M11.1.0", "-300 -300"),
         // No name or no offset.
         ("AB5", "0 0"),
         ("ABC", "0 0"),

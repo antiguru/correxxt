@@ -22,6 +22,8 @@ const ZONES: &[&str] = &[
     "CET-1CEST",
     "EST5EDT4",
     "<-02>2<-01>,M3.5.0/-1,M10.5.0/0",
+    // One whose start can't be read, which leaves no summer time.
+    "EST5EDT,M13.1.0,M11.1.0",
 ];
 
 /// One line per probe, each a program and what it is the witness for.

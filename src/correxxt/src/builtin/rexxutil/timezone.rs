@@ -45,7 +45,7 @@ const LONGEST_CHANGE: i32 = 167;
 
 /// When summer time starts and ends where the value names one without saying when: what POSIX leaves to
 /// the system, and Linux, macOS and Windows take from the United States.
-const USUAL_CHANGES: &[u8] = b",M3.2.0,M11.1.0";
+const USUAL_CHANGES: [&[u8]; 2] = [b"M3.2.0", b"M11.1.0"];
 
 /// What a value of `TZ` stands for.
 pub(crate) enum Named<'a> {
@@ -178,7 +178,8 @@ pub(crate) fn program_zone(interp: &Interp) -> Zone {
 
 /// The zone of `rule`: a name and how far it is behind UTC, and where the zone has summer time, its name,
 /// how far it is behind UTC (else an hour less) and when it starts and ends (else [`USUAL_CHANGES`]).
-/// What follows the last part that can be read is ignored. `None` where `rule` doesn't start with a name
+/// What follows the last part is ignored, but a start or an end that can't be read leaves the zone
+/// without summer time. `None` where `rule` doesn't start with a name
 /// and an offset.
 fn zone_by_rule(rule: &[u8]) -> Option<TimeZone> {
     let (_, rest) = read_name(rule)?;
@@ -187,7 +188,7 @@ fn zone_by_rule(rule: &[u8]) -> Option<TimeZone> {
     let summer = read_name(rest).and_then(|(_, rest)| {
         let (behind, rest) = read_offset(rest).unwrap_or((behind - HOUR, rest));
         let summer = LocalTimeType::new(-behind, true, None).ok()?;
-        changes(standard, summer, rest).or_else(|| changes(standard, summer, USUAL_CHANGES))
+        changes(standard, summer, rest)
     });
     let (kinds, rule) = match summer {
         Some(summer) => (
@@ -199,10 +200,19 @@ fn zone_by_rule(rule: &[u8]) -> Option<TimeZone> {
     TimeZone::new(Vec::new(), kinds, Vec::new(), Some(rule)).ok()
 }
 
-/// The rule for the changes in `text`: a comma and the start of summer time, a comma and its end.
+/// The rule for the changes in `text`: a comma and the start of summer time, a comma and its end. One
+/// that is missing is the usual one. `None` where one is there and can't be read.
 fn changes(standard: LocalTimeType, summer: LocalTimeType, text: &[u8]) -> Option<AlternateTime> {
-    let (start, start_time, rest) = read_change(text.strip_prefix(b",")?)?;
-    let (end, end_time, _) = read_change(rest.strip_prefix(b",")?)?;
+    let [usual_start, usual_end] = USUAL_CHANGES;
+    let given = text.strip_prefix(b",").unwrap_or_default();
+    let (start, start_time, rest) = match given {
+        [] => read_change(usual_start)?,
+        given => read_change(given)?,
+    };
+    let (end, end_time, _) = match rest {
+        [] | [b','] => read_change(usual_end)?,
+        rest => read_change(rest.strip_prefix(b",")?)?,
+    };
     AlternateTime::new(standard, summer, start, start_time, end, end_time).ok()
 }
 
