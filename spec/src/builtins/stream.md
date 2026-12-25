@@ -1932,8 +1932,8 @@ stream is closed all the same: its state is `UNKNOWN` afterwards, but `ERROR`
 for an instance whose `open` failed, and what could not be written is lost. A
 failure that `FLUSH` or a write has answered is not answered again. The stream
 that a [redirection](r:instr.address.with.stream) writes raises NOTREADY for
-such a failure too. ooRexx answers `READY:` or 0 in each case and raises
-nothing.
+such a failure too, once for each write that fails, so one command can raise it
+several times. ooRexx answers `READY:` or 0 in each case and raises nothing.
 
 r[bif.stream.deviation.272]
 Where two streams write to one open file, one of them a `HANDLE:n` stream, each
