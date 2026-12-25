@@ -7,13 +7,14 @@
    started, then sleeps a second and adds `a` to ORDER; LIFOB notes that it started, sleeps two
    seconds and adds `b`. HOLD, guarded, has a thread send TICK and runs Rexx
    code for a second, and BUSY, guarded, runs Rexx code for a second. SERVE has a thread send
-   AWAITREPLY, runs Rexx code for a second and answers `served`, and AWAITREPLY says the result of
-   the message MSG. AWAITSEM waits on the event semaphore SEM and says so, MAINWAIT does so for
+   AWAITREPLY, runs Rexx code until that is about to wait and answers `served`, and AWAITREPLY says
+   the result of the message MSG. AWAITSEM waits on the event semaphore SEM and says so, MAINWAIT does so for
    up to ten seconds, POSTSEM posts it, and POSTNAP posts it, sleeps a second and says it ends.
    SLEEPY, guarded, sleeps a second. HOLDLATER, guarded, has a thread send LATER and runs Rexx
-   code for a second, and LATER sends TICK, from inside its own method. AWAITFLAG waits, with
-   GUARD OFF WHEN, until the attribute FLAG is 1 and says so. THREE says `one`, `two` and `three`,
-   one clause each, and SPIN calls AtStart and loops for ever. HALTSELF calls AtHaltIdle on the
+   code until that is about to wait, and LATER sends TICK, from inside its own method. AWAITFLAG
+   waits, with GUARD OFF WHEN, until the attribute FLAG is 1 and says so. AWAITREPLY, LATER and
+   AWAITFLAG set WAITS in .environment to 1 when they are about to wait. THREE says `one`, `two`
+   and `three`, one clause each, and SPIN calls AtStart and loops for ever. HALTSELF calls AtHaltIdle on the
    thread context of the thread running it, then says `after`. LONG calls AtStart, loops in Rexx
    until AtReleased sees that the misuse calls returned, and says `long done`. STALLED calls
    AtAwaitRelease, then says `released`. All six are unguarded. */
@@ -81,13 +82,14 @@
   do until time('E') > 1
   end
 ::method serve unguarded
+  .environment~waits = 0
   call AtSend self, 'AWAITREPLY'
-  call time 'R'
-  do until time('E') > 1
+  do until .environment~waits = 1
   end
   return 'served'
 ::method awaitreply unguarded
   expose msg
+  .environment~waits = 1
   say 'got' msg~result
 ::method awaitsem unguarded
   expose sem
@@ -112,15 +114,17 @@
 ::method sleepy
   call SysSleep 1
 ::method holdlater
+  .environment~waits = 0
   call AtSend self, 'LATER'
-  call time 'R'
-  do until time('E') > 1
+  do until .environment~waits = 1
   end
 ::method later unguarded
+  .environment~waits = 1
   return self~tick
 ::attribute flag
 ::method awaitflag unguarded
   expose flag
+  .environment~waits = 1
   guard off when flag = 1
   say 'flag seen'
 ::method three unguarded

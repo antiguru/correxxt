@@ -759,4 +759,5 @@ r[env.invocation.deviation.277]
 An output file of `rexxc` that cannot be written, as on a full disk or to
 `/dev/full`, gives the error `3.902` and the status 253, as [the output
 rule](r:env.invocation.rexxc.output) says. ooRexx writes no report and ends
-with 0, though the file holds nothing of the image (Deviation 277).
+with 0, though the file holds nothing of the image, or only its start
+(Deviation 277).

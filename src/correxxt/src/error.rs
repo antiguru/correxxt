@@ -66,6 +66,22 @@ impl Marks {
     const CAME_BACK: u8 = 16;
     const RAISE_OWNED: u8 = 32;
     const PASSES_TRAPS: u8 = 64;
+    const UNREAD_TEXT: u8 = 128;
+
+    /// It is the error of reading the string of an `INTERPRET`, which an EXIT
+    /// typed at the clause's stop goes before
+    /// (`r[env.debugging.input.transfer.interpret.error]`).
+    pub(crate) fn unread_text(self) -> bool {
+        self.0 & Self::UNREAD_TEXT != 0
+    }
+
+    pub(crate) fn set_unread_text(&mut self) {
+        self.0 |= Self::UNREAD_TEXT;
+    }
+
+    pub(crate) fn clear_unread_text(&mut self) {
+        self.0 &= !Self::UNREAD_TEXT;
+    }
 
     /// A `THROW` raised it, or `THROW PROPAGATE` passed it on: it travels
     /// from level to level until a CATCH clause or a `SIGNAL ON` trap takes

@@ -1516,7 +1516,7 @@ fn a_callback_waiting_for_a_post_after_a_native_call_is_not_refused() {
 }
 
 /// An attached thread's message waits with `GUARD OFF WHEN` for a flag the main program sets once
-/// it has run Rexx code for a second. The main program makes no progress while the message runs,
+/// the message is about to wait. The main program makes no progress while the message runs,
 /// so the wait never ends (Deviation 178). After five seconds stderr says so, and the wait goes on
 /// until the run is killed. The oracle says `flag seen`, so it is not asked.
 // spec: native.threads.attach.deviation.178

@@ -13,6 +13,8 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 correxxt = { path = "../src/correxxt" }
+correxxt-parse = { path = "../src/parse" }
+sha2 = "0.11"
 
 [workspace]
 
@@ -47,6 +49,27 @@ bench = false
 [[bin]]
 name = "tls_pkcs12"
 path = "fuzz_targets/tls_pkcs12.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parser"
+path = "fuzz_targets/parser.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parsed_image"
+path = "fuzz_targets/parsed_image.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "compiled_image"
+path = "fuzz_targets/compiled_image.rs"
 test = false
 doc = false
 bench = false

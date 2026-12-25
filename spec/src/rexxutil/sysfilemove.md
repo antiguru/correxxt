@@ -218,5 +218,7 @@ call SysRmDir 'c1zqmfd'
 r[util.sysfilemove.deviation.265]
 When SysFileMove moves a file to another file system and cannot write all of
 it, it removes the part it wrote to `target`, so that `target` names nothing, as
-before the call. ooRexx answers the same number and keeps `source` too, but
-leaves that part at `target`.
+before the call, and it keeps `source`. ooRexx leaves the part at `target`. It
+answers the number and keeps `source` when a write fails, but takes a write
+that the system cut short for a whole one: when that is the last write of the
+copy, it answers `0` and deletes `source`, so the rest of the file is lost.

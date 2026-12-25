@@ -205,6 +205,28 @@ A
 NOVALUE N
 ```
 
+r[bif.value.get.period]
+A name that is a period followed by digits, by an `E` or by both, with digits
+and maybe a sign after the `E`, as `.12`, `.E`, `.E5`, `.1E` and `.1E+5` are,
+is answered as it is, in uppercase, even where the environment has an entry
+for the name after the period, and so is a period alone, though the
+environment has an entry for the null name. Any other name that starts with a
+period, such as `.EX` or `.E1E1`, answers the entry, as the symbol does in a
+program.
+
+```rexx
+.local['E'] = 'entry'
+.local['E1'] = 'entry'
+.local['EX'] = 'entry'
+.local['12'] = 'entry'
+.local[''] = 'entry'
+say value('.E') value('.e1') value('.12') value('.') value('.EX') .E .E1
+```
+
+```output
+.E .E1 .12 . entry entry entry
+```
+
 r[bif.value.set]
 When `newvalue` is given, even as the null string, the variable named by
 `name` is given it as its value, after the result has been found: the result is

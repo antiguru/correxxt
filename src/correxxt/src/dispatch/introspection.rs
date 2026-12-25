@@ -206,6 +206,15 @@ fn behaviour_entries(
     selection: Selection,
     scope: Option<ObjRef>,
 ) -> Vec<Listed> {
+    // The `Class` object lists the methods that `Object` has for its instances,
+    // not the class methods of `Object`, which every other class object lists.
+    let model = interp.object_model();
+    let object_class_side = match (model.held_class("Class"), model.held_class("Object")) {
+        (Some(class), Some(object)) if matches!(selection, Selection::ClassSide(c) if c == class) => {
+            Some(object)
+        }
+        _ => None,
+    };
     let entries = match selection {
         Selection::Behaviour(handle) => interp.classes().methods_of(handle),
         Selection::ClassSide(class) => {
@@ -213,8 +222,15 @@ fn behaviour_entries(
             classes.methods_of(classes.class_view(class))
         }
     };
+    let classes = interp.classes();
     entries
         .into_iter()
+        .filter(|(name, found, method)| {
+            object_class_side.is_none_or(|object| {
+                *found != object
+                    || classes.find(classes.instance_view(object), name) == Some((object, *method))
+            })
+        })
         .filter(|(_, found, _)| scope.is_none_or(|wanted| wanted == *found))
         .map(|(name, scope, method)| Listed {
             name,

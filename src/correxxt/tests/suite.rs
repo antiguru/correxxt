@@ -1059,7 +1059,14 @@ fn l3_core_suite() {
     let revision = suite_revision();
     let (rows, malformed) = read_rows();
     assert!(malformed.is_empty(), "the row files: {malformed:#?}");
-    let groups = on_this_build(selected(discover_groups()), correxxt::NIGHTLY);
+    let discovered = discover_groups();
+    let expected = suite_rows::expected_groups(&revision).expect("the pinned group manifest");
+    let actual = discovered
+        .iter()
+        .map(|(dir, group)| group_path(dir, group))
+        .collect();
+    suite_rows::check_group_census(&expected, &actual).expect("the pinned ooTest checkout");
+    let groups = on_this_build(selected(discovered), correxxt::NIGHTLY);
     let settings = CrateSettings::from_env();
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(GROUPS_AT_ONCE)
@@ -1392,15 +1399,21 @@ mod judging {
     #[test]
     fn the_stable_builds_record_is_not_a_full_run() {
         use super::suite_rows::{ALL_GROUPS_LINE, full_run_record};
+        use std::fmt::Write as _;
+        let revision = include_str!("../../../corpus/suite-revision.txt").trim();
+        let expected = super::suite_rows::expected_groups(revision).unwrap();
         let record = |line: String| {
-            format!("# ootest revision 13178\n{line}\ngroup\ttest\trow\toracle\tcrate\n")
+            let mut text =
+                format!("# ootest revision {revision}\n{line}\ngroup\ttest\trow\toracle\tcrate\n");
+            for group in &expected {
+                let _ = writeln!(text, "# judged {group}");
+            }
+            let _ = writeln!(text, "# complete {}", expected.len());
+            text
         };
         assert_eq!(groups_line(None, true), ALL_GROUPS_LINE);
-        assert_eq!(
-            full_run_record(&record(groups_line(None, true)), "13178"),
-            Ok(())
-        );
-        assert!(full_run_record(&record(groups_line(None, false)), "13178").is_err());
+        assert!(full_run_record(&record(groups_line(None, true)), revision).is_ok());
+        assert!(full_run_record(&record(groups_line(None, false)), revision).is_err());
         assert_eq!(groups_line(Some("a/b"), true), "# groups a/b");
     }
 
@@ -1532,13 +1545,17 @@ fn only_a_record_of_every_group_at_the_recorded_revision_is_a_full_run() {
     let header = |revision: &str, groups: &str| {
         format!("# ootest revision {revision}\n{groups}\ngroup\ttest\trow\toracle\tcrate\n")
     };
-    assert_eq!(
-        full_run_record(&header("13178", ALL_GROUPS_LINE), "13178"),
-        Ok(())
+    let revision = include_str!("../../../corpus/suite-revision.txt").trim();
+    assert!(full_run_record(&header(revision, ALL_GROUPS_LINE), revision).is_err());
+    assert!(full_run_record(&header(revision, "# groups base/bif/C2X"), revision).is_err());
+    assert!(full_run_record(&header("13177", ALL_GROUPS_LINE), revision).is_err());
+    assert!(
+        full_run_record(
+            &format!("# ootest revision {revision}\ngroup\ttest\n"),
+            revision
+        )
+        .is_err()
     );
-    assert!(full_run_record(&header("13178", "# groups base/bif/C2X"), "13178").is_err());
-    assert!(full_run_record(&header("13177", ALL_GROUPS_LINE), "13178").is_err());
-    assert!(full_run_record("# ootest revision 13178\ngroup\ttest\n", "13178").is_err());
 }
 
 /// A block runs from its `[failure]` or `[error]` header to the blank line,
