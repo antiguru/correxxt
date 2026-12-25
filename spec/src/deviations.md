@@ -2769,10 +2769,8 @@ hold raises NOTREADY and leaves the data and the positions as they were
 where it can read another record or write over the data, and it reports nothing.
 Ruled by the owner on 2026-12-24 (#2213).
 
-## 276. An OPEN of the standard output loses nothing
+## 276. Withdrawn
 
-After an `OPEN` of the standard output or error stream, all that the program
-writes there stays ([rule](r:bif.stream.deviation.276)). Without `NOBUFFER`,
-ooRexx loses what was written after the last `FLUSH` or `CLOSE` of the stream
-when the program ends: all of a short output, and the end of a long one. Ruled
-by the owner on 2026-12-24 (#2213).
+What a program writes to its standard output or error stream after an `OPEN` of
+it stays, as in ooRexx r14327 ([rule](r:bif.stream.std.open)). Withdrawn on
+2026-12-25.

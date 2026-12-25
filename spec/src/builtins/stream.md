@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [49, 55, 56, 57, 59, 79, 80, 100, 167, 168, 171, 255, 265, 272, 275, 276]
+deviations: [49, 55, 56, 57, 59, 79, 80, 100, 167, 168, 171, 255, 265, 272, 275]
 ---
 
 # STREAM
@@ -1431,8 +1431,8 @@ program, and their state is `READY`. Their names are those of
 transient when it is a pipe, and the commands that need positions are not for
 a transient stream: a `SEEK` or `POSITION` of it raises `SYNTAX 93.958`.
 `OPEN` of a standard stream answers `READY:` whatever its options are, and the
-stream reads or writes the same input or output as before ([Deviation
-276](r:bif.stream.deviation.276)).
+stream reads or writes the same input or output as before ([its
+rule](r:bif.stream.std.open)).
 
 ```rexx
 say stream('stdin') stream('STDOUT:') stream('stderr') stream('stdin', 'd')
@@ -1452,6 +1452,23 @@ say stream('stdin', 'c', 'open') stream('stdin', 'c', 'open read write nosuch') 
 
 ```output
 READY: READY: READY
+```
+
+r[bif.stream.std.open]
+What a program writes to its standard output or error stream after an `OPEN` of
+it stays, whatever the options are, also where the program ends without a
+`FLUSH` or `CLOSE` of the stream.
+
+```rexx
+say 'before'
+say stream('stdout', 'c', 'open write')
+say 'after'
+```
+
+```output
+before
+READY:
+after
 ```
 
 r[bif.stream.handle]
@@ -2030,23 +2047,4 @@ call sysfiledelete f
 [] NOTREADY 1
 0 NOTREADY
 abcdef
-```
-
-r[bif.stream.deviation.276]
-What a program writes to its standard output or error stream after an `OPEN` of
-it stays, whatever the options are. ooRexx loses some of it when the program
-ends, unless `NOBUFFER` is among the options. It loses what no `FLUSH` or
-`CLOSE` of the stream came after, which is all of a short output and the end of
-a long one.
-
-```rexx
-say 'before'
-say stream('stdout', 'c', 'open write')
-say 'after'
-```
-
-```output
-before
-READY:
-after
 ```
