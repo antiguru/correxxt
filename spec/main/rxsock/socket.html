@@ -356,6 +356,39 @@ The NIL object 9
 The NIL object 9
 The NIL object 9
 </code></pre>
+<div class="rule" id="r-rxsock.socket.activities"><a href="#r-rxsock.socket.activities">[rxsock.socket.activities]</a></div>
+<p>While one activity waits in <code>send</code>, <code>recv</code> or <code>connect</code> of a socket, <code>close</code>,
+<code>string</code>, <code>errno</code>, <code>getOption</code>, <code>getPeerName</code> and <code>getSockName</code> of it answer in
+another, and so does <code>send</code> while it is <code>recv</code> that waits.</p>
+<pre><code class="language-rexx">srv = .Socket~new
+srv~~bind(.InetAddress~new('127.0.0.1', 0))~listen(5)
+do waits over .array~of('send', copies('x', 30000000)), .array~of('recv', 10)
+  cli = .Socket~new
+  cli~connect(.InetAddress~new('127.0.0.1', srv~getSockName~port))
+  peer = srv~accept
+  sent = .Message~new(cli, waits[1], 'i', waits[2])~~start
+  call SysSleep 0.3
+  waiting = \sent~completed
+  asked = .Message~new(.asker~new, 'ask', 'i', cli)~~start
+  do 100 until asked~completed
+    call SysSleep 0.05
+  end
+  say waits[1] 'waits' waiting 'answered' asked~completed
+  peer~close
+  sent~result
+  asked~result
+end
+srv~close
+::class asker
+::method ask
+  use arg socket
+  return socket~string socket~errno socket~getOption('SO_TYPE') -
+    socket~getSockName~port socket~getPeerName~port socket~close
+::requires "socket.cls"
+</code></pre>
+<pre><code class="language-output">send waits 1 answered 1
+recv waits 1 answered 1
+</code></pre>
 <h2 id="options"><a class="header" href="#options">Options</a></h2>
 <div class="rule" id="r-rxsock.socket.options"><a href="#r-rxsock.socket.options">[rxsock.socket.options]</a></div>
 <p><code>getOption(name)</code> answers the value of the socket option <code>name</code> as

@@ -397,7 +397,7 @@ numbers read a plain scalar as one without a tag. Where the second argument of
 <code>new</code> is <code>.true</code>, a node with a tag is an instance of <code>YamlTagged</code>, whose attribute
 <code>tag</code> is the tag as it is written and whose attribute <code>value</code> is the object, and
 which is the string of that object, or the null string for <code>.nil</code>, where a string
-is needed.</p>
+is needed. An assignment to <code>tag</code> or <code>value</code> raises <code>SYNTAX 97.1</code>.</p>
 <pre><code class="language-rexx">text = '[!!int 012, !shape {sides: 3}, !&lt;tag:x.org,2026:y&gt; "z"]'
 value = .Yaml~new(, .true)~parseString(text)
 do item over value
@@ -405,6 +405,10 @@ do item over value
 end
 say value[1]~value value[3]
 say '['.YamlTagged~new('!x', .nil)']' .Yaml~new~parseString(text)[3]
+signal on syntax
+value[1]~value = 13
+say value[1]
+syntax: say condition('o')~code
 ::requires "yaml.cls"
 </code></pre>
 <pre><code class="language-output">YAMLTAGGED !!int String
@@ -412,6 +416,7 @@ YAMLTAGGED !shape Table
 YAMLTAGGED !&lt;tag:x.org,2026:y&gt; String
 12 z
 [] z
+97.1
 </code></pre>
 <div class="rule" id="r-pkg.yaml.read.directives"><a href="#r-pkg.yaml.read.directives">[pkg.yaml.read.directives]</a></div>
 <p>The attribute <code>directivesMap</code> is an <code>IdentityTable</code> from the object of each

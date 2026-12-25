@@ -182,14 +182,14 @@ The examples run a server in the same program, as a class of their own that
 shows every line that it is sent.</p>
 <h2 id="the-session"><a class="header" href="#the-session">The session</a></h2>
 <div class="rule" id="r-pkg.rxftp.creation"><a href="#r-pkg.rxftp.creation">[pkg.rxftp.creation]</a></div>
-<p><code>new</code> takes no argument. The names of all methods begin with <code>Ftp</code>, but for six
+<p><code>new</code> ignores its arguments. The names of all methods begin with <code>Ftp</code>, but for six
 attributes. <code>BufSize</code> is the greatest number of bytes that one read takes. It has
 to be a whole number that is not negative. <code>CR_Remove</code> says whether <a href="#r-pkg.rxftp.type">an ASCII
 transfer</a> loses its carriage returns, and <code>Debug</code> whether the
 class shows what it does. What it shows then is unspecified. <code>CmdResponse</code>,
 <code>FtpErrno</code> and <code>Response</code> tell <a href="#r-pkg.rxftp.result">what came of the methods</a>.
 <code>FtpVersion</code> answers the version of the class.</p>
-<pre><code class="language-rexx">ftp = .rxftp~new
+<pre><code class="language-rexx">ftp = .rxftp~new('ignored')
 say ftp~class~superclass~id ftp~ftpVersion
 say ftp~bufSize ftp~cr_remove ftp~debug '['ftp~ftpErrno']' ftp~response
 say ftp~cmdResponse~class~id ftp~cmdResponse~items ftp~ftpGetType ftp~ftpGetMode

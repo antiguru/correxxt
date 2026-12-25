@@ -346,32 +346,82 @@ call SysFileDelete name
 3 [Cy] [7] 2
 The NIL object
 </code></pre>
+<div class="rule" id="r-pkg.csvstream.read.lineend"><a href="#r-pkg.csvstream.read.lineend">[pkg.csvstream.read.lineend]</a></div>
+<p><code>lineEnd</code> is what <code>csvLineIn</code> puts between two lines of a field that has more than
+one, at first <code>.endOfLine</code>. <code>rawText</code> has it too. It says nothing about what is
+written.</p>
+<pre><code class="language-rexx">name = 'lines.csv'
+file = .Stream~new(name)
+file~~open('write replace')~~lineOut('"x')~~lineOut('y",2')~close
+csv = .csvStream~new(name)
+say (csv~lineEnd == .endOfLine)
+csv~lineEnd = ' / '
+csv~open('read')
+say csv~csvLineIn[1]
+say csv~rawText
+csv~close
+call SysFileDelete name
+::requires "csvStream.cls"
+</code></pre>
+<pre><code class="language-output">1
+x / y
+"x / y",2
+</code></pre>
+<div class="rule" id="r-pkg.csvstream.read.bom"><a href="#r-pkg.csvstream.read.bom">[pkg.csvstream.read.bom]</a></div>
+<p>Where <code>skipBOM?</code> is <code>.true</code>, a UTF-8 byte order mark, <code>EFBBBF</code>, at the start of a
+file is not part of its header. It is <code>.false</code> at first, and then the mark is the
+start of the name of the first column.</p>
+<pre><code class="language-rexx">name = 'mark.csv'
+file = .Stream~new(name)
+file~~open('write replace')~~lineOut('EFBBBF'x'name,age')~~lineOut('Ada,36')~close
+csv = .csvStream~new(name, .true)
+say csv~skipBOM?
+do skip over .false, .true
+  csv~skipBOM? = skip
+  csv~open('read')
+  row = csv~csvLineIn
+  say csv~headers~field(1)~name~c2x row[1]
+  csv~close
+end
+call SysFileDelete name
+::requires "csvStream.cls"
+</code></pre>
+<pre><code class="language-output">0
+EFBBBF6E616D65 Ada
+6E616D65 Ada
+</code></pre>
 <div class="rule" id="r-pkg.csvstream.read.errors"><a href="#r-pkg.csvstream.read.errors">[pkg.csvstream.read.errors]</a></div>
 <p>After a field that has a qualifier but does not begin with one, <code>state</code> is <code>ERROR</code>
-and <code>description</code> says which field it was. The field is what the text has. The
-rows after it can be read, but the state stays <code>ERROR</code>, also when the stream is
-closed and opened again. How the rest of a text is read that is no CSV is not
+and <code>description</code> says which field it was. <code>lastDataError</code>, <code>.nil</code> before, is what
+<code>description</code> has after <code>ERROR:</code>. The field is what the text has. The
+rows after it can be read, but the state stays <code>ERROR</code> and <code>lastDataError</code> as it
+is, also when the stream is closed and opened again. An assignment to
+<code>lastDataError</code> changes the description and not the state.
+How the rest of a text is read that is no CSV is not
 specified.</p>
 <pre><code class="language-rexx">name = 'bad.csv'
 file = .Stream~new(name)
 file~~open('write replace')~~lineOut('5, "a" ,b')~~lineOut('c,d')~close
 csv = .csvStream~new(name)
 csv~open('read')
-say csv~state
+say csv~state csv~lastDataError
 do 2
   say '['csv~csvLineIn~toString('L', '][')']' csv~state csv~description~left(6)
 end
 csv~close
 csv~open('read')
-say csv~state
+say csv~state (csv~description == 'ERROR:'csv~lastDataError)
+csv~lastDataError = 'seen'
+say csv~state csv~description
 csv~close
 call SysFileDelete name
 ::requires "csvStream.cls"
 </code></pre>
-<pre><code class="language-output">READY
+<pre><code class="language-output">READY The NIL object
 [5][ "a" ][b] ERROR ERROR:
 [c][d] ERROR ERROR:
-ERROR
+ERROR 1
+ERROR ERROR:seen
 </code></pre>
 <h2 id="writing"><a class="header" href="#writing">Writing</a></h2>
 <div class="rule" id="r-pkg.csvstream.write.rows"><a href="#r-pkg.csvstream.write.rows">[pkg.csvstream.write.rows]</a></div>
@@ -668,6 +718,37 @@ a,1 "b",""""
 a ERROR
 "n"/1
 UNKNOWN 0
+</code></pre>
+<div class="rule" id="r-pkg.csvstream.read.bom.deviation.261"><a href="#r-pkg.csvstream.read.bom.deviation.261">[pkg.csvstream.read.bom.deviation.261]</a> <a class="deviation-link" href="../deviations.html#deviation-261">Deviation 261</a></div>
+<p>With <a href="#r-pkg.csvstream.read.bom"><code>skipBOM?</code></a> the byte order mark at the start of the
+file is in no field of the first row and not in <code>rawText</code>, whether the file has a
+header or not, and a header that <code>close</code> writes anew has it again before it. ooRexx
+takes it off the names of the columns alone. There it is in the first field of a
+file without a header and of a header that is read as a row, and <code>close</code> writes the
+header without it (<a href="../deviations.html#deviation-261">Deviation 261</a>).</p>
+<pre><code class="language-rexx">name = 'mark.csv'
+file = .Stream~new(name)
+file~~open('write replace')~~lineOut('EFBBBF'x'name,age')~~lineOut('Ada,36')~close
+csv = .csvStream~new(name)
+csv~skipBOM? = .true
+csv~open('read')
+say csv~csvLineIn[1] csv~rawText
+csv~close
+csv = .csvStream~new(name, .true)
+csv~skipBOM? = .true
+csv~skipHeaders = .false
+csv~open('both')
+say csv~csvLineIn[1] csv~values['name']
+csv~headers~field(2)~name = 'years'
+csv~close
+say file~lineIn~c2x
+file~close
+call SysFileDelete name
+::requires "csvStream.cls"
+</code></pre>
+<pre><code class="language-output">name name,age
+name name
+EFBBBF226E616D65222C22796561727322
 </code></pre>
 
                     </main>

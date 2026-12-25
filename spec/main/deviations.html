@@ -2414,10 +2414,13 @@ the negative numbers, the strings and the anchors on 2026-12-23 (#2069).</p>
 and rows so that the file cannot be read back or a row is lost, and answers
 <code>ERROR</code> as its state after a valid field with a line end in it. Its book promises
 the closing qualifier and fields with line ends. As there, a value that is a field
-in qualifiers already is written as it is, so it is read back without them. To close
+in qualifiers already is written as it is, so it is read back without them. With
+<code>skipBOM?</code>, a byte order mark is left out of every row and kept in the file
+(<a href="packages/csvstream.html#r-pkg.csvstream.read.bom.deviation.261">rule</a>), where ooRexx leaves it out of the
+column names only and loses it when it writes the header. To close
 a stream with a header that was never opened does nothing, and ooRexx raises <code>SYNTAX 97.1</code>. Ruled
-by the owner on 2026-12-23 (#2070, #2082).</p>
-<p class="deviation-uses">Stated in <a href="packages/csvstream.html#r-pkg.csvstream.deviation.261"><code>pkg.csvstream.deviation.261</code></a>, <a href="packages/csvstream.html#r-pkg.csvstream.write.deviation.261"><code>pkg.csvstream.write.deviation.261</code></a>.</p>
+by the owner on 2026-12-23 (#2070, #2082), and for <code>skipBOM?</code> on 2026-12-25 (#2270).</p>
+<p class="deviation-uses">Stated in <a href="packages/csvstream.html#r-pkg.csvstream.deviation.261"><code>pkg.csvstream.deviation.261</code></a>, <a href="packages/csvstream.html#r-pkg.csvstream.read.bom.deviation.261"><code>pkg.csvstream.read.bom.deviation.261</code></a>, <a href="packages/csvstream.html#r-pkg.csvstream.write.deviation.261"><code>pkg.csvstream.write.deviation.261</code></a>.</p>
 <h2 id="deviation-262"><a class="header" href="#deviation-262">262. EXECIO loses no data</a></h2>
 <p>correxxt's <code>EXECIO</code> (<a href="hostemu/index.html#r-hostemu.index.deviation.262">rule</a>) works in the cases below where
 ooRexx's loses data, refuses the work or hides an error. <code>HostEmu</code> stands for the

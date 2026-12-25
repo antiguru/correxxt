@@ -189,7 +189,8 @@ from a host and a port, the stream makes a socket of its own that is not
 connected yet, though its <code>state</code> is already <code>READY</code>; <code>open</code> connects that
 socket to the host and port and answers <code>READY:</code>.
 Made from a <code>Socket</code> that has no peer, <code>new</code> raises <code>SYNTAX 97.1</code>, and made from
-one argument that is not a <code>Socket</code>, it raises <code>SYNTAX 93.914</code>.</p>
+one argument that is not a <code>Socket</code>, it raises <code>SYNTAX 93.914</code>. A buffer size that
+is not a whole number, or is negative, raises <code>SYNTAX 93.923</code>.</p>
 <pre><code class="language-rexx">srv = .Socket~new
 say srv~bind(.InetAddress~new('127.0.0.1', 0)) srv~listen(5)
 port = srv~getSockName~port
@@ -207,10 +208,13 @@ say (other \== .nil)
 call close s, t, conn, other, srv
 call make .Socket~new
 call make 'not a socket'
+call make '127.0.0.1', port, 0
+call make '127.0.0.1', port, -1
+call make '127.0.0.1', port, 'many'
 exit
 make: procedure
   signal on syntax
-  s = .StreamSocket~new(arg(1))
+  s = .StreamSocket~sendWith('new', arg(1, 'A'))
   say 'made'
   return
 syntax: say condition('o')~code
@@ -231,6 +235,9 @@ READY READY:
 1
 97.1
 93.914
+made
+93.923
+93.923
 </code></pre>
 <h2 id="writing"><a class="header" href="#writing">Writing</a></h2>
 <div class="rule" id="r-rxsock.streamsocket.write"><a href="#r-rxsock.streamsocket.write">[rxsock.streamsocket.write]</a></div>

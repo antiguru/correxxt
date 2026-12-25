@@ -133210,6 +133210,39 @@ The NIL object 9
 The NIL object 9
 The NIL object 9
 </code></pre>
+<div class="rule" id="r-rxsock.socket.activities"><a href="rxsock/socket.html#r-rxsock.socket.activities">[rxsock.socket.activities]</a></div>
+<p>While one activity waits in <code>send</code>, <code>recv</code> or <code>connect</code> of a socket, <code>close</code>,
+<code>string</code>, <code>errno</code>, <code>getOption</code>, <code>getPeerName</code> and <code>getSockName</code> of it answer in
+another, and so does <code>send</code> while it is <code>recv</code> that waits.</p>
+<pre><code class="language-rexx">srv = .Socket~new
+srv~~bind(.InetAddress~new('127.0.0.1', 0))~listen(5)
+do waits over .array~of('send', copies('x', 30000000)), .array~of('recv', 10)
+  cli = .Socket~new
+  cli~connect(.InetAddress~new('127.0.0.1', srv~getSockName~port))
+  peer = srv~accept
+  sent = .Message~new(cli, waits[1], 'i', waits[2])~~start
+  call SysSleep 0.3
+  waiting = \sent~completed
+  asked = .Message~new(.asker~new, 'ask', 'i', cli)~~start
+  do 100 until asked~completed
+    call SysSleep 0.05
+  end
+  say waits[1] 'waits' waiting 'answered' asked~completed
+  peer~close
+  sent~result
+  asked~result
+end
+srv~close
+::class asker
+::method ask
+  use arg socket
+  return socket~string socket~errno socket~getOption('SO_TYPE') -
+    socket~getSockName~port socket~getPeerName~port socket~close
+::requires "socket.cls"
+</code></pre>
+<pre><code class="language-output">send waits 1 answered 1
+recv waits 1 answered 1
+</code></pre>
 <h2 id="options-6"><a class="header" href="#options-6">Options</a></h2>
 <div class="rule" id="r-rxsock.socket.options"><a href="rxsock/socket.html#r-rxsock.socket.options">[rxsock.socket.options]</a></div>
 <p><code>getOption(name)</code> answers the value of the socket option <code>name</code> as
@@ -133486,7 +133519,8 @@ from a host and a port, the stream makes a socket of its own that is not
 connected yet, though its <code>state</code> is already <code>READY</code>; <code>open</code> connects that
 socket to the host and port and answers <code>READY:</code>.
 Made from a <code>Socket</code> that has no peer, <code>new</code> raises <code>SYNTAX 97.1</code>, and made from
-one argument that is not a <code>Socket</code>, it raises <code>SYNTAX 93.914</code>.</p>
+one argument that is not a <code>Socket</code>, it raises <code>SYNTAX 93.914</code>. A buffer size that
+is not a whole number, or is negative, raises <code>SYNTAX 93.923</code>.</p>
 <pre><code class="language-rexx">srv = .Socket~new
 say srv~bind(.InetAddress~new('127.0.0.1', 0)) srv~listen(5)
 port = srv~getSockName~port
@@ -133504,10 +133538,13 @@ say (other \== .nil)
 call close s, t, conn, other, srv
 call make .Socket~new
 call make 'not a socket'
+call make '127.0.0.1', port, 0
+call make '127.0.0.1', port, -1
+call make '127.0.0.1', port, 'many'
 exit
 make: procedure
   signal on syntax
-  s = .StreamSocket~new(arg(1))
+  s = .StreamSocket~sendWith('new', arg(1, 'A'))
   say 'made'
   return
 syntax: say condition('o')~code
@@ -133528,6 +133565,9 @@ READY READY:
 1
 97.1
 93.914
+made
+93.923
+93.923
 </code></pre>
 <h2 id="writing-1"><a class="header" href="#writing-1">Writing</a></h2>
 <div class="rule" id="r-rxsock.streamsocket.write"><a href="rxsock/streamsocket.html#r-rxsock.streamsocket.write">[rxsock.streamsocket.write]</a></div>
@@ -139992,32 +140032,82 @@ call SysFileDelete name
 3 [Cy] [7] 2
 The NIL object
 </code></pre>
+<div class="rule" id="r-pkg.csvstream.read.lineend"><a href="packages/csvstream.html#r-pkg.csvstream.read.lineend">[pkg.csvstream.read.lineend]</a></div>
+<p><code>lineEnd</code> is what <code>csvLineIn</code> puts between two lines of a field that has more than
+one, at first <code>.endOfLine</code>. <code>rawText</code> has it too. It says nothing about what is
+written.</p>
+<pre><code class="language-rexx">name = 'lines.csv'
+file = .Stream~new(name)
+file~~open('write replace')~~lineOut('"x')~~lineOut('y",2')~close
+csv = .csvStream~new(name)
+say (csv~lineEnd == .endOfLine)
+csv~lineEnd = ' / '
+csv~open('read')
+say csv~csvLineIn[1]
+say csv~rawText
+csv~close
+call SysFileDelete name
+::requires "csvStream.cls"
+</code></pre>
+<pre><code class="language-output">1
+x / y
+"x / y",2
+</code></pre>
+<div class="rule" id="r-pkg.csvstream.read.bom"><a href="packages/csvstream.html#r-pkg.csvstream.read.bom">[pkg.csvstream.read.bom]</a></div>
+<p>Where <code>skipBOM?</code> is <code>.true</code>, a UTF-8 byte order mark, <code>EFBBBF</code>, at the start of a
+file is not part of its header. It is <code>.false</code> at first, and then the mark is the
+start of the name of the first column.</p>
+<pre><code class="language-rexx">name = 'mark.csv'
+file = .Stream~new(name)
+file~~open('write replace')~~lineOut('EFBBBF'x'name,age')~~lineOut('Ada,36')~close
+csv = .csvStream~new(name, .true)
+say csv~skipBOM?
+do skip over .false, .true
+  csv~skipBOM? = skip
+  csv~open('read')
+  row = csv~csvLineIn
+  say csv~headers~field(1)~name~c2x row[1]
+  csv~close
+end
+call SysFileDelete name
+::requires "csvStream.cls"
+</code></pre>
+<pre><code class="language-output">0
+EFBBBF6E616D65 Ada
+6E616D65 Ada
+</code></pre>
 <div class="rule" id="r-pkg.csvstream.read.errors"><a href="packages/csvstream.html#r-pkg.csvstream.read.errors">[pkg.csvstream.read.errors]</a></div>
 <p>After a field that has a qualifier but does not begin with one, <code>state</code> is <code>ERROR</code>
-and <code>description</code> says which field it was. The field is what the text has. The
-rows after it can be read, but the state stays <code>ERROR</code>, also when the stream is
-closed and opened again. How the rest of a text is read that is no CSV is not
+and <code>description</code> says which field it was. <code>lastDataError</code>, <code>.nil</code> before, is what
+<code>description</code> has after <code>ERROR:</code>. The field is what the text has. The
+rows after it can be read, but the state stays <code>ERROR</code> and <code>lastDataError</code> as it
+is, also when the stream is closed and opened again. An assignment to
+<code>lastDataError</code> changes the description and not the state.
+How the rest of a text is read that is no CSV is not
 specified.</p>
 <pre><code class="language-rexx">name = 'bad.csv'
 file = .Stream~new(name)
 file~~open('write replace')~~lineOut('5, "a" ,b')~~lineOut('c,d')~close
 csv = .csvStream~new(name)
 csv~open('read')
-say csv~state
+say csv~state csv~lastDataError
 do 2
   say '['csv~csvLineIn~toString('L', '][')']' csv~state csv~description~left(6)
 end
 csv~close
 csv~open('read')
-say csv~state
+say csv~state (csv~description == 'ERROR:'csv~lastDataError)
+csv~lastDataError = 'seen'
+say csv~state csv~description
 csv~close
 call SysFileDelete name
 ::requires "csvStream.cls"
 </code></pre>
-<pre><code class="language-output">READY
+<pre><code class="language-output">READY The NIL object
 [5][ "a" ][b] ERROR ERROR:
 [c][d] ERROR ERROR:
-ERROR
+ERROR 1
+ERROR ERROR:seen
 </code></pre>
 <h2 id="writing-3"><a class="header" href="#writing-3">Writing</a></h2>
 <div class="rule" id="r-pkg.csvstream.write.rows"><a href="packages/csvstream.html#r-pkg.csvstream.write.rows">[pkg.csvstream.write.rows]</a></div>
@@ -140314,6 +140404,37 @@ a,1 "b",""""
 a ERROR
 "n"/1
 UNKNOWN 0
+</code></pre>
+<div class="rule" id="r-pkg.csvstream.read.bom.deviation.261"><a href="packages/csvstream.html#r-pkg.csvstream.read.bom.deviation.261">[pkg.csvstream.read.bom.deviation.261]</a> <a class="deviation-link" href="packages/../deviations.html#deviation-261">Deviation 261</a></div>
+<p>With <a href="packages/csvstream.html#r-pkg.csvstream.read.bom"><code>skipBOM?</code></a> the byte order mark at the start of the
+file is in no field of the first row and not in <code>rawText</code>, whether the file has a
+header or not, and a header that <code>close</code> writes anew has it again before it. ooRexx
+takes it off the names of the columns alone. There it is in the first field of a
+file without a header and of a header that is read as a row, and <code>close</code> writes the
+header without it (<a href="packages/../deviations.html#deviation-261">Deviation 261</a>).</p>
+<pre><code class="language-rexx">name = 'mark.csv'
+file = .Stream~new(name)
+file~~open('write replace')~~lineOut('EFBBBF'x'name,age')~~lineOut('Ada,36')~close
+csv = .csvStream~new(name)
+csv~skipBOM? = .true
+csv~open('read')
+say csv~csvLineIn[1] csv~rawText
+csv~close
+csv = .csvStream~new(name, .true)
+csv~skipBOM? = .true
+csv~skipHeaders = .false
+csv~open('both')
+say csv~csvLineIn[1] csv~values['name']
+csv~headers~field(2)~name = 'years'
+csv~close
+say file~lineIn~c2x
+file~close
+call SysFileDelete name
+::requires "csvStream.cls"
+</code></pre>
+<pre><code class="language-output">name name,age
+name name
+EFBBBF226E616D65222C22796561727322
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="dateparser"><a class="header" href="#dateparser">DateParser</a></h1>
 <p class="references">rexxref: ooRexx Extensions Library Reference &gt; dateParser Class</p>
@@ -141328,14 +141449,14 @@ The examples run a server in the same program, as a class of their own that
 shows every line that it is sent.</p>
 <h2 id="the-session"><a class="header" href="#the-session">The session</a></h2>
 <div class="rule" id="r-pkg.rxftp.creation"><a href="packages/rxftp.html#r-pkg.rxftp.creation">[pkg.rxftp.creation]</a></div>
-<p><code>new</code> takes no argument. The names of all methods begin with <code>Ftp</code>, but for six
+<p><code>new</code> ignores its arguments. The names of all methods begin with <code>Ftp</code>, but for six
 attributes. <code>BufSize</code> is the greatest number of bytes that one read takes. It has
 to be a whole number that is not negative. <code>CR_Remove</code> says whether <a href="packages/rxftp.html#r-pkg.rxftp.type">an ASCII
 transfer</a> loses its carriage returns, and <code>Debug</code> whether the
 class shows what it does. What it shows then is unspecified. <code>CmdResponse</code>,
 <code>FtpErrno</code> and <code>Response</code> tell <a href="packages/rxftp.html#r-pkg.rxftp.result">what came of the methods</a>.
 <code>FtpVersion</code> answers the version of the class.</p>
-<pre><code class="language-rexx">ftp = .rxftp~new
+<pre><code class="language-rexx">ftp = .rxftp~new('ignored')
 say ftp~class~superclass~id ftp~ftpVersion
 say ftp~bufSize ftp~cr_remove ftp~debug '['ftp~ftpErrno']' ftp~response
 say ftp~cmdResponse~class~id ftp~cmdResponse~items ftp~ftpGetType ftp~ftpGetMode
@@ -142862,7 +142983,7 @@ numbers read a plain scalar as one without a tag. Where the second argument of
 <code>new</code> is <code>.true</code>, a node with a tag is an instance of <code>YamlTagged</code>, whose attribute
 <code>tag</code> is the tag as it is written and whose attribute <code>value</code> is the object, and
 which is the string of that object, or the null string for <code>.nil</code>, where a string
-is needed.</p>
+is needed. An assignment to <code>tag</code> or <code>value</code> raises <code>SYNTAX 97.1</code>.</p>
 <pre><code class="language-rexx">text = '[!!int 012, !shape {sides: 3}, !&lt;tag:x.org,2026:y&gt; "z"]'
 value = .Yaml~new(, .true)~parseString(text)
 do item over value
@@ -142870,6 +142991,10 @@ do item over value
 end
 say value[1]~value value[3]
 say '['.YamlTagged~new('!x', .nil)']' .Yaml~new~parseString(text)[3]
+signal on syntax
+value[1]~value = 13
+say value[1]
+syntax: say condition('o')~code
 ::requires "yaml.cls"
 </code></pre>
 <pre><code class="language-output">YAMLTAGGED !!int String
@@ -142877,6 +143002,7 @@ YAMLTAGGED !shape Table
 YAMLTAGGED !&lt;tag:x.org,2026:y&gt; String
 12 z
 [] z
+97.1
 </code></pre>
 <div class="rule" id="r-pkg.yaml.read.directives"><a href="packages/yaml.html#r-pkg.yaml.read.directives">[pkg.yaml.read.directives]</a></div>
 <p>The attribute <code>directivesMap</code> is an <code>IdentityTable</code> from the object of each
@@ -163608,10 +163734,13 @@ the negative numbers, the strings and the anchors on 2026-12-23 (#2069).</p>
 and rows so that the file cannot be read back or a row is lost, and answers
 <code>ERROR</code> as its state after a valid field with a line end in it. Its book promises
 the closing qualifier and fields with line ends. As there, a value that is a field
-in qualifiers already is written as it is, so it is read back without them. To close
+in qualifiers already is written as it is, so it is read back without them. With
+<code>skipBOM?</code>, a byte order mark is left out of every row and kept in the file
+(<a href="packages/csvstream.html#r-pkg.csvstream.read.bom.deviation.261">rule</a>), where ooRexx leaves it out of the
+column names only and loses it when it writes the header. To close
 a stream with a header that was never opened does nothing, and ooRexx raises <code>SYNTAX 97.1</code>. Ruled
-by the owner on 2026-12-23 (#2070, #2082).</p>
-<p class="deviation-uses">Stated in <a href="packages/csvstream.html#r-pkg.csvstream.deviation.261"><code>pkg.csvstream.deviation.261</code></a>, <a href="packages/csvstream.html#r-pkg.csvstream.write.deviation.261"><code>pkg.csvstream.write.deviation.261</code></a>.</p>
+by the owner on 2026-12-23 (#2070, #2082), and for <code>skipBOM?</code> on 2026-12-25 (#2270).</p>
+<p class="deviation-uses">Stated in <a href="packages/csvstream.html#r-pkg.csvstream.deviation.261"><code>pkg.csvstream.deviation.261</code></a>, <a href="packages/csvstream.html#r-pkg.csvstream.read.bom.deviation.261"><code>pkg.csvstream.read.bom.deviation.261</code></a>, <a href="packages/csvstream.html#r-pkg.csvstream.write.deviation.261"><code>pkg.csvstream.write.deviation.261</code></a>.</p>
 <h2 id="deviation-262"><a class="header" href="#deviation-262">262. EXECIO loses no data</a></h2>
 <p>correxxt's <code>EXECIO</code> (<a href="hostemu/index.html#r-hostemu.index.deviation.262">rule</a>) works in the cases below where
 ooRexx's loses data, refuses the work or hides an error. <code>HostEmu</code> stands for the
