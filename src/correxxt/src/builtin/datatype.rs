@@ -291,10 +291,31 @@ pub(crate) fn var(interp: &mut Interp, _name: &[u8], args: Args<'_>) -> Result<O
 /// an environment symbol is, and the upcased text itself for
 /// every other constant shape.
 fn literal_value(interp: &mut Interp, upper: &[u8]) -> Result<ObjRef, Failure> {
-    if upper.first() == Some(&b'.') {
-        return interp.dot_variable(upper);
+    match upper {
+        [b'.', rest @ ..] if !rest.is_empty() && !numeric_after_period(rest) => {
+            interp.dot_variable(upper)
+        }
+        _ => Ok(interp.text(upper)),
     }
-    Ok(interp.text(upper))
+}
+
+/// Whether `rest`, what follows the period of a name, is digits, then maybe an
+/// `E`, a sign and digits, as in `.12`, `.1E+5` and `.E1`, which VALUE answers
+/// as they are rather than as entries of the environment (`bif.value.get.period`). A
+/// period alone is answered as it is too.
+fn numeric_after_period(rest: &[u8]) -> bool {
+    let digits = rest.iter().take_while(|byte| byte.is_ascii_digit()).count();
+    match &rest[digits..] {
+        [] => digits > 0,
+        [b'E', exponent @ ..] => {
+            let exponent = exponent
+                .strip_prefix(b"+")
+                .or_else(|| exponent.strip_prefix(b"-"))
+                .unwrap_or(exponent);
+            exponent.iter().all(u8::is_ascii_digit)
+        }
+        _ => false,
+    }
 }
 
 /// `VALUE(name)` / `VALUE(name, newvalue)`: reads (and optionally writes)

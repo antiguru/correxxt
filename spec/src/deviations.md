@@ -2669,8 +2669,11 @@ failure of a write that the stream held and raises NOTREADY
 nothing, so a program that fills a disk loses lines and is told that all went
 well. Only `FLUSH` reports the failure there. A `SysFileMove` to another file
 system that cannot write the whole file removes the part it wrote
-([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. Ruled by the
-owner on 2026-12-23 (#2096).
+([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. When the last
+write of a copy is cut short, `SysFileMove` and `SysFileCopy` answer the system's
+number ([rule](r:util.sysfilecopy.deviation.265)). ooRexx answers 0 for both, and
+its `SysFileMove` has then deleted the source. Ruled by the owner on 2026-12-23
+(#2096), and on 2026-12-24 for `SysFileCopy`.
 
 ## 266. Withdrawn
 
@@ -2780,7 +2783,8 @@ it stays, as in ooRexx r14327 ([rule](r:bif.stream.std.open)). Withdrawn on
 `rexxc` whose output file cannot be written, as on a full disk or to
 `/dev/full`, ends with the error `3.902` and the status 253
 ([rule](r:env.invocation.deviation.277)). ooRexx says nothing and ends with 0,
-though the file holds nothing of the image. Ruled by the owner on 2026-12-24.
+though the file holds nothing of the image, or only its start. Ruled by the
+owner on 2026-12-24.
 
 ## 278. The trace setting `?` of a package
 
