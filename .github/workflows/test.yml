@@ -454,6 +454,11 @@ jobs:
           test ! -e third_party
           test ! -e build && test ! -L build
       - run: cargo publish --locked --workspace --dry-run
+      - name: Every package holds its licence files and notice
+        # crates.io publishes each crate on its own, without the root's LICENSE and NOTICE files.
+        run: |
+          python3 scripts/crate_licences_tests.py
+          python3 scripts/crate_licences.py
 
   # The `pinning` feature's reports, which the archive above is not built with: the
   # PinReport witnesses (which Rust frames keep an activity pinned where it parks), the
