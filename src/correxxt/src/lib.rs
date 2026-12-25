@@ -1565,6 +1565,10 @@ struct Interp {
     /// key, see [`Interp::stem_set_held`]. Read only beside `shared_key_for`,
     /// so every rule that drops the key drops this with it.
     shared_tail: Option<crate::stem::HeldTail>,
+    /// The last very long string a compound's tail was, with its length and
+    /// the hash stems file it under ([`Interp::find_long_tail`]). Dropped by a
+    /// collection, after which the handle may name another string.
+    long_tail_hash: Option<(ObjRef, usize, u64)>,
     /// What a `.local~novalue` hook a read sent came to, answered or failed,
     /// held from that read to the `novalue_check` after it.
     novalue_hooked: std::cell::Cell<Option<Result<(), Failure>>>,
@@ -2850,6 +2854,7 @@ impl Interp {
             shared_key: Vec::new(),
             shared_key_for: None,
             shared_tail: None,
+            long_tail_hash: None,
             novalue_hooked: std::cell::Cell::new(None),
             parse_buffers: Vec::new(),
             text_scratch: [0; crate::value::TEXT_SCRATCH],
@@ -4007,6 +4012,8 @@ impl Interp {
             // Compared with the stem variable's value before it is used, and
             // never read through, so it keeps nothing alive.
             shared_tail: _,
+            // Dropped by every collection.
+            long_tail_hash: _,
             // Held only from a read to the check right after it, which
             // allocates nothing in between.
             novalue_hooked: _,
@@ -4361,6 +4368,7 @@ impl Interp {
         // A class keeps its superclasses, mixins and metaclass alive through
         // the class graph, which names them outside the heap.
         let model = self.object_model.as_ref();
+        self.long_tail_hash = None;
         let stats = self.heap.collect_with(&self.roots, &mut |class, out| {
             if let Some(model) = model {
                 model.class_references(class, out);
