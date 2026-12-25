@@ -1468,6 +1468,16 @@ fn exempt_from_the_oracle(page: &correxxt_spec::Page, example: &correxxt_spec::E
             .is_some_and(|n| page.front.deviations.contains(&n))
 }
 
+/// The Deviation whose rule `example` is under, where `page` lists it: the
+/// rule's ID ends `.deviation.N` and `N` is in the page's `deviations`.
+fn listed_deviation(
+    page: &correxxt_spec::Page,
+    example: &correxxt_spec::Example,
+) -> Option<u32> {
+    correxxt_spec::deviation_number(&example.rule)
+        .filter(|n| page.front.deviations.contains(n))
+}
+
 /// `PATH` with the oracle's `bin` directory in front, so that a spec example's
 /// `::requires "rxregexp.cls"` finds the library the way a real program does.
 /// It also puts the oracle's own tools (`rexx`, `rxqueue`) first for the
@@ -1508,7 +1518,13 @@ fn oracle_disagreements(spec_root: &Path, oracle: &Oracle, only: Option<&OsStr>)
     let mut n = 0;
     for page in selected_pages(spec_root, &pages, only, &mut problems) {
         for example in &page.examples {
-            if exempt_from_the_oracle(page, example) {
+            // A listed deviation's example runs too, so that one the oracle
+            // now answers as shown is reported as stale.
+            let deviation = listed_deviation(page, example);
+            if deviation.is_none() && exempt_from_the_oracle(page, example) {
+                continue;
+            }
+            if example.no_oracle || in_experimental_chapter(page) {
                 continue;
             }
             n += 1;
@@ -1552,7 +1568,19 @@ fn oracle_disagreements(spec_root: &Path, oracle: &Oracle, only: Option<&OsStr>)
                     example.rc
                 ));
             }
-            if let Some(issue) = example.upstream {
+            if let Some(number) = deviation {
+                if message.is_empty() {
+                    problems.push(problem(
+                        &page.path,
+                        example.line,
+                        format!(
+                            "example under `{}`: the oracle answers it as shown, so it no longer shows Deviation {number}: \
+                             narrow or withdraw the Deviation, or move the example out of its rule",
+                            example.rule
+                        ),
+                    ));
+                }
+            } else if let Some(issue) = example.upstream {
                 if message.is_empty() {
                     problems.push(problem(
                         &page.path,
