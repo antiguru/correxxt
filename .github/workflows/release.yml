@@ -178,6 +178,7 @@ jobs:
         env:
           CARGO_TERM_VERBOSE: ${{ env.RECORDED }}
         run: |
+          mkdir -p target
           cargo build --release --locked $PACKAGES --lib --bins 2>&1 | tee target/build.log
       - name: The build is laid out by the recorded run
         if: env.RECORDED == 'true'
@@ -227,6 +228,7 @@ jobs:
         env:
           CARGO_TERM_VERBOSE: ${{ env.RECORDED }}
         run: |
+          mkdir -p target
           cargo build --release --locked $PACKAGES \
             --lib --bin rexx --bin rxapi --bin rxqueue --bin rxsubcom 2>&1 | tee target/build.log
       - name: The build is laid out by the recorded run
@@ -297,6 +299,7 @@ jobs:
         env:
           CARGO_TERM_VERBOSE: ${{ env.RECORDED }}
         run: |
+          mkdir -p target
           cargo deb -p correxxt 2>&1 | tee target/build.log
       - name: The build is laid out by the recorded run
         if: env.RECORDED == 'true'
