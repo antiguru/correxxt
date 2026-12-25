@@ -131,6 +131,7 @@ fn classify(interp: &mut Interp, class: ObjRef) -> HashKind {
 }
 
 /// `class`'s [`HashKind`], from [`HashKinds`] while the ancestry stamp holds.
+#[inline(always)]
 fn kind_of_class(interp: &mut Interp, class: ObjRef) -> HashKind {
     let stamp = interp.classes().ancestry_stamp();
     let kinds = &mut interp.hash_kinds;
@@ -165,6 +166,7 @@ pub(super) fn kind_reads() -> usize {
 
 /// The [`HashKind`] of `receiver`'s class; none of the bits for a value with
 /// no class.
+#[inline(always)]
 fn kind_of(interp: &mut Interp, receiver: ObjRef) -> HashKind {
     #[cfg(test)]
     KIND_READS.with(|reads| reads.set(reads.get() + 1));
@@ -504,6 +506,7 @@ fn merged_get(
 
 /// [`merged_get`] for a receiver whose key protocol is `keys`, with `run`
 /// handling the chosen entry method, if any.
+#[inline(always)]
 fn merged_get_with(
     interp: &mut Interp,
     receiver: ObjRef,
