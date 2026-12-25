@@ -3138,6 +3138,22 @@ fn an_arena_with_a_block_larger_than_the_default_is_not_pooled() {
     assert_eq!(adopted, 0);
 }
 
+/// A large frame can allocate a large first block even with the default
+/// initial size. The pool must check the actual allocation, not just the hint.
+#[test]
+fn an_arena_with_an_oversized_first_frame_is_not_pooled() {
+    let mut interp = Interp::new();
+    let mut roots = correxxt_core::ActivityRoots::new();
+    let arena = roots.frames();
+    arena.release(arena.reserve(1024));
+    assert_eq!(arena.blocks(), 1);
+    assert_eq!(arena.allocated_cells(), 1024);
+    drop(arena);
+    interp.activities.pool_frames(&mut roots);
+    assert!(interp.activities.frame_arenas.is_empty());
+    assert_eq!(roots.frames().allocated_cells(), 1024);
+}
+
 /// A built-in method started on its own that fails reports its error with no
 /// program or line: no level of the activity has a line, and the report
 /// takes its frame from the innermost one that does (`r[conv.error.text]`).

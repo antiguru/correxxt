@@ -19,8 +19,9 @@ use std::process::{Command, Stdio};
 /// [`LENGTH`] bytes, and short of a second one.
 const CAP_KIB: u32 = 2_200_000;
 
-/// The cap for the REPLY probe, in KiB: room for the interpreter and some
-/// hundreds of activities, and far short of the 3,000 the program starts.
+/// The cap for the REPLY probes, in KiB: room for the interpreter and
+/// hundreds of retained buffer reservations. The pressure is independent
+/// of the register-frame block size.
 const ACTIVITY_CAP_KIB: u32 = 1_500_000;
 
 /// The length of the string each probe works on.
@@ -182,16 +183,19 @@ fn an_answer_that_is_the_string_itself_needs_no_room() {
 /// **A REPLY whose continuation the host has no memory for raises 48.1 at the
 /// REPLY, which a trap in the method takes, and nothing is replied**: the
 /// method's RETURN without a value leaves the caller with none, 91.999. Each
-/// continuation waits until the caller's loop has ended, so that all of them
-/// hold their memory at once however slow the machine is.
+/// continuation waits until the caller's loop has ended. The caller also
+/// retains empty buffer capacities to impose address-space pressure even
+/// when the continuation's register frame is small.
 // spec: instr.reply.memory
 #[test]
 fn a_reply_the_host_has_no_memory_for_raises_48_1_in_the_method() {
     let dir = probe(
         "reply-memory",
         ".environment~gate = .eventsemaphore~new\n\
+         buffers = .array~new\n\
          signal on syntax name lost\n\
          do i = 1 to 3000\n\
+         \x20 buffers~append(.MutableBuffer~new('', 2097152))\n\
          \x20 if .r~new~go \\== 1 then leave\n\
          end\n\
          .gate~post\n\
@@ -217,7 +221,7 @@ fn a_reply_the_host_has_no_memory_for_raises_48_1_in_the_method() {
         capped_run(&dir, ACTIVITY_CAP_KIB),
         (
             Some(0),
-            "caller 91.999 1 method 48.1 line 17\n".to_owned(),
+            "caller 91.999 1 method 48.1 line 19\n".to_owned(),
             String::new()
         )
     );
@@ -232,7 +236,9 @@ fn a_return_after_a_refused_reply_hands_its_value_to_the_caller() {
     let dir = probe(
         "reply-memory-return",
         ".environment~gate = .eventsemaphore~new\n\
+         buffers = .array~new\n\
          do i = 1 to 3000\n\
+         \x20 buffers~append(.MutableBuffer~new('', 2097152))\n\
          \x20 answer = .r~new~go\n\
          \x20 if answer \\== 1 then leave\n\
          end\n\

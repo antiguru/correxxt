@@ -14,8 +14,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// The address-space cap, in KiB: room for the interpreter and some hundreds
-/// of activities, and far short of the 3,000 the programs start.
+/// The address-space cap, in KiB: room for the interpreter and hundreds of
+/// retained buffer reservations, independent of the activity's frame size.
 const CAP_KIB: u32 = 1_500_000;
 
 /// A directory of this run's own, holding `program` as `main.rex`.
@@ -52,8 +52,9 @@ fn capped_run(dir: &Path) -> (Option<i32>, String, String) {
 }
 
 /// **Starts past what the capped host holds raise 48.1 at the start, which a
-/// `SIGNAL ON SYNTAX` trap takes, after many have started.** Without the
-/// check, the run ends with the allocator's abort, exit code 134.
+/// `SIGNAL ON SYNTAX` trap takes, after many have started.** Retained
+/// empty buffer capacity supplies address-space pressure independently of
+/// register-frame sizing, without filling the reserved pages.
 // spec: class.message.start.memory
 #[test]
 fn a_start_the_host_has_no_memory_for_raises_48_1() {
@@ -61,7 +62,11 @@ fn a_start_the_host_has_no_memory_for_raises_48_1() {
         "activity-start",
         "signal on syntax\n\
          ms = .array~new\n\
-         do i = 1 to 3000; ms~append(.w~new~start('run')); end\n\
+         buffers = .array~new\n\
+         do i = 1 to 3000\n\
+           buffers~append(.MutableBuffer~new('', 2097152))\n\
+           ms~append(.w~new~start('run'))\n\
+         end\n\
          say 'started all'\n\
          exit\n\
          syntax:\n\
