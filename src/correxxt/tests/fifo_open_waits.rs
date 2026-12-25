@@ -122,3 +122,86 @@ fn a_close_from_another_activity_waits_for_the_open() {
         "close: READY:\nreader: READY:\nstate: UNKNOWN\n"
     );
 }
+
+/// One halted FIFO `OPEN`: `trap` is the reader's trap instruction, `open`
+/// the expression that opens the FIFO and `describe` the one that describes
+/// it. The main activity halts the reader, runs on, and then tries a writer
+/// that gives up after three seconds.
+fn halted_open(trap: &str, open: &str, describe: &str) -> String {
+    format!(
+        "f = 'f'\n\
+         .environment~f = f\n\
+         .environment~s = .stream~new(f)\n\
+         r = .rd~new~start('go')\n\
+         call syssleep 0.3\n\
+         r~halt\n\
+         call syssleep 0.2\n\
+         say 'the program runs on'\n\
+         address system 'timeout 3 sh -c \"echo a line > f\"'\n\
+         signal on syntax\n\
+         say r~result\n\
+         exit\n\
+         syntax: say 'raised' condition('o')~code\n\
+         ::class rd\n\
+         ::method go\n\
+         \x20 {trap}\n\
+         \x20 answer = {open}\n\
+         \x20 return 'answered' answer\n\
+         halt:\n\
+         \x20 return 'trapped' {describe}\n"
+    )
+}
+
+/// **Every halted FIFO `OPEN` ends the same way, by the stream object's
+/// method or by the `STREAM` function, under each trap**: where the signal
+/// reaches the open, the `OPEN` fails with `ERROR:4` and the halt is raised
+/// at once; where the process ignores the signal, the `OPEN` waits for the
+/// writer, answers `READY:`, and the halt is raised after it. A `CALL ON
+/// HALT` handler returns into the clause, which then has the `OPEN`'s answer.
+// spec: bif.stream.deviation.280
+#[test]
+fn a_halted_fifo_open_ends_alike_under_each_trap() {
+    let opens = [
+        ("method", ".s~open('read')", ".s~description"),
+        (
+            "function",
+            "stream(.f, 'c', 'open read')",
+            "stream(.f, 'd')",
+        ),
+    ];
+    let traps = [
+        ("none", "nop", "raised 4.1", "raised 4.1"),
+        (
+            "signal",
+            "signal on halt",
+            "trapped ERROR:4 Interrupted system call",
+            "trapped READY:",
+        ),
+        (
+            "call",
+            "call on halt",
+            "answered ERROR:4",
+            "answered READY:",
+        ),
+    ];
+    let mut failures = Vec::new();
+    for (kind, open, describe) in opens {
+        for (name, trap, signalled, ignored) in traps {
+            let dir = fixture(
+                &format!("fifo-open-halt-{kind}-{name}"),
+                &halted_open(trap, open, describe),
+            );
+            for (prefix, expected) in [
+                (String::new(), signalled),
+                (format!("trap '' {BREAK_SIGNAL};"), ignored),
+            ] {
+                let got = output(&dir, &prefix);
+                let want = format!("the program runs on\n{expected}\n");
+                if got != want {
+                    failures.push(format!("{kind} {name} [{prefix}]: {got:?}, not {want:?}"));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}

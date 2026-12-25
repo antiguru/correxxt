@@ -1160,6 +1160,47 @@ pub(crate) fn park_external_native(
     parked
 }
 
+/// [`park_external`] for a continuation a pinned wait resumed, which cannot
+/// record a park of its own: the wait for `mark`, a halt or `deadline` runs
+/// the other activities here, and how it ended is answered with what it held.
+/// A failure that ends the wait drops what it held.
+#[cfg(unix)]
+pub(crate) fn wait_external_pinned(
+    interp: &mut Interp,
+    deadline: Option<Instant>,
+    mark: Arc<EndMark>,
+    held: Box<dyn std::any::Any + Send>,
+    receiver: ObjRef,
+) -> Result<(Ended, Box<dyn std::any::Any + Send>)> {
+    let wait = SocketWait {
+        polls: Vec::new(),
+        deadline,
+        op: Pending::External(held),
+        helper: None,
+        close: Some(mark),
+    };
+    interp.activity.socket_wait = Some(Box::new(wait));
+    let reason = if start_helper(interp) {
+        ParkReason::Socket
+    } else {
+        let next = interp.now() + WAIT_POLL;
+        ParkReason::Sleep {
+            deadline: deadline.map_or(next, |deadline| deadline.min(next)),
+        }
+    };
+    let frame = interp.roots.activity_mut().push_frame();
+    interp.roots.activity_mut().push_temp(receiver);
+    let failure = interp.pinned_wait_retested(reason);
+    interp.roots.activity_mut().pop_frame(frame);
+    if let Some(failure) = failure {
+        interp.activity.socket_wait = None;
+        return Err(failure);
+    }
+    take_external(interp).ok_or_else(|| {
+        crate::Loud::scheduler_inconsistency("a pinned external wait ended with no wait").into()
+    })
+}
+
 /// The running activity's external wait, taken off it by its continuation:
 /// how it ended, and what [`park_external`] was given to hold. `None` where
 /// the activity has no external wait, which no continuation of

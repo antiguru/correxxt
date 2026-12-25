@@ -650,7 +650,7 @@ fn handle_from_bits(bits: u64) -> Option<ObjRef> {
 /// is raised once it has answered.
 #[cfg(unix)]
 fn fifo_opened(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Failure> {
-    let Some((ended, held)) = crate::builtin::rxsock::take_external(interp) else {
+    let Some((mut ended, held)) = crate::builtin::rxsock::take_external(interp) else {
         return Err(
             crate::Loud::scheduler_inconsistency("a FIFO's open resumed with no wait").into(),
         );
@@ -661,45 +661,60 @@ fn fifo_opened(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, 
         )
         .into());
     };
-    if ended.halted {
-        opening.halt_tries = opening.halt_tries.max(1);
-    }
-    let pause = {
-        let mut state = fifo_shared(&opening.shared);
-        if state.done || opening.halt_tries == 0 {
-            None
-        } else if opening.halt_tries <= FIFO_HALT_TRIES {
-            state.halting = true;
-            if let Some(interrupter) = state.interrupter.as_ref() {
-                interrupter.interrupt();
-            }
-            opening.halt_tries += 1;
-            Some(interp.now() + FIFO_HALT_PAUSE)
-        } else {
-            // The signal does not reach the open: the helper goes on waiting for a writer.
-            state.halting = false;
-            opening.halt_tries = 0;
-            None
+    // A continuation the root driver resumed records its next park; one a pinned wait resumed
+    // waits here, in a loop, so that no wait nests in another.
+    let pinned = !interp.activity.resuming;
+    loop {
+        if ended.halted {
+            opening.halt_tries = opening.halt_tries.max(1);
         }
-    };
-    let state = fifo_shared(&opening.shared);
-    if !state.done {
-        drop(state);
+        let pause = {
+            let mut state = fifo_shared(&opening.shared);
+            if state.done || opening.halt_tries == 0 {
+                None
+            } else if opening.halt_tries <= FIFO_HALT_TRIES {
+                state.halting = true;
+                if let Some(interrupter) = state.interrupter.as_ref() {
+                    interrupter.interrupt();
+                }
+                opening.halt_tries += 1;
+                Some(interp.now() + FIFO_HALT_PAUSE)
+            } else {
+                // The signal does not reach the open: the helper goes on waiting for a writer.
+                state.halting = false;
+                opening.halt_tries = 0;
+                None
+            }
+        };
+        if fifo_shared(&opening.shared).done {
+            break;
+        }
         // Woken before the helper stopped: the wait goes on, until the next signal where a halt
         // is served.
         let mark = std::sync::Arc::clone(&opening.mark);
-        return crate::builtin::rxsock::park_external(
-            interp,
-            Vec::new(),
-            pause,
-            mark,
-            opening,
-            receiver,
-            fifo_opened,
-        );
+        if !pinned {
+            return crate::builtin::rxsock::park_external(
+                interp,
+                Vec::new(),
+                pause,
+                mark,
+                opening,
+                receiver,
+                fifo_opened,
+            );
+        }
+        let (again, held) =
+            crate::builtin::rxsock::wait_external_pinned(interp, pause, mark, opening, receiver)?;
+        let Ok(held) = held.downcast::<FifoOpening>() else {
+            return Err(crate::Loud::scheduler_inconsistency(
+                "a FIFO's open resumed with another wait's state",
+            )
+            .into());
+        };
+        (ended, opening) = (again, held);
     }
-    drop(state);
     let answer = fifo_shared(&opening.shared).answer.take();
+    let guard = opening.guard;
     let answered = match answer {
         Some(file) => finish_open(interp, receiver, None, opening.options, file),
         None => {
@@ -707,7 +722,7 @@ fn fifo_opened(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, 
             open_failed(interp, receiver, &interrupted)
         }
     };
-    if let Some((object, scope)) = opening.guard
+    if let Some((object, scope)) = guard
         && let (Some(object), Some(scope)) = (handle_from_bits(object), handle_from_bits(scope))
     {
         interp.release_guard(crate::guards::GuardKey { object, scope });

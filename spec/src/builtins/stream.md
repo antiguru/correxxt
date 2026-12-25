@@ -2114,16 +2114,16 @@ abcdef
 ```
 
 r[bif.stream.deviation.280]
-A `halt` sent to an activity that waits in a stream object's `OPEN` method for
-reading of a FIFO ends the wait: the `OPEN` answers `ERROR:4`, the number of
-`EINTR`, the stream is not opened and its state is `ERROR`, and the halt is
-raised. Another activity that waits to open the same FIFO goes on waiting.
-ooRexx goes on waiting until a writer opens the FIFO, and raises the halt only
-then; where no writer comes, it waits for good. The `OPEN` of the `STREAM`
-function waits on as ooRexx's does, and so does any `OPEN` where the process
-ignores or blocks the signal that correxxt breaks the system's open off with,
-or a program that embeds correxxt has the open restarted after that signal:
-there the halt is raised once a writer has come and the `OPEN` has answered.
+A halt of an activity that waits in an `OPEN` for reading of a FIFO ends the
+wait: the `OPEN` answers `ERROR:4`, the number of `EINTR`, the stream is not
+opened and its state is `ERROR`, and the halt is raised. Another activity that
+waits to open the same FIFO goes on waiting. ooRexx goes on waiting until a
+writer opens the FIFO, and raises the halt only then; where no writer comes, it
+waits for good. A halt by a signal while one activity runs ends the wait with
+`ERROR:4` on both. Where the process ignores or blocks the signal that correxxt
+breaks the system's open off with, or a program that embeds correxxt has the
+open restarted after that signal, the `OPEN` waits for a writer as ooRexx's
+does, and the halt is raised once it has answered.
 
 ```rexx
 f = 'spec-stream-dev280.tmp'
