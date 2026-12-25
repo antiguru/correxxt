@@ -234,6 +234,12 @@ impl Interp {
                     {
                         self.lostdigits_armed = true;
                     }
+                    if self
+                        .options_of(id)
+                        .is_some_and(PackageOptions::traces_entries)
+                    {
+                        self.package_entries_traced = true;
+                    }
                 }
                 _ => {}
             }

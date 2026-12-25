@@ -2225,6 +2225,11 @@ struct Interp {
     /// LOSTDIGITS SYNTAX` or a `Package~options` write. It only ever sets.
     /// The gate on [`Interp::lostdigits_check`].
     lostdigits_armed: bool,
+    /// Whether any package's own settings announce its bodies with `>I>` before their first clause,
+    /// which is while the primitive method that enters one, such as `NEW`, hasn't been listed on
+    /// [`Activity::native_tails`](crate::activity::Activity::native_tails) yet. Like the two before
+    /// it, this only ever sets.
+    package_entries_traced: bool,
     /// The running program's own location, as `PARSE SOURCE`'s third word.
     program_path: Vec<u8>,
     /// The resolved location of each program a `::REQUIRES` loaded, which is
@@ -3051,6 +3056,7 @@ impl Interp {
             word_index: crate::builtin::word::WordIndex::default(),
             forwardings: Vec::new(),
             lostdigits_armed: false,
+            package_entries_traced: false,
             program_path: Vec::new(),
             required_paths: FxHashMap::default(),
             shipped_programs: rustc_hash::FxHashSet::default(),
@@ -4270,6 +4276,7 @@ impl Interp {
             // collector has freed.
             forwardings,
             lostdigits_armed: _,
+            package_entries_traced: _,
             program_path: _,
             required_paths: _,
             shipped_programs: _,
