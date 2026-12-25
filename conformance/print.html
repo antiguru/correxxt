@@ -176,16 +176,16 @@
                     <main>
                         <h1 id="correxxt-conformance"><a class="header" href="#correxxt-conformance">Correxxt conformance</a></h1>
 <ul>
-<li>Correxxt inventory commit <code>f4d39dbb5a76ddc040a54dbd04900083ae6c9f2f</code></li>
-<li>ooRexx pin <code>aa63389997a6493849fcb90be282bae4bd645ba6</code> from <code>third_party/ooRexx</code></li>
-<li>ooTest pin r14231</li>
+<li>Correxxt inventory commit <code>3493c00fac6a6a29c76f7145144a359b80ce1448</code></li>
+<li>ooRexx pin <code>153481d4493bffcf82470892d33c7f2beea3509a</code> from <code>third_party/ooRexx</code></li>
+<li>ooTest pin r14328</li>
 </ul>
 <h2 id="tracked-inventories"><a class="header" href="#tracked-inventories">Tracked inventories</a></h2>
 <p>These counts describe recorded coverage and exclusions.</p>
 <ul>
-<li>1613 programs are listed in <code>differential.txt</code>.</li>
+<li>1618 programs are listed in <code>differential.txt</code>.</li>
 <li>22 programs are outside the differential in <code>unfiled.txt</code>.</li>
-<li><code>deviations.tsv</code> lists 224 active and 45 withdrawn Deviations.</li>
+<li><code>deviations.tsv</code> lists 224 active and 55 withdrawn Deviations.</li>
 </ul>
 <div class="table-wrapper"><table><thead><tr><th>Recorded built-in probe status</th><th>Names</th><th>Detail</th></tr></thead><tbody>
 <tr><td>implemented</td><td>84</td><td></td></tr>
@@ -196,7 +196,7 @@ is outside the required pass set. Assertion allowances leave the test in that se
 <code>suite-not-run.txt</code> records framework exclusions on the gate host, and the groups
 the gate excludes on correxxt, each with its reason.</p>
 <div class="table-wrapper"><table><thead><tr><th>ooTest area</th><th>Test licences</th><th>Assertion allowances</th><th>Framework exclusions</th><th>Excluded groups</th></tr></thead><tbody>
-<tr><td>Built-in functions</td><td>0</td><td>7</td><td>0</td><td>0</td></tr>
+<tr><td>Built-in functions</td><td>0</td><td>9</td><td>0</td><td>0</td></tr>
 <tr><td>Classes</td><td>37</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>Concurrency</td><td>2</td><td>3</td><td>0</td><td>0</td></tr>
 <tr><td>Directives</td><td>0</td><td>3</td><td>0</td><td>0</td></tr>
@@ -206,12 +206,12 @@ the gate excludes on correxxt, each with its reason.</p>
 <tr><td>Other extensions</td><td>0</td><td>16</td><td>0</td><td>0</td></tr>
 <tr><td>Platform extensions</td><td>7</td><td>0</td><td>166</td><td>0</td></tr>
 <tr><td>Regressions</td><td>0</td><td>0</td><td>2</td><td>0</td></tr>
-<tr><td>RexxUtil</td><td>1</td><td>0</td><td>180</td><td>0</td></tr>
+<tr><td>RexxUtil</td><td>2</td><td>0</td><td>180</td><td>0</td></tr>
 <tr><td>Runtime and source</td><td>4</td><td>2</td><td>0</td><td>0</td></tr>
 <tr><td>Samples</td><td>0</td><td>0</td><td>16</td><td>0</td></tr>
 <tr><td>Streams</td><td>2</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>Utilities</td><td>4</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>ooSockets</td><td>0</td><td>3</td><td>0</td><td>17</td></tr>
+<tr><td>ooSockets</td><td>0</td><td>3</td><td>0</td><td>18</td></tr>
 </tbody></table>
 </div>
 <h2 id="observed-results"><a class="header" href="#observed-results">Observed results</a></h2>
@@ -219,64 +219,66 @@ the gate excludes on correxxt, each with its reason.</p>
 <p>Strict differential reports cover 16 of 16 shards.
 Counts describe those shards only. Programs that did not finish are among the non-matches.</p>
 <div class="table-wrapper"><table><thead><tr><th>Program comparisons reported</th><th>Matching</th><th>Did not match</th></tr></thead><tbody>
-<tr><td>1613</td><td>1613</td><td>0</td></tr>
+<tr><td>1618</td><td>1618</td><td>0</td></tr>
 </tbody></table>
 </div>
 <h3 id="ootest-suite"><a class="header" href="#ootest-suite">ooTest suite</a></h3>
-<p>ooTest r14231, all groups, the run complete over 464 groups. These are per-test outcomes as recorded by the suite gate.
+<p>ooTest r14328, all groups, the run complete over 468 groups. These are per-test outcomes as recorded by the suite gate.
 A test blocked at load never started. A started test can lack a final verdict.
 An excluded test is outside the gate on that engine, for the reason its group's row records.</p>
 <div class="table-wrapper"><table><thead><tr><th>Area</th><th>Engine</th><th>Started</th><th>Passed</th><th>Failed</th><th>Blocked in test</th><th>Started without verdict</th><th>Blocked at load</th><th>Not started</th><th>Excluded</th></tr></thead><tbody>
-<tr><td>Built-in functions</td><td>correxxt</td><td>5119</td><td>5119</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Built-in functions</td><td>ooRexx</td><td>5119</td><td>5119</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Classes</td><td>correxxt</td><td>11246</td><td>11209</td><td>37</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Classes</td><td>ooRexx</td><td>11246</td><td>11246</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Concurrency</td><td>correxxt</td><td>232</td><td>232</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Concurrency</td><td>ooRexx</td><td>232</td><td>232</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Built-in functions</td><td>correxxt</td><td>5128</td><td>5128</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Built-in functions</td><td>ooRexx</td><td>5128</td><td>5128</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Classes</td><td>correxxt</td><td>11262</td><td>11225</td><td>37</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Classes</td><td>ooRexx</td><td>11262</td><td>11262</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Concurrency</td><td>correxxt</td><td>236</td><td>236</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Concurrency</td><td>ooRexx</td><td>236</td><td>236</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>Directives</td><td>correxxt</td><td>467</td><td>467</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>Directives</td><td>ooRexx</td><td>467</td><td>467</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>Documentation examples</td><td>correxxt</td><td>2</td><td>2</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
 <tr><td>Documentation examples</td><td>ooRexx</td><td>2</td><td>2</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
-<tr><td>Expressions</td><td>correxxt</td><td>2907</td><td>2907</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Expressions</td><td>ooRexx</td><td>2907</td><td>2907</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Keywords</td><td>correxxt</td><td>2536</td><td>2530</td><td>6</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Keywords</td><td>ooRexx</td><td>2536</td><td>2536</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Native API</td><td>correxxt</td><td>902</td><td>899</td><td>3</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Native API</td><td>ooRexx</td><td>902</td><td>902</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Expressions</td><td>correxxt</td><td>2909</td><td>2909</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Expressions</td><td>ooRexx</td><td>2909</td><td>2909</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Keywords</td><td>correxxt</td><td>2539</td><td>2533</td><td>6</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Keywords</td><td>ooRexx</td><td>2539</td><td>2539</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Native API</td><td>correxxt</td><td>905</td><td>902</td><td>3</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Native API</td><td>ooRexx</td><td>905</td><td>905</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>Other</td><td>correxxt</td><td>7</td><td>7</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>Other</td><td>ooRexx</td><td>7</td><td>7</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Other extensions</td><td>correxxt</td><td>1682</td><td>1682</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Other extensions</td><td>ooRexx</td><td>1682</td><td>1682</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Platform extensions</td><td>correxxt</td><td>31</td><td>24</td><td>7</td><td>0</td><td>0</td><td>0</td><td>166</td><td>0</td></tr>
-<tr><td>Platform extensions</td><td>ooRexx</td><td>31</td><td>31</td><td>0</td><td>0</td><td>0</td><td>0</td><td>166</td><td>0</td></tr>
+<tr><td>Other extensions</td><td>correxxt</td><td>1683</td><td>1683</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Other extensions</td><td>ooRexx</td><td>1683</td><td>1683</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Platform extensions</td><td>correxxt</td><td>32</td><td>25</td><td>7</td><td>0</td><td>0</td><td>0</td><td>166</td><td>0</td></tr>
+<tr><td>Platform extensions</td><td>ooRexx</td><td>32</td><td>32</td><td>0</td><td>0</td><td>0</td><td>0</td><td>166</td><td>0</td></tr>
 <tr><td>Regressions</td><td>correxxt</td><td>4</td><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td><td>2</td><td>0</td></tr>
 <tr><td>Regressions</td><td>ooRexx</td><td>4</td><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td><td>2</td><td>0</td></tr>
-<tr><td>RexxUtil</td><td>correxxt</td><td>259</td><td>258</td><td>1</td><td>0</td><td>0</td><td>0</td><td>180</td><td>0</td></tr>
-<tr><td>RexxUtil</td><td>ooRexx</td><td>259</td><td>259</td><td>0</td><td>0</td><td>0</td><td>0</td><td>180</td><td>0</td></tr>
-<tr><td>Runtime and source</td><td>correxxt</td><td>78</td><td>74</td><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Runtime and source</td><td>ooRexx</td><td>78</td><td>78</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>RxSock</td><td>correxxt</td><td>40</td><td>40</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>RxSock</td><td>ooRexx</td><td>40</td><td>40</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>RexxUtil</td><td>correxxt</td><td>263</td><td>261</td><td>2</td><td>0</td><td>0</td><td>0</td><td>180</td><td>0</td></tr>
+<tr><td>RexxUtil</td><td>ooRexx</td><td>263</td><td>263</td><td>0</td><td>0</td><td>0</td><td>0</td><td>180</td><td>0</td></tr>
+<tr><td>Runtime and source</td><td>correxxt</td><td>80</td><td>76</td><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Runtime and source</td><td>ooRexx</td><td>80</td><td>80</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>RxSock</td><td>correxxt</td><td>47</td><td>47</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>RxSock</td><td>ooRexx</td><td>47</td><td>47</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 <tr><td>Samples</td><td>correxxt</td><td>37</td><td>37</td><td>0</td><td>0</td><td>0</td><td>0</td><td>16</td><td>0</td></tr>
 <tr><td>Samples</td><td>ooRexx</td><td>37</td><td>37</td><td>0</td><td>0</td><td>0</td><td>0</td><td>16</td><td>0</td></tr>
-<tr><td>Streams</td><td>correxxt</td><td>274</td><td>274</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Streams</td><td>ooRexx</td><td>274</td><td>274</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Utilities</td><td>correxxt</td><td>76</td><td>73</td><td>3</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>Utilities</td><td>ooRexx</td><td>76</td><td>76</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>ooSockets</td><td>correxxt</td><td>220</td><td>220</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>576</td></tr>
-<tr><td>ooSockets</td><td>ooRexx</td><td>750</td><td>750</td><td>0</td><td>0</td><td>0</td><td>0</td><td>46</td><td>0</td></tr>
+<tr><td>Streams</td><td>correxxt</td><td>280</td><td>280</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Streams</td><td>ooRexx</td><td>280</td><td>280</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Utilities</td><td>correxxt</td><td>78</td><td>74</td><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Utilities</td><td>ooRexx</td><td>78</td><td>78</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>ooSockets</td><td>correxxt</td><td>220</td><td>220</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>635</td></tr>
+<tr><td>ooSockets</td><td>ooRexx</td><td>809</td><td>809</td><td>0</td><td>0</td><td>0</td><td>0</td><td>46</td><td>0</td></tr>
 </tbody></table>
 </div>
 <h2 id="recorded-exclusions-and-allowances"><a class="header" href="#recorded-exclusions-and-allowances">Recorded exclusions and allowances</a></h2>
 <h3 id="ootest"><a class="header" href="#ootest">ooTest</a></h3>
 <div class="table-wrapper"><table><thead><tr><th>Area</th><th>Category</th><th>Reason</th><th>Rows</th></tr></thead><tbody>
 <tr><td>Built-in functions</td><td>Unspecified</td><td>assertions 117; the test compares the message text of error 40.927, whose wording is unspecified, r[conv.error.text]</td><td>1</td></tr>
-<tr><td>Built-in functions</td><td>Unspecified</td><td>assertions 188-195 199; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks</td><td>1</td></tr>
-<tr><td>Built-in functions</td><td>Unspecified</td><td>assertions 207; the call compares ERRORTEXT's result for the code of a SYNTAX condition with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks</td><td>1</td></tr>
-<tr><td>Built-in functions</td><td>Unspecified</td><td>assertions 228-229 231 235-238 240 242-247; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[conv.error.text]</td><td>1</td></tr>
-<tr><td>Built-in functions</td><td>Unspecified</td><td>assertions 253-255; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[conv.error.text]</td><td>1</td></tr>
+<tr><td>Built-in functions</td><td>Unspecified</td><td>assertions 189-196 200; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks</td><td>1</td></tr>
+<tr><td>Built-in functions</td><td>Unspecified</td><td>assertions 208; the call compares ERRORTEXT's result for the code of a SYNTAX condition with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks</td><td>1</td></tr>
+<tr><td>Built-in functions</td><td>Unspecified</td><td>assertions 229-230 232 236-239 241 243-248; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[conv.error.text]</td><td>1</td></tr>
+<tr><td>Built-in functions</td><td>Unspecified</td><td>assertions 254-256; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[conv.error.text]</td><td>1</td></tr>
 <tr><td>Built-in functions</td><td>Unspecified</td><td>assertions 2725 2727 2731 2735 2737 2745; each compares the message text of error 93.941 or 93.942, whose wording is unspecified, r[conv.error.text]</td><td>1</td></tr>
-<tr><td>Built-in functions</td><td>Unspecified</td><td>assertions 56 61-69 71-89 91-107 146-151 155-157; each compares ERRORTEXT's result for a number that has a message with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks</td><td>1</td></tr>
+<tr><td>Built-in functions</td><td>Unspecified</td><td>assertions 315; the child program compares the message text of error 93.924 with a text, whose wording is unspecified, r[conv.error.text]</td><td>1</td></tr>
+<tr><td>Built-in functions</td><td>Unspecified</td><td>assertions 347 353; the first compares ERRORTEXT's result for error 97.1 with a text, the second the message text of error 40.912, whose wording is unspecified, r[conv.error.text]; the code 40.912 stays checked</td><td>1</td></tr>
+<tr><td>Built-in functions</td><td>Unspecified</td><td>assertions 57 62-70 72-90 92-108 147-152 156-158; each compares ERRORTEXT's result for a number that has a message with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks</td><td>1</td></tr>
 <tr><td>Classes</td><td>Deviation 110</td><td>after DEFINE hides TESTMETHOD, the test expects an instance made before it still to answer TESTMETHOD</td><td>2</td></tr>
 <tr><td>Classes</td><td>Deviation 110</td><td>after DEFINE replaces NEWMETHOD, the test expects an instance made before it still to answer the old method</td><td>1</td></tr>
 <tr><td>Classes</td><td>Deviation 110</td><td>the second assertion expects an instance made before a DEFINE not to have the method it adds</td><td>1</td></tr>
@@ -334,9 +336,9 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 <tr><td>Native API</td><td>Deviation 173</td><td>the second assertion expects the oracle's false from IsString for 1, a number written as a literal</td><td>1</td></tr>
 <tr><td>Native API</td><td>Deviation 85</td><td>case 6 of detach_root_terminate calls a guarded method on an object of another interpreter instance from an UNINIT method; objects belong to their owning instance</td><td>1</td></tr>
 <tr><td>Native API</td><td>Unspecified</td><td>assertions 1393; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]</td><td>1</td></tr>
-<tr><td>Native API</td><td>Unspecified</td><td>assertions 3454; the test compares the message text of error 93.984, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 3453</td><td>1</td></tr>
-<tr><td>Native API</td><td>Unspecified</td><td>assertions 3958; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]; the nonzero return code stays checked</td><td>1</td></tr>
-<tr><td>Native API</td><td>Unspecified</td><td>assertions 3981; each compares the message text of an error 93.979 to 93.982, whose wording is unspecified, r[conv.error.text]; the code and that the condition was not thrown stay checked</td><td>1</td></tr>
+<tr><td>Native API</td><td>Unspecified</td><td>assertions 3498; the test compares the message text of error 93.984, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 3497</td><td>1</td></tr>
+<tr><td>Native API</td><td>Unspecified</td><td>assertions 4002; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]; the nonzero return code stays checked</td><td>1</td></tr>
+<tr><td>Native API</td><td>Unspecified</td><td>assertions 4025; each compares the message text of an error 93.979 to 93.982, whose wording is unspecified, r[conv.error.text]; the code and that the condition was not thrown stay checked</td><td>1</td></tr>
 <tr><td>Other extensions</td><td>Unspecified</td><td>assertions 1423; the test compares the message text of error 98.958, whose wording is unspecified, r[conv.error.text]</td><td>1</td></tr>
 <tr><td>Other extensions</td><td>Unspecified</td><td>assertions 1433; the test compares the message text of error 88.934, whose wording is unspecified, r[conv.error.text]</td><td>1</td></tr>
 <tr><td>Other extensions</td><td>Unspecified</td><td>assertions 1446; the test compares the message text of error 98.959, whose wording is unspecified, r[conv.error.text]</td><td>1</td></tr>
@@ -357,6 +359,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 <tr><td>Platform extensions</td><td>Environment</td><td>the test stats the C++ rxapi's socket file $XDG_RUNTIME_DIR/.ooRexx-VERSION-ARCH-USER.service, which this crate's service (own name and protocol, D7) does not create; record: corpus/suite-oracle-runs/extensions-platform-unix-rxunixsys-SysUnix.txt</td><td>6</td></tr>
 <tr><td>Platform extensions</td><td>NotRun</td><td>platform windows</td><td>166</td></tr>
 <tr><td>Regressions</td><td>NotRun</td><td>restrictOS line 41</td><td>2</td></tr>
+<tr><td>RexxUtil</td><td>Deviation 42</td><td>the program the test runs calls SysFork three times before it waits, which correxxt refuses</td><td>1</td></tr>
 <tr><td>RexxUtil</td><td>Deviation 42</td><td>the program the test runs calls SysFork, which correxxt refuses</td><td>1</td></tr>
 <tr><td>RexxUtil</td><td>NotRun</td><td>restrictOS line 42</td><td>93</td></tr>
 <tr><td>RexxUtil</td><td>NotRun</td><td>restrictOS line 43</td><td>72</td></tr>
@@ -371,14 +374,15 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 <tr><td>Samples</td><td>NotRun</td><td>restrictOS line 52</td><td>5</td></tr>
 <tr><td>Streams</td><td>Flaky</td><td>common.txt: CHAROUT.testGroup/TEST_STDOUT_START</td><td>1</td></tr>
 <tr><td>Streams</td><td>Flaky</td><td>common.txt: LINEOUT.testGroup/TEST_LINE_TRANSIENT</td><td>1</td></tr>
+<tr><td>Utilities</td><td>Deviation 153</td><td>line 229 expects a compiled image with two bytes after its end to run, which is refused with 3.903; the other assertions pass</td><td>1</td></tr>
 <tr><td>Utilities</td><td>Deviation 40</td><td>a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over</td><td>1</td></tr>
 <tr><td>Utilities</td><td>Deviation 40</td><td>a child rexx's stdout and stderr merged into one pipe interleave by hand-over</td><td>1</td></tr>
-<tr><td>Utilities</td><td>Deviation 86</td><td>the helper looks for rxapi as a child of rexx (pgrep -P), and the daemon is detached and no child of the program; the lock wait the test would measure is #1672</td><td>1</td></tr>
-<tr><td>Utilities</td><td>Deviation 86</td><td>the test expects rxapi already running in every Rexx process and the oracle's two lock-file lines from a second rxapi</td><td>1</td></tr>
+<tr><td>Utilities</td><td>Deviation 86</td><td>the test expects the program, whose only call is SysWait, to start an rxapi of its own, and the daemon starts only when a program first needs it; its other assertion, that SysWait answers -1 with no child, is checked with a daemon the program started by sys_wait_after_the_api_daemon_started_answers_minus_one in src/correxxt/tests/rexxutil_process.rs</td><td>1</td></tr>
 <tr><td>ooSockets</td><td>Excluded</td><td>it tests DTLS, which correxxt does not implement yet (#1970)</td><td>1</td></tr>
 <tr><td>ooSockets</td><td>Excluded</td><td>it tests Network~isReachable, which correxxt does not implement yet (#2027)</td><td>1</td></tr>
 <tr><td>ooSockets</td><td>Excluded</td><td>it tests RawSocket, which correxxt does not implement yet (#2027)</td><td>1</td></tr>
 <tr><td>ooSockets</td><td>Excluded</td><td>it tests UnixDatagramSocket, which correxxt does not implement yet (#1954)</td><td>1</td></tr>
+<tr><td>ooSockets</td><td>Excluded</td><td>it tests connections through proxies, TCPSocket~viaProxy, TLSSocket~viaProxy and Network~proxyFor, which correxxt does not implement yet (#2123)</td><td>1</td></tr>
 <tr><td>ooSockets</td><td>Excluded</td><td>it tests international host names, which correxxt does not implement yet (#1954), and its test of a bad name for each class needs DTLS, which correxxt does not implement yet (#1970)</td><td>1</td></tr>
 <tr><td>ooSockets</td><td>Excluded</td><td>it tests native socket handles, which correxxt does not implement yet (#1954)</td><td>1</td></tr>
 <tr><td>ooSockets</td><td>Excluded</td><td>it tests online revocation checks over TLS and DTLS, which correxxt does not implement yet (#1954, #1970)</td><td>1</td></tr>

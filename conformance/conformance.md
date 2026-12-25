@@ -1,16 +1,16 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `f4d39dbb5a76ddc040a54dbd04900083ae6c9f2f`
-- ooRexx pin `aa63389997a6493849fcb90be282bae4bd645ba6` from `third_party/ooRexx`
-- ooTest pin r14231
+- Correxxt inventory commit `3493c00fac6a6a29c76f7145144a359b80ce1448`
+- ooRexx pin `153481d4493bffcf82470892d33c7f2beea3509a` from `third_party/ooRexx`
+- ooTest pin r14328
 
 ## Tracked inventories
 
 These counts describe recorded coverage and exclusions.
 
-- 1613 programs are listed in `differential.txt`.
+- 1618 programs are listed in `differential.txt`.
 - 22 programs are outside the differential in `unfiled.txt`.
-- `deviations.tsv` lists 224 active and 45 withdrawn Deviations.
+- `deviations.tsv` lists 224 active and 55 withdrawn Deviations.
 
 | Recorded built-in probe status | Names | Detail |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ the gate excludes on correxxt, each with its reason.
 
 | ooTest area | Test licences | Assertion allowances | Framework exclusions | Excluded groups |
 | --- | --- | --- | --- | --- |
-| Built-in functions | 0 | 7 | 0 | 0 |
+| Built-in functions | 0 | 9 | 0 | 0 |
 | Classes | 37 | 0 | 0 | 0 |
 | Concurrency | 2 | 3 | 0 | 0 |
 | Directives | 0 | 3 | 0 | 0 |
@@ -33,12 +33,12 @@ the gate excludes on correxxt, each with its reason.
 | Other extensions | 0 | 16 | 0 | 0 |
 | Platform extensions | 7 | 0 | 166 | 0 |
 | Regressions | 0 | 0 | 2 | 0 |
-| RexxUtil | 1 | 0 | 180 | 0 |
+| RexxUtil | 2 | 0 | 180 | 0 |
 | Runtime and source | 4 | 2 | 0 | 0 |
 | Samples | 0 | 0 | 16 | 0 |
 | Streams | 2 | 0 | 0 | 0 |
 | Utilities | 4 | 0 | 0 | 0 |
-| ooSockets | 0 | 3 | 0 | 17 |
+| ooSockets | 0 | 3 | 0 | 18 |
 
 ## Observed results
 
@@ -49,54 +49,54 @@ Counts describe those shards only. Programs that did not finish are among the no
 
 | Program comparisons reported | Matching | Did not match |
 | --- | --- | --- |
-| 1613 | 1613 | 0 |
+| 1618 | 1618 | 0 |
 
 ### ooTest suite
 
-ooTest r14231, all groups, the run complete over 464 groups. These are per-test outcomes as recorded by the suite gate.
+ooTest r14328, all groups, the run complete over 468 groups. These are per-test outcomes as recorded by the suite gate.
 A test blocked at load never started. A started test can lack a final verdict.
 An excluded test is outside the gate on that engine, for the reason its group's row records.
 
 | Area | Engine | Started | Passed | Failed | Blocked in test | Started without verdict | Blocked at load | Not started | Excluded |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Built-in functions | correxxt | 5119 | 5119 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Built-in functions | ooRexx | 5119 | 5119 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Classes | correxxt | 11246 | 11209 | 37 | 0 | 0 | 0 | 0 | 0 |
-| Classes | ooRexx | 11246 | 11246 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Concurrency | correxxt | 232 | 232 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Concurrency | ooRexx | 232 | 232 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Built-in functions | correxxt | 5128 | 5128 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Built-in functions | ooRexx | 5128 | 5128 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Classes | correxxt | 11262 | 11225 | 37 | 0 | 0 | 0 | 0 | 0 |
+| Classes | ooRexx | 11262 | 11262 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Concurrency | correxxt | 236 | 236 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Concurrency | ooRexx | 236 | 236 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Directives | correxxt | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Directives | ooRexx | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Documentation examples | correxxt | 2 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
 | Documentation examples | ooRexx | 2 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
-| Expressions | correxxt | 2907 | 2907 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Expressions | ooRexx | 2907 | 2907 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Keywords | correxxt | 2536 | 2530 | 6 | 0 | 0 | 0 | 0 | 0 |
-| Keywords | ooRexx | 2536 | 2536 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Native API | correxxt | 902 | 899 | 3 | 0 | 0 | 0 | 0 | 0 |
-| Native API | ooRexx | 902 | 902 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Expressions | correxxt | 2909 | 2909 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Expressions | ooRexx | 2909 | 2909 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Keywords | correxxt | 2539 | 2533 | 6 | 0 | 0 | 0 | 0 | 0 |
+| Keywords | ooRexx | 2539 | 2539 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Native API | correxxt | 905 | 902 | 3 | 0 | 0 | 0 | 0 | 0 |
+| Native API | ooRexx | 905 | 905 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other | correxxt | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other | ooRexx | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Other extensions | correxxt | 1682 | 1682 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Other extensions | ooRexx | 1682 | 1682 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Platform extensions | correxxt | 31 | 24 | 7 | 0 | 0 | 0 | 166 | 0 |
-| Platform extensions | ooRexx | 31 | 31 | 0 | 0 | 0 | 0 | 166 | 0 |
+| Other extensions | correxxt | 1683 | 1683 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Other extensions | ooRexx | 1683 | 1683 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Platform extensions | correxxt | 32 | 25 | 7 | 0 | 0 | 0 | 166 | 0 |
+| Platform extensions | ooRexx | 32 | 32 | 0 | 0 | 0 | 0 | 166 | 0 |
 | Regressions | correxxt | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
 | Regressions | ooRexx | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
-| RexxUtil | correxxt | 259 | 258 | 1 | 0 | 0 | 0 | 180 | 0 |
-| RexxUtil | ooRexx | 259 | 259 | 0 | 0 | 0 | 0 | 180 | 0 |
-| Runtime and source | correxxt | 78 | 74 | 4 | 0 | 0 | 0 | 0 | 0 |
-| Runtime and source | ooRexx | 78 | 78 | 0 | 0 | 0 | 0 | 0 | 0 |
-| RxSock | correxxt | 40 | 40 | 0 | 0 | 0 | 0 | 0 | 0 |
-| RxSock | ooRexx | 40 | 40 | 0 | 0 | 0 | 0 | 0 | 0 |
+| RexxUtil | correxxt | 263 | 261 | 2 | 0 | 0 | 0 | 180 | 0 |
+| RexxUtil | ooRexx | 263 | 263 | 0 | 0 | 0 | 0 | 180 | 0 |
+| Runtime and source | correxxt | 80 | 76 | 4 | 0 | 0 | 0 | 0 | 0 |
+| Runtime and source | ooRexx | 80 | 80 | 0 | 0 | 0 | 0 | 0 | 0 |
+| RxSock | correxxt | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
+| RxSock | ooRexx | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Samples | correxxt | 37 | 37 | 0 | 0 | 0 | 0 | 16 | 0 |
 | Samples | ooRexx | 37 | 37 | 0 | 0 | 0 | 0 | 16 | 0 |
-| Streams | correxxt | 274 | 274 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Streams | ooRexx | 274 | 274 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Utilities | correxxt | 76 | 73 | 3 | 0 | 0 | 0 | 0 | 0 |
-| Utilities | ooRexx | 76 | 76 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ooSockets | correxxt | 220 | 220 | 0 | 0 | 0 | 0 | 0 | 576 |
-| ooSockets | ooRexx | 750 | 750 | 0 | 0 | 0 | 0 | 46 | 0 |
+| Streams | correxxt | 280 | 280 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Streams | ooRexx | 280 | 280 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Utilities | correxxt | 78 | 74 | 4 | 0 | 0 | 0 | 0 | 0 |
+| Utilities | ooRexx | 78 | 78 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ooSockets | correxxt | 220 | 220 | 0 | 0 | 0 | 0 | 0 | 635 |
+| ooSockets | ooRexx | 809 | 809 | 0 | 0 | 0 | 0 | 46 | 0 |
 
 ## Recorded exclusions and allowances
 
@@ -105,12 +105,14 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Area | Category | Reason | Rows |
 | --- | --- | --- | --- |
 | Built-in functions | Unspecified | assertions 117; the test compares the message text of error 40.927, whose wording is unspecified, r[conv.error.text] | 1 |
-| Built-in functions | Unspecified | assertions 188-195 199; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks | 1 |
-| Built-in functions | Unspecified | assertions 207; the call compares ERRORTEXT's result for the code of a SYNTAX condition with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks | 1 |
-| Built-in functions | Unspecified | assertions 228-229 231 235-238 240 242-247; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[conv.error.text] | 1 |
-| Built-in functions | Unspecified | assertions 253-255; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[conv.error.text] | 1 |
+| Built-in functions | Unspecified | assertions 189-196 200; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks | 1 |
+| Built-in functions | Unspecified | assertions 208; the call compares ERRORTEXT's result for the code of a SYNTAX condition with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks | 1 |
+| Built-in functions | Unspecified | assertions 229-230 232 236-239 241 243-248; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[conv.error.text] | 1 |
+| Built-in functions | Unspecified | assertions 254-256; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[conv.error.text] | 1 |
 | Built-in functions | Unspecified | assertions 2725 2727 2731 2735 2737 2745; each compares the message text of error 93.941 or 93.942, whose wording is unspecified, r[conv.error.text] | 1 |
-| Built-in functions | Unspecified | assertions 56 61-69 71-89 91-107 146-151 155-157; each compares ERRORTEXT's result for a number that has a message with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks | 1 |
+| Built-in functions | Unspecified | assertions 315; the child program compares the message text of error 93.924 with a text, whose wording is unspecified, r[conv.error.text] | 1 |
+| Built-in functions | Unspecified | assertions 347 353; the first compares ERRORTEXT's result for error 97.1 with a text, the second the message text of error 40.912, whose wording is unspecified, r[conv.error.text]; the code 40.912 stays checked | 1 |
+| Built-in functions | Unspecified | assertions 57 62-70 72-90 92-108 147-152 156-158; each compares ERRORTEXT's result for a number that has a message with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks | 1 |
 | Classes | Deviation 110 | after DEFINE hides TESTMETHOD, the test expects an instance made before it still to answer TESTMETHOD | 2 |
 | Classes | Deviation 110 | after DEFINE replaces NEWMETHOD, the test expects an instance made before it still to answer the old method | 1 |
 | Classes | Deviation 110 | the second assertion expects an instance made before a DEFINE not to have the method it adds | 1 |
@@ -168,9 +170,9 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Native API | Deviation 173 | the second assertion expects the oracle's false from IsString for 1, a number written as a literal | 1 |
 | Native API | Deviation 85 | case 6 of detach_root_terminate calls a guarded method on an object of another interpreter instance from an UNINIT method; objects belong to their owning instance | 1 |
 | Native API | Unspecified | assertions 1393; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text] | 1 |
-| Native API | Unspecified | assertions 3454; the test compares the message text of error 93.984, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 3453 | 1 |
-| Native API | Unspecified | assertions 3958; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]; the nonzero return code stays checked | 1 |
-| Native API | Unspecified | assertions 3981; each compares the message text of an error 93.979 to 93.982, whose wording is unspecified, r[conv.error.text]; the code and that the condition was not thrown stay checked | 1 |
+| Native API | Unspecified | assertions 3498; the test compares the message text of error 93.984, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 3497 | 1 |
+| Native API | Unspecified | assertions 4002; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]; the nonzero return code stays checked | 1 |
+| Native API | Unspecified | assertions 4025; each compares the message text of an error 93.979 to 93.982, whose wording is unspecified, r[conv.error.text]; the code and that the condition was not thrown stay checked | 1 |
 | Other extensions | Unspecified | assertions 1423; the test compares the message text of error 98.958, whose wording is unspecified, r[conv.error.text] | 1 |
 | Other extensions | Unspecified | assertions 1433; the test compares the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
 | Other extensions | Unspecified | assertions 1446; the test compares the message text of error 98.959, whose wording is unspecified, r[conv.error.text] | 1 |
@@ -191,6 +193,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Platform extensions | Environment | the test stats the C++ rxapi's socket file $XDG_RUNTIME_DIR/.ooRexx-VERSION-ARCH-USER.service, which this crate's service (own name and protocol, D7) does not create; record: corpus/suite-oracle-runs/extensions-platform-unix-rxunixsys-SysUnix.txt | 6 |
 | Platform extensions | NotRun | platform windows | 166 |
 | Regressions | NotRun | restrictOS line 41 | 2 |
+| RexxUtil | Deviation 42 | the program the test runs calls SysFork three times before it waits, which correxxt refuses | 1 |
 | RexxUtil | Deviation 42 | the program the test runs calls SysFork, which correxxt refuses | 1 |
 | RexxUtil | NotRun | restrictOS line 42 | 93 |
 | RexxUtil | NotRun | restrictOS line 43 | 72 |
@@ -205,14 +208,15 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Samples | NotRun | restrictOS line 52 | 5 |
 | Streams | Flaky | common.txt: CHAROUT.testGroup/TEST_STDOUT_START | 1 |
 | Streams | Flaky | common.txt: LINEOUT.testGroup/TEST_LINE_TRANSIENT | 1 |
+| Utilities | Deviation 153 | line 229 expects a compiled image with two bytes after its end to run, which is refused with 3.903; the other assertions pass | 1 |
 | Utilities | Deviation 40 | a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over | 1 |
 | Utilities | Deviation 40 | a child rexx's stdout and stderr merged into one pipe interleave by hand-over | 1 |
-| Utilities | Deviation 86 | the helper looks for rxapi as a child of rexx (pgrep -P), and the daemon is detached and no child of the program; the lock wait the test would measure is #1672 | 1 |
-| Utilities | Deviation 86 | the test expects rxapi already running in every Rexx process and the oracle's two lock-file lines from a second rxapi | 1 |
+| Utilities | Deviation 86 | the test expects the program, whose only call is SysWait, to start an rxapi of its own, and the daemon starts only when a program first needs it; its other assertion, that SysWait answers -1 with no child, is checked with a daemon the program started by sys_wait_after_the_api_daemon_started_answers_minus_one in src/correxxt/tests/rexxutil_process.rs | 1 |
 | ooSockets | Excluded | it tests DTLS, which correxxt does not implement yet (#1970) | 1 |
 | ooSockets | Excluded | it tests Network~isReachable, which correxxt does not implement yet (#2027) | 1 |
 | ooSockets | Excluded | it tests RawSocket, which correxxt does not implement yet (#2027) | 1 |
 | ooSockets | Excluded | it tests UnixDatagramSocket, which correxxt does not implement yet (#1954) | 1 |
+| ooSockets | Excluded | it tests connections through proxies, TCPSocket~viaProxy, TLSSocket~viaProxy and Network~proxyFor, which correxxt does not implement yet (#2123) | 1 |
 | ooSockets | Excluded | it tests international host names, which correxxt does not implement yet (#1954), and its test of a bad name for each class needs DTLS, which correxxt does not implement yet (#1970) | 1 |
 | ooSockets | Excluded | it tests native socket handles, which correxxt does not implement yet (#1954) | 1 |
 | ooSockets | Excluded | it tests online revocation checks over TLS and DTLS, which correxxt does not implement yet (#1954, #1970) | 1 |
