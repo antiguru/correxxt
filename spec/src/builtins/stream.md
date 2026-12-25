@@ -1234,9 +1234,11 @@ STDIN STDERR
 
 r[bif.stream.query.size]
 `QUERY SIZE` answers the number of characters of the file, 0 for
-an empty file and for a directory, and the null string for a name that is not
-a file. Characters written are counted at once, whether or not the stream is
-open.
+an empty file, for a directory and for a device, and the null string for a name
+that is not a file. Characters written are counted at once, whether or not the stream is
+open. For a standard stream that is not closed it is the file that the standard
+input, output or error is connected to, whatever other files there are of the
+stream's name, and the answer is 0 when that is not a file, as for a pipe.
 
 ```rexx
 f = 'spec-stream-size.tmp'
@@ -1257,6 +1259,33 @@ call sysfiledelete f
 0
 3
 5 5
+```
+
+```rexx
+p = 'spec-stream-size-standard.rex'
+o = 'spec-stream-size-standard.out'
+call sysfiledelete p
+call sysfiledelete 'stdout'
+call lineout './stdout', 'a file of that name'
+call lineout './stdout'
+call lineout p, "call charout 'stderr', 'abc'"
+call lineout p, "say stream('stderr', 'c', 'query size') .stderr~query('size')"
+call lineout p, "parse value stream('stderr', 'c', 'query timestamp') with now '-'"
+call lineout p, "say (now >= 2024) (.stderr~query('datetime') \== '')"
+call lineout p, "say .stdout~query('size') .stream~new('stdout')~~open~query('size')"
+call lineout p, "say '['.stdout~query('datetime')']'"
+call lineout p
+address system 'rexx' p '2>' o
+call sysfiledelete p
+call sysfiledelete o
+call sysfiledelete 'stdout'
+```
+
+```output
+3 3
+1 1
+0 0
+[]
 ```
 
 r[bif.stream.query.type]
@@ -1287,8 +1316,10 @@ UNKNOWN
 r[bif.stream.query.time]
 `QUERY TIMESTAMP` answers the date and time that the file was last changed
 as `yyyy-mm-dd hh:mm:ss`, and `QUERY DATETIME` the same moment as
-`mm-dd-yy hh:mm:ss`; the null string for a name that is not a file. For a
-directory they answer its time. Both queries use the program's time zone
+`mm-dd-yy hh:mm:ss`; the null string for a name that is not a file, as
+that of a device. For a directory they answer its time. For a standard stream that is not closed they
+answer for the file that `QUERY SIZE` measures, and the null string when it is
+not connected to a file. Both queries use the program's time zone
 from `TZ`, as [the TIME rule](r:bif.time.zone) says.
 
 ```rexx
@@ -1303,6 +1334,7 @@ say translate(ts, copies('9', 10), '0123456789') translate(dt, copies('9', 10), 
 say (substr(dt, 1, 2) == substr(ts, 6, 2)) (substr(dt, 4, 2) == substr(ts, 9, 2)),
     (substr(dt, 7, 2) == substr(ts, 3, 2)) (substr(dt, 10) == substr(ts, 12))
 say length(stream('.', 'c', 'query timestamp')) length(stream('.', 'c', 'query datetime'))
+say '['stream('/dev/null', 'c', 'query timestamp')']' stream('/dev/null', 'c', 'query size')
 call sysfiledelete f
 ```
 
@@ -1311,6 +1343,7 @@ call sysfiledelete f
 9999-99-99 99:99:99 99-99-99 99:99:99
 1 1 1 1
 19 17
+[] 0
 ```
 
 ```rexx

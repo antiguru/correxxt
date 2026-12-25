@@ -4,6 +4,7 @@
 use std::ops::Range;
 
 use crate::Interp;
+use correxxt_core::StandardStream;
 
 /// The lines that SAY and LINEOUT have written to the program's own standard output, one after the
 /// other. A stream that the program makes for standard output goes by lines of its own instead
@@ -146,6 +147,30 @@ pub(crate) fn error_offset() -> Option<u64> {
 #[cfg(unix)]
 fn offset_of(descriptor: impl std::os::fd::AsFd) -> Option<u64> {
     rustix::fs::seek(descriptor, rustix::fs::SeekFrom::Current(0)).ok()
+}
+
+/// The size of the file of `which`, standard output or error, where every write goes to its end.
+/// `None` where writes go to the offset, or where the host can't say.
+pub(crate) fn end_to_append(which: StandardStream) -> Option<u64> {
+    #[cfg(unix)]
+    {
+        fn end_of(descriptor: impl std::os::fd::AsFd) -> Option<u64> {
+            let flags = rustix::fs::fcntl_getfl(&descriptor).ok()?;
+            let size = rustix::fs::fstat(&descriptor).ok()?.st_size;
+            flags
+                .contains(rustix::fs::OFlags::APPEND)
+                .then_some(u64::try_from(size).ok()?)
+        }
+        match which {
+            StandardStream::Err => end_of(std::io::stderr()),
+            _ => end_of(std::io::stdout()),
+        }
+    }
+    #[cfg(windows)]
+    {
+        let _ = which;
+        None
+    }
 }
 
 /// Whether standard output is open for writing only, and not for appending. A host that can't say

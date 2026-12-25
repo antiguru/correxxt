@@ -1540,7 +1540,9 @@ On a standard error that is a file, CHAROUT's start and LINEOUT's line number
 are the write position too, and all that the program writes there goes on from
 there, its trace and its error reports as well. Where the lines of that file
 cannot be found, each stream on it, `.STDERR` among them, has the lines of its
-own LINEOUTs alone.
+own LINEOUTs alone. A standard output or error that the system appends to,
+as after `>>` in a shell, takes each write at its end wherever the write
+position was, and the write position is behind that write then.
 
 ```rexx
 p = 'spec-stderr-position.rex'
@@ -1585,6 +1587,34 @@ Y
 Z
 3
 X
+```
+
+```rexx
+p = 'spec-stderr-append.rex'
+o = 'spec-stderr-append.out'
+call SysFileDelete p
+call SysFileDelete o
+call lineout o, 'before'
+call lineout o
+call lineout p, "call charout 'stderr', 'abc'"
+call lineout p, "say .stderr~query('position write')"
+call lineout p, "call charout 'stderr', 'X', 2"
+call lineout p, "say .stderr~query('position write')"
+call lineout p
+address system 'rexx' p '2>>' o
+do while lines(o) > 0
+  say linein(o)
+end
+call lineout o
+call SysFileDelete p
+call SysFileDelete o
+```
+
+```output
+11
+12
+before
+abcX
 ```
 
 r[bif.index.stream.counted.line-seek]
