@@ -1,5 +1,6 @@
 //! A read of the default input stream holds every activity (Deviation 13), and
-//! a stream builtin's read of a FIFO does not (`bif.linein.transient`). Each test
+//! so does a read of a FIFO opened as a stream of records (Deviation 16), but a
+//! stream builtin's other reads of a FIFO do not (`bif.linein.transient`). Each test
 //! runs `rexx` as a process of its own, starts an activity that counts about
 //! a hundred times a second, and has its main activity write the file
 //! `reading` and then read a line that this test writes a second after it sees
@@ -144,6 +145,35 @@ fn a_stream_builtin_waiting_on_a_fifo_lets_the_others_run() {
     let count = counted(child);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(count > 50, "the count went only {count} during the read");
+}
+
+/// While the main activity's CHARIN waits on a FIFO opened as a stream of
+/// records, the counting activity does not run (Deviation 16). The oracle
+/// counts on during the read. The stream opens the FIFO for writing too, so
+/// the open waits for nothing.
+// spec: conc.activities.deviation.16
+#[test]
+fn a_record_read_of_a_fifo_holds_every_activity() {
+    let dir = fixture(
+        "blocking-read-fifo-records",
+        &program("call stream 'f', 'c', 'open both binary reclength 5'; line = charin('f', , 5)"),
+    );
+    let made = Command::new("mkfifo")
+        .arg(dir.join("f"))
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "mkfifo failed");
+    let child = started(&dir, Stdio::null(), BOUND);
+    std::thread::sleep(Duration::from_secs(1));
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .open(dir.join("f"))
+        .expect("the FIFO opened to write");
+    file.write_all(b"hello").expect("the record written");
+    drop(file);
+    let count = counted(child);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(count < 10, "the count went {count} during the read");
 }
 
 /// A program that never reaches its read fails the test, and is not left running: the

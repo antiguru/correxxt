@@ -52,14 +52,17 @@ fn output(dir: &Path) -> String {
 
 /// **A line that comes in two pieces is read whole, and the main activity
 /// runs while the reader waits for each**, by the `LINEIN` function, whose
-/// read waits inside the call, and by the stream object's method. The FIFO is
+/// read waits inside the call, by the stream object's method, and by a
+/// `CHARIN` of the line's six characters. The FIFO is
 /// opened by the read itself, which needs no writer to open it.
 // spec: bif.linein.transient
+// spec: bif.charin.transient
 #[test]
 fn a_line_in_pieces_is_read_whole_while_the_others_run() {
     for (name, read) in [
         ("function", "linein(.f)"),
         ("method", ".stream~new(.f)~linein"),
+        ("charin", "charin(.f, , 6)"),
     ] {
         let dir = fixture(
             &format!("fifo-read-pieces-{name}"),
@@ -107,4 +110,62 @@ fn a_close_from_another_activity_waits_for_the_read() {
         output(&dir),
         "open: READY:\nclose: READY:\nreader: a line\nstate: UNKNOWN\n"
     );
+}
+
+/// **A `halt` of the message ends a LINEIN or CHARIN that waits for the rest
+/// of its input as a read that fails** (Deviation 10): NOTREADY with the
+/// state `ERROR:4`, after the HALT's own trap, and the characters that had
+/// come are kept for the next read. ooRexx goes on waiting.
+// spec: bif.linein.transient
+// spec: bif.charin.transient
+#[test]
+fn a_halt_of_the_message_ends_the_read() {
+    for (name, read, after) in [
+        (
+            "linein",
+            "linein('f')",
+            "stream('f', 'd') '['charin('f', , 4)']'",
+        ),
+        (
+            "linein-method",
+            "s~linein",
+            "s~description '['s~charin(, 4)']'",
+        ),
+        (
+            "charin",
+            "charin('f', , 10)",
+            "stream('f', 'd') '['charin('f', , 4)']'",
+        ),
+        (
+            "charin-method",
+            "s~charin(, 10)",
+            "s~description '['s~charin(, 4)']'",
+        ),
+    ] {
+        let dir = fixture(
+            &format!("fifo-read-halt-{name}"),
+            &format!(
+                "address system '(printf \"a li\"; sleep 3) > f &'\n\
+                 m = .message~new(.rd~new, 'go')\n\
+                 m~start\n\
+                 call syssleep 0.6\n\
+                 m~halt\n\
+                 say 'result:' m~result\n\
+                 ::class rd\n\
+                 ::method go\n\
+                 \x20 s = .stream~new('f')\n\
+                 \x20 signal on notready\n\
+                 \x20 call on halt name h\n\
+                 \x20 r = {read}\n\
+                 \x20 return 'read' r\n\
+                 notready: return {after}\n\
+                 h: say 'halted'; return\n"
+            ),
+        );
+        assert_eq!(
+            output(&dir),
+            "halted\nresult: ERROR:4 Interrupted system call [a li]\n",
+            "{name}"
+        );
+    }
 }

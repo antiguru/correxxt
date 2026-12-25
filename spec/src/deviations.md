@@ -106,8 +106,13 @@ the wait for a command of the activity that the program began on, and can
 leave the other waits waiting for ever; its LINEIN on a named pipe goes on
 waiting until a line end or the end of the input comes. A halted wait for a command sets RC to -4, where
 ooRexx's RC is unpredictable. When native code asks for a halt of every
-activity, that halt wakes the same waits, and ooRexx ends none of them. The
-LINEIN wait was added by the owner on 2026-12-21 (#1960).
+activity, that halt wakes the same waits, and ooRexx ends none of them. A
+`halt` sent to the message an activity runs ends that activity's LINEIN or
+CHARIN waiting for input of a named pipe in the same way, with the state
+`ERROR:4` and the characters that had come kept for the next read; ooRexx goes
+on waiting. The LINEIN wait was added by the owner on 2026-12-21 (#1960), and
+the `halt` of a waiting LINEIN or CHARIN was ruled by the owner on
+2026-12-25.
 
 ## 11. SIGPIPE in a command's child
 
@@ -186,7 +191,9 @@ WITH redirection, condition handling, package loading or a library routine
 call is blocked, every other activity waits. In ooRexx the others run
 ([rule](r:conc.activities.deviation.16)). An `OPEN` for reading of a FIFO that
 waits for a writer is not among them: the others run during it, as in ooRexx
-([rule](r:bif.stream.open.fifo)). Narrowed by the owner on 2026-12-25.
+([rule](r:bif.stream.open.fifo)), and neither are a LINEIN or a CHARIN that
+waits for input of a named pipe ([rule](r:bif.linein.transient)). Narrowed by
+the owner on 2026-12-25, for `OPEN` and for LINEIN and CHARIN.
 
 ## 17. Withdrawn
 

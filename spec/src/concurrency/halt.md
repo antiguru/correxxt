@@ -118,7 +118,11 @@ post of an [`EventSemaphore`](r:class.eventsemaphore.wait), for a
 for the [result](r:class.message.result) or the [end](r:class.message.wait)
 of a message, in `SysSleep`, or for a [command](r:env.commands.rc) to end,
 goes on only when what it waits for has happened, and takes the HALT at the
-first clause boundary after the one that waited. `halt` answers 1 meanwhile
+first clause boundary after the one that waited. A LINEIN or CHARIN waiting
+for input of a named pipe or another transient stream is the exception: the
+HALT ends it as a read that fails ([the LINEIN rule](r:bif.linein.transient),
+[the CHARIN rule](r:bif.charin.transient)), as a HALT that a signal asks for
+does (Deviation 10). `halt` answers 1 meanwhile
 and the message is not completed. The clause that waited is finished when the
 HALT is taken: a variable that it assigns has the answer of the wait.
 
