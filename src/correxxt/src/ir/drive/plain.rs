@@ -167,8 +167,8 @@ impl Interp {
         #[cfg(test)]
         let mut ran = 0_usize;
         // The op between two clauses or the opening of one, and then the ops of
-        // the clause. One `match` for both takes fewer instructions and half as
-        // long again: measure a change to the loops' shape.
+        // the clause. One `match` for both takes fewer instructions but up to a
+        // quarter more time: measure a change to the loops' shape.
         let end = 'clauses: loop {
             let [op, after @ ..] = rest else {
                 break RunEnd::Between;
