@@ -1,5 +1,5 @@
-/* Array~insert and Array~section take their index as ArrayClass's
-   validateIndex reads one: an Array argument stands for the subscripts it
+/* Array~insert and Array~section take their index as Array's other
+   methods do: an Array argument stands for the subscripts it
    holds, and a single-dimensional receiver takes exactly one. Section's
    count is a length argument, so a count that is not a non-negative whole
    number is 93.923. A Queue does not spread an Array index: it reads one as

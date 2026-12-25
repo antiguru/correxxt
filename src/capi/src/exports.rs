@@ -138,7 +138,7 @@ pub unsafe extern "C" fn RexxStart(
     }
     // SAFETY: the caller's guarantee.
     let mut result = unsafe { result.as_mut() };
-    // A run that answered nothing empties the caller's result (`RexxStartDispatcher::run`); a
+    // A run that answered nothing empties the caller's result; a
     // `//T` translation, which leaves the short alone, ran nothing and leaves it too.
     let ran = started.short.is_some();
     if let (Some(result), 0, None, true) =

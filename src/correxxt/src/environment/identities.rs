@@ -740,7 +740,7 @@ impl Interp {
 
     /// [`Interp::method_new_scope`] with the method identity its answer runs
     /// under, which is what `setMethod`, `run`, `enhanced` and `define`
-    /// install: the object's own where `newScope` answers the object itself,
+    /// install: the object's own where the method object itself gets the scope,
     /// and one [`Interp::copy_method_identity`] mints for a copy. `None`
     /// for an object this crate did not build, since every one it builds
     /// carries an identity.
@@ -1094,7 +1094,7 @@ impl Interp {
         }
     }
 
-    /// `installedClasses`: the classes `package`'s own directives and
+    /// The installed classes: those `package`'s own directives and
     /// `~addClass` installed, which for the REXX package is the native class
     /// registry plus what the library program declared.
     fn installed_class_of(
@@ -1171,8 +1171,8 @@ impl Interp {
         Ok(())
     }
 
-    /// A class installed in `package` or up its parent chain --
-    /// `findInstalledClass` and its recursion to `parentPackage`.
+    /// A class installed in `package` or up its parent chain, the
+    /// nearest one first.
     pub(crate) fn chain_installed_class(
         &self,
         package: Option<ObjRef>,

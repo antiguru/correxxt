@@ -1,5 +1,5 @@
 /* A Supplier is bounded by its items array alone: `available`, `next`, `item`
- * and `index` all test the position against `items->size()` and none of them
+ * and `index` all test the position against the items' size and none of them
  * looks at the indexes array.  So a supplier whose indexes array is the
  * shorter one keeps answering, and `index` past the end of it is `.nil`
  * rather than the 93.937 the far end of the ITEMS array raises.
@@ -7,7 +7,7 @@
  * It is a SIZE and not an item count, which is what the sparse case shows:
  * two empty slots are two positions, each answering `.nil` for the item.
  *
- * Both arguments go through `requestArray`, so a List or a Queue is converted
+ * Both arguments are converted to an array, so a List or a Queue is taken
  * rather than refused.
  *
  * The last send is untrapped so the 93.937 text and the frame line are

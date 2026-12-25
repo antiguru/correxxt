@@ -43,7 +43,7 @@ say 'name nil' .nil~objectName
 say 'name directory' .environment~objectName
 say 'name local' .local~objectName
 
-/* The rename moves stringValue() and everything that reads it, and leaves the
+/* The rename moves the name and everything that reads it, and leaves the
    protocol alone: the class still has no makeString. */
 .p~objectName = 'renamed'
 say 'renamed name' .p~objectName

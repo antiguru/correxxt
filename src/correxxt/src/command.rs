@@ -40,7 +40,7 @@ pub(crate) fn whole_value(text: &[u8]) -> Option<i32> {
 #[cfg(unix)]
 const SHELL_DIRECTORY: &str = "/bin";
 
-/// `UNKNOWN_COMMAND`: what a shell answers for a command it could not find,
+/// What a shell answers for a command it could not find,
 /// and the one non-zero code raising `FAILURE` rather than `ERROR`.
 const UNKNOWN_COMMAND: i32 = 127;
 
@@ -1196,7 +1196,7 @@ impl Interp {
         } else {
             ReturnStatus::Normal
         };
-        // No `RC` entry is `IntegerZero`. Either object is what `RC` and a
+        // No `RC` entry is a 0. Either object is what `RC` and a
         // raised condition's `RC` carry.
         let object = match self.security_entry(info, key::RC)? {
             Some(object) => object,

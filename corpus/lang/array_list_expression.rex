@@ -38,7 +38,7 @@ say '<'||sparse~makeString('L','-')||'>'
 say '<'||((1,2),3)||'>'
 say '<'||(.array,1)||'>'
 
-/* An index converts through ARGUMENT_DIGITS rather than the digits in
+/* An index converts through 18 digits rather than the digits in
    force, and a subscript past the end is .nil rather than an error. */
 pair = (1,2)
 say pair~at(1.0)

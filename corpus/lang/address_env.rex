@@ -5,7 +5,7 @@
    WHAT THE ENVIRONMENT'S READERS ARE, STATED FIRST BECAUSE IT SHAPED THE
    BLOCKS THAT CAME BEFORE D. The environment an ADDRESS instruction sets has
    exactly five readers, and the enumeration is the oracle's rather than a guess:
-   `settings.currentAddress` is read by the two ADDRESS toggles, by the
+   the current environment is read by the two ADDRESS toggles, by the
    command instruction's dispatch, by the
    ADDRESS() builtin, and by the default environment handed to an external
    .rex called as a routine. Of those, the two a Rexx program can observe are

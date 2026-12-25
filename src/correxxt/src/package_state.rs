@@ -1,5 +1,4 @@
-//! The state a `Package` object holds in its own body: `PackageClass`'s
-//! fields.
+//! The state a `Package` object holds in its own body.
 
 use correxxt_core::{ObjRef, PackageFields, PackageState};
 
@@ -37,26 +36,26 @@ pub(crate) struct PackageData {
     /// `publicRoutines`: the subset of [`PackageData::routines`] a
     /// `::ROUTINE ... PUBLIC` filed.
     pub(crate) public_routines: FxHashMap<Box<[u8]>, MergedRoutine>,
-    /// `mergedPublicRoutines`: every `::REQUIRES ... LIBRARY`'s library
+    /// The imported routines: every `::REQUIRES ... LIBRARY`'s library
     /// routines, then each `::REQUIRES`'s public and imported routines, a name
     /// keeping its first entry (the library and required merges).
     pub(crate) merged_public_routines: FxHashMap<Box<[u8]>, MergedRoutine>,
-    /// `installedClasses`: the classes the package's `::CLASS` directives and
+    /// The classes the package's `::CLASS` directives and
     /// `~addClass` installed, by uppercased name.
     pub(crate) classes: NameMap<Box<[u8]>, ObjRef>,
-    /// `installedPublicClasses`, a second table beside
+    /// The public ones among them, a second table beside
     /// [`PackageData::classes`] and not a flag on its entries.
     pub(crate) public_classes: NameMap<Box<[u8]>, ObjRef>,
-    /// `mergedPublicClasses`, merged alongside the routines above.
+    /// The imported classes, merged alongside the routines above.
     pub(crate) merged_public_classes: NameMap<Box<[u8]>, ObjRef>,
     /// The packages `::REQUIRES ... NAMESPACE` directives registered, under
     /// the upcased qualifier.
     pub(crate) namespaces: FxHashMap<Box<[u8]>, ObjRef>,
     /// The `Directory` `Package~local` answers, built on first ask.
     pub(crate) local: Option<ObjRef>,
-    /// `loadedPackages`, in the order they were added.
+    /// The packages it imports, in the order they were added.
     pub(crate) imports: Vec<ObjRef>,
-    /// `parentPackage`: the package a routine or class lookup that misses
+    /// The package a routine or class lookup that misses
     /// this one's own tables walks next.
     pub(crate) parent: Option<ObjRef>,
     /// The `Routine` object standing for the program's main section.
@@ -215,7 +214,7 @@ impl Interp {
     }
 
     /// Whether `package` is the REXX package's own object, which
-    /// `checkRexxPackage` refuses writes to. A copy of it is not: the test is
+    /// refuses writes. A copy of it is not: the test is
     /// on the original object, and a copy is a new one.
     pub(crate) fn is_the_rexx_package(&self, package: ObjRef) -> bool {
         self.rexx_package == Some(package)

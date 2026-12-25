@@ -330,7 +330,7 @@ pub(crate) fn trace(interp: &mut Interp, _name: &[u8], args: Args<'_>) -> Result
 pub(crate) fn arg(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result<ObjRef, Failure> {
     const VALID: &str = "AENO";
     let position = whole_number(interp, name, args, 1)?;
-    // Read but not validated here: `optional_string` is all that is done with
+    // Read but not validated here: nothing else is done with
     // it until the switch below.
     let option = optional_string(interp, args, 2);
     let Some(position) = position else {
@@ -372,8 +372,8 @@ pub(crate) fn arg(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result<Ob
             } else {
                 arguments[index - 1..].to_vec()
             };
-            // `new_array()` leaves the shape unset, while array construction
-            // with a count of zero fixes it -- and position 1 takes the second
+            // An array made with no items has no shape, while one made
+            // with a size of zero has one -- and position 1 answers the second
             // even when there are no arguments at all, because that is tested
             // before the past-the-end arm.
             let dimensions: Option<Box<[usize]>> =

@@ -2,8 +2,8 @@
    PARSE's trace that only two modes together can pin.
 
    A target's own value line is a CHOICE of prefix, not two independent gates.
-   `ParseTrigger::parse` assigns -- whose own `traceAssignment` is the
-   intermediates-level `>=>` -- and then emits `traceResult` only if
+   The target is assigned -- which is traced by the
+   intermediates-level `>=>` -- and its value is traced as a result only if
    intermediates are NOT being traced. So the same clause traces `>=> P <=
    "one"` under TRACE I and `>>> "one"` under TRACE R, never both, and an
    engine with two independent gates emits both under I. Running the identical

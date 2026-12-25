@@ -659,7 +659,7 @@ fn a_double_renders_as_the_oracle_renders_it() {
     assert_eq!(rendered(0.0, 9), "0");
 }
 
-/// The spellings `getVariableRetriever` answers nothing for, beside
+/// The spellings that name no variable, beside
 /// `CSELF` and `!POS`, which `rxregexp` really writes.
 #[test]
 fn a_pool_name_is_upcased_and_a_compound_one_is_refused() {

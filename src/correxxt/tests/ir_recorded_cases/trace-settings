@@ -189,11 +189,10 @@ err>        >L>   "o"
 err>        >A>   "o"
 
 # an assignment whose own expression turns tracing on
-# The oracle decides an assignment's `>>>` before it evaluates:
-# `RexxInstructionAssignment::execute` branches on `tracingInstructions()`
-# and its fast path never calls `traceResult`, so a `TRACE` reached inside
-# the expression cannot bring the line back. `>F>` and `>=>` still print --
-# the call machinery and `assign` each read the setting where they run.
+# An assignment's `>>>` is decided before its expression runs, in the
+# oracle too: a clause that starts with tracing off never writes it, so a
+# `TRACE` reached inside the expression cannot bring the line back. `>F>` and
+# `>=>` still print -- these two lines follow the setting in force when they are written.
 program
 zs = 'ab'
 zg = trace('i')
@@ -227,8 +226,8 @@ err>        >L>   "after"
 err>        >>>   "after"
 
 # SAY, whose instruction re-reads the setting
-# The adjacent success: `tracingInstructions()` appears in exactly one file
-# under `interpreter/instructions/`, so every other instruction echoes what
+# The adjacent success: only an assignment decides early, and
+# every other instruction echoes what
 # the setting says when the echo runs. A fix applied to `trace_result`
 # itself rather than to the assignment would drop this row's `>>>`.
 program
@@ -246,8 +245,8 @@ err>        >L>   "after"
 err>        >>>   "after"
 
 # traced at entry, turned off inside the expression
-# The other direction, and it needs no entry state: `traceResult` and the
-# assignment echo both read the setting in force when they run, so a clause
+# The other direction, and it needs no entry state: the `>>>` line and the
+# `>=>` line both follow the setting in force when they are written, so a clause
 # that switches tracing off part way owes neither line.
 program
 /* the reverse: on at entry, turned off inside the expression */

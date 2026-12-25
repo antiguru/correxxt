@@ -4,8 +4,8 @@ count 23
  *
  * The parser puts a special-dot-variable retriever in the
  * dot-variable table for each of those names, so the expression form is a
- * constant and a class of that name cannot shadow it. VALUE goes through
- * getVariableRetriever instead and gets an ordinary dot variable, which
+ * constant and a class of that name cannot shadow it. VALUE looks it
+ * up another way and gets an ordinary dot variable, which
  * resolves -- and finds this file's own class.
  *
  * The pair on each name is the point: the same spelling answers differently

@@ -1,6 +1,6 @@
 count 19
 /* What a list expression and a DO OVER trace. Every trace value line renders
- * through stringValue(), so an array is `an Array` there while the same array
+ * by the object's name, so an array is `an Array` there while the same array
  * in a string context is its items joined -- the two are different answers
  * and this program shows both.
  *

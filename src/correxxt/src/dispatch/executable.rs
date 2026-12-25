@@ -502,7 +502,7 @@ fn block_source_lines(
             (last, text.line_span(last).map_or(0, |span| span.end))
         }
     };
-    // `extractSourceLines`' own step back over an end that sits at the start of
+    // The source ends a line earlier where its end sits at the start of
     // a line: the block's end offset is that line's length, so an **empty**
     // last line drops out. For example, counting the items of a body followed
     // by `n` blank lines: one blank answers the body alone and two answer the

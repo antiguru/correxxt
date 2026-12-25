@@ -1,4 +1,4 @@
-/* An ~UNKNOWN argument list goes through requestArray, and so does one
+/* An ~UNKNOWN argument list is converted to an array, and so is a
    sendWith argument list: a string converts, an object without MAKEARRAY, .nil, a
    multi-dimensional array and a MAKEARRAY answering .nil do not. */
 say .environment~unknown('ARRAY', 'y')

@@ -343,16 +343,16 @@ pub(crate) struct Activity {
     /// a method's level reports itself as a routine's.
     pub(crate) native_reported_on_return: bool,
     /// The activation a redirection's input reader is sending `LINEIN` from,
-    /// for as long as that send runs: the `RedirectionDispatcher` a condition
-    /// raised straight into it meets, which takes it and ends the input.
+    /// for as long as that send runs. A condition
+    /// raised straight into it is taken by the reader and ends the input.
     pub(crate) input_dispatch: Option<crate::activation::ActivationId>,
     /// The `CallRoutine` and `CallProgram` calls in progress, innermost last:
     /// each runs its code on a fresh activation stack, with no Rexx caller.
     pub(crate) api_bases: Vec<ApiBase>,
     /// Whether the dispatcher took a condition during the current send.
     pub(crate) input_dispatch_trapped: bool,
-    /// A SYNTAX or thrown condition the dispatcher took, which `RedirectionDispatcher::
-    /// handleError` hands to the command's own callout to raise once the
+    /// A SYNTAX or thrown condition the dispatcher took, which is
+    /// handed to the command's own callout to raise once the
     /// command completes.
     pub(crate) input_dispatch_syntax: Option<Failure>,
     /// The innermost of those levels that has a package: its program, whose
@@ -443,8 +443,8 @@ pub(crate) struct Activity {
     /// The generator each top-level activation's `RANDOM` seed is drawn from,
     /// `None` until the first is drawn.
     pub(crate) random_source: Option<u64>,
-    /// The resolved paths whose `::REQUIRES` directives are still installing
-    /// -- `Activity`'s own `requiresTable`.
+    /// The resolved paths whose `::REQUIRES` directives are still installing on
+    /// this activity.
     pub(crate) requires_installing: Vec<Box<[u8]>>,
     /// How many Rust frames pin this activity between the scheduler and its
     /// running driver.

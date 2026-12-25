@@ -365,8 +365,7 @@ pub const DEADLINE_EXIT: i32 = 121;
 /// The stderr line a run abandoned at its deadline leaves behind.
 pub const DEADLINE_REPORT: &[u8] = b"correxxt: the run exceeded its deadline\n";
 
-/// The name the interpreter's own package answers to -- `PackageClass::
-/// getProgramName`'s answer for internal code.
+/// The name the interpreter's own package answers to `~name`.
 pub(crate) const LIBRARY_PACKAGE_NAME: &[u8] = b"REXX";
 
 /// [`correxxt_num::DEFAULT_DIGITS`] as the precision argument the conversions take.
@@ -1779,12 +1778,12 @@ struct Interp {
     routine_objects: FxHashMap<InstalledRoutine, ObjRef>,
     /// The one `Routine` object standing for each library routine an
     /// imported-routine table holds, by its [`Interp::library_codes`] row:
-    /// `mergeLibrary` merges the library package's own routine objects, so
+    /// an import takes over the library package's own routine objects, so
     /// every package importing one answers the same object.
     library_routine_objects: FxHashMap<usize, ObjRef>,
     /// The one `Routine` object of each internal package row, by its
     /// [`internal_routines::INTERNAL_ROUTINES`] index, built on the first ask:
-    /// the routine table of `LibraryPackage`, which every path naming the row
+    /// the one object that every path naming the row
     /// answers from.
     internal_routine_objects: Vec<Option<ObjRef>>,
     /// The `StringTable` each annotated thing's `~annotations` answers, keyed
@@ -1854,8 +1853,7 @@ struct Interp {
     /// [`dispatch::executable::MethodFlagWrites`].
     method_flag_writes: FxHashMap<ObjRef, dispatch::executable::MethodFlagWrites>,
     /// What the send behind each `Message` object this crate has built ended
-    /// with -- `MessageClass`'s `flagResultReturned` and `flagRaiseError` and
-    /// its `condition` field (`:135`).
+    /// with: a result, or an error and its condition.
     message_outcomes: FxHashMap<ObjRef, Option<Box<Raised>>>,
     /// What each record of a failed send's condition object holds beside its
     /// objects ([`condition::deferred`]).
@@ -1866,11 +1864,11 @@ struct Interp {
     /// activity's `failed_sends`, which roots it.
     unsettled_sends: FxHashMap<ObjRef, Box<Raised>>,
     /// The `Message` objects a start has been sent to, which cannot be sent,
-    /// started or replied again -- `MessageClass`'s `flagMsgActivated`.
+    /// started or replied again.
     started_messages: rustc_hash::FxHashSet<ObjRef>,
     /// The completed `Message` objects whose notification of the objects
-    /// `~notify` named is running or failed; every other completed message
-    /// has `MessageClass`'s `flagAllNotified`.
+    /// `~notify` named is running or failed. Every other completed message
+    /// has told them all.
     unnotified_messages: rustc_hash::FxHashSet<ObjRef>,
     /// The methods a directive implements itself -- see [`GeneratedMethod`]
     /// for why these are not rows of [`method_bodies`](Self::method_bodies), which is a
@@ -2390,7 +2388,7 @@ pub(crate) enum ExecutableSource {
         directive: usize,
     },
     /// A program's own main section, which is what a body compiled from
-    /// source text is: `translateBlock` starts such a block at line 1 where a
+    /// source text is: such a block starts at line 1 where a
     /// directive's starts after the directive clause.
     Main { program: ProgramId },
     /// A primitive, which has no directive to report on: an empty array is
@@ -2616,8 +2614,8 @@ struct NativeFrame {
     /// The object whose [`correxxt_core::ScopePools`] the write lands in, which
     /// is [`Interp::pool_owner`] of the receiver.
     owner: ObjRef,
-    /// The running method's own scope, not the receiver's class --
-    /// `receiver->getObjectVariables(getScope())`.
+    /// The running method's own scope, not the receiver's class:
+    /// it selects the receiver's variables.
     scope: ObjRef,
     /// A method's activation rather than a routine's, which is what decides
     /// whether a signature may ask for the receiver's state.
@@ -3636,13 +3634,13 @@ impl Interp {
         if own_level || external_trace {
             self.record_call_convention();
         }
-        // `traceEntry()` before the first clause, which a body this
+        // The entry line before the first clause, which a body this
         // announces makes under its package's `::OPTIONS TRACE`, even an
         // empty one.
         if own_level {
             self.trace_package_invocation_entry();
         }
-        // `enableExternalTrace` is `setTrace` and that calls `traceEntry()`:
+        // A trace set from outside also traces the entry:
         // a called program announces itself with `>I>`, entered still on
         // its first clause as the package route requires, where the
         // top-level one, which has nothing to announce, prints the debug
@@ -3859,8 +3857,8 @@ impl Interp {
     }
 
     /// `RXTRACE=ON` in the interpreter's own environment, which starts every
-    /// top-level program under `TRACE ?R` -- `setExternalTrace` is
-    /// `setTraceResults` plus the debug flag.
+    /// top-level program under `TRACE ?R`: it traces results and
+    /// is interactive.
     ///
     /// Caseless, and only that word: the value is compared against `ON`
     /// caselessly, so any other value leaves tracing alone.

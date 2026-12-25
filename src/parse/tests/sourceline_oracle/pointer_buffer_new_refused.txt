@@ -3,7 +3,7 @@ count 45
    Pointer's `new` and Buffer's `new`
    (each a native method) are the raise and
    nothing else, so no argument list is looked at, and the substitution is the
-   RECEIVER class's own `getId()`.  Both classes are documented as
+   RECEIVER class's own id.  Both classes are documented as
    native-code-only (`utilityclasses.xml:429`, `:6910`). */
 
 signal on syntax name none

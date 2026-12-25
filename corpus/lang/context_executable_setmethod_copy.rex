@@ -1,5 +1,5 @@
-/* setMethod installs a copy: newMethodObject's newScope sets the scope, and
- * defineInstanceMethod's copies the now-scoped object. */
+/* setMethod installs a copy: the method object gets its scope first, and
+ * what is installed is a copy of the now-scoped object. */
 m = .method~new('x', 'return .context~executable')
 o = .t~new
 say o~go(m) == m

@@ -554,7 +554,7 @@ pub trait Host {
     /// A whole number, as `WholeNumberToObject` and `Int64ToObject` make one.
     fn whole_number(&mut self, value: i64) -> ObjRef;
 
-    /// A `.Pointer` wrapping `value`, which is `new_pointer`.
+    /// A `.Pointer` wrapping `value`.
     fn new_pointer(&mut self, value: POINTER) -> ObjRef;
 
     /// The `NUMERIC` settings of the Rexx activation that made the call,
@@ -616,7 +616,7 @@ pub trait Host {
     /// The address `object` holds, or `None` where it is not a `.Pointer`.
     fn pointer_value(&self, object: ObjRef) -> Option<POINTER>;
 
-    /// `object`'s `stringValue()`, which sends nothing: a string's bytes, and
+    /// `object`'s own text, which sends nothing: a string's bytes, and
     /// the default name for an object whose class has no primitive one.
     fn string_value_text(&mut self, object: ObjRef) -> Vec<u8>;
 

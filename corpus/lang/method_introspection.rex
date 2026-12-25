@@ -34,7 +34,7 @@
  * answering whole lines only is right about every other row here.
  *
  * An end that
- * lands on an empty line steps back one (ProgramSource::extractSourceLines),
+ * lands on an empty line steps back one,
  * which is what the two blank lines below ::method STEP and the one at the end
  * of this file are for: STEP answers two of its three candidate lines and
  * TAIL, the last directive, answers one of its two. Delete that step and both

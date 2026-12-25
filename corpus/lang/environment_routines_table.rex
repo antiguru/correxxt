@@ -1,11 +1,11 @@
 /* .ROUTINES is the package's own routine table, reachable both by index and
  * as a message.
  *
- * It is package->routines, which is both access scopes and not the public
+ * It has all routines of the package, both access scopes and not the public
  * ones alone, and it is keyed by the upcased name even where the directive
  * quoted a lower-case one -- which is what the third lookup on the first line
  * asks. A StringTable answers an entry name sent as a message exactly as a
- * Directory does, out of the same donated UNKNOWN.
+ * Directory does, by the same UNKNOWN.
  *
  * Measured, rc 0.
  */

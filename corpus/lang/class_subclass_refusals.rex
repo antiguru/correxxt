@@ -5,8 +5,8 @@
  * owing more than one gets, and rows 1 and 5 are that boundary: the metaclass
  * is tested first, so a send with no class id and a bad
  * metaclass reports the metaclass. Row 4 is why the test is not "omitted or
- * .nil" -- the oracle tests for a null metaclass, which an omitted argument
- * is and a supplied .nil is not.
+ * .nil" -- an omitted metaclass is accepted and a supplied .nil is refused,
+ * in the oracle too.
  *
  * 93.902 comes from the declared parameter count and not from the body, and
  * both spellings declare the same count, which is what makes rows 6 and 9 the

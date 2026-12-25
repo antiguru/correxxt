@@ -243,8 +243,7 @@ impl Interp {
             Some(slot) => slot,
             None => self.slot_of(b"SUPER"),
         };
-        // `.nil` for the topmost scope, which is what `superScope` answers
-        // there.
+        // `.nil` for the topmost scope, which has no scope above it.
         self.set_variable(frame, super_slot, super_scope.unwrap_or(ObjRef::NIL));
 
         // The same level state `Interp::begin_call` saves and restores, set

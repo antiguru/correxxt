@@ -1,4 +1,4 @@
-/* ~sendWith's argument array reaches arrayArgument's named overload, which
+/* ~sendWith's argument array is one that the message names. The method
    takes a single-dimensional array and refuses a multi-dimensional one at
    88.913. The refusal ends the program, so it is the last thing tried. */
 

@@ -209,8 +209,8 @@ fn native_array_remove(
 
 /// `Array~removeItem(item)`: clears the first slot holding it and answers it,
 /// or `.nil`. On a `Queue` the slot is deleted and the items after it close
-/// up, because `removeItem` reaches the virtual `remove`, which `Queue`
-/// redefines as `deleteItem`.
+/// up, because `removeItem` takes an item out as the receiver's
+/// class does, and a `Queue` leaves no gap.
 fn native_array_remove_item(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -691,7 +691,7 @@ fn native_array_dimensions(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     // **A single-dimensional array answers its SIZE, not the extent it was
-    // fixed at.** For one, `dimensions` is `new_array(new_integer(size()))`,
+    // fixed at.** For one, `dimensions` is an array of its size,
     // and only an array of several dimensions, or of none for good, reports
     // the stored shape. Measured:
     // `.Array~new(0)~append('q')` then `~dimensions` is `1` -- and

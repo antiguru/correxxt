@@ -177,7 +177,7 @@ impl Interp {
             // `>O> ">" => "PQ"`, the `<` form included: the literal `">"` is
             // passed regardless of which byte was written.
             ExprView::VariableReference { symbol, .. } => {
-                // The reference's own name, `value->getName()`: an alias
+                // The reference's own name: an alias
                 // made by `USE ARG >x` names the variable it refers to.
                 let name = match self.as_variable_reference(value) {
                     Some(reference) => reference.name.to_vec(),
@@ -209,8 +209,8 @@ impl Interp {
                 let text = self.traced_string_value_text(value)?;
                 self.trace_function(indent, &name, &text);
             }
-            // `>N>`, tagged `namespace:class` -- `traceClassResolution`,
-            // whose tag is the two symbols joined by a colon.
+            // `>N>`, tagged `namespace:class`:
+            // the tag is the two symbols joined by a colon.
             ExprView::ClassResolver { namespace, name } => {
                 let mut tag = code.symbols.name(namespace).as_bytes().to_vec();
                 tag.push(b':');
@@ -343,8 +343,8 @@ impl Interp {
     /// An environment symbol's value.
     ///
     /// **The parser's own names never reach resolution and every other one
-    /// does.** The parser installs a `SpecialDotVariable` retriever for `.NIL`,
-    /// `.TRUE` and `.FALSE`, so those three are parse-time constants. With
+    /// does.** The parser reads three names itself: `.NIL`,
+    /// `.TRUE` and `.FALSE`. They are parse-time constants. With
     /// `::class True` in the file, `say .TRUE` still prints `1` where `say
     /// value('.TRUE')` prints `The TRUE class`, because only the second goes
     /// through variable resolution.
@@ -1468,7 +1468,7 @@ impl Interp {
         }
         // **A string or number compared with `.nil` answers without reading it.** String
         // equality returns false for `.nil` before it looks at any bytes, and every other
-        // comparison operator of `String`, `Integer` and `NumberString` answers `.false`
+        // comparison operator of a string or number answers `.false`
         // for it, except `\=`, `<>`, `><` and `\==`, which answer `.true`. So `'The NIL
         // object' == .nil` is `0`, `'a' < .nil` is `0` with no NOSTRING, and `'a' ||
         // .nil`, which is not a comparison, reads the string value.

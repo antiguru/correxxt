@@ -1,4 +1,4 @@
-/* The REXX_DEFINED lock under DEFINEMETHODS. */
+/* The lock of the built-in classes under DEFINEMETHODS. */
 .Array~defineMethods(.methods)
 
 ::method z

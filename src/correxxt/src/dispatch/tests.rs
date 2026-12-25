@@ -1592,8 +1592,8 @@ fn package_scope_refuses_a_caller_from_another_package() {
     );
 }
 
-/// **`checkPrivate`'s `isInstanceOf` limb, which no program can reach
-/// either.**
+/// **The private check's limb for an instance's class, which no program can
+/// reach either.**
 #[test]
 fn a_private_send_from_another_instance_of_the_declaring_class_is_allowed() {
     let mut interp = Interp::new();
@@ -2460,7 +2460,7 @@ fn the_package_tables_hold_what_their_directives_declare() {
 
 /// An `~UNKNOWN` sent by hand rather than forwarded: its argument list is
 /// an `Array` on every forward and anything at all here, and the oracle
-/// converts what it is given with `requestArray`. Measured, oracle rc 0:
+/// converts what it is given to an array. Measured, oracle rc 0:
 /// `'y'` converts to a one-item array.
 #[test]
 fn an_unknown_sent_by_hand_converts_its_argument_list() {

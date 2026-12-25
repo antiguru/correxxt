@@ -139,7 +139,7 @@ pub(crate) fn cls(
     Ok(answer(interp, crate::host::clear_console()))
 }
 
-/// `SysUtilVersion()`: `ORX_VER.ORX_REL.ORX_MOD`.
+/// `SysUtilVersion()`: version, release and modification, with dots between.
 pub(crate) fn util_version(
     interp: &mut Interp,
     _name: &'static [u8],

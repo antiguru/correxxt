@@ -6,7 +6,7 @@ count 20
    LoopKind::Over on a non-stem target (DO OVER on a stem is the excluded
    traversal-order deviation and could never pass -- a string or number
    iterates exactly once, yielding itself); PrefixOp::Plus and ::Not;
-   EndStyle::Select (a SELECT whose END has no OTHERWISE, because its one
+   a SELECT whose END has no OTHERWISE (because its one
    WHEN matches); and Trace::Default (bare TRACE) and ::Value. Neither TRACE
    form here emits trace output, so it does not disturb the expectation. */
 trace

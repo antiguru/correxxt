@@ -3042,7 +3042,7 @@ fn raise_condition_and_raise_condition_object_raise_as_the_oracle_does() {
     );
 }
 
-/// `NewArray` with a size above the largest array is 93.959, as `new_array` raises it, where
+/// `NewArray` with a size above the largest array is 93.959, where
 /// it sent `NEW` to `Array` and raised what that raises for the size. The expected output is
 /// the oracle's.
 #[test]

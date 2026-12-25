@@ -126,7 +126,7 @@ pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
 
 /// One line from `position`, and the position after it. The line drops its
 /// terminating `\n` and the `\r` immediately before that -- a bare `\r` is
-/// data (`SysFile::gets`) -- and a final unterminated line is still a line.
+/// data -- and a final unterminated line is still a line.
 /// `None` at the end of the file. A transient stream is read a byte at a
 /// time, so nothing after the line end is taken from it.
 pub(super) fn read_line_from(

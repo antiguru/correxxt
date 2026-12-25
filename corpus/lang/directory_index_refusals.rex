@@ -1,14 +1,14 @@
 /* A Directory's own argument refusals, which are a different set from the
  * Array's for the same three message names: the rows are fixed declared counts
  * rather than counted lists, so an extra argument is 93.902 from the send where an
- * Array's is 93.926 from the body, and the index is a stringArgument, so a
+ * Array's is 93.926 from the body, and the index is read as a string, so a
  * value with no string value is 88.909 and an omitted one is 88.901.
  *
  * ~put checks its item before its index, so one argument reports the index
  * missing and none reports the item missing.
  *
  * The scope in every frame line is Directory and not IdentityTable, which is
- * what says InheritInstanceMethods donates into the target's own dictionary.
+ * what says that a class that takes over methods has them as its own.
  *
  * The rows that answer are the neighbouring successes, including an array as
  * an index -- an array has a string value, so it is a key and not a refusal.

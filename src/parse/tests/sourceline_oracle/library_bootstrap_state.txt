@@ -13,9 +13,9 @@ count 43
  *     connecting the two files' packages to a program's own name lookup;
  *   - `~superClasses` on a native class the prologue mutated, which no
  *     `::CLASS` in either file names;
- *   - a method set on a class `inheritInstanceMethods` donated to, which a
+ *   - a method set that a class took over from another, which a
  *     class-graph assertion cannot see -- `.Supplier~superClasses` is `The
- *     Object class` alone on both sides and the donation is invisible there;
+ *     Object class` alone on both sides and the taking over doesn't show there;
  *   - `.TraceObject~option`, which is assigned by a class-side `ACTIVATE`
  *     one line after a message scope override, so it separates a bootstrap
  *     that ran the install pass from one that did not.

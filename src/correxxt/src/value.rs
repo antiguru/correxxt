@@ -911,11 +911,11 @@ impl Interp {
             }
             Redirect::StemSubclass(store) => return Cow::Owned(self.stem_subclass_text(store)),
             // **`string_value_text` and not `to_text`**, which is the
-            // difference between the referent's `stringValue()` and its string
+            // difference between the referent's name and its string
             // *conversion*, and the difference is observable: The string
             // request looks `MAKESTRING` up in the receiver's own behaviour and
             // a reference's holds no such name, so the conversion falls through
-            // to `stringValue()`. Over a `zz` holding a two-item array, `say
+            // to the name. Over a `zz` holding a two-item array, `say
             // 'p' >zz` is `p an Array` where `say 'p' zz` is `p one` and `two`,
             // and over an instance whose class defines `makeString`, `say 'p'
             // >k` is the default name where `say 'p' k` runs the method.
@@ -958,7 +958,7 @@ impl Interp {
             // `stem_default` check above only short-circuits the `Some`
             // case), rendering the object's own name.
             Body::Stem { name, .. } => Cow::Borrowed(&**name),
-            // `stringValue()`, which for every native class but one is the
+            // The object's name, which for every native class but one is the
             // `~objectName` the object carries. `NativeObject`'s own
             // `string_value` field carries where the two part and why.
             Body::Native(native) => Cow::Borrowed(native.string_value()),
@@ -1953,8 +1953,8 @@ impl Interp {
         }
     }
 
-    /// The bytes `value`, a `>name` reference, renders as -- the referenced
-    /// variable's `stringValue()`.
+    /// The bytes `value`, a `>name` reference, renders as: the name of the referenced
+    /// variable's value, a string's own bytes.
     pub(crate) fn as_variable_reference(&self, value: ObjRef) -> Option<&VarRef> {
         match &self.heap.get(value)?.body {
             Body::VarRef(reference) => Some(reference),

@@ -12,8 +12,8 @@ say 'pos' buf~pos('mixed') buf~caselessPos('mixed') buf~pos('case') buf~caseless
 say 'posd' buf~caselessPos('mixed', 2) buf~caselessPos('mixed', 23) buf~caselessPos('MIXED', 12, 5) buf~caselessPos('MIXED', 12, 4)
 say 'pose' buf~caselessPos('') buf~caselessPos('mixed', 28) buf~caselessPos('m', 27, 0)
 
-/* POS reproduces an upstream window overrun and CASELESSPOS does not, in
-   both directions: a lower-case haystack and an upper-case one. */
+/* POS and CASELESSPOS keep the match in the window, over a lower-case haystack
+   and an upper-case one: the first and third rows' window ends inside it. */
 low = .MutableBuffer~new('axan')
 say 'over1' low~pos('an', 1, 3) low~caselessPos('an', 1, 3) low~caselessPos('AN', 1, 3)
 say 'over2' low~pos('an', 1, 4) low~caselessPos('an', 1, 4) low~caselessPos('AN', 1, 4)
@@ -21,7 +21,7 @@ upp = .MutableBuffer~new('AXAN')
 say 'over3' upp~pos('AN', 1, 3) upp~caselessPos('AN', 1, 3) upp~caselessPos('an', 1, 3)
 say 'over4' upp~pos('AN', 1, 4) upp~caselessPos('AN', 1, 4) upp~caselessPos('an', 1, 4)
 
-/* CASELESSCONTAINS shares CASELESSPOS's scan and so misses the overrun too. */
+/* CASELESSCONTAINS keeps the match in the window too. */
 say 'con' buf~contains('MIXED case') buf~caselessContains('MIXED case') buf~contains('mixed') buf~caselessContains('mixed') buf~caselessContains('zebra')
 say 'con2' low~contains('an', 1, 3) low~caselessContains('an', 1, 3) buf~caselessContains('mixed', 24) buf~caselessContains('')
 

@@ -497,6 +497,8 @@ fn a_reused_descriptor_number_is_waited_on_afresh() {
 /// it still takes nothing a tenth of a second later, so a peer that goes on taking data after
 /// the first refusal, as Apple's loopback can, cannot leave room for the blocking send that
 /// waits. The fill runs before the waiter starts, so the close cannot land in the middle of it.
+/// The select case's count is written with blanks, and comes back as the number the failed call
+/// writes it as.
 #[test]
 fn a_closed_wait_does_not_act_on_a_reused_number() {
     let program = "parse arg kind\n\
@@ -530,8 +532,8 @@ fn a_closed_wait_does_not_act_on_a_reused_number() {
          say 'waiter' w~result\nsay 'pending' (SockAccept(n) > 0)\n\
          ::class waiter\n\
          ::method accept\n  use arg s\n  r = SockAccept(s)\n  return r errno\n\
-         ::method select\n  use arg s\n  r.0 = 1; r.1 = s; z.0 = 0\n\
-           n = SockSelect('r.', 'z.', 'z.')\n  return n errno r.0\n\
+         ::method select\n  use arg s\n  r.0 = ' 1 '; r.1 = s; z.0 = 0\n\
+           n = SockSelect('r.', 'z.', 'z.')\n  return n errno '['r.0']'\n\
          ::method connect\n  use arg c, number\n\
            b.family = 'AF_INET'; b.port = number; b.addr = '127.0.0.1'\n\
            r = SockConnect(c, 'b.')\n  return r errno\n\
@@ -546,7 +548,7 @@ fn a_closed_wait_does_not_act_on_a_reused_number() {
     std::fs::write(dir.join("closed.rex"), program).expect("the probe");
     let mut cases = vec![
         ("accept", "waiter -1 9"),
-        ("select", "waiter -1 9 1"),
+        ("select", "waiter -1 9 [1]"),
         ("send", "waiter 1 0"),
         ("full", "waiter -1 9"),
     ];

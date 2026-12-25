@@ -1,7 +1,7 @@
 count 19
 /* `~inherit`'s optional second argument. The mixin takes the
    position the named class held, pushing it and everything after it back --
-   `insertAfter` is `insert` and `insert` opens the gap at the index. */
+   nothing that was in the list is replaced. */
 .K~inherit(.M1)
 .K~inherit(.M2, .M1)
 s = .K~superClasses

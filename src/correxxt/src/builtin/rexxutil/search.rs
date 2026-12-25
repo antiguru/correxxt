@@ -212,55 +212,43 @@ pub(crate) fn search_path(
     Ok(interp.text_built(found))
 }
 
-/// The search-path lookup. A name starting `/` or `~` is only qualified.
-/// Otherwise, `./name` and `../name` included, each non-empty entry of `path`
-/// is tried in turn, and the first that names anything ends the search: a
-/// regular file is the answer, anything else is not found.
+/// The full name of the file that `SysSearchPath` answers for `file`: looked for in the current
+/// directory first where `current_first`, and then in the directories of `path`, the value of the
+/// variable. An empty name where there is none (`util.syssearchpath.*`).
 #[cfg(unix)]
 fn search_path_for_file(interp: &Interp, file: &[u8], path: &[u8], current_first: bool) -> Vec<u8> {
-    let has_directory = file.first() == Some(&b'~') || file.first() == Some(&b'/');
-    if has_directory {
-        let qualified = qualify_name(interp, file);
-        return if os_path(&qualified).is_file() {
-            qualified
-        } else {
-            Vec::new()
-        };
+    // `util.syssearchpath.found`: the null string has no answer.
+    if file.is_empty() {
+        return Vec::new();
     }
-    let current_and_path;
-    let path = if current_first {
-        let mut combined = interp.cwd_bytes().to_vec();
-        if !path.is_empty() {
-            combined.push(b':');
-            combined.extend_from_slice(path);
-        }
-        current_and_path = combined;
-        &current_and_path
-    } else {
-        path
-    };
-    for entry in path.split(|byte| *byte == b':') {
-        if entry.is_empty() {
-            continue;
-        }
-        let mut candidate = entry.to_vec();
-        if candidate.last() != Some(&b'/') {
-            candidate.push(b'/');
-        }
-        candidate.extend_from_slice(file);
-        let qualified = qualify_name(interp, &candidate);
-        if qualified.is_empty() {
-            continue;
-        }
-        if let Ok(metadata) = std::fs::metadata(os_path(&qualified)) {
-            return if metadata.is_file() {
-                qualified
-            } else {
-                Vec::new()
-            };
-        }
+    // `util.syssearchpath.name`: a full name is not searched for.
+    if matches!(file[0], b'/' | b'~') {
+        return decided_by(qualify_name(interp, file)).unwrap_or_default();
     }
-    Vec::new()
+    // `util.syssearchpath.deviation.281`: the current directory is one directory, whatever its name is.
+    let current = current_first.then(|| interp.cwd_bytes().to_vec());
+    // `util.syssearchpath.list`: an entry that names nothing has no full name and is no directory.
+    let listed = path
+        .split(|byte| *byte == b':')
+        .map(|entry| qualify_name(interp, entry))
+        .filter(|directory| !directory.is_empty());
+    current
+        .into_iter()
+        .chain(listed)
+        .find_map(|directory| {
+            let joined = [directory.as_slice(), b"/", file].concat();
+            decided_by(qualify_name(interp, &joined))
+        })
+        .unwrap_or_default()
+}
+
+/// What the entry with the full name `name` makes the answer, with links followed: `name` where it is a
+/// regular file, and an empty name where it is anything else. `None` where the system can't look it up,
+/// so that the search goes on (`util.syssearchpath.found`).
+#[cfg(unix)]
+fn decided_by(name: Vec<u8>) -> Option<Vec<u8>> {
+    let entry = std::fs::metadata(os_path(&name)).ok()?;
+    Some(if entry.is_file() { name } else { Vec::new() })
 }
 
 #[cfg(windows)]

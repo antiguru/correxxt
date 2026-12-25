@@ -1408,7 +1408,7 @@ fn spawn_send(interp: &mut Interp, send: StartedSend, message: ObjRef) -> Result
         interp.roots.activity_mut().push_temp(object);
     }
     let spawner = interp.spawner_of_running()?;
-    let mut idle = interp.new_activity();
+    let mut idle = interp.new_started_activity()?;
     idle.activity.spawner = Some(spawner);
     idle.activity.first = Some(First::Send(Box::new(send)));
     idle.activity.root_then = Some(Then::Started(message));

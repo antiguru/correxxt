@@ -84,9 +84,8 @@ fn missing_standard_stream(
     interp.counted(0)
 }
 
-/// The arguments at `positions` that the builtin declares as
-/// `optional_big_integer`: each present one must be a whole number in the
-/// `int64_t` range, or it is 40.12.
+/// The arguments at `positions`, which may be omitted: each present
+/// one must be a whole number in the `int64_t` range, or it is 40.12.
 fn whole_positions(
     interp: &mut Interp,
     name: &[u8],
@@ -270,7 +269,7 @@ pub(crate) fn chars(
 
 /// `LINEOUT(name, [string], [line])`. **With neither a string nor a line the
 /// entry is dropped after the send**, which is what closes the stream and
-/// what makes the next `LINEOUT` to that name reopen it (`:2277`).
+/// what makes the next `LINEOUT` to that name reopen it.
 pub(crate) fn lineout(
     interp: &mut Interp,
     name: &'static [u8],

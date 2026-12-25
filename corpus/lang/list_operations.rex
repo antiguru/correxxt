@@ -76,8 +76,8 @@ say 'reused in this order' f~append('p') f~append('q') f~append('r')
 say 'and the order of items is unchanged' f~allItems~makeString('L', ',')
 
 /* The argument NUMBER in a missing-index complaint is two, whatever the
-   position in the argument list is: ListClass passes ARG_TWO to validateIndex,
-   requiredIndex and validateInsertionIndex alike, so a bare `~at` reports
+   position in the argument list is: a List's methods name argument 2 in each
+   such message, whichever kind of index is missing, so a bare `~at` reports
    argument 2 even though `at` takes one argument. */
 g = .List~new
 call missing g, 'AT'

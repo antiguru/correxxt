@@ -423,7 +423,7 @@ fn a_directives_clause_span_indexes_the_programs_own_source() {
 // ---- `parse_lines`: the array-of-lines source a method is compiled from ----
 
 /// The element boundaries are the only line boundaries, which is what
-/// `ArrayProgramSource` gives and a buffer split on its terminators does not.
+/// an array of lines gives and a buffer split on its terminators does not.
 #[test]
 fn a_terminator_inside_an_element_is_a_character_and_not_a_line_break() {
     assert_eq!(

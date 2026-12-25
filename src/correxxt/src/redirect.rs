@@ -313,8 +313,8 @@ enum Target {
 }
 
 impl Target {
-    /// Whether this target is the input source `origin`, which
-    /// `needsBuffering` decides by kind and then by object, or for a named
+    /// Whether this target is the input source `origin`,
+    /// which is decided by kind and then by object, or for a named
     /// stream by name.
     fn reads_from(&self, origin: &Origin) -> bool {
         match (self, origin) {
@@ -693,7 +693,7 @@ fn opened(stream: &Cell<Option<ObjRef>>) -> Result<ObjRef, Failure> {
 /// permanent one, and a stream the local configuration does not mention keeps
 /// the permanent target -- measured, a permanent `with output stem o.` and a
 /// one-off `with error stem e.` fill both. The option travels with whichever
-/// configuration supplied the target, as it does in `createOutputTarget`.
+/// configuration supplied the target.
 /// The answer's `bool` is whether the local configuration supplied it, which
 /// decides the code its names are read in.
 fn merge<'a>(
@@ -723,10 +723,10 @@ impl Interp {
             .cloned()
     }
 
-    /// `addIOConfig`: makes `io` the configuration for `environment`.
+    /// Makes `io` the configuration for `environment`.
     ///
-    /// The table is cloned first when this activation inherited one, which is
-    /// `checkIOConfigTable`'s lazy copy and what keeps a callee's write off
+    /// The table is cloned first when this activation inherited one:
+    /// a lazy copy, which keeps a callee's write off
     /// its caller.
     pub(crate) fn add_io_config(&mut self, environment: &[u8], io: Rc<StoredIo>) {
         let upper = environment.to_ascii_uppercase().into_boxed_slice();
@@ -737,7 +737,7 @@ impl Interp {
         Rc::make_mut(table).insert(upper, io);
     }
 
-    /// `setAddress`' second half: the `WITH` configuration an `ADDRESS`
+    /// The second half of an `ADDRESS`: the `WITH` configuration that the
     /// instruction carried becomes the one stored under the name it just set.
     ///
     /// An instruction with no `WITH` stores nothing and leaves whatever that
@@ -767,7 +767,7 @@ impl Interp {
         }
     }
 
-    /// `resolveAddressIOConfig` for a command whose instruction carries no
+    /// The configuration for a command whose instruction carries no
     /// `WITH` of its own: the context it runs under, or `None` where the
     /// environment has stored no configuration.
     ///
@@ -1090,7 +1090,7 @@ impl Interp {
     /// A tail with no value of its own contributes the stem's **default**,
     /// and with no default its own derived name -- measured, a stem holding
     /// `IN.1` and `IN.3` with `IN.0 = 3` feeds `one`, `IN.` and `three`,
-    /// which is `getFullElement`'s ordinary read.
+    /// as an ordinary read of the tail does.
     fn stem_input_lines(&mut self, object: ObjRef) -> Result<Vec<Vec<u8>>, Failure> {
         let Some(count) = self.redirect_stem_count(object)? else {
             let name = self.stem_object_name(object);
@@ -1107,7 +1107,7 @@ impl Interp {
 
     /// `WITH INPUT USING expr`, whose object decides what it means.
     ///
-    /// The order is `createInputSource`'s own: a String is one line; a stem
+    /// The kinds are tried in this order: a String is one line; a stem
     /// is read as `STEM` reads one; an Array contributes its items and skips
     /// its holes; anything else is asked for an array and is 98.924 if it
     /// does not answer one -- measured, `.nil` and `42` are the two ends of
@@ -1230,7 +1230,7 @@ impl Interp {
         Ok(())
     }
 
-    /// `WITH OUTPUT USING expr`, in `createOutputTarget`'s own order: a stem,
+    /// `WITH OUTPUT USING expr`, whose kinds are tried in this order: a stem,
     /// then a stream-shaped object, then an `OrderedCollection`, and 98.996
     /// for anything else.
     fn using_output_target(
@@ -1289,7 +1289,7 @@ impl Interp {
         Ok(object)
     }
 
-    /// `traceKeywordResult`: the `>K>` line naming an evaluated target.
+    /// The `>K>` line naming an evaluated target.
     /// Gated on the same flag [`Interp::trace_keyword`] is, because the
     /// string value it shows can cost a `makeString` send.
     fn trace_redirect_target(&mut self, stream: Stream, value: ObjRef) -> Result<(), Failure> {
@@ -1501,8 +1501,8 @@ impl Interp {
         Ok(object)
     }
 
-    /// Every line a stream still holds, read as `StreamObjectInputSource`
-    /// reads: `LINEIN` until a send of it raises a condition, `NOTREADY` at
+    /// Every line a stream still holds, read
+    /// by `LINEIN` until a send of it raises a condition, `NOTREADY` at
     /// the end of a stream.
     ///
     /// **The condition decides, not the answer.** A blank line answers `''`
@@ -1523,7 +1523,7 @@ impl Interp {
             self.activity.input_dispatch = outer;
             let value = match answered {
                 Ok(Some(value)) => value,
-                // `readBuffered` stops at a `LINEIN` that answers nothing.
+                // The input ends at a `LINEIN` that answers nothing.
                 Ok(None) => return Ok(lines),
                 // A SYNTAX or thrown condition ends the input, and is raised
                 // once the command has run (`r[instr.throw.propagation]`).
@@ -1544,7 +1544,7 @@ impl Interp {
 
     /// Whether a condition raised now, by the activation `raiser` or by a
     /// native method running in it, is raised straight into the input
-    /// reader's `RedirectionDispatcher`, which then takes it.
+    /// reader, which then takes it.
     pub(crate) fn input_dispatcher_takes(&mut self, raiser: Option<ActivationId>) -> bool {
         if self.activity.input_dispatch.is_none() || raiser != self.activity.input_dispatch {
             return false;
@@ -1578,14 +1578,14 @@ impl Interp {
         let Body::Stem { tails, exposed, .. } = &self.heap.get(object)?.body else {
             return None;
         };
-        // `getElement` answers an exposed tail's `realVariable`.
+        // An exposed tail is read where it was exposed from.
         if let Some(home) = crate::stem::exposed_home(exposed, key) {
             return self.tail_value(home, key);
         }
         tails.get(key).flatten()
     }
 
-    /// One tail as `getFullElement` answers it: its own value, else the
+    /// One tail as a read of it answers: its own value, else the
     /// stem's default.
     ///
     /// **A stem with no default answers its own name, with no tail appended**
