@@ -37301,13 +37301,21 @@ new class: sbase later2 mxm later3
 </code></pre>
 <div class="rule" id="r-class.methods.class-side.roles"><a href="classes/methods.html#r-class.methods.class-side.roles">[class.methods.class-side.roles]</a></div>
 <p>A class that stands in a class-side order both as a metaclass and as a class
-with class methods occupies one place, the last one, and stands there for what
-that place is: for its class methods where it is reached as a superclass or an
-inherited class, and for its instance methods where it is a metaclass or stands
-behind one. The other methods are not found there (<code>97.1</code> in the example). <code>Object</code> and <code>Class</code> are different, as
-<a href="classes/methods.html#r-class.methods.class-side.root">the root rule</a> says. In the example, <code>T</code> is both the superclass and the metaclass of <code>W</code>. In
-the second example, <code>T</code> is the superclass of <code>W</code> and the metaclass of its mixin
-class <code>MX</code>, which comes later in the order.</p>
+with class methods occupies one place, the last one. It stands there for its
+instance methods if any of its places is that of a metaclass or behind one, and
+for its class methods if the last of them is that of a superclass or an
+inherited class. Where it stands for both, an instance method comes before a
+class method of the same name. So the instance methods that a class gets from
+the metaclass of a mixin class don't depend on where INHERIT names that mixin
+class. Methods for which it does not stand are not found (<code>97.1</code> in the
+examples). The metaclass of a class that is a metaclass itself is its superclass
+(<a href="classes/class.html#r-class.class.metaclass.subclass">the rule</a>), which is behind it for its class methods
+alone. <code>Object</code> and <code>Class</code> are different, as <a href="classes/methods.html#r-class.methods.class-side.root">the root
+rule</a> says. In the first example, <code>T</code> is both
+the superclass and the metaclass of <code>W</code>. In the second example, <code>T</code> is the
+superclass of <code>W</code> and the metaclass of its mixin class <code>MX</code>, which comes later
+in the order. In the third, <code>GREETER</code> is behind the metaclass of <code>X</code>, and <code>Y</code>
+inherits it.</p>
 <pre><code class="language-rexx">say .w~who
 signal on syntax name e
 say .w~instmeth
@@ -37340,6 +37348,33 @@ e: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">instance method of t
 97.1
+</code></pre>
+<pre><code class="language-rexx">do c over .array~of(.xy, .yx, .y)
+  say c~id':' try(c, 'HI') try(c, 'WHO') try(c, 'CLASSHI')
+end
+exit
+try: procedure
+  signal on syntax
+  return arg(1)~send(arg(2))
+syntax: return condition('o')~code
+::class greeter mixinclass class
+::method hi
+  return 'hi'
+::method who
+  return 'instance'
+::method who class
+  return 'class'
+::method classhi class
+  return 'class hi'
+::class meta subclass class inherit greeter
+::class x mixinclass object metaclass meta
+::class y mixinclass class inherit greeter
+::class xy subclass class inherit x y
+::class yx subclass class inherit y x
+</code></pre>
+<pre><code class="language-output">XY: hi instance class hi
+YX: hi instance 97.1
+Y: 97.1 class class hi
 </code></pre>
 <div class="rule" id="r-class.methods.class-side.root"><a href="classes/methods.html#r-class.methods.class-side.root">[class.methods.class-side.root]</a></div>
 <p><code>Object</code> stands in every class-side order for its class methods and for its
