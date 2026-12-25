@@ -45,6 +45,9 @@ pub struct Invocation {
     /// `None` to take the process's. A harness running interpreters on threads
     /// sets it, because the process's own directory is shared.
     directory: Option<std::path::PathBuf>,
+    /// The executable `.RexxInfo~executable` names, or `None` to take the
+    /// running one. See [`Invocation::with_executable`].
+    executable: Option<std::path::PathBuf>,
     /// The environment the interpreter reads and writes, or `None` to copy the
     /// process's at start.
     environment: Option<Vec<(Vec<u8>, Vec<u8>)>>,
@@ -193,6 +196,7 @@ impl Invocation {
             deadline: None,
             heap_limit: None,
             directory: None,
+            executable: None,
             environment: None,
             standard_transient: [true; 3],
             sinks: None,
@@ -259,6 +263,18 @@ impl Invocation {
     pub fn with_directory(self, directory: std::path::PathBuf) -> Invocation {
         Invocation {
             directory: Some(directory),
+            ..self
+        }
+    }
+
+    /// The same invocation, with `executable` as the interpreter that
+    /// `.RexxInfo~executable` names and whose directory `.RexxInfo~libraryPath`
+    /// names. A harness that runs the interpreter in a process of its own, such
+    /// as a test binary, names the `rexx` that a program starting
+    /// `.RexxInfo~executable` as a command should run.
+    pub fn with_executable(self, executable: std::path::PathBuf) -> Invocation {
+        Invocation {
+            executable: Some(executable),
             ..self
         }
     }
@@ -388,6 +404,7 @@ impl Invocation {
             deadline: self.deadline,
             heap_limit: self.heap_limit,
             directory: self.directory,
+            executable: self.executable,
             environment: self.environment,
             standard_transient: self.standard_transient,
             sinks: self.sinks,
@@ -414,6 +431,7 @@ pub(crate) struct InvocationParts {
     pub(crate) deadline: Option<Duration>,
     pub(crate) heap_limit: Option<usize>,
     pub(crate) directory: Option<std::path::PathBuf>,
+    pub(crate) executable: Option<std::path::PathBuf>,
     pub(crate) environment: Option<Vec<(Vec<u8>, Vec<u8>)>>,
     pub(crate) standard_transient: [bool; 3],
     pub(crate) sinks: Option<Sinks>,

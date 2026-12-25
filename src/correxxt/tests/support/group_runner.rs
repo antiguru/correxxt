@@ -548,6 +548,7 @@ pub fn run_crate_within(
         }
     }
     .with_directory(run.to_path_buf())
+    .with_executable(interpreter_bin(run).join("rexx"))
     .with_environment(environment)
     .with_deadline(deadline);
     let abandon = deadline + (watchdog::ROW_ABANDON - watchdog::ROW_DEADLINE);
