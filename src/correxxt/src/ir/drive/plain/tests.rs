@@ -56,6 +56,81 @@ fn a_run_takes_the_clauses_that_only_read_compute_and_assign() {
     assert_eq!(plain, 9, "the second pass's six clauses and three before");
 }
 
+/// A condition between small integers is part of a run, which goes on in the
+/// branch it chooses and past the branch's end.
+#[test]
+fn a_run_follows_an_if_to_the_branch_it_chooses() {
+    let (out, plain) = same(concat!(
+        "n = 0; odd = 0; big = 0\n",
+        "do i = 1 to 10\n",
+        "  if i // 2 = 0 then n = n + 1\n",
+        "  else odd = odd + i\n",
+        "  if n >= 3 then if odd \\= 9 then big = big + 1\n",
+        "  else big = big + 100\n",
+        "  a = i\n",
+        "  b = a\n",
+        "end\n",
+        "say n odd big a b\n",
+    ));
+    assert_eq!(out, "5 25 104 10 10\n");
+    // Ten passes of an IF, a THEN or ELSE with its assignment, another IF and
+    // the two assignments, and the first pass's until each constant is built.
+    assert_eq!(plain, 76);
+}
+
+/// A `WHEN` whose condition doesn't hold leaves the run at the next one, and
+/// what enters a branch is the driver's.
+#[test]
+fn a_run_goes_through_the_whens_that_do_not_hold() {
+    let (out, plain) = same(concat!(
+        "a = 0; b = 0; c = 0; d = 0\n",
+        "do i = 1 to 12\n",
+        "  m = i // 4\n",
+        "  select\n",
+        "    when m = 0 then a = a + 1\n",
+        "    when m == 1 then b = b + 1\n",
+        "    when m > 2 then do; c = c + 1; d = c; end\n",
+        "    otherwise nop; nop\n",
+        "  end\n",
+        "end\n",
+        "say a b c d m\n",
+    ));
+    assert_eq!(out, "3 3 3 3 0\n");
+    assert_eq!(plain, 78);
+}
+
+/// Operands that a run can't compare, `NUMERIC FUZZ`, and a condition that is
+/// neither 0 nor 1 are the driver's.
+#[test]
+fn a_condition_that_needs_more_than_two_small_integers_is_the_drivers() {
+    let (out, _) = same(concat!(
+        "signal on syntax\n",
+        "s = 'x'; h = 1.5; log = ''\n",
+        "do i = 1 to 3\n",
+        "  if s = 1 then log = log 'a'\n",
+        "  if h > 1 then log = log 'b'\n",
+        "  if s << 1 then log = log 'c'\n",
+        "  if i << 2 then log = log 'd'\n",
+        "  if i then log = log 'e'\n",
+        "end\n",
+        "syntax: say log condition('o')~code sigl\n",
+    ));
+    assert_eq!(out, " b d e b 34.1 8\n");
+    // One clause under both settings in turn.
+    let (out, plain) = same(concat!(
+        "a = 123456789; b = 123456788; same = ''; other = ''\n",
+        "do i = 1 to 4\n",
+        "  fuzz = i // 2\n",
+        "  numeric fuzz fuzz\n",
+        "  if a = b then same = i\n",
+        "  else other = i\n",
+        "end\n",
+        "say same other\n",
+    ));
+    assert_eq!(out, "3 4\n");
+    assert_eq!(plain, 8);
+}
+
 #[test]
 fn a_lone_plain_clause_is_left_to_the_driver() {
     let (_, plain) = same("y = 'a'\ndo 10\n  x = y\nend\nsay x");
@@ -307,6 +382,8 @@ const SERVED: &str = concat!(
     "  a = i\n",
     "  b = a + 1\n",
     "  c = b\n",
+    "  if c > 2 then if c = 3 then nop; else b = b\n",
+    "  else c = c\n",
     "  if c = 3 then do\n",
     "    d = c\n",
     "    e = d\n",
@@ -376,7 +453,7 @@ fn a_request_is_served_at_the_same_clause() {
     ];
     for (what, post) in posts {
         let mut answers = std::collections::BTreeSet::new();
-        for due in 1..=70 {
+        for due in 1..=90 {
             let (alone, left_alone, none) = served(false, due, post);
             let (runs, left, plain) = served(true, due, post);
             assert_eq!(runs, alone, "{what} at clause {due}");
