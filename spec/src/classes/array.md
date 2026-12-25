@@ -1910,8 +1910,8 @@ r[class.array.deviation.282]
 A sort during which the comparator, or the `compareTo` of an item, changes the
 array raises no error for that: the sort goes on with the items that the array
 held when it started. [The sort rule](r:class.array.sort) leaves open what the
-array holds afterwards. ooRexx can raise an error, as `SYNTAX 97.1` where the
-`compareTo` of an item empties the array, or end abnormally (Deviation 282).
+array holds afterwards. ooRexx can raise an error, as `SYNTAX 97.1`, or end
+abnormally (Deviation 282).
 
 ```rexx
 .local~a = .array~of('e', 'c', 'a', 'b', 'd')
