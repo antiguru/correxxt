@@ -451,14 +451,15 @@ impl IoContext {
     pub(crate) fn begin(&self, interp: &mut Interp) -> Result<(), Failure> {
         self.gather_input(interp)?;
         if let Some(target) = &self.output {
-            interp.open_named_target(target)?;
+            interp.open_named_target(target, false)?;
             if self.deferred != Some(Stream::Output) {
                 self.begin_target(interp, target, 0)?;
             }
         }
         if let Some(target) = &self.error {
-            interp.open_named_target(target)?;
-            if !self.shares_one_target() && self.deferred != Some(Stream::Error) {
+            let shared = self.shares_one_target();
+            interp.open_named_target(target, shared)?;
+            if !shared && self.deferred != Some(Stream::Error) {
                 self.begin_target(interp, target, 1)?;
             }
         }
@@ -1208,8 +1209,10 @@ impl Interp {
     }
 
     /// Opens the file of a named target, emptied now for a `REPLACE` unless
-    /// it is the file the input reads. Any other target has nothing to open.
-    fn open_named_target(&mut self, target: &Target) -> Result<(), Failure> {
+    /// it is the file the input reads. `shared` marks an error target that is
+    /// the output's file, which the output's option alone empties or keeps.
+    /// Any other target has nothing to open.
+    fn open_named_target(&mut self, target: &Target, shared: bool) -> Result<(), Failure> {
         let Target::Named {
             name,
             append,
@@ -1219,7 +1222,7 @@ impl Interp {
         else {
             return Ok(());
         };
-        let mode: &[u8] = match *append || *emptied_late {
+        let mode: &[u8] = match *append || *emptied_late || shared {
             true => b"WRITE APPEND",
             false => b"WRITE REPLACE",
         };
