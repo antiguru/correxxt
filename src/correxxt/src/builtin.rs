@@ -103,7 +103,7 @@ const IMPLEMENTED: &[Builtin] = &[
         run: numeric::abs,
     },
     Builtin {
-        // Zero arguments, not one: `check_args` with a maximum of 0, so
+        // Zero arguments, not one: a maximum of 0, so
         // measured, `say address(1)` is 40.4 naming a maximum of 0 rather
         // than ignoring the extra.
         name: b"ADDRESS",
@@ -309,8 +309,7 @@ const IMPLEMENTED: &[Builtin] = &[
     },
     Builtin {
         // A minimum of 0 and a maximum of 5: `date()` and `date('S')` both
-        // succeed with no other arguments at all, and `DATE_Min`/
-        // `DATE_Max` name 5 as the top
+        // succeed with no other arguments at all, and 5 is the top
         // -- `osep`/`isep`, positions 4 and 5, following the input/output
         // style pair. This module's own doc comment on the count check
         // names the conditional-required quirk `(min, max)` cannot express
@@ -425,8 +424,8 @@ const IMPLEMENTED: &[Builtin] = &[
         run: string::lower,
     },
     Builtin {
-        // `max: None` for the same reason `XRANGE`'s row gives -- `MAX_Max`
-        // is `argcount` (`BUILTIN(MAX)`) -- and measured,
+        // `max: None` for the same reason `XRANGE`'s row gives -- any
+        // number of arguments will do -- and measured,
         // `max(1,2,3,4,5,6,7,8)` is 8 rather than 40.4.
         name: b"MAX",
         min: 1,
@@ -544,7 +543,7 @@ const IMPLEMENTED: &[Builtin] = &[
         run: datatype::symbol,
     },
     Builtin {
-        // A minimum of 0 and a maximum of 3: `TIME_Min`/`TIME_Max`.
+        // A minimum of 0 and a maximum of 3.
         // `option2` (position 3)
         // requires `intime` (position 2) the same way `DATE`'s own
         // conditional pair does, measured, `time(,,'n')` is 40.5 naming
@@ -657,8 +656,8 @@ const IMPLEMENTED: &[Builtin] = &[
         run: convert::x2d,
     },
     Builtin {
-        // `max: None` because `XRANGE_Max` is `argcount` itself
-        // (`BUILTIN(XRANGE)`), so no call is ever too long -- measured,
+        // `max: None` because there is no maximum
+        // number of arguments, so no call is ever too long -- measured,
         // `xrange('a','b','c','d','e','f','g','h')` is eight bytes rather
         // than 40.4. Its minimum is 0, so `xrange()` is a call with no
         // arguments at all and answers all 256 bytes.
@@ -975,8 +974,7 @@ pub(crate) struct Args<'a> {
 }
 
 impl<'a> Args<'a> {
-    /// How many argument positions the call wrote, omissions included -- the
-    /// call's `argcount`.
+    /// How many argument positions the call wrote, omissions included.
     fn len(self) -> usize {
         self.objects.len()
     }

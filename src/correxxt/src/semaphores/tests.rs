@@ -67,8 +67,8 @@ fn a_post_after_the_last_poll_is_left_for_the_next_wait() {
     );
 }
 
-/// A semaphore wait ends the chain the deadlock check follows, as the
-/// oracle's `checkDeadLock` reads only messages and guard locks: the cycle
+/// A semaphore wait ends the chain the deadlock check follows, as
+/// on the oracle, which follows only messages and guard locks: the cycle
 /// is not 98.905 but a wait nothing left can end.
 #[test]
 fn a_semaphore_wait_is_outside_the_deadlock_check() {

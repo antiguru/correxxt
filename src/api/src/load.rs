@@ -1937,7 +1937,7 @@ unsafe fn take_result(result: &RXSTRING, buffer: *mut u8) -> Option<Vec<u8>> {
     let value = unsafe { std::slice::from_raw_parts(result.strptr.cast::<u8>(), result.strlength) }
         .to_vec();
     if result.strptr.cast::<u8>() != buffer {
-        // SAFETY: a block of the handler's own, which the API releases (`releaseResultMemory`).
+        // SAFETY: a block of the handler's own, which the API releases.
         unsafe { libc::free(result.strptr.cast()) };
     }
     Some(value)

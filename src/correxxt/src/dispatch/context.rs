@@ -115,7 +115,7 @@ mod key {
     pub(super) const TRACE_LINE: &[u8] = b"TRACELINE";
 }
 
-/// One activation's fields as `StackFrameClass`'s constructor copies them,
+/// One activation's fields as a `StackFrame` keeps them,
 /// gathered before anything is allocated.
 struct Snapshot {
     kind: &'static [u8],
@@ -149,7 +149,7 @@ impl Interp {
 
 /// `read`'s answer for the activation the `RexxContext` `receiver` names, at
 /// its depth in its own activity, which is swapped in where it is idle.
-/// `RexxContext::checkValid` tests only that the activation has not ended, so
+/// The only test is that the activation has not ended, so
 /// `98.981` is the answer where no activity holds it.
 fn at_context(
     interp: &mut Interp,
@@ -410,7 +410,7 @@ pub(crate) fn local_variable_entries(
     Ok(entries)
 }
 
-/// `RexxContext::copyRexx`, whose whole body is the 93.970 raise.
+/// `RexxContext~copy`, which only raises 93.970.
 fn context_copy(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -595,7 +595,7 @@ fn context_stack_frames(
     })
 }
 
-/// One level of the running stack as `Activity::generateStackFrames` walks
+/// One level of the running stack as `~stackFrames` walks
 /// it: an activation, a native call, or an `INTERPRET` fragment.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LiveLevel {

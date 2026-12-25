@@ -201,8 +201,8 @@ impl Programs {
 /// Which package something belongs to.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub(crate) enum Package {
-    /// The package the interpreter's own classes belong to. `PackageClass::
-    /// getProgramName` answers `REXX` for it.
+    /// The package the interpreter's own classes belong to, whose
+    /// `~name` is `REXX`.
     Rexx,
     /// The package a loaded program's own directives install into.
     Program(ProgramId),
@@ -214,7 +214,7 @@ pub(crate) enum Package {
 pub(crate) enum ClassPackage {
     /// The class directive passes the installing package.
     Program(ProgramId),
-    /// `OREF_NULL`, which is what `subclassRexx` and `mixinClassRexx` forward.
+    /// No package, which is what `~subclass` and `~mixinClass` pass on.
     Null,
 }
 

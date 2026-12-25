@@ -1,6 +1,6 @@
 count 34
-/* processExecutableSource's conversions: requestArray, then makeString for a
- * value that is not a primitive. A Directory is its index array. */
+/* The conversions of a method's source: makeArray, then makeString for a
+ * value that is not of a built-in class. A Directory is its index array. */
 call t .environment
 call t .directory~new
 call t .ms~new

@@ -117,15 +117,15 @@ pub(crate) struct AddressState {
 /// What one activation remembers about an interactive-debug session.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct DebugState {
-    /// `wasSourceTraced`: the banner is printed once per activation.
+    /// Whether the banner has been printed: once per activation.
     pub(crate) source_traced: bool,
-    /// `wasDebugPromptIssued`: the prompt is printed once per period of
+    /// Whether the prompt has been printed: once per period of
     /// interactive tracing in the activation.
     pub(crate) prompt_issued: bool,
-    /// `settings.traceSkip`: how many further pauses to skip, from a numeric
+    /// How many further pauses to skip, from a numeric
     /// `TRACE` given at a pause.
     pub(crate) skip: i64,
-    /// `isDebugBypassed`: a setting changed from inside a pause ends that
+    /// Whether the pause is over: a setting changed from inside a pause ends that
     /// pause without reading another line.
     pub(crate) bypass: bool,
     /// The setting a negative skip count is suppressing, put back when the
@@ -136,7 +136,7 @@ pub(crate) struct DebugState {
 }
 
 /// The `ADDRESS ... WITH` table an activation carries, keyed by the upcased
-/// environment name (`settings.ioConfigs`, a `StringTable`).
+/// environment name.
 pub(crate) type IoConfigs = NameMap<Box<[u8]>, Rc<crate::redirect::StoredIo>>;
 
 impl AddressState {
@@ -369,8 +369,8 @@ pub(crate) struct Activation {
     /// been created yet, which is every program that never writes one.
     ///
     /// Behind an `Rc` so an internal call inherits it by refcount and a write
-    /// in the callee clones first: that is `checkIOConfigTable`'s own lazy
-    /// copy, and it is what makes the inheritance one-way.
+    /// in the callee clones first: that lazy
+    /// copy is what makes the inheritance one-way.
     pub(crate) io_configs: Option<Rc<IoConfigs>>,
     /// The condition traps enabled in this activation, keyed by the exact
     /// condition name a raise carries (`Raised::condition`) -- `SYNTAX`,
@@ -393,8 +393,8 @@ pub(crate) struct Activation {
     pub(crate) clause: ClauseSnapshot,
     /// This activation's `~invocation` id, minted on the first ask.
     pub(crate) invocation: Option<u32>,
-    /// The name this activation was invoked under -- `settings.messageName`,
-    /// which `StackFrame~name` and `RexxContext~name` both answer.
+    /// The name this activation was invoked under, which `StackFrame~name` and
+    /// `RexxContext~name` both answer.
     pub(crate) call_name: Option<Rc<[u8]>>,
     /// The arguments this activation was entered with, the other half of
     /// [`call_name`](Self::call_name)'s snapshot -- `StackFrame~arguments` and
@@ -641,7 +641,7 @@ pub(crate) struct ActivationCold {
     /// the measurements for the copy-on-call, never-write-back rule it
     /// follows along with [`Activation::traps`].
     pub(crate) condition: Option<TrappedCondition>,
-    /// The condition `RAISE PROPAGATE` re-raises here, `settings.conditionObj`.
+    /// The condition `RAISE PROPAGATE` re-raises here.
     pub(crate) active_condition: Option<Rc<crate::ActiveCondition>>,
     /// `RANDOM`'s state for a top-level activation, `None` before its first
     /// draw.

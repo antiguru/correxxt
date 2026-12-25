@@ -1,7 +1,7 @@
 /* VALUE's new value is the one argument position in the whole builtin set that
- * the oracle fetches raw. `BUILTIN(VALUE)` reads it with `optional_argument`,
- * which is `stack->peek` and converts nothing, where its name and its selector
- * go through the converting accessors -- so the object is *stored*, and the
+ * the oracle does not convert. VALUE looks only at whether it is there,
+ * where its name and its selector
+ * are converted to strings -- so the object is *stored*, and the
  * required-string protocol runs later, wherever something renders it.
  *
  * Both halves are here because either alone passes a build that converts at

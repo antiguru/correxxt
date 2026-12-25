@@ -32,15 +32,15 @@ const SYSTEM_NAMES: &[&[u8]] = &[
 #[cfg(windows)]
 const SYSTEM_NAMES: &[&[u8]] = &[b"CMD", b"", b"COMMAND", b"SYSTEM", b"PATH"];
 
-/// A native command handler: what a `CommandHandler` holds for every handler
-/// type but `REXX_OBJECT`.
+/// A native command handler: what is held for every kind of
+/// handler but one written in Rexx.
 #[derive(Clone)]
 pub(crate) enum NativeKind {
     System(Handler),
     /// One an extension registered (`AddCommandEnvironment`), `DIRECT` or
     /// `REDIRECTING`.
     Registered(Rc<CommandHandler>),
-    /// A classic subcommand handler (`REGISTERED_NAME`).
+    /// A classic subcommand handler, registered by name.
     Classic(ClassicEntry),
     /// One of a library this crate runs in Rust, whose own is a classic one.
     Library(EnvironmentBody),
@@ -97,7 +97,7 @@ fn in_use(stack: &[Entry]) -> Option<Entry> {
 }
 
 /// The `ADDRESS ... WITH` redirection of a command a handler written in Rexx
-/// runs (`CommandIOContext`): the input lines, read one at a time, and the
+/// runs: the input lines, read one at a time, and the
 /// lines written, which reach their targets when the command returns.
 struct CommandIo {
     context: Rc<IoContext>,

@@ -1,4 +1,4 @@
-/* The arms checkRestrictedMethod lets through, which is what pins the
+/* The callers of a restricted method let through, which is what pins the
    refusal beside them to the rule rather than to something coincidental:
    the object sending to itself, and a class method of a class the object is
    an instance of, including an ancestor's. */

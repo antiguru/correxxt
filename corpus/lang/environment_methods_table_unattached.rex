@@ -2,7 +2,7 @@
  *
  *
  * The parser files a method under the package rather than
- * under a class exactly while activeClass is still unset, so a ::METHOD
+ * under a class exactly while no ::CLASS has come yet, so a ::METHOD
  * ahead of every ::CLASS is an unattached one and the package's table is
  * non-empty. .ROUTINES beside it is the same rule for ::ROUTINE.
  *

@@ -1,4 +1,4 @@
-/* A primitive method's argument is converted by stringArgument, which asks
+/* A built-in method's string argument is converted: the conversion asks
  * the value for makeString() and raises 88.909 when it answers .nil. So the
  * objects a program can now write -- a class object and one of the
  * interpreter's own -- are refused there, while a string, a number and a stem

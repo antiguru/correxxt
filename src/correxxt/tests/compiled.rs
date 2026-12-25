@@ -533,7 +533,7 @@ fn check_required_language_level(side: Side) {
                 .expect("rexxc starts");
             assert!(result.status.success(), "{:?}: {result:?}", case.input);
             let image = std::fs::read(side.dir.join("level.rxo")).expect("the image");
-            // ProgramMetaData::requiredLevel, 24 bytes from the header's tag.
+            // The level the program needs, 24 bytes from the header's tag.
             format!(
                 "{}\n",
                 u32::from_le_bytes(image[44..48].try_into().unwrap())

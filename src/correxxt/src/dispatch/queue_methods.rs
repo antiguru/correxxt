@@ -198,7 +198,7 @@ pub(super) fn queue(
     add(interp, receiver, scope, args, false)
 }
 
-/// `rexx_add_queue`: 0, or 48.1 naming the failure.
+/// Adds a line to the queue: 0, or 48.1 naming the failure.
 fn add(
     interp: &mut Interp,
     receiver: ObjRef,

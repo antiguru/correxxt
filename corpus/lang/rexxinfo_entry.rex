@@ -1,7 +1,7 @@
 /* .RexxInfo: an `.environment` entry that is a pre-built instance
  * rather than a class object.
  *
- * `addToEnvironment("REXXINFO", info)` puts the instance there
+ * The entry `REXXINFO` of the environment is the instance
  * while the class itself is routed to the system
  * rather than the environment, so no environment name
  * reaches the class. That split is what rows 1 to 4 read: the entry renders
@@ -23,7 +23,7 @@
  *
  * The rename at the end is on the singleton and is not undone, so the
  * untrapped `~id` after it quotes the new name: 97.1 reports the receiver
- * through `stringValue()`, and `~objectName=` is what that reads. rc 159.
+ * by its name, and `~objectName=` is what sets that. rc 159.
  */
 
 signal on syntax name trapped

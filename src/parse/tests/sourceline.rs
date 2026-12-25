@@ -450,8 +450,8 @@ fn join_span_borrows_on_one_line_and_agrees_with_span_bytes_about_none() {
 
 #[test]
 fn interpret_text_is_one_line_from_end_to_end() {
-    // `ArrayProgramSource` holds the interpret string as a single array
-    // element, so neither of `new`'s program rules applies: nothing splits it
+    // The interpret string is a single
+    // line, so neither of `new`'s program rules applies: nothing splits it
     // and nothing truncates it. Measured against the oracle: `interpret "say 1"
     // || '0a'x || "say 2"` is error 13.1 on the 0A byte, and so are the `'0d'x`,
     // `'0d0a'x` and `'1a'x` versions, which can only happen if those bytes are

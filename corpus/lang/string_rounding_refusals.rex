@@ -1,7 +1,7 @@
 /* FLOOR, CEILING, ROUND and MODULO's refusals.
  *
  * A receiver with no numeric value is 93.943 and names the method, which is
- * the ArithmeticMethod macro's own check.
+ * a check of the arithmetic methods.
  *
  * MODULO adds a second target check and it comes first: the target must be a
  * whole number (93.940) before the divisor is so much as read, so a call that

@@ -4,8 +4,8 @@ count 16
 
    `.Stem` and `.VariableReference` hide the comparison operators: the entry
    is present and holds `.nil`. `.Queue` takes names back off the set it was
-   donated from `.Array`: `APPEND` survives the donation and is the decoy the
-   pair needs, since without it a build that donated nothing to `.Queue` at
+   given from `.Array`: `APPEND` stays on it and is the decoy the
+   pair needs, since without it a build that gave nothing to `.Queue` at
    all would pass the removal rows. `.Array`'s own answers are what the
    removed names are read against, name for name. */
 say .Stem~method("==")

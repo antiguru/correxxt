@@ -2051,7 +2051,7 @@ cannot work on, raises `SYNTAX 98.907`, a condition a program can trap. The
 rule holds for every native method alike, `SORTWITH` and `ITEMS` of an Array,
 the methods of a Directory, a Package, a Supplier, a String and the rest. The
 check happens when the method is run, so `define` and `setMethod` themselves
-succeed. ooRexx reads such a receiver with the layout of the other class and
+succeed. ooRexx uses such a receiver as if it were one of the other class and
 answers garbage or crashes.
 
 ```rexx
@@ -2350,7 +2350,7 @@ SYNTAX 11.1
 
 r[class.object.deviation.28]
 A `.ROUTINES` entry that is not a routine is refused when it is called: the
-program ends with exit code 120. ooRexx casts the entry unchecked and crashes.
+program ends with exit code 120. ooRexx does not check the entry and crashes.
 A metaclass `new` that answers something other than a class raises a
 condition instead ([its rule](r:class.class.metaclass-new)), and so does
 a native method run on a receiver of the wrong kind ([its

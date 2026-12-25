@@ -1,5 +1,5 @@
 /* sendWith, startWith, run, Message~new, callWith and both Supplier~new
-   arguments convert through requestArray: an object without MAKEARRAY,
+   arguments are converted to an array: an object without MAKEARRAY,
    MAKEARRAY answering .nil and a multi-dimensional array raise; MAKEARRAY
    answering an array and a string convert. */
 r = .routine~new('r', 'return arg()')

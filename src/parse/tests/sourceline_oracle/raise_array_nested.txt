@@ -3,7 +3,7 @@ count 17
  * list is the only way to write one, so this shape became reachable when the
  * parenthesised list started evaluating.
  *
- * The item is rendered by stringValue() rather than by the string value a
+ * The item is rendered by its name rather than by the string value a
  * string context asks for, which is where the two part: the report below reads
  * `in invocation of an Array` from slot one, and the traced element pair reads
  * `an Array` twice, where joining the inner list's elements reads `1` and `2`

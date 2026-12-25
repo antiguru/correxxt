@@ -1,6 +1,6 @@
 /* `put` with no value leaves an entry holding nothing.  The entry still
  * counts and the chain still walks through it, while every index lookup reads
- * it as absent -- `isIndexValid` is `isInUse`.
+ * it as absent.
  *
  * So `items` is 3 with two items in it, `allIndexes` names all three handles,
  * `next(0)` and `previous(2)` step over the empty entry to reach it, and

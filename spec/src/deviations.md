@@ -283,7 +283,7 @@ Withdrawn by the owner on 2026-12-13 (#1618).
 ## 28. A written entry or answer of the wrong class
 
 A `.ROUTINES` entry written to a package that is not a routine is refused when
-it is called, exit code 120. ooRexx casts the object unchecked and crashes.
+it is called, exit code 120. ooRexx does not check the object and crashes.
 Not covered: a metaclass `NEW` that answers something other than a class
 raises `SYNTAX 99.927` ([its rule](r:class.class.metaclass-new)), and a
 native method run on a receiver of the wrong kind raises a trappable

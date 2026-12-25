@@ -1,4 +1,4 @@
-/* loadPackage's source goes through arrayArgument: 88.913 for an object that
+/* loadPackage's source is an array argument: 88.913 for an object that
  * is not an array, and a string is taken. */
 signal on syntax name s1
 .context~package~loadPackage('nm', .object~new)

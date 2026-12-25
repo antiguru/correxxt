@@ -1,5 +1,5 @@
 /* A Queue does not spread an Array index into subscripts, as an Array
-   does: QueueClass's validateIndex reads the Array as its items' lines, so
+   does: a Queue reads the Array as its items' lines, so
    a single item holding a position converts and any other Array is 93.907
    naming it. Both interpreters reject put past the last item, with the
    exact code covered by Deviation 121 (r[class.queue.deviation.121],

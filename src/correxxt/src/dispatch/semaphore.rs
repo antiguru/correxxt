@@ -165,7 +165,7 @@ fn timeout_seconds(
         value
     };
     if let Decoded::SmallInt(number) = seconds.decode() {
-        // `RexxInteger::doubleValue` is the same C conversion.
+        // The oracle converts a whole number in the same way.
         return Ok(f64::cast_lossy(number));
     }
     interp.roots.activity_mut().push_temp(seconds);

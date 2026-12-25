@@ -193,8 +193,8 @@ fn a_header_position_that_reads_text_keeps_the_oracles_own_diagnostic() {
     }
 }
 
-/// **`DO OVER` hands its target to `requestArray`**, which is neither
-/// `stringValue()` nor an operator, so it falls outside every boundary the
+/// **`DO OVER` converts its target to an array**, which is neither
+/// a use of its name nor an operator, so it falls outside every boundary the
 /// two tests above draw.
 #[test]
 fn an_object_as_a_do_over_target_is_array_requested() {
@@ -210,8 +210,8 @@ fn an_object_as_a_do_over_target_is_array_requested() {
         run_source(b"signal on syntax\nsay 1 + 'a'\nsyntax:\ndo e over condition('O')\nend\n"),
         (0, String::new(), String::new())
     );
-    // A class object reaches `requestArray`, answers no `MAKEARRAY`, and
-    // raises the oracle's own `Error_Execution_noarray` naming itself --
+    // A class object answers no `MAKEARRAY`, and
+    // the oracle's error for that names it --
     // measured, oracle rc 158, error 98.913 naming the class `The Array
     // class`.
     let (code, stdout, stderr) = run_source(b"do e over .array\nsay e\nend\n");
@@ -294,7 +294,7 @@ fn an_object_assigned_to_a_control_variable_is_sent_plus_at_the_increment() {
     );
 }
 
-/// `RAISE ... ADDITIONAL` hands its value to `requestArray` -- **under a
+/// `RAISE ... ADDITIONAL` converts its value to an array -- **under a
 /// `SYNTAX` condition and nowhere else**. Measured, oracle: a class object
 /// has no `MAKEARRAY` and is 98.939 at rc 158, and `.environment` converts
 /// to an array whose first item fills `&1` at rc 216.
@@ -349,7 +349,7 @@ fn a_raise_the_oracle_does_not_array_convert_still_answers() {
             216,
             "⟨40.1¦The Array class⟩",
         ),
-        // Not a SYNTAX condition, so `requestArray` is never reached.
+        // Not a SYNTAX condition, so nothing is converted.
         (
             b"signal on user zork name got\nraise user zork additional (.array)\ngot:\nsay 'trapped'\n",
             0,

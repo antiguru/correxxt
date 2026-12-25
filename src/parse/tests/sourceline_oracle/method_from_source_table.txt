@@ -6,14 +6,14 @@ count 49
  * Its table is walked by supplier, so the entry's own index is the method's
  * name and the dictionary is keyed by that name upcased -- the same pair
  * `method_from_source.rex` reads through `~define`, reached a different way.
- * Every entry goes through `newScope` twice on this path, so the object stored
+ * Every entry is given a scope twice on this path, so the object stored
  * is a copy of the one the table held, and the table's own object comes away
  * carrying the scope the first of those two calls set on it.
  *
  * The file ends untrapped on an array whose last index filled is past its last
  * item, which is the same 93.952 `~define` raises for the same array. The
- * position string is what separates the two reports: `createMethodDictionary`
- * passes `method source` where `defineMethod` passes `method`. rc 163.
+ * position string is what separates the two reports: this one
+ * says `method source` where the other says `method`. rc 163.
  */
 
 signal on syntax name trapped

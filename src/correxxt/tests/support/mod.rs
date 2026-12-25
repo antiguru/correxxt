@@ -97,25 +97,25 @@ pub mod bounded;
 /// `PREFIX_COVERAGE` equals this list, so the two cannot drift and neither
 /// can be shortened quietly.
 pub const TRACE_PREFIXES: &[[u8; 3]] = &[
-    *b"*-*", // TRACE_PREFIX_CLAUSE
-    *b"+++", // TRACE_PREFIX_ERROR
-    *b">>>", // TRACE_PREFIX_RESULT
-    *b">.>", // TRACE_PREFIX_DUMMY
-    *b">V>", // TRACE_PREFIX_VARIABLE
-    *b">E>", // TRACE_PREFIX_DOTVARIABLE
-    *b">L>", // TRACE_PREFIX_LITERAL
-    *b">F>", // TRACE_PREFIX_FUNCTION
-    *b">P>", // TRACE_PREFIX_PREFIX
-    *b">O>", // TRACE_PREFIX_OPERATOR
-    *b">C>", // TRACE_PREFIX_COMPOUND
-    *b">M>", // TRACE_PREFIX_MESSAGE
-    *b">A>", // TRACE_PREFIX_ARGUMENT
-    *b">=>", // TRACE_PREFIX_ASSIGNMENT
-    *b">I>", // TRACE_PREFIX_INVOCATION
-    *b">N>", // TRACE_PREFIX_NAMESPACE
-    *b">K>", // TRACE_PREFIX_KEYWORD
-    *b">R>", // TRACE_PREFIX_ALIAS
-    *b"<I<", // TRACE_PREFIX_INVOCATION_EXIT
+    *b"*-*", // a clause
+    *b"+++", // an error report
+    *b">>>", // a result
+    *b">.>", // a placeholder in a PARSE template
+    *b">V>", // a variable
+    *b">E>", // an environment symbol
+    *b">L>", // a literal
+    *b">F>", // a function call
+    *b">P>", // a prefix operator
+    *b">O>", // an operator
+    *b">C>", // a compound name
+    *b">M>", // a message
+    *b">A>", // an argument
+    *b">=>", // an assignment
+    *b">I>", // a routine or method starts
+    *b">N>", // a class from a namespace
+    *b">K>", // a keyword
+    *b">R>", // an alias
+    *b"<I<", // a routine or method ends
 ];
 
 /// Byte offset of the 3-byte prefix marker, identical on every trace line

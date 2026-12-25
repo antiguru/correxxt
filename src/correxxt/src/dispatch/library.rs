@@ -996,7 +996,7 @@ impl Interp {
         })
     }
 
-    /// `Interpreter::terminateInterpreter`'s two steps that run extension or
+    /// The two steps of the interpreter's end that run extension or
     /// Rexx code: the last-chance `UNINIT`s, then the package unloaders.
     /// Answers the refusals they met.
     ///
@@ -1555,7 +1555,7 @@ impl Interp {
             Refused::NoStringValue { position } => {
                 Raised::native_argument_needs_a_string_value(position)
             }
-            // `found` is the argument's `stringValue()`, which is not its string
+            // `found` is the argument's name, which is not its string
             // conversion: an array is `found "an Array".` for 88.921 and 88.905
             // where its string conversion joins its items. `NotLogical` below is
             // the exception: its `found` is the string the conversion answered,
@@ -2614,7 +2614,7 @@ impl Host for Interp {
 
     fn double_value(&mut self, object: ObjRef) -> Result<Option<f64>, Condition> {
         if let Decoded::SmallInt(number) = object.decode() {
-            // `RexxInteger::doubleValue` is the same C conversion.
+            // The oracle converts a whole number in the same way.
             return Ok(Some(f64::cast_lossy(number)));
         }
         let text = self.native_string_conversion(object)?;
@@ -2955,15 +2955,15 @@ impl Interp {
         self.borrowed_native_handles.insert(address, object);
     }
 
-    /// A native refusal's `found` insert: the object's `stringValue()`, which
+    /// A native refusal's `found` insert: the object's name, which
     /// for an instance sends `OBJECTNAME` and so runs a class's own
     /// `defaultName`, and which falls back to the default name where that send
     /// raises, as message substitution does.
     pub(crate) fn native_found(&mut self, object: ObjRef) -> Vec<u8> {
         let sends = match self.heap.get(object).map(|held| &held.body) {
-            // A state that renders its own `stringValue` answers without a
+            // A state that renders its own name answers without a
             // send, which is the arm `Interp::to_text` takes for one; every
-            // other instance is sent `stringValue`.
+            // other instance is sent `OBJECTNAME`.
             Some(Body::Instance {
                 native: Some(state),
                 ..
@@ -3156,7 +3156,7 @@ fn double_literal(number: &Number) -> String {
     number.format(digits)
 }
 
-/// `NumberString::newInstanceFromDouble(value, precision)` as its string
+/// The number that a double makes at a precision, as its string
 /// value: `%.*g` at two digits past the precision, capped at sixteen, then
 /// rounded to the precision and formatted at it.
 pub(crate) fn double_text(value: f64, precision: usize) -> Vec<u8> {
@@ -3183,7 +3183,7 @@ pub(crate) fn double_text(value: f64, precision: usize) -> Vec<u8> {
 
 /// A new number at precision 0: truncation keeps no digit and moves only the
 /// exponent, rounding adds one to it where the first digit dropped is 5 or
-/// more, and `stringValue` renders the digitless number: the sign alone at
+/// more, and the digitless number renders so: the sign alone at
 /// exponent 0, else `0` with any exponent past the first place.
 fn no_digit_text(value: f64) -> Vec<u8> {
     if value == 0.0 {
