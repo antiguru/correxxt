@@ -28,6 +28,9 @@ pub struct FileRange {
 
 include!(concat!(env!("OUT_DIR"), "/library.rs"));
 
+/// The opt-in semantic-reference spike; not part of the bootstrapped library.
+pub const REFERENCE_METHODS: &[u8] = include_bytes!("../rexx/reference-methods.rex");
+
 mod lines;
 
 /// The source file whose text holds byte `byte` of the library program.

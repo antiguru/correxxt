@@ -234,6 +234,8 @@ nightly = ["correxxt-parse/nightly"]
 pinning = []
 # The sharing-fraction instrument, `Outcome::sharing`.
 sharing = ["correxxt-core/sharing"]
+# Opt-in executable Rexx reference bodies (not a shipping feature).
+reference-methods = []
 # Compiles hot flat loops to native code (`src/jit.rs`).
 jit = ["correxxt-core/jit", "dep:cranelift-codegen", "dep:cranelift-frontend", "dep:cranelift-jit", "dep:cranelift-module", "dep:cranelift-native"]
 

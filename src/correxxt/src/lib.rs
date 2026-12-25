@@ -1809,6 +1809,8 @@ struct Interp {
     /// same identity `ClassRegistry::add_instance_method`/`add_class_method`
     /// already returns.
     method_bodies: MethodBodies,
+    #[cfg(feature = "reference-methods")]
+    reference_methods: Option<dispatch::ReferenceMethods>,
     /// Whether the interpreter's own Rexx-written library is running.
     library_bootstrap: bool,
     /// How many collections the heap had performed when the library
@@ -2935,6 +2937,8 @@ impl Interp {
             library_checks: None,
             library_external_directives: FxHashMap::default(),
             method_bodies: MethodBodies::default(),
+            #[cfg(feature = "reference-methods")]
+            reference_methods: None,
             compiled_method_names: FxHashMap::default(),
             object_methods: false,
             executable_objects: method_rows::MethodRows::new(),
@@ -3127,6 +3131,15 @@ impl Interp {
         #[cfg(test)]
         ir::drive::suspend_counters();
         let outcome = self.enter_library_program(&correxxt_lib::LIBRARY);
+        #[cfg(feature = "reference-methods")]
+        let outcome = outcome.and_then(|answer| {
+            if std::env::var_os("REXX_REFERENCE_METHODS").as_deref()
+                == Some(std::ffi::OsStr::new("1"))
+            {
+                self.install_reference_methods()?;
+            }
+            Ok(answer)
+        });
         if outcome.is_ok() {
             self.share_library_methods();
             self.reclaim_string_constants();
@@ -4129,6 +4142,8 @@ impl Interp {
             // dictionary entry it answers for.
             method_objects: _,
             method_bodies: _,
+            #[cfg(feature = "reference-methods")]
+                reference_methods: _,
             library_bootstrap: _,
             collections_before_program: _,
             #[cfg(feature = "pinning")]

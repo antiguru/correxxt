@@ -21,6 +21,11 @@ use crate::run::{InternalName, MAX_ACTIVATION_DEPTH, Started};
 use crate::scheduler::Scheduler;
 use crate::{Failure, Interp, Loud};
 
+#[cfg(feature = "reference-methods")]
+mod reference;
+#[cfg(feature = "reference-methods")]
+pub(crate) use reference::ReferenceMethods;
+
 /// The dispatch security seam.
 mod seam {
     use super::{Failure, Interp, MethodId, ObjRef};
@@ -3255,6 +3260,19 @@ impl Interp {
         name: &[u8],
         args: &[Option<ObjRef>],
     ) -> Result<Started<Option<ObjRef>>, Failure> {
+        #[cfg(feature = "reference-methods")]
+        if let Some(installed) = self.reference_body(resolution, receiver, args) {
+            return self.begin_method(
+                cleared,
+                installed,
+                resolution,
+                SuperScope::OfReceiver,
+                receiver,
+                name,
+                args,
+                None,
+            );
+        }
         let outer = self.activity.native_method.replace(resolution.method);
         let probe = 0u8;
         let outcome = match (entry.arity, entry.body) {
