@@ -2244,16 +2244,7 @@ mod sim_gate {
             return;
         }
         let derived = derived_tests();
-        let exempt = read_exempt();
-        let sample: Vec<Unit> = self_test_rows(read_table())
-            .into_iter()
-            .filter_map(|row| without_exempted_checks(&exempt, row))
-            .map(|row| Unit {
-                seed: seed(&row.group, &row.part, 0),
-                policy: with_k("pre:2", row.k),
-                row,
-            })
-            .collect();
+        let sample = self_test_sample(read_table(), &read_exempt());
         assert!(!sample.is_empty(), "no row has debug seeds");
         let pairs = in_jobs(&sample, |_, unit| {
             [0, 1].map(|_| {
@@ -2296,6 +2287,21 @@ mod sim_gate {
         assert!(broken.is_empty(), "{}", broken.join("\n"));
     }
 
+    /// The units the determinism self-test runs twice: each of
+    /// [`self_test_rows`] as [`without_exempted_checks`] leaves it, at its
+    /// first debug seed.
+    fn self_test_sample(rows: Vec<Row>, exempt: &[Exempt]) -> Vec<Unit> {
+        self_test_rows(rows)
+            .into_iter()
+            .filter_map(|row| without_exempted_checks(exempt, row))
+            .map(|row| Unit {
+                seed: seed(&row.group, &row.part, 0),
+                policy: with_k("pre:2", row.k),
+                row,
+            })
+            .collect()
+    }
+
     /// `row` as the determinism self-test runs it: with each test that a
     /// `check` row of [`EXEMPT`] names for its group and part left out
     /// too, whatever text that row asks of the red's line. `None` when
@@ -2327,16 +2333,23 @@ mod sim_gate {
     /// test whose failed check [`EXEMPT`] excuses, and only that one.
     #[test]
     fn the_self_test_leaves_out_exempted_checks() {
-        let exempt = read_exempt();
-        let row = read_table()
-            .into_iter()
-            .find(|row| row.group == "base/class/Stream.testGroup" && row.part == "derived")
-            .expect("the table has the Stream group's derived part");
-        let before = row.left_out.clone();
-        let run = without_exempted_checks(&exempt, row).expect("the part is run");
+        let stream =
+            |row: &Row| row.group == "base/class/Stream.testGroup" && row.part == "derived";
+        let rows = read_table();
+        let before = rows
+            .iter()
+            .find(|row| stream(row))
+            .expect("the table has the Stream group's derived part")
+            .left_out
+            .clone();
+        let sample = self_test_sample(rows, &read_exempt());
+        let unit = sample
+            .iter()
+            .find(|unit| stream(&unit.row))
+            .expect("the self-test runs the Stream group's derived part");
         let mut expected = before;
         expected.push("TEST_WRITE_FIFO".to_string());
-        assert_eq!(run.left_out, expected);
+        assert_eq!(unit.row.left_out, expected);
     }
 
     /// The rows the determinism self-test runs: those with debug seeds
