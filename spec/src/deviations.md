@@ -114,10 +114,14 @@ input of a named pipe and a LINEIN or CHARIN waiting for the standard input, and
 ooRexx ends none of them. A `halt` sent to the message an activity runs ends
 that activity's LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe
 in the same way, with the state `ERROR:4` for LINEIN and CHARIN, each keeping
-what it had taken for the next read, as on a signal; ooRexx goes on waiting. The
-LINEIN wait was added by the owner on 2026-12-21 (#1960), and the `halt` of a
-waiting read, by a message's `halt` or by native code, was ruled by the owner on
-2026-12-25; that a halted CHARIN keeps what it had taken, on 2026-12-26.
+what it had taken for the next read, as on a signal; ooRexx goes on waiting. Such
+a `halt` ends the activity's wait in SysSleep, for a GUARD WHEN condition, for a
+semaphore or for a command too, as a signal's halt does, and ooRexx takes it
+only once the wait has ended. The LINEIN wait was added by the owner on
+2026-12-21 (#1960), and the `halt` of a waiting read, by a message's `halt` or
+by native code, was ruled by the owner on 2026-12-25; that a halted CHARIN keeps
+what it had taken, and that a message's `halt` ends the other waits, on
+2026-12-26 (#2305).
 
 ## 11. SIGPIPE in a command's child
 
