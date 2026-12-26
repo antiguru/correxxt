@@ -92,6 +92,19 @@ static const char natives[] =
     "::routine raises public external 'LIBRARY hostcondition raises'\n"
     "::routine nests public external 'LIBRARY hostcondition nests'";
 
+// Prints and clears the condition with which a native routine returned to its host. No Rexx code
+// ran: ooRexx's object then has no `PROGRAM` and correxxt's an empty one, printed alike.
+static void returned(RexxThreadContext *context, const char *call)
+{
+    RexxDirectoryObject object = context->GetConditionInfo();
+    if (context->DirectoryAt(object, "PROGRAM") == NULLOBJECT)
+    {
+        context->DirectoryPut(object, context->NullString(), "PROGRAM");
+    }
+    report(context, call, object);
+    context->ClearCondition();
+}
+
 // The conditions of native routines of the package `natives`, called by the host itself, by their
 // CALL message and from Rexx code of another package.
 static void in_natives(RexxThreadContext *context, RexxDirectoryObject natives)
@@ -100,9 +113,9 @@ static void in_natives(RexxThreadContext *context, RexxDirectoryObject natives)
     RexxRoutineObject calls = context->NewRoutine("caller", caller, strlen(caller));
     RexxObjectPtr sends = context->DirectoryAt(natives, "SENDS");
     context->CallRoutine((RexxRoutineObject)sends, NULLOBJECT);
-    context->ClearCondition();
+    returned(context, "CallRoutine of a native routine");
     context->SendMessage0(sends, "CALL");
-    context->ClearCondition();
+    returned(context, "CALL of a native routine");
     for (const char *name : {"SENDS", "RAISES"})
     {
         RexxObjectPtr routine = context->DirectoryAt(natives, name);
