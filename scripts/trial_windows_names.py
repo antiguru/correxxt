@@ -19,11 +19,15 @@ do kind over .array~of('FO', 'DO')
     names~append(substr(s.i, max(lastpos('\', s.i), lastpos('/', s.i)) + 1))
   end
   do name over names~sort
-    if verify(name, xrange('20'x, '7e'x)) = 0 then iterate
+    if verify(name, xrange('20'x, '7e'x)) = 0 then do
+      say 'plain' kind '['name']' 'exists' SysFileExists(name) 'line [' || linein(name) || ']' stream(name, 'c', 'close')
+      iterate
+    end
     if kind == 'FO' then say 'SysFileTree   ' c2x(name) 'read back [' || linein(name) || ']' SysFileExists(name) stream(name, 'c', 'close')
     else say 'SysFileTree D ' c2x(name)
   end
 end
+say 'all of .File~list' .File~new('.')~list~sort~makeString('l', ' ')
 do name over .File~new('.')~list~sort
   if verify(name, xrange('20'x, '7e'x)) \= 0 then say '.File~list     ' c2x(name)
 end
