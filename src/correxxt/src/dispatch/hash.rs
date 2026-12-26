@@ -446,6 +446,9 @@ fn is_unknown_name(interp: &mut Interp, name: ObjRef) -> bool {
     interp.to_text(name).as_ref() == b"UNKNOWN"
 }
 
+/// What a stored method answers, `None` where it returns nothing.
+type MethodAnswer = Result<Option<ObjRef>, Failure>;
+
 /// Runs a stored method with the directory as the receiver. `None` for a
 /// method that returns nothing.
 fn run_stored_method(
@@ -513,7 +516,7 @@ fn merged_get_with(
     receiver: ObjRef,
     keys: Keys,
     index: ObjRef,
-    run: impl FnOnce(&mut Interp, &[u8], ObjRef, &[Option<ObjRef>]) -> Result<Option<ObjRef>, Failure>,
+    run: impl FnOnce(&mut Interp, &[u8], ObjRef, &[Option<ObjRef>]) -> MethodAnswer,
 ) -> Result<Option<ObjRef>, Failure> {
     let store = store_of(interp, receiver)?;
     let (store, found) = probe_keyed(interp, receiver, CONTENTS, store, index, keys)?;
