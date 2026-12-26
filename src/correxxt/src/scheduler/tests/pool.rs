@@ -1327,6 +1327,8 @@ fn a_callback_whose_vacancy_comes_back_unserved_withdraws_its_recall() {
             fixed: true,
             hold_call_recalls: true,
             recall_posted: Some(std::path::PathBuf::from(&posted)),
+            // A recall left filed is never served here, so the run would wait out its deadline.
+            deadline: Duration::from_secs(20),
             ..SHAPE
         },
     )
