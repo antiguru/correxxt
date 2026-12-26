@@ -2163,6 +2163,43 @@ fn an_embedding_hosts_terminate_waits_for_a_wait_nothing_ends() {
     assert!(!stderr.contains(UNENDING_WAIT), "{stderr}");
 }
 
+/// A host ends 1,600 instances one after the other: its memory stays level, and a thread attached
+/// to the first of them still finds it ended and detaches. The oracle, with the same driver,
+/// stays level too and answers a string to the attached thread.
+// spec: native.threads.end.deviation.176
+#[test]
+fn an_embedding_host_that_ends_many_instances_stays_level() {
+    assert_eq!(
+        run_driver("hostmany", &[]),
+        (
+            "attached 1\nsent nothing\nlevel\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// A host that goes on using a terminated instance and its thread contexts, the creating thread's
+/// and that of a thread that ended without detaching, is refused at each call: right away, and
+/// after 600 more instances have ended, when what the contexts led to is freed.
+// spec: native.threads.end, native.threads.end.deviation.176
+#[test]
+fn an_ended_instance_is_refused_however_many_ended_since() {
+    for more in ["0", "600"] {
+        assert_eq!(
+            run_driver("hoststale", &[more]),
+            (
+                "before made\ncreated string none\ncreated condition 0\ncreated detached\n\
+                 left string none\nleft condition 0\nleft detached\nattached 0\nversion 1\n"
+                    .to_owned(),
+                String::new(),
+                0
+            ),
+            "{more} more"
+        );
+    }
+}
+
 /// A program `RexxStart` runs waits on an event semaphore nothing in it posts: the wait is not
 /// refused, and the halt the host sends later ends it.
 // spec: conc.activities.deviation.20
