@@ -1229,9 +1229,9 @@ fn callbacks_beyond_the_room_for_strands_are_held_back_and_each_gets_its_lock() 
 /// `AWAITFILE` holds the other until the served callback releases it. That callback then calls
 /// `NAPSIGNALAWAIT`, whose vacancy the freed thread is handed while it sleeps, and which then
 /// lets main's call call back and waits at native level for the file that main's callback writes.
+/// Main's callback is served by the late server, so `NAPSIGNALAWAIT` sees the file.
 // spec: native.threads.blocking
 #[test]
-#[ignore = "shows the open wait of #1752/#1795"]
 fn a_blocked_calls_callback_meets_a_callback_whose_vacancy_a_late_server_took() {
     let signal = awaited_file("late-server-signal");
     let release = awaited_file("late-server-release");
@@ -1284,7 +1284,7 @@ fn a_blocked_calls_callback_meets_a_callback_whose_vacancy_a_late_server_took() 
 /// preempted, holding the guard.
 // spec: native.threads.blocking
 #[test]
-#[ignore = "shows the open wait of #1752/#1795"]
+#[ignore = "shows the open wait of #1752 case 1"]
 fn a_callback_sent_again_for_a_guard_whose_owner_has_no_server_waits_for_the_vacating_call() {
     let held = awaited_file("held-guard-held");
     let served = awaited_file("held-guard-served");

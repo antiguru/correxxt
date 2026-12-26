@@ -912,36 +912,40 @@ pub unsafe extern "C-unwind" fn await_attach_send(
         return SIGNATURE.as_ptr().cast_mut();
     }
     // SAFETY: as `send_then_await`'s; `SIGNATURE` declares three arguments.
-    // The thread uses the instance, the object and the message only while
-    // this call, which keeps them live, waits for it.
-    unsafe {
+    let (instance, object, message) = unsafe {
         await_file_long(CStr::from_ptr((*arguments.add(1)).value.value_CSTRING));
-        let instance = (*(*context).threadContext).instance.expose_provenance();
-        let object = (*arguments.add(2)).value.value_RexxObjectPtr.expose_provenance();
-        let message = (*arguments.add(3)).value.value_CSTRING.expose_provenance();
-        let attached = std::thread::spawn(move || {
-            let instance: *mut crate::layout::RexxInstance_ =
-                std::ptr::with_exposed_provenance_mut(instance);
-            let mut thread: *mut crate::layout::RexxThreadContext_ = std::ptr::null_mut();
-            // SAFETY: the instance is live while the calling native waits
-            // for this thread; the context `AttachThread` answers is live
-            // until `DetachThread`.
-            unsafe {
-                if ((*(*instance).functions).AttachThread)(instance, &raw mut thread) == 0 {
-                    return false;
-                }
-                ((*(*thread).functions).SendMessage0)(
-                    thread,
-                    std::ptr::with_exposed_provenance_mut(object),
-                    std::ptr::with_exposed_provenance(message),
-                );
-                ((*(*thread).functions).DetachThread)(thread);
+        (
+            (*(*context).threadContext).instance.expose_provenance(),
+            (*arguments.add(2))
+                .value
+                .value_RexxObjectPtr
+                .expose_provenance(),
+            (*arguments.add(3)).value.value_CSTRING.expose_provenance(),
+        )
+    };
+    let attached = std::thread::spawn(move || {
+        let instance: *mut crate::layout::RexxInstance_ =
+            std::ptr::with_exposed_provenance_mut(instance);
+        let mut thread: *mut crate::layout::RexxThreadContext_ = std::ptr::null_mut();
+        // SAFETY: the instance, the object and the message are live while the
+        // calling native waits for this thread, as it does below; the context
+        // `AttachThread` answers is live until `DetachThread`.
+        unsafe {
+            if ((*(*instance).functions).AttachThread)(instance, &raw mut thread) == 0 {
+                return false;
             }
-            true
-        });
-        let attached = attached.join().unwrap_or(false);
-        (*arguments).value.value_logical_t = usize::from(attached);
-    }
+            ((*(*thread).functions).SendMessage0)(
+                thread,
+                std::ptr::with_exposed_provenance_mut(object),
+                std::ptr::with_exposed_provenance(message),
+            );
+            ((*(*thread).functions).DetachThread)(thread);
+        }
+        true
+    });
+    let attached = attached.join().unwrap_or(false);
+    // SAFETY: as above; the result slot is the first argument's.
+    unsafe { (*arguments).value.value_logical_t = usize::from(attached) };
     std::ptr::null_mut()
 }
 
