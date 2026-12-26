@@ -7433,8 +7433,8 @@ mod tests {
         assert!(baton.upgrade().is_none(), "freed");
     }
 
-    /// **A context and an instance are still refused once what they led to is
-    /// freed**: the context makes no string, is attached to nothing and
+    /// **A context and an instance lead nowhere once their interpreter has
+    /// ended, and are refused, also when what they led to is freed**: the context makes no string, is attached to nothing and
     /// detaches from nothing, and the instance attaches no thread and halts
     /// nothing.
     #[test]
@@ -7443,6 +7443,14 @@ mod tests {
         let (context, instance) = (root.pointer(), table.instance());
         root.set_application_data(7);
         drop((table, root));
+        // At once, while what they led to is still there: a call that began
+        // later could still run on it as it is freed.
+        // SAFETY: as below.
+        unsafe {
+            assert!(super::innermost_of(context).is_none());
+            assert!(super::owner_of_instance(instance).is_none());
+        }
+        assert!(baton.upgrade().is_some(), "kept for a while");
         end_many();
         assert!(baton.upgrade().is_none(), "freed");
         // SAFETY: a kept context's and an instance's heads are never freed.
