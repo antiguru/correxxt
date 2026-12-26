@@ -454,11 +454,10 @@ impl Interp {
         // as `0 + a` does through [`Interp::arith_small_int`]: `+a` is `0 + a`
         // and `-a` is `0 - a`, the operand needs no rounding so there is no
         // lost-digits check to make, and the answer is the one the general
-        // path below renders. Anything else -- a value spelled with blanks, a
-        // sign, an exponent or more digits than DIGITS -- falls through.
-        if op != PrefixOp::Not
-            && let Some(result) = quick_prefix(op, value, self.numeric_settings().digits())
-        {
+        // path below renders. `\` of a truth value is as settled. Anything else
+        // -- a value spelled with blanks, a sign, an exponent or more digits
+        // than DIGITS -- falls through.
+        if let Some(result) = quick_prefix(op, value, self.numeric_settings().digits()) {
             return Ok(result);
         }
         let result = self.apply_prefix_body(op, value);
@@ -1359,6 +1358,20 @@ impl Interp {
     ) -> Result<ObjRef, Failure> {
         if text {
             return self.apply_text_compare(op, left, right);
+        }
+        // Two small integers or two truth values are neither receivers nor
+        // `.nil`, stems or anything else that `apply_binary` tells apart, so
+        // every op that lands here asks for them first: a loop's condition, a
+        // `SAY`, a `RETURN` or an argument alike.
+        let quick = if is_logical(op) {
+            quick_logic(op, left, right)
+        } else if compares_small_ints(op) && self.numeric_settings().fuzz() == 0 {
+            small_int_compare(op, left, right, self.numeric_settings().digits()).map(logical)
+        } else {
+            None
+        };
+        if let Some(value) = quick {
+            return Ok(value);
         }
         self.apply_binary(op, left, right)
     }

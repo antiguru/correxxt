@@ -70,6 +70,46 @@ fn numeric_fuzz_changes_comparison_and_resets_to_0_with_no_expression() {
     );
 }
 
+/// Integers held in the handle compare under `DIGITS` and `FUZZ` wherever the
+/// comparison stands: in a loop's condition, a `SAY`, an argument or a
+/// `RETURN`.
+#[test]
+fn small_integers_compare_under_digits_and_fuzz_in_every_clause() {
+    let mut interp = Interp::new();
+    assert_eq!(
+        String::from_utf8(say_output(
+            &mut interp,
+            br"
+numeric digits 5
+numeric fuzz 1
+a = 12345
+b = 12346
+n = 0
+do while a = b & n < 3
+  n = n + 1
+end
+say n (a = b) (a < b) same(a, b) f(a = b)
+numeric fuzz 0
+do until a < b
+  n = n + 1
+end
+say n (a = b) (a < b) same(a, b) f(a = b)
+c = 123456
+d = 123457
+say (c = d) (c < d) (c == d) f(c = d)
+say (n = 4) (n = 5) (\(n = 4)) (\0) ((n = 4) && 1) ((n > 3) & 1) (n > 4 | 0)
+exit
+same: return arg(1) = arg(2)
+f: return arg(1)"
+        ))
+        .unwrap(),
+        "3 1 0 1 1\n\
+         4 0 1 0 0\n\
+         1 0 0 1\n\
+         1 0 0 1 0 1 0\n"
+    );
+}
+
 #[test]
 fn numeric_form_scientific_engineering_and_default() {
     let mut interp = Interp::new();
