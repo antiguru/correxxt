@@ -2,7 +2,7 @@
 element: "File"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > File Class; Builtin Classes > Utility Classes > File Class > isCaseSensitive (Class Method); Builtin Classes > Utility Classes > File Class > listRoots (Class Method); Builtin Classes > Utility Classes > File Class > pathSeparator (Class Method); Builtin Classes > Utility Classes > File Class > readChars (Class Method); Builtin Classes > Utility Classes > File Class > readLines (Class Method); Builtin Classes > Utility Classes > File Class > searchPath (Class Method); Builtin Classes > Utility Classes > File Class > separator (Class Method); Builtin Classes > Utility Classes > File Class > temporaryPath (Class Method); Builtin Classes > Utility Classes > File Class > writeChars (Class Method); Builtin Classes > Utility Classes > File Class > writeLines (Class Method); Builtin Classes > Utility Classes > File Class > absoluteFile; Builtin Classes > Utility Classes > File Class > absolutePath; Builtin Classes > Utility Classes > File Class > canRead; Builtin Classes > Utility Classes > File Class > canWrite; Builtin Classes > Utility Classes > File Class > compareTo; Builtin Classes > Utility Classes > File Class > delete; Builtin Classes > Utility Classes > File Class > exists; Builtin Classes > Utility Classes > File Class > extension; Builtin Classes > Utility Classes > File Class > hashCode; Builtin Classes > Utility Classes > File Class > init; Builtin Classes > Utility Classes > File Class > isCaseSensitive; Builtin Classes > Utility Classes > File Class > isDirectory; Builtin Classes > Utility Classes > File Class > isFile; Builtin Classes > Utility Classes > File Class > isHidden; Builtin Classes > Utility Classes > File Class > lastAccessed (Attribute); Builtin Classes > Utility Classes > File Class > lastModified (Attribute); Builtin Classes > Utility Classes > File Class > length; Builtin Classes > Utility Classes > File Class > list; Builtin Classes > Utility Classes > File Class > listFiles; Builtin Classes > Utility Classes > File Class > makeDir; Builtin Classes > Utility Classes > File Class > makeDirs; Builtin Classes > Utility Classes > File Class > makeString; Builtin Classes > Utility Classes > File Class > name; Builtin Classes > Utility Classes > File Class > parent; Builtin Classes > Utility Classes > File Class > parentFile; Builtin Classes > Utility Classes > File Class > path; Builtin Classes > Utility Classes > File Class > pathSeparator; Builtin Classes > Utility Classes > File Class > renameTo; Builtin Classes > Utility Classes > File Class > separator; Builtin Classes > Utility Classes > File Class > setReadOnly; Builtin Classes > Utility Classes > File Class > setWritable; Builtin Classes > Utility Classes > File Class > string; Builtin Classes > Utility Classes > Orderable Class > Comparison Methods"
-deviations: [109, 118, 126, 137, 183, 206, 239, 242, 247, 286, 311]
+deviations: [109, 118, 126, 137, 183, 206, 239, 242, 247, 286, 306, 311]
 ---
 
 # File
@@ -1810,9 +1810,11 @@ say .environment~log~toString(,' ')
 r[class.file.hashcode]
 `hashCode` answers the same string that [`hashCode`](r:class.string.hashcode) of
 the absolute path answers, so that two files with the same absolute path have
-the same hash code, whatever the spelling of their paths. The hash code does not
-depend on `isCaseSensitive`, so two files that `=` finds equal when the file
-system ignores case can have different hash codes. It sends the receiver none of
+the same hash code, whatever the spelling of their paths. Where the file system
+that holds the path ignores case, it is the hash code of the absolute path in
+upper case, so that two files that `=` finds equal have the same hash code
+(Deviation 306); a subclass that answers otherwise for `isCaseSensitive`
+doesn't change it. It sends the receiver none of
 `absolutePath`, `makeString`, `path` and `string`, and it takes no argument; one
 raises `SYNTAX 93.902`. A `File` is found in a collection that looks for its
 index by `==` and `hashCode`.
@@ -1865,6 +1867,13 @@ found The NIL object
 93.902
 []
 ```
+
+r[class.file.deviation.306]
+Where the file system ignores case, as on Windows and macOS, two files whose
+absolute paths differ only in the case of letters have the same hash code, so
+that a `Set` or a `Table` that holds one finds it by the other. ooRexx gives
+them different hash codes, though `=` finds them equal, so that such a
+collection holds both and finds neither by the other (Deviation 306).
 
 r[class.file.operators]
 The eighteen comparison methods `=`, `==`, `<`, `<=`, `<<`, `<<=`, `<>`, `>`,
