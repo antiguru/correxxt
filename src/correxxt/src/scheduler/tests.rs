@@ -3389,7 +3389,10 @@ fn a_message_halt_ends_an_rxsock_wait_that_polls() {
 #[cfg(unix)]
 #[test]
 fn a_message_halt_ends_an_rxsock_wait_begun_after_it_or_pinned() {
-    message_halt_ends("r = SockRecv(c, 'd', self~start('nap')~result + 10)", run_with);
+    message_halt_ends(
+        "r = SockRecv(c, 'd', self~start('nap')~result + 10)",
+        run_with,
+    );
     message_halt_ends("interpret 'r = SockAccept(l)'", run_with);
 }
 
