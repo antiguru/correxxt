@@ -5672,8 +5672,15 @@ unsafe fn owner_in<C, T>(context: *mut C) -> *mut T {
     let owned = context.cast::<Owned<C, T>>();
     // SAFETY: as in `owner_of`; every write of the field once the head is
     // handed out is atomic too.
-    unsafe { AtomicPtr::from_ptr(&raw mut (*owned).owner) }
-        .load(std::sync::atomic::Ordering::Acquire)
+    let owner = unsafe { AtomicPtr::from_ptr(&raw mut (*owned).owner) }
+        .load(std::sync::atomic::Ordering::Acquire);
+    #[cfg(test)]
+    if !owner.is_null()
+        && let Some(pause) = tests::PAUSE.take()
+    {
+        pause();
+    }
+    owner
 }
 
 /// The root thread context of the interpreter whose instance is `instance`,
@@ -7501,6 +7508,72 @@ mod tests {
             (members.SetTrace)(instance, 1);
             (members.Terminate)(instance);
         }
+    }
+
+    thread_local! {
+        /// What this thread's next call that finds an owner does before it
+        /// uses it ([`super::owner_in`]), as if other threads ran meanwhile.
+        pub(super) static PAUSE: std::cell::Cell<Option<Box<dyn FnOnce()>>> =
+            const { std::cell::Cell::new(None) };
+    }
+
+    /// **No call that begins after the end runs on memory as it is freed**:
+    /// each member pauses where it has found something, while as many other
+    /// interpreters end as free it, and none finds anything.
+    #[test]
+    fn a_call_after_the_end_never_runs_on_freed_memory() {
+        type Call = unsafe fn(*mut RexxThreadContext_, *mut super::RexxInstance_);
+        // SAFETY: for each, the caller hands over a kept context's head or an
+        // instance's, whose links are to a table that is there.
+        let calls: [(&str, Call); 7] = [
+            ("NewStringFromAsciiz", |context, _| unsafe {
+                ((*(*context).functions).NewStringFromAsciiz)(context, c"a".as_ptr());
+            }),
+            ("HaltThread", |context, _| unsafe {
+                ((*(*context).functions).HaltThread)(context);
+            }),
+            ("DetachThread", |context, _| unsafe {
+                ((*(*context).functions).DetachThread)(context);
+            }),
+            ("AttachThread", |_, instance| unsafe {
+                let mut attached = std::ptr::null_mut();
+                ((*(*instance).functions).AttachThread)(instance, &raw mut attached);
+            }),
+            ("Halt", |_, instance| unsafe {
+                ((*(*instance).functions).Halt)(instance);
+            }),
+            ("SetTrace", |_, instance| unsafe {
+                ((*(*instance).functions).SetTrace)(instance, 1);
+            }),
+            ("Terminate", |_, instance| unsafe {
+                ((*(*instance).functions).Terminate)(instance);
+            }),
+        ];
+        for (name, call) in calls {
+            // At once, and when the context's state is freed but not yet the
+            // instance's.
+            for others in [0, 1] {
+                let (table, root, baton) = interpreter();
+                let (context, instance) = (root.pointer(), table.instance());
+                drop((table, root));
+                (0..others).for_each(|_| end_many());
+                PAUSE.set(Some(Box::new(move || {
+                    end_many();
+                    end_many();
+                    assert!(baton.upgrade().is_some(), "{name} runs on freed memory");
+                })));
+                // SAFETY: a kept context's and an instance's heads are never
+                // freed.
+                unsafe { call(context, instance) };
+                assert!(PAUSE.take().is_some(), "{name} found something");
+            }
+        }
+        // The pause does come where a call finds something.
+        let (table, _root, _) = interpreter();
+        PAUSE.set(Some(Box::new(|| ())));
+        // SAFETY: the instance is live.
+        unsafe { calls[4].1(std::ptr::null_mut(), table.instance()) };
+        assert!(PAUSE.take().is_none());
     }
 
     /// **A context a thread is attached to outlasts any number of ended
