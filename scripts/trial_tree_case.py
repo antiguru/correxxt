@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 PROGRAM = """say 'caseSensitiveFiles' .RexxInfo~caseSensitiveFiles 'there:' .File~new('Sub')~list~sort~makeString('l', ' ')
-do spec over .array~of('Sub/*.TXT', 'SUB/*.txt', 'Sub/?.TXT', 'Sub/?.txt', 'sub/*.*', 'SUB/*', 'Sub/B*', 'Sub/b*', 'SUB/B.TXT', 'Sub/c.txt', 'Sub/[bc].txt', 'S?B', '*.TXT')
+do spec over .array~of('Sub/*.TXT', 'SUB/*.txt', 'Sub/?.TXT', 'Sub/?.txt', 'sub/*.*', 'SUB/*', 'Sub/B*', 'Sub/b*', 'SUB/B.TXT', 'Sub/c.txt', 'Sub/[bc].txt', 'Sub/[[:upper:]].TXT', 'Sub/[[:upper:]].txt', 'S?B', '*.TXT')
   do options over .array~of('F', 'FO', 'FI', 'FOI', 'FSO', 'FSOI', 'BO', 'BOI')
     drop s.
     rc = SysFileTree(spec, 's.', options)
@@ -15,7 +15,7 @@ do spec over .array~of('Sub/*.TXT', 'SUB/*.txt', 'Sub/?.TXT', 'Sub/?.txt', 'sub/
     do i = 1 to s.0
       line = line || ' [' || s.i || ']'
     end
-    say left(spec, 13) left(options, 5) rc s.0 || line
+    say left(spec, 20) left(options, 5) rc s.0 || line
   end
 end
 """
