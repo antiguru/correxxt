@@ -494,6 +494,8 @@
   if .nil == items then raise syntax 98.913 array(collection)
   if \items~isA:.Object(.Array) then raise syntax 98.913 array(collection)
   content = .MutableBuffer~new
+  -- The system's line end, which a replaced .endOfLine doesn't change.
+  lineEnd = self~correxxt_line_end
   do i = 1 to items~size
     if \ ('' || items~hasIndex(i)) then iterate
     item = items[i]
@@ -501,7 +503,7 @@
     if .nil == value then value = self~correxxt_string(item~request('STRING'))
     if .nil == value then value = item~string
     content~append(value)
-    content~append('0a'x)
+    content~append(lineEnd)
   end
   stream = .Stream~new(text)
   if letter == 'R' then opened = stream~open('WRITE REPLACE')
@@ -522,6 +524,7 @@
   return letter
 
 ::method correxxt_string class private external "LIBRARY REXX correxxt_file_string"
+::method correxxt_line_end class private external "LIBRARY REXX correxxt_file_line_end"
 ::method searchPathImpl class private external "LIBRARY REXX file_search_path_impl"
 ::method file_temporary_path class private external "LIBRARY REXX file_temporary_path"
 -- These private methods are kept because user code

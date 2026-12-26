@@ -61,4 +61,11 @@ call lineout file
 if charin(file, 1, 4) \== 'ab' || '0d0a'x then exit 21
 call stream file, 'c', 'close'
 call SysFileDelete file
+saved = .endOfLine
+.environment~endOfLine = 'EOL'
+.File~writeLines(file, .array~of('a', 'b'), 'R')
+.environment~endOfLine = saved
+if charin(file, 1, 10) \== 'a' || '0d0a'x || 'b' || '0d0a'x then exit 22
+call stream file, 'c', 'close'
+call SysFileDelete file
 exit 0
