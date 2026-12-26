@@ -110,10 +110,16 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Cargo build
         run: cargo build --locked --workspace --all-targets
-      - name: The host module's unit tests
-        # The raw calls only Apple's arms of `host` make, tested here for a labelled pull request,
-        # which does not run the standalone job. The build above made the test binaries.
-        run: cargo test --locked --workspace --lib -- 'host::tests::'
+      - name: The unit tests of what macOS does in its own way
+        # The raw calls only Apple's arms of `host` make, and the answers that macOS's own system calls
+        # would change, tested here for a labelled pull request, which does not run the standalone job.
+        # The build above made the test binaries.
+        run: |
+          cargo test --locked --workspace --lib -- 'host::tests::' \
+            a_move_to_the_entry_s_own_name_is_refused \
+            cd_to_the_parent_of_a_file_is_refused \
+            a_pattern_without_wildcards_finds_its_entry_where_the_case_does_not_count \
+            sys_lin_ver_is_there_on_linux_alone_of_the_unix_like_systems
       - name: Share the installed CLI's state with a linked extension
         run: |
           repo="$PWD"

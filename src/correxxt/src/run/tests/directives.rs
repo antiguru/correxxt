@@ -496,3 +496,22 @@ fn a_directive_owing_both_a_translation_error_and_a_gap_answers_the_translation_
         "stderr {stderr}"
     );
 }
+
+/// SysLinVer answers on Linux, and on the other Unix-like systems, macOS among them, no routine has
+/// its name (`util.syslinver.linux`).
+#[test]
+fn sys_lin_ver_is_there_on_linux_alone_of_the_unix_like_systems() {
+    let outcome = routine_program(
+        b"signal on syntax\n\
+        say SysLinVer() == SysVersion()\n\
+        exit\n\
+        syntax: say condition('o')~code\n",
+    );
+    assert_eq!(outcome.exit_code, 0);
+    let expected = if cfg!(any(target_os = "linux", windows)) {
+        "1\n"
+    } else {
+        "43.1\n"
+    };
+    assert_eq!(String::from_utf8_lossy(&outcome.stdout), expected);
+}

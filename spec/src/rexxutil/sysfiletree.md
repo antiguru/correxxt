@@ -231,7 +231,11 @@ of a directory's name, so `s*/x` looks in a directory whose name is `s*`. The
 match is case-sensitive, and the option letter `I` makes it ignore case for the
 last component only: the directory part of a path always has to be spelled as
 the directory is. On macOS, with `I`, `[:upper:]` matches no letter. A pattern
-with no wildcards matches the entry of that name. In the `rexx` command each
+with no `*`, `?` or `[` matches the entry of that name. Where no entry in the
+list of the directory matches it, the name is looked up as the system looks up
+any name: on a file system that ignores case, such as macOS's, `upperfile` then
+finds the entry `UpperFile`, and the line shows the name as the pattern spells
+it. With `I` the list has the entry, which is shown as it is stored. In the `rexx` command each
 byte of a name is one character. Where a program that embeds the interpreter
 has set a locale, the characters are those of its locale, so with UTF-8 `?`
 matches `é`.

@@ -121,6 +121,8 @@ impl Search<'_> {
             return;
         };
         let entries = self.entries(&mut directory);
+        let listed = entries.iter().any(|entry| entry.matches);
+        self.named(&directory, path, listed, matches);
         let others = waiting.len();
         for entry in entries {
             let mut is_directory = match entry.kind {
@@ -145,6 +147,22 @@ impl Search<'_> {
         }
         // The last one is searched next.
         waiting[others..].reverse();
+    }
+
+    /// The entry that the pattern names, where it has no wildcard and no entry that the directory lists
+    /// matches it: on a file system that ignores case, the pattern names an entry in another case. It is
+    /// shown as the pattern spells it.
+    fn named(&self, directory: &Dir, path: &[u8], listed: bool, matches: &mut Vec<Vec<u8>>) {
+        let wildcard = |byte: &u8| matches!(byte, b'*' | b'?' | b'[');
+        if listed || self.pattern.to_bytes().iter().any(wildcard) {
+            return;
+        }
+        let Some(stat) = examine(directory, self.pattern) else {
+            return;
+        };
+        if self.wants(FileType::from_raw_mode(stat.st_mode) == FileType::Directory) {
+            matches.push(self.shown(path, self.pattern, &stat));
+        }
     }
 
     /// The entries of `directory` that match or may have to be searched, in the order that the system has

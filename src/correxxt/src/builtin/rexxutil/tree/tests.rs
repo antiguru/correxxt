@@ -66,3 +66,41 @@ fn a_refused_option_is_named_up_to_a_nul() {
     assert!(text.starts_with("40.928 "), "{text}");
     assert!(text.trim_end().ends_with("2058"), "{text}");
 }
+
+/// A pattern without wildcards names its entry: where the file system ignores case, as macOS's does,
+/// it finds the entry in another case and shows it as the pattern spells it. Elsewhere it finds nothing.
+/// The option `I` matches the listed names, so the name is shown as it is stored.
+#[test]
+fn a_pattern_without_wildcards_finds_its_entry_where_the_case_does_not_count() {
+    use std::hash::BuildHasher as _;
+    let unique = std::hash::RandomState::new().hash_one(std::process::id());
+    let directory = std::env::temp_dir().join(format!("rexxutil-tree-{unique:016x}"));
+    std::fs::create_dir(&directory).expect("a new directory");
+    std::fs::write(directory.join("UpperFile"), b"").expect("a file");
+    std::fs::create_dir(directory.join("UpperDir")).expect("a directory");
+    let caseless = directory.join("upperfile").exists();
+    let source = format!(
+        "d = '{}'\n\
+        do spec over .array~of('upperfile FO', 'upperdir DO', 'upperdir FO', 'upperfile FOI')\n\
+          parse var spec name options\n\
+          drop f.
+          call SysFileTree d'/'name, 'f.', options\n\
+          say f.0 changestr(d'/', f.1, '')\n\
+        end\n",
+        directory.display()
+    );
+    let outcome = crate::run_program("/t.rex", source.into_bytes(), crate::Invocation::none());
+    let _ = std::fs::remove_dir_all(&directory);
+    assert_eq!(
+        outcome.exit_code,
+        0,
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    let expected = if caseless {
+        "1 upperfile\n1 upperdir\n0 F.1\n1 UpperFile\n"
+    } else {
+        "0 F.1\n0 F.1\n0 F.1\n1 UpperFile\n"
+    };
+    assert_eq!(String::from_utf8_lossy(&outcome.stdout), expected);
+}
