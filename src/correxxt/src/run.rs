@@ -1302,8 +1302,12 @@ impl Interp {
             }
         };
         self.expose_tail(home, &stem_name, &key);
-        self.serve_posted_halt();
         self.trace_exposed_tail(name, &stem_name, &key);
+        // A long key takes as long to free as it took to build, so a halt
+        // posted meanwhile is served once it is freed and not at the next
+        // clause's first check (`r[conc.halt.signal.work]`).
+        drop(key);
+        self.serve_posted_halt();
         Ok(())
     }
 

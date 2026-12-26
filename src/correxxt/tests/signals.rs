@@ -1339,6 +1339,98 @@ fn sigint_during_a_long_tail_halts_at_the_end_of_its_instruction() {
     halts("exposed_by_method", "o~m", "nop", "    17 *-* expose c s.c");
 }
 
+/// SIGINT while a clause frees the long strings or numbers it worked through,
+/// after it looked for a halt for the last time in its work: the halt is
+/// taken at the end of that clause, and not at the call after it, which looks
+/// for one. A library preloaded into `rexx` sends the signal from the first
+/// free of a block of 8 MiB or more and frees the block 0.3 seconds later, so
+/// the halt is posted while the clause frees, whatever the host's speed.
+// spec: conc.halt.signal.work
+#[cfg(target_os = "linux")]
+#[test]
+fn sigint_while_a_clause_frees_its_long_data_halts_at_the_end_of_its_clause() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("signals-freeing-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the probe directory");
+    let library = dir.join("signal_on_free.so");
+    let built = Command::new("cc")
+        .args(["-shared", "-fPIC", "-O2"])
+        .arg(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/signals/signal_on_free.c"))
+        .arg("-o")
+        .arg(&library)
+        .status()
+        .expect("cc runs");
+    assert!(built.success(), "the preloaded library builds");
+    let run = |name: &str, source: &str| {
+        let file = dir.join(format!("{name}.rex"));
+        std::fs::write(&file, source).expect("the probe");
+        // Set by `env` for `rexx` alone, so `env` itself loads no library
+        // built for another word size.
+        let output = host_process::with_default_halting_signals()
+            .arg(format!("LD_PRELOAD={}", library.display()))
+            .arg("REXX_TEST_SIGNAL_ON_FREE=8388608")
+            .arg(env!("CARGO_BIN_EXE_rexx"))
+            .arg(&file)
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .output()
+            .expect("rexx runs");
+        Ended {
+            code: output.status.code(),
+            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&output.stderr)
+                .replace(&*file.to_string_lossy(), "PROGRAM"),
+        }
+    };
+    let halted = |traceback: &str, line: &str| Ended {
+        code: Some(252),
+        stdout: String::new(),
+        stderr: expand(&format!(
+            "{traceback}Error 4 running PROGRAM line {line}:  ⟨4⟩\n\
+             Error 4.1:  ⟨4.1¦HALT⟩\n",
+        ))
+        .to_string(),
+    };
+    let long = "a = copies('7', 10000000); b = copies('3', 10000000)";
+    // The sum is rounded to a thousand digits, so that the long operand is
+    // the only long number its clause frees, after the sum is made.
+    for (name, digits, clause) in [
+        ("comparison", 10000000, "x = (a = b)"),
+        ("addition", 1000, "x = a + 1"),
+    ] {
+        let source = format!(
+            "numeric digits {digits}; {long}\ndo i = 1 to 3\n  {clause}\n  y = abs(1)\nend\n\
+             say 'b'\n"
+        );
+        assert_eq!(
+            run(name, &source),
+            halted(&format!("     3 *-*   {clause}\n"), "3"),
+            "{name}"
+        );
+    }
+    let tails = |call: &str| {
+        format!(
+            "c = copies('a', 10000000); o = .k~new(c)\ndo i = 1 to 3\n  {call}\nend\n\
+             say 'b'\nexit\nr:\n  use arg s.c\n  y = abs(1)\n  return\n::class k\n\
+             ::method init\n  expose c\n  use arg c\n::method m\n  expose c s.c\n  y = abs(1)\n"
+        )
+    };
+    let used = "     8 *-*     use arg s.c\n";
+    for (name, call, traceback) in [
+        ("use_set", "call r 5", used),
+        ("use_drop", "call r", used),
+        ("exposed_by_method", "o~m", "    16 *-* expose c s.c\n"),
+    ] {
+        let at = traceback.trim_start().split(' ').next().unwrap_or_default();
+        assert_eq!(
+            run(name, &tails(call)),
+            halted(&format!("{traceback}     3 *-*   {call}\n"), at),
+            "{name}"
+        );
+    }
+    std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
+}
+
 /// The conversion of a long number that bounds a loop.
 // spec: conc.halt.signal.work
 #[test]
