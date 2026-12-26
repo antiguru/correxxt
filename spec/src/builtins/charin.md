@@ -280,9 +280,11 @@ Stream object made for it, also one opened NOBUFFER, and the method `charIn`. A
 HALT that a signal asks for ([the host's request](r:conc.halt.signal)) ends the
 wait as a read that fails: CHARIN answers the null string, also when some of
 the characters had come, and the characters it had taken, those that came and
-those that an earlier LINEIN kept, stay for the next read of the stream, which
-returns them first (Deviation 10). It leaves the state `ERROR` with the system's reason for the interrupted read and raises
-NOTREADY, and the HALT is taken at the end of the clause that waited. A HALT
+those that an earlier LINEIN kept ([the LINEIN rule](r:bif.linein.stdin.halt)),
+stay for the next read of the stream, which returns them first (Deviation 10).
+It leaves the state `ERROR` with the system's reason for the interrupted read
+and raises NOTREADY, and the HALT is taken at the end of the clause that
+waited. A HALT
 that native code asks for of every activity, such as one of `RexxSetHalt`,
 ends the wait in the same way (Deviation 10). On a stream other than the
 standard input, so does a HALT that `halt` sends to the message the waiting

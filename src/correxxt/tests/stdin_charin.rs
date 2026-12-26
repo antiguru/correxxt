@@ -202,7 +202,7 @@ fn reached(dir: &Path, name: &str) {
 /// had taken, and the earlier halted LINEIN before it, and then the line that
 /// comes later, whole. ooRexx drops what the CHARIN had taken, so that its
 /// LINEIN reads `ab` (Deviation 10).
-// spec: bif.charin.transient
+// spec: bif.charin.transient bif.linein.stdin.halt
 #[test]
 fn a_line_after_a_halted_count_is_read_whole() {
     let source = "call on halt name h\n\

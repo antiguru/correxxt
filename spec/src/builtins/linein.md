@@ -309,6 +309,15 @@ notready STDIN
 [] []
 ```
 
+r[bif.linein.stdin.halt]
+A HALT that a signal asks for ([the host's request](r:conc.halt.signal)) ends
+a LINEIN that waits for a line of the standard input: LINEIN answers the null
+string and raises NOTREADY and HALT, as in ooRexx. The part of the line that
+had come stays for the next read of the standard input, which returns it first
+(Deviation 10), where ooRexx loses it. A HALT that native code asks for of
+every activity, such as one of `RexxSetHalt`, ends the wait in the same way
+(Deviation 10).
+
 r[bif.linein.transient]
 On a [transient stream](r:bif.index.stream.transient) that is not the standard
 input, such as a [named pipe](r:bif.index.stream.transient.named), LINEIN
