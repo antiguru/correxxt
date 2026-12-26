@@ -249,23 +249,28 @@ impl OpenFile {
 
     /// Fills `buffer` from byte `offset` of a persistent stream, and answers
     /// how many bytes the file had for it. The held writes are in the file
-    /// before.
+    /// before. A short read that holds the byte `until` ends the window.
     ///
     /// Where nobody else uses the descriptor's offset, this makes no seek:
     /// [`OpenFile::offset`] answers the end of what was read, and
     /// [`OpenFile::flushed`] moves the descriptor there.
-    pub fn read_window(&mut self, offset: u64, buffer: &mut [u8]) -> std::io::Result<usize> {
+    pub fn read_window(
+        &mut self,
+        offset: u64,
+        buffer: &mut [u8],
+        until: Option<u8>,
+    ) -> std::io::Result<usize> {
         use std::io::{Seek, SeekFrom};
         self.written();
         if self.offset == Offset::Shared {
             self.file.seek(SeekFrom::Start(offset))?;
-            return fill(&mut self.file, buffer);
+            return fill(&mut self.file, buffer, until);
         }
         let mut reader = ReaderAt {
             file: &self.file,
             offset,
         };
-        let filled = fill(&mut reader, buffer);
+        let filled = fill(&mut reader, buffer, until);
         self.held_at = reader.offset;
         self.offset = Offset::Owed;
         filled
@@ -385,14 +390,25 @@ impl std::io::Read for ReaderAt<'_> {
 }
 
 /// Read into a bounded window, returning the bytes filled.
-/// Retry interruptions and keep reading after a positive short read.
-fn fill(file: &mut impl std::io::Read, buffer: &mut [u8]) -> std::io::Result<usize> {
+/// Retry interruptions and keep reading after a positive short read, unless it
+/// holds the byte `until`.
+fn fill(
+    file: &mut impl std::io::Read,
+    buffer: &mut [u8],
+    until: Option<u8>,
+) -> std::io::Result<usize> {
     use std::io::ErrorKind;
     let mut filled = 0;
     while filled < buffer.len() {
         match file.read(&mut buffer[filled..]) {
             Ok(0) => break,
-            Ok(count) => filled += count,
+            Ok(count) => {
+                let read = filled..filled + count;
+                filled += count;
+                if filled < buffer.len() && until.is_some_and(|end| buffer[read].contains(&end)) {
+                    break;
+                }
+            }
             Err(error) if error.kind() == ErrorKind::Interrupted => continue,
             Err(error) => return Err(error),
         }
@@ -471,8 +487,32 @@ mod tests {
 
         let mut file = Scripted(0);
         let mut chunk = [b'!'; 5];
-        assert_eq!(fill(&mut file, &mut chunk).unwrap(), 3);
+        assert_eq!(fill(&mut file, &mut chunk, None).unwrap(), 3);
         assert_eq!(&chunk, b"abc!!");
         assert_eq!(file.0, 5);
+    }
+
+    /// The reads go on after a short read without the wanted byte, and end
+    /// with the one that holds it.
+    #[test]
+    fn a_window_ends_with_the_short_read_that_holds_the_wanted_byte() {
+        struct Pieces<'p>(&'p [&'p [u8]], usize);
+
+        impl Read for Pieces<'_> {
+            fn read(&mut self, dst: &mut [u8]) -> io::Result<usize> {
+                let piece = self.0.get(self.1).copied().unwrap_or_default();
+                self.1 += 1;
+                dst[..piece.len()].copy_from_slice(piece);
+                Ok(piece.len())
+            }
+        }
+
+        for (until, filled, reads) in [(Some(b'\n'), 4, 2), (Some(b'!'), 5, 4), (None, 5, 4)] {
+            let mut file = Pieces(&[b"ab", b"\nc", b"d"], 0);
+            let mut chunk = [0; 8];
+            assert_eq!(fill(&mut file, &mut chunk, until).unwrap(), filled);
+            assert_eq!(&chunk[..filled], &b"ab\ncd"[..filled]);
+            assert_eq!(file.1, reads, "{until:?}");
+        }
     }
 }

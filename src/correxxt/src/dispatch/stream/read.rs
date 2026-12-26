@@ -235,8 +235,9 @@ pub(super) fn read_line_from(
 }
 
 /// An empty scratch leaves transient streams on the one-byte path.
-/// Persistent streams fill their scratch in place; nothing read is used past
-/// this call, since another handle can change the bytes before the next read.
+/// Persistent streams fill their scratch in place, or stop at a short read that
+/// holds a line end; nothing read is used past this call, since another handle
+/// can change the bytes before the next read.
 fn read_line_chunks(
     open: &mut correxxt_core::OpenFile,
     position: u64,
@@ -263,7 +264,7 @@ fn read_line_chunks(
             };
             transient.as_slice()
         } else {
-            let count = open.read_window(at.saturating_sub(1), scratch)?;
+            let count = open.read_window(at.saturating_sub(1), scratch, Some(b'\n'))?;
             &scratch[..count]
         };
         if chunk.is_empty() {

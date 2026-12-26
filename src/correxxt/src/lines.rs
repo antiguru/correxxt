@@ -360,7 +360,7 @@ fn follows_line_end(open: &mut correxxt_core::OpenFile, position: i64) -> bool {
     }
     let mut before = [0];
     if !matches!(
-        open.read_window(offset_of(position - 2), &mut before),
+        open.read_window(offset_of(position - 2), &mut before, None),
         Ok(1)
     ) {
         return false;
