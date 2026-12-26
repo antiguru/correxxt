@@ -346,6 +346,21 @@ t~unknown(.nil, .array~new) => 88.909
 t~unknown("x", .nil) => 98.913
 ```
 
+```rexx
+t = .stringtable~new
+t~a = 1
+t~unknown('A=', .array~new(3))
+say t~hasEntry('A')
+t~a = 1
+.message~new(t, 'A=')~send
+say t~hasEntry('A')
+```
+
+```output
+0
+0
+```
+
 r[class.stringtable.setmethod]
 A string table has no `setMethod` and no `unsetMethod` of its own: the methods
 of those names that `Object` has are private ([the private
@@ -890,17 +905,6 @@ say t~hasEntry('A') t~items
 
 ```output
 0 0
-```
-
-```rexx
-say 'before'
-t = .stringtable~new
-t~unknown('A=', .array~new(3))
-say 'after'
-```
-
-```output rc=120
-before
 ```
 
 r[class.stringtable.deviation.33]

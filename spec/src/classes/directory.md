@@ -817,6 +817,21 @@ d~unknown("x", .nil) => 98.913
 
 ## Lists of the entries
 
+```rexx
+d = .directory~new
+d~a = 1
+d~unknown('A=', .array~new(3))
+say d~hasEntry('A')
+d~a = 1
+.message~new(d, 'A=')~send
+say d~hasEntry('A')
+```
+
+```output
+0
+0
+```
+
 r[class.directory.makearray]
 `allIndexes` and `makeArray` answer a new `Array` of the indexes of the entries,
 and `allItems` a new `Array` of their items, with the answer of each method (run
@@ -1123,17 +1138,6 @@ say d~hasEntry('A') d~items
 
 ```output
 0 0
-```
-
-```rexx
-say 'before'
-d = .directory~new
-d~unknown('A=', .array~new(3))
-say 'after'
-```
-
-```output rc=120
-before
 ```
 
 r[class.directory.deviation.33]
