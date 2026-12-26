@@ -13,10 +13,8 @@ use interprocess::os::windows::{
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
-use std::os::windows::process::CommandExt;
 use std::os::windows::{ffi::OsStrExt, fs::OpenOptionsExt};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
@@ -26,7 +24,6 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use widestring::U16CString;
 use windows_sys::Win32::Storage::FileSystem::{FILE_FLAG_OVERLAPPED, SECURITY_IDENTIFICATION};
-use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
 const HANDSHAKE: Duration = Duration::from_secs(2);
 
@@ -176,14 +173,11 @@ impl Windows {
                 Err(_) => {}
             }
             if Instant::now() >= start_at {
-                Command::new(daemon)
-                    .env("REXX_API_DIR", dir)
-                    .creation_flags(CREATE_NO_WINDOW)
-                    .stdin(Stdio::null())
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .spawn()
-                    .map_err(unavailable)?;
+                // The service starts in its own directory, so that it holds no directory of the
+                // program that started it.
+                let program = std::path::absolute(daemon).map_err(unavailable)?;
+                let working = program.parent().unwrap_or(dir).to_path_buf();
+                sys::start_service(&program, dir, &working).map_err(unavailable)?;
                 start_at = Instant::now() + Duration::from_millis(250);
             }
             thread::sleep(Duration::from_millis(20));
