@@ -313,7 +313,7 @@ impl FileConsole {
             }
         }
         let position = self.open.read_position;
-        let left = lines_after(&mut self.open, position).unwrap_or(0);
+        let left = lines_after(&mut self.open, position, size).unwrap_or(0);
         self.note_offset();
         left
     }
