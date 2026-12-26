@@ -22,27 +22,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: true
-      - id: key
-        run: echo "key=oorexx-windows-2025-$(git rev-parse HEAD:third_party/ooRexx)" >> "$GITHUB_OUTPUT"
-      - id: oorexx
-        uses: actions/cache@v6
-        with:
-          path: third_party/oracle
-          key: ${{ steps.key.outputs.key }}
+      - name: The revision of draft #2324
+        run: git -C third_party/ooRexx fetch -q --depth 1 origin 7947a1041d356a885c83560ab2d565a56e4a236f && git -C third_party/ooRexx checkout -q 7947a1041d356a885c83560ab2d565a56e4a236f
       - name: Build ooRexx on Windows
-        if: runner.os == 'Windows' && steps.oorexx.outputs.cache-hit != 'true'
         shell: cmd
         run: |
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
           call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
           cmake -S third_party\ooRexx -B third_party\oracle -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release || exit /b 1
           cmake --build third_party\oracle --parallel 4 || exit /b 1
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          cache-key: compare-engines
-      - name: Build correxxt
-        run: >
-          cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi
-          -p correxxt-rxapi --lib --bin rexx --bin rxapi
       - name: Watch
-        run: python scripts/trial_windows_names.py target/release/rexx.exe third_party/oracle/bin/rexx.exe
+        run: python scripts/trial_windows_names.py - third_party/oracle/bin/rexx.exe

@@ -103,6 +103,9 @@ def shown(names):
 
 def main():
     engines = [("correxxt", Path(sys.argv[1]).resolve()), ("ooRexx", Path(sys.argv[2]).resolve())]
+    engines = [engine for engine, given in zip(engines, sys.argv[1:]) if given != "-"]
+    for name, rexx in engines:
+        subprocess.run([str(rexx), "-v"], check=False)
     if sys.platform == "win32":
         kernel = ctypes.windll.kernel32
         print("ANSI code page", kernel.GetACP(), "OEM", kernel.GetOEMCP(), "console", kernel.GetConsoleOutputCP())
