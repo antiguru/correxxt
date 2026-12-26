@@ -108,3 +108,48 @@ fn a_pattern_without_wildcards_finds_its_entry_where_the_case_does_not_count() {
     };
     assert_eq!(String::from_utf8_lossy(&outcome.stdout), expected);
 }
+
+/// **A pattern ignores case where the file system does** (`util.sysfiletree.spec`): on a file
+/// system that ignores case, such as macOS's, `Sub/*.TXT`, `Sub/?.TXT` and `SUB/*.txt` find both
+/// `Sub/b.txt` and `Sub/C.TXT` without the option `I`, as ooRexx finds them there. Where the file
+/// system tells names apart by their case, as Linux's do, each finds only what matches in its case.
+// spec: util.sysfiletree.spec
+#[test]
+fn wildcards_ignore_case_where_the_file_system_does() {
+    use std::hash::BuildHasher as _;
+    let unique = std::hash::RandomState::new().hash_one(std::process::id());
+    let directory = std::env::temp_dir().join(format!("rexxutil-wild-{unique:016x}"));
+    std::fs::create_dir(&directory).expect("a new directory");
+    std::fs::create_dir(directory.join("Sub")).expect("a directory");
+    std::fs::write(directory.join("Sub").join("b.txt"), b"").expect("a file");
+    std::fs::write(directory.join("Sub").join("C.TXT"), b"").expect("a file");
+    let caseless = directory.join("SUB").join("B.TXT").exists();
+    let source = format!(
+        "d = '{}'\n\
+        do spec over .array~of('Sub/*.TXT F', 'Sub/?.TXT FO', 'SUB/*.txt FO')\n\
+          parse var spec name options\n\
+          drop f.
+          call SysFileTree d'/'name, 'f.', options\n\
+          names = .array~new\n\
+          do i = 1 to f.0\n\
+            names~append(changestr(d'/', word(f.i, words(f.i)), ''))\n\
+          end\n\
+          say f.0 names~sort~makeString('l', ' ')\n\
+        end\n",
+        directory.display()
+    );
+    let outcome = crate::run_program("/t.rex", source.into_bytes(), crate::Invocation::none());
+    let _ = std::fs::remove_dir_all(&directory);
+    assert_eq!(
+        outcome.exit_code,
+        0,
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    let expected = if caseless {
+        "2 Sub/C.TXT Sub/b.txt\n2 Sub/C.TXT Sub/b.txt\n2 SUB/C.TXT SUB/b.txt\n"
+    } else {
+        "1 Sub/C.TXT\n1 Sub/C.TXT\n0 \n"
+    };
+    assert_eq!(String::from_utf8_lossy(&outcome.stdout), expected);
+}

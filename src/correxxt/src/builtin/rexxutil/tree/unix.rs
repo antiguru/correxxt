@@ -2,6 +2,7 @@
 
 use std::ffi::{CStr, CString};
 use std::io::Write as _;
+use std::os::unix::ffi::OsStrExt as _;
 
 use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags, Stat, statat};
 
@@ -120,7 +121,13 @@ impl Search<'_> {
         else {
             return;
         };
-        let entries = self.entries(&mut directory);
+        // A file system that ignores case matches the pattern without case too, as ooRexx matches it
+        // on macOS (`util.sysfiletree.spec`); each directory asks its own file system.
+        let caseless = self.options.caseless
+            || !crate::host::case_sensitive(std::path::Path::new(std::ffi::OsStr::from_bytes(
+                path,
+            )));
+        let entries = self.entries(&mut directory, caseless);
         let listed = entries.iter().any(|entry| entry.matches);
         self.named(&mut directory, path, listed, matches);
         let others = waiting.len();
@@ -180,14 +187,14 @@ impl Search<'_> {
     /// The entries of `directory` that match or may have to be searched, in the order that the system has
     /// them in. A name that the system gives twice, because the directory changes while it is read, is
     /// here twice.
-    fn entries(&self, directory: &mut Dir) -> Vec<Entry> {
+    fn entries(&self, directory: &mut Dir, caseless: bool) -> Vec<Entry> {
         let mut entries: Vec<Entry> = Vec::new();
         while let Some(Ok(read)) = directory.read() {
             let name = read.file_name();
             if matches!(name.to_bytes(), b"." | b"..") {
                 continue;
             }
-            let matches = matches(self.pattern, name.to_bytes(), self.options.caseless);
+            let matches = matches(self.pattern, name.to_bytes(), caseless);
             let kind = read.file_type();
             let searched = self.options.recurse
                 && matches!(
