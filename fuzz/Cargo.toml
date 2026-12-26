@@ -13,6 +13,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 correxxt = { path = "../src/correxxt" }
+correxxt-num = { path = "../src/num" }
 correxxt-parse = { path = "../src/parse" }
 sha2 = "0.11"
 
@@ -70,6 +71,27 @@ bench = false
 [[bin]]
 name = "compiled_image"
 path = "fuzz_targets/compiled_image.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "number"
+path = "fuzz_targets/number.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "template"
+path = "fuzz_targets/template.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "interpret"
+path = "fuzz_targets/interpret.rs"
 test = false
 doc = false
 bench = false

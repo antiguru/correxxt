@@ -283,8 +283,8 @@ ThreadSanitizer runs take `TSAN_OPTIONS=suppressions=ci/tsan.supp`. That hides t
 ### Mutation runs and fuzzing
 
 Mutation runs build with `--profile mutation`, so a mutant never overwrites the release binary. Fuzz
-targets live in `fuzz/` and run on a nightly toolchain; [Fuzzing](design/testing.md#fuzzing) says
-how.
+targets live in `fuzz/`, and `scripts/fuzz.sh` runs them on a nightly toolchain;
+[Fuzzing](design/testing.md#fuzzing) says how.
 
 ### What some tests need
 
