@@ -220,11 +220,13 @@ of the next set, the offset of its table of messages, the offset and the
 length of its texts, the number of its messages and whether it is invalid;
 each entry of a table gives a message's number, the offset of its text within
 the set's texts and whether it is invalid. Invalid sets and messages are passed
-over. A file shorter than the header, or that starts with other characters, is
-a catalog that is not found. A catalog is damaged when its version is another,
-when it has no sets, when a set, the table or the texts of the set that a call
-asks for lie past the end of the file, or when the text of the message asked
-for has no `'00'x` within the set's texts. A name with no slash that no
+over. The damaged-catalog rule doesn't hold on macOS: a file shorter than the
+header, one that starts with other characters, one of another version or with
+no sets, and one whose chain of sets runs past the end of the file is a catalog
+that is not found, also through `NLSPATH`. Where the table or the texts of the
+set that a call asks for lie past the end of the file, or the text of the
+message asked for has no `'00'x` within the set's texts, the message is not
+found, and so is a message whose text is empty. A name with no slash that no
 pattern of `NLSPATH` names a file for is looked for at `/usr/share/nls/%L/%N.cat`,
 `/usr/share/nls/%N/%L`, `/usr/local/share/nls/%L/%N.cat` and
 `/usr/local/share/nls/%N/%L`.

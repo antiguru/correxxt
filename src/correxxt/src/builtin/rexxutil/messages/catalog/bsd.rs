@@ -30,7 +30,9 @@ const MESSAGE: usize = 16;
 /// The message `number` of the set `set` in the catalog `file`.
 ///
 /// The counts and offsets in the file may be anything, so each is checked against the file's length
-/// before anything is read or reserved for it.
+/// before anything is read or reserved for it. As ooRexx on macOS answers, a catalog whose header or
+/// chain of sets is damaged is not found, and a message of a set whose table or texts are damaged is
+/// not found, as is a message with an empty text.
 pub(super) fn message(file: &File, set: i32, number: i32) -> Result<Vec<u8>, Refusal> {
     let metadata = file.metadata().map_err(|_| Refusal::NoCatalog)?;
     if !metadata.is_file() {
@@ -44,7 +46,7 @@ pub(super) fn message(file: &File, set: i32, number: i32) -> Result<Vec<u8>, Ref
     }
     let sets = signed(&header, 20);
     if signed(&header, 8) != MAJOR_VERSION || sets <= 0 {
-        return Err(Refusal::Damaged);
+        return Err(Refusal::NoCatalog);
     }
     // Each set takes its own bytes, so a chain longer than the file can hold loops.
     let most = length / u64::cast_from(SET);
@@ -53,11 +55,11 @@ pub(super) fn message(file: &File, set: i32, number: i32) -> Result<Vec<u8>, Ref
     let mut wanted = None;
     while valid < sets {
         if read >= most {
-            return Err(Refusal::Damaged);
+            return Err(Refusal::NoCatalog);
         }
         let mut entry = [0; SET];
-        within(at, u64::cast_from(SET), length)?;
-        read_at(file, &mut entry, at).map_err(|_| Refusal::Damaged)?;
+        within(at, u64::cast_from(SET), length).map_err(|_| Refusal::NoCatalog)?;
+        read_at(file, &mut entry, at).map_err(|_| Refusal::NoCatalog)?;
         read += 1;
         at = wide(&entry, 4);
         if signed(&entry, 36) != 0 {
@@ -78,7 +80,7 @@ pub(super) fn message(file: &File, set: i32, number: i32) -> Result<Vec<u8>, Ref
         signed(&entry, 32),
     );
     let (Ok(texts_length), Ok(count)) = (u64::try_from(texts_length), u64::try_from(count)) else {
-        return Err(Refusal::Damaged);
+        return Err(Refusal::NoMessage);
     };
     within(texts, texts_length, length)?;
     within(table, count * u64::cast_from(MESSAGE), length)?;
@@ -86,7 +88,7 @@ pub(super) fn message(file: &File, set: i32, number: i32) -> Result<Vec<u8>, Ref
     let mut record = [0; MESSAGE];
     for index in 0..count {
         read_at(file, &mut record, table + index * u64::cast_from(MESSAGE))
-            .map_err(|_| Refusal::Damaged)?;
+            .map_err(|_| Refusal::NoMessage)?;
         if signed(&record, 0) == number && signed(&record, 12) == 0 {
             offset = Some(wide(&record, 4));
             break;
@@ -94,17 +96,23 @@ pub(super) fn message(file: &File, set: i32, number: i32) -> Result<Vec<u8>, Ref
     }
     let offset = offset.ok_or(Refusal::NoMessage)?;
     if offset >= texts_length {
-        return Err(Refusal::Damaged);
+        return Err(Refusal::NoMessage);
     }
     // The text runs to its NUL, which has to be inside the set's texts.
-    text_at(file, texts + offset, texts + texts_length).map_err(|_| Refusal::Damaged)
+    let text =
+        text_at(file, texts + offset, texts + texts_length).map_err(|_| Refusal::NoMessage)?;
+    if text.is_empty() {
+        return Err(Refusal::NoMessage);
+    }
+    Ok(text)
 }
 
-/// Refuses the bytes from `start` for `size` that don't lie within a file of `length` bytes.
+/// Refuses the bytes from `start` for `size` that don't lie within a file of `length` bytes, as a
+/// set whose messages are not found.
 fn within(start: u64, size: u64, length: u64) -> Result<(), Refusal> {
     match start.checked_add(size) {
         Some(end) if end <= length => Ok(()),
-        _ => Err(Refusal::Damaged),
+        _ => Err(Refusal::NoMessage),
     }
 }
 
