@@ -36,7 +36,14 @@ static void run(RexxThreadContext *context, const char *name, const char *source
 {
     RexxRoutineObject routine = context->NewRoutine(name, source, strlen(source));
     context->CallRoutine(routine, NULLOBJECT);
-    fflush(stdout);
+}
+
+// Prints what Rexx code left in `.local` as `said`. It says nothing itself, since ooRexx's own
+// output of an attached thread can come after what the host prints later.
+static void heard(RexxThreadContext *context)
+{
+    RexxObjectPtr said = context->DirectoryAt(context->GetLocalEnvironment(), "SAID");
+    printf("in Rexx %s\n", context->ObjectToStringValue(said));
 }
 
 // Runs `source` as a routine and leaves nothing of its condition.
@@ -71,19 +78,20 @@ static void calls(RexxThreadContext *context)
     // A message's condition object is built once it is asked for, from the levels there were. The
     // second call has the host's own message as one more.
     const char *source = "m = .message~new('a', 'NOSUCH')\nsignal on syntax\nm~send\n"
-                         "syntax: say 'in Rexx' m~errorCondition~program "
+                         "syntax: .local~said = m~errorCondition~program "
                          "m~errorCondition~stackFrames~items .context~stackFrames~items";
     run(context, "message", source);
+    heard(context);
     context->SendMessage0(context->NewRoutine("message", source, strlen(source)), "CALL");
-    fflush(stdout);
+    heard(context);
     // The levels there were, where the message fails below a native routine that the host calls.
     RexxPackageObject package = context->LoadPackageFromData("natives", natives, strlen(natives));
     context->CallRoutine(
         (RexxRoutineObject)context->DirectoryAt(context->GetPackageRoutines(package), "RUNS"),
-        context->ArrayOfOne(context->String("say 'in Rexx' .context~stackFrames~items\n"
+        context->ArrayOfOne(context->String(".local~said = .context~stackFrames~items\n"
                                             ".local~failed = .message~new('a', 'NOSUCH')\n"
                                             ".local~failed~send")));
-    fflush(stdout);
+    heard(context);
     RexxObjectPtr failed = context->DirectoryAt(context->GetLocalEnvironment(), "FAILED");
     report(context, "message below a native routine",
            (RexxDirectoryObject)context->SendMessage0(failed, "ERRORCONDITION"));
