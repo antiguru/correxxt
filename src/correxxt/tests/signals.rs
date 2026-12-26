@@ -2694,3 +2694,34 @@ fn only_the_interpreter_and_its_waits_take_the_halting_signals() {
         ]
     );
 }
+
+/// A Ctrl-C while a program runs under `TRACE R` or `TRACE ?R` is trapped by the program's
+/// `SIGNAL ON HALT`. Nearly all of the time goes to writing trace lines and reading the
+/// pause's input, both done in code of the interpreter's own written in Rexx, and a halt asked
+/// for there was lost, so that the program ran on. Three runs of each, since where the signal
+/// lands depends on timing.
+// spec: conc.halt.deviation.294
+#[test]
+fn a_signal_under_trace_is_trapped_by_the_program() {
+    for setting in ["r", "?r"] {
+        for _ in 0..3 {
+            let source = format!(
+                "signal on halt\nsay 'go'\ntrace {setting}\ndo i = 1 to 1e9; nop; end\n\
+                 exit 0\nhalt: trace n; say 'trapped'\n"
+            );
+            let (ended, took) = run_steps(
+                "trace_halt",
+                &source,
+                "go\n",
+                &[Step::Pause(Duration::from_millis(200)), Step::Signal("INT")],
+                Launch::Plain,
+            );
+            assert_eq!(
+                (ended.code, ended.stdout.as_str()),
+                (Some(0), "go\ntrapped\n"),
+                "trace {setting}: {ended:?}"
+            );
+            assert!(took < PROMPT, "trace {setting}: the halt took {took:?}");
+        }
+    }
+}

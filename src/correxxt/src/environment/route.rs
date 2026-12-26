@@ -227,9 +227,9 @@ impl Interp {
         // A delivery to standard error or standard output runs only the
         // library's own code, written in Rexx, and a failure there leaves the
         // line on that stream, so a halt taken there would be lost: a halt asked
-        // for meanwhile is the traced clause's. One asked for while a
-        // destination of the program's runs is that destination's
-        // (`r[instr.trace.delivery.owner]`).
+        // for meanwhile is the traced clause's (`r[conc.halt.deviation.294]`).
+        // One asked for while a destination of the program's runs is that
+        // destination's (`r[instr.trace.delivery.owner]`).
         let owner = self
             .running_activation()
             .map(|running| (running.id, self.activity.fragment_depth))

@@ -2,7 +2,7 @@
 element: "Halt and program end"
 kind: concept
 rexxref: "Concurrency; Builtin Classes > Fundamental Classes > Message Class > halt; Objects and Classes > Object Destruction and Uninitialization"
-deviations: [10, 12, 21, 162, 237, 245, 246]
+deviations: [10, 12, 21, 162, 237, 245, 246, 294]
 ---
 
 # Halt and program end
@@ -1537,6 +1537,20 @@ of a forwarded command, or while the interpreter makes the `CommandContext` of
 a command, is the HALT of the code that issued the command in both ([the
 rule](r:class.nativecommandhandler.command.halt)). No example tests this rule,
 since where the signal comes depends on timing.
+
+r[conc.halt.deviation.294]
+A HALT asked for while the interpreter writes a trace line to the standard error
+or the standard output, or reads the line typed at an interactive trace pause,
+belongs to the traced clause: it is taken at the end of that clause, as one
+asked for while the clause runs, so that `SIGNAL ON HALT` or `CALL ON HALT`
+traps it, and one that nothing traps ends the program with `4.1` reported at
+that clause. Both the writing and the reading run code of the interpreter's
+own, written in Rexx, which traps nothing (Deviation 294). ooRexx takes the
+HALT in that code: with Ctrl-C after 0.4 seconds of a loop run under `TRACE ?R`
+with the standard input at its end, ooRexx r14327 ran the program's HALT trap in
+1 run of 10 and ended the other 9 with `4.1` reported at a line of its built-in
+code, and under `TRACE R` in none of 5. No example tests this rule, since where
+the signal comes depends on timing.
 
 r[conc.halt.deviation.12]
 A HALT that a signal asks for while the program waits for a command whose

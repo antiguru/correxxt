@@ -461,9 +461,10 @@ impl Interp {
         }
         loop {
             self.activity.reading_debug_input = true;
-            // A halt asked for while the line is read is the paused clause's,
-            // not that of the `LINEIN` the read sends, written in Rexx, whose
-            // activation ends before the halt would be taken there.
+            // A halt asked for while the line is read is the paused clause's:
+            // taken in the `LINEIN` that the read sends, which is written in
+            // Rexx, it would escape the program's trap
+            // (`r[conc.halt.deviation.294]`).
             let owner = (self.activation().id, self.activity.fragment_depth);
             let line = self.halts_owned_by(owner, |interp| interp.debug_input_line());
             self.activity.reading_debug_input = false;
