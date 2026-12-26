@@ -2543,27 +2543,15 @@ by the owner on 2026-12-23 (#2070, #2082), and for `skipBOM?` on 2026-12-25 (#22
 ## 262. EXECIO loses no data
 
 correxxt's `EXECIO` ([rule](r:hostemu.index.deviation.262)) works in the cases below where
-ooRexx's loses data, refuses the work or hides an error. `HostEmu` stands for the
+ooRexx's loses data or hides an error. `HostEmu` stands for the
 command of that name in IBM's TSO/E and CMS, so IBM's manuals decide where they say
 something. TSO/E is the z/OS 2.1 TSO/E REXX Reference (SA32-0972-00), chapter 10,
 "EXECIO"; CMS is the z/VM 7.5 CMS Commands and Utilities Reference (SC24-6260-75),
-chapter 2, "EXECIO".
+chapter 2, "EXECIO". Narrowed for a file that may not be written, a line with a
+`'00'x` or of 99,999 characters or more, `SKIP LIFO`, a number above 2,147,483,647 and
+lines that can't be written, where correxxt and ooRexx answer the same (ooRexx r14363
+and r14366, upstream bugs #2329 and #2335).
 
-* A file that the program may not write is read. ooRexx's refuses it. In TSO/E,
-  `DISKR` opens for input and only `DISKRU` for update. CMS opens a file for reading
-  when the first thing done to it is a read (z/VM 7.4 CMS Macros and Functions
-  Reference, SC24-6262-74, "FSREAD", usage note 16).
-* A line keeps what comes after a `'00'x`. ooRexx's cuts it there. Neither manual
-  gives that character a meaning in a line. In CMS a null line is one of length 0, and
-  a record can be made of nothing but `'00'x` ("FSREAD", usage note 7).
-* `SKIP LIFO` puts nothing on the queue. ooRexx's queues the lines. In both manuals
-  `SKIP` reads lines and puts them nowhere.
-* A number above 2,147,483,647 is taken as it is, for the lines to move and for the line
-  to begin at. ooRexx's takes it modulo 4,294,967,296, so that it can read the wrong
-  lines. CMS allows every whole number from 0 on and TSO/E every decimal number, and
-  neither names a limit. The owner chose this for the line to begin at on 2026-12-23.
-* A line is read whole however long it is. ooRexx's reads one of 99,999
-  characters or more as several lines. The owner chose this on 2026-12-23.
 * `DISKW` without a line to write leaves a file alone that is not open: with a count of
   0, and with `*` or a higher count where the queue is empty or the stem has no line.
   ooRexx's makes the file, or empties it if it is there, so that a program that closes a
@@ -2574,12 +2562,8 @@ chapter 2, "EXECIO".
   emptied there. The owner chose IBM's rule on 2026-12-23.
 * A read that fails answers 103 and raises `FAILURE`. ooRexx's takes it for the end of
   the file. In CMS it is 100 and the return code of the read, which is 3 for a failed
-  operation ("FSREAD"), and in TSO/E 20.
-* Lines that can't be written answer 113 on a full disk and 103 after any other error.
-  ooRexx's answers 0. Both manuals have a return code other than 0 for this, but not the
-  same one: 20 in TSO/E, and in CMS 100 and the return code of the write, which is 13
-  for a full disk and 3 for an input or output error. The owner chose CMS's on
-  2026-12-23.
+  operation (z/VM 7.4 CMS Macros and Functions Reference, SC24-6262-74, "FSREAD"), and
+  in TSO/E 20.
 
 ## 263. An FTP session that goes wrong does not get stuck or mix up data
 
