@@ -117,6 +117,6 @@ s = 'a' || 'bc'
 say (reverse(s) == 'cba') (reverse(reverse(s)) == s) (reverse('') == '')
 ```
 
-```output
+```output alike
 1 1 1
 ```

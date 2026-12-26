@@ -1488,6 +1488,12 @@ fn exempt_from_the_oracle(page: &correxxt_spec::Page, example: &correxxt_spec::E
             .is_some_and(|n| page.front.deviations.contains(&n))
 }
 
+/// The Deviation whose rule `example` is under, where `page` lists it: the
+/// rule's ID ends `.deviation.N` and `N` is in the page's `deviations`.
+fn listed_deviation(page: &correxxt_spec::Page, example: &correxxt_spec::Example) -> Option<u32> {
+    correxxt_spec::deviation_number(&example.rule).filter(|n| page.front.deviations.contains(n))
+}
+
 /// `PATH` with the oracle's `bin` directory in front, so that a spec example's
 /// `::requires "rxregexp.cls"` finds the library the way a real program does.
 /// It also puts the oracle's own tools (`rexx`, `rxqueue`) first for the
@@ -1528,7 +1534,13 @@ fn oracle_disagreements(spec_root: &Path, oracle: &Oracle, only: Option<&OsStr>)
     let mut n = 0;
     for page in selected_pages(spec_root, &pages, only, &mut problems) {
         for example in &page.examples {
-            if exempt_from_the_oracle(page, example) {
+            // A listed deviation's example runs too, so that one the oracle
+            // now answers as shown is reported as stale.
+            let deviation = listed_deviation(page, example);
+            if deviation.is_none() && exempt_from_the_oracle(page, example) {
+                continue;
+            }
+            if example.no_oracle || in_experimental_chapter(page) {
                 continue;
             }
             n += 1;
@@ -1548,6 +1560,11 @@ fn oracle_disagreements(spec_root: &Path, oracle: &Oracle, only: Option<&OsStr>)
             // no answer, and an `upstream=#N` example would take it for the
             // difference it expects.
             if let Some(unfinished) = unfinished(&outcome, "the oracle's run") {
+                // An oracle that hangs or crashes on a Deviation's example
+                // shows the difference, unless the example is to agree.
+                if deviation.is_some() && !example.alike {
+                    continue;
+                }
                 problems.push(problem(
                     &page.path,
                     example.line,
@@ -1572,7 +1589,39 @@ fn oracle_disagreements(spec_root: &Path, oracle: &Oracle, only: Option<&OsStr>)
                     example.rc
                 ));
             }
-            if let Some(issue) = example.upstream {
+            if let Some(number) = deviation {
+                if example.alike && !message.is_empty() {
+                    problems.push(problem(
+                        &page.path,
+                        example.line,
+                        format!(
+                            "example under `{}` is marked `alike`, but the oracle answers it otherwise: \
+                             remove the marker if it shows Deviation {number}{message}",
+                            example.rule
+                        ),
+                    ));
+                } else if !example.alike && message.is_empty() {
+                    problems.push(problem(
+                        &page.path,
+                        example.line,
+                        format!(
+                            "example under `{}`: the oracle answers it as shown, so it no longer shows Deviation {number}: \
+                             narrow or withdraw the Deviation, mark the example `alike` if it shows only the \
+                             rule's context, or move it out of the rule",
+                            example.rule
+                        ),
+                    ));
+                }
+            } else if example.alike {
+                problems.push(problem(
+                    &page.path,
+                    example.line,
+                    format!(
+                        "example under `{}` is marked `alike`, but its rule is not a listed Deviation's",
+                        example.rule
+                    ),
+                ));
+            } else if let Some(issue) = example.upstream {
                 if message.is_empty() {
                     problems.push(problem(
                         &page.path,
@@ -1670,6 +1719,59 @@ fn an_example_the_oracle_answers_differently_is_reported_unless_a_deviation() {
     assert_eq!(problems.len(), 1, "{}", render(&problems));
     assert!(
         problems[0].message.contains("bif.t.deviation.1"),
+        "{}",
+        problems[0].message
+    );
+}
+
+/// An example under a listed Deviation that the oracle answers as shown is
+/// reported as stale unless it is marked `alike`, and an `alike` example is
+/// reported where the oracle answers it otherwise or where its rule is not a
+/// listed Deviation's.
+#[test]
+fn a_deviation_example_the_oracle_answers_as_shown_is_reported_unless_alike() {
+    if !oracle_gate_on() {
+        eprintln!("note: REXX_SPEC_ORACLE is not set; the oracle self-test was skipped");
+        return;
+    }
+    let oracle = support::oracle::locate();
+    let scratch = Scratch::new("oracle-alike");
+    let deviation = |output: &str| {
+        format!(
+            "## Deviations\n\n\
+             r[bif.t.deviation.1]\nA rule.\n\n```rexx\nsay 1\n```\n\n```output{output}\n```\n"
+        )
+    };
+    let listed = |body: &str| tree_with_front(&scratch, "deviations: [1]\n", body);
+
+    let problems = oracle_disagreements(&listed(&deviation("\n1")), &oracle, None);
+    assert_eq!(problems.len(), 1, "{}", render(&problems));
+    assert!(
+        problems[0].message.contains("no longer shows Deviation 1"),
+        "{}",
+        problems[0].message
+    );
+
+    let problems = oracle_disagreements(&listed(&deviation(" alike\n1")), &oracle, None);
+    assert!(problems.is_empty(), "{}", render(&problems));
+
+    let problems = oracle_disagreements(&listed(&deviation(" alike\n2")), &oracle, None);
+    assert_eq!(problems.len(), 1, "{}", render(&problems));
+    assert!(
+        problems[0]
+            .message
+            .contains("is marked `alike`, but the oracle answers it otherwise"),
+        "{}",
+        problems[0].message
+    );
+
+    let root = tree_with_page(&scratch, &page_with_example("say 1", " alike\n1"));
+    let problems = oracle_disagreements(&root, &oracle, None);
+    assert_eq!(problems.len(), 1, "{}", render(&problems));
+    assert!(
+        problems[0]
+            .message
+            .contains("its rule is not a listed Deviation's"),
         "{}",
         problems[0].message
     );

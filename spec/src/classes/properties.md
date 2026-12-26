@@ -2,7 +2,7 @@
 element: "Properties"
 kind: class
 rexxref: "Builtin Classes > Collection Classes > Properties Class; Builtin Classes > Collection Classes > Properties Class > load (Class method); Builtin Classes > Collection Classes > Properties Class > new (Class method); Builtin Classes > Collection Classes > Properties Class > []=; Builtin Classes > Collection Classes > Properties Class > getLogical; Builtin Classes > Collection Classes > Properties Class > getProperty; Builtin Classes > Collection Classes > Properties Class > getWhole; Builtin Classes > Collection Classes > Properties Class > load; Builtin Classes > Collection Classes > Properties Class > put; Builtin Classes > Collection Classes > Properties Class > save; Builtin Classes > Collection Classes > Properties Class > setLogical; Builtin Classes > Collection Classes > Properties Class > setProperty; Builtin Classes > Collection Classes > Properties Class > setWhole"
-deviations: [29, 33, 109, 123, 124, 183]
+deviations: [29, 33, 109, 123, 183]
 ---
 
 # Properties
@@ -1002,6 +1002,35 @@ a~name = "v" => unknown 2:NAME=
 x = a~name => unknown 2:NAME
 ```
 
+r[class.properties.request.array]
+An answer of `request` with `ARRAY` that is not an `Array` or an instance of a
+subclass of `Array` is refused as the array of arguments of `unknown`, which
+raises `SYNTAX 98.913`, whatever collection the answer is, also when the
+message name ends in `=` or the arguments are otherwise ignored. In the example
+the answer is a queue.
+
+```rexx
+p = .properties~new
+call try "p~unknown('Q=', .ans~new)"
+call try "p~unknown('Q', .ans~new)"
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say arg(1) '=> no error'
+  return
+bad: say arg(1) '=>' condition('o')~code
+  return
+::class ans
+::method request
+  return .queue~of('x')
+```
+
+```output
+p~unknown('Q=', .ans~new) => 98.913
+p~unknown('Q', .ans~new) => 98.913
+```
+
 ## Deviations
 
 r[class.properties.deviation.183]
@@ -1281,35 +1310,4 @@ say p~items p~isEmpty
 ```output
 1 0
 1 0
-```
-
-r[class.properties.deviation.124]
-An answer of `request` with `ARRAY` that is not an `Array` or an instance of a
-subclass of `Array` is refused as the array of arguments of `unknown`, which
-raises `SYNTAX 98.913`, whatever collection the answer is, also when the
-message name ends in `=` or the arguments are otherwise ignored. ooRexx
-accepts a `Queue` or a `CircularQueue` as such an answer and uses its items,
-and crashes for a `List`, a `Bag`, a `Table` or a `Directory`, among others. In
-the example the answer is a queue.
-
-```rexx
-p = .properties~new
-call try "p~unknown('Q=', .ans~new)"
-call try "p~unknown('Q', .ans~new)"
-exit
-try:
-  signal on syntax name bad
-  interpret arg(1)
-  say arg(1) '=> no error'
-  return
-bad: say arg(1) '=>' condition('o')~code
-  return
-::class ans
-::method request
-  return .queue~of('x')
-```
-
-```output
-p~unknown('Q=', .ans~new) => 98.913
-p~unknown('Q', .ans~new) => 98.913
 ```

@@ -84,6 +84,6 @@ program can rely only on the value, which is equal under `==`.
 say (bitor('ab', 'ab') == 'ab') (bitor('x', , '00'x) == 'x')
 ```
 
-```output
+```output alike
 1 1
 ```

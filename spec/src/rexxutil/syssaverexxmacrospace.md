@@ -194,6 +194,6 @@ call SysFileDelete 'c4zqsdold'
 call SysFileDelete 'c4zqsd.rex'
 ```
 
-```output
+```output no-oracle
 1 1 1
 ```

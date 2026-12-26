@@ -1887,7 +1887,7 @@ say (12~makeString == '12') (12~hashCode == '12'~hashCode)
 say ('abc'~strip == 'abc') ('abc'~substr(1) == 'abc')
 ```
 
-```output
+```output alike
 1 1 1 1
 1 1
 1 1

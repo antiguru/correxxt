@@ -303,7 +303,7 @@ exit
   return SockSock_Errno()
 ```
 
-```output
+```output alike
 -1 9
 later 9
 b start 0
@@ -313,4 +313,24 @@ result 107
 after 9
 0 9
 1 0
+```
+
+> **Note.** The second example reads the number after a failed `CHARIN`, which
+> is no call of the library, and `SysGeterrno` after a failed call of this
+> library. Neither changes the other: `SockSock_Errno()` still answers `9`, and
+> `SysGeterrno` answers `0`. ooRexx answers the process's number in both, so
+> that `SysGeterrno` reads `9` and the failed open makes `SockSock_Errno()`
+> answer `2`.
+
+```rexx
+say SockClose(999) SockSock_Errno() SysGeterrno()
+x = charin('c2zqno/such')
+say 'after charin' SockSock_Errno()
+::requires 'rxsock' library
+::requires 'rxunixsys' library
+```
+
+```output
+-1 9 0
+after charin 9
 ```

@@ -104,6 +104,6 @@ program can rely only on the value, which is equal under `==`.
 say (c2x('a') == '61') (c2x('') == '') (c2x('ab') == '6162')
 ```
 
-```output
+```output alike
 1 1 1
 ```

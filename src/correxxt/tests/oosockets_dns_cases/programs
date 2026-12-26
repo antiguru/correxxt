@@ -3,7 +3,7 @@
 # spec: oosockets.dns.nameservers.get oosockets.dns.nameservers.set
 # spec: oosockets.dns.nameservertimeout oosockets.dns.nameservertimeout.set
 # spec: oosockets.dns.nameserverattempts oosockets.dns.nameserverattempts.set oosockets.dns.servers
-# spec: oosockets.dns.record oosockets.dns.deviation.223
+# spec: oosockets.dns.record oosockets.dns.noargs
 # Network~lookup and its settings as a program sees them. Every program that
 # looks up asks a name server of its own on 127.0.0.1, a UDPSocket that
 # answers each question with the records it is given (.Dns below).

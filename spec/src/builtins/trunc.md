@@ -164,6 +164,6 @@ s = '12' || '5'
 say (trunc(s) == s) (trunc('125') == '125') (trunc(s, 1) == '125.0')
 ```
 
-```output
+```output alike
 1 1 1
 ```

@@ -86,6 +86,6 @@ say (condition('o')~traceback~items > 1) condition('o')~code
 ::requires "logicalwrapper.cls"
 ```
 
-```output
+```output alike
 1 34.901
 ```

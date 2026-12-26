@@ -3,7 +3,7 @@ element: "SysFileCopy"
 kind: function
 syntax: "SysFileCopy(source, target)"
 rexxref: "Rexx Utilities (RexxUtil) > SysFileCopy"
-deviations: [155, 265]
+deviations: [265]
 ---
 
 # SysFileCopy
@@ -128,13 +128,13 @@ checks in this order. First, when `source` names an entry and `target` names
 the same file, under the same name, under another spelling of its name, such
 as `./` before it, through a symbolic link or through a hard link, the call
 answers `17` and changes nothing. Two names are the same file when they are on
-the same device and have the same inode number ([Deviation
-155](r:util.sysfilecopy.deviation.155)). Then `source` is checked: the call
+the same device and have the same inode number ([the target
+rule](r:util.sysfilecopy.target)). Then `source` is checked: the call
 answers `20` when a component of `source` before the last is a file, `2` when
 `source` names nothing otherwise, and `13` when the program may not read it,
 and a `target` that is not there is not made. Then a `source` that is a
-directory answers `21`, and `target` is neither made nor changed ([Deviation
-155](r:util.sysfilecopy.deviation.155)). Last, `target` is opened to be
+directory answers `21`, and `target` is neither made nor changed ([the target
+rule](r:util.sysfilecopy.target)). Last, `target` is opened to be
 written, made when no entry has the name and emptied when a file has it: the
 call answers `2` when the directory of `target` does not exist, `20` when a
 component of `target` before the last is a file, `21` when `target` is a
@@ -190,17 +190,13 @@ call SysRmDir 'c1zqcod'
 2 13 13
 ```
 
-r[util.sysfilecopy.deviation.155]
+r[util.sysfilecopy.target]
 SysFileCopy protects the bytes of `target`. A `source` that is a directory
-answers `21` before `target` is opened, so a `target` that is not there is
-not made and one that is there keeps its bytes, whatever its permissions and
+answers `21` before `target` is opened, so a `target` that is not there is not
+made and one that is there keeps its bytes, whatever its permissions and
 whether or not its directory exists. A `target` that is the same file as
 `source`, on the same device with the same inode number, answers `17` and
-changes nothing, whichever name, hard link or symbolic link reaches it. ooRexx
-opens `target` and empties it before it finds that `source` is a directory,
-and makes `target` when it is not there; for a hard link it does not see the
-same file, so it empties the file and answers `0`. The example is not run
-against ooRexx.
+changes nothing, whichever name, hard link or symbolic link reaches it.
 
 ```rexx
 call SysMkDir 'c1zqcgd'

@@ -1,7 +1,6 @@
 ---
 element: "TCPSocket"
 kind: class
-deviations: [223, 225, 227]
 ---
 
 # TCPSocket
@@ -210,7 +209,8 @@ NOTREADY NOTREADY:EOF
 r[oosockets.tcpsocket.read]
 `read([max])` returns the bytes that have come, at most `max` of them (65536
 if omitted), waiting only until there is one; what has come since the bytes
-already taken in counts too ([the deviation rule](r:oosockets.tcpsocket.deviation.227)). At the end of the stream it
+already taken in counts too ([the rule
+below](r:oosockets.tcpsocket.read.more)). At the end of the stream it
 returns the null string and raises `NOTREADY`. A `max` that is not a positive
 whole number raises `SYNTAX 93.907`.
 
@@ -419,7 +419,7 @@ write is not kept but waits its turn, so kept bytes never go out before an
 earlier write. Set to `.false`, which it
 is at first, what was kept is sent and writes are sent at once again. It
 returns `.true` or `.false`. Another value, `.nil` as well, raises `SYNTAX
-88.917` ([the deviation rule](r:oosockets.tcpsocket.deviation.225)).
+88.917` ([the rule below](r:oosockets.tcpsocket.bufferoutput.nil)).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -803,7 +803,8 @@ READY: UNKNOWN
 
 r[oosockets.tcpsocket.arguments]
 A method whose description here takes no arguments raises `SYNTAX 93.902`
-when given one ([the deviation rule](r:oosockets.tcpsocket.deviation.223)). `position` raises `SYNTAX 93.963`, as for a transient
+when given one ([the rule below](r:oosockets.tcpsocket.noargs)). `position`
+raises `SYNTAX 93.963`, as for a transient
 stream.
 
 ```rexx
@@ -854,14 +855,12 @@ c~close; srv~close
 The NIL object 0 0
 ```
 
-## Deviations
+## Arguments, bufferOutput and read
 
-r[oosockets.tcpsocket.deviation.223]
+r[oosockets.tcpsocket.noargs]
 A method of the package that takes no arguments, such as `close`, `flush`,
 `description` or `localAddress`, raises `SYNTAX 93.902` when given one, on
-every class of the package. ooRexx ignores the argument for many of them, so
-that the example below prints `READY:` there
-(Deviation 223).
+every class of the package.
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -877,10 +876,8 @@ c~close; srv~close
 93.902
 ```
 
-r[oosockets.tcpsocket.deviation.225]
-Setting `bufferOutput` to `.nil` raises `SYNTAX 88.917`. ooRexx raises
-`SYNTAX 97.1` there, so that the example below prints `97.1`
-(Deviation 225).
+r[oosockets.tcpsocket.bufferoutput.nil]
+Setting `bufferOutput` to `.nil` raises `SYNTAX 88.917`.
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -896,10 +893,9 @@ c~close; srv~close
 88.917
 ```
 
-r[oosockets.tcpsocket.deviation.227]
+r[oosockets.tcpsocket.read.more]
 `read` takes, besides the bytes already taken in, what has come since, as far
-as it goes without waiting. ooRexx answers only the bytes it had taken in, so
-that the example below prints `45` there (Deviation 227).
+as it goes without waiting.
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")

@@ -178,6 +178,6 @@ program can rely only on the value, which is equal under `==`.
 say (d2c(97) == 'a') (d2c(0, 0) == '') (d2c(98, 1) == 'b')
 ```
 
-```output
+```output alike
 1 1 1
 ```

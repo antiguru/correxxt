@@ -1,7 +1,7 @@
 ---
 element: "UDPSocket"
 kind: class
-deviations: [223, 254]
+deviations: [254]
 ---
 
 # UDPSocket
@@ -624,13 +624,9 @@ READY:
 READY:
 ```
 
-## Deviations
-
-r[oosockets.udpsocket.deviation.223]
+r[oosockets.udpsocket.noargs]
 A method of the package that takes no arguments raises `SYNTAX 93.902` when
-given one, as [the TCPSocket rule](r:oosockets.tcpsocket.deviation.223) has
-it. ooRexx ignores the argument for many of a `UDPSocket`'s, so that the
-example below prints `0` there (Deviation 223).
+given one, as [the TCPSocket rule](r:oosockets.tcpsocket.noargs) has it.
 
 ```rexx
 u = .UDPSocket~new(0, "127.0.0.1")
@@ -644,6 +640,8 @@ u~close
 ```output
 93.902
 ```
+
+## Deviations
 
 r[oosockets.udpsocket.deviation.254]
 A socket with a peer that is connected to its own address and port has no

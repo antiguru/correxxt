@@ -167,6 +167,6 @@ s = 'ab' || 'cd'
 say (copies(s, 1) == s) (copies('ab', 2) == 'abab') (copies(s, 0) == '')
 ```
 
-```output
+```output alike
 1 1 1
 ```
