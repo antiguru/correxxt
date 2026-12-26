@@ -3,6 +3,16 @@
 
 use correxxt_cast::CastFrom;
 
+/// The letters of the drives that the system lists, from `A`.
+pub(crate) fn drive_letters() -> Vec<u8> {
+    // SAFETY: GetLogicalDrives takes no argument and only answers a mask of the drives.
+    let drives = unsafe { windows_sys::Win32::Storage::FileSystem::GetLogicalDrives() };
+    (0..26u8)
+        .filter(|bit| drives & (1 << bit) != 0)
+        .map(|bit| b'A' + bit)
+        .collect()
+}
+
 pub(crate) fn pipe() -> std::io::Result<(std::io::PipeReader, std::io::PipeWriter)> {
     std::io::pipe()
 }
