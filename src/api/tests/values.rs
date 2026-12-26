@@ -874,7 +874,7 @@ fn the_same_string_is_swept_when_the_table_is_not_a_root() {
         .locals()
         .resolve(handle)
         .expect("the table still holds the handle");
-    assert_eq!(host.string_bytes(built), None, "the object is gone");
+    assert!(host.heap.peek(built).is_none(), "the object is gone");
 }
 
 #[test]
