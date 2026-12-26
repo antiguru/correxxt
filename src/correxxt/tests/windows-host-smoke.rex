@@ -30,4 +30,25 @@ call SysFileDelete file
 held = value('REXX_TEST_HELD_FILE', , 'ENVIRONMENT')
 if held == '' then exit 10
 if stream(held, 'c', 'open read') \== 'ERROR:13' then exit 11
+/* spec: bif.filespec.windows */
+spec = 'C:\a\b.rex'
+if filespec('d', spec) \== 'C:' | filespec('l', spec) \== 'C:\a\' then exit 12
+if filespec('p', spec) \== '\a\' | filespec('n', spec) \== 'b.rex' then exit 13
+/* spec: bif.qualify.windows */
+if qualify('//a/../b') \== '\\a\..\b' then exit 14
+/* spec: class.file.separators */
+if .File~separator \== '\' | .File~pathSeparator \== ';' then exit 15
+/* spec: bif.directory.windows */
+here = directory()
+call SysMkDir 'correxxt-host-dir'
+call lineout 'correxxt-host-dir\one.txt', 'x'
+call lineout 'correxxt-host-dir\one.txt'
+'cd correxxt-host-dir'
+if left(directory(), 4) == '\\?\' then exit 16
+call directory here
+if left(directory('correxxt-host-dir'), 4) == '\\?\' then exit 17
+call directory here
+if \.File~new('correxxt-host-dir/one.txt')~exists then exit 18
+call SysFileDelete 'correxxt-host-dir\one.txt'
+call SysRmDir 'correxxt-host-dir'
 exit 0

@@ -211,7 +211,7 @@ fn change_directory(interp: &mut Interp, text: Option<Vec<u8>>) -> ObjRef {
     }
     // `getcwd` answers the symlink-resolved path, so the answer is what the
     // filesystem calls the directory rather than the way it was named.
-    let resolved = std::fs::canonicalize(candidate).unwrap_or_else(|_| candidate.to_path_buf());
+    let resolved = crate::paths::physical(candidate).unwrap_or_else(|_| candidate.to_path_buf());
     let answer = resolved.as_os_str().as_encoded_bytes().to_vec();
     interp.set_cwd(resolved);
     interp.text_built(answer)
@@ -267,7 +267,10 @@ pub(crate) fn filespec_builtin(
 
 /// The piece of `spec` that `option`'s first letter selects. Purely textual:
 /// the file need not exist, and nothing here touches the file system. On unix
-/// the drive is always the null string.
+/// the drive is always the null string, and only `/` divides a path. On
+/// Windows `\`, `/` and the colon of a drive divide it, the drive is a letter
+/// and its colon at the start, and the path is the location without the drive
+/// (`bif.filespec.windows`).
 fn filespec_piece(interp: &mut Interp, option: &[u8], spec: &[u8]) -> Result<ObjRef, Failure> {
     let option = &option[..option.first().map_or(0, |first| usize::from(*first != 0))];
     let letter = option.first().map(u8::to_ascii_uppercase);
@@ -280,13 +283,28 @@ fn filespec_piece(interp: &mut Interp, option: &[u8], spec: &[u8]) -> Result<Obj
         )
         .into());
     };
-    let cut = spec.iter().rposition(|byte| *byte == b'/');
+    let divides = |byte: &u8| {
+        if cfg!(windows) {
+            matches!(byte, b'\\' | b'/' | b':')
+        } else {
+            *byte == b'/'
+        }
+    };
+    let cut = spec.iter().rposition(divides);
+    let drive = match spec {
+        [letter, b':', ..] if cfg!(windows) && letter.is_ascii_alphabetic() => &spec[..2],
+        _ => &[][..],
+    };
     let answer: Vec<u8> = match letter {
         // Unix has no drive letter, and the answer is the null string.
-        b'D' => Vec::new(),
-        b'L' | b'P' => match cut {
+        b'D' => drive.to_vec(),
+        b'L' => match cut {
             None => Vec::new(),
             Some(at) => spec[..=at].to_vec(),
+        },
+        b'P' => match cut {
+            None => Vec::new(),
+            Some(at) => spec[drive.len()..=at].to_vec(),
         },
         b'N' => match cut {
             None => spec.to_vec(),
