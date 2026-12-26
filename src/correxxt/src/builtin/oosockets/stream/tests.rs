@@ -45,9 +45,9 @@ fn stream_programs() {
     assert!(cases > 0, "{STREAM_CASES} ran no case");
 }
 
-/// **A halt ends a read and a write that go on without a wait** (spec:
-/// oosockets.index.timeouts.halt.long). The peer is a thread of the test, off
-/// the interpreter's baton, that sends or takes the bytes as fast as they go;
+/// **A halt ends a read and a write that go on without a wait**
+/// (spec: oosockets.index.timeouts.halt.long). The peer is a thread of the
+/// test, off the interpreter's baton, that sends or takes the bytes as fast as they go;
 /// it stops after [`MOST`], so that a call the halt does not end runs to its
 /// own end and answers `ended`.
 #[test]
