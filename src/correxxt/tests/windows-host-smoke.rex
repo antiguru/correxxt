@@ -68,4 +68,10 @@ saved = .endOfLine
 if charin(file, 1, 10) \== 'a' || '0d0a'x || 'b' || '0d0a'x then exit 22
 call stream file, 'c', 'close'
 call SysFileDelete file
+lines.0 = 2
+lines.1 = 'a'
+lines.2 = 'b'
+child = '"'.RexxInfo~executable'" -e "say c2x(charin(, , 6))"'
+address system child with input stem lines. output stem got.
+if got.1 \== '610D0A620D0A' then exit 23
 exit 0
