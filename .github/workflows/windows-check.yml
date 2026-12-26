@@ -251,6 +251,12 @@ jobs:
           }
           if ($smoke.ExitCode -ne 0) { throw "RxSock smoke failed at check $($smoke.ExitCode)" }
 
+      - name: Check FILESPEC, QUALIFY and .File against ooRexx's answers on Windows
+        shell: pwsh
+        run: |
+          & ./target/debug/rexx.exe src/correxxt/tests/windows-paths-table.rex
+          if ($LASTEXITCODE -ne 0) { throw "$LASTEXITCODE answers differ from ooRexx's" }
+
       - name: Check that the command's own lines end as on Windows
         shell: pwsh
         run: |

@@ -629,7 +629,7 @@ pub(super) fn this_file_case_sensitive(
     flag(interp, true)
 }
 
-/// `file_list_roots`: the one root this platform has, as a string the Rexx
+/// `file_list_roots`: the roots this platform has, each as a string the Rexx
 /// half does **not** wrap -- measured, `listRoots[1]~class~id` is `String`
 /// where `temporaryPath` answers a `File`.
 pub(super) fn list_roots(
@@ -638,12 +638,31 @@ pub(super) fn list_roots(
     _receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let root = interp.text(b"/");
-    interp.roots.activity_mut().push_temp(root);
-    Ok(Some(interp.alloc_charged(
-        BehaviourId::ARRAY,
-        Body::array(vec![Some(root)]),
-    )))
+    let mut roots = Vec::new();
+    for name in root_names() {
+        let root = interp.text_built(name);
+        interp.roots.activity_mut().push_temp(root);
+        roots.push(Some(root));
+    }
+    Ok(Some(
+        interp.alloc_charged(BehaviourId::ARRAY, Body::array(roots)),
+    ))
+}
+
+/// The roots of the file systems: `/` on a Unix-like system, and on Windows the root of each drive
+/// that the system lists, as `C:\\` (`class.file.windows`).
+fn root_names() -> Vec<Vec<u8>> {
+    #[cfg(windows)]
+    {
+        // SAFETY: GetLogicalDrives takes no argument and only answers a mask of the drives.
+        let drives = unsafe { windows_sys::Win32::Storage::FileSystem::GetLogicalDrives() };
+        (0..26u8)
+            .filter(|bit| drives & (1 << bit) != 0)
+            .map(|bit| vec![b'A' + bit, b':', b'\\'])
+            .collect()
+    }
+    #[cfg(not(windows))]
+    vec![b"/".to_vec()]
 }
 
 /// `file_temporary_path`: a string the Rexx half wraps in a `File`.
