@@ -554,7 +554,7 @@ pub(super) fn native_file_separator(
     _receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    Ok(Some(interp.text_built(b"/".to_vec())))
+    Ok(Some(interp.text_built(DIRECTORY_SEPARATOR.to_vec())))
 }
 
 /// `file_path_separator`: the separator between the entries of a search path.
@@ -564,8 +564,14 @@ pub(super) fn native_file_path_separator(
     _receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    Ok(Some(interp.text_built(b":".to_vec())))
+    Ok(Some(interp.text_built(PATH_SEPARATOR.to_vec())))
 }
+
+/// What separates the directories of a path on this system (`class.file.separators`).
+pub(crate) const DIRECTORY_SEPARATOR: &[u8] = if cfg!(windows) { b"\\" } else { b"/" };
+
+/// What separates the paths of a list of them on this system (`class.file.separators`).
+pub(crate) const PATH_SEPARATOR: &[u8] = if cfg!(windows) { b";" } else { b":" };
 
 /// `file_case_sensitive`: whether this platform's names are, which on the one
 /// this crate targets they are.

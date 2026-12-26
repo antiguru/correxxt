@@ -128,6 +128,11 @@ say (qualify('.') == directory()) (qualify('./') == p) (qualify('x/../y') == p |
 1 1 1
 ```
 
+r[bif.qualify.windows]
+On Windows the answer spells each slash as a backslash, also in the name of a
+server, so that `qualify('//a/../b')` is `\\a\..\b`, where `\\a\..` is
+the server and its share.
+
 r[bif.qualify.null]
 A name that is the null string has no full name: QUALIFY answers the null
 string for it. A name of blanks is a name.

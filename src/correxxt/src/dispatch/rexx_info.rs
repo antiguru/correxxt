@@ -156,8 +156,10 @@ fn library_path(
 /// full path, resolved.
 fn executable_path(interp: &Interp) -> Option<std::path::PathBuf> {
     match &interp.executable {
-        Some(named) => std::fs::canonicalize(named).ok(),
-        None => std::env::current_exe().and_then(std::fs::canonicalize).ok(),
+        Some(named) => crate::paths::physical(named).ok(),
+        None => std::env::current_exe()
+            .and_then(|running| crate::paths::physical(&running))
+            .ok(),
     }
 }
 
@@ -218,7 +220,7 @@ fn directory_separator(
     _receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    Ok(Some(interp.text(b"/")))
+    Ok(Some(interp.text(super::files::DIRECTORY_SEPARATOR)))
 }
 
 fn end_of_line(
@@ -389,7 +391,7 @@ fn path_separator(
     _receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    Ok(Some(interp.text(b":")))
+    Ok(Some(interp.text(super::files::PATH_SEPARATOR)))
 }
 
 /// The platform's name -- the same
