@@ -2208,10 +2208,9 @@ that only where the classes hold the same state. A method of `Array` works on a
 `Table`, `Set`, `Relation` or `Bag` works on an instance of each of these
 classes and on a `StringTable` or a `Directory`. A method of `StringTable`
 works on a `Directory`, while `Directory`'s own `init`, `setMethod` and
-`unsetMethod`
-work on nothing else. A method that one of these classes takes over from
-another, as `Directory` takes `at` from `IdentityTable` and `entry` from
-`StringTable`, is a method of that other class here. The methods of `Object`
+`unsetMethod` work on nothing else. A method that one of these classes takes
+over from another, as `Directory` takes `at` from `IdentityTable` and `entry`
+from `StringTable`, is a method of that other class here. The methods of `Object`
 work on every object, and so do [the constants of
 `String`](r:class.string.constants), which use nothing of their receiver. Any
 other native method of a class object, such as the `new` of `Array` or the `id`
