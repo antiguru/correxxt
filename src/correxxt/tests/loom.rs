@@ -1103,16 +1103,17 @@ const RETURNED: u32 = 2;
 /// the callback posts a recall and waits for a lend or for its vacancy
 /// (`Baton::await_lend_or_back`), and withdraws the recall where it took the
 /// vacancy back or claimed the one above first (#1795). In every
-/// interleaving with at most two preemptions, no two threads touch
+/// interleaving with at most three preemptions, no two threads touch
 /// interpreter state at once, no thread is left waiting, the native call's
 /// thread holds the baton again once it has waited its vacancy out, and no
 /// recall is left posted. Across the interleavings, the callback posts a
-/// recall in some, and is lent the baton for it in some.
+/// recall in some, is lent the baton for it in some, and takes its vacancy
+/// back and withdraws the recall in others, which takes three preemptions.
 fn late_server_race(back: Back) {
     let seen = Seen::default();
     let seen_here = std::sync::Arc::clone(&seen);
     let mut builder = loom::model::Builder::new();
-    builder.preemption_bound = Some(2);
+    builder.preemption_bound = Some(3);
     builder.check(move || {
         let seen = std::sync::Arc::clone(&seen_here);
         let baton = Arc::new(Baton::<u32>::new());
@@ -1122,7 +1123,8 @@ fn late_server_race(back: Back) {
         let caller = thread::current().id();
         baton.acquire();
         let server = {
-            let (baton, inside, inbox) = (Arc::clone(&baton), Arc::clone(&inside), Arc::clone(&inbox));
+            let (baton, inside, inbox) =
+                (Arc::clone(&baton), Arc::clone(&inside), Arc::clone(&inbox));
             thread::spawn(move || {
                 let baton::Awaited::Lent(lent) = baton.await_lend_or_vacancy(false, true) else {
                     return;
@@ -1213,6 +1215,7 @@ fn late_server_race(back: Back) {
                         baton.give_back();
                     }
                     baton::Recalled::Back => {
+                        see(&seen, 2);
                         assert!(inbox.withdraw(|post| *post == RECALL));
                         touch(&inside);
                         baton.give_back_or_free();
@@ -1239,7 +1242,10 @@ fn late_server_race(back: Back) {
         claimer.join().expect("the claiming thread");
         late.join().expect("the late claim's thread");
         server.join().expect("the server");
-        assert!(!inbox.withdraw(|post| *post == RECALL), "a recall was left posted");
+        assert!(
+            !inbox.withdraw(|post| *post == RECALL),
+            "a recall was left posted"
+        );
     });
     assert!(
         seen[0].load(std::sync::atomic::Ordering::Relaxed),
@@ -1248,6 +1254,10 @@ fn late_server_race(back: Back) {
     assert!(
         seen[1].load(std::sync::atomic::Ordering::Relaxed),
         "no interleaving had the server lend the baton for the recall"
+    );
+    assert!(
+        seen[2].load(std::sync::atomic::Ordering::Relaxed),
+        "no interleaving had the callback take its vacancy back after its recall"
     );
 }
 
