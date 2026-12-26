@@ -2866,8 +2866,8 @@ another time on another host. Ruled by the owner on 2026-12-25.
 A `halt` sent to the message an activity runs ends that activity's wait in a
 call of the `rxsock` library that waits on a socket, `SockAccept`,
 `SockConnect`, `SockRecv`, `SockRecvFrom`, `SockSend`, `SockSendTo` or
-`SockSelect`, as a halt that a signal asks for does: the call answers `-1`
-with `EINTR`, and the activity takes the HALT at the end of that clause. ooRexx
-goes on waiting until the call answers, which for a connection or data that
-never comes is for ever ([rule](r:rxsock.sockets.deviation.293)). Ruled by the owner
+`SockSelect`, as a halt that a signal asks for does: the call answers `-1` with
+`EINTR`, and the activity takes the HALT at the end of that clause. ooRexx goes
+on waiting until the call answers, which for a connection or data that never
+comes is for ever ([rule](r:rxsock.sockets.deviation.293)). Ruled by the owner
 on 2026-12-26 (#1690).
