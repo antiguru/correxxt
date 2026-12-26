@@ -332,6 +332,40 @@ binary, or that it is alone.
   Both compile against `include/`. `build-testbinaries.sh --stage-only` only stages `librexx` and
   `librexxapi`, which needs no upstream source: the drivers this repository owns link against that.
 
+## Property tests
+
+Hegel (`hegeltest`, pinned to 0.54.10 while its API is in beta) generates and shrinks inputs in
+opt-in unit tests on 64-bit Linux under `--cfg hegel_tests`. Its dependency and tests are absent
+from ordinary builds, other targets and the Loom and Miri builds. `property-nightly.yml` runs
+both properties in one nightly job (also available by hand), without building ooRexx. Each
+property checks 100 cases; in CI Hegel selects its `ci` profile, derives the random seed
+from the test name and turns off the example database. Local runs keep failing examples in
+`.hegel/examples` under the working directory and try them first; the directory is ignored by Git.
+
+* `hegel_generated_plain_run_programs_match_the_driver` generates complete programs from a bounded
+  Lark grammar and reuses the plain-run test switch. It compares stdout and stderr bytes and exit
+  status, requires successful completion and checks that every generated program entered plain
+  runs. The generator keeps loops finite and exercises assignments and conditional branches.
+* `hegel_queue_operations_agree_with_a_vector` generates bounded operations on a Rexx Queue and
+  checks their answers and intermediate states against a Rust vector, including stored NIL,
+  missing indexes, head/tail and iteration order.
+
+Run either property under the usual memory cap, for example:
+
+```sh
+CI=1 RUSTFLAGS="--cfg hegel_tests" systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 \
+    cargo test --locked -p correxxt --lib hegel_generated_plain_run_programs_match_the_driver
+CI=1 RUSTFLAGS="--cfg hegel_tests" systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 \
+    cargo test --locked -p correxxt --lib hegel_queue_operations_agree_with_a_vector
+```
+
+The Hegel failure report gives a seed or replay annotation and the shrunk input. Keep a minimized
+reproducer as an ordinary regression when it exposes an interpreter defect. For a seed replay
+independent of the example database, set `HEGEL_SEED` to the reported seed and
+`HEGEL_DATABASE=disabled`. `HEGEL_PHASES=generate` disables shrinking when inspecting an initial
+failure; omit it to shrink. These properties are internal algorithm/model checks, not new claims
+of ooRexx compatibility or exhaustive input coverage.
+
 ## Shrinking a failing simulation trace
 
 Use the same interpreter build, working directory and program arguments that recorded the failing

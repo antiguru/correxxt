@@ -34,14 +34,94 @@ fn outcome(program: &str, on: bool) -> (Outcome, usize) {
 /// and answers its standard output and how many clauses ran in plain runs.
 #[track_caller]
 fn same(program: &str) -> (String, usize) {
+    let (runs, plain) = matching_outcomes(program);
+    (String::from_utf8_lossy(&runs.stdout).into_owned(), plain)
+}
+
+#[track_caller]
+fn matching_outcomes(program: &str) -> (Outcome, usize) {
     let (alone, none) = outcome(program, false);
     let (runs, plain) = outcome(program, true);
     assert_eq!(none, 0, "{program}");
-    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
-    assert_eq!(text(&runs.stdout), text(&alone.stdout), "{program}");
-    assert_eq!(text(&runs.stderr), text(&alone.stderr), "{program}");
+    // Compare the bytes as well as providing readable diagnostics for Rexx
+    // programs which print text.
+    assert_eq!(runs.stdout, alone.stdout, "{program}");
+    assert_eq!(runs.stderr, alone.stderr, "{program}");
     assert_eq!(runs.exit_code, alone.exit_code, "{program}");
-    (text(&runs.stdout), plain)
+    (runs, plain)
+}
+
+#[cfg(all(
+    hegel_tests,
+    target_os = "linux",
+    target_pointer_width = "64",
+    not(miri),
+    not(loom)
+))]
+#[hegel::test(test_cases = 100)]
+fn hegel_generated_plain_run_programs_match_the_driver(tc: hegel::TestCase) {
+    use hegel::generators as gs;
+
+    // The loop bounds are literal and the generated statements never change
+    // its control variable. The three initial assignments in each pass make
+    // a run possible even in the smallest program; initializing every
+    // variable and restricting arithmetic to addition/subtraction of small
+    // literals avoids uninitialized reads and keeps the work bounded. A
+    // mandatory branch avoids a generator that only ever emits straight-line
+    // programs; up to three extra statements vary the clauses around it.
+    const GRAMMAR: &str = r#"
+        start: setup head branch extra tail
+        setup: "a = " digit "\nb = " digit "\nc = " digit "\nn = 0\n"
+        head: "do i = 1 to " count "\n  a = a + 1\n  b = a\n  c = b\n"
+        tail: "  say a b c n\nend\nsay 'done'\n"
+        branch: "  if " atom comparison atom " then n = n + 1\n  else n = n + 2\n"
+        extra: statement | statement statement | statement statement statement
+        statement: "  " variable " = " atom [" + " digit | " - " digit] "\n"
+                 | branch
+                 | "  nop\n"
+        atom: variable | digit
+        variable: "a" | "b" | "c"
+        comparison: " = " | " < " | " > " | " <= " | " >= "
+        digit: "0" | "1" | "2" | "3" | "4" | "5"
+        count: "4" | "5" | "6"
+    "#;
+
+    let program = tc.draw(gs::from_lark(GRAMMAR).max_size(512).max_depth(16));
+    for (spelling, event) in [
+        (" = ", "equality"),
+        (" < ", "less than"),
+        (" > ", "greater than"),
+        (" <= ", "less or equal"),
+        (" >= ", "greater or equal"),
+    ] {
+        if program.lines().any(|line| {
+            line.strip_prefix("  if ")
+                .and_then(|line| line.split_once(" then "))
+                .is_some_and(|(condition, _)| condition.contains(spelling))
+        }) {
+            tc.event(event);
+        }
+    }
+    let (runs, plain) = matching_outcomes(&program);
+    // Two runs of an invalid or prematurely terminated program are not
+    // evidence. Check that every pass printed its state and that the whole
+    // program ended normally.
+    assert_eq!(runs.exit_code, 0, "{program}");
+    assert!(runs.stderr.is_empty(), "{program}");
+    assert!(runs.stdout.ends_with(b"done\n"), "{program}");
+    let passes: usize = program
+        .lines()
+        .nth(4)
+        .and_then(|line| line.strip_prefix("do i = 1 to "))
+        .expect("literal loop bound")
+        .parse()
+        .expect("integer loop bound");
+    assert_eq!(
+        runs.stdout.iter().filter(|&&byte| byte == b'\n').count(),
+        passes + 1,
+        "{program}"
+    );
+    assert!(plain >= 8, "only {plain} plain clauses:\n{program}");
 }
 
 #[test]

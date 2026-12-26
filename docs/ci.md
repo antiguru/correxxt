@@ -17,6 +17,7 @@ included.
 | `parser-nightly.yml` | when it changes the parser, its programs or this workflow | nightly, by hand |
 | `oosqlite-nightly.yml` | when it changes this workflow, its script or its lists | nightly, by hand |
 | `fuzz-program-readers.yml` | never | by hand |
+| `property-nightly.yml` | never | nightly, by hand |
 | `release.yml` | as a dry run, when it changes what shapes a release | see [Releasing](releasing.md#how-the-release-workflow-starts) |
 | `release-plz.yml` | never | on every push to `main` |
 | `deploy-spec.yml` | never | on every push to `main` and every `v*` tag, by hand |
