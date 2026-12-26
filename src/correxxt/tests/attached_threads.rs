@@ -2214,6 +2214,67 @@ status 0
     }
 }
 
+/// The error report of a program that doesn't come to run goes to the host's `RXSIO` exit, on the
+/// calling thread, and to standard error where that leaves it. The first program does run, and calls
+/// the `RXINI` exit; the others call no exit but that one.
+// spec: native.calls.report.unrun
+#[test]
+fn the_report_of_a_program_that_does_not_load_goes_to_the_exit() {
+    let expected = (
+        "\
+exit 9
+caller:      1 *-* x = 1 / 0
+caller: Error 42
+caller: Error 42.3
+runs: -42 -42
+caller:      2 *-* if then
+caller: Error 35
+caller: Error 35.929
+does not translate: -35 -35
+caller:      2 *-* ::options nonesuch
+caller: Error 25
+caller: Error 25.924
+a directive does not translate: -25 -25
+caller: Error 3
+caller: Error 3.901
+not found: -3 -3
+caller: Error 3
+caller: Error 3.1
+no such macro: -3 -3
+caller:      1 *-* if then
+caller: Error 35
+caller: Error 35.929
+only translated: -35 77
+caller: Error 3
+caller: Error 3.901
+only translated, not found: -3 77
+caller:      1 *-* if then
+caller: Error 35
+caller: Error 35.929
+translated file: -35
+caller: Error 3
+caller: Error 3.902
+translated to nowhere: -3
+caller: Error 3
+caller: Error 3.901
+translated, not found: -3
+caller:      1 *-* if then
+caller: Error 35
+caller: Error 35.929
+left to the interpreter: -35 -35
+"
+        .to_owned(),
+        "     1 *-* if then\nError 35 running bad line 1:  Invalid expression.\n\
+         Error 35.929:  Missing expression in logical expression list.\n"
+            .to_owned(),
+        0,
+    );
+    assert_eq!(run_driver("loadreport", &[]), expected);
+    if gate_mode() {
+        assert_eq!(run_oracle_driver("loadreport", &[], SECONDS), expected);
+    }
+}
+
 /// `RexxStart` runs a program on a thread with a small stack, also one that nests its blocks deeper
 /// than a call for each would allow, and one whose stack has no room for a program.
 // spec: native.threads.start

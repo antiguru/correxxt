@@ -44,9 +44,57 @@ pub fn resolve_program(
     .and_then(|found| crate::paths::os_str(&found).map(PathBuf::from))
 }
 
+/// What kept a program from starting, or its translation from being written: an
+/// error 3, displayed with no position.
+pub(crate) struct NoStart {
+    minor: u16,
+    name: Vec<u8>,
+}
+
+impl NoStart {
+    /// The search did not find the program `name`.
+    fn not_found(name: &[u8]) -> NoStart {
+        NoStart::new(901, name)
+    }
+
+    /// The program found at `path`, or the macro `path`, cannot be read.
+    pub(crate) fn unreadable(path: &[u8]) -> NoStart {
+        NoStart::new(1, path)
+    }
+
+    /// The output file `name` cannot be written.
+    pub(crate) fn unwritable(name: &[u8]) -> NoStart {
+        NoStart::new(902, name)
+    }
+
+    fn new(minor: u16, name: &[u8]) -> NoStart {
+        NoStart {
+            minor,
+            name: name.to_vec(),
+        }
+    }
+
+    /// The error, which its report shows with no position.
+    pub(crate) fn raised(&self) -> Raised {
+        let mut raised = Raised::syntax(3, self.minor, vec![self.name.clone()]);
+        raised.delivery.positionless = true;
+        raised
+    }
+
+    /// The report, and the status of the command that ends with it.
+    fn report(&self) -> (Vec<u8>, i32) {
+        positionless(self.raised())
+    }
+}
+
 /// The program `name` names and its text, or the report and status for one
 /// that cannot be found or read.
 pub fn load(name: &[u8]) -> Result<(PathBuf, Vec<u8>), (Vec<u8>, i32)> {
+    find(name).map_err(|refusal| refusal.report())
+}
+
+/// [`load`], where the caller reports what kept the program from starting.
+pub(crate) fn find(name: &[u8]) -> Result<(PathBuf, Vec<u8>), NoStart> {
     let found = std::env::current_dir().ok().and_then(|cwd| {
         resolve_program(
             crate::paths::os_str(name)?,
@@ -56,11 +104,11 @@ pub fn load(name: &[u8]) -> Result<(PathBuf, Vec<u8>), (Vec<u8>, i32)> {
         )
     });
     let Some(found) = found else {
-        return Err(program_not_found(name));
+        return Err(NoStart::not_found(name));
     };
     match std::fs::read(&found) {
         Ok(text) => Ok((found, text)),
-        Err(_) => Err(program_unreadable(found.as_os_str().as_encoded_bytes())),
+        Err(_) => Err(NoStart::unreadable(found.as_os_str().as_encoded_bytes())),
     }
 }
 
@@ -178,7 +226,7 @@ fn replace_content(
 /// The report and status for an image that cannot be written to `name`:
 /// 3.902, displayed with no position.
 pub fn output_unwritable(name: &[u8]) -> (Vec<u8>, i32) {
-    positionless(Raised::syntax(3, 902, vec![name.to_vec()]))
+    NoStart::unwritable(name).report()
 }
 
 /// The text `rexx -v` writes, without the line end: the product, its version and
@@ -208,17 +256,6 @@ pub fn version_banner() -> Vec<u8> {
         String::from_utf8_lossy(version::VERSION_NUMBER)
     )
     .into_bytes()
-}
-
-/// The report and status for a program `name` the search did not find:
-/// 3.901, displayed with no position.
-pub fn program_not_found(name: &[u8]) -> (Vec<u8>, i32) {
-    positionless(Raised::syntax(3, 901, vec![name.to_vec()]))
-}
-
-/// The report and status for a program found at `path` that cannot be read.
-pub fn program_unreadable(path: &[u8]) -> (Vec<u8>, i32) {
-    positionless(Raised::syntax(3, 1, vec![path.to_vec()]))
 }
 
 /// The report written for `raised` with no program position, and the status

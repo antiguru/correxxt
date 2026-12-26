@@ -1335,6 +1335,17 @@ called for: the SAY clause for an `RXSIO` exit, the clause of an `RXMSQ`,
 which are called after a clause, the clause that has just run. A CATCH clause
 around that clause takes it.
 
+r[native.calls.report.unrun]
+The report of an error that keeps a program from running goes to the `RXSIO`
+exit that the host names, one line at a time as `RXSIOTRC`, as the report of an
+error that ends a running program does. `RexxStart` reports a program that does
+not translate, a file that is not found or cannot be read, and a macro that is
+not in the macrospace this way, also where the argument `//T` asks for the
+translation alone. `RexxTranslateProgram` does so too, and reports an output
+file that it cannot write. A line that the exit does not handle goes to
+standard error. No program runs, so the `RXINI` and `RXTER` exits are not
+called. `RexxTranslateInstoreProgram` takes no exits and reports nothing.
+
 r[native.calls.halt.clear]
 A registered `RXHLT` exit is called with `RXHLTCLR`, to clear the halt it
 reports, where a trap or a CATCH clause takes a HALT condition, whether a halt

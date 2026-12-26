@@ -208,7 +208,7 @@ pub unsafe extern "C" fn RexxTranslateProgram(
     exits: *mut RXSYSEXIT,
 ) -> RexxReturnCode {
     // SAFETY: the caller's guarantee.
-    unsafe { RexxCompileProgram(input, output, exits.cast(), false) }
+    unsafe { RexxCompileProgram(input, output, exits, false) }
 }
 
 /// `RexxTranslateInstoreProgram`: `source`, named `name`, translated, its image into `image`
@@ -246,20 +246,28 @@ pub unsafe extern "C" fn RexxTranslateInstoreProgram(
 
 /// `RexxCompileProgram`: the program file `input` translated and, where `output` is not null,
 /// its image written to that file, base64-encoded where `encode` is set; 0, or the negated
-/// error number. The system exits are not called: a translation runs no exit's event.
+/// error number, whose report goes to the `RXSIO` exit that `exits` names.
 ///
 /// # Safety
-/// `input` and `output` are null or NUL-terminated.
+/// `input` and `output` are null or NUL-terminated, and `exits` is null or a list as
+/// [`RexxStart`] takes it.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn RexxCompileProgram(
     input: *const c_char,
     output: *const c_char,
-    _exits: *mut c_void,
+    exits: *mut RXSYSEXIT,
     encode: bool,
 ) -> RexxReturnCode {
     // SAFETY: the caller's guarantee.
     let (input, output) = unsafe { (text_of(input), text_of(output)) };
-    correxxt::embedding::translate_file(&input.unwrap_or_default(), output.as_deref(), encode)
+    // SAFETY: the caller's guarantee.
+    let exits = unsafe { registered_exits(exits) };
+    correxxt::embedding::translate_file(
+        &input.unwrap_or_default(),
+        output.as_deref(),
+        exits,
+        encode,
+    )
 }
 
 /// `RexxCreateInterpreterImage`.
