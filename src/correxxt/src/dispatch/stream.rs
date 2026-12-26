@@ -65,7 +65,7 @@ fn no_state(interp: &Interp, receiver: ObjRef) -> Failure {
     if set_up {
         Raised::syntax(48, 1, vec![b"Stream not initialized".to_vec()]).into()
     } else {
-        Raised::syntax(98, 901, vec![b"a Stream".to_vec()]).into()
+        Raised::not_initialized(b"a Stream").into()
     }
 }
 

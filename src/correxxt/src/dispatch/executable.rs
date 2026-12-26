@@ -112,7 +112,7 @@ fn unrecorded(interp: &mut Interp, receiver: ObjRef, kind: &str) -> Failure {
     if is_executable {
         Loud::unrecorded_executable().into()
     } else {
-        Raised::receiver_kind(&interp.receiver_kind_name(kind)).into()
+        Raised::receiver_kind(kind).into()
     }
 }
 

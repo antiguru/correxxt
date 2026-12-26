@@ -67,7 +67,7 @@ fn can_hold(interp: &Interp, receiver: ObjRef) -> bool {
 /// 98.907, as for any native method run on a receiver of another kind.
 fn store(interp: &mut Interp, receiver: ObjRef, state: RegExpState) -> Result<(), Failure> {
     if !can_hold(interp, receiver) {
-        return Err(Raised::receiver_kind(&interp.receiver_kind_name(UNUSABLE)).into());
+        return Err(Raised::receiver_kind(UNUSABLE).into());
     }
     let Some(Body::Instance { native, .. }) =
         interp.heap.get_mut(receiver).map(|object| &mut object.body)
@@ -86,10 +86,10 @@ fn store(interp: &mut Interp, receiver: ObjRef, state: RegExpState) -> Result<()
 /// 98.907, as [`store`] does.
 fn not_set_up(interp: &mut Interp, receiver: ObjRef) -> Failure {
     if !can_hold(interp, receiver) {
-        return Raised::receiver_kind(&interp.receiver_kind_name(UNUSABLE)).into();
+        return Raised::receiver_kind(UNUSABLE).into();
     }
     match interp.error_name_text(receiver) {
-        Ok(shown) => Raised::syntax(98, 901, vec![shown]).into(),
+        Ok(shown) => Raised::not_initialized(&shown).into(),
         Err(failure) => failure,
     }
 }

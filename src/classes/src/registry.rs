@@ -35,6 +35,8 @@ pub struct ClassRegistry {
     protected_native_methods: Vec<MethodId>,
     /// See [`ClassRegistry::unguarded_native_methods`].
     unguarded_native_methods: Vec<MethodId>,
+    /// See [`ClassRegistry::native_receiver`].
+    native_receivers: NameMap<MethodId, ObjRef>,
 }
 
 impl Deref for ClassRegistry {
@@ -315,5 +317,17 @@ impl ClassRegistry {
     /// The methods [`Self::mark_unguarded_native`] recorded.
     pub fn unguarded_native_methods(&self) -> &[MethodId] {
         &self.unguarded_native_methods
+    }
+
+    /// Records that the function of the built-in method `method` works on the
+    /// instances of `class`, unless another class is recorded for it: classes
+    /// that have a function in common have it from the first of them.
+    pub fn set_native_receiver(&mut self, method: MethodId, class: ObjRef) {
+        self.native_receivers.entry(method).or_insert(class);
+    }
+
+    /// The class [`Self::set_native_receiver`] recorded for `method`.
+    pub fn native_receiver(&self, method: MethodId) -> Option<ObjRef> {
+        self.native_receivers.get(&method).copied()
     }
 }

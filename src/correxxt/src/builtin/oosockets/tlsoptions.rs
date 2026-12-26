@@ -113,7 +113,7 @@ fn change<R>(
     };
     match held {
         Some(held) => Ok(change(held)),
-        None => Err(Raised::receiver_kind(&interp.receiver_kind_name("TLSOptions")).into()),
+        None => Err(Raised::receiver_kind("TLSOptions").into()),
     }
 }
 
@@ -220,10 +220,10 @@ pub(crate) fn init(
     let Some(Body::Instance { native, .. }) =
         interp.heap.get_mut(receiver).map(|object| &mut object.body)
     else {
-        return Err(Raised::receiver_kind(&interp.receiver_kind_name("TLSOptions")).into());
+        return Err(Raised::receiver_kind("TLSOptions").into());
     };
     if native.is_some() {
-        return Err(Raised::receiver_kind(&interp.receiver_kind_name("TLSOptions")).into());
+        return Err(Raised::receiver_kind("TLSOptions").into());
     }
     *native = Some(Box::new(NativeState::Extension(ExtensionState::new(
         Box::new(Held::default()),

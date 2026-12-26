@@ -627,13 +627,13 @@ pub(crate) fn attach(
     let Some(Body::Instance { native, .. }) =
         interp.heap.get_mut(receiver).map(|object| &mut object.body)
     else {
-        return Err(Raised::receiver_kind(&interp.receiver_kind_name("TCPSocket")).into());
+        return Err(Raised::receiver_kind("TCPSocket").into());
     };
     if native
         .as_deref()
         .is_some_and(|held| !matches!(held, NativeState::Extension(_)))
     {
-        return Err(Raised::receiver_kind(&interp.receiver_kind_name("TCPSocket")).into());
+        return Err(Raised::receiver_kind("TCPSocket").into());
     }
     *native = Some(Box::new(NativeState::Extension(ExtensionState::new(
         Box::new(Held(Rc::clone(&shared))),

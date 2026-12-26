@@ -183,9 +183,9 @@ use class_protocol::{
     native_class_copy, native_class_default_name, native_class_inherit, native_collection_new,
     native_define, native_define_methods, native_delete, native_enhanced, native_id,
     native_is_subclass_of, native_metaclass, native_method, native_mixin_class_factory, native_new,
-    native_new_class, native_package, native_package_add_class, native_package_add_public_class,
-    native_scope, native_subclass, native_superclass, native_superclasses, native_uninherit,
-    new_instance, scoped_method,
+    native_new_class, native_object_new, native_package, native_package_add_class,
+    native_package_add_public_class, native_scope, native_subclass, native_superclass,
+    native_superclasses, native_uninherit, new_instance, scoped_method,
 };
 pub(crate) use class_protocol::{array_store, builds_in_place, charge_class, new_subclass};
 
@@ -265,19 +265,17 @@ type ScopedBegin =
 struct NativeEntry {
     arity: Arity,
     body: NativeBody,
-    /// Whether the method is one of `String`'s, which works on the bytes of a
-    /// string and so refuses a receiver that is none
-    /// (r[class.object.borrowed-native]).
-    string_only: bool,
+    /// The class whose instances the function works on, which
+    /// [`Interp::accepts_receiver`] reads for a borrowed method.
+    receiver: ObjRef,
+    /// Whether `define`, `setMethod`, `enhanced` or `run` minted the identity
+    /// from a `Method` object a class answered, so that the receiver can be
+    /// an object of any class (r[class.object.borrowed-native]).
+    borrowed: bool,
     /// Whether the method is unguarded, which `Method~isGuarded` answers 0 for
     /// (r[class.method.isguarded]). No primitive holds a guard lock while it
     /// runs, whatever this says.
     unguarded: bool,
-    /// For an identity `define`, `setMethod`, `enhanced` or `run` minted from
-    /// a `Method` object a class answered, that class, which a receiver the
-    /// method refuses is told to be ([`Interp::receiver_kind_name`]); `.NIL`
-    /// for a class's own row, which other classes may share.
-    home: ObjRef,
 }
 
 /// A primitive `UNKNOWN`'s work run without a send.
@@ -1210,9 +1208,9 @@ static RESUMABLE_METHODS: &[(&str, &str, Arity, NativeBegin)] = &[
 /// `INIT`.
 static RESUMABLE_CLASS_METHODS: &[(&str, &str, Arity, NativeBegin)] = &[
     // `Object`'s `new`, reached by every class whose own class
-    // behaviour declares no `NEW` of its own, and the classes below whose
-    // allocation builds a body this crate does not model.
-    ("Object", "NEW", Arity::Counted, native_new),
+    // behaviour declares no `NEW` of its own.
+    ("Object", "NEW", Arity::Counted, native_object_new),
+    // The classes whose allocation builds a body this crate does not model.
     ("EventSemaphore", "NEW", Arity::Counted, native_new),
     ("List", "NEW", Arity::Counted, native_collection_new),
     ("MutexSemaphore", "NEW", Arity::Counted, native_new),
@@ -1570,6 +1568,13 @@ impl PrimitiveBehaviours {
     }
 }
 
+/// The class whose instances the primitive `method` works on.
+fn native_receiver(classes: &ClassRegistry, method: MethodId) -> ObjRef {
+    classes
+        .native_receiver(method)
+        .expect("every primitive is a method of a built-in class")
+}
+
 impl ObjectModel {
     /// What `class` keeps alive through the class graph, for the collector.
     pub(crate) fn class_references(&self, class: ObjRef, out: &mut Vec<ObjRef>) {
@@ -1629,7 +1634,7 @@ impl ObjectModel {
                 .unwrap_or_else(|| {
                     panic!("NATIVE_METHODS names class {class_id:?}, which is not in the registry")
                 });
-            let (definer, method) = classes
+            let (_, method) = classes
                 .lookup_instance_method(class, method_name)
                 .unwrap_or_else(|| {
                     panic!(
@@ -1642,11 +1647,9 @@ impl ObjectModel {
                 NativeEntry {
                     arity: *arity,
                     body,
-                    // The class that defines the method, whichever table
-                    // its row sits in and whatever name the row gives.
-                    string_only: definer == held.string,
+                    receiver: native_receiver(&classes, method),
+                    borrowed: false,
                     unguarded: classes.unguarded_native_methods().contains(&method),
-                    home: ObjRef::NIL,
                 },
             );
         }
@@ -1712,9 +1715,9 @@ impl ObjectModel {
                 NativeEntry {
                     arity: *arity,
                     body,
-                    string_only: false,
+                    receiver: native_receiver(&classes, method),
+                    borrowed: false,
                     unguarded: false,
-                    home: ObjRef::NIL,
                 },
             );
         }
@@ -2963,17 +2966,12 @@ impl Interp {
         }
     }
 
-    /// Records `home` as the class a primitive identity `method` was borrowed
-    /// from ([`NativeEntry::home`]), where it records none yet: a copy of an
-    /// identity borrowed before keeps the class it was first borrowed from,
-    /// so `.S~define('X', .Table~method('ITEMS'))` then `.S~method('X')` run
-    /// elsewhere still names `Table`. Nothing for an identity that is no
+    /// Records that a primitive identity `method` was borrowed
+    /// ([`NativeEntry::borrowed`]). Nothing for an identity that is no
     /// primitive.
-    pub(crate) fn set_native_home(&mut self, method: MethodId, home: ObjRef) {
-        if let Some(entry) = self.object_model().natives.get_mut(method)
-            && entry.home == ObjRef::NIL
-        {
-            entry.home = home;
+    pub(crate) fn mark_native_borrowed(&mut self, method: MethodId) {
+        if let Some(entry) = self.object_model().natives.get_mut(method) {
+            entry.borrowed = true;
         }
     }
 
@@ -3062,24 +3060,52 @@ impl Interp {
         self.class_id_text(scope).to_vec()
     }
 
-    /// The class [`Raised::receiver_kind`] names when a primitive method is
-    /// run on a receiver it cannot work on (r[class.object.borrowed-native]):
-    /// the class the running method was borrowed from by `define`,
-    /// `setMethod`, `enhanced` or `run`. For example `.Table~method('ITEMS')`
-    /// run on a `Stem`, which is a `MapCollection` too, names `Table`.
-    /// `fallback` where no borrowed primitive is running: the class the
-    /// refusing code serves.
-    pub(crate) fn receiver_kind_name(&mut self, fallback: &str) -> Vec<u8> {
-        let home = self
-            .activity
-            .native_method
-            .and_then(|method| self.object_model().natives.get(method))
-            .map(|entry| entry.home)
-            .filter(|home| *home != ObjRef::NIL);
-        match home {
-            Some(class) => self.scope_id(class),
-            None => fallback.as_bytes().to_vec(),
+    /// Whether the function of a primitive that works on the instances of
+    /// `class` can work on `receiver` (r[class.object.borrowed-native]): an
+    /// instance of the class, or of one whose objects hold the same state. A
+    /// method of `Object` works on every object, and a class method on every
+    /// class object.
+    fn accepts_receiver(&mut self, class: ObjRef, receiver: ObjRef) -> bool {
+        /// The classes whose methods work on each other's instances. What
+        /// holds the entries of the first group is the store of the classes
+        /// after it as well, whose own methods need indexes that are strings.
+        const ARRAYS: &[&str] = &["Array", "Queue"];
+        const TABLES: &[&str] = &["IdentityTable", "Table", "Set", "Relation", "Bag"];
+        const STRING_TABLES: &[&str] = &["StringTable", "Directory"];
+        if class == self.object_model().held.object {
+            return true;
         }
+        if self.is_class_object(receiver) {
+            return class == self.object_model().held.metaclass;
+        }
+        let Some(of) = self.class_of_value(receiver) else {
+            return false;
+        };
+        let classes = self.classes();
+        if classes.is_a(of, class) {
+            return true;
+        }
+        let is = |class: ObjRef, names: &[&str]| {
+            names
+                .iter()
+                .filter_map(|name| classes.lookup(name))
+                .any(|named| classes.is_a(class, named))
+        };
+        (is(class, ARRAYS) && is(of, ARRAYS))
+            || (is(class, TABLES) && (is(of, TABLES) || is(of, STRING_TABLES)))
+            || (is(class, &["StringTable"]) && is(of, STRING_TABLES))
+    }
+
+    /// `SYNTAX 98.901` where `entry` is a borrowed primitive that cannot work
+    /// on `receiver` (r[class.object.borrowed-native]).
+    #[cold]
+    #[inline(never)]
+    fn check_borrowed_receiver(&mut self, class: ObjRef, receiver: ObjRef) -> Result<(), Failure> {
+        if self.accepts_receiver(class, receiver) {
+            return Ok(());
+        }
+        let shown = self.error_name_text(receiver)?;
+        Err(Raised::not_initialized(&shown).into())
     }
 
     /// Whether the value is a class object.
@@ -3258,20 +3284,19 @@ impl Interp {
         name: &[u8],
         args: &[Option<ObjRef>],
     ) -> Result<Started<Option<ObjRef>>, Failure> {
-        let outer = self.activity.native_method.replace(resolution.method);
         let probe = 0u8;
+        let refused = match entry.borrowed {
+            true => self.check_borrowed_receiver(entry.receiver, receiver).err(),
+            false => None,
+        };
         let outcome = match (entry.arity, entry.body) {
+            _ if let Some(failure) = refused => Err(failure),
             // A primitive that sends to itself with no Rexx code in
             // between, such as Table's `SUPPLIER` run as a Directory's
             // method entry, recurses on the Rust stack alone, which no
             // activation count bounds (r[class.object.native-recursion]).
             _ if self.primitive_stack_exhausted(&raw const probe) => {
                 Err(Raised::insufficient_stack().into())
-            }
-            // A `String` method given to an object of another class
-            // and run on it (r[class.object.borrowed-native]).
-            _ if entry.string_only && !self.is_string_valued(receiver) => {
-                Err(Raised::receiver_kind("String").into())
             }
             (Arity::Fixed(arity), _) if args.len() > arity => {
                 Err(Raised::too_many_method_arguments(arity).into())
@@ -3320,7 +3345,6 @@ impl Interp {
             }
             (_, NativeBody::Begin(begin)) => begin(self, cleared, receiver, args),
         };
-        self.activity.native_method = outer;
         match outcome {
             Ok(NativeStarted::Ran(value)) => Ok(Started::Ran(value)),
             Ok(NativeStarted::Entered(then)) => {
@@ -3736,18 +3760,20 @@ impl Interp {
             Invocable::Native(NativeEntry {
                 arity,
                 body: NativeBody::Leveled(run),
+                receiver: class,
+                borrowed,
                 ..
             }) => {
-                let ran = match arity {
-                    Arity::Fixed(arity) if args.len() > arity => {
+                let refused = match borrowed {
+                    true => self.check_borrowed_receiver(class, receiver).err(),
+                    false => None,
+                };
+                let ran = match (refused, arity) {
+                    (Some(failure), _) => Err(failure),
+                    (None, Arity::Fixed(arity)) if args.len() > arity => {
                         Err(Raised::too_many_method_arguments(arity).into())
                     }
-                    _ => {
-                        let outer = self.activity.native_method.replace(resolution.method);
-                        let ran = self.run_leveled(run, cleared, resolution, receiver, name, args);
-                        self.activity.native_method = outer;
-                        ran
-                    }
+                    (None, _) => self.run_leveled(run, cleared, resolution, receiver, name, args),
                 };
                 if ran.is_err() {
                     let scope = self.scope_id(resolution.scope);

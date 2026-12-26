@@ -1488,8 +1488,7 @@ impl Interp {
             return Err(Loud::unknown_receiver("a value whose object is no longer live").into());
         };
         let Body::Native(native) = &mut object.body else {
-            let kind = self.receiver_kind_name("MapCollection");
-            return Err(crate::Raised::receiver_kind(&kind).into());
+            return Err(crate::Raised::receiver_kind("MapCollection").into());
         };
         native.set_entry(index, item);
         Ok(())

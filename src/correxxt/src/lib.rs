@@ -979,17 +979,6 @@ impl Loud {
         }
     }
 
-    /// A `receiver~NAME=` entry-method send that carried no value argument,
-    /// which is stored as whatever the evaluation stack holds (Deviation 29).
-    fn entry_method_without_a_value(index: &[u8]) -> Loud {
-        let shown = String::from_utf8_lossy(index);
-        Loud {
-            message: owned_message(&format!(
-                "an entry-method assignment to \"{shown}\" with no value"
-            )),
-        }
-    }
-
     /// A collection this crate can name but cannot read: one whose entries
     /// exist and this crate answers per name through
     /// [`Loud::environment_entry`] instead of building: one holding an entry

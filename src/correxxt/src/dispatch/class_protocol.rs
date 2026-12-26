@@ -644,7 +644,24 @@ pub(super) fn native_collection_new(
     begin_collection_init(interp, object, args)
 }
 
-/// `Object~new`: what every class that declares no `NEW` of its own answers.
+/// `Object~new`: what every class that declares no `NEW` of its own answers,
+/// and 93.967 for a class whose instances only a `NEW` of its own makes
+/// (r[class.object.new.own-kind]).
+pub(super) fn native_object_new(
+    interp: &mut Interp,
+    cleared: Cleared,
+    receiver: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Result<NativeStarted, Failure> {
+    let class = class_receiver(interp, receiver)?;
+    if interp.classes().has_own_kind(class) {
+        let id = interp.class_id_text(class).to_vec();
+        return Err(Raised::unsupported_new_method(&id).into());
+    }
+    native_new(interp, cleared, receiver, args)
+}
+
+/// An instance of the receiver's class, and its `INIT`.
 pub(super) fn native_new(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -700,7 +717,7 @@ pub(super) fn refuse_pending_init(interp: &mut Interp, receiver: ObjRef) -> Resu
         return Ok(());
     }
     let shown = interp.error_name_text(receiver)?;
-    Err(Raised::syntax(98, 901, vec![shown]).into())
+    Err(Raised::not_initialized(&shown).into())
 }
 
 /// Takes `receiver` off the list [`begin_collection_init`] keeps: the
