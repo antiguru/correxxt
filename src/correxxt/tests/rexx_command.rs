@@ -532,6 +532,8 @@ fn a_help_word_without_a_program_writes_the_help_text() {
         "REXX_PATH",
         "REXX_UNBUFFERED",
         "REXX_HEAP_LIMIT",
+        "RXTRACE",
+        "REXX_API_DIR",
     ] {
         assert!(help.contains(named), "the help names {named}:\n{help}");
     }

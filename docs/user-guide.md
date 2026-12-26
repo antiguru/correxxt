@@ -121,8 +121,11 @@ in each directory of `REXX_PATH` and then of `PATH`, separated by colons.
 Without `REXX_PATH` the run ends with error 43.901, `::REQUIRES file
 "greet.rex" not found`. If you see that error, check that the name in the
 directive matches the file's name, case included, and that its directory is
-in one of those places. A name without an extension is also tried with
-`.cls`, the extension of the requiring file, `.REX` and `.rex`.
+in one of those places. A name without a period in its last part is tried
+with `.cls`, then the extension of the requiring file, then `.REX`, then
+`.rex`, and last as written. Each ending is looked for in all of the places
+before the next ending, so `greet.cls` in `REXX_PATH` is found before a file
+`greet` beside the program.
 [Search](../spec/src/environment/search.md#the-places)
 
 If your installation includes `rexxc` (not the Windows ZIP), check that it

@@ -50,7 +50,11 @@ Environment:\n\
 \x20                  files of ::REQUIRES are looked for after the directory of\n\
 \x20                  the calling file and the current directory, before PATH.\n\
 \x20 REXX_UNBUFFERED  Any value but the empty string works as -u.\n\
-\x20 REXX_HEAP_LIMIT  Bounds the memory that the program's objects hold, as in 64M.\n";
+\x20 REXX_HEAP_LIMIT  Bounds the memory that the program's objects hold, as in 64M.\n\
+\x20 RXTRACE          ON, in any case, starts the program under TRACE ?R.\n\
+\x20 REXX_API_DIR     The directory where the service that holds named queues,\n\
+\x20                  registrations and the macrospace keeps its files. It must\n\
+\x20                  belong to the user and give no access to anyone else.\n";
 
 /// The program that `name` names, for one with no caller (`env.search.program`).
 pub fn resolve_program(

@@ -72,8 +72,8 @@ Where the words end before a program name or a string is found and no `-v` is
 among them, a help word makes the command write a help text to its standard
 output stream, in place of the usage text, and end with the status 0. The text
 names the forms of the command, each option word, and the environment
-variables `REXX_PATH`, `REXX_UNBUFFERED` and `REXX_HEAP_LIMIT`; its wording is
-not specified. An `-e` or an `-o` with no word after it still gives the usage
+variables `REXX_PATH`, `REXX_UNBUFFERED`, `REXX_HEAP_LIMIT`, `RXTRACE` and
+`REXX_API_DIR`; its wording is not specified. An `-e` or an `-o` with no word after it still gives the usage
 text. A help word before a program name or an `-e` is ignored as any other
 option word is, so the program runs, and `-h` takes [the place of an option
 word in `.syscargs`](r:env.invocation.syscargs). ooRexx writes no help text,
