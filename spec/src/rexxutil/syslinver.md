@@ -14,9 +14,10 @@ answer is a host value, and a program reads the value from the system.
 ## Systems
 
 r[util.syslinver.linux]
-Among the Unix-like systems SysLinVer is provided on Linux alone. On another
-one, such as macOS, no routine has its name, so that a call raises `SYNTAX
-43.1` as a call of [a Windows-only function](r:util.index.windows) does there.
+SysLinVer is provided on Linux alone. On another system, such as macOS or
+Windows, no routine has its name, so that a call raises `SYNTAX 43.1` as a
+call of [a Windows-only function](r:util.index.windows) does on a Unix-like
+system.
 
 ## Arguments
 

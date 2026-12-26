@@ -281,7 +281,48 @@ pub(crate) fn search_with(
             Err(_) => Found::Missing,
         }
     })?;
-    Some(located(&hit))
+    let found = located(&hit);
+    #[cfg(windows)]
+    let found = stored_spelling(found);
+    Some(found)
+}
+
+/// `path` with its last component spelled as its directory stores it. Windows finds a file under a name
+/// in any case, and the name of the program is that of its file.
+#[cfg(windows)]
+fn stored_spelling(path: Vec<u8>) -> Vec<u8> {
+    let Some(at) = path
+        .iter()
+        .rposition(|byte| SEPARATORS.contains(&char::from(*byte)))
+    else {
+        return path;
+    };
+    // The separator stays with the directory, so that `C:\x.rex` reads `C:\` and not the current
+    // directory of the drive.
+    let (directory, name) = path.split_at(at + 1);
+    let Ok(name) = std::str::from_utf8(name) else {
+        return path;
+    };
+    let Ok(entries) = std::fs::read_dir(crate::paths::os_path(directory)) else {
+        return path;
+    };
+    let mut stored = None;
+    for entry in entries.flatten() {
+        let entry = entry.file_name();
+        let Some(entry) = entry.to_str() else {
+            continue;
+        };
+        if entry == name {
+            return path;
+        }
+        if stored.is_none() && entry.to_uppercase() == name.to_uppercase() {
+            stored = Some(entry.to_owned());
+        }
+    }
+    match stored {
+        Some(stored) => [directory, stored.as_bytes()].concat(),
+        None => path,
+    }
 }
 
 /// `bytes` with each byte as the `char` of the same value.

@@ -1424,3 +1424,59 @@ pub(crate) fn request_shutdown(
         status
     }
 }
+
+/// The C library's number for the Windows error `number`, as the C library's own functions put it
+/// where they fail: a stream reports its errors in the C library's numbers, as on a Unix-like system.
+pub(crate) fn c_errno(number: i32) -> i32 {
+    match number {
+        // ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, ERROR_INVALID_DRIVE, ERROR_NO_MORE_FILES,
+        // ERROR_BAD_NETPATH, ERROR_BAD_NET_NAME, ERROR_BAD_PATHNAME, ERROR_FILENAME_EXCED_RANGE
+        2 | 3 | 15 | 18 | 53 | 67 | 161 | 206 => libc::ENOENT,
+        // ERROR_TOO_MANY_OPEN_FILES
+        4 => libc::EMFILE,
+        // ERROR_ACCESS_DENIED, ERROR_CURRENT_DIRECTORY, ERROR_WRITE_PROTECT to
+        // ERROR_SHARING_BUFFER_EXCEEDED, ERROR_NETWORK_ACCESS_DENIED, ERROR_CANNOT_MAKE,
+        // ERROR_FAIL_I24, ERROR_DRIVE_LOCKED, ERROR_SEEK_ON_DEVICE, ERROR_NOT_LOCKED,
+        // ERROR_LOCK_FAILED
+        5 | 16 | 19..=36 | 65 | 82 | 83 | 108 | 132 | 158 | 167 => libc::EACCES,
+        // ERROR_INVALID_HANDLE, ERROR_INVALID_TARGET_HANDLE, ERROR_DIRECT_ACCESS_HANDLE
+        6 | 114 | 130 => libc::EBADF,
+        // ERROR_ARENA_TRASHED, ERROR_NOT_ENOUGH_MEMORY, ERROR_INVALID_BLOCK, ERROR_NOT_ENOUGH_QUOTA
+        7..=9 | 1816 => libc::ENOMEM,
+        // ERROR_BAD_ENVIRONMENT
+        10 => libc::E2BIG,
+        // ERROR_BAD_FORMAT, ERROR_INVALID_STARTING_CODESEG to ERROR_INFLOOP_IN_RELOC_CHAIN
+        11 | 188..=202 => libc::ENOEXEC,
+        // ERROR_NOT_SAME_DEVICE
+        17 => libc::EXDEV,
+        // ERROR_FILE_EXISTS, ERROR_ALREADY_EXISTS
+        80 | 183 => libc::EEXIST,
+        // ERROR_NO_PROC_SLOTS, ERROR_MAX_THRDS_REACHED, ERROR_NESTING_NOT_ALLOWED
+        89 | 164 | 215 => libc::EAGAIN,
+        // ERROR_BROKEN_PIPE
+        109 => libc::EPIPE,
+        // ERROR_DISK_FULL
+        112 => libc::ENOSPC,
+        // ERROR_WAIT_NO_CHILDREN, ERROR_CHILD_NOT_COMPLETE
+        128 | 129 => libc::ECHILD,
+        // ERROR_DIR_NOT_EMPTY
+        145 => libc::ENOTEMPTY,
+        0 => 0,
+        // ERROR_INVALID_FUNCTION, ERROR_INVALID_ACCESS, ERROR_INVALID_DATA, ERROR_INVALID_PARAMETER,
+        // ERROR_NEGATIVE_SEEK and every other number
+        _ => libc::EINVAL,
+    }
+}
+
+/// The C library's text for its error number `errno`.
+pub(crate) fn c_error_text(errno: i32) -> Vec<u8> {
+    // SAFETY: `strerror` answers a NUL-terminated string in a buffer of the calling thread, which is
+    // copied before the thread calls it again.
+    unsafe {
+        let text = libc::strerror(errno);
+        if text.is_null() {
+            return Vec::new();
+        }
+        std::ffi::CStr::from_ptr(text).to_bytes().to_vec()
+    }
+}
