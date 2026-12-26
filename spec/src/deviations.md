@@ -2428,13 +2428,14 @@ with names are written out in full on correxxt and on ooRexx r14230. See the
 ## 251. A TLS name that is no host name is refused
 
 `startTLS` of the `oosockets.cls` package, given a name that is no host name
-or address, such as `""`, raises `SYNTAX 48.4` with `not a host name or
-address` before any handshake and closes the socket, and `TLSSocket~new` given
-such a host raises the same before it connects
-([rule](r:oosockets.tlssocket.deviation.251)). ooRexx r13934 starts the
-handshake with the name: with `""` it checks no name, so that a certificate
-made for another host is accepted, and another name is checked as a host name. Ruled by
-the owner on 2026-12-19 (#1245).
+or address, such as `127.1`, `.example` or `a..b`, raises `SYNTAX 48.4` with
+`not a host name or address` before any handshake and closes the socket, and
+`TLSSocket~new` given such a host raises the same before it connects
+([rule](r:oosockets.tlssocket.deviation.251)). ooRexx makes the handshake and
+checks the certificate for the name as a host name, so that its `SYNTAX 48.4`
+says `certificate does not match the host name`. The null string and a name
+with a NUL are refused as ooRexx refuses them. Ruled by the owner on
+2026-12-19 (#1245).
 
 ## 252. Reads after a failed server handshake fail again at once
 

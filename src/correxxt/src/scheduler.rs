@@ -5966,6 +5966,18 @@ impl Interp {
         halt_owes_a_wait(&self.activity)
     }
 
+    /// Has a halt request queued for the running call end the next wait the
+    /// call begins, whoever asked for it and whether or not it has ended one:
+    /// for the waits any halt ends (`r[oosockets.index.timeouts.halt]`).
+    pub(crate) fn halt_ends_next_wait(&mut self) {
+        let here = self.activity.running.as_ref().map(|running| running.id);
+        for pending in self.activity.pending_traps.iter_mut() {
+            if pending.request && Some(pending.activation) == here {
+                pending.wakes = true;
+            }
+        }
+    }
+
     /// Records that the running activity's halt requests have ended their
     /// one wait.
     pub(crate) fn halt_ended_a_wait(&mut self) {
