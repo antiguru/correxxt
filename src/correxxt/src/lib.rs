@@ -2785,6 +2785,24 @@ impl Interp {
         }
         Rc::from(values)
     }
+
+    /// [`Interp::shared_arguments`] written into `spare` where that has the
+    /// same length and no other holder.
+    #[inline]
+    pub(crate) fn shared_arguments_over(
+        &self,
+        spare: Option<Rc<[Option<ObjRef>]>>,
+        values: &[Option<ObjRef>],
+    ) -> Rc<[Option<ObjRef>]> {
+        if let Some(mut spare) = spare
+            && spare.len() == values.len()
+            && let Some(slots) = Rc::get_mut(&mut spare)
+        {
+            slots.copy_from_slice(values);
+            return spare;
+        }
+        self.shared_arguments(values)
+    }
 }
 
 /// Where a variable lives: a frame slot, or a name in a scope pool on some
