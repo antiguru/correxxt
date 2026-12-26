@@ -1,6 +1,8 @@
 //! Runs of plain clauses: consecutive clauses that only read simple variables
 //! and constants, do small-integer arithmetic and assign simple variables, or
-//! do nothing at all (`NOP`).
+//! do nothing at all (`NOP`), and the `IF` and `WHEN` clauses that compare two
+//! small integers. A run follows such a condition to the clause that the
+//! driver would go on at.
 //!
 //! A clause's opening and boundary look for work that such a clause can
 //! neither find nor cause while [`Interp::steady`] holds. So a run asks once,
@@ -51,9 +53,14 @@ pub(crate) fn plain_clauses(ops: &[Op], openings: &[ClauseOpening]) -> Box<[Cell
         let (index, end) = (usize::cast_from(*index), usize::cast_from(*end));
         if matches!(op, Op::Clause { .. })
             && openings.get(index).is_some_and(|opening| opening.tabled)
-            && ops
-                .get(at + 1..end)
-                .is_some_and(|region| region.iter().all(takes))
+            && ops.get(at + 1..end).is_some_and(|region| {
+                region.iter().all(takes)
+                    && !region
+                        .iter()
+                        .rev()
+                        .skip(1)
+                        .any(|op| matches!(op, Op::Store { .. } | Op::ConditionJump { .. }))
+            })
         {
             plain[index].set(Plain::Joins);
             if let Some((clause, after)) = before
@@ -77,6 +84,10 @@ fn takes(op: &Op) -> bool {
         Op::TraceLiteral { .. } | Op::TraceRead { .. } | Op::TraceOperator { .. } => true,
         Op::Load { read, at, .. } => matches!(read, SymbolRead::Simple) && at.resolved().is_some(),
         Op::Store { at, .. } => at.resolved().is_some(),
+        Op::Binary { op, .. } => crate::eval::compares_small_ints(*op),
+        Op::ConditionJump { keyword, .. } => {
+            matches!(keyword, ConditionKeyword::If | ConditionKeyword::When)
+        }
         _ => false,
     }
 }
@@ -142,135 +153,217 @@ impl Interp {
         // own in a chunk compiled for that setting.
         debug_assert!(!self.trace_mode().results && !self.tracing_intermediates());
         let digits = self.numeric_settings().digits();
-        let mut countdown = self.clause_countdown;
+        let exact = self.numeric_settings().fuzz() == 0;
         let frame = self.activation().frame;
         let Some(slots) = self.roots.top_window(frame) else {
             return start;
         };
-        let mut pc = start;
-        let mut last = None;
+        let mut countdown = self.clause_countdown;
+        // The ops from the one the run is at, and those from the opening of
+        // its last clause and of the clause before that, by how many they are.
+        let mut rest = stream.get(usize::cast_from(start)..).unwrap_or(&[]);
+        let mut last = NO_CLAUSE;
+        let mut before = NO_CLAUSE;
+        #[cfg(test)]
         let mut ran = 0_usize;
-        // The clause the run ends at because it isn't one of them, or no
-        // longer is.
-        let mut turned_away = false;
-        while countdown > 1
-            && let Some(&Op::Clause { index, end }) = stream.get(usize::cast_from(pc))
-        {
-            let index = usize::cast_from(index);
-            if chunk.plain_at(index) == Plain::No {
-                turned_away = true;
-                break;
-            }
-            let Some(ops) = stream.get(usize::cast_from(pc) + 1..usize::cast_from(end)) else {
-                break;
+        // The op between two clauses or the opening of one, and then the ops of
+        // the clause. One `match` for both takes fewer instructions but up to a
+        // quarter more time: measure a change to the loops' shape.
+        let end = 'clauses: loop {
+            let [op, after @ ..] = rest else {
+                break RunEnd::Between;
             };
-            match run_plain_ops(code, chunk, registers, slots, digits, ops) {
-                Ran::Whole => {}
-                Ran::NotYet => break,
-                Ran::Refused => {
+            match op {
+                Op::Clause { index, .. } => {
+                    if countdown <= 1 {
+                        break RunEnd::Between;
+                    }
+                    if chunk.plain_at(usize::cast_from(*index)) == Plain::No {
+                        break RunEnd::TurnedAway;
+                    }
+                    #[cfg(test)]
+                    {
+                        ran += 1;
+                    }
+                    countdown -= 1;
+                    before = last;
+                    last = rest.len();
+                    rest = after;
+                }
+                // The end of a branch is a clause boundary, and counted as
+                // one, which has nothing to do here
+                // ([`Interp::end_promoted_branch`]).
+                Op::EndBranch => {
+                    if countdown <= 1 {
+                        break RunEnd::Between;
+                    }
+                    countdown -= 1;
+                    rest = after;
+                    continue;
+                }
+                Op::Jump { target } => {
+                    let Some(there) = stream.get(usize::cast_from(*target)..) else {
+                        break RunEnd::Between;
+                    };
+                    rest = there;
+                    continue;
+                }
+                _ => break RunEnd::Between,
+            }
+            loop {
+                let [op, after @ ..] = rest else {
+                    break 'clauses RunEnd::Between;
+                };
+                match op {
+                    Op::Load {
+                        symbol, at, dst, ..
+                    } => {
+                        debug_assert!(chunk.holds_register(*dst));
+                        debug_assert_eq!(code.slot_for(*symbol), at.resolved());
+                        let Some(value) = at
+                            .resolved()
+                            .and_then(|slot| slots.get(slot))
+                            .and_then(|slot| slot.get())
+                        else {
+                            break 'clauses RunEnd::Refused;
+                        };
+                        registers.set(*dst, value);
+                    }
+                    Op::Const { dst, konst } => {
+                        debug_assert!(chunk.holds_register(*dst));
+                        let value = chunk.interned_konst(*konst);
+                        if value == ObjRef::NIL {
+                            break 'clauses RunEnd::NotYet;
+                        }
+                        registers.set(*dst, value);
+                    }
+                    Op::LoadConstant { symbol, dst } => {
+                        debug_assert!(chunk.holds_register(*dst));
+                        let value = chunk.interned_symbol(*symbol);
+                        if value == ObjRef::NIL {
+                            break 'clauses RunEnd::NotYet;
+                        }
+                        registers.set(*dst, value);
+                    }
+                    Op::Arith {
+                        op, lhs, rhs, dst, ..
+                    } => {
+                        debug_assert!(chunk.holds_register(*lhs) && chunk.holds_register(*rhs));
+                        debug_assert!(chunk.holds_register(*dst));
+                        let (left, right) = (registers.get(*lhs), registers.get(*rhs));
+                        let Some(value) = crate::eval::tagged_int_arith(*op, left, right, digits)
+                        else {
+                            break 'clauses RunEnd::Refused;
+                        };
+                        registers.set(*dst, value);
+                    }
+                    Op::Binary {
+                        op, lhs, rhs, dst, ..
+                    } => {
+                        debug_assert!(chunk.holds_register(*lhs) && chunk.holds_register(*rhs));
+                        debug_assert!(chunk.holds_register(*dst));
+                        let (left, right) = (registers.get(*lhs), registers.get(*rhs));
+                        if !exact {
+                            break 'clauses RunEnd::Refused;
+                        }
+                        let Some(holds) = crate::eval::small_int_compare(*op, left, right, digits)
+                        else {
+                            break 'clauses RunEnd::Refused;
+                        };
+                        registers.set(*dst, crate::eval::logical(holds));
+                    }
+                    // A store and a jump are the last ops of their clause.
+                    Op::Store { at, src, .. } => {
+                        debug_assert!(chunk.holds_register(*src));
+                        let Some(slot) = at.resolved().and_then(|slot| slots.get_mut(slot)) else {
+                            break 'clauses RunEnd::Refused;
+                        };
+                        *slot = VarSlot::of(Some(registers.get(*src)));
+                        rest = after;
+                        continue 'clauses;
+                    }
+                    Op::ConditionJump { reg, target, .. } => {
+                        debug_assert!(chunk.holds_register(*reg));
+                        let next = match crate::eval::truth_without_conversion(registers.get(*reg))
+                        {
+                            Some(true) => Some(after),
+                            Some(false) => stream.get(usize::cast_from(*target)..),
+                            None => None,
+                        };
+                        let Some(next) = next else {
+                            break 'clauses RunEnd::Refused;
+                        };
+                        rest = next;
+                        continue 'clauses;
+                    }
+                    Op::TraceLiteral { .. } | Op::TraceRead { .. } | Op::TraceOperator { .. } => {}
+                    // No op, or no more, in the clause.
+                    _ => continue 'clauses,
+                }
+                rest = after;
+            }
+        };
+        let index_at = |left: usize| match stream.get(stream.len() - left) {
+            Some(Op::Clause { index, .. }) => usize::cast_from(*index),
+            _ => unreachable!("a run keeps the openings of its clauses"),
+        };
+        let mut left = rest.len();
+        let turned_away = match end {
+            RunEnd::Between => false,
+            RunEnd::TurnedAway => true,
+            RunEnd::NotYet | RunEnd::Refused => {
+                let refused = matches!(end, RunEnd::Refused);
+                if refused {
                     #[cfg(test)]
                     count_plain_refusal();
-                    chunk.set_plain(index, Plain::No);
-                    turned_away = true;
-                    break;
+                    chunk.set_plain(index_at(last), Plain::No);
                 }
+                #[cfg(test)]
+                {
+                    ran -= 1;
+                }
+                left = last;
+                last = before;
+                countdown += 1;
+                refused
             }
-            #[cfg(test)]
-            {
-                count_clause_op_entry();
-                count_plain_clause();
-            }
-            countdown -= 1;
-            ran += 1;
-            last = Some(index);
-            pc = end;
+        };
+        #[cfg(test)]
+        for _ in 0..ran {
+            count_clause_op_entry();
+            count_plain_clause();
         }
-        if let Some(last) = last {
-            if ran == 1 && turned_away {
-                chunk.set_plain(last, Plain::Joins);
-            }
-            self.clause_countdown = countdown;
-            self.enter_steady_clause(code, chunk, last);
+        if last == NO_CLAUSE {
+            return start;
         }
-        pc
+        let index = index_at(last);
+        // The run's one clause is its first, as it only goes forward.
+        if turned_away && stream.len() - last == usize::cast_from(start) {
+            chunk.set_plain(index, Plain::Joins);
+        }
+        self.clause_countdown = countdown;
+        self.enter_steady_clause(code, chunk, index);
+        u32::try_from(stream.len() - left).expect("an op's place, which fits")
     }
 }
 
-/// What came of a plain clause's ops.
-enum Ran {
-    Whole,
-    /// Nothing but registers written: a constant isn't built yet, which the
-    /// driver does as it runs the clause.
+/// In place of how many ops there are from a clause on, where there is no
+/// clause: a clause has an op.
+const NO_CLAUSE: usize = 0;
+
+/// Why a run ended.
+enum RunEnd {
+    /// At a clause that is due, or an op between clauses that it leaves to
+    /// the driver.
+    Between,
+    /// At a clause that isn't one of a run's, or no longer is.
+    TurnedAway,
+    /// In a clause, with nothing but registers written: a constant isn't
+    /// built yet, which the driver does as it runs the clause.
     NotYet,
-    /// Nothing but registers written: a value that needs the driver.
+    /// In a clause, with nothing but registers written: a value that needs
+    /// the driver.
     Refused,
-}
-
-/// Runs the ops of one plain clause, whose only store is its last op.
-#[inline(always)]
-fn run_plain_ops(
-    code: &Code<'_>,
-    chunk: &Chunk,
-    registers: RegFrame<'_>,
-    slots: &mut [VarSlot],
-    digits: u64,
-    ops: &[Op],
-) -> Ran {
-    for op in ops {
-        match op {
-            Op::Load {
-                symbol, at, dst, ..
-            } => {
-                debug_assert!(chunk.holds_register(*dst));
-                debug_assert_eq!(code.slot_for(*symbol), at.resolved());
-                let Some(value) = at
-                    .resolved()
-                    .and_then(|slot| slots.get(slot))
-                    .and_then(|slot| slot.get())
-                else {
-                    return Ran::Refused;
-                };
-                registers.set(*dst, value);
-            }
-            Op::Const { dst, konst } => {
-                debug_assert!(chunk.holds_register(*dst));
-                let value = chunk.interned_konst(*konst);
-                if value == ObjRef::NIL {
-                    return Ran::NotYet;
-                }
-                registers.set(*dst, value);
-            }
-            Op::LoadConstant { symbol, dst } => {
-                debug_assert!(chunk.holds_register(*dst));
-                let value = chunk.interned_symbol(*symbol);
-                if value == ObjRef::NIL {
-                    return Ran::NotYet;
-                }
-                registers.set(*dst, value);
-            }
-            Op::Arith {
-                op, lhs, rhs, dst, ..
-            } => {
-                debug_assert!(chunk.holds_register(*lhs) && chunk.holds_register(*rhs));
-                debug_assert!(chunk.holds_register(*dst));
-                let (left, right) = (registers.get(*lhs), registers.get(*rhs));
-                let Some(value) = crate::eval::tagged_int_arith(*op, left, right, digits) else {
-                    return Ran::Refused;
-                };
-                registers.set(*dst, value);
-            }
-            Op::Store { at, src, .. } => {
-                debug_assert!(chunk.holds_register(*src));
-                let Some(slot) = at.resolved().and_then(|slot| slots.get_mut(slot)) else {
-                    return Ran::Refused;
-                };
-                *slot = VarSlot::of(Some(registers.get(*src)));
-            }
-            Op::TraceLiteral { .. } | Op::TraceRead { .. } | Op::TraceOperator { .. } => {}
-            _ => return Ran::Refused,
-        }
-    }
-    Ran::Whole
 }
 
 #[cfg(test)]

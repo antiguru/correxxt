@@ -1849,23 +1849,28 @@ pub(crate) fn view_target_name<'a>(code: &Code<'a>, target: Target<'a>) -> (&'a 
     }
 }
 
-/// Whether `op` is one of the eight strict comparison operators -- decided
-/// directly off `Operator` rather than off `CompareOp`, because
-/// `CompareOp::is_strict` is private to `correxxt-num` (`compare.rs`) and this
-/// crate has no other need for a public one: strictness is only ever asked
-/// here, to decide whether calling `to_number` is worth it at all before
-/// `compare_decoded` is reached (a strict comparison never looks at a
-/// `Number`, so parsing one first would be pure waste).
+/// Whether [`small_int_compare`] answers for `op` at all.
+pub(crate) fn compares_small_ints(op: Operator) -> bool {
+    is_comparison(op)
+        && (!is_strict_compare(op)
+            || matches!(
+                compare_op(op),
+                CompareOp::StrictEqual | CompareOp::StrictNotEqual
+            ))
+}
+
 /// Whether two tagged small integers settle `op` between them, and how.
-fn small_int_compare(op: Operator, left: ObjRef, right: ObjRef, digits: u64) -> Option<bool> {
+pub(crate) fn small_int_compare(
+    op: Operator,
+    left: ObjRef,
+    right: ObjRef,
+    digits: u64,
+) -> Option<bool> {
     let (Decoded::SmallInt(left), Decoded::SmallInt(right)) = (left.decode(), right.decode())
     else {
         return None;
     };
-    // `i128` so the bound itself cannot overflow at the `DIGITS` a program may
-    // set, and so `abs` has a value for `i64::MIN`.
-    let bound = 10i128.checked_pow(u32::try_from(digits).ok()?)?;
-    if i128::from(left).abs() >= bound || i128::from(right).abs() >= bound {
+    if !within_digits(left, digits) || !within_digits(right, digits) {
         return None;
     }
     Some(match compare_op(op) {
@@ -1882,6 +1887,13 @@ fn small_int_compare(op: Operator, left: ObjRef, right: ObjRef, digits: u64) -> 
     })
 }
 
+/// Whether `op` is one of the eight strict comparison operators -- decided
+/// directly off `Operator` rather than off `CompareOp`, because
+/// `CompareOp::is_strict` is private to `correxxt-num` (`compare.rs`) and this
+/// crate has no other need for a public one: strictness is only ever asked
+/// here, to decide whether calling `to_number` is worth it at all before
+/// `compare_decoded` is reached (a strict comparison never looks at a
+/// `Number`, so parsing one first would be pure waste).
 fn is_strict_compare(op: Operator) -> bool {
     use Operator::*;
     matches!(
