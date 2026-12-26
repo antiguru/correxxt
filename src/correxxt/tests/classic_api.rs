@@ -2115,12 +2115,12 @@ fn a_halt_from_another_thread_reaches_a_native_calls_activity() {
 }
 
 /// `RexxSetHalt` naming `RexxStart`'s thread, from another thread, while the program waits in
-/// CHARS on a named pipe that a writer feeds a second later: the wait is not ended, so CHARS
-/// answers 1 once the character arrives, and the HALT is taken after that clause. Standard output
-/// is the oracle's, measured with the same driver built against it.
+/// CHARS on a named pipe that a writer feeds a second later: the halt ends the wait as a signal's
+/// does, CHARS answers 0, and the HALT is taken at the end of that clause; a later read gets the
+/// character. The oracle goes on waiting and answers `halted 1 x` (Deviation 10).
 // spec: bif.chars.transient
 #[test]
-fn a_halt_from_rexx_set_halt_does_not_end_a_wait_on_a_pipe() {
+fn a_halt_from_rexx_set_halt_ends_a_wait_on_a_pipe() {
     let output = run_driver(
         "latehalt",
         &[(
@@ -2135,7 +2135,59 @@ fn a_halt_from_rexx_set_halt_does_not_end_a_wait_on_a_pipe() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        "halt from another thread=0\nrc=0 result=halted 1 x\n"
+        "halt from another thread=0\nrc=0 result=halted 0 x\n"
+    );
+}
+
+/// The same halt while the program waits in LINEIN for a line of a named pipe: LINEIN fails as an
+/// interrupted read, answers the null string and leaves the state `ERROR`, and the part of the
+/// line that had come is kept for the next read. The oracle goes on waiting (Deviation 10).
+// spec: bif.linein.transient
+#[test]
+fn a_halt_from_rexx_set_halt_ends_a_line_wait_on_a_pipe() {
+    // A directory of its own, so that it runs beside the CHARS test.
+    let output = run_binary(
+        &driver("latehalt"),
+        "latehalt-line",
+        &[(
+            "late.rex",
+            "address system 'rm -f f; mkfifo f; (printf a; sleep 1.5; printf \"b\\n\") > f &'\n\
+             signal on halt\nc = 'unset'\nc = linein('f')\n\
+             say 'after' c\nreturn 'not halted'\n\
+             halt: return 'halted ['c']' stream('f', 's') '['linein('f')']'\n",
+        )],
+        &["late.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "halt from another thread=0\nrc=0 result=halted [] ERROR [ab]\n"
+    );
+}
+
+/// The same halt while the program waits in CHARIN for characters of a named pipe: CHARIN fails as
+/// an interrupted read, answers the null string and leaves the state `ERROR`, and the characters
+/// it had taken stay for the next read. The oracle goes on waiting (Deviation 10).
+// spec: bif.charin.transient
+#[test]
+fn a_halt_from_rexx_set_halt_ends_a_character_wait_on_a_pipe() {
+    // A directory of its own, so that it runs beside the other two.
+    let output = run_binary(
+        &driver("latehalt"),
+        "latehalt-char",
+        &[(
+            "late.rex",
+            "address system 'rm -f f; mkfifo f; (printf a; sleep 1.5; printf b) > f &'\n\
+             signal on halt\nc = 'unset'\nc = charin('f', , 4)\n\
+             say 'after' c\nreturn 'not halted'\n\
+             halt: return 'halted ['c']' stream('f', 's') '['charin('f', , 2)']'\n",
+        )],
+        &["late.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "halt from another thread=0\nrc=0 result=halted [] ERROR [ab]\n"
     );
 }
 

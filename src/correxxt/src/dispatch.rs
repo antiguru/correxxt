@@ -3744,7 +3744,13 @@ impl Interp {
                     let started =
                         self.run_external(*arity, resolution, receiver, name, args, |interp| {
                             begin(interp, cleared, receiver, resolution.scope, args)
-                        })?;
+                        });
+                    // As for an implemented method: a condition the method raised, such as a
+                    // stream's NOTREADY, may have left native frames owed.
+                    if !self.activity.native_frames_owed.is_empty() {
+                        self.settle_native_frames_owed(resolution, receiver, name, args)?;
+                    }
+                    let started = started?;
                     match started {
                         NativeStarted::Ran(value) => Ok(value),
                         NativeStarted::Entered(then) => {

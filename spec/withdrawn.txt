@@ -114,6 +114,7 @@ oosockets.dns.deviation.232
 oosockets.dns.deviation.240
 oosockets.tlsoptions.deviation.248
 class.array.deviation.107
+class.ticker.deviation.119
 class.datetime.deviation.211
 class.datetime.deviation.212
 class.datetime.deviation.288

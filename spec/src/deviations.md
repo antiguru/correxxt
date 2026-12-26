@@ -98,16 +98,26 @@ SIGINT and SIGTERM halt the program with `4.1` even when SIGHUP is ignored, as
 under `nohup`; ooRexx installs no handler then and the signal kills it. A halt
 that a signal asks for wakes an activity that waits in SysSleep, for a GUARD
 WHEN condition or for a semaphore, and ends a LINEIN's wait for a line of a
-named pipe, keeping the part of the line that had come for the next read; a
-wait for the result or the end of a
-message, or for a lock, is not woken. ooRexx ends only the SysSleep, the
-SysGetKey, the SysWaitEventSem or SysRequestMutexSem with no time limit and
-the wait for a command of the activity that the program began on, and can
-leave the other waits waiting for ever; its LINEIN on a named pipe goes on
-waiting until a line end or the end of the input comes. A halted wait for a command sets RC to -4, where
-ooRexx's RC is unpredictable. When native code asks for a halt of every
-activity, that halt wakes the same waits, and ooRexx ends none of them. The
-LINEIN wait was added by the owner on 2026-12-21 (#1960).
+named pipe, keeping the part of the line that had come for the next read, as
+does a LINEIN that it ends waiting for the standard input, where ooRexx loses
+the rest of that line too, since its next LINEIN fails; a CHARIN that it ends
+keeps the characters it had taken for the next read too, where ooRexx loses
+them; a wait for the result or the end of a message, or for a lock, is not
+woken. ooRexx ends only the SysSleep, the SysGetKey, the SysWaitEventSem or
+SysRequestMutexSem with no time limit and the wait for a command of the activity
+that the program began on, and can leave the other waits waiting for ever; its
+LINEIN on a named pipe goes on waiting until a line end or the end of the input
+comes. A halted wait for a command sets RC to -4, where ooRexx's RC is
+unpredictable. When native code asks for a halt of every activity, that halt
+wakes the same waits, and ends a LINEIN, CHARIN, CHARS or LINES waiting for
+input of a named pipe and a LINEIN or CHARIN waiting for the standard input, and
+ooRexx ends none of them. A `halt` sent to the message an activity runs ends
+that activity's LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe
+in the same way, with the state `ERROR:4` for LINEIN and CHARIN, each keeping
+what it had taken for the next read, as on a signal; ooRexx goes on waiting. The
+LINEIN wait was added by the owner on 2026-12-21 (#1960), and the `halt` of a
+waiting read, by a message's `halt` or by native code, was ruled by the owner on
+2026-12-25; that a halted CHARIN keeps what it had taken, on 2026-12-26.
 
 ## 11. SIGPIPE in a command's child
 
@@ -186,7 +196,10 @@ WITH redirection, condition handling, package loading or a library routine
 call is blocked, every other activity waits. In ooRexx the others run
 ([rule](r:conc.activities.deviation.16)). An `OPEN` for reading of a FIFO that
 waits for a writer is not among them: the others run during it, as in ooRexx
-([rule](r:bif.stream.open.fifo)). Narrowed by the owner on 2026-12-25.
+([rule](r:bif.stream.open.fifo)), and neither are LINEIN, CHARIN, CHARS, LINES
+and ARRAYIN waiting for input of a named pipe that was not opened as a stream
+of records ([rule](r:bif.linein.transient)). Narrowed by the owner on
+2026-12-25, for `OPEN` and for LINEIN and CHARIN.
 
 ## 17. Withdrawn
 
@@ -1025,12 +1038,14 @@ subclasses of the other collection classes. `DO OVER` treats a `List` that
 items it holds ([rule](r:instr.do.deviation.118)); widened by the owner on
 2026-12-11 (#1097).
 
-## 119. A second cancel of an Alarm or a Ticker sends nothing
+## 119. A second cancel of an Alarm sends nothing
 
-A notification target of an `Alarm` or a `Ticker` is sent `cancel` once, when
-the alarm or ticker is cancelled while it is waiting; a second `cancel` of the
-same alarm or ticker sends it nothing. ooRexx sends the target `cancel` once or
-twice for a second `cancel`, depending on timing.
+A notification target of an `Alarm` is sent `cancel` once, when the alarm is
+cancelled while it is waiting; a second `cancel` of the same alarm sends it
+nothing. ooRexx sends the target `cancel` once or twice for a second `cancel`,
+depending on timing. Narrowed on 2026-12-26: ooRexx r14327 sent a `Ticker`'s
+target `cancel` once in 600 runs, as correxxt does
+([rule](r:class.ticker.cancel.again)).
 
 ## 120. previous of an index beyond the array answers the last item
 
