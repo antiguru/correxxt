@@ -152,14 +152,14 @@ const DIFFERING: &[(&str, &str, &str, &str, &str)] = &[
         "base/class/Stream.testGroup",
         "whole",
         "normal",
-        "failure, assertions 25856, rc 1, last started TEST_WRITE_FIFO, failing [TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
+        "failure, assertions 25980, rc 1, last started TEST_WRITE_FIFO, failing [TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
         "the oracle's outcome but for the last test started: the group's three test classes share one index of the framework's Relation, which lists them oldest first here and newest first on the oracle (r[class.relation.oldest.deviation.33]), so the classes run the other way round; TEST_RELATIVE_EXISTS2 and _EXISTS3 fail on the oracle too",
     ),
     (
         "base/class/Stream.testGroup",
         "whole",
         "every",
-        "failure, assertions 25856, rc 1, last started TEST_WRITE_FIFO, failing [TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
+        "failure, assertions 25980, rc 1, last started TEST_WRITE_FIFO, failing [TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
         "the oracle's outcome but for the last test started: the group's three test classes share one index of the framework's Relation, which lists them oldest first here and newest first on the oracle (r[class.relation.oldest.deviation.33]), so the classes run the other way round; TEST_RELATIVE_EXISTS2 and _EXISTS3 fail on the oracle too",
     ),
     (
