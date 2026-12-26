@@ -68,8 +68,10 @@ fn a_refused_option_is_named_up_to_a_nul() {
 }
 
 /// A pattern without wildcards names its entry: where the file system ignores case, as macOS's does,
-/// it finds the entry in another case and shows it as the pattern spells it. Elsewhere it finds nothing.
-/// The option `I` matches the listed names, so the name is shown as it is stored.
+/// it finds the entry in another case, also in a directory named in another case, and shows the name
+/// that the directory lists for it, after the directory as the pattern spells it, as ooRexx does.
+/// Elsewhere it finds nothing. The option `I` matches the listed names, so the name is shown as it is
+/// stored.
 #[test]
 fn a_pattern_without_wildcards_finds_its_entry_where_the_case_does_not_count() {
     use std::hash::BuildHasher as _;
@@ -78,10 +80,12 @@ fn a_pattern_without_wildcards_finds_its_entry_where_the_case_does_not_count() {
     std::fs::create_dir(&directory).expect("a new directory");
     std::fs::write(directory.join("UpperFile"), b"").expect("a file");
     std::fs::create_dir(directory.join("UpperDir")).expect("a directory");
+    std::fs::create_dir(directory.join("Sub")).expect("a directory");
+    std::fs::write(directory.join("Sub").join("b.txt"), b"").expect("a file");
     let caseless = directory.join("upperfile").exists();
     let source = format!(
         "d = '{}'\n\
-        do spec over .array~of('upperfile FO', 'upperdir DO', 'upperdir FO', 'upperfile FOI')\n\
+        do spec over .array~of('upperfile FO', 'upperdir DO', 'upperdir FO', 'upperfile FOI', 'SUB/B.TXT FO')\n\
           parse var spec name options\n\
           drop f.
           call SysFileTree d'/'name, 'f.', options\n\
@@ -98,9 +102,9 @@ fn a_pattern_without_wildcards_finds_its_entry_where_the_case_does_not_count() {
         String::from_utf8_lossy(&outcome.stderr)
     );
     let expected = if caseless {
-        "1 upperfile\n1 upperdir\n0 F.1\n1 UpperFile\n"
+        "1 UpperFile\n1 UpperDir\n0 F.1\n1 UpperFile\n1 SUB/b.txt\n"
     } else {
-        "0 F.1\n0 F.1\n0 F.1\n1 UpperFile\n"
+        "0 F.1\n0 F.1\n0 F.1\n1 UpperFile\n0 F.1\n"
     };
     assert_eq!(String::from_utf8_lossy(&outcome.stdout), expected);
 }

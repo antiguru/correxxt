@@ -122,7 +122,7 @@ impl Search<'_> {
         };
         let entries = self.entries(&mut directory);
         let listed = entries.iter().any(|entry| entry.matches);
-        self.named(&directory, path, listed, matches);
+        self.named(&mut directory, path, listed, matches);
         let others = waiting.len();
         for entry in entries {
             let mut is_directory = match entry.kind {
@@ -151,8 +151,9 @@ impl Search<'_> {
 
     /// The entry that the pattern names, where it has no wildcard and no entry that the directory lists
     /// matches it: on a file system that ignores case, the pattern names an entry in another case. It is
-    /// shown as the pattern spells it.
-    fn named(&self, directory: &Dir, path: &[u8], listed: bool, matches: &mut Vec<Vec<u8>>) {
+    /// shown with the name that the directory lists for it, as ooRexx shows it, or as the pattern spells
+    /// it where the listing has no entry that is that file.
+    fn named(&self, directory: &mut Dir, path: &[u8], listed: bool, matches: &mut Vec<Vec<u8>>) {
         let wildcard = |byte: &u8| matches!(byte, b'*' | b'?' | b'[');
         if listed || self.pattern.to_bytes().iter().any(wildcard) {
             return;
@@ -160,9 +161,20 @@ impl Search<'_> {
         let Some(stat) = examine(directory, self.pattern) else {
             return;
         };
-        if self.wants(FileType::from_raw_mode(stat.st_mode) == FileType::Directory) {
-            matches.push(self.shown(path, self.pattern, &stat));
+        if !self.wants(FileType::from_raw_mode(stat.st_mode) == FileType::Directory) {
+            return;
         }
+        directory.rewind();
+        let mut stored = None;
+        while let Some(Ok(read)) = directory.read() {
+            let name = read.file_name();
+            if read.ino() == stat.st_ino && !matches!(name.to_bytes(), b"." | b"..") {
+                stored = Some(name.to_owned());
+                break;
+            }
+        }
+        let name = stored.as_deref().unwrap_or(self.pattern);
+        matches.push(self.shown(path, name, &stat));
     }
 
     /// The entries of `directory` that match or may have to be searched, in the order that the system has
