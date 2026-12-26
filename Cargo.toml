@@ -49,7 +49,8 @@ unsafe_code = "deny"
 # CI job (`src/correxxt/src/ir/drive/jit_host.rs`).
 # `--cfg fuzzing`, which cargo-fuzz sets, keeps the regex engine's
 # cross-checks in fuzz builds (`src/correxxt/src/regexp.rs`).
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(loom)', 'cfg(jit_eager)', 'cfg(fuzzing)'] }
+# `--cfg hegel_tests` enables the nightly property-test dependency and tests.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(loom)', 'cfg(jit_eager)', 'cfg(fuzzing)', 'cfg(hegel_tests)'] }
 
 # Adopted from `TimelyDataflow/timely-dataflow`'s `Cargo.toml`. Levels follow
 # that file except where a line below says otherwise.

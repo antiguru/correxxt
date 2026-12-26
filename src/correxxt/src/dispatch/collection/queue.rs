@@ -334,3 +334,13 @@ say c~pull c~append(10) c~allItems~makeString('L', ',')
         }
     }
 }
+
+#[cfg(all(
+    test,
+    hegel_tests,
+    target_os = "linux",
+    target_pointer_width = "64",
+    not(miri),
+    not(loom)
+))]
+mod model;

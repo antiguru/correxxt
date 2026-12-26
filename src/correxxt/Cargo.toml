@@ -285,6 +285,11 @@ correxxt-spec = { path = "../spec" }
 [target.'cfg(loom)'.dev-dependencies]
 loom = "0.7.3"
 
+# Hegel's native property-test engine is in beta. Pin the public API exactly,
+# and compile only for opt-in nightly checks on 64-bit Linux, outside Loom and Miri.
+[target.'cfg(all(hegel_tests, target_os = "linux", target_pointer_width = "64", not(miri), not(loom)))'.dev-dependencies]
+hegeltest = "=0.54.10"
+
 # `librexx.so` and `librexxapi.so`, which `tests/classic_api.rs` compiles the ooTest native
 # libraries against. The CLI loads the interpreter library at run time. Path-only, as above.
 # Miri builds no `cdylib`, and the unit tests that run under it load neither library.
