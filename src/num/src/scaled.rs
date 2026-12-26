@@ -405,8 +405,26 @@ impl Scaled {
         }
         let first = i64::from(self.exponent) - i64::from(other.exponent) + i64::from(self.length)
             - i64::from(other.length);
+        // A remainder of the dividend's own digits, rounded to DIGITS as every
+        // remainder is: the cut may have left the dividend a digit more.
+        let rest = |magnitude: u128, exponent: i32| {
+            let (kept, moved) = rounded(magnitude, digits)?;
+            let mantissa = i64::try_from(kept).expect("at most WIDEST digits");
+            Some(Scaled {
+                mantissa: if self.is_negative() {
+                    -mantissa
+                } else {
+                    mantissa
+                },
+                exponent: exponent.checked_add(moved)?,
+                length: digit_length(kept),
+            })
+        };
         if first < 0 {
-            return Some(if remainder { self } else { Scaled::ZERO });
+            if remainder {
+                return rest(u128::from(self.mantissa.unsigned_abs()), self.exponent);
+            }
+            return Some(Scaled::ZERO);
         }
         let exponent = self.exponent.min(other.exponent);
         let aligned = |value: Scaled| {
@@ -441,24 +459,13 @@ impl Scaled {
                 length: quotient_length,
             });
         }
-        let (magnitude, exponent) = if quotient == 0 {
-            (u128::from(self.mantissa.unsigned_abs()), self.exponent)
+        if quotient == 0 {
+            rest(u128::from(self.mantissa.unsigned_abs()), self.exponent)
         } else if residue == 0 {
-            return Some(Scaled::ZERO);
+            Some(Scaled::ZERO)
         } else {
-            (residue, exponent)
-        };
-        let (kept, moved) = rounded(magnitude, digits)?;
-        let mantissa = i64::try_from(kept).expect("at most WIDEST digits");
-        Some(Scaled {
-            mantissa: if self.is_negative() {
-                -mantissa
-            } else {
-                mantissa
-            },
-            exponent: exponent.checked_add(moved)?,
-            length: digit_length(kept),
-        })
+            rest(residue, exponent)
+        }
     }
 
     /// The numeric comparison at `digits` with `FUZZ` 0, where both values

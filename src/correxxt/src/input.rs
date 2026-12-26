@@ -733,14 +733,10 @@ impl Interp {
     /// Up to `wanted` bytes of `.input`, for `.STDIN~CHARIN`: from a pipe it
     /// waits until all of them have come or the input has ended. `None` where
     /// a halt ended the wait, as an interrupted read: what had come of the
-    /// count is dropped (`r[bif.charin.transient]`).
+    /// count stays for the next read (`r[bif.charin.transient]`).
     pub(crate) fn input_bytes(&mut self, wanted: usize) -> Result<Option<Vec<u8>>, Failure> {
         self.hand_over_before_read();
         if !self.fill_stdin(Need::Bytes(wanted))? {
-            if let Source::Stdin(stdin) = &mut self.input.source {
-                stdin.line_scan.consume(stdin.buffered.len());
-                stdin.buffered.clear();
-            }
             return Ok(None);
         }
         Ok(Some(self.input.read_bytes(wanted)))

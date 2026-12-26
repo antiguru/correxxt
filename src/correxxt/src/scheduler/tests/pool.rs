@@ -135,6 +135,8 @@ fn library() -> correxxt_api::load::Library {
         ("AWAITSENDTWICE", correxxt_api::load::await_send_twice),
         ("SIGNALAWAITSEND", correxxt_api::load::signal_await_send),
         ("AWAITFILE", correxxt_api::load::await_file_briefly),
+        ("NAPSIGNALAWAIT", correxxt_api::load::nap_signal_await),
+        ("AWAITATTACHSEND", correxxt_api::load::await_attach_send),
         ("BOOM", boom),
         ("BOOMMARKED", boom_marked),
     ])
@@ -181,6 +183,10 @@ pub(super) struct Shape {
     pub(super) panic_at_call_end: Option<std::path::PathBuf>,
     pub(super) fail_native_wait: bool,
     pub(super) switch: Option<crate::SwitchMode>,
+    /// Never serve a held recall of a callback of a blocked call of the interpreter's thread.
+    pub(super) hold_call_recalls: bool,
+    /// A file main's vacated call writes once it posts a recall for a vacancy out of force.
+    pub(super) recall_posted: Option<std::path::PathBuf>,
 }
 
 pub(super) const SHAPE: Shape = Shape {
@@ -195,6 +201,8 @@ pub(super) const SHAPE: Shape = Shape {
     panic_at_call_end: None,
     fail_native_wait: false,
     switch: None,
+    hold_call_recalls: false,
+    recall_posted: None,
 };
 
 /// A run: its outcome, its driver exits, the pool threads it spawned beyond
@@ -215,6 +223,8 @@ pub(super) struct Ran {
     pub(super) abandoned: usize,
     /// How many times the run held a callback back for want of room.
     pub(super) held_back: u64,
+    /// How many recalls a callback of the run withdrew.
+    pub(super) withdrawn: u64,
     /// Whether the run's interpreter was dropped once it had served its calls: its pool,
     /// which the interpreter and each pool thread hold, was released within ten seconds of the
     /// run's end. `None` where the run made no pool.
@@ -287,6 +297,12 @@ pub(super) fn run_shaped(source: &str, shape: Shape) -> std::thread::Result<Ran>
             if shape.fail_native_wait {
                 crate::set_fail_native_wait();
             }
+            if shape.hold_call_recalls {
+                crate::scheduler::hold_call_recalls();
+            }
+            if let Some(path) = shape.recall_posted {
+                crate::dispatch::library::set_recall_posted(path);
+            }
             let outcome = crate::execute_on(
                 b"/tmp/pool.rex",
                 text,
@@ -305,6 +321,7 @@ pub(super) fn run_shaped(source: &str, shape: Shape) -> std::thread::Result<Ran>
                 takes: crate::dispatch::library::callback_takes(),
                 abandoned: crate::scheduler::abandoned_held(),
                 held_back: crate::scheduler::held_back(),
+                withdrawn: crate::scheduler::withdrawn(),
                 pool_released: pool_released(),
             }
         })
@@ -1219,6 +1236,165 @@ fn callbacks_beyond_the_room_for_strands_are_held_back_and_each_gets_its_lock() 
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "calls 6 took 6 hold held\n");
     assert!(ran.held_back > 0, "no callback was held back");
+}
+
+/// #1795: a callback of a blocked call that arrives once a pool thread has been freed and handed
+/// the vacancy of a native call that a callback served in the blocked call's vacancy makes.
+/// The pool has two threads: a started activity's `AWAITTHENSEND` runs on one, another's
+/// `AWAITFILE` holds the other until the served callback releases it. That callback then calls
+/// `NAPSIGNALAWAIT`, whose vacancy the freed thread is handed while it sleeps, and which then
+/// lets main's call call back and waits at native level for the file that main's callback writes.
+/// Main's callback is served by the late server, so `NAPSIGNALAWAIT` sees the file.
+// spec: native.threads.blocking
+#[test]
+fn a_blocked_calls_callback_meets_a_callback_whose_vacancy_a_late_server_took() {
+    let signal = awaited_file("late-server-signal");
+    let release = awaited_file("late-server-release");
+    let served = awaited_file("late-server-served");
+    let called = awaited_file("late-server-called");
+    let ran = run_shaped(
+        &format!(
+            "t = .t~new~start('other')\n\
+             u = .t~new~start('hold')\n\
+             call syssleep 0.2\n\
+             interpret \"r = SIGNALAWAITSEND('{signal}', '{served}', .k~new, 'BLOCKED')\"\n\
+             say 'main' r t~result u~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method blocked\n\
+               call lineout '{called}', 'x'\n\
+               call lineout '{called}'\n\
+               return 'blocked'\n\
+             ::method served\n\
+               call lineout '{release}', 'x'\n\
+               call lineout '{release}'\n\
+               return NAPSIGNALAWAIT('{served}', '{called}')\n\
+             ::class t\n\
+             ::method other\n\
+               return AWAITTHENSEND('{signal}', .k~new, 'SERVED')\n\
+             ::method hold\n\
+               return AWAITFILE('{release}')\n"
+        ),
+        Shape {
+            bound: Some(2),
+            fixed: true,
+            ..SHAPE
+        },
+    )
+    .expect("the run did not panic");
+    for path in [&signal, &release, &served, &called] {
+        let _ = std::fs::remove_file(path);
+    }
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main blocked 1 1\n");
+}
+
+/// #1795: where the call whose vacancy a late server took returns before anything serves the
+/// blocked call's recall, the callback takes its own vacancy back and withdraws the recall. The
+/// run never serves the main thread's held recalls of a callback, and `NAPSIGNALAWAIT` waits for
+/// the file main's vacated call writes once it has posted its recall, so the vacancy comes back
+/// with the recall still filed.
+// spec: native.threads.blocking
+#[test]
+fn a_callback_whose_vacancy_comes_back_unserved_withdraws_its_recall() {
+    let signal = awaited_file("unserved-signal");
+    let release = awaited_file("unserved-release");
+    let served = awaited_file("unserved-served");
+    let posted = awaited_file("unserved-posted");
+    let ran = run_shaped(
+        &format!(
+            "t = .t~new~start('other')\n\
+             u = .t~new~start('hold')\n\
+             call syssleep 0.2\n\
+             interpret \"r = SIGNALAWAITSEND('{signal}', '{served}', .k~new, 'BLOCKED')\"\n\
+             say 'main' r t~result u~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method blocked\n\
+               return 'blocked'\n\
+             ::method served\n\
+               call lineout '{release}', 'x'\n\
+               call lineout '{release}'\n\
+               return NAPSIGNALAWAIT('{served}', '{posted}')\n\
+             ::class t\n\
+             ::method other\n\
+               return AWAITTHENSEND('{signal}', .k~new, 'SERVED')\n\
+             ::method hold\n\
+               return AWAITFILE('{release}')\n"
+        ),
+        Shape {
+            bound: Some(2),
+            fixed: true,
+            hold_call_recalls: true,
+            recall_posted: Some(std::path::PathBuf::from(&posted)),
+            // A recall left filed is never served here, so the run would wait out its deadline.
+            deadline: Duration::from_secs(20),
+            ..SHAPE
+        },
+    )
+    .expect("the run did not panic");
+    for path in [&signal, &release, &served, &posted] {
+        let _ = std::fs::remove_file(path);
+    }
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main blocked 1 1\n");
+    assert_eq!(ran.withdrawn, 1, "the callback did not withdraw its recall");
+}
+
+/// #1752 case 1: a callback from an attached thread whose send waits for a guard lock that the
+/// activity its lend stopped holds, which is sent again once the lock is granted, while another
+/// activity's native call vacates the baton and the pool has no thread to serve the vacancy. The
+/// pool has one thread, which a started activity's `AWAITATTACHSEND` runs on; its attached thread
+/// sends `SERVED` once `HOLD`, another started activity's method, holds the object's guard and
+/// runs, so `HOLD`'s activity lends the baton for it. `HOLD` then opens a gate for a third
+/// activity, whose `AWAITFILE` waits for the file `SERVED` writes, and runs on until it is
+/// preempted, holding the guard.
+// spec: native.threads.blocking
+#[test]
+#[ignore = "shows the open wait of #1752 case 1"]
+fn a_callback_sent_again_for_a_guard_whose_owner_has_no_server_waits_for_the_vacating_call() {
+    let held = awaited_file("held-guard-held");
+    let served = awaited_file("held-guard-served");
+    let ran = run_shaped(
+        &format!(
+            ".environment~gate = .eventsemaphore~new\n\
+             o = .k~new\n\
+             t = .t~new~start('other', o)\n\
+             z = o~start('hold')\n\
+             .gate~wait\n\
+             interpret \"r = AWAITFILE('{served}')\"\n\
+             say 'late' r 'hold' z~result 'other' t~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method hold\n\
+               call lineout '{held}', 'x'\n\
+               call lineout '{held}'\n\
+               do 3000000\n\
+               end\n\
+               .gate~post\n\
+               do 3000000\n\
+               end\n\
+               return 'held'\n\
+             ::method served\n\
+               call lineout '{served}', 'x'\n\
+               call lineout '{served}'\n\
+             ::class t\n\
+             ::method other\n\
+               use arg o\n\
+               return AWAITATTACHSEND('{held}', o, 'SERVED')\n"
+        ),
+        Shape {
+            bound: Some(1),
+            fixed: true,
+            ..SHAPE
+        },
+    )
+    .expect("the run did not panic");
+    for path in [&held, &served] {
+        let _ = std::fs::remove_file(path);
+    }
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "late 1 hold held other 1\n");
 }
 
 /// Where the pool is disabled, a call runs on the releasing thread
