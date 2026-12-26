@@ -75,7 +75,12 @@ impl Interp {
         // `::ANNOTATE ATTRIBUTE` and `::ANNOTATE CONSTANT` accept only a key
         // whose claimant is of the matching kind, which is whether the method
         // object found is an attribute or a constant.
+        // Only an `::ANNOTATE` reads them, so a program without one files none.
         let mut claimed: FxHashMap<(Option<usize>, bool, Vec<u8>), usize> = FxHashMap::default();
+        let annotates = program
+            .directives
+            .iter()
+            .any(|directive| matches!(directive.kind, DirectiveKind::Annotate(_)));
         // The declaring directive of each upcased class and routine name,
         // which an `::ANNOTATE CLASS` or `::ANNOTATE ROUTINE` resolves its
         // target against. A directive adds to these tables as it is
@@ -116,7 +121,9 @@ impl Interp {
             if directive.clause_span.is_empty() {
                 continue;
             }
-            claim_member_keys(directive, current_class, &mut claimed, index);
+            if annotates {
+                claim_member_keys(directive, current_class, &mut claimed, index);
+            }
             match &directive.kind {
                 DirectiveKind::Class(class) => {
                     declared_classes.insert(class.name.to_ascii_uppercase(), index);
@@ -1263,6 +1270,11 @@ impl Interp {
     ) {
         if let Some(pairs) = staged.remove(&AnnotatedSite::Directive(index)) {
             self.record_annotations(&[environment::Annotated::Class(class)], &pairs);
+        }
+        // Most programs annotate nothing, and the names below cost several
+        // allocations a member.
+        if staged.is_empty() {
+            return;
         }
         for &member in attached {
             // The sides one name is filed under, which is more than one for a
