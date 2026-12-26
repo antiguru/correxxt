@@ -237,8 +237,11 @@ fn report((text, status): (Vec<u8>, i32)) -> i32 {
 }
 
 /// The status of the command for a run that ended with `outcome` and the status `status`: that of
-/// its error where an error ended it.
+/// its error where an error ended it, and 0 for the one value that is not from -2147483647 to
+/// 2147483647 (`env.invocation.status`).
 fn status_of(outcome: &Outcome, status: i32) -> i32 {
+    // ooRexx on Windows ends `exit -2147483648` with 0, which Linux's eight bits can't show.
+    let status = if status == i32::MIN { 0 } else { status };
     outcome.error.map_or(status, super::error_status)
 }
 
