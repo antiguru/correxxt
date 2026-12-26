@@ -209,6 +209,13 @@ say filespec('N', 'c:/x.txt') filespec('N', 'C:\win\f.txt')
 x.txt C:\win\f.txt
 ```
 
+r[bif.filespec.windows]
+On Windows `\`, `/` and the colon of a drive divide a path, and a letter and
+a colon at the start of `filespec` are its drive. `Drive` answers them,
+`Location` the drive and the path up to the last divider, and `Path` the
+location without the drive, so that for `C:\a\b.rex` the answers are `C:`,
+`C:\a\`, `\a\` and `b.rex`.
+
 r[bif.filespec.null]
 The null string has no pieces: every option answers the null string for it.
 A specification that is a number or has blanks in it is a specification like

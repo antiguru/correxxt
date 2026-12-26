@@ -182,6 +182,10 @@ say sysisfiledirectory(base)
 0
 ```
 
+r[bif.directory.windows]
+On Windows the name of a directory that `DIRECTORY` or the `cd` command makes
+current is spelled as a program writes it, with no `\\?\` in front.
+
 r[bif.directory.home]
 An argument that is `~` alone, or that starts with `~/`, has that `~` replaced
 by the value of the environment variable `HOME`, and the result is taken as
