@@ -583,7 +583,7 @@ mod tests {
         );
         let pieces = |spec: &[u8]| {
             let (drive, location) = super::windows_division(spec);
-            [b'D', b'P', b'N', b'L', b'E'].map(|letter| super::piece(letter, spec, drive, location))
+            (*b"DPNLE").map(|letter| super::piece(letter, spec, drive, location))
         };
         let same: &[Row] = &[
             (b"C:/a/b.txt", b"C:", b"/a/", b"b.txt", b"C:/a/", b"txt"),
