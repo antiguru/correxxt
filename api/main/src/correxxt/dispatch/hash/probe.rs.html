@@ -305,39 +305,40 @@
 <a href=#305 id=305 data-nosnippet>305</a>/// `Body::Text`, whose bytes are what `to_text` would answer. `None`, and the
 <a href=#306 id=306 data-nosnippet>306</a>/// one-by-one walk instead, for anything else -- a candidate index of another
 <a href=#307 id=307 data-nosnippet>307</a>/// kind, or a table that is not one, which that walk refuses.
-<a href=#308 id=308 data-nosnippet>308</a></span><span class="kw">fn </span>find_plain_string(
-<a href=#309 id=309 data-nosnippet>309</a>    interp: <span class="kw-2">&amp;</span>Interp,
-<a href=#310 id=310 data-nosnippet>310</a>    store: <span class="kw-2">&amp;</span>Store,
-<a href=#311 id=311 data-nosnippet>311</a>    code: u64,
-<a href=#312 id=312 data-nosnippet>312</a>    wanted: <span class="kw-2">&amp;</span>[u8],
-<a href=#313 id=313 data-nosnippet>313</a>) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="prelude-ty">Result</span>&lt;usize, Place&gt;&gt; {
-<a href=#314 id=314 data-nosnippet>314</a>    <span class="kw">let </span>table = table_of(interp, store).ok()<span class="question-mark">?</span>;
-<a href=#315 id=315 data-nosnippet>315</a>    <span class="kw">let </span>chain = table.chain_of(code);
-<a href=#316 id=316 data-nosnippet>316</a>    <span class="kw">let </span><span class="prelude-val">Ok</span>((<span class="kw">_</span>, head)) = chain <span class="kw">else </span>{
-<a href=#317 id=317 data-nosnippet>317</a>        <span class="kw">return </span><span class="prelude-val">Some</span>(<span class="prelude-val">Err</span>(Place::of(chain)));
-<a href=#318 id=318 data-nosnippet>318</a>    };
-<a href=#319 id=319 data-nosnippet>319</a>    <span class="kw">for </span>position <span class="kw">in </span>table.chain(head) {
-<a href=#320 id=320 data-nosnippet>320</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(held) = table.index(position)
-<a href=#321 id=321 data-nosnippet>321</a>            &amp;&amp; plain_text_is(interp, held, wanted)<span class="question-mark">?
-<a href=#322 id=322 data-nosnippet>322</a>        </span>{
-<a href=#323 id=323 data-nosnippet>323</a>            <span class="kw">return </span><span class="prelude-val">Some</span>(<span class="prelude-val">Ok</span>(position));
-<a href=#324 id=324 data-nosnippet>324</a>        }
-<a href=#325 id=325 data-nosnippet>325</a>    }
-<a href=#326 id=326 data-nosnippet>326</a>    <span class="prelude-val">Some</span>(<span class="prelude-val">Err</span>(Place::of(chain)))
-<a href=#327 id=327 data-nosnippet>327</a>}
-<a href=#328 id=328 data-nosnippet>328</a>
-<a href=#329 id=329 data-nosnippet>329</a><span class="doccomment">/// Whether `held`'s string value is `wanted`, for a plain string only: the
-<a href=#330 id=330 data-nosnippet>330</a>/// bytes in the handle, or a `Body::Text`'s own, which no redirect applies
-<a href=#331 id=331 data-nosnippet>331</a>/// to. `None` for any other value.
-<a href=#332 id=332 data-nosnippet>332</a></span><span class="attr">#[inline]
-<a href=#333 id=333 data-nosnippet>333</a></span><span class="kw">fn </span>plain_text_is(interp: <span class="kw-2">&amp;</span>Interp, held: ObjRef, wanted: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;bool&gt; {
-<a href=#334 id=334 data-nosnippet>334</a>    <span class="kw">match </span>held.decode() {
-<a href=#335 id=335 data-nosnippet>335</a>        Decoded::Text(text) =&gt; <span class="prelude-val">Some</span>(<span class="kw-2">*</span>text == <span class="kw-2">*</span>wanted),
-<a href=#336 id=336 data-nosnippet>336</a>        Decoded::Heap { .. } =&gt; <span class="kw">match </span><span class="kw-2">&amp;</span>interp.heap.get(held)<span class="question-mark">?</span>.body {
-<a href=#337 id=337 data-nosnippet>337</a>            Body::Text { bytes, .. } =&gt; <span class="prelude-val">Some</span>(bytes.as_slice() == wanted),
-<a href=#338 id=338 data-nosnippet>338</a>            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#339 id=339 data-nosnippet>339</a>        },
-<a href=#340 id=340 data-nosnippet>340</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#341 id=341 data-nosnippet>341</a>    }
-<a href=#342 id=342 data-nosnippet>342</a>}
+<a href=#308 id=308 data-nosnippet>308</a></span><span class="attr">#[inline(always)]
+<a href=#309 id=309 data-nosnippet>309</a></span><span class="kw">fn </span>find_plain_string(
+<a href=#310 id=310 data-nosnippet>310</a>    interp: <span class="kw-2">&amp;</span>Interp,
+<a href=#311 id=311 data-nosnippet>311</a>    store: <span class="kw-2">&amp;</span>Store,
+<a href=#312 id=312 data-nosnippet>312</a>    code: u64,
+<a href=#313 id=313 data-nosnippet>313</a>    wanted: <span class="kw-2">&amp;</span>[u8],
+<a href=#314 id=314 data-nosnippet>314</a>) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="prelude-ty">Result</span>&lt;usize, Place&gt;&gt; {
+<a href=#315 id=315 data-nosnippet>315</a>    <span class="kw">let </span>table = table_of(interp, store).ok()<span class="question-mark">?</span>;
+<a href=#316 id=316 data-nosnippet>316</a>    <span class="kw">let </span>chain = table.chain_of(code);
+<a href=#317 id=317 data-nosnippet>317</a>    <span class="kw">let </span><span class="prelude-val">Ok</span>((<span class="kw">_</span>, head)) = chain <span class="kw">else </span>{
+<a href=#318 id=318 data-nosnippet>318</a>        <span class="kw">return </span><span class="prelude-val">Some</span>(<span class="prelude-val">Err</span>(Place::of(chain)));
+<a href=#319 id=319 data-nosnippet>319</a>    };
+<a href=#320 id=320 data-nosnippet>320</a>    <span class="kw">for </span>position <span class="kw">in </span>table.chain(head) {
+<a href=#321 id=321 data-nosnippet>321</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(held) = table.index(position)
+<a href=#322 id=322 data-nosnippet>322</a>            &amp;&amp; plain_text_is(interp, held, wanted)<span class="question-mark">?
+<a href=#323 id=323 data-nosnippet>323</a>        </span>{
+<a href=#324 id=324 data-nosnippet>324</a>            <span class="kw">return </span><span class="prelude-val">Some</span>(<span class="prelude-val">Ok</span>(position));
+<a href=#325 id=325 data-nosnippet>325</a>        }
+<a href=#326 id=326 data-nosnippet>326</a>    }
+<a href=#327 id=327 data-nosnippet>327</a>    <span class="prelude-val">Some</span>(<span class="prelude-val">Err</span>(Place::of(chain)))
+<a href=#328 id=328 data-nosnippet>328</a>}
+<a href=#329 id=329 data-nosnippet>329</a>
+<a href=#330 id=330 data-nosnippet>330</a><span class="doccomment">/// Whether `held`'s string value is `wanted`, for a plain string only: the
+<a href=#331 id=331 data-nosnippet>331</a>/// bytes in the handle, or a `Body::Text`'s own, which no redirect applies
+<a href=#332 id=332 data-nosnippet>332</a>/// to. `None` for any other value.
+<a href=#333 id=333 data-nosnippet>333</a></span><span class="attr">#[inline]
+<a href=#334 id=334 data-nosnippet>334</a></span><span class="kw">fn </span>plain_text_is(interp: <span class="kw-2">&amp;</span>Interp, held: ObjRef, wanted: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;bool&gt; {
+<a href=#335 id=335 data-nosnippet>335</a>    <span class="kw">match </span>held.decode() {
+<a href=#336 id=336 data-nosnippet>336</a>        Decoded::Text(text) =&gt; <span class="prelude-val">Some</span>(<span class="kw-2">*</span>text == <span class="kw-2">*</span>wanted),
+<a href=#337 id=337 data-nosnippet>337</a>        Decoded::Heap { .. } =&gt; <span class="kw">match </span><span class="kw-2">&amp;</span>interp.heap.get(held)<span class="question-mark">?</span>.body {
+<a href=#338 id=338 data-nosnippet>338</a>            Body::Text { bytes, .. } =&gt; <span class="prelude-val">Some</span>(bytes.as_slice() == wanted),
+<a href=#339 id=339 data-nosnippet>339</a>            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#340 id=340 data-nosnippet>340</a>        },
+<a href=#341 id=341 data-nosnippet>341</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#342 id=342 data-nosnippet>342</a>    }
+<a href=#343 id=343 data-nosnippet>343</a>}
 </code></pre></div></section></main></body></html>
