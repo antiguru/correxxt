@@ -513,12 +513,7 @@ fn merged_get_with(
     receiver: ObjRef,
     keys: Keys,
     index: ObjRef,
-    run: impl FnOnce(
-        &mut Interp,
-        &[u8],
-        ObjRef,
-        &[Option<ObjRef>],
-    ) -> Result<Option<ObjRef>, Failure>,
+    run: impl FnOnce(&mut Interp, &[u8], ObjRef, &[Option<ObjRef>]) -> Result<Option<ObjRef>, Failure>,
 ) -> Result<Option<ObjRef>, Failure> {
     let store = store_of(interp, receiver)?;
     let (store, found) = probe_keyed(interp, receiver, CONTENTS, store, index, keys)?;

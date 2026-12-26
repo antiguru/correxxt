@@ -70,6 +70,57 @@ DD Object
 .abs~new => 98.989
 ```
 
+r[class.object.new.own-kind]
+The instances of a built-in class other than `Object` are objects of a kind of
+their own, which only the `new` of that class makes. The `new` of `Object`
+raises `SYNTAX 93.967` for such a class and for every class made from one, and
+sends no `init`. A message reaches it past the `new` of the class where its
+scope is `Object`, or is `Class` for a class with the metaclass `Class`. The
+metaclasses are among these classes, as they are made from `Class`. The classes
+of the library that are written in Rexx and made from `Object`, such as `File`,
+are not.
+
+```rexx
+do class over .array, .table, .stem, .string, .message, .circularQueue, .file~class
+  call try class, .class
+end
+call try .list~subclass('MyList'), .object
+call try .set~mixinClass('SetMixin'), .object
+call try .meta, .object
+call try .plain, .object
+call try .plain, .class
+exit
+try:
+  use arg class, scope
+  signal on syntax name bad
+  o = .Message~new(class, .array~of('NEW', scope))~send
+  say class~id 'made' o
+  return
+bad: say class~id condition('o')~code
+  return
+::class meta subclass class
+::class plain
+::method init
+  say 'init'
+```
+
+```output
+Array 93.967
+Table 93.967
+Stem 93.967
+String 93.967
+Message 93.967
+CircularQueue 93.967
+Class 93.967
+MyList 93.967
+SetMixin 93.967
+META 93.967
+init
+PLAIN made a PLAIN
+init
+PLAIN made a PLAIN
+```
+
 ## Methods
 
 ### Making and copying
@@ -2084,12 +2135,25 @@ say (n == 12) (n~hashCode == 12~hashCode)
 r[class.object.borrowed-native]
 A native method of a built-in class, given to an object of another class by
 `define`, `setMethod`, `enhanced` or `run`, and run on a receiver of a kind it
-cannot work on, raises `SYNTAX 98.907`, a condition a program can trap. The
+cannot work on, raises `SYNTAX 98.901`, a condition a program can trap. The
 rule holds for every native method alike, `SORTWITH` and `ITEMS` of an Array,
 the methods of a Directory, a Package, a Supplier, a String and the rest. The
-check happens when the method is run, so `define` and `setMethod` themselves
-succeed. ooRexx uses such a receiver as if it were one of the other class and
-answers garbage or crashes.
+check happens when the method is run, before its arguments are looked at, so
+`define` and `setMethod` themselves succeed.
+
+A method works on the instances of its class and of the subclasses, and beyond
+that only where the classes hold the same state. A method of `Array` works on a
+`Queue`, and one of `Queue` on an `Array`. A method of `IdentityTable`,
+`Table`, `Set`, `Relation` or `Bag` works on an instance of each of these
+classes and on a `StringTable` or a `Directory`. A method of `StringTable`
+works on a `Directory`, while `Directory`'s own `setMethod` and `unsetMethod`
+work on nothing else. A method that one of these classes takes over from
+another, as `Directory` takes `at` from `IdentityTable` and `entry` from
+`StringTable`, is a method of that other class here. The methods of `Object`
+work on every object, and so do [the constants of
+`String`](r:class.string.constants), which use nothing of their receiver. Any
+other native method of a class object, such as the `new` of `Array` or the `id`
+of `Class`, works on class objects alone.
 
 ```rexx
 signal on syntax name bad
@@ -2101,8 +2165,8 @@ exit
 bad: say 'SYNTAX' condition('o')~code
 ```
 
-```output no-oracle
-SYNTAX 98.907
+```output
+SYNTAX 98.901
 ```
 
 ```rexx
@@ -2120,14 +2184,14 @@ bad: say 'SYNTAX' condition('o')~code
   self~setMethod('ITEMS', arg(1))
 ```
 
-```output no-oracle
+```output
 before
 after
-SYNTAX 98.907
+SYNTAX 98.901
 ```
 
 > **Note.** A `String` method is one of these: run on an object that is no
-> string, it raises `SYNTAX 98.907` too, and does not work on the object's
+> string, it raises `SYNTAX 98.901` too, and does not work on the object's
 > string value.
 >
 > A method of a class that the library writes in Rexx follows [a rule of its
@@ -2148,8 +2212,50 @@ bad: say 'SYNTAX' condition('o')~code
   return 'a W'
 ```
 
-```output no-oracle
-SYNTAX 98.907
+```output
+SYNTAX 98.901
+```
+
+```rexx
+call try .array, .queue, 'ITEMS'
+call try .queue, .array, 'ITEMS'
+call try .array, .list, 'ITEMS'
+call try .directory, .set, 'ITEMS'
+call try .table, .directory, 'AT', 1
+call try .table, .stringTable, 'ENTRY', 1
+call try .directory, .stringTable, 'ENTRY', 1
+call try .stringTable, .directory, 'SETMETHOD', 1
+call try .method, .routine, 'SOURCE'
+call try .set, .object, 'OBJECTNAME'
+call try .list, .class, 'ID'
+exit
+try: procedure
+  use arg class, from, name
+  b = class~subclass('B')
+  b~define('BORROWED', from~method(name))
+  if class == .method then o = b~new('m', 'return 1')
+  else o = b~new
+  signal on syntax name bad
+  if arg() = 4 then answer = o~borrowed(arg(4))
+  else answer = o~borrowed
+  say class~id from~id name answer
+  return
+bad: say class~id from~id name condition('o')~code
+  return
+```
+
+```output
+Array Queue ITEMS 0
+Queue Array ITEMS 0
+Array List ITEMS 98.901
+Directory Set ITEMS 0
+Table Directory AT The NIL object
+Table StringTable ENTRY 98.901
+Directory StringTable ENTRY The NIL object
+StringTable Directory SETMETHOD 98.901
+Method Routine SOURCE 98.901
+Set Object OBJECTNAME a B
+List Class ID 98.901
 ```
 
 r[class.object.deviation.206]
@@ -2351,11 +2457,10 @@ A native method that sends a message which runs the same native method
 again, with no Rexx code in between, raises `SYNTAX 11.1` once the
 interpreter's stack is used up. Table's `supplier`, given to a Directory by
 `setMethod`, is one: a Directory's `supplier` runs each method that
-`setMethod` added, to answer its item, and that method is among them; ooRexx
-crashes on that one, the first example (`corpus/oracle-crashes.txt` entry 73).
-Object's `string`, set as an object's `objectName` method, is another: it
-sends `objectName` to answer its string, and ooRexx raises `SYNTAX 11.1` there
-too, as the second example shows.
+`setMethod` added, to answer its item, and that method is among them, as the
+first example shows. Object's `string`, set as an object's `objectName` method,
+is another: it sends `objectName` to answer its string, as the second example
+shows.
 
 ```rexx
 d = .directory~new
@@ -2368,7 +2473,7 @@ exit
 bad: say 'SYNTAX' condition('o')~code
 ```
 
-```output no-oracle
+```output
 SYNTAX 11.1
 ```
 

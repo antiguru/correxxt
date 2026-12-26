@@ -74,7 +74,7 @@ end
   self~setMethod(name, .message~method(name))
 ",
     );
-    let refused = |name: &str| format!("{name} 98.907\n");
+    let refused = |name: &str| format!("{name} 98.901\n");
     let names = [
         "send",
         "sendWith",

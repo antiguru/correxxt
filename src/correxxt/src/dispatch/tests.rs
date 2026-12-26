@@ -34,37 +34,6 @@ fn a_program_with_no_send_and_no_class_never_builds_the_object_model() {
     assert!(interp.object_model.is_none());
 }
 
-/// `string_only` marks exactly the primitives `String` itself defines
-/// (r[class.object.borrowed-native]): every one of them, and no primitive
-/// of another class.
-#[test]
-fn string_only_marks_exactly_the_primitives_string_defines() {
-    let mut interp = Interp::new();
-    let string = interp.classes().lookup("String").expect("String is native");
-    let classes = interp.classes();
-    let own: Vec<_> = classes
-        .own_method_names(string)
-        .iter()
-        .filter_map(|name| classes.lookup_instance_method(string, name))
-        .filter(|(definer, _)| *definer == string)
-        .map(|(_, method)| method)
-        .collect();
-    let defined: std::collections::BTreeSet<_> = own
-        .into_iter()
-        .filter(|method| interp.object_model().natives.get(*method).is_some())
-        .map(|method| method.0)
-        .collect();
-    let marked: std::collections::BTreeSet<_> = interp
-        .object_model()
-        .natives
-        .entries()
-        .filter(|(_, entry)| entry.string_only)
-        .map(|(method, _)| method.0)
-        .collect();
-    assert!(defined.len() > 50, "String's primitives were not found");
-    assert_eq!(marked, defined);
-}
-
 /// An ordinary resolution answers the class the definition came from,
 /// which is not always the receiver's own class: `LENGTH` is `String`'s
 /// and `ISNIL` is `Object`'s, and one string receiver reaches both.
@@ -846,113 +815,53 @@ fn a_compiled_sources_package_finds_through_its_parent() {
     );
 }
 
-/// A primitive's native method run on an instance of a plain class raises
-/// `SYNTAX 98.907` for a receiver of the wrong type, where a
-/// `Directory` with no store keeps its own method's refusal and a
+/// A primitive borrowed onto an object it cannot work on raises
+/// `SYNTAX 98.901` through `run`, `setMethod`, `enhanced` and `define` alike,
+/// and before it does anything with its arguments; which receivers each one
+/// accepts, `corpus/lang/borrowed_native_receivers.rex` compares. A
 /// `MutableBuffer` subclass whose `INIT` does not forward still answers.
 #[test]
-fn a_native_row_on_a_receiver_of_another_class_refuses_its_type() {
-    let run = |class: &str, method: &str| {
-        run_source(&format!(
-            "say .t~new~go(.{class}~method('{method}'))\n::class t\n::method go\n\
-             use arg m\nreturn self~run(m)\n"
-        ))
-    };
-    for (class, method, kind) in [
-        ("directory", "ITEMS", "Directory"),
-        ("directory", "SETENTRY", "Directory"),
-        ("stringtable", "ITEMS", "StringTable"),
-        ("set", "ITEMS", "Set"),
-        ("bag", "ITEMS", "Bag"),
-        ("relation", "ITEMS", "Relation"),
-        ("table", "ITEMS", "Table"),
-        ("identitytable", "ITEMS", "IdentityTable"),
-        ("stem", "ITEMS", "Stem"),
-        ("queue", "ITEMS", "Queue"),
-        ("queue", "AT", "Queue"),
-        ("array", "ITEMS", "Array"),
-        ("list", "ITEMS", "List"),
-        ("mutablebuffer", "LENGTH", "MutableBuffer"),
-        ("message", "SEND", "Message"),
-        ("message", "START", "Message"),
-        ("message", "REPLY", "Message"),
-        ("stackframe", "NAME", "StackFrame"),
-        ("stackframe", "EXECUTABLE", "StackFrame"),
-        ("method", "ANNOTATIONS", "Method"),
-        ("package", "ANNOTATIONS", "Package"),
-        ("method", "SOURCE", "Method"),
-        ("method", "ISGUARDED", "Method"),
-        ("method", "SETPROTECTED", "Method"),
-        ("method", "PACKAGE", "Method"),
-        ("routine", "SOURCE", "Routine"),
-        ("routine", "CALL", "Routine"),
-    ] {
-        let (code, stdout, stderr) = run(class, method);
-        assert_eq!((code, stdout.as_str()), (158, ""), "{class}~{method}");
-        assert!(
-            stderr.ends_with(&expand(&format!("Error 98.907:  ⟨98.907¦{kind}⟩\n"))),
-            "{class}~{method}: {stderr}"
-        );
-    }
-    // A `Stem` is a `MapCollection`, and a class `define` installs on is the
-    // receiver's own, so the message names the class the method came from,
-    // through `run`, `setMethod`, `enhanced` and `define` alike.
-    for (source, kind) in [
+fn a_borrowed_primitive_refuses_a_receiver_of_another_kind() {
+    for (source, shown) in [
         (
-            "c = .object~subclass('K')\nc~define('X', .queue~method('ITEMS'))\nsay c~new~x\n",
-            "Queue",
+            "say .t~new~go(.message~method('REPLY'))\n::class t\n::method go\n\
+             return self~run(arg(1))\n",
+            "a T",
         ),
         (
-            "say .s~new~go(.table~method('ITEMS'))\n::class s subclass stem\n::method go\n\
-             use arg m\nreturn self~run(m)\n",
-            "Table",
+            "c = .object~subclass('K')\nc~define('X', .queue~method('ITEMS'))\nsay c~new~x\n",
+            "a K",
         ),
         (
             "o = .s~new\no~go(.relation~method('ALLAT'))\nsay o~x(1)\n::class s subclass stem\n\
              ::method go\nself~setMethod('X', arg(1))\n",
-            "Relation",
+            "a S",
         ),
         (
             "d = .table~new\nd['X'] = .set~method('ITEMS')\nsay .stem~enhanced(d)~x\n",
-            "Set",
+            "a Stem",
         ),
-        // A write to a `Stem`'s entries, as `PUT` makes.
+        // The argument's `MAKESTRING` would say something.
         (
-            "say .s~new~go(.table~method('PUT'))\n::class s subclass stem\n::method go\n\
-             return self~run(arg(1), 'I', 1, 'a')\n",
-            "Table",
+            "say .s~new~go(.mutableBuffer~method('APPEND'), .u~new)\n::class s\n::method go\n\
+             return self~run(arg(1), 'I', arg(2))\n::class u\n::method makestring\n\
+             say 'asked'\nreturn 'a'\n",
+            "a S",
         ),
-        // A method borrowed twice keeps the class it was first borrowed from.
+        // A copy of a borrowed method is borrowed too.
         (
             ".s~define('ITEMS2', .table~method('ITEMS'))\nsay .s~new~go(.s~method('ITEMS2'))\n\
              ::class s subclass stem\n::method go\nreturn self~run(arg(1))\n",
-            "Table",
+            "a S",
         ),
     ] {
         let (code, stdout, stderr) = run_source(source);
-        assert_eq!((code, stdout.as_str()), (158, ""), "{kind}");
+        assert_eq!((code, stdout.as_str()), (158, ""), "{source}: {stderr}");
         assert!(
-            stderr.ends_with(&expand(&format!("Error 98.907:  ⟨98.907¦{kind}⟩\n"))),
-            "{kind}: {stderr}"
+            stderr.ends_with(&expand(&format!("Error 98.901:  ⟨98.901¦{shown}⟩\n"))),
+            "{source}: {stderr}"
         );
     }
-    // Rexx code a borrowed primitive runs sets the primitive's class aside
-    // and gives it back: the inner refusal names `Queue`, the outer `Table`.
-    let (code, stdout, stderr) = run_source(
-        "say .rs~new~go(.table~method('PUT'), 'v', .u~new)\n::class rs subclass stem\n\
-         ::method go\nreturn self~run(arg(1), 'I', arg(2), arg(3))\n::class p\n::method go\n\
-         return self~run(arg(1))\n::class u\n::method makestring\nsignal on syntax\n\
-         say .p~new~go(.queue~method('ITEMS'))\nsyntax:\n\
-         say 'inner' condition('o')~message\nreturn 'ab'\n",
-    );
-    assert_eq!(
-        (code, stdout.as_str()),
-        (158, "inner Object must be of type \"Queue\".\n")
-    );
-    assert!(
-        stderr.ends_with(&expand("Error 98.907:  ⟨98.907¦Table⟩\n")),
-        "{stderr}"
-    );
     assert_eq!(
         run_source("say .context~package~local~items\n"),
         (0, "0\n".to_owned(), String::new())
@@ -1749,10 +1658,7 @@ fn a_directory_files_its_indexes_under_the_interpreters_seed() {
 /// directory's string-keyed store and looks its index up by the store hash the
 /// interpreter's seed keys, as the directory's own `put` filed it: under
 /// another seed the index is not found, and under the first seed it is found
-/// again. That `ITEMS` can work on a `Directory` at all is this
-/// implementation's choice, as the hash stores share a layout; the spec
-/// (r[class.object.borrowed-native]) does not require it, so a ruling that
-/// this receiver raises 98.907 would need another route to the string arm.
+/// again.
 #[test]
 fn a_relation_method_on_a_directory_looks_up_under_the_interpreters_seed() {
     let mut interp = Interp::new();
@@ -2328,24 +2234,28 @@ fn a_hash_collection_forwards_a_missing_name_to_its_own_unknown() {
     assert!(stderr.contains("Error 97.1:"), "{stderr:?}");
 }
 
-/// **The entry-method assignment with no value to store**, which the
-/// oracle answers by reading uninitialised memory -- see
-/// [`Loud::entry_method_without_a_value`] for the measurement.
+/// An assignment message without a value removes the entry
+/// (r[class.directory.unknown.no-value]), also from the tables that the
+/// interpreter reads, so a removed routine is not called again.
 #[test]
-fn an_entry_method_send_with_no_value_is_loud() {
-    for source in [
-        ".local~\"MYTHING=\"()\n",
-        ".local~\"MYTHING=\"(,)\n",
-        ".methods~\"Q=\"()\n::method z\n",
-    ] {
-        let (code, stdout, stderr) = run_source(source);
-        assert_eq!((code, stdout.as_str()), (120, ""), "{source:?}");
-        assert!(
-            stderr.starts_with("correxxt: an entry-method assignment to ")
-                && stderr.ends_with("with no value is not implemented\n"),
-            "{source:?} refused with {stderr:?}"
-        );
-    }
+fn an_entry_assignment_with_no_value_removes_the_entry() {
+    assert_eq!(
+        run_source(
+            ".local~MYTHING = 'w'\n\
+             .local~\"MYTHING=\"()\n\
+             say .MYTHING\n\
+             do 2\n\
+             signal on syntax name gone\n\
+             call r\n\
+             .routines~\"R=\"(,)\n\
+             end\n\
+             exit\n\
+             gone: say condition('o')~code\n\
+             ::routine r\n\
+             say 'ran'\n"
+        ),
+        (0, ".MYTHING\nran\n43.1\n".to_string(), String::new())
+    );
     assert_eq!(
         run_source(
             ".local~\"MYTHING=\"('v')\n\

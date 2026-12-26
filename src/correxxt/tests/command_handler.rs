@@ -309,7 +309,7 @@ bad:
 }
 
 /// A `NativeCommandHandler` native run on an object that stands for no native handler raises
-/// 98.907 naming the class, as any borrowed native does (`r[class.object.borrowed-native]`):
+/// 98.907 naming the class, as a borrowed method of the library does (`r[class.object.deviation.206]`):
 /// `kind` defined on another class, and a context's `!forward` given another object.
 #[test]
 fn a_native_handler_method_on_another_object_raises_98_907() {

@@ -942,6 +942,21 @@ x 2 MANY
 
 ## Messages the methods send
 
+r[class.properties.unknown.no-value]
+An assignment message without a value removes the entry of the name, as [for a
+directory](r:class.directory.unknown.no-value).
+
+```rexx
+p = .properties~new
+p~a = 'v'
+p~"A="()
+say p~items p~hasIndex('A')
+```
+
+```output
+0 0
+```
+
 r[class.properties.sends]
 The messages that `Properties` methods send to the receiver, to the values and
 to the source or target, are these. `getProperty` sends `at` with the name;
@@ -1213,24 +1228,6 @@ three 4
 adapter
 k=adapter
 two
-```
-
-r[class.properties.deviation.29]
-An assignment through `unknown` that gives no value, by message or by a direct
-call, is refused as it is for a directory ([the Directory
-rule](r:class.directory.deviation.29)): correxxt ends the program with exit
-code 120, and ooRexx stores an unrelated leftover object for the message and
-removes the entry for the direct call. See Deviation 29.
-
-```rexx
-say 'before'
-p = .properties~new
-p~"A="()
-say 'after'
-```
-
-```output rc=120
-before
 ```
 
 r[class.properties.deviation.33]

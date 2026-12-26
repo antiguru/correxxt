@@ -870,7 +870,7 @@ impl Loud {
     /// A native method meeting an object of a class it does not read: a
     /// metaclass `NEW` answer that is not a class, or a `.ROUTINES` entry that
     /// is not a routine (Deviation 28). A receiver of the wrong kind raises
-    /// `SYNTAX 98.907` instead ([`Raised::receiver_kind`]).
+    /// `SYNTAX 98.901` instead ([`Interp::accepts_receiver`]).
     #[cold]
     fn receiver_class(kind: &str) -> Loud {
         Loud {
@@ -953,9 +953,10 @@ impl Loud {
     }
 
     /// A hash collection method sent to an instance of `class` that has no
-    /// store, which only `Class~new` sent with `.Class` as the scope builds,
-    /// and which the reference run answers by dying (oracle defect,
-    /// `corpus/oracle-crashes.txt` entry 50).
+    /// store, which only the `NEW` of a built-in class of another kind builds,
+    /// given to the metaclass of `class`, and which the reference run answers
+    /// by dying (oracle defect,
+    /// `corpus/oracle-crashes.txt` entry 82).
     #[cold]
     fn hash_collection_without_store(method: &[u8], class: &[u8]) -> Loud {
         let shown = String::from_utf8_lossy(method);

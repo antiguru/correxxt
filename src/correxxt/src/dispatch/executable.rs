@@ -97,11 +97,8 @@ fn source_of(interp: &mut Interp, receiver: ObjRef) -> Result<ExecutableSource, 
 
 /// The failure for a receiver with no executable record. A `Method` or
 /// `Routine` object always has one, so for one of those it is an internal
-/// inconsistency. Any other receiver got here through a method borrowed by
-/// `define`, `setMethod`, `enhanced` or `run`, which refuses it with 98.907
-/// naming the class the method came from (r[class.object.borrowed-native]),
-/// or `kind` where no borrowed method runs, as when a library's native code
-/// calls a routine that is not one.
+/// inconsistency. Any other receiver was given by a library's native code that
+/// calls a routine that is not one, and is refused with 98.907 naming `kind`.
 fn unrecorded(interp: &mut Interp, receiver: ObjRef, kind: &str) -> Failure {
     let executable = [interp.method_class(), interp.routine_class()];
     let is_executable = interp.class_of_value(receiver).is_some_and(|of| {
@@ -695,24 +692,6 @@ fn begin_routine(
                 Started::Ran(value) => NativeStarted::Ran(Some(value)),
                 Started::Entered => NativeStarted::Entered(Then::Pass),
             });
-    }
-    // A `Method` object, which a `call`, `[]` or `callWith` given to it by
-    // `setMethod` reaches, runs its body as a routine
-    // (r[class.routine.call.method]). A `Routine` installs no method.
-    let method_body = record
-        .installed
-        .and_then(|method| interp.method_bodies.get(&method).copied());
-    if let (None, Some(body)) = (record.routine, method_body) {
-        let name = match name {
-            Some(name) => name.to_vec(),
-            None => interp.program_display_name(body.program).to_vec(),
-        };
-        let started =
-            interp.begin_installed_routine(body.program, body.directive, &mut values, &name)?;
-        if let NativeStarted::Entered(_) = started {
-            interp.activation_mut().cold_mut().executable = Some(receiver);
-        }
-        return Ok(started);
     }
     let Some((program, directive)) = record.routine else {
         let crate::ExecutableSource::Main { program } = record.source else {

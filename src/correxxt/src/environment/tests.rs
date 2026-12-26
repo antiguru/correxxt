@@ -326,17 +326,17 @@ fn a_class_search_from_a_program_refuses_an_owed_entry() {
 }
 
 /// A trace destination whose `n`th `LINEOUT` sends `ITEMS` to a Stem built
-/// without its own allocation, which this crate refuses (rc 120): the
-/// `corpus/oracle-crashes.txt` shape the oracle segfaults on, so these runs
-/// have no oracle half.
+/// by `List`'s `NEW`, which this crate refuses (rc 120): entry 82 of
+/// `corpus/oracle-crashes.txt`, so these runs have no oracle half.
 fn refusing_destination(n: u32) -> String {
     format!(
         "::class refusing\n\
          ::method init\n  expose n\n  n = 0\n\
          ::method lineout\n  expose n\n  n = n + 1\n\
          \x20 if n = {n} then do\n\
-         \x20   s = .Message~new(.Stem, .array~of('NEW', .Class))~send\n\
-         \x20   x = s~items\n\
+         \x20   k = .class~subclass('MB')\n\
+         \x20   k~define('MAKE', .list~instanceMethod('NEW'))\n\
+         \x20   x = .stem~subclass('S', k)~make~items\n\
          \x20 end\n  return 0\n"
     )
 }
@@ -774,7 +774,7 @@ fn assert_delivery_refusal_ends_the_run(source: &str, n: u32) {
     assert_eq!(stdout, "");
     assert_eq!(
         stderr,
-        "correxxt: method \"ITEMS\" of a \"Stem\" built without its store is not implemented\n"
+        "correxxt: method \"ITEMS\" of a \"S\" built without its store is not implemented\n"
     );
 }
 

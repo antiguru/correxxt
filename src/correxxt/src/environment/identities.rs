@@ -954,8 +954,6 @@ impl Interp {
             Some(Body::Instance { pools, .. }) => self.subclass_annotations(pools),
             _ => None,
         }
-        // Only a borrowed `ANNOTATIONS` gets here, so the class it came from
-        // is the one named.
         .ok_or_else(|| crate::Raised::receiver_kind("Method").into())
     }
 
