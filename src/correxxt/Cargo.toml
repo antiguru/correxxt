@@ -252,10 +252,6 @@ windows-sys = { version = "0.101.0", features = ["Wdk_System_SystemServices", "W
 correxxt-oracle = { path = "../oracle" }
 # Path-only dev-dependencies on workspace crates carry no version: cargo drops them
 # when packaging, which keeps the correxxt-capi cycle and unpublished crates out.
-# `librexx.so` and `librexxapi.so`, which `tests/classic_api.rs` compiles the ooTest native
-# libraries against. The CLI loads the interpreter library at run time.
-correxxt-capi = { path = "../capi" }
-correxxt-capi-rxapi = { path = "../capi-rxapi" }
 
 # Case tables as data files rather than `const` arrays in Rust sources, for
 # tables. Test-only.
@@ -288,6 +284,13 @@ correxxt-spec = { path = "../spec" }
 # every target the interpreter does.
 [target.'cfg(loom)'.dev-dependencies]
 loom = "0.7.3"
+
+# `librexx.so` and `librexxapi.so`, which `tests/classic_api.rs` compiles the ooTest native
+# libraries against. The CLI loads the interpreter library at run time. Path-only, as above.
+# Miri builds no `cdylib`, and the unit tests that run under it load neither library.
+[target.'cfg(not(miri))'.dev-dependencies]
+correxxt-capi = { path = "../capi" }
+correxxt-capi-rxapi = { path = "../capi-rxapi" }
 
 [lints]
 workspace = true

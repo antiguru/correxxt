@@ -1,8 +1,8 @@
 //! Runs of plain clauses: consecutive clauses that only read simple variables
 //! and constants, do small-integer arithmetic and assign simple variables, or
-//! do nothing at all (`NOP`), and the `IF` and `WHEN` clauses that compare two
-//! small integers. A run follows such a condition to the clause that the
-//! driver would go on at.
+//! do nothing at all (`NOP`), and the `IF` and `WHEN` clauses that compare
+//! small integers. Logical operators join the comparisons. A run follows such
+//! a condition to the clause that the driver would go on at.
 //!
 //! A clause's opening and boundary look for work that such a clause can
 //! neither find nor cause while [`Interp::steady`] holds. So a run asks once,
@@ -22,6 +22,7 @@ use std::cell::Cell;
 
 use correxxt_cast::CastFrom;
 use correxxt_core::{ObjRef, VarSlot};
+use correxxt_parse::Operator;
 
 use super::*;
 use crate::ir::ClauseOpening;
@@ -78,13 +79,18 @@ pub(crate) fn plain_clauses(ops: &[Op], openings: &[ClauseOpening]) -> Box<[Cell
 /// Whether a run does `op` itself.
 fn takes(op: &Op) -> bool {
     match op {
-        Op::Const { .. } | Op::LoadConstant { .. } | Op::Arith { .. } => true,
+        Op::Const { .. } | Op::LoadConstant { .. } | Op::Arith { .. } | Op::Prefix { .. } => true,
         // A body that may switch `TRACE` on has these behind its values. They
         // print nothing while no intermediates are traced.
-        Op::TraceLiteral { .. } | Op::TraceRead { .. } | Op::TraceOperator { .. } => true,
+        Op::TraceLiteral { .. }
+        | Op::TraceRead { .. }
+        | Op::TraceOperator { .. }
+        | Op::TracePrefix { .. } => true,
         Op::Load { read, at, .. } => matches!(read, SymbolRead::Simple) && at.resolved().is_some(),
         Op::Store { at, .. } => at.resolved().is_some(),
-        Op::Binary { op, .. } => crate::eval::compares_small_ints(*op),
+        Op::Binary { op, .. } => {
+            crate::eval::compares_small_ints(*op) || crate::eval::is_logical(*op)
+        }
         Op::ConditionJump { keyword, .. } => {
             matches!(keyword, ConditionKeyword::If | ConditionKeyword::When)
         }
@@ -257,6 +263,15 @@ impl Interp {
                         };
                         registers.set(*dst, value);
                     }
+                    Op::Prefix { .. }
+                    | Op::Binary {
+                        op: Operator::And | Operator::Or | Operator::Xor,
+                        ..
+                    } => {
+                        if !apply_quickly(op, chunk, registers, digits) {
+                            break 'clauses RunEnd::Refused;
+                        }
+                    }
                     Op::Binary {
                         op, lhs, rhs, dst, ..
                     } => {
@@ -296,7 +311,10 @@ impl Interp {
                         rest = next;
                         continue 'clauses;
                     }
-                    Op::TraceLiteral { .. } | Op::TraceRead { .. } | Op::TraceOperator { .. } => {}
+                    Op::TraceLiteral { .. }
+                    | Op::TraceRead { .. }
+                    | Op::TraceOperator { .. }
+                    | Op::TracePrefix { .. } => {}
                     // No op, or no more, in the clause.
                     _ => continue 'clauses,
                 }
@@ -345,6 +363,33 @@ impl Interp {
         self.enter_steady_clause(code, chunk, index);
         u32::try_from(stream.len() - left).expect("an op's place, which fits")
     }
+}
+
+/// Does `op`, a prefix or a logical operator, and answers `false`, with nothing
+/// written, for operands that a run leaves to the driver.
+// Out of line, as a run's loop with these in it takes 3% more instructions for
+// clauses that have none of them, and an `IF` takes 8% more time.
+#[inline(never)]
+fn apply_quickly(op: &Op, chunk: &Chunk, registers: RegFrame<'_>, digits: u64) -> bool {
+    let (value, dst) = match op {
+        Op::Prefix { op, src, dst } => {
+            debug_assert!(chunk.holds_register(*src));
+            let value = crate::eval::quick_prefix(*op, registers.get(*src), digits);
+            (value, *dst)
+        }
+        Op::Binary {
+            op, lhs, rhs, dst, ..
+        } => {
+            debug_assert!(chunk.holds_register(*lhs) && chunk.holds_register(*rhs));
+            let (left, right) = (registers.get(*lhs), registers.get(*rhs));
+            (crate::eval::quick_logic(*op, left, right), *dst)
+        }
+        _ => return false,
+    };
+    debug_assert!(chunk.holds_register(dst));
+    let Some(value) = value else { return false };
+    registers.set(dst, value);
+    true
 }
 
 /// In place of how many ops there are from a clause on, where there is no
