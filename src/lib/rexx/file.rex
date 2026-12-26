@@ -501,7 +501,7 @@
     if .nil == value then value = self~correxxt_string(item~request('STRING'))
     if .nil == value then value = item~string
     content~append(value)
-    content~append('0a'x)
+    content~append(.endOfLine)
   end
   stream = .Stream~new(text)
   if letter == 'R' then opened = stream~open('WRITE REPLACE')

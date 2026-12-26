@@ -578,7 +578,7 @@ impl Interp {
     /// borrow of the heap object above ends before the join runs.
     fn string_conversion_array_text(&mut self, value: ObjRef) -> Result<Vec<u8>, Failure> {
         let items = self.array_slots_of(value).unwrap_or_default();
-        self.array_string(&items, b"\n")
+        self.array_string(&items, crate::version::LINE_END)
     }
 
     /// [`Interp::classify_string_conversion`]'s instance arm, out of line so

@@ -2055,7 +2055,7 @@ pub(super) fn lineout(
     // end-of-file character in text files (rexxref intro.xml:3322-3330).
     let at = landing(open, mode.append, open.write_position);
     let mut bytes = data;
-    bytes.push(b'\n');
+    bytes.extend_from_slice(crate::version::LINE_END);
     match write_open(open, at, &bytes) {
         Ok(()) => {
             open.write_position = position_after(at, bytes.len());
@@ -2136,7 +2136,7 @@ fn write_output_line(
     which: StandardStream,
     mut line: Vec<u8>,
 ) -> Result<Option<ObjRef>, Failure> {
-    line.push(b'\n');
+    line.extend_from_slice(crate::version::LINE_END);
     let to_file = query::written_file(interp, receiver)?.is_some();
     let local = is_own_output(interp, receiver)?;
     if to_file && local && interp.sink_errors[0].is_none() {
