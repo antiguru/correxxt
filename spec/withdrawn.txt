@@ -96,8 +96,6 @@ instr.forward.deviation.124
 class.package.deviation.112
 dir.routine.deviation.143
 util.sysfilecopy.deviation.155
-rxsock.index.deviation.164
-rxunixsys.index.deviation.164
 instr.finally.deviation.188
 instr.raise.deviation.65
 rxsock.mime.deviation.218

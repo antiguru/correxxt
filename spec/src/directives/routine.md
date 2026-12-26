@@ -471,7 +471,7 @@ A REGISTERED declaration whose library loads, and whose entry is not a function
 that the library registers through the classic interface, raises `SYNTAX
 90.999` when the section of the directive ends, as every REGISTERED declaration
 that finds no routine does. The entry `RxCalcTan` of the library `rxmath` is
-such an entry. correxxt raises the error where the directive is, so a package
+such an entry. The error is reported at the line of the directive, so a package
 with the declaration never loads. A library with a package entry is loaded as a
 package to find which kind its entry is, so its loader runs. When the loader
 raises a condition, the directive raises that condition, and leaves no

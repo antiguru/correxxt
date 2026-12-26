@@ -1,6 +1,7 @@
 ---
 element: "rxsock"
 kind: chapter
+deviations: [164]
 rexxref: "Rexx Socket Functions Library (rxsock) > Functions"
 ---
 
@@ -205,7 +206,7 @@ system found invalid. A call that succeeds sets `errno` to `0`. `SockSock_Errno(
 answers the number of the error of the last call that failed, which the
 variable shows as a name. What it answers after a call that succeeded, or in a
 later clause, or after another activity made calls, is the subject of
-[the rule below](r:rxsock.index.errno.activity); the example below reads it in
+[Deviation 164](r:rxsock.index.deviation.164); the example below reads it in
 the clause of the call.
 
 ```rexx
@@ -263,9 +264,9 @@ call sysfiledelete 'c1zqs1.rex'
 [RxSOCK Error: ]
 ```
 
-## The error number in later clauses
+## Deviations
 
-r[rxsock.index.errno.activity]
+r[rxsock.index.deviation.164]
 The number that `SockSock_Errno()` answers belongs to the activity that made
 the call: each activity has its own, which is `0` until a call of the library
 fails on it. A call of the library that fails sets the number of its activity;
@@ -279,8 +280,8 @@ program that made the call, as [the rule on errors](r:rxsock.index.errors)
 says. In the example the main activity's call fails with `9`; the method that
 `start` runs begins with `0`, fails with `107` and keeps it after a call that
 succeeds, while the main activity still reads `9` after a clause that sets
-nothing, and after a successful call that is not a lookup, and reads `0` after
-a lookup.
+nothing, and after a successful call that is not a lookup, and reads `0` after a
+lookup.
 
 ```rexx
 say SockClose(999) SockSock_Errno()
@@ -302,7 +303,7 @@ exit
   return SockSock_Errno()
 ```
 
-```output
+```output alike
 -1 9
 later 9
 b start 0
@@ -312,4 +313,24 @@ result 107
 after 9
 0 9
 1 0
+```
+
+> **Note.** The second example reads the number after a failed `CHARIN`, which
+> is no call of the library, and `SysGeterrno` after a failed call of this
+> library. Neither changes the other: `SockSock_Errno()` still answers `9`, and
+> `SysGeterrno` answers `0`. ooRexx answers the process's number in both, so
+> that `SysGeterrno` reads `9` and the failed open makes `SockSock_Errno()`
+> answer `2`.
+
+```rexx
+say SockClose(999) SockSock_Errno() SysGeterrno()
+x = charin('c2zqno/such')
+say 'after charin' SockSock_Errno()
+::requires 'rxsock' library
+::requires 'rxunixsys' library
+```
+
+```output
+-1 9 0
+after charin 9
 ```
