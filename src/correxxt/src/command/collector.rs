@@ -226,14 +226,19 @@ pub(super) fn collect(
             .unwrap_or_default();
         }));
     });
-    let rc = match running.wait() {
-        Ok(status) => exit_code(status),
+    let (rc, started) = match running.wait() {
+        Ok(status) => (exit_code(status), true),
         // Reaped already, as every child is while `SysSignal(17, 'I')` has
         // SIGCHLD ignored, or by a SysWait of another activity: the status is
         // not known, and the return code is `-1`
         // (r[env.commands.rc.reaped]).
-        Err(error) if error.raw_os_error() == Some(libc::ECHILD) => -1,
-        Err(_) => UNKNOWN_COMMAND,
+        Err(error) if error.raw_os_error() == Some(libc::ECHILD) => (-1, true),
+        Err(_) => (UNKNOWN_COMMAND, false),
     };
-    Waited { rc, out, err }
+    Waited {
+        rc,
+        out,
+        err,
+        started,
+    }
 }

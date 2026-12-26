@@ -253,6 +253,12 @@ jobs:
           }
           if ($smoke.ExitCode -ne 0) { throw "RxSock smoke failed at check $($smoke.ExitCode)" }
 
+      - name: Check what commands and streams answer on Windows
+        shell: pwsh
+        run: |
+          & ./target/debug/rexx.exe src/correxxt/tests/windows-host-smoke.rex
+          if ($LASTEXITCODE -ne 0) { throw "Host smoke failed at check $LASTEXITCODE" }
+
       - name: Exercise Windows RexxUtil filesystem routines
         shell: pwsh
         run: |
