@@ -1,5 +1,6 @@
 //! What a program's directives say before any of them is installed.
 
+use crate::loaded::LoadedProgram;
 use crate::{GeneratedKind, dispatch};
 use correxxt_core::ObjRef;
 use correxxt_parse::{
@@ -67,7 +68,10 @@ pub(super) struct FileClasses<'a> {
 }
 
 /// `directive`'s own line number and clause text, as a traceback echoes them.
-pub(super) fn directive_clause(program: &Rc<Program>, directive: &Directive) -> (usize, Vec<u8>) {
+pub(super) fn directive_clause(
+    program: &Rc<LoadedProgram>,
+    directive: &Directive,
+) -> (usize, Vec<u8>) {
     let line = program.source.line_of(directive.clause_span.start);
     let text = program
         .source

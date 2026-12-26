@@ -32,7 +32,7 @@ impl Interp {
     pub(super) fn eval_constant_expression(
         &mut self,
         id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         run: ConstantRun<'_>,
         directive: usize,
         expression: (&Exprs, ExprId),
@@ -58,7 +58,7 @@ impl Interp {
     pub(super) fn open_constant_level(
         &mut self,
         id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         run: ConstantRun<'_>,
         directive: usize,
         level: Option<usize>,
@@ -189,7 +189,7 @@ impl Interp {
     pub(super) fn run_on_constant_level(
         &mut self,
         id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         opened: &mut ConstantLevel,
         directive: usize,
         (exprs, root): (&Exprs, ExprId),

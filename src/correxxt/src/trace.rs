@@ -930,8 +930,9 @@ mod tests {
     fn activate_empty(interp: &mut Interp) {
         use std::rc::Rc;
 
-        let program =
-            Rc::new(correxxt_parse::parse_program(Vec::new()).expect("the empty program"));
+        let program = Rc::new(crate::loaded::LoadedProgram::from(
+            correxxt_parse::parse_program(Vec::new()).expect("the empty program"),
+        ));
         let program_id = interp.programs.insert(Rc::clone(&program));
         let plan = interp.plan_for(
             crate::plan::BodyKey {

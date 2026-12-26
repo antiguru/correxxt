@@ -5,14 +5,15 @@
 //! through one).
 
 use crate::Interp;
+use crate::loaded::LoadedProgram;
 use crate::run::{NameShape, shape_of};
 use crate::trace::{ChunkTrace, TraceEvent};
 use correxxt_cast::{CastFrom, CastTruncate};
 use correxxt_core::ObjRef;
 use correxxt_parse::{
     Args, Call, CallTarget, CodeBody, DirectiveKind, ExprId, Exprs, Fragment, Instruction,
-    InstructionKind, Loop, LoopKind, NodeKind, Parse, ParseSource, Program, ProgramSource,
-    Redirection, Signal, SymbolId, SymbolTable, Tail, Trace, Use, VariableRef, compound_parts,
+    InstructionKind, Loop, LoopKind, NodeKind, Parse, ParseSource, ProgramSource, Redirection,
+    Signal, SymbolId, SymbolTable, Tail, Trace, Use, VariableRef, compound_parts,
 };
 use std::rc::Rc;
 
@@ -67,7 +68,7 @@ pub(crate) struct ProgramHold(#[allow(dead_code)] Rc<ProgramId>);
 /// A freed slot holds an id not yet issued.
 struct ProgramSlot {
     id: ProgramId,
-    program: Option<Rc<Program>>,
+    program: Option<Rc<LoadedProgram>>,
 }
 
 /// What stands for one slot's package.
@@ -98,7 +99,7 @@ pub(crate) struct Programs {
 
 impl Programs {
     /// Files `program` under a fresh id.
-    pub(crate) fn insert(&mut self, program: Rc<Program>) -> ProgramId {
+    pub(crate) fn insert(&mut self, program: Rc<LoadedProgram>) -> ProgramId {
         self.live += 1;
         let id = if let Some(slot) = self.free.pop() {
             let held = &mut self.slots[usize::cast_from(slot)];
@@ -121,7 +122,7 @@ impl Programs {
 
     /// The program `id` names, or `None` once it has been freed.
     #[inline]
-    pub(crate) fn get(&self, id: ProgramId) -> Option<&Rc<Program>> {
+    pub(crate) fn get(&self, id: ProgramId) -> Option<&Rc<LoadedProgram>> {
         let held = self.slots.get(usize::cast_from(id.slot()))?;
         if held.id != id {
             return None;

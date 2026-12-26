@@ -448,7 +448,8 @@ pub(crate) fn method_in_package(
     // The method generation installs them as routine generation does; see
     // [`compile_routine_source`].
     if !parsed.directives.is_empty() {
-        return interp.install_executable(parsed, name, false, parent, false, |interp, id| {
+        let parsed = crate::loaded::ReadAs::executable(name, false).of(parsed);
+        return interp.install_executable(parsed, false, parent, false, |interp, id| {
             interp.compiled_method_names.insert(id, name.into());
         });
     }
@@ -505,7 +506,8 @@ pub(crate) fn routine_in_package(
     parent: Option<ObjRef>,
 ) -> Result<ObjRef, Failure> {
     if !parsed.directives.is_empty() {
-        return interp.install_executable(parsed, name, true, parent, false, |interp, id| {
+        let parsed = crate::loaded::ReadAs::executable(name, true).of(parsed);
+        return interp.install_executable(parsed, true, parent, false, |interp, id| {
             interp.compiled_method_names.insert(id, name.into());
         });
     }

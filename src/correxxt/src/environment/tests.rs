@@ -1,10 +1,13 @@
 use super::*;
+use crate::loaded::LoadedProgram;
 
 #[test]
 fn a_repeated_package_local_miss_is_invalidated_by_a_write() {
     let mut interp = Interp::new();
     let parsed = correxxt_parse::parse_program(b"nop\n".to_vec()).expect("it parses");
-    let program = interp.programs.insert(std::rc::Rc::new(parsed));
+    let program = interp
+        .programs
+        .insert(std::rc::Rc::new(LoadedProgram::from(parsed)));
     let package = interp.held_package_object(Package::Program(program));
     let local = interp.package_local(package);
     for _ in 0..2 {
@@ -302,7 +305,9 @@ fn every_directory_method_answers_on_both_directories_as_on_a_copy() {
 fn a_class_search_from_a_program_refuses_an_owed_entry() {
     let mut interp = Interp::new();
     let parsed = correxxt_parse::parse_program(b"nop\n".to_vec()).expect("it parses");
-    let program = interp.programs.insert(std::rc::Rc::new(parsed));
+    let program = interp
+        .programs
+        .insert(std::rc::Rc::new(LoadedProgram::from(parsed)));
     let package = interp
         .package_object(Package::Program(program))
         .expect("a fresh program's package");
@@ -831,7 +836,9 @@ fn a_refusal_delivering_an_empty_rests_entry_line_ends_its_activity() {
 fn a_package_table_that_cannot_be_made_fails() {
     let mut interp = Interp::new();
     let program = correxxt_parse::parse_program(b"nop".to_vec()).expect("a trivial program parses");
-    let program = interp.programs.insert(std::rc::Rc::new(program));
+    let program = interp
+        .programs
+        .insert(std::rc::Rc::new(LoadedProgram::from(program)));
     let package = interp.held_package_object(Package::Program(program));
     let string_table = interp
         .classes()

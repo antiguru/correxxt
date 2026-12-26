@@ -1172,6 +1172,50 @@ pub fn attached_stack() -> Option<(usize, usize)> {
     if ATTACHED.with_borrow(Vec::is_empty) {
         return None;
     }
+    remembered_stack()
+}
+
+/// [`current_stack`], read once per thread where its answer stays true.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn remembered_stack() -> Option<(usize, usize)> {
+    // For the main thread the C library reads the process's whole memory map to answer, about
+    // 0.2 ms, which every native call of a host would pay.
+
+    /// How far below the main thread's stack the kernel places no mapping of
+    /// its own, whatever the limit on the stack. A larger stack may lose room
+    /// to a later mapping, so it is asked about each time.
+    const KEPT_CLEAR: usize = 128 << 20;
+    type Stack = (usize, usize);
+    thread_local! {
+        /// The limit on the main thread's stack when it was asked about, and
+        /// the answer.
+        static STACK: Cell<Option<(libc::rlim_t, Stack)>> = const { Cell::new(None) };
+    }
+    let mut limit = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: the call writes the limit to the live local.
+    if unsafe { libc::getrlimit(libc::RLIMIT_STACK, &raw mut limit) } != 0 {
+        return current_stack();
+    }
+    // A program may change its limit, and the kernel then holds the stack to
+    // the new one.
+    if let Some((under, stack)) = STACK.get()
+        && under == limit.rlim_cur
+    {
+        return Some(stack);
+    }
+    let stack = current_stack()?;
+    if stack.1 <= KEPT_CLEAR {
+        STACK.set(Some((limit.rlim_cur, stack)));
+    }
+    Some(stack)
+}
+
+/// [`current_stack`].
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+fn remembered_stack() -> Option<(usize, usize)> {
     current_stack()
 }
 

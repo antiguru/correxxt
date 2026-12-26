@@ -107,8 +107,7 @@ use correxxt_classes::MethodId;
 use correxxt_core::{Heap, NameMap, ObjRef, RootSet, SlotRef};
 use correxxt_num::Settings;
 use correxxt_parse::{
-    CodeBody, ExprView, InstructionKind, Operator, Program, SymbolId, SymbolTable, compound_parts,
-    parse_known_program,
+    CodeBody, ExprView, InstructionKind, Operator, SymbolId, SymbolTable, compound_parts,
 };
 use rustc_hash::FxHashMap;
 use std::rc::Rc;
@@ -354,6 +353,10 @@ mod package_state;
 // Which instance methods of the library's Rexx-written classes use their
 // object's state, and the scope check on entering one.
 mod library_checks;
+
+// A parsed program and what of it instances share.
+mod loaded;
+use loaded::{LoadedProgram, ReadAs};
 
 /// The exit code for a construct this crate does not implement.
 pub const NOT_IMPLEMENTED_EXIT: i32 = 120;
@@ -1437,7 +1440,7 @@ impl<'a> Code<'a> {
 /// A program's main body as a `Code`, carrying the plan the upfront pass
 /// builds for it -- which is what `run.rs` hands every step.
 #[cfg(test)]
-fn planned_code<'a>(program: &'a Program, plan: &'a Plan) -> Code<'a> {
+fn planned_code<'a>(program: &'a correxxt_parse::Program, plan: &'a Plan) -> Code<'a> {
     Code {
         body: &program.main,
         symbols: &program.symbols,
@@ -3085,15 +3088,15 @@ impl Interp {
     /// Loads `program`, runs its main body in a fresh activation, and tears
     /// the activation down again.
     #[cfg(test)]
-    fn run(&mut self, program: Program) -> Result<Option<ObjRef>, Failure> {
-        self.run_as_started(program, StartType::Command, None)
+    fn run(&mut self, program: correxxt_parse::Program) -> Result<Option<ObjRef>, Failure> {
+        self.run_as_started(program.into(), StartType::Command, None)
     }
 
     /// `Interp::run` as an embedding starts it: called as `start` says,
     /// with `address` the initial environment.
     fn run_as_started(
         &mut self,
-        program: Program,
+        program: LoadedProgram,
         start: StartType,
         address: Option<Vec<u8>>,
     ) -> Result<Option<ObjRef>, Failure> {
@@ -3116,7 +3119,7 @@ impl Interp {
 
     /// Loads `program` and translates its directives, running none of its
     /// code.
-    fn translate(&mut self, program: Program) -> Result<Option<ObjRef>, Failure> {
+    fn translate(&mut self, program: LoadedProgram) -> Result<Option<ObjRef>, Failure> {
         let program = Rc::new(program);
         let program_id = self.load_program(Rc::clone(&program));
         self.translate_only = true;
@@ -3137,7 +3140,7 @@ impl Interp {
         self.library_bootstrap = true;
         #[cfg(test)]
         ir::drive::suspend_counters();
-        let outcome = self.enter_library_program(&correxxt_lib::LIBRARY);
+        let outcome = self.enter_library_program();
         if outcome.is_ok() {
             self.share_library_methods();
             self.reclaim_string_constants();
@@ -3180,8 +3183,9 @@ impl Interp {
     ///
     /// **Registered afresh every time, and never in the requires cache.**
     /// Measured: a file rewritten between two calls runs both versions, so
-    /// nothing here may serve the first parse to the second call, and a later
-    /// `::REQUIRES` of the same file must still run its prologue.
+    /// it is read again each time, and only the same text finds the parse of an
+    /// earlier call ([`loaded::read`]). A later `::REQUIRES` of the same file
+    /// must still run its prologue.
     fn enter_external_program(
         &mut self,
         name: &[u8],
@@ -3227,7 +3231,7 @@ impl Interp {
         arguments: Vec<Option<ObjRef>>,
         call_type: CallType,
     ) -> Result<Option<ObjRef>, Failure> {
-        let parsed = Rc::new(self.parse_file(text, resolved)?);
+        let parsed = Rc::new(self.parse_file(text, resolved, ReadAs::Program)?);
         let caller = self
             .running_activation()
             .map(|activation| activation.program_id);
@@ -3270,15 +3274,11 @@ impl Interp {
         Ok(value)
     }
 
-    /// Reads the library program from the image its build parsed it into, or
-    /// parses it where that image is refused, registers it, and runs its body
-    /// with its package as the one argument.
-    fn enter_library_program(
-        &mut self,
-        program: &'static correxxt_lib::Program,
-    ) -> Result<Option<ObjRef>, Failure> {
-        let read = correxxt_parse::program_from_static_image(program.image, program.source);
-        let parsed = match read.map_or_else(|| parse_known_program(program.source.to_vec()), Ok) {
+    /// Registers the library program, which [`loaded::library`] reads, and
+    /// runs its body with its package as the one argument.
+    fn enter_library_program(&mut self) -> Result<Option<ObjRef>, Failure> {
+        let program = &correxxt_lib::LIBRARY;
+        let parsed = match loaded::library() {
             Ok(parsed) => parsed,
             // A parse failure here is the library's own source, not a
             // program's, and `the_library_program_passes_the_declaration_checks`
@@ -3381,7 +3381,7 @@ impl Interp {
     /// `None` where there is no call site above the body.
     fn run_loaded(
         &mut self,
-        program: Rc<Program>,
+        program: Rc<LoadedProgram>,
         program_id: ProgramId,
         call_type: CallType,
         address: Option<crate::activation::AddressState>,
@@ -3483,7 +3483,7 @@ impl Interp {
     #[inline(never)]
     fn run_prologue(
         &mut self,
-        program: Rc<Program>,
+        program: Rc<LoadedProgram>,
         program_id: ProgramId,
         caller_settings: Option<Settings>,
         kept: Option<Option<ObjRef>>,
@@ -3554,7 +3554,7 @@ impl Interp {
     /// empty main body: one activation over that body.
     pub(crate) fn run_install_stub(
         &mut self,
-        program: Rc<Program>,
+        program: Rc<LoadedProgram>,
         program_id: ProgramId,
         caller_settings: Option<Settings>,
     ) -> Result<(), Failure> {
@@ -3575,7 +3575,7 @@ impl Interp {
     /// activation keeps where one was set on its package during the install.
     fn run_main(
         &mut self,
-        program: Rc<Program>,
+        program: Rc<LoadedProgram>,
         program_id: ProgramId,
         call_type: CallType,
         address: Option<crate::activation::AddressState>,
@@ -3978,7 +3978,7 @@ impl Interp {
 
     /// Files `program` under a fresh id, charging its weight toward the
     /// next collection.
-    pub(crate) fn load_program(&mut self, program: Rc<Program>) -> ProgramId {
+    pub(crate) fn load_program(&mut self, program: Rc<LoadedProgram>) -> ProgramId {
         let source = &program.source;
         let bytes = source
             .line_span(source.line_count())
@@ -5401,10 +5401,10 @@ fn execute_kept(
     let parsed = if let Entry::Translate(Some(required_level)) = entry {
         correxxt_parse::program_from_with_language_level(source).map(|(program, level)| {
             required_level.set(level);
-            program
+            LoadedProgram::from(program)
         })
     } else {
-        correxxt_parse::program_from(source)
+        loaded::read(source, ReadAs::Program)
     };
     let program = match parsed {
         Ok(program) => Ok(program),
@@ -5829,7 +5829,7 @@ pub(crate) fn run_instance(
             interp.timer.inbox(),
         );
         interp.leave_next_native = true;
-        let program = Rc::new(program);
+        let program = Rc::new(LoadedProgram::from(program));
         let program_id = interp.load_program(Rc::clone(&program));
         interp.instance_root = Some(program_id);
         interp.run_loaded(program, program_id, CallType::Command, None, None)

@@ -3486,7 +3486,7 @@ impl Interp {
             return;
         };
         untranslated.source = correxxt_parse::ProgramSource::from_lines(&lines);
-        let program = self.load_program(Rc::new(untranslated));
+        let program = self.load_program(Rc::new(untranslated.into()));
         self.compiled_method_names.insert(program, name.into());
         self.activity.failure_origin = Some((Package::Program(program), Some(line)));
     }
@@ -3562,15 +3562,16 @@ impl Interp {
         }
     }
 
-    /// `text`, a file's, parsed as a whole program, or restored where it is
+    /// `text`, a file's, parsed as `form` says, or restored where it is
     /// a compiled image, or the condition it raises reported as `name`'s.
     pub(crate) fn parse_file(
         &mut self,
         text: Vec<u8>,
         name: &[u8],
-    ) -> Result<correxxt_parse::Program, Failure> {
+        form: crate::loaded::ReadAs,
+    ) -> Result<crate::loaded::LoadedProgram, Failure> {
         let source = crate::compiled::program_source(text, name)?;
-        correxxt_parse::program_from(source)
+        crate::loaded::read(source, form)
             .map_err(|rejected| self.raise_parse_failure(&rejected, Some(name)))
     }
 

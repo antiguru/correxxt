@@ -2,6 +2,7 @@ use super::super::dispatch;
 use super::{
     BASE64, HEX_DIGITS, base64_digit, decode_base64_bytes, encode_base64_bytes, hex_value,
 };
+use crate::loaded::LoadedProgram;
 use crate::plan::BodyKey;
 use crate::{Activation, Interp, error::Failure, error::Raised};
 use correxxt_parse::parse_program;
@@ -11,7 +12,9 @@ use std::rc::Rc;
 /// digits`.
 fn interp_at(digits: &str) -> Interp {
     let mut interp = Interp::new();
-    let program = Rc::new(parse_program(b"nop".to_vec()).expect("a NOP program parses"));
+    let program = Rc::new(LoadedProgram::from(
+        parse_program(b"nop".to_vec()).expect("a NOP program parses"),
+    ));
     let program_id = interp.programs.insert(Rc::clone(&program));
     let plan = interp.plan_for(
         BodyKey {

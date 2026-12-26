@@ -1,5 +1,6 @@
 use super::*;
 use crate::Activation;
+use crate::loaded::LoadedProgram;
 use crate::plan::{BodyKey, ProgramId};
 use correxxt_parse::{Program, parse_program};
 
@@ -8,8 +9,8 @@ use correxxt_parse::{Program, parse_program};
 /// activation without the full instruction loop. Copied rather than
 /// shared, matching every other test module in this crate (`eval.rs`,
 /// `plan.rs`, `stem.rs` each keep their own).
-fn activate(interp: &mut Interp, program: Program) -> Rc<Program> {
-    let program = Rc::new(program);
+fn activate(interp: &mut Interp, program: Program) -> Rc<LoadedProgram> {
+    let program = Rc::new(LoadedProgram::from(program));
     let program_id = interp.programs.insert(Rc::clone(&program));
     let plan = interp.plan_for(
         BodyKey {
@@ -46,7 +47,7 @@ fn run_source_with_directives(
     source: &[u8],
 ) -> Result<Option<ObjRef>, Failure> {
     let program = parse_program(source.to_vec()).expect("test program parses");
-    let program = Rc::new(program);
+    let program = Rc::new(LoadedProgram::from(program));
     let program_id = interp.programs.insert(Rc::clone(&program));
     interp.install_directives(program_id, &program)?;
     let plan = interp.plan_for(
@@ -748,7 +749,7 @@ fn building_a_programs_package_charges_it() {
     let mut interp = Interp::new();
     interp.bootstrap_library().expect("library");
     let program = parse_program(b"nop\n".to_vec()).expect("parses");
-    let id = interp.load_program(Rc::new(program));
+    let id = interp.load_program(Rc::new(LoadedProgram::from(program)));
     let before = interp.heap.charge_body_bytes(0);
     interp
         .package_object(crate::plan::Package::Program(id))

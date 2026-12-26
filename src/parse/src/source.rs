@@ -31,7 +31,9 @@ pub(crate) struct SourceParts<'s> {
     pub(crate) image_name: Option<&'s [u8]>,
 }
 
-/// The retained text of one Rexx program, indexed by physical line.
+/// The retained text of one Rexx program, indexed by physical line. Two that
+/// are equal are read alike.
+#[derive(PartialEq, Eq)]
 pub struct ProgramSource {
     /// The text. For a `Program` it ends before the first byte `'1A'x`, if there is
     /// one (lex.characters.eof).
@@ -56,6 +58,13 @@ pub struct ProgramSource {
     /// `::OPTIONS` directives name: what an `INTERPRET` string, which has no
     /// directives, is read with.
     features: Features,
+}
+
+impl std::hash::Hash for ProgramSource {
+    /// Of the text alone, which tells almost any two apart.
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.text.hash(state);
+    }
 }
 
 impl ProgramSource {
@@ -95,6 +104,11 @@ impl ProgramSource {
         source.traceable = false;
         source.image_name = Some(name);
         source
+    }
+
+    /// The size of the text in bytes.
+    pub fn size(&self) -> usize {
+        self.text.len()
     }
 
     /// Every field but the features.

@@ -2,6 +2,7 @@
 
 use crate::Interp;
 use crate::clause_clock::ClauseClock;
+use crate::loaded::LoadedProgram;
 use crate::options::ConditionSyntax;
 use crate::plan::{BodyKey, Plan, ProgramId};
 use crate::trace::TraceMode;
@@ -275,7 +276,7 @@ pub(crate) struct Activation {
     /// insufficient.
     pub(crate) id: ActivationId,
     /// The program this frame is running.
-    pub(crate) program: Rc<Program>,
+    pub(crate) program: Rc<LoadedProgram>,
     /// `program`'s own id, the durable identity `Interp::programs` hands out.
     pub(crate) program_id: ProgramId,
     /// Which of `program`'s code bodies this activation is running: `None` is
@@ -832,7 +833,7 @@ impl Activation {
     /// program with.
     pub(crate) fn new(
         id: ActivationId,
-        program: Rc<Program>,
+        program: Rc<LoadedProgram>,
         program_id: ProgramId,
         plan: Rc<Plan>,
         frame: SlotFrame,
@@ -902,7 +903,7 @@ impl Activation {
     )]
     pub(crate) fn nested(
         id: ActivationId,
-        program: Rc<Program>,
+        program: Rc<LoadedProgram>,
         program_id: ProgramId,
         body: Option<usize>,
         plan: Rc<Plan>,
@@ -956,7 +957,7 @@ impl Activation {
     /// own, and it inherits **nothing**.
     pub(crate) fn routine(
         id: ActivationId,
-        program: Rc<Program>,
+        program: Rc<LoadedProgram>,
         program_id: ProgramId,
         body: usize,
         plan: Rc<Plan>,
@@ -1013,7 +1014,7 @@ impl Activation {
     #[inline(always)]
     pub(crate) fn method(
         id: ActivationId,
-        program: Rc<Program>,
+        program: Rc<LoadedProgram>,
         program_id: ProgramId,
         body: usize,
         plan: Rc<Plan>,
@@ -1075,7 +1076,7 @@ impl Activation {
     pub(crate) fn reset_method(
         &mut self,
         id: ActivationId,
-        program: Rc<Program>,
+        program: Rc<LoadedProgram>,
         program_id: ProgramId,
         body: usize,
         plan: Rc<Plan>,
@@ -2035,6 +2036,7 @@ mod frame_tests {
     use std::rc::Rc;
 
     use crate::Interp;
+    use crate::loaded::LoadedProgram;
     use crate::plan::BodyKey;
 
     /// [`Interp::frame_at`] and [`Interp::frame_at_mut`] answer, at every
@@ -2044,8 +2046,9 @@ mod frame_tests {
     #[test]
     fn frame_slot_counts_as_frames_does() {
         let mut interp = Interp::new();
-        let program =
-            Rc::new(correxxt_parse::parse_program(b"nop".to_vec()).expect("a NOP program parses"));
+        let program = Rc::new(LoadedProgram::from(
+            correxxt_parse::parse_program(b"nop".to_vec()).expect("a NOP program parses"),
+        ));
         let program_id = interp.programs.insert(Rc::clone(&program));
         for live in 1..=4 {
             let plan = interp.plan_for(
@@ -2199,6 +2202,7 @@ mod method_tests {
         StreamEntry, TraceEntry,
     };
     use crate::Interp;
+    use crate::loaded::LoadedProgram;
     use crate::plan::Plan;
     use crate::trace::TraceMode;
     use correxxt_core::ObjRef;
@@ -2215,7 +2219,9 @@ mod method_tests {
     #[test]
     fn reset_method_writes_what_method_builds() {
         let mut interp = Interp::new();
-        let program = Rc::new(parse_program(b"say 1\n::method m\nreturn 2\n".to_vec()).unwrap());
+        let program = Rc::new(LoadedProgram::from(
+            parse_program(b"say 1\n::method m\nreturn 2\n".to_vec()).unwrap(),
+        ));
         let program_id = interp.programs.insert(Rc::clone(&program));
         let plan = Rc::new(Plan::default());
         let old_frame = interp.roots.push_slots(1);
