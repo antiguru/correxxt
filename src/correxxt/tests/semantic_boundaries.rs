@@ -176,3 +176,5 @@ fn check_owned_stdout(case: &str, source: &[u8], expected: &[u8], errors: &[u8],
     assert_eq!(bytes, expected, "{case}");
     std::fs::remove_dir_all(directory).unwrap();
 }
+
+mod reference_semantics;
