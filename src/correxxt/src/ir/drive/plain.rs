@@ -1,8 +1,9 @@
 //! Runs of plain clauses: consecutive clauses that only read simple variables
 //! and constants, do small-integer arithmetic and assign simple variables, or
-//! do nothing at all (`NOP`), and the `IF` and `WHEN` clauses that compare
-//! small integers. Logical operators join the comparisons. A run follows such
-//! a condition to the clause that the driver would go on at.
+//! do nothing at all (`NOP`, and the `DO` and the `END` of a block without a
+//! label), and the `IF` and `WHEN` clauses that compare small integers.
+//! Logical operators join the comparisons. A run follows such a condition to
+//! the clause that the driver would go on at.
 //!
 //! A clause's opening and boundary look for work that such a clause can
 //! neither find nor cause while [`Interp::steady`] holds. So a run asks once,
@@ -22,7 +23,7 @@ use std::cell::Cell;
 
 use correxxt_cast::CastFrom;
 use correxxt_core::{ObjRef, VarSlot};
-use correxxt_parse::Operator;
+use correxxt_parse::{InstructionKind, LoopKind, Operator};
 
 use super::*;
 use crate::ir::ClauseOpening;
@@ -41,7 +42,11 @@ pub(crate) enum Plain {
 }
 
 /// Each instruction's [`Plain`], from the ops of its clause.
-pub(crate) fn plain_clauses(ops: &[Op], openings: &[ClauseOpening]) -> Box<[Cell<Plain>]> {
+pub(crate) fn plain_clauses(
+    ops: &[Op],
+    openings: &[ClauseOpening],
+    body: Option<&[Instruction]>,
+) -> Box<[Cell<Plain>]> {
     let plain = vec![Cell::new(Plain::No); openings.len()].into_boxed_slice();
     // The last clause that joins, and the op after it.
     let mut before: Option<(&Cell<Plain>, usize)> = None;
@@ -55,7 +60,7 @@ pub(crate) fn plain_clauses(ops: &[Op], openings: &[ClauseOpening]) -> Box<[Cell
         if matches!(op, Op::Clause { .. })
             && openings.get(index).is_some_and(|opening| opening.tabled)
             && ops.get(at + 1..end).is_some_and(|region| {
-                region.iter().all(takes)
+                region.iter().all(|op| takes(op) || edges_a_block(op, body))
                     && !region
                         .iter()
                         .rev()
@@ -96,6 +101,31 @@ fn takes(op: &Op) -> bool {
         }
         _ => false,
     }
+}
+
+/// Whether `op` is the `DO` or the `END` of a block that neither repeats nor
+/// has a label, a `CATCH` or a `FINALLY`, among `body`'s instructions. Such a
+/// clause does nothing of its own while no `SIGNAL` or `CALL` has landed
+/// inside a block ([`Activation::landed_at`](crate::Activation::landed_at)).
+fn edges_a_block(op: &Op, body: Option<&[Instruction]>) -> bool {
+    let kind = |index: usize| Some(&body?.get(index)?.kind);
+    let block = match op {
+        Op::LoopRun { index } => kind(usize::cast_from(*index)),
+        Op::Exec { index } => match kind(usize::cast_from(*index)) {
+            Some(InstructionKind::End {
+                block: Some(block), ..
+            }) => kind(*block),
+            _ => None,
+        },
+        _ => None,
+    };
+    matches!(
+        block,
+        Some(InstructionKind::Do(block) | InstructionKind::Loop(block))
+            if matches!(block.kind, LoopKind::Simple)
+                && block.label.is_none()
+                && block.handlers.is_none()
+    )
 }
 
 impl Interp {
@@ -161,6 +191,9 @@ impl Interp {
         let digits = self.numeric_settings().digits();
         let exact = self.numeric_settings().fuzz() == 0;
         let frame = self.activation().frame;
+        // Whether the `END` of a block can find it closed
+        // ([`Interp::closed_block_raises`]).
+        let landed = self.activation().landed_at().is_some();
         let Some(slots) = self.roots.top_window(frame) else {
             return start;
         };
@@ -315,6 +348,24 @@ impl Interp {
                     | Op::TraceRead { .. }
                     | Op::TraceOperator { .. }
                     | Op::TracePrefix { .. } => {}
+                    // A block's `DO` is counted twice, as the driver counts
+                    // the clause and the block's opening
+                    // ([`Interp::flat_block_start`]).
+                    Op::LoopRun { .. } => {
+                        if countdown <= 1 || landed {
+                            break 'clauses RunEnd::NotYet;
+                        }
+                        countdown -= 1;
+                        rest = after;
+                        continue 'clauses;
+                    }
+                    Op::Exec { .. } => {
+                        if landed {
+                            break 'clauses RunEnd::NotYet;
+                        }
+                        rest = after;
+                        continue 'clauses;
+                    }
                     // No op, or no more, in the clause.
                     _ => continue 'clauses,
                 }
@@ -404,7 +455,8 @@ enum RunEnd {
     /// At a clause that isn't one of a run's, or no longer is.
     TurnedAway,
     /// In a clause, with nothing but registers written: a constant isn't
-    /// built yet, which the driver does as it runs the clause.
+    /// built yet, which the driver does as it runs the clause, or the clause
+    /// opens or ends a block that needs the driver this time.
     NotYet,
     /// In a clause, with nothing but registers written: a value that needs
     /// the driver.
