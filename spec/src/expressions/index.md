@@ -272,9 +272,9 @@ term 1
 r[expr.index.nesting]
 Nesting has a limit that this book does not fix, and a program that goes past
 it raises `SYNTAX 11.1`. The limit applies to parentheses nested inside one
-another, which raise the error when the text is read, and to routine calls
-nested inside one another, which raise it when the call that goes too deep is
-made. Many terms side by side at one level are not nesting and have no such
+another, which raise the error when the text is read, and to routine calls and
+INTERPRET instructions nested inside one another, which raise it when the one
+that goes too deep starts. Many terms side by side at one level are not nesting and have no such
 limit. Parentheses nested 100,000 deep and calls nested 1,000,000 deep both
 raise the error. A trap takes it as it takes any other `SYNTAX` condition, also
 a trap of the routine that went too deep, as the second example shows.

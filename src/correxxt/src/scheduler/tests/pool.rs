@@ -360,7 +360,7 @@ fn two_native_calls_waiting_for_each_other_meet_on_pool_threads() {
     assert_eq!(MEETINGS[0].outcome(), (2, 0));
 }
 
-/// A native call that returns at once, made under `INTERPRET`, which pins it, so that it runs
+/// A native call that returns at once, made under a pinned `INTERPRET`, which pins it, so that it runs
 /// with the baton vacated, while another activity's `GC('FORCE')` runs an `UNINIT` that waits
 /// for main to set a flag: the call is not served by a thread that would leave main below the
 /// `UNINIT` until the method ended, and main sets the flag within the method's wait. The first
@@ -376,7 +376,7 @@ fn a_quick_vacated_call_does_not_bury_its_activity_below_an_uninit() {
          drop x\n\
          m = .worker~new~start('forcer')\n\
          do 600 until .environment~started > 0\n\
-           interpret 'call HERE'\n\
+           interpret '/*pinned*/ call HERE'\n\
            call syssleep 0.01\n\
          end\n\
          .environment~log~append('main goes on')\n\
@@ -421,7 +421,7 @@ fn a_blocked_vacated_call_goes_on_while_the_uninit_its_server_ran_loops() {
          x = .blocker~new\n\
          drop x\n\
          m = .worker~new~start('forcer')\n\
-         interpret 'call NAP'\n\
+         interpret '/*pinned*/ call NAP'\n\
          .environment~log~append('main goes on')\n\
          .environment~go = .true\n\
          say m~result\n\
@@ -450,8 +450,8 @@ fn a_blocked_vacated_call_goes_on_while_the_uninit_its_server_ran_loops() {
     );
 }
 
-/// A started activity's `NAP`, called inside `INTERPRET`, outlasts a slice, so a thread runs
-/// another activity meanwhile, which waits inside an `INTERPRET` of its own. Once `NAP` has
+/// A started activity's `NAP`, called inside a pinned `INTERPRET`, outlasts a slice, so a thread runs
+/// another activity meanwhile, which waits inside a pinned `INTERPRET` of its own. Once `NAP` has
 /// returned its activity goes on and ends, and others take its handle, while that thread still
 /// holds the waiting activity's frames: it runs on once the wait is over.
 // spec: native.threads.blocking
@@ -475,10 +475,10 @@ fn the_thread_that_served_a_call_outlives_the_activity_that_made_it() {
          ::requires 'pooltest' LIBRARY\n\
          ::class worker\n\
          ::method caller unguarded\n\
-           interpret 'call NAP'\n\
+           interpret '/*pinned*/ call NAP'\n\
            say 'NAP returned'\n\
          ::method waiter unguarded\n\
-           interpret '.environment~waits = .true;',\n\
+           interpret '/*pinned*/ .environment~waits = .true;',\n\
              'do 3000 until .environment~go; call syssleep 0.01; end'\n\
            say 'waiter done'\n\
          ::method nothing unguarded\n\
@@ -492,7 +492,7 @@ fn the_thread_that_served_a_call_outlives_the_activity_that_made_it() {
     );
 }
 
-/// Another thread runs `outer` and, above it, `inner`, each asleep inside an `INTERPRET`, while
+/// Another thread runs `outer` and, above it, `inner`, each asleep inside a pinned `INTERPRET`, while
 /// main's pinned `NAP` outlasts a slice. Main then waits for `outer`, whose sleep ends first, while
 /// `inner`'s frames still lie above its own: it goes on once `inner` has.
 // spec: native.threads.blocking
@@ -501,7 +501,7 @@ fn an_activity_woken_below_another_on_a_serving_thread_goes_on_after_it() {
     let ran = run(
         "outer = .worker~new~start('nap', 'outer', 0.5)\n\
          inner = .worker~new~start('nap', 'inner', 0.8)\n\
-         interpret 'call NAP'\n\
+         interpret '/*pinned*/ call NAP'\n\
          say 'main waits'\n\
          outer~wait\n\
          inner~wait\n\
@@ -510,7 +510,7 @@ fn an_activity_woken_below_another_on_a_serving_thread_goes_on_after_it() {
          ::class worker\n\
          ::method nap unguarded\n\
            use arg name, seconds\n\
-           interpret 'call syssleep' seconds\n\
+           interpret '/*pinned*/ call syssleep' seconds\n\
            say name\n",
         None,
     );
@@ -524,8 +524,8 @@ fn an_activity_woken_below_another_on_a_serving_thread_goes_on_after_it() {
 }
 
 /// Main's sleep, outside any nested construct, lets a started activity run on main's thread, whose
-/// `NAP`, called inside `INTERPRET`, outlasts a slice. Another thread runs main on meanwhile, into
-/// an `INTERPRET` of its own. Once `NAP` has returned and the started activity has ended, main's
+/// `NAP`, called inside a pinned `INTERPRET`, outlasts a slice. Another thread runs main on meanwhile, into
+/// a pinned `INTERPRET` of its own. Once `NAP` has returned and the started activity has ended, main's
 /// thread finds main ready, whose frames are on the other thread: main goes on there.
 // spec: native.threads.blocking
 #[test]
@@ -534,12 +534,12 @@ fn main_goes_on_where_its_nested_construct_runs() {
         ".environment~go = .false\n\
          napper = .worker~new~start('nap')\n\
          call syssleep 0.05\n\
-         interpret 'do 3000 until .environment~go; call syssleep 0.01; end'\n\
+         interpret '/*pinned*/ do 3000 until .environment~go; call syssleep 0.01; end'\n\
          say 'main goes on' .environment~go napper~result\n\
          ::requires 'pooltest' LIBRARY\n\
          ::class worker\n\
          ::method nap unguarded\n\
-           interpret 'call NAP'\n\
+           interpret '/*pinned*/ call NAP'\n\
            .environment~go = .true\n\
            return 'napped'\n",
         None,
@@ -698,7 +698,7 @@ fn a_blocked_vacated_call_goes_on_while_the_uninit_its_server_ran_waits() {
          x = .blocker~new\n\
          drop x\n\
          m = .worker~new~start('forcer')\n\
-         interpret 'call NAP'\n\
+         interpret '/*pinned*/ call NAP'\n\
          .environment~log~append('main goes on')\n\
          .environment~go = .true\n\
          say m~result\n\
@@ -739,7 +739,7 @@ fn a_blocking_call_in_a_callback_of_a_vacated_call_runs_the_others() {
     let ran = run(
         ".environment~flag = 0\n\
          t = .t~new~start('other')\n\
-         interpret \"r = SENDTHENAWAIT(.k~new, 'INNER', '/nonexistent/correxxt-nested')\"\n\
+         interpret \"/*pinned*/ r = SENDTHENAWAIT(.k~new, 'INNER', '/nonexistent/correxxt-nested')\"\n\
          say 'main' r t~result\n\
          ::requires 'pooltest' LIBRARY\n\
          ::class k\n\
@@ -777,7 +777,7 @@ fn naps_beside_an_uninit(name: &str, strands: Option<usize>) -> String {
              drop x\n\
              m = .worker~new~start('forcer')\n\
              .worker~new~start('writer')\n\
-             interpret \"call AWAITTHENSEND '{path}', .k~new, 'INNER'\"\n\
+             interpret \"/*pinned*/ call AWAITTHENSEND '{path}', .k~new, 'INNER'\"\n\
              say m~result\n\
              say .environment~log~makeString('l', '|')\n\
              ::requires 'pooltest' LIBRARY\n\
@@ -928,7 +928,7 @@ fn a_blocking_call_in_a_callback_of_a_served_call_runs_the_others() {
              .environment~w = .w~new\n\
              u = .environment~w~start('awaitflag')\n\
              t = .t~new~start('other')\n\
-             interpret \"call AWAITTHENSEND '{path}', .k~new, 'INNER'\"\n\
+             interpret \"/*pinned*/ call AWAITTHENSEND '{path}', .k~new, 'INNER'\"\n\
              .environment~done = 1\n\
              say 'main' u~result t~result\n\
              ::requires 'pooltest' LIBRARY\n\
@@ -972,7 +972,7 @@ fn a_blocking_call_in_a_callback_of_a_served_call_runs_the_others() {
 #[test]
 fn a_lone_activitys_vacated_calls_have_no_watch() {
     let lone = run(
-        "do 50\n  interpret 'call HERE'\nend\nsay 'done'\n::requires 'pooltest' LIBRARY\n",
+        "do 50\n  interpret '/*pinned*/ call HERE'\nend\nsay 'done'\n::requires 'pooltest' LIBRARY\n",
         None,
     );
     assert_eq!(lone.outcome.exit_code, 0, "{}", lone.stderr());
@@ -981,7 +981,7 @@ fn a_lone_activitys_vacated_calls_have_no_watch() {
     let path = awaited_file("lone-then-started");
     let started = run(
         &format!(
-            "interpret \"r = SENDTHENAWAIT(.k~new, 'LAUNCH', '{path}')\"\n\
+            "interpret \"/*pinned*/ r = SENDTHENAWAIT(.k~new, 'LAUNCH', '{path}')\"\n\
              say 'main' r .environment~t~result\n\
              ::requires 'pooltest' LIBRARY\n\
              ::class k\n\
@@ -1023,7 +1023,7 @@ fn a_vacated_call_that_blocks_after_a_long_callback_runs_the_others() {
         &format!(
             ".environment~flag = 0\n\
              t = .t~new~start('other')\n\
-             interpret \"r = SENDTHENAWAIT(.k~new, 'SLOW', '{path}')\"\n\
+             interpret \"/*pinned*/ r = SENDTHENAWAIT(.k~new, 'SLOW', '{path}')\"\n\
              say 'main' r t~result\n\
              ::requires 'pooltest' LIBRARY\n\
              ::class k\n\
@@ -1067,7 +1067,7 @@ fn a_vacated_call_that_blocks_where_a_thread_is_refused_runs_the_others_once_one
         &format!(
             ".environment~flag = 0\n\
              t = .t~new~start('other')\n\
-             interpret \"r = SENDTHENAWAIT(.k~new, 'RAISE', '{path}')\"\n\
+             interpret \"/*pinned*/ r = SENDTHENAWAIT(.k~new, 'RAISE', '{path}')\"\n\
              say 'main' r t~result\n\
              ::requires 'pooltest' LIBRARY\n\
              ::class k\n\
@@ -1108,7 +1108,7 @@ fn a_recall_that_finds_no_pool_thread_runs_its_callback_in_the_vacancy() {
         &format!(
             "t = .t~new~start('other')\n\
              call syssleep 0.1\n\
-             interpret \"r = SENDTHENAWAIT(.k~new, 'GO', '{called}')\"\n\
+             interpret \"/*pinned*/ r = SENDTHENAWAIT(.k~new, 'GO', '{called}')\"\n\
              say 'main' r t~result\n\
              ::requires 'pooltest' LIBRARY\n\
              ::class k\n\
@@ -1155,7 +1155,7 @@ fn a_blocked_calls_callback_meets_a_callback_served_in_its_vacancy() {
         &format!(
             "t = .t~new~start('other')\n\
              call syssleep 0.1\n\
-             interpret \"r = SIGNALAWAITSEND('{signal}', '{served}', .k~new, 'BLOCKED')\"\n\
+             interpret \"/*pinned*/ r = SIGNALAWAITSEND('{signal}', '{served}', .k~new, 'BLOCKED')\"\n\
              say 'main' r t~result\n\
              ::requires 'pooltest' LIBRARY\n\
              ::class k\n\
@@ -1257,7 +1257,7 @@ fn a_blocked_calls_callback_meets_a_callback_whose_vacancy_a_late_server_took() 
             "t = .t~new~start('other')\n\
              u = .t~new~start('hold')\n\
              call syssleep 0.2\n\
-             interpret \"r = SIGNALAWAITSEND('{signal}', '{served}', .k~new, 'BLOCKED')\"\n\
+             interpret \"/*pinned*/ r = SIGNALAWAITSEND('{signal}', '{served}', .k~new, 'BLOCKED')\"\n\
              say 'main' r t~result u~result\n\
              ::requires 'pooltest' LIBRARY\n\
              ::class k\n\
@@ -1306,7 +1306,7 @@ fn a_callback_whose_vacancy_comes_back_unserved_withdraws_its_recall() {
             "t = .t~new~start('other')\n\
              u = .t~new~start('hold')\n\
              call syssleep 0.2\n\
-             interpret \"r = SIGNALAWAITSEND('{signal}', '{served}', .k~new, 'BLOCKED')\"\n\
+             interpret \"/*pinned*/ r = SIGNALAWAITSEND('{signal}', '{served}', .k~new, 'BLOCKED')\"\n\
              say 'main' r t~result u~result\n\
              ::requires 'pooltest' LIBRARY\n\
              ::class k\n\
@@ -1362,7 +1362,7 @@ fn a_callback_sent_again_for_a_guard_whose_owner_has_no_server_waits_for_the_vac
              t = .t~new~start('other', o)\n\
              z = o~start('hold')\n\
              .gate~wait\n\
-             interpret \"r = AWAITFILE('{served}')\"\n\
+             interpret \"/*pinned*/ r = AWAITFILE('{served}')\"\n\
              say 'late' r 'hold' z~result 'other' t~result\n\
              ::requires 'pooltest' LIBRARY\n\
              ::class k\n\
@@ -1623,14 +1623,14 @@ fn a_trap_takes_the_11_1_of_a_small_stack() {
     let ran = run_shaped(
         "say .k~new~start('m')~result\n\
          signal on syntax\n\
-         interpret 'call r'\n\
-         r: interpret 'call r'\n\
+         interpret '/*pinned*/ call r'\n\
+         r: interpret '/*pinned*/ call r'\n\
          return\n\
          syntax: say condition('o')~code\n\
          ::class k\n\
          ::method m\n\
            signal on syntax\n\
-           interpret 'x = self~m'\n\
+           interpret '/*pinned*/ x = self~m'\n\
            return x\n\
            syntax: return condition('o')~code\n",
         Shape {

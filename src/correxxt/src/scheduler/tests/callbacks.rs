@@ -375,7 +375,7 @@ fn a_wait_above_a_recall_served_while_the_last_activity_parks_is_refused_as_unen
 }
 
 /// Runs, with at most `strands` strands set aside, a program whose main
-/// activity spins, in an `INTERPRET`, as a callback begins that waits for a
+/// activity spins, in a pinned `INTERPRET`, as a callback begins that waits for a
 /// message nothing sends. B's `SIGNALAWAITSEND` writes one file once it is in
 /// flight and sends only once the other exists, which main writes before it
 /// spins without parking, and stream output runs on the baton, so main never
@@ -393,7 +393,7 @@ fn spins_as_a_callback_begins(name: &str, until: &str, strands: Option<usize>) -
             ".environment~begun = 0\nb = .t~new~start('waits', .side~new)\n\
              do while stream('{entered}', 'c', 'query exists') == ''\n  call SysSleep 0.01\nend\n\
              call lineout '{signal}', 'go'\n\
-             interpret 'do {until}; end'\nsay 'main goes on'\n\
+             interpret '/*pinned*/ do {until}; end'\nsay 'main goes on'\n\
              ::requires 'callbacktest' LIBRARY\n\
              ::class t\n::method waits\n  use arg side\n  \
              return SIGNALAWAITSEND('{entered}', '{signal}', side, 'FIRST')\n\

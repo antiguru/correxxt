@@ -232,7 +232,7 @@ fn collect_stress_across_a_native_calls_driver_exit() {
 
 /// A callback during a call that runs with the baton released takes the
 /// baton, here to run a Rexx method, under collect stress; the same call
-/// made under `INTERPRET`, which pins the activity, keeps the baton and
+/// made under a pinned `INTERPRET` keeps the baton and
 /// takes nothing.
 #[test]
 fn a_callback_during_an_off_baton_call_takes_the_baton() {
@@ -254,7 +254,9 @@ fn a_callback_during_an_off_baton_call_takes_the_baton() {
     assert_eq!(off.exits, 2);
     assert!(off.takes >= 1, "{} callback takes", off.takes);
     let pinned = counted(
-        &format!("interpret \"say .k~new~scoped(.sub~new, 'who', .base, .array~new)\"\n{CLASSES}"),
+        &format!(
+            "interpret \"/*pinned*/ say .k~new~scoped(.sub~new, 'who', .base, .array~new)\"\n{CLASSES}"
+        ),
         true,
         switched(),
     );
@@ -574,7 +576,7 @@ fn a_pinned_external_call_runs_the_other_activities_while_it_waits() {
          t = .peer~new~start('SERVE', s)\n\
          c = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
          call SockConnect c, 'addr.'\n\
-         interpret 'n = SockRecv(c, \"data\", 4)'\n\
+         interpret '/*pinned*/ n = SockRecv(c, \"data\", 4)'\n\
          say 'read' data 'peer' t~result\n\
          call SockClose c; call SockClose s\n\
          ::class peer\n::method serve\n  use arg s\n  a = SockAccept(s)\n  \
@@ -602,13 +604,13 @@ fn a_pinned_external_call_runs_the_other_activities_while_it_waits() {
 #[test]
 fn a_halt_pending_in_a_vacancy_served_above_a_pinned_wait_ends_neither_loop() {
     let source = "t = .sleeper~new~start('go')\ncall SysSleep 0.1\n\
-         v = .selector~new~start('go')\ninterpret \"x = v~result\"\n\
+         v = .selector~new~start('go')\ninterpret \"/*pinned*/ x = v~result\"\n\
          say 'main got' x\nsay t~result\n\
          ::requires 'orxfunction' LIBRARY\n\
          ::routine SockSelect public external \"LIBRARY rxsockc SockSelect\"\n\
-         ::class sleeper\n::method go\n  interpret 'call SysSleep 0.3'\n  return 'slept'\n\
+         ::class sleeper\n::method go\n  interpret '/*pinned*/ call SysSleep 0.3'\n  return 'slept'\n\
          ::class selector\n::method go\n  signal on halt\n  \
-         interpret \"x = TestHaltThread() || SockSelect('', '', '', 1)\"\n  \
+         interpret \"/*pinned*/ x = TestHaltThread() || SockSelect('', '', '', 1)\"\n  \
          return 'selected'\nhalt: return 'halted'\n";
     let run = counted(
         source,

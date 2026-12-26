@@ -276,7 +276,7 @@ pub(crate) fn static_indent(instructions: &[Instruction], target: usize) -> usiz
 }
 
 /// `static_indent`'s own recursive worker, over one `[start, end)` range --
-/// the same range shape `run_bounded` itself runs, so this function's
+/// the same range shape the driver itself runs, so this function's
 /// dispatch on `If`/`Select`/`Do`/`Loop` mirrors `step`'s own arms for them,
 /// reading the identical fields, just never evaluating anything.
 fn indent_in_range(instructions: &[Instruction], start: usize, end: usize, target: usize) -> usize {

@@ -362,10 +362,10 @@ const BRANCH_CASES: &[InlineCase] = &[
         exit_code: 0,
     },
     InlineCase {
-        // A `SELECT` inside an `INTERPRET` fragment, which compiles to no
-        // chunk at all: `run_fragment` walks its instructions rather than
-        // driving a stream, so this says the construct still works from the
-        // one path a compiled program does not take.
+        // A `SELECT` inside an `INTERPRET` fragment, which compiles to a
+        // chunk of its own at each execution, on the enclosing activation:
+        // this says the construct still works from the one path a compiled
+        // program does not take.
         name: "select inside an interpret fragment",
         program: "interpret \"select; when 1 = 1 then say 'frag'; end\"\nsay 'after'\n",
         stdout: "frag\nafter\n",

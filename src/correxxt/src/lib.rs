@@ -1197,6 +1197,14 @@ impl Loud {
         }
     }
 
+    /// The driver holds the text of an `INTERPRET` or of an interactive pause
+    /// where no clause waits for it, or lacks it where one does.
+    fn text_off_its_clause() -> Loud {
+        Loud {
+            message: "a text ran in the driver apart from its clause".to_string(),
+        }
+    }
+
     /// A compiled jump names an op past the end of the range it is running in
     /// -- an internal inconsistency, never a program error.
     fn jump_out_of_range() -> Loud {
@@ -4610,11 +4618,7 @@ impl Interp {
             "a dead program's chunks hold more than are counted"
         );
         self.site_hold_count -= holds;
-        if !interned.is_empty() {
-            let interned: rustc_hash::FxHashSet<ObjRef> = interned.into_iter().collect();
-            self.heap
-                .release_immortal(0, |handle| interned.contains(&handle));
-        }
+        self.heap.release_immortal(interned);
         self.compiled_method_names
             .retain(|program, _| !dead(program));
         self.required_paths.retain(|program, _| !dead(program));

@@ -2270,7 +2270,7 @@ fn compile_attempt(
         &mut before[len],
     )?;
     // One entry past the last instruction, pushed after the loop above:
-    // `run_bounded`'s absorption guard is inclusive, so a construct's
+    // the driver's absorption guard is inclusive, so a construct's
     // resume point can be `end`, one past its last instruction, and a table
     // that stopped at `len - 1` would panic there instead of failing loudly
     // at compile.

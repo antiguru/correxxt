@@ -307,8 +307,7 @@ fn signal_from_a_called_routine_reaches_a_label_in_the_shared_body_and_never_ret
 
 /// `SIGNAL` out of an `INTERPRET` fragment reaches an enclosing label --
 /// unlike `LEAVE`/`ITERATE`, whose own search stops dead at the fragment
-/// boundary (`run_fragment`'s own doc comment has that transcript
-/// table), `SIGNAL` is forwarded like `Exit`/`Return` because it is a
+/// boundary (`end_text`'s own doc comment has that transcript), `SIGNAL` is forwarded like `Exit`/`Return` because it is a
 /// new `Flow` variant with no arm of its own at that boundary
 /// (`Flow::Signal`'s own doc comment). Measured (source with a leading
 /// `trace r` clause, lines decremented by one to match `run_source_
@@ -346,7 +345,7 @@ fn signal_escapes_an_interpret_fragment_to_reach_an_enclosing_label() {
 /// The failure twin of the test above: a `SIGNAL` inside an `INTERPRET`
 /// fragment that matches no label reports **both** clauses, innermost
 /// first, each carrying the enclosing `INTERPRET`'s own line -- the same
-/// shape `run_fragment`'s own doc comment tables for `LEAVE`/`ITERATE`,
+/// shape `end_text`'s own doc comment shows for `LEAVE`/`ITERATE`,
 /// now measured for `SIGNAL` too.
 #[test]
 fn signal_to_an_undefined_label_inside_a_fragment_reports_both_clauses() {

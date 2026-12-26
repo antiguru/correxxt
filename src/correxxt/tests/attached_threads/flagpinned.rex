@@ -1,5 +1,5 @@
 /* flagsleep.rex where the message, before it waits for the flag, posts an event semaphore that a
-   started activity waits on. Half a second later the activity waits in an INTERPRET on an event
+   started activity waits on. Half a second later the activity waits in a comparator on an event
    semaphore nothing posts, in the loop of the message's wait: a pinned wait that is no callback's.
    The main program sleeps only once the activity waits, and the message comes half a second into
    that sleep, so it stops the main program where it is parked.
@@ -22,7 +22,7 @@ say 'done'
   .environment~waiting = 1
   .go~wait
   call SysSleep 0.5
-  interpret '.never~wait'
+  .array~of(2, 1)~sortWith(.comparator~new)
 ::class flagged
 ::attribute flag
 ::method init
@@ -33,3 +33,7 @@ say 'done'
   .go~post
   guard off when flag = 1
   say 'flag seen'
+::class comparator
+::method compare
+  .never~wait
+  return 0

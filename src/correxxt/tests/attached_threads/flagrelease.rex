@@ -21,7 +21,7 @@ say 'done'
   .environment~waiting = 1
   .go~wait
   call SysSleep 0.5
-  interpret '.never~wait'
+  .array~of(2, 1)~sortWith(.comparator~new)
   say 'pinner released'
 ::class flagged
 ::attribute flag
@@ -36,3 +36,7 @@ say 'done'
   .go~post
   guard off when flag = 1
   say 'flag seen'
+::class comparator
+::method compare
+  .never~wait
+  return 0

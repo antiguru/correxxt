@@ -599,15 +599,26 @@ impl Heap {
         self.immortal.len()
     }
 
-    /// Makes each object `released` answers for among those interned since
-    /// the [`Heap::immortal_count`] `from` an ordinary object again, which a
-    /// collection sweeps once nothing reaches it.
-    pub fn release_immortal(&mut self, from: usize, released: impl Fn(ObjRef) -> bool) {
-        let from = from.min(self.immortal.len());
+    /// Makes the objects among `values` that are interned as immortal ordinary
+    /// ones again, which a collection sweeps once nothing reaches them. Looked
+    /// for from the newest back, as what is released was mostly interned last.
+    pub fn release_immortal(&mut self, mut values: Vec<ObjRef>) {
+        values.retain(|value| matches!(value.decode(), Decoded::Heap { .. }));
+        values.sort_unstable_by_key(|value| value.bits());
+        values.dedup();
+        let released = |handle: &ObjRef| {
+            (values.binary_search_by_key(&handle.bits(), |value| value.bits())).is_ok()
+        };
+        let mut left = values.len();
+        let mut from = self.immortal.len();
+        while left > 0 && from > 0 {
+            from -= 1;
+            left -= usize::from(released(&self.immortal[from]));
+        }
         let mut kept = from;
         for at in from..self.immortal.len() {
             let handle = self.immortal[at];
-            if !released(handle) {
+            if !released(&handle) {
                 self.immortal[kept] = handle;
                 kept += 1;
             }

@@ -944,11 +944,11 @@ fn a_callback_served_during_a_call_waits_for_a_guard_the_caller_holds() {
     );
 }
 
-/// Two activities call the extension from inside an `INTERPRET` at the same time, and each call then
+/// Two activities call the extension from inside a comparator at the same time, and each call then
 /// calls a routine that sleeps. Each routine goes on once its sleep is over, above the call that
 /// made it, and both calls return.
 #[test]
-fn a_callback_of_a_call_made_inside_an_interpret_ends_its_wait() {
+fn a_callback_of_a_call_made_inside_a_comparator_ends_its_wait() {
     assert_eq!(
         run("attach-pausewait", "pausewait.rex"),
         ("slept slept\ndone\n".to_owned(), String::new(), 0)
@@ -1135,7 +1135,7 @@ fn a_library_method_waits_for_its_lock_where_it_uses_a_variable() {
     );
 }
 
-/// Three activities use one object's guarded library method from inside an `INTERPRET`, where the
+/// Three activities use one object's guarded library method from inside a comparator, where the
 /// holder's messages sleep while the others wait: the holds take turns.
 // spec: native.calls.guard
 #[test]
@@ -1546,7 +1546,7 @@ fn a_callback_waiting_for_a_flag_a_sleeping_main_program_sets_is_reported() {
 }
 
 /// [`a_callback_waiting_for_a_flag_a_sleeping_main_program_sets_is_reported`] with a started
-/// activity that, half a second into the message's wait, waits in an INTERPRET on an event
+/// activity that, half a second into the message's wait, waits in a comparator on an event
 /// semaphore nothing posts. The message stops the main program where it is parked, and that
 /// pinned wait, no callback's, leaves the message's watch in place, so stderr still names the
 /// callback's wait for the flag after five seconds.
