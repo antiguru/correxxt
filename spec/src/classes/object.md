@@ -2232,7 +2232,7 @@ exit
   return self~run(arg(1))
 ```
 
-```output
+```output alike
 tmp 1
 tmp
 tmp 1 /
