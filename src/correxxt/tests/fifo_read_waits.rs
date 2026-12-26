@@ -53,9 +53,8 @@ fn output(dir: &Path) -> String {
 /// **A line that comes in two pieces is read whole, and the main activity
 /// runs while the reader waits for each**, by the `LINEIN` function, whose
 /// read waits inside the call, by the stream object's method, and by a
-/// `CHARIN` of the line's six characters, and by the same two methods of a
-/// stream of six-byte records. The FIFO is opened by the read itself, which
-/// needs no writer to open it, or by OPEN for the stream of records.
+/// `CHARIN` of the line's six characters. The FIFO is
+/// opened by the read itself, which needs no writer to open it.
 // spec: bif.linein.transient
 // spec: bif.charin.transient
 #[test]
@@ -64,14 +63,6 @@ fn a_line_in_pieces_is_read_whole_while_the_others_run() {
         ("function", "linein(.f)"),
         ("method", ".stream~new(.f)~linein"),
         ("charin", "charin(.f, , 6)"),
-        (
-            "record",
-            ".stream~new(.f)~~open('read binary reclength 6')~linein",
-        ),
-        (
-            "record-charin",
-            ".stream~new(.f)~~open('read binary reclength 6')~charin(, 6)",
-        ),
     ] {
         let dir = fixture(
             &format!("fifo-read-pieces-{name}"),
@@ -91,6 +82,40 @@ fn a_line_in_pieces_is_read_whole_while_the_others_run() {
             "tick 1\ntick 2\ntick 3\ntick 4\nreader: a line\n",
             "{name}"
         );
+    }
+}
+
+/// **A read of a stream of records waits for its record while the others
+/// run**, by LINEIN, CHARIN and ARRAYIN of six-byte records: the main activity
+/// has ticked five times when the record comes 1.5 seconds in, and the read
+/// answers the record whole.
+// spec: bif.linein.transient
+// spec: bif.charin.transient
+#[test]
+fn a_record_is_read_while_the_others_run() {
+    for (name, read) in [
+        ("linein", "s~linein"),
+        ("charin", "s~charin(, 6)"),
+        ("arrayin", "s~arrayin~at(1)"),
+    ] {
+        let dir = fixture(
+            &format!("fifo-read-record-{name}"),
+            &format!(
+                ".environment~ticks = 0\n\
+                 address system '(sleep 1.5; printf \"a line\"; sleep 0.3) > f &'\n\
+                 s = .stream~new('f')\n\
+                 s~open('read binary reclength 6')\n\
+                 r = .rd~new~start('go', s)\n\
+                 do 5; call syssleep 0.2; .environment~ticks += 1; end\n\
+                 say 'reader:' r~result\n\
+                 ::class rd\n\
+                 ::method go\n\
+                 \x20 use arg s\n\
+                 \x20 got = {read}\n\
+                 \x20 return got 'after' .ticks 'ticks'\n"
+            ),
+        );
+        assert_eq!(output(&dir), "reader: a line after 5 ticks\n", "{name}");
     }
 }
 
