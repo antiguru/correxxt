@@ -1092,7 +1092,7 @@ fn a_refusal_beside_a_blocked_callback_ends_the_program() {
         run_ours("attach-lostrefusal", "lostrefusal.rex"),
         (
             String::new(),
-            "correxxt: an entry-method assignment to \"ZZZ\" with no value is not implemented\n"
+            "correxxt: OBJECTNAME= on a String is refused because a String is value-based (Deviation 36)\n"
                 .to_owned(),
             120
         )

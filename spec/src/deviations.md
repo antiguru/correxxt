@@ -291,14 +291,13 @@ it is called, exit code 120. ooRexx does not check the object and crashes.
 Not covered: a metaclass `NEW` that answers something other than a class
 raises `SYNTAX 99.927` ([its rule](r:class.class.metaclass-new)), and a
 native method run on a receiver of the wrong kind raises a trappable
-`SYNTAX 98.907`, as [the rule](r:class.object.borrowed-native) says.
+`SYNTAX 98.901`, as [the rule](r:class.object.borrowed-native) says.
 
-## 29. An entry assignment with no value
+## 29. Withdrawn
 
-`d~"A="()` on a Directory, a StringTable or a Properties, with no argument,
-is refused, exit code 120, and so is `d~unknown('A=', args)` sent directly
-with an argument array that holds no item. ooRexx stores an unrelated leftover
-value for the first and removes the entry for the second.
+An entry assignment with no value, such as `d~"A="()` on a Directory, a
+StringTable or a Properties, removes the entry, as in ooRexx r14385
+([rule](r:class.directory.unknown.no-value)). Withdrawn on 2026-12-26.
 
 ## 30. Withdrawn
 

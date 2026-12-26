@@ -145,11 +145,6 @@ pub(crate) struct Activity {
     /// body, until Rexx code starts and pushes it onto
     /// [`Activity::method_levels`].
     pub(crate) deferred_level: Option<DeferredLevel>,
-    /// The identity of the primitive method running on this Rust stack,
-    /// innermost, while its code runs: the class it was borrowed from is
-    /// what a refusal of a receiver of another class names
-    /// ([`crate::Interp::receiver_kind_name`]).
-    pub(crate) native_method: Option<correxxt_core::MethodId>,
     /// While [`crate::Interp::run_loaded`] installs a program's directives, the
     /// settings `::OPTIONS NUMERIC INHERIT` inherits from there: the outer
     /// `Some` says an install is running, the inner value is its caller's.
@@ -837,7 +832,6 @@ impl Activity {
             catch_paused: _,
             builtin_answered_nothing: _,
             // Read only by a refusal a running primitive raises.
-            native_method: _,
             install_caller: _,
             install_call: _,
             value_buffer: _,
@@ -1042,7 +1036,6 @@ impl Activity {
             internal_depth: 0,
             method_levels: Vec::new(),
             deferred_level: None,
-            native_method: None,
             install_caller: None,
             install_call: None,
             clause_state: ClauseState::new(),
@@ -1256,7 +1249,6 @@ impl Activity {
             method_levels,
             deferred_level,
             // An identity, which holds no object.
-            native_method: _,
             install_caller: _,
             install_call: _,
             clause_state: _,

@@ -1373,8 +1373,15 @@ impl Raised {
         Raised::syntax(98, 954, vec![when.as_bytes().to_vec()])
     }
 
-    /// 98.907: a native method run on a receiver of a kind it cannot work
-    /// on, reached by borrowing the method onto an object of another class.
+    /// 98.901: a method needs state that `shown` does not have, since its
+    /// `INIT` never made it or since the method was borrowed onto an object
+    /// of another class.
+    pub(crate) fn not_initialized(shown: &[u8]) -> Raised {
+        Raised::syntax(98, 901, vec![shown.to_vec()])
+    }
+
+    /// 98.907: a method of a class of the library run on an object that does
+    /// not hold the state the method uses (r[class.object.deviation.206]).
     /// `class` names the class, or classes, the receiver has to be one of.
     pub(crate) fn receiver_kind(class: &(impl AsRef<[u8]> + ?Sized)) -> Raised {
         Raised::syntax(98, 907, vec![class.as_ref().to_vec()])

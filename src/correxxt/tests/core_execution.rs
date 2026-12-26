@@ -59,14 +59,13 @@ fn the_loud_failure_code_cannot_be_confused_with_a_rexx_error() {
     );
     let outcome = run_program(
         PROGRAM_PATH,
-        b"say .local~send('ZZZ=')\n".to_vec(),
+        b"say 'a'~send('OBJECTNAME=', 'b')\n".to_vec(),
         correxxt::Invocation::none(),
     );
     assert_eq!(outcome.exit_code, NOT_IMPLEMENTED_EXIT);
     assert_eq!(
         String::from_utf8(outcome.stderr).expect("the loud message is ASCII"),
-        "correxxt: an entry-method assignment to \"ZZZ\" with no value is not \
-         implemented\n"
+        "correxxt: OBJECTNAME= on a String is refused because a String is value-based (Deviation 36)\n"
     );
 }
 
@@ -78,18 +77,18 @@ fn a_loud_failure_message_does_not_grow_with_the_expression() {
 
     let small = run_program(
         PROGRAM_PATH,
-        b"say .local~send('ZZZ=')\n".to_vec(),
+        b"say 'a'~send('OBJECTNAME=', 'b')\n".to_vec(),
         correxxt::Invocation::none(),
     );
     assert_eq!(small.exit_code, NOT_IMPLEMENTED_EXIT);
 
     // The same refusal with its message name built by a three-thousand-term
     // concatenation, which is what a message formatting the node would print.
-    let mut deep = b"say .local~send(".to_vec();
+    let mut deep = b"say 'a'~send(".to_vec();
     for _ in 0..3_000 {
         deep.extend_from_slice(b"'' || ");
     }
-    deep.extend_from_slice(b"'ZZZ=')\n");
+    deep.extend_from_slice(b"'OBJECTNAME=', 'b')\n");
     let deep = run_program(PROGRAM_PATH, deep, correxxt::Invocation::none());
     assert_eq!(deep.exit_code, NOT_IMPLEMENTED_EXIT);
 
@@ -104,7 +103,7 @@ fn a_loud_failure_message_does_not_grow_with_the_expression() {
     );
     let stderr = String::from_utf8(deep.stderr).expect("the loud message is ASCII");
     assert!(
-        stderr.contains("\"ZZZ\""),
+        stderr.contains("OBJECTNAME="),
         "the message should name the form it could not evaluate, and was {stderr:?}"
     );
 }

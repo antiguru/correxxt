@@ -110,14 +110,14 @@ const DIFFERING: &[(&str, &str, &str, &str, &str)] = &[
         "base/class/Class.testGroup",
         "whole",
         "normal",
-        "error, assertions 281, rc 2, last started TEST_UNINHERIT_TWO_ARGS, failing [TEST_CLASS_DEFINE TEST_DEFINE_DELETE TEST_DEFINE TEST_DELETE]",
+        "error, assertions 292, rc 2, last started TEST_UNINHERIT_TWO_ARGS, failing [TEST_CLASS_DEFINE TEST_DEFINE_DELETE TEST_DEFINE TEST_DELETE]",
         "Deviation 110: TEST_CLASS_DEFINE, TEST_DEFINE, TEST_DEFINE_DELETE and TEST_DELETE expect an instance made before a define to keep the methods its class had",
     ),
     (
         "base/class/Class.testGroup",
         "whole",
         "every",
-        "error, assertions 281, rc 2, last started TEST_UNINHERIT_TWO_ARGS, failing [TEST_CLASS_DEFINE TEST_DEFINE_DELETE TEST_DEFINE TEST_DELETE]",
+        "error, assertions 292, rc 2, last started TEST_UNINHERIT_TWO_ARGS, failing [TEST_CLASS_DEFINE TEST_DEFINE_DELETE TEST_DEFINE TEST_DELETE]",
         "Deviation 110: TEST_CLASS_DEFINE, TEST_DEFINE, TEST_DEFINE_DELETE and TEST_DELETE expect an instance made before a define to keep the methods its class had",
     ),
     (

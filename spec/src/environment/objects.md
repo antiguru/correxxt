@@ -363,6 +363,24 @@ say .zqnil~isNil .zqnone .Zq.None .zqnil2
 1 .ZQNONE .ZQ.NONE .ZQNIL2
 ```
 
+r[env.objects.search.no-value]
+A method that `setMethod` gave a directory answers a name by [the read
+rule](r:class.directory.at) here as well. One that returns nothing answers
+nothing, so the search goes on to the places after the directory.
+
+```rexx
+.local~setMethod('ZQA', 'return')
+.local~setMethod('ZQB', 'return .nil')
+.local~setMethod('ZQC', 'return')
+.environment~zqa = 'in environment'
+.environment~zqb = 'in environment'
+say .zqa '|' .zqb '|' .zqc
+```
+
+```output
+in environment | The NIL object | .ZQC
+```
+
 ## What a program may change
 
 r[env.objects.change.entries]
