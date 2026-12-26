@@ -1909,19 +1909,19 @@ A sort during which the comparator, or the `compareTo` of an item, changes the
 array raises no error for that: the sort goes on with the items that the array
 held when it started. [The sort rule](r:class.array.sort) leaves open what the
 array holds afterwards. ooRexx can raise an error, as `SYNTAX 97.1`, or end
-abnormally (Deviation 282).
+abnormally (Deviation 282). In the example the `compareTo` of an item removes
+the last item, which ends ooRexx r14327.
 
 ```rexx
-.local~a = .array~of('e', 'c', 'a', 'b', 'd')
+.local~a = .array~of(.it~new, .it~new, .it~new, .it~new, .it~new)
 .local~n = 0
-.a~sortWith(.empties~new)
+.a~sort
 say 'sorted' (.n > 2)
-::class empties mixinclass comparator
-::method compare
-  use arg x, y
+::class it
+::method compareTo
   .local~n = .n + 1
-  if .n = 2 then .a~empty
-  return x~compareTo(y)
+  if .n = 2 then .a~remove(5)
+  return 0
 ```
 
 ```output
