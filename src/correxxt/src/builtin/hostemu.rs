@@ -100,9 +100,8 @@ pub(crate) fn run(interp: &mut Interp, command: &[u8]) -> Result<CommandOutcome,
         Err(Broken::Read) => (READ_FAILED, ReturnStatus::Failure),
         Err(Broken::Write(number)) => (WRITE_FAILED + number, ReturnStatus::Normal),
         Err(Broken::Command) => {
-            interp.write_err(b"HostEmu does not know this command: ");
-            interp.write_err(command);
-            interp.write_err(b"\n");
+            interp
+                .write_err_line(&[&b"HostEmu does not know this command: "[..], command].concat());
             (BAD_COMMAND, ReturnStatus::Error)
         }
     };
