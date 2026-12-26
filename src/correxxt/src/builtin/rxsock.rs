@@ -1159,19 +1159,20 @@ pub(crate) fn park_external_native(
 }
 
 /// [`park_external`] for a continuation a pinned wait resumed, which cannot
-/// record a park of its own: the wait for `mark`, a halt or `deadline` runs
+/// record a park of its own: the wait for `polls`, `mark`, a halt or `deadline` runs
 /// the other activities here, and how it ended is answered with what it held.
 /// A failure that ends the wait drops what it held.
 #[cfg(unix)]
 pub(crate) fn wait_external_pinned(
     interp: &mut Interp,
+    polls: Vec<PollRequest>,
     deadline: Option<Instant>,
     mark: Arc<EndMark>,
     held: Box<dyn std::any::Any + Send>,
     receiver: ObjRef,
 ) -> Result<(Ended, Box<dyn std::any::Any + Send>)> {
     let wait = SocketWait {
-        polls: Vec::new(),
+        polls,
         deadline,
         op: Pending::External(held),
         helper: None,
@@ -2597,6 +2598,80 @@ fn renumber(interp: &mut Interp, sets: &[Option<Set>; 3]) {
                 .set_number(interp, (index + 1).to_string().as_bytes(), i128::from(*fd));
         }
     }
+}
+
+/// Parks the running primitive method (`crate::dispatch::native`), one that answers
+/// [`crate::dispatch::NativeStarted`], until `descriptor` is ready for reading, at its end of
+/// input or in error, or a halt comes; then the method answers what `resume` answers for
+/// `receiver`, which stays rooted meanwhile, as [`park_external`] says. The descriptor need not
+/// be a socket: a pipe or a FIFO waits the same way. Where the activity is pinned, the wait runs
+/// the other activities here and `resume` has run before this returns.
+#[cfg(unix)]
+pub(crate) fn park_descriptor_native(
+    interp: &mut Interp,
+    descriptor: SocketId,
+    held: Box<dyn std::any::Any + Send>,
+    receiver: ObjRef,
+    resume: crate::dispatch::NativeResume,
+) -> Result<crate::dispatch::NativeStarted> {
+    let wait = SocketWait {
+        polls: vec![(descriptor, PollFlags::IN)],
+        deadline: None,
+        op: Pending::External(held),
+        helper: None,
+        close: Some(EndMark::unregistered()),
+    };
+    interp.activity.socket_wait = Some(Box::new(wait));
+    let reason = if start_helper(interp) {
+        ParkReason::Socket
+    } else {
+        ParkReason::Sleep {
+            deadline: interp.now() + WAIT_POLL,
+        }
+    };
+    let parked = interp.park_native(reason, resume, receiver);
+    if interp.activity.native_park.is_none() {
+        interp.activity.socket_wait = None;
+    }
+    parked
+}
+
+/// [`wait_external_pinned`] for the data of `descriptor`.
+#[cfg(unix)]
+pub(crate) fn wait_descriptor_pinned(
+    interp: &mut Interp,
+    descriptor: SocketId,
+    held: Box<dyn std::any::Any + Send>,
+    receiver: ObjRef,
+) -> Result<(Ended, Box<dyn std::any::Any + Send>)> {
+    wait_external_pinned(
+        interp,
+        vec![(descriptor, PollFlags::IN)],
+        None,
+        EndMark::unregistered(),
+        held,
+        receiver,
+    )
+}
+
+/// [`park_descriptor_native`] from a continuation, which answers as [`park_external`] does.
+#[cfg(unix)]
+pub(crate) fn park_descriptor(
+    interp: &mut Interp,
+    descriptor: SocketId,
+    held: Box<dyn std::any::Any + Send>,
+    receiver: ObjRef,
+    resume: crate::dispatch::NativeResume,
+) -> Result<Option<ObjRef>> {
+    park_external(
+        interp,
+        vec![(descriptor, PollFlags::IN)],
+        None,
+        EndMark::unregistered(),
+        held,
+        receiver,
+        resume,
+    )
 }
 
 #[cfg(all(test, unix))]

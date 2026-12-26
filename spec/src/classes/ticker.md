@@ -1,7 +1,7 @@
 ---
 element: "Ticker"
 kind: class
-deviations: [109, 119, 135, 183, 206, 239]
+deviations: [109, 135, 183, 206, 239]
 rexxref: "Builtin Classes > Utility Classes > Ticker Class; Builtin Classes > Utility Classes > Ticker Class > attachment; Builtin Classes > Utility Classes > Ticker Class > cancel; Builtin Classes > Utility Classes > Ticker Class > canceled/cancelled; Builtin Classes > Utility Classes > Ticker Class > init; Builtin Classes > Utility Classes > Ticker Class > interval"
 ---
 
@@ -492,7 +492,7 @@ cancelled it stops the ticker: no `triggered` is sent from then on, `canceled`
 answers 1, and the target is sent `cancel` with the ticker as its argument, as
 [the notification rule](r:class.alarmnotification.cancel) says. The flag is
 already 1 when the target receives `cancel`. A second `cancel` of a ticker
-sends the target nothing ([Deviation 119](r:class.ticker.deviation.119)). A
+sends the target nothing ([the rule below](r:class.ticker.cancel.again)). A
 ticker that is cancelled from the `triggered` of its own target stops in the
 same way.
 
@@ -699,12 +699,11 @@ t~cancel
 00:01:00.000000 sends 0
 ```
 
-r[class.ticker.deviation.119]
-A second `cancel` of a ticker that was cancelled sends its target nothing, as
-the notification page states ([Deviation
-119](r:class.alarmnotification.deviation.119)). ooRexx sends the target
-`cancel` once or twice for it, depending on timing, so the example is not run
-against it; the target prints a line for each `cancel` it is sent.
+r[class.ticker.cancel.again]
+A second `cancel` of a ticker that was cancelled sends its target nothing, also
+when it follows the first at once. The target in the example prints a line for
+each `cancel` it is sent. An `Alarm` differs here ([Deviation
+119](r:class.alarm.deviation.119)).
 
 ```rexx
 n = .n~new
@@ -719,7 +718,7 @@ exit
   say 'cancel sent'
 ```
 
-```output no-oracle
+```output
 cancel sent
 done
 ```
