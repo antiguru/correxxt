@@ -929,7 +929,7 @@ pub(super) fn native_array_make_string(
         return Err(Raised::too_many_method_arguments(1).into());
     }
     let separator = match separator {
-        None if form == b'L' => b"\n".to_vec(),
+        None if form == b'L' => crate::version::LINE_END.to_vec(),
         None => Vec::new(),
         Some(argument) => {
             let argument = required_string_argument(interp, argument, 2)?;
