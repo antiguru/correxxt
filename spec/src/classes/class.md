@@ -2290,7 +2290,7 @@ say a~sort~makestring('l', ' ')
   return 2
 ```
 
-```output
+```output alike
 GOODBYE HELLO
 ```
 

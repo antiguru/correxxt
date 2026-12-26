@@ -1,7 +1,6 @@
 ---
 element: "DNSRecord"
 kind: class
-deviations: [223, 230, 231, 232, 240]
 ---
 
 # Network~lookup and DNSRecord
@@ -101,7 +100,7 @@ character for that character (`\.` a dot that is part of the label, `\\` a
 backslash); every other byte stands for itself. The null string raises
 `88.908`. A name with an empty label, a label longer than 63 bytes, more than
 255 bytes as the DNS carries it, a `\` at its end, or a `\` followed by fewer
-than three digits ([the deviation rule](r:oosockets.dns.deviation.240)) or by
+than three digits ([the rule below](r:oosockets.dns.lookup.escape)) or by
 a value above 255 raises `88.917`.
 
 ```rexx
@@ -239,7 +238,7 @@ socket met, about the server's address and port; or a timeout, about the name.
 For an answer of a server, the second item of `ADDITIONAL` is the name of the
 answer code (`NXDOMAIN`, `SERVFAIL`, `REFUSED`, `FORMERR`, `NOTIMP`, the names
 the DNS gives the others, or `RCODE` and the number for one it gives no name:
-[the deviation rule](r:oosockets.dns.deviation.230)), or `BADANSWER` for an
+[the rule below](r:oosockets.dns.rcode.names)), or `BADANSWER` for an
 answer that cannot be read; the third its number (0 for
 `BADANSWER`), the fourth the null string, the fifth `DNS` and the sixth `NAME`
 ([the kind rule](r:oosockets.index.errors.kind)). What a server's socket met
@@ -292,7 +291,7 @@ rule](r:oosockets.index.timeouts.argument) takes it; without one,
 [`lookupTimeout`](r:oosockets.network.lookuptimeout.limits) does, and without
 that the servers' waits and rounds alone. When it runs out, `48.3` is raised,
 `timed out` about the name, its error name `ETIMEDOUT`, its place `SOCKET`
-([the deviation rule](r:oosockets.dns.deviation.231)) and its kind `TIMEOUT`.
+([the rule below](r:oosockets.dns.timeout.place)) and its kind `TIMEOUT`.
 A `HALT` ends the lookup's wait, and is raised at the line that called it.
 
 ```rexx
@@ -537,7 +536,7 @@ r[oosockets.dns.record.type]
 r[oosockets.dns.record.data]
 `data` is the record's data as zone files write it: an `A` record's address, an
 `AAAA` record's as RFC 5952 writes it, an IPv4-mapped one with its last 32
-bits in dotted decimal ([the deviation rule](r:oosockets.dns.deviation.232)),
+bits in dotted decimal ([the rule below](r:oosockets.dns.aaaa.mapped)),
 every other one, the deprecated IPv4-compatible range (`::a.b.c.d`) included,
 in hexadecimal (`::1:2`); the `host` of a `CNAME`, `NS` or `PTR`
 record; the preference and the host of an `MX` record, and the priority, the
@@ -643,14 +642,11 @@ say .Network~lookup("example.test", 6)[1]~data
 \# 48 076578616D706C65047465737400076578616D706C650474657374000000000100000002000000030000000400000005
 ```
 
-## Deviations
+## Arguments, answer codes, timeouts and names
 
-r[oosockets.dns.deviation.223]
+r[oosockets.dns.noargs]
 A method of the package that takes no arguments raises `SYNTAX 93.902` when
-given one, as [the TCPSocket rule](r:oosockets.tcpsocket.deviation.223) has
-it. ooRexx ignores the argument for a `DNSRecord`'s `string` and
-`makeString`, so that the example below prints `192.0.2.1` there
-(Deviation 223).
+given one, as [the TCPSocket rule](r:oosockets.tcpsocket.noargs) has it.
 
 ```rexx
 s = .Dns~new
@@ -683,12 +679,11 @@ syntax: say condition("o")~code
 93.902
 ```
 
-r[oosockets.dns.deviation.230]
+r[oosockets.dns.rcode.names]
 The answer codes 6 to 11 are named in the second item of `ADDITIONAL` as the
 DNS names them, `YXDOMAIN`, `YXRRSET`, `NXRRSET`, `NOTAUTH`, `NOTZONE` and
 `DSOTYPENI`, and the codes 12 to 15, which have no name, `RCODE` and the
-number. ooRexx names 6 to 11 `RCODE` and the number as well, so that the
-example below prints `RCODE 6` there (Deviation 230).
+number.
 
 ```rexx
 s = .Dns~new
@@ -721,11 +716,10 @@ syntax: say condition("o")~additional[2]
 YXDOMAIN
 ```
 
-r[oosockets.dns.deviation.231]
+r[oosockets.dns.timeout.place]
 A lookup that runs out of time names `SOCKET` as the place of the error, the
 fifth item of `ADDITIONAL`, as every other wait of the package that runs out
-does: no name server said anything. ooRexx names `DNS` there, so that the
-example below prints `DNS` (Deviation 231).
+does: no name server said anything.
 
 ```rexx
 u = .UDPSocket~new(0, "127.0.0.1")           -- a server that does not answer
@@ -740,12 +734,10 @@ syntax: say condition("o")~additional[5]
 SOCKET
 ```
 
-r[oosockets.dns.deviation.232]
-The address of an `AAAA` record that is an IPv4-mapped address is written
-with its last 32 bits in dotted decimal, as RFC 5952's section 5 says it is
-best written.
-ooRexx writes those bits as two hexadecimal groups, so that the example below
-prints `::ffff:102:304` there (Deviation 232).
+r[oosockets.dns.aaaa.mapped]
+The address of an `AAAA` record that is an IPv4-mapped address is written with
+its last 32 bits in dotted decimal, as RFC 5952's section 5 says it is best
+written.
 
 ```rexx
 s = .Dns~new
@@ -775,12 +767,10 @@ say .Network~lookup("example.test", "AAAA")[1]~address
 ::ffff:1.2.3.4
 ```
 
-r[oosockets.dns.deviation.240]
+r[oosockets.dns.lookup.escape]
 A `\` followed by one or two digits, and not a third, in a name given to
 `lookup` is not a name: `SYNTAX 88.917` is raised before any server is asked,
-as for any other escape that is not one. ooRexx takes such a name and asks
-for it, so that the example below raises `48.3` there, about the closed port
-it asks (Deviation 240).
+as for any other escape that is not one.
 
 ```rexx
 u = .UDPSocket~new(0, "127.0.0.1")       -- a port where no server listens

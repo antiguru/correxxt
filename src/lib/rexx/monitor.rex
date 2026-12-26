@@ -32,7 +32,7 @@
 ::method unknown unguarded
   expose destination
   use strict arg name, args
-  -- r[class.monitor.unknown.arguments], r[class.monitor.deviation.124]
+  -- r[class.monitor.unknown.arguments], r[class.monitor.request.array]
   -- An array is used as it is, so its holes stay: a request for its
   -- makeArray would close them up.
   if args~isA:.Object(.Array) then list = args

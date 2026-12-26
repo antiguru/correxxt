@@ -232,7 +232,7 @@ exit
   say 'cancel sent'
 ```
 
-```output
+```output no-oracle
 cancel sent
 done
 ```

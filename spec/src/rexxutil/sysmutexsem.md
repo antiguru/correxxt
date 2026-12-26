@@ -416,25 +416,21 @@ before
 
 r[util.sysmutexsem.deviation.158]
 A whole number that is not the handle of an open semaphore makes
-SysRequestMutexSem, SysReleaseMutexSem and SysCloseMutexSem answer `6`, and
-use no semaphore, as [the event semaphore
-functions](r:util.syseventsem.deviation.158) do: the handle of a semaphore
-that is closed, a handle that arithmetic has rounded, as the sum `h + 0` of a
-handle of thirteen digits is under `NUMERIC DIGITS 9`, and a number that no
-call answered. ooRexx uses the number as the address of the semaphore and
-crashes, with a signal that ends the program, for a closed handle
-(SysRequestMutexSem and SysReleaseMutexSem), for a rounded one, as it does for
-SysPostEventSem, and for a number that no call answered; SysRequestMutexSem
-with an event semaphore's handle hangs. SysCloseMutexSem can answer `6` for
-a closed handle or terminate with a signal. The handle of an open event semaphore
-is such a number too: these calls answer `6` for it and change neither
-semaphore ([the event semaphore rule](r:util.syseventsem.deviation.158) has
-the example and says what a handle is). The first
-example uses a rounded handle and a closed one. The second closes the same
-handle repeatedly, and the third uses a number that no call answered. A
-handle that is spelled again, with blanks, a sign or a fraction of zeros,
-names no semaphore. A string value that is exactly the handle does, as the
-last example shows.
+SysRequestMutexSem, SysReleaseMutexSem and SysCloseMutexSem answer `6`, and use
+no semaphore, as [the event semaphore
+functions](r:util.syseventsem.deviation.158) do: the handle of a semaphore that
+is closed, a handle that arithmetic has rounded, as the sum `h + 0` of a handle
+of thirteen digits is under `NUMERIC DIGITS 9`, and a number that no call
+answered. ooRexx answers `6` for these as well. The handle of an open event
+semaphore is such a number too: these calls answer `6` for it and change
+neither semaphore, where ooRexx uses it as the event semaphore and
+SysRequestMutexSem answers `121` ([the event semaphore
+rule](r:util.syseventsem.deviation.158) has the example and says what a handle
+is). The first example uses a rounded handle and a closed one. The second
+closes the same handle repeatedly, and the third uses a number that no call
+answered. A handle that is spelled again, with blanks, a sign or a fraction of
+zeros, names no semaphore; ooRexx reads it as the handle. A string value that
+is exactly the handle does, as the last example shows.
 
 ```rexx
 m = SysCreateMutexSem('')
@@ -444,7 +440,7 @@ call SysCloseMutexSem m
 say SysRequestMutexSem(m, 10) SysReleaseMutexSem(m)
 ```
 
-```output
+```output alike
 1 6 6 6
 6 6
 ```
@@ -455,7 +451,7 @@ say SysCloseMutexSem(h)
 say SysCloseMutexSem(h) SysCloseMutexSem(h)
 ```
 
-```output
+```output alike
 0
 6 6
 ```
@@ -464,7 +460,7 @@ say SysCloseMutexSem(h) SysCloseMutexSem(h)
 say SysRequestMutexSem(12345, 10) SysReleaseMutexSem(12345) SysCloseMutexSem(12345)
 ```
 
-```output
+```output alike
 6 6 6
 ```
 

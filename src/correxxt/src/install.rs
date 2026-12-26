@@ -2726,7 +2726,7 @@ impl Interp {
             let upper = routine.name.to_ascii_uppercase();
             // Only a library without a package entry exports classic functions:
             // a packaged library's exports are its typed stubs, and an entry
-            // naming one is 90.999 (r[dir.routine.deviation.143]).
+            // naming one is 90.999 (r[dir.routine.registered.entry]).
             let classic_library = match self.resolve_library(&spec.library) {
                 LibraryLoad::Missing => true,
                 LibraryLoad::Raised(failure) => {

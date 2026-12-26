@@ -400,7 +400,7 @@ array. A number stays the same while its socket is open, and no two open sockets
 have the same one; once a socket is closed, the system may give its number to
 another. The numbers themselves are the system's choice, and a program should
 not rely on any. A method that takes no argument raises `SYNTAX 93.902` when
-given one, as [the deviation rule](r:oosockets.tcpsocket.deviation.223) says.
+given one, as [the TCPSocket rule](r:oosockets.tcpsocket.noargs) says.
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")

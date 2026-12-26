@@ -725,7 +725,7 @@ say time('N', '13:05:09', '00'x)
 b: say condition('o')~code
 ```
 
-```output
+```output alike
 40.904
 40.904
 ```

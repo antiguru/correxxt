@@ -3,7 +3,6 @@ element: "::ROUTINE"
 kind: directive
 syntax: "::ROUTINE name [PUBLIC | PRIVATE] [EXTERNAL spec]"
 rexxref: "Directives > ::ROUTINE"
-deviations: [143]
 ---
 
 # ::ROUTINE
@@ -337,8 +336,8 @@ other directives. The operand of the LIBRARY form is the one that
 [the library rule](r:env.search.library). Which routine of a library the
 declaration binds is [the entry rule](r:native.loading.entry) for LIBRARY and
 [the registered rule](r:native.loading.registered) for REGISTERED, except for
-the REGISTERED entry that [the rule of Deviation
-143](r:dir.routine.deviation.143) refuses.
+the REGISTERED entry that [the rule on
+registered entries](r:dir.routine.registered.entry) refuses.
 
 ```rexx
 call try '::routine r external "library spec_no_such_lib_xyz"'
@@ -465,28 +464,20 @@ When a call by name to a routine declared with `EXTERNAL "LIBRARY REXX ..."`
 raises an error in that routine, the error report's traceback names the
 binding as a compiled routine.
 
-## Deviations
+## Registered entries that are not classic functions
 
-r[dir.routine.deviation.143]
-A REGISTERED declaration whose library loads, and whose entry is not a
-function that the library registers through the classic interface, raises
-`SYNTAX 90.999` when the section of the directive ends, as every REGISTERED
-declaration that finds no routine does. The entry `RxCalcTan` of the library
-`rxmath` is such an entry. ooRexx accepts the directive for that entry and
-raises nothing when the package is loaded; the process ends when the routine
-is called. For other such entries, `SysSleep` of `rexxutil` among them,
-ooRexx raises the same error.
-correxxt raises the error where the directive is, so a package with the
-declaration never loads. The examples are not run against ooRexx: the
-process would end in the first, and in the second ooRexx installs the
-directive and prints `installed`.
-A library with a package entry is loaded as a package to find which kind its
-entry is, so its loader runs. When the loader raises a condition, the
-directive raises that condition, and leaves no registration behind: [the
-fixture library `specraising`](../native/index.md#the-fixture-libraries) has
-a loader that raises `SYNTAX 93.900`. ooRexx looks the entry up without
-loading the library as a package, so its loader does not run; the directive
-installs, the registration stays, and the routine calls the entry.
+r[dir.routine.registered.entry]
+A REGISTERED declaration whose library loads, and whose entry is not a function
+that the library registers through the classic interface, raises `SYNTAX
+90.999` when the section of the directive ends, as every REGISTERED declaration
+that finds no routine does. The entry `RxCalcTan` of the library `rxmath` is
+such an entry. correxxt raises the error where the directive is, so a package
+with the declaration never loads. A library with a package entry is loaded as a
+package to find which kind its entry is, so its loader runs. When the loader
+raises a condition, the directive raises that condition, and leaves no
+registration behind: [the fixture library
+`specraising`](../native/index.md#the-fixture-libraries) has a loader that
+raises `SYNTAX 93.900`.
 
 ```rexx
 signal on syntax name e

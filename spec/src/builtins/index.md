@@ -1924,7 +1924,7 @@ std: say condition('d')
 return
 ```
 
-```output
+```output alike
 []
 STDOUT
 []

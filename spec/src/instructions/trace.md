@@ -2259,7 +2259,7 @@ say n 'clause lines'
   return 1
 ```
 
-```output
+```output alike
 4 clause lines
 ```
 

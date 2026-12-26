@@ -814,21 +814,20 @@ ooRexx lists the entries in an order that its storage fixes, so its answers can
 differ. See Deviation 33.
 
 ```rexx
-c = .array~of('c')
-a = .array~of('a')
-b = .array~of('b')
 t = .identitytable~new
-t[c] = 1
-t[a] = 2
-t[b] = 3
+keys = .array~new
+do i = 1 to 10
+  keys[i] = .array~of(i)
+  t[keys[i]] = i
+end
 say t~allItems~makeString('L', ',')
 s = t~supplier
-say (s~index == c) s~item t~allIndexes~items t~makeArray~items
+say (s~index == keys[1]) s~item t~allIndexes~items t~makeArray~items
 ```
 
 ```output
-1,2,3
-1 1 3 3
+1,2,3,4,5,6,7,8,9,10
+1 1 10 10
 ```
 
 r[class.identitytable.put.deviation.33]

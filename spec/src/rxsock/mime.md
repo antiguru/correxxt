@@ -1,7 +1,6 @@
 ---
 element: "mimepart"
 kind: class
-deviations: [218]
 ---
 
 # mimepart and mimemultipart
@@ -123,7 +122,7 @@ show: procedure
 
 r[rxsock.mime.multipart]
 `.mimemultipart~new` takes an optional type, the whole content type, by
-default `multipart/mixed` ([the deviation rule](r:rxsock.mime.deviation.218)),
+default `multipart/mixed` ([the rule below](r:rxsock.mime.multipart.type)),
 and a second argument raises `SYNTAX 93.902`. A multipart has the same five
 attributes as a part, with that type, and a list of parts that starts empty.
 `addPart` takes one argument, which is required, and appends it to the list;
@@ -243,12 +242,11 @@ show: procedure
 1 0
 ```
 
-## Deviations
+## A multipart of a given type
 
-r[rxsock.mime.deviation.218]
+r[rxsock.mime.multipart.type]
 `.mimemultipart~new` with a type makes a multipart of that type, as the rxsock
-book says. ooRexx takes no argument and raises `SYNTAX 93.902`, and prints
-that code in the example below (Deviation 218).
+book says.
 
 ```rexx
 signal on syntax

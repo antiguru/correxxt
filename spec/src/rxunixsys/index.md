@@ -1,7 +1,6 @@
 ---
 element: "rxunixsys"
 kind: chapter
-deviations: [164]
 rexxref: "Unix extensions"
 ---
 
@@ -370,7 +369,7 @@ lookups of users, groups and services set it to `0` before they look. The
 number is that of the failed call when `SysGeterrno` is called in the same
 clause, after the failed call and after nothing else that fails, as in the
 examples; what a later clause finds, and what another activity does to it, is
-the subject of [Deviation 164](r:rxunixsys.index.deviation.164).
+the subject of [the rule below](r:rxunixsys.index.errno.activity).
 [SysGeterrnomsg](sysgeterrnomsg.md) answers the text of a number.
 
 ```rexx
@@ -393,18 +392,18 @@ call SysFileDelete 'c1zqf1'
 -1 17 -1 20
 ```
 
-## Deviations
+## The error number in later clauses
 
-r[rxunixsys.index.deviation.164]
+r[rxunixsys.index.errno.activity]
 The error number belongs to the activity that made the call: each activity has
 its own, which is `0` until a call of the library fails on it. A call of the
 library that fails sets the number of its activity; a call that does not fail
 leaves it as it is, except that a lookup of a user, a group or a service sets
-it to `0` before it looks. No other clause changes it, whether it fails or
-not, and no call on another activity does: after a failed call, a later clause
-of the same activity reads the number of that call, however many clauses that
-do not set it come between, and however many other activities make calls of
-the library meanwhile. A program therefore cannot lose the number to another
+it to `0` before it looks. No other clause changes it, whether it fails or not,
+and no call on another activity does: after a failed call, a later clause of
+the same activity reads the number of that call, however many clauses that do
+not set it come between, and however many other activities make calls of the
+library meanwhile. A program therefore cannot lose the number to another
 activity between the failed call and the clause that reads it. In the example
 the main activity's call fails with `2`; the method that `start` runs begins
 with `0`, fails with `17`, and keeps `17` after a call that does not fail,

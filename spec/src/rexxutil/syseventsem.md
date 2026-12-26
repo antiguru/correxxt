@@ -510,31 +510,30 @@ before
 ```
 
 r[util.syseventsem.deviation.158]
-A whole number that is not the handle of an open semaphore makes every
-function of this page and of [the mutex semaphore functions](sysmutexsem.md)
-that takes a handle answer `6`, and use no semaphore: the handle of a
-semaphore that is closed, a handle that arithmetic has rounded, as the sum `h
-+ 0` of a handle of thirteen digits is under `NUMERIC DIGITS 9`, and a number
-that no call answered. ooRexx uses the number as the address of the semaphore
-and crashes, with a signal that ends the program, for a closed handle (all
-calls but SysCloseEventSem, which answers `6`), for a rounded one, as
-SysPostEventSem shows, and for a number that no call answered;
-SysRequestMutexSem with an event semaphore's handle hangs. The first example
-is a rounded handle and a closed one, the second a number that no call
-answered. SysResetEventSem answers `6` for such a handle like the others, as
-the third example shows. The handle
-of an open semaphore of the other kind, a mutex semaphore's handle given to an
-event function or an event semaphore's handle given to a mutex function, is
-such a number too: the call answers `6` and changes neither semaphore, as the
-fourth example shows. The spelling of a handle is unspecified: it is a string
-that carries the kind of its semaphore and a generation, so that the handle of a closed semaphore
-never names a semaphore that is created later. A call answers `6` for any
-whole number whose text is not exactly a handle that a create answered and
+A whole number that is not the handle of an open semaphore makes every function
+of this page and of [the mutex semaphore functions](sysmutexsem.md) that takes
+a handle answer `6`, and use no semaphore: the handle of a semaphore that is
+closed, a handle that arithmetic has rounded, as the sum `h + 0` of a handle of
+thirteen digits is under `NUMERIC DIGITS 9`, and a number that no call
+answered. ooRexx answers `6` for these as well. The first example is a rounded
+handle and a closed one, the second a number that no call answered.
+SysResetEventSem answers `6` for such a handle like the others, as the third
+example shows. The handle of an open semaphore of the other kind, a mutex
+semaphore's handle given to an event function or an event semaphore's handle
+given to a mutex function, is such a number too: the call answers `6` and
+changes neither semaphore, as the fourth example shows. ooRexx uses such a
+handle as the semaphore it names, so that the call answers `0` and acts on that
+semaphore. The spelling of a handle is unspecified: it is a string that carries
+the kind of its semaphore and a generation, so that the handle of a closed
+semaphore never names a semaphore that is created later. A call answers `6` for
+any whole number whose text is not exactly a handle that a create answered and
 that is still open, a handle that is spelled again (with a sign, a blank or an
-exponent) included. Programs compare the answers of the calls and do not
-depend on the text of a handle. The fifth example spells a handle again, and
-gives the handle of a closed semaphore after a new one is created: both answer
-`6` and change nothing, and the new semaphore is still open.
+exponent) included. Programs compare the answers of the calls and do not depend
+on the text of a handle. The fifth example spells a handle again, and gives the
+handle of a closed semaphore after a new one is created: both answer `6` and
+change nothing, and the new semaphore is still open. ooRexx reads a handle that
+is spelled again as the handle, and the handle of a closed semaphore can name a
+semaphore created later.
 
 ```rexx
 h = SysCreateEventSem()
@@ -544,7 +543,7 @@ call SysCloseEventSem h
 say SysPostEventSem(h) SysWaitEventSem(h, 10)
 ```
 
-```output
+```output alike
 1 6 6 6
 6 6
 ```
@@ -553,7 +552,7 @@ say SysPostEventSem(h) SysWaitEventSem(h, 10)
 say SysPostEventSem(12345) SysWaitEventSem(12345, 10) SysCloseEventSem(12345)
 ```
 
-```output
+```output alike
 6 6 6
 ```
 
@@ -563,7 +562,7 @@ call SysCloseEventSem h
 say SysResetEventSem(h)
 ```
 
-```output
+```output alike
 6
 ```
 
