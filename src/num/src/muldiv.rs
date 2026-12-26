@@ -239,24 +239,23 @@ impl Number {
         let negative = self.negative != other.negative;
         // The place of the quotient's first digit, or the place above it.
         let lead = dividend.first() - divisor.first();
-        let precision = || {
-            usize::try_from(digits.max(1))
-                .ok()
-                .filter(|digits| can_reserve(*digits))
-                .ok_or(ArithError::SystemResources)
-        };
         match op {
             DivOp::Divide => {}
             DivOp::IntegerDivide if lead < 0 => return Ok(Number::zero()),
             // The whole dividend remains, rounded to DIGITS as every remainder
-            // is: the cut may have left it a digit more.
+            // is: the cut may have left it a digit more. Rounding only drops
+            // digits, so a DIGITS too large to reserve is no error here.
             DivOp::Remainder if lead < 0 => {
-                let (rest, exponent) = dividend.rounded(precision()?);
+                let precision = usize::try_from(digits.max(1)).unwrap_or(usize::MAX);
+                let (rest, exponent) = dividend.rounded(precision);
                 return Number::in_range_or_error(self.negative, rest, exponent);
             }
             DivOp::IntegerDivide | DivOp::Remainder => {}
         }
-        let precision = precision()?;
+        let precision = usize::try_from(digits.max(1))
+            .ok()
+            .filter(|digits| can_reserve(*digits))
+            .ok_or(ArithError::SystemResources)?;
         match op {
             DivOp::Divide => {
                 let quotient = if dividend.keep <= WORD_DIGITS && divisor.keep <= WORD_DIGITS {
@@ -426,15 +425,6 @@ pub(crate) fn long_quotient(n: &[u8], d: &[u8], precision: usize) -> Quotient {
 }
 
 impl Magnitude<'_> {
-    /// The digits kept as a number of the given sign.
-    fn to_number(self, negative: bool) -> Number {
-        Number {
-            negative,
-            digits: Digits::from_slice(self.digits()),
-            exponent: i32::try_from(self.exponent).expect("within the operand"),
-        }
-    }
-
     /// Whether the integer part of `self / divisor` has at most `precision`
     /// digits, `lead` being the difference of the places of their first digits.
     fn is_whole_at(&self, divisor: &Magnitude, lead: i64, precision: usize) -> bool {
@@ -511,14 +501,6 @@ impl Magnitude<'_> {
         })
     }
 
-    /// What `self` leaves after the integer division by `divisor`, rounded to
-    /// `precision` digits, with the place of its last digit; `Some(None)` where
-    /// nothing is left, and `None` where the integer part has more than
-    /// `precision` digits.
-    #[expect(
-        clippy::option_option,
-        reason = "a refusal and an empty rest are two answers"
-    )]
     /// The digits rounded to `precision`, and the place of the last of them.
     fn rounded(&self, precision: usize) -> (Digits, i64) {
         let digits = self.digits();
@@ -530,6 +512,14 @@ impl Magnitude<'_> {
         }
     }
 
+    /// What `self` leaves after the integer division by `divisor`, rounded to
+    /// `precision` digits, with the place of its last digit; `Some(None)` where
+    /// nothing is left, and `None` where the integer part has more than
+    /// `precision` digits.
+    #[expect(
+        clippy::option_option,
+        reason = "a refusal and an empty rest are two answers"
+    )]
     fn rest(
         &self,
         divisor: &Magnitude,
