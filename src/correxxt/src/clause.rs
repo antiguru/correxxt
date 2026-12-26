@@ -267,11 +267,10 @@ impl Interp {
         ClauseEntry(())
     }
 
-    /// Makes the clause compiled code opened the running one, as
+    /// Makes a clause that a plain run or compiled code opened the running one, as
     /// [`Interp::enter_stepped_clause`] would have for a tabled clause with
     /// nothing pending: its instruction, line and indent, and the trace
     /// setting it began under.
-    #[cfg(feature = "jit")]
     pub(crate) fn enter_compiled_clause(&mut self, index: usize, line: usize, indent: usize) {
         let all = self.trace_mode().all;
         let state = &mut self.activity.clause_state;

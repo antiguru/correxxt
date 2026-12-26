@@ -2,7 +2,7 @@
 element: "File"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > File Class; Builtin Classes > Utility Classes > File Class > isCaseSensitive (Class Method); Builtin Classes > Utility Classes > File Class > listRoots (Class Method); Builtin Classes > Utility Classes > File Class > pathSeparator (Class Method); Builtin Classes > Utility Classes > File Class > readChars (Class Method); Builtin Classes > Utility Classes > File Class > readLines (Class Method); Builtin Classes > Utility Classes > File Class > searchPath (Class Method); Builtin Classes > Utility Classes > File Class > separator (Class Method); Builtin Classes > Utility Classes > File Class > temporaryPath (Class Method); Builtin Classes > Utility Classes > File Class > writeChars (Class Method); Builtin Classes > Utility Classes > File Class > writeLines (Class Method); Builtin Classes > Utility Classes > File Class > absoluteFile; Builtin Classes > Utility Classes > File Class > absolutePath; Builtin Classes > Utility Classes > File Class > canRead; Builtin Classes > Utility Classes > File Class > canWrite; Builtin Classes > Utility Classes > File Class > compareTo; Builtin Classes > Utility Classes > File Class > delete; Builtin Classes > Utility Classes > File Class > exists; Builtin Classes > Utility Classes > File Class > extension; Builtin Classes > Utility Classes > File Class > hashCode; Builtin Classes > Utility Classes > File Class > init; Builtin Classes > Utility Classes > File Class > isCaseSensitive; Builtin Classes > Utility Classes > File Class > isDirectory; Builtin Classes > Utility Classes > File Class > isFile; Builtin Classes > Utility Classes > File Class > isHidden; Builtin Classes > Utility Classes > File Class > lastAccessed (Attribute); Builtin Classes > Utility Classes > File Class > lastModified (Attribute); Builtin Classes > Utility Classes > File Class > length; Builtin Classes > Utility Classes > File Class > list; Builtin Classes > Utility Classes > File Class > listFiles; Builtin Classes > Utility Classes > File Class > makeDir; Builtin Classes > Utility Classes > File Class > makeDirs; Builtin Classes > Utility Classes > File Class > makeString; Builtin Classes > Utility Classes > File Class > name; Builtin Classes > Utility Classes > File Class > parent; Builtin Classes > Utility Classes > File Class > parentFile; Builtin Classes > Utility Classes > File Class > path; Builtin Classes > Utility Classes > File Class > pathSeparator; Builtin Classes > Utility Classes > File Class > renameTo; Builtin Classes > Utility Classes > File Class > separator; Builtin Classes > Utility Classes > File Class > setReadOnly; Builtin Classes > Utility Classes > File Class > setWritable; Builtin Classes > Utility Classes > File Class > string; Builtin Classes > Utility Classes > Orderable Class > Comparison Methods"
-deviations: [109, 118, 126, 137, 183, 206, 239, 242, 244, 247]
+deviations: [109, 118, 126, 137, 183, 206, 239, 242, 244, 247, 286]
 ---
 
 # File
@@ -3247,4 +3247,25 @@ junk = .file~new('spec-file-dev247-other.tmp')~delete
 
 ```output
 1 0 1
+```
+
+r[class.file.deviation.286]
+`lastModified`, `lastAccessed` and their setters use the zone that `TZ` names at
+the call, whatever was called before. In ooRexx, the first of them after the
+program changes `TZ` still uses the old zone, unless DATE or TIME has read the
+clock since (Deviation 286).
+
+```rexx
+f = .file~new('spec-file-dev286.tmp')
+call value 'TZ', 'UTC', 'ENVIRONMENT'
+call lineout f~path, 'x'
+call lineout f~path
+f~lastModified = .datetime~new(2003, 1, 15, 12, 5, 6, 0, 0)
+call value 'TZ', 'XYZ-9', 'ENVIRONMENT'
+say f~lastModified~isoDate f~lastModified~isoDate
+call sysfiledelete f~path
+```
+
+```output
+2003-01-15T21:05:06.000000 2003-01-15T21:05:06.000000
 ```

@@ -618,8 +618,8 @@ impl ActivityRoots {
     }
 
     /// The register frame arena, for another activity to adopt, where it has
-    /// exactly one block (so a pool of arenas holds a bounded amount of
-    /// memory), no frame reserved ([`FrameArena::is_idle`], which counts a
+    /// exactly one allocation (pool callers also bound its actual capacity),
+    /// no frame reserved ([`FrameArena::is_idle`], which counts a
     /// parked frame and a frame of length 0) and no other handle, so that no
     /// `RegFrame` borrows it; this activity is left an empty arena of the
     /// same size.

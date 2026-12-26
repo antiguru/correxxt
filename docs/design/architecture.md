@@ -57,10 +57,12 @@ shape the parser never builds and the image decoder refuses.
   and cached on the interpreter. Names a body acquires at run time (`INTERPRET`, `DROP (v)`,
   exposed names) are resolved after the plan.
 * **Registers** live in a frame carved from the activity's frame arena (`src/core/src/frame.rs`),
-  read without bound checks under the invariants in that module's doc.
+  read with frame-local bounds checks under that module's invariants.
 * **Clauses.** The driver runs clause by clause; a clause op opens each clause, and the clause
   boundary is where line numbers are set, queued `CALL ON` traps are delivered, the slice countdown
-  is checked and requests are applied.
+  is checked and requests are applied. Consecutive clauses that can neither find nor cause such
+  work, simple assignments and small-integer arithmetic, share one check
+  (`src/correxxt/src/ir/drive/plain.rs`).
 * **Trace is explicit ops.** Trace echoes and intermediate values are ops in the stream, so an
   untraced chunk carries none of them and `TRACE I` output survives promotion.
 * **Quickening.** A side table of hints lets arithmetic and call sites remember a fast path. A hint

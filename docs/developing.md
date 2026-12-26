@@ -455,28 +455,31 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   its branch from the Actions tab, or close and reopen it.
 * `.github/workflows/release.yml` builds the release's binaries and attaches them to its GitHub
   release with a `SHA256SUMS` file: an archive for each supported platform (Linux on x86-64 and
-  32-bit x86, macOS 15 on Apple silicon, Windows x64), packed by `scripts/stage-release.sh` on Linux
-  and macOS, and the Debian runtime, development (`correxxt-dev`) and debug symbols packages.
-  The Linux builds run on Ubuntu 24.04, older than CI's 26.04, so that they need glibc 2.39
-  at most (the floor the user guide gives); `scripts/check-glibc-floor.sh` fails the build if
-  they need more. release-plz's own tag
-  starts no workflow, so `release-plz.yml` calls it once a release is made. A tag pushed by a person
-  starts it too, and makes a draft release when the tag has none. Immutable releases are on for this
-  repository, so the assets go to a draft: release-plz makes its release as one
-  (`git_release_draft`), and the release stays a draft until the owner publishes it, once that run's
-  "Attach to the release" job has passed: a published release takes no more assets. Run by hand for
-  an existing tag, the workflow replaces that tag's assets only while its release is a draft; for a
-  published release it stops before uploading. A pull request that changes the workflow, its
-  scripts, the release-plz setup or a manifest that shapes the builds (the workspace's and those of
-  `src/correxxt`, `src/capi` and `src/capi-rxapi`) runs them as a dry run, without a tag or a
-  release.
-  Its `spec` job runs the specification's examples with the x86-64 archive's `rexx`. Run by hand with
-  no tag, the workflow is a dry run of the chosen branch.
+  32-bit x86, macOS 15 on Apple silicon, Windows x64), packed by `scripts/stage-release.sh` on
+  Linux and macOS, and the Debian runtime, development (`correxxt-dev`) and debug symbols
+  packages. The Linux builds run on Ubuntu 24.04, older than CI's 26.04, so that they need glibc
+  2.39 at most (the floor the user guide gives); `scripts/check-glibc-floor.sh` fails the build if
+  they need more. release-plz's own tag starts no workflow, so `release-plz.yml` calls it once a
+  release is made. A tag pushed by a person starts it too, and makes a draft release when the tag
+  has none. Immutable releases are on for this repository, so the assets go to a draft:
+  release-plz makes its release as one (`git_release_draft`), and the release stays a draft until
+  the owner publishes it, once that run's "Attach to the release" job has passed: a published
+  release takes no more assets. Run by hand for an existing tag, the workflow replaces that tag's
+  assets only while its release is a draft; for a published release it stops before building
+  anything. The run that the tag itself starts replaces nothing: it fails at "Attach to the
+  release" when the draft has assets already. A pull request that changes the workflow, its
+  scripts, the release-plz setup or a manifest that shapes the builds (the workspace's and those
+  of `src/correxxt`, `src/capi` and `src/capi-rxapi`) runs them as a dry run, without a tag or a
+  release. Its `spec` job runs the specification's examples with the x86-64 archive's `rexx`. Run
+  by hand with no tag, the workflow is a dry run of the chosen branch.
 * Releases are ordinary builds. Laying them out by a recorded run (profile-guided optimization) is
   opt-in: tick `recorded` when you run `release.yml` by hand for the tag, while its release is a
-  draft. `scripts/record-profile.sh` then builds the interpreter with counters and runs the programs
-  of `bench/programs` with it, and the build after it inlines and places code by those counts. A job
-  that can't record, or whose build doesn't match the recording, fails.
+  draft. `scripts/record-profile.sh` then builds the interpreter with counters and runs the
+  programs of `bench/programs` with it, and the build after it inlines and places code by those
+  counts. A job that can't record, or whose build doesn't match the recording, fails. Publish the
+  release once **that** run's "Attach to the release" job has passed. The run that the tag itself
+  starts may end first, and its ordinary builds are then replaced, or last, and it then fails and
+  leaves the recorded ones.
   * It wins: most benchmarks take 5 to 25% less time, `rexxcps` 15% (Linux x86-64). Work of a kind
     that no recorded program does can get slower, so add a program for it.
   * It costs: about twice the time for each build job, and the exact rebuild. Two ordinary builds

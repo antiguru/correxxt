@@ -1860,15 +1860,8 @@ impl Host for Driven<'_, '_> {
                     .and_then(|pc| self.chunk.ops_in(pc, pc + 1))
                     .and_then(<[Op]>::first);
                 if let Some(&(Op::Clause { index, .. } | Op::CallingClause { index, .. })) = op {
-                    let position = self.chunk.opening_at(usize::cast_from(index)).position;
-                    let indent = usize::cast_from(position.indent)
-                        .saturating_sub(self.interp.landed_indent(self.code))
-                        + self.interp.activity.activation_indent;
-                    self.interp.enter_compiled_clause(
-                        usize::cast_from(index),
-                        usize::cast_from(position.line),
-                        indent,
-                    );
+                    self.interp
+                        .enter_steady_clause(self.code, self.chunk, usize::cast_from(index));
                 } else {
                     debug_assert!(
                         false,
@@ -2010,24 +2003,9 @@ impl Host for Driven<'_, '_> {
 }
 
 impl Driven<'_, '_> {
-    /// Whether compiled code may open a clause itself: every condition under
-    /// which `Interp::open_clause` and `enter_stepped_clause` would do more than
-    /// write the countdown and the clause state is absent, and no write they
-    /// make to anything else would change it.
+    /// Whether compiled code may open a clause itself.
     fn steady(&self) -> bool {
-        let interp = &*self.interp;
-        let activity = &interp.activity;
-        let activation = interp.activation();
-        let sink = interp.chunk_trace();
-        self.source.is_some()
-            && self.chunk.trace().clause_echoes() == sink.clause_echoes()
-            && !sink.debugging()
-            && activity.pending_traps.is_empty()
-            && !interp.clause_exits
-            && activity.opening().is_ordinary()
-            && activity.value_buffer.is_empty()
-            && activation.clock.moment().is_none()
-            && !activation.trace_entry().steps()
+        self.interp.steady(self.chunk, self.source)
     }
 }
 

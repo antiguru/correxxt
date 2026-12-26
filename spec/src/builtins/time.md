@@ -3,7 +3,7 @@ element: TIME
 kind: builtin
 syntax: "TIME([option [, [string] [, informat]]])"
 ansi: "9.8.5"
-deviations: [165]
+deviations: [165, 292]
 rexxref: "Functions > Built-in Functions > TIME"
 ---
 
@@ -167,9 +167,8 @@ in. On Unix the environment variable `TZ` can name one by a rule as POSIX has
 it: a name, how far the zone is behind UTC, and where it has summer time, its
 name, how far it is behind UTC then, and when it starts and ends. Without the
 last part, correxxt starts summer time on the second Sunday of March and ends it
-on the first of November, the days of the United States, at 02:00 local time. On
-ooRexx, the days and the hour come from the file `posixrules` of the host where
-there is one, and are these where there is none. A zone whose start or end is
+on the first Sunday of November, the days of the United States, at 02:00 local time
+([Deviation 292](r:bif.time.deviation.292)). A zone whose start or end is
 there and can't be read has no summer time; ooRexx reads some of these in another
 way, and a program must not rely on them. The zone is read with the clock, at
 the clause's [moment](r:bif.index.dt.stamp). A program that changes it, as by
@@ -728,6 +727,35 @@ b: say condition('o')~code
 ```output alike
 40.904
 40.904
+```
+
+r[bif.time.deviation.292]
+The summer time of a `TZ` that does not say when it starts and ends starts on the
+second Sunday of March and ends on the first Sunday of November at 02:00 local
+time. On ooRexx, the days and the hour come from the file `posixrules` of the host
+where there is one, and are these where there is none (Deviation 292).
+
+```rexx
+f = 'spec-time-dev292.tmp'
+call lineout f, 'x'
+call lineout f
+do at over .array~of('2026-03-08 00:59:59', '2026-03-08 01:00:00',,
+    '2027-11-01 00:00:00', '2027-11-06 23:59:59', '2027-11-07 00:00:00')
+  call value 'TZ', 'UTC0', 'ENVIRONMENT'
+  call SysSetFileDateTime f, word(at, 1), word(at, 2)
+  call value 'TZ', 'CET-1CEST', 'ENVIRONMENT'
+  call time
+  say at stream(f, 'c', 'query timestamp')
+end
+call SysFileDelete f
+```
+
+```output
+2026-03-08 00:59:59 2026-03-08 01:59:59
+2026-03-08 01:00:00 2026-03-08 03:00:00
+2027-11-01 00:00:00 2027-11-01 02:00:00
+2027-11-06 23:59:59 2027-11-07 01:59:59
+2027-11-07 00:00:00 2027-11-07 01:00:00
 ```
 
 > **Note.** The ANSI draft (9.8.5) has neither the options F and T nor the

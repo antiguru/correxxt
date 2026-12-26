@@ -4,7 +4,7 @@ kind: instruction
 syntax: "ADDRESS [name | VALUE expression | (expression)] [command] [WITH redirection]"
 ansi: "6.3.2.21, 8.3.1"
 rexxref: "Keyword Instructions > ADDRESS"
-deviations: [52]
+deviations: [52, 283, 284]
 ---
 
 # ADDRESS
@@ -1089,4 +1089,68 @@ e: say 'caught' condition('o')~code rc
 
 ```output
 caught 93.900 93
+```
+
+r[instr.address.deviation.283]
+A carriage return that ends the output of a command, with no line feed after
+it, is part of the last line, as LINEIN reads it from a file: only one directly
+before a line feed belongs to the line end. ooRexx drops it, for each kind of
+target (Deviation 283).
+
+```rexx
+address system 'printf "a\r\nb\r"' with output stem o.
+say o.0 c2x(o.1) c2x(o.2)
+a = .array~new
+address system 'printf "a\r\nb\r"' with output using (a)
+say a~items c2x(a[1]) c2x(a[2])
+f = 'spec-address-dev283.tmp'
+call sysfiledelete f
+address system 'printf "b\r"' with output stream (f)
+say c2x(charin(f, 1, chars(f)))
+call stream f, 'c', 'close'
+call sysfiledelete f
+```
+
+```output
+2 61 620D
+2 61 620D
+620D0A
+```
+
+r[instr.address.deviation.284]
+When a condition ends a command, a target that is also the input is treated as
+any other: a replace has emptied it, and it holds the lines that were written
+before the condition, as [the rule for an ended command](r:instr.address.with.ended)
+says. ooRexx leaves such a target as it was and loses the lines, though it
+treats a target that is not the input as correxxt does (Deviation 284).
+
+```rexx
+x = .commandhandler~register('spec_addr_dev284', .halts~new)
+do write over .array~of(0, 1)
+  .local~write = write
+  do target over .array~of('s.', 'o.')
+    s.0 = 2; s.1 = 'a'; s.2 = 'b'
+    o.0 = 2; o.1 = 'c'; o.2 = 'd'
+    call run
+    say target s.0 s.1 '|' o.0 o.1
+  end
+end
+x = .commandhandler~deregister('spec_addr_dev284')
+exit
+run:
+  signal on halt
+  interpret "address spec_addr_dev284 'x' with input stem s. output stem" target
+halt: return
+::class halts inherit commandhandler
+::method command
+  use arg command, context
+  if .write then context~output~lineOut('line')
+  raise halt return 1
+```
+
+```output
+s. 0 S.1 | 2 c
+o. 2 a | 0 O.1
+s. 1 line | 2 c
+o. 2 a | 1 line
 ```
