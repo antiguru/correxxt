@@ -15,7 +15,9 @@ because the specification leaves the texts open. A program that ends in time on 
 answer and is listed as such.
 
 LIBRARIES is the directory of the native libraries that some programs load. ooRexx's build makes them
-beside its own. A program's `.env` names the directory as `{oraclelib}`.
+beside its own. A program's `.env` names the directory as `{oraclelib}`, and gets a copy of it without
+the interpreter's own libraries: macOS prefers what the search path holds even where a program gives
+a full path, so correxxt would load ooRexx's.
 
 FILE names programs that may differ, one a line, with the reason after a tab. The exit status is 1
 when another program differs, or when one that FILE names does not.
@@ -30,9 +32,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 CORPUS = Path(__file__).resolve().parents[1] / "corpus"
 LIBRARY_PATH = {"win32": "PATH", "darwin": "DYLD_LIBRARY_PATH"}
+INTERPRETER = re.compile(r"(lib)?rexx(api)?\W.*")
 CODE = re.compile(rb"^Error (\d+(?:\.\d+)?)", re.MULTILINE)
 
 
@@ -57,10 +61,24 @@ def sidecar(program):
     return fixtures if fixtures.is_dir() else None, stdin if stdin.is_file() else None, pairs
 
 
+def remove(directory):
+    """Removes a directory. Windows refuses while a process that the program left still uses it."""
+    for _ in range(50):
+        shutil.rmtree(directory, ignore_errors=True)
+        if not directory.exists():
+            return
+        time.sleep(0.1)
+    raise InUse
+
+
+class InUse(Exception):
+    """A program's directory is still in use after its end."""
+
+
 def run(rexx, program, directory, service, libraries, timeout):
     """What one interpreter answers: its output, its exit status and its error codes."""
     fixtures, stdin, pairs = sidecar(program)
-    shutil.rmtree(directory, ignore_errors=True)
+    remove(directory)
     if fixtures:
         shutil.copytree(fixtures, directory)
     else:
@@ -90,7 +108,7 @@ def run(rexx, program, directory, service, libraries, timeout):
             )
         except subprocess.TimeoutExpired:
             return None
-    return ended.stdout, ended.returncode & 0xFFFFFFFF, CODE.findall(ended.stderr)
+    return ended.stdout, ended.returncode & 0xFFFFFFFF, CODE.findall(ended.stderr), ended.stderr
 
 
 def first_difference(ours, theirs):
@@ -112,16 +130,24 @@ def compare(program, options, work):
     for which, rexx in (("ours", options.rexx), ("theirs", options.oorexx)):
         service = work / f"{which}-service"
         libraries, timeout = options.libraries, options.timeout
-        answers.append(run(rexx, program, directory, service, libraries, timeout))
+        try:
+            answers.append(run(rexx, program, directory, service, libraries, timeout))
+        except InUse:
+            return "correxxt left a process that uses the program's directory"
     shutil.rmtree(directory, ignore_errors=True)
     ours, theirs = answers
     if ours is None or theirs is None:
         late = [name for name, answer in (("correxxt", ours), ("ooRexx", theirs)) if answer is None]
         return f"no end in {options.timeout} s: {', '.join(late)}"
+    said = "".join(
+        f"; {name} says {(answer[3].splitlines() or [b''])[-1].decode('utf-8', 'backslashreplace')[:150]!r}"
+        for name, answer in (("correxxt", ours), ("ooRexx", theirs))
+        if answer[3] and ours[2] != theirs[2]
+    )
     if ours[0] != theirs[0]:
-        return "output, " + first_difference(ours[0], theirs[0])
+        return "output, " + first_difference(ours[0], theirs[0]) + said
     if ours[1] != theirs[1]:
-        return f"exit status: correxxt {ours[1]}, ooRexx {theirs[1]}"
+        return f"exit status: correxxt {ours[1]}, ooRexx {theirs[1]}{said}"
     if ours[2] != theirs[2]:
         shown = [b" ".join(codes).decode() for codes in (ours[2], theirs[2])]
         return f"error codes: correxxt {shown[0]}, ooRexx {shown[1]}"
@@ -152,10 +178,15 @@ def main():
     options = parser.parse_args()
     names = programs(options.only)
     allowed = expected(options.expected)
-    with tempfile.TemporaryDirectory() as work:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         work = Path(work).resolve()
         for which in ("ours", "theirs"):
             (work / f"{which}-service").mkdir(mode=0o700)
+        given, options.libraries = options.libraries, work / "libraries"
+        options.libraries.mkdir()
+        for library in given.iterdir():
+            if library.is_file() and not INTERPRETER.fullmatch(library.name):
+                shutil.copy(library, options.libraries)
         with ThreadPoolExecutor(options.jobs) as pool:
             answers = list(pool.map(lambda name: compare(name, options, work), names))
     differing = {name: answer for name, answer in zip(names, answers) if answer}
