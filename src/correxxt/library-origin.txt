@@ -405,6 +405,7 @@ FILE.instance.SETREADONLYIMPL entry:file_set_read_only
 FILE.instance.SETWRITABLE replacement:file.rex
 FILE.instance.SETWRITABLEIMPL entry:file_set_writable
 FILE.instance.STRING replacement:file.rex
+FILE.class.CORREXXT_LINE_END entry:correxxt_file_line_end
 FILE.class.CORREXXT_STRING entry:correxxt_file_string
 FILE.class.CORREXXT_WRITE_MODE replacement:file.rex
 FILE.class.FILE_TEMPORARY_PATH entry:file_temporary_path

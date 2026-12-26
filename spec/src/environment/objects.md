@@ -116,8 +116,9 @@ ENDOFLINE ENVIRONMENT FALSE LOCAL NIL REXXINFO TRUE
 r[env.objects.line-end.windows]
 On Windows the line end is a carriage return and a line feed, `'0D0A'x`.
 `.endofline` and `.rexxinfo~endofline` are that string, and the line that `SAY`
-writes, each line that `LINEOUT` writes and the lines of an array that becomes
-a string end with it.
+writes, each line that `LINEOUT` writes, the lines of an array that becomes a
+string and the lines that `.File~writeLines` writes end with it. `writeLines`
+writes the system's line end also where a program has replaced `.endofline`.
 
 r[env.objects.local]
 `.local` holds, when a program starts, the five monitors `INPUT`, `OUTPUT`,
