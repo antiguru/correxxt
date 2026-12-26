@@ -239,16 +239,24 @@ impl Number {
         let negative = self.negative != other.negative;
         // The place of the quotient's first digit, or the place above it.
         let lead = dividend.first() - divisor.first();
+        let precision = || {
+            usize::try_from(digits.max(1))
+                .ok()
+                .filter(|digits| can_reserve(*digits))
+                .ok_or(ArithError::SystemResources)
+        };
         match op {
             DivOp::Divide => {}
             DivOp::IntegerDivide if lead < 0 => return Ok(Number::zero()),
-            DivOp::Remainder if lead < 0 => return Ok(dividend.to_number(self.negative)),
+            // The whole dividend remains, rounded to DIGITS as every remainder
+            // is: the cut may have left it a digit more.
+            DivOp::Remainder if lead < 0 => {
+                let (rest, exponent) = dividend.rounded(precision()?);
+                return Number::in_range_or_error(self.negative, rest, exponent);
+            }
             DivOp::IntegerDivide | DivOp::Remainder => {}
         }
-        let precision = usize::try_from(digits.max(1))
-            .ok()
-            .filter(|digits| can_reserve(*digits))
-            .ok_or(ArithError::SystemResources)?;
+        let precision = precision()?;
         match op {
             DivOp::Divide => {
                 let quotient = if dividend.keep <= WORD_DIGITS && divisor.keep <= WORD_DIGITS {
@@ -511,6 +519,17 @@ impl Magnitude<'_> {
         clippy::option_option,
         reason = "a refusal and an empty rest are two answers"
     )]
+    /// The digits rounded to `precision`, and the place of the last of them.
+    fn rounded(&self, precision: usize) -> (Digits, i64) {
+        let digits = self.digits();
+        if digits.len() <= precision {
+            (Digits::from_slice(digits), self.exponent)
+        } else {
+            let (kept, dropped) = round_digits(digits, precision);
+            (kept, self.exponent + signed_len(dropped))
+        }
+    }
+
     fn rest(
         &self,
         divisor: &Magnitude,
@@ -520,17 +539,8 @@ impl Magnitude<'_> {
         if !self.is_whole_at(divisor, lead, precision) {
             return None;
         }
-        let itself = || {
-            let digits = self.digits();
-            if digits.len() <= precision {
-                (Digits::from_slice(digits), self.exponent)
-            } else {
-                let (kept, dropped) = round_digits(digits, precision);
-                (kept, self.exponent + signed_len(dropped))
-            }
-        };
         if lead == 0 && self.is_below_at_front(divisor) {
-            return Some(Some(itself()));
+            return Some(Some(self.rounded(precision)));
         }
         let last = self.exponent.min(divisor.exponent);
         let mut rest = if let Some((n, d)) = self.aligned(divisor) {
