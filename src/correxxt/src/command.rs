@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use correxxt_parse::{Instruction, ProgramSource};
 
-use correxxt_core::ObjRef;
+use correxxt_core::{Decoded, ObjRef};
 
 use correxxt_api::load::CommandHandler;
 use correxxt_api::redirect::Redirector;
@@ -1071,8 +1071,9 @@ impl Interp {
 
     /// The call of a handler an extension registered: a direct one refuses
     /// any redirection with 98.921, and a redirecting one reads and writes
-    /// through `io`, whose lines reach their targets once it returns, a
-    /// `SYNTAX` it raised notwithstanding.
+    /// through `io`, whose lines reach their targets once it returns, also
+    /// when a condition that it raised ended it
+    /// (`r[instr.address.with.ended]`).
     ///
     /// `RC` is the object the handler returned, or `.false` for none, and
     /// the status is `Normal` unless it raised `ERROR` or `FAILURE`.
@@ -1090,12 +1091,28 @@ impl Interp {
             context.begin(self)?;
         }
         let redirector = io.map_or_else(Redirector::unrequested, IoContext::redirector);
-        let handled = self.run_command_handler(handler, environment, command, &redirector)?;
+        let handled = self.run_command_handler(handler, environment, command, &redirector);
         if let Some(context) = io {
             let (out, err) = redirector.finish();
-            context.finish_lines(self, &out, &err)?;
+            let ends = match &handled {
+                Ok(handled) => handled.raised.as_ref(),
+                Err(failure) => Some(failure),
+            };
+            match ends {
+                // The handler wrote its lines before the condition, so one
+                // that a target raises on them comes first. Any condition that
+                // does not travel is raised once the command is over.
+                Some(Failure::Raised(raised)) if handled.is_err() || raised.travels() => {
+                    let written = self
+                        .beside_condition(|interp| context.write_rest(interp, &out, Some(&err)));
+                    self.behind_condition(|interp| context.close_named(interp))?;
+                    written?;
+                }
+                Some(Failure::Raised(_)) | None => context.finish_lines(self, &out, &err)?,
+                Some(_) => {}
+            }
         }
-        self.registered_outcome(handled)
+        self.registered_outcome(handled?)
     }
 
     /// What a registered handler's answer makes of its command: `RC` and the
@@ -1442,6 +1459,9 @@ impl Interp {
             let written =
                 self.write_holding_last(&mut raised, |interp| io.write_output(interp, &captured));
             if let Err(failure) = written {
+                // The block roots what the redirection names, so its end
+                // comes before the block is taken.
+                let failure = io.ended_by(self, failure, false);
                 self.activity.blocked.take(token);
                 return Err(failure);
             }
@@ -1611,7 +1631,12 @@ impl Interp {
         {
             self.trace_command_retrace(line, indent, &text, command);
         }
-        if (echoed || retrace) && outcome.rc != 0 {
+        let nonzero = match &outcome.supplied {
+            _ if !(echoed || retrace) => false,
+            Some(supplied) => self.nonzero_code(supplied.object)?,
+            None => outcome.rc != 0,
+        };
+        if nonzero {
             match &outcome.supplied {
                 Some(supplied) => {
                     let text = supplied.text.clone();
@@ -1643,6 +1668,18 @@ impl Interp {
             crate::run::interpret::Pause::Again => Ok(Flow::Goto(index)),
             crate::run::interpret::Pause::Transfer(flow) => Ok(flow),
         }
+    }
+
+    /// Whether the return code `object` of a traced command is a whole number
+    /// other than 0, which has a line of its own
+    /// (`r[instr.trace.setting.commands.object]`). A string value is asked for,
+    /// and an object without one raises no NOSTRING.
+    fn nonzero_code(&mut self, object: ObjRef) -> Result<bool, Failure> {
+        if let Decoded::SmallInt(code) = object.decode() {
+            return Ok(code != 0);
+        }
+        let text = self.unoffered_string_text(object)?;
+        Ok(whole_value(&text).is_some_and(|code| code != 0))
     }
 
     /// Whether an active CATCH clause takes `condition` raised with the return
