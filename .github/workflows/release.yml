@@ -255,8 +255,8 @@ jobs:
         run: |
           $name = "correxxt-$env:TAG-x86_64-pc-windows-msvc"
           $tree = Join-Path $env:RUNNER_TEMP $name
-          New-Item -ItemType Directory -Path "$tree/bin", "$tree/lib" | Out-Null
-          Copy-Item -Recurse include "$tree/include"
+          New-Item -ItemType Directory -Path "$tree/bin", "$tree/lib", "$tree/include" | Out-Null
+          Copy-Item include/*.h, include/platform/windows/*.h "$tree/include"
           New-Item -ItemType Directory -Path "$tree/share" | Out-Null
           Copy-Item -Recurse src/correxxt/share "$tree/share/correxxt"
           Copy-Item target/release/rexx.exe, target/release/rxapi.exe, target/release/rxqueue.exe, target/release/rxsubcom.exe "$tree/bin"
@@ -570,7 +570,7 @@ jobs:
                   "$work/host-cpp"
                   "$bin/rxapi" --stop || true
               else
-                  cc -o "$work/host" "$work/host.c" -I "$sdk/include" -I "$sdk/include/platform/unix" \
+                  cc -o "$work/host" "$work/host.c" -I "$sdk/include" \
                       -L "$sdk/lib" -lrexx -lrexxapi -Wl,-rpath,"$sdk/lib"
               fi
               answer=$(cd "$work" && ./host | tr '\n' ' ')
@@ -642,6 +642,33 @@ jobs:
           $answer = @(& $rexx $queue)
           & (Join-Path $bin 'rxapi.exe') --stop
           if ($answer.Count -ne 1 -or $answer[0] -cne 'through the service') { throw "The queue answered '$($answer -join '|')'" }
+          # A host compiles against include/ alone, links the import library and runs.
+          $sdk = Split-Path $bin
+          Set-Content -Path (Join-Path $work 'host.cpp') -Value @'
+          #include <oorexxapi.h>
+          int main()
+          {
+              RexxInstance *instance = nullptr;
+              RexxThreadContext *context = nullptr;
+              if (RexxCreateInterpreter(&instance, &context, nullptr) != 1)
+                  return 2;
+              instance->Terminate();
+              return 0;
+          }
+          '@
+          $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * `
+            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          Set-Content -Path (Join-Path $work 'build.cmd') -Value @"
+          call "$vs\VC\Auxiliary\Build\vcvars64.bat" > nul || exit /b 1
+          cl /nologo /EHsc /I "$sdk\include" host.cpp /link /LIBPATH:"$sdk\lib" rexx.lib || exit /b 1
+          "@
+          Push-Location $work
+          cmd /c build.cmd
+          if ($LASTEXITCODE -ne 0) { throw 'The C++ host does not compile and link against the ZIP' }
+          $env:PATH = "$bin;$env:PATH"
+          ./host.exe
+          if ($LASTEXITCODE -ne 0) { throw "The C++ host ended with $LASTEXITCODE" }
+          Pop-Location
           Write-Output 'accepted'
 
   # Attaches every asset, and a SHA256SUMS file over them, to the tag's draft release. It checks
