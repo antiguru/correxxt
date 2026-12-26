@@ -10,6 +10,7 @@ use crate::directives::{
     unresolved_external,
 };
 use crate::error::{Failure, FailureSite, Raised};
+use crate::loaded::{LoadedProgram, ReadAs};
 use crate::options::PackageOptions;
 use crate::plan::{Package, Plan, ProgramId};
 use crate::{
@@ -58,7 +59,7 @@ impl Interp {
     pub(super) fn install_directives(
         &mut self,
         id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
     ) -> Result<(), Failure> {
         // **The first walk, in source order**: the `::ANNOTATE` targets, the
         // `::OPTIONS` settings and the `EXTERNAL` libraries. The parser has already
@@ -460,7 +461,7 @@ impl Interp {
     fn load_required_packages(
         &mut self,
         id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
     ) -> Result<(), Failure> {
         if !program
             .directives
@@ -485,7 +486,7 @@ impl Interp {
     fn push_installing_level(
         &mut self,
         id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         directive: usize,
     ) -> Option<(SlotFrame, SavedClauseState)> {
         let call_type = self.activity.install_call?;
@@ -535,7 +536,11 @@ impl Interp {
     /// [`Interp::load_required_packages`]' walk: every `::REQUIRES ... LIBRARY`
     /// in source order, then every other `::REQUIRES` in source order, as they
     /// install, stopping at the first that fails.
-    fn install_requires(&mut self, id: ProgramId, program: &Rc<Program>) -> Result<(), Failure> {
+    fn install_requires(
+        &mut self,
+        id: ProgramId,
+        program: &Rc<LoadedProgram>,
+    ) -> Result<(), Failure> {
         for library in [true, false] {
             for (index, directive) in program.directives.iter().enumerate() {
                 let DirectiveKind::Requires(requires) = &directive.kind else {
@@ -790,7 +795,7 @@ impl Interp {
         if let Some(loaded) = self.loaded_meanwhile(&keys, found.as_deref())? {
             return Ok(loaded);
         }
-        let parsed = Rc::new(self.parse_file(text, &resolved)?);
+        let parsed = Rc::new(self.parse_file(text, &resolved, ReadAs::Program)?);
         let required = self.load_program(Rc::clone(&parsed));
         self.required_paths
             .insert(required, resolved.as_slice().into());
@@ -1158,7 +1163,7 @@ impl Interp {
         // calling one the caller defines raises 43.1.
         let parent = parent.filter(|_| source.is_traceable());
         let parsed = match correxxt_parse::program_from(source) {
-            Ok(parsed) => Rc::new(parsed),
+            Ok(parsed) => Rc::new(parsed.into()),
             Err(rejected) => return Err(self.raise_parse_failure(&rejected, Some(name))),
         };
         self.package_from_program(name, parsed, parent, requires)
@@ -1173,7 +1178,7 @@ impl Interp {
     pub(crate) fn package_from_program(
         &mut self,
         name: &[u8],
-        parsed: Rc<Program>,
+        parsed: Rc<LoadedProgram>,
         parent: Option<ObjRef>,
         requires: bool,
     ) -> Result<ProgramId, Failure> {
@@ -1250,7 +1255,7 @@ impl Interp {
     /// members attached to it onto the class object that has just been built.
     fn attach_directive_annotations(
         &mut self,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         staged: &mut BTreeMap<AnnotatedSite, Vec<(Box<[u8]>, Box<[u8]>)>>,
         index: usize,
         class: ObjRef,
@@ -1290,7 +1295,7 @@ impl Interp {
     fn record_literal_constants(
         &mut self,
         id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         attached: &[usize],
     ) {
         for &index in attached {
@@ -1312,7 +1317,7 @@ impl Interp {
     fn resolve_constants(
         &mut self,
         id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         class: ObjRef,
         attached: &[usize],
         last_class: Option<&Directive>,
@@ -1375,7 +1380,7 @@ impl Interp {
         &mut self,
         failure: Failure,
         id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         index: usize,
         last_class: Option<&Directive>,
     ) -> Failure {
@@ -1448,7 +1453,7 @@ impl Interp {
     fn send_directive_message(
         &mut self,
         id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         class: ObjRef,
         name: &[u8],
         blame: &Directive,
@@ -1467,7 +1472,11 @@ impl Interp {
 
     /// Pushes the activation an install-time evaluation or send runs in, and
     /// answers the frame [`Interp::pop_directive_activation`] takes back.
-    fn push_directive_activation(&mut self, id: ProgramId, program: &Rc<Program>) -> SlotFrame {
+    fn push_directive_activation(
+        &mut self,
+        id: ProgramId,
+        program: &Rc<LoadedProgram>,
+    ) -> SlotFrame {
         let frame = self.roots.push_slots(0);
         let activation_id = self.next_activation_id();
         self.push_activation(Activation::new(
@@ -1519,7 +1528,7 @@ impl Interp {
     fn install_class_at(
         &mut self,
         program_id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         index: usize,
         declared: &FxHashMap<Box<[u8]>, usize>,
         installed: &FxHashMap<usize, ObjRef>,
@@ -1637,7 +1646,7 @@ impl Interp {
     fn install_class_members(
         &mut self,
         program_id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         class: ObjRef,
         attached: &[usize],
         class_side: bool,
@@ -1704,7 +1713,7 @@ impl Interp {
     fn resolve_class_target(
         &mut self,
         installing: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         directive: &Directive,
         target: &ClassRef,
         classes: &FileClasses<'_>,
@@ -1745,7 +1754,7 @@ impl Interp {
     fn inherit_mixin(
         &mut self,
         program_id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         directive: &Directive,
         class: ObjRef,
         mixin: ObjRef,
@@ -1994,7 +2003,7 @@ impl Interp {
             features,
             ..
         } = parsed;
-        let program = Rc::new(Program {
+        let program = Rc::new(LoadedProgram::from(Program {
             source,
             main: CodeBody::default(),
             directives: vec![Directive {
@@ -2014,7 +2023,7 @@ impl Interp {
             }],
             symbols,
             features,
-        });
+        }));
         let program_id = self.load_program(program);
         self.compiled_method_names.insert(program_id, name.into());
         self.override_package_settings(program_id)?;
@@ -2061,7 +2070,7 @@ impl Interp {
     pub(crate) fn unattached_method_id(
         &mut self,
         program: ProgramId,
-        source: &Rc<Program>,
+        source: &Rc<LoadedProgram>,
         directive: usize,
         name: &[u8],
     ) -> MethodId {
@@ -2141,7 +2150,7 @@ impl Interp {
             ..
         } = parsed;
         let routine_name = source.image_name().unwrap_or(name).into();
-        let program = Rc::new(Program {
+        let program = Rc::new(LoadedProgram::from(Program {
             source,
             main: CodeBody::default(),
             directives: vec![Directive {
@@ -2155,7 +2164,7 @@ impl Interp {
             }],
             symbols,
             features,
-        });
+        }));
         let program_id = self.load_program(program);
         self.compiled_method_names.insert(program_id, name.into());
         self.override_package_settings(program_id)?;
@@ -2197,7 +2206,7 @@ impl Interp {
         let Ok(text) = std::fs::read(crate::paths::os_path(&resolved)) else {
             return Err(Raised::executable_file_unreadable(name).into());
         };
-        let parsed = self.parse_file(text, name)?;
+        let parsed = self.parse_file(text, name, ReadAs::executable(name, routine))?;
         let parent = match parent {
             // A restored executable inherits no context, the one given
             // included.
@@ -2208,65 +2217,28 @@ impl Interp {
                 .map(|program| self.package_object(Package::Program(program)))
                 .transpose()?,
         };
-        self.install_executable(parsed, name, routine, parent, program, |interp, id| {
+        self.install_executable(parsed, routine, parent, program, |interp, id| {
             interp.required_paths.insert(id, name.into());
         })
     }
 
-    /// The parser's routine and method generation over a parsed source: its main body
-    /// becomes the executable, its directives install into a package of its own whose
-    /// parent is `parent`, and `record` names that package. A routine restored from an
-    /// image keeps the name the image gives it. `program` says the source is a program
+    /// Makes the executable of `parsed`, which is read as one ([`ReadAs::Method`] or
+    /// [`ReadAs::Routine`], as `routine` says): its other directives install into a
+    /// package of its own whose parent is `parent`, and `record` names that package.
+    /// `program_run` says the source is a program
     /// `CallProgram` runs, which installs where it runs and calls no stub routine to
     /// install here.
     pub(crate) fn install_executable(
         &mut self,
-        parsed: Program,
-        name: &[u8],
+        parsed: LoadedProgram,
         routine: bool,
         parent: Option<ObjRef>,
         program_run: bool,
         record: impl FnOnce(&mut Self, ProgramId),
     ) -> Result<ObjRef, Failure> {
-        let Program {
-            source,
-            main,
-            mut directives,
-            symbols,
-            features,
-        } = parsed;
-        let body = directives.len();
-        directives.push(Directive {
-            kind: if routine {
-                DirectiveKind::Routine(Box::new(correxxt_parse::RoutineDirective {
-                    name: source.image_name().unwrap_or(name).into(),
-                    access: Access::default(),
-                    external: None,
-                    body: Some(correxxt_parse::Body::new(main)),
-                }))
-            } else {
-                DirectiveKind::Method(Box::new(MethodDirective {
-                    name: name.into(),
-                    class_method: false,
-                    attribute: false,
-                    abstract_: false,
-                    access: Access::default(),
-                    protection: Protection::default(),
-                    guard: GuardOption::default(),
-                    external: None,
-                    delegate: None,
-                    body: Some(correxxt_parse::Body::new(main)),
-                }))
-            },
-            clause_span: 0..0,
-        });
-        let program = Rc::new(Program {
-            source,
-            main: CodeBody::default(),
-            directives,
-            symbols,
-            features,
-        });
+        // The executable's own directive is the last.
+        let body = parsed.directives.len() - 1;
+        let program = Rc::new(parsed);
         let id = self.load_program(Rc::clone(&program));
         record(self, id);
         // **Recorded before the directives install, not after.** Installing
@@ -3133,7 +3105,7 @@ impl Interp {
         &mut self,
         failure: &Failure,
         id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         directive: usize,
         name: &[u8],
         args: &[Option<ObjRef>],
@@ -3196,7 +3168,7 @@ impl Interp {
     pub(crate) fn blame_directive(
         &mut self,
         id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         directive: &Directive,
     ) {
         let (line, text) = self.directive_text(id, program, directive);
@@ -3221,7 +3193,12 @@ impl Interp {
     /// level is the `COMPILE` frame (a called file's missing library and its
     /// cyclic `SUBCLASS` pair both list `COMPILE` where a missing superclass
     /// lists `ROUTINE`).
-    fn blame_translation(&mut self, id: ProgramId, program: &Rc<Program>, directive: &Directive) {
+    fn blame_translation(
+        &mut self,
+        id: ProgramId,
+        program: &Rc<LoadedProgram>,
+        directive: &Directive,
+    ) {
         self.blame_directive(id, program, directive);
         let name = self.program_display_name(id).to_vec();
         if let Some(site) = self.activity.failure_site.take() {
@@ -3239,7 +3216,7 @@ impl Interp {
     fn directive_text(
         &mut self,
         id: ProgramId,
-        program: &Rc<Program>,
+        program: &Rc<LoadedProgram>,
         directive: &Directive,
     ) -> (usize, Vec<u8>) {
         let (line, text) = directive_clause(program, directive);

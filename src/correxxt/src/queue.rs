@@ -500,6 +500,7 @@ impl Interp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::loaded::LoadedProgram;
     use crate::plan::BodyKey;
     use crate::{Activation, Interp};
     use correxxt_parse::{Program, parse_program};
@@ -577,8 +578,8 @@ mod tests {
     /// test module in this crate -- `run.rs`'s own copy of this same
     /// function has why: `eval.rs`, `stem.rs` and `plan.rs` each keep their
     /// own rather than exporting one for every caller to share.
-    fn activate(interp: &mut Interp, program: Program) -> Rc<Program> {
-        let program = Rc::new(program);
+    fn activate(interp: &mut Interp, program: Program) -> Rc<LoadedProgram> {
+        let program = Rc::new(LoadedProgram::from(program));
         let program_id = interp.programs.insert(Rc::clone(&program));
         let plan = interp.plan_for(
             BodyKey {

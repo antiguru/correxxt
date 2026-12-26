@@ -482,9 +482,9 @@ fn served(on: bool, due: u32, post: fn(&Interp)) -> (String, u32, usize) {
     with_runs(on, || {
         let before = PLAIN_CLAUSES.with(Cell::get);
         let mut interp = Interp::new();
-        let program = Rc::new(
+        let program = Rc::new(crate::loaded::LoadedProgram::from(
             correxxt_parse::parse_program(SERVED.as_bytes().to_vec()).expect("the program parses"),
-        );
+        ));
         let program_id = interp.programs.insert(Rc::clone(&program));
         let key = crate::plan::BodyKey {
             program: program_id,

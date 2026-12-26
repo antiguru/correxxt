@@ -1316,7 +1316,7 @@ impl Interp {
                 super::super::class_protocol::routine_in_package(self, name, parsed, None)
             }
             BufferKind::Package => self
-                .package_from_program(name, std::rc::Rc::new(parsed), None, true)
+                .package_from_program(name, std::rc::Rc::new(parsed.into()), None, true)
                 .and_then(|program| self.package_object(Package::Program(program))),
         });
         self.held(built)

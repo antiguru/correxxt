@@ -1,3 +1,4 @@
+use crate::loaded::LoadedProgram;
 use std::rc::Rc;
 
 use correxxt_parse::parse_program;
@@ -10,7 +11,7 @@ use crate::plan::BodyKey;
 /// program returns. The setup `Interp::run` does, as `run/tests.rs` does it.
 fn run_returning(interp: &mut Interp, source: &str) -> ObjRef {
     let program = parse_program(source.as_bytes().to_vec()).expect("test program parses");
-    let program = Rc::new(program);
+    let program = Rc::new(LoadedProgram::from(program));
     let program_id = interp.programs.insert(Rc::clone(&program));
     interp
         .install_directives(program_id, &program)

@@ -6,14 +6,14 @@ use std::rc::Rc;
 
 use correxxt_core::{FrameId, ObjRef, ParkedFrame, RegFrame};
 use correxxt_parse::{
-    Call, ExprId, ExprView, Handlers, Instruction, InstructionKind, Program, ProgramSource,
-    SymbolId,
+    Call, ExprId, ExprView, Handlers, Instruction, InstructionKind, ProgramSource, SymbolId,
 };
 
 use super::{Chunk, ConditionKeyword, ConditionOps, Op, SendForm};
 use crate::activation::body_of;
 use crate::clause::{ClauseOutcome, ClauseValue};
 use crate::eval::{SymbolRead, view_target_name};
+use crate::loaded::LoadedProgram;
 use crate::plan::Plan;
 use crate::run::interpret::Pause;
 use crate::run::{
@@ -50,7 +50,7 @@ const NO_GRANT: u32 = u32::MAX;
 /// One activation's compiled body, owned so that a parked level keeps it.
 #[derive(Clone)]
 pub(crate) struct Level {
-    pub(crate) program: Rc<Program>,
+    pub(crate) program: Rc<LoadedProgram>,
     pub(crate) plan: Rc<Plan>,
     pub(crate) chunk: Rc<Chunk>,
     pub(crate) selector: Option<usize>,

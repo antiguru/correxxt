@@ -2163,6 +2163,33 @@ fn an_embedding_hosts_terminate_waits_for_a_wait_nothing_ends() {
     assert!(!stderr.contains(UNENDING_WAIT), "{stderr}");
 }
 
+/// Four instances of one host run a program that requires a package, whose file has other text of
+/// the same length by the fourth: that one runs the new text, and the class each finds is its own.
+// spec: dir.requires.create
+#[test]
+fn an_embedding_hosts_next_instance_reads_a_changed_package() {
+    assert_eq!(
+        run_driver("hostagain", &["package"]),
+        (
+            "1 first 2\n2 first 2\n3 first 2\n4 other 2\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// An embedding host lowers the limit on its stack after its first call: a call that recurses
+/// without end is refused with 11.1 within the new limit. The oracle, with the same driver,
+/// overflows the stack and dies.
+// spec: native.threads.attach
+#[test]
+fn an_embedding_host_that_lowers_its_stack_limit_is_held_to_it() {
+    assert_eq!(
+        run_driver("hostagain", &["limit"]),
+        ("called\ncode 11001\n".to_owned(), String::new(), 0)
+    );
+}
+
 /// A program `RexxStart` runs waits on an event semaphore nothing in it posts: the wait is not
 /// refused, and the halt the host sends later ends it.
 // spec: conc.activities.deviation.20

@@ -1,4 +1,5 @@
 use super::super::dispatch;
+use crate::loaded::LoadedProgram;
 use crate::plan::BodyKey;
 use crate::{Activation, Interp, error::Failure};
 use correxxt_parse::parse_program;
@@ -10,7 +11,9 @@ use std::rc::Rc;
 /// and only the settings on the frame matter.
 fn interp_with(digits: &str, form: &str, fuzz: &str) -> Interp {
     let mut interp = Interp::new();
-    let program = Rc::new(parse_program(b"nop".to_vec()).expect("a NOP program parses"));
+    let program = Rc::new(LoadedProgram::from(
+        parse_program(b"nop".to_vec()).expect("a NOP program parses"),
+    ));
     let program_id = interp.programs.insert(Rc::clone(&program));
     let plan = interp.plan_for(
         BodyKey {

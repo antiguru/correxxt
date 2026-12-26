@@ -1,3 +1,4 @@
+use crate::loaded::LoadedProgram;
 use crate::{Interp, Invocation, Outcome, SwitchMode, run_program};
 use correxxt_inventory::errors::expand;
 use correxxt_parse::parse_program;
@@ -1373,7 +1374,9 @@ fn a_held_callback_runs_after_an_instance_halt() {
     use std::rc::Rc;
 
     fn push_probe(interp: &mut Interp) {
-        let program = Rc::new(parse_program(b"nop".to_vec()).expect("a NOP program"));
+        let program = Rc::new(LoadedProgram::from(
+            parse_program(b"nop".to_vec()).expect("a NOP program"),
+        ));
         let program_id = interp.programs.insert(Rc::clone(&program));
         let plan = interp.plan_for(
             BodyKey {
