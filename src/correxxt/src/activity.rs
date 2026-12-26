@@ -1501,6 +1501,7 @@ impl Activity {
             request: _,
             polled: _,
             wakes: _,
+            wakes_socket: _,
             fragment_depth: _,
             trace_failure: _,
         } in pending_traps
