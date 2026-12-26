@@ -537,3 +537,78 @@ fn a_halted_fifo_open_leaves_no_reader_behind() {
     );
     assert!(mark.ended(), "a broken-off open wakes the halted activity");
 }
+
+/// What `source` prints, and what [`crate::lines::file_work`] says of its run. In it, `f` is the
+/// name of a file that holds `data`.
+fn file_work(test: &str, data: &[u8], source: &str) -> (String, usize, usize) {
+    let path = own_path(test);
+    std::fs::write(&path, data).expect("the data is written");
+    let text = format!("f = '{}'\n{source}", path.display()).into_bytes();
+    // The counts are those of one thread, so the run gets its own.
+    let (outcome, (bytes, sizes)) = std::thread::Builder::new()
+        .stack_size(crate::INTERPRETER_STACK_BYTES)
+        .spawn(move || {
+            let outcome = crate::execute_on(
+                b"/t.rex",
+                text,
+                false,
+                Invocation::none(),
+                Some(crate::INTERPRETER_STACK_BYTES),
+            );
+            (outcome, crate::lines::file_work())
+        })
+        .expect("the interpreter thread")
+        .join()
+        .expect("the run did not panic");
+    let _ = std::fs::remove_file(&path);
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    assert_eq!(outcome.exit_code, 0, "{stderr}");
+    let printed = String::from_utf8(outcome.stdout).expect("the programs print text");
+    (printed, bytes, sizes)
+}
+
+/// A walk over the lines of a file reads the file once to count them. No later LINES reads a line
+/// again that a LINEIN has just read, and each asks for the size of the file once. The file is too
+/// large for the checks of a debug build, which read more.
+#[test]
+fn a_walk_over_lines_counts_them_once() {
+    const ROWS: usize = 4096;
+    let mut data = b"twenty characters..\n".repeat(ROWS - 1);
+    data.extend_from_slice(b"no line end");
+    let length = data.len() - (ROWS - 1);
+    let summed = format!("{ROWS} {length}\n");
+
+    let (out, bytes, sizes) = file_work(
+        "walk-lines",
+        &data,
+        "s = .stream~new(f); n = 0; m = 0
+do while s~lines > 0; n += 1; m += s~linein~length; end
+say n m
+",
+    );
+    assert_eq!(out, summed);
+    assert_eq!(bytes, data.len(), "bytes read beside the lines themselves");
+    assert_eq!(sizes, 1 + ROWS + 1, "one size for the OPEN and each LINES");
+
+    let (out, bytes, _) = file_work(
+        "walk-array",
+        &data,
+        "s = .stream~new(f); a = s~arrayin
+say a~items a~makestring('line', '')~length s~lines s~query('position read line')
+",
+    );
+    assert_eq!(out, format!("{ROWS} {length} 0 {ROWS}\n"));
+    assert_eq!(bytes, data.len(), "bytes read beside the lines of arrayIn");
+
+    // The seek to each line looks at the character before the mark, and no more.
+    let (out, bytes, _) = file_work(
+        "walk-numbers",
+        &data,
+        "s = .stream~new(f); n = 0; m = 0
+do i = 1 to s~lines; n += 1; m += s~linein(i)~length; end
+say n m
+",
+    );
+    assert_eq!(out, summed);
+    assert_eq!(bytes, data.len() + ROWS - 1, "bytes read to find each line");
+}

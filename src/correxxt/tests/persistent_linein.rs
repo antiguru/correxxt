@@ -148,3 +148,215 @@ fn a_loop_while_a_redirected_standard_input_has_lines_reads_every_line() {
         );
     }
 }
+
+/// Routines for the programs below, whose file is `data.txt`: `put` gives it other data and `add`
+/// appends to it, both as another writer does, and `at` tells the line that the read position of a
+/// stream is in and the lines left from there.
+const OTHERS: &str = "\nexit\n\
+     put: .stream~new('data.txt')~~open('write replace')~~charout(arg(1))~close; return\n\
+     add: .stream~new('data.txt')~~open('write append')~~charout(arg(1))~close; return\n\
+     at: return arg(1)~query('position read line')':'arg(1)~lines\n";
+
+fn check_with_others(case: &str, data: &[u8], program: &str, expected: &str) {
+    let program = format!("lf = '0a'x; cr = '0d'x; s = .stream~new('data.txt')\n{program}{OTHERS}");
+    check(case, data, &program, expected);
+}
+
+/// Each line read takes the position to the next line, whatever ends it, and an unterminated last
+/// line leaves it in that line.
+#[test]
+fn the_line_number_follows_each_read() {
+    let mut data = b"a\r\nb\rc\n\n\r\n".to_vec();
+    data.extend_from_slice(&[b'x'; 4096]);
+    data.push(b'\n');
+    data.extend_from_slice(&[b'y'; 9000]);
+    data.extend_from_slice(b"\r\nlast");
+    check_with_others(
+        "linein-line-numbers",
+        &data,
+        "say s~lines\n\
+         do 9; t = s~linein~translate('|', cr); say t~length t~left(3)'.' at(s) s~state; end\n",
+        "7\n\
+         1 a  . 2:6 READY\n\
+         3 b|c. 3:5 READY\n\
+         0    . 4:4 READY\n\
+         0    . 5:3 READY\n\
+         4096 xxx. 6:2 READY\n\
+         9000 yyy. 7:1 READY\n\
+         4 las. 7:0 READY\n\
+         0    . 7:0 NOTREADY\n\
+         0    . 7:0 NOTREADY\n",
+    );
+    check_with_others(
+        "linein-line-numbers-empty",
+        b"",
+        "say s~lines '['s~linein']' s~state at(s)\n",
+        "0 [] NOTREADY 1:0\n",
+    );
+}
+
+/// The position after an unterminated last line stays in that line when the file grows, and what
+/// was added to the line is the rest of it.
+#[test]
+fn an_unterminated_last_line_can_grow() {
+    check_with_others(
+        "linein-last-line-grows",
+        b"a\nbc",
+        "say s~lines s~linein s~linein s~query('position read line')\n\
+         say s~linein(2) s~query('position read line')\n\
+         call add 'd'lf'e'lf\n\
+         say s~query('position read line') s~chars at(s)\n\
+         say s~linein at(s)\n\
+         say s~linein at(s)\n\
+         call add 'f'\n\
+         say at(s) s~linein at(s)\n\
+         call add lf\n\
+         say at(s) '['s~linein']' at(s)\n",
+        "2 a bc 2\nbc 2\n2 4 2:2\nd 3:1\ne 4:0\n4:1 f 4:0\n4:1 [] 5:0\n",
+    );
+}
+
+/// Lines written before, at and behind the read position, between reads.
+#[test]
+fn writes_between_reads_are_counted() {
+    check_with_others(
+        "linein-writes-between",
+        b"aaaa\nbbbb\ncccc\ndddd\n",
+        "s~open('both')\n\
+         say s~lines s~linein at(s)\n\
+         say s~charout('x'lf'yy', 1) at(s) s~query('position write line')\n\
+         say s~linein at(s)\n\
+         say s~lineout('BB'lf'B', 3) at(s) s~linein at(s)\n\
+         s~seek('<0 write')\n\
+         say s~lineout('eeee') at(s) s~linein s~linein at(s)\n\
+         say s~charout('f') at(s) s~linein at(s)\n",
+        "4 aaaa 2:3\n0 3:3 2\nbbbb 4:2\n0 5:2 cccc 6:1\n0 6:2 dddd eeee 8:0\n0 8:1 f 8:0\n",
+    );
+}
+
+/// A line read from elsewhere than where the lines were last counted: past the end of a line by
+/// CHARIN, and back or ahead by a seek.
+#[test]
+fn a_read_from_another_position_keeps_the_lines_right() {
+    check_with_others(
+        "linein-other-position",
+        b"a\nb\nc\nd\ne\n",
+        "say s~lines s~charin(, 3) at2(s~linein) s~linein at(s)\n\
+         s~seek('=1 read char')\n\
+         say s~linein at(s) s~linein at(s)\n\
+         s~seek('=7 read char')\n\
+         say s~linein at(s)\n\
+         s~position('-2 read line')\n\
+         say s~linein at(s)\n\
+         s~seek('=2 read char')\n\
+         say '['s~linein']' s~charin(4, 1) at(s) s~linein at(s)\n\
+         exit\n\
+         at2: return '['arg(1)']'\n",
+        "5 a\nb [] c 4:2\na 2:4 b 3:3\nd 5:1\nc 4:2\n[] \n 3:3 c 4:2\n",
+    );
+}
+
+/// LINEIN of a numbered line after a count of the lines: each in turn, the same again, one before,
+/// and the line that the read position is in the middle of.
+#[test]
+fn numbered_lines_are_found_after_a_count() {
+    check_with_others(
+        "linein-numbered",
+        b"one\ntwo\n\nfour\nfive",
+        "say s~lines\n\
+         do i over 1, 2, 3, 4, 5, 5, 4, 4, 3, 1, 2; say i s~linein(i) at(s); end\n\
+         say s~linein(6)'.' s~state at(s)\n\
+         say s~charin(6, 1) at(s) s~linein(2) at(s)\n\
+         say s~linein(4, 0) at(s) s~linein at(s)\n",
+        "5\n\
+         1 one 2:4\n2 two 3:3\n3  4:2\n4 four 5:1\n5 five 5:0\n5 five 5:0\n4 four 5:1\n\
+         4 four 5:1\n3  4:2\n1 one 2:4\n2 two 3:3\n\
+         . NOTREADY 5:0\n\
+         w 2:4 two 3:3\n \
+         4:2 four 5:1\n",
+    );
+}
+
+/// Another writer gives the file other lines and another size, after a count of the lines and a
+/// read. What comes next answers for the file as it is then.
+#[test]
+fn a_replaced_file_is_counted_again() {
+    let old = b"a\nb\nc\nd\n";
+    for (case, call, expected) in [
+        ("lines", "s~lines", "3\n"),
+        ("query", "s~query('position read line')", "1\n"),
+        ("numbered", "s~linein(2)", "second\n"),
+        ("numbered-later", "s~linein(3)", "third\n"),
+        ("again", "s~linein(1) s~linein(2)", "long first second\n"),
+        ("seek", "s~seek('+1 read line') s~linein", "2 second\n"),
+        ("read", "s~linein at(s)", "ng first 2:2\n"),
+    ] {
+        check_with_others(
+            &format!("linein-replaced-{case}"),
+            old,
+            &format!("s~lines; s~linein; call put 'long first'lf'second'lf'third'; say {call}\n"),
+            expected,
+        );
+    }
+    // The first change is seen by a LINEIN of a numbered line or by a query, the second by LINES.
+    for call in ["s~linein(3, 0)", "s~query('position read line')"] {
+        check_with_others(
+            "linein-replaced-twice",
+            old,
+            &format!(
+                "s~lines; s~linein; call add 'e'lf; {call}; s~linein\n\
+                 call put copies('x', 20)lf'y'; say s~lines\n"
+            ),
+            "2\n",
+        );
+    }
+}
+
+/// The same with no count of the lines before the read.
+#[test]
+fn a_replaced_file_is_counted_after_a_read() {
+    let data = b"a\nb\nc\nd\n";
+    check_with_others(
+        "linein-replaced-uncounted",
+        data,
+        "s~open('read'); say s~query('position read line') s~linein\n\
+         call put 'long first'lf'second'\n\
+         say s~lines at(s)\n",
+        "1 a\n2 1:2\n",
+    );
+    check_with_others(
+        "linein-replaced-uncounted-line",
+        data,
+        "s~linein(2, 0); call put lf||lf'third'; say '['s~linein(2)']'\n\
+         s~linein(2, 0); call put 'long first'lf'second'; say s~linein(2)\n",
+        "[]\nsecond\n",
+    );
+}
+
+/// The file loses the lines that were read, and the position is past its end until it grows.
+#[test]
+fn a_shrunk_file_has_no_lines_left() {
+    check_with_others(
+        "linein-shrunk",
+        b"a\nb\nc\nd\n",
+        "say s~lines s~linein s~linein s~linein at(s)\n\
+         call put 'a'lf'b'\n\
+         say s~chars at(s) '['s~linein']' s~state s~query('position read')\n\
+         call add lf'c'lf'dd'lf\n\
+         say s~chars at(s) s~linein at(s)\n",
+        "4 a b c 4:1\n0 2:0 [] NOTREADY 7\n3 4:1 dd 5:0\n",
+    );
+}
+
+/// The records of a stream have no line ends, whatever characters they hold.
+#[test]
+fn records_are_not_counted_by_line_ends() {
+    check_with_others(
+        "linein-records",
+        b"a\nb\nc\nde",
+        "s~open('read binary reclength 3')\n\
+         say s~lines s~linein~length at(s) s~linein~length at(s) s~linein~length at(s) s~state\n\
+         say s~linein(2)~length at(s) s~linein(1)~length at(s)\n",
+        "3 3 2:2 3 3:1 2 3:0 NOTREADY\n3 3:1 3 2:2\n",
+    );
+}

@@ -30,7 +30,7 @@ use correxxt_num::{DIGITS64, Number};
 use super::{Cleared, new_instance};
 use crate::error::Raised;
 use crate::lines::{
-    CHUNK, as_position, line_of, lines_after, memory_count, offset_of, read_from,
+    CHUNK, as_position, line_of, lines_after, memory_count, offset_of, pass_line, read_from,
     seek_forward_lines, size_of,
 };
 use crate::output_lines::TakenOutput;
@@ -1661,9 +1661,10 @@ fn next_line(interp: &mut Interp, receiver: ObjRef) -> Result<Option<Vec<u8>>, F
     let at = open.read_position;
     let transient = open.transient;
     match read_line_from(open, offset_of(at)) {
-        Ok(Some((text, next))) => {
-            open.read_position = next;
-            Ok(Some(text))
+        Ok(Some(line)) => {
+            open.read_position = line.next;
+            pass_line(open, at, line.next, line.ended);
+            Ok(Some(line.text))
         }
         // The rest of the line has yet to come: the activity waits off the baton, and the read
         // runs again with what it read kept.
@@ -2398,7 +2399,9 @@ fn lines_now(
         }
         return Ok(Some(interp.text(if waiting { b"1" } else { b"0" })));
     }
-    let size = as_position(size_of(open.flushed()));
+    // Measured once: the counts below take this size too.
+    let bytes = size_of(open.flushed());
+    let size = as_position(bytes);
     if open.read_position > size {
         return Ok(Some(interp.text(b"0")));
     }
@@ -2413,7 +2416,7 @@ fn lines_now(
     if quick {
         return Ok(Some(interp.text(b"1")));
     }
-    let answer = lines_after(open, open.read_position).unwrap_or(0);
+    let answer = lines_after(open, open.read_position, bytes).unwrap_or(0);
     state.status = StreamStatus::Ready;
     Ok(Some(interp.text_built(answer.to_string().into_bytes())))
 }

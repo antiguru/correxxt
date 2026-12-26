@@ -15,6 +15,18 @@ const DEBUG_CHECK_BYTES: u64 = 64 * 1024;
 #[cfg(test)]
 thread_local! {
     static FILE_READ_BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How often [`size_of`] has asked for a file's size.
+    static SIZE_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// What this thread has done so far: the bytes that [`read_from`] has read,
+/// and how often [`size_of`] has asked for a size.
+#[cfg(test)]
+pub(crate) fn file_work() -> (usize, usize) {
+    (
+        FILE_READ_BYTES.with(std::cell::Cell::get),
+        SIZE_READS.with(std::cell::Cell::get),
+    )
 }
 
 /// A search for the first newline in an unread byte buffer. The prefix
@@ -132,6 +144,8 @@ pub(crate) fn count_lines_from(file: &mut std::fs::File, position: u64) -> std::
 
 /// The file's size, or 0 when it cannot be stat'd.
 pub(crate) fn size_of(file: &std::fs::File) -> u64 {
+    #[cfg(test)]
+    SIZE_READS.with(|reads| reads.set(reads.get() + 1));
     file.metadata().map_or(0, |meta| meta.len())
 }
 
@@ -143,16 +157,20 @@ pub(crate) fn line_count(
     open: &mut correxxt_core::OpenFile,
     record_length: u64,
 ) -> std::io::Result<u64> {
-    open.flushed();
+    let size = size_of(open.flushed());
     if record_length > 0 {
-        let size = size_of(open.flushed());
         let whole = size.checked_div(record_length).unwrap_or(0);
         return Ok(whole + u64::from(!size.is_multiple_of(record_length)));
     }
+    text_line_count(open, size)
+}
+
+/// [`line_count`] of a text stream whose file has `size` bytes, held writes
+/// included.
+fn text_line_count(open: &mut correxxt_core::OpenFile, size: u64) -> std::io::Result<u64> {
     // Another stream or process may have written and flushed the file since
     // the count and the mark were made; a file of another size is counted
     // again from its start.
-    let size = size_of(open.flushed());
     if open
         .line_total_size()
         .is_some_and(|counted| counted != size)
@@ -175,10 +193,24 @@ pub(crate) fn line_count(
     let total = count_lines_from(open.flushed(), 1)?;
     open.set_line_total(total, size);
     if cfg!(debug_assertions) {
-        let end = as_position(size_of(open.flushed())) + 1;
-        open.line_total_digest = digest_before(open.flushed(), end);
+        open.line_total_digest = digest_before(open.flushed(), as_position(size) + 1);
     }
     Ok(total)
+}
+
+/// Counts the lines again where the count that a stream holds was made at
+/// another size than its file has now, which drops the line mark too. A walk
+/// that starts at the mark needs this first: [`pass_line`] has moved the mark
+/// over lines that nobody has looked at since. The stream has a count
+/// afterwards, so that the next change of the size is noticed as well.
+fn recount_if_resized(open: &mut correxxt_core::OpenFile, size: u64) -> std::io::Result<()> {
+    if open
+        .line_total_size()
+        .is_some_and(|counted| counted != size)
+    {
+        text_line_count(open, size)?;
+    }
+    Ok(())
 }
 
 /// Debug builds: a digest of the bytes before character `upto`.
@@ -206,11 +238,12 @@ pub(crate) fn mark_intact(open: &mut correxxt_core::OpenFile) -> bool {
 /// Debug builds: whether the file the line count was counted over is as it
 /// was.
 pub(crate) fn total_intact(open: &mut correxxt_core::OpenFile) -> bool {
+    if open.line_total_digest.is_none() {
+        return false;
+    }
     let size = size_of(open.flushed());
     let end = as_position(size) + 1;
-    size <= DEBUG_CHECK_BYTES
-        && open.line_total_digest.is_some()
-        && digest_before(open.flushed(), end) == open.line_total_digest
+    size <= DEBUG_CHECK_BYTES && digest_before(open.flushed(), end) == open.line_total_digest
 }
 
 /// Sets the line mark. In a debug build its digest is kept only when the
@@ -230,14 +263,49 @@ pub(crate) fn set_mark(
     };
 }
 
+/// Moves the line mark over a line that a read has just taken: from its first
+/// character read, at `from`, to the position `next` after it. Then the next
+/// count reads none of that line again. `ended` says whether a line end was
+/// taken with it, which puts `next` on the line after; the end of an
+/// unterminated last line lies in that line.
+///
+/// A mark anywhere else stays, and none is made. It also stays where no line
+/// count is held: only the size kept with the count shows a later use of the
+/// mark that another writer has changed the file since
+/// ([`recount_if_resized`]), and a count from the old mark would have read the
+/// line as it is then.
+pub(crate) fn pass_line(open: &mut correxxt_core::OpenFile, from: i64, next: i64, ended: bool) {
+    let (Some((mark, line)), Some(size)) = (open.line_mark(), open.line_total_size()) else {
+        return;
+    };
+    if mark != from {
+        return;
+    }
+    let line = line + i64::from(ended);
+    let trusted = cfg!(debug_assertions) && size <= DEBUG_CHECK_BYTES && mark_intact(open);
+    if trusted {
+        assert_eq!(
+            Some(line),
+            line_ends_between(open.flushed(), 1, next)
+                .ok()
+                .map(|line_ends| 1 + line_ends),
+            "a line mark moved over a line"
+        );
+    }
+    set_mark(open, next, line, trusted);
+}
+
 /// The lines of a text stream from `position` on, which is not past its end:
-/// the stream's lines less those before the one `position` lies in.
+/// the stream's lines less those before the one `position` lies in. `size` is
+/// the size of its file, held writes included, as the caller has just
+/// measured it.
 pub(crate) fn lines_after(
     open: &mut correxxt_core::OpenFile,
     position: i64,
+    size: u64,
 ) -> std::io::Result<u64> {
-    let total = line_count(open, 0)?;
-    let before = u64::try_from(line_of(open, position, 0)? - 1).unwrap_or(0);
+    let total = text_line_count(open, size)?;
+    let before = u64::try_from(text_line_of(open, position, size)? - 1).unwrap_or(0);
     let answer = total.saturating_sub(before);
     if cfg!(debug_assertions) && total_intact(open) && mark_intact(open) {
         assert_eq!(
@@ -268,9 +336,21 @@ pub(crate) fn seek_line(open: &mut correxxt_core::OpenFile, target: i64) -> (u64
         return (1, 1);
     }
     let line = u64::try_from(target).unwrap_or(1);
-    // Line ends are passed from the mark when it lies on an earlier line.
+    let counted = open.line_total().is_some();
+    if counted {
+        let size = size_of(open.flushed());
+        // A count that fails has dropped the mark, and the walk from the start
+        // then answers for a file that can't be read.
+        let _ = recount_if_resized(open, size);
+    }
+    // Line ends are passed from the mark when it lies on an earlier line, and
+    // none when it is the start of the line itself, where `pass_line` leaves
+    // it for a LINEIN of each line in turn. As there, that needs a line count.
     let (from, from_line) = match open.line_mark() {
-        Some((mark, mark_line)) if mark_line < target => {
+        Some((mark, mark_line))
+            if mark_line < target
+                || mark_line == target && counted && follows_line_end(open, mark) =>
+        {
             (mark, u64::try_from(mark_line).unwrap_or(1))
         }
         _ => (1, 1),
@@ -290,6 +370,12 @@ pub(crate) fn seek_line(open: &mut correxxt_core::OpenFile, target: i64) -> (u64
     }
     set_mark(open, at, as_position(reached), trusted);
     (reached, at)
+}
+
+/// Whether the character before `position` is a line end.
+fn follows_line_end(open: &mut correxxt_core::OpenFile, position: i64) -> bool {
+    position > 1
+        && read_from(open.flushed(), offset_of(position - 1), 1).is_ok_and(|before| before == b"\n")
 }
 
 /// Moves forward over up to `count` line ends from `position`, answering how
@@ -333,6 +419,17 @@ pub(crate) fn line_of(
         return Ok((position.max(1) - 1) / as_position(record_length) + 1);
     }
     let size = size_of(open.flushed());
+    recount_if_resized(open, size)?;
+    text_line_of(open, position, size)
+}
+
+/// [`line_of`] of a text stream whose file has `size` bytes, held writes
+/// included. A position past its end counts as the end.
+fn text_line_of(
+    open: &mut correxxt_core::OpenFile,
+    position: i64,
+    size: u64,
+) -> std::io::Result<i64> {
     let position = position.clamp(1, as_position(size) + 1);
     let (from, from_line) = match open.line_mark() {
         Some((mark, mark_line)) if mark <= position => (mark, mark_line),
@@ -467,7 +564,7 @@ mod tests {
     /// query reads only the bytes between the old and new marks.
     #[test]
     fn debug_line_checks_do_not_rescan_large_files() {
-        use super::{FILE_READ_BYTES, lines_after};
+        use super::{FILE_READ_BYTES, lines_after, size_of};
 
         let path =
             std::env::temp_dir().join(format!("correxxt-line-count-work-{}", std::process::id()));
@@ -475,12 +572,13 @@ mod tests {
         let contents = b"x\n".repeat(rows);
         std::fs::write(&path, &contents).unwrap();
         let file = std::fs::File::open(&path).unwrap();
+        let size = size_of(&file);
         let mut open = correxxt_core::OpenFile::new(file, 1, false, false);
         FILE_READ_BYTES.with(|bytes| bytes.set(0));
         for row in 0..128 {
             let at = i64::try_from(row * 2 + 1).unwrap();
             assert_eq!(
-                lines_after(&mut open, at).unwrap(),
+                lines_after(&mut open, at, size).unwrap(),
                 u64::try_from(rows - row).unwrap()
             );
         }
@@ -492,6 +590,58 @@ mod tests {
         );
         drop(open);
         std::fs::remove_file(path).unwrap();
+    }
+
+    /// A mark moved over a line keeps a digest that later checks trust, but
+    /// only where the old mark had one: a mark over changed bytes does not
+    /// vouch for the next one.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn a_moved_mark_is_as_trusted_as_the_old_one() {
+        use super::{line_count, line_of, mark_intact, pass_line};
+
+        let path =
+            std::env::temp_dir().join(format!("correxxt-line-mark-moved-{}", std::process::id()));
+        std::fs::write(&path, b"a\nb\nc").unwrap();
+        let file = std::fs::File::open(&path).unwrap();
+        let mut open = correxxt_core::OpenFile::new(file, 1, false, false);
+        // No mark is made, and none moves before the lines are counted.
+        assert_eq!(line_of(&mut open, 1, 0).unwrap(), 1);
+        pass_line(&mut open, 1, 3, true);
+        assert_eq!(open.line_mark(), Some((1, 1)));
+        assert_eq!(line_count(&mut open, 0).unwrap(), 3);
+        open.set_line_mark(None);
+        pass_line(&mut open, 1, 3, true);
+        assert_eq!(open.line_mark(), None);
+        assert_eq!(line_of(&mut open, 1, 0).unwrap(), 1);
+        pass_line(&mut open, 1, 3, true);
+        assert_eq!(open.line_mark(), Some((3, 2)));
+        assert!(mark_intact(&mut open));
+        // The same size, with a line end less before the mark.
+        std::fs::write(&path, b"axb\nc").unwrap();
+        pass_line(&mut open, 3, 5, true);
+        assert_eq!(open.line_mark(), Some((5, 3)));
+        assert_eq!(open.line_mark_digest, None);
+        drop(open);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    /// The full count of a small file finds a mark moved to the wrong line.
+    #[cfg(debug_assertions)]
+    #[test]
+    #[should_panic(expected = "a line mark moved over a line")]
+    fn a_wrongly_moved_mark_is_found() {
+        use super::{line_count, line_of, pass_line};
+
+        let path =
+            std::env::temp_dir().join(format!("correxxt-line-mark-wrong-{}", std::process::id()));
+        std::fs::write(&path, b"a\nb\n").unwrap();
+        let file = std::fs::File::open(&path).unwrap();
+        let mut open = correxxt_core::OpenFile::new(file, 1, false, false);
+        assert_eq!(line_count(&mut open, 0).unwrap(), 2);
+        assert_eq!(line_of(&mut open, 1, 0).unwrap(), 1);
+        std::fs::remove_file(path).unwrap();
+        pass_line(&mut open, 1, 3, false);
     }
 
     /// The debug oracle still checks full digests for small files and leaves
