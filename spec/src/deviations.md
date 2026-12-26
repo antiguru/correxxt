@@ -746,12 +746,12 @@ it is killed. Narrowed by the owner on 2026-11-24 (ooRexx r13624, upstream
 RegularExpression `match` or `pos` with no pattern, and `match`, `pos` or
 `parse` after `uninit`, and SysWordexp of a word list it rejects raise a
 condition. ooRexx crashes. The RegularExpression cases raise `SYNTAX 98.901`,
-ruled by the owner on 2026-12-07 (#1396). A RegularExpression pattern that
-nests groups and alternatives more than 99999 levels deep raises `SYNTAX 5`,
-where ooRexx runs out of stack, ruled by the owner on 2026-12-12 (#1562).
+ruled by the owner on 2026-12-07 (#1396).
 Narrowed for a missing group of SysGetgrnam and SysGetgrgid and for a
 SockSelect entry that is no socket, which answer as ooRexx does (ooRexx
-r14327, upstream bugs #2301 and #2302).
+r14327, upstream bugs #2301 and #2302), and for a RegularExpression pattern
+that nests groups too deep or has many alternatives (ooRexx r14345, upstream
+bug #2321).
 
 ## 89. Line numbers of rewritten extension packages
 
