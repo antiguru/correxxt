@@ -230,6 +230,40 @@ pub(crate) fn windows_full_name(
     out
 }
 
+/// `full`, a name that [`windows_full_name`] gave, with each part that names an entry that exists
+/// spelled as its directory stores it, as ooRexx's `QUALIFY` gives it on Windows
+/// (`bif.qualify.windows`). `stored` answers the stored name of the last part of the name it is
+/// given, or `None` where there is no such entry, and the parts from there on stay as written. A
+/// part with a wildcard, a name in `\\?\` or `\\.\` form and a device's name stay as written.
+#[cfg(any(windows, test))]
+pub(crate) fn with_stored_spelling(
+    full: &[u8],
+    stored: impl Fn(&[u8]) -> Option<Vec<u8>>,
+) -> Vec<u8> {
+    if full.starts_with(br"\\?\") || full.starts_with(br"\\.\") {
+        return full.to_vec();
+    }
+    let root = if full.starts_with(br"\\") {
+        unc_root(full).0.len()
+    } else if matches!(full, [_, b':', b'\\', ..]) {
+        2
+    } else {
+        return full.to_vec();
+    };
+    let mut out = full[..root].to_vec();
+    let mut asking = true;
+    for part in full[root..].split(|byte| *byte == b'\\').skip(1) {
+        out.push(b'\\');
+        let plain = !part.is_empty() && !part.iter().any(|byte| matches!(byte, b'*' | b'?'));
+        let found = (asking && plain)
+            .then(|| stored(&[&out[..], part].concat()))
+            .flatten();
+        asking = found.is_some();
+        out.extend_from_slice(found.as_deref().unwrap_or(part));
+    }
+    out
+}
+
 /// The `\\server\share` that starts the UNC name `name`, which no `..` goes above, and what
 /// follows it. A missing share or server leaves the root shorter: `\\server` and `\\`.
 #[cfg(any(windows, test))]
@@ -367,7 +401,7 @@ mod windows_tests {
             normalize_bytes(br"C:hello.rex", cwd),
             br"C:\work\src\hello.rex"
         );
-        assert!(normalize_bytes(br"D:hello.rex", cwd).is_empty());
+        assert_eq!(normalize_bytes(br"D:hello.rex", cwd), br"D:\hello.rex");
         assert_eq!(
             normalize_bytes(br"\\server\share\one\..\dir\", cwd),
             br"\\server\share\dir\"
@@ -377,7 +411,7 @@ mod windows_tests {
 }
 
 #[cfg(test)]
-mod windows_tests {
+mod windows_name_tests {
     use super::windows_full_name;
 
     /// **`QUALIFY` on Windows gives ooRexx's answers there**: each row is a name, the current
@@ -553,5 +587,42 @@ mod windows_tests {
             windows_full_name(b"C:b.txt", br"D:\w", elsewhere),
             br"C:\b.txt"
         );
+    }
+
+    /// A part that names an entry takes its stored spelling, up to the first part that names none;
+    /// the root, a wildcard, a trailing separator and the `\\?\` form stay as written.
+    #[test]
+    fn qualify_takes_the_stored_spelling_on_windows() {
+        let known: [(&[u8], &[u8]); 5] = [
+            (br"C:\T", b"T"),
+            (br"C:\T\SUB", b"Sub"),
+            (br"C:\T\Sub\B.TXT", b"b.txt"),
+            (br"C:\T\ALONGF~1.TXT", b"A long file name.txt"),
+            (br"\\s\x\D", b"d"),
+        ];
+        let stored = |name: &[u8]| {
+            let upper = name.to_ascii_uppercase();
+            known
+                .iter()
+                .find(|(path, _)| path.to_ascii_uppercase() == upper)
+                .map(|(_, spelled)| spelled.to_vec())
+        };
+        let rows: [(&[u8], &[u8]); 9] = [
+            (br"C:\T\SUB\B.TXT", br"C:\T\Sub\b.txt"),
+            (br"C:\T\SUB\", br"C:\T\Sub\"),
+            (br"C:\T\SUB\none.txt", br"C:\T\Sub\none.txt"),
+            (br"C:\T\NONE\B.TXT", br"C:\T\NONE\B.TXT"),
+            (br"C:\T\ALONGF~1.TXT", br"C:\T\A long file name.txt"),
+            (br"C:\T\S*\B.TXT", br"C:\T\S*\B.TXT"),
+            (br"\\s\x\D\f", br"\\s\x\d\f"),
+            (br"\\?\C:\T\SUB", br"\\?\C:\T\SUB"),
+            (b"NUL", b"NUL"),
+        ];
+        for (full, want) in rows {
+            assert_eq!(
+                String::from_utf8_lossy(&super::with_stored_spelling(full, stored)),
+                String::from_utf8_lossy(want)
+            );
+        }
     }
 }
