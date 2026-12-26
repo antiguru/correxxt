@@ -250,6 +250,20 @@ pub(crate) fn serve_above(
     lend_in_claim(baton, island)
 }
 
+/// On a vacated call's own thread, which posted a recall for a callback
+/// ([`crate::baton::Took::Recall`]) and then took its vacancy back, or claimed
+/// the free vacancy innermost above it, vacated with `island`, before any
+/// holder served the recall: takes the recall back
+/// ([`Interp::withdraw_recall`]).
+pub(crate) fn withdraw_recall(island: Island) {
+    let mut root = island.0;
+    // SAFETY: this thread holds the baton, by its own vacancy taken back or
+    // by its claim of the vacancy above, whose maker derived the pointer from
+    // its own borrow before it vacated, as in `wait_served`; every other
+    // thread's borrow is idle meanwhile. The borrow ends here.
+    unsafe { root.as_mut() }.withdraw_recall(std::thread::current().id());
+}
+
 /// On a thread that lent the baton for a callback and was handed a vacancy
 /// the callback's thread made above that lend, vacated with `island`
 /// ([`crate::baton::Baton::lend_serving`]): serves it as a pool thread does

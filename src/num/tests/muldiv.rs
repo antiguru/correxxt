@@ -58,6 +58,25 @@ fn integer_divide_and_remainder_take_the_sign_of_the_dividend() {
     assert_eq!(div("7", "-3", 9, DivOp::Remainder).unwrap(), "1");
 }
 
+/// Where the divisor is larger than the dividend, the remainder is the whole
+/// dividend rounded to `digits`, not the dividend as the cut left it, one digit
+/// longer: a product of it shows the difference (num.arithmetic.integer.whole).
+#[test]
+fn a_remainder_that_is_the_whole_dividend_is_rounded() {
+    let rem = |a: &str, b: &str| n(a).div(&n(b), 9, DivOp::Remainder).unwrap();
+    let thrice = |r: Number| r.mul(&n("3"), 9).unwrap().format(9);
+    assert_eq!(thrice(rem("1234567896", "99999999999")), "3.70370370E+9");
+    assert_eq!(thrice(rem("0.1234567896", "1")), "0.370370370");
+    assert_eq!(thrice(rem("-1234567896", "99999999999")), "-3.70370370E+9");
+    assert_eq!(
+        rem("9999999999", "99999999999")
+            .mul(&n("1"), 9)
+            .unwrap()
+            .format(9),
+        "1.00000000E+10"
+    );
+}
+
 #[test]
 fn dividing_by_zero_is_error_42_for_all_three_operators() {
     for op in [DivOp::Divide, DivOp::IntegerDivide, DivOp::Remainder] {

@@ -2209,7 +2209,7 @@ impl correxxt_api::values::Baton for Vacated {
         // Where the claimer has lent the baton on and a vacancy made above
         // that lend is free, this thread claims that one and runs the callback
         // in it: its maker may be waiting at native level for this callback.
-        let recall = Recall {
+        let recall = || Recall {
             by: Recaller::Call {
                 activity: self.activity,
                 frame: self.frame,
@@ -2223,13 +2223,38 @@ impl correxxt_api::values::Baton for Vacated {
             match self.baton.take_vacancy(vacancy) {
                 crate::baton::Took::Back => return true,
                 crate::baton::Took::Above(island) => {
-                    std::mem::forget(crate::island::serve_above(&self.baton, island, recall));
+                    std::mem::forget(crate::island::serve_above(&self.baton, island, recall()));
+                    return true;
+                }
+                // The claimer's callback may wait at native level for this
+                // one, so the strand in force serves it; but where its call
+                // returns first and the claimer frees the vacancy, nothing
+                // may hold the baton to serve it, so this thread takes the
+                // vacancy back and its recall with it (#1795).
+                crate::baton::Took::Recall => {
+                    self.inbox.post(Posted::Recall(recall()));
+                    #[cfg(test)]
+                    if let Some(path) = RECALL_POSTED.with(|path| path.borrow().clone()) {
+                        std::fs::write(path, b"x").expect("the test's file is writable");
+                    }
+                    match self.baton.await_lend_or_back(vacancy) {
+                        crate::baton::Recalled::Lent(_) => {}
+                        crate::baton::Recalled::Back => crate::island::withdraw_recall(self.own),
+                        crate::baton::Recalled::Above(island) => {
+                            crate::island::withdraw_recall(island);
+                            std::mem::forget(crate::island::serve_above(
+                                &self.baton,
+                                island,
+                                recall(),
+                            ));
+                        }
+                    }
                     return true;
                 }
                 crate::baton::Took::Served => {}
             }
         }
-        self.inbox.post(Posted::Recall(recall));
+        self.inbox.post(Posted::Recall(recall()));
         std::mem::forget(crate::island::Lent::wait(&self.baton));
         true
     }
@@ -2442,6 +2467,28 @@ thread_local! {
     /// How many times a vacated native call this thread made asked its
     /// baton whether this thread holds it ([`Vacated::holds`]).
     static VACATED_ASKS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A file a vacated native call of this thread's writes once it has
+    /// posted a recall for a vacancy that its strand does not hold in force
+    /// ([`set_recall_posted`]).
+    static RECALL_POSTED: std::cell::RefCell<Option<std::path::PathBuf>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Has a vacated native call of this thread's write `path` once it has
+/// posted such a recall, for a test to order what follows after it.
+#[cfg(test)]
+pub(crate) fn set_recall_posted(path: std::path::PathBuf) {
+    RECALL_POSTED.with(|posted| *posted.borrow_mut() = Some(path));
+}
+
+/// [`RECALL_POSTED`]'s file, for the interpreters this thread makes.
+#[cfg(test)]
+pub(crate) fn recall_posted() -> Option<std::path::PathBuf> {
+    RECALL_POSTED.with(|posted| posted.borrow().clone())
 }
 
 /// [`VACATED_ASKS`]'s count.
