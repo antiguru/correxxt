@@ -187,5 +187,5 @@ fn reckon(
 
 /// The state of a stream whose lines can't be counted.
 fn unreadable(error: std::io::Error) -> StreamStatus {
-    StreamStatus::Error(error.raw_os_error().unwrap_or(0))
+    StreamStatus::Error(super::stream_errno(&error, 0))
 }

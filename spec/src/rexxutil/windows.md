@@ -101,6 +101,18 @@ volume label separated by spaces. The other two routines answer the filesystem
 name and volume label respectively. They answer the null string if the drive
 cannot be queried.
 
+## Functions of the Unix-like systems on Windows
+
+r[util.windows.unix-only]
+SysGetMessage and SysGetMessageX read the message catalogs of a Unix-like
+system, and SysLinVer names a Linux system. None of them is provided on
+Windows: a call raises `SYNTAX 43.1`, and RXFUNCQUERY answers `1` for each.
+
+r[util.windows.error-text]
+On Windows `SysGetErrorText` answers the description that Windows gives for
+its own error number, and the null string for a number that Windows has no
+description for, such as `-3`.
+
 ## Windows version
 
 r[util.windows.version]

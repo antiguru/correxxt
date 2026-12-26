@@ -75,7 +75,8 @@ pub(crate) fn format(
     format_message(interp, &message, Substitutions::Array(array), 1)
 }
 
-/// `SysGetErrorText(errno)`: `strerror`'s text.
+/// `SysGetErrorText(errno)`: `strerror`'s text, or on Windows the system's text for its own number and
+/// the null string where it has none (`util.windows.error-text`).
 pub(crate) fn error_text(
     interp: &mut Interp,
     _name: &'static [u8],
@@ -84,7 +85,13 @@ pub(crate) fn error_text(
     check_arity(args, 1)?;
     let number = int_argument(interp, required(args, 1)?, 1)?;
     let number = i32::try_from(number).expect("int_argument answers an int");
-    Ok(interp.text_built(strerror(number)))
+    let text = strerror(number);
+    // Where Windows has no text for the number, the standard library writes one of its own, which
+    // starts so.
+    if cfg!(windows) && text.starts_with(b"OS Error ") {
+        return Ok(interp.text_built(Vec::new()));
+    }
+    Ok(interp.text_built(text))
 }
 
 /// The system's text for the error `number`, as the standard library's error

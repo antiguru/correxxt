@@ -437,6 +437,15 @@ process.
 > that a program sends to an environment that does not exist answers `30`, as
 > [the first rule](r:env.commands.names) says.
 
+## The return code on Windows
+
+r[env.commands.windows.rc]
+On Windows a command that cannot be started, such as an empty command under
+`PATH` or the name of a program that is not there, answers the return code `1`
+and raises FAILURE. A command that a program or `cmd.exe` ran to its end
+answers its exit status and raises ERROR when that is not `0`, `127` as any
+other number.
+
 ## What a command starts with
 
 r[env.commands.start]

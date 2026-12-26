@@ -214,10 +214,12 @@ pub(crate) static INTERNAL_ROUTINES: &[InternalRoutine] = &[
         "SysGetLongPathName",
         crate::builtin::rexxutil::windows_files::file_name_spelling::<false>,
     ),
+    #[cfg(unix)]
     util_run(
         "SysGetMessage",
         crate::builtin::rexxutil::messages::get_message,
     ),
+    #[cfg(unix)]
     util_run(
         "SysGetMessageX",
         crate::builtin::rexxutil::messages::get_message_x,
@@ -292,8 +294,8 @@ pub(crate) static INTERNAL_ROUTINES: &[InternalRoutine] = &[
             { windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_TEMPORARY },
         >,
     ),
-    // Not on the other Unix-like systems (`util.syslinver.linux`).
-    #[cfg(any(target_os = "linux", windows))]
+    // Linux only (`util.syslinver.linux`).
+    #[cfg(target_os = "linux")]
     util_run("SysLinVer", crate::builtin::rexxutil::version),
     util_run("SysLoadFuncs", crate::builtin::rexxutil::load_funcs),
     util_run(
