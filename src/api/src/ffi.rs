@@ -614,7 +614,13 @@ pub type Requester = std::sync::Arc<dyn crate::values::Baton + Send + Sync>;
 
 /// Owns a [`ThreadTable`]'s allocation, which extensions read through the
 /// contexts linking it, and its instance, which outlasts it ([`Kept`]).
-struct TableHome(NonNull<RexxThreadInterface>, NonNull<InstanceHead>);
+struct TableHome {
+    table: NonNull<RexxThreadInterface>,
+    instance: NonNull<InstanceHead>,
+    /// The instance's owner, which the instance itself leads to only until the
+    /// interpreter ends ([`end_head`]).
+    owner: NonNull<InstanceOwner>,
+}
 
 // SAFETY: the table a `TableHome` owns is written only while its data members
 // are still null. An interpreter's table gets its constants in
@@ -635,19 +641,31 @@ unsafe impl Sync for TableHome {}
 
 /// What a host holds the address of as a thread context: the public struct
 /// and where its state is. A kept context's is never freed, since a host may
-/// call through the address at any time: once the state is freed ([`Kept`]),
-/// `owner` is null, which every member refuses ([`innermost_of`]), and the
-/// table is [`ENDED`].
+/// call through the address at any time. Once the interpreter has ended and
+/// gives the context up ([`Kept::leave_context`]), `owner` is null, which every
+/// member refuses ([`innermost_of`]), and the table is [`ENDED`].
 type ContextHead = Owned<RexxThreadContext_, Innermost>;
 
 /// What a host holds the address of as an interpreter's instance, never freed
-/// either ([`ContextHead`]). `owner` is null once the owner is freed
+/// either ([`ContextHead`]). `owner` is null once the interpreter has ended
 /// ([`owner_of_instance`]).
 type InstanceHead = Owned<RexxInstance_, InstanceOwner>;
 
-/// The table of a context whose state is freed. An interpreter's own holds
-/// its constants, and goes with it.
+/// The table of a context whose interpreter has ended. The interpreter's own
+/// holds its constants, and goes with it.
 const ENDED: &RexxThreadInterface = &THREAD;
+
+/// Makes `head` lead nowhere, so that no call that begins from here on reaches
+/// what `owner` addresses, which is freed later ([`Kept`]).
+///
+/// # Safety
+/// `head` is a [`ContextHead`] or [`InstanceHead`] that is not freed.
+unsafe fn end_head<C, T>(head: *mut Owned<C, T>) {
+    // SAFETY: the caller's guarantee; the members read the field through an
+    // atomic too ([`owner_in`]).
+    unsafe { AtomicPtr::from_ptr(&raw mut (*head).owner) }
+        .store(std::ptr::null_mut(), std::sync::atomic::Ordering::Release);
+}
 
 /// What the instance members act through, reached from the instance pointer
 /// on any thread ([`owner_of_instance`]).
@@ -663,7 +681,7 @@ struct InstanceOwner {
     /// ([`ThreadContext::make_root`]), null while there is none: the key an
     /// embedding knows its interpreter by, and the context a thread running no
     /// native call of the interpreter attaches to. The context it addresses
-    /// is kept, and it is cleared when that is freed.
+    /// is kept.
     root: AtomicPtr<RexxThreadContext_>,
     /// The table, while a clone of it lives: a thread attaching to the
     /// interpreter builds its context from it without the baton.
@@ -691,15 +709,17 @@ struct Free {
 /// of their kept contexts, and of the instances no context links any more. A
 /// call on another thread may still run on either as the interpreter ends, so
 /// each stays until [`Kept::MOST`] more of its kind were left behind, and a
-/// context's at least until no thread is attached to it. The heads
-/// ([`ContextHead`], [`InstanceHead`]) stay for good.
+/// context's at least until no thread is attached to it. A call that begins
+/// later reaches neither, as their heads lead nowhere ([`ContextHead`],
+/// [`InstanceHead`]), which stay for good.
 struct Kept {
     contexts: std::collections::VecDeque<Pending>,
     instances: std::collections::VecDeque<EndedInstance>,
 }
 
-/// An instance whose owner only [`Kept`] frees.
-struct EndedInstance(NonNull<InstanceHead>);
+/// The owner of an instance whose head leads nowhere, which only [`Kept`]
+/// frees.
+struct EndedInstance(NonNull<InstanceOwner>);
 
 // SAFETY: as for `TableHome`, which held it.
 unsafe impl Send for EndedInstance {}
@@ -716,8 +736,18 @@ impl Kept {
     const MOST: usize = 256;
 
     /// Leaves `context`, a kept one that no [`Home`] holds and that is on no
-    /// list of its instance's.
+    /// list of its instance's. No call reaches its state from here on.
     fn leave_context(context: Pending) {
+        let head = context_of(context.0).cast::<ContextHead>();
+        // SAFETY: a kept context's head is never freed. A host reads
+        // `functions` as it calls, and finds one table or the other.
+        unsafe {
+            AtomicPtr::from_ptr(&raw mut (*head).context.functions).store(
+                std::ptr::from_ref(ENDED).cast_mut(),
+                std::sync::atomic::Ordering::Release,
+            );
+            end_head(head);
+        }
         let mut kept = lock(&KEPT);
         kept.contexts.push_back(context);
         // One in and up to two out, so that contexts passed over while a
@@ -737,42 +767,26 @@ impl Kept {
         // A context's drop may leave an instance.
         drop(kept);
         for Pending(raw) in freed.into_iter().flatten() {
-            let context = context_of(raw);
-            // SAFETY: the context is one `Thread::allocate` built, and its
-            // instance's owner lasts as long as its table, which it holds.
-            if let Some(owner) = unsafe { owner_of_instance((*context).instance) } {
-                let _ = owner.root.compare_exchange(
-                    context,
-                    std::ptr::null_mut(),
-                    std::sync::atomic::Ordering::AcqRel,
-                    std::sync::atomic::Ordering::Acquire,
-                );
-            }
             // SAFETY: the pointer came from `Box::into_raw` in
             // `Thread::allocate`. The caller gave it up and it left the list,
             // so nothing here holds it, and no call that began before the
-            // interpreter ended still runs on it. A later one finds the
-            // head's `owner` null, which the drop writes.
+            // context was left still runs on it.
             drop(unsafe { Box::from_raw(raw.as_ptr()) });
         }
     }
 
-    /// Leaves `instance`, which no table links any more.
+    /// Leaves `instance`, whose table is gone.
     fn leave_instance(instance: EndedInstance) {
         let mut kept = lock(&KEPT);
         kept.instances.push_back(instance);
         if kept.instances.len() > Kept::MOST
-            && let Some(EndedInstance(head)) = kept.instances.pop_front()
+            && let Some(EndedInstance(owner)) = kept.instances.pop_front()
         {
-            // SAFETY: the head is never freed, and its `owner` is read through
-            // an atomic once it is handed out ([`owner_in`]).
-            let owner = unsafe { AtomicPtr::from_ptr(&raw mut (*head.as_ptr()).owner) }
-                .swap(std::ptr::null_mut(), std::sync::atomic::Ordering::AcqRel);
             // SAFETY: the pointer came from `Box::into_raw` in
-            // `ThreadTable::with`. The table that linked the instance is gone,
-            // so no context's state does, and as for a context's no call
-            // still runs on it.
-            drop(unsafe { Box::from_raw(owner) });
+            // `ThreadTable::with`. The table that held it is gone, so no
+            // context's state does, its head leads nowhere, and as for a
+            // context's no call still runs on it.
+            drop(unsafe { Box::from_raw(owner.as_ptr()) });
         }
     }
 }
@@ -799,8 +813,10 @@ impl Drop for TableHome {
         // SAFETY: the pointer came from `Box::into_raw` in
         // `ThreadTable::new`, and only this `TableHome`, which is not
         // `Clone`, frees it.
-        drop(unsafe { Box::from_raw(self.0.as_ptr()) });
-        Kept::leave_instance(EndedInstance(self.1));
+        drop(unsafe { Box::from_raw(self.table.as_ptr()) });
+        // SAFETY: the instance's head is never freed.
+        unsafe { end_head(self.instance.as_ptr()) };
+        Kept::leave_instance(EndedInstance(self.owner));
     }
 }
 
@@ -824,10 +840,9 @@ impl From<ThreadTable> for InterpreterTable {
 
 impl Drop for InterpreterTable {
     fn drop(&mut self) {
-        // SAFETY: the instance is the table's, which `with` made.
-        let Some(owner) = (unsafe { owner_of_instance(self.instance()) }) else {
-            return;
-        };
+        // SAFETY: the instance's head is never freed.
+        unsafe { end_head(self.home.instance.as_ptr()) };
+        let owner = self.owner();
         let left = {
             let mut free = lock(&owner.free);
             free.ended = true;
@@ -894,10 +909,11 @@ impl ThreadTable {
             },
             owner,
         }));
-        let home = std::sync::Arc::new(TableHome(
-            NonNull::new(raw).expect("Box::into_raw answers a non-null pointer"),
-            NonNull::new(head).expect("Box::into_raw answers a non-null pointer"),
-        ));
+        let home = std::sync::Arc::new(TableHome {
+            table: NonNull::new(raw).expect("Box::into_raw answers a non-null pointer"),
+            instance: NonNull::new(head).expect("Box::into_raw answers a non-null pointer"),
+            owner: NonNull::new(owner).expect("Box::into_raw answers a non-null pointer"),
+        });
         // SAFETY: `owner` is the allocation just made and only the head,
         // which nothing has been handed yet, addresses it.
         unsafe { (*owner).table = std::sync::Arc::downgrade(&home) };
@@ -905,7 +921,14 @@ impl ThreadTable {
     }
 
     fn pointer(&self) -> *mut RexxThreadInterface {
-        self.home.0.as_ptr()
+        self.home.table.as_ptr()
+    }
+
+    /// The owner of the interpreter's instance.
+    fn owner(&self) -> &InstanceOwner {
+        // SAFETY: the owner outlasts the table that `self` holds, and is only
+        // read through shared references.
+        unsafe { self.home.owner.as_ref() }
     }
 
     /// The interpreter's instance, which every context linking this table
@@ -913,7 +936,7 @@ impl ThreadTable {
     #[must_use]
     pub fn instance(&self) -> *mut RexxInstance_ {
         // The pointer keeps the whole head's provenance.
-        self.home.1.as_ptr().cast()
+        self.home.instance.as_ptr().cast()
     }
 
     /// `Halt`, then `SetTrace` with `trace`, called through this table's
@@ -972,9 +995,8 @@ impl ThreadTable {
     /// context. The interpreter files it as an attached activity.
     #[must_use]
     pub fn take_pending(&self, address: usize) -> Option<ThreadContext> {
-        // SAFETY: the instance is this table's, which `with` made.
-        let owner = unsafe { owner_of_instance(self.instance()) }?;
-        let mut pending = owner
+        let mut pending = self
+            .owner()
             .pending
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -1047,53 +1069,34 @@ unsafe fn build_attached(
     Some(context)
 }
 
-/// Takes the context at `context` off its instance's pending list, answering
-/// whether it was there. No callback filed it, so its `DetachThread` has
-/// nothing of the interpreter's to end.
+/// Takes the context `raw` off its instance's pending list, answering whether
+/// it was there. No callback filed it, so its `DetachThread` has nothing of
+/// the interpreter's to end.
 ///
 /// # Safety
-/// `context` is a thread context a [`ThreadContext`] or [`build_attached`]
-/// made, and is live.
-unsafe fn drop_pending(context: *mut RexxThreadContext_) -> bool {
-    // SAFETY: the caller guarantees the context, whose `instance` link is
-    // written only when it is built, from a table whose instance
-    // outlasts it.
-    let Some(owner) = (unsafe { owner_of_instance((*context).instance) }) else {
-        return false;
-    };
-    let mut pending = owner
-        .pending
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some(at) = pending
-        .iter()
-        .position(|Pending(raw)| context_of(*raw) == context)
-    else {
+/// `raw` is live.
+unsafe fn drop_pending(raw: NonNull<Thread>) -> bool {
+    // SAFETY: the caller's guarantee; the table is written only by
+    // `Thread::allocate`.
+    let owner = unsafe { &(*raw.as_ptr()).table }.owner();
+    let mut pending = lock(&owner.pending);
+    let Some(at) = pending.iter().position(|&Pending(at)| at == raw) else {
         return false;
     };
     pending.swap_remove(at);
     true
 }
 
-/// Puts the context at `context`, whose attached activity has ended, on its
+/// Puts the context `raw`, whose attached activity has ended, on its
 /// instance's free list for the next `AttachThread` ([`build_attached`]), or
 /// leaves it to [`Kept`] where the interpreter has ended.
 ///
 /// # Safety
 /// As [`drop_pending`], and the context is an attached activity's that no
 /// [`Home`] and no list holds.
-unsafe fn free_attached(context: *mut RexxThreadContext_) {
-    // SAFETY: the caller guarantees the context, whose `instance` link is
-    // written only when it is built.
-    let (cell, owner) = unsafe {
-        (
-            innermost_of(context),
-            owner_of_instance((*context).instance),
-        )
-    };
-    let (Some(owner), Some(raw)) = (owner, cell.and_then(|cell| NonNull::new(cell.thread))) else {
-        return;
-    };
+unsafe fn free_attached(raw: NonNull<Thread>) {
+    // SAFETY: as in `drop_pending`.
+    let owner = unsafe { &(*raw.as_ptr()).table }.owner();
     let mut free = lock(&owner.free);
     if free.ended {
         drop(free);
@@ -1123,7 +1126,7 @@ impl Drop for Home {
             // SAFETY: as above; this `Home` was all that held the context.
             if unsafe { (*raw).innermost.attached.get() } {
                 // SAFETY: as above.
-                unsafe { free_attached(context_of(self.0)) };
+                unsafe { free_attached(self.0) };
             } else {
                 Kept::leave_context(Pending(self.0));
             }
@@ -1196,19 +1199,6 @@ impl Drop for Thread {
             // `Thread::allocate`, and nobody uses the address of a context
             // that is not kept once its last [`Home`] is gone.
             drop(unsafe { Box::from_raw(head) });
-            return;
-        }
-        // Before the table goes, which the fields' drop may free.
-        // SAFETY: the head is live, and is never freed from here on. A host
-        // reads `functions` as it calls, and the members read `owner` through
-        // an atomic ([`owner_in`]).
-        unsafe {
-            AtomicPtr::from_ptr(&raw mut (*head).context.functions).store(
-                std::ptr::from_ref(ENDED).cast_mut(),
-                std::sync::atomic::Ordering::Release,
-            );
-            AtomicPtr::from_ptr(&raw mut (*head).owner)
-                .store(std::ptr::null_mut(), std::sync::atomic::Ordering::Release);
         }
     }
 }
@@ -1585,23 +1575,20 @@ impl ThreadContext {
     /// address from the instance, on any thread, addresses live memory.
     pub fn make_root(&self) {
         let raw = self.home.0.as_ptr();
-        // SAFETY: the allocation is live while `self` is; the link is written
-        // only by `Thread::allocate`, from a table whose instance
-        // outlasts it.
-        let owner = unsafe { owner_of_instance((*raw).innermost.instance) };
-        if let Some(owner) = owner {
-            let made = owner.root.compare_exchange(
-                std::ptr::null_mut(),
-                self.pointer(),
-                std::sync::atomic::Ordering::AcqRel,
-                std::sync::atomic::Ordering::Acquire,
-            );
-            // Kept before `self` can drop: a context is dropped only on the
-            // thread holding it, which is the one running this, so no thread
-            // can free the root between its publication and this.
-            if made.is_ok() {
-                self.keep();
-            }
+        // SAFETY: the allocation is live while `self` is; the table is written
+        // only by `Thread::allocate`.
+        let owner = unsafe { &(*raw).table }.owner();
+        let made = owner.root.compare_exchange(
+            std::ptr::null_mut(),
+            self.pointer(),
+            std::sync::atomic::Ordering::AcqRel,
+            std::sync::atomic::Ordering::Acquire,
+        );
+        // Kept before `self` can drop: a context is dropped only on the
+        // thread holding it, which is the one running this, so no thread
+        // can free the root between its publication and this.
+        if made.is_ok() {
+            self.keep();
         }
     }
 
@@ -5619,7 +5606,7 @@ unsafe extern "C" fn get_interpreter_instance(
 }
 
 /// The owner of the instance at `instance`, `None` where it is null, or its
-/// owner is freed, as it is some time after its interpreter ended ([`Kept`]).
+/// interpreter has ended.
 ///
 /// # Safety
 /// A non-null `instance` is one a [`ThreadTable`] made, as
@@ -5634,8 +5621,8 @@ unsafe fn owner_of_instance<'a>(instance: *mut RexxInstance_) -> Option<&'a Inst
     unsafe { owner_in::<RexxInstance_, InstanceOwner>(instance).as_ref() }
 }
 
-/// The state of the thread context at `context`, `None` once it is freed, as
-/// it is some time after its interpreter ended ([`Kept`]).
+/// The state of the thread context at `context`, `None` once its interpreter
+/// has ended and given it up ([`Kept::leave_context`]).
 ///
 /// # Safety
 /// `context` is a thread context a [`ThreadContext`] or [`build_attached`]
@@ -5647,8 +5634,8 @@ unsafe fn innermost_of<'a>(context: *mut RexxThreadContext_) -> Option<&'a Inner
     unsafe { owner_in::<RexxThreadContext_, Innermost>(context).as_ref() }
 }
 
-/// [`owner_of`] of a head that [`Kept`] may take the owner from on another
-/// thread meanwhile.
+/// [`owner_of`] of a head that may lead nowhere, also from another thread
+/// meanwhile ([`end_head`]).
 ///
 /// # Safety
 /// As [`owner_of`].
@@ -5858,11 +5845,13 @@ unsafe extern "C" fn terminate(instance: *mut RexxInstance_) {
     if call_here(instance).is_some() {
         return;
     }
+    // An interpreter that ended by itself, by a panic, still waits for this,
+    // though its instance leads to no root any more.
     // SAFETY: the caller guarantees `instance`.
-    let Some(root) = (unsafe { root_of(instance) }) else {
-        return;
-    };
-    if embedder().is_some_and(|embedder| embedder.terminate(instance.addr())) {
+    let root = unsafe { root_of(instance) }.or_else(|| attached_to(instance));
+    if embedder().is_some_and(|embedder| embedder.terminate(instance.addr()))
+        && let Some(root) = root
+    {
         forget_attached(root.addr());
     }
 }
@@ -6162,12 +6151,15 @@ fn end_attached(cell: &Innermost) {
     cell.strings.take();
     // A context no callback filed has no activity to end, so its detach
     // takes no baton and answers while the interpreter waits for this thread.
-    // SAFETY: the context is kept and this thread has not detached, or a
-    // callback of its is in flight, so it is live, as `cell` is.
-    if unsafe { drop_pending(context) } {
+    let unfiled = NonNull::new(cell.thread).filter(|&raw| {
+        // SAFETY: the context is kept and this thread has not detached, or a
+        // callback of its is in flight, so it is live, as `cell` is.
+        unsafe { drop_pending(raw) }
+    });
+    if let Some(raw) = unfiled {
         // SAFETY: as for `drop_pending`, and the context is an attached
         // activity's that no callback filed, so no `Home` holds it.
-        unsafe { free_attached(context) };
+        unsafe { free_attached(raw) };
     } else if let Some(requester) = cell.requester.clone() {
         // The activity ends with its `Home`, which gives the context up.
         // Where the interpreter has ended, that has happened or will.
