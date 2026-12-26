@@ -877,9 +877,12 @@ impl Interp {
         // add no line, the trapping one's callers among them: the object's
         // traceback has theirs, and the report names the clause it is raised
         // again in (`r[instr.raise.propagate]`).
-        let absorbed = match self.frame_at(sender.depth) {
-            Some(_) => trapper.max(sender.depth.saturating_sub(1)),
-            None => trapper,
+        // The root of an embedding's instance is no such level.
+        let received = (self.frame_at(sender.depth))
+            .is_some_and(|frame| !self.is_instance_root(frame.program_id));
+        let absorbed = match received {
+            true => trapper.max(sender.depth.saturating_sub(1)),
+            false => trapper,
         };
         self.activity.propagate_absorb = absorbed + self.fragments_within(absorbed);
         // A `REPLY` since the trap left the levels above the trapping one on
@@ -892,7 +895,7 @@ impl Interp {
         {
             self.propagate_after_reply(object)?;
         }
-        if self.frame_at(sender.depth).is_some() {
+        if received {
             raised.delivery.search = sender.search();
             raised.delivery.positionless = false;
             raised.position = 0;

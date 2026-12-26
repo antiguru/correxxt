@@ -76,7 +76,7 @@ impl Interp {
     fn settlement_record_in_room(&mut self, raised: &Raised) -> Result<ObjRef, Failure> {
         let running = self.running_frames()?;
         let left = self.left_frames();
-        let program = self.running_program();
+        let program = self.running_code();
         let origin = self.activity.failure_origin;
         let mut packages = Vec::new();
         for package in [
@@ -156,7 +156,11 @@ impl Interp {
                         activation = self.frame_at(depth).map(|activation| activation.id);
                     }
                 }
-                let activation = activation.expect("each level belongs to an activation");
+                // The levels of what an instance's host called come without the
+                // activation of the root they are above.
+                let activation = activation
+                    .or_else(|| self.frames().last().map(|root| root.id))
+                    .expect("each level belongs to an activation");
                 made.push((activation, frames));
                 while let Some(node) = last
                     && self.node_activation(node) > activation

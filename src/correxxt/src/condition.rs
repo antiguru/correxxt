@@ -786,7 +786,7 @@ impl Interp {
     ) -> Result<ObjRef, Failure> {
         let (running, line) = match stack {
             Some(stack) => (stack.program, stack.line),
-            None => (self.running_program(), self.activity.clause_state.line()),
+            None => (self.running_code(), self.activity.clause_state.line()),
         };
         let frame = self.roots.activity_mut().push_frame();
         let supplied = self.activity.pending_entries.take();
@@ -833,10 +833,16 @@ impl Interp {
             .map_or(Package::Rexx, |package| self.reported_package(package));
         // A failure that never had a Rexx level (no level left a line or a
         // package, and none is running) has no Rexx frame to describe, so the
-        // object has no `PACKAGE` or `POSITION` and an empty `PROGRAM`.
-        let frameless = unwound.is_some_and(|unwound| {
-            unwound.origin.is_none() && unwound.sites.inward().all(|site| site.line().is_none())
-        }) && running.is_none();
+        // object has no `PACKAGE` or `POSITION` and an empty `PROGRAM`. A
+        // callback that raises in the frame of its host's calls leaves none.
+        let frameless = running.is_none()
+            && match unwound {
+                Some(unwound) => {
+                    unwound.origin.is_none()
+                        && unwound.sites.inward().all(|site| site.line().is_none())
+                }
+                None => native && self.native_frame().base,
+            };
         // A failure that no level positions, with no level running, as for
         // a `RAISE PROPAGATE` out of the last level of an activity or a body
         // refused before its first clause, has no `POSITION`, `PROGRAM` or
@@ -1105,6 +1111,7 @@ impl Interp {
         // activation called it.
         if native
             && let Some(row) = self.activity.native_handles.len().checked_sub(1)
+            && !self.activity.native_handles[row].base
             && !levels.contains(&LiveLevel::Native(row))
         {
             levels.insert(0, LiveLevel::Native(row));

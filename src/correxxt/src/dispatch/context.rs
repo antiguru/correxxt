@@ -678,7 +678,9 @@ impl<'a, T, F: Fn(&T) -> Option<ActivationId>> Rows<'a, T, F> {
 /// activation, the native calls it made and then the fragments running in
 /// it, each innermost first, and after it the sent primitive methods that
 /// entered it. A primitive's level is listed only where its method is found
-/// ([`Interp::running_primitive`]).
+/// ([`Interp::running_primitive`]). The root of an embedding's instance is not
+/// listed, nor the native frame its host's calls run in, as neither is code of
+/// a program's (`r[native.calls.no-caller]`).
 pub(crate) fn live_levels(interp: &mut Interp) -> Vec<LiveLevel> {
     live_levels_of(interp, 0, usize::MAX)
 }
@@ -701,8 +703,17 @@ pub(crate) fn live_levels_of(interp: &mut Interp, from: usize, count: usize) -> 
     for (depth, activation) in interp.frames().enumerate().skip(from).take(count) {
         let id = activation.id;
         levels.extend(internal.of(id).map(LiveLevel::Internal));
-        levels.extend(native.of(id).map(LiveLevel::Native));
+        levels.extend(
+            native
+                .of(id)
+                .filter(|&row| !activity.native_handles[row].base)
+                .map(LiveLevel::Native),
+        );
         levels.extend(methods.of(id).map(LiveLevel::Method));
+        // The instance's root is no Rexx code, only what its host called from it.
+        if interp.is_instance_root(activation.program_id) {
+            break;
+        }
         levels.extend(fragments.of(id).map(LiveLevel::Fragment));
         levels.push(LiveLevel::Activation(depth));
         // The method that entered the activation has the first row, before those that sent it.

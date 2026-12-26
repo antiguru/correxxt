@@ -1,0 +1,82 @@
+// The conditions that an embedding host's own calls leave, on the thread that created the
+// instance and on one that attaches: no Rexx code runs below them, so the host is no level of
+// theirs.
+//
+// Usage: hostcondition. Prints, for each call, the condition's code, the entries that say where it
+// arose, and how many frames it lists.
+#include <cstdio>
+#include <cstring>
+#include <thread>
+#include "oorexxapi.h"
+
+static const char *entry(RexxThreadContext *context, RexxDirectoryObject object, const char *name)
+{
+    RexxObjectPtr item = context->DirectoryAt(object, name);
+    return item == NULLOBJECT ? "none" : context->ObjectToStringValue(item);
+}
+
+static void report(RexxThreadContext *context, const char *call)
+{
+    RexxDirectoryObject object = context->GetConditionInfo();
+    RexxObjectPtr frames = context->SendMessage0(context->DirectoryAt(object, "STACKFRAMES"),
+                                                 "ITEMS");
+    printf("%s: %s PROGRAM [%s] POSITION %s PACKAGE %s, frames %s\n", call,
+           entry(context, object, "CODE"), entry(context, object, "PROGRAM"),
+           entry(context, object, "POSITION"),
+           context->DirectoryAt(object, "PACKAGE") == NULLOBJECT ? "none" : "given",
+           context->ObjectToStringValue(frames));
+    context->ClearCondition();
+}
+
+static void run(RexxThreadContext *context, const char *name, const char *source)
+{
+    RexxRoutineObject routine = context->NewRoutine(name, source, strlen(source));
+    context->CallRoutine(routine, NULLOBJECT);
+    fflush(stdout);
+}
+
+static void calls(RexxThreadContext *context)
+{
+    context->CallProgram("/no/such/program.rex", NULLOBJECT);
+    report(context, "CallProgram");
+    context->LoadPackage("/no/such/package.cls");
+    report(context, "LoadPackage");
+    context->SendMessage0(context->String("a"), "NOSUCH");
+    report(context, "SendMessage");
+    context->RaiseException0(Rexx_Error_Invalid_argument);
+    report(context, "RaiseException");
+    run(context, "fails", "\nx = 1 / 0");
+    report(context, "CallRoutine");
+    run(context, "passes on", "signal on syntax\nx = 1 / 0\nsyntax: raise propagate");
+    report(context, "RAISE PROPAGATE");
+    // A message's condition object is built once it is asked for, from the levels there were. The
+    // second call has the host's own message as one more.
+    const char *source = "m = .message~new('a', 'NOSUCH')\nsignal on syntax\nm~send\n"
+                         "syntax: say 'in Rexx' m~errorCondition~program "
+                         "m~errorCondition~stackFrames~items .context~stackFrames~items";
+    run(context, "message", source);
+    context->SendMessage0(context->NewRoutine("message", source, strlen(source)), "CALL");
+    fflush(stdout);
+}
+
+int main()
+{
+    RexxInstance *instance = NULL;
+    RexxThreadContext *context = NULL;
+    if (RexxCreateInterpreter(&instance, &context, NULL) != 1)
+    {
+        return 1;
+    }
+    calls(context);
+    std::thread([instance] {
+        RexxThreadContext *attached = NULL;
+        if (instance->AttachThread(&attached))
+        {
+            printf("attached\n");
+            calls(attached);
+            attached->DetachThread();
+        }
+    }).join();
+    instance->Terminate();
+    return 0;
+}

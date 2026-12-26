@@ -2692,6 +2692,10 @@ struct NativeFrame {
     guard: crate::guards::CallGuard,
     /// How many lends for callbacks were made before the call.
     lends: u64,
+    /// Whether it is the frame a host's calls run in, an instance root's or an
+    /// attached activity's: it is no level of the program's, so no traceback
+    /// lists it.
+    base: bool,
     /// Whether the frame is a registered command handler's, whose condition
     /// meets its `::OPTIONS ... SYNTAX` only once the command raises it, after
     /// the CATCH clauses (`r[instr.catch.options]`).

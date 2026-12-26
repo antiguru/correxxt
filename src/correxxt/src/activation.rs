@@ -1523,6 +1523,13 @@ impl Interp {
             .all(|frame| self.is_instance_root(frame.program_id))
     }
 
+    /// The program of the running activation, where that is Rexx code: `None`
+    /// also where the instance's root is all that runs.
+    pub(crate) fn running_code(&self) -> Option<crate::ProgramId> {
+        self.running_program()
+            .filter(|&program| !self.is_instance_root(program))
+    }
+
     /// Gives the running activation, which has nothing below it, the stream
     /// table that an install's level or a `::REQUIRES` prologue so placed
     /// left as it ended ([`Activity::outer_streams`]).
