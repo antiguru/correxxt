@@ -226,8 +226,13 @@ Raising and throwing differ, as in ooRexx:
   On macOS, create the versioned aliases before using extensions linked against the development
   libraries (`README.md`). In-process Rust test hosts still export their own
   C entry points for tests that invoke the interpreter directly.
-* `RexxStart` runs a program with the classic system exits, on the calling thread or as a classic
-  run other threads can halt or trace. `RexxCreateInterpreter` makes an instance; several may
+* `RexxStart` runs a program with the classic system exits on the calling thread
+  (`run_program_here`). Its main activity stays there: it runs as a pinned one, so its waits have a
+  pool thread run the other activities, and none of them holds the host's thread with a call that
+  blocks. The program has the host's stack, less a quarter's reserve, where a program of the `rexx`
+  command has a thread with `INTERPRETER_STACK_BYTES`. Rexx calls take no part of that stack, but
+  nested `INTERPRET`s, sort comparators and callbacks do: on 8 MiB, 2,700 nested `INTERPRET`s raise
+  11.1. Other threads can halt or trace the run. `RexxCreateInterpreter` makes an instance; several may
   exist in one process, each isolated. `AttachThread` joins a foreign thread to an instance (see
   Attached threads), and `AddCommandEnvironment` registers a command handler for it.
 * A program run through `RexxStart` or `RexxCreateInterpreter` is marked as run by an outside host,

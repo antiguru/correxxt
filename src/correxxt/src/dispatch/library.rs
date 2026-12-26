@@ -2376,7 +2376,7 @@ impl Requester {
             by: Recaller::Context(context),
             thread: std::thread::current().id(),
             base: stack.map(|(top, _)| top),
-            room: stack.map(|(_, size)| size - size / 4),
+            room: stack.map(|(_, size)| crate::scheduler::host_stack_room(size)),
             ends: false,
         })
     }

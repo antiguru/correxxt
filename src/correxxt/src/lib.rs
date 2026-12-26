@@ -1948,6 +1948,10 @@ struct Interp {
     /// an embedding instance's root call, which waits for the thread that
     /// created the instance while the driver serves that thread's callbacks.
     pub(crate) leave_next_native: bool,
+    /// Whether the main activity runs to its end on the thread it began on, one
+    /// of the host's: its waits are pinned, so another thread runs what goes on
+    /// meanwhile ([`RunStack::Host`]).
+    main_stays: bool,
     /// An embedding instance's `INITIAL_ADDRESS_ENVIRONMENT`, the `ADDRESS` a
     /// program `CallProgram` runs starts with; `None` the platform default.
     pub(crate) default_address: Option<Rc<[u8]>>,
@@ -2998,6 +3002,7 @@ impl Interp {
             command_handlers: FxHashMap::default(),
             environments: command::Environments::default(),
             leave_next_native: false,
+            main_stays: false,
             default_address: None,
             instance_root: None,
             subcom_aliases: FxHashMap::default(),
@@ -3682,7 +3687,7 @@ impl Interp {
         };
         let exit = match initialized {
             Err(failure) => Err(failure),
-            Ok(()) => if nested {
+            Ok(()) => if nested || self.main_stays {
                 pinned!(
                     self,
                     crate::pinning::PinKind::Program,
@@ -4214,6 +4219,7 @@ impl Interp {
             command_handlers: _,
             environments,
             leave_next_native: _,
+            main_stays: _,
             default_address: _,
             instance_root: _,
             subcom_aliases: _,
@@ -4946,9 +4952,32 @@ pub fn run_program_named(path: &[u8], text: Vec<u8>, invocation: Invocation) -> 
             text,
             Entry::Run,
             invocation,
-            Some(INTERPRETER_STACK_BYTES),
+            Some(RunStack::Own(INTERPRETER_STACK_BYTES)),
         )
     })
+}
+
+/// [`run_program_named`] on the thread that calls it, as `RexxStart` runs a
+/// program: what the main activity calls runs there too, its exit handlers and
+/// registered functions among it. Rexx code nests on that thread's stack as far
+/// as the stack allows. Where the platform doesn't say how large the stack is,
+/// or too little of it is left to start a program, the program runs on a thread
+/// of its own.
+pub(crate) fn run_program_here(path: &[u8], text: Vec<u8>, invocation: Invocation) -> Outcome {
+    let probe = 0u8;
+    let here = (&raw const probe).addr();
+    let Some((top, bytes)) = correxxt_api::ffi::current_stack()
+        .filter(|&(top, bytes)| scheduler::host_stack_holds_a_run(top, bytes, here))
+    else {
+        return run_program_named(path, text, invocation);
+    };
+    let stack = RunStack::Host { top, bytes };
+    let (outcome, kept) = execute_kept(path, text, Entry::Run, invocation, Some(stack));
+    free_ended();
+    if let Some(interp) = kept {
+        island::wind_down_elsewhere(interp);
+    }
+    outcome
 }
 
 /// Translates the program `text` names `path` without running any of it,
@@ -4974,7 +5003,7 @@ pub fn translate_program_with_image(
             text,
             Entry::Translate(encode.map(|_| &required_level)),
             Invocation::none(),
-            Some(INTERPRETER_STACK_BYTES),
+            Some(RunStack::Own(INTERPRETER_STACK_BYTES)),
         );
         let image = image_source
             .filter(|_| outcome.error.is_none())
@@ -4995,7 +5024,13 @@ pub(crate) fn run_program_on_stack(
 ) -> Outcome {
     let path = path.as_bytes().to_vec();
     on_thread_of(stack, move || {
-        execute_kept(&path, text, Entry::Run, invocation, Some(stack))
+        execute_kept(
+            &path,
+            text,
+            Entry::Run,
+            invocation,
+            Some(RunStack::Own(stack)),
+        )
     })
 }
 
@@ -5015,7 +5050,7 @@ pub(crate) fn run_program_without_threads(
             text,
             Entry::Run,
             invocation,
-            Some(stack),
+            Some(RunStack::Own(stack)),
         )
     })
 }
@@ -5040,7 +5075,7 @@ pub(crate) fn run_program_inspected<R: Send + 'static>(
             text,
             Entry::Run,
             Invocation::none(),
-            Some(INTERPRETER_STACK_BYTES),
+            Some(RunStack::Own(INTERPRETER_STACK_BYTES)),
         );
         AT_RUN_END.with(|hook| hook.borrow_mut().take());
         ((outcome, answer.take()), kept)
@@ -5059,7 +5094,7 @@ pub(crate) fn run_program_with_widths(path: &str, text: Vec<u8>, widths: ir::Wid
                 text,
                 Entry::Run,
                 Invocation::none(),
-                Some(INTERPRETER_STACK_BYTES),
+                Some(RunStack::Own(INTERPRETER_STACK_BYTES)),
             )
         })
     })
@@ -5080,7 +5115,7 @@ pub fn run_program_collect_every_alloc(
             text,
             Entry::CollectEveryAlloc,
             invocation,
-            Some(INTERPRETER_STACK_BYTES),
+            Some(RunStack::Own(INTERPRETER_STACK_BYTES)),
         )
     })
 }
@@ -5328,6 +5363,18 @@ enum Entry<'a> {
     Translate(Option<&'a std::cell::Cell<correxxt_parse::LanguageLevel>>),
 }
 
+/// The stack of the thread that runs a program.
+#[derive(Copy, Clone)]
+enum RunStack {
+    /// A thread made for the run, with a stack of so many bytes, of which the
+    /// run has all.
+    Own(usize),
+    /// A thread of the host's that waits for the run's end, by the highest
+    /// address of its stack and the stack's size. The run's main activity stays
+    /// on it.
+    Host { top: usize, bytes: usize },
+}
+
 /// Everything that happens on the interpreter thread: parse, run, report.
 /// `stack` is the thread's stack size, where known.
 #[cfg(test)]
@@ -5343,6 +5390,7 @@ fn execute_on(
     } else {
         Entry::Run
     };
+    let stack = stack.map(RunStack::Own);
     execute_as(path, text, entry, invocation, stack)
 }
 
@@ -5354,7 +5402,7 @@ fn execute_as(
     text: Vec<u8>,
     entry: Entry<'_>,
     invocation: Invocation,
-    stack: Option<usize>,
+    stack: Option<RunStack>,
 ) -> Outcome {
     let (outcome, kept) = execute_kept(path, text, entry, invocation, stack);
     free_ended();
@@ -5373,7 +5421,7 @@ fn execute_kept(
     text: Vec<u8>,
     entry: Entry<'_>,
     invocation: Invocation,
-    stack: Option<usize>,
+    stack: Option<RunStack>,
 ) -> (Outcome, Option<Interp>) {
     let probe = 0u8;
     let base = (&raw const probe).addr();
@@ -5406,8 +5454,13 @@ fn execute_kept(
     };
 
     let mut interp = Interp::new();
-    if let Some(stack) = stack {
-        interp.measure_stack(base, stack);
+    match stack {
+        Some(RunStack::Own(bytes)) => interp.measure_stack(base, bytes),
+        Some(RunStack::Host { top, bytes }) => {
+            interp.measure_host_stack(top, bytes);
+            interp.main_stays = true;
+        }
+        None => {}
     }
     interp.program_path = path.to_vec();
     if matches!(entry, Entry::CollectEveryAlloc) {

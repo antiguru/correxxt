@@ -35,7 +35,7 @@ fn compiled_loops_print_what_the_interpreter_prints() {
                     text,
                     crate::Entry::Run,
                     crate::Invocation::none(),
-                    Some(crate::INTERPRETER_STACK_BYTES),
+                    Some(crate::RunStack::Own(crate::INTERPRETER_STACK_BYTES)),
                 );
                 if compiled_runs() > 0 {
                     *seen.lock().expect("one writer") = compiled_lines();
@@ -95,7 +95,7 @@ fn compiled_loops_run_with_minimum_frame_block() {
             crate::Invocation::none().with_frame_block(
                 correxxt_core::FrameBlock::new(correxxt_core::FrameBlock::MIN).unwrap(),
             ),
-            Some(crate::INTERPRETER_STACK_BYTES),
+            Some(crate::RunStack::Own(crate::INTERPRETER_STACK_BYTES)),
         );
         assert!(
             compiled_runs() > 0,

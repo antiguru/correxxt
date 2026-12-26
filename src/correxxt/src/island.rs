@@ -58,6 +58,8 @@ impl IslandPayload for NonNull<Interp> {}
 
 impl IslandPayload for (Box<OffBaton>, correxxt_api::ffi::ThreadContext) {}
 
+impl IslandPayload for Box<Interp> {}
+
 // SAFETY: D-U2. The island is reachable only through one root pointer and the
 // baton, and a thread does no refcount operation and no interior access on an
 // island value (derives a borrow, clones or drops an `Rc`, reads or writes a
@@ -76,7 +78,10 @@ impl IslandPayload for (Box<OffBaton>, correxxt_api::ffi::ThreadContext) {}
 // under the recall's lend. The box holds no `Rc` or `Cell` (its parts are
 // `ObjRef` words, byte buffers, stub pointers and an `Arc`): it goes back on
 // the activity's record under that lend, or, for a call abandoned while it
-// ran, drops after the lend is given back.
+// ran, drops after the lend is given back. A `Box<Interp>` is a whole
+// interpreter whose run has ended ([`wind_down_elsewhere`]): it is taken out by
+// the thread that holds the baton from then on, and what its `Rc`s share
+// it shares with nothing outside it.
 unsafe impl<T: IslandPayload> Send for Islanded<T> {}
 
 impl<T> Islanded<T> {
@@ -120,6 +125,33 @@ impl Island {
     /// The interpreter as the API reaches it.
     pub(crate) fn host(self) -> NonNull<dyn correxxt_api::values::Host> {
         self.0
+    }
+}
+
+/// Ends `interp`, whose run has ended with calls still in flight, on a thread
+/// of its own ([`Interp::wind_down`]), so that this one goes on. Where the
+/// system gives no thread, it ends here.
+pub(crate) fn wind_down_elsewhere(interp: Interp) {
+    let baton = crate::sync::Arc::clone(&interp.baton);
+    let next = crate::sync::Arc::clone(&baton);
+    let (hand, handed) = std::sync::mpsc::channel::<Islanded<Box<Interp>>>();
+    let spawned = std::thread::Builder::new()
+        .name("rexx-interp".to_string())
+        .stack_size(crate::INTERPRETER_STACK_BYTES)
+        .spawn(move || {
+            crate::signal::receive();
+            if let Ok(interp) = handed.recv() {
+                next.acquire();
+                interp.take(&next).wind_down();
+            }
+        });
+    match spawned {
+        Ok(_) => {
+            let interp = Islanded::new(Box::new(interp), &baton);
+            baton.release();
+            let _ = hand.send(interp);
+        }
+        Err(_) => interp.wind_down(),
     }
 }
 

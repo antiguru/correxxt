@@ -1175,9 +1175,10 @@ pub fn attached_stack() -> Option<(usize, usize)> {
     current_stack()
 }
 
-/// The calling thread's stack, its highest address and its size.
+/// The calling thread's stack, its highest address and its size; `None` where
+/// the platform does not say.
 #[cfg(any(target_os = "linux", target_os = "android"))]
-fn current_stack() -> Option<(usize, usize)> {
+pub fn current_stack() -> Option<(usize, usize)> {
     // SAFETY: `pthread_getattr_np` fills the zeroed attribute object for the
     // calling thread, which `pthread_attr_getstack` reads and
     // `pthread_attr_destroy` releases; every pointer is to a live local.
@@ -1197,7 +1198,7 @@ fn current_stack() -> Option<(usize, usize)> {
 /// The calling thread's stack, its highest address and its size. Apple's
 /// `pthread_get_stackaddr_np` answers the high end, where the stack starts.
 #[cfg(target_vendor = "apple")]
-fn current_stack() -> Option<(usize, usize)> {
+pub fn current_stack() -> Option<(usize, usize)> {
     // SAFETY: both functions read the calling thread's own descriptor, which
     // `pthread_self` names and which lives as long as the thread does.
     let (high, size) = unsafe {
@@ -1210,9 +1211,29 @@ fn current_stack() -> Option<(usize, usize)> {
     (high != 0 && size != 0).then_some((high, size))
 }
 
+/// The calling thread's stack, its highest address and its size. The range
+/// that Windows answers is the reserved one, which the stack grows into.
+#[cfg(windows)]
+pub fn current_stack() -> Option<(usize, usize)> {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThreadStackLimits(low: *mut usize, high: *mut usize);
+    }
+    let (mut low, mut high) = (0, 0);
+    // SAFETY: the function writes the calling thread's own stack limits, each
+    // the size of an address, to the two live locals.
+    unsafe { GetCurrentThreadStackLimits(&raw mut low, &raw mut high) };
+    (low < high).then(|| (high, high - low))
+}
+
 /// Hosts with no stack query: the caller goes without the bound.
-#[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
-fn current_stack() -> Option<(usize, usize)> {
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "android",
+    target_vendor = "apple",
+    windows
+)))]
+pub fn current_stack() -> Option<(usize, usize)> {
     None
 }
 

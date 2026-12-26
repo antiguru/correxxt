@@ -2163,6 +2163,86 @@ fn an_embedding_hosts_terminate_waits_for_a_wait_nothing_ends() {
     assert!(!stderr.contains(UNENDING_WAIT), "{stderr}");
 }
 
+/// The exit handlers, the registered functions and the command handler that the main program of a
+/// `RexxStart` calls run on the thread that called it, in a nested run too, also while other
+/// activities block in the host's functions, which run on other threads.
+// spec: native.threads.start
+#[test]
+fn rexx_start_runs_its_main_program_on_the_calling_thread() {
+    let expected = (
+        "\
+caller: exit 9
+caller: main caller
+caller: caller set
+caller: command run
+caller: exit 9
+caller: nested caller
+caller: exit 10
+status 0
+caller: caller
+caller: exit 10
+status 0
+caller: exit 9
+caller: main caller
+caller: main caller
+caller: main caller
+caller: main ends
+caller: exit 10
+other: activity other
+status 0
+caller: exit 9
+caller: worked other
+caller: result caller
+caller: held caller
+caller: lock caller
+caller: sleep caller
+caller: exit 10
+status 0
+caller: exit 9
+caller: compare caller
+caller: 1 caller
+caller: exit 10
+status 0
+"
+        .to_owned(),
+        String::new(),
+        0,
+    );
+    assert_eq!(run_driver("startthread", &[]), expected);
+    if gate_mode() {
+        assert_eq!(run_oracle_driver("startthread", &[], SECONDS), expected);
+    }
+}
+
+/// `RexxStart` runs a program on a thread with a small stack, also one that nests its blocks deeper
+/// than a call for each would allow, and one whose stack has no room for a program.
+// spec: native.threads.start
+#[test]
+fn rexx_start_runs_on_a_thread_with_a_small_stack() {
+    let expected = (
+        "512 KiB: 3000\nstatus 0\n512 KiB: 3000\nstatus 0\n128 KiB: 3\nstatus 0\n".to_owned(),
+        String::new(),
+        0,
+    );
+    assert_eq!(run_driver("smallstack", &[]), expected);
+    if gate_mode() {
+        assert_eq!(run_oracle_driver("smallstack", &[], SECONDS), expected);
+    }
+}
+
+/// `RexxStart` returns from a program that a Deviation refuses while a started activity is in a
+/// call of the host's: what is left of the interpreter waits for the call on a thread of its own.
+// spec: conc.halt.deviation.21
+#[test]
+fn rexx_start_of_a_refused_program_returns_before_a_call_in_flight() {
+    let (stdout, stderr, code) = run_driver("abandonedcall", &[]);
+    assert_eq!(
+        stdout, "status 0\nthe call ends once the host lets it\nthe next program runs\nstatus 0\n",
+        "{stderr}"
+    );
+    assert_eq!(code, 0);
+}
+
 /// A program `RexxStart` runs waits on an event semaphore nothing in it posts: the wait is not
 /// refused, and the halt the host sends later ends it.
 // spec: conc.activities.deviation.20

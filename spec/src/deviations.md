@@ -252,10 +252,14 @@ from another activity lands.
 
 ## 23. Threads of native calls
 
-Successive native calls of one activity may run on different threads, so a
-thread-affine extension sees more than one thread. ooRexx keeps each
-activity on one thread. The depth at which recursion through native callbacks
-raises `11.1` differs too.
+Successive native calls of an activity that `REPLY` or `start` began may run on
+different threads, and so may those of the main activity of a program that the
+`rexx` command runs, so a thread-affine extension sees more than one thread.
+ooRexx keeps each activity on one thread. The main activity of a program that
+`RexxStart` runs, and code that a host calls through a thread context, stay on
+the thread that called, as in ooRexx, unless that thread has less than about
+half a mebibyte of stack left for `RexxStart`. The depth at which recursion through
+native callbacks raises `11.1` differs too.
 
 ## 24. A call context used by another activity
 

@@ -14,6 +14,19 @@ the outcome is that program's output and return code.
 
 ## Attached threads
 
+r[native.threads.start]
+`RexxStart` runs the program's main activity on the thread that called it. The
+handlers of the system exits, the registered functions, the command handlers
+and the native routines and methods that the main activity calls run on that
+thread, so a host may keep what they need in the thread's own storage. This
+holds also while activities that `REPLY` or `start` began run; what those call
+runs on other threads. Rexx code of the main activity nests on that thread's
+stack, so where nesting ends in `SYNTAX 11.1` depends on the stack that the
+host gave the thread. A thread with less than about half a mebibyte of stack
+left has no room for a program: `RexxStart` then runs it on a thread of its
+own (Deviation 23). Only a host calls `RexxStart`, so this rule has no example,
+and its tests run a host instead.
+
 r[native.threads.attach]
 A thread that native code starts may attach to the interpreter. It is then an
 [activity](../concurrency/activities.md) of its own, which runs the Rexx code

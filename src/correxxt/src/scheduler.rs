@@ -729,6 +729,23 @@ const MAIN: ActivityId = ActivityId(0);
 /// [`Activities::nobody`] while an activity runs.
 pub(crate) const NOBODY: ActivityId = ActivityId(u32::MAX);
 
+/// How deep Rexx code may reach on a thread of the host's with a stack of
+/// `bytes`: a quarter is kept for the work between two checks.
+pub(crate) fn host_stack_room(bytes: usize) -> usize {
+    bytes - bytes / 4
+}
+
+/// The least of [`host_stack_room`] that a program's main activity starts with
+/// on a thread of the host's. Setting the library up takes most of it in a debug
+/// build, and a release build needs less than half.
+const MAIN_ROOM_LEAST: usize = 320 << 10;
+
+/// Whether a thread of the host's, whose stack has `bytes` below `top` and is
+/// used down to `here`, has room for a program's main activity.
+pub(crate) fn host_stack_holds_a_run(top: usize, bytes: usize, here: usize) -> bool {
+    host_stack_room(bytes) >= top.saturating_sub(here) + MAIN_ROOM_LEAST
+}
+
 /// The Rust stack kept free below the deepest point
 /// [`Interp::stack_exhausted`] admits, for the work between two of its
 /// checks and the raise of 11.1.
@@ -2554,6 +2571,13 @@ impl Interp {
         );
         self.stack_base = base;
         self.stack_room = bytes - STACK_MARGIN;
+    }
+
+    /// Measures this interpreter's Rust stack as a thread of the host's, whose
+    /// stack has `bytes` below `top`: Rexx code has all but a quarter of it.
+    pub(crate) fn measure_host_stack(&mut self, top: usize, bytes: usize) {
+        self.stack_base = top;
+        self.stack_room = host_stack_room(bytes);
     }
 
     /// Whether `here`, an address on this thread's stack, lies deeper than
