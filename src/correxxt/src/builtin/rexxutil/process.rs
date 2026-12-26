@@ -429,7 +429,7 @@ fn pipe_failed(interp: &mut Interp, what: &str, error: &std::io::Error) -> ObjRe
     let message = message
         .rsplit_once(" (os error")
         .map_or(message.as_str(), |(text, _)| text);
-    interp.write_err(format!("*** ERROR: {what}: {message}\n").as_bytes());
+    interp.write_err_line(format!("*** ERROR: {what}: {message}").as_bytes());
     interp.text_built(Vec::new())
 }
 

@@ -3082,17 +3082,17 @@ impl Interp {
         let line = if stall.lender.is_some() || interrupted {
             format!(
                 "correxxt: a callback has waited {waited} s for {} while {stopped}, which it \
-                 stopped, makes no progress\n",
+                 stopped, makes no progress",
                 stall.reason.waits_for(),
             )
         } else {
             format!(
                 "correxxt: a pinned wait has waited {waited} s for {} while {stopped}, which \
-                 it keeps from running, makes no progress\n",
+                 it keeps from running, makes no progress",
                 stall.reason.waits_for(),
             )
         };
-        self.write_err(line.as_bytes());
+        self.write_err_line(line.as_bytes());
     }
 
     /// Whether nothing the loop could run or wait for remains: no activity
@@ -5477,9 +5477,9 @@ impl Interp {
                     return Err(Loud::inverted_wait("a guard").into());
                 }
                 if self.activity.guarded_slices == GUARDED_DELIVERY_SLICES + 1 {
-                    self.write_err(
+                    self.write_err_line(
                         b"correxxt: a trace line's delivery holds a guard and has kept the \
-                          activities ready to run from running for several seconds\n",
+                          activities ready to run from running for several seconds",
                     );
                 }
             }
@@ -5523,9 +5523,9 @@ impl Interp {
                 return Err(Loud::inverted_wait("a guard").into());
             }
             if delivery.guarded_slices == GUARDED_DELIVERY_SLICES + 1 {
-                self.write_err(
+                self.write_err_line(
                     b"correxxt: a trace line's delivery holds a guard and has kept the \
-                      activities ready to run from running for several seconds\n",
+                      activities ready to run from running for several seconds",
                 );
             }
         }
