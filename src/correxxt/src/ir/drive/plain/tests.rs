@@ -96,7 +96,55 @@ fn a_run_goes_through_the_whens_that_do_not_hold() {
         "say a b c d m\n",
     ));
     assert_eq!(out, "3 3 3 3 0\n");
-    assert_eq!(plain, 78);
+    assert_eq!(plain, 87);
+}
+
+/// The `DO` and the `END` of a block without a label are part of a run, so a
+/// run goes into and past the block that an `IF` chooses. One with
+/// a label or with CATCH or FINALLY clauses is the driver's.
+#[test]
+fn a_run_goes_through_a_block() {
+    let program = |block: &str, end: &str| {
+        format!(
+            "a = 0; b = 0; c = 0\ndo i = 1 to 10\n  if i > 4 then do{block}\n    a = a + i\n    \
+             do\n      b = a\n    end\n{end}  end\n  else do\n    c = c + i\n  end\nend\nsay a b c"
+        )
+    };
+    let (out, plain) = same(&program("", ""));
+    assert_eq!(out, "45 45 10\n");
+    // Four passes of the IF, the ELSE, its DO, the assignment and the END, and
+    // six of the IF, the THEN and its block with another inside, less the
+    // clause that builds the 4.
+    assert_eq!(plain, 4 * 5 + 6 * 8 - 1);
+    for (block, end) in [
+        (" label l", ""),
+        ("", "  catch syntax\n    b = 1\n"),
+        ("", "  finally\n    b = a\n"),
+    ] {
+        let (out, fewer) = same(&program(block, end));
+        assert_eq!(out, "45 45 10\n", "{block}{end}");
+        assert!(fewer < plain, "{block}{end}: {fewer}");
+    }
+    let (out, _) = same(
+        "a = 0; b = 0\ndo 2\n  a = a + 1\n  do label l\n    b = a\n    leave l\n  end\nend\nsay a b",
+    );
+    assert_eq!(out, "2 2\n");
+}
+
+/// A `SIGNAL` or a `CALL` that lands inside a block leaves that block closed,
+/// so its `END` raises, and the blocks after it are open again.
+#[test]
+fn the_end_of_a_block_that_a_landing_closed_raises() {
+    for land in ["signal in", "call in"] {
+        let (out, plain) = same(&format!(
+            "signal on syntax\na = 1; b = a; c = b\ndo 3; a = 1; do; b = a; c = b; end; end\n\
+             {land}\nsay 'not reached'\n\
+             do\n  a = 2\n  if a = 1 then nop\n  in:\n  b = a\n  do; c = b; b = 5; end\n  c = b\nend\nsay 'nor here'\n\
+             syntax: say sigl condition('o')~code a b c"
+        ));
+        assert_eq!(out, "13 10.1 1 5 5\n", "{land}");
+        assert!(plain > 0);
+    }
 }
 
 /// Operands that a run can't compare, `NUMERIC FUZZ`, and a condition that is
@@ -469,9 +517,10 @@ const SERVED: &str = concat!(
     "sub: procedure\n",
     "  x = 1\n",
     "  y = x\n",
-    "  z = y\n",
+    "  do\n    z = y\n    do; x = z; end\n  end\n",
     "  return\n",
     "halted:\n",
+    "  trace r\n",
     "  say 'halted' sigl a b c i condition('o')~position\n",
     "  return\n",
 );
