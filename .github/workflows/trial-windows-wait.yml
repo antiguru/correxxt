@@ -14,7 +14,7 @@ jobs:
   wait:
     name: Windows wait
     runs-on: windows-2025
-    timeout-minutes: 50
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -45,4 +45,4 @@ jobs:
           cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi
           -p correxxt-rxapi --lib --bin rexx --bin rxapi
       - name: Watch
-        run: python scripts/trial_windows_wait.py target/release/rexx.exe third_party/oracle/bin/rexx.exe 4
+        run: python scripts/trial_windows_wait.py --search target/release/rexx.exe

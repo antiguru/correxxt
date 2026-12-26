@@ -143,7 +143,82 @@ def stop_theirs(_service):
     subprocess.run(["taskkill", "/F", "/IM", "rxapi.exe"], capture_output=True, check=False)
 
 
+KNOWN = ("targets_mid_command", "raises_part_line")
+
+
+def describe(process, name):
+    """Where a correxxt that does not end is."""
+    lines = [f"--- {name}: process {process.pid} is still there"]
+    ask = (
+        f"Get-CimInstance Win32_Process -Filter 'ParentProcessId={process.pid}' | "
+        "ForEach-Object { \"child $($_.ProcessId) $($_.CommandLine)\" }; "
+        f"Get-Process -Id {process.pid} | Select-Object -ExpandProperty Threads | "
+        "ForEach-Object { \"thread $($_.Id) $($_.ThreadState) $($_.WaitReason) $($_.TotalProcessorTime)\" }"
+    )
+    shown = subprocess.run(["powershell", "-NoProfile", "-Command", ask], capture_output=True, text=True)
+    lines.append(shown.stdout + shown.stderr)
+    cdb = Path(r"C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe")
+    if cdb.exists():
+        shown = subprocess.run(
+            [str(cdb), "-pv", "-p", str(process.pid), "-y", r"target\release", "-c", "~*k 40; q"],
+            capture_output=True, text=True, timeout=120, check=False,
+        )
+        lines.append(shown.stdout[-12000:])
+    else:
+        lines.append("no debugger here")
+    print("\n".join(lines), flush=True)
+
+
+def hunt(rexx, work, names, limit=20):
+    """Runs programs of correxxt, and describes each that is still there after `limit` seconds."""
+    service = Path(tempfile.mkdtemp(dir=work))
+    keeper = work / "keeper.rex"
+    keeper.write_text("call RxQueue 'Create', 'KEEPER'\n")
+    start(rexx, keeper, work, service, subprocess.DEVNULL).wait(30)
+    late, lock = [], threading.Lock()
+
+    def one(name):
+        place = Path(tempfile.mkdtemp(dir=work))
+        fixtures, _, pairs = ce.sidecar(name)
+        if fixtures:
+            shutil.copytree(fixtures, place, dirs_exist_ok=True)
+        more = {key: value for key, value in pairs if key not in ("CWD", "LD_LIBRARY_PATH")}
+        process = start(rexx, ce.CORPUS / name, place, service, more=more)
+        _, seen, _ = watch(process)
+        try:
+            process.wait(limit)
+        except subprocess.TimeoutExpired:
+            late.append(name)
+            with lock:
+                if not any(known in name for known in KNOWN) and len(late) < 12:
+                    describe(process, name)
+            process.kill()
+        shutil.rmtree(place, ignore_errors=True)
+
+    began = time.monotonic()
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(one, names))
+    print(f"{len(names)} runs in {time.monotonic() - began:.0f} s, still there after {limit} s: {late}", flush=True)
+    stop_ours(rexx, service)
+
+
+def search(rexx):
+    work = Path(tempfile.mkdtemp()).resolve()
+    names = ce.programs("")
+    print("== the program alone, 3000 times")
+    hunt(rexx, work, ["lang/library_routine_method_directive_load.rex"] * 3000)
+    libraries = [name for name in names if "library" in name or "native" in name]
+    print(f"== {len(libraries)} programs with libraries, 6 times")
+    hunt(rexx, work, libraries * 6)
+    for _ in range(5):
+        print("== the corpus")
+        hunt(rexx, work, names)
+
+
 def main():
+    if sys.argv[1] == "--search":
+        search(Path(sys.argv[2]).resolve())
+        return
     ours, theirs, rounds = Path(sys.argv[1]).resolve(), sys.argv[2], int(sys.argv[3])
     work = Path(tempfile.mkdtemp()).resolve()
     engines = [("correxxt", ours, lambda service: stop_ours(ours, service))]
