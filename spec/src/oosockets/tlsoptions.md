@@ -217,6 +217,10 @@ syntax: say condition("o")~code
 88.917
 ```
 
+> ooRexx's `certificate` takes a fourth argument, a file with an OCSP response
+> that a server staples to its certificate, which correxxt does not implement
+> yet (#1954), so a fourth argument raises `SYNTAX 93.902` here.
+
 r[oosockets.tlsoptions.certificate.names]
 `names` gives the host names a server presents the certificate for: a string,
 or an `Array` of strings, each item's string value; `.nil` is as if it were
