@@ -1512,17 +1512,11 @@ struct PendingTrap {
     /// (`r[cond.halt.raise.handlers]`). The others wait for the handlers the
     /// clause owes (`r[conc.halt.pending.handlers]`).
     polled: bool,
-    /// For a halt request that ends a wait (a signal's, the instance's
-    /// `Halt`, `HaltThread` or the halt exit's, not `Message~halt`'s), that it
-    /// has yet to end one: the activity was in no such wait when it was asked
-    /// for, so the first wait it begins before taking it ends at once
-    /// (`r[native.threads.halt.deviation.10]`, `r[conc.halt.deviation.10]`).
+    /// For a halt request, that it has yet to end a wait: the activity was in
+    /// no such wait when it was asked for, so the first wait it begins before
+    /// taking it ends at once (`r[native.threads.halt.deviation.10]`,
+    /// `r[conc.halt.deviation.10]`).
     wakes: bool,
-    /// For `Message~halt`'s request, which ends a wait for a socket alone,
-    /// that it has yet to end one: the activity was in no such wait when it
-    /// was asked for, so the first socket wait it begins before taking it ends
-    /// at once (`r[rxsock.sockets.deviation.293]`).
-    wakes_socket: bool,
     /// [`Activity::fragment_depth`] as it stood when this was queued: which
     /// `INTERPRET` fragment, if any, was running.
     fragment_depth: usize,

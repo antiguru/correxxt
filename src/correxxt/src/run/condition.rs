@@ -285,7 +285,6 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
-                    wakes_socket: false,
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });
@@ -1518,7 +1517,6 @@ impl Interp {
             request: false,
             polled: false,
             wakes: false,
-            wakes_socket: false,
             fragment_depth: self.activity.fragment_depth,
             trace_failure: None,
         });

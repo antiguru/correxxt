@@ -643,7 +643,6 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
-                    wakes_socket: false,
                     // Which `INTERPRET` fragment's queue this joins. The
                     // raising activation is about to be popped and the depth
                     // is not its own -- a fragment does not push an activation
@@ -1101,7 +1100,6 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
-                    wakes_socket: false,
                     fragment_depth: self.sender_fragment_depth(&sender),
                     trace_failure: None,
                 });
