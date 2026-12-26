@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [49, 55, 56, 57, 59, 79, 80, 100, 167, 168, 171, 255, 265, 272, 275, 280, 287, 290]
+deviations: [49, 55, 56, 57, 59, 79, 80, 100, 167, 168, 171, 255, 265, 272, 275, 280, 287]
 ---
 
 # STREAM
@@ -650,7 +650,7 @@ r[bif.stream.open.again]
 `OPEN` of a stream that is open opens it afresh: the positions are those
 of a stream just opened, the read position at the first character and the
 write position after the last, and the state is `READY`. An `OPEN` that cannot
-write what the program wrote to the stream before [fails](r:bif.stream.deviation.265).
+write what the program wrote to the stream before [fails](r:bif.stream.write.failed.close).
 
 ```rexx
 f = 'spec-stream-again.tmp'
@@ -841,7 +841,7 @@ or LINES) or opens it opens it again on the same input or output, so that
 later reads and writes carry on, as [the lifetime
 rule](r:bif.index.stream.lifetime) says. A `QUERY` or a `FLUSH` leaves the
 state as it was. A `CLOSE` that cannot write what the program wrote before
-[says so](r:bif.stream.deviation.265).
+[says so](r:bif.stream.write.failed.close).
 
 ```rexx
 f = 'spec-stream-close.tmp'
@@ -869,6 +869,41 @@ say '['linein()']' stream('stdin')
 READY: UNKNOWN
 [] NOTREADY
 ```
+
+r[bif.stream.write.failed]
+An instance may hold characters that a program writes to a stream and write
+them to the file later. When a write of them fails, as on a full disk or at a
+limit for the size of files, the operation that made the write fails and raises
+[NOTREADY](r:bif.index.stream.notready). A LINEOUT or CHAROUT then takes none of
+its string, so the program can write it again: it answers 1, or the number of
+characters in the string, and leaves the state `ERROR` with the host's number
+for the failure. In a stream of records, blanks that are refused leave the write
+position behind the part of the record that was taken. `FLUSH` answers `ERROR:`
+and the host's number. The methods of [the class
+`Stream`](r:class.stream.close) do the same.
+
+r[bif.stream.write.failed.held]
+What a write that fails has not written is still held, so the next operation
+that has to write it writes it, or fails again.
+
+r[bif.stream.write.failed.read]
+A LINEIN or CHARIN, a LINES that counts the lines, a `SEEK`, and a LINEOUT or
+CHAROUT that names a position need what is held in the file. While it cannot be
+written they read nothing, move nothing and raise NOTREADY, and the state is
+`NOTREADY`, or `ERROR` for a transient stream. LINEIN and CHARIN answer the null
+string, LINES and `SEEK` 0, LINEOUT 1 and CHAROUT the number of characters in
+its string. `QUERY POSITION` for the line of a write position answers `ERROR:`,
+the host's number and its text, and raises NOTREADY too. CHARS and `QUERY SIZE`
+count what is in the file and raise nothing.
+
+r[bif.stream.write.failed.close]
+An operation that closes a stream and cannot write what it holds closes it all
+the same, and what was not written is lost. `CLOSE` answers `ERROR:` and the
+host's number, LINEOUT given only a name answers 1, and CHAROUT given only a
+name answers 0, the number of characters that it was given and did not write.
+`OPEN` of a stream that is open answers `ERROR:` and the host's number, and does
+not open the stream again. Each raises NOTREADY. The state of an instance is
+`ERROR` until it is opened or closed again.
 
 r[bif.stream.close.unasked]
 A close that the program does not ask for raises nothing, whether or not what
@@ -2160,23 +2195,13 @@ refused in the same way for a record that would start at such a position; there
 ooRexx's `SEEK` answers the line and leaves the state `READY`.
 
 r[bif.stream.deviation.265]
-An instance may keep characters that a program writes to a stream and write
-them to the file later. When a write of them fails, as on a full disk, the
-operation that closes the stream says so, also where a read or a query made
-the write that failed. `CLOSE` answers `ERROR:` and the host's number for the
-failure; LINEOUT given only a name answers 1; CHAROUT given only a name
-answers 0, the number of characters it was given and did not write; and `OPEN`
-of a stream that is open answers `ERROR:` and the host's number, and does not
-open the stream again. Each raises [NOTREADY](r:bif.index.stream.notready),
-and the methods of [the class `Stream`](r:class.stream.close) do the same. The
-stream is closed all the same: its state is `UNKNOWN` afterwards, but `ERROR`
-for an instance whose `open` failed, and what could not be written is lost. A
-failure that `FLUSH` or a write has answered is not answered again. The stream
-that a [redirection](r:instr.address.with.stream) writes raises NOTREADY for
-such a failure too, once for each write that fails, so one command can raise it
-several times. So does one that a command handler written in Rexx writes: the
-NOTREADY goes to the code that sent the command, not to the handler ([the
-rule](r:class.commandoutput.written)). ooRexx answers `READY:` or 0 in each case and raises nothing.
+The stream that a [redirection](r:instr.address.with.stream) writes, or that a
+command handler written in Rexx writes, raises
+[NOTREADY](r:bif.index.stream.notready) in the code that sent the command, once
+for each [write that fails](r:bif.stream.write.failed), so one command can raise
+it several times ([the rule for handlers](r:class.commandoutput.written)). ooRexx
+raises it once for a stream that the instruction names, as it closes the stream,
+and never for an instance of `Stream`, which it leaves in the state `ERROR`.
 
 r[bif.stream.deviation.272]
 Where two streams write to one open file, one of them a `HANDLE:n` stream, each
@@ -2323,11 +2348,3 @@ syntax: say condition('o')~code
 93.0
 93.0
 ```
-
-r[bif.stream.deviation.290]
-A LINEOUT to a stream of records whose string or blanks the system refuses, as
-on a full disk or at a limit for the size of files, answers 1, leaves the state
-`ERROR` with the host's number and raises
-[NOTREADY](r:bif.index.stream.notready). What was written before that stays in
-the file. When it is the blanks that are refused, LINEOUT does not end in ooRexx
-(Deviation 290).

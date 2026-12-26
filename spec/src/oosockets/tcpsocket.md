@@ -277,7 +277,8 @@ activity.
 
 r[oosockets.tcpsocket.private]
 `TCPSocket` has the private methods `enterRead` and `leaveRead`, with which a
-subclass holds the socket's reads as a read under way would, and lets them go;
+subclass holds the socket's reads as a read under way would, and lets them go.
+Each takes one argument, the object that holds the reads, the same in both;
 what they do otherwise is unspecified.
 
 ```rexx
@@ -444,6 +445,60 @@ s~close; c~close; srv~close
 0
 kept 0
 88.917
+```
+
+r[oosockets.tcpsocket.bufferoutput.halt]
+A halt that ends a write, a `flush`, a `shutdownOutput` or a `close` while
+writes are kept loses none of the bytes: those not sent yet, the halted
+write's own among them, are kept as before, and go out later in their order,
+each once. A `close` halted before what was kept has gone leaves the socket
+open, and `bufferOutput` halted while it is set to `.false` stays as it was.
+Without a buffer, the bytes a halted write has not sent are dropped, and how
+many have been sent is not specified.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~sendBufferSize = 20000
+s~receiveBufferSize = 20000
+c~bufferOutput = 300000
+c~charOut(copies("k", 299900))
+m = .Other~new~start("send", c)
+call sysSleep 0.3
+m~halt
+say m~result c~bufferOutput
+m = .Other~new~start("count", s)
+c~charOut("z")
+say c~close
+say m~result
+srv~close
+::class Other
+::method send
+  use arg c
+  signal on halt
+  c~charOut(copies("w", 1000))
+  return "written"
+halt:
+  return "halted"
+::method count
+  use arg s
+  got = .mutableBuffer~new
+  call on notready
+  do until piece == ""
+    piece = s~charIn(, 65536)
+    got~append(piece)
+  end
+  return got~countStr("k") got~countStr("w") got~string~right(1)
+notready:
+  return
+::requires "oosockets.cls"
+```
+
+```output
+halted 1
+READY:
+299900 1000 z
 ```
 
 r[oosockets.tcpsocket.flush]

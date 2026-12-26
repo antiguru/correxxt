@@ -586,80 +586,41 @@ makearray
 ```
 
 r[class.routine.call.method]
-`call`, `[]` and `callWith`, given to an instance of `Method` or of a subclass
-by `setMethod`, by `define` on the subclass or by `enhanced`, run that method's
-code as the code of a routine: with the arguments
-of the message, with variables of its own, with no `SELF`, as a `SUBROUTINE`
-under the name the method was made with, with the method as
-`.context~executable`, and answering what the code returns. A method that
-returns no value answers no value, so using the answer as a term raises
-`SYNTAX 91.999`, and a condition the code raises and does not trap reaches the
-sender.
+A `Method` object is no routine. `call`, `[]` and `callWith`, given to an
+instance of a subclass of `Method` by `setMethod`, by `define` on the subclass
+or by `enhanced`, raise `SYNTAX 98.901` and run nothing, as [the rule for a
+native method on an object of another
+class](r:class.object.borrowed-native) says. [`run`](r:class.object.run) runs
+the code of a method object.
 
 ```rexx
-m = .mm~new('mname', 'parse source . how name; x = arg(1) + 1;' -
-  'return how name arg() x symbol("SELF") symbol("Y") (.context~executable == .local~it)')
-.local~it = m
-y = 'caller'
+.mm~define('RUNWITH', .routine~method('CALLWITH'))
+m = .mm~new('mname', 'say "ran"; return arg()')
 m~sm('RUNCALL', .routine~method('CALL'))
-m~sm('RUNWITH', .routine~method('CALLWITH'))
 m~sm('RUNBRACKETS', .routine~method('[]'))
-say m~runCall(4, 'b')
-say m~runWith(.array~of(9))
-say m~runBrackets(1)
-q = .mm~new('quiet', 'nop')
-q~sm('RUNCALL', .routine~method('CALL'))
-e = .mm~new('err', 'return 1/0')
-e~sm('RUNCALL', .routine~method('CALL'))
-signal on syntax name noAnswer
-say q~runCall
-noAnswer: say 'SYNTAX' condition('o')~code
-signal on syntax name raised
-say e~runCall
-raised: say 'SYNTAX' condition('o')~code
+e = .method~enhanced(.directory~of(('RUNCALL', .routine~method('CALL'))), 'e', 'say "ran"')
+call try 'm~runCall(4)'
+call try 'm~runBrackets(4)'
+call try 'm~runWith(.array~of(4))'
+call try 'e~runCall'
+exit
+try:
+  signal on syntax name bad
+  interpret 'r =' arg(1)
+  say arg(1) '=>' r
+  return
+bad: say arg(1) '=>' condition('o')~code
+  return
 ::class mm subclass method
 ::method sm
   self~setMethod(arg(1), arg(2))
 ```
 
 ```output
-SUBROUTINE mname 2 5 LIT LIT 1
-SUBROUTINE mname 1 10 LIT LIT 1
-SUBROUTINE mname 1 2 LIT LIT 1
-SYNTAX 91.999
-SYNTAX 42.3
-```
-
-r[class.routine.call.method.trace]
-Code run this way that traces from its first clause is entered and left as a
-routine named as the method, with a trace line flagged `>I>` before its first
-clause and one flagged `<I<` when it returns, the lines that a routine
-writes ([the note on `TRACE` settings](r:instr.trace.setting.labels)). The text
-of those lines is not specified.
-
-```rexx
-log = .array~new
-.traceobject~collector = log
-.mm~define('RUNCALL', .routine~method('CALL'))
-m = .mm~new('mtrc', 'trace r; x = 1; return x')
-ms = .directory~new
-ms['RUNCALL'] = .routine~method('CALL')
-e = .method~enhanced(ms, 'etrc', 'trace r; return 2')
-say m~runCall e~runCall
-.traceobject~collector = .nil
-do t over log
-  f = t~traceline~word(1)
-  if f = '>I>' | f = '<I<' then say f t~stackframe~type t~stackframe~name
-end
-::class mm subclass method
-```
-
-```output
-1 2
->I> ROUTINE mtrc
-<I< ROUTINE mtrc
->I> ROUTINE etrc
-<I< ROUTINE etrc
+m~runCall(4) => 98.901
+m~runBrackets(4) => 98.901
+m~runWith(.array~of(4)) => 98.901
+e~runCall => 98.901
 ```
 
 ### What the routine is

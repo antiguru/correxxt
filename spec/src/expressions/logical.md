@@ -262,3 +262,37 @@ itembad: return 'hasItem:'condition('o')~code
 [The NIL object] IF:34.1 hasItem:34.901
 [an ONE]         IF:1 hasItem:1
 ```
+
+```rexx
+.local~o = .silent~new('a')
+s.k = 'a'
+r = .relation~new~~put('a', 'k')
+do lookup over ".array~of('a')~index(.o)", ".list~of('a')~hasItem(.o)", -
+    ".table~new~~put('x', 'a')~hasIndex(.o)", ".bag~of('a')~allAt(.o)", -
+    ".directory~new~~put('a', 'k')~index(.o)", "s.~hasItem(.o)", -
+    "r~removeItem(.o, 'k')", ".array~of(.o)~hasItem('a')"
+  call try lookup
+end
+exit
+try: procedure expose s. r
+  signal on syntax name bad
+  interpret 'x =' arg(1)
+  say arg(1) '=>' x
+  return
+bad: say arg(1) '=>' condition('o')~code
+  return
+::class silent subclass string
+::method '=='
+  return
+```
+
+```output
+.array~of('a')~index(.o) => 91.999
+.list~of('a')~hasItem(.o) => 91.999
+.table~new~~put('x', 'a')~hasIndex(.o) => 91.999
+.bag~of('a')~allAt(.o) => 91.999
+.directory~new~~put('a', 'k')~index(.o) => 91.999
+s.~hasItem(.o) => 91.999
+r~removeItem(.o, 'k') => 91.999
+.array~of(.o)~hasItem('a') => 1
+```

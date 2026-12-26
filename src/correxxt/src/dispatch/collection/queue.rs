@@ -55,7 +55,7 @@ fn native_queue_push(
                 .map_err(|_| Failure::from(Raised::system_resources()))?;
             slots.capacity() - before
         }
-        _ => return Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
+        _ => return Err(Raised::receiver_kind("Array").into()),
     };
     interp.charge_growth(grown * correxxt_core::SLOT_BYTES);
     Ok(None)
@@ -90,7 +90,7 @@ fn native_queue_pull(
             slots.pop_front().flatten()
         }
         Some(Body::Array { .. }) => None,
-        _ => return Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
+        _ => return Err(Raised::receiver_kind("Array").into()),
     };
     if front.is_some() {
         interp.bump_route_generation();
@@ -142,7 +142,7 @@ fn native_queue_put(
             slots.set(position - 1, Some(item));
             Ok(None)
         }
-        _ => Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
+        _ => Err(Raised::receiver_kind("Array").into()),
     }
 }
 

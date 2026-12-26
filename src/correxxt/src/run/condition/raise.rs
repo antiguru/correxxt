@@ -563,7 +563,7 @@ impl Interp {
         // caller -- the input reader's dispatcher, where the caller is the one
         // that sent the reader's `LINEIN`.
         let caller = sender.activation;
-        if self.input_dispatcher_takes(caller) {
+        if self.dispatcher_takes(caller) {
             return Ok(finish(result));
         }
         let name: Box<[u8]> = raise.condition.clone();
@@ -1062,7 +1062,7 @@ impl Interp {
             false => Flow::Exit(result),
         };
         let caller = sender.activation;
-        if caller.is_some() && self.input_dispatcher_takes(caller) {
+        if caller.is_some() && self.dispatcher_takes(caller) {
             return Ok(finish(result));
         }
         let name = raised.condition.as_bytes();

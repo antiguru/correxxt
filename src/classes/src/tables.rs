@@ -96,6 +96,8 @@ struct ClassRecord {
     is_abstract: bool,
     is_library: bool,
     is_direct: bool,
+    /// See [`ClassTables::has_own_kind`].
+    has_own_kind: bool,
     uninit_done: bool,
     /// The turn of the class among those whose class object finds a method
     /// `UNINIT`, given when it first finds one. A class that finds none any more
@@ -281,6 +283,7 @@ impl ClassTables {
             is_abstract: false,
             is_library: false,
             is_direct: false,
+            has_own_kind: false,
             uninit_done: false,
             uninit_turn: None,
             answers_uninit: Cell::new(None),
@@ -310,7 +313,9 @@ impl ClassTables {
     fn settle(&mut self, slot: Slot, superclass: Option<ObjRef>, named: ObjRef) {
         // `class.class.metaclass.subclass`
         let metaclass = superclass.filter(|&superclass| self.is_metaclass(superclass));
+        let has_own_kind = superclass.is_some_and(|superclass| self.has_own_kind(superclass));
         let record = self.record_mut(slot);
+        record.has_own_kind = has_own_kind;
         record.made_from = superclass;
         record.superclasses = superclass.into_iter().collect();
         record.is_metaclass = metaclass.is_some();
@@ -648,6 +653,19 @@ impl ClassTables {
 
     pub fn is_abstract(&self, class: ObjRef) -> bool {
         self.get(class).is_abstract
+    }
+
+    /// Records that the instances of `class`, and of every class made from it
+    /// after this, are objects of a kind of their own, which only the `new` of
+    /// the class makes (`class.object.new.own-kind`).
+    pub fn mark_own_kind(&mut self, class: ObjRef) {
+        self.get_mut(class).has_own_kind = true;
+    }
+
+    /// Whether [`Self::mark_own_kind`] marked `class` or a class that it was
+    /// made from.
+    pub fn has_own_kind(&self, class: ObjRef) -> bool {
+        self.get(class).has_own_kind
     }
 
     /// Records that `class` belongs to the class library, whose classes no

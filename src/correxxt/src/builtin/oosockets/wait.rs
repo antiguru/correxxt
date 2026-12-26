@@ -94,6 +94,8 @@ pub(crate) fn park(
     held: Box<dyn std::any::Any + Send>,
     resume: crate::dispatch::NativeResume,
 ) -> Result<Option<ObjRef>, Failure> {
+    // A halt asked for since the call's last wait ended, or before its first.
+    interp.halt_ends_next_wait();
     crate::builtin::rxsock::park_external(
         interp,
         wait.polls,

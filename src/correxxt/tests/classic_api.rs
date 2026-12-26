@@ -1172,15 +1172,20 @@ fn driver(name: &str) -> PathBuf {
 
 /// The driver `name` from `tests/classic_api/`, built as `out` with `flags` ending the command
 /// line (`-l` options in that order), against the staged libraries and this repository's
-/// `include/`, with warnings fatal.
+/// `include/`, with warnings fatal. Tests that share a driver build it at the same time, in
+/// threads or in processes, and one can start it while another links it, which fails with
+/// ETXTBSY. So each build writes a file of its own and renames it to `out`.
 fn driver_linked(name: &str, out: &str, flags: &[&str]) -> PathBuf {
+    static BUILDS: AtomicUsize = AtomicUsize::new(0);
     let source =
         Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/classic_api/{name}.cpp"));
+    let build = BUILDS.fetch_add(1, Ordering::Relaxed);
+    let linked = staged().join(format!("{out}.{}.{build}", std::process::id()));
     let out = staged().join(out);
     let api = repository().join("include");
     let output = Command::new("c++")
         .arg("-o")
-        .arg(&out)
+        .arg(&linked)
         .arg(&source)
         .arg(format!("-I{}", api.display()))
         .arg(format!("-I{}", api.join("platform/unix").display()))
@@ -1195,6 +1200,7 @@ fn driver_linked(name: &str, out: &str, flags: &[&str]) -> PathBuf {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+    std::fs::rename(&linked, &out).expect("the driver is put in place");
     out
 }
 
@@ -2724,7 +2730,7 @@ Error 3.901:  ⟨3.901¦nothere.rex⟩
 fn the_rust_extension_library_groups_match_the_oracles_counts() {
     for (dir, group, ran, assertions) in [
         ("extensions/rxmath", "RxMath", 289, 478),
-        ("extensions/rxregexp", "rxregexp", 38, 16526),
+        ("extensions/rxregexp", "rxregexp", 41, 16551),
     ] {
         let outcome = run_group(dir, group, library_path(false));
         assert_eq!(
@@ -2798,7 +2804,7 @@ fn the_built_extension_groups_match_the_oracles_counts() {
         "orxncurses was not built: this host has no ncurses headers"
     );
     for (dir, group, packages, ran, assertions) in [
-        ("extensions/hostemu", "hostemu", &[][..], 19, 47),
+        ("extensions/hostemu", "hostemu", &[][..], 27, 83),
         (
             "extensions/platform/unix/ncurses",
             "ncurses",
@@ -2848,7 +2854,7 @@ fn the_built_hostemu_matches_the_oracles_counts() {
     );
     assert_eq!(
         (outcome.ran, outcome.assertions, outcome.failed.len()),
-        (19, 47, 0),
+        (27, 83, 0),
         "{}",
         outcome.stdout
     );

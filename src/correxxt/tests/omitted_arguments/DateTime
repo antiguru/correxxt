@@ -197,6 +197,15 @@ elapsed ('a',) => 93.902
 elapsed (,,'a') => 93.902
 
 sends
+endOf (,'a')
+endOf ('a',)
+endOf (,,'a')
+----
+endOf (,'a') => 93.903
+endOf ('a',) => 88.916
+endOf (,,'a') => 93.903
+
+sends
 europeanDate (,'a')
 europeanDate ('a',)
 europeanDate (,,'a')
@@ -375,6 +384,15 @@ standardDate (,,'a')
 standardDate (,'a') => 93.902
 standardDate ('a',) => 40.43
 standardDate (,,'a') => 93.902
+
+sends
+startOf (,'a')
+startOf ('a',)
+startOf (,,'a')
+----
+startOf (,'a') => 93.903
+startOf ('a',) => 88.916
+startOf (,,'a') => 93.903
 
 sends
 string (,'a')

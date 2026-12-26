@@ -976,6 +976,7 @@ DateTime	daySeconds	instance	answers	rc 0
 DateTime	daysInMonth	instance	answers	rc 0
 DateTime	daysInYear	instance	answers	rc 0
 DateTime	elapsed	instance	unstable	this crate
+DateTime	endOf	instance	answers	rc 163
 DateTime	europeanDate	instance	answers	rc 0
 DateTime	fullDate	instance	answers	rc 0
 DateTime	hashCode	instance	unstable	this crate
@@ -996,6 +997,7 @@ DateTime	orderedDate	instance	answers	rc 0
 DateTime	ordinalDate	instance	answers	rc 0
 DateTime	seconds	instance	answers	rc 0
 DateTime	standardDate	instance	answers	rc 0
+DateTime	startOf	instance	answers	rc 163
 DateTime	string	instance	answers	rc 0
 DateTime	ticks	instance	answers	rc 0
 DateTime	timeOfDay	instance	answers	rc 0

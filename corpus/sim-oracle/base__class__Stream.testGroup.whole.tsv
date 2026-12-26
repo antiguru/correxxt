@@ -1,4 +1,5 @@
-# The oracle's outcomes of base/class/Stream.testGroup whole, 60 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of base/class/Stream.testGroup whole, 90 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
 30	1	51dbb12a0f63aaf8	failure, assertions 25778, rc 1, last started TEST_STRING_3, failing [TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]
 30	1	8cba3bb486ac1176	failure, assertions 25856, rc 1, last started TEST_STRING_3, failing [TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]
+30	1	eb08500b536a34c6	failure, assertions 25980, rc 1, last started TEST_STRING_3, failing [TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]

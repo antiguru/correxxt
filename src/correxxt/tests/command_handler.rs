@@ -127,7 +127,7 @@ fn the_command_handler_group_passes_with_the_oracles_counts() {
     ];
     assert_eq!(
         counts,
-        [70, 157, 0, 0],
+        [80, 440, 0, 0],
         "tests, assertions, failures, errors:\n{stdout}\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
@@ -272,6 +272,93 @@ fn a_forwarded_command_keeps_its_output_as_an_earlier_one_ends() {
     );
 }
 
+/// A condition that a target raises, which ends the command's clause, leaves the other target what
+/// the command wrote, a last part line and the lines of a target that is also the input included,
+/// and leaves no file open. The bytes are the oracle's.
+// spec: instr.address.with.ended.target
+#[cfg(target_os = "linux")]
+#[test]
+fn a_condition_of_a_target_ends_the_redirection() {
+    const PROGRAM: &str = r#"do how over 'USER', 'SYNTAX'
+  .local~how = how
+  call file
+  call same
+end
+.local~how = 'USER'
+call early
+call both
+exit
+file: procedure
+  signal on any
+  address system 'printf "a\nb"; echo e >&2' with output stream 'kept.txt' error using (.refuses~new)
+  say 'not reached'
+any: say condition('c') files() linein('kept.txt') linein('kept.txt') lines('kept.txt')
+  call stream 'kept.txt', 'c', 'close'
+  return
+same: procedure
+  s.0 = 1
+  s.1 = 'in'
+  signal on any name ended
+  address system 'cat; printf b; echo e >&2' with input stem s. output stem s. error using (.refuses~new)
+  say 'not reached'
+ended: say condition('c') s.0 s.1
+  return
+early: procedure
+  signal on any name stopped
+  address system 'echo out; sleep 0.3; echo e >&2' with output using (.refuses~new) error stream 'kept.txt'
+  say 'not reached'
+stopped: say 'early' condition('c') files()
+  return
+both: procedure
+  signal on user full
+  call on user last
+  address system 'printf b; echo e >&2' with output using (.last~new) error using (.refuses~new)
+  say 'not reached'
+full: say 'both' condition('c')
+  return
+last: say 'not reached'
+  return
+files: procedure
+  address system 'ls -l /proc/$PPID/fd | grep -c kept.txt' with output stem open.
+  return open.1
+::class refuses inherit OutputStream
+::method lineOut
+  if .how = 'USER' then raise user full return 0
+  raise syntax 93.900 array('x')
+::class last inherit OutputStream
+::method lineOut
+  say 'last' arg(1)
+  raise user last return 0
+"#;
+    let run = scratch("target-ends");
+    std::fs::write(run.join("ends.rex"), PROGRAM).expect("the program");
+    let output = run_rexx(&["ends.rex"], &run, None);
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "USER FULL 0 a b 0\nUSER FULL 2 in\nSYNTAX 0 a b 0\nSYNTAX 2 in\n\
+         early USER FULL 0\nlast b\nboth USER FULL\n"
+    );
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    assert_eq!(output.status.code(), Some(0), "the exit status");
+}
+
+/// The error of a forwarded command is written also when the output's target raises a condition,
+/// which goes on to the handler after that. The bytes are the oracle's.
+// spec: class.nativecommandhandler.command
+#[cfg(unix)]
+#[test]
+fn a_forwarded_command_keeps_its_error_when_the_outputs_target_raises() {
+    passes_on(
+        "forward-refused",
+        "signal on syntax\n\
+         address passon 'echo out; echo err >&2' with output using (.refuses~new) error stem e.\n\
+         say 'not reached'\nsyntax: say condition('o')~code e.0 e.1\nexit\n\
+         ::class refuses inherit OutputStream\n::method lineOut\n\
+         \x20 raise syntax 93.900 array('x')\n",
+        "93.900 1 err\n",
+    );
+}
+
 /// A `.CommandHandler` native sent without a required argument raises 88.901, numbered and at
 /// the sending clause's line, as the oracle's native signature check does; ours raised 93.903.
 #[test]
@@ -309,7 +396,7 @@ bad:
 }
 
 /// A `NativeCommandHandler` native run on an object that stands for no native handler raises
-/// 98.907 naming the class, as any borrowed native does (`r[class.object.borrowed-native]`):
+/// 98.907 naming the class, as a borrowed method of the library does (`r[class.object.deviation.206]`):
 /// `kind` defined on another class, and a context's `!forward` given another object.
 #[test]
 fn a_native_handler_method_on_another_object_raises_98_907() {

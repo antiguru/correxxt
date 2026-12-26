@@ -1,4 +1,5 @@
-# The oracle's outcomes of base/keyword/CALL.testGroup whole, 10 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of base/keyword/CALL.testGroup whole, 15 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
 5	0	86d8cb453490755d	pass, assertions 222, rc 0, last started TEST_SYMBOL, failing []
 5	0	41cbfc0aa5e55517	pass, assertions 230, rc 0, last started TEST_SYMBOL, failing []
+5	0	88d0b24971585f47	pass, assertions 230, rc 0, last started TEST_SYMBOL, failing []

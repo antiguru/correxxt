@@ -44,6 +44,7 @@ fn make(table: &Table, mint: &mut dyn FnMut() -> ObjRef) -> ClassRegistry {
     enter_classes(&mut registry, table.classes, &ids);
 
     let methods = make_methods(&mut registry, table);
+    let metaclass = registry.metaclass(ids[0]);
     for (class, &id) in table.classes.iter().zip(&ids) {
         let entry = |method: Option<usize>| match method {
             Some(method) => OwnEntry::Method(methods[method]),
@@ -52,8 +53,14 @@ fn make(table: &Table, mint: &mut dyn FnMut() -> ObjRef) -> ClassRegistry {
         };
         let entries = class.instance_methods.iter();
         let entries: Vec<_> = entries.map(|&(name, own)| (name, entry(own))).collect();
+        for &(_, method) in &entries {
+            if let OwnEntry::Method(method) = method {
+                registry.set_native_receiver(method, id);
+            }
+        }
         registry.define(id, &entries);
         for &(name, method) in class.class_methods {
+            registry.set_native_receiver(methods[method], metaclass);
             registry.define_class_method(id, name, methods[method]);
         }
     }
@@ -78,6 +85,10 @@ fn enter_classes(registry: &mut ClassRegistry, classes: &[Class], ids: &[ObjRef]
         define(registry, id, class.id, superclass, kind, metaclass);
         // `class.methods.library`
         registry.mark_library(id);
+        // `class.object.new.own-kind`
+        if id != object {
+            registry.mark_own_kind(id);
+        }
     }
     registry.mark_metaclass(metaclass);
 }

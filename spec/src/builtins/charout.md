@@ -125,7 +125,7 @@ abcXYZ
 r[bif.charout.close]
 When both `string` and `start` are omitted, CHAROUT closes the stream and
 answers 0. The characters written are in the stream afterwards, or
-[NOTREADY is raised](r:bif.stream.deviation.265), and its
+[NOTREADY is raised](r:bif.stream.write.failed.close), and its
 [next use](r:bif.index.stream.lifetime) opens it afresh. CHAROUT opens a stream
 that is not open in order to close it, so on a file that does not exist
 this creates it; the same is true of every call of CHAROUT, even one that

@@ -6,8 +6,8 @@ if [ "$#" -ne 0 ] && { [ "$#" -ne 1 ] || [ "$1" != --standalone ]; }; then
     exit 2
 fi
 cd "$(dirname "$0")/.."
-OOTEST_REVISION=14328
-OODOCS_REVISION=14315
+OOTEST_REVISION=14386
+OODOCS_REVISION=14377
 SVN=https://svn.code.sf.net/p/oorexx/code-0
 
 books=(rexxref)

@@ -1999,7 +1999,7 @@ fn a_refusal_after_main_ended_in_a_nested_round_is_reported() {
              ::method init\n  expose started done\n  started = 0\n  done = 0\n\
              ::method spin unguarded\n  self~started = 1\n  \
              interpret \"do while \\self~done; end\"\n  say 'spin ended'\n  \
-             x = .local~sendWith('ZZZ=', .array~new(1))\n  say 'spin after' x\n"
+             x = 'a'~send('OBJECTNAME=', 'b')\n  say 'spin after' x\n"
         )
     };
     for (end, expected) in [
@@ -2016,8 +2016,7 @@ fn a_refusal_after_main_ended_in_a_nested_round_is_reported() {
             assert_eq!(outcome.exit_code, 120, "{end}: {}", stderr(&outcome));
             assert_eq!(
                 stderr(&outcome),
-                "correxxt: an entry-method assignment to \"ZZZ\" with no value is not \
-                 implemented\n"
+                "correxxt: OBJECTNAME= on a String is refused because a String is value-based (Deviation 36)\n"
             );
             let printed = stdout(&outcome);
             let mut lines: Vec<&str> = printed.lines().collect();

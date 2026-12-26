@@ -217,8 +217,8 @@ The text that `charOut` has written after the last line end is not yet a line,
 and it is kept. It is written as a line by the next `lineOut`, which appends
 to it its own string, by [`flush`](r:class.commandoutput.flush), by
 [`close`](r:class.commandoutput.close) and when the method `command` of the
-handler returns, so that nothing is lost at the end of a command; a condition
-that ends the method leaves it unwritten ([the conditions
+handler ends, so that nothing is lost at the end of a command, also when a
+condition ends the method ([the conditions
 rule](r:class.commandhandler.conditions.redirected)). The text
 that was kept is written once, and it ends a line each time: after `flush` or
 `close` a later `charOut` begins a new line.
@@ -268,8 +268,9 @@ runs as one that `lineOut` called: a SYNTAX that it raises leaves `lineOut` and
 goes on to the handler, and any other condition that it raises for its caller
 meets no trap. When a file or an object of the class `Stream` cannot write a
 line, its NOTREADY is raised in the code that sent the command, once the command
-is over, so that a full disk is not hidden (ooRexx says nothing there,
-[Deviation 265](r:bif.stream.deviation.265)).
+is over, so that a full disk is not hidden, and once for each write that fails
+([Deviation 265](r:bif.stream.deviation.265)). A condition that ended the
+method is raised in its place.
 
 ```rexx
 x = .commandhandler~register('spec_co_written', .writer~new)

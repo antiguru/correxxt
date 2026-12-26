@@ -304,14 +304,13 @@ it is called, exit code 120. ooRexx does not check the object and crashes.
 Not covered: a metaclass `NEW` that answers something other than a class
 raises `SYNTAX 99.927` ([its rule](r:class.class.metaclass-new)), and a
 native method run on a receiver of the wrong kind raises a trappable
-`SYNTAX 98.907`, as [the rule](r:class.object.borrowed-native) says.
+`SYNTAX 98.901`, as [the rule](r:class.object.borrowed-native) says.
 
-## 29. An entry assignment with no value
+## 29. Withdrawn
 
-`d~"A="()` on a Directory, a StringTable or a Properties, with no argument,
-is refused, exit code 120, and so is `d~unknown('A=', args)` sent directly
-with an argument array that holds no item. ooRexx stores an unrelated leftover
-value for the first and removes the entry for the second.
+An entry assignment with no value, such as `d~"A="()` on a Directory, a
+StringTable or a Properties, removes the entry, as in ooRexx r14385
+([rule](r:class.directory.unknown.no-value)). Withdrawn on 2026-12-26.
 
 ## 30. Withdrawn
 
@@ -759,12 +758,12 @@ it is killed. Narrowed by the owner on 2026-11-24 (ooRexx r13624, upstream
 RegularExpression `match` or `pos` with no pattern, and `match`, `pos` or
 `parse` after `uninit`, and SysWordexp of a word list it rejects raise a
 condition. ooRexx crashes. The RegularExpression cases raise `SYNTAX 98.901`,
-ruled by the owner on 2026-12-07 (#1396). A RegularExpression pattern that
-nests groups and alternatives more than 99999 levels deep raises `SYNTAX 5`,
-where ooRexx runs out of stack, ruled by the owner on 2026-12-12 (#1562).
+ruled by the owner on 2026-12-07 (#1396).
 Narrowed for a missing group of SysGetgrnam and SysGetgrgid and for a
 SockSelect entry that is no socket, which answer as ooRexx does (ooRexx
-r14327, upstream bugs #2301 and #2302).
+r14327, upstream bugs #2301 and #2302), and for a RegularExpression pattern
+that nests groups too deep or has many alternatives (ooRexx r14345, upstream
+bug #2321).
 
 ## 89. Line numbers of rewritten extension packages
 
@@ -2030,29 +2029,24 @@ On r13934 SIGL names the next clause. The control gives 11 on correxxt and
 ## 210. A DateTime period boundary outside the range
 
 `DateTime`'s `startOf` and `endOf` raise `SYNTAX 88.917` exactly where the
-boundary they answer lies outside the range of a `DateTime`, and answer the
-last microsecond of 9999 as the end of a period that ends then. ooRexx raises
-`SYNTAX 40.19` from an inner DATE call where the boundary of a minute, hour,
-day, week, month or quarter is outside the range, and refuses `endOf` for a
-period that ends at the last microsecond of 9999. It also refuses both
-methods, whatever the shift, where the receiver's own week, decade, century or
-millennium starts before year 1 ([rule](r:class.datetime.deviation.210)).
+boundary they answer lies outside the range of a `DateTime`. ooRexx's `endOf`
+raises it too for an end inside the range where the period, a week, a decade, a
+century or a millennium, starts before year 1. For a shift of quarters, decades,
+centuries or millennia that stands for a count of months or years with more than
+nine digits, ooRexx raises `SYNTAX 88.903`
+([rule](r:class.datetime.deviation.210)).
 Ruled by the owner on 2026-12-11 (#1456).
 
-## 211. DateTime endOf's day abbreviation
+## 211. Withdrawn
 
-`DateTime`'s `endOf` takes the abbreviations of a period that `startOf`
-takes, so `D` names a day. ooRexx's `endOf` raises `SYNTAX 88.916` for `D`
-and needs `DA` ([rule](r:class.datetime.deviation.211)). Ruled by the owner
-on 2026-12-11 (#1456).
+`D` names a day for `DateTime`'s `endOf` as for `startOf`, as in ooRexx r14385
+([rule](r:class.datetime.period.names)). Withdrawn on 2026-12-26.
 
-## 212. DateTime's negative first weekday
+## 212. Withdrawn
 
-A first weekday given to `DateTime`'s `startOf` or `endOf` raises `SYNTAX
-88.916` for a negative number, as for any other number outside 0 to 7. ooRexx
-takes a negative whole number and starts the week on the day it names modulo 7,
-while it refuses 8 and over ([rule](r:class.datetime.deviation.212)). Ruled by
-the owner on 2026-12-11 (#1456).
+A negative first weekday given to `DateTime`'s `startOf` or `endOf` raises
+`SYNTAX 88.916`, as in ooRexx r14385 ([rule](r:class.datetime.period.weekday)).
+Withdrawn on 2026-12-26.
 
 ## 213. An array read from a VariableReference
 
@@ -2368,15 +2362,11 @@ was for keeps its value ([rule](r:instr.do.deviation.243)). ooRexx raises
 nothing: it drops that variable for the pass and goes on with the loop. Ruled
 by the owner on 2026-12-18 (#1863).
 
-## 244. A writeLines that raises leaves no file
+## 244. Withdrawn
 
 `File~writeLines` reads the collection and the strings of its items before it
-opens the file, so a call that raises neither creates the file nor changes one
-that exists ([rule](r:class.file.deviation.244)). ooRexx opens the file after
-it checks the mode and before it reads the collection: when it then raises,
-such as `SYNTAX 98.913` for a collection whose `request` answers no array, a
-file that did not exist is left behind empty, and with `Replace` an existing
-file is left emptied. Ruled by the owner on 2026-12-18 (#1855).
+opens the file, as in ooRexx r14385 ([rule](r:class.file.writelines)). Withdrawn
+on 2026-12-26.
 
 ## 245. A HALT pending as a CATCH or FINALLY clause starts
 
@@ -2438,13 +2428,14 @@ with names are written out in full on correxxt and on ooRexx r14230. See the
 ## 251. A TLS name that is no host name is refused
 
 `startTLS` of the `oosockets.cls` package, given a name that is no host name
-or address, such as `""`, raises `SYNTAX 48.4` with `not a host name or
-address` before any handshake and closes the socket, and `TLSSocket~new` given
-such a host raises the same before it connects
-([rule](r:oosockets.tlssocket.deviation.251)). ooRexx r13934 starts the
-handshake with the name: with `""` it checks no name, so that a certificate
-made for another host is accepted, and another name is checked as a host name. Ruled by
-the owner on 2026-12-19 (#1245).
+or address, such as `127.1`, `.example` or `a..b`, raises `SYNTAX 48.4` with
+`not a host name or address` before any handshake and closes the socket, and
+`TLSSocket~new` given such a host raises the same before it connects
+([rule](r:oosockets.tlssocket.deviation.251)). ooRexx makes the handshake and
+checks the certificate for the name as a host name, so that its `SYNTAX 48.4`
+says `certificate does not match the host name`. The null string and a name
+with a NUL are refused as ooRexx refuses them. Ruled by the owner on
+2026-12-19 (#1245).
 
 ## 252. Reads after a failed server handshake fail again at once
 
@@ -2519,26 +2510,28 @@ owner ruled on 2026-12-21 that correxxt preserves the reusable socket state
 
 Where ooRexx's `yaml.cls` reads valid YAML as something else than the YAML 1.2.2
 specification says, correxxt's follows the specification
-([rule](r:pkg.yaml.deviation.259)). The rule lists the kinds of text: flow
-collections with an anchor or a tag, pairs in flow sequences, keys without a
+([rule](r:pkg.yaml.deviation.259)). The rule lists the kinds of text: pairs in flow sequences, keys without a
 value, folded blocks, tags, merge keys, long numbers and documents that are null.
 ooRexx reads such a text without an error and answers another object, often a
 string. Flow collections more than 255 deep are refused, a limit of the parser
 that ooRexx does not have. In double quotes `\x` stands for a character, and ooRexx
 answers a byte. A text that is no YAML is refused, while ooRexx often answers an
 object, such as what comes before the fault. One kind is read all the same: a plain scalar in a flow
-collection that goes on at the left edge. Ruled by the owner on 2026-12-23 (#2069, #2082).
+collection that goes on at the left edge. Ruled by the owner on 2026-12-23 (#2069, #2082). Narrowed for
+flow collections with an anchor or a tag (ooRexx r14381, upstream bug #2337).
 
 ## 260. YAML that is written reads back as the same object
 
 correxxt's `yaml.cls` writes a negative number plain, and quotes each string that
 would be read as something else ([rule](r:pkg.yaml.deviation.260)). ooRexx's puts
 a negative number in quotes, which makes it a string for other YAML readers, and
-writes some strings, anchors and merged mappings so that they do not come back.
+writes some strings, the anchors of tagged objects and some merged mappings so that they do
+not come back.
 A collection that is in more than one place gets an anchor also where the program
 gives none, so it is still one object when it is read, and a short text of nested
 aliases does not grow without bound when it is written again. The owner ruled on
-the negative numbers, the strings and the anchors on 2026-12-23 (#2069).
+the negative numbers, the strings and the anchors on 2026-12-23 (#2069). Narrowed for
+the anchors of sequences in sequences (ooRexx r14381, upstream bug #2337).
 
 ## 261. CSV that is written is valid
 
@@ -2558,27 +2551,15 @@ by the owner on 2026-12-23 (#2070, #2082), and for `skipBOM?` on 2026-12-25 (#22
 ## 262. EXECIO loses no data
 
 correxxt's `EXECIO` ([rule](r:hostemu.index.deviation.262)) works in the cases below where
-ooRexx's loses data, refuses the work or hides an error. `HostEmu` stands for the
+ooRexx's loses data or hides an error. `HostEmu` stands for the
 command of that name in IBM's TSO/E and CMS, so IBM's manuals decide where they say
 something. TSO/E is the z/OS 2.1 TSO/E REXX Reference (SA32-0972-00), chapter 10,
 "EXECIO"; CMS is the z/VM 7.5 CMS Commands and Utilities Reference (SC24-6260-75),
-chapter 2, "EXECIO".
+chapter 2, "EXECIO". Narrowed for a file that may not be written, a line with a
+`'00'x` or of 99,999 characters or more, `SKIP LIFO`, a number above 2,147,483,647 and
+lines that can't be written, where correxxt and ooRexx answer the same (ooRexx r14363
+and r14366, upstream bugs #2329 and #2335).
 
-* A file that the program may not write is read. ooRexx's refuses it. In TSO/E,
-  `DISKR` opens for input and only `DISKRU` for update. CMS opens a file for reading
-  when the first thing done to it is a read (z/VM 7.4 CMS Macros and Functions
-  Reference, SC24-6262-74, "FSREAD", usage note 16).
-* A line keeps what comes after a `'00'x`. ooRexx's cuts it there. Neither manual
-  gives that character a meaning in a line. In CMS a null line is one of length 0, and
-  a record can be made of nothing but `'00'x` ("FSREAD", usage note 7).
-* `SKIP LIFO` puts nothing on the queue. ooRexx's queues the lines. In both manuals
-  `SKIP` reads lines and puts them nowhere.
-* A number above 2,147,483,647 is taken as it is, for the lines to move and for the line
-  to begin at. ooRexx's takes it modulo 4,294,967,296, so that it can read the wrong
-  lines. CMS allows every whole number from 0 on and TSO/E every decimal number, and
-  neither names a limit. The owner chose this for the line to begin at on 2026-12-23.
-* A line is read whole however long it is. ooRexx's reads one of 99,999
-  characters or more as several lines. The owner chose this on 2026-12-23.
 * `DISKW` without a line to write leaves a file alone that is not open: with a count of
   0, and with `*` or a higher count where the queue is empty or the stem has no line.
   ooRexx's makes the file, or empties it if it is there, so that a program that closes a
@@ -2589,12 +2570,8 @@ chapter 2, "EXECIO".
   emptied there. The owner chose IBM's rule on 2026-12-23.
 * A read that fails answers 103 and raises `FAILURE`. ooRexx's takes it for the end of
   the file. In CMS it is 100 and the return code of the read, which is 3 for a failed
-  operation ("FSREAD"), and in TSO/E 20.
-* Lines that can't be written answer 113 on a full disk and 103 after any other error.
-  ooRexx's answers 0. Both manuals have a return code other than 0 for this, but not the
-  same one: 20 in TSO/E, and in CMS 100 and the return code of the write, which is 13
-  for a full disk and 3 for an input or output error. The owner chose CMS's on
-  2026-12-23.
+  operation (z/VM 7.4 CMS Macros and Functions Reference, SC24-6262-74, "FSREAD"), and
+  in TSO/E 20.
 
 ## 263. An FTP session that goes wrong does not get stuck or mix up data
 
@@ -2628,18 +2605,18 @@ it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).
 
 ## 265. A write that fails is not hidden
 
-An operation that closes a stream, or opens an open one again, answers the
-failure of a write that the stream held and raises NOTREADY
-([rule](r:bif.stream.deviation.265)). ooRexx answers `READY:` or 0 and raises
-nothing, so a program that fills a disk loses lines and is told that all went
-well. Only `FLUSH` reports the failure there. The code that sent a command gets
-NOTREADY too for a line that a command handler wrote and the file cannot take,
-where ooRexx says nothing. A `SysFileMove` to another file system that cannot write the whole file removes the part it wrote
+The code that sent a command gets NOTREADY for each write to a stream that a
+[redirection](r:bif.stream.deviation.265) or a command handler makes and the file
+cannot take. ooRexx raises it once, as it closes a stream that the instruction
+names, and says nothing for an instance of `Stream`. A `SysFileMove` to another
+file system that cannot write the whole file removes the part it wrote
 ([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. When the last
 write of a copy is cut short, `SysFileMove` and `SysFileCopy` answer the system's
 number ([rule](r:util.sysfilecopy.deviation.265)). ooRexx answers 0 for both, and
 its `SysFileMove` has then deleted the source. Ruled by the owner on 2026-12-23
 (#2096), on 2026-12-24 for `SysFileCopy`, and on 2026-12-25 for command handlers.
+Narrowed for the operations of a stream itself, which fail as ooRexx's do (ooRexx
+r14385, upstream bug #2326).
 
 ## 266. Withdrawn
 
@@ -2803,20 +2780,18 @@ A carriage return at the very end of the output that ADDRESS WITH redirects is
 kept, as LINEIN keeps it ([rule](r:instr.address.deviation.283)). ooRexx drops
 it, which is reported as ooRexx bug 2330. Ruled by the owner on 2026-12-25.
 
-## 284. A target that is also the input of a command that a condition ends
+## 284. Withdrawn
 
-A replace empties such a target and the lines written before the condition stay
-in it, as for a target that is not the input
-([rule](r:instr.address.deviation.284)). ooRexx leaves it as it was and loses the
-lines, which is reported as ooRexx bug 2331. Ruled by the owner on 2026-12-25.
+A target that is also the input of a command that a condition ends keeps the
+lines written before the condition, as in ooRexx r14385
+([rule](r:instr.address.with.ended)). Withdrawn when ooRexx fixed its bug 2331
+(r14373).
 
-## 285. FAILURE with the return code `.nil` under SIGNAL ON ANY
+## 285. Withdrawn
 
-A command handler that asks for FAILURE with the return code `.nil` raises
-FAILURE for a trap for ANY too ([rule](r:class.commandcontext.deviation.285)).
-ooRexx raises NOSTRING there when the command is traced, as it is with the default
-trace setting, which is reported as ooRexx bug 2332. Ruled by the owner on
-2026-12-25.
+A FAILURE with the return code `.nil` is what a trap for ANY takes, as in ooRexx
+r14385 ([rule](r:class.commandcontext.raise.nil)). Withdrawn when ooRexx fixed
+its bug 2332 (r14383).
 
 ## 286. The time zone after the program asked for the time
 
@@ -2834,11 +2809,10 @@ word it does not know ([rule](r:bif.stream.deviation.287)). ooRexx ignores the 0
 byte and what follows it. [Deviation 165](r:bif.date.deviation.165) is the same
 for DATE. Ruled by the owner on 2026-12-25.
 
-## 288. INIT among the instance methods of DateTime
+## 288. Withdrawn
 
-`instanceMethods` does not list `INIT` for `DateTime`, as for every other built-in
-class but `Object` ([rule](r:class.datetime.deviation.288)). ooRexx lists it. Ruled by the
-owner on 2026-12-25.
+`instanceMethods` does not list `INIT` for `DateTime`, as in ooRexx r14385
+([rule](r:class.datetime.instance-methods)). Withdrawn on 2026-12-26.
 
 ## 289. A RETURN after a REPLY that found no memory
 
@@ -2848,12 +2822,10 @@ had, a RETURN with an expression hands its value to the caller
 a REPLY that replied, though the REPLY gave the caller no value. Ruled by the
 owner on 2026-12-25.
 
-## 290. A record that the file cannot take
+## 290. Withdrawn
 
-When the system refuses the blanks that LINEOUT fills a record up with, as on a
-full disk, LINEOUT stops, answers 1 and raises NOTREADY, as for any write that
-fails ([rule](r:bif.stream.deviation.290)). In ooRexx the LINEOUT never ends.
-Ruled by the owner on 2026-12-25.
+A LINEOUT to a stream of records ends when the system refuses the blanks, as in
+ooRexx r14385 ([rule](r:bif.stream.write.failed)). Withdrawn on 2026-12-26.
 
 ## 291. A trace line that its setMakeString method refuses
 

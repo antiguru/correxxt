@@ -1,3 +1,4 @@
-# The oracle's outcomes of corpus/lang/trace_debug_ignores_trace.rex program, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of corpus/lang/trace_debug_ignores_trace.rex program, 10 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
 5	0	c195fd3919719b0d	rc 0, stdout 1 lines, stderr 9 lines
+5	0	e4a539c0f90475f6	rc 0, stdout 1 lines, stderr 9 lines

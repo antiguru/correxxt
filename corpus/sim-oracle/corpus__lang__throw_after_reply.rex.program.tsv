@@ -1,3 +1,4 @@
-# The oracle's outcomes of corpus/lang/throw_after_reply.rex program, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of corpus/lang/throw_after_reply.rex program, 10 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
 5	0	361569f8235c9a45	rc 0, stdout 2 lines, stderr 3 lines
+5	0	d21b2e78a19dc746	rc 0, stdout 2 lines, stderr 3 lines

@@ -15,7 +15,7 @@ return testResult
   self~assertSame(1, 1)
 
 ::method test_b
-  r = .local~send('ZZZ=')
+  r = 'a'~send('OBJECTNAME=', 'b')
   self~assertSame(1, 1)
 
 ::method test_c

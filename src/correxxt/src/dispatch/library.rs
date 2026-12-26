@@ -982,8 +982,10 @@ impl Interp {
         }
         let raised = popped.raise(self);
         // A condition that does not travel keeps its `RC` object and its
-        // entries for the condition object the command raises.
-        for object in [popped.rc, popped.entries].into_iter().flatten() {
+        // entries for the condition object the command raises, and the end of
+        // the redirection can run code before any condition is raised.
+        let kept = [popped.rc, popped.entries, popped.additional, popped.result];
+        for object in kept.into_iter().flatten() {
             self.roots.activity_mut().push_temp(object);
         }
         Ok(HandledCommand {

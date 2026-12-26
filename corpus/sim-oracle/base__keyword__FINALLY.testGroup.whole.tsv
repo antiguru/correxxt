@@ -1,3 +1,4 @@
-# The oracle's outcomes of base/keyword/FINALLY.testGroup whole, 30 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of base/keyword/FINALLY.testGroup whole, 60 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
 30	0	101ae5521d21ff36	pass, assertions 341, rc 0, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing []
+30	0	609f5ed3f89b3c2b	pass, assertions 358, rc 0, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing []
