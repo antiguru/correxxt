@@ -34,6 +34,7 @@ if stream(held, 'c', 'open read') \== 'ERROR:13' then exit 11
 spec = 'C:\a\b.rex'
 if filespec('d', spec) \== 'C:' | filespec('l', spec) \== 'C:\a\' then exit 12
 if filespec('p', spec) \== '\a\' | filespec('n', spec) \== 'b.rex' then exit 13
+if filespec('d', '\\?\C:\a') \== '\\?\C:' | filespec('n', 'C:\a\b.txt:s') \== 'b.txt:s' then exit 24
 /* spec: bif.qualify.windows */
 if qualify('//a/../b') \== '\\a\..\b' then exit 14
 /* spec: class.file.separators */

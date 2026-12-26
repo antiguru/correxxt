@@ -268,8 +268,7 @@ pub(crate) fn filespec_builtin(
 /// The piece of `spec` that `option`'s first letter selects. Purely textual:
 /// the file need not exist, and nothing here touches the file system. On unix
 /// the drive is always the null string, and only `/` divides a path. On
-/// Windows `\`, `/` and the colon of a drive divide it, the drive is a letter
-/// and its colon at the start, and the path is the location without the drive
+/// Windows a drive comes first and `\` and `/` divide what follows it
 /// (`bif.filespec.windows`).
 fn filespec_piece(interp: &mut Interp, option: &[u8], spec: &[u8]) -> Result<ObjRef, Failure> {
     let option = &option[..option.first().map_or(0, |first| usize::from(*first != 0))];
@@ -283,49 +282,63 @@ fn filespec_piece(interp: &mut Interp, option: &[u8], spec: &[u8]) -> Result<Obj
         )
         .into());
     };
-    let divides = |byte: &u8| {
-        if cfg!(windows) {
-            matches!(byte, b'\\' | b'/' | b':')
-        } else {
-            *byte == b'/'
-        }
-    };
-    let cut = spec.iter().rposition(divides);
-    let drive = match spec {
-        [letter, b':', ..] if cfg!(windows) && letter.is_ascii_alphabetic() => &spec[..2],
-        _ => &[][..],
-    };
-    let answer: Vec<u8> = match letter {
-        // Unix has no drive letter, and the answer is the null string.
-        b'D' => drive.to_vec(),
-        b'L' => match cut {
-            None => Vec::new(),
-            Some(at) => spec[..=at].to_vec(),
-        },
-        b'P' => match cut {
-            None => Vec::new(),
-            Some(at) => spec[drive.len()..=at].to_vec(),
-        },
-        b'N' => match cut {
-            None => spec.to_vec(),
-            Some(at) => spec[at + 1..].to_vec(),
-        },
+    #[cfg(windows)]
+    let (drive, location) = windows_division(spec);
+    // Unix has no drive, and only `/` divides.
+    #[cfg(not(windows))]
+    let (drive, location) = (
+        0,
+        spec.iter()
+            .rposition(|byte| *byte == b'/')
+            .map_or(0, |at| at + 1),
+    );
+    Ok(interp.text_built(piece(letter, spec, drive, location)))
+}
+
+/// The piece that the option `letter` selects of `spec`, whose drive is its
+/// first `drive` bytes and whose location its first `location` bytes.
+fn piece(letter: u8, spec: &[u8], drive: usize, location: usize) -> Vec<u8> {
+    let name = &spec[location..];
+    match letter {
+        b'D' => spec[..drive].to_vec(),
+        b'L' => spec[..location].to_vec(),
+        b'P' => spec[drive..location].to_vec(),
+        b'N' => name.to_vec(),
         // What follows the last dot of the name, wherever that dot sits, so
         // a name that starts with a dot has the rest as its extension
         // (`r[bif.filespec.extension]`).
-        b'E' => {
-            let name = match cut {
-                None => spec,
-                Some(at) => &spec[at + 1..],
-            };
-            match name.iter().rposition(|byte| *byte == b'.') {
-                None => Vec::new(),
-                Some(at) => name[at + 1..].to_vec(),
-            }
-        }
+        b'E' => match name.iter().rposition(|byte| *byte == b'.') {
+            None => Vec::new(),
+            Some(at) => name[at + 1..].to_vec(),
+        },
         other => unreachable!("{other} is not one of the options just checked"),
+    }
+}
+
+/// Where `FILESPEC` divides `spec` on Windows: the length of its drive and the
+/// length of its location, the drive and the path up to and including the
+/// last `\` or `/` after the drive (`bif.filespec.windows`).
+#[cfg(any(windows, test))]
+fn windows_division(spec: &[u8]) -> (usize, usize) {
+    let separator = |byte: &u8| matches!(byte, b'\\' | b'/');
+    // `\\?\` or `//?/` in front of a drive, as in `\\?\C:\a`, belongs to it.
+    let start = match spec {
+        [a, b, b'?', c, ..] if separator(a) && separator(b) && separator(c) => 4,
+        _ => 0,
     };
-    Ok(interp.text_built(answer))
+    // A drive is at most one character and a colon. ooRexx takes everything
+    // up to the first colon, so that `a\b:c` has the drive `a\b:`; here that
+    // colon names a stream of the file `b`, and the name keeps it.
+    let drive = match &spec[start..] {
+        [b':', ..] => start + 1,
+        [_, b':', ..] => start + 2,
+        _ => 0,
+    };
+    let location = spec[drive..]
+        .iter()
+        .rposition(separator)
+        .map_or(drive, |at| drive + at + 1);
+    (drive, location)
 }
 
 /// `BEEP`'s bounds.
@@ -550,6 +563,247 @@ mod tests {
         let outcome = crate::run_program("/t.rex", source.to_vec(), crate::Invocation::none());
         assert_eq!(outcome.exit_code, 0);
         assert_eq!(String::from_utf8_lossy(&outcome.stdout), "/h /h/x\n[][]\n");
+    }
+
+    /// **`FILESPEC` divides a name on Windows as ooRexx does there**: each row
+    /// is ooRexx r14327's answer on Windows for drive, path, name, location
+    /// and extension (engine-comparison/windows-paths-probe.md). Where the
+    /// text before the first colon is longer than one character, ooRexx takes
+    /// it all as the drive and here the colon stays in the path or name.
+    // spec: bif.filespec.windows
+    #[test]
+    fn filespec_divides_a_name_on_windows_as_oorexx_does() {
+        type Row = (
+            &'static [u8],
+            &'static [u8],
+            &'static [u8],
+            &'static [u8],
+            &'static [u8],
+            &'static [u8],
+        );
+        let pieces = |spec: &[u8]| {
+            let (drive, location) = super::windows_division(spec);
+            [b'D', b'P', b'N', b'L', b'E'].map(|letter| super::piece(letter, spec, drive, location))
+        };
+        let same: &[Row] = &[
+            (b"C:/a/b.txt", b"C:", b"/a/", b"b.txt", b"C:/a/", b"txt"),
+            (b"C:\\a/b.txt", b"C:", b"\\a/", b"b.txt", b"C:\\a/", b"txt"),
+            (
+                b"C:\\a\\b.txt",
+                b"C:",
+                b"\\a\\",
+                b"b.txt",
+                b"C:\\a\\",
+                b"txt",
+            ),
+            (b"C:b.txt", b"C:", b"", b"b.txt", b"C:", b"txt"),
+            (b"a/b", b"", b"a/", b"b", b"a/", b""),
+            (b"a\\b", b"", b"a\\", b"b", b"a\\", b""),
+            (b"\\a\\b", b"", b"\\a\\", b"b", b"\\a\\", b""),
+            (b"/a/b", b"", b"/a/", b"b", b"/a/", b""),
+            (
+                b"\\\\server\\share\\d\\f.txt",
+                b"",
+                b"\\\\server\\share\\d\\",
+                b"f.txt",
+                b"\\\\server\\share\\d\\",
+                b"txt",
+            ),
+            (
+                b"//server/share/f.txt",
+                b"",
+                b"//server/share/",
+                b"f.txt",
+                b"//server/share/",
+                b"txt",
+            ),
+            (
+                b"\\\\server\\share",
+                b"",
+                b"\\\\server\\",
+                b"share",
+                b"\\\\server\\",
+                b"",
+            ),
+            (
+                b"\\\\?\\C:\\a\\b.txt",
+                b"\\\\?\\C:",
+                b"\\a\\",
+                b"b.txt",
+                b"\\\\?\\C:\\a\\",
+                b"txt",
+            ),
+            (b"\\\\.\\NUL", b"", b"\\\\.\\", b"NUL", b"\\\\.\\", b""),
+            (b"C:\\", b"C:", b"\\", b"", b"C:\\", b""),
+            (b"C:/", b"C:", b"/", b"", b"C:/", b""),
+            (b"C:", b"C:", b"", b"", b"C:", b""),
+            (b"C:\\a\\", b"C:", b"\\a\\", b"", b"C:\\a\\", b""),
+            (b"C:/a/", b"C:", b"/a/", b"", b"C:/a/", b""),
+            (
+                b"C:\\a\\\\b.txt",
+                b"C:",
+                b"\\a\\\\",
+                b"b.txt",
+                b"C:\\a\\\\",
+                b"txt",
+            ),
+            (
+                b"C:\\a\\..\\b.txt",
+                b"C:",
+                b"\\a\\..\\",
+                b"b.txt",
+                b"C:\\a\\..\\",
+                b"txt",
+            ),
+            (
+                b"C:/a/./b.txt",
+                b"C:",
+                b"/a/./",
+                b"b.txt",
+                b"C:/a/./",
+                b"txt",
+            ),
+            (b"../b", b"", b"../", b"b", b"../", b""),
+            (b"..\\..\\b", b"", b"..\\..\\", b"b", b"..\\..\\", b""),
+            (b".", b"", b"", b".", b"", b""),
+            (b"..", b"", b"", b"..", b"", b""),
+            (b"", b"", b"", b"", b"", b""),
+            (b"\\", b"", b"\\", b"", b"\\", b""),
+            (b"/", b"", b"/", b"", b"/", b""),
+            (
+                b"C:\\a.b\\c.tar.gz",
+                b"C:",
+                b"\\a.b\\",
+                b"c.tar.gz",
+                b"C:\\a.b\\",
+                b"gz",
+            ),
+            (b"C:\\a.b\\c", b"C:", b"\\a.b\\", b"c", b"C:\\a.b\\", b""),
+            (b"C:/a.b/c", b"C:", b"/a.b/", b"c", b"C:/a.b/", b""),
+            (b".config", b"", b"", b".config", b"", b"config"),
+            (b"c.", b"", b"", b"c.", b"", b""),
+            (b"c:\\x\\y.z", b"c:", b"\\x\\", b"y.z", b"c:\\x\\", b"z"),
+            (b"NUL", b"", b"", b"NUL", b"", b""),
+            (b"1:\\a", b"1:", b"\\", b"a", b"1:\\", b""),
+            (
+                b"C:\\a\\b.txt ",
+                b"C:",
+                b"\\a\\",
+                b"b.txt ",
+                b"C:\\a\\",
+                b"txt ",
+            ),
+            (
+                b"C:\\a\\b.txt.",
+                b"C:",
+                b"\\a\\",
+                b"b.txt.",
+                b"C:\\a\\",
+                b"",
+            ),
+            (
+                b"C:\\a\\b.txt:s",
+                b"C:",
+                b"\\a\\",
+                b"b.txt:s",
+                b"C:\\a\\",
+                b"txt:s",
+            ),
+            (
+                b"C:/a/b.txt:s:$DATA",
+                b"C:",
+                b"/a/",
+                b"b.txt:s:$DATA",
+                b"C:/a/",
+                b"txt:s:$DATA",
+            ),
+            (b"a:b:c", b"a:", b"", b"b:c", b"a:", b""),
+            (b":", b":", b"", b"", b":", b""),
+            (b":b", b":", b"", b"b", b":", b""),
+            (b":\\b", b":", b"\\", b"b", b":\\", b""),
+            (b"C::b", b"C:", b"", b":b", b"C:", b""),
+            (b"C:\\a.b\\", b"C:", b"\\a.b\\", b"", b"C:\\a.b\\", b""),
+            (b"a.b/", b"", b"a.b/", b"", b"a.b/", b""),
+            (
+                b"\\\\?\\UNC\\server\\share\\f.txt",
+                b"",
+                b"\\\\?\\UNC\\server\\share\\",
+                b"f.txt",
+                b"\\\\?\\UNC\\server\\share\\",
+                b"txt",
+            ),
+            (
+                b"//?/C:/a/b.txt",
+                b"//?/C:",
+                b"/a/",
+                b"b.txt",
+                b"//?/C:/a/",
+                b"txt",
+            ),
+            (b"\\\\server", b"", b"\\\\", b"server", b"\\\\", b""),
+            (
+                b"\\\\server\\",
+                b"",
+                b"\\\\server\\",
+                b"",
+                b"\\\\server\\",
+                b"",
+            ),
+            (
+                b"\\\\server\\share\\",
+                b"",
+                b"\\\\server\\share\\",
+                b"",
+                b"\\\\server\\share\\",
+                b"",
+            ),
+            (b"\\\\", b"", b"\\\\", b"", b"\\\\", b""),
+            (b"//", b"", b"//", b"", b"//", b""),
+            (b"C:\\\\", b"C:", b"\\\\", b"", b"C:\\\\", b""),
+            (b"C:\\\\a", b"C:", b"\\\\", b"a", b"C:\\\\", b""),
+            (b"a\\\\", b"", b"a\\\\", b"", b"a\\\\", b""),
+            (b"a//b//", b"", b"a//b//", b"", b"a//b//", b""),
+            (b"..\\", b"", b"..\\", b"", b"..\\", b""),
+            (b"./", b"", b"./", b"", b"./", b""),
+            (b"C:..", b"C:", b"", b"..", b"C:", b""),
+            (b"C:.", b"C:", b"", b".", b"C:", b""),
+            (b"C:\\..\\a", b"C:", b"\\..\\", b"a", b"C:\\..\\", b""),
+            (
+                b"\\\\server\\share\\..\\..\\f",
+                b"",
+                b"\\\\server\\share\\..\\..\\",
+                b"f",
+                b"\\\\server\\share\\..\\..\\",
+                b"",
+            ),
+            (b"C:\\a\\...", b"C:", b"\\a\\", b"...", b"C:\\a\\", b""),
+            (b"...", b"", b"", b"...", b"", b""),
+            (b".a.b", b"", b"", b".a.b", b"", b"b"),
+            (b"a..b", b"", b"", b"a..b", b"", b"b"),
+            (b"a.", b"", b"", b"a.", b"", b""),
+            (b"a b\\c d.e f", b"", b"a b\\", b"c d.e f", b"a b\\", b"e f"),
+            (b"COM1", b"", b"", b"COM1", b"", b""),
+            (b"nul.txt", b"", b"", b"nul.txt", b"", b"txt"),
+            (b"C:\\a\\NUL", b"C:", b"\\a\\", b"NUL", b"C:\\a\\", b""),
+            (b"z:b", b"z:", b"", b"b", b"z:", b""),
+            (b"Z:\\q", b"Z:", b"\\", b"q", b"Z:\\", b""),
+            (b"C:\\a\\ ", b"C:", b"\\a\\", b" ", b"C:\\a\\", b""),
+            (b"C:\\ a", b"C:", b"\\", b" a", b"C:\\", b""),
+        ];
+        for (spec, drive, path, name, location, extension) in same {
+            let want = [drive, path, name, location, extension].map(|piece| piece.to_vec());
+            assert_eq!(pieces(spec), want, "{}", String::from_utf8_lossy(spec));
+        }
+        let differing: &[Row] = &[
+            (b"ab:\\c", b"", b"ab:\\", b"c", b"ab:\\", b""),
+            (b"a\\b:c", b"", b"a\\", b"b:c", b"a\\", b""),
+            (b"a/b:c", b"", b"a/", b"b:c", b"a/", b""),
+            (b"b.txt:s", b"", b"", b"b.txt:s", b"", b"txt:s"),
+        ];
+        for (spec, drive, path, name, location, extension) in differing {
+            let want = [drive, path, name, location, extension].map(|piece| piece.to_vec());
+            assert_eq!(pieces(spec), want, "{}", String::from_utf8_lossy(spec));
+        }
     }
 }
 
