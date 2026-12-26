@@ -571,7 +571,7 @@ fn operate(a: &(Number, Decimal), b: &(Number, Decimal), settings: Settings) {
             // hold no more than the text shows (`num.arithmetic.deviation.174`).
             let held = u64::try_from(number.digit_count()).unwrap();
             assert!(
-                held <= digits || what.starts_with("a // b"),
+                held <= digits,
                 "{what} holds {held} digits under {settings:?}"
             );
         }
