@@ -1548,8 +1548,9 @@ r[class.stream.close]
 `close` closes the stream and answers `READY:`, and the stream is then
 `UNKNOWN`; what was written is in the file, and the next use of the stream
 opens it afresh, as [CLOSE](r:bif.stream.close) says. When what was written
-cannot reach the file, `close` answers `ERROR:` and the host's number and
-raises NOTREADY ([Deviation 265](r:bif.stream.deviation.265)). A stream that is not
+cannot reach the file, `close` answers `ERROR:` and the host's number, raises
+NOTREADY and leaves the state `ERROR` ([the rule](r:bif.stream.write.failed.close)). A
+stream that is not
 open has nothing to close: `close` answers the null string and the state is
 `UNKNOWN`.
 

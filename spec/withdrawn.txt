@@ -114,3 +114,5 @@ oosockets.dns.deviation.232
 oosockets.dns.deviation.240
 oosockets.tlsoptions.deviation.248
 class.array.deviation.107
+class.file.deviation.244
+bif.stream.deviation.290

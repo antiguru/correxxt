@@ -2353,15 +2353,11 @@ was for keeps its value ([rule](r:instr.do.deviation.243)). ooRexx raises
 nothing: it drops that variable for the pass and goes on with the loop. Ruled
 by the owner on 2026-12-18 (#1863).
 
-## 244. A writeLines that raises leaves no file
+## 244. Withdrawn
 
 `File~writeLines` reads the collection and the strings of its items before it
-opens the file, so a call that raises neither creates the file nor changes one
-that exists ([rule](r:class.file.deviation.244)). ooRexx opens the file after
-it checks the mode and before it reads the collection: when it then raises,
-such as `SYNTAX 98.913` for a collection whose `request` answers no array, a
-file that did not exist is left behind empty, and with `Replace` an existing
-file is left emptied. Ruled by the owner on 2026-12-18 (#1855).
+opens the file, as in ooRexx r14385 ([rule](r:class.file.writelines)). Withdrawn
+on 2026-12-26.
 
 ## 245. A HALT pending as a CATCH or FINALLY clause starts
 
@@ -2597,18 +2593,18 @@ it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).
 
 ## 265. A write that fails is not hidden
 
-An operation that closes a stream, or opens an open one again, answers the
-failure of a write that the stream held and raises NOTREADY
-([rule](r:bif.stream.deviation.265)). ooRexx answers `READY:` or 0 and raises
-nothing, so a program that fills a disk loses lines and is told that all went
-well. Only `FLUSH` reports the failure there. The code that sent a command gets
-NOTREADY too for a line that a command handler wrote and the file cannot take,
-where ooRexx says nothing. A `SysFileMove` to another file system that cannot write the whole file removes the part it wrote
+The code that sent a command gets NOTREADY for each write to a stream that a
+[redirection](r:bif.stream.deviation.265) or a command handler makes and the file
+cannot take. ooRexx raises it once, as it closes a stream that the instruction
+names, and says nothing for an instance of `Stream`. A `SysFileMove` to another
+file system that cannot write the whole file removes the part it wrote
 ([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. When the last
 write of a copy is cut short, `SysFileMove` and `SysFileCopy` answer the system's
 number ([rule](r:util.sysfilecopy.deviation.265)). ooRexx answers 0 for both, and
 its `SysFileMove` has then deleted the source. Ruled by the owner on 2026-12-23
 (#2096), on 2026-12-24 for `SysFileCopy`, and on 2026-12-25 for command handlers.
+Narrowed for the operations of a stream itself, which fail as ooRexx's do (ooRexx
+r14385, upstream bug #2326).
 
 ## 266. Withdrawn
 
@@ -2817,12 +2813,10 @@ had, a RETURN with an expression hands its value to the caller
 a REPLY that replied, though the REPLY gave the caller no value. Ruled by the
 owner on 2026-12-25.
 
-## 290. A record that the file cannot take
+## 290. Withdrawn
 
-When the system refuses the blanks that LINEOUT fills a record up with, as on a
-full disk, LINEOUT stops, answers 1 and raises NOTREADY, as for any write that
-fails ([rule](r:bif.stream.deviation.290)). In ooRexx the LINEOUT never ends.
-Ruled by the owner on 2026-12-25.
+A LINEOUT to a stream of records ends when the system refuses the blanks, as in
+ooRexx r14385 ([rule](r:bif.stream.write.failed)). Withdrawn on 2026-12-26.
 
 ## 291. A trace line that its setMakeString method refuses
 

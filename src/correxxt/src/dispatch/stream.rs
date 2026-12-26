@@ -866,6 +866,17 @@ fn begin_read(interp: &mut Interp, receiver: ObjRef, answer: &[u8]) -> Result<bo
     Ok(ready)
 }
 
+/// Writes what the stream holds before it is read or positioned, and answers the state that a
+/// write that fails leaves the stream in. Then nothing is read or moved
+/// (`bif.stream.write.failed.read`).
+fn settle(open: &mut correxxt_core::OpenFile) -> Result<(), StreamStatus> {
+    let transient = open.transient;
+    open.flush().map_err(|error| match transient {
+        true => StreamStatus::Error(error.raw_os_error().unwrap_or(0)),
+        false => StreamStatus::NotReady,
+    })
+}
+
 /// Gets the stream ready for a write, as [`begin_read`] does for a read. A stream open for reading
 /// only refuses it with [`EACCES`] (`bif.stream.open.mode`): `false`, with NOTREADY raised.
 fn begin_write(interp: &mut Interp, receiver: ObjRef, answer: &[u8]) -> Result<bool, Failure> {
@@ -951,7 +962,7 @@ fn ensure_owned_stdout_file(
 }
 
 /// Closes what an open stream holds before it is opened again, and answers the error of a write
-/// that it held and that failed (`bif.stream.deviation.265`). A program's own stream on standard
+/// that it held and that failed (`bif.stream.write.failed.close`). A program's own stream on standard
 /// output keeps its file, with its positions.
 fn close_before_open(
     interp: &mut Interp,
@@ -1164,11 +1175,17 @@ pub(super) fn charin(
     let Some(open) = state.open.as_mut() else {
         return Ok(Some(interp.text(b"")));
     };
+    let start = match start {
+        Some(_) if open.transient => return Err(Raised::transient_positioning().into()),
+        Some(start) => Some(as_position(positive(start)?)),
+        None => None,
+    };
+    if (length > 0 || !open.transient)
+        && let Err(status) = settle(open)
+    {
+        return notready(interp, receiver, status, Vec::new());
+    }
     if let Some(start) = start {
-        if open.transient {
-            return Err(Raised::transient_positioning().into());
-        }
-        let start = as_position(positive(start)?);
         if start > as_position(size_of(open.flushed())) {
             return notready(interp, receiver, StreamStatus::NotReady, Vec::new());
         }
@@ -1258,6 +1275,12 @@ pub(super) fn linein(
         if !begin_read(interp, receiver, b"")? {
             return Ok(Some(interp.text(b"")));
         }
+        if let Some(open) = require_mut(interp, receiver)?.open.as_mut()
+            && (!open.transient || line.is_none() && count > 0)
+            && let Err(status) = settle(open)
+        {
+            return notready(interp, receiver, status, Vec::new());
+        }
         if let Some(line) = line
             && !write_only(interp, receiver)?
             && let Err(status) = seek_to_line(interp, receiver, line)?
@@ -1325,28 +1348,32 @@ fn record_remainder(position: i64, record_length: u64) -> usize {
     usize::try_from(rest_of_record(position, record_length)).unwrap_or(usize::MAX)
 }
 
-/// Writes `data` at `at` and blanks behind it, `room` characters in all. A record can be longer than
+/// Writes `data` at `at` and blanks behind it, `room` characters in all, and moves the write position
+/// behind each part that is written. So where the system refuses the blanks, the position is behind
+/// the part of the record that was taken (`bif.stream.write.failed`). A record can be longer than
 /// memory (`bif.stream.open.binary`), so no more than a part of the blanks is built at a time.
 fn write_with_blanks(
     open: &mut correxxt_core::OpenFile,
     at: i64,
-    mut data: Vec<u8>,
+    data: &[u8],
     room: u64,
 ) -> std::io::Result<()> {
-    const BLANKS: [u8; CHUNK] = [b' '; CHUNK];
-    let mut left = room - u64::cast_from(data.len());
-    let part = |left: &mut u64| {
-        let part = usize::try_from(*left).map_or(CHUNK, |left| left.min(CHUNK));
-        *left -= u64::cast_from(part);
-        &BLANKS[..part]
+    const BLANKS: [u8; 256] = [b' '; 256];
+    let mut at = at;
+    let mut put = |bytes: &[u8]| {
+        write_open(open, at, bytes)?;
+        at = position_after(at, bytes.len());
+        open.write_position = at;
+        std::io::Result::Ok(())
     };
-    data.extend_from_slice(part(&mut left));
-    write_open(open, at, &data)?;
-    let mut at = position_after(at, data.len());
+    if !data.is_empty() {
+        put(data)?;
+    }
+    let mut left = room - u64::cast_from(data.len());
     while left > 0 {
-        let blanks = part(&mut left);
-        write_open(open, at, blanks)?;
-        at = position_after(at, blanks.len());
+        let part = usize::try_from(left).map_or(BLANKS.len(), |left| left.min(BLANKS.len()));
+        put(&BLANKS[..part])?;
+        left -= u64::cast_from(part);
     }
     Ok(())
 }
@@ -1458,8 +1485,16 @@ pub(super) fn arrayin(
     let Some(array) = args.first().copied().flatten() else {
         return Err(Raised::missing_method_argument(1).into());
     };
-    if standard_opened(interp, receiver)?.is_none() && !begin_read(interp, receiver, b"")? {
-        return Ok(None);
+    if standard_opened(interp, receiver)?.is_none() {
+        if !begin_read(interp, receiver, b"")? {
+            return Ok(None);
+        }
+        if let Some(open) = require_mut(interp, receiver)?.open.as_mut()
+            && let Err(status) = settle(open)
+        {
+            notready(interp, receiver, status, Vec::new())?;
+            return Ok(None);
+        }
     }
     if write_only(interp, receiver)? {
         unreadable(interp, receiver)?;
@@ -1552,6 +1587,9 @@ pub(super) fn charout(
             return Err(Raised::transient_positioning().into());
         }
         let start = as_position(positive(start)?);
+        if let Err(status) = settle(open) {
+            return notready(interp, receiver, status, residual);
+        }
         if within_append_extent(extent, start) {
             return notready(interp, receiver, StreamStatus::NotReady, residual);
         }
@@ -1691,6 +1729,9 @@ pub(super) fn lineout(
             return Err(Raised::transient_positioning().into());
         }
         let line = as_position(positive(line)?);
+        if let Err(status) = settle(open) {
+            return notready(interp, receiver, status, b"1".to_vec());
+        }
         let at = match start_of_line(open, line, record_length) {
             Ok(at) if !within_append_extent(extent, at) => at,
             _ => return notready(interp, receiver, StreamStatus::NotReady, b"1".to_vec()),
@@ -1932,11 +1973,8 @@ fn complete_record(interp: &mut Interp, receiver: ObjRef) -> Result<Option<i32>,
     if room >= record_length {
         return Ok(None);
     }
-    match write_with_blanks(open, at, Vec::new(), room) {
-        Ok(()) => {
-            open.write_position = at.saturating_add(as_position(room));
-            Ok(None)
-        }
+    match write_with_blanks(open, at, &[], room) {
+        Ok(()) => Ok(None),
         Err(error) => Ok(Some(error.raw_os_error().unwrap_or(0))),
     }
 }
@@ -1955,8 +1993,13 @@ fn close_for_write(
             return Ok(Some(interp.text_built(answer.to_vec())));
         }
     }
-    if let (_, Some(_)) = close_stream(interp, receiver)? {
-        return notready(interp, receiver, StreamStatus::Unknown, answer.to_vec());
+    if let (_, Some(errno)) = close_stream(interp, receiver)? {
+        return notready(
+            interp,
+            receiver,
+            StreamStatus::Error(errno),
+            answer.to_vec(),
+        );
     }
     Ok(Some(interp.text(b"0")))
 }
@@ -1977,11 +2020,8 @@ fn write_record(
     if u64::cast_from(data.len()) > room {
         return Err(Raised::syntax(93, 0, Vec::new()).into());
     }
-    match write_with_blanks(open, at, data, room) {
-        Ok(()) => {
-            open.write_position = at.saturating_add(as_position(room));
-            Ok(Some(interp.text(b"0")))
-        }
+    match write_with_blanks(open, at, &data, room) {
+        Ok(()) => Ok(Some(interp.text(b"0"))),
         Err(error) => {
             let errno = error.raw_os_error().unwrap_or(0);
             notready(interp, receiver, StreamStatus::Error(errno), b"1".to_vec())
@@ -2134,6 +2174,9 @@ pub(super) fn lines(
     }
     if quick {
         return Ok(Some(interp.text(b"1")));
+    }
+    if let Err(status) = settle(open) {
+        return notready(interp, receiver, status, b"0".to_vec());
     }
     let answer = lines_after(open, open.read_position).unwrap_or(0);
     state.status = StreamStatus::Ready;
@@ -2408,7 +2451,7 @@ pub(super) fn close(
     let (was_open, failed) = close_stream(interp, receiver)?;
     if let Some(errno) = failed {
         let answer = format!("ERROR:{errno}").into_bytes();
-        return notready(interp, receiver, StreamStatus::Unknown, answer);
+        return notready(interp, receiver, StreamStatus::Error(errno), answer);
     }
     let answer: &[u8] = if was_open { b"READY:" } else { b"" };
     Ok(Some(interp.text(answer)))
@@ -2416,12 +2459,12 @@ pub(super) fn close(
 
 /// Closes a stream that has its state, and leaves the state `UNKNOWN`: whether
 /// it was open, and the error of a write it held that failed, which closes it
-/// all the same.
+/// all the same. The caller that reports the error leaves the state `ERROR`.
 fn close_stream(interp: &mut Interp, receiver: ObjRef) -> Result<(bool, Option<i32>), Failure> {
     release_held(interp, receiver)?;
     let state = require_mut(interp, receiver)?;
     let (was_open, failed) = if state.standard.is_some() {
-        let flushed = state.open.as_mut().map(correxxt_core::OpenFile::flush);
+        let flushed = state.open.as_mut().map(correxxt_core::OpenFile::finish);
         (
             state.status != StreamStatus::Unknown,
             flushed.and_then(errno_of),
@@ -2456,14 +2499,14 @@ pub(crate) fn release_unreported(interp: &mut Interp, stream: ObjRef) {
     if let Ok(state) = require_mut(interp, stream)
         && let Some(open) = state.open.as_mut()
     {
-        let _ = open.flush();
+        let _ = open.finish();
     }
 }
 
 /// Closes the file `state` has open, and answers the error of a write it held
 /// that failed.
 fn close_file(state: &mut correxxt_core::StreamState) -> Option<i32> {
-    errno_of(state.open.take()?.flush())
+    errno_of(state.open.take()?.finish())
 }
 
 fn errno_of(written: std::io::Result<()>) -> Option<i32> {
