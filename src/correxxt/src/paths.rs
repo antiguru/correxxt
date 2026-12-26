@@ -27,6 +27,43 @@ pub(crate) fn os_path(path: &[u8]) -> &Path {
     Path::new(os_str(path).unwrap_or(OsStr::new("\0")))
 }
 
+/// The physical name of `path`, with its links resolved, as a program sees it: on Windows without the
+/// `\\?\` that the system's own resolution puts in front, which the name of a directory or a file in
+/// ooRexx doesn't have.
+pub(crate) fn physical(path: &Path) -> std::io::Result<std::path::PathBuf> {
+    let resolved = std::fs::canonicalize(path)?;
+    #[cfg(windows)]
+    let resolved = without_verbatim_prefix(resolved);
+    Ok(resolved)
+}
+
+/// `path` without a `\\?\` in front, where the name is the same without it: `\\?\C:\x` is `C:\x`
+/// and `\\?\UNC\server\share\x` is `\\server\share\x`.
+#[cfg(windows)]
+fn without_verbatim_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
+    let Some(text) = path.to_str() else {
+        return path;
+    };
+    // A name that ends with a dot or a blank, or one too long for the plain form, needs the prefix.
+    let plain = if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = text.strip_prefix(r"\\?\")
+        && rest.as_bytes().get(1) == Some(&b':')
+    {
+        rest.to_owned()
+    } else {
+        return path;
+    };
+    let kept = plain
+        .split('\\')
+        .all(|part| !part.ends_with(['.', ' ']) || matches!(part, "." | ".."));
+    if kept && plain.len() < 260 {
+        std::path::PathBuf::from(plain)
+    } else {
+        path
+    }
+}
+
 /// `path` made absolute against `cwd` and reduced to one spelling: the
 /// canonical name followed by path normalisation. Purely lexical, so that a
 /// path that does not exist still normalises. Each `..` removes the one
@@ -84,6 +121,17 @@ pub(crate) fn normalize_bytes(path: &[u8], cwd: &[u8]) -> Vec<u8> {
     ) {
         return path.to_vec();
     }
+    // A slash is spelled as the backslash that Windows reads it as, also in a server's name, so that
+    // `//a/../b` is `\\a\..\b` (`bif.qualify.windows`).
+    let spelled: Vec<u8> = path
+        .iter()
+        .map(|&byte| if byte == b'/' { b'\\' } else { byte })
+        .collect();
+    let Some(path_name) = os_str(&spelled) else {
+        return Vec::new();
+    };
+    let path_name = Path::new(path_name);
+    let drive = prefix(path_name.components().next());
     let input = if let (false, Some(Prefix::Disk(drive))) = (path_name.has_root(), drive) {
         // A drive-relative name uses the interpreter's directory only if it
         // is on that drive. Never consult the process's per-drive directory.
