@@ -3026,7 +3026,7 @@ impl Interp {
             out_bound: usize::MAX,
             err_bound: OUTPUT_BOUND,
             out_lines: false,
-            next_activation_id: 0,
+            next_activation_id: ActivationId::HOST.0 + 1,
             next_invocation: 0,
             stress_collect: false,
             collect_due: false,

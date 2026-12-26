@@ -99,6 +99,12 @@ pub(crate) struct TrappedCondition {
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub(crate) struct ActivationId(pub(crate) u64);
 
+impl ActivationId {
+    /// What stands for the host of an embedding, whose calls no activation
+    /// made: less than every activation's.
+    pub(crate) const HOST: ActivationId = ActivationId(0);
+}
+
 /// The `ADDRESS` environment pair an activation carries: the target a command
 /// clause would be sent to, and the one a bare `ADDRESS` swaps back to.
 /// ```text

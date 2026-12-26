@@ -2150,6 +2150,8 @@ CallRoutine: 42.3 PROGRAM [fails] POSITION 2 PACKAGE given, frames 1
 RAISE PROPAGATE: 42.3 PROGRAM [none] POSITION none PACKAGE none, frames 1
 in Rexx message 2 1
 in Rexx message 3 2
+in Rexx 2
+message below a native routine: 97.1 PROGRAM [inner] POSITION 3 PACKAGE given, frames 3
 ";
     let expected = (format!("{calls}attached\n{calls}"), String::new(), 0);
     assert_eq!(run_driver("hostcondition", &[]), expected);

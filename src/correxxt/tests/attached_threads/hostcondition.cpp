@@ -15,9 +15,8 @@ static const char *entry(RexxThreadContext *context, RexxDirectoryObject object,
     return item == NULLOBJECT ? "none" : context->ObjectToStringValue(item);
 }
 
-static void report(RexxThreadContext *context, const char *call)
+static void report(RexxThreadContext *context, const char *call, RexxDirectoryObject object)
 {
-    RexxDirectoryObject object = context->GetConditionInfo();
     RexxObjectPtr frames = context->SendMessage0(context->DirectoryAt(object, "STACKFRAMES"),
                                                  "ITEMS");
     printf("%s: %s PROGRAM [%s] POSITION %s PACKAGE %s, frames %s\n", call,
@@ -25,6 +24,11 @@ static void report(RexxThreadContext *context, const char *call)
            entry(context, object, "POSITION"),
            context->DirectoryAt(object, "PACKAGE") == NULLOBJECT ? "none" : "given",
            context->ObjectToStringValue(frames));
+}
+
+static void report(RexxThreadContext *context, const char *call)
+{
+    report(context, call, context->GetConditionInfo());
     context->ClearCondition();
 }
 
@@ -34,6 +38,21 @@ static void run(RexxThreadContext *context, const char *name, const char *source
     context->CallRoutine(routine, NULLOBJECT);
     fflush(stdout);
 }
+
+// Runs `source` as a routine and leaves nothing of its condition.
+RexxRoutine1(RexxObjectPtr, runs, CSTRING, source)
+{
+    context->CallRoutine(context->NewRoutine("inner", source, strlen(source)), NULLOBJECT);
+    context->ClearCondition();
+    return NULLOBJECT;
+}
+
+static RexxRoutineEntry routines[] = {REXX_TYPED_ROUTINE(runs, runs), REXX_LAST_ROUTINE()};
+
+static RexxPackageEntry library = {STANDARD_PACKAGE_HEADER REXX_CURRENT_INTERPRETER_VERSION,
+                                   "hostcondition", "1.0", NULL, NULL, routines, NULL};
+
+static const char natives[] = "::routine runs public external 'LIBRARY hostcondition runs'";
 
 static void calls(RexxThreadContext *context)
 {
@@ -57,6 +76,17 @@ static void calls(RexxThreadContext *context)
     run(context, "message", source);
     context->SendMessage0(context->NewRoutine("message", source, strlen(source)), "CALL");
     fflush(stdout);
+    // The levels there were, where the message fails below a native routine that the host calls.
+    RexxPackageObject package = context->LoadPackageFromData("natives", natives, strlen(natives));
+    context->CallRoutine(
+        (RexxRoutineObject)context->DirectoryAt(context->GetPackageRoutines(package), "RUNS"),
+        context->ArrayOfOne(context->String("say 'in Rexx' .context~stackFrames~items\n"
+                                            ".local~failed = .message~new('a', 'NOSUCH')\n"
+                                            ".local~failed~send")));
+    fflush(stdout);
+    RexxObjectPtr failed = context->DirectoryAt(context->GetLocalEnvironment(), "FAILED");
+    report(context, "message below a native routine",
+           (RexxDirectoryObject)context->SendMessage0(failed, "ERRORCONDITION"));
 }
 
 int main()
@@ -67,6 +97,7 @@ int main()
     {
         return 1;
     }
+    context->RegisterLibrary("hostcondition", &library);
     calls(context);
     std::thread([instance] {
         RexxThreadContext *attached = NULL;
