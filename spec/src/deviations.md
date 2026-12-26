@@ -197,9 +197,9 @@ call is blocked, every other activity waits. In ooRexx the others run
 ([rule](r:conc.activities.deviation.16)). An `OPEN` for reading of a FIFO that
 waits for a writer is not among them: the others run during it, as in ooRexx
 ([rule](r:bif.stream.open.fifo)), and neither are LINEIN, CHARIN, CHARS, LINES
-and ARRAYIN waiting for input of a named pipe that was not opened as a stream
-of records ([rule](r:bif.linein.transient)). Narrowed by the owner on
-2026-12-25, for `OPEN` and for LINEIN and CHARIN.
+and ARRAYIN waiting for input of a named pipe, also one opened as a stream of
+records ([rule](r:bif.linein.transient)). Narrowed by the owner on 2026-12-25,
+for `OPEN` and for LINEIN and CHARIN, and on 2026-12-26 for streams of records.
 
 ## 17. Withdrawn
 

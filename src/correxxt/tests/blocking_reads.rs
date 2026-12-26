@@ -148,12 +148,11 @@ fn a_stream_builtin_waiting_on_a_fifo_lets_the_others_run() {
 }
 
 /// While the main activity's CHARIN waits on a FIFO opened as a stream of
-/// records, the counting activity does not run (Deviation 16). The oracle
-/// counts on during the read. The stream opens the FIFO for writing too, so
-/// the open waits for nothing.
-// spec: conc.activities.deviation.16
+/// records, the counting activity runs on, as in the oracle. The stream opens
+/// the FIFO for writing too, so the open waits for nothing.
+// spec: bif.charin.transient
 #[test]
-fn a_record_read_of_a_fifo_holds_every_activity() {
+fn a_record_read_of_a_fifo_lets_the_others_run() {
     let dir = fixture(
         "blocking-read-fifo-records",
         &program("call stream 'f', 'c', 'open both binary reclength 5'; line = charin('f', , 5)"),
@@ -173,7 +172,48 @@ fn a_record_read_of_a_fifo_holds_every_activity() {
     drop(file);
     let count = counted(child);
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(count < 10, "the count went {count} during the read");
+    assert!(count > 50, "the count went only {count} during the read");
+}
+
+/// While the main activity's CHAROUT waits for room in a FIFO that nothing
+/// reads yet, the counting activity does not run (Deviation 16). The oracle
+/// counts on during the write. The stream opens the FIFO for reading too, so
+/// the open waits for nothing; the test reads the FIFO a second in.
+// spec: conc.activities.deviation.16
+#[test]
+fn a_write_that_waits_for_room_in_a_fifo_holds_every_activity() {
+    let dir = fixture(
+        "blocking-write-fifo",
+        &program(
+            "call stream 'f', 'c', 'open both'; line = 'hello'; \
+             call charout 'f', copies('x', 300000)",
+        ),
+    );
+    let made = Command::new("mkfifo")
+        .arg(dir.join("f"))
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "mkfifo failed");
+    let child = started(&dir, Stdio::null(), BOUND);
+    std::thread::sleep(Duration::from_secs(1));
+    let path = dir.join("f");
+    let drained = std::thread::spawn(move || {
+        use std::io::Read as _;
+        let mut file = std::fs::File::open(path).expect("the FIFO opened to read");
+        let mut sink = vec![0; 65536];
+        let mut total = 0;
+        while total < 300_000 {
+            match file.read(&mut sink) {
+                Ok(0) | Err(_) => break,
+                Ok(read) => total += read,
+            }
+        }
+        total
+    });
+    let count = counted(child);
+    let _ = drained.join();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(count < 10, "the count went {count} during the write");
 }
 
 /// A program that never reaches its read fails the test, and is not left running: the
