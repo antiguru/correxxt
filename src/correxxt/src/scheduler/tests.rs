@@ -166,7 +166,7 @@ fn a_pinned_wait_completes_under_each_pinning_frame() {
                            ::method '+'\n  return .m~result\n";
     let mut wrong = Vec::new();
     for (kind, program) in [
-        ("Interpret", "interpret 'say .m~result'\n"),
+        ("Interpret", "interpret '/*pinned*/ say .m~result'\n"),
         ("LabelledBlock", "do label l\n  say .m~result\nend\n"),
         (
             "LoopHeader",
@@ -206,18 +206,19 @@ const HIDDEN_INVERSION: &str = "c = .w~new\n\
     $MAIN\nm2~send\nsay 'main sent m2'\nsay 'done'\n\
     ::class w\n::method val unguarded; use arg x; return x*10\n\
     ::method s1 unguarded\n  use arg m0, m1, m2\n  .w~new~start('s3', m0, m1, m2)\n\
-    \x20 interpret 'say \"S1 got\" m1~result'\n\
+    \x20 interpret '/*pinned*/ say \"S1 got\" m1~result'\n\
     ::method s3 unguarded\n  use arg m0, m1, m2\n  m0~send\n  say 's3 sent m0'\n\
     \x20 .w~new~start('s2', m1, m2)\n\
-    ::method s2 unguarded\n  use arg m1, m2\n  interpret 'say \"S2 got\" m2~result'\n  m1~send\n";
+    ::method s2 unguarded\n  use arg m1, m2\n  interpret '/*pinned*/ say \"S2 got\" m2~result'\n  m1~send\n";
 
 /// Activities that wait inside nested constructs each go on once what they
 /// wait for has happened, whichever waited first: main waits inside
-/// `INTERPRET`, and `s1` and `s2` after it. The oracle prints the same lines.
+/// a pinned `INTERPRET`, and `s1` and `s2` after it. The oracle prints the same lines.
 // spec: conc.activities.waiting
 #[test]
 fn a_pinned_wait_ends_whatever_waits_after_it() {
-    let source = HIDDEN_INVERSION.replace("$MAIN", "interpret \"say 'main got' m0~result\"");
+    let source =
+        HIDDEN_INVERSION.replace("$MAIN", "interpret \"/*pinned*/ say 'main got' m0~result\"");
     for mode in [None, Some(SwitchMode::EveryOpportunity), Some(sim_mode())] {
         let mut invocation = Invocation::none().with_deadline(RUN_DEADLINE);
         if let Some(mode) = mode {
@@ -243,12 +244,13 @@ fn a_pinned_wait_ends_whatever_waits_after_it() {
 
 /// Without threads, a pinned wait whose loop finds nothing to run while an
 /// activity is ready below it on the stack is refused as inverted, loudly and
-/// with no owner: main waits pinned inside `INTERPRET`, so `s1`'s loop sets it
+/// with no owner: main waits pinned inside a pinned `INTERPRET`, so `s1`'s loop sets it
 /// aside.
 // spec: conc.locks.deviation.14
 #[test]
 fn an_inverted_pinned_wait_is_refused_without_threads() {
-    let source = HIDDEN_INVERSION.replace("$MAIN", "interpret \"say 'main got' m0~result\"");
+    let source =
+        HIDDEN_INVERSION.replace("$MAIN", "interpret \"/*pinned*/ say 'main got' m0~result\"");
     for mode in [None, Some(SwitchMode::EveryOpportunity)] {
         let mut invocation = Invocation::none().with_deadline(RUN_DEADLINE);
         if let Some(mode) = mode {
@@ -349,10 +351,10 @@ fn a_deadlock_with_a_nested_wait_is_refused() {
 const BURIED_DEADLOCK: &str = "c = .w~new\n\
     m1 = .message~new(c, 'val', 'I', 1)\nm2 = .message~new(c, 'val', 'I', 2)\n\
     m3 = .message~new(c, 'val', 'I', 3)\nc~start('s1', m1, m2)\n\
-    interpret 'say \"main got\" m1~result'\nsay 'main waits m3'\nsay m3~result\nsay 'done'\n\
+    interpret '/*pinned*/ say \"main got\" m1~result'\nsay 'main waits m3'\nsay m3~result\nsay 'done'\n\
     ::class w\n::method val unguarded; use arg x; return x*10\n\
     ::method s1 unguarded\n  use arg m1, m2\n  .w~new~start('s2', m1)\n\
-    \x20 interpret 'say \"S1 got\" m2~result'\n\
+    \x20 interpret '/*pinned*/ say \"S1 got\" m2~result'\n\
     ::method s2 unguarded\n  use arg m1\n  m1~send\n";
 
 /// A pinned wait nothing left to run can end is refused as such.
@@ -406,12 +408,12 @@ fn a_started_wait_nothing_can_end_is_refused_at_the_programs_end() {
     );
 }
 
-/// Main waits inside INTERPRET, with `$WAIT`, for a line of the session queue
+/// Main waits inside a pinned INTERPRET, with `$WAIT`, for a line of the session queue
 /// that a started activity queues once its own pinned sleep, which began
 /// first, ends. The oracle prints `main got fed` and `fed`.
 const BURIED_FEEDER: &str = "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
-    interpret \"$WAIT\"\nsay 'main got' x\nsay t~result\n\
-    ::class feeder\n::method go\n  interpret 'call SysSleep 1; queue \"fed\"'\n  return 'fed'\n";
+    interpret \"/*pinned*/ $WAIT\"\nsay 'main got' x\nsay t~result\n\
+    ::class feeder\n::method go\n  interpret '/*pinned*/ call SysSleep 1; queue \"fed\"'\n  return 'fed'\n";
 
 /// The reads of the session queue that wait for a line, `lineIn` and the
 /// `LINEIN` of `QUEUE:`, which sends it.
@@ -477,7 +479,7 @@ fn a_pinned_queue_wait_gets_the_line_another_activity_queues() {
     for wait in QUEUE_WAITS {
         for queue in ["queue 'fed'", ".rexxqueue~new~queue('fed')"] {
             let outcome = run(&format!(
-                "t = .feeder~new~start('go')\ninterpret \"{wait}\"\nsay 'main got' x\n\
+                "t = .feeder~new~start('go')\ninterpret \"/*pinned*/ {wait}\"\nsay 'main got' x\n\
                  say t~result\n::class feeder\n::method go\n  call SysSleep 0.5\n  {queue}\n\
                  \x20 return 'fed'\n"
             ));
@@ -498,7 +500,7 @@ fn a_pinned_queue_wait_gets_the_line_another_activity_queues() {
 fn a_queue_wait_the_other_activities_cannot_end_is_refused() {
     for wait in [
         "x = .rexxqueue~new~lineIn",
-        "interpret 'x = .rexxqueue~new~lineIn'",
+        "interpret '/*pinned*/ x = .rexxqueue~new~lineIn'",
     ] {
         let outcome = run_with(
             &format!(
@@ -736,7 +738,7 @@ fn run_outside_wait_by(
     });
     let source = format!(
         "{setup}{outside}\n{wait}\n::requires 'rxsock' LIBRARY\n\
-         ::class feeder\n::method go\n  interpret \"call SysSleep 1; $FEED\"\n  return 'fed'\n"
+         ::class feeder\n::method go\n  interpret \"/*pinned*/ call SysSleep 1; $FEED\"\n  return 'fed'\n"
     )
     .replace("$WAIT", plain)
     .replace("$FEED", feed)
@@ -774,10 +776,10 @@ fn run_polling_sockets(source: &str, invocation: Invocation) -> Outcome {
         .expect("the run answers")
 }
 
-/// Main waits inside `INTERPRET` for something outside the process, which the
-/// feeder, whose own wait inside `INTERPRET` began first, ends in the process.
+/// Main waits inside a pinned `INTERPRET` for something outside the process, which the
+/// feeder, whose own wait inside a pinned `INTERPRET` began first, ends in the process.
 const NESTED_OUTSIDE_WAIT: &str = "t = .feeder~new~start('go')\ncall SysSleep 0.3\n\
-    say 'main waits'\ninterpret \"$WAIT\"\nsay 'main got' x\nsay t~result";
+    say 'main waits'\ninterpret \"/*pinned*/ $WAIT\"\nsay 'main got' x\nsay t~result";
 
 /// A pinned wait on something outside the process ends once an activity whose
 /// own pinned wait began first ends it, as on the oracle.
@@ -1012,7 +1014,7 @@ fn a_pinned_socket_wait_that_polls_leaves_no_watch_once_it_ends() {
         0,
         Some(1),
         "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
-         interpret \"$WAIT\"\nsay 'main got' x\ninterpret \"call SysSleep 7\"\nsay t~result",
+         interpret \"/*pinned*/ $WAIT\"\nsay 'main got' x\ninterpret \"/*pinned*/ call SysSleep 7\"\nsay t~result",
         run_polling_sockets,
     );
     assert_eq!(
@@ -1031,7 +1033,7 @@ fn a_pinned_socket_wait_that_polls_leaves_no_watch_once_it_ends() {
 #[test]
 fn an_outside_wait_another_process_ends_is_not_refused() {
     for index in 0..OUTSIDE_WAITS.len() {
-        for wait in ["$WAIT", "interpret \"$WAIT\""] {
+        for wait in ["$WAIT", "interpret \"/*pinned*/ $WAIT\""] {
             let (source, outcome) =
                 run_outside_wait(index, Some(1), &format!("{wait}\nsay 'got' x"));
             assert_eq!(
@@ -1053,7 +1055,7 @@ fn a_pinned_timed_socket_wait_is_not_reported_as_stalled() {
         0,
         None,
         "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
-         interpret \"r.0 = 1; r.1 = s; w.0 = 0; e.0 = 0; x = SockSelect('r.', 'w.', 'e.', 6)\"\n\
+         interpret \"/*pinned*/ r.0 = 1; r.1 = s; w.0 = 0; e.0 = 0; x = SockSelect('r.', 'w.', 'e.', 6)\"\n\
          say 'main got' x\nsay t~result",
         run_without_threads,
     );
@@ -1801,7 +1803,7 @@ fn a_message_halt_inside_its_handler_runs_it_again_on_return() {
 
 /// A `Message~halt` of an activity inside a pinned region is taken at its next
 /// clause, whatever another activity runs meanwhile: `a` spins inside
-/// `INTERPRET`, and `b` spins in one of its own until main has halted `a`. The
+/// a pinned `INTERPRET`, and `b` spins in one of its own until main has halted `a`. The
 /// oracle prints the same (30 of 30 runs).
 // spec: conc.halt.pending
 #[test]
@@ -1812,9 +1814,9 @@ fn a_halt_of_an_activity_in_a_pinned_region_does_not_wait_for_anothers() {
          ::class gate\n::attribute started unguarded\n::attribute sent unguarded\n\
          ::method init\n  expose started sent\n  started = 0\n  sent = 0\n\
          ::class t\n::method a unguarded\n  signal on halt name h\n  \
-         interpret 'do forever; end'\nh:\n  say 'A halted'\n\
+         interpret '/*pinned*/ do forever; end'\nh:\n  say 'A halted'\n\
          ::method b unguarded\n  use arg g\n  \
-         interpret 'g~started = 1; do until g~sent; end; do i = 1 to 1000000; end'\n  \
+         interpret '/*pinned*/ g~started = 1; do until g~sent; end; do i = 1 to 1000000; end'\n  \
          say 'B done'\n",
         Invocation::none()
             .with_deadline(RUN_DEADLINE)
@@ -1875,14 +1877,14 @@ fn the_stress_mode_collects_at_every_visit_and_switch() {
     );
 }
 
-/// A busy-wait inside `INTERPRET` and one inside a `CALL ON` handler, each
+/// A busy-wait inside a pinned `INTERPRET` and one inside a `CALL ON` handler, each
 /// pinned, end once the activity that sets the flag runs: the second slice
 /// that finds the waiter pinned runs the others on its stack.
 #[test]
 fn a_pinned_busy_wait_yields_to_the_activity_that_ends_it() {
     let waits = [
         (
-            "interpret \"do while \\self~done; end\"\n  say 'interpreted ended'\n",
+            "interpret \"/*pinned*/ do while \\self~done; end\"\n  say 'interpreted ended'\n",
             "set\ninterpreted ended\nmain ended\n",
         ),
         (
@@ -1915,7 +1917,7 @@ const TWO_PINNED_WAITERS: &str = "g = .flag~new\na = g~start('wait', 'A')\nb = g
     g~start('setFlag')\na~wait\nb~wait\nsay 'main ended'\n\
     ::class flag\n::attribute done unguarded\n::method init\n  expose done\n  \
     done = 0\n::method wait unguarded\n  use arg tag\n  \
-    interpret \"do while \\self~done; end\"\n  say tag 'ended'\n\
+    interpret \"/*pinned*/ do while \\self~done; end\"\n  say tag 'ended'\n\
     ::method setFlag unguarded\n  say 'set'\n  self~done = 1\n";
 
 /// Two pinned busy-waiters on a flag a third activity sets both end, in the
@@ -1966,7 +1968,7 @@ const MAIN_ENDS_PINNED: &str = "g = .flag~new\ng~start('spin')\ndo while g~start
     ::class flag\n::attribute started unguarded\n::attribute done unguarded\n\
     ::method init\n  expose started done\n  started = 0\n  done = 0\n\
     ::method spin unguarded\n  self~started = 1\n  \
-    interpret \"do while \\self~done; end\"\n  say 'spin ended'\n";
+    interpret \"/*pinned*/ do while \\self~done; end\"\n  say 'spin ended'\n";
 
 /// Main is not buried by its own root loop: a started activity's pinned
 /// yields run it, and where its body ends there, the program ends with its
@@ -1998,7 +2000,7 @@ fn a_refusal_after_main_ended_in_a_nested_round_is_reported() {
              ::class flag\n::attribute started unguarded\n::attribute done unguarded\n\
              ::method init\n  expose started done\n  started = 0\n  done = 0\n\
              ::method spin unguarded\n  self~started = 1\n  \
-             interpret \"do while \\self~done; end\"\n  say 'spin ended'\n  \
+             interpret \"/*pinned*/ do while \\self~done; end\"\n  say 'spin ended'\n  \
              x = .local~sendWith('ZZZ=', .array~new(1))\n  say 'spin after' x\n"
         )
     };
@@ -2131,7 +2133,7 @@ fn deeply_nested_pinned_waits_end() {
         format!(
             "say .w~new~chain({depth})\n::class w\n::method chain unguarded\n  use arg n\n  \
              if n = 0 then return 0\n  m = .w~new~start('chain', n - 1)\n  \
-             interpret 'r = m~result'\n  return r + 1\n"
+             interpret '/*pinned*/ r = m~result'\n  return r + 1\n"
         )
     };
     let outcome = run(&source(1000));
@@ -2148,14 +2150,14 @@ fn deeply_nested_pinned_waits_end() {
     assert!(stderr(&outcome).contains(&expand("Error 11.1:  ⟨11.1⟩")));
 }
 
-/// One activity's recursion through `INTERPRET` stops at the stack remaining
+/// One activity's recursion through a pinned `INTERPRET` stops at the stack remaining
 /// before its activation count reaches the limit.
 #[test]
 fn recursion_is_bounded_by_the_stack_remaining() {
     let outcome = crate::run_program_on_stack(
         "/tmp/scheduler.rex",
         b"say f(1)\nexit\nf: procedure\n  use arg n\n  if n >= 9000 then return n\n  \
-          interpret 'r = f(n + 1)'\n  return r\n"
+          interpret '/*pinned*/ r = f(n + 1)'\n  return r\n"
             .to_vec(),
         Invocation::none().with_deadline(RUN_DEADLINE),
         64 * 1024 * 1024,
@@ -2887,7 +2889,8 @@ fn a_post_from_another_thread_ends_an_idle() {
 /// reads no clock, both modes answer alike under any seed.
 #[test]
 fn uniform_1_in_fifo_order_runs_as_every_opportunity() {
-    let inverted = HIDDEN_INVERSION.replace("$MAIN", "interpret \"say 'main got' m0~result\"");
+    let inverted =
+        HIDDEN_INVERSION.replace("$MAIN", "interpret \"/*pinned*/ say 'main got' m0~result\"");
     let rooted = HIDDEN_INVERSION.replace("$MAIN", "say 'main got' m0~result");
     let programs = [
         INTERLEAVED,

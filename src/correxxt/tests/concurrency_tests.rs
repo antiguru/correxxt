@@ -1269,13 +1269,13 @@ mod measured {
     /// order, so three comparisons are all that a sort needs, and the one-clause
     /// comparator gives it an odd count of pinned visits, which per-key
     /// totals need to see a carried slice: with an even count, the shift by
-    /// one visit leaves both totals unchanged. Main sorts inside `INTERPRET`,
+    /// one visit leaves both totals unchanged. Main sorts inside a pinned `INTERPRET`,
     /// so its comparator runs under frames the other activity's does not and
     /// the two activities' slices fall under different keys.
     #[test]
     fn a_slice_deferred_before_a_pinned_park_stays_with_its_activity() {
         let source = ".local['ARR'] = .array~of(2, 1)\n\
-                      interpret \".local~~put(.array~of(1, 2, 3, 4)~start('sortWith', .cmpb~new), 'M')\
+                      interpret \"/*pinned*/ .local~~put(.array~of(1, 2, 3, 4)~start('sortWith', .cmpb~new), 'M')\
                       ~~put(.t~new~start('run'), 'C')~at('ARR')~~sortWith(.cmpa~new)\"\n\
                       say 'done'\n\
                       ::class cmpa\n::method compare\n  \
@@ -1306,7 +1306,7 @@ mod measured {
         assert_eq!(yields.get(&sorting), Some(&1), "{yields:?}");
     }
 
-    /// A busy-wait inside `INTERPRET` takes pinned yields, counted with the
+    /// A busy-wait inside a pinned `INTERPRET` takes pinned yields, counted with the
     /// `Interpret` frame, and no pinned yield is counted where nothing pins.
     #[test]
     fn a_pinned_busy_wait_counts_its_pinned_yields() {
@@ -1330,7 +1330,7 @@ mod measured {
                 "probe.rex",
             )
         };
-        let pinned = run("interpret \"do while \\self~done; end\"");
+        let pinned = run("interpret \"/*pinned*/ do while \\self~done; end\"");
         assert_eq!(String::from_utf8_lossy(&pinned.stdout), "ended\n");
         let yields = &pinned.pinning.pinned_yields;
         assert!(yields.values().sum::<u64>() >= 1, "{yields:?}");
@@ -1360,9 +1360,9 @@ mod measured {
                       say a~result\nsay b~result\n::class gate\n::attribute x unguarded\n\
                       ::attribute y unguarded\n::method init\n  expose x y\n  x = 0\n  y = 0\n\
                       ::class t\n::method a unguarded\n  use arg g\n  \
-                      interpret 'do while \\g~x; end'\n  g~y = 1\n  return 'A ended'\n\
+                      interpret '/*pinned*/ do while \\g~x; end'\n  g~y = 1\n  return 'A ended'\n\
                       ::method b unguarded\n  use arg g\n  \
-                      interpret 'g~x = 1; do while \\g~y; end'\n  return 'B ended'\n";
+                      interpret '/*pinned*/ g~x = 1; do while \\g~y; end'\n  return 'B ended'\n";
         let outcome = run_program(
             "probe.rex",
             source.as_bytes().to_vec(),
@@ -1387,7 +1387,7 @@ mod measured {
             [Vec::<PinKind>::new()]
         );
 
-        let report = report_of("interpret 'call SysSleep 0'\n");
+        let report = report_of("interpret '/*pinned*/ call SysSleep 0'\n");
         let frames = frames_at(&report, ParkKind::SysSleep);
         assert!(
             frames.len() == 1 && frames[0].contains(&PinKind::Interpret),
@@ -1521,7 +1521,7 @@ mod measured {
              do until .waiting = 300; call SysSleep 0.01; end\n\
              {main}.gate~send\n::class{directives}\
              ::class holder\n::method go\n  .environment~waiting = .waiting + 1\n\
-             \x20 interpret 'length = .gate~result'\n"
+             \x20 interpret '/*pinned*/ length = .gate~result'\n"
         )
     }
 
@@ -1617,12 +1617,12 @@ mod measured {
             "Program",
             "say f(0)\n::routine f\n  use arg n\n  return extf(n + 1)\n",
         ),
-        ("OpExec", "interpret 'call SysSleep 0'\n"),
+        ("OpExec", "interpret '/*pinned*/ call SysSleep 0'\n"),
         (
             "Uninit",
             "u = .c~new\n::class c\n::method uninit\n  call SysSleep 0\n",
         ),
-        ("Interpret", "interpret 'call SysSleep 0'\n"),
+        ("Interpret", "interpret '/*pinned*/ call SysSleep 0'\n"),
         (
             "OutputWrapper",
             ".output~destination(.c~new)\nsay 'x'\n::class c\n::method say\n  call SysSleep 0\n",
@@ -1667,9 +1667,10 @@ mod measured {
     }
 
     /// Calls and sends in argument positions, sends, the natives that run a
-    /// Rexx body, calls inside an unlabelled plain `DO` block, and calls and
-    /// sends in a loop's `WHILE` or `UNTIL` or in a `GUARD`'s `WHEN` run on
-    /// the driver's frame, so a park inside them has no pinned frame above it.
+    /// Rexx body, calls inside an unlabelled plain `DO` block, calls and
+    /// sends in a loop's `WHILE` or `UNTIL` or in a `GUARD`'s `WHEN`, and the
+    /// text of an `INTERPRET` run on the driver's frame, so a park inside them
+    /// has no pinned frame above it.
     #[test]
     fn a_park_inside_a_stackless_entry_is_under_no_pinned_frame() {
         const CLASS: &str = "::class c\n::method m\n  call SysSleep 0\n  return 1\n\
@@ -1707,6 +1708,9 @@ mod measured {
             "x = .f~new~f\n::class f\n::method f\n  forward continue to (.c~new) message('M')\n  \
              return result\n",
             "x = .f~new~f\n::class f\n::method f\n  forward to (.c~new) message('M') array()\n",
+            "interpret 'call SysSleep 0'\n",
+            "interpret 'x = g()'\nexit\ng:\n  call SysSleep 0\n  return 2\n",
+            "call f\nexit\nf:\n  interpret 'interpret \"x = .c~new~m\"'\n  return\n",
         ] {
             let source = format!("{program}{CLASS}");
             let report = report_of(&source);
@@ -1859,12 +1863,12 @@ mod measured {
     const HIDDEN_INVERSION: &str = "c = .w~new\n\
         m0 = .message~new(c, 'val', 'I', 0)\nm1 = .message~new(c, 'val', 'I', 1)\n\
         m2 = .message~new(c, 'val', 'I', 2)\nc~start('s1', m0, m1, m2)\n\
-        interpret \"say 'main got' m0~result\"\nm2~send\n\
+        interpret \"/*pinned*/ say 'main got' m0~result\"\nm2~send\n\
         ::class w\n::method val unguarded; use arg x; return x*10\n\
         ::method s1 unguarded\n  use arg m0, m1, m2\n  .w~new~start('s3', m0, m1, m2)\n\
-        \x20 interpret 'say m1~result'\n\
+        \x20 interpret '/*pinned*/ say m1~result'\n\
         ::method s3 unguarded\n  use arg m0, m1, m2\n  m0~send\n  .w~new~start('s2', m1, m2)\n\
-        ::method s2 unguarded\n  use arg m1, m2\n  interpret '$WAIT'\n  m1~send\n";
+        ::method s2 unguarded\n  use arg m1, m2\n  interpret '/*pinned*/ $WAIT'\n  m1~send\n";
 
     /// An inverted pinned wait is counted under its own park kind and the
     /// frames that pinned it, whichever loop set the ready activity aside; a
@@ -1891,10 +1895,10 @@ mod measured {
         }
         let report = report_of(&with_no_thread_left(
             "c = .w~new\nm1 = .message~new(c, 'val', 'I', 1)\nm2 = .message~new(c, 'val', 'I', 2)\n\
-             c~start('s1', m1, m2)\ninterpret 'say m1~result'\n\
+             c~start('s1', m1, m2)\ninterpret '/*pinned*/ say m1~result'\n\
              ::class w\n::method val unguarded; use arg x; return x*10\n\
              ::method s1 unguarded\n  use arg m1, m2\n  .w~new~start('s2', m1)\n\
-             \x20 interpret 'say m2~result'\n\
+             \x20 interpret '/*pinned*/ say m2~result'\n\
              ::method s2 unguarded\n  use arg m1\n  m1~send\n",
         ));
         assert_eq!(
@@ -1905,7 +1909,8 @@ mod measured {
             Some(&1),
             "{report:?}"
         );
-        let report = report_of("m = .message~new('abc', 'length')\ninterpret 'say m~result'\n");
+        let report =
+            report_of("m = .message~new('abc', 'length')\ninterpret '/*pinned*/ say m~result'\n");
         assert!(report.inverted.is_empty(), "{report:?}");
     }
 

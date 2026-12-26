@@ -100,7 +100,7 @@ impl Interp {
     }
 }
 
-/// What [`Interp::run_bounded`]'s absorption rule says about one clause's
+/// What the driver's absorption rule says about one clause's
 /// `Flow`, in a range bounded by `[start, end]`.
 pub(crate) enum Absorbed {
     /// Nothing to redirect: continue after the clause that produced it.

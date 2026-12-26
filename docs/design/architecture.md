@@ -69,7 +69,10 @@ shape the parser never builds and the image decoder refuses.
   never removes a precondition check; the fast path re-validates and falls through.
 * **Calls are stackless.** A Rexx-to-Rexx call or send pushes the callee's frame and continues in
   the same driver loop; `RETURN` delivers into the caller's register. A depth cap raises Error 11.
-* **INTERPRET** compiles its fragment to a chunk of its own, resolved against the enclosing frame.
+* **INTERPRET** compiles its fragment to a chunk of its own, resolved against the enclosing frame,
+  and runs it as a level of the driver loop on the activation of its clause, so nested ones take no
+  native stack; they count against the depth cap. Only a line typed at an interactive trace stop
+  runs on a driver of its own.
 * **PARSE templates compile to a walk.** Every `PARSE`, `ARG` and `PULL` opens with
   `ParseBegin`, which carries what the compiler knows about how to take it: the template
   engine whole (`PARSE VAR` into words alone, none a message term), or the walk over a
@@ -167,7 +170,7 @@ table, not guessed.
   its `&mut` claims no exclusive access, and a wait takes `&mut Interp`, so no other borrow into the
   interpreter outlives one (`src/correxxt/src/island.rs`).
 * **Pinning.** An activity with Rust frames between the scheduler and its driver (a native re-entry,
-  a sort comparator, a trap handler, `INTERPRET`) is pinned: only its own stack can go on with it.
+  a sort comparator, a trap handler) is pinned: only its own stack can go on with it.
 
   Its wait runs a nested scheduler loop there. Where another activity is ready, that loop has a pool
   thread begin a strand of the baton for the others (`Interp::start_strand`) and waits for its turn,

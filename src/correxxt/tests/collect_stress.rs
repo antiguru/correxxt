@@ -1070,6 +1070,53 @@ fn a_parked_activitys_registers_survive_the_activity_that_wakes_it() {
     );
 }
 
+/// The value of a `RETURN` typed at the pause of an `INTERPRET`, which waits
+/// for the text to end, survives the text's allocations, with a collection at
+/// every allocation.
+#[test]
+fn a_transfer_typed_at_an_interprets_pause_keeps_its_value() {
+    let program = concat!(
+        ".traceoutput~destination(.quiet~new)\n",
+        ".debuginput~destination(.feed~new)\n",
+        "call body\n",
+        "say result\n",
+        "exit\n",
+        "body:\n",
+        "  trace ?a\n",
+        "  interpret \"do i = 1 to 20; s = copies('e', i + 20); end\"\n",
+        "  return 'not typed'\n",
+        "::class quiet\n",
+        "::method lineout\n",
+        "  return 0\n",
+        "::class feed\n",
+        "::method init\n",
+        "  expose first\n",
+        "  first = .true\n",
+        "::method linein\n",
+        "  expose first\n",
+        "  if \\first then return ''\n",
+        "  first = .false\n",
+        "  return \"return copies('typed', 5)\"\n",
+    );
+    let stress = run_program_collect_every_alloc(
+        "<typed-transfer-rooting>",
+        program.as_bytes().to_vec(),
+        correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE * 10),
+    );
+    assert_eq!(
+        (
+            stress.exit_code,
+            String::from_utf8_lossy(&stress.stdout).into_owned(),
+            String::from_utf8_lossy(&stress.stderr).into_owned()
+        ),
+        (0, format!("{}\n", "typed".repeat(5)), String::new())
+    );
+    assert!(
+        stress.collections > 0,
+        "the stress mode did not collect, so this proves nothing"
+    );
+}
+
 /// A pinned wait sets its activity aside while the activity it waits on runs
 /// on the same Rust stack: the values the pinned activity's registers hold
 /// survive that activity's allocations, with a collection at every

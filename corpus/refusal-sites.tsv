@@ -352,6 +352,7 @@ Raised	syntax_condition_additional	send	src/correxxt/src/error.rs	agrees	yes	an 
 Raised	syntax_condition_code	send	src/correxxt/src/error.rs	agrees	yes	a valid error number for a SYNTAX condition	m~result after e['CODE'] = 'x' on e = m~errorCondition of a started message that raised (the class.message.result.changed example); RaiseConditionObject with a bad CODE agrees too (classic_api/raise_condition.rex, err4 and err5)
 Raised	syntax_named	body+send	src/correxxt/src/error.rs	agrees	yes	syntax_named(major, sub, additional)	m = .message~new(o, 'F'); m~start; m~wait; m~result, where F runs raise syntax 40.900 array ('jam') -- the code is the one the program names, so both sides raise 40.900 with the message jam., also under REXX_SWITCH_MODE=every
 Raised	system_resources	body+ir+send	src/correxxt/src/error.rs	agrees	yes	5.0	.array~new(999999999999999)
+Loud	text_off_its_clause	body+ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	throw_syntax_condition	body	src/correxxt/src/run/raised.rs	off-send-surface	-	-	-
 Raised	too_many_arguments	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	too_many_external_arguments	body+send	src/correxxt/src/error.rs	agrees	yes	88.922	.K~sep(1) on a class method bound to file_separator

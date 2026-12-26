@@ -60,8 +60,8 @@ r[native.threads.blocking]
 While a routine or method of a native library that is not built in runs, the
 program's other activities run, at the latest once it has run for a scheduling
 slice ([the rule of Deviation 235](r:native.threads.blocking.deviation.235)),
-also where the call is made inside a nested construct, such as `INTERPRET` or a
-program that a `CALL` runs. They run as well while the interpreter waits for an
+also where the call is made inside a nested construct, such as a method that
+`run` runs or a program that a `CALL` runs. They run as well while the interpreter waits for an
 answer from the API service: to an operation on an external data queue, a
 registration, a macrospace routine, or the search for and the call of a macro.
 This holds too for a call made while no other activity is alive, once a callback

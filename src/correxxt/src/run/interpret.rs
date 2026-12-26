@@ -1,26 +1,63 @@
 //! `INTERPRET` fragments, `DROP`, and the interactive debug pause.
 
 use super::{
-    BodyEngine, Code, Entry, Failure, Flow, Fragment, Instruction, InstructionKind, Interp, Loud,
-    NameShape, ProgramSource, Rc, TraceEntry, VariableRef, raised_iterate_no_loop,
-    raised_iterate_no_match, raised_leave_no_loop, raised_leave_no_match, shape_of,
-    split_indirect_words, validate_indirect_word,
+    Code, Entry, Failure, Flow, Fragment, Instruction, InstructionKind, Interp, Loud, NameShape,
+    ProgramSource, Rc, TraceEntry, VariableRef, raised_iterate_no_loop, raised_iterate_no_match,
+    raised_leave_no_loop, raised_leave_no_match, shape_of, split_indirect_words,
+    validate_indirect_word,
 };
 
-/// An `INTERPRET` fragment ready to run ([`Interp::prepare_fragment`]).
-struct PreparedFragment {
-    fragment: Rc<Fragment>,
-    plan: crate::plan::Plan,
-    chunk: crate::ir::Chunk,
+/// The text of an `INTERPRET`, or a line typed at an interactive pause, ready
+/// for the driver, which runs it as a level of its own on the running
+/// activation.
+pub(crate) struct Text {
+    pub(crate) fragment: Rc<Fragment>,
+    /// **A fragment carries its own plan, with every slot translated into the
+    /// enclosing frame** (`Interp::fragment_plan`). It needs one because a
+    /// fragment compiles, and a chunk's `Op::Load` and `Op::Store` carry plan
+    /// slots.
+    pub(crate) plan: crate::plan::Plan,
+    pub(crate) chunk: crate::ir::Chunk,
+    /// The `INTERPRET` clause it belongs to, `None` for a typed line.
+    pub(crate) clause: Option<TextClause>,
+}
+
+impl Text {
+    /// This text, run for the `INTERPRET` clause `clause`.
+    pub(super) fn of_clause(self, clause: TextClause) -> Text {
+        Text {
+            clause: Some(clause),
+            ..self
+        }
+    }
+}
+
+/// What the text of an `INTERPRET` starts with that a test runs on the Rust
+/// stack, as a line typed at an interactive pause runs: a wait in it is one
+/// below a Rust frame, a pinned wait, with no other clause in the way.
+#[cfg(any(test, feature = "pinning"))]
+pub(super) const PINNED_TEXT: &[u8] = b"/*pinned*/";
+
+/// What an `INTERPRET` clause keeps while its text runs, for
+/// [`Interp::finish_interpret`].
+pub(crate) struct TextClause {
+    /// The clause's printed indent.
+    pub(super) base_indent: usize,
+    /// The activation's own indent.
+    pub(super) indent: usize,
+    /// The line of the `INTERPRET` whose text the clause is in, if it is in
+    /// one.
+    pub(super) line_override: Option<usize>,
+    /// Whether the code around the clause has announced `>I>`.
+    pub(super) entry: TraceEntry,
+    /// The transfer typed at the clause's pause, which waits for the text.
+    pub(super) typed: Option<Flow>,
 }
 
 impl Interp {
-    /// Parses `text` as an `INTERPRET` fragment and compiles it. Not inlined,
-    /// and its answer is boxed, so that what the parse and the compile need is
-    /// off the stack before the fragment runs: a nested `INTERPRET` keeps a
-    /// frame of [`Interp::run_fragment`] for each level.
+    /// Parses `text` as an `INTERPRET` fragment and compiles it.
     #[inline(never)]
-    fn prepare_fragment(&mut self, text: Vec<u8>) -> Result<Box<PreparedFragment>, Failure> {
+    pub(super) fn prepare_text(&mut self, text: Vec<u8>) -> Result<Text, Failure> {
         // Read with the features of the package the running code belongs to,
         // and nothing of the string's own (`docs/design/experimental.md`).
         let features = self.activation().program.features;
@@ -63,73 +100,38 @@ impl Interp {
         // time, and no fragment is expected to be fast.
         #[cfg(feature = "jit")]
         chunk.jit.refuse_all();
-        Ok(Box::new(PreparedFragment {
+        self.serve_halt_outside_fragment();
+        Ok(Text {
             fragment,
             plan,
             chunk,
-        }))
+            clause: None,
+        })
     }
 
-    /// Parses `text` as an `INTERPRET` fragment and runs it **inside the
-    /// current activation**.
+    /// Ends the run of `text`, which answered `ran`: its literals let go of,
+    /// and `ran` made the failure that a `LEAVE` or an `ITERATE` that found no
+    /// loop in it is. The search stops at the text, **inside the current
+    /// activation** though it runs:
     /// ```text
     ///      2 *-*   leave outer
     ///      2 *-*   interpret "leave outer"
     /// ```
-    pub(super) fn run_fragment(&mut self, text: Vec<u8>) -> Result<Flow, Failure> {
-        let prepared = self.prepare_fragment(text)?;
-        self.serve_halt_outside_fragment();
-        let PreparedFragment {
-            fragment,
-            plan,
-            chunk,
-        } = &*prepared;
-        let code = Code {
-            body: &fragment.body,
-            symbols: &fragment.symbols,
-            // **A fragment carries its own plan, with every slot translated
-            // into the enclosing frame** (`Interp::fragment_plan`). It needs
-            // one because a fragment compiles, and a chunk's `Op::Load`
-            // and `Op::Store` carry plan slots.
-            plan: Some(plan),
-        };
-        // The literals this chunk interns are interned after this count.
-        let interned_from = self.heap.immortal_count();
-        // Truncated on the way out, so a temp this chunk leaks does not outlive it.
-        let temps = self.roots.activity_mut().push_frame();
-        let arena = self.roots.activity().frames();
-        let registers = arena.reserve(chunk.registers);
-        // `exit` inside `INTERPRET` ends the program, not the fragment, so
-        // it has to propagate rather than stop here -- `run_bounded`'s own
-        // catch-all does exactly that for anything it does not own, `Exit`
-        // included, with nothing fragment-specific to add.
-        let mut ran = self.run_bounded(
-            &code,
-            0,
-            code.body.instructions.len(),
-            Some(&fragment.source),
-            BodyEngine::Chunk { chunk, registers },
-        );
-        // Released on both paths, exactly as `Interp::drive` does: a frame left
-        // behind would keep its registers rooted for the rest of the run.
-        arena.release(registers);
-        self.roots.activity_mut().pop_frame(temps);
-        self.release_fragment_literals(chunk, interned_from);
+    /// `exit` inside `INTERPRET` ends the program, not the fragment, so it
+    /// propagates.
+    pub(crate) fn end_text(&mut self, text: &Text, ran: &mut Result<Flow, Failure>) {
+        self.release_fragment_literals(&text.chunk);
         if matches!(ran, Err(_) | Ok(Flow::Leave(..) | Flow::Iterate(..)))
             || !self.uninit_ready.is_empty()
         {
-            self.settle_fragment_end(&mut ran, fragment);
+            self.settle_fragment_end(ran, &text.fragment);
         }
-        ran
     }
 
-    /// Lets go of the values that a fragment's chunk interned. Out of line, so
-    /// that a nested `INTERPRET` keeps nothing of it on the stack.
-    #[inline(never)]
-    fn release_fragment_literals(&mut self, chunk: &crate::ir::Chunk, interned_from: usize) {
-        self.heap.release_immortal(interned_from, |handle| {
-            chunk.interned_values().any(|value| value == handle)
-        });
+    /// Lets go of the values that a fragment's chunk interned.
+    fn release_fragment_literals(&mut self, chunk: &crate::ir::Chunk) {
+        self.heap
+            .release_immortal(chunk.interned_values().collect());
         if !self.pinned_copies.is_empty() || self.site_hold_count != 0 {
             self.unpin_chunk_copies(chunk);
         }
@@ -137,12 +139,11 @@ impl Interp {
 
     /// Runs the `UNINIT`s a fragment that ended leaves ready, or makes `ran`
     /// the failure that ends it: its own, or 28 for a `LEAVE` or an `ITERATE`
-    /// that found no loop in it. Out of line and in place, so that a nested
-    /// `INTERPRET` keeps nothing of it on the stack.
+    /// that found no loop in it.
     ///
     /// The exhausted search, at the fragment's own boundary rather than the
     /// program's: the `LEAVE`/`ITERATE` search does not cross an `INTERPRET`
-    /// ([`Interp::run_fragment`] has the transcripts). Byte-identical in shape
+    /// ([`Interp::end_text`] has the transcript). Byte-identical in shape
     /// to `run_activation`'s own four arms, with the same four constructors,
     /// same `record_leave_failure` call -- because it is the same event
     /// happening at a different boundary.
@@ -186,8 +187,6 @@ impl Interp {
     /// Serves a halt posted while the text was translated: it belongs to the
     /// `INTERPRET` clause, so it is queued at the depth outside the text,
     /// whose own clauses don't take it (`r[conc.halt.signal.work]`).
-    /// Out of line, so that a nested `INTERPRET` keeps nothing of it on the stack.
-    #[inline(never)]
     fn serve_halt_outside_fragment(&mut self) {
         self.activity.fragment_depth -= 1;
         self.serve_posted_halt();
@@ -552,7 +551,8 @@ impl Interp {
         let outcome = pinned!(
             self,
             crate::pinning::PinKind::Interpret,
-            self.run_fragment(text)
+            self.prepare_text(text)
+                .and_then(|text| self.drive_text(Box::new(text)))
         );
         self.activity.replace_clause_line_override(saved_override);
         let depth = self.activity.fragment_depth;

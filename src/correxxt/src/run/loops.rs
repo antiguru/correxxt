@@ -76,7 +76,7 @@ pub(crate) struct FlatLoop {
     /// [`NO_TEST`] where its condition is not in the stream.
     op_test: u32,
     /// The body's own instruction range, which an escaping `Flow` is absorbed
-    /// against exactly as `run_bounded`'s own bounds absorb it today.
+    /// against exactly as the driver's own bounds absorb it.
     pub(crate) body_start: usize,
     pub(crate) end_index: usize,
     pub(crate) do_index: usize,

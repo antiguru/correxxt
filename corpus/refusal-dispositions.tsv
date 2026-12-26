@@ -67,6 +67,7 @@ sim_replay_diverged	LIMIT	docs/design/architecture.md, "Simulation mode" (trace 
 sim_trace_unwritten	LIMIT	docs/design/architecture.md, "Simulation mode" (trace and replay): a run asked for a decision trace that it cannot write fails, so a harness that checks the status learns it has none
 stale_handle	DEVIATION	Deviation 95: a kept local reference whose object was collected, or an address that names no live object, is refused
 store_op_off_its_node	GUARD	compiler invariant: a Store op names its own assignment (census d-guard)
+text_off_its_clause	GUARD	driver invariant: only an INTERPRET clause and a line typed at an interactive pause make a text, a text's level ends as a text and a body's as a body, and a REPLY, which splits a level, is refused in a text (99.924)
 unbound_method	GUARD	a sweep sent every documented method with its required arguments and every scope override, and Interp::invocable found each resolved method in a table
 unfilled_slot	GUARD	no populated interface table keeps a refusing stub: correxxt-api tests/layout.rs no_populated_table_member_refuses compares every member of every populated table with its stub
 unknown_receiver	GUARD	context and weak reference sends (b_weakref_*, b2_run_hasmethod_on_weakref) and a Method copy passed to define, setMethod and run answer; the rest are handles whose object is gone or kinds receiver_kind has no arm for

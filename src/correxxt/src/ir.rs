@@ -4,7 +4,7 @@
 use correxxt_cast::CastFrom;
 use std::cell::Cell;
 
-use correxxt_core::{ObjRef, RegFrame};
+use correxxt_core::ObjRef;
 use correxxt_parse::{ExprId, Operator, PrefixOp, SymbolId};
 
 use crate::error::Raised;
@@ -23,7 +23,7 @@ pub(crate) mod trace_flow;
 mod valid;
 mod widths;
 pub(crate) use compile::{compile, compile_unsettled, compile_value};
-pub(crate) use drive::{DriveStart, Driven, Level};
+pub(crate) use drive::{BodyLevel, DriveStart, Driven, Level};
 pub(crate) use golden::render_annotated;
 pub(crate) use widths::{Width, Widths};
 
@@ -547,19 +547,6 @@ pub(crate) enum ParseOpening {
     Line,
 }
 
-/// Which driver steps the member clauses of a construct that resolves the
-/// whole of itself inside one clause step -- a `DO`/`LOOP`'s body today.
-#[derive(Clone, Copy)]
-pub(crate) enum BodyEngine<'a> {
-    /// The clauses are stepped from `chunk`, whose `op_of` indexes exactly the
-    /// body `Code::body` names, with `registers` naming the frame
-    /// `Interp::drive` reserved for it.
-    Chunk {
-        chunk: &'a Chunk,
-        registers: RegFrame<'a>,
-    },
-}
-
 /// A `USE ARG` clause checks its argument count before binding targets
 /// in order. Only an absent argument runs its default's ops.
 #[derive(Clone, Copy, Debug)]
@@ -952,16 +939,16 @@ pub(crate) struct Chunk {
     ops: valid::ValidOps,
     /// Instruction index -> **the op control resumes at** when it arrives at
     /// that instruction. One entry per instruction, in order, plus one final
-    /// entry at `ops.len()`: `run_bounded`'s absorption guard is inclusive,
+    /// entry at `ops.len()`: the driver's absorption guard is inclusive,
     /// so a construct's resume point can be one past its last instruction,
     /// and a map that stopped at `len - 1` would panic there instead of
     /// failing loudly at compile.
     op_of: Vec<u32>,
     /// The register allocator's high-water mark (the plan's Decisions
     /// section: "the chunk records its high-water mark").
-    /// `Interp::drive` reserves this many registers before running a
-    /// chunk and truncates them away on the way out, and `Interp::run_fragment`
-    /// does the same for the chunk an `INTERPRET` compiles.
+    /// The driver reserves this many registers before running a
+    /// chunk and truncates them away on the way out, for the chunk an
+    /// `INTERPRET` compiles too.
     pub(crate) registers: u16,
     /// Instruction index -> what the driver reads as that clause opens, one
     /// entry per instruction in instruction order. One table rather than one

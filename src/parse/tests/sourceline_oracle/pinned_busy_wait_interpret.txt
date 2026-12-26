@@ -1,6 +1,6 @@
 count 16
--- A started activity busy-waiting inside INTERPRET, where it is pinned, ends
--- once the activity that sets its flag runs on its stack.
+-- A started activity busy-waiting inside INTERPRET ends once the
+-- activity that sets its flag has run, at one of its clause boundaries.
 f = .flag~new
 a = f~start('waitForFlag')
 f~start('setFlag')

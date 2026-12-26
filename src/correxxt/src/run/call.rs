@@ -180,14 +180,14 @@ pub(super) fn entered_receiver(entered: Entered, caller: Option<ObjRef>) -> Opti
     }
 }
 
-/// How many activations may be live at once before a call raises 11.1
-/// (`Raised::insufficient_stack`).
+/// How many activations and `INTERPRET` texts may be live at once before a
+/// call or an `INTERPRET` raises 11.1 (`Raised::insufficient_stack`).
 ///
-/// A call within one driver keeps its caller's level on the heap, not on the
+/// A call or an `INTERPRET` within one driver keeps its caller's level on the heap, not on the
 /// Rust stack, so [`Interp::stack_exhausted`] does not see that recursion
 /// grow, and only this count bounds it. Every entry of a Rexx body (a `CALL`, a
-/// function call, a method send or a `::CONSTANT` expression) checks the
-/// activation count against it, beside the stack check that may stop it first.
+/// function call, a method send, an `INTERPRET` or a `::CONSTANT` expression)
+/// checks the count against it, beside the stack check that may stop it first.
 pub(crate) const MAX_ACTIVATION_DEPTH: usize = 100_000;
 
 impl Interp {
@@ -1351,7 +1351,7 @@ impl Interp {
             Ok(ended) => Ok(ended),
             Err(failure) => {
                 // Seal before the failure leaves the callee, never after --
-                // `seal_site_level`'s own rule, and the same one `run_fragment`
+                // `seal_site_level`'s own rule, and the same one `end_text`
                 // follows. Without it the callee's clause would win
                 // `record_failure_at`'s first-wins race outright and the call
                 // would never be echoed. One echo is printed per level,

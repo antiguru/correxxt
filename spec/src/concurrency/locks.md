@@ -919,9 +919,9 @@ err 98.905
 ## Deviations
 
 r[conc.locks.deviation.14]
-While an activity waits inside a nested construct, such as the code of an
-INTERPRET, a method that [`run`](r:class.object.run) runs, a package's prologue
-or the installation of a `::REQUIRES`, the other activities go on
+While an activity waits inside a nested construct, such as the comparator of a
+sort, a method that [`run`](r:class.object.run) runs, a package's prologue or
+the installation of a `::REQUIRES`, the other activities go on
 ([the waits](r:conc.activities.waiting)), on a thread that the interpreter
 gives them. At most 256 such waits get a thread at a time, 4 on a 32-bit
 platform and fewer where the process may use little address space. At a wait
@@ -971,11 +971,11 @@ A HALT sent to an activity suspended so is taken only once the wait has ended,
 where ooRexx takes it at the activity's next clause. Two activities that
 busy-wait on each other so, each for a variable that only the other sets, never
 end, where ooRexx preempts both and they complete.
-In the example 300 methods wait in an INTERPRET for a message that the program
-sends at its end, more than get a thread. Of the two messages started after
-them the first waits in an INTERPRET until a flag is set; the second sets the
-flag and then waits, in an INTERPRET, for the first one's result. With 3 in
-place of 300 the program ends normally.
+In the example 300 methods wait, each in the comparator of a sort, for a message
+that the program sends at its end, more than get a thread. Of the two messages
+started after them the first waits so until a flag is set; the second sets the
+flag and then waits so for the first one's result. With 3 in place of 300 the
+program ends normally.
 
 ```rexx
 say 'start'
@@ -991,20 +991,38 @@ m~send
 ::class w
 ::method waitFor
   use arg m
-  interpret "length = m~result"
+  .array~of(1, 2)~sortWith(.resultOf~new(m))
 ::class flag
 ::attribute done unguarded
 ::method init
   expose done
   done = 0
 ::method waitForFlag unguarded
-  interpret "do while \self~done; end"
+  .array~of(1, 2)~sortWith(.setOf~new(self))
   return 'A ended'
 ::method setAndWait unguarded
   use arg a
   self~done = 1
-  interpret "r = a~result"
-  return 'S saw' r
+  waiting = .resultOf~new(a)
+  .array~of(1, 2)~sortWith(waiting)
+  return 'S saw' waiting~answer
+::class resultOf
+::attribute answer get
+::method init
+  expose m
+  use arg m
+::method compare
+  expose m answer
+  answer = m~result
+  return -1
+::class setOf
+::method init
+  expose f
+  use arg f
+::method compare
+  expose f
+  do while \f~done; end
+  return -1
 ```
 
 ```output rc=120

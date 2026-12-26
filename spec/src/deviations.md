@@ -142,13 +142,13 @@ activity that has not yet started to run
 
 ## 14. A nested wait once no thread is left for the others
 
-Where an activity waits inside a nested construct, such as INTERPRET, a method
-that `run` runs, a package's prologue or the installation of a `::REQUIRES`,
-the other activities go on, as in ooRexx, on a thread that the interpreter
-gives them. At most 256 such waits get one at a time, 4 on a 32-bit platform
-and fewer where the process may use little address space. At a wait beyond
-these, where the system gives no further thread, and at a wait
-in a callback ([Deviation 178](r:native.threads.attach.deviation.178)), the
+Where an activity waits inside a nested construct, such as the comparator of a
+sort, a method that `run` runs, a package's prologue or the installation of a
+`::REQUIRES`, the other activities go on, as in ooRexx, on a thread that the
+interpreter gives them. At most 256 such waits get one at a time, 4 on a 32-bit
+platform and fewer where the process may use little address space. At a wait
+beyond these, where the system gives no further thread, and at a wait in a
+callback ([Deviation 178](r:native.threads.attach.deviation.178)), the
 activities suspended beneath the wait go on only once it has ended. A wait for
 something, such as a lock, a result, the change of a variable, a line of a
 queue or the end of a package's prologue, that only such an activity can
@@ -158,24 +158,23 @@ where the wait provably never ends: while no native code from outside the
 interpreter can run, as [the rule of Deviation
 20](r:conc.activities.deviation.20) defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. One
-wait is refused at once even then: where no thread is left, a wait in a callback
-of a library's call that only the activity which the callback stopped can end
-([rule](r:native.threads.blocking)). A
-wait another process may end always goes on: for a line of a queue the API
-service holds, for a command's end, or for sockets without a timeout. Once it
-has waited five seconds with nothing else left to run, a line on stderr says
-so, and the program otherwise runs as it would without the line. A HALT the
-host asks for ends such a wait where it ends the same wait elsewhere. Under a
-`SIGNAL ON HALT` trap that HALT runs the trap's handler, while in ooRexx a wait
-for a result ends first in the error the activity beneath ends in, and the
-program ends with exit code 252. A HALT sent to an activity that is suspended
-so is taken only once the wait above it has ended, where ooRexx takes it at the
-activity's next clause, and two activities that then busy-wait on each other
-never end. A trace line's delivery that holds a guard and spins inside a nested
-construct until another activity acts ([the locks page's
-rule](r:conc.locks.trace.deviation.14)) keeps the others from running whether
-or not a thread is left, and follows the same switch: it is refused only while
-no such code is present.
+wait is refused at once even then: where no thread is left, a wait in a
+callback of a library's call that only the activity which the callback stopped
+can end ([rule](r:native.threads.blocking)). A wait another process may end
+always goes on: for a line of a queue the API service holds, for a command's
+end, or for sockets without a timeout. Once it has waited five seconds with
+nothing else left to run, a line on stderr says so, and the program otherwise
+runs as it would without the line. A HALT the host asks for ends such a wait
+where it ends the same wait elsewhere. Under a `SIGNAL ON HALT` trap that HALT
+runs the trap's handler, while in ooRexx a wait for a result ends first in the
+error the activity beneath ends in, and the program ends with exit code 252. A
+HALT sent to an activity that is suspended so is taken only once the wait above
+it has ended, where ooRexx takes it at the activity's next clause, and two
+activities that then busy-wait on each other never end. A trace line's delivery
+that holds a guard and spins inside a nested construct until another activity
+acts ([the locks page's rule](r:conc.locks.trace.deviation.14)) keeps the
+others from running whether or not a thread is left, and follows the same
+switch: it is refused only while no such code is present.
 
 On a 32-bit platform the stack of each thread that such a wait gets takes the
 address space of about 255 activities. There about 3,770 activities can be
@@ -2215,8 +2214,8 @@ slice ([rule](r:native.threads.blocking.deviation.235)); a call that returns
 within the slice runs no other activity. ooRexx runs each activity on its own
 thread, so the others run throughout the call. Once the call has returned, its
 activity goes on as a ready activity does, also where the thread running the
-others is inside a nested construct, such as INTERPRET, a method that `run` runs
-or an `UNINIT` method that a collection runs; ooRexx lets it go on at once. At
+others is inside a nested construct, such as a method that `run` runs or an
+`UNINIT` method that a collection runs; ooRexx lets it go on at once. At
 most 128 callbacks of such calls are under way at a time, 2 on a 32-bit
 platform, and no more than one for each 1.5 GiB of address space that the
 process may use. One more begins once another has returned, or after a second in

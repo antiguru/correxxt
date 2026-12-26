@@ -1,7 +1,7 @@
 count 40
 -- Main busy-waits for, then halts, a started activity spinning inside
--- INTERPRET: the spinning activity's pinned yields run main, whose state is
--- all in its record.
+-- INTERPRET, which ends the text of the INTERPRET and runs its HALT trap, if
+-- it has one.
 do kind over .array~of('sig', 'call', 'none')
   g = .gate~new
   m = .message~new(.t~new, kind, 'I', g)

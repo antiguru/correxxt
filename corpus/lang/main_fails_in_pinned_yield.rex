@@ -1,5 +1,5 @@
 -- Main fails inside the pinned yield of a started activity spinning inside
--- INTERPRET, having started another that fails later: main's report comes
+-- a comparator, having started another that fails later: main's report comes
 -- first, as main's end is answered as soon as the spinning activity returns.
 g = .flag~new
 g~start('spin')
@@ -17,8 +17,16 @@ say 1/0
   done = 0
 ::method spin unguarded
   self~started = 1
-  interpret "do while \self~done; end"
+  .array~of(1, 2)~sortWith(.spinning~new(self))
   say 'spin ended'
 ::method boom unguarded
   call syssleep 0.2
   return 1/0
+::class spinning
+::method init
+  expose on
+  use arg on
+::method compare
+  expose on
+  do while \on~done; end
+  return -1

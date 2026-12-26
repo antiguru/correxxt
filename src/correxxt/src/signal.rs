@@ -416,10 +416,10 @@ mod tests {
         let outcome = crate::run_program_without_threads(
             "s = .EventSemaphore~new\nu = .EventSemaphore~new\ncall on halt name mh\n\
               b = .b~new; b~start('go', u)\nc = .c~new; c~start('go', u)\n\
-              interpret 'r = s~wait(0.3)'\ncall time 'R'\ncall SysSleep 1\n\
+              interpret '/*pinned*/ r = s~wait(0.3)'\ncall time 'R'\ncall SysSleep 1\n\
               say 'slept' (time('E') >= 1)\nexit\nmh: say 'mh'; return\n\
               ::class b\n::method go\n  use arg u\n  call on halt name bh\n\
-              interpret 'u~wait'\n  return\nbh: return\n\
+              interpret '/*pinned*/ u~wait'\n  return\nbh: return\n\
               ::class c\n::method go\n  use arg u\n  call on halt name ch\n  call time 'R'\n\
               do forever; if time('E') >= 2 then leave; end\n  u~post\n  return\nch: return\n",
             crate::Invocation::none(),

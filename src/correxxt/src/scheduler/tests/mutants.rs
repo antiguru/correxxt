@@ -93,12 +93,12 @@ fn a_failed_pinned_sleep_leaves_no_deadline_to_end_a_later_wait() {
     }
 }
 
-/// A `GUARD WHEN` reached through `INTERPRET` is a pinned wait.
+/// A `GUARD WHEN` reached through a pinned `INTERPRET` is a pinned wait.
 const STALE_WHEN: &str = "call waiter .g~new\nm = .w~new~start('slow')\n\
                           signal on halt name mh\nsay 'result' m~result\nexit\n\
                           mh:\nsay 'main halted'\nexit\n\
                           waiter: procedure\n  use arg o\n  signal on syntax name caught\n  \
-                          interpret 'o~waitfor'\n  say 'woke'\n  return\n\
+                          interpret '/*pinned*/ o~waitfor'\n  say 'woke'\n  return\n\
                           caught:\n  say 'caught' condition('O')~code\n  return\n\
                           ::class g\n::method waitfor\n  expose flag\n  flag = 0\n  \
                           guard on when flag\n\
@@ -143,12 +143,12 @@ fn a_failed_guard_when_leaves_no_park_for_a_halt_to_end() {
 }
 
 /// `hold` keeps `o`'s guard through a 2 s sleep while main's `touch`,
-/// reached through `INTERPRET`, waits for the lock.
+/// reached through a pinned `INTERPRET`, waits for the lock.
 const STALE_GUARD_WAITER: &str = "o = .g~new\nh = o~start('hold')\ncall SysSleep 0.5\n\
                                   call toucher o\nh~wait\n\
                                   say 'later' o~start('touch')~result\nexit\n\
                                   toucher: procedure\n  use arg o\n  \
-                                  signal on syntax name caught\n  interpret 'say o~touch'\n  \
+                                  signal on syntax name caught\n  interpret '/*pinned*/ say o~touch'\n  \
                                   return\ncaught:\n  say 'caught' condition('O')~code\n  \
                                   return\n\
                                   ::class g\n::method hold\n  call SysSleep 2\n  say 'held'\n  \

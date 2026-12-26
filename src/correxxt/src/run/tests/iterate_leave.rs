@@ -344,13 +344,13 @@ fn leave_and_iterate_survive_a_do_nested_in_an_ifs_then_iterating_repeatedly() {
     );
 }
 
-// ---- the LEAVE/ITERATE search stops at the run_fragment boundary ----
+// ---- the LEAVE/ITERATE search stops at the text's boundary ----
 
 /// The measured rule, all four families at once: a `LEAVE`/`ITERATE`
 /// inside `INTERPRET` text never sees the enclosing loop, so an
 /// enclosing `DO` that would have consumed it does not, and it is the
-/// exhausted search instead. `run_fragment`'s own doc comment has the
-/// oracle transcripts these numbers come from.
+/// exhausted search instead. `end_text`'s own doc comment has the
+/// oracle transcript these numbers come from.
 #[test]
 fn a_fragments_leave_or_iterate_never_reaches_the_enclosing_loop() {
     for (source, number, sub, additional) in [

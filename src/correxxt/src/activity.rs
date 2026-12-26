@@ -201,6 +201,9 @@ pub(crate) struct Activity {
     pub(crate) parked_keeps: Vec<(usize, crate::run::SiteKeep)>,
     /// The levels `Interp::drive` left for a callee, innermost last.
     pub(crate) parked_levels: Vec<crate::ir::drive::ParkedLevel>,
+    /// The text an `INTERPRET` parked its clause for, until the driver takes
+    /// it as its next level.
+    pub(crate) entering_text: Option<Box<crate::run::Text>>,
     /// A `REPLY` continuation's level, until its first run parks it
     /// ([`crate::Interp::open_replied_level`]).
     pub(crate) replied_level: Option<Box<crate::ir::drive::RepliedLevel>>,
@@ -865,6 +868,8 @@ impl Activity {
             parked_calls: _,
             parked_keeps: _,
             parked_levels: _,
+            // Set and taken between an `INTERPRET`'s op and its level.
+            entering_text: _,
             replied_level: _,
             native_tails: _,
             flat_spares: _,
@@ -1055,6 +1060,7 @@ impl Activity {
             parked_calls: Vec::new(),
             parked_keeps: Vec::new(),
             parked_levels: Vec::new(),
+            entering_text: None,
             replied_level: None,
             native_tails: Vec::new(),
             pending_traps: VecDeque::new(),
@@ -1275,6 +1281,8 @@ impl Activity {
             // A kept copy is pinned while its call runs.
             parked_keeps: _,
             parked_levels: _,
+            // Taken before anything else runs, and its transfer's value is a temp.
+            entering_text: _,
             // Its registers are the record's parked values.
             replied_level: _,
             native_tails,

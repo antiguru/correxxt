@@ -653,14 +653,53 @@ fn a_call_op_runs_its_callee_on_the_drivers_own_frame() {
     );
 }
 
-/// The adjacent refusal: a call inside an `INTERPRET` fragment is driven by
-/// the fragment's own ops, which a nested Rust frame runs, and stays there.
+/// An `INTERPRET`'s text runs on the driver's own frame, as a call in it does.
 #[test]
-fn a_call_inside_a_fragment_runs_on_the_rust_stack() {
+fn an_interprets_text_runs_on_the_drivers_own_frame() {
     let (outcome, entered) = stackless(b"interpret 'call sub'\nexit\nsub:\n  say 'in'\n  return\n");
     assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
     assert_eq!(String::from_utf8_lossy(&outcome.stdout), "in\n");
-    assert_eq!(entered, 0);
+    assert_eq!(entered, 2);
+}
+
+/// A block in an `INTERPRET`'s text catches what the text raises and goes on
+/// there, and the `EXIT` of a handler that runs as its CATCH starts leaves
+/// through its FINALLY.
+#[test]
+fn an_interprets_text_catches_in_its_own_blocks() {
+    let run = |program: &str| {
+        let outcome = crate::run_program(
+            TEST_PATH,
+            program.as_bytes().to_vec(),
+            Invocation::none().with_deadline(RUN_DEADLINE),
+        );
+        (
+            outcome.exit_code,
+            String::from_utf8_lossy(&outcome.stdout).into_owned(),
+            String::from_utf8_lossy(&outcome.stderr).into_owned(),
+        )
+    };
+    assert_eq!(
+        run(
+            "interpret \"do; say 1/0; catch syntax; say 'caught' rc; finally; say 'last'; end; \
+             say 'on'\"\nsay 'after'\n"
+        ),
+        (0, "caught 42\nlast\non\nafter\n".to_owned(), String::new())
+    );
+    assert_eq!(
+        run("call on user z name h\n\
+             interpret \"do; say f() + 1/0; catch syntax; say 'caught'; finally; say 'last'; \
+             end; say 'on'\"\nsay 'after'\nexit\n\
+             f: raise user z return 1\nh: say 'handler'; exit 5\n"),
+        (5, "handler\nlast\n".to_owned(), String::new())
+    );
+    // The blocks a failure leaves open in the text end with it.
+    assert_eq!(
+        run("do i = 1 to 2\ndo\n\
+             interpret 'do j = 1 to 2; do; x = 1/0; end; end'\n\
+             catch syntax\nsay 'caught' i\nend\nend\nsay 'after'\n"),
+        (0, "caught 1\ncaught 2\nafter\n".to_owned(), String::new())
+    );
 }
 
 /// Recursion by function call adds one call level per call and no native
@@ -689,6 +728,45 @@ fn recursion_by_function_call_keeps_the_native_stack_flat() {
     assert!(
         deep <= shallow + 1024,
         "2000 levels took {deep} stack bytes against {shallow} for 50"
+    );
+}
+
+/// Nested `INTERPRET`s take no native stack per level, whether the text itself
+/// holds the next one or a routine it calls does, and one past the nesting
+/// limit raises 11.1, which a trap outside them all takes.
+#[test]
+fn nested_interprets_keep_the_native_stack_flat() {
+    // Eight mebibytes beyond the margin the interpreter keeps free.
+    let run = |program: &str| {
+        let outcome = crate::run_program_on_stack(
+            TEST_PATH,
+            program.as_bytes().to_vec(),
+            Invocation::none().with_deadline(RUN_DEADLINE),
+            40 * 1024 * 1024,
+        );
+        (
+            outcome.exit_code,
+            String::from_utf8_lossy(&outcome.stdout).into_owned(),
+            String::from_utf8_lossy(&outcome.stderr).into_owned(),
+        )
+    };
+    let clean = |stdout: &str| (0, stdout.to_owned(), String::new());
+    assert_eq!(
+        run("n = 0\nz = 'n = n + 1; if n < 40000 then interpret z'\ninterpret z\nsay n\n"),
+        clean("40000\n")
+    );
+    assert_eq!(
+        run("n = 0\ncall r\nsay n\nexit\n\
+             r: n = n + 1; if n < 20000 then interpret 'call r'; return\n"),
+        clean("20000\n")
+    );
+    let limit = crate::run::MAX_ACTIVATION_DEPTH - 1;
+    assert_eq!(
+        run(
+            "n = 0\nsignal on syntax\nz = 'n = n + 1; interpret z'\ninterpret z\n\
+             syntax: say n condition('o')~code sigl\n"
+        ),
+        clean(&format!("{limit} 11.1 4\n"))
     );
 }
 

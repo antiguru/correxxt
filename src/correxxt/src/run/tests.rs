@@ -485,6 +485,30 @@ fn an_interpreted_literal_is_released_with_its_chunk() {
     assert_eq!(passes(3), passes(1));
 }
 
+/// The literals of `INTERPRET`s that two activities run by turns, each waiting
+/// inside its text while the other's begins or ends, are released with their
+/// chunks: ten passes leave no more immortal than one does.
+#[test]
+fn interpreted_literals_of_interleaved_texts_are_released() {
+    let passes = |n: u32| {
+        let source = format!(
+            "a = .w~new~start('go', 'a')\nb = .w~new~start('go', 'b')\n\
+             a~wait\nb~wait\nsay 'ran'\n\
+             ::class w\n::method go\n  use arg tag\n  do i = 1 to {n}\n    \
+             text = copies(tag, 50)i\n    \
+             interpret 'x = \"p'text'\"; call SysSleep 0.001; y = \"q'text'\"; call SysSleep 0'\n  \
+             end\n"
+        );
+        let (outcome, held) = crate::run_program_inspected(source.into_bytes(), |interp| {
+            interp.collect_now();
+            interp.heap.immortal_count()
+        });
+        assert_eq!(String::from_utf8_lossy(&outcome.stdout), "ran\n");
+        held.expect("the program ended")
+    };
+    assert_eq!(passes(10), passes(1));
+}
+
 /// What a program that issues `n` commands under a stored `ADDRESS ... WITH`
 /// configuration leaves held once it ended: the copies call sites pin, the
 /// site holds, and (after a collection) the immortal objects. The stored

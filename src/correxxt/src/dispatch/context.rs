@@ -1299,7 +1299,7 @@ fn read_snapshot(interp: &Interp, depth: usize) -> Result<Snapshot, Failure> {
         .frame_at(depth)
         .ok_or_else(|| Failure::from(Raised::context_not_active()))?;
     // The cascade whose whole value set is the frame-kind constants. The
-    // interpret kind is a fragment's, which `run_fragment` pushes no
+    // interpret kind is a fragment's, which `prepare_text` pushes no
     // activation for and `live_levels` lists beside them, and the compile kind
     // belongs to the parser.
     let (kind, target) = match activation.entry {
