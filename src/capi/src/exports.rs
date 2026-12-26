@@ -578,14 +578,15 @@ pub extern "system" fn RexxSetProcessMessages(_turn_on: i32) -> i32 {
 )]
 pub static correxxt_cli_build_v1: [u8; 8] = correxxt::launcher::CLI_BUILD_ID;
 
-/// Private CLI entry point.
+/// Private CLI entry point. It answers the status of the command, all of which Windows keeps and
+/// of which a Unix-like system keeps the low eight bits.
 ///
 /// # Safety
 /// `arguments` points to `length` readable bytes from the executable's
 /// command line. Each argument ends with a NUL and its bytes use the host's
 /// `OsString` encoding. The storage stays live for this call.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn correxxt_main_v1(arguments: *const u8, length: usize) -> u8 {
+pub unsafe extern "C" fn correxxt_main_v2(arguments: *const u8, length: usize) -> i32 {
     // SAFETY: the executable owns the bytes for the duration of the call.
     let arguments = unsafe { std::slice::from_raw_parts(arguments, length) };
     let args = arguments
