@@ -1849,59 +1849,71 @@
 <a href=#1849 id=1849 data-nosnippet>1849</a>    }
 <a href=#1850 id=1850 data-nosnippet>1850</a>}
 <a href=#1851 id=1851 data-nosnippet>1851</a>
-<a href=#1852 id=1852 data-nosnippet>1852</a><span class="doccomment">/// Whether `op` is one of the eight strict comparison operators -- decided
-<a href=#1853 id=1853 data-nosnippet>1853</a>/// directly off `Operator` rather than off `CompareOp`, because
-<a href=#1854 id=1854 data-nosnippet>1854</a>/// `CompareOp::is_strict` is private to `correxxt-num` (`compare.rs`) and this
-<a href=#1855 id=1855 data-nosnippet>1855</a>/// crate has no other need for a public one: strictness is only ever asked
-<a href=#1856 id=1856 data-nosnippet>1856</a>/// here, to decide whether calling `to_number` is worth it at all before
-<a href=#1857 id=1857 data-nosnippet>1857</a>/// `compare_decoded` is reached (a strict comparison never looks at a
-<a href=#1858 id=1858 data-nosnippet>1858</a>/// `Number`, so parsing one first would be pure waste).
-<a href=#1859 id=1859 data-nosnippet>1859</a>/// Whether two tagged small integers settle `op` between them, and how.
-<a href=#1860 id=1860 data-nosnippet>1860</a></span><span class="kw">fn </span>small_int_compare(op: Operator, left: ObjRef, right: ObjRef, digits: u64) -&gt; <span class="prelude-ty">Option</span>&lt;bool&gt; {
-<a href=#1861 id=1861 data-nosnippet>1861</a>    <span class="kw">let </span>(Decoded::SmallInt(left), Decoded::SmallInt(right)) = (left.decode(), right.decode())
-<a href=#1862 id=1862 data-nosnippet>1862</a>    <span class="kw">else </span>{
-<a href=#1863 id=1863 data-nosnippet>1863</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#1864 id=1864 data-nosnippet>1864</a>    };
-<a href=#1865 id=1865 data-nosnippet>1865</a>    <span class="comment">// `i128` so the bound itself cannot overflow at the `DIGITS` a program may
-<a href=#1866 id=1866 data-nosnippet>1866</a>    // set, and so `abs` has a value for `i64::MIN`.
-<a href=#1867 id=1867 data-nosnippet>1867</a>    </span><span class="kw">let </span>bound = <span class="number">10i128</span>.checked_pow(u32::try_from(digits).ok()<span class="question-mark">?</span>)<span class="question-mark">?</span>;
-<a href=#1868 id=1868 data-nosnippet>1868</a>    <span class="kw">if </span>i128::from(left).abs() &gt;= bound || i128::from(right).abs() &gt;= bound {
-<a href=#1869 id=1869 data-nosnippet>1869</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#1870 id=1870 data-nosnippet>1870</a>    }
-<a href=#1871 id=1871 data-nosnippet>1871</a>    <span class="prelude-val">Some</span>(<span class="kw">match </span>compare_op(op) {
-<a href=#1872 id=1872 data-nosnippet>1872</a>        CompareOp::Equal | CompareOp::StrictEqual =&gt; left == right,
-<a href=#1873 id=1873 data-nosnippet>1873</a>        CompareOp::NotEqual | CompareOp::StrictNotEqual =&gt; left != right,
-<a href=#1874 id=1874 data-nosnippet>1874</a>        CompareOp::Greater =&gt; left &gt; right,
-<a href=#1875 id=1875 data-nosnippet>1875</a>        CompareOp::Less =&gt; left &lt; right,
-<a href=#1876 id=1876 data-nosnippet>1876</a>        CompareOp::GreaterEqual =&gt; left &gt;= right,
-<a href=#1877 id=1877 data-nosnippet>1877</a>        CompareOp::LessEqual =&gt; left &lt;= right,
-<a href=#1878 id=1878 data-nosnippet>1878</a>        CompareOp::StrictGreater
-<a href=#1879 id=1879 data-nosnippet>1879</a>        | CompareOp::StrictLess
-<a href=#1880 id=1880 data-nosnippet>1880</a>        | CompareOp::StrictGreaterEqual
-<a href=#1881 id=1881 data-nosnippet>1881</a>        | CompareOp::StrictLessEqual =&gt; <span class="kw">return </span><span class="prelude-val">None</span>,
-<a href=#1882 id=1882 data-nosnippet>1882</a>    })
-<a href=#1883 id=1883 data-nosnippet>1883</a>}
-<a href=#1884 id=1884 data-nosnippet>1884</a>
-<a href=#1885 id=1885 data-nosnippet>1885</a><span class="kw">fn </span>is_strict_compare(op: Operator) -&gt; bool {
-<a href=#1886 id=1886 data-nosnippet>1886</a>    <span class="kw">use </span>Operator::<span class="kw-2">*</span>;
-<a href=#1887 id=1887 data-nosnippet>1887</a>    <span class="macro">matches!</span>(
-<a href=#1888 id=1888 data-nosnippet>1888</a>        op,
-<a href=#1889 id=1889 data-nosnippet>1889</a>        StrictEqual
-<a href=#1890 id=1890 data-nosnippet>1890</a>            | StrictBackslashEqual
-<a href=#1891 id=1891 data-nosnippet>1891</a>            | StrictGreaterThan
-<a href=#1892 id=1892 data-nosnippet>1892</a>            | StrictLessThan
-<a href=#1893 id=1893 data-nosnippet>1893</a>            | StrictGreaterThanEqual
-<a href=#1894 id=1894 data-nosnippet>1894</a>            | StrictLessThanEqual
-<a href=#1895 id=1895 data-nosnippet>1895</a>            | StrictBackslashGreaterThan
-<a href=#1896 id=1896 data-nosnippet>1896</a>            | StrictBackslashLessThan
-<a href=#1897 id=1897 data-nosnippet>1897</a>    )
-<a href=#1898 id=1898 data-nosnippet>1898</a>}
-<a href=#1899 id=1899 data-nosnippet>1899</a>
-<a href=#1900 id=1900 data-nosnippet>1900</a><span class="attr">#[cfg(test)]
-<a href=#1901 id=1901 data-nosnippet>1901</a></span><span class="kw">mod </span>tests;
-<a href=#1902 id=1902 data-nosnippet>1902</a>
-<a href=#1903 id=1903 data-nosnippet>1903</a><span class="doccomment">/// **An operator whose left operand is an object this crate can build
-<a href=#1904 id=1904 data-nosnippet>1904</a>/// and send no message to.**
-<a href=#1905 id=1905 data-nosnippet>1905</a></span><span class="attr">#[cfg(test)]
-<a href=#1906 id=1906 data-nosnippet>1906</a></span><span class="kw">mod </span>object_operand_tests;
+<a href=#1852 id=1852 data-nosnippet>1852</a><span class="doccomment">/// Whether [`small_int_compare`] answers for `op` at all.
+<a href=#1853 id=1853 data-nosnippet>1853</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>compares_small_ints(op: Operator) -&gt; bool {
+<a href=#1854 id=1854 data-nosnippet>1854</a>    is_comparison(op)
+<a href=#1855 id=1855 data-nosnippet>1855</a>        &amp;&amp; (!is_strict_compare(op)
+<a href=#1856 id=1856 data-nosnippet>1856</a>            || <span class="macro">matches!</span>(
+<a href=#1857 id=1857 data-nosnippet>1857</a>                compare_op(op),
+<a href=#1858 id=1858 data-nosnippet>1858</a>                CompareOp::StrictEqual | CompareOp::StrictNotEqual
+<a href=#1859 id=1859 data-nosnippet>1859</a>            ))
+<a href=#1860 id=1860 data-nosnippet>1860</a>}
+<a href=#1861 id=1861 data-nosnippet>1861</a>
+<a href=#1862 id=1862 data-nosnippet>1862</a><span class="doccomment">/// Whether two tagged small integers settle `op` between them, and how.
+<a href=#1863 id=1863 data-nosnippet>1863</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>small_int_compare(
+<a href=#1864 id=1864 data-nosnippet>1864</a>    op: Operator,
+<a href=#1865 id=1865 data-nosnippet>1865</a>    left: ObjRef,
+<a href=#1866 id=1866 data-nosnippet>1866</a>    right: ObjRef,
+<a href=#1867 id=1867 data-nosnippet>1867</a>    digits: u64,
+<a href=#1868 id=1868 data-nosnippet>1868</a>) -&gt; <span class="prelude-ty">Option</span>&lt;bool&gt; {
+<a href=#1869 id=1869 data-nosnippet>1869</a>    <span class="kw">let </span>(Decoded::SmallInt(left), Decoded::SmallInt(right)) = (left.decode(), right.decode())
+<a href=#1870 id=1870 data-nosnippet>1870</a>    <span class="kw">else </span>{
+<a href=#1871 id=1871 data-nosnippet>1871</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#1872 id=1872 data-nosnippet>1872</a>    };
+<a href=#1873 id=1873 data-nosnippet>1873</a>    <span class="kw">if </span>!within_digits(left, digits) || !within_digits(right, digits) {
+<a href=#1874 id=1874 data-nosnippet>1874</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#1875 id=1875 data-nosnippet>1875</a>    }
+<a href=#1876 id=1876 data-nosnippet>1876</a>    <span class="prelude-val">Some</span>(<span class="kw">match </span>compare_op(op) {
+<a href=#1877 id=1877 data-nosnippet>1877</a>        CompareOp::Equal | CompareOp::StrictEqual =&gt; left == right,
+<a href=#1878 id=1878 data-nosnippet>1878</a>        CompareOp::NotEqual | CompareOp::StrictNotEqual =&gt; left != right,
+<a href=#1879 id=1879 data-nosnippet>1879</a>        CompareOp::Greater =&gt; left &gt; right,
+<a href=#1880 id=1880 data-nosnippet>1880</a>        CompareOp::Less =&gt; left &lt; right,
+<a href=#1881 id=1881 data-nosnippet>1881</a>        CompareOp::GreaterEqual =&gt; left &gt;= right,
+<a href=#1882 id=1882 data-nosnippet>1882</a>        CompareOp::LessEqual =&gt; left &lt;= right,
+<a href=#1883 id=1883 data-nosnippet>1883</a>        CompareOp::StrictGreater
+<a href=#1884 id=1884 data-nosnippet>1884</a>        | CompareOp::StrictLess
+<a href=#1885 id=1885 data-nosnippet>1885</a>        | CompareOp::StrictGreaterEqual
+<a href=#1886 id=1886 data-nosnippet>1886</a>        | CompareOp::StrictLessEqual =&gt; <span class="kw">return </span><span class="prelude-val">None</span>,
+<a href=#1887 id=1887 data-nosnippet>1887</a>    })
+<a href=#1888 id=1888 data-nosnippet>1888</a>}
+<a href=#1889 id=1889 data-nosnippet>1889</a>
+<a href=#1890 id=1890 data-nosnippet>1890</a><span class="doccomment">/// Whether `op` is one of the eight strict comparison operators -- decided
+<a href=#1891 id=1891 data-nosnippet>1891</a>/// directly off `Operator` rather than off `CompareOp`, because
+<a href=#1892 id=1892 data-nosnippet>1892</a>/// `CompareOp::is_strict` is private to `correxxt-num` (`compare.rs`) and this
+<a href=#1893 id=1893 data-nosnippet>1893</a>/// crate has no other need for a public one: strictness is only ever asked
+<a href=#1894 id=1894 data-nosnippet>1894</a>/// here, to decide whether calling `to_number` is worth it at all before
+<a href=#1895 id=1895 data-nosnippet>1895</a>/// `compare_decoded` is reached (a strict comparison never looks at a
+<a href=#1896 id=1896 data-nosnippet>1896</a>/// `Number`, so parsing one first would be pure waste).
+<a href=#1897 id=1897 data-nosnippet>1897</a></span><span class="kw">fn </span>is_strict_compare(op: Operator) -&gt; bool {
+<a href=#1898 id=1898 data-nosnippet>1898</a>    <span class="kw">use </span>Operator::<span class="kw-2">*</span>;
+<a href=#1899 id=1899 data-nosnippet>1899</a>    <span class="macro">matches!</span>(
+<a href=#1900 id=1900 data-nosnippet>1900</a>        op,
+<a href=#1901 id=1901 data-nosnippet>1901</a>        StrictEqual
+<a href=#1902 id=1902 data-nosnippet>1902</a>            | StrictBackslashEqual
+<a href=#1903 id=1903 data-nosnippet>1903</a>            | StrictGreaterThan
+<a href=#1904 id=1904 data-nosnippet>1904</a>            | StrictLessThan
+<a href=#1905 id=1905 data-nosnippet>1905</a>            | StrictGreaterThanEqual
+<a href=#1906 id=1906 data-nosnippet>1906</a>            | StrictLessThanEqual
+<a href=#1907 id=1907 data-nosnippet>1907</a>            | StrictBackslashGreaterThan
+<a href=#1908 id=1908 data-nosnippet>1908</a>            | StrictBackslashLessThan
+<a href=#1909 id=1909 data-nosnippet>1909</a>    )
+<a href=#1910 id=1910 data-nosnippet>1910</a>}
+<a href=#1911 id=1911 data-nosnippet>1911</a>
+<a href=#1912 id=1912 data-nosnippet>1912</a><span class="attr">#[cfg(test)]
+<a href=#1913 id=1913 data-nosnippet>1913</a></span><span class="kw">mod </span>tests;
+<a href=#1914 id=1914 data-nosnippet>1914</a>
+<a href=#1915 id=1915 data-nosnippet>1915</a><span class="doccomment">/// **An operator whose left operand is an object this crate can build
+<a href=#1916 id=1916 data-nosnippet>1916</a>/// and send no message to.**
+<a href=#1917 id=1917 data-nosnippet>1917</a></span><span class="attr">#[cfg(test)]
+<a href=#1918 id=1918 data-nosnippet>1918</a></span><span class="kw">mod </span>object_operand_tests;
 </code></pre></div></section></main></body></html>

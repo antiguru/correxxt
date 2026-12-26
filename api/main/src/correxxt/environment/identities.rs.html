@@ -197,7 +197,7 @@
 <a href=#197 id=197 data-nosnippet>197</a>            Package::Rexx =&gt; <span class="string">b"The REXX Package"</span>.to_vec(),
 <a href=#198 id=198 data-nosnippet>198</a>            Package::Program(<span class="kw">_</span>) =&gt; default_object_name(<span class="self">self</span>.class_id_text(package_class)),
 <a href=#199 id=199 data-nosnippet>199</a>        };
-<a href=#200 id=200 data-nosnippet>200</a>        <span class="kw">let </span><span class="kw-2">mut </span>native = NativeObject::new(package_class, <span class="kw-2">&amp;</span>rendered);
+<a href=#200 id=200 data-nosnippet>200</a>        <span class="kw">let </span><span class="kw-2">mut </span>native = NativeObject::new(package_class, rendered);
 <a href=#201 id=201 data-nosnippet>201</a>        native.set_package(<span class="kw">crate</span>::package_state::PackageData::state(<span class="kw">match </span>package {
 <a href=#202 id=202 data-nosnippet>202</a>            Package::Rexx =&gt; <span class="prelude-val">None</span>,
 <a href=#203 id=203 data-nosnippet>203</a>            Package::Program(program) =&gt; <span class="prelude-val">Some</span>(program),

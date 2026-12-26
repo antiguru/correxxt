@@ -358,7 +358,7 @@
 <a href=#358 id=358 data-nosnippet>358</a>                BehaviourId::OBJECT,
 <a href=#359 id=359 data-nosnippet>359</a>                Body::Native(Box::new(NativeObject::new(
 <a href=#360 id=360 data-nosnippet>360</a>                    object_class,
-<a href=#361 id=361 data-nosnippet>361</a>                    <span class="string">b"an entry the library bootstrap fills"</span>,
+<a href=#361 id=361 data-nosnippet>361</a>                    <span class="kw-2">*</span><span class="string">b"an entry the library bootstrap fills"</span>,
 <a href=#362 id=362 data-nosnippet>362</a>                ))),
 <a href=#363 id=363 data-nosnippet>363</a>            );
 <a href=#364 id=364 data-nosnippet>364</a>            <span class="self">self</span>.roots.add_global(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">".owed{at}"</span>), <span class="kw-2">*</span>held);
@@ -395,7 +395,7 @@
 <a href=#395 id=395 data-nosnippet>395</a>            .expect(<span class="string">"RexxInfo is a native class in the kernel directory"</span>);
 <a href=#396 id=396 data-nosnippet>396</a>        <span class="kw">let </span>rexx_info = <span class="self">self</span>.alloc_with(
 <a href=#397 id=397 data-nosnippet>397</a>            BehaviourId::OBJECT,
-<a href=#398 id=398 data-nosnippet>398</a>            Body::Native(Box::new(NativeObject::new(rexx_info_class, <span class="string">b"a RexxInfo"</span>))),
+<a href=#398 id=398 data-nosnippet>398</a>            Body::Native(Box::new(NativeObject::new(rexx_info_class, <span class="kw-2">*</span><span class="string">b"a RexxInfo"</span>))),
 <a href=#399 id=399 data-nosnippet>399</a>        );
 <a href=#400 id=400 data-nosnippet>400</a>        <span class="self">self</span>.roots.activity_mut().push_temp(rexx_info);
 <a href=#401 id=401 data-nosnippet>401</a>        <span class="comment">// `.ENDOFLINE` is the platform's line terminator as a String --
@@ -1465,7 +1465,7 @@
 <a href=#1465 id=1465 data-nosnippet>1465</a>        <span class="kw">let </span>rendered = default_object_name(<span class="self">self</span>.classes().id_string(class));
 <a href=#1466 id=1466 data-nosnippet>1466</a>        <span class="kw">let </span>object = <span class="self">self</span>.alloc_with(
 <a href=#1467 id=1467 data-nosnippet>1467</a>            BehaviourId::OBJECT,
-<a href=#1468 id=1468 data-nosnippet>1468</a>            Body::Native(Box::new(NativeObject::new(class, <span class="kw-2">&amp;</span>rendered))),
+<a href=#1468 id=1468 data-nosnippet>1468</a>            Body::Native(Box::new(NativeObject::new(class, rendered))),
 <a href=#1469 id=1469 data-nosnippet>1469</a>        );
 <a href=#1470 id=1470 data-nosnippet>1470</a>        <span class="self">self</span>.roots.activity_mut().push_temp(object);
 <a href=#1471 id=1471 data-nosnippet>1471</a>        object
