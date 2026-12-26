@@ -453,6 +453,7 @@ impl Interp {
                 if let Some(rendered) = self.intermediate_text(value)? {
                     self.trace_assignment(indent, shown, &rendered, value);
                 }
+                self.serve_halt_after_freeing(compound, name);
                 Ok(())
             }
             // `USE STRICT ARG` refuses an omitted position that has no default
@@ -473,8 +474,21 @@ impl Interp {
                     }
                     None => self.drop_by_name(&name),
                 }
+                self.serve_halt_after_freeing(compound, name);
                 Ok(())
             }
+        }
+    }
+
+    /// Frees a compound target's key and the names built from it, then
+    /// serves a signal's halt posted meanwhile. A long key takes as long to
+    /// free as it took to build, so the halt is taken at the end of this
+    /// `USE` clause and not at the next clause's first check
+    /// (`r[conc.halt.signal.work]`).
+    fn serve_halt_after_freeing<T>(&mut self, compound: Option<T>, name: Vec<u8>) {
+        if compound.is_some() {
+            drop((compound, name));
+            self.serve_posted_halt();
         }
     }
 

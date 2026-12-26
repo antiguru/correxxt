@@ -662,6 +662,10 @@ impl Interp {
         .map_err(Raised::from)?;
 
         let answer = self.number(result, saturate_digits(digits), form);
+        // A long operand takes as long to free as it took to read, so a halt
+        // posted meanwhile is served once it is freed and not at the next
+        // clause's first check (`r[conc.halt.signal.work]`).
+        drop(left_number);
         self.serve_posted_halt();
         Ok(answer)
     }
@@ -1123,6 +1127,8 @@ impl Interp {
             self.lostdigits_check_compare(left, left_value, right, right_value, fuzz)?;
             let holds = correxxt_num::compare_numbers(left, right, digits, fuzz, compare_op(op))
                 .map_err(Raised::from)?;
+            // Freed before the halt is served, as in `arith_general_body`.
+            drop((left_number, right_number));
             self.serve_posted_halt();
             return Ok(logical(holds));
         }
