@@ -294,5 +294,5 @@ bad: say arg(1) '=>' condition('o')~code
 .directory~new~~put('a', 'k')~index(.o) => 91.999
 s.~hasItem(.o) => 91.999
 r~removeItem(.o, 'k') => 91.999
-.array~of(.o)~hasItem('a') => 0
+.array~of(.o)~hasItem('a') => 1
 ```
