@@ -188,6 +188,6 @@ s = 'a ' || 'b'
 say (delword(s, 3) == s) (delword('a b c', 3) == 'a b ')
 ```
 
-```output
+```output alike
 1 1
 ```

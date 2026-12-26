@@ -312,7 +312,7 @@ say 'one'
 say 'three'
 ```
 
-```output
+```output alike
 one
 two
 three

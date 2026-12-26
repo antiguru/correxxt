@@ -137,6 +137,6 @@ program can rely only on the value, which is equal under `==`.
 say (b2x('0110') == '6') (b2x('') == '') (b2x('1' || '0000') == '10')
 ```
 
-```output
+```output alike
 1 1 1
 ```

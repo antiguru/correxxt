@@ -3,6 +3,7 @@ use crate::{ArraySlots, ObjRef, SlotRef};
 use correxxt_cast::CastFrom;
 use correxxt_num::{Form, Number};
 use rustc_hash::FxHashMap;
+use std::borrow::Cow;
 use std::collections::TryReserveError;
 use std::rc::Rc;
 
@@ -1401,7 +1402,9 @@ pub struct NativeObject {
     class: ObjRef,
     rendered: Box<[u8]>,
     string_value: Option<Rc<[u8]>>,
-    entries: FxHashMap<Box<[u8]>, ObjRef>,
+    /// A name that is part of this program is borrowed, not copied for each
+    /// object.
+    entries: FxHashMap<Cow<'static, [u8]>, ObjRef>,
     /// `ObjRef::NIL` for an object whose builder gave it no table.
     annotations: ObjRef,
     bound: Bound,
@@ -1433,7 +1436,7 @@ enum Bound {
 const _: () = assert!(size_of::<NativeObject>() <= 104);
 
 impl NativeObject {
-    pub fn new(class: ObjRef, rendered: &[u8]) -> NativeObject {
+    pub fn new(class: ObjRef, rendered: impl Into<Box<[u8]>>) -> NativeObject {
         NativeObject {
             class,
             rendered: rendered.into(),
@@ -1487,7 +1490,12 @@ impl NativeObject {
     }
 
     pub fn set_entry(&mut self, key: &[u8], value: ObjRef) {
-        self.entries.insert(key.into(), value);
+        self.entries.insert(Cow::Owned(key.to_vec()), value);
+    }
+
+    /// [`NativeObject::set_entry`] under a name that need not be copied.
+    pub fn set_static_entry(&mut self, key: &'static [u8], value: ObjRef) {
+        self.entries.insert(Cow::Borrowed(key), value);
     }
 
     /// Room for `additional` more entries, for a builder that knows how many

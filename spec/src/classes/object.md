@@ -2,7 +2,7 @@
 element: "Object"
 kind: class
 rexxref: "Builtin Classes > Fundamental Classes > Object Class; Builtin Classes > Fundamental Classes > Object Class > new (Class Method); Builtin Classes > Fundamental Classes > Object Class > Comparison Methods; Builtin Classes > Fundamental Classes > Object Class > Concatenation Methods; Builtin Classes > Fundamental Classes > Object Class > class; Builtin Classes > Fundamental Classes > Object Class > copy; Builtin Classes > Fundamental Classes > Object Class > defaultName; Builtin Classes > Fundamental Classes > Object Class > hashCode; Builtin Classes > Fundamental Classes > Object Class > hasMethod; Builtin Classes > Fundamental Classes > Object Class > identityHash; Builtin Classes > Fundamental Classes > Object Class > init; Builtin Classes > Fundamental Classes > Object Class > instanceMethod; Builtin Classes > Fundamental Classes > Object Class > instanceMethods; Builtin Classes > Fundamental Classes > Object Class > isA; Builtin Classes > Fundamental Classes > Object Class > isInstanceOf; Builtin Classes > Fundamental Classes > Object Class > isNil; Builtin Classes > Fundamental Classes > Object Class > objectName; Builtin Classes > Fundamental Classes > Object Class > objectName=; Builtin Classes > Fundamental Classes > Object Class > request; Builtin Classes > Fundamental Classes > Object Class > run (Private Method); Builtin Classes > Fundamental Classes > Object Class > send; Builtin Classes > Fundamental Classes > Object Class > sendWith; Builtin Classes > Fundamental Classes > Object Class > setMethod (Private Method); Builtin Classes > Fundamental Classes > Object Class > start; Builtin Classes > Fundamental Classes > Object Class > startWith; Builtin Classes > Fundamental Classes > Object Class > string; Builtin Classes > Fundamental Classes > Object Class > unsetMethod (Private Method)"
-deviations: [4, 28, 32, 33, 36, 105, 107, 109, 110, 118, 124, 183, 206]
+deviations: [4, 28, 32, 33, 36, 105, 107, 109, 110, 118, 183, 206]
 ---
 
 # Object
@@ -2020,6 +2020,43 @@ makestring sent
 from string
 ```
 
+r[class.object.request.array]
+An answer of `request` with `ARRAY` that is not an `Array` or an instance of a
+subclass of `Array` is refused as an array of arguments by `sendWith`,
+`startWith` and `run` with the option `A`: `sendWith` and `run` raise `SYNTAX
+88.913` and `startWith` `SYNTAX 98.913`, whatever collection the answer is. In
+the example the answer is a queue.
+
+```rexx
+a = .ans~new
+o = .w~new
+call try "o~sendWith('count', a)"
+call try "o~startWith('count', a)"
+call try "o~go(a)"
+exit
+try:
+  signal on syntax name bad
+  interpret 'r =' arg(1)
+  say arg(1) '=>' r
+  return
+bad: say arg(1) '=>' condition('o')~code
+  return
+::class w
+::method count
+  return arg()
+::method go
+  return self~run('return arg()', 'A', arg(1))
+::class ans
+::method request
+  return .queue~of('x')
+```
+
+```output
+o~sendWith('count', a) => 88.913
+o~startWith('count', a) => 98.913
+o~go(a) => 88.913
+```
+
 ## Deviations
 
 r[class.object.deviation.4]
@@ -2038,7 +2075,7 @@ n = 10 + 2
 say (n == 12) (n~hashCode == 12~hashCode)
 ```
 
-```output
+```output alike
 1 1
 1 1
 1 1
@@ -2120,35 +2157,38 @@ An instance method of a class that the interpreter's library writes in Rexx,
 and that uses its object's state, raises `SYNTAX 98.907` before it does
 anything else, at the clause that sent the message, where `define`,
 `setMethod`, `enhanced` or `run` gave it to an object that is not an instance
-of the class or of a subclass, and it runs there (Deviation
-206); on an instance of the class or of a subclass it runs
-in the class's scope, as [the scope rule](r:class.object.library-scope) says.
-A method uses its object's state where it reads or writes one of the object's
-variables, as an attribute and a method that exposes a variable do, or where
-it is native code that reads the state the class keeps for its receiver, as
-most methods of `Stream`, `RexxQueue`, `CommandContext` and the timers do.
-The error names the method's class, and the check sends the receiver nothing.
-This holds for the methods of `Alarm`, `CaselessColumnComparator`,
-`CircularQueue`, `ColumnComparator`, `CommandContext`, `CommandInput`,
-`CommandOutput`, `DateTime`, `File`, `InvertingComparator`, `Monitor`,
-`NativeCommandHandler`, `NumericComparator`, `RexxQueue`, `Singleton`,
-`Stream`, `StreamSupplier`, `Ticker` and `TimeSpan` that use the state, which
-the page of each class names. It holds as well for the `init` and
-`initInstance` of `LocalServer`, a class of the library that is not public,
-which builds the standard entries of `.local`. ooRexx runs a method borrowed
-onto an object of another class with the variables of the scope it runs in,
-which hold none of the object's state: the method answers the name of a
-variable, raises an error of another kind from inside the class, or works on
+of the class or of a subclass, and it runs there (Deviation 206); on an
+instance of the class or of a subclass it runs in the class's scope, as [the
+scope rule](r:class.object.library-scope) says. A method uses its object's
+state where it reads or writes one of the object's variables, as an attribute
+and a method that exposes a variable do, or where it is native code that reads
+the state the class keeps for its receiver, as most methods of `Stream`,
+`RexxQueue`, `CommandContext` and the timers do. The error names the method's
+class, and the check sends the receiver nothing. This holds for the methods of
+`Alarm`, `CaselessColumnComparator`, `CircularQueue`, `ColumnComparator`,
+`CommandContext`, `CommandInput`, `CommandOutput`, `DateTime`, `File`,
+`InvertingComparator`, `Monitor`, `NativeCommandHandler`, `NumericComparator`,
+`RexxQueue`, `Singleton`, `Stream`, `StreamSupplier`, `Ticker` and `TimeSpan`
+that use the state, which the page of each class names. It holds as well for
+the `init` and `initInstance` of `LocalServer`, a class of the library that is
+not public, which builds the standard entries of `.local`. ooRexx runs a method
+borrowed onto an object of another class with the variables of the scope it
+runs in, which hold none of the object's state: the method answers the name of
+a variable, raises an error of another kind from inside the class, or works on
 whatever that scope holds; a borrowed `empty` of `RexxQueue` ends the ooRexx
-process (`corpus/oracle-crashes.txt` entry 76).
+process (`corpus/oracle-crashes.txt` entry 76). ooRexx r14327 raises `SYNTAX
+98.907` as well for some of these methods, such as `File`'s `absolutePath`,
+`CircularQueue`'s `size`, `RexxQueue`'s `get`, `StreamSupplier`'s `available`,
+`Stream`'s `qualify` and `Alarm`'s `cancel`; the example uses six that it does
+not raise it for.
 
 ```rexx
-call try .file~method('ABSOLUTEPATH')
-call try .circularQueue~method('SIZE')
-call try .rexxQueue~method('GET')
-call try .streamSupplier~method('AVAILABLE')
-call try .stream~method('QUALIFY')
-call try .alarm~method('CANCEL')
+call try .dateTime~method('YEAR')
+call try .timeSpan~method('HOURS')
+call try .monitor~method('CURRENT')
+call try .stream~method('LINES')
+call try .ticker~method('CANCEL')
+call try .rexxQueue~method('QUEUED')
 exit
 try:
   o = .object~enhanced(.directory~of(('X', arg(1))))
@@ -2192,7 +2232,7 @@ exit
   return self~run(arg(1))
 ```
 
-```output
+```output alike
 tmp 1
 tmp
 tmp 1 /
@@ -2410,7 +2450,7 @@ say a~sort~makestring('l', ' ')
   return 2
 ```
 
-```output
+```output alike
 GOODBYE HELLO
 ```
 
@@ -2635,43 +2675,4 @@ request ARRAY
 2
 start
 request ARRAY
-```
-
-r[class.object.deviation.124]
-An answer of `request` with `ARRAY` that is not an `Array` or an instance of a
-subclass of `Array` is refused as an array of arguments by `sendWith`,
-`startWith` and `run` with the option `A`: `sendWith` and `run` raise `SYNTAX
-88.913` and `startWith` `SYNTAX 98.913`, whatever collection the answer is.
-ooRexx accepts a `Queue` or a `CircularQueue` as such an answer and uses its
-items, and crashes for a `List`, a `Bag`, a `Table` or a `Directory`, among
-others. In the example the answer is a queue.
-
-```rexx
-a = .ans~new
-o = .w~new
-call try "o~sendWith('count', a)"
-call try "o~startWith('count', a)"
-call try "o~go(a)"
-exit
-try:
-  signal on syntax name bad
-  interpret 'r =' arg(1)
-  say arg(1) '=>' r
-  return
-bad: say arg(1) '=>' condition('o')~code
-  return
-::class w
-::method count
-  return arg()
-::method go
-  return self~run('return arg()', 'A', arg(1))
-::class ans
-::method request
-  return .queue~of('x')
-```
-
-```output
-o~sendWith('count', a) => 88.913
-o~startWith('count', a) => 98.913
-o~go(a) => 88.913
 ```

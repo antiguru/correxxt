@@ -3,7 +3,7 @@ element: FINALLY
 kind: instruction
 syntax: "DO ... [CATCH ...]... [FINALLY [instructions]] END [name]"
 rexxref: "CATCH and FINALLY Blocks > FINALLY Clauses"
-deviations: [187, 188, 209]
+deviations: [187, 209]
 ---
 
 # FINALLY
@@ -869,21 +869,70 @@ caught
     13 *-* exit
 ```
 
+r[instr.finally.pause.trace]
+A RETURN, EXIT or SIGNAL typed at an interactive pause in a block with a
+FINALLY clause leaves the block as the same instruction in the program does, so
+the FINALLY clause is traced when it starts, before its instructions.
+
+```rexx
+.debuginput~destination(.in~new(.array~of('', 'return')))
+.traceoutput~destination(.show~new)
+trace ?r
+do
+  say 'body'
+finally
+  say 'clause'
+end
+exit
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then .stdout~lineout('<notice>')
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+```
+
+```output
+     4 *-* do
+<notice>
+     5 *-*   say 'body'
+       >>>     "body"
+body
+     6 *-* finally
+     7 *-*   say 'clause'
+       >>>     "clause"
+clause
+     8 *-* end
+```
+
 ## Deviations
 
 r[instr.finally.deviation.187]
 A SYNTAX error that a RAISE SYNTAX with no RETURN raises in an internal routine
-or an INTERPRET, and the SYNTAX error that an untrapped HALT or NOMETHOD becomes
-when a RAISE with no RETURN raises it there, each keeps a level in its traceback
-for each internal routine and INTERPRET it leaves, whether or not the blocks it
-leaves there have a FINALLY clause: its position is the line of the RAISE, and
-its traceback starts there and shows each clause at the indentation of its block
-(Deviation 187). Where the error leaves a DO, LOOP or SELECT
+or an INTERPRET, and the SYNTAX error that an untrapped HALT or NOMETHOD
+becomes when a RAISE with no RETURN raises it there, each keeps a level in its
+traceback for each internal routine and INTERPRET it leaves, whether or not the
+blocks it leaves there have a FINALLY clause: its position is the line of the
+RAISE, and its traceback starts there and shows each clause at the indentation
+of its block (Deviation 187). Where the RAISE is inside a DO, LOOP or SELECT
 block with a FINALLY clause in those internal routines and INTERPRET text,
-ooRexx drops the levels below the level of the outermost such block, so that the
-position and the first line of the traceback are the clause of that level in the
-block, and shows a clause inside such a block at the indentation of the
-outermost such block around it.
+ooRexx shows it at the indentation of the outermost such block around it, as in
+the first example; the levels, the position and the indentation of the other
+clauses are the same on both.
 
 ```rexx
 do
@@ -909,8 +958,7 @@ r:
 
 > **Note.** The level of the internal routine that raises the HALT, and that
 > of the INTERPRET text that raises the NOMETHOD, stay in the position and the
-> traceback. ooRexx gives the positions 20 and 29 and drops the first line of
-> each traceback.
+> traceback, as they do in ooRexx.
 
 ```rexx
 do
@@ -948,7 +996,7 @@ q:
   return
 ```
 
-```output
+```output alike
 position 26
     26 *-*         raise halt
     20 *-*       call s
@@ -995,7 +1043,7 @@ q:
   return
 ```
 
-```output
+```output alike
 position 26
     26 *-*         raise syntax 41.1 array('a')
     20 *-*       call s
@@ -1006,63 +1054,8 @@ position 29
     10 *-*   call q
 ```
 
-> **Note.** A SYNTAX error that a RAISE raises keeps the same levels. ooRexx
-> gives the positions 20 and 29, drops the first line of each traceback, and
-> shows the `CALL` and the `INTERPRET` one level less indented.
-
-r[instr.finally.deviation.188]
-A RETURN, EXIT or SIGNAL typed at an interactive pause in a block with a
-FINALLY clause leaves the block as the same instruction in the program does,
-so the FINALLY clause is traced when it starts, before its instructions
-(Deviation 188). ooRexx runs the clause in that case
-without tracing the FINALLY clause itself after a typed RETURN or SIGNAL, and
-without tracing any of it after a typed EXIT. The standard output and exit
-code are the same on both.
-
-```rexx
-.debuginput~destination(.in~new(.array~of('', 'return')))
-.traceoutput~destination(.show~new)
-trace ?r
-do
-  say 'body'
-finally
-  say 'clause'
-end
-exit
-::class in
-::method init
-  expose a i
-  use arg a
-  i = 0
-::method linein
-  expose a i
-  i += 1
-  if i > a~items then return ''
-  return a[i]
-::class show
-::method lineout
-  use arg l
-  l = '' || l
-  select
-    when l~strip~left(5) = '+++ "' then nop
-    when l~strip~left(3) = '+++' then .stdout~lineout('<notice>')
-    otherwise .stdout~lineout(l)
-  end
-  return 0
-```
-
-```output
-     4 *-* do
-<notice>
-     5 *-*   say 'body'
-       >>>     "body"
-body
-     6 *-* finally
-     7 *-*   say 'clause'
-       >>>     "clause"
-clause
-     8 *-* end
-```
+> **Note.** A SYNTAX error that a RAISE raises keeps the same levels, as in
+> ooRexx.
 
 r[instr.finally.handler.after.novalue]
 With a SIGNAL ON NOVALUE trap, a queued handler runs after FINALLY and the first clause at the NOVALUE label. Its untrapped error ends the activation.

@@ -170,6 +170,6 @@ s = 'abc' || 'def'
 say (substr(s, 1) == s) (substr('abcdef', 1, 3) == 'abc')
 ```
 
-```output
+```output alike
 1 1
 ```

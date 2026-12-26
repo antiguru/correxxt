@@ -108,6 +108,7 @@ mod files;
 
 // `.CommandHandler`'s and `.CommandContext`'s entry points.
 mod command_handler;
+pub(crate) use collection::list::list_of;
 pub(crate) use command_handler::new_identity;
 use files::{native_file_path_separator, native_file_separator};
 pub(crate) use string::subclass_text;
@@ -2267,6 +2268,7 @@ impl Interp {
 
     /// Which native class a value answers to, or the value's own shape when
     /// this crate builds no class for it.
+    #[inline(always)]
     fn receiver_kind(&self, receiver: ObjRef) -> Result<Primitive, &'static str> {
         match receiver.decode() {
             Decoded::Nil => Ok(Primitive::Object),
@@ -2379,6 +2381,7 @@ impl Interp {
 
     /// The behaviour a value's messages resolve against, or the value's own
     /// shape when this crate builds no class for it.
+    #[inline(always)]
     fn receiver_behaviour(&mut self, receiver: ObjRef) -> Result<Behaviour, &'static str> {
         let kind = self.receiver_kind(receiver)?;
         let model = self.object_model();
@@ -3427,6 +3430,7 @@ impl Interp {
     /// [`Interp::begin_invoke`] for the primitive a send site's memo keeps:
     /// the security seam, then the primitive, with no table read for what
     /// the method runs or who may send it.
+    #[inline(always)]
     fn begin_memo_native(
         &mut self,
         resolution: Resolution,

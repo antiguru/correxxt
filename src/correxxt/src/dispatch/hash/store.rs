@@ -471,7 +471,7 @@ fn filled<T: Copy>(len: usize, value: T) -> Result<Box<[T]>, Failure> {
 /// Builds a store holding `entries` -- (index, item, code) in their order --
 /// sized for at least `capacity`, and binds it to `receiver` in place of
 /// whatever it had.
-fn build(
+pub(super) fn build(
     interp: &mut Interp,
     receiver: ObjRef,
     half: Half,
@@ -657,6 +657,7 @@ pub(super) fn store_in(
     }
 }
 
+#[inline(always)]
 pub(super) fn store_of(interp: &mut Interp, receiver: ObjRef) -> Result<Store, Failure> {
     if let Some(found) = leading_contents(interp, receiver)
         && let Some(store) = found.store(interp)

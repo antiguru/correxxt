@@ -112,3 +112,22 @@ fn every_overridden_row_carries_its_override() {
         assert_eq!(row.inserts, n, "{code:?}");
     }
 }
+
+/// Every message is found by its own code, and a code beside one is not.
+#[test]
+fn lookup_finds_each_message_by_its_code() {
+    for message in errors::MESSAGES {
+        let found = errors::lookup(message.major, message.sub).expect("a code of the table");
+        assert!(
+            std::ptr::eq(found, message),
+            "{}.{} finds {}.{}",
+            message.major,
+            message.sub,
+            found.major,
+            found.sub
+        );
+    }
+    for (major, sub) in [(0, 0), (3, 999), (u16::MAX, u16::MAX)] {
+        assert!(errors::lookup(major, sub).is_none(), "{major}.{sub}");
+    }
+}

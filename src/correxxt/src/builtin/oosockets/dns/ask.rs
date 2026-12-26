@@ -111,7 +111,7 @@ fn fresh_id() -> u16 {
 
 /// What an answer code says, in the package's words, with its name
 /// (`r[oosockets.dns.lookup.errors]`; the names of 6 to 11 are
-/// `r[oosockets.dns.deviation.230]`).
+/// `r[oosockets.dns.rcode.names]`).
 pub(crate) fn code_error(code: u8) -> NetError {
     let named = |name: &str| name.to_owned();
     let (what, name) = match code {
@@ -198,7 +198,7 @@ impl Asking {
     pub(crate) fn step(&mut self, now: Instant) -> Step {
         loop {
             // A timeout is the package's own, its place SOCKET
-            // (`r[oosockets.dns.deviation.231]`).
+            // (`r[oosockets.dns.timeout.place]`).
             if self.deadline.is_some_and(|deadline| now >= deadline) {
                 self.exchange = None;
                 return Step::Failed(Failed::Named(NetError::timed_out()));

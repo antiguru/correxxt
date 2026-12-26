@@ -1764,18 +1764,21 @@ hash order rule](r:class.relation.deviation.33)).
 
 ```rexx
 r = .relation~new
-r~put('x', 'k')
-r~put('y', 'j')
-r~remove('k')
-r~put('z', 'k')
+do i = 1 to 9
+  r~put(i, 'k' || i)
+end
+r~remove('k4')
+r~put('z', 'k4')
 c = r~copy
 c~put('q', 'n')
 r~put('w', 'm')
-say c~allIndexes~makeString('L', ',') r~allIndexes~makeString('L', ',')
+say c~allIndexes~makeString('L', ',')
+say r~allIndexes~makeString('L', ',')
 ```
 
 ```output
-j,k,n j,k,m
+k1,k2,k3,k5,k6,k7,k8,k9,k4,n
+k1,k2,k3,k5,k6,k7,k8,k9,k4,m
 ```
 
 r[class.relation.deviation.84]

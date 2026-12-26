@@ -2,7 +2,7 @@
 element: "Array"
 kind: class
 rexxref: "Builtin Classes > Collection Classes > Array Class; Builtin Classes > Collection Classes > Array Class > new (Class Method); Builtin Classes > Collection Classes > Array Class > of (Class Method); Builtin Classes > Collection Classes > Array Class > []; Builtin Classes > Collection Classes > Array Class > []=; Builtin Classes > Collection Classes > Array Class > allIndexes; Builtin Classes > Collection Classes > Array Class > allItems; Builtin Classes > Collection Classes > Array Class > append; Builtin Classes > Collection Classes > Array Class > at; Builtin Classes > Collection Classes > Array Class > delete; Builtin Classes > Collection Classes > Array Class > dimension; Builtin Classes > Collection Classes > Array Class > dimensions; Builtin Classes > Collection Classes > Array Class > empty; Builtin Classes > Collection Classes > Array Class > fill; Builtin Classes > Collection Classes > Array Class > first; Builtin Classes > Collection Classes > Array Class > firstItem; Builtin Classes > Collection Classes > Array Class > hasIndex; Builtin Classes > Collection Classes > Array Class > hasItem; Builtin Classes > Collection Classes > Array Class > index; Builtin Classes > Collection Classes > Array Class > insert; Builtin Classes > Collection Classes > Array Class > isEmpty; Builtin Classes > Collection Classes > Array Class > items; Builtin Classes > Collection Classes > Array Class > last; Builtin Classes > Collection Classes > Array Class > lastItem; Builtin Classes > Collection Classes > Array Class > makeArray; Builtin Classes > Collection Classes > Array Class > makeString; Builtin Classes > Collection Classes > Array Class > next; Builtin Classes > Collection Classes > Array Class > previous; Builtin Classes > Collection Classes > Array Class > put; Builtin Classes > Collection Classes > Array Class > remove; Builtin Classes > Collection Classes > Array Class > removeItem; Builtin Classes > Collection Classes > Array Class > section; Builtin Classes > Collection Classes > Array Class > size; Builtin Classes > Collection Classes > Array Class > sort; Builtin Classes > Collection Classes > Array Class > sortWith; Builtin Classes > Collection Classes > Array Class > stableSort; Builtin Classes > Collection Classes > Array Class > stableSortWith; Builtin Classes > Collection Classes > Array Class > supplier; Builtin Classes > Collection Classes > Array Class > toString"
-deviations: [107, 109, 120, 282]
+deviations: [109, 120, 282]
 ---
 
 # Array
@@ -1366,7 +1366,7 @@ call whose mode and separator are both in error raises the error of one of
 them, as [the precedence rule](r:conv.error.precedence) says. An item that is a
 string is used as it is, and any other object, `.nil` included, gives the
 answer of its `objectName` message (a whole-number answer is written as its
-digits, [Deviation 107](r:class.array.deviation.107)). An empty slot gives
+digits, as [the item rule](r:class.array.makestring.objectname) says). An empty slot gives
 nothing, and no separator is added for it, but an item that is the null string
 still takes its separator. An array with no item answers the null string.
 
@@ -1827,15 +1827,11 @@ say n 'calls,' extra 'sent more than one message to the receiver'
 ```output
 37 calls, 0 sent more than one message to the receiver
 ```
-## Deviations
-
-r[class.array.deviation.107]
-An item whose `objectName` answers a string that names a number is written
-by `makeString` and `toString` as the characters of that string, however the
+r[class.array.makestring.objectname]
+An item whose `objectName` answers a string that names a number is written by
+`makeString` and `toString` as the characters of that string, however the
 number was written or computed, as [the Object
-rule](r:class.object.deviation.107) says of every string. ooRexx writes bytes
-of its stored form instead when the answer is a whole-number literal or the
-result of arithmetic (Deviation 107).
+rule](r:class.object.deviation.107) says of every string.
 
 ```rexx
 say .array~of(.n3~new, 'x')~makeString('L', '-')
@@ -1849,6 +1845,8 @@ say .array~of(.n3~new)~toString~c2x
 3-x
 33
 ```
+
+## Deviations
 
 r[class.array.deviation.109]
 An index, a size, a count, the `n` of `dimension`, a mode or a separator that
@@ -1911,19 +1909,19 @@ A sort during which the comparator, or the `compareTo` of an item, changes the
 array raises no error for that: the sort goes on with the items that the array
 held when it started. [The sort rule](r:class.array.sort) leaves open what the
 array holds afterwards. ooRexx can raise an error, as `SYNTAX 97.1`, or end
-abnormally (Deviation 282).
+abnormally (Deviation 282). In the example the `compareTo` of an item removes
+the last item, which ends ooRexx r14327.
 
 ```rexx
-.local~a = .array~of('e', 'c', 'a', 'b', 'd')
+.local~a = .array~of(.it~new, .it~new, .it~new, .it~new, .it~new)
 .local~n = 0
-.a~sortWith(.empties~new)
+.a~sort
 say 'sorted' (.n > 2)
-::class empties mixinclass comparator
-::method compare
-  use arg x, y
+::class it
+::method compareTo
   .local~n = .n + 1
-  if .n = 2 then .a~empty
-  return x~compareTo(y)
+  if .n = 2 then .a~remove(5)
+  return 0
 ```
 
 ```output

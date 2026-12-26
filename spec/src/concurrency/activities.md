@@ -1002,7 +1002,7 @@ end
 call sysfiledelete 'a7zqlater.rex'
 ```
 
-```output
+```output alike
 rc 0
 posted
 ```

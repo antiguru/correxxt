@@ -245,7 +245,7 @@ fn number(error: &io::Error) -> Errno {
     Errno::from_io_error(error).unwrap_or(Errno::IO)
 }
 
-/// Whether two names led to the same file (`util.sysfilecopy.deviation.155`).
+/// Whether two names led to the same file (`util.sysfilecopy.target`).
 fn same_file(one: &Stat, other: &Stat) -> bool {
     (one.st_dev, one.st_ino) == (other.st_dev, other.st_ino)
 }

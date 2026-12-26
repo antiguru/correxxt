@@ -178,6 +178,6 @@ s = 'ab' || 'c'
 say (center(s, 3) == s) (center('xabcx', 3) == 'abc')
 ```
 
-```output
+```output alike
 1 1
 ```

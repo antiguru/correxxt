@@ -1,0 +1,95 @@
+# CI
+
+CI runs the [checks](developing.md#checks) a contributor runs, and the ones that take too long or
+need another platform. This page names the workflows in `.github/workflows/` and what starts each.
+Every job builds with `RUSTFLAGS=-D warnings` and `RUSTDOCFLAGS=-D warnings`, set at the top of each
+workflow. A warning therefore fails the job on every toolchain it uses, the declared MSRV's
+included.
+
+| Workflow | Runs on a pull request | Also runs |
+|---|---|---|
+| `test.yml` | always | on every push to `main`, by hand |
+| `licenses.yml` | always | on every push to `main`, by hand |
+| `gate.yml` | with the label `gate`, or when it changes the pinned ooRexx or `scripts/setup-third-party.sh` | nightly, on such a push to `main`, by hand |
+| `macos-nightly.yml` | with the label `macos`, or when it changes this workflow | nightly, by hand |
+| `loom.yml` | when it changes a source of the models, the models or this workflow | nightly, by hand |
+| `windows-check.yml` | when it changes the sources, the headers, the manifests, the toolchain, the pinned ooRexx or the Windows checks | by hand |
+| `parser-nightly.yml` | when it changes the parser, its programs or this workflow | nightly, by hand |
+| `oosqlite-nightly.yml` | when it changes this workflow, its script or its lists | nightly, by hand |
+| `fuzz-program-readers.yml` | never | by hand |
+| `release.yml` | as a dry run, when it changes what shapes a release | see [Releasing](releasing.md#how-the-release-workflow-starts) |
+| `release-plz.yml` | never | on every push to `main` |
+| `deploy-spec.yml` | never | on every push to `main` and every `v*` tag, by hand |
+
+The nightly runs are on `main`. The gate, macOS and loom workflows skip a night when their last
+successful nightly tested the same commit.
+
+## The test suite
+
+`test.yml` compiles one archive of the tests, from the [nightly
+build](developing.md#the-nightly-build), and splits it by [tier](design/testing.md#test-tiers). The
+table lists the main jobs. [Test tiers](design/testing.md#test-tiers) describes the `jit`,
+`jit-eager`, `spec-oracle` and `pinning` jobs, and [The BSF4ooRexx
+suite](design/testing.md#the-bsf4oorexx-suite) the `bsf4oorexx` job.
+
+| Job | Runs |
+|---|---|
+| `build` | compiles the test archive, checks the filter of the `standalone` profile, and compiles `rexx.h` and `oorexxapi.h` with clang as C and as C++ under `-Wall -Wextra -Werror -Wextern-c-compat` |
+| `shard`, six of them | the `standalone` profile over that archive |
+| `upstream-tier` | the complement, `--ignore-default-filter -E 'not default()'`, with the submodule and the oracle build |
+| `upstream-interface` | the [generated tables](generated-files.md) and `include/` against the pinned sources |
+| `doctest` | the doc tests, and the Rust and C API documentation |
+| `msrv-standalone` | every target's build, the `standalone` profile's unit tests (`--lib`) and the doc tests, on the toolchain that `rust-version` declares |
+| `i686-check` | `cargo check` of every target for 32-bit x86 |
+| `i686` | the `standalone` profile with Rust's i686 Linux toolchain as the host: on a pull request the unit tests and the native API and integration binaries its filter names, on `main` and by hand the whole profile |
+| `packaging` | `cargo publish --workspace --dry-run` and the [licence files of each package](releasing.md#crates) |
+
+### Jobs without the submodule
+
+A regular build and the regular tests must not read `third_party/`, and CI proves it by leaving the
+tree out. `build`, `shard`, `doctest`, `clippy` and `jit` run on a checkout with no submodule, no
+`third_party/` directory and no `build` link, and each asserts that before it starts.
+`msrv-standalone` and `i686` have no submodule either. A build script or a test that reads the tree
+therefore fails there.
+
+A cargo cache saved by a job that had the submodule could hide such a read. `build`, `doctest`,
+`clippy`, `jit` and `msrv-standalone` therefore keep caches that no job with the submodule saved,
+and `shard` keeps none. The tests that do read the tree are held out by the `default-filter` of the
+`standalone` profile in `.config/nextest.toml`. The `build` job checks every name in that filter
+against the test archive (`scripts/check_standalone_filter.rex`), so a renamed test cannot leave the
+filter unnoticed.
+
+## The gate
+
+`gate.yml` runs the workspace in [gate mode](developing.md#gate-mode), with `cargo test` in a debug
+build. A push cancels the run of the same branch, so collect fixes and push them together. A green
+`decide` job does not mean that the gate ran, because the job `workspace in gate mode` may have been
+skipped. The same workflow runs
+[the ooTest suite gate](design/testing.md#the-ootest-suite-gate). On a pull request that one runs
+only for a change to `gate.yml` or to what pins the ooRexx and ooTest trees, whatever the label.
+
+## macOS
+
+`macos-nightly.yml` builds, lints and tests on macOS. A pull request takes no macOS runner unless
+it carries the label `macos`, changes that workflow, or changes what the release workflow builds
+from. The label runs the build and clippy, as for a change to code under a macOS `cfg`. A failure
+there shows on the pull request and does not block its merge. To run the tests on a branch too,
+start the workflow on it from the Actions tab.
+
+## Loom and Miri
+
+`loom.yml` runs [the thread models](developing.md#threads). Its `loom` job runs those of the baton,
+the inbox and the timer. Its `miri` job runs the ones under Miri, with both borrow models.
+
+## Licences
+
+`licenses.yml` keeps ooRexx's licence and source names out of the repository, and checks the
+licences of the dependencies. It has three jobs:
+
+* `scripts/check-licence-text.sh` fails when a tracked file names the ooRexx licence, apart from the
+  files that the script lists.
+* `scripts/check-oorexx-citations.sh` fails when a tracked file cites an ooRexx source file by name.
+  The script lists what it searches and the files it allows.
+* `cargo deny check licenses`, with and without the `correxxt/jit` feature, fails when a
+  dependency's licence is not one that `deny.toml` allows. The job also writes the third-party
+  notices of each release platform, which fails when a dependency's package holds no licence text.

@@ -2,7 +2,7 @@
 element: "Package"
 kind: class
 rexxref: "Builtin Classes > Fundamental Classes > Package Class; Builtin Classes > Fundamental Classes > Package Class > new (Class Method); Builtin Classes > Fundamental Classes > Package Class > defaultOptions (Class Method); Builtin Classes > Fundamental Classes > Package Class > addClass; Builtin Classes > Fundamental Classes > Package Class > addPackage; Builtin Classes > Fundamental Classes > Package Class > addPublicClass; Builtin Classes > Fundamental Classes > Package Class > addPublicRoutine; Builtin Classes > Fundamental Classes > Package Class > addRoutine; Builtin Classes > Fundamental Classes > Package Class > annotation; Builtin Classes > Fundamental Classes > Package Class > annotations; Builtin Classes > Fundamental Classes > Package Class > classes; Builtin Classes > Fundamental Classes > Package Class > definedMethods; Builtin Classes > Fundamental Classes > Package Class > digits; Builtin Classes > Fundamental Classes > Package Class > findClass; Builtin Classes > Fundamental Classes > Package Class > findNamespace; Builtin Classes > Fundamental Classes > Package Class > findProgram; Builtin Classes > Fundamental Classes > Package Class > findPublicClass; Builtin Classes > Fundamental Classes > Package Class > findPublicRoutine; Builtin Classes > Fundamental Classes > Package Class > findRoutine; Builtin Classes > Fundamental Classes > Package Class > form; Builtin Classes > Fundamental Classes > Package Class > fuzz; Builtin Classes > Fundamental Classes > Package Class > importedClasses; Builtin Classes > Fundamental Classes > Package Class > importedPackages; Builtin Classes > Fundamental Classes > Package Class > importedRoutines; Builtin Classes > Fundamental Classes > Package Class > loadLibrary; Builtin Classes > Fundamental Classes > Package Class > loadPackage; Builtin Classes > Fundamental Classes > Package Class > local; Builtin Classes > Fundamental Classes > Package Class > name; Builtin Classes > Fundamental Classes > Package Class > namespaces; Builtin Classes > Fundamental Classes > Package Class > options; Builtin Classes > Fundamental Classes > Package Class > prolog; Builtin Classes > Fundamental Classes > Package Class > publicClasses; Builtin Classes > Fundamental Classes > Package Class > publicRoutines; Builtin Classes > Fundamental Classes > Package Class > resource; Builtin Classes > Fundamental Classes > Package Class > resources; Builtin Classes > Fundamental Classes > Package Class > routines; Builtin Classes > Fundamental Classes > Package Class > setSecurityManager; Builtin Classes > Fundamental Classes > Package Class > source; Builtin Classes > Fundamental Classes > Package Class > sourceLine; Builtin Classes > Fundamental Classes > Package Class > sourceSize; Builtin Classes > Fundamental Classes > Package Class > trace"
-deviations: [41, 109, 112, 118, 278]
+deviations: [41, 109, 118, 278]
 ---
 
 # Package
@@ -2115,8 +2115,8 @@ and any other item is sent `request` with the argument `STRING`, so that an item
 that [gives no
 string](r:class.index.string), `.nil` among them, or a hole before an item,
 raises
-`SYNTAX 93.952` and an answer that has a line end raises `13.1` ([Deviation
-112](r:class.package.deviation.112)). An object for which `request` answers
+`SYNTAX 93.952` and an answer that has a line end raises `13.1` ([the items
+rule](r:class.package.loadpackage.items)). An object for which `request` answers
 `.nil`, `.nil` itself among them, raises `SYNTAX 88.913`, and `request` is not
 sent with `STRING`. A source that does not translate raises its translation
 error. A package that is installed from a source is found afterwards by its
@@ -2863,6 +2863,49 @@ request ARRAY
 .package~new("n", .src~new(.array~of("nop")))~source[1] => nop
 ```
 
+r[class.package.loadpackage.items]
+An item of the source array of `loadPackage` that is not a string is sent
+`request` with the argument `STRING`, as [the rule of
+`loadPackage`](r:class.package.loadpackage) says and the source rule of `new`
+reads an item: an instance of a subclass of `String` or a `MutableBuffer` is
+its own text, an object whose `request` answers a string is the string it
+answers, and an object that gives none raises `SYNTAX 93.952`. The example
+gives the objects a package source line each.
+
+```rexx
+p = .package~new('n', 'nop')
+a = .array~of('say "first"', .mk~new, .ss~new('say "third"'))
+a~append(.mutablebuffer~new('say "fourth"'))
+q = p~loadPackage('cp112_zq.cls', a)
+say q~sourceSize q~source[2]
+call try 'p~loadPackage("cp112b_zq.cls", .array~of("nop", .object~new))'
+call try 'p~loadPackage("cp112c_zq.cls", .array~of("nop", .nil))'
+call try 'p~loadPackage("cp112d_zq.cls", .array~of(.array~of("nop", "nop")))'
+exit
+try:
+  signal on syntax name bad
+  interpret 'zres =' arg(1)
+  say arg(1) '=>' zres
+  return
+bad: say arg(1) '=>' condition('o')~code
+  return
+::class mk
+::method makestring
+  return 'say "second"'
+::class ss subclass string
+```
+
+```output
+first
+second
+third
+fourth
+4 say "second"
+p~loadPackage("cp112b_zq.cls", .array~of("nop", .object~new)) => 93.952
+p~loadPackage("cp112c_zq.cls", .array~of("nop", .nil)) => 93.952
+p~loadPackage("cp112d_zq.cls", .array~of(.array~of("nop", "nop"))) => 13.1
+```
+
 ## Deviations
 
 r[class.package.deviation.41]
@@ -2909,57 +2952,6 @@ say .package~new('q', .name~new('nop'))~source[1]
 Foo
 0
 nop
-```
-
-r[class.package.deviation.112]
-An item of the source array of `loadPackage` that is not a string is sent
-`request` with the argument `STRING`, as [the rule of
-`loadPackage`](r:class.package.loadpackage) says and the source rule of `new`
-reads an item: an instance of a subclass of `String` or a `MutableBuffer` is its
-own text, an object whose `request` answers a string is the string it answers,
-and an
-object that gives none raises `SYNTAX 93.952`. ooRexx reads an instance of a
-subclass of `String` and a `MutableBuffer` by their text as well. Any other
-item it sends `objectName`, not `request`, and uses the answer as the line,
-so the default name of an object, such as `a MK`, is a line that the package
-runs as a command, and an item that gives no string, `.nil` among them,
-raises no error. A hole followed by an item raises the error that the source
-rule of `new` gives for it, and crashes ooRexx. The example gives the objects a
-package source line each; on ooRexx the second line runs `a MK` as a command,
-the fifth shows `a MK`, and the three calls at the end answer a package.
-
-```rexx
-p = .package~new('n', 'nop')
-a = .array~of('say "first"', .mk~new, .ss~new('say "third"'))
-a~append(.mutablebuffer~new('say "fourth"'))
-q = p~loadPackage('cp112_zq.cls', a)
-say q~sourceSize q~source[2]
-call try 'p~loadPackage("cp112b_zq.cls", .array~of("nop", .object~new))'
-call try 'p~loadPackage("cp112c_zq.cls", .array~of("nop", .nil))'
-call try 'p~loadPackage("cp112d_zq.cls", .array~of(.array~of("nop", "nop")))'
-exit
-try:
-  signal on syntax name bad
-  interpret 'zres =' arg(1)
-  say arg(1) '=>' zres
-  return
-bad: say arg(1) '=>' condition('o')~code
-  return
-::class mk
-::method makestring
-  return 'say "second"'
-::class ss subclass string
-```
-
-```output
-first
-second
-third
-fourth
-4 say "second"
-p~loadPackage("cp112b_zq.cls", .array~of("nop", .object~new)) => 93.952
-p~loadPackage("cp112c_zq.cls", .array~of("nop", .nil)) => 93.952
-p~loadPackage("cp112d_zq.cls", .array~of(.array~of("nop", "nop"))) => 13.1
 ```
 
 r[class.package.deviation.118]

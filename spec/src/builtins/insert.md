@@ -271,6 +271,6 @@ s = 'ab' || 'c'
 say (insert('', s) == s) (insert('', s, 3, 0) == 'abc')
 ```
 
-```output
+```output alike
 1 1
 ```

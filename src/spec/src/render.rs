@@ -222,6 +222,9 @@ fn status(example: &Example) -> Option<String> {
     if example.no_oracle {
         parts.push("Not run on the oracle.".to_string());
     }
+    if example.alike {
+        parts.push("The oracle answers this example as shown.".to_string());
+    }
     (!parts.is_empty()).then(|| parts.join(" "))
 }
 

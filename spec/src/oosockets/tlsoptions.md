@@ -1,7 +1,7 @@
 ---
 element: "TLSOptions"
 kind: class
-deviations: [223, 248, 249]
+deviations: [249]
 ---
 
 # TLSOptions
@@ -20,8 +20,8 @@ system decides ([the system rule](r:oosockets.index.trust.system)), has no
 certificate of its own, pins nothing, has no revocation list, speaks no
 application protocol, has
 `clientCertificate` `none`, `minVersion` `1.2` and `maxVersion` `1.3`. It
-takes no argument, and one raises `SYNTAX 93.902` ([the deviation
-rule](r:oosockets.tlsoptions.deviation.223)).
+takes no argument, and one raises `SYNTAX 93.902` ([the rule
+below](r:oosockets.tlsoptions.noargs)).
 
 ```rexx
 o = .TLSOptions~new
@@ -146,7 +146,7 @@ certificate that cannot be read is damaged and cannot be read. A keystore's
 or a key's encryption other than PBES2 with PBKDF2 and AES, such as the older
 PKCS#12 encryptions and the encryption of a PEM key named in `Proc-Type` and
 `DEK-Info` lines
-([the deviation rule](r:oosockets.tlsoptions.deviation.248)), cannot be read.
+([the rule below](r:oosockets.tlsoptions.key.legacy)), cannot be read.
 A keystore, or an encrypted key in PEM text, whose key derivations together
 take more than 10,000,000 iterations of their hash cannot be read either, as
 a file made to stall its reader
@@ -515,7 +515,7 @@ and `protocols:` and the application protocols separated by blanks, where there
 are any. A count is a number and `certificate`, `revocation list` or `pin`,
 with an `s` after it
 for any count but one. It takes no argument; one raises `SYNTAX 93.902` ([the
-deviation rule](r:oosockets.tlsoptions.deviation.223)).
+rule below](r:oosockets.tlsoptions.noargs)).
 
 ```rexx
 o = .TLSOptions~new
@@ -551,13 +551,9 @@ say .TLSOptions~openSSLVersion == .nil
 1
 ```
 
-## Deviations
-
-r[oosockets.tlsoptions.deviation.223]
+r[oosockets.tlsoptions.noargs]
 A method of the package that takes no arguments raises `SYNTAX 93.902` when
-given one, as [the TCPSocket rule](r:oosockets.tcpsocket.deviation.223) has
-it. ooRexx ignores an argument of `TLSOptions~new`, so that the example below
-prints `made 1.2` there (Deviation 223).
+given one, as [the TCPSocket rule](r:oosockets.tcpsocket.noargs) has it.
 
 ```rexx
 signal on syntax
@@ -573,13 +569,11 @@ say condition("o")~code
 93.902
 ```
 
-r[oosockets.tlsoptions.deviation.248]
+r[oosockets.tlsoptions.key.legacy]
 A private key in PEM text encrypted in the older way, which `Proc-Type` and
 `DEK-Info` lines before its base64 name, cannot be read on any system: it
 raises [the files' error](r:oosockets.tlsoptions.files.errors) with `cannot
-read the private key`, whatever the password. ooRexx refuses such a key on
-Windows only and reads it elsewhere, so that the example below prints `made`
-there (Deviation 248).
+read the private key`, whatever the password.
 
 ```rexx
 nl = "0a"x
@@ -620,6 +614,8 @@ junk = .file~new("legacy.pem")~delete
 ```output
 48.4 cannot read the private key
 ```
+
+## Deviations
 
 r[oosockets.tlsoptions.deviation.249]
 A keystore or an encrypted key whose key derivations together take more than

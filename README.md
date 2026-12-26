@@ -280,7 +280,7 @@ releases, and the known limits, supported platforms among them.
 - [API documentation](https://antiguru.github.io/correxxt/api/main/) for
   embedding correxxt from Rust. C and C++ hosts and native extensions use the
   ooRexx API, whose headers are in [`include/`](include).
-- [Developing correxxt](docs/developing.md) for setup, tests and checks,
+- [Developing correxxt](docs/developing.md) for setup, tests, checks and releases,
   [Contributing](CONTRIBUTING.md) for a first test run that needs no setup and
   for pull requests, and
   [`docs/design/`](docs/design) for how it is built and why.

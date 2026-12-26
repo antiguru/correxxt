@@ -59,7 +59,8 @@ fn generate_errors(table: &errors::Table, texts: &HashMap<(u16, u16), String>) -
          \x20   pub text: &'static str,\n\
          }\n\n\
          pub fn lookup(major: u16, sub: u16) -> Option<&'static Message> {\n\
-         \x20   MESSAGES.iter().find(|m| m.major == major && m.sub == sub)\n\
+         \x20   let at = BY_CODE.binary_search_by_key(&(major, sub), |&(code, _)| code).ok()?;\n\
+         \x20   MESSAGES.get(BY_CODE[at].1)\n\
          }\n\n\
          pub static MESSAGES: &[Message] = &[\n",
     );
@@ -76,6 +77,19 @@ fn generate_errors(table: &errors::Table, texts: &HashMap<(u16, u16), String>) -
         .expect("writing to a String cannot fail");
     }
     out.push_str("];\n\n");
+    let mut by_code: Vec<_> = table
+        .rows
+        .iter()
+        .map(|r| (r.major, r.sub))
+        .zip(0..)
+        .collect();
+    by_code.sort_unstable();
+    writeln!(
+        out,
+        "/// Where [`MESSAGES`] has each code, by code.\n\
+         static BY_CODE: &[((u16, u16), usize)] = &{by_code:?};\n"
+    )
+    .expect("writing to a String cannot fail");
     writeln!(
         out,
         "/// The message number of correxxt's own messages, which no catalogued\n\

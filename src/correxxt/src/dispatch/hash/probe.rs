@@ -305,6 +305,7 @@ fn probe_by_protocol(
 /// `Body::Text`, whose bytes are what `to_text` would answer. `None`, and the
 /// one-by-one walk instead, for anything else -- a candidate index of another
 /// kind, or a table that is not one, which that walk refuses.
+#[inline(always)]
 fn find_plain_string(
     interp: &Interp,
     store: &Store,

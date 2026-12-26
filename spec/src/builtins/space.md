@@ -205,6 +205,6 @@ s = 'p' || ' ' || 'q'
 say (space(s) == s) (space('x  y') == 'x y')
 ```
 
-```output
+```output alike
 1 1
 ```

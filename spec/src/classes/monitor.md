@@ -2,7 +2,7 @@
 element: "Monitor"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > Monitor Class; Builtin Classes > Utility Classes > Monitor Class > current; Builtin Classes > Utility Classes > Monitor Class > destination; Builtin Classes > Utility Classes > Monitor Class > init; Builtin Classes > Utility Classes > Monitor Class > unknown"
-deviations: [118, 124, 206]
+deviations: [118, 206]
 ---
 
 # Monitor
@@ -603,13 +603,11 @@ request ARRAY
 hello 1 R
 ```
 
-r[class.monitor.deviation.124]
+r[class.monitor.request.array]
 An answer of `request` with `ARRAY` that is not an `Array` or an instance of a
 subclass of `Array` is refused as the array of arguments of `unknown`, which
-raises `SYNTAX 98.946`, whatever collection the answer is. ooRexx accepts a
-`Queue` or a `CircularQueue` as such an answer and uses its items, and crashes
-for a `List`, a `Bag`, a `Table` or a `Directory`, among others. In the example
-the answer is a queue.
+raises `SYNTAX 98.946`, whatever collection the answer is. In the example the
+answer is a queue.
 
 ```rexx
 m = .monitor~new(.target~new)

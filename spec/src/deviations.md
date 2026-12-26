@@ -575,11 +575,11 @@ When the CALL a CALL ON trap makes fails under SIGNAL ON SYNTAX, the signal
 happens at once and SIGL names the raising clause. ooRexx runs the next
 clause first.
 
-## 65. RAISE RETURN and EXIT values
+## 65. Withdrawn
 
-A value on RAISE's RETURN or EXIT option is the condition object's RESULT
-for every condition, and a RAISE PROPAGATE keeps it. ooRexx sets RESULT only
-for SYNTAX.
+RAISE RETURN and EXIT values, as in ooRexx r14327
+([rule](r:instr.raise.result.condition)). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).
 
 ## 66. Frame name for a 16.1 inside INTERPRET
 
@@ -910,10 +910,10 @@ was written or computed. `request('ARRAY')` sent to a number literal such as
 `12` answers the array that `makeArray` answers. ooRexx answers `.nil` when the
 number is stored as a whole number, as a whole-number literal or the result of
 arithmetic is. Equal literals of a program share one stored value, so a quoted
-`'12'` behaves the same way when the literal `12` was used before it. The same
-storage shows where a string is read as text: an item of an `Array` whose
-`objectName` answers such a number is written by `makeString` and `toString`
-as the digits; ooRexx writes bytes of its stored form.
+`'12'` behaves the same way when the literal `12` was used before it. An item
+of an `Array` whose `objectName` answers such a number is written as its digits
+on both ([rule](r:class.array.makestring.objectname)). Narrowed on 2026-12-26,
+when ooRexx r14327 wrote such an item as its digits too (#2244).
 
 ## 108. Withdrawn
 
@@ -965,16 +965,12 @@ first message only to look for a package that is already loaded under that
 name and for a macro of that name; otherwise it sends the second message
 with the full name of the file the program asked for, and loads that file.
 
-## 112. Array items of a loadPackage source are read through request
+## 112. Withdrawn
 
-An item of the source array of `loadPackage` that is not a string is read as
-`Method~new` and `Package~new` read one, by sending it `request` with the
-argument `STRING`; an answer that is not a string raises the same error as
-there, and a hole followed by an item raises the error that the source rule of
-`new` gives for it. ooRexx reads an instance of a subclass of `String` and a
-`MutableBuffer` by their text as well. Any other item it sends `objectName`,
-not `request`, and uses the answer as the line, so an item whose `request`
-answers no string raises no error; it crashes on a hole followed by an item.
+Array items of a loadPackage source are read through request, as in ooRexx
+r14327 ([rule](r:class.package.loadpackage.items)). Withdrawn on 2026-12-26,
+when the oracle answered every example of the Deviation as correxxt does
+(#2244).
 
 ## 113. A message keeps a copy of its argument array
 
@@ -1067,21 +1063,11 @@ that holds a method of a name other than `UNKNOWN`, also when that is all it
 holds, and 1 when `items` answers 0. ooRexx answers 1 for a directory that
 holds only methods.
 
-## 124. An argument array answered by request is an Array
+## 124. Withdrawn
 
-An answer of `request` with `ARRAY` that is used as an array of arguments
-(`sendWith`, `startWith` and `run` with the option `A` of `Object`, `new`,
-`sendWith`, `startWith` and `replyWith` of `Message`, `callWith` of `Routine`,
-`unknown` of `Stem`, `VariableReference`, `Directory`, `StringTable` and
-`Monitor`, and the value of ARGUMENTS of FORWARD) or as an array of items or
-indexes (`new` and `init` of `Supplier`) is accepted only when it is an
-`Array` or an instance of a subclass of `Array` of one dimension; any other
-object, a `Queue` included, raises the error that the reading method gives for
-an answer that is no array. ooRexx uses the items of a `Queue` or a
-`CircularQueue` as the arguments, or as the items or indexes of a `Supplier`,
-except that `Message` passes as many arguments as the queue has storage, the
-items followed by omitted ones, and for the arguments it crashes for a `List`,
-a `Bag`, a `Table` or a `Directory`.
+An argument array answered by request is an Array, as in ooRexx r14327
+([rule](r:class.object.request.array)). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).
 
 ## 125. A List operand is read in its own order
 
@@ -1259,22 +1245,11 @@ not open, as any new stream with that name is; the original is unchanged, and
 the copy and the original do not share a read position. ooRexx's copy shares
 the original's internal state, and the process ends abnormally when it ends.
 
-## 143. A REGISTERED routine whose entry is not a classic function
+## 143. Withdrawn
 
-A `::ROUTINE` directive with `EXTERNAL "REGISTERED library entry"`, whose
-library loads and whose entry is not a function that the library registers
-through the classic interface, is refused with `SYNTAX 90.999` when the
-directive ends. ooRexx accepts the directive for some such entries,
-`RxCalcTan` of `rxmath` among them, and the process ends when the routine is
-called; for others, `SysSleep` of `rexxutil` among them, it raises the same
-error.
-
-A library with a package entry is loaded as a package to find which kind its
-entry is, so its loader runs. When the loader raises a condition, the
-directive raises that condition instead, and leaves no registration behind.
-ooRexx looks the entry up in the library without loading it as a package: the
-loader does not run, the directive installs, the registration stays, and
-calling the routine calls the entry. Ruled by the owner on 2026-11-20 (#853).
+A REGISTERED routine whose entry is not a classic function, as in ooRexx r14327
+([rule](r:dir.routine.registered.entry)). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).
 
 ## 144. LINES of a standard stream in normal mode
 
@@ -1369,13 +1344,11 @@ of the listing, and a symbolic link that points to nothing is listed as a
 file with the data of the link itself and the kind `l`. ooRexx lists both
 with the date, size and permissions that it left from another entry.
 
-## 155. SysFileCopy protects the target
+## 155. Withdrawn
 
-A `source` that is a directory answers `21` before `target` is opened, so
-`target` is neither made nor changed, and a `target` that is the same file as
-`source`, found by device and inode number through any name, hard link or
-symbolic link, answers `17` and changes nothing. ooRexx empties `target` in
-both cases, makes it when it is not there, and answers `0` for a hard link.
+SysFileCopy protects the target, as in ooRexx r14327
+([rule](r:util.sysfilecopy.target)). Withdrawn on 2026-12-26, when the oracle
+answered every example of the Deviation as correxxt does (#2244).
 
 ## 156. SysSetPriority changes the priority of the process
 
@@ -1392,19 +1365,20 @@ correxxt and on ooRexx r14327 (ooRexx r14252, upstream bug #2277). See the
 
 ## 158. A semaphore function with a handle that names no open semaphore
 
-A RexxUtil semaphore function called with a whole number that is not the
-handle of an open semaphore, such as the handle of a closed semaphore, a
-handle that arithmetic has rounded, a number that no call answered or the
-handle of an open semaphore of the other kind, answers `6` and changes no
-semaphore. A handle carries the kind of its semaphore and a generation, so
-that a stale handle never names a semaphore that reuses its place, and a
-number whose text is not exactly a live handle, a handle that is spelled again
-included, names no semaphore. ooRexx uses the number as an address. A closed
-handle can end the program with a signal. A repeated SysCloseEventSem answers
-`6`, and a repeated SysCloseMutexSem can answer `6` or end with a signal.
-A rounded handle, as SysPostEventSem shows, or a number that no call answered
-can also end the program with a signal. SysRequestMutexSem with an event
-semaphore's handle hangs.
+A RexxUtil semaphore function called with a whole number that is not the handle
+of an open semaphore, such as the handle of a closed semaphore, a handle that
+arithmetic has rounded, a number that no call answered or the handle of an open
+semaphore of the other kind, answers `6` and changes no semaphore. A handle
+carries the kind of its semaphore and a generation, so that a stale handle
+never names a semaphore that reuses its place, and a number whose text is not
+exactly a live handle, a handle that is spelled again included, names no
+semaphore. ooRexx answers `6` for a closed handle, a rounded one and a number
+that no call answered as well. It uses the handle of a semaphore of the other
+kind as that semaphore, so that a post, a reset or a close acts on it, and
+SysRequestMutexSem with an event semaphore's handle answers `121`. It reads a
+handle that is spelled again as the handle, and the handle of a closed
+semaphore can name a semaphore created later. Narrowed on 2026-12-26, when
+ooRexx r14327 answered `6` for the closed, rounded and unknown handles (#2244).
 
 ## 159. A save onto a file that may not be written
 
@@ -1815,36 +1789,29 @@ leaves this Deviation. Ruled by the owner on 2026-11-28, with the faults of
 a feature using codes ooRexx already defines (25.924, and error 15 for
 `UNICODE_LITERALS`).
 
-## 187. Traceback and position of a HALT, NOMETHOD or SYNTAX raised below a block with FINALLY
+## 187. Indentation of a RAISE in a block with FINALLY below the trap
 
 A SYNTAX error that a RAISE SYNTAX with no RETURN raises in an internal routine
-or an INTERPRET, and the SYNTAX error that an untrapped HALT or NOMETHOD becomes
-when a RAISE with no RETURN raises it there, has a traceback with a line for
-each level the error leaves, the level of the RAISE first, and its position is
-the line of the RAISE. Each clause of that traceback shows at the indentation of
-its block, as for any other block. Where the error leaves a DO, LOOP or SELECT
-block with a FINALLY clause in those internal routines and that INTERPRET text,
-ooRexx drops the levels below the level of the outermost such block: the
-traceback starts at the clause of that level in the block, and the position of
-the error, and the line its report names, are that clause's. ooRexx also shows a
-clause of the traceback that is inside such a block at the indentation of the
-outermost such block around it. Where the blocks the error leaves have no
-FINALLY clause, and where they are in the code of the program, `::ROUTINE` or
-method itself, outside its internal routines and INTERPRET text, the two give
-the same traceback and position ([rule](r:instr.finally.deviation.187)). Ruled
-by the owner on 2026-11-27, for the dropped levels on 2026-12-04 (#1248), and
-for SYNTAX on 2026-12-08 (#1414).
+or an INTERPRET, and the SYNTAX error that an untrapped HALT or NOMETHOD
+becomes when a RAISE with no RETURN raises it there, has a traceback with a
+line for each level the error leaves, the level of the RAISE first, and its
+position is the line of the RAISE. Each clause of that traceback shows at the
+indentation of its block, as for any other block. Where the RAISE is inside a
+DO, LOOP or SELECT block with a FINALLY clause in those internal routines and
+that INTERPRET text, ooRexx shows the RAISE at the indentation of the outermost
+such block around it. The levels and the position are the same on both, and so
+is the indentation of every other clause
+([rule](r:instr.finally.deviation.187)). Ruled by the owner on 2026-11-27, for
+the dropped levels on 2026-12-04 (#1248), and for SYNTAX on 2026-12-08 (#1414).
+Narrowed on 2026-12-26, when ooRexx r14327 kept the levels that it had dropped
+(#2244).
 
-## 188. The FINALLY clause after a RETURN, EXIT or SIGNAL typed at a pause
+## 188. Withdrawn
 
-A RETURN, EXIT or SIGNAL typed at an interactive trace pause in a block with a
-FINALLY clause leaves the block as the same instruction in the program does:
-the FINALLY clause is traced when it starts, and its instructions and the END
-of the block as they run. ooRexx runs the clause without tracing the FINALLY
-itself after a typed RETURN or SIGNAL, and without tracing anything of the
-clause after a typed EXIT
-([rule](r:instr.finally.deviation.188)). Ruled by the owner on 2026-11-27, and
-for EXIT and SIGNAL on 2026-11-28.
+The FINALLY clause after a RETURN, EXIT or SIGNAL typed at a pause, as in
+ooRexx r14327 ([rule](r:instr.finally.pause.trace)). Withdrawn on 2026-12-26,
+when the oracle answered every example of the Deviation as correxxt does
+(#2244).
 
 ## 189. A failed send's condition object that ooRexx changes once settled, or shares with other messages
 
@@ -2113,13 +2080,11 @@ the loopback range is there, it does not find it and answers an address that no
 interface has ([rule](r:rxsock.sockets.deviation.217)). Ruled by the owner on
 2026-12-11 (#1548).
 
-## 218. A MIME multipart takes its type
+## 218. Withdrawn
 
-`.mimemultipart~new` of the `mime.cls` package takes an optional content type,
-by default `multipart/mixed`, as the rxsock book says. ooRexx takes no
-argument and raises `SYNTAX 93.902` for one
-([rule](r:rxsock.mime.deviation.218)). Ruled by the owner on 2026-12-13
-(#1550).
+A MIME multipart takes its type, as in ooRexx r14327
+([rule](r:rxsock.mime.multipart.type)). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).
 
 ## 219. An SMTP session's local host is its name
 
@@ -2145,24 +2110,17 @@ A `::REQUIRES` directive without `LIBRARY`, and `new` and `loadPackage` of
 `Package` given only a name, find a macro in the macrospace as ooRexx does
 ([the required rule](r:env.search.required)). Withdrawn (#1673).
 
-## 222. Network resolves no null string
+## 222. Withdrawn
 
-`resolve` of the `Network` class from the `oosockets.cls` package raises
-`SYNTAX 88.908` for a host that is the null string, as the ooSockets book says
-of an empty host. ooRexx looks the null string up and raises `SYNTAX 48.3`,
-unknown host ([rule](r:oosockets.network.deviation.222)). Ruled by the owner
-on 2026-12-15 (#1245).
+Network resolves no null string, as in ooRexx r14327
+([rule](r:oosockets.network.resolve.empty)). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).
 
-## 223. ooSockets methods without arguments take none
+## 223. Withdrawn
 
-A method of the `oosockets.cls` package that its book documents without
-arguments, such as `close`, `flush`, `description` or `localAddress`, raises
-`SYNTAX 93.902` when it is given one, as a built-in method does. ooRexx raises
-it for some of them, such as `shutdownInput` and the getters of attributes
-like `lineEnd` and `readTimeout`, and ignores the argument for the others,
-which then do what they do without it
-([rule](r:oosockets.tcpsocket.deviation.223)). Ruled by the owner on
-2026-12-15 (#1245).
+ooSockets methods without arguments take none, as in ooRexx r14327
+([rule](r:oosockets.tcpsocket.noargs)). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).
 
 ## 224. Withdrawn
 
@@ -2172,31 +2130,23 @@ ooRexx r14230. See the [rule for
 TCPSocket](r:oosockets.tcpsocket.close.others.description). Withdrawn on
 2026-12-21.
 
-## 225. bufferOutput takes no .nil
+## 225. Withdrawn
 
-Setting `bufferOutput` of a `TCPSocket` of the `oosockets.cls` package to
-`.nil` raises `SYNTAX 88.917`, as any other value that is not `.true`,
-`.false` or a positive whole number does. ooRexx raises `SYNTAX 97.1`
-([rule](r:oosockets.tcpsocket.deviation.225)). Ruled by the owner on
-2026-12-15 (#1245).
+bufferOutput takes no .nil, as in ooRexx r14327
+([rule](r:oosockets.tcpsocket.bufferoutput.nil)). Withdrawn on 2026-12-26, when
+the oracle answered every example of the Deviation as correxxt does (#2244).
 
-## 226. select takes a collection's items
+## 226. Withdrawn
 
-`select` of the `Network` class from the `oosockets.cls` package takes the
-sockets of any collection from its items, a `Directory`'s and a `Stem`'s as
-well. ooRexx takes a `Directory`'s indexes and a `Stem`'s tails, and raises
-`SYNTAX 88.917` for them as items that are not sockets
-([rule](r:oosockets.network.deviation.226)). Ruled by the owner on 2026-12-16
-(#1245).
+select takes a collection's items, as in ooRexx r14327
+([rule](r:oosockets.network.select.items)). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).
 
-## 227. read takes what has come since
+## 227. Withdrawn
 
-`read` of a `TCPSocket` of the `oosockets.cls` package returns, besides the
-bytes it has taken in already, what has come since, as far as it goes without
-waiting, as the ooSockets book's "the bytes that have come" says. ooRexx
-returns only the bytes it had taken in
-([rule](r:oosockets.tcpsocket.deviation.227)). Ruled by the owner on
-2026-12-16 (#1245).
+read takes what has come since, as in ooRexx r14327
+([rule](r:oosockets.tcpsocket.read.more)). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).
 
 ## 228. Withdrawn
 
@@ -2205,41 +2155,29 @@ correxxt and on ooRexx r14230, as do values outside the bounds of
 `IPV6_TCLASS`, `IP_TTL` and `IPV6_UNICAST_HOPS`. See the [rule for the
 bounds](r:oosockets.options.range). Withdrawn on 2026-12-21.
 
-## 229. SO_LINGER takes a fraction of a second
+## 229. Withdrawn
 
-The option `SO_LINGER` of a `TCPSocket` of the `oosockets.cls` package takes
-its seconds with a fraction, as the `linger` attribute does, so that what it
-reads can be set again. ooRexx takes only whole seconds and raises
-`SYNTAX 88.917` for a fraction, though it reads the fraction `linger` was set
-to ([rule](r:oosockets.options.deviation.229)). Ruled by the owner on
-2026-12-16 (#1245).
+SO_LINGER takes a fraction of a second, as in ooRexx r14327
+([rule](r:oosockets.options.linger.fraction)). Withdrawn on 2026-12-26, when
+the oracle answered every example of the Deviation as correxxt does (#2244).
 
-## 230. DNS answer codes 6 to 11 by their names
+## 230. Withdrawn
 
-The second item of `ADDITIONAL` of the error a `Network~lookup` of the
-`oosockets.cls` package raises for a name server's answer code from 6 to 11
-is the name the DNS gives that code (`YXDOMAIN`, `YXRRSET`, `NXRRSET`,
-`NOTAUTH`, `NOTZONE`, `DSOTYPENI`); `RCODE` and the number is kept for 12 to
-15, which have none. ooRexx writes `RCODE` and the number for 6 to 11 as
-well ([rule](r:oosockets.dns.deviation.230)). Ruled by the owner on
-2026-12-16 (#1245).
+DNS answer codes 6 to 11 by their names, as in ooRexx r14327
+([rule](r:oosockets.dns.rcode.names)). Withdrawn on 2026-12-26, when the oracle
+answered every example of the Deviation as correxxt does (#2244).
 
-## 231. A lookup's timeout is a SOCKET error
+## 231. Withdrawn
 
-A `Network~lookup` of the `oosockets.cls` package that runs out of time
-raises `SYNTAX 48.3` with `SOCKET` as the fifth item of `ADDITIONAL`, as the
-package's other waits that run out do. ooRexx gives `DNS` there
-([rule](r:oosockets.dns.deviation.231)). Ruled by the owner on 2026-12-16
-(#1245).
+A lookup's timeout is a SOCKET error, as in ooRexx r14327
+([rule](r:oosockets.dns.timeout.place)). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).
 
-## 232. An IPv4-mapped AAAA address in mixed form
+## 232. Withdrawn
 
-The `address` and `data` of an `AAAA` record that `Network~lookup` of the
-`oosockets.cls` package returns write an IPv4-mapped address with its last 32
-bits in dotted decimal (`::ffff:1.2.3.4`), as RFC 5952's section 5 recommends.
-ooRexx writes them as hexadecimal groups (`::ffff:102:304`)
-([rule](r:oosockets.dns.deviation.232)). Ruled by the owner on 2026-12-16
-(#1245).
+An IPv4-mapped AAAA address in mixed form, as in ooRexx r14327
+([rule](r:oosockets.dns.aaaa.mapped)). Withdrawn on 2026-12-26, when the oracle
+answered every example of the Deviation as correxxt does (#2244).
 
 ## 233. Withdrawn
 
@@ -2372,14 +2310,11 @@ answer otherwise in these places:
 
 Ruled by the owner on 2026-12-17 (#1806).
 
-## 240. A short escape in a DNS name is refused
+## 240. Withdrawn
 
-A name given to `Network~lookup` of the `oosockets.cls` package in which a
-`\` is followed by one or two digits and not a third raises `SYNTAX 88.917`,
-as a zone file's `\DDD` escape takes exactly three. ooRexx takes the digits as
-the label's text and asks for the name
-([rule](r:oosockets.dns.deviation.240)). Ruled by the owner on 2026-12-18
-(#1245).
+A short escape in a DNS name is refused, as in ooRexx r14327
+([rule](r:oosockets.dns.lookup.escape)). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).
 
 ## 241. The session queue with no API service
 
@@ -2463,14 +2398,11 @@ file goes ([rule](r:class.file.deviation.247)). ooRexx sends the argument no
 `absolutePath` and moves the file to the path the instance was made with.
 Ruled by the owner on 2026-12-18 (#1917).
 
-## 248. A PEM key encrypted the older way is refused everywhere
+## 248. Withdrawn
 
-A private key that `TLSOptions~certificate` of the `oosockets.cls` package
-reads from PEM text encrypted in the older way, with `Proc-Type` and
-`DEK-Info` lines, raises `SYNTAX 48.4` on every system, as ooRexx's book says
-Windows refuses it. ooRexx on other systems decrypts it with the password and
-takes it ([rule](r:oosockets.tlsoptions.deviation.248)). Ruled by the owner on
-2026-12-18 (#1245).
+A PEM key encrypted the older way is refused everywhere, as in ooRexx r14327
+([rule](r:oosockets.tlsoptions.key.legacy)). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).
 
 ## 249. The key derivation budget
 

@@ -1,7 +1,7 @@
 ---
 element: "Supplier"
 kind: class
-deviations: [118, 124, 135, 138]
+deviations: [118, 135, 138]
 rexxref: "Builtin Classes > Utility Classes > Supplier Class; Builtin Classes > Utility Classes > Supplier Class > new (Class Method); Builtin Classes > Utility Classes > Supplier Class > init; Builtin Classes > Utility Classes > Supplier Class > allIndexes; Builtin Classes > Utility Classes > Supplier Class > allItems; Builtin Classes > Utility Classes > Supplier Class > available; Builtin Classes > Utility Classes > Supplier Class > index; Builtin Classes > Utility Classes > Supplier Class > item; Builtin Classes > Utility Classes > Supplier Class > next; Builtin Classes > Utility Classes > Supplier Class > supplier"
 ---
 
@@ -112,7 +112,7 @@ with more than one of these faults raises the error of one of them, as [the
 precedence rule](r:conv.error.precedence) says. Each answer must be an `Array`
 of one dimension, whatever its items; an answer that is `.nil`, a string or an
 array of more than one dimension raises `98.913`, and so does any other kind of
-object, a `Queue` included ([Deviation 124](r:class.supplier.deviation.124));
+object, a `Queue` included ([the request rule](r:class.supplier.request.array));
 the supplier then has as many entries as the first array has slots ([the
 walking rules](r:class.supplier.available)). `init` sent to a supplier that has
 been made already does the same again with new arrays and starts it over at its
@@ -736,6 +736,36 @@ s~copy(1) => 93.902
 s~allIndexes(1) => 93.902
 ```
 
+r[class.supplier.request.array]
+An answer of `request` with `ARRAY` that is not an `Array` or an instance of a
+subclass of `Array` is refused as the items or the indexes of `new` and `init`,
+which raise `SYNTAX 98.913`, whatever collection the answer is. In the example
+the answer is a queue.
+
+```rexx
+call try ".supplier~new(.ans~new, .array~of(1))"
+call try ".supplier~new(.array~of(1), .ans~new)"
+s = .supplier~new(.array~of(1), .array~of(1))
+call try "s~init(.ans~new, .array~of(1))"
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say arg(1) '=> no error'
+  return
+bad: say arg(1) '=>' condition('o')~code
+  return
+::class ans
+::method request
+  return .queue~of('x')
+```
+
+```output
+.supplier~new(.ans~new, .array~of(1)) => 98.913
+.supplier~new(.array~of(1), .ans~new) => 98.913
+s~init(.ans~new, .array~of(1)) => 98.913
+```
+
 ## Deviations
 
 r[class.supplier.deviation.118]
@@ -760,37 +790,6 @@ say s~item
 ```output
 request ARRAY
 R
-```
-
-r[class.supplier.deviation.124]
-An answer of `request` with `ARRAY` that is not an `Array` or an instance of a
-subclass of `Array` is refused as the items or the indexes of `new` and
-`init`, which raise `SYNTAX 98.913`, whatever collection the answer is.
-ooRexx accepts a `Queue` or a `CircularQueue` as such an answer and uses its
-items. In the example the answer is a queue.
-
-```rexx
-call try ".supplier~new(.ans~new, .array~of(1))"
-call try ".supplier~new(.array~of(1), .ans~new)"
-s = .supplier~new(.array~of(1), .array~of(1))
-call try "s~init(.ans~new, .array~of(1))"
-exit
-try:
-  signal on syntax name bad
-  interpret arg(1)
-  say arg(1) '=> no error'
-  return
-bad: say arg(1) '=>' condition('o')~code
-  return
-::class ans
-::method request
-  return .queue~of('x')
-```
-
-```output
-.supplier~new(.ans~new, .array~of(1)) => 98.913
-.supplier~new(.array~of(1), .ans~new) => 98.913
-s~init(.ans~new, .array~of(1)) => 98.913
 ```
 
 r[class.supplier.uninitialised]
