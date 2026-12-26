@@ -1026,12 +1026,14 @@ subclasses of the other collection classes. `DO OVER` treats a `List` that
 items it holds ([rule](r:instr.do.deviation.118)); widened by the owner on
 2026-12-11 (#1097).
 
-## 119. A second cancel of an Alarm or a Ticker sends nothing
+## 119. A second cancel of an Alarm sends nothing
 
-A notification target of an `Alarm` or a `Ticker` is sent `cancel` once, when
-the alarm or ticker is cancelled while it is waiting; a second `cancel` of the
-same alarm or ticker sends it nothing. ooRexx sends the target `cancel` once or
-twice for a second `cancel`, depending on timing.
+A notification target of an `Alarm` is sent `cancel` once, when the alarm is
+cancelled while it is waiting; a second `cancel` of the same alarm sends it
+nothing. ooRexx sends the target `cancel` once or twice for a second `cancel`,
+depending on timing. Narrowed on 2026-12-26: ooRexx r14327 sent a `Ticker`'s
+target `cancel` once in 600 runs, as correxxt does
+([rule](r:class.ticker.cancel.again)).
 
 ## 120. previous of an index beyond the array answers the last item
 
