@@ -76,7 +76,7 @@ pub const NOT_EXPORTED: &[&str] = &[
 
 /// The two private entry points `librexx` exports besides the API's names, for the `rexx`
 /// launcher: the build identity it checks before loading the library, and its `main`.
-pub const LAUNCHER_ENTRIES: &[&str] = &["correxxt_cli_build_v1", "correxxt_main_v1"];
+pub const LAUNCHER_ENTRIES: &[&str] = &["correxxt_cli_build_v1", "correxxt_main_v2"];
 
 pub fn set(names: &[&str]) -> BTreeSet<String> {
     names.iter().map(|name| (*name).to_owned()).collect()

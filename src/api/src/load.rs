@@ -29,7 +29,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// Runs the private CLI entry in the interpreter shipped with the launcher.
-pub fn run_cli(arguments: &[u8], build: u64) -> std::io::Result<u8> {
+pub fn run_cli(arguments: &[u8], build: u64) -> std::io::Result<i32> {
     let path = cli_library_path(&std::env::current_exe()?.canonicalize()?, build)?;
     // SAFETY: the path is absolute and names the interpreter installed with
     // the launcher. Package lookup also needs the library's public C symbols.
@@ -58,7 +58,7 @@ pub fn run_cli(arguments: &[u8], build: u64) -> std::io::Result<u8> {
     // and the launcher keeps the argument storage live throughout the call.
     unsafe {
         let entry = library
-            .get::<unsafe extern "C" fn(*const u8, usize) -> u8>(b"correxxt_main_v1\0")
+            .get::<unsafe extern "C" fn(*const u8, usize) -> i32>(b"correxxt_main_v2\0")
             .map_err(|error| {
                 std::io::Error::other(format!(
                     "finding the launcher entry in {}: {error}",
