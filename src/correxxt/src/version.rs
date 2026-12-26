@@ -1,8 +1,15 @@
 //! The interpreter's version string and the fields `RexxInfo` cuts from it, the
 //! platform name and the line terminator.
 
-/// The platform name `PARSE SOURCE`'s first word carries.
-pub(crate) const PLATFORM: &[u8] = b"LINUX";
+/// The platform name `PARSE SOURCE`'s first word carries, and `.RexxInfo~platform`: ooRexx's names,
+/// `WindowsNT` on Windows and `DARWIN` on macOS.
+pub(crate) const PLATFORM: &[u8] = if cfg!(windows) {
+    b"WindowsNT"
+} else if cfg!(target_os = "macos") {
+    b"DARWIN"
+} else {
+    b"LINUX"
+};
 
 /// The line terminator `.ENDOFLINE` answers, and the end of each line that a program writes --
 /// measured, `c2x(.endOfLine)` is `0A` on Linux, and Windows ends a line with a carriage return and a

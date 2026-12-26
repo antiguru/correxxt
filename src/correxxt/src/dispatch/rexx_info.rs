@@ -108,7 +108,9 @@ fn case_sensitive_files(
     _receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    Ok(Some(crate::eval::logical(true)))
+    Ok(Some(crate::eval::logical(
+        super::files::root_case_sensitive(),
+    )))
 }
 
 /// `RexxInfo~copy`, which only raises 93.970.

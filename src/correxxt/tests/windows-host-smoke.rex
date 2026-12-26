@@ -82,4 +82,9 @@ call lineout reader
 address system '"'.RexxInfo~executable'"' reader with input stem lines. output stem got.
 call SysFileDelete reader
 if got.1 \== '610D0A620D0A' then exit 23
+/* spec: class.file.iscasesensitive */
+parse source system .
+if system \== 'WindowsNT' | .RexxInfo~platform \== 'WindowsNT' then exit 25
+if .File~isCaseSensitive \== 0 | .RexxInfo~caseSensitiveFiles \== 0 then exit 26
+if .File~new(here)~isCaseSensitive \== 0 then exit 27
 exit 0
