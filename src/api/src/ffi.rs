@@ -643,7 +643,7 @@ unsafe impl Sync for TableHome {}
 /// and where its state is. A kept context's is never freed, since a host may
 /// call through the address at any time. Once the interpreter has ended and
 /// gives the context up ([`Kept::leave_context`]), `owner` is null, which every
-/// member refuses ([`innermost_of`]), and the table is [`ENDED`].
+/// member refuses ([`innermost_of`]), and then the table is [`ENDED`].
 type ContextHead = Owned<RexxThreadContext_, Innermost>;
 
 /// What a host holds the address of as an interpreter's instance, never freed
@@ -713,8 +713,39 @@ struct Free {
 /// later reaches neither, as their heads lead nowhere ([`ContextHead`],
 /// [`InstanceHead`]), which stay for good.
 struct Kept {
-    contexts: std::collections::VecDeque<Pending>,
+    contexts: std::collections::VecDeque<EndedContext>,
     instances: std::collections::VecDeque<EndedInstance>,
+}
+
+/// A context whose head leads nowhere, whose state only [`Kept`] frees.
+struct EndedContext {
+    context: Pending,
+    /// Whether the head's table is [`ENDED`] too. A host's call reads that
+    /// link with no atomic, so it changes only once no thread is attached to
+    /// the context, whose call may come at any time.
+    table_ended: bool,
+}
+
+impl EndedContext {
+    /// Whether a thread is attached to the context.
+    fn is_attached(&self) -> bool {
+        attached_anywhere(context_of(self.context.0).addr())
+    }
+
+    /// Makes the head's table [`ENDED`] where no thread is attached.
+    fn end_table(&mut self) {
+        let context = context_of(self.context.0);
+        if !self.table_ended && !self.is_attached() {
+            self.table_ended = true;
+            // SAFETY: a kept context's head is never freed. A thread that is
+            // not attached and calls through it meanwhile finds one table or
+            // the other.
+            unsafe { AtomicPtr::from_ptr(&raw mut (*context).functions) }.store(
+                std::ptr::from_ref(ENDED).cast_mut(),
+                std::sync::atomic::Ordering::Release,
+            );
+        }
+    }
 }
 
 /// The owner of an instance whose head leads nowhere, which only [`Kept`]
@@ -738,40 +769,38 @@ impl Kept {
     /// Leaves `context`, a kept one that no [`Home`] holds and that is on no
     /// list of its instance's. No call reaches its state from here on.
     fn leave_context(context: Pending) {
-        let head = context_of(context.0).cast::<ContextHead>();
-        // SAFETY: a kept context's head is never freed. A host reads
-        // `functions` as it calls, and finds one table or the other.
-        unsafe {
-            AtomicPtr::from_ptr(&raw mut (*head).context.functions).store(
-                std::ptr::from_ref(ENDED).cast_mut(),
-                std::sync::atomic::Ordering::Release,
-            );
-            end_head(head);
-        }
+        // SAFETY: a kept context's head is never freed.
+        unsafe { end_head(context_of(context.0).cast::<ContextHead>()) };
+        let mut left = EndedContext {
+            context,
+            table_ended: false,
+        };
+        left.end_table();
         let mut kept = lock(&KEPT);
-        kept.contexts.push_back(context);
-        // One in and up to two out, so that contexts passed over while a
+        kept.contexts.push_back(left);
+        // One in and up to three out, so that contexts passed over while a
         // thread was attached to them go later.
-        let mut freed = [None, None];
+        let mut freed = [None, None, None];
         for free in &mut freed {
             if kept.contexts.len() <= Kept::MOST {
                 break;
             }
             *free = kept.contexts.pop_front();
-            if let Some(Pending(raw)) = free
-                && attached_anywhere(context_of(*raw).addr())
-            {
-                kept.contexts.extend(free.take());
+            // One a thread was attached to until now stays as long again, as
+            // a call may be reading the table as it changes.
+            if let Some(mut left) = free.take_if(|left| !left.table_ended || left.is_attached()) {
+                left.end_table();
+                kept.contexts.push_back(left);
             }
         }
         // A context's drop may leave an instance.
         drop(kept);
-        for Pending(raw) in freed.into_iter().flatten() {
+        for EndedContext { context, .. } in freed.into_iter().flatten() {
             // SAFETY: the pointer came from `Box::into_raw` in
             // `Thread::allocate`. The caller gave it up and it left the list,
-            // so nothing here holds it, and no call that began before the
-            // context was left still runs on it.
-            drop(unsafe { Box::from_raw(raw.as_ptr()) });
+            // so nothing here holds it, no thread is attached to it, and no
+            // call that began before the context was left still runs on it.
+            drop(unsafe { Box::from_raw(context.0.as_ptr()) });
         }
     }
 
@@ -7491,6 +7520,8 @@ mod tests {
         end_many();
         assert!(baton.upgrade().is_some(), "freed under an attached thread");
         super::forget_attached(address);
+        // The first round ends the table, which a call may be reading.
+        end_many();
         end_many();
         assert!(baton.upgrade().is_none(), "kept after the last detach");
     }
