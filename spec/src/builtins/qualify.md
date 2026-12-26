@@ -137,7 +137,11 @@ upper case, and the dots and blanks at the end of the last part go, so that
 as `D:b`, is relative to that drive's own directory where the environment
 variable `=D:` names one, and else to its root. A name in the form `\\?\` or
 `\\.\` is only spelled, and the name of a device, such as `NUL` or
-`C:\a\NUL`, is the device's name alone.
+`C:\a\NUL`, is the device's name alone. Each part that names an entry that
+exists, up to the first that doesn't, is spelled as its directory stores it,
+so that `qualify('SUB/B.TXT')` gives `Sub\b.txt` after the current directory
+where the directory holds `Sub\b.txt`, and a short name such as `ALONGF~1.TXT`
+gives the long name.
 
 r[bif.qualify.null]
 A name that is the null string has no full name: QUALIFY answers the null

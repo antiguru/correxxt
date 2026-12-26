@@ -438,6 +438,21 @@ pub(crate) fn find_files(
     entries
 }
 
+/// The name that its directory stores for the entry `name` names, its long name in the case it was
+/// made in, or `None` where there is no such entry.
+pub(crate) fn stored_name(name: &[u8]) -> Option<Vec<u8>> {
+    use std::os::windows::ffi::OsStringExt as _;
+    let path = crate::paths::os_path(name);
+    let [entry] = find_files(path).try_into().ok()?;
+    let length = entry
+        .cFileName
+        .iter()
+        .position(|unit| *unit == 0)
+        .unwrap_or(entry.cFileName.len());
+    let stored = std::ffi::OsString::from_wide(&entry.cFileName[..length]);
+    stored.into_string().ok().map(String::into_bytes)
+}
+
 pub(crate) fn set_file_attributes(path: &std::path::Path, attributes: u32) -> bool {
     use windows_sys::Win32::Storage::FileSystem::SetFileAttributesW;
 

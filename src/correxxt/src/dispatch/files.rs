@@ -742,7 +742,8 @@ pub(super) fn search_path_impl(
 /// `file_qualify`: the absolute spelling of `path`, against the interpreter's
 /// own current directory, by [`crate::builtin::platform::qualify_name`].
 ///
-/// **Purely lexical** (`class.file.absolute`): `a/b/../c.txt` answers
+/// **Lexical** (`class.file.absolute`), but for the stored spelling that Windows gives each part
+/// that exists (`class.file.windows`): `a/b/../c.txt` answers
 /// `<cwd>/a/c.txt` although no such directory exists, so nothing here resolves
 /// a symlink or asks the file system anything.
 ///
@@ -759,6 +760,9 @@ pub(super) fn qualify(
     };
     let path = interp.to_text(value).into_owned();
     let qualified = crate::builtin::platform::qualify_name(interp, &path);
+    // The parts that name entries are spelled as stored, as ooRexx answers (`class.file.windows`).
+    #[cfg(windows)]
+    let qualified = crate::paths::with_stored_spelling(&qualified, crate::host::stored_name);
     Ok(Some(interp.text_built(qualified)))
 }
 
