@@ -430,6 +430,7 @@ class FILE public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMPARABLE,
   instance SETWRITABLE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance SETWRITABLEIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_set_writable
   instance STRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class CORREXXT_LINE_END private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=correxxt_file_line_end
   class CORREXXT_STRING private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=correxxt_file_string
   class CORREXXT_WRITE_MODE private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class FILE_TEMPORARY_PATH private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_temporary_path

@@ -567,6 +567,17 @@ pub(super) fn native_file_path_separator(
     Ok(Some(interp.text_built(PATH_SEPARATOR.to_vec())))
 }
 
+/// `correxxt_file_line_end`: the line end that `writeLines` writes, that of the system and not a
+/// replaced `.endOfLine` (`env.objects.line-end.windows`).
+pub(super) fn line_end(
+    interp: &mut Interp,
+    _cleared: Cleared,
+    _receiver: ObjRef,
+    _args: &[Option<ObjRef>],
+) -> Result<Option<ObjRef>, Failure> {
+    Ok(Some(interp.text(crate::version::LINE_END)))
+}
+
 /// What separates the directories of a path on this system (`class.file.separators`).
 pub(crate) const DIRECTORY_SEPARATOR: &[u8] = if cfg!(windows) { b"\\" } else { b"/" };
 
