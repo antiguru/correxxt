@@ -42,6 +42,21 @@ try: procedure
 syntax: say '  ' class~id 'Error' condition('o')~code
   return
 """
+DISK = """say 'in' directory()
+do name over .array~of('a.txt', 'A.TXT', 'SUB', 'sub/', 'SUB/B.TXT', 'SUB/none.txt', 'NONE/B.TXT', 'A LONG FILE NAME.TXT', 'ALONGF~1.TXT', 'SUB/../A.TXT')
+  f = .File~new(name)
+  say name ': exists' f~exists 'name' f~name 'path' f~path 'absolute' f~absolutePath 'parent' f~parent 'qualify' qualify(name)
+end
+say 'directory(SUB)' directory('SUB')
+call directory '..'
+f = .File~new('SUB')
+say 'listFiles' f~listFiles[1]~absolutePath
+call SysFileTree 'SUB/B.TXT', 's.', 'FO'
+say 'SysFileTree' s.0 s.1
+a = .File~new('cased/A.TXT'); b = .File~new('cased/a.txt')
+say 'in cased: isCaseSensitive' a~isCaseSensitive '=' (a = b) 'compareTo' a~compareTo(b) 'hash alike' (a~hashCode == b~hashCode) 'against sub' (a = .File~new('sub/A.TXT'))
+"""
+
 
 def main():
     print(platform.platform())
@@ -52,7 +67,14 @@ def main():
                 directory = Path(directory).resolve()
                 if make:
                     (directory / "a.txt").write_text("x")
-                for name, text in (("asked", ASKED), ("more", MORE)):
+                    (directory / "A long file name.txt").write_text("x")
+                    (directory / "Sub").mkdir()
+                    (directory / "Sub" / "b.txt").write_text("x")
+                    (directory / "cased").mkdir()
+                    if sys.platform == "win32":
+                        cased = subprocess.run(["fsutil", "file", "setCaseSensitiveInfo", str(directory / "cased"), "enable"], capture_output=True, check=False)
+                        print("fsutil", cased.returncode, cased.stdout)
+                for name, text in (("asked", ASKED), ("more", MORE), ("disk", DISK)):
                     program = directory / f"{name}.rex"
                     program.write_text(text)
                     done = subprocess.run([rexx, str(program)], capture_output=True, check=False, cwd=directory, timeout=60, stdin=subprocess.DEVNULL)
