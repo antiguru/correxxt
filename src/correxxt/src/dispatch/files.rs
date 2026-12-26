@@ -632,11 +632,9 @@ pub(super) fn list_roots(
 fn root_names() -> Vec<Vec<u8>> {
     #[cfg(windows)]
     {
-        // SAFETY: GetLogicalDrives takes no argument and only answers a mask of the drives.
-        let drives = unsafe { windows_sys::Win32::Storage::FileSystem::GetLogicalDrives() };
-        (0..26u8)
-            .filter(|bit| drives & (1 << bit) != 0)
-            .map(|bit| vec![b'A' + bit, b':', b'\\'])
+        crate::host::drive_letters()
+            .into_iter()
+            .map(|letter| vec![letter, b':', b'\\'])
             .collect()
     }
     #[cfg(not(windows))]
