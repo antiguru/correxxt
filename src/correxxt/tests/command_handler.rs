@@ -127,7 +127,7 @@ fn the_command_handler_group_passes_with_the_oracles_counts() {
     ];
     assert_eq!(
         counts,
-        [70, 157, 0, 0],
+        [80, 440, 0, 0],
         "tests, assertions, failures, errors:\n{stdout}\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
@@ -269,6 +269,70 @@ fn a_forwarded_command_keeps_its_output_as_an_earlier_one_ends() {
          \x20 address passon 'echo early; sleep 1; echo late' with output stem s.\n\
          \x20 return rc s.0 s.1 s.2\n",
         "3 2 one two 1 bad\n0 2 early late\n",
+    );
+}
+
+/// A condition that a target raises, which ends the command's clause, leaves the other target what
+/// the command wrote, a last part line and the lines of a target that is also the input included,
+/// and leaves no file open. The bytes are the oracle's.
+// spec: instr.address.with.ended.target
+#[cfg(target_os = "linux")]
+#[test]
+fn a_condition_of_a_target_ends_the_redirection() {
+    const PROGRAM: &str = r#"do how over 'USER', 'SYNTAX'
+  .local~how = how
+  call file
+  call same
+end
+exit
+file: procedure
+  signal on any
+  address system 'printf "a\nb"; echo e >&2' with output stream 'kept.txt' error using (.refuses~new)
+  say 'not reached'
+any: say condition('c') files() linein('kept.txt') linein('kept.txt') lines('kept.txt')
+  call stream 'kept.txt', 'c', 'close'
+  return
+same: procedure
+  s.0 = 1
+  s.1 = 'in'
+  signal on any name ended
+  address system 'cat; printf b; echo e >&2' with input stem s. output stem s. error using (.refuses~new)
+  say 'not reached'
+ended: say condition('c') s.0 s.1
+  return
+files: procedure
+  address system 'ls -l /proc/$PPID/fd | grep -c kept.txt' with output stem open.
+  return open.1
+::class refuses inherit OutputStream
+::method lineOut
+  if .how = 'USER' then raise user full return 0
+  raise syntax 93.900 array('x')
+"#;
+    let run = scratch("target-ends");
+    std::fs::write(run.join("ends.rex"), PROGRAM).expect("the program");
+    let output = run_rexx(&["ends.rex"], &run, None);
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "USER FULL 0 a b 0\nUSER FULL 2 in\nSYNTAX 0 a b 0\nSYNTAX 2 in\n"
+    );
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    assert_eq!(output.status.code(), Some(0), "the exit status");
+}
+
+/// The error of a forwarded command is written also when the output's target raises a condition,
+/// which goes on to the handler after that. The bytes are the oracle's.
+// spec: class.nativecommandhandler.command
+#[cfg(unix)]
+#[test]
+fn a_forwarded_command_keeps_its_error_when_the_outputs_target_raises() {
+    passes_on(
+        "forward-refused",
+        "signal on syntax\n\
+         address passon 'echo out; echo err >&2' with output using (.refuses~new) error stem e.\n\
+         say 'not reached'\nsyntax: say condition('o')~code e.0 e.1\nexit\n\
+         ::class refuses inherit OutputStream\n::method lineOut\n\
+         \x20 raise syntax 93.900 array('x')\n",
+        "93.900 1 err\n",
     );
 }
 

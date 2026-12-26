@@ -923,8 +923,7 @@ impl Interp {
                 }
                 let handled = self.run_command_handler(&handler, name, command, &redirector)?;
                 let (out, err) = redirector.finish();
-                self.command_write_lines(cself, false, out)?;
-                self.command_write_lines(cself, true, err)?;
+                self.forwarded_lines(cself, out, err)?;
                 self.registered_outcome(handled)
             }
             NativeKind::Classic(entry) => {
@@ -1009,12 +1008,33 @@ impl Interp {
         if !redirects[1] {
             self.write_err(&waited.err);
         }
-        if redirects[0] {
-            self.command_write_lines(cself, false, split_lines(&waited.out))?;
-        }
-        if redirects[1] && !shared {
-            self.command_write_lines(cself, true, split_lines(&waited.err))?;
-        }
+        let written = |redirected: bool, bytes: &[u8]| match redirected {
+            true => split_lines(bytes),
+            false => Vec::new(),
+        };
+        let out = written(redirects[0], &waited.out);
+        let err = written(redirects[1] && !shared, &waited.err);
+        self.forwarded_lines(cself, out, err)?;
         Ok(CommandOutcome::of(waited.rc))
+    }
+
+    /// Writes what a forwarded command wrote, `out` to the output of the running command `cself`
+    /// and then `err` to its error. A condition that the output's target raises on a line is held
+    /// while the error is written, and one that the error's target raises replaces it, as for a
+    /// command that is not forwarded.
+    fn forwarded_lines(
+        &mut self,
+        cself: ObjRef,
+        out: Vec<Vec<u8>>,
+        err: Vec<Vec<u8>>,
+    ) -> Result<(), Failure> {
+        let mut held = None;
+        self.write_holding_last(&mut held, |interp| {
+            interp.command_write_lines(cself, false, out)
+        })?;
+        self.write_holding_last(&mut held, |interp| {
+            interp.command_write_lines(cself, true, err)
+        })?;
+        held.map_or(Ok(()), Err)
     }
 }
