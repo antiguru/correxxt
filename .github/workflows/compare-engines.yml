@@ -1,0 +1,91 @@
+name: Compare with ooRexx
+# The differential corpus on correxxt and on the pinned ooRexx, on Windows and macOS. `tests/corpus.rs`
+# makes the same comparison on Linux, but its harness does not build on Windows, and the macOS tests
+# run without ooRexx. `scripts/compare_engines.py` needs only the two `rexx` commands.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/compare-engines.yml
+      - scripts/compare_engines.py
+      - ci/compare-engines-*.txt
+  schedule:
+    - cron: "43 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compare-engines-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # As in the other workflows (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
+jobs:
+  compare:
+    name: ${{ matrix.system }}
+    if: github.event_name != 'schedule' || github.repository_owner == 'antiguru'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: Windows, os: windows-2025, exe: .exe, libraries: bin }
+          - { system: macOS, os: macos-15, exe: "", libraries: lib }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - id: key
+        run: echo "key=oorexx-${{ matrix.os }}-$(git rev-parse HEAD:third_party/ooRexx)" >> "$GITHUB_OUTPUT"
+      - id: oorexx
+        uses: actions/cache@v6
+        with:
+          path: third_party/oracle
+          key: ${{ steps.key.outputs.key }}
+      - name: Build ooRexx on Windows
+        if: runner.os == 'Windows' && steps.oorexx.outputs.cache-hit != 'true'
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
+          call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          cmake -S third_party\ooRexx -B third_party\oracle -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release || exit /b 1
+          cmake --build third_party\oracle --parallel 4 || exit /b 1
+      - name: Build ooRexx on macOS
+        if: runner.os == 'macOS' && steps.oorexx.outputs.cache-hit != 'true'
+        run: |
+          cmake -S third_party/ooRexx -B third_party/oracle \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release
+          cmake --build third_party/oracle --parallel 4
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache-key: compare-engines
+      - name: Build correxxt
+        run: >
+          cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi
+          -p correxxt-rxapi --lib --bin rexx --bin rxapi
+      - name: Compare
+        run: |
+          expected="ci/compare-engines-$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]').txt"
+          python="$(command -v python3 || command -v python)"
+          compare=("$python" scripts/compare_engines.py target/release/rexx${{ matrix.exe }}
+            third_party/oracle/bin/rexx${{ matrix.exe }} third_party/oracle/${{ matrix.libraries }}
+            --timeout 30)
+          if [ -f "$expected" ]; then compare+=(--expected "$expected"); fi
+          if [ "$RUNNER_OS" = macOS ]; then compare=(scripts/rss-cap.sh 8388608 "${compare[@]}"); fi
+          "${compare[@]}" | tee differences.txt
+          exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: differences-${{ matrix.system }}
+          path: differences.txt
+          if-no-files-found: ignore

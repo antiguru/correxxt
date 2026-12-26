@@ -1,0 +1,4 @@
+# The programs that may differ in `compare-engines.yml`: the program, a tab, the reason.
+lang/package_writes.rex	the order of a hash collection (Deviation 33)
+lang/trace_entry_refused.rex	the text of a trace line
+lang/trace_output_invalid_destination.rex	the text of a trace line
