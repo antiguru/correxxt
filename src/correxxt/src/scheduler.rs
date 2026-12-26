@@ -3860,7 +3860,11 @@ impl Interp {
     /// (`r[native.threads.blocking.deviation.235]`).
     pub(crate) fn start_vacancy_server(&self) -> Option<std::thread::ThreadId> {
         #[cfg(test)]
-        if self.recall_posted.as_ref().is_some_and(|path| path.exists()) {
+        if self
+            .recall_posted
+            .as_ref()
+            .is_some_and(|path| path.exists())
+        {
             return None;
         }
         let lends = (self.activities.strands()).map(|strand| strand.lends.len());
