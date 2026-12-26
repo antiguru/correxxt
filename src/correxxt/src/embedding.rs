@@ -6,6 +6,7 @@ use std::io::{IsTerminal, Write};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
+use crate::compiled::{Restore, restore};
 use crate::invocation::{ProgramInput, Sinks, StartType};
 use crate::{Invocation, launcher, run_program_named};
 
@@ -88,7 +89,9 @@ struct Loaded {
 
 /// Reads the program `name` and `instore` give: a file, an image from an earlier call (its
 /// source, where given too, is not read again), an in-store source, or, with neither, the
-/// macro `name`. A refusal is the report written and the negated error.
+/// macro `name`. An image without an image's tag is never run: the source runs in its place,
+/// and with no source the program is unreadable. A refusal is the report written and the
+/// negated error.
 fn load(name: &[u8], instore: Option<Instore>) -> Result<Loaded, (Vec<u8>, i32)> {
     let Some(instore) = instore else {
         return match launcher::load(name) {
@@ -104,19 +107,24 @@ fn load(name: &[u8], instore: Option<Instore>) -> Result<Loaded, (Vec<u8>, i32)>
     match instore {
         Instore {
             image: Some(image), ..
-        } => Ok(Loaded {
+        } if restore(&image) != Restore::Source => Ok(Loaded {
             path: name.to_vec(),
             text: image,
             image_wanted: false,
         }),
         Instore {
             source: Some(source),
-            image: None,
+            ..
         } => Ok(Loaded {
             path: name.to_vec(),
             text: source,
             image_wanted: true,
         }),
+        // The host named an image, so no macro is looked for either.
+        Instore {
+            source: None,
+            image: Some(_),
+        } => Err(unreadable()),
         // Asked before the run's interpreter exists, so no activity of it waits
         // on the request. A native call of another interpreter that starts this
         // run has left that interpreter's baton wherever another of its
