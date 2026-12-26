@@ -1,3 +1,4 @@
-# The oracle's outcomes of base/class/Class.testGroup whole, 30 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of base/class/Class.testGroup whole, 60 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
 30	0	ae208c28fbb84191	pass, assertions 327, rc 0, last started TEST_UNINHERIT_TWO_ARGS, failing []
+30	0	842ae28e62e8f5bb	pass, assertions 338, rc 0, last started TEST_UNINHERIT_TWO_ARGS, failing []

@@ -1,3 +1,4 @@
-# The oracle's outcomes of corpus/lang/message_halt_returning.rex program, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of corpus/lang/message_halt_returning.rex program, 10 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
 5	0	7261b5e841726eca	rc 0, stdout 7 lines, stderr 4 lines
+5	0	f83123f96dde30f3	rc 0, stdout 7 lines, stderr 4 lines

@@ -1,4 +1,5 @@
-# The oracle's outcomes of base/class/DateTime.testGroup whole, 10 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of base/class/DateTime.testGroup whole, 15 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
 5	0	4f64db6a9f6aa621	pass, assertions 633, rc 0, last started TEST_YEAR_ETC, failing []
 5	0	5172e9d03b1d616d	pass, assertions 675, rc 0, last started TEST_YEAR_ETC, failing []
+5	0	e35cd83d134d2e2c	pass, assertions 778, rc 0, last started TEST_YEAR_ETC, failing []

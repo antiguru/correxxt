@@ -1,3 +1,4 @@
-# The oracle's outcomes of corpus/lang/event_semaphore_wait_not_a_number.rex program, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of corpus/lang/event_semaphore_wait_not_a_number.rex program, 10 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
 5	168	c973fc7ab76b45ce	rc 168, stdout 0 lines, stderr 3 lines
+5	168	4ce241e0f3195dc1	rc 168, stdout 0 lines, stderr 3 lines
