@@ -2347,6 +2347,11 @@ fn an_assignment_with_no_value_removes_the_entry() {
             ".local~hasEntry('MYTHING')",
         ),
         (
+            "signal on syntax\nsay 1/0\nsyntax:\nd = condition('o'); d~zz = 1",
+            "d~\"ZZ=\"()",
+            "d~hasEntry('ZZ')",
+        ),
+        (
             ".methods~q = 'v'",
             ".methods~\"Q=\"()",
             ".methods~hasEntry('Q')",
