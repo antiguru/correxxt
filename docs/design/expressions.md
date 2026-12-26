@@ -380,9 +380,10 @@ with its echo ops among them. What an expression runs as depends on where it is 
   `ExecValue` and `ExecWith`). An instruction that compiles to one `Op::Exec` runs its step
   function in `Interp::exec_instruction`. A `PARSE` template's operands that are not a literal or
   a simple variable compile between the template walk's ops (`ParseBegin`, `ParseRun`), each
-  before the run that reads it; the walk stops at a message-term target, whose receiver, scope and
-  arguments compile next, each argument with its `TargetArgument` line, and `AssignTarget` sends
-  its setter before a run goes on. A `USE ARG` message-term target compiles the same way after
+  before the run that reads it; the walk stops at a message-term target, whose receiver and
+  arguments compile next as those of a message instruction, and a `Send` sends its setter before a
+  run goes on. Where results are traced or the target has a `:scope`, each argument has its
+  `TargetArgument` line instead, and `AssignTarget` sends the setter. A `USE ARG` message-term target compiles the same way after
   its `UseArg` `Hold`.
 * **A comma list** compiles each item followed by its test: `ConditionJump` where the list
   branches, and `ListDecide` where it is a value the clause goes on to read. The test raises 34.6

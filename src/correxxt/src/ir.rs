@@ -169,7 +169,9 @@ pub(crate) enum Op {
     TargetArgument { src: u16 },
     /// Assigns the value in register `value` through the message-term target
     /// at `node` of a `PARSE` or `USE ARG` (`r[parse.templates.targets]`,
-    /// `r[instr.use.message]`): sends its setter to the receiver in register
+    /// `r[instr.use.message]`), where the term has a `:scope` or its clause
+    /// may trace results; any other setter is an [`Op::Send`]'s, of the form
+    /// [`SendForm::Target`]. It sends the setter to the receiver in register
     /// `parts`, scoped to the class in the register after it where the term
     /// names one, with the value ahead of the term's arguments in the
     /// registers after those, `count` registers from `parts` in all. An
@@ -367,7 +369,7 @@ pub(crate) enum Op {
     /// register `operand`, and the entries after it, whose operands are read
     /// off the template. Where `operand` is [`Op::ARG_OMITTED`] the walk
     /// stopped at a message-term target of entry `from`, which an
-    /// [`Op::AssignTarget`] then assigned, and goes on from the target after
+    /// [`Op::Send`] or [`Op::AssignTarget`] then assigned, and goes on from the target after
     /// it. A walk stops at each message-term target it reaches: it files the
     /// target's piece and its own place, and the ops after it evaluate the
     /// target's parts and assign it.
@@ -500,6 +502,9 @@ pub(crate) enum SendForm {
     /// Into `RESULT`, for the message-assignment form, whose message name is
     /// the term's own with `=` appended.
     Assign,
+    /// Nowhere, for a message-term target of `PARSE` or `USE ARG`, whose
+    /// message name is the term's own with `=` appended.
+    Target,
 }
 
 /// Which keyword's condition an [`Op::ConditionJump`] is validating.
@@ -574,7 +579,7 @@ pub(crate) enum UseArgOp {
         src: u16,
     },
     /// A message-term target's argument, held in register `held` for the
-    /// [`Op::AssignTarget`] after its parts' ops. Skips `skip` ops: its
+    /// [`Op::Send`] or [`Op::AssignTarget`] after its parts' ops. Skips `skip` ops: its
     /// default's where the argument is there, or, for a target with no
     /// default, its parts' and the assignment's where it is not.
     Hold {

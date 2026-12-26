@@ -2334,23 +2334,25 @@ consts: 'a b'
 compile
 parse value 'a b' with d~x d[k(), 2] self~y:super
 ----
-0: CallingClause index=0 end=17
+0: CallingClause index=0 end=19
 1: Const dst=0 konst=0
 2: ParseBegin index=0 src=0 base=1 to=1 opening=Value
 3: Load read=Simple at=0 dst=11
-4: AssignTarget node=2 value=10 parts=11 count=1
-5: ParseRun index=0 base=1 from=0 to=1 operand=omitted
-6: Load read=Simple at=0 dst=11
-7: CallArgs node=4 site=0 argc=0 dst=12
-8: TargetArgument src=12
-9: LoadConstant dst=13
-10: TargetArgument src=13
-11: AssignTarget node=6 value=10 parts=11 count=3
-12: ParseRun index=0 base=1 from=0 to=1 operand=omitted
-13: Load read=Simple at=1 dst=11
-14: Load read=Simple at=2 dst=12
-15: AssignTarget node=9 value=10 parts=11 count=2
-16: ParseRun index=0 base=1 from=0 to=1 operand=omitted
+4: PushArg src=10
+5: Send site=0 recv=11 argc=1 dst=11 form=Target
+6: ParseRun index=0 base=1 from=0 to=1 operand=omitted
+7: Load read=Simple at=0 dst=11
+8: PushArg src=10
+9: CallArgs node=4 site=0 argc=0 dst=12
+10: PushArg src=12
+11: LoadConstant dst=13
+12: PushArg src=13
+13: Send site=1 recv=11 argc=3 dst=11 form=Target
+14: ParseRun index=0 base=1 from=0 to=1 operand=omitted
+15: Load read=Simple at=1 dst=11
+16: Load read=Simple at=2 dst=12
+17: AssignTarget node=9 value=10 parts=11 count=2
+18: ParseRun index=0 base=1 from=0 to=1 operand=omitted
 registers: 14
 consts: 'a b'
 
@@ -2362,25 +2364,29 @@ compile
 use arg d~x, e[k()]
 use arg d~x, e[k()] = 'z'
 ----
-0: CallingClause index=0 end=9
-1: UseArg Hold { slot: 0, held: 0, skip: 2 }
+0: CallingClause index=0 end=11
+1: UseArg Hold { slot: 0, held: 0, skip: 3 }
 2: Load read=Simple at=0 dst=1
-3: AssignTarget node=1 value=0 parts=1 count=1
-4: UseArg Hold { slot: 1, held: 0, skip: 4 }
-5: Load read=Simple at=1 dst=1
-6: CallArgs node=3 site=0 argc=0 dst=2
-7: TargetArgument src=2
-8: AssignTarget node=4 value=0 parts=1 count=2
-9: CallingClause index=1 end=20
-10: UseArg Hold { slot: 0, held: 0, skip: 2 }
-11: Load read=Simple at=0 dst=1
-12: AssignTarget node=6 value=0 parts=1 count=1
-13: UseArg Hold { slot: 1, held: 0, skip: 2 }
-14: Const dst=0 konst=0
-15: UseArg BindDefault { slot: 1, src: 0 }
-16: Load read=Simple at=1 dst=1
-17: CallArgs node=8 site=1 argc=0 dst=2
-18: TargetArgument src=2
-19: AssignTarget node=9 value=0 parts=1 count=2
+3: PushArg src=0
+4: Send site=0 recv=1 argc=1 dst=1 form=Target
+5: UseArg Hold { slot: 1, held: 0, skip: 5 }
+6: Load read=Simple at=1 dst=1
+7: PushArg src=0
+8: CallArgs node=3 site=0 argc=0 dst=2
+9: PushArg src=2
+10: Send site=1 recv=1 argc=2 dst=1 form=Target
+11: CallingClause index=1 end=24
+12: UseArg Hold { slot: 0, held: 0, skip: 3 }
+13: Load read=Simple at=0 dst=1
+14: PushArg src=0
+15: Send site=2 recv=1 argc=1 dst=1 form=Target
+16: UseArg Hold { slot: 1, held: 0, skip: 2 }
+17: Const dst=0 konst=0
+18: UseArg BindDefault { slot: 1, src: 0 }
+19: Load read=Simple at=1 dst=1
+20: PushArg src=0
+21: CallArgs node=8 site=1 argc=0 dst=2
+22: PushArg src=2
+23: Send site=3 recv=1 argc=2 dst=1 form=Target
 registers: 3
 consts: 'z'
