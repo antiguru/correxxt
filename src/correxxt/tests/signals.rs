@@ -2699,28 +2699,30 @@ fn only_the_interpreter_and_its_waits_take_the_halting_signals() {
 /// `SIGNAL ON HALT`. Nearly all of the time goes to writing trace lines and reading the
 /// pause's input, both done in code of the interpreter's own written in Rexx, and a halt asked
 /// for there was lost, so that the program ran on. Three runs of each, since where the signal
-/// lands depends on timing. With the standard input a pipe that nothing writes, the pause
-/// waits for its line, so that the signal always comes while it is read.
+/// lands depends on timing. With the standard input a pipe that nothing has written yet, the
+/// pause waits for its line, so that the signal always comes while it is read; the `TRACE OFF`
+/// written after it lets the handler's pause go on.
 // spec: conc.halt.deviation.294
 #[test]
 fn a_signal_under_trace_is_trapped_by_the_program() {
-    for (setting, launch, runs) in [
-        ("r", Launch::Plain, 3),
-        ("?r", Launch::Plain, 3),
-        ("?r", Launch::Reading, 1),
+    let signal = [Step::Pause(Duration::from_millis(200)), Step::Signal("INT")];
+    let reading = [
+        Step::Pause(Duration::from_millis(200)),
+        Step::Signal("INT"),
+        Step::Pause(Duration::from_millis(300)),
+        Step::Write("trace off\n"),
+    ];
+    for (setting, launch, steps, runs) in [
+        ("r", Launch::Plain, &signal[..], 3),
+        ("?r", Launch::Plain, &signal[..], 3),
+        ("?r", Launch::Reading, &reading[..], 1),
     ] {
         for _ in 0..runs {
             let source = format!(
                 "signal on halt\nsay 'go'\ntrace {setting}\ndo i = 1 to 1e9; nop; end\n\
                  exit 0\nhalt: trace n; say 'trapped'\n"
             );
-            let (ended, took) = run_steps(
-                "trace_halt",
-                &source,
-                "go\n",
-                &[Step::Pause(Duration::from_millis(200)), Step::Signal("INT")],
-                launch,
-            );
+            let (ended, took) = run_steps("trace_halt", &source, "go\n", steps, launch);
             assert_eq!(
                 (ended.code, ended.stdout.as_str()),
                 (Some(0), "go\ntrapped\n"),
