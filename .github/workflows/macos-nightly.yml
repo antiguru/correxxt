@@ -120,7 +120,8 @@ jobs:
             cd_to_the_parent_of_a_file_is_refused \
             a_pattern_without_wildcards_finds_its_entry_where_the_case_does_not_count \
             wildcards_ignore_case_where_the_file_system_does \
-            sys_lin_ver_is_there_on_linux_alone_of_the_unix_like_systems
+            sys_lin_ver_is_there_on_linux_alone_of_the_unix_like_systems \
+            file_names_count_their_case_as_the_file_system_does
       - name: Share the installed CLI's state with a linked extension
         run: |
           repo="$PWD"

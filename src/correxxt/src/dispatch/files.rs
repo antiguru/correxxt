@@ -584,27 +584,55 @@ pub(crate) const DIRECTORY_SEPARATOR: &[u8] = if cfg!(windows) { b"\\" } else { 
 /// What separates the paths of a list of them on this system (`class.file.separators`).
 pub(crate) const PATH_SEPARATOR: &[u8] = if cfg!(windows) { b";" } else { b":" };
 
-/// `file_case_sensitive`: whether this platform's names are, which on the one
-/// this crate targets they are.
+/// `file_case_sensitive`: whether the file system that holds the root tells names apart by their
+/// case (`class.file.iscasesensitive.class-side`).
 pub(super) fn case_sensitive(
     interp: &mut Interp,
     _cleared: Cleared,
     _receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    flag(interp, true)
+    flag(interp, root_case_sensitive())
 }
 
-/// `this_file_case_sensitive`: the same question of one path, which answers
-/// the same here -- a per-file answer would need the mount's own flag, and
-/// every mount on this platform agrees.
+/// Whether the file system that holds the root tells names apart by their case.
+pub(crate) fn root_case_sensitive() -> bool {
+    crate::host::case_sensitive(std::path::Path::new(if cfg!(windows) {
+        "C:\\"
+    } else {
+        "/"
+    }))
+}
+
+/// Whether the file system that holds `path`, or the deepest directory of it that exists, tells
+/// names apart by their case (`class.file.iscasesensitive`).
+fn path_case_sensitive(path: &[u8]) -> bool {
+    let mut held = Some(crate::paths::os_path(path));
+    while let Some(here) = held {
+        if here.as_os_str().is_empty() {
+            break;
+        }
+        if std::fs::symlink_metadata(here).is_ok() {
+            return crate::host::case_sensitive(here);
+        }
+        held = here.parent();
+    }
+    root_case_sensitive()
+}
+
+/// `this_file_case_sensitive`: the same question of the path argument 1 names, a `File`'s absolute
+/// path.
 pub(super) fn this_file_case_sensitive(
     interp: &mut Interp,
     _cleared: Cleared,
     _receiver: ObjRef,
-    _args: &[Option<ObjRef>],
+    args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    flag(interp, true)
+    let path = match args.first().copied().flatten() {
+        Some(value) => interp.to_text(value).into_owned(),
+        None => Vec::new(),
+    };
+    flag(interp, path_case_sensitive(&path))
 }
 
 /// `file_list_roots`: the roots this platform has, each as a string the Rexx

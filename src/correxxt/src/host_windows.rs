@@ -3,6 +3,12 @@
 
 use correxxt_cast::CastFrom;
 
+/// Whether the file system that holds `path` tells names apart by their case: on Windows it does
+/// not (`class.file.iscasesensitive`).
+pub(crate) fn case_sensitive(_path: &std::path::Path) -> bool {
+    false
+}
+
 /// The letters of the drives that the system lists, from `A`.
 pub(crate) fn drive_letters() -> Vec<u8> {
     // SAFETY: GetLogicalDrives takes no argument and only answers a mask of the drives.
