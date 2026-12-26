@@ -131,6 +131,7 @@ fn classify(interp: &mut Interp, class: ObjRef) -> HashKind {
 }
 
 /// `class`'s [`HashKind`], from [`HashKinds`] while the ancestry stamp holds.
+#[inline(always)]
 fn kind_of_class(interp: &mut Interp, class: ObjRef) -> HashKind {
     let stamp = interp.classes().ancestry_stamp();
     let kinds = &mut interp.hash_kinds;
@@ -165,6 +166,7 @@ pub(super) fn kind_reads() -> usize {
 
 /// The [`HashKind`] of `receiver`'s class; none of the bits for a value with
 /// no class.
+#[inline(always)]
 fn kind_of(interp: &mut Interp, receiver: ObjRef) -> HashKind {
     #[cfg(test)]
     KIND_READS.with(|reads| reads.set(reads.get() + 1));
@@ -504,6 +506,7 @@ fn merged_get(
 
 /// [`merged_get`] for a receiver whose key protocol is `keys`, with `run`
 /// handling the chosen entry method, if any.
+#[inline(always)]
 fn merged_get_with(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -1096,6 +1099,30 @@ pub(crate) fn new_directory(interp: &mut Interp, capacity: usize) -> Result<ObjR
     let class = interp.object_model().held.directory;
     let directory = new_instance(interp, class)?;
     install_store(interp, directory, CONTENTS, capacity)?;
+    Ok(directory)
+}
+
+/// A fresh `Directory` of `entries` in their order, each under a name of its
+/// own: what [`new_directory`] and a `put` of each make, without looking each
+/// name up. The caller roots the values. Rooted as a temp, as its indexes are.
+pub(crate) fn directory_of_names(
+    interp: &mut Interp,
+    entries: impl Iterator<Item = (&'static [u8], ObjRef)>,
+) -> Result<ObjRef, Failure> {
+    let class = interp.object_model().held.directory;
+    let directory = new_instance(interp, class)?;
+    let filed: Vec<_> = entries
+        .map(|(name, item)| {
+            let index = interp.text(name);
+            interp.roots.activity_mut().push_temp(index);
+            (
+                index,
+                Some(item),
+                code_of(interp.hash_seed.store_hash(name)),
+            )
+        })
+        .collect();
+    build(interp, directory, CONTENTS, &filed, filed.len())?;
     Ok(directory)
 }
 

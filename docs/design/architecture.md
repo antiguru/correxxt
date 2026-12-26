@@ -61,8 +61,8 @@ shape the parser never builds and the image decoder refuses.
 * **Clauses.** The driver runs clause by clause; a clause op opens each clause, and the clause
   boundary is where line numbers are set, queued `CALL ON` traps are delivered, the slice countdown
   is checked and requests are applied. Consecutive clauses that can neither find nor cause such
-  work, simple assignments and small-integer arithmetic, share one check
-  (`src/correxxt/src/ir/drive/plain.rs`).
+  work, simple assignments, small-integer arithmetic and conditions on small integers, share one
+  check (`src/correxxt/src/ir/drive/plain.rs`).
 * **Trace is explicit ops.** Trace echoes and intermediate values are ops in the stream, so an
   untraced chunk carries none of them and `TRACE I` output survives promotion.
 * **Quickening.** A side table of hints lets arithmetic and call sites remember a fast path. A hint
@@ -421,8 +421,8 @@ held at its bound, as follows:
   `Class~methods` and the other orders that follow a name map's come out the same.
 * `PARSE VERSION` names the width, `32-bit`, as `.RexxInfo~architecture` does.
 
-The `i686` CI job runs the `standalone` profile on a 32-bit build (`docs/developing.md`,
-Checks). A test that pins a 64-bit layout, range or resource bound is compiled for 64-bit targets
+The `i686` CI job runs the `standalone` profile on a 32-bit build (`docs/ci.md`,
+The test suite). A test that pins a 64-bit layout, range or resource bound is compiled for 64-bit targets
 only, with the reason beside its `cfg`.
 
 ## Standing decisions

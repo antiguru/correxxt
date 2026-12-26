@@ -263,6 +263,23 @@ pub(super) fn list_append(
     list_insert_after(interp, chain, tail, item)
 }
 
+/// A fresh `List` of `items` in their order, which the caller roots: what
+/// `.List~new` and an `append` of each make, with room for all from the start.
+/// Rooted as a temp.
+pub(crate) fn list_of(interp: &mut Interp, items: &[ObjRef]) -> Result<ObjRef, Failure> {
+    let class = list_scope(interp);
+    let list = new_instance(interp, class)?;
+    let chain = list_state(interp, list)?;
+    write_chain(interp, chain, |slots| {
+        slots.reserve(items.len() * ENTRY);
+        let mut last = None;
+        for &item in items {
+            last = Some(link_after(slots, last, Some(item)));
+        }
+    })?;
+    Ok(list)
+}
+
 /// `List~init([size])`: the optional capacity, and the chain.
 fn native_list_init(
     interp: &mut Interp,

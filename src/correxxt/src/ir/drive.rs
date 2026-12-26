@@ -2854,6 +2854,7 @@ impl Interp {
     /// owes, and what its `dst` takes: the answer for a send in an
     /// expression, and `.nil` for the other forms, whose answer goes to
     /// `RESULT`. The line comes before `RESULT` is settled.
+    #[inline(always)]
     fn deliver_sent(
         &mut self,
         chunk: &Chunk,

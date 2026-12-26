@@ -5,7 +5,7 @@ description: Use when updating correxxt's pinned ooRexx interpreter, ooTest suit
 
 # Bump the ooRexx pin
 
-Follow [Updating the ooRexx pin](../../../docs/developing.md#updating-the-oorexx-pin)
+Follow [Updating the ooRexx pin](../../../docs/updating-oorexx.md)
 for branch ownership, independent revision checks, fixture regeneration and
 validation, and verification of the strict Gate on the intended head.
 Regenerate `corpus/suite-groups.txt` from the independently pinned remote ooTest

@@ -7,7 +7,7 @@ The pinned ooRexx interpreter is evidence when checking it.
 
 ## Before changing code
 
-- Follow the [clean-room rules](docs/developing.md#setup). Write your own source and
+- Follow the [clean-room rules](docs/developing.md#clean-room-rule). Write your own source and
   documentation, and leave `third_party/`, `ootest/` and `oodocs/` read-only.
 - Get the project owner's ruling before writing a new Deviation. Get approval before
   adding an `unsafe` site or a macro beyond small mechanical code.
@@ -26,7 +26,7 @@ cargo fmt --all -- --check --config error_on_line_overflow=true
 
 For broader changes, see the [test setup](docs/developing.md#setup) and run Clippy
 from the repository root with `cargo clippy --workspace --all-targets -- -D warnings`.
-Use the [memory cap](docs/developing.md#running-oorexx-and-correxxt) when
+Use the [memory cap](docs/developing.md#memory-cap) when
 running either interpreter. For a new regression test, check that it fails
 with the fix reverted. Prefer checking a side effect the fix must produce.
 

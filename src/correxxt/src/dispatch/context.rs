@@ -990,7 +990,7 @@ fn frame_object(
     };
     native.reserve_entries(entries.len());
     for &(name, value) in entries {
-        native.set_entry(name, value);
+        native.set_static_entry(name, value);
     }
     // `StackFrame` answers the traceback line for `string` and `makeString`
     // where `defaultName` answers `a StackFrame` -- the one native class in
@@ -1500,6 +1500,14 @@ fn frame_type(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     frame_entry(interp, receiver, key::TYPE).map(Some)
+}
+
+/// What `frame`, a `StackFrame`, answers to `LINE` and to `TRACELINE`.
+pub(crate) fn frame_place(interp: &Interp, frame: ObjRef) -> Result<(ObjRef, ObjRef), Failure> {
+    Ok((
+        frame_entry(interp, frame, key::LINE)?,
+        frame_entry(interp, frame, key::TRACE_LINE)?,
+    ))
 }
 
 /// The routine or method name this frame was invoked under, and the program's
