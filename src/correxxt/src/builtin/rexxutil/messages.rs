@@ -1,27 +1,37 @@
 //! The `REXXUTIL` message routines: `SysGetMessage`, `SysGetMessageX`, `SysFormatMessage` and
 //! `SysGetErrorText`.
 
+#[cfg(unix)]
 use correxxt_cast::CastTruncate;
 
 use correxxt_core::ObjRef;
 
+#[cfg(unix)]
+use super::optional_text;
+#[cfg(unix)]
 use super::stems::positive;
-use super::{
-    c_string, check_arity, int_argument, marshalled, optional_text, required, required_c_string,
-};
+use super::{c_string, check_arity, int_argument, marshalled, required, required_c_string};
 use crate::error::Raised;
 use crate::{Failure, Interp};
 
+// The message catalogs and the two routines that read them are those of a Unix-like system
+// (`util.windows.unix-only`).
+#[cfg(unix)]
 mod catalog;
+#[cfg(unix)]
 use catalog::{Refusal, Surroundings};
 
 /// The catalog name that means the interpreter's own messages.
+#[cfg(unix)]
 const REXX_CATALOG: &[u8] = b"rexx.cat";
 
+#[cfg(unix)]
 const MESSAGE_NOT_FOUND: &[u8] = b"Error: Message not found";
 
+#[cfg(unix)]
 const CATALOG_NOT_FOUND: &[u8] = b"Error: Message catalog not found";
 
+#[cfg(unix)]
 const CATALOG_INVALID: &[u8] = b"Error: Invalid message catalog";
 
 /// The most substitution values a message formats.
@@ -33,6 +43,7 @@ const MAPPED_MAJOR_LIMIT: u16 = 102;
 
 /// `SysGetMessage(number [, catalog] [, substitution...])`: message `number`
 /// of set 1.
+#[cfg(unix)]
 pub(crate) fn get_message(
     interp: &mut Interp,
     _name: &'static [u8],
@@ -41,10 +52,11 @@ pub(crate) fn get_message(
     let number = positive(interp, args, 1)?;
     let catalog = optional_text(interp, args, 2)?;
     let message = error_message(interp, catalog.as_deref(), 1, native_int(number));
-    format_message(interp, &message, Substitutions::Arguments(args), 3)
+    format_message(interp, &message, Substitutions::Arguments(args.to_vec()), 3)
 }
 
 /// `SysGetMessageX(set, number [, catalog] [, substitution...])`.
+#[cfg(unix)]
 pub(crate) fn get_message_x(
     interp: &mut Interp,
     _name: &'static [u8],
@@ -59,7 +71,7 @@ pub(crate) fn get_message_x(
         native_int(set),
         native_int(number),
     );
-    format_message(interp, &message, Substitutions::Arguments(args), 4)
+    format_message(interp, &message, Substitutions::Arguments(args.to_vec()), 4)
 }
 
 /// `SysFormatMessage(message, substitutions)`: `&1` to `&9` in `message`
@@ -108,12 +120,14 @@ pub(crate) fn strerror(number: i32) -> Vec<u8> {
 
 /// The low 32 bits of a positive whole number, so `SysGetMessage(4294967301)` is
 /// message 5.
+#[cfg(unix)]
 fn native_int(value: i64) -> i32 {
     i32::cast_truncate(value)
 }
 
 /// The interpreter's own message where `catalog` is omitted or is `rexx.cat`,
 /// else the catalog's.
+#[cfg(unix)]
 fn error_message(interp: &Interp, catalog: Option<&[u8]>, set: i32, number: i32) -> Vec<u8> {
     match catalog.map(c_string) {
         None | Some(REXX_CATALOG) => {
@@ -125,6 +139,7 @@ fn error_message(interp: &Interp, catalog: Option<&[u8]>, set: i32, number: i32)
 }
 
 /// The text of the message that has the message number `number`.
+#[cfg(unix)]
 fn rexx_message(number: i32) -> Option<&'static str> {
     mapped_message(number).map(|message| message.text)
 }
@@ -140,18 +155,20 @@ pub(crate) fn mapped_message(number: i32) -> Option<&'static correxxt_inventory:
 }
 
 /// Where message formatting reads its substitution values.
-enum Substitutions<'a> {
+enum Substitutions {
     /// The routine's own arguments.
-    Arguments(&'a [Option<ObjRef>]),
+    #[cfg(unix)]
+    Arguments(Vec<Option<ObjRef>>),
     /// An array, read item by item as each is converted, since a conversion
     /// can change it.
     Array(ObjRef),
 }
 
-impl Substitutions<'_> {
+impl Substitutions {
     /// How many values there are.
     fn size(&self, interp: &Interp) -> usize {
         match self {
+            #[cfg(unix)]
             Substitutions::Arguments(args) => args.len(),
             Substitutions::Array(array) => interp.array_slots(*array).map_or(0, <[_]>::len),
         }
@@ -160,6 +177,7 @@ impl Substitutions<'_> {
     /// The value at `index`, counted from 1.
     fn at(&self, interp: &Interp, index: usize) -> Option<ObjRef> {
         match self {
+            #[cfg(unix)]
             Substitutions::Arguments(args) => args.get(index - 1).copied().flatten(),
             Substitutions::Array(array) => interp
                 .array_slots(*array)
@@ -177,7 +195,7 @@ impl Substitutions<'_> {
 fn format_message(
     interp: &mut Interp,
     message: &[u8],
-    substitutions: Substitutions<'_>,
+    substitutions: Substitutions,
     first: usize,
 ) -> Result<ObjRef, Failure> {
     let size = substitutions.size(interp);
@@ -246,6 +264,7 @@ fn substitution_array(interp: &mut Interp, value: ObjRef) -> Result<ObjRef, Fail
 
 /// The message `number` of set `set` of the Unix catalog `name` (`util.sysgetmessage.catalog`), or the
 /// text for a message, a catalog or a sound catalog that isn't there.
+#[cfg(unix)]
 fn catalog_message(interp: &Interp, name: &[u8], set: i32, number: i32) -> Vec<u8> {
     let surroundings = Surroundings {
         current_directory: interp.cwd_bytes(),
