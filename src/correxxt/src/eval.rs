@@ -61,6 +61,7 @@ impl Interp {
     /// `::CONSTANT` expression) pushes an activation, and the activation limit
     /// (`MAX_ACTIVATION_DEPTH`) is checked before that push, so it bounds
     /// those levels; the stack check bounds the rest.
+    #[inline(always)]
     pub(crate) fn enter_call_level<T>(&mut self, anchor: *const T) -> Result<(), Failure> {
         let here = anchor.addr();
 

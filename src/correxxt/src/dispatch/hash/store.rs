@@ -657,6 +657,7 @@ pub(super) fn store_in(
     }
 }
 
+#[inline(always)]
 pub(super) fn store_of(interp: &mut Interp, receiver: ObjRef) -> Result<Store, Failure> {
     if let Some(found) = leading_contents(interp, receiver)
         && let Some(store) = found.store(interp)
