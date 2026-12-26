@@ -1437,6 +1437,7 @@ mod tests {
         let (vacated, seen) = std::sync::mpsc::channel();
         let (resume, resumed) = std::sync::mpsc::channel::<()>();
         let (handed, held) = std::sync::mpsc::channel();
+        let (taken, take_seen) = std::sync::mpsc::channel::<()>();
         let claimer = std::thread::spawn({
             let baton = std::sync::Arc::clone(&baton);
             move || {
@@ -1465,7 +1466,9 @@ mod tests {
                     Awaited::Lent(3)
                 ));
                 handed.send(()).expect("the test takes meanwhile");
-                std::thread::sleep(std::time::Duration::from_millis(50));
+                // Freed only once the take has answered, so that it finds the
+                // claimed vacancy out of force whatever the timing.
+                take_seen.recv().expect("the test has taken");
                 baton.free_vacancy();
                 // Left free while the take, woken by the free, looks at it.
                 std::thread::sleep(std::time::Duration::from_millis(50));
@@ -1488,6 +1491,7 @@ mod tests {
         });
         held.recv().expect("the server holds the handed vacancy");
         assert_eq!(baton.take_vacancy(vacancy), Took::Recall);
+        taken.send(()).expect("the server frees the handed vacancy");
         assert_eq!(baton.await_lend_or_back(vacancy), Recalled::Back);
         server.join().expect("the server ends");
         claimer.join().expect("the claimer ends");
