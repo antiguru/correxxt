@@ -3278,7 +3278,8 @@ l = SockSocket('AF_INET', 'SOCK_STREAM', 0)\nb.family = 'AF_INET'; b.port = 0\n\
 b.addr = '127.0.0.1'\ncall SockBind l, 'b.'\ncall SockListen l, 1\n\
 m = .w~new~start('run', l, c)\ncall SysSleep 0.3\nm~halt\nm~wait\n\
 say 'halted' m~errorCondition~code\n\
-::class w\n::method run\n  use arg l, c\n  $WAIT\n  say 'answered'\n";
+::class w\n::method run\n  use arg l, c\n  $WAIT\n  say 'answered'\n\
+::method nap\n  call SysSleep 0.6\n  return 0\n";
 
 /// [`MESSAGE_HALTED_SOCKET_WAIT`] with `wait` as its wait, run by `run`: it ends with the HALT
 /// at once, where it would wait for ever, as ooRexx r14327 does.
@@ -3301,6 +3302,57 @@ fn message_halt_ends(wait: &str, run: fn(&str, Invocation) -> Outcome) {
         "{wait} took {:?}",
         started.elapsed()
     );
+}
+
+/// A started activity that waits in `$WAIT` and is sent `Message~halt` 0.3 seconds in. `nap`
+/// answers after 0.6 seconds, and `holdmx` holds the mutex semaphore it is given for ten
+/// seconds. The program says whether the HALT came within three seconds of the request.
+#[cfg(unix)]
+const MESSAGE_HALTED_WAIT: &str = "\
+m = .w~new~start('run')\ncall SysSleep 0.3\nt = time('r')\nm~halt\nm~wait\n\
+say 'halted' m~errorCondition~code (time('e') < 3)\n\
+::class w\n::method run\n  $WAIT\n  say 'answered'\n\
+::method nap\n  call SysSleep 0.6\n  return 0\n\
+::method holdmx unguarded\n  use arg h\n  call SysRequestMutexSem h\n  call SysSleep 10\n";
+
+/// [`MESSAGE_HALTED_WAIT`] with `wait` as its wait: it ends with the HALT at once, where the
+/// wait itself would last ten seconds.
+#[cfg(unix)]
+fn message_halt_ends_wait(wait: &str) {
+    let source = MESSAGE_HALTED_WAIT.replace("$WAIT", wait);
+    let outcome = run_with(
+        &source,
+        Invocation::none().with_deadline(std::time::Duration::from_secs(40)),
+    );
+    assert_eq!(
+        (stdout(&outcome), outcome.exit_code),
+        ("halted 4.1 1\n".to_owned(), 0),
+        "{wait}\n{}",
+        stderr(&outcome)
+    );
+}
+
+/// `Message~halt` ends the waits a signal's halt ends: in `SysSleep`, `SysWaitEventSem` and
+/// `SysRequestMutexSem` with and without a limit, for the post of an `EventSemaphore`, and for
+/// a command; and the first of them that the activity begins after the halt, in the clause it
+/// was asked in, where the halt came during a wait for a message's result, which it does not
+/// end. ooRexx r14327 takes the HALT only once each wait has ended by itself.
+// spec: conc.halt.pending.deviation.10
+#[cfg(unix)]
+#[test]
+fn a_message_halt_ends_the_waits_a_signal_ends() {
+    for wait in [
+        "r = SysSleep(10)",
+        "h = SysCreateEventSem(); r = SysWaitEventSem(h)",
+        "h = SysCreateEventSem(); r = SysWaitEventSem(h, 10000)",
+        "h = SysCreateMutexSem(); self~start('holdmx', h); call SysSleep 0.1; r = SysRequestMutexSem(h)",
+        "h = SysCreateMutexSem(); self~start('holdmx', h); call SysSleep 0.1; r = SysRequestMutexSem(h, 10000)",
+        "e = .EventSemaphore~new; r = e~wait(10)",
+        "address system 'sleep 10'",
+        "r = self~start('nap')~result + SysSleep(10)",
+    ] {
+        message_halt_ends_wait(wait);
+    }
 }
 
 /// `Message~halt` ends an rxsock wait for a connection, for data, for a select and for a
@@ -3331,12 +3383,12 @@ fn a_message_halt_ends_an_rxsock_wait_that_polls() {
 }
 
 /// [`a_message_halt_ends_an_rxsock_wait`] for a wait the activity begins after the halt was
-/// asked for, in the clause it was asked in (its `SysSleep`, which the halt does not end, is
-/// part of the same clause), and for a wait pinned beneath an `INTERPRET`.
+/// asked for, in the clause it was asked in (its wait for a message's result, which the halt
+/// does not end, is part of the same clause), and for a wait pinned beneath an `INTERPRET`.
 // spec: rxsock.sockets.deviation.293
 #[cfg(unix)]
 #[test]
 fn a_message_halt_ends_an_rxsock_wait_begun_after_it_or_pinned() {
-    message_halt_ends("r = SockRecv(c, 'd', SysSleep(0.6) + 10)", run_with);
+    message_halt_ends("r = SockRecv(c, 'd', self~start('nap')~result + 10)", run_with);
     message_halt_ends("interpret 'r = SockAccept(l)'", run_with);
 }
