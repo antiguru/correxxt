@@ -299,7 +299,8 @@ a third raises `SYNTAX 93.902`, a name that cannot be read as a string raises
 An assignment with no first argument removes the entry, as `setEntry` with
 the item omitted does, so `.message~new(t, 'A=')~send` and
 `t~unknown('A=', .array~new)` leave no entry `A`; for the message sent
-directly with no argument, see [the deviation](r:class.stringtable.deviation.29).
+directly with no argument and for `send` with the name alone, see [the
+deviation](r:class.stringtable.deviation.29).
 
 ```rexx
 t = .spy~new
@@ -892,18 +893,22 @@ t~unknown('Q', .ans~new) => 98.913
 ## Deviations
 
 r[class.stringtable.deviation.29]
-An assignment message sent with no argument, `t~"A="()`, removes the entry as
-[the unknown rule](r:class.stringtable.unknown) says, where ooRexx stores an
-unrelated leftover object at it. See Deviation 29.
+An assignment message sent with no argument, `t~"A="()` or `t~send('A=')`,
+removes the entry as [the unknown rule](r:class.stringtable.unknown) says, where
+ooRexx stores an unrelated leftover object at it. See Deviation 29.
 
 ```rexx
 t = .stringtable~new
 t~a = 1
 t~"A="()
 say t~hasEntry('A') t~items
+t~a = 1
+t~send('A=')
+say t~hasEntry('A') t~items
 ```
 
 ```output
+0 0
 0 0
 ```
 

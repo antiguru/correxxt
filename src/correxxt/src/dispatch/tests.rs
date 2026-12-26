@@ -2329,9 +2329,9 @@ fn a_hash_collection_forwards_a_missing_name_to_its_own_unknown() {
 }
 
 /// **An assignment with no value removes the entry**, as `setEntry` with the item omitted does,
-/// whether it comes as a message with no argument, through `send` or as a direct `unknown` call
-/// whose array holds no item (Deviation 29): on a store, on the environment's own directories and
-/// on a package's tables.
+/// whether it comes as a message with no argument, through Object's or a Message's `send` or as a
+/// direct `unknown` call whose array holds no item (Deviation 29): on a store, on the environment's
+/// own directories and on a package's tables.
 // spec: class.directory.unknown, class.directory.deviation.29, class.stringtable.deviation.29
 #[test]
 fn an_assignment_with_no_value_removes_the_entry() {
@@ -2369,6 +2369,11 @@ fn an_assignment_with_no_value_removes_the_entry() {
         (
             "d = .properties~new; d~a = 1",
             "d~\"A=\"()",
+            "d~hasEntry('A') d~items",
+        ),
+        (
+            "d = .stringtable~new; d~a = 1",
+            "d~send('A=')",
             "d~hasEntry('A') d~items",
         ),
         (
