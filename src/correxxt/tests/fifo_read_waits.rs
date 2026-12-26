@@ -53,8 +53,9 @@ fn output(dir: &Path) -> String {
 /// **A line that comes in two pieces is read whole, and the main activity
 /// runs while the reader waits for each**, by the `LINEIN` function, whose
 /// read waits inside the call, by the stream object's method, and by a
-/// `CHARIN` of the line's six characters. The FIFO is
-/// opened by the read itself, which needs no writer to open it.
+/// `CHARIN` of the line's six characters, and by the same two methods of a
+/// stream of six-byte records. The FIFO is opened by the read itself, which
+/// needs no writer to open it, or by OPEN for the stream of records.
 // spec: bif.linein.transient
 // spec: bif.charin.transient
 #[test]
@@ -63,6 +64,14 @@ fn a_line_in_pieces_is_read_whole_while_the_others_run() {
         ("function", "linein(.f)"),
         ("method", ".stream~new(.f)~linein"),
         ("charin", "charin(.f, , 6)"),
+        (
+            "record",
+            ".stream~new(.f)~~open('read binary reclength 6')~linein",
+        ),
+        (
+            "record-charin",
+            ".stream~new(.f)~~open('read binary reclength 6')~charin(, 6)",
+        ),
     ] {
         let dir = fixture(
             &format!("fifo-read-pieces-{name}"),
@@ -116,7 +125,8 @@ fn a_close_from_another_activity_waits_for_the_read() {
 /// of its input as a read that fails** (Deviation 10): NOTREADY with the
 /// state `ERROR:4`, after the HALT's own trap, as a signal does. LINEIN keeps
 /// the part of its line for the next read, and CHARIN what it had read, also
-/// where it came in two pieces. ooRexx goes on waiting.
+/// where it came in two pieces, and a record of a stream of records keeps its
+/// part too. ooRexx goes on waiting.
 // spec: bif.linein.transient
 // spec: bif.charin.transient
 #[test]
@@ -143,6 +153,12 @@ fn a_halt_of_the_message_ends_the_read() {
         (
             "charin-method",
             "s~charin(, 10)",
+            "s~description '['s~charin(, 4)']'",
+            " [a li]",
+        ),
+        (
+            "record",
+            "s~~open('read binary reclength 10')~linein",
             "s~description '['s~charin(, 4)']'",
             " [a li]",
         ),
