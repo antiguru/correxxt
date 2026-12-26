@@ -3279,7 +3279,7 @@ b.addr = '127.0.0.1'\ncall SockBind l, 'b.'\ncall SockListen l, 1\n\
 m = .w~new~start('run', l, c)\ncall SysSleep 0.3\nm~halt\nm~wait\n\
 say 'halted' m~errorCondition~code\n\
 ::class w\n::method run\n  use arg l, c\n  $WAIT\n  say 'answered'\n\
-::method nap\n  call SysSleep 0.6\n  return 0\n";
+::method nap unguarded\n  call SysSleep 0.6\n  return 0\n";
 
 /// [`MESSAGE_HALTED_SOCKET_WAIT`] with `wait` as its wait, run by `run`: it ends with the HALT
 /// at once, where it would wait for ever, as ooRexx r14327 does.
@@ -3312,7 +3312,7 @@ const MESSAGE_HALTED_WAIT: &str = "\
 m = .w~new~start('run')\ncall SysSleep 0.3\nt = time('r')\nm~halt\nm~wait\n\
 say 'halted' m~errorCondition~code (time('e') < 3)\n\
 ::class w\n::method run\n  $WAIT\n  say 'answered'\n\
-::method nap\n  call SysSleep 0.6\n  return 0\n\
+::method nap unguarded\n  call SysSleep 0.6\n  return 0\n\
 ::method holdmx unguarded\n  use arg h\n  call SysRequestMutexSem h\n  call SysSleep 10\n";
 
 /// [`MESSAGE_HALTED_WAIT`] with `wait` as its wait: it ends with the HALT at once, where the
