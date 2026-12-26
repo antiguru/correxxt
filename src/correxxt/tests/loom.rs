@@ -1055,6 +1055,7 @@ fn claim_above_race(back: Back) {
                 assert!(!baton.held_here());
             }
             baton::Took::Served => panic!("nothing serves the vacancy"),
+            baton::Took::Recall => panic!("nothing hands the vacancy above on"),
         }
         let held = match back {
             Back::Callback => false,
@@ -1087,6 +1088,183 @@ fn a_callback_claiming_above_a_claimer_races_its_return() {
 #[test]
 fn a_callback_claiming_above_a_claimer_races_a_reclaim() {
     claim_above_race(Back::Reclaim);
+}
+
+/// What [`late_server_race`]'s threads post.
+const RECALL: u32 = 1;
+const RETURNED: u32 = 2;
+
+/// A native call's thread vacates the baton, calls back and then comes back
+/// by `back`, while a pool thread may claim the vacancy, lend the baton to
+/// itself for its own callback and vacate it again above that lend, as in
+/// [`claim_above_race`]; a third thread may claim that vacancy late and hand
+/// it to a server, which serves recalls until the vacancy's call returns.
+/// Where the claimed vacancy waits in a strand set aside (`Took::Recall`),
+/// the callback posts a recall and waits for a lend or for its vacancy
+/// (`Baton::await_lend_or_back`), and withdraws the recall where it took the
+/// vacancy back or claimed the one above first (#1795). In every
+/// interleaving with at most two preemptions, no two threads touch
+/// interpreter state at once, no thread is left waiting, the native call's
+/// thread holds the baton again once it has waited its vacancy out, and no
+/// recall is left posted. Across the interleavings, the callback posts a
+/// recall in some, and is lent the baton for it in some.
+fn late_server_race(back: Back) {
+    let seen = Seen::default();
+    let seen_here = std::sync::Arc::clone(&seen);
+    let mut builder = loom::model::Builder::new();
+    builder.preemption_bound = Some(2);
+    builder.check(move || {
+        let seen = std::sync::Arc::clone(&seen_here);
+        let baton = Arc::new(Baton::<u32>::new());
+        let inside = Arc::new(AtomicUsize::new(0));
+        let inbox = Arc::new(Inbox::<u32>::new());
+        let above = Arc::new(loom::sync::atomic::AtomicU64::new(0));
+        let caller = thread::current().id();
+        baton.acquire();
+        let server = {
+            let (baton, inside, inbox) = (Arc::clone(&baton), Arc::clone(&inside), Arc::clone(&inbox));
+            thread::spawn(move || {
+                let baton::Awaited::Lent(lent) = baton.await_lend_or_vacancy(false, true) else {
+                    return;
+                };
+                assert_eq!(lent, 5);
+                touch(&inside);
+                loop {
+                    let mut posted = inbox.idle();
+                    while let Some(post) = posted.pop_front() {
+                        inbox.requeue(std::mem::take(&mut posted));
+                        if post == RETURNED {
+                            baton.give_back();
+                            return;
+                        }
+                        assert_eq!(post, RECALL);
+                        baton.lend(caller, 7);
+                        touch(&inside);
+                    }
+                }
+            })
+        };
+        let late = {
+            let (baton, above) = (Arc::clone(&baton), Arc::clone(&above));
+            let to = server.thread().id();
+            thread::spawn(move || {
+                let number = loop {
+                    match above.load(Ordering::Acquire) {
+                        0 => thread::yield_now(),
+                        number => break number,
+                    }
+                };
+                if let baton::LateClaim::Claimed(lent) = baton.try_claim_vacancy(number, || {}) {
+                    assert_eq!(lent, 5);
+                    baton.hand_vacancy(to);
+                }
+            })
+        };
+        let claimer = {
+            let (baton, inside, inbox, above) = (
+                Arc::clone(&baton),
+                Arc::clone(&inside),
+                Arc::clone(&inbox),
+                Arc::clone(&above),
+            );
+            thread::spawn(move || match baton.await_lend_or_vacancy(true, true) {
+                baton::Awaited::Vacancy(lent) => {
+                    assert_eq!(lent, 3);
+                    touch(&inside);
+                    let hook_baton = Arc::clone(&baton);
+                    baton.lend_to_self(4, move || hook_baton.free_vacancy());
+                    let number = baton.vacate(5);
+                    above.store(number, Ordering::Release);
+                    if !baton.reclaim_free(number) {
+                        inbox.post(RETURNED);
+                        assert_eq!(baton.await_return(number), baton::Returned::Back);
+                    }
+                    assert_eq!(baton.lent(), Some(4));
+                    touch(&inside);
+                    baton.give_back();
+                }
+                baton::Awaited::Closed => above.store(u64::MAX, Ordering::Release),
+                baton::Awaited::Lent(_) => panic!("nothing lent the baton to the claimer"),
+            })
+        };
+        let depth = baton.vacate(3);
+        let above_claimed = |lent: u32| {
+            assert_eq!(lent, 5);
+            touch(&inside);
+            let hook_baton = Arc::clone(&baton);
+            baton.lend_to_self(6, move || hook_baton.free_vacancy());
+            touch(&inside);
+            baton.give_back();
+        };
+        match baton.take_vacancy(depth) {
+            baton::Took::Back => {
+                touch(&inside);
+                baton.give_back_or_free();
+            }
+            baton::Took::Above(lent) => above_claimed(lent),
+            baton::Took::Recall => {
+                see(&seen, 0);
+                inbox.post(RECALL);
+                match baton.await_lend_or_back(depth) {
+                    baton::Recalled::Lent(lent) => {
+                        see(&seen, 1);
+                        assert_eq!(lent, 7);
+                        touch(&inside);
+                        baton.give_back();
+                    }
+                    baton::Recalled::Back => {
+                        assert!(inbox.withdraw(|post| *post == RECALL));
+                        touch(&inside);
+                        baton.give_back_or_free();
+                    }
+                    baton::Recalled::Above(lent) => {
+                        assert!(inbox.withdraw(|post| *post == RECALL));
+                        above_claimed(lent);
+                    }
+                }
+            }
+            baton::Took::Served => panic!("nothing serves the vacancy"),
+        }
+        let held = match back {
+            Back::Callback => false,
+            Back::Reclaim => baton.reclaim_free(depth),
+        };
+        if !held {
+            assert_eq!(baton.await_return(depth), baton::Returned::Back);
+        }
+        assert!(baton.held_here());
+        touch(&inside);
+        baton.close();
+        baton.release();
+        claimer.join().expect("the claiming thread");
+        late.join().expect("the late claim's thread");
+        server.join().expect("the server");
+        assert!(!inbox.withdraw(|post| *post == RECALL), "a recall was left posted");
+    });
+    assert!(
+        seen[0].load(std::sync::atomic::Ordering::Relaxed),
+        "no interleaving had the callback post a recall"
+    );
+    assert!(
+        seen[1].load(std::sync::atomic::Ordering::Relaxed),
+        "no interleaving had the server lend the baton for the recall"
+    );
+}
+
+/// The native call's callback meets a claimer whose vacancy above a late
+/// claim handed to a server, and the call then waits for its own vacancy's
+/// return.
+#[test]
+fn a_callback_meeting_a_late_server_races_its_return() {
+    late_server_race(Back::Callback);
+}
+
+/// The native call's callback meets a claimer whose vacancy above a late
+/// claim handed to a server, and the call then reclaims its own vacancy
+/// where it is free.
+#[test]
+fn a_callback_meeting_a_late_server_races_a_reclaim() {
+    late_server_race(Back::Reclaim);
 }
 
 /// A native call's thread vacates the baton and comes back by `back`, while

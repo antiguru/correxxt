@@ -1270,7 +1270,7 @@ impl<L: Copy> Baton<L> {
 
 #[cfg(all(test, not(loom)))]
 mod tests {
-    use super::{Awaited, Baton, LateClaim, Returned, Took};
+    use super::{Awaited, Baton, LateClaim, Recalled, Returned, Took};
 
     /// A late claim takes only the vacancy it names: one taken back and made
     /// again is a new vacancy, which a claim naming the old
@@ -1419,8 +1419,9 @@ mod tests {
     /// so that the claimed vacancy's strand is set aside, the vacating
     /// thread's take does not claim that vacancy, though it is free and
     /// innermost on the strand in force: it is not above the claimed one.
-    /// The take waits until the strand set aside is in force again and the
-    /// claimer's lend to itself frees the claimed vacancy.
+    /// The take answers [`Took::Recall`], and the wait that follows, with no
+    /// holder serving the recall, lasts until the strand set aside is in force
+    /// again and the claimer's lend to itself frees the claimed vacancy.
     ///
     /// The claimer and the server are not scoped, so that a take that answers
     /// [`Took::Above`] fails the test rather than leaving it hanging on them.
@@ -1486,7 +1487,8 @@ mod tests {
             });
         });
         held.recv().expect("the server holds the handed vacancy");
-        assert_eq!(baton.take_vacancy(vacancy), Took::Back);
+        assert_eq!(baton.take_vacancy(vacancy), Took::Recall);
+        assert_eq!(baton.await_lend_or_back(vacancy), Recalled::Back);
         server.join().expect("the server ends");
         claimer.join().expect("the claimer ends");
         baton.give_back_or_free();
