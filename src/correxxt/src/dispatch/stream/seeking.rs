@@ -4,7 +4,7 @@ use correxxt_core::{OpenFile, OpenMode, StreamStatus};
 
 use super::opening::mode_for;
 use super::options::{Access, Origin, SeekOptions, Side, Unit};
-use super::{refused_position, within_append_extent};
+use super::{refused_position, settle, within_append_extent};
 use crate::lines::{
     as_position, line_count, line_of, offset_of, read_from, record_start, seek_line,
 };
@@ -29,10 +29,10 @@ struct Sides {
 impl Seekable<'_> {
     /// Sets the positions that `options` name to the place `offset` leads to, and answers the new
     /// position, or the line of it. Where that fails nothing moves, and the error is the state
-    /// that the stream is left in (`bif.stream.seek`, `bif.stream.seek.line`). Either way the file
-    /// has all that was written to the stream before.
+    /// that the stream is left in (`bif.stream.seek`, `bif.stream.seek.line`). The file has all that
+    /// was written to the stream before, or the SEEK fails (`bif.stream.write.failed.read`).
     pub fn seek(&mut self, options: SeekOptions, offset: i64) -> Result<i64, StreamStatus> {
-        self.open.flushed();
+        settle(self.open)?;
         let sides = self.sides(options.side)?;
         let from = if sides.read {
             self.open.read_position

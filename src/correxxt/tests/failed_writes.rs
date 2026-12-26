@@ -38,7 +38,7 @@ impl Scratch {
             .args([
                 "-c",
                 &format!(
-                    "trap '' XFSZ; ulimit -f {}; exec \"$0\" \"$@\"",
+                    "trap '' XFSZ; ulimit -S -f {}; exec \"$0\" \"$@\"",
                     LIMIT / 512
                 ),
             ])
@@ -109,7 +109,7 @@ fn held(name: &str, then: &str) -> String {
 /// Each way a program closes a stream says that a line the stream held was
 /// not written, and raises `NOTREADY` once; the stream is closed all the same,
 /// so a close after it finds nothing to close.
-// spec: bif.stream.deviation.265
+// spec: bif.stream.write.failed.close
 #[test]
 fn a_close_reports_the_held_lines_it_could_not_write() {
     for (name, then, expected) in [
@@ -123,7 +123,7 @@ fn a_close_reports_the_held_lines_it_could_not_write() {
         (
             "close-charout",
             "answer = charout(f) stream(f) stream(f, 'd') '['stream(f, 'c', 'close')']'",
-            "0 UNKNOWN UNKNOWN: []",
+            "0 ERROR ERROR:27 File too large []",
         ),
         (
             "close-command",
@@ -133,7 +133,7 @@ fn a_close_reports_the_held_lines_it_could_not_write() {
         (
             "close-method",
             "answer = s~close s~description '['s~close']' s~state",
-            "ERROR:27 UNKNOWN: [] UNKNOWN",
+            "ERROR:27 ERROR:27 File too large [] UNKNOWN",
         ),
         (
             "close-reopen",
@@ -145,35 +145,134 @@ fn a_close_reports_the_held_lines_it_could_not_write() {
     }
 }
 
-/// A read, a count or a position writes what the stream holds first. It has
-/// nothing to say of a write that fails there, and the close still does.
-// spec: bif.stream.deviation.265
+/// A read, a count of lines or a position writes what the stream holds first.
+/// Where that fails nothing is read or moved and `NOTREADY` is raised, and the
+/// lines are still held, so the close fails too. The size and the characters
+/// left are those of the file.
+// spec: bif.stream.write.failed.read
 #[test]
-fn a_close_reports_a_write_that_failed_for_a_read() {
-    for (name, then) in [
-        ("read-size", "x = s~query('size')"),
-        ("read-chars", "x = s~chars"),
-        ("read-lines", "x = s~lines"),
-        ("read-line", "x = s~linein(1)"),
-        ("read-seek", "x = s~seek('=2 read line')"),
-        ("read-position", "x = s~query('position read line')"),
+fn nothing_is_read_or_moved_while_the_held_lines_cannot_be_written() {
+    let refused = " t t";
+    let asked = " t";
+    for (name, then, expected, told) in [
+        (
+            "read-size",
+            "got = s~query('size') s~state",
+            "5120 READY",
+            asked,
+        ),
+        ("read-chars", "got = s~chars s~state", "5120 READY", asked),
+        ("read-lines", "got = s~lines s~state", "0 NOTREADY", refused),
+        (
+            "read-line",
+            "got = s~linein(1) s~state",
+            " NOTREADY",
+            refused,
+        ),
+        (
+            "read-none",
+            "got = s~linein(1, 0) s~state",
+            " NOTREADY",
+            refused,
+        ),
+        (
+            "read-char",
+            "got = s~charin(1, 3) s~state",
+            " NOTREADY",
+            refused,
+        ),
+        (
+            "read-array",
+            "got = s~arrayin~items s~state",
+            "0 NOTREADY",
+            asked,
+        ),
+        (
+            "read-seek",
+            "got = s~seek('=2 read line') s~state",
+            "0 NOTREADY",
+            refused,
+        ),
+        (
+            "write-seek",
+            "got = s~seek('=1 write') s~state",
+            "0 NOTREADY",
+            refused,
+        ),
+        (
+            "write-start",
+            "got = s~charout('ab', 1) s~state",
+            "2 NOTREADY",
+            refused,
+        ),
+        (
+            "write-line",
+            "got = s~lineout('ab', 1) s~state",
+            "1 NOTREADY",
+            refused,
+        ),
+        (
+            "write-position",
+            "got = s~query('position write line') s~state",
+            "ERROR:27 File too large ERROR",
+            refused,
+        ),
     ] {
         assert_eq!(
-            held(name, &format!("{then}; answer = s~close")),
-            "0 | ERROR:27 |  t\n",
+            held(
+                name,
+                &format!(
+                    "{then}; at = s~query('position read') s~query('position write')\n\
+                     answer = '['got']' at s~close"
+                )
+            ),
+            format!("0 | [{expected}] 1 6001 ERROR:27 | {told}\n"),
             "{then}"
         );
     }
 }
 
-/// A flush says it, and the close after it has nothing left to say.
-// spec: bif.stream.deviation.265
+/// A flush that fails keeps the lines, so the close after it fails too.
+// spec: bif.stream.write.failed.held
 #[test]
-fn a_failure_that_a_flush_reported_is_not_reported_again() {
+fn a_close_after_a_failed_flush_fails_too() {
     assert_eq!(
         held("flush", "answer = s~flush s~close"),
-        "0 | ERROR:27 READY: |  t\n"
+        "0 | ERROR:27 ERROR:27 |  t t\n"
     );
+}
+
+/// A file that has room again gets every line in its place: the ones that a
+/// failed write left, and the refused one, of which nothing was taken, when
+/// the program writes it again.
+// spec: bif.stream.write.failed.held
+#[test]
+fn what_a_failed_write_did_not_take_can_be_written_later() {
+    let dir = scratch("again");
+    let room = "address system 'prlimit --pid $PPID --fsize=unlimited'\n";
+    let answer = dir.rexx(&format!(
+        "s = .stream~new('t')\n\
+         call on notready name nr\n\
+         told = 0\n\
+         refused = 0\n\
+         do n = 1 to 100\n\
+         line = right(n, 99)\n\
+         at = s~query('position write')\n\
+         if s~lineout(line) = 0 then iterate\n\
+         refused = refused + 1\n\
+         say (at = s~query('position write')) s~flush\n\
+         {room}\
+         say s~flush (at = s~query('size') + 1)\n\
+         say s~lineout(line) s~state\n\
+         end\n\
+         say refused told s~close\n\
+         exit\n\
+         nr: told = told + 1\n\
+         return\n"
+    ));
+    assert_eq!(answer, "1 ERROR:27\nREADY: 1\n0 READY\n1 2 READY:\n");
+    let lines: String = (1..=100).map(|n| format!("{n:>99}\n")).collect();
+    assert_eq!(fs::read(dir.join("t")).expect("the file"), lines.as_bytes());
 }
 
 /// The stream that a redirection writes is closed for the program, which hears
@@ -293,7 +392,7 @@ fn a_standard_output_stream_reports_a_refused_write_at_the_write() {
 /// A record is filled up with blanks a part at a time, so a record length far
 /// above the memory of the machine writes what the file has room for and
 /// reports the refused rest.
-// spec: bif.stream.open.binary, bif.stream.deviation.290
+// spec: bif.stream.open.binary, bif.stream.write.failed
 #[test]
 fn a_record_longer_than_memory_is_written_as_far_as_the_file_takes_it() {
     let dir = scratch("record");
@@ -301,11 +400,12 @@ fn a_record_longer_than_memory_is_written_as_far_as_the_file_takes_it() {
         "call on notready name nr\n\
          say stream('t', 'c', 'open write binary reclength 1099511627776')\n\
          say lineout('t', 'Z') stream('t', 'd')\n\
+         say stream('t', 'c', 'query position write')\n\
          exit\n\
          nr: say 'told' condition('d')\n\
          return\n",
     );
-    assert_eq!(answer, "READY:\n1 ERROR:27 File too large\ntold t\n");
+    assert_eq!(answer, "READY:\n1 ERROR:27 File too large\ntold t\n7938\n");
     let mut record = vec![b' '; LIMIT];
     record[0] = b'Z';
     assert_eq!(fs::read(dir.join("t")).expect("the file"), record);

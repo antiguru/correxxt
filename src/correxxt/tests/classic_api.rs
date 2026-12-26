@@ -2672,7 +2672,7 @@ Error 3.901:  ⟨3.901¦nothere.rex⟩
 fn the_rust_extension_library_groups_match_the_oracles_counts() {
     for (dir, group, ran, assertions) in [
         ("extensions/rxmath", "RxMath", 289, 478),
-        ("extensions/rxregexp", "rxregexp", 38, 16526),
+        ("extensions/rxregexp", "rxregexp", 41, 16551),
     ] {
         let outcome = run_group(dir, group, library_path(false));
         assert_eq!(
@@ -2746,7 +2746,7 @@ fn the_built_extension_groups_match_the_oracles_counts() {
         "orxncurses was not built: this host has no ncurses headers"
     );
     for (dir, group, packages, ran, assertions) in [
-        ("extensions/hostemu", "hostemu", &[][..], 19, 47),
+        ("extensions/hostemu", "hostemu", &[][..], 27, 83),
         (
             "extensions/platform/unix/ncurses",
             "ncurses",
@@ -2796,7 +2796,7 @@ fn the_built_hostemu_matches_the_oracles_counts() {
     );
     assert_eq!(
         (outcome.ran, outcome.assertions, outcome.failed.len()),
-        (19, 47, 0),
+        (27, 83, 0),
         "{}",
         outcome.stdout
     );

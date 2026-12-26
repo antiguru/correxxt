@@ -15,10 +15,10 @@ use crate::{Failure, Interp};
 const BAD_COMMAND: i32 = 24;
 /// The return code of a read that finds fewer lines than it was asked for.
 const END_OF_FILE: i32 = 2;
-/// The return code of a write to a disk that is full, and of one that fails
-/// in another way, as a read can too (`r[hostemu.index.deviation.262]`).
-const DISK_FULL: i32 = 113;
-const DISK_ERROR: i32 = 103;
+/// The return code of a read that fails (`r[hostemu.index.deviation.262]`).
+const READ_FAILED: i32 = 103;
+/// What the error number of a write that fails is added to for the return code.
+const WRITE_FAILED: i32 = 100;
 /// The return code of a stem that cannot be used.
 const BAD_STEM: i32 = 2008;
 
@@ -27,6 +27,9 @@ const LONGEST_TOKEN: usize = 1023;
 const LONGEST_STEM: usize = 250;
 
 const SESSION: &[u8] = b"SESSION";
+
+/// How much text `DISKW` holds back at most.
+const BLOCK: usize = 4096;
 
 const LINE_END: &[u8] = if cfg!(windows) { b"\r\n" } else { b"\n" };
 
@@ -68,8 +71,10 @@ enum Broken {
     Command,
     /// The file does not open, or a line did not get onto the queue.
     File,
-    /// The file does not give its lines or does not take them.
-    Disk(ErrorKind),
+    /// The file does not give its lines.
+    Read,
+    /// The file does not take the lines, for the reason the error number names.
+    Write(i32),
     /// The stem cannot be used.
     Stem,
 }
@@ -92,10 +97,8 @@ pub(crate) fn run(interp: &mut Interp, command: &[u8]) -> Result<CommandOutcome,
         Ok(rc) => (rc, ReturnStatus::Normal),
         Err(Broken::Stem) => (BAD_STEM, ReturnStatus::Normal),
         Err(Broken::File) => (BAD_COMMAND, ReturnStatus::Failure),
-        Err(Broken::Disk(ErrorKind::StorageFull | ErrorKind::QuotaExceeded)) => {
-            (DISK_FULL, ReturnStatus::Failure)
-        }
-        Err(Broken::Disk(_)) => (DISK_ERROR, ReturnStatus::Failure),
+        Err(Broken::Read) => (READ_FAILED, ReturnStatus::Failure),
+        Err(Broken::Write(number)) => (WRITE_FAILED + number, ReturnStatus::Normal),
         Err(Broken::Command) => {
             interp.write_err(b"HostEmu does not know this command: ");
             interp.write_err(command);
@@ -181,23 +184,23 @@ fn open<'f>(
 
 fn read(interp: &mut Interp, file: &mut OpenFile, io: &ExecIo) -> Result<i32, Broken> {
     let mut lines = 0;
-    let mut failed = None;
+    let mut failed = false;
     for _ in 1..io.first {
         match file.line() {
             Ok(Some(_)) => {}
             Ok(None) => break,
-            Err(error) => {
-                failed = Some(error.kind());
+            Err(_) => {
+                failed = true;
                 break;
             }
         }
     }
-    while failed.is_none() && io.count.is_none_or(|count| lines < count) {
+    while !failed && io.count.is_none_or(|count| lines < count) {
         let line = match file.line() {
             Ok(Some(line)) => line,
             Ok(None) => break,
-            Err(error) => {
-                failed = Some(error.kind());
+            Err(_) => {
+                failed = true;
                 break;
             }
         };
@@ -215,8 +218,8 @@ fn read(interp: &mut Interp, file: &mut OpenFile, io: &ExecIo) -> Result<i32, Br
     if let Target::Stem(stem) = &io.target {
         set(interp, stem, 0, lines.to_string().as_bytes())?;
     }
-    if let Some(error) = failed {
-        return Err(Broken::Disk(error));
+    if failed {
+        return Err(Broken::Read);
     }
     match io.count {
         Some(count) if lines < count => Ok(END_OF_FILE),
@@ -240,8 +243,8 @@ fn has_lines(interp: &mut Interp, io: &ExecIo) -> Result<bool, Broken> {
     }
 }
 
-/// Writes the lines in one piece, which holds all of them in memory for that time: a stem or
-/// the queue has them there already, and one write is much faster than one for each line.
+/// Writes the lines, many short ones in one piece. The first piece that fails ends the command,
+/// so the lines behind it stay on the queue (`r[hostemu.index.fail.write]`).
 fn write(interp: &mut Interp, file: &mut OpenFile, io: &ExecIo) -> Result<i32, Broken> {
     let mut text = Vec::new();
     let mut ended = Ok(0);
@@ -253,13 +256,12 @@ fn write(interp: &mut Interp, file: &mut OpenFile, io: &ExecIo) -> Result<i32, B
             };
             for index in 1..=count {
                 match get(interp, stem, index) {
-                    Ok(line) => text.extend_from_slice(&line),
+                    Ok(line) => put(file, &mut text, &line)?,
                     Err(broken) => {
                         ended = Err(broken);
                         break;
                     }
                 }
-                text.extend_from_slice(LINE_END);
             }
         }
         _ => {
@@ -268,14 +270,23 @@ fn write(interp: &mut Interp, file: &mut OpenFile, io: &ExecIo) -> Result<i32, B
                 && let Ok(line) = interp.queue_pull(SESSION)
             {
                 lines += 1;
-                text.extend_from_slice(&line);
-                text.extend_from_slice(LINE_END);
+                put(file, &mut text, &line)?;
             }
         }
     }
-    file.write(&text)
-        .map_err(|error| Broken::Disk(error.kind()))?;
+    file.write(&text)?;
     ended
+}
+
+/// Adds `line` to `text`, which is written once it is longer than a block.
+fn put(file: &mut OpenFile, text: &mut Vec<u8>, line: &[u8]) -> Result<(), Broken> {
+    text.extend_from_slice(line);
+    text.extend_from_slice(LINE_END);
+    if text.len() > BLOCK {
+        file.write(text)?;
+        text.clear();
+    }
+    Ok(())
 }
 
 /// The variable that `stem` and `index` name. The symbols of the tail stand
@@ -352,15 +363,21 @@ impl OpenFile {
     }
 
     /// Writes `text` where the next line would be read.
-    fn write(&mut self, text: &[u8]) -> std::io::Result<()> {
+    fn write(&mut self, text: &[u8]) -> Result<(), Broken> {
         let unused = self.ahead.len() - self.at;
-        if unused > 0 {
-            let back = i64::try_from(unused).expect("a buffer's length fits");
-            self.file.seek(SeekFrom::Current(-back))?;
+        let back = i64::try_from(unused).expect("a buffer's length fits");
+        let written = if back == 0 {
+            Ok(())
+        } else {
+            self.file.seek(SeekFrom::Current(-back)).map(|_| ())
         }
-        self.ahead.clear();
-        self.at = 0;
-        self.file.write_all(text)
+        .and_then(|()| {
+            self.ahead.clear();
+            self.at = 0;
+            self.file.write_all(text)
+        });
+        // An error without a number is a file that takes nothing: EIO.
+        written.map_err(|error| Broken::Write(error.raw_os_error().unwrap_or(5)))
     }
 }
 

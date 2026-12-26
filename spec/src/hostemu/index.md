@@ -128,7 +128,8 @@ one
 r[hostemu.index.read]
 `DISKR` reads from the line that is next in the file. A number after the name of
 the file says at which line to begin, where 1 is the next one, so it counts from
-the start only in a file that was not open. A line loses its line end. If fewer
+the start only in a file that was not open. A file that the program may not write
+can be read. A line loses its line end. If fewer
 lines than asked for are left, `RC` is 2, and with `*` it is 0. The lines go to
 the end of the queue with `FIFO`, as without an option, and to its head with
 `LIFO`. With `SKIP` they go nowhere, and a stem is left as it is.
@@ -285,32 +286,63 @@ FAILURE 24
 2008 0
 ```
 
+r[hostemu.index.fail.write]
+When the file cannot take what `DISKW` writes, the command ends, `RC` is 100 and the
+system's error number, such as 128 on a full disk where `ENOSPC` is 28, and no
+condition is raised. How much has been written then is not specified. The lines that
+the command has not taken from the queue stay there; how many it has taken is not
+specified.
+
+```rexx
+line.1 = 'one'
+address hostemu
+'execio 1 diskw "/dev/full" (finis stem line.'
+say rc .rs
+::requires "hostemu" LIBRARY
+```
+
+```output
+128 0
+```
+
+r[hostemu.index.lines]
+A line has any length and any characters but a line end, `'00'x` among them, when it is
+read and when it is written. The number of lines and that of the line to begin at have
+no limit. `SKIP` leaves the queue alone also together with `LIFO`.
+
+```rexx
+line.1 = 'a' || '00'x || 'b'
+line.2 = copies('x', 200000)
+address hostemu
+'execio 2 diskw data.txt (finis stem line.'
+'execio 4294967298 diskr data.txt (finis stem got.'
+say rc got.0 got.1~c2x got.2~length
+'execio 1 diskr data.txt 4294967297 (finis stem got.'
+say rc got.0
+'execio 1 diskr data.txt (skip lifo finis'
+say rc queued()
+call SysFileDelete 'data.txt'
+::requires "hostemu" LIBRARY
+```
+
+```output
+2 2 610062 200000
+2 0
+0 0
+```
+
 r[hostemu.index.deviation.262]
-`EXECIO` does its work in the following cases where ooRexx's loses data, refuses the work or
-hides an error. It reads a file that the program may not write. A line keeps what
-comes after a character `'00'x` when it is read and when it is written. `SKIP`
-leaves the queue alone also together with `LIFO`. A number of lines, or of the line to
-begin at, that is above 2,147,483,647 is the number it says. A line of 99,999 or more
-characters is read as one, and ooRexx's reads it as several. `DISKW` with a count of 0, or with no line in
+`EXECIO` does its work in the following cases where ooRexx's loses data or
+hides an error. `DISKW` with a count of 0, or with no line in
 the queue or the stem to write, does nothing to a file that is not open, where
-ooRexx makes or empties it. Lines that can't be written raise `FAILURE` and answer
-`113` where the disk is full and `103` for any other reason, where ooRexx answers
-`0`. A read that fails raises `FAILURE` and answers `103`, and ooRexx takes it for
+ooRexx makes or empties it. A read that fails raises `FAILURE` and answers `103`, and ooRexx takes it for
 the end of the file; the lines before it have been read then, and index 0 of a stem
 has their number. The example is not run on ooRexx.
 
 ```rexx
-line.1 = 'a' || '00'x || 'b'
+line.1 = 'one'
 address hostemu
 'execio 1 diskw data.txt (finis stem line.'
-.File~new('data.txt')~setReadOnly
-'execio 4294967298 diskr data.txt (finis stem got.'
-say rc got.0 got.1~c2x
-'execio 1 diskr data.txt (skip lifo finis'
-say rc queued()
-'execio 1 diskr data.txt 4294967297 (finis stem got.'
-say rc got.0
-.File~new('data.txt')~setWritable
 'execio 0 diskw data.txt (finis'
 say rc (.File~new('data.txt')~length > 0)
 'execio 0 diskw new.txt'
@@ -324,24 +356,16 @@ say rc (.File~new('data.txt')~length > 0)
 drop line.
 'execio 2 diskw data.txt (finis stem line.'
 say rc (.File~new('data.txt')~length > 0)
-line.1 = copies('x', 200000)
-'execio 1 diskw data.txt (stem line. finis'
-'execio * diskr data.txt (stem got. finis'
-say rc got.0 got.1~length
 call SysFileDelete 'data.txt'
 ::requires "hostemu" LIBRARY
 ```
 
 ```output
-2 1 610062
-0 0
-2 0
 0 1
 0 0
 0 1
 0 1
 2008 1
-0 1 200000
 ```
 
 ## Halting and tracing

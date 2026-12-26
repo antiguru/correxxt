@@ -118,3 +118,5 @@ class.datetime.deviation.211
 class.datetime.deviation.212
 class.datetime.deviation.288
 class.datetime.period.scope
+class.file.deviation.244
+bif.stream.deviation.290
