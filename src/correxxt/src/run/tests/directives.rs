@@ -497,6 +497,7 @@ fn a_directive_owing_both_a_translation_error_and_a_gap_answers_the_translation_
     );
 }
 
+// spec: util.syslinver.linux
 /// SysLinVer answers on Linux, and on the other Unix-like systems, macOS among them, no routine has
 /// its name (`util.syslinver.linux`).
 #[test]
