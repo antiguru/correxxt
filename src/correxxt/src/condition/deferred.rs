@@ -156,7 +156,9 @@ impl Interp {
                         activation = self.frame_at(depth).map(|activation| activation.id);
                     }
                 }
-                let activation = activation.expect("each level belongs to an activation");
+                // Only the calls an embedding's host made, the last levels there
+                // are, come without an activation.
+                let activation = activation.unwrap_or(ActivationId::HOST);
                 made.push((activation, frames));
                 while let Some(node) = last
                     && self.node_activation(node) > activation
