@@ -5693,7 +5693,6 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
-                    wakes_socket: false,
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });
@@ -5761,20 +5760,11 @@ impl Interp {
             return true;
         };
         let queued = request_halt(record, description, false, false);
-        // A wait for a socket, of rxsock or of the `oosockets` library, ends on
-        // this halt as on a signal's (`r[rxsock.sockets.deviation.293]`,
-        // `r[oosockets.index.timeouts.halt]`), and so does the first one the
-        // activity begins before it takes the HALT; every other park sees it
-        // at its next clause.
-        #[cfg(any(unix, windows))]
+        // It ends the waits a signal's halt ends, and the first one the
+        // activity begins before it takes the HALT (`r[conc.halt.deviation.10]`,
+        // `r[rxsock.sockets.deviation.293]`, `r[oosockets.index.timeouts.halt]`).
         if queued == Some(true) {
-            if crate::builtin::rxsock::waits_on_socket(record) {
-                self.wake_for_halt(target);
-            } else if let Some(pending) =
-                (record.pending_traps.iter_mut()).find(|pending| pending.request)
-            {
-                pending.wakes_socket = true;
-            }
+            self.halt_wait(target);
         }
         queued != Some(false)
     }
@@ -5901,15 +5891,6 @@ impl Interp {
     /// called another is taken in that call (`r[conc.halt.signal]`), and ends
     /// no wait of the one it called.
     fn wake_for_pending_halt(&mut self) {
-        #[cfg(any(unix, windows))]
-        if self.halt_owes_a_socket_wait() && crate::builtin::rxsock::waits_on_socket(&self.activity)
-        {
-            let running = self.activities.running;
-            if self.wake_for_halt(running) {
-                self.halt_ended_a_wait();
-            }
-            return;
-        }
         if !self.halt_owes_a_wait() {
             return;
         }
@@ -5917,17 +5898,6 @@ impl Interp {
         if self.wake_for_halt(running) {
             self.halt_ended_a_wait();
         }
-    }
-
-    /// Whether `Message~halt`'s request queued for the running call has yet
-    /// to end a socket wait ([`PendingTrap::wakes_socket`]).
-    #[cfg(any(unix, windows))]
-    fn halt_owes_a_socket_wait(&self) -> bool {
-        let Some(here) = self.activity.running.as_ref().map(|running| running.id) else {
-            return false;
-        };
-        (self.activity.pending_traps.iter())
-            .any(|pending| pending.request && pending.wakes_socket && pending.activation == here)
     }
 
     /// Whether a halt request queued for the running call has yet to end a
@@ -5942,7 +5912,6 @@ impl Interp {
     pub(crate) fn halt_ended_a_wait(&mut self) {
         for pending in self.activity.pending_traps.iter_mut() {
             pending.wakes = false;
-            pending.wakes_socket = false;
         }
     }
 
@@ -6122,7 +6091,6 @@ fn request_halt(
         request: true,
         polled,
         wakes: false,
-        wakes_socket: false,
         fragment_depth,
         trace_failure: None,
     });
