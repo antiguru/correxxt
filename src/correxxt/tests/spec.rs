@@ -1724,6 +1724,55 @@ fn an_example_the_oracle_answers_differently_is_reported_unless_a_deviation() {
     );
 }
 
+/// An example under a listed Deviation that the oracle answers as shown is
+/// reported as stale unless it is marked `alike`, and an `alike` example is
+/// reported where the oracle answers it otherwise or where its rule is not a
+/// listed Deviation's.
+#[test]
+fn a_deviation_example_the_oracle_answers_as_shown_is_reported_unless_alike() {
+    if !oracle_gate_on() {
+        eprintln!("note: REXX_SPEC_ORACLE is not set; the oracle self-test was skipped");
+        return;
+    }
+    let oracle = support::oracle::locate();
+    let scratch = Scratch::new("oracle-alike");
+    let deviation = |output: &str| {
+        format!(
+            "## Deviations\n\n\
+             r[bif.t.deviation.1]\nA rule.\n\n```rexx\nsay 1\n```\n\n```output{output}\n```\n"
+        )
+    };
+    let listed = |body: &str| tree_with_front(&scratch, "deviations: [1]\n", body);
+
+    let problems = oracle_disagreements(&listed(&deviation("\n1")), &oracle, None);
+    assert_eq!(problems.len(), 1, "{}", render(&problems));
+    assert!(
+        problems[0].message.contains("no longer shows Deviation 1"),
+        "{}",
+        problems[0].message
+    );
+
+    let problems = oracle_disagreements(&listed(&deviation(" alike\n1")), &oracle, None);
+    assert!(problems.is_empty(), "{}", render(&problems));
+
+    let problems = oracle_disagreements(&listed(&deviation(" alike\n2")), &oracle, None);
+    assert_eq!(problems.len(), 1, "{}", render(&problems));
+    assert!(
+        problems[0].message.contains("is marked `alike`, but the oracle answers it otherwise"),
+        "{}",
+        problems[0].message
+    );
+
+    let root = tree_with_page(&scratch, &page_with_example("say 1", " alike\n1"));
+    let problems = oracle_disagreements(&root, &oracle, None);
+    assert_eq!(problems.len(), 1, "{}", render(&problems));
+    assert!(
+        problems[0].message.contains("its rule is not a listed Deviation's"),
+        "{}",
+        problems[0].message
+    );
+}
+
 /// An example the oracle does not finish is reported, with what the oracle
 /// printed, even where an `upstream=#N` marker expects it to answer
 /// otherwise.
