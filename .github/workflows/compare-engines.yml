@@ -12,8 +12,6 @@ on:
   schedule:
     - cron: "43 3 * * *"
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-h6a09z-engines-trial]
 
 permissions:
   contents: read
