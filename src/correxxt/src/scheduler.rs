@@ -5902,8 +5902,7 @@ impl Interp {
     /// no wait of the one it called.
     fn wake_for_pending_halt(&mut self) {
         #[cfg(any(unix, windows))]
-        if self.halt_owes_a_socket_wait()
-            && crate::builtin::rxsock::waits_on_socket(&self.activity)
+        if self.halt_owes_a_socket_wait() && crate::builtin::rxsock::waits_on_socket(&self.activity)
         {
             let running = self.activities.running;
             if self.wake_for_halt(running) {
