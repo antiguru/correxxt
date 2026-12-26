@@ -20,15 +20,11 @@ const NO_TEST: u32 = u32::MAX;
 enum DoOutcome {
     /// The body ran off its end into the `END` clause.
     FellThrough,
-    /// An `ITERATE` naming this construct cut the pass short. The line is that
-    /// `ITERATE` clause's own -- what the loop's next re-test is attributed to,
-    /// because the loop is re-entered from inside the `ITERATE`, with it still
-    /// the current instruction. `site` is the same clause's echo site, for the
-    /// case where that re-test fails -- see [`HeaderClause::Iterate`].
-    Iterated {
-        line: usize,
-        site: Option<(usize, Vec<u8>)>,
-    },
+    /// The `ITERATE` at `index`, naming this construct, cut the pass short. It
+    /// is what the loop's next re-test is attributed to, because the loop is
+    /// re-entered from inside the `ITERATE`, with it still the current
+    /// instruction -- see [`HeaderClause::Iterate`].
+    Iterated { index: usize },
     /// Stop: this `Flow` is the whole construct's final answer.
     Escaped(Flow),
 }
@@ -42,25 +38,20 @@ enum HeaderClause {
     Do,
     /// The previous pass fell through to `END`.
     End,
-    /// The previous pass ended in an `ITERATE`, whose own echo site is the
-    /// [`IterateSite`] its holder carries beside this.
+    /// The previous pass ended in an `ITERATE`.
     Iterate {
+        /// That `ITERATE`'s own index, so that a re-test which *fails* can be
+        /// blamed on it: without it the failure is misattributed to the `DO`
+        /// clause. **Not** at its `LeaveOrigin::indent`, which is that clause's
+        /// own lexical one: measured, an `ITERATE` nested two blocks deep
+        /// inside the body echoes at its own depth when it steps and at the
+        /// *loop body's* depth on the failure path.
+        index: usize,
         /// That `ITERATE` clause's own line -- `SIGL`'s quantity, which
         /// honours `clause_line_override` inside an `INTERPRET`.
         line: usize,
     },
 }
-
-/// The `(line, text)` echo site of the `ITERATE` a [`HeaderClause::Iterate`]
-/// stands for, carried so that a re-test which *fails* can be blamed on it.
-/// `LeaveOrigin` captured this the instant the `ITERATE` stepped; without
-/// carrying it the pair is gone by the time the next header runs, and the
-/// failure is misattributed to the `DO` clause.
-/// **Not** `LeaveOrigin::indent`, which is that clause's own lexical one:
-/// measured, an `ITERATE` nested two blocks deep inside the body echoes at
-/// its own depth when it steps and at the *loop body's* depth on the failure
-/// path.
-type IterateSite = Option<(usize, Vec<u8>)>;
 
 /// One repeating loop being driven from the op
 /// driver's own frame: the state a pass loop needs between passes, held here
@@ -87,8 +78,6 @@ pub(crate) struct FlatLoop {
     do_line: usize,
     end_line: usize,
     header_clause: HeaderClause,
-    /// The echo site `header_clause` names when it is `Iterate`.
-    iterate_site: IterateSite,
     /// What a pass boundary tests beyond the advance. **The condition's own
     /// node is not held here**, because this outlives the borrow of `code` a
     /// reference to it would need; the node is read back off the `DO`
@@ -205,7 +194,6 @@ impl FlatLoop {
             do_line: 0,
             end_line: 0,
             header_clause: HeaderClause::Do,
-            iterate_site: None,
             test: PassTest::Plain,
             counter: None,
             state: LoopState::Forever,
@@ -219,12 +207,21 @@ impl FlatLoop {
         matches!(step, FlatStep::Body(at) if *at == self.op_test && self.op_test != NO_TEST)
     }
 
+    /// The instruction a failing `UNTIL` is blamed on: the `ITERATE` that came
+    /// back to the loop, or the `END` the pass fell through to.
+    fn until_index(&self) -> usize {
+        match self.header_clause {
+            HeaderClause::Iterate { index, .. } => index,
+            HeaderClause::Do | HeaderClause::End => self.end_index,
+        }
+    }
+
     /// Which clause a header or `UNTIL` test on this pass belongs to.
     fn header_line(&self) -> usize {
         match self.header_clause {
             HeaderClause::Do => self.do_line,
             HeaderClause::End => self.end_line,
-            HeaderClause::Iterate { line } => line,
+            HeaderClause::Iterate { line, .. } => line,
         }
     }
 }
@@ -1231,6 +1228,7 @@ impl Interp {
     fn do_body_outcome(
         &mut self,
         code: &Code<'_>,
+        source: Option<&ProgramSource>,
         label: Option<SymbolId>,
         is_loop: bool,
         resume: usize,
@@ -1261,14 +1259,13 @@ impl Interp {
                     let name = name.expect(
                         "is_loop is false and matched is true only through the named branch above",
                     );
-                    self.record_leave_failure(&origin);
+                    self.record_leave_failure(code.body, source, origin);
                     return Err(
                         raised_iterate_wrong_kind(code.symbols.name(name).as_bytes()).into(),
                     );
                 }
                 Ok(DoOutcome::Iterated {
-                    line: origin.clause_line,
-                    site: origin.site,
+                    index: origin.index(),
                 })
             }
             other => Ok(DoOutcome::Escaped(other)),
@@ -1423,7 +1420,6 @@ impl Interp {
             end_line,
             do_line,
             header_clause: HeaderClause::Do,
-            iterate_site: None,
             test,
             counter: LoopCounter::of(code, body),
             state,
@@ -1718,13 +1714,15 @@ impl Interp {
         let outcome = if matches!(arrival, Flow::Next) {
             DoOutcome::FellThrough
         } else {
-            self.do_body_outcome(code, flat.label, true, flat.resume, arrival)?
+            self.do_body_outcome(code, source, flat.label, true, flat.resume, arrival)?
         };
         match outcome {
             DoOutcome::Escaped(escape) => return Ok(FlatStep::Done(escape)),
-            DoOutcome::Iterated { line, site } => {
-                flat.header_clause = HeaderClause::Iterate { line };
-                flat.iterate_site = site;
+            DoOutcome::Iterated { index } => {
+                let line = self
+                    .clause_line_at(code, index, &code.body.instructions[index], source)
+                    .unwrap_or_else(|| self.activity.clause_state.line());
+                flat.header_clause = HeaderClause::Iterate { index, line };
             }
             DoOutcome::FellThrough => {
                 flat.header_clause = HeaderClause::End;
@@ -1837,11 +1835,11 @@ impl Interp {
         });
         let tested = match tested {
             Ok(tested) => tested,
-            // The boundary's own failure, a requested `HALT`, is the `END`'s
-            // as the condition's is.
+            // The boundary's own failure, a requested `HALT`, is blamed as the
+            // condition's is.
             Err(failure) => {
-                let end = &code.body.instructions[flat.end_index];
-                self.record_failure_at(source, end, loop_indent);
+                let blame = &code.body.instructions[flat.until_index()];
+                self.record_failure_at(source, blame, loop_indent);
                 return Err(failure);
             }
         };
@@ -1850,8 +1848,8 @@ impl Interp {
             ClauseOutcome::Ran(Ok(true)) => Ok(Some(Flow::Goto(resume))),
             ClauseOutcome::Ran(Ok(false)) => Ok(None),
             ClauseOutcome::Ran(Err(failure)) => {
-                let end = &code.body.instructions[flat.end_index];
-                self.record_failure_at(source, end, loop_indent);
+                let blame = &code.body.instructions[flat.until_index()];
+                self.record_failure_at(source, blame, loop_indent);
                 Err(failure)
             }
         }
@@ -1918,7 +1916,6 @@ impl Interp {
             self.activation_mut().clock.begin_clause();
         }
         let entry = self.enter_clause(header_line, counted);
-        let site = &flat.iterate_site;
         let state = &mut flat.state;
         let ran = match self.loop_advance(code, state, do_indent, loop_indent) {
             Ok(true) => {
@@ -1933,14 +1930,14 @@ impl Interp {
                 if by_message_first_pass(blame, state) {
                     self.blame_while_failure(code, source, do_index, loop_indent);
                 }
-                self.blame_header_failure(code, source, blame, site, end_index, loop_indent);
+                self.blame_header_failure(code, source, blame, end_index, loop_indent);
                 Err(failure)
             }
         };
         let header = match self.leave_clause(entry, ran) {
             Ok(header) => header,
             Err(failure) => {
-                self.blame_header_failure(code, source, blame, site, end_index, loop_indent);
+                self.blame_header_failure(code, source, blame, end_index, loop_indent);
                 return Err(failure);
             }
         };
@@ -2004,7 +2001,7 @@ impl Interp {
                     raised_until_not_logical,
                 )
                 .inspect(|held| self.settle_block_indent(!held, do_indent));
-            let end = &code.body.instructions[end_index];
+            let blame = &code.body.instructions[flat.until_index()];
             return match self.clause_boundary(held) {
                 Ok(ClauseOutcome::Ended(exit)) => Ok(FlatStep::Done(Flow::Exit(exit.value()))),
                 Ok(ClauseOutcome::Ran(Ok(true))) => Ok(FlatStep::Done(Flow::Goto(resume))),
@@ -2016,13 +2013,12 @@ impl Interp {
                     }
                 }
                 Ok(ClauseOutcome::Ran(Err(failure))) | Err(failure) => {
-                    self.record_failure_at(source, end, loop_indent);
+                    self.record_failure_at(source, blame, loop_indent);
                     Err(failure)
                 }
             };
         }
         let blame = flat.header_clause;
-        let site = &flat.iterate_site;
         let ran = match self.condition_value(
             value,
             ConditionTrace::Keyword(loop_indent, "WHILE"),
@@ -2043,9 +2039,7 @@ impl Interp {
                     HeaderClause::Do => {
                         self.blame_while_failure(code, source, do_index, loop_indent);
                     }
-                    _ => {
-                        self.blame_header_failure(code, source, blame, site, end_index, loop_indent)
-                    }
+                    _ => self.blame_header_failure(code, source, blame, end_index, loop_indent),
                 }
                 Err(failure)
             }
@@ -2060,7 +2054,7 @@ impl Interp {
         let header = match header {
             Ok(header) => header,
             Err(failure) => {
-                self.blame_header_failure(code, source, blame, site, end_index, loop_indent);
+                self.blame_header_failure(code, source, blame, end_index, loop_indent);
                 return Err(failure);
             }
         };
@@ -2088,8 +2082,8 @@ impl Interp {
 
     /// Blames a failure of the innermost flat loop's header test, raised by
     /// its condition's ops, as a failure of the condition the boundary
-    /// evaluated itself is blamed: on the `END` for an `UNTIL`, and on the
-    /// clause that came back to the header for a `WHILE`.
+    /// evaluated itself is blamed: on the clause that came back to the header,
+    /// which for the first test of a `WHILE` is the `DO`.
     #[cold]
     #[inline(never)]
     pub(crate) fn blame_loop_test_failure(
@@ -2103,7 +2097,7 @@ impl Interp {
         if flat.test.until() {
             self.record_failure_at(
                 source,
-                &code.body.instructions[flat.end_index],
+                &code.body.instructions[flat.until_index()],
                 flat.loop_indent,
             );
         } else {
@@ -2111,14 +2105,9 @@ impl Interp {
                 HeaderClause::Do => {
                     self.blame_while_failure(code, source, flat.do_index, flat.loop_indent);
                 }
-                blame => self.blame_header_failure(
-                    code,
-                    source,
-                    blame,
-                    &flat.iterate_site,
-                    flat.end_index,
-                    flat.loop_indent,
-                ),
+                blame => {
+                    self.blame_header_failure(code, source, blame, flat.end_index, flat.loop_indent)
+                }
             }
         }
         self.activity.flat_top = Some(flat);
@@ -2133,7 +2122,6 @@ impl Interp {
         code: &Code<'_>,
         source: Option<&ProgramSource>,
         blame: HeaderClause,
-        site: &IterateSite,
         end_index: usize,
         loop_indent: usize,
     ) {
@@ -2142,8 +2130,8 @@ impl Interp {
             HeaderClause::End => {
                 self.record_failure_at(source, &code.body.instructions[end_index], loop_indent);
             }
-            HeaderClause::Iterate { .. } => {
-                self.record_failure_site_at(site.clone(), loop_indent);
+            HeaderClause::Iterate { index, .. } => {
+                self.record_failure_at(source, &code.body.instructions[index], loop_indent);
             }
         }
     }
@@ -2192,7 +2180,6 @@ impl Interp {
         let resume = flat.resume;
         let end_index = flat.end_index;
         let blame = flat.header_clause;
-        let site = &flat.iterate_site;
         let state = &mut flat.state;
         // `in_counted_clause` spelled out rather than given a closure: the
         // closure's inlining into the driver is a codegen decision that
@@ -2207,7 +2194,7 @@ impl Interp {
                 if by_message_first_pass(blame, state) {
                     self.blame_while_failure(code, source, flat.do_index, loop_indent);
                 }
-                self.blame_header_failure(code, source, blame, site, end_index, loop_indent);
+                self.blame_header_failure(code, source, blame, end_index, loop_indent);
                 Err(failure)
             }
         };
@@ -2221,7 +2208,7 @@ impl Interp {
             // The boundary's own failure, a requested `HALT`, is blamed as the
             // header's is.
             Err(failure) => {
-                self.blame_header_failure(code, source, blame, site, end_index, loop_indent);
+                self.blame_header_failure(code, source, blame, end_index, loop_indent);
                 return Err(failure);
             }
         };
@@ -2253,7 +2240,6 @@ impl Interp {
         if matches!(blame, HeaderClause::End) {
             self.enter_clause_index(end_index);
         }
-        let site = &flat.iterate_site;
         let state = &mut flat.state;
         let counter = &mut flat.counter;
         // **A `WHILE` in a test region is left to the region**, which counts
@@ -2278,7 +2264,7 @@ impl Interp {
                     if by_message_first_pass(blame, state) {
                         it.blame_while_failure(code, source, do_index, loop_indent);
                     }
-                    it.blame_header_failure(code, source, blame, site, end_index, loop_indent);
+                    it.blame_header_failure(code, source, blame, end_index, loop_indent);
                     return Err(failure);
                 }
             };
@@ -2309,14 +2295,9 @@ impl Interp {
                             HeaderClause::Do => {
                                 it.blame_while_failure(code, source, do_index, loop_indent);
                             }
-                            _ => it.blame_header_failure(
-                                code,
-                                source,
-                                blame,
-                                site,
-                                end_index,
-                                loop_indent,
-                            ),
+                            _ => {
+                                it.blame_header_failure(code, source, blame, end_index, loop_indent)
+                            }
                         }
                         return Err(failure);
                     }
@@ -2342,7 +2323,7 @@ impl Interp {
             // The boundary's own failure, a requested `HALT`, is blamed as the
             // header's is.
             Err(failure) => {
-                self.blame_header_failure(code, source, blame, site, end_index, loop_indent);
+                self.blame_header_failure(code, source, blame, end_index, loop_indent);
                 return Err(failure);
             }
         };

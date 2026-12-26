@@ -316,6 +316,68 @@ fn a_failed_leave_or_iterate_is_reported_at_its_own_indent() {
     }
 }
 
+/// The error a stray `LEAVE` or `ITERATE` ends in names the code it is in, as
+/// any other clause's error does: in a method built from strings, the
+/// method's name and not the program that made it.
+#[test]
+fn a_stray_leave_or_iterate_in_a_method_names_the_method() {
+    for clause in ["leave", "iterate", "leave x", "do label x; iterate x; end"] {
+        let source = format!(
+            "o = .worker~new(.method~new('run', 'nop; {clause}'))\no~run\n\
+             ::class worker\n::method init\n  use arg code\n  self~setMethod('RUN', code)\n"
+        );
+        let outcome =
+            crate::run_program("/maker.rex", source.into_bytes(), crate::Invocation::none());
+        let stderr = String::from_utf8_lossy(&outcome.stderr);
+        assert!(
+            stderr
+                .lines()
+                .any(|line| line.starts_with("Error 28 running run line 1:")),
+            "{clause}: {stderr}"
+        );
+    }
+}
+
+/// A loop condition that fails is reported at the clause that came back to
+/// the loop's header: the `ITERATE` that ended the pass, or the `END` the
+/// pass fell through to. `t()` answers no logical value once `z` is 2, and
+/// the header's own advance fails in the last two rows.
+#[test]
+fn a_failing_loop_header_is_reported_at_the_clause_that_came_back_to_it() {
+    let t = "exit\nt: if z = 2 then return 7\nreturn a\n";
+    for (header, last, line, text) in [
+        ("do until t()", "iterate", 5, "iterate"),
+        ("do until t()", "nop", 6, "end"),
+        ("do until t(), t()", "iterate", 5, "iterate"),
+        ("do while t()", "iterate", 5, "iterate"),
+        ("do while t()", "nop", 6, "end"),
+        ("do i = 1 by 1 until t()", "iterate", 5, "iterate"),
+        ("do i = 1 by 1 while t()", "iterate", 5, "iterate"),
+        ("do i = 1 by 1", "iterate", 5, "iterate"),
+        ("do i = 1 by 1", "nop", 6, "end"),
+    ] {
+        let a = u8::from(header.contains("while"));
+        let source = format!(
+            "z = 0; a = {a}\n{header}\n  z = z + 1\n  if z = 2 then i = 'x'\n  {last}\nend\n{t}"
+        );
+        let mut interp = Interp::new();
+        run_source(&mut interp, source.as_bytes()).unwrap_err();
+        let Some(FailureSite::Clause {
+            line: at,
+            text: clause,
+            indent,
+        }) = &interp.activity.failure_site
+        else {
+            panic!("not a clause site")
+        };
+        assert_eq!(
+            (*at, String::from_utf8_lossy(clause).as_ref(), *indent),
+            (line, text, 2),
+            "{header} ... {last}"
+        );
+    }
+}
+
 /// **The `run_bounded` `Goto`-absorption trap, named in `Flow::Leave`'s
 /// own doc comment.** A `DO` with an `ITERATE` in its body, nested
 /// inside an `IF`'s `THEN`, run enough times that a version which

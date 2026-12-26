@@ -1,8 +1,8 @@
 //! `SELECT`'s own clauses, and where `IF`, `WHEN` and `SELECT` send control.
 
 use super::{
-    Code, Failure, Flow, Instruction, InstructionKind, Interp, Loop, ObjRef, SymbolId,
-    raised_iterate_wrong_kind, raised_when_case_not_logical,
+    Code, Failure, Flow, Instruction, InstructionKind, Interp, Loop, ObjRef, ProgramSource,
+    SymbolId, raised_iterate_wrong_kind, raised_when_case_not_logical,
 };
 use correxxt_parse::Handlers;
 
@@ -52,9 +52,14 @@ impl Interp {
     /// restored now that the whole dispatch -- marker and body alike -- is
     /// finished reading it, and then `leave_select` decides where control
     /// goes.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "where the branch sits in its body, and what left it"
+    )]
     pub(crate) fn leave_otherwise(
         &mut self,
         code: &Code<'_>,
+        source: Option<&ProgramSource>,
         index: usize,
         label: Option<SymbolId>,
         otherwise_end: usize,
@@ -72,7 +77,7 @@ impl Interp {
             "an OTHERWISE branch was run over a range that is not its own"
         );
         let resume = otherwise_resume(code.body.instructions.len(), end);
-        self.leave_select(code, label, resume, flow)
+        self.leave_select(code, source, label, resume, flow)
     }
 
     /// Turns the `Flow` a `SELECT`'s own matched `WHEN` or `OTHERWISE` body
@@ -80,6 +85,7 @@ impl Interp {
     pub(crate) fn leave_select(
         &mut self,
         code: &Code<'_>,
+        source: Option<&ProgramSource>,
         label: Option<SymbolId>,
         resume: SelectResume,
         flow: Flow,
@@ -88,11 +94,11 @@ impl Interp {
             Flow::Next => Ok(Flow::Goto(resume.done)),
             Flow::Leave(Some(name), _) if label == Some(name) => Ok(Flow::Goto(resume.left)),
             Flow::Iterate(Some(name), origin) if label == Some(name) => {
-                self.record_leave_failure(&origin);
+                self.record_leave_failure(code.body, source, origin);
                 Err(raised_iterate_wrong_kind(code.symbols.name(name).as_bytes()).into())
             }
             // Not consumed: the search goes on outward. The origin keeps the
-            // `LEAVE`/`ITERATE`'s own site, line and indent however many
+            // `LEAVE`/`ITERATE`'s own index and indent however many
             // constructs it is forwarded past, so a search that ends in 28.1
             // to 28.4 reports the clause at its own depth.
             other => Ok(other),
