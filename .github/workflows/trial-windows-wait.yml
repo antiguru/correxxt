@@ -45,4 +45,4 @@ jobs:
           cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi
           -p correxxt-rxapi --lib --bin rexx --bin rxapi
       - name: Watch
-        run: python scripts/trial_windows_wait.py --search target/release/rexx.exe
+        run: python scripts/trial_windows_names.py target/release/rexx.exe third_party/oracle/bin/rexx.exe
