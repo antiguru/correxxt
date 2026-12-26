@@ -36,4 +36,4 @@ jobs:
           cmake -S third_party\ooRexx -B third_party\oracle -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release || exit /b 1
           cmake --build third_party\oracle --parallel 4 || exit /b 1
       - name: Watch
-        run: python scripts/trial_windows_paths.py third_party/oracle/bin/rexx.exe
+        run: python scripts/trial_windows_line_ends.py third_party/oracle/bin/rexx.exe
