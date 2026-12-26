@@ -115,6 +115,31 @@ f 0
 > still counts as one line, so the count stays 2. The next three characters
 > are `d` and the two characters of the line end.
 
+> **Note.** The next example ends the data without a line end after a last
+> line of several lengths, whether the stream is buffered or not.
+
+```rexx
+f = 'spec-lines-count-tail.tmp'
+do size over .array~of(4095, 4096, 4097, 8192)
+  call sysfiledelete f
+  call charout f, 'a' || '0a'x || copies('x', size - 2)
+  call charout f
+  s = .stream~new(f)
+  s~open('read nobuffer')
+  say size chars(f) lines(f, 'C') s~lines
+  s~close
+  call lineout f
+end
+call sysfiledelete f
+```
+
+```output
+4095 4095 2 2
+4096 4096 2 2
+4097 4097 2 2
+8192 8192 2 2
+```
+
 r[bif.lines.nothing]
 LINES neither reads nor moves anything: the read position and the write
 position are as they were, and the next read starts where it would have
