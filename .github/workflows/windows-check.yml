@@ -263,6 +263,11 @@ jobs:
             $env:REXX_TEST_HELD_FILE = $held
             & ./target/debug/rexx.exe src/correxxt/tests/windows-host-smoke.rex
             if ($LASTEXITCODE -ne 0) { throw "Host smoke failed at check $LASTEXITCODE" }
+            # Windows keeps all 32 bits of the status, and an error ends with its number negated.
+            & ./target/debug/rexx.exe -e 'exit 300'
+            if ($LASTEXITCODE -ne 300) { throw "exit 300 ended with $LASTEXITCODE" }
+            & ./target/debug/rexx.exe -e 'call correxxt_no_such_routine' 2>$null
+            if ($LASTEXITCODE -ne -43) { throw "Error 43 ended with $LASTEXITCODE" }
           } finally {
             $holder.Dispose()
             Remove-Item -LiteralPath $held

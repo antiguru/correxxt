@@ -12,7 +12,12 @@ fn main() -> ExitCode {
         .parse()
         .expect("the launcher build ID");
     match correxxt_api::load::run_cli(&arguments, build) {
-        Ok(status) => ExitCode::from(status),
+        // Windows keeps all 32 bits of the status (`env.invocation.status`).
+        #[cfg(windows)]
+        Ok(status) => std::process::exit(status),
+        // A Unix-like system keeps the low eight bits.
+        #[cfg(unix)]
+        Ok(status) => ExitCode::from(status.to_le_bytes()[0]),
         Err(error) => {
             eprintln!("rexx: {error}");
             ExitCode::FAILURE
