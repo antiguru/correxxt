@@ -2782,20 +2782,18 @@ A carriage return at the very end of the output that ADDRESS WITH redirects is
 kept, as LINEIN keeps it ([rule](r:instr.address.deviation.283)). ooRexx drops
 it, which is reported as ooRexx bug 2330. Ruled by the owner on 2026-12-25.
 
-## 284. A target that is also the input of a command that a condition ends
+## 284. Withdrawn
 
-A replace empties such a target and the lines written before the condition stay
-in it, as for a target that is not the input
-([rule](r:instr.address.deviation.284)). ooRexx leaves it as it was and loses the
-lines, which is reported as ooRexx bug 2331. Ruled by the owner on 2026-12-25.
+A target that is also the input of a command that a condition ends keeps the
+lines written before the condition, as in ooRexx r14385
+([rule](r:instr.address.with.ended)). Withdrawn when ooRexx fixed its bug 2331
+(r14373).
 
-## 285. FAILURE with the return code `.nil` under SIGNAL ON ANY
+## 285. Withdrawn
 
-A command handler that asks for FAILURE with the return code `.nil` raises
-FAILURE for a trap for ANY too ([rule](r:class.commandcontext.deviation.285)).
-ooRexx raises NOSTRING there when the command is traced, as it is with the default
-trace setting, which is reported as ooRexx bug 2332. Ruled by the owner on
-2026-12-25.
+A FAILURE with the return code `.nil` is what a trap for ANY takes, as in ooRexx
+r14385 ([rule](r:class.commandcontext.raise.nil)). Withdrawn when ooRexx fixed
+its bug 2332 (r14383).
 
 ## 286. The time zone after the program asked for the time
 

@@ -222,3 +222,39 @@ fn a_condition_left_by_a_command_handlers_callback_is_raised_at_the_command() {
     }
     fs::remove_dir_all(&dir).expect("the run's directory is removable");
 }
+
+/// **A `SYNTAX` condition of a redirecting handler is the one raised**, and not
+/// one that a target raised for a line the handler wrote before; the files of
+/// the redirection are closed first (`r[instr.address.with.ended]`). Measured
+/// on the oracle with the same program: this stdout, empty stderr, rc 0.
+#[test]
+fn a_redirecting_handlers_error_wins_over_its_targets_and_closes_the_files() {
+    let dir = fresh_dir("command-handler-redirect");
+    build_library(&dir);
+    let program = "call AddProbe\n\
+                   signal on syntax\n\
+                   target = .refuses~new\n\
+                   address writer 'x' with output using (target) error stream 'err.txt'\n\
+                   say 'not here'\n\
+                   syntax:\n\
+                   \x20 say condition('o')~code target~got\n\
+                   \x20 address system 'ls -l /proc/$PPID/fd | grep -c err.txt' with output stem open.\n\
+                   \x20 say open.1\n\
+                   ::routine AddProbe external 'LIBRARY probe AddProbe'\n\
+                   ::class refuses inherit OutputStream\n\
+                   ::attribute got get\n\
+                   ::method lineOut\n\
+                   \x20 expose got\n\
+                   \x20 use arg got\n\
+                   \x20 raise syntax 93.900 array('x')\n";
+    let outcome = run_in(&dir, "redirect.rex", program);
+    assert_eq!(
+        (
+            String::from_utf8_lossy(&outcome.stdout).into_owned(),
+            String::from_utf8_lossy(&outcome.stderr).into_owned(),
+            outcome.exit_code,
+        ),
+        ("40.1 out\n0\n".to_owned(), String::new(), 0)
+    );
+    fs::remove_dir_all(&dir).expect("the run's directory is removable");
+}

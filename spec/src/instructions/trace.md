@@ -921,6 +921,55 @@ cmds: procedure
        +++     "RC(30)"
 ```
 
+r[instr.trace.setting.commands.object]
+A shown command has the `RC(n)` line when its return code is a whole number
+other than 0, whether or not a condition is raised for it. The return code of [a
+handler written in Rexx](r:class.commandhandler.rc) can be any object: one that
+is not a string is asked for its string value, as [the conversion
+rule](r:conv.string.object) says, to decide whether it is such a number, and the
+line shows the object as a trace line shows a value. The trace raises no
+NOSTRING for an object without a string value, such as `.nil`, which has no such
+line. Whether a number of more than nine digits has the line is unspecified.
+
+```rexx
+.traceoutput~destination(.output)
+signal on nostring
+x = .commandhandler~register('spec_trace_rc', .answers~new)
+do code over .array~of(5, 0, ' 7 ', 'text', .nil, .seven~new)
+  .local~code = code
+  trace c
+  address spec_trace_rc 'x'
+  trace off
+end
+x = .commandhandler~deregister('spec_trace_rc')
+exit
+nostring: say 'not reached'
+::class answers inherit CommandHandler
+::method command
+  return .code
+::class seven
+::method makestring
+  return 7
+```
+
+```output
+     7 *-*   address spec_trace_rc 'x'
+       >>>     "x"
+       +++     "RC(5)"
+     7 *-*   address spec_trace_rc 'x'
+       >>>     "x"
+     7 *-*   address spec_trace_rc 'x'
+       >>>     "x"
+       +++     "RC( 7 )"
+     7 *-*   address spec_trace_rc 'x'
+       >>>     "x"
+     7 *-*   address spec_trace_rc 'x'
+       >>>     "x"
+     7 *-*   address spec_trace_rc 'x'
+       >>>     "x"
+       +++     "RC(a SEVEN)"
+```
+
 r[instr.trace.setting.commands.options]
 Where [::OPTIONS](r:dir.options.condition) makes a SYNTAX error of a
 command's ERROR or FAILURE, what the command shows depends on when the

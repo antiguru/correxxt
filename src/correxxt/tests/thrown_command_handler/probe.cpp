@@ -10,9 +10,23 @@ static RexxObjectPtr RexxEntry ProbeHandler(RexxExitContext *context, RexxString
     return context->WholeNumber(5);
 }
 
-// Adds the command environment PROBE.
+// The command environment WRITER: writes a line to the command's output and one
+// to its error, and raises 40.1.
+static RexxObjectPtr RexxEntry WriterHandler(RexxExitContext *context, RexxStringObject,
+                                             RexxStringObject,
+                                             RexxIORedirectorContext *redirector)
+{
+    redirector->WriteOutput("out", 3);
+    redirector->WriteError("err", 3);
+    context->RaiseException0(Rexx_Error_Incorrect_call_external);
+    return NULLOBJECT;
+}
+
+// Adds the command environments PROBE and WRITER.
 RexxRoutine0(RexxObjectPtr, AddProbe)
 {
+    context->threadContext->AddCommandEnvironment("WRITER", (REXXPFN)WriterHandler,
+                                                  REDIRECTING_COMMAND_ENVIRONMENT);
     context->threadContext->AddCommandEnvironment("PROBE", (REXXPFN)ProbeHandler,
                                                   DIRECT_COMMAND_ENVIRONMENT);
     return context->String("added");
