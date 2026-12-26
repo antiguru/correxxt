@@ -236,6 +236,11 @@ impl Invocation {
         }
     }
 
+    /// Whether the invocation names a system exit ([`Invocation::with_exits`]).
+    pub(crate) fn has_exits(&self) -> bool {
+        !self.exits.is_empty()
+    }
+
     /// The same invocation, with the system exits `exits` names, each a function code and the
     /// name of a registered exit handler.
     pub fn with_exits(self, exits: Vec<(std::ffi::c_int, Vec<u8>)>) -> Invocation {

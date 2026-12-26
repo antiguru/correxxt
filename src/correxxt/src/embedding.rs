@@ -7,7 +7,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use crate::invocation::{ProgramInput, Sinks, StartType};
-use crate::{Invocation, launcher, run_program_here};
+use crate::launcher::NoStart;
+use crate::{Invocation, launcher, report_here, run_program_here, translate_program_here};
 
 /// What `RexxStart` runs: the program `name`, or the in-store pair `instore`.
 pub struct Start {
@@ -39,9 +40,6 @@ pub struct Started {
     pub short: Option<i16>,
     pub image: Option<Vec<u8>>,
 }
-
-/// `Error_Program_unreadable`, negated as `RexxStart` answers it.
-const UNREADABLE: i32 = -3;
 
 /// `RexxGetVersionInformation`'s text, the banner `rexx -v` writes.
 pub fn version_information() -> Vec<u8> {
@@ -88,19 +86,15 @@ struct Loaded {
 
 /// Reads the program `name` and `instore` give: a file, an image from an earlier call (its
 /// source, where given too, is not read again), an in-store source, or, with neither, the
-/// macro `name`. A refusal is the report written and the negated error.
-fn load(name: &[u8], instore: Option<Instore>) -> Result<Loaded, (Vec<u8>, i32)> {
+/// macro `name`.
+fn load(name: &[u8], instore: Option<Instore>) -> Result<Loaded, NoStart> {
     let Some(instore) = instore else {
-        return match launcher::load(name) {
-            Ok((found, text)) => Ok(Loaded {
-                path: found.into_os_string().into_encoded_bytes(),
-                text,
-                image_wanted: false,
-            }),
-            Err((report, _)) => Err((report, UNREADABLE)),
-        };
+        return launcher::find(name).map(|(found, text)| Loaded {
+            path: found.into_os_string().into_encoded_bytes(),
+            text,
+            image_wanted: false,
+        });
     };
-    let unreadable = || (launcher::program_unreadable(name).0, UNREADABLE);
     match instore {
         Instore {
             image: Some(image), ..
@@ -130,7 +124,7 @@ fn load(name: &[u8], instore: Option<Instore>) -> Result<Loaded, (Vec<u8>, i32)>
                 text,
                 image_wanted: false,
             }),
-            None => Err(unreadable()),
+            None => Err(NoStart::unreadable(name)),
         },
     }
 }
@@ -144,10 +138,35 @@ fn write_outcome(outcome: &crate::Outcome) {
     let _ = std::io::stderr().write_all(&outcome.stderr);
 }
 
+/// An invocation of the calling process, with its standard streams and the system exits `exits`.
+fn hosted(exits: Vec<(std::ffi::c_int, Vec<u8>)>) -> Invocation {
+    Invocation::none()
+        .with_input(ProgramInput::Stdin)
+        .with_sinks(Sinks {
+            // After what the C program wrote through stdio, in that order.
+            stdout: Box::new(|bytes| {
+                crate::signal::flush_c_streams();
+                let mut stdout = std::io::stdout();
+                stdout.write_all(bytes).and_then(|()| stdout.flush())
+            }),
+            stderr: Box::new(|bytes| {
+                crate::signal::flush_c_streams();
+                std::io::stderr().write_all(bytes)
+            }),
+            stdout_terminal: std::io::stdout().is_terminal(),
+            unbuffered: crate::unbuffered_requested(),
+            own_descriptors: true,
+        })
+        .with_exits(exits)
+        .with_classic_thread(crate::signal::current_thread())
+        .with_outside_host()
+}
+
 /// Runs `start` in an interpreter of its own, its output on this process's standard output
 /// and error, and answers as `RexxStart` does: 0, the result and, where it is a whole
 /// number a `short` holds, its value; or the negated error number of the condition that
-/// ended it. A single command argument with a leading blank loses it, and a single command
+/// ended it. The report of a program that does not translate, or that cannot be read, goes to
+/// the exits as that of any other error does. A single command argument with a leading blank loses it, and a single command
 /// argument `//T` translates the program without running it, leaving the `short` alone.
 pub fn rexx_start(start: Start) -> Started {
     // The interpreter takes the halting signals, so a SIGINT during the run halts the program
@@ -166,16 +185,18 @@ pub fn rexx_start(start: Start) -> Started {
     let command = start == StartType::Command;
     let translate_only =
         command && matches!(&arguments[..], [Some(only)] if only.eq_ignore_ascii_case(b"//T"));
+    let refused = |number: i32, image| Started {
+        code: -number,
+        result: None,
+        // The `rc` is the negated error number too.
+        short: (!translate_only).then(|| i16::try_from(-number).unwrap_or(0)),
+        image,
+    };
     let loaded = match load(&name, instore) {
         Ok(loaded) => loaded,
-        Err((report, code)) => {
-            let _ = std::io::stderr().write_all(&report);
-            return Started {
-                code,
-                result: None,
-                short: (!translate_only).then(|| i16::try_from(code).unwrap_or(0)),
-                image: None,
-            };
+        Err(refusal) => {
+            write_outcome(&report_here(refusal, hosted(exits)));
+            return refused(3, None);
         }
     };
     // An in-store source's image is saved once it has translated, before it
@@ -186,14 +207,16 @@ pub fn rexx_start(start: Start) -> Started {
         None
     };
     if translate_only {
-        let outcome = crate::translate_program(&loaded.path, loaded.text);
+        let (outcome, _) = translate_program_here(&loaded.path, loaded.text, None, hosted(exits));
         write_outcome(&outcome);
-        let code = outcome.error.map_or(0, |number| -number);
-        return Started {
-            code,
-            result: None,
-            short: None,
-            image: image.filter(|_| code == 0),
+        return match outcome.error {
+            Some(number) => refused(number, None),
+            None => Started {
+                code: 0,
+                result: None,
+                short: None,
+                image,
+            },
         };
     }
     if command
@@ -203,41 +226,14 @@ pub fn rexx_start(start: Start) -> Started {
     {
         only.remove(0);
     }
-    let mut invocation = Invocation::none()
-        .with_input(ProgramInput::Stdin)
-        .with_sinks(Sinks {
-            // After what the C program wrote through stdio, in that order.
-            stdout: Box::new(|bytes| {
-                crate::signal::flush_c_streams();
-                let mut stdout = std::io::stdout();
-                stdout.write_all(bytes).and_then(|()| stdout.flush())
-            }),
-            stderr: Box::new(|bytes| {
-                crate::signal::flush_c_streams();
-                std::io::stderr().write_all(bytes)
-            }),
-            stdout_terminal: std::io::stdout().is_terminal(),
-            unbuffered: crate::unbuffered_requested(),
-            own_descriptors: true,
-        })
-        .with_arguments(arguments)
-        .with_start(start)
-        .with_exits(exits)
-        .with_classic_thread(crate::signal::current_thread())
-        .with_outside_host();
+    let mut invocation = hosted(exits).with_arguments(arguments).with_start(start);
     if let Some(environment) = environment {
         invocation = invocation.with_address(environment);
     }
     let outcome = run_program_here(&loaded.path, loaded.text, invocation);
     write_outcome(&outcome);
     if let Some(number) = outcome.error {
-        // The `rc` is the negated error number too.
-        return Started {
-            code: -number,
-            result: None,
-            short: Some(i16::try_from(-number).unwrap_or(0)),
-            image,
-        };
+        return refused(number, image);
     }
     // The result read as a Rexx whole number, as `rexx -e` reads it, so `5.0`
     // and `1E1` count. One outside a `short` is 0.
@@ -252,17 +248,27 @@ pub fn rexx_start(start: Start) -> Started {
 
 /// `RexxTranslateProgram` and `RexxCompileProgram`: the program file `input` translated and,
 /// where `output` names a file, its image written there, encoded as `encode` says. An error
-/// is reported and answers its negated number.
-pub fn translate_file(input: &[u8], output: Option<&[u8]>, encode: bool) -> i32 {
+/// answers its negated number, and its report goes to the system exits `exits`.
+pub fn translate_file(
+    input: &[u8],
+    output: Option<&[u8]>,
+    exits: Vec<(std::ffi::c_int, Vec<u8>)>,
+    encode: bool,
+) -> i32 {
+    let refused = |refusal, exits| {
+        write_outcome(&report_here(refusal, hosted(exits)));
+        -3
+    };
     let loaded = match load(input, None) {
         Ok(loaded) => loaded,
-        Err((report, code)) => {
-            let _ = std::io::stderr().write_all(&report);
-            return code;
-        }
+        Err(refusal) => return refused(refusal, exits),
     };
-    let (outcome, image) =
-        crate::translate_program_with_image(&loaded.path, loaded.text, output.map(|_| encode));
+    let (outcome, image) = translate_program_here(
+        &loaded.path,
+        loaded.text,
+        output.map(|_| encode),
+        hosted(exits.clone()),
+    );
     write_outcome(&outcome);
     if let Some(number) = outcome.error {
         return -number;
@@ -278,9 +284,7 @@ pub fn translate_file(input: &[u8], output: Option<&[u8]>, encode: bool) -> i32 
     .is_err()
     {
         let _ = std::fs::remove_file(path);
-        let (report, _) = launcher::output_unwritable(output);
-        let _ = std::io::stderr().write_all(&report);
-        return UNREADABLE;
+        return refused(NoStart::unwritable(output), exits);
     }
     0
 }

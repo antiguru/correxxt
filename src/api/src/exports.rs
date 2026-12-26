@@ -397,7 +397,7 @@ exports! {
         *mut RexxOption,
     ) -> RexxReturnCode;
     /// Translates a program file into an image file, encoded or not.
-    RexxCompileProgram in undeclared = extern "C" fn(CSTRING, CSTRING, *mut c_void, bool) -> RexxReturnCode;
+    RexxCompileProgram in undeclared = extern "C" fn(CSTRING, CSTRING, *mut RXSYSEXIT, bool) -> RexxReturnCode;
     /// Writes the interpreter's image to a file.
     RexxCreateInterpreterImage in undeclared = extern "C" fn(CSTRING);
     /// The text of an error message, by its code.

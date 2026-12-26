@@ -4964,15 +4964,47 @@ pub fn run_program_named(path: &[u8], text: Vec<u8>, invocation: Invocation) -> 
 /// or too little of it is left to start a program, the program runs on a thread
 /// of its own.
 pub(crate) fn run_program_here(path: &[u8], text: Vec<u8>, invocation: Invocation) -> Outcome {
+    let path = path.to_vec();
+    on_calling_thread(move |stack| execute_kept(&path, text, Entry::Run, invocation, Some(stack)))
+}
+
+/// [`translate_program_with_image`] on the thread that calls it, as
+/// [`run_program_here`] runs a program: the system exits that `invocation` names
+/// take the report of a refusal.
+pub(crate) fn translate_program_here(
+    path: &[u8],
+    text: Vec<u8>,
+    encode: Option<bool>,
+    invocation: Invocation,
+) -> (Outcome, Option<Vec<u8>>) {
+    let path = path.to_vec();
+    on_calling_thread(move |stack| translate_kept(&path, text, encode, invocation, stack))
+}
+
+/// Reports `refusal`, which leaves nothing to run, as [`run_program_here`]
+/// reports the error that ends a program.
+pub(crate) fn report_here(refusal: launcher::NoStart, invocation: Invocation) -> Outcome {
+    on_calling_thread(move |stack| {
+        let entry = Entry::Report(&refusal);
+        execute_kept(b"", Vec::new(), entry, invocation, Some(stack))
+    })
+}
+
+/// Runs `body` on the thread that calls this, with its stack, and answers its
+/// outcome; or on an interpreter thread, where the platform doesn't say how
+/// large the stack is or too little of it is left. An interpreter `body` hands
+/// back still has calls in flight, and ends on a thread of its own.
+fn on_calling_thread<T: Send + 'static>(
+    body: impl FnOnce(RunStack) -> (T, Option<Interp>) + Send + 'static,
+) -> T {
     let probe = 0u8;
     let here = (&raw const probe).addr();
     let Some((top, bytes)) = correxxt_api::ffi::current_stack()
         .filter(|&(top, bytes)| scheduler::host_stack_holds_a_run(top, bytes, here))
     else {
-        return run_program_named(path, text, invocation);
+        return on_interpreter_thread(move || body(RunStack::Own(INTERPRETER_STACK_BYTES)));
     };
-    let stack = RunStack::Host { top, bytes };
-    let (outcome, kept) = execute_kept(path, text, Entry::Run, invocation, Some(stack));
+    let (outcome, kept) = body(RunStack::Host { top, bytes });
     free_ended();
     if let Some(interp) = kept {
         island::wind_down_elsewhere(interp);
@@ -4996,22 +5028,30 @@ pub fn translate_program_with_image(
 ) -> (Outcome, Option<Vec<u8>>) {
     let path = path.to_vec();
     on_interpreter_thread(move || {
-        let image_source = encode.map(|encode| (text.clone(), encode));
-        let required_level = std::cell::Cell::new(correxxt_parse::LanguageLevel::V6_06);
-        let (outcome, interp) = execute_kept(
-            &path,
-            text,
-            Entry::Translate(encode.map(|_| &required_level)),
-            Invocation::none(),
-            Some(RunStack::Own(INTERPRETER_STACK_BYTES)),
-        );
-        let image = image_source
-            .filter(|_| outcome.error.is_none())
-            .map(|(source, encode)| {
-                compiled::write_image_for_level(&source, &path, encode, required_level.get())
-            });
-        ((outcome, image), interp)
+        let stack = RunStack::Own(INTERPRETER_STACK_BYTES);
+        translate_kept(&path, text, encode, Invocation::none(), stack)
     })
+}
+
+/// The translation and the image that [`translate_program_with_image`]
+/// answers, and the interpreter as [`execute_kept`] hands it back.
+fn translate_kept(
+    path: &[u8],
+    text: Vec<u8>,
+    encode: Option<bool>,
+    invocation: Invocation,
+    stack: RunStack,
+) -> ((Outcome, Option<Vec<u8>>), Option<Interp>) {
+    let image_source = encode.map(|encode| (text.clone(), encode));
+    let required_level = std::cell::Cell::new(correxxt_parse::LanguageLevel::V6_06);
+    let entry = Entry::Translate(encode.map(|_| &required_level));
+    let (outcome, interp) = execute_kept(path, text, entry, invocation, Some(stack));
+    let image = image_source
+        .filter(|_| outcome.error.is_none())
+        .map(|(source, encode)| {
+            compiled::write_image_for_level(&source, path, encode, required_level.get())
+        });
+    ((outcome, image), interp)
 }
 
 /// [`run_program`] on an interpreter thread of `stack` bytes.
@@ -5339,11 +5379,34 @@ fn switch_mode_refused(message: &str) -> Outcome {
     )
 }
 
-/// The outcome of a program file whose image cannot be restored: the
-/// condition displayed with no position, as a failure to start.
+/// The program that `text` holds under `path`, as `entry` reads it.
+fn program_of(path: &[u8], text: Vec<u8>, entry: &Entry<'_>) -> Result<Program, Unrun> {
+    if let Entry::Report(refusal) = entry {
+        return Err(Unrun::Raised(refusal.raised()));
+    }
+    // `rexxc` translates its input as source, an image included: `rexxc`
+    // answers 13.1 at the `@` of a `.rxo` it is given.
+    let source = if matches!(entry, Entry::Translate(_)) {
+        correxxt_parse::ProgramSource::new(text, correxxt_parse::SourceKind::Program)
+    } else {
+        compiled::program_source(text, path).map_err(Unrun::Raised)?
+    };
+    let parsed = if let Entry::Translate(Some(required_level)) = entry {
+        correxxt_parse::program_from_with_language_level(source).map(|(program, level)| {
+            required_level.set(level);
+            program
+        })
+    } else {
+        correxxt_parse::program_from(source)
+    };
+    parsed.map_err(Unrun::Rejected)
+}
+
+/// The outcome of a program that cannot be read, or whose image cannot be
+/// restored: the condition displayed with no position, as a failure to start.
 #[cold]
 #[inline(never)]
-fn unrestorable_outcome(raised: Raised) -> Outcome {
+fn positionless_outcome(raised: Raised) -> Outcome {
     let number = i32::from(raised.number);
     let (stderr, exit_code) = launcher::positionless(raised);
     Outcome {
@@ -5361,6 +5424,16 @@ enum Entry<'a> {
     CollectEveryAlloc,
     /// Translates it and runs none of it.
     Translate(Option<&'a std::cell::Cell<correxxt_parse::LanguageLevel>>),
+    /// Reports what kept the program from starting. There is no text.
+    Report(&'a launcher::NoStart),
+}
+
+/// A program that does not come to run.
+enum Unrun {
+    /// Its source does not translate.
+    Rejected(correxxt_parse::Rejected),
+    /// It cannot be read, or its image cannot be restored.
+    Raised(Raised),
 }
 
 /// The stack of the thread that runs a program.
@@ -5425,32 +5498,17 @@ fn execute_kept(
 ) -> (Outcome, Option<Interp>) {
     let probe = 0u8;
     let base = (&raw const probe).addr();
-    // `rexxc` translates its input as source, an image included: `rexxc`
-    // answers 13.1 at the `@` of a `.rxo` it is given.
-    let source = if matches!(entry, Entry::Translate(_)) {
-        correxxt_parse::ProgramSource::new(text, correxxt_parse::SourceKind::Program)
-    } else {
-        match compiled::program_source(text, path) {
-            Ok(source) => source,
-            Err(raised) => return (unrestorable_outcome(raised), None),
-        }
-    };
-    // A rejected source that passed an `EXTERNAL`'s resolution point needs an
-    // interpreter to resolve it in, which `Interp::raise_parse_failure` does.
-    let parsed = if let Entry::Translate(Some(required_level)) = entry {
-        correxxt_parse::program_from_with_language_level(source).map(|(program, level)| {
-            required_level.set(level);
-            program
-        })
-    } else {
-        correxxt_parse::program_from(source)
-    };
-    let program = match parsed {
-        Ok(program) => Ok(program),
-        Err(rejected) if rejected.binds.is_empty() => {
+    let program = match program_of(path, text, &entry) {
+        // With no exit to hand the report to, it needs no interpreter. A
+        // rejected source that passed an `EXTERNAL`'s resolution point needs one
+        // to resolve it in, which `Interp::raise_parse_failure` does.
+        Err(Unrun::Rejected(rejected)) if !invocation.has_exits() && rejected.binds.is_empty() => {
             return (parse_failure_outcome(path, &rejected), None);
         }
-        Err(rejected) => Err(rejected),
+        Err(Unrun::Raised(raised)) if !invocation.has_exits() => {
+            return (positionless_outcome(raised), None);
+        }
+        program => program,
     };
 
     let mut interp = Interp::new();
@@ -5587,7 +5645,12 @@ fn execute_kept(
             interp.set_switch_mode(mode);
         }
         match (entry, program) {
-            (_, Err(rejected)) => Err(interp.raise_parse_failure(&rejected, None)),
+            (_, Err(Unrun::Rejected(rejected))) => Err(interp.raise_parse_failure(&rejected, None)),
+            (_, Err(Unrun::Raised(mut raised))) => {
+                raised.delivery.positionless = true;
+                Err(raised.into())
+            }
+            (Entry::Report(_), Ok(_)) => unreachable!("a report of a program that was read"),
             (Entry::Translate(_), Ok(program)) => interp.translate(program),
             (Entry::Run | Entry::CollectEveryAlloc, Ok(program)) => {
                 interp.run_as_started(program, start, address)
