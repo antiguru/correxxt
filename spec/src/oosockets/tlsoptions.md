@@ -199,9 +199,23 @@ presents, with its private key and the certificates that issued it, read from a
 file as [the files rule](r:oosockets.tlsoptions.files) says, and returns
 nothing. A server needs one; a client presents one only to a server that asks.
 A file that cannot be used, or whose key is not that of its first certificate,
-raises [the files' error](r:oosockets.tlsoptions.files.errors), before `names`
-is checked. Fewer than one argument raise `SYNTAX 93.901`, more than three
-`93.902`.
+raises [the files' error](r:oosockets.tlsoptions.files.errors). The arguments
+are checked before the file is read, so that `names` that are not DNS names
+raise their error whatever the file holds, as in the example, whose file is not
+there. Fewer than one argument raise `SYNTAX 93.901`, more than three `93.902`.
+
+```rexx
+signal on syntax
+o = .TLSOptions~new~~certificate("c3zqnone.pem", "", "not a name!")
+say "made"
+exit
+syntax: say condition("o")~code
+::requires "oosockets.cls"
+```
+
+```output
+88.917
+```
 
 r[oosockets.tlsoptions.certificate.names]
 `names` gives the host names a server presents the certificate for: a string,
