@@ -309,9 +309,9 @@ declares it. The library sends it, with the <code>Alarm</code> or <code>Ticker</
 argument, when the alarm or ticker is cancelled by its <code>cancel</code> method while
 it is still waiting: an <code>Alarm</code> that has not gone off and was not cancelled
 before, or a <code>Ticker</code> that has not been cancelled before. A <code>cancel</code> of an
-<code>Alarm</code> that has already gone off and a second <code>cancel</code> of an <code>Alarm</code> or a
-<code>Ticker</code> (<a href="#r-class.alarmnotification.deviation.119">Deviation 119</a>) send
-nothing more.</p>
+<code>Alarm</code> that has already gone off and a second <code>cancel</code> of an <code>Alarm</code>
+(<a href="#r-class.alarmnotification.deviation.119">Deviation 119</a>) or a <code>Ticker</code>
+(<a href="ticker.html#r-class.ticker.cancel.again">the ticker's rule</a>) send nothing more.</p>
 <pre><code class="language-rexx">n = .note~new
 a = .alarm~new(60, n, 'cancelled')
 a~cancel
@@ -360,27 +360,12 @@ c1: say 'answered nothing:' condition('o')~code
 answered nothing: 91.999
 </code></pre>
 <div class="rule" id="r-class.alarmnotification.deviation.119"><a href="#r-class.alarmnotification.deviation.119">[class.alarmnotification.deviation.119]</a> <a class="deviation-link" href="../deviations.html#deviation-119">Deviation 119</a></div>
-<p>A second <code>cancel</code> of an <code>Alarm</code> or a <code>Ticker</code> sends its target nothing
-(<a href="../deviations.html#deviation-119">Deviation 119</a>). ooRexx sends the target <code>cancel</code> once or
-twice for it, depending on timing, so the examples are not a test of the
-owning rule on ooRexx. The first sends <code>cancel</code> twice to a <code>Ticker</code> that is
-still five seconds away, the second to such an <code>Alarm</code>, and the implementation
-prints a line for each message it receives.</p>
-<pre><code class="language-rexx">n = .n~new
-t = .ticker~new(5, n)
-t~cancel
-t~cancel
-call syssleep 0.2
-say 'done'
-exit
-::class n inherit alarmnotification
-::method cancel unguarded
-  say 'cancel sent'
-</code></pre>
-<pre><code class="language-output no-oracle">cancel sent
-done
-</code></pre>
-<p class="example-status">Not run on the oracle.</p>
+<p>A second <code>cancel</code> of an <code>Alarm</code> sends its target nothing (<a href="../deviations.html#deviation-119">Deviation 119</a>).
+ooRexx sends the target <code>cancel</code> once or twice for it, depending on timing, so
+the example is not a test of the owning rule on ooRexx. It sends <code>cancel</code>
+twice to an <code>Alarm</code> that is still five seconds away, and the implementation
+prints a line for each message it receives. A <code>Ticker</code> is sent <code>cancel</code> once
+in both (<a href="ticker.html#r-class.ticker.cancel.again">the ticker's rule</a>).</p>
 <pre><code class="language-rexx">n = .n~new
 a = .alarm~new(5, n)
 a~cancel

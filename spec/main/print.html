@@ -52472,9 +52472,9 @@ declares it. The library sends it, with the <code>Alarm</code> or <code>Ticker</
 argument, when the alarm or ticker is cancelled by its <code>cancel</code> method while
 it is still waiting: an <code>Alarm</code> that has not gone off and was not cancelled
 before, or a <code>Ticker</code> that has not been cancelled before. A <code>cancel</code> of an
-<code>Alarm</code> that has already gone off and a second <code>cancel</code> of an <code>Alarm</code> or a
-<code>Ticker</code> (<a href="classes/alarmnotification.html#r-class.alarmnotification.deviation.119">Deviation 119</a>) send
-nothing more.</p>
+<code>Alarm</code> that has already gone off and a second <code>cancel</code> of an <code>Alarm</code>
+(<a href="classes/alarmnotification.html#r-class.alarmnotification.deviation.119">Deviation 119</a>) or a <code>Ticker</code>
+(<a href="classes/ticker.html#r-class.ticker.cancel.again">the ticker's rule</a>) send nothing more.</p>
 <pre><code class="language-rexx">n = .note~new
 a = .alarm~new(60, n, 'cancelled')
 a~cancel
@@ -52523,27 +52523,12 @@ c1: say 'answered nothing:' condition('o')~code
 answered nothing: 91.999
 </code></pre>
 <div class="rule" id="r-class.alarmnotification.deviation.119"><a href="classes/alarmnotification.html#r-class.alarmnotification.deviation.119">[class.alarmnotification.deviation.119]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-119">Deviation 119</a></div>
-<p>A second <code>cancel</code> of an <code>Alarm</code> or a <code>Ticker</code> sends its target nothing
-(<a href="classes/../deviations.html#deviation-119">Deviation 119</a>). ooRexx sends the target <code>cancel</code> once or
-twice for it, depending on timing, so the examples are not a test of the
-owning rule on ooRexx. The first sends <code>cancel</code> twice to a <code>Ticker</code> that is
-still five seconds away, the second to such an <code>Alarm</code>, and the implementation
-prints a line for each message it receives.</p>
-<pre><code class="language-rexx">n = .n~new
-t = .ticker~new(5, n)
-t~cancel
-t~cancel
-call syssleep 0.2
-say 'done'
-exit
-::class n inherit alarmnotification
-::method cancel unguarded
-  say 'cancel sent'
-</code></pre>
-<pre><code class="language-output no-oracle">cancel sent
-done
-</code></pre>
-<p class="example-status">Not run on the oracle.</p>
+<p>A second <code>cancel</code> of an <code>Alarm</code> sends its target nothing (<a href="classes/../deviations.html#deviation-119">Deviation 119</a>).
+ooRexx sends the target <code>cancel</code> once or twice for it, depending on timing, so
+the example is not a test of the owning rule on ooRexx. It sends <code>cancel</code>
+twice to an <code>Alarm</code> that is still five seconds away, and the implementation
+prints a line for each message it receives. A <code>Ticker</code> is sent <code>cancel</code> once
+in both (<a href="classes/ticker.html#r-class.ticker.cancel.again">the ticker's rule</a>).</p>
 <pre><code class="language-rexx">n = .n~new
 a = .alarm~new(5, n)
 a~cancel
@@ -89586,7 +89571,7 @@ bad: return condition('o')~code
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="ticker"><a class="header" href="#ticker">Ticker</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; Ticker Class; Builtin Classes &gt; Utility Classes &gt; Ticker Class &gt; attachment; Builtin Classes &gt; Utility Classes &gt; Ticker Class &gt; cancel; Builtin Classes &gt; Utility Classes &gt; Ticker Class &gt; canceled/cancelled; Builtin Classes &gt; Utility Classes &gt; Ticker Class &gt; init; Builtin Classes &gt; Utility Classes &gt; Ticker Class &gt; interval</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-119">D119</a>, <a href="classes/../deviations.html#deviation-135">D135</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a>, <a href="classes/../deviations.html#deviation-239">D239</a></p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-135">D135</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a>, <a href="classes/../deviations.html#deviation-239">D239</a></p>
 <p>A <code>Ticker</code> is a repeating timer. It is made for an interval, a target that
 wants to hear of it and, if the program likes, an object to attach; at the end
 of every interval it sends its target <code>triggered</code>, until it is cancelled, and
@@ -90023,7 +90008,7 @@ cancelled it stops the ticker: no <code>triggered</code> is sent from then on, <
 answers 1, and the target is sent <code>cancel</code> with the ticker as its argument, as
 <a href="classes/alarmnotification.html#r-class.alarmnotification.cancel">the notification rule</a> says. The flag is
 already 1 when the target receives <code>cancel</code>. A second <code>cancel</code> of a ticker
-sends the target nothing (<a href="classes/ticker.html#r-class.ticker.deviation.119">Deviation 119</a>). A
+sends the target nothing (<a href="classes/ticker.html#r-class.ticker.cancel.again">the rule below</a>). A
 ticker that is cancelled from the <code>triggered</code> of its own target stops in the
 same way.</p>
 <pre><code class="language-rexx">n = .note~new
@@ -90204,12 +90189,11 @@ t~cancel
 </code></pre>
 <pre><code class="language-output">00:01:00.000000 sends 0
 </code></pre>
-<div class="rule" id="r-class.ticker.deviation.119"><a href="classes/ticker.html#r-class.ticker.deviation.119">[class.ticker.deviation.119]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-119">Deviation 119</a></div>
-<p>A second <code>cancel</code> of a ticker that was cancelled sends its target nothing, as
-the notification page states (<a href="classes/alarmnotification.html#r-class.alarmnotification.deviation.119">Deviation
-119</a>). ooRexx sends the target
-<code>cancel</code> once or twice for it, depending on timing, so the example is not run
-against it; the target prints a line for each <code>cancel</code> it is sent.</p>
+<div class="rule" id="r-class.ticker.cancel.again"><a href="classes/ticker.html#r-class.ticker.cancel.again">[class.ticker.cancel.again]</a></div>
+<p>A second <code>cancel</code> of a ticker that was cancelled sends its target nothing, also
+when it follows the first at once. The target in the example prints a line for
+each <code>cancel</code> it is sent. An <code>Alarm</code> differs here (<a href="classes/alarm.html#r-class.alarm.deviation.119">Deviation
+119</a>).</p>
 <pre><code class="language-rexx">n = .n~new
 t = .ticker~new(60, n)
 t~cancel
@@ -90221,10 +90205,9 @@ exit
 ::method cancel unguarded
   say 'cancel sent'
 </code></pre>
-<pre><code class="language-output no-oracle">cancel sent
+<pre><code class="language-output">cancel sent
 done
 </code></pre>
-<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.ticker.deviation.135"><a href="classes/ticker.html#r-class.ticker.deviation.135">[class.ticker.deviation.135]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-135">Deviation 135</a></div>
 <p>A subclass of <code>Ticker</code> whose <code>init</code> does not send <code>init</code> to its superclass, by
 <code>self~init:super</code> or <code>FORWARD</code>, makes a ticker that is not set, and every
@@ -138377,9 +138360,24 @@ presents, with its private key and the certificates that issued it, read from a
 file as <a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.files">the files rule</a> says, and returns
 nothing. A server needs one; a client presents one only to a server that asks.
 A file that cannot be used, or whose key is not that of its first certificate,
-raises <a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.files.errors">the files' error</a>, before <code>names</code>
-is checked. Fewer than one argument raise <code>SYNTAX 93.901</code>, more than three
-<code>93.902</code>.</p>
+raises <a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.files.errors">the files' error</a>. The arguments
+are checked before the file is read, so that <code>names</code> that are not DNS names
+raise their error whatever the file holds, as in the example, whose file is not
+there. Fewer than one argument raise <code>SYNTAX 93.901</code>, more than three <code>93.902</code>.</p>
+<pre><code class="language-rexx">signal on syntax
+o = .TLSOptions~new~~certificate("c3zqnone.pem", "", "not a name!")
+say "made"
+exit
+syntax: say condition("o")~code
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">88.917
+</code></pre>
+<blockquote>
+<p>ooRexx's <code>certificate</code> takes a fourth argument, a file with an OCSP response
+that a server staples to its certificate, which correxxt does not implement
+yet (#1954), so a fourth argument raises <code>SYNTAX 93.902</code> here.</p>
+</blockquote>
 <div class="rule" id="r-oosockets.tlsoptions.certificate.names"><a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.certificate.names">[oosockets.tlsoptions.certificate.names]</a></div>
 <p><code>names</code> gives the host names a server presents the certificate for: a string,
 or an <code>Array</code> of strings, each item's string value; <code>.nil</code> is as if it were
@@ -162755,12 +162753,14 @@ subclasses of the other collection classes. <code>DO OVER</code> treats a <code>
 items it holds (<a href="instructions/do.html#r-instr.do.deviation.118">rule</a>); widened by the owner on
 2026-12-11 (#1097).</p>
 <p class="deviation-uses">Stated in <a href="classes/collection.html#r-class.collection.deviation.118"><code>class.collection.deviation.118</code></a>, <a href="classes/directory.html#r-class.directory.deviation.118"><code>class.directory.deviation.118</code></a>, <a href="classes/file.html#r-class.file.deviation.118"><code>class.file.deviation.118</code></a>, <a href="classes/list.html#r-class.list.deviation.118"><code>class.list.deviation.118</code></a>, <a href="classes/message.html#r-class.message.deviation.118"><code>class.message.deviation.118</code></a>, <a href="classes/method.html#r-class.method.deviation.118"><code>class.method.deviation.118</code></a>, <a href="classes/monitor.html#r-class.monitor.deviation.118"><code>class.monitor.deviation.118</code></a>, <a href="classes/object.html#r-class.object.deviation.118"><code>class.object.deviation.118</code></a>, <a href="classes/orderedcollection.html#r-class.orderedcollection.deviation.118"><code>class.orderedcollection.deviation.118</code></a>, <a href="classes/package.html#r-class.package.deviation.118"><code>class.package.deviation.118</code></a>, <a href="classes/relation.html#r-class.relation.deviation.118"><code>class.relation.deviation.118</code></a>, <a href="classes/routine.html#r-class.routine.deviation.118"><code>class.routine.deviation.118</code></a>, <a href="classes/stem.html#r-class.stem.deviation.118"><code>class.stem.deviation.118</code></a>, <a href="classes/stringtable.html#r-class.stringtable.deviation.118"><code>class.stringtable.deviation.118</code></a>, <a href="classes/supplier.html#r-class.supplier.deviation.118"><code>class.supplier.deviation.118</code></a>, <a href="classes/variablereference.html#r-class.variablereference.deviation.118"><code>class.variablereference.deviation.118</code></a>, <a href="instructions/do.html#r-instr.do.deviation.118"><code>instr.do.deviation.118</code></a>, <a href="instructions/forward.html#r-instr.forward.deviation.118"><code>instr.forward.deviation.118</code></a>.</p>
-<h2 id="deviation-119"><a class="header" href="#deviation-119">119. A second cancel of an Alarm or a Ticker sends nothing</a></h2>
-<p>A notification target of an <code>Alarm</code> or a <code>Ticker</code> is sent <code>cancel</code> once, when
-the alarm or ticker is cancelled while it is waiting; a second <code>cancel</code> of the
-same alarm or ticker sends it nothing. ooRexx sends the target <code>cancel</code> once or
-twice for a second <code>cancel</code>, depending on timing.</p>
-<p class="deviation-uses">Stated in <a href="classes/alarm.html#r-class.alarm.deviation.119"><code>class.alarm.deviation.119</code></a>, <a href="classes/alarmnotification.html#r-class.alarmnotification.deviation.119"><code>class.alarmnotification.deviation.119</code></a>, <a href="classes/ticker.html#r-class.ticker.deviation.119"><code>class.ticker.deviation.119</code></a>.</p>
+<h2 id="deviation-119"><a class="header" href="#deviation-119">119. A second cancel of an Alarm sends nothing</a></h2>
+<p>A notification target of an <code>Alarm</code> is sent <code>cancel</code> once, when the alarm is
+cancelled while it is waiting; a second <code>cancel</code> of the same alarm sends it
+nothing. ooRexx sends the target <code>cancel</code> once or twice for a second <code>cancel</code>,
+depending on timing. Narrowed on 2026-12-26: ooRexx r14327 sent a <code>Ticker</code>'s
+target <code>cancel</code> once in 600 runs, as correxxt does
+(<a href="classes/ticker.html#r-class.ticker.cancel.again">rule</a>).</p>
+<p class="deviation-uses">Stated in <a href="classes/alarm.html#r-class.alarm.deviation.119"><code>class.alarm.deviation.119</code></a>, <a href="classes/alarmnotification.html#r-class.alarmnotification.deviation.119"><code>class.alarmnotification.deviation.119</code></a>. Cited in <a href="classes/ticker.html">Ticker</a>.</p>
 <h2 id="deviation-120"><a class="header" href="#deviation-120">120. previous of an index beyond the array answers the last item</a></h2>
 <p><code>previous</code> of an index with a component beyond its dimension, one or all of
 the components, answers the index of the last item in the order of <code>allItems</code>

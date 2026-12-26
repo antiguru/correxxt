@@ -332,9 +332,24 @@ presents, with its private key and the certificates that issued it, read from a
 file as <a href="#r-oosockets.tlsoptions.files">the files rule</a> says, and returns
 nothing. A server needs one; a client presents one only to a server that asks.
 A file that cannot be used, or whose key is not that of its first certificate,
-raises <a href="#r-oosockets.tlsoptions.files.errors">the files' error</a>, before <code>names</code>
-is checked. Fewer than one argument raise <code>SYNTAX 93.901</code>, more than three
-<code>93.902</code>.</p>
+raises <a href="#r-oosockets.tlsoptions.files.errors">the files' error</a>. The arguments
+are checked before the file is read, so that <code>names</code> that are not DNS names
+raise their error whatever the file holds, as in the example, whose file is not
+there. Fewer than one argument raise <code>SYNTAX 93.901</code>, more than three <code>93.902</code>.</p>
+<pre><code class="language-rexx">signal on syntax
+o = .TLSOptions~new~~certificate("c3zqnone.pem", "", "not a name!")
+say "made"
+exit
+syntax: say condition("o")~code
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">88.917
+</code></pre>
+<blockquote>
+<p>ooRexx's <code>certificate</code> takes a fourth argument, a file with an OCSP response
+that a server staples to its certificate, which correxxt does not implement
+yet (#1954), so a fourth argument raises <code>SYNTAX 93.902</code> here.</p>
+</blockquote>
 <div class="rule" id="r-oosockets.tlsoptions.certificate.names"><a href="#r-oosockets.tlsoptions.certificate.names">[oosockets.tlsoptions.certificate.names]</a></div>
 <p><code>names</code> gives the host names a server presents the certificate for: a string,
 or an <code>Array</code> of strings, each item's string value; <code>.nil</code> is as if it were

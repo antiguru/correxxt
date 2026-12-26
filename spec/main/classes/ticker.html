@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="ticker"><a class="header" href="#ticker">Ticker</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; Ticker Class; Builtin Classes &gt; Utility Classes &gt; Ticker Class &gt; attachment; Builtin Classes &gt; Utility Classes &gt; Ticker Class &gt; cancel; Builtin Classes &gt; Utility Classes &gt; Ticker Class &gt; canceled/cancelled; Builtin Classes &gt; Utility Classes &gt; Ticker Class &gt; init; Builtin Classes &gt; Utility Classes &gt; Ticker Class &gt; interval</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-119">D119</a>, <a href="../deviations.html#deviation-135">D135</a>, <a href="../deviations.html#deviation-183">D183</a>, <a href="../deviations.html#deviation-206">D206</a>, <a href="../deviations.html#deviation-239">D239</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-135">D135</a>, <a href="../deviations.html#deviation-183">D183</a>, <a href="../deviations.html#deviation-206">D206</a>, <a href="../deviations.html#deviation-239">D239</a></p>
 <p>A <code>Ticker</code> is a repeating timer. It is made for an interval, a target that
 wants to hear of it and, if the program likes, an object to attach; at the end
 of every interval it sends its target <code>triggered</code>, until it is cancelled, and
@@ -612,7 +612,7 @@ cancelled it stops the ticker: no <code>triggered</code> is sent from then on, <
 answers 1, and the target is sent <code>cancel</code> with the ticker as its argument, as
 <a href="alarmnotification.html#r-class.alarmnotification.cancel">the notification rule</a> says. The flag is
 already 1 when the target receives <code>cancel</code>. A second <code>cancel</code> of a ticker
-sends the target nothing (<a href="#r-class.ticker.deviation.119">Deviation 119</a>). A
+sends the target nothing (<a href="#r-class.ticker.cancel.again">the rule below</a>). A
 ticker that is cancelled from the <code>triggered</code> of its own target stops in the
 same way.</p>
 <pre><code class="language-rexx">n = .note~new
@@ -793,12 +793,11 @@ t~cancel
 </code></pre>
 <pre><code class="language-output">00:01:00.000000 sends 0
 </code></pre>
-<div class="rule" id="r-class.ticker.deviation.119"><a href="#r-class.ticker.deviation.119">[class.ticker.deviation.119]</a> <a class="deviation-link" href="../deviations.html#deviation-119">Deviation 119</a></div>
-<p>A second <code>cancel</code> of a ticker that was cancelled sends its target nothing, as
-the notification page states (<a href="alarmnotification.html#r-class.alarmnotification.deviation.119">Deviation
-119</a>). ooRexx sends the target
-<code>cancel</code> once or twice for it, depending on timing, so the example is not run
-against it; the target prints a line for each <code>cancel</code> it is sent.</p>
+<div class="rule" id="r-class.ticker.cancel.again"><a href="#r-class.ticker.cancel.again">[class.ticker.cancel.again]</a></div>
+<p>A second <code>cancel</code> of a ticker that was cancelled sends its target nothing, also
+when it follows the first at once. The target in the example prints a line for
+each <code>cancel</code> it is sent. An <code>Alarm</code> differs here (<a href="alarm.html#r-class.alarm.deviation.119">Deviation
+119</a>).</p>
 <pre><code class="language-rexx">n = .n~new
 t = .ticker~new(60, n)
 t~cancel
@@ -810,10 +809,9 @@ exit
 ::method cancel unguarded
   say 'cancel sent'
 </code></pre>
-<pre><code class="language-output no-oracle">cancel sent
+<pre><code class="language-output">cancel sent
 done
 </code></pre>
-<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.ticker.deviation.135"><a href="#r-class.ticker.deviation.135">[class.ticker.deviation.135]</a> <a class="deviation-link" href="../deviations.html#deviation-135">Deviation 135</a></div>
 <p>A subclass of <code>Ticker</code> whose <code>init</code> does not send <code>init</code> to its superclass, by
 <code>self~init:super</code> or <code>FORWARD</code>, makes a ticker that is not set, and every
