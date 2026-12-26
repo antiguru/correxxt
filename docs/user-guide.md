@@ -84,6 +84,47 @@ rexx hello.rex Ada
 Expected output: `Hello, Ada`. Correxxt provides no sandbox; do not run
 untrusted programs without operating-system isolation (see [Security](../SECURITY.md)).
 
+`rexx -h` lists the option words and the environment variables that the
+command reads.
+[Invocation](../spec/src/environment/invocation.md#the-forms-and-the-option-words)
+
+### A program in two files
+
+A program can load routines and classes from another file with `::REQUIRES`.
+Make two directories, `app` and `lib`, and save the following as
+`app/main.rex`. The main program's clauses come first, and the directives
+after them.
+
+```rexx
+say greeting('Ada')
+
+::requires 'greet.rex'
+```
+
+Save the following as `lib/greet.rex`.
+
+```rexx
+::routine greeting public
+  use arg name
+  return 'Hello,' name
+```
+
+Run it with `lib` in `REXX_PATH`:
+
+```sh
+REXX_PATH=$PWD/lib rexx app/main.rex
+```
+
+Expected output: `Hello, Ada`. A required file is looked for in the
+directory of the file that requires it, then in the current directory, then
+in each directory of `REXX_PATH` and then of `PATH`, separated by colons.
+Without `REXX_PATH` the run ends with error 43.901, `::REQUIRES file
+"greet.rex" not found`. If you see that error, check that the name in the
+directive matches the file's name, case included, and that its directory is
+in one of those places. A name without an extension is also tried with
+`.cls`, the extension of the requiring file, `.REX` and `.rex`.
+[Search](../spec/src/environment/search.md#the-places)
+
 If your installation includes `rexxc` (not the Windows ZIP), check that it
 translates or compile it to an image and run that image:
 

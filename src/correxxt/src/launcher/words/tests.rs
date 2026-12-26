@@ -79,6 +79,39 @@ fn words_without_a_program() {
 }
 
 #[test]
+fn a_help_word_without_a_program_asks_for_help() {
+    for list in [
+        &["-h"][..],
+        &["-H"],
+        &["-help"],
+        &["--help"],
+        &["-x", "-u", "-h"],
+    ] {
+        assert_eq!(read(&words(list)), Command::Help, "{list:?}");
+    }
+    // A program named after one runs, as on ooRexx.
+    let started = run(&["-h", "p", "--help"]);
+    assert_eq!(started.program, Program::File(b"p".to_vec()));
+    assert_eq!(started.arguments, words(&["--help"]));
+    assert_eq!(started.first_index, 2);
+    assert_eq!(
+        run(&["--help", "-e", "say 1"]).program,
+        Program::Text(b"say 1".to_vec())
+    );
+    for list in [&["-h", "-v"][..], &["-v", "--help"]] {
+        assert_eq!(read(&words(list)), Command::Version, "{list:?}");
+    }
+    for list in [
+        &["-h", "-e"][..],
+        &["--help", "-o"],
+        &["--HELP"],
+        &["--helpme"],
+    ] {
+        assert_eq!(read(&words(list)), Command::Usage, "{list:?}");
+    }
+}
+
+#[test]
 fn unbuffered_is_an_option_word() {
     assert!(run(&["-u", "p"]).unbuffered);
     assert!(run(&["-U", "-e", "say 1"]).unbuffered);

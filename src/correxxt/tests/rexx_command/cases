@@ -781,6 +781,23 @@ err> <usage>
 err> <usage>
 err> <usage>
 
+# a help word before a program name is ignored, and the program runs
+# (env.invocation.help)
+run
+-h
+t
+----
+rc> 0
+out> hi from t
+
+run
+--help
+t
+--help
+----
+rc> 0
+out> hi from t
+
 # the program search (env.invocation.program, env.invocation.notfound)
 run
 t

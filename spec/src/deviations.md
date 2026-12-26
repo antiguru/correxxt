@@ -2875,3 +2875,11 @@ days of the United States at 02:00 local time, on every host
 ([rule](r:bif.time.deviation.292)). ooRexx takes the days and the hour from the
 file `posixrules` of the host where there is one, so that one `TZ` can mean
 another time on another host. Ruled by the owner on 2026-12-25.
+
+## 295. Help for the command
+
+`rexx -h` and `rexx --help` with no program write a help text that lists the
+option words to standard output and end with the status 0
+([rule](r:env.invocation.deviation.295)). ooRexx gives the usage text and the
+status 255 for them, as for any option word that it does not know. A command
+that names a program runs it on both. Ruled by the owner on 2026-12-26.
