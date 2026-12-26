@@ -1,4 +1,21 @@
-# The programs that may differ in `compare-engines.yml`: the program, a tab, the reason.
+# The programs that may differ in `compare-engines.yml`: the program, a tab, the reason. `open:` marks a
+# difference to be fixed or ruled on, and `at times:` a program that need not differ in every run.
+lang/address_cd.rex	open: a cd to file/.. succeeds
+lang/file_queries.rex	open: .File~isCaseSensitive answers 1
 lang/package_writes.rex	the order of a hash collection (Deviation 33)
+lang/parse_sources.rex	open: PARSE SOURCE and RexxInfo name Linux
+lang/rexx_info_readers.rex	open: PARSE SOURCE and RexxInfo name Linux
+lang/rexxutil_file_copy_move.rex	open: SysFileMove of a file onto itself answers 0
+lang/rexxutil_file_date_time.rex	open: a file time before 1677
+lang/rexxutil_file_tree.rex	open: SysFileTree finds no name in another case
+lang/rexxutil_library_requires.rex	a RexxUtil function that ooRexx leaves out on macOS
+lang/rexxutil_messages.rex	open: SysGetMessage finds a catalog that ooRexx does not
+lang/routine_introspection.rex	open: PARSE SOURCE and RexxInfo name Linux
+lang/source_arg.rex	open: PARSE SOURCE and RexxInfo name Linux
+lang/sys_file_functions.rex	a RexxUtil function that ooRexx leaves out on macOS
+lang/sys_semaphore_names_rejected.rex	a RexxUtil function that ooRexx leaves out on macOS
+lang/sys_semaphore_poll_takes_at_its_poll.rex	a RexxUtil function that ooRexx leaves out on macOS
+lang/sys_semaphore_post_waits_for_the_next_poll.rex	a RexxUtil function that ooRexx leaves out on macOS
+lang/sys_wait_event_sem_timeout_not_int.rex	a RexxUtil function that ooRexx leaves out on macOS
 lang/trace_entry_refused.rex	the text of a trace line
 lang/trace_output_invalid_destination.rex	the text of a trace line

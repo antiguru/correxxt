@@ -260,9 +260,11 @@ counts as a major one, as Cargo reads it.
   request, 32-bit x86 runs part of it there and all of it on `main`, macOS
   runs it nightly, and Windows runs the API libraries' tests and smoke runs of
   the interpreter. The comparison with ooRexx itself, which runs the ooTest
-  suite and the corpus under both interpreters, runs nightly on Linux x86-64
-  only, and its results are in the
-  [conformance summary](https://antiguru.github.io/correxxt/conformance/). correxxt may build elsewhere, but nothing checks it there.
+  suite and the corpus under both interpreters, runs nightly on Linux x86-64,
+  and its results are in the
+  [conformance summary](https://antiguru.github.io/correxxt/conformance/). On
+  Windows and macOS the corpus alone runs under both, and the lists in `ci/`
+  name the programs that still differ there. correxxt may build elsewhere, but nothing checks it there.
   Host-specific routines vary by platform. The Linux release archives and the
   Debian package are built on Ubuntu 24.04 and checked to need glibc 2.39 at
   most, so they run on Ubuntu 24.04 and newer and on Debian 13. Older systems,
@@ -270,6 +272,7 @@ counts as a major one, as Cargo reads it.
   [Test workflow](../.github/workflows/test.yml),
   [macOS tests](../.github/workflows/macos-nightly.yml),
   [Windows checks](../.github/workflows/windows-check.yml),
+  [comparison on Windows and macOS](../.github/workflows/compare-engines.yml),
   [Release builds](../.github/workflows/release.yml)
 - Some packages that ooRexx installs are not included, so `::requires` finds one
   of them only when a copy is on the search path: `parser.cls` and

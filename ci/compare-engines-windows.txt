@@ -1,4 +1,112 @@
-# The programs that may differ in `compare-engines.yml`: the program, a tab, the reason.
+# The programs that may differ in `compare-engines.yml`: the program, a tab, the reason. `open:` marks a
+# difference to be fixed or ruled on, and `at times:` a program that need not differ in every run.
+lang/address_cd.rex	open: a path of the system begins with \\?\
+lang/builtin_class_names.rex	classes and routines that one of the two has on Windows alone
+lang/class_new.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/command_background_child.rex	at times: a command of the program goes on after its end
+lang/command_dispatch.rex	open: the return status of a command that fails or is not there
+lang/command_environments.rex	open: the return status of a command that fails or is not there
+lang/command_internal.rex	open: a path of the system begins with \\?\
+lang/command_options_failure_syntax.rex	open: the return status of a command that fails or is not there
+lang/command_redirected_off_baton.rex	at times: a command waits for a pipe until the time is up
+lang/command_redirected_target_raises_part_line.rex	at times: a command waits for a pipe until the time is up
+lang/command_redirected_targets_mid_command.rex	at times: a command waits for a pipe until the time is up
+lang/compile_failure_condition_origin.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/concat_operand_shapes.rex	open: a line ends with a line feed alone
+lang/condition_object_origin.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/constant_expression_level.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/constant_expression_traceline.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/context_rs_command.rex	open: the return status of a command that fails or is not there
+lang/directive_attribute_external_bind.rex	open: the separator of .File is a slash
+lang/directive_method_external_bind.rex	open: the separator of .File is a slash
+lang/environment_directory_surface.rex	classes and routines that one of the two has on Windows alone
+lang/environment_symbol_after_store_changes.rex	classes and routines that one of the two has on Windows alone
+lang/event_semaphore_post_reset_wait.rex	open: an event or mutex semaphore, or the timer
+lang/external_call_dynamic_search_start.rex	open: the search for an external program beside its caller
+lang/external_program_levels.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/file_queries.rex	open: not looked at yet
+lang/finally_pending_survives_collection.rex	open: a line ends with a line feed alone
+lang/input_stream_object_reader.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/install_error_in_called_file.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/library_callback_numbers.rex	open: not looked at yet
+lang/library_command_redirect.rex	open: a line ends with a line feed alone
+lang/library_condition_reported_on_return.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/library_raise_condition_call_on.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/library_refusal_reraised_rust.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/library_routine_string_argument_rust.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/live_frames_nested_primitives.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/local_entries.rex	open: a line ends with a line feed alone
+lang/message_send_held_thrown_objects.rex	open: a line ends with a line feed alone
+lang/message_send_settled_propagated_required.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/method_source_conversions.rex	open: a line ends with a line feed alone
+lang/native_reraise_position.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/package_external_merge_held.rex	open: the search for an external program beside its caller
 lang/package_writes.rex	the order of a hash collection (Deviation 33)
+lang/parse_sources.rex	open: PARSE SOURCE and RexxInfo name Linux
+lang/path_names_not_utf8.rex	open: the code of an error at opening a file
+lang/platform_internal_routines.rex	open: a path of the system begins with \\?\
+lang/platform_qualify_setlocal.rex	open: not looked at yet
+lang/primitive_frame_past_override.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/propagated_leaving_levels.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/requires_dynamic_search_start.rex	open: the search for an external program beside its caller
+lang/requires_install_levels.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/rexx_info_readers.rex	open: PARSE SOURCE and RexxInfo name Linux
+lang/rexxutil_dump_variables.rex	open: a line ends with a line feed alone
+lang/rexxutil_file_copy_move.rex	open: a file name that is not UTF-8
+lang/rexxutil_file_date_time.rex	at times: the free space changes between the runs
+lang/rexxutil_file_search.rex	open: the search for an external program beside its caller
+lang/rexxutil_file_tests.rex	open: a file name that is not UTF-8
+lang/rexxutil_file_tree.rex	open: a path of the system begins with \\?\
+lang/rexxutil_library_requires.rex	classes and routines that one of the two has on Windows alone
+lang/rexxutil_messages.rex	open: not looked at yet
+lang/rexxutil_qualified_names.rex	open: the code of an error at opening a file
+lang/rexxutil_search_path.rex	open: the search for an external program beside its caller
+lang/rexxutil_temp_file_name.rex	open: not looked at yet
+lang/routine_introspection.rex	open: PARSE SOURCE and RexxInfo name Linux
+lang/scope_internal_depth.rex	open: SETLOCAL answers 1 and restores more
+lang/scope_setlocal_method.rex	open: SETLOCAL answers 1 and restores more
+lang/scope_setlocal_routine.rex	open: SETLOCAL answers 1 and restores more
+lang/security_manager_set_during_install.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/signal_on_missing_label_native.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/source_arg.rex	open: PARSE SOURCE and RexxInfo name Linux
+lang/stackframes_sortwith_comparator.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/std_stream_writes.rex	the text of a system error
+lang/stream_append_held.rex	open: a line ends with a line feed alone
+lang/stream_boundary_report.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/stream_builtins.rex	open: a line ends with a line feed alone
+lang/stream_charin_eof.rex	open: not looked at yet
+lang/stream_chars_lines.rex	open: a line ends with a line feed alone
+lang/stream_command_open_failure.rex	open: the code of an error at opening a file
+lang/stream_command_position.rex	open: a line ends with a line feed alone
+lang/stream_lineout_position.rex	open: a line ends with a line feed alone
+lang/stream_nobuffer_positions.rex	open: a line ends with a line feed alone
+lang/stream_notready_names.rex	the text of a system error
+lang/stream_notready_trap.rex	the text of a system error
+lang/stream_open_errors.rex	the text of a system error
+lang/stream_open_write_only.rex	open: a line ends with a line feed alone
+lang/stream_position_arguments.rex	open: not looked at yet
+lang/stream_seek.rex	open: a line ends with a line feed alone
+lang/stream_seek_line.rex	open: a line ends with a line feed alone
+lang/stream_table_sharing.rex	open: not looked at yet
+lang/stream_transient_queries.rex	at times: a command of the program goes on after its end
+lang/stream_write_only_reads.rex	at times: a command of the program goes on after its end
+lang/stream_write_positions.rex	open: a line ends with a line feed alone
+lang/stream_writes_held.rex	open: a line ends with a line feed alone
+lang/string_answer_array.rex	open: a line ends with a line feed alone
+lang/string_equals_string_value.rex	open: a line ends with a line feed alone
+lang/sys_file_functions.rex	open: a path of the system begins with \\?\
+lang/sys_semaphore_names_rejected.rex	open: an event or mutex semaphore, or the timer
+lang/sys_semaphore_post_waits_for_the_next_poll.rex	open: an event or mutex semaphore, or the timer
+lang/throw_description_object_caught.rex	open: a line ends with a line feed alone
+lang/throw_objects_survive_collection.rex	open: a line ends with a line feed alone
+lang/timer_post_reads_the_waiters_cancel.rex	open: an event or mutex semaphore, or the timer
+lang/timer_remainder_modulo_2_32.rex	open: an event or mutex semaphore, or the timer
 lang/trace_entry_refused.rex	the text of a trace line
+lang/trace_object_activity_fields.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
 lang/trace_output_invalid_destination.rex	the text of a trace line
+lang/translation_error_in_called_file.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/trapped_condition_native_levels.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/trapped_condition_native_levels_filespec.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/trapped_condition_raising_frames.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/trapped_condition_raising_program.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/write_position_after_buffered_read.rex	open: a line ends with a line feed alone
