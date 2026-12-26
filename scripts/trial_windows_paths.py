@@ -7,10 +7,9 @@ import tempfile
 
 PATHS = r"""
 parse arg which
-names = .array~of('C:/a/b.txt', 'C:\a/b.txt', 'C:\a\b.txt', 'C:b.txt', 'a/b', 'a\b', '\a\b', '/a/b', -
-  '\\server\share\d\f.txt', '//server/share/f.txt', '\\server\share', '\\?\C:\a\b.txt', '\\.\NUL', -
-  'C:\', 'C:/', 'C:', 'C:\a\', 'C:/a/', 'C:\a\\b.txt', 'C:\a\..\b.txt', 'C:/a/./b.txt', '../b', '..\..\b', '.', '..', '', '\', '/', -
-  'C:\a.b\c.tar.gz', 'C:\a.b\c', 'C:/a.b/c', '.config', 'c.', 'c:\x\y.z', 'NUL', '1:\a', 'ab:\c', 'C:\a\b.txt ', 'C:\a\b.txt.')
+names = .array~of('C:\a\b.txt:s', 'C:/a/b.txt:s:$DATA', 'a\b:c', 'a/b:c', 'a:b:c', 'b.txt:s', ':', ':b', ':\b', 'C::b', 'C:\a.b\', 'a.b/', -
+  '\\?\UNC\server\share\f.txt', '//?/C:/a/b.txt', '\\server', '\\server\', '\\server\share\', '\\', '//', 'C:\\', 'C:\\a', 'a\\', 'a//b//', '..\', './', -
+  'C:..', 'C:.', 'C:\..\a', '\\server\share\..\..\f', 'C:\a\...', '...', '.a.b', 'a..b', 'a.', '.', 'a b\c d.e f', 'COM1', 'nul.txt', 'C:\a\NUL', 'z:b', 'Z:\q', 'C:\a\ ', 'C:\ a')
 if which == 'drive' then names = .array~of('C:b.txt', 'C:', 'D:b.txt', '\a\b', 'b')
 say 'cwd' directory()
 do name over names
@@ -60,7 +59,7 @@ def main():
             print(f"== {which}, status {status}\n{text}")
         print("== statuses: the process, %errorlevel% in a batch file, RC of ADDRESS SYSTEM")
         batch = directory / "status.bat"
-        batch.write_text(f'@"{rexx}" %1\n@echo %errorlevel%\n')
+        batch.write_text(f'@"{rexx}" %1 >nul 2>&1\n@echo %errorlevel%\n')
         asks = directory / "asks.rex"
         asks.write_text("parse arg command\naddress system command with output stem o. error stem e.\nsay 'RC' rc\n")
         programs = [(f"exit {value}".strip(), f"exit {value}\n") for value in STATUSES]

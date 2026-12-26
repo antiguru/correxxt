@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rev: [153481d4493bffcf82470892d33c7f2beea3509a, 7947a1041d356a885c83560ab2d565a56e4a236f]
+        rev: [153481d4493bffcf82470892d33c7f2beea3509a]
     defaults:
       run:
         shell: bash
