@@ -142,6 +142,10 @@ fn a_count_beyond_memory_answers_what_came() {
     );
 }
 
+/// A halt ends a CHARIN's wait on the standard input as a failed read, and
+/// the characters it had taken stay for the next read, which returns them
+/// first; ooRexx loses them, so that its next read answers `def`
+/// (Deviation 10).
 // spec: bif.charin.transient
 #[test]
 fn a_halt_ends_the_wait_as_a_failed_read() {
@@ -180,7 +184,7 @@ fn a_halt_ends_the_wait_as_a_failed_read() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        "halt unset ERROR:4\nnotready\ndef READY\n"
+        "halt unset ERROR:4\nnotready\nabc READY\n"
     );
 }
 
@@ -194,9 +198,10 @@ fn reached(dir: &Path, name: &str) {
     std::thread::sleep(PAUSE);
 }
 
-/// After a halt ended a CHARIN's wait and dropped what had come, a LINEIN
-/// reads the lines that come later whole, as on ooRexx: the line search starts
-/// again with the emptied buffer.
+/// After a halt ended a CHARIN's wait, a LINEIN reads first what the CHARIN
+/// had taken, and the earlier halted LINEIN before it, and then the line that
+/// comes later, whole. ooRexx drops what the CHARIN had taken, so that its
+/// LINEIN reads `ab` (Deviation 10).
 // spec: bif.charin.transient
 #[test]
 fn a_line_after_a_halted_count_is_read_whole() {
@@ -232,6 +237,6 @@ fn a_line_after_a_halted_count_is_read_whole() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        "L1 <>\nhalt at 3\nC1 <>\nhalt at 5\nL2 <ab>\nL3 <cd>\n"
+        "L1 <>\nhalt at 3\nC1 <>\nhalt at 5\nL2 <abcab>\nL3 <cd>\n"
     );
 }
