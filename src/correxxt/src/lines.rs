@@ -115,19 +115,18 @@ pub(crate) fn read_into(
 pub(crate) fn count_lines_from(file: &mut std::fs::File, position: u64) -> std::io::Result<u64> {
     let mut count = 0;
     let mut at = position;
+    // Whether the bytes read so far end inside a line.
+    let mut open_line = false;
     loop {
         let chunk = read_from(file, at, CHUNK)?;
-        if chunk.is_empty() {
-            return Ok(count);
+        if let Some(last) = chunk.last() {
+            open_line = *last != b'\n';
         }
         count += u64::cast_from(chunk.iter().filter(|byte| **byte == b'\n').count());
         at += u64::cast_from(chunk.len());
         if chunk.len() < CHUNK {
             // A tail with no newline after the last one is a line of its own.
-            if chunk.last() != Some(&b'\n') {
-                count += 1;
-            }
-            return Ok(count);
+            return Ok(count + u64::from(open_line));
         }
     }
 }
