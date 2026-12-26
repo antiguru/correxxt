@@ -376,5 +376,6 @@ fn source_and_version_walk_on_past_a_run() {
          f: return '-'\n\
          sp: return ' '\n",
     );
-    assert_eq!(printed, "LINUX|REXX|ooRexx||\n");
+    let system = String::from_utf8_lossy(crate::version::PLATFORM);
+    assert_eq!(printed, format!("{system}|REXX|ooRexx||\n"));
 }

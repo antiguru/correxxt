@@ -8,6 +8,8 @@ mod bounded;
 mod oracle_runtime;
 #[path = "support/process_tree.rs"]
 mod process_tree;
+#[path = "support/system_name.rs"]
+mod system_name;
 
 use correxxt_inventory::errors::expand;
 use std::path::{Path, PathBuf};
@@ -1174,7 +1176,7 @@ fn macros_reach_later_programs() {
          say SysAddRexxMacro('NOPE', 'nofile.rex')\n",
     );
     assert_eq!(
-        stdout(&first),
+        system_name::as_recorded(&stdout(&first)),
         "0 B\nmac LINUX FUNCTION PMAC\n42\n0 A\n0\n0 [] 2\n0 A\n7\n",
         "{}",
         stderr(&first)
@@ -1184,7 +1186,7 @@ fn macros_reach_later_programs() {
          say SysClearRexxMacroSpace() '['SysQueryRexxMacro('PMAC')']'\n",
     );
     assert_eq!(
-        stdout(&second),
+        system_name::as_recorded(&stdout(&second)),
         "mac LINUX FUNCTION PMAC\nA 10\n0 []\n",
         "{}",
         stderr(&second)

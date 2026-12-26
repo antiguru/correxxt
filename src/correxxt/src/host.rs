@@ -239,6 +239,10 @@ pub(crate) use correxxt_rxapi::inheritance::spawning;
 // child `spawning` starts meanwhile inherits them.
 use correxxt_rxapi::inheritance::creating;
 
+/// Whether [`case_sensitive`] depends on its path, so that finding the file system that holds a path
+/// is worth a system call.
+pub(crate) const CASE_VARIES: bool = cfg!(target_vendor = "apple");
+
 /// Whether the file system that holds the existing file `path` tells names apart by their case
 /// (`class.file.iscasesensitive`). Apple's systems ask the file system, and the file systems of the
 /// other Unix-like systems do.

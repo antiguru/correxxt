@@ -7,6 +7,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 mod support;
+#[path = "support/system_name.rs"]
+mod system_name;
 mod watchdog;
 
 use correxxt::{Invocation, Outcome};
@@ -663,7 +665,7 @@ fn render_engine(program: &str) -> String {
     {
         out.push_str(&format!("err> {line}\n"));
     }
-    out
+    system_name::as_recorded(&out)
 }
 
 /// Runs each case and asserts its recorded bytes.

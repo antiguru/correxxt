@@ -21,6 +21,8 @@ mod bounded;
 mod cdylibs;
 #[path = "../../capi-rxapi/tests/support/names.rs"]
 mod names;
+#[path = "support/system_name.rs"]
+mod system_name;
 
 const REXX: &str = env!("CARGO_BIN_EXE_rexx");
 
@@ -2270,7 +2272,7 @@ fn the_classic_family_answers_as_the_oracle_does() {
     );
     let dir = scratch().join("driver-family");
     assert_eq!(
-        String::from_utf8_lossy(&output.stderr),
+        system_name::as_recorded(&String::from_utf8_lossy(&output.stderr)),
         expand(&FAMILY_STDERR.replace("{dir}", &dir.display().to_string()))
     );
 }

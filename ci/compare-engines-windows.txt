@@ -16,10 +16,8 @@ lang/library_command_redirect.rex	open: a line ends with a line feed alone
 lang/method_source_conversions.rex	open: a line ends with a line feed alone
 lang/object_new_own_kind.rex	classes and routines that one of the two has on Windows alone
 lang/package_writes.rex	the order of a hash collection (Deviation 33)
-lang/parse_sources.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/platform_qualify_setlocal.rex	open: a network path that begins with two slashes; SETLOCAL (Deviation 301) too
 lang/requires_dynamic_search_start.rex	a slash before the file name of a caller (Deviation 303)
-lang/rexx_info_readers.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/rexxutil_file_copy_move.rex	a file name that is not UTF-8 (Deviation 305)
 lang/rexxutil_file_date_time.rex	at times: the free space changes between the runs
 lang/rexxutil_file_search.rex	open: the search for an external program beside its caller
@@ -28,11 +26,9 @@ lang/rexxutil_file_tree.rex	open: a path of the system begins with \\?\
 lang/rexxutil_library_requires.rex	classes and routines that one of the two has on Windows alone
 lang/rexxutil_messages.rex	open: not looked at yet
 lang/rexxutil_temp_file_name.rex	open: a name that begins with a tilde; Deviations 304 and 305 too
-lang/routine_introspection.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/scope_internal_depth.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)
 lang/scope_setlocal_method.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)
 lang/scope_setlocal_routine.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)
-lang/source_arg.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/stream_append_held.rex	open: a line ends with a line feed alone
 lang/stream_builtins.rex	open: a line ends with a line feed alone
 lang/stream_charin_eof.rex	a file that another stream has open (Deviation 302)

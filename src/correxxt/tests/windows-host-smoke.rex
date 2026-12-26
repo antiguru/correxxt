@@ -104,4 +104,9 @@ if got.1 \== '%OS% a^b' then exit 36
 address system 'cmd /c echo %OS%' with output stem got.
 if got.1 \== 'Windows_NT' then exit 37
 call SysFileDelete printer
+/* spec: class.file.iscasesensitive */
+parse source system .
+if system \== 'WindowsNT' | .RexxInfo~platform \== 'WindowsNT' then exit 25
+if .File~isCaseSensitive \== 0 | .RexxInfo~caseSensitiveFiles \== 0 then exit 26
+if .File~new(here)~isCaseSensitive \== 0 then exit 27
 exit 0
