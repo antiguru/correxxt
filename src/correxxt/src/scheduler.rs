@@ -3200,6 +3200,30 @@ impl Interp {
         crate::sync::Arc::clone(&self.baton)
     }
 
+    /// Takes back the recall that `thread` posted for a callback of its call
+    /// and nothing served, where that thread took its call's vacancy back or
+    /// claimed the one above it meanwhile ([`crate::baton::Took::Recall`]):
+    /// from the inbox, or from the callbacks held, where a drain in the middle
+    /// of a run left it. Served later, it would lend the baton to a thread
+    /// that holds it, or that waits for no lend.
+    pub(crate) fn withdraw_recall(&mut self, thread: std::thread::ThreadId) {
+        let ours = |recall: &Recall| {
+            recall.thread == thread && matches!(recall.by, Recaller::Call { .. }) && !recall.ends
+        };
+        if self
+            .timer
+            .inbox()
+            .withdraw(|posted| matches!(posted, Posted::Recall(recall) if ours(recall)))
+        {
+            return;
+        }
+        if let Some(at) = (self.activities.held.iter())
+            .position(|(recall, waited)| waited.is_none() && ours(recall))
+        {
+            self.activities.held.remove(at);
+        }
+    }
+
     /// Holds `recall`, queued for the guard lock of `retrying` where its
     /// callback's send gave the baton back to be sent again.
     fn file_held(&mut self, recall: Recall, retrying: Option<(usize, crate::guards::GuardKey)>) {

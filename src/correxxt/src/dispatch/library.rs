@@ -2208,7 +2208,7 @@ impl correxxt_api::values::Baton for Vacated {
         // Where the claimer has lent the baton on and a vacancy made above
         // that lend is free, this thread claims that one and runs the callback
         // in it: its maker may be waiting at native level for this callback.
-        let recall = Recall {
+        let recall = || Recall {
             by: Recaller::Call {
                 activity: self.activity,
                 frame: self.frame,
@@ -2222,13 +2222,34 @@ impl correxxt_api::values::Baton for Vacated {
             match self.baton.take_vacancy(vacancy) {
                 crate::baton::Took::Back => return true,
                 crate::baton::Took::Above(island) => {
-                    std::mem::forget(crate::island::serve_above(&self.baton, island, recall));
+                    std::mem::forget(crate::island::serve_above(&self.baton, island, recall()));
+                    return true;
+                }
+                // The claimer's callback may wait at native level for this
+                // one, so the strand in force serves it; but where its call
+                // returns first and the claimer frees the vacancy, nothing
+                // may hold the baton to serve it, so this thread takes the
+                // vacancy back and its recall with it (#1795).
+                crate::baton::Took::Recall => {
+                    self.inbox.post(Posted::Recall(recall()));
+                    match self.baton.await_lend_or_back(vacancy) {
+                        crate::baton::Recalled::Lent(_) => {}
+                        crate::baton::Recalled::Back => crate::island::withdraw_recall(self.own),
+                        crate::baton::Recalled::Above(island) => {
+                            crate::island::withdraw_recall(island);
+                            std::mem::forget(crate::island::serve_above(
+                                &self.baton,
+                                island,
+                                recall(),
+                            ));
+                        }
+                    }
                     return true;
                 }
                 crate::baton::Took::Served => {}
             }
         }
-        self.inbox.post(Posted::Recall(recall));
+        self.inbox.post(Posted::Recall(recall()));
         std::mem::forget(crate::island::Lent::wait(&self.baton));
         true
     }

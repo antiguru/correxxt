@@ -287,6 +287,25 @@ pub(crate) enum Took<L> {
     /// the baton on from it, this thread claimed the free vacancy innermost
     /// above, vacated with this, as [`Awaited::Vacancy`].
     Above(L),
+    /// The thread that holds this thread's vacancy by its claim has handed a
+    /// vacancy made above it to a thread that serves it, so the vacancy waits
+    /// in a strand set aside, and only the strand in force, which serves
+    /// recalls, can lend the baton: this thread posts a recall and waits in
+    /// [`Baton::await_lend_or_back`].
+    Recall,
+}
+
+/// What [`Baton::await_lend_or_back`] found.
+#[derive(Debug, PartialEq, Eq)]
+#[must_use]
+pub(crate) enum Recalled<L> {
+    /// The baton is lent to this thread, with this.
+    Lent(L),
+    /// This thread took its vacancy back, as [`Took::Back`].
+    Back,
+    /// This thread claimed the free vacancy innermost above its claimed one,
+    /// as [`Took::Above`].
+    Above(L),
 }
 
 /// How the baton came back to a thread waiting in [`Baton::await_return`].
@@ -962,9 +981,11 @@ impl<L: Copy> Baton<L> {
     /// made above that lend is free and innermost meanwhile, this thread
     /// claims that one instead ([`Took::Above`]), as a callback takes a free
     /// baton: the thread that made it may be waiting at native level for
-    /// this thread's callback. [`Took::Served`] where a thread holds the
-    /// baton otherwise, by the vacancy handed to it or by a lend above it
-    /// that the vacancy's server made.
+    /// this thread's callback. [`Took::Recall`] where the claimer has handed a
+    /// vacancy made above that lend on, so its server's strand is in force and
+    /// the claimed vacancy waits in a strand set aside. [`Took::Served`] where
+    /// a thread holds the baton otherwise, by the vacancy handed to it or by a
+    /// lend above it that the vacancy's server made.
     pub(crate) fn take_vacancy(&self, number: u64) -> Took<L> {
         let me = me().1;
         let mut state = lock(&self.state);
@@ -978,17 +999,10 @@ impl<L: Copy> Baton<L> {
             if !vacancy.claimed {
                 return Took::Served;
             }
-            // The claimed vacancy is not free, so a free one innermost lies
-            // above it, made under a lend the claimer made from it.
-            if in_force
-                && state.holder.is_none()
-                && let Some(above) = state.lends.last_mut()
-                && above.free()
-            {
-                above.lendee = Some(me);
-                above.claimed = true;
-                let lent = above.lent;
-                self.set_holder(&mut state, Some(me));
+            if !in_force {
+                return Took::Recall;
+            }
+            if let Some(lent) = self.claim_above_locked(&mut state, me) {
                 return Took::Above(lent);
             }
             // A claimer hands the vacancy on or frees it, at the latest once
@@ -996,6 +1010,50 @@ impl<L: Copy> Baton<L> {
             // ([`crate::island::wait_served`]), whatever this thread does.
             state = self.await_change(state);
         }
+    }
+
+    /// Waits, after [`Took::Recall`] and the recall it posted, until the baton
+    /// is lent to this thread, or this thread can take its vacancy back or
+    /// claim the free vacancy innermost above it, as [`Baton::take_vacancy`]
+    /// does. A recall served before the vacancy came back is answered by the
+    /// lend; the caller withdraws a recall that the other two leave posted.
+    pub(crate) fn await_lend_or_back(&self, number: u64) -> Recalled<L> {
+        let me = me().1;
+        let mut state = lock(&self.state);
+        loop {
+            if state.holder == Some(me)
+                && let Some(lend) = state.lends.last()
+                && lend.lendee == Some(me)
+            {
+                return Recalled::Lent(lend.lent);
+            }
+            if self.take_vacancy_locked(&mut state, number, me) {
+                return Recalled::Back;
+            }
+            if state
+                .find(number)
+                .is_some_and(|(vacancy, in_force)| vacancy.claimed && in_force)
+                && let Some(lent) = self.claim_above_locked(&mut state, me)
+            {
+                return Recalled::Above(lent);
+            }
+            state = self.await_change(state);
+        }
+    }
+
+    /// Claims the free vacancy innermost above a claimed one in force, where
+    /// the baton is free: a claimed vacancy is not free, so a free one
+    /// innermost lies above it, made under a lend the claimer made from it.
+    fn claim_above_locked(&self, state: &mut State<L>, me: thread::ThreadId) -> Option<L> {
+        if state.holder.is_some() {
+            return None;
+        }
+        let above = state.lends.last_mut().filter(|above| above.free())?;
+        above.lendee = Some(me);
+        above.claimed = true;
+        let lent = above.lent;
+        self.set_holder(state, Some(me));
+        Some(lent)
     }
 
     fn take_vacancy_locked(&self, state: &mut State<L>, number: u64, me: thread::ThreadId) -> bool {
