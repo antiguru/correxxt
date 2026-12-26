@@ -309,6 +309,17 @@ notready STDIN
 [] []
 ```
 
+r[bif.linein.stdin.halt]
+A HALT that a signal asks for ([the host's
+request](r:conc.halt.signal)) ends a LINEIN that waits for a line of the
+standard input: LINEIN answers the null string and raises NOTREADY and HALT, as
+in ooRexx. The part of the line that had come stays for the next read of the
+standard input, which returns it first (Deviation 10). ooRexx loses it, and its
+next LINEIN fails too, answering the null string with NOTREADY and the state
+`ERROR:4`, so that the rest of that line is lost as well. A HALT that native
+code asks for of every activity, such as one of `RexxSetHalt`, ends the wait in
+the same way (Deviation 10).
+
 r[bif.linein.transient]
 On a [transient stream](r:bif.index.stream.transient) that is not the standard
 input, such as a [named pipe](r:bif.index.stream.transient.named), LINEIN
@@ -318,8 +329,11 @@ LINEIN answers the null string, leaves the state `ERROR` with the system's
 reason for the interrupted read, and raises NOTREADY, and the HALT is taken at
 the end of the clause that waited. The part of the line that had come is kept
 for the next read of the stream, which returns it first, and CHARS and LINES
-count it (Deviation 10). Another HALT does not end the wait, as
-[CHARS](r:bif.chars.transient) says.
+count it (Deviation 10). A HALT that `halt` sends to the message the waiting
+activity runs, and one that native code asks for of every activity, such as
+one of `RexxSetHalt`, end the wait in the same way (Deviation 10). The other
+activities run while LINEIN waits, and another activity's `CLOSE` of the same
+stream waits until the read has answered.
 
 ## Deviations
 
