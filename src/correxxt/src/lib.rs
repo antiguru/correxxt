@@ -2176,7 +2176,8 @@ struct Interp {
     collect_at: usize,
     /// The body bytes charged since the last collection at which
     /// [`Interp::charge_body_bytes`] makes a collection due: the larger of
-    /// `COLLECT_BYTES_FLOOR` and the bytes the last collection found live.
+    /// `COLLECT_BYTES_FLOOR` and the bytes the last collection found live,
+    /// the live objects' slots among them.
     bytes_due: usize,
     /// The in-process external data queue (I15): every line
     /// `PUSH`/`QUEUE` has written and `PULL`/`PARSE PULL` have not yet
@@ -4456,7 +4457,11 @@ impl Interp {
         if !self.stress_collect {
             self.collect_at = COLLECT_FLOOR.max(stats.live.saturating_mul(2));
         }
-        self.bytes_due = COLLECT_BYTES_FLOOR.max(stats.live_bytes);
+        // The slots count with the bodies: a collection costs a walk of the
+        // live objects, however small their bodies are, so garbage worth
+        // only the bodies' bytes would not pay for it.
+        let slots = stats.live.saturating_mul(correxxt_core::Heap::SLOT_BYTES);
+        self.bytes_due = COLLECT_BYTES_FLOOR.max(stats.live_bytes.saturating_add(slots));
         if let Some(limit) = self.heap_limit {
             self.bound_by_heap_limit(limit, stats.live_bytes);
         }

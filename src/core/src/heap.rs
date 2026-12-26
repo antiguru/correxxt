@@ -152,6 +152,10 @@ impl Heap {
         self.names.insert(r, name.into());
     }
 
+    /// What each object takes in the arena, whatever its body holds outside
+    /// it.
+    pub const SLOT_BYTES: usize = size_of::<Slot>();
+
     pub fn slot_capacity(&self) -> usize {
         self.slots.len()
     }

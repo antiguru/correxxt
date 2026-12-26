@@ -1170,6 +1170,27 @@ fn short_strings_keep_the_slot_cadence() {
     );
 }
 
+/// The byte allowance counts what the live objects take in the arena, so that
+/// large garbage beside many small live objects does not have them marked
+/// again every [`crate::COLLECT_BYTES_FLOOR`] bytes.
+#[test]
+fn live_slots_count_towards_the_byte_allowance() {
+    let run = |live: usize| {
+        let program = format!(
+            "do i = 1 to {live}; a.i = 'element-' || i; end\n\
+             do i = 1 to 400; s = copies('x', 1048576) || i; end"
+        );
+        let outcome = run_program(TEST_PATH, program.into_bytes(), crate::Invocation::none());
+        assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
+        outcome.collections
+    };
+    // 400 MiB of garbage, at an allowance of 32 MiB without live objects and
+    // of the slots of a million of them, over 90 MiB.
+    let (few, many) = (run(0), run(1_000_000));
+    assert!(few >= 10, "{few} collections");
+    assert!(many <= few, "{many} collections against {few}");
+}
+
 /// Runs two rounds of 300 finalizable objects, each holding a 300,000-byte
 /// string, made by `make` in a loop of a label `round`, and answers the
 /// outcome. It prints `1 1` where `UNINIT`s ran before the first round ended
