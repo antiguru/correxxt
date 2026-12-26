@@ -153,14 +153,14 @@ impl Interp {
         let left = match ran {
             Err(_) => None,
             Ok(Flow::Leave(name, origin)) => {
-                self.record_leave_failure(origin);
+                self.record_leave_failure(&fragment.body, Some(&fragment.source), *origin);
                 Some(match name {
                     None => raised_leave_no_loop(),
                     Some(id) => raised_leave_no_match(fragment.symbols.name(*id).as_bytes()),
                 })
             }
             Ok(Flow::Iterate(name, origin)) => {
-                self.record_leave_failure(origin);
+                self.record_leave_failure(&fragment.body, Some(&fragment.source), *origin);
                 Some(match name {
                     None => raised_iterate_no_loop(),
                     Some(id) => raised_iterate_no_match(fragment.symbols.name(*id).as_bytes()),
