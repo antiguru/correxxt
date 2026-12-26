@@ -1,6 +1,6 @@
 #!/usr/bin/env rexx
 /* The prolog calls a routine this crate refuses, before any test starts. */
-  r = .local~send('ZZZ=')
+  r = 'a'~send('OBJECTNAME=', 'b')
   parse source . . s
   group = .TestGroup~new(s)
   group~add(.RefusedProlog.testGroup)

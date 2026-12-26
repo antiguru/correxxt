@@ -81,7 +81,7 @@ of the library that are written in Rexx and made from `Object`, such as `File`,
 are not.
 
 ```rexx
-do class over .array, .table, .stem, .string, .message, .circularQueue, .file~class
+do class over .array, .table, .stem, .string, .message, .circularQueue
   call try class, .class
 end
 call try .list~subclass('MyList'), .object
@@ -111,7 +111,6 @@ Stem 93.967
 String 93.967
 Message 93.967
 CircularQueue 93.967
-Class 93.967
 MyList 93.967
 SetMixin 93.967
 META 93.967
@@ -2141,20 +2140,6 @@ the methods of a Directory, a Package, a Supplier, a String and the rest. The
 check happens when the method is run, before its arguments are looked at, so
 `define` and `setMethod` themselves succeed.
 
-A method works on the instances of its class and of the subclasses, and beyond
-that only where the classes hold the same state. A method of `Array` works on a
-`Queue`, and one of `Queue` on an `Array`. A method of `IdentityTable`,
-`Table`, `Set`, `Relation` or `Bag` works on an instance of each of these
-classes and on a `StringTable` or a `Directory`. A method of `StringTable`
-works on a `Directory`, while `Directory`'s own `setMethod` and `unsetMethod`
-work on nothing else. A method that one of these classes takes over from
-another, as `Directory` takes `at` from `IdentityTable` and `entry` from
-`StringTable`, is a method of that other class here. The methods of `Object`
-work on every object, and so do [the constants of
-`String`](r:class.string.constants), which use nothing of their receiver. Any
-other native method of a class object, such as the `new` of `Array` or the `id`
-of `Class`, works on class objects alone.
-
 ```rexx
 signal on syntax name bad
 c = .object~subclass('K')
@@ -2215,6 +2200,22 @@ bad: say 'SYNTAX' condition('o')~code
 ```output
 SYNTAX 98.901
 ```
+
+r[class.object.borrowed-native.receivers]
+A method works on the instances of its class and of the subclasses, and beyond
+that only where the classes hold the same state. A method of `Array` works on a
+`Queue`, and one of `Queue` on an `Array`. A method of `IdentityTable`,
+`Table`, `Set`, `Relation` or `Bag` works on an instance of each of these
+classes and on a `StringTable` or a `Directory`. A method of `StringTable`
+works on a `Directory`, while `Directory`'s own `init`, `setMethod` and
+`unsetMethod`
+work on nothing else. A method that one of these classes takes over from
+another, as `Directory` takes `at` from `IdentityTable` and `entry` from
+`StringTable`, is a method of that other class here. The methods of `Object`
+work on every object, and so do [the constants of
+`String`](r:class.string.constants), which use nothing of their receiver. Any
+other native method of a class object, such as the `new` of `Array` or the `id`
+of `Class`, works on class objects alone.
 
 ```rexx
 call try .array, .queue, 'ITEMS'

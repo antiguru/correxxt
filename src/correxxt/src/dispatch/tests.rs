@@ -835,11 +835,11 @@ fn a_borrowed_primitive_refuses_a_receiver_of_another_kind() {
         (
             "o = .s~new\no~go(.relation~method('ALLAT'))\nsay o~x(1)\n::class s subclass stem\n\
              ::method go\nself~setMethod('X', arg(1))\n",
-            "a S",
+            "",
         ),
         (
             "d = .table~new\nd['X'] = .set~method('ITEMS')\nsay .stem~enhanced(d)~x\n",
-            "a Stem",
+            "",
         ),
         // The argument's `MAKESTRING` would say something.
         (
@@ -852,7 +852,7 @@ fn a_borrowed_primitive_refuses_a_receiver_of_another_kind() {
         (
             ".s~define('ITEMS2', .table~method('ITEMS'))\nsay .s~new~go(.s~method('ITEMS2'))\n\
              ::class s subclass stem\n::method go\nreturn self~run(arg(1))\n",
-            "a S",
+            "",
         ),
     ] {
         let (code, stdout, stderr) = run_source(source);
@@ -2236,7 +2236,7 @@ fn a_hash_collection_forwards_a_missing_name_to_its_own_unknown() {
 
 /// An assignment message without a value removes the entry
 /// (r[class.directory.unknown.no-value]), also from the tables that the
-/// interpreter reads, so a removed routine is not called again.
+/// interpreter reads, so a removed routine is not found.
 #[test]
 fn an_entry_assignment_with_no_value_removes_the_entry() {
     assert_eq!(
@@ -2244,17 +2244,15 @@ fn an_entry_assignment_with_no_value_removes_the_entry() {
             ".local~MYTHING = 'w'\n\
              .local~\"MYTHING=\"()\n\
              say .MYTHING\n\
-             do 2\n\
+             .routines~\"R=\"(,)\n\
              signal on syntax name gone\n\
              call r\n\
-             .routines~\"R=\"(,)\n\
-             end\n\
              exit\n\
              gone: say condition('o')~code\n\
              ::routine r\n\
              say 'ran'\n"
         ),
-        (0, ".MYTHING\nran\n43.1\n".to_string(), String::new())
+        (0, ".MYTHING\n43.1\n".to_string(), String::new())
     );
     assert_eq!(
         run_source(

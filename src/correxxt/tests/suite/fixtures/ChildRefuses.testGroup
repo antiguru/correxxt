@@ -15,7 +15,7 @@ return testResult
 
 ::method test_a
   child = .stream~new('child.rex')
-  child~lineout("r = .local~send('ZZZ=')")
+  child~lineout("r = 'a'~send('OBJECTNAME=', 'b')")
   child~close
   address system 'rexx child.rex'
   self~assertSame(120, rc)

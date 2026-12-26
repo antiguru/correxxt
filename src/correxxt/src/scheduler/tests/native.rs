@@ -740,7 +740,7 @@ fn a_failure_ending_a_native_park_abandons_the_call() {
     let run = counted(
         "o = .t~new\nm = o~start('boom')\nsay TestIntArg(5)\nsay 'after'\n\
          ::requires 'orxfunction' LIBRARY\n::class t\n::method boom\n  \
-         x = .local~sendWith('ZZZ=', .array~new(1))\n",
+         x = 'a'~send('OBJECTNAME=', 'b')\n",
         false,
         bounded(),
     );
@@ -748,8 +748,7 @@ fn a_failure_ending_a_native_park_abandons_the_call() {
     assert_eq!(run.stdout(), "");
     assert_eq!(
         run.stderr(),
-        "correxxt: an entry-method assignment to \"ZZZ\" with no value is not \
-         implemented\n"
+        "correxxt: OBJECTNAME= on a String is refused because a String is value-based (Deviation 36)\n"
     );
     assert_eq!(run.exits, 1);
 }
