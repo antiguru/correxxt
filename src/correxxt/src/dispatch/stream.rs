@@ -1011,7 +1011,9 @@ fn close_before_open(interp: &mut Interp, receiver: ObjRef) -> Result<Option<i32
     let state = require_mut(interp, receiver)?;
     if owned {
         let flushed = state.open.as_mut().map(correxxt_core::OpenFile::flush);
-        return Ok(flushed.and_then(errno_of));
+        return Ok(flushed
+            .and_then(Result::err)
+            .map(|error| host_number(&error)));
     }
     Ok(close_file(state))
 }
