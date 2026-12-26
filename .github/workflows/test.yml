@@ -514,7 +514,7 @@ jobs:
       - name: Check the generated tables
         # Regenerates every table in memory and fails, printing the differing rows, when one
         # differs from the checked-in file (a submodule bump or an edited row). The fix is
-        # `cargo run -p correxxt-upstream -- write`, see docs/developing.md.
+        # `cargo run -p correxxt-upstream -- write`, see docs/generated-files.md.
         env:
           REXX_UPSTREAM: ${{ github.workspace }}/third_party/ooRexx
         run: cargo run --locked -p correxxt-upstream -- check

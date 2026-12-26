@@ -42,4 +42,4 @@ backports. If you already know whether the issue affects the current `main`
 branch, include that information with the affected version.
 
 [report-privately]: https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately
-[heap-limit]: docs/developing.md#running-oorexx-and-correxxt
+[heap-limit]: docs/developing.md#memory-cap
