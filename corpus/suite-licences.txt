@@ -11,7 +11,7 @@
 # separated by spaces.
 # ootest revision 14386
 API/oo/CONVERSION	TESTISSTRING	Deviation 173	the second and third assertions expect the oracle's false from IsString for 80+1 and 1+.1, numbers an operator made
-API/oo/FUNCTION	TEST_ADDCOMMANDENVIRONMENT_THROW_UNCAUGHT	Unspecified	assertions 1393; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]
+API/oo/FUNCTION	TEST_ADDCOMMANDENVIRONMENT_THROW_UNCAUGHT	Unspecified	assertions 1405; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]
 API/oo/METHOD	TESTISSTRING01	Deviation 173	the second assertion expects the oracle's false from IsString for 1, a number written as a literal
 API/oo/METHOD	TESTRAISECONDITIONSYNTAX	Unspecified	assertions 3498; the test compares the message text of error 93.984, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 3497
 API/oo/METHOD	TESTTHROW06	Unspecified	assertions 4025; each compares the message text of an error 93.979 to 93.982, whose wording is unspecified, r[conv.error.text]; the code and that the condition was not thrown stay checked
