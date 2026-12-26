@@ -274,6 +274,7 @@ Raised	queue_failure	body+send	src/correxxt/src/dispatch/queue_methods.rs	agrees
 Raised	queue_target_option	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	raise_condition_syntax	send	src/correxxt/src/error.rs	agrees	yes	93.984	RaiseCondition('SYNTAX'), METHODPackage.cls's TestRaiseConditionX (classic_api/raise_condition.rex, syntaxX)
 Raised	raise_syntax_condition	body	src/correxxt/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised		src/correxxt/src/launcher.rs	off-send-surface	-	-	-
 Raised	raised_available_not_logical	body	src/correxxt/src/run/raised.rs	off-send-surface	-	-	-
 Raised	raised_digit_led	body	src/correxxt/src/run/raised.rs	off-send-surface	-	-	-
 Raised	raised_dot_led	body	src/correxxt/src/run/raised.rs	off-send-surface	-	-	-
