@@ -360,74 +360,81 @@ Use `--rexx` if the original trace was recorded with a binary at a different pat
 
 `fuzz/` holds cargo-fuzz targets. It is its own crate outside the workspace, so stable builds and
 `cargo deny` never see libFuzzer; it needs a nightly toolchain and `cargo install cargo-fuzz`.
-Run a target from `fuzz/` under the memory cap, without AddressSanitizer (its shadow memory does
-not fit under `ulimit -v`), with libFuzzer's own limits as well:
+`scripts/fuzz.sh` runs the targets for a number of seconds each, all of them or the ones it is
+given, with the limits, the seeds and the input length that each one needs. Run it under the memory
+cap:
 
 ```sh
-cargo +nightly fuzz run -s none regexp -- -max_len=1024 -timeout=10 -rss_limit_mb=4096 -max_total_time=600
+scripts/fuzz.sh 300
+scripts/fuzz.sh 600 number template
 ```
 
-The `regexp` target splits its input at the first NUL into a pattern and a subject and calls
-`correxxt::exercise_regexp`, which compiles the pattern, runs every matcher of the RxRegExp engine
-on the subject and panics when an answer is out of range, when `pos` and `match` disagree on where
-the first match starts, or when a pass pops more automaton states than four times the subject
-length plus one, times the state count. MAXIMAL `pos` makes two passes, so its bound is that of
-one pass over twice the subject plus one byte. The same function runs over a generated set of patterns
-in the unit test `regexp::tests::matchers_agree_and_stay_linear`, so the checks run on stable too.
-The `tls_der`, `tls_x509`, `tls_pem` and `tls_pkcs12` targets feed their input to the readers of the `oosockets` package's TLS layer
-through `correxxt::exercise_der`, `exercise_x509`, `exercise_pem` and `exercise_pkcs12`
-(`src/correxxt/src/builtin/oosockets/tls/exercise.rs`, `#[doc(hidden)]` like `exercise_regexp`).
-Every reader answers an error or nothing for input it does not take, so a panic is the finding.
-`tls_der` walks every value of the input and decodes its primitives, `tls_x509` reads it as a
-certificate, `tls_pem` as PEM text and as a trust or identity file, and `tls_pkcs12` as a
-keystore, an encrypted key, or a trust or identity file, as the input's first byte modulo four selects, with the bytes up to the next NUL as the password, so that one input pays for one bounded read. They run the
-same way as `regexp`.
-The fixtures in `src/correxxt/tests/oosockets_tls` seed the TLS targets: pass the directory after
-the target's own corpus directory and raise `-max_len` to 4096, because the keystores are larger
-than 1024 bytes and libFuzzer truncates a longer seed. Seeded as they are, the files reach the
-`tls_der`, `tls_x509` and `tls_pem` readers, but `tls_pkcs12` reads the bytes before the first NUL
-as the password after a selector byte, so a keystore seed needs a selector byte, `test` and a NUL
-in front of it (the empty keystore needs only the selector and the NUL) to get past the MAC check
-into the decryption; one copy for each selector reaches each of the four reads:
+The script keeps the inputs that reach new code in `fuzz/corpus/`, and the next run starts from
+them. It runs without AddressSanitizer, whose shadow memory does not fit under `ulimit -v`. A target
+that fails leaves its input in `fuzz/artifacts/`, and the script prints the failure and the command
+that repeats it. File a crash, a hang or a difference as a defect, with that input.
+
+The `Fuzz nightly` workflow runs every target for ten minutes a night, and keeps the corpus between
+the nights in the Actions cache. A change to `fuzz/`, the script or the workflow runs each target for
+30 seconds on its pull request. The fixed inputs of the targets also run on stable:
 
 ```sh
-seeds=$(mktemp -d)
-for f in ../src/correxxt/tests/oosockets_tls/*.p12; do for s in 0 1 2 3; do { printf "\\00$s"'test\0'; cat "$f"; } > "$seeds/$s-$(basename "$f")"; done; done
-cargo +nightly fuzz run -s none tls_pkcs12 corpus/tls_pkcs12 "$seeds" -- -max_len=4096 -timeout=10 -rss_limit_mb=2048 -max_total_time=300
+cargo test --locked --manifest-path fuzz/Cargo.toml --lib
 ```
 
-The `parser`, `parsed_image` and `compiled_image` targets do not execute Rexx programs.
-The first passes arbitrary source bytes through the scanner and parser, checking the arena of
-any accepted program. The second exercises the checked reader of the parser's internal image:
-it reads arbitrary bytes, truncates a valid image, or edits bytes of a valid image built from the
-seed program at startup. The text fingerprint otherwise keeps almost every raw input out.
-The third exercises `correxxt::compiled::restore`, the reader of the binary and base64 forms
-written by `rexxc`. It also reparses the source of any accepted image. It reads arbitrary bytes,
-adds the binary or encoded marker, truncates a valid binary image, edits either form of a valid
-image, or edits the binary form and regenerates its digest so that malformed lengths can reach
-the body reader.
-The structured targets use their first byte to select the mode and three-byte commands
-(two-byte little-endian offset and an XOR mask) to edit their seeds. They never invoke the
-interpreter or load a library named in the source. These checks do not establish execution
-safety or conformance. Number parsing, template matching and INTERPRET need separate
-targets ([#1165](https://github.com/antiguru/correxxt/issues/1165)).
+### Targets with a second answer
 
-From the repository root, run the fixed-seed smoke on stable with
-`cargo test --locked --manifest-path fuzz/Cargo.toml --lib`. Under the memory cap, longer
-coverage-guided searches run from `fuzz/`:
+Three targets compare the interpreter with a second way to the same answer. They find a wrong answer
+and not only a crash, and they need no ooRexx.
 
-```sh
-mkdir -p corpus/parser
-cargo +nightly fuzz run -s none parser corpus/parser seeds/parser -- -max_len=4096 -timeout=10 -rss_limit_mb=2048 -max_total_time=300
-cargo +nightly fuzz run -s none parsed_image -- -max_len=4096 -timeout=10 -rss_limit_mb=2048 -max_total_time=300
-cargo +nightly fuzz run -s none compiled_image -- -max_len=4096 -timeout=10 -rss_limit_mb=2048 -max_total_time=300
-```
+* `number` reads two operands and compares the arithmetic operators, the comparisons and the written
+  results of `correxxt-num` with a digit-by-digit arithmetic. That model in `fuzz/src/number.rs` is
+  written from the numbers chapter of the specification. The target also holds the short route
+  (`Scaled`) to the same answers. It skips what the chapter leaves open, such as the last digit of a
+  power that is not exact.
+* `template` makes a PARSE instruction with up to 24 elements, runs it twice in one routine, and
+  compares every target with a template engine written from the parsing chapter
+  (`fuzz/src/template.rs`).
+* `interpret` makes a small program body and runs it as written, as the text of one INTERPRET and
+  with an INTERPRET for each outer clause. The three must print the same. A fourth run turns every
+  arithmetic result into text before its use, which must change nothing
+  (`r[num.arithmetic.deviation.174]`).
 
-The `Fuzz program readers` workflow runs these three targets for 30 seconds each when
-started by hand, in one job, rather than adding a nightly toolchain build to every PR.
-Its uploaded artifacts include any failing input that libFuzzer saved.
+`template` and `interpret` run what they generate, in the process of the fuzzer. Their generators
+write no command, no file or stream name and no call beyond the built-in functions they list, so keep
+it that way when you extend them.
 
-A crash or hang a target finds is filed as a defect, with its input from `fuzz/artifacts/`.
+### Targets for readers
+
+These targets check that a reader of outside bytes answers or refuses, and never panics. None of
+them runs a Rexx program or loads a library.
+
+* `regexp` splits its input at the first NUL into a pattern and a subject and calls
+  `correxxt::exercise_regexp`. That compiles the pattern, runs every matcher of the RxRegExp engine
+  on the subject and panics when an answer is out of range, when `pos` and `match` disagree on where
+  the first match starts, or when a pass pops more automaton states than four times the subject
+  length plus one, times the state count. MAXIMAL `pos` makes two passes, so its bound is that of one
+  pass over twice the subject plus one byte. The same function runs over a generated set of patterns
+  in the unit test `regexp::tests::matchers_agree_and_stay_linear`, so the checks run on stable too.
+* `tls_der`, `tls_x509`, `tls_pem` and `tls_pkcs12` feed their input to the readers of the
+  `oosockets` package's TLS layer (`src/correxxt/src/builtin/oosockets/tls/exercise.rs`). `tls_der`
+  walks every value of the input and decodes its primitives, `tls_x509` reads it as a certificate and
+  `tls_pem` as PEM text and as a trust or identity file. `tls_pkcs12` reads a keystore, an encrypted
+  key, or a trust or identity file, as the first byte modulo four selects, with the bytes up to the
+  next NUL as the password. The fixtures in `src/correxxt/tests/oosockets_tls` seed all four, and the
+  script puts a selector and the password in front of each keystore so that it gets past the MAC
+  check.
+* `parser` passes any bytes through the scanner and parser, and checks the arena of a program they
+  accept.
+* `parsed_image` reads the parser's internal image: any bytes, a valid image cut short, or one with
+  bytes edited. The image's text fingerprint otherwise keeps almost every raw input out.
+* `compiled_image` calls `correxxt::compiled::restore`, the reader of the binary and base64 forms
+  that `rexxc` writes, and parses the source of an image it accepts. It reads any bytes, with and
+  without a marker in front, a valid image cut short or edited, and an edited one with its digest
+  made anew, so that malformed lengths reach the body reader.
+
+The two image targets use their first byte to select the mode, and three-byte commands (a two-byte
+little-endian offset and an XOR mask) to edit their seeds.
 
 ## The specification checker
 

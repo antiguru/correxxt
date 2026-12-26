@@ -1,6 +1,16 @@
 //! Bounded, non-executing exercises of the program readers. The fuzz targets
 //! and their fixed-seed smoke tests use the same functions.
 
+mod bytes;
+mod interpret;
+mod number;
+mod run;
+mod template;
+
+pub use interpret::exercise_interpret;
+pub use number::exercise_number;
+pub use template::exercise_template;
+
 use correxxt::compiled::{Restore, restore, write_image};
 use correxxt_parse::{
     ProgramSource, parse_program, program_from, program_from_image, program_image,

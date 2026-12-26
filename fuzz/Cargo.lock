@@ -215,6 +215,7 @@ name = "correxxt-fuzz"
 version = "0.0.0"
 dependencies = [
  "correxxt",
+ "correxxt-num",
  "correxxt-parse",
  "libfuzzer-sys",
  "sha2",
