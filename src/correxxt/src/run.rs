@@ -4,8 +4,8 @@ mod assignment;
 mod use_args;
 
 use crate::activation::{
-    Activation, AutoExpose, CallType, Entry, ExtraNames, Inherited, InstanceVar, ReplyState,
-    StreamEntry, TraceEntry, Trap, TrappedCondition, body_of,
+    Activation, AutoExpose, CallType, Entry, ExtraNames, InstanceVar, ReplyState, StreamEntry,
+    TraceEntry, Trap, TrappedCondition, body_of,
 };
 use crate::activity::Opening;
 use crate::builtin;
@@ -1075,6 +1075,30 @@ impl Interp {
             "a PROCEDURE admitted in an activation that already owns its frame"
         );
 
+        if variables.is_empty() {
+            // A line typed at the label's trace pause can have bound a name.
+            self.hand_names_to_caller();
+            let outer = self.activation().frame;
+            let inner = self
+                .roots
+                .push_slots(self.roots.activity().frame_len(outer));
+            self.isolate_pool(inner, ExtraNames::default(), None);
+        } else {
+            self.expose_from_caller(code, variables)?;
+        }
+        self.serve_posted_halt();
+        Ok(())
+    }
+
+    /// The pool of a `PROCEDURE EXPOSE` that [`Interp::exec_procedure`]
+    /// admitted: a frame of its own, with the names in `variables` bound to
+    /// the caller's.
+    #[inline(never)]
+    fn expose_from_caller(
+        &mut self,
+        code: &Code<'_>,
+        variables: &[VariableRef],
+    ) -> Result<(), Failure> {
         let names = self.expose_names(code, variables)?;
 
         // Resolved against the pool still in force, which is the caller's:
@@ -1114,12 +1138,8 @@ impl Interp {
         }
 
         // Any name that needed a fresh slot just grew the caller's frame and
-        // was recorded in this activation's `extra`. Move those bindings
-        // to the caller before replacing the table with the isolated one.
-        let resolved = std::mem::take(&mut self.activation_mut().extra);
-        if let Some(caller) = self.caller_activation_mut() {
-            caller.extra = resolved;
-        }
+        // was recorded in this activation's `extra`.
+        self.hand_names_to_caller();
 
         // Sized from the caller's *current* frame length rather than from
         // `plan.len()`: an exposed name may sit at an index the caller grew
@@ -1148,6 +1168,38 @@ impl Interp {
             }
         }
 
+        let exposed = (!exposed.is_empty())
+            .then(|| Box::new(crate::activation::Exposures::from_list(exposed)));
+        self.isolate_pool(inner, extra, exposed);
+        for (name, stem_name, key, home, traced) in tails {
+            self.expose_tail(home, &stem_name, &key);
+            if !traced {
+                self.trace_exposed_tail(&name, &stem_name, &key);
+            }
+        }
+        Ok(())
+    }
+
+    /// Moves the running activation's run-time name bindings to its caller,
+    /// whose pool they name, before a `PROCEDURE` replaces the table with an
+    /// isolated one.
+    #[inline(always)]
+    fn hand_names_to_caller(&mut self) {
+        let resolved = std::mem::take(&mut self.activation_mut().extra);
+        if let Some(caller) = self.caller_activation_mut() {
+            caller.extra = resolved;
+        }
+    }
+
+    /// Gives the running activation, whose `PROCEDURE` runs, the pool `inner`
+    /// with the names `extra` binds in it and the object variables `exposed`.
+    #[inline(always)]
+    fn isolate_pool(
+        &mut self,
+        inner: SlotFrame,
+        extra: ExtraNames,
+        exposed: Option<Box<crate::activation::Exposures>>,
+    ) {
         let activation = self.activation_mut();
         activation.frame = inner;
         activation.owns_frame = true;
@@ -1158,19 +1210,10 @@ impl Interp {
         // ordinary local here. Measured -- a class method exposing `v` and
         // calling `inner: procedure` with no list, which assigns `v` -- the
         // object variable is unchanged.
-        activation.exposed = (!exposed.is_empty())
-            .then(|| Box::new(crate::activation::Exposures::from_list(exposed)));
+        activation.exposed = exposed;
         if let Some(cold) = activation.cold.as_deref_mut() {
             cold.auto_expose = None;
         }
-        for (name, stem_name, key, home, traced) in tails {
-            self.expose_tail(home, &stem_name, &key);
-            if !traced {
-                self.trace_exposed_tail(&name, &stem_name, &key);
-            }
-        }
-        self.serve_posted_halt();
-        Ok(())
     }
 
     /// `EXPOSE`: bind every name it lists to the receiving object's variable
