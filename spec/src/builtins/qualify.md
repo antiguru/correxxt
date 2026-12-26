@@ -131,7 +131,13 @@ say (qualify('.') == directory()) (qualify('./') == p) (qualify('x/../y') == p |
 r[bif.qualify.windows]
 On Windows the answer spells each slash as a backslash, also in the name of a
 server, so that `qualify('//a/../b')` is `\\a\..\b`, where `\\a\..` is
-the server and its share.
+the server and its share, which no `..` goes above. The drive letter is in
+upper case, and the dots and blanks at the end of the last part go, so that
+`qualify('c:\a\b.txt.')` is `C:\a\b.txt`. A name relative to another drive,
+as `D:b`, is relative to that drive's own directory where the environment
+variable `=D:` names one, and else to its root. A name in the form `\\?\` or
+`\\.\` is only spelled, and the name of a device, such as `NUL` or
+`C:\a\NUL`, is the device's name alone.
 
 r[bif.qualify.null]
 A name that is the null string has no full name: QUALIFY answers the null

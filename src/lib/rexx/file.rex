@@ -44,17 +44,23 @@
   text = self~correxxt_string(given)
   if .nil == text then text = self~correxxt_string(given~request('STRING'))
   if .nil == text then raise syntax 88.909 array(1)
-  -- Trailing separators go, but a path that is nothing else keeps one.
+  -- r[class.file.windows]: Windows reads a slash as a backslash.
+  if separator == '\' then text = text~changeStr('/', '\')
+  -- Trailing separators go, but a path that is nothing else keeps one, and
+  -- so does the root of a drive.
   size = separator~length
   if size > 0 then
-    do while text~length > size & text~right(size) == separator
+    do while text~length > size & text~right(size) == separator,
+        & \self~correxxt_drive_root(text, separator)
       text = text~left(text~length - size)
     end
   if .nil \== dir then do
     separator = self~separator
+    if separator == '\' then dirText = dirText~changeStr('/', '\')
     size = separator~length
     if size > 0 then
-      do while dirText~length > size & dirText~right(size) == separator
+      do while dirText~length > size & dirText~right(size) == separator,
+          & \self~correxxt_drive_root(dirText, separator)
         dirText = dirText~left(dirText~length - size)
       end
     -- The path loses its leading separators, and one separator joins it to
@@ -133,7 +139,18 @@
   at = qualifiedPath~lastPos(separator)
   if at == 0 then return .nil
   if at == 1 then return separator
-  return qualifiedPath~left(at - 1)
+  if separator \== '\' then return qualifiedPath~left(at - 1)
+  -- r[class.file.windows]: a drive's root, a server and a share have no
+  -- parent, and a parent that is a drive or \\. keeps its separator.
+  if self~correxxt_drive_root(qualifiedPath, separator) then return .nil
+  if qualifiedPath~left(2) == '\\' then do
+    if qualifiedPath~left(4) \== '\\?\' & qualifiedPath~left(4) \== '\\.\' then
+      if qualifiedPath~substr(3)~countStr('\') <= 1 then return .nil
+  end
+  parent = qualifiedPath~left(at - 1)
+  if self~correxxt_drive_root(parent'\', separator) | parent == '\\.' then
+    return parent'\'
+  return parent
 
 ::method parentFile
   use strict arg
@@ -303,6 +320,11 @@
 
 -- Private helpers bound to native entry points.
 ::method correxxt_string private external "LIBRARY REXX correxxt_file_string"
+-- Whether path is the root of a drive on Windows, a character, a colon and
+-- the separator, as C:\ is.
+::method correxxt_drive_root private
+  use arg path, separator
+  return separator == '\' & path~length == 3 & path~subchar(2) == ':' & path~right(1) == '\'
 ::method qualifyImpl private external "LIBRARY REXX file_qualify"
 ::method existsImpl private external "LIBRARY REXX file_exists"
 ::method isFileImpl private external "LIBRARY REXX file_isFile"
