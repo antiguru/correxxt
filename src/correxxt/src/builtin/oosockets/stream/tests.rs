@@ -45,6 +45,75 @@ fn stream_programs() {
     assert!(cases > 0, "{STREAM_CASES} ran no case");
 }
 
+/// **A halt ends a read and a write that go on without a wait** (spec:
+/// oosockets.index.timeouts.halt.long). The peer is a thread of the test, off
+/// the interpreter's baton, that sends or takes the bytes as fast as they go;
+/// it stops after [`MOST`], so that a call the halt does not end runs to its
+/// own end and answers `ended`.
+#[test]
+fn a_halt_ends_a_long_read_and_a_long_write() {
+    use std::io::{Read as _, Write as _};
+
+    const MOST: usize = 600_000_000;
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
+    let _turn = crate::builtin::oosockets::lookup::tests::turn();
+    for what in ["line", "read", "write"] {
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("a listener");
+        let port = listener.local_addr().expect("its address").port();
+        let peer = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().expect("a connection");
+            let mut piece = vec![b'x'; 1 << 20];
+            let mut moved = 0;
+            while moved < MOST {
+                let count = if what == "write" {
+                    socket.read(&mut piece)
+                } else {
+                    socket.write(&piece)
+                };
+                match count {
+                    Ok(0) | Err(_) => break,
+                    Ok(count) => moved += count,
+                }
+            }
+        });
+        let source = format!(
+            "c = .TCPSocket~new(\"127.0.0.1\", {port})\n\
+             data = \"\"\n\
+             if \"{what}\" == \"write\" then data = copies(\"x\", {MOST})\n\
+             m = .Other~new~start(\"{what}\", c, data)\n\
+             call sysSleep 0.01\n\
+             m~halt\n\
+             say m~result\n\
+             c~abort\n\
+             ::class Other\n\
+             ::method line\n\
+             \x20 use arg c\n\
+             \x20 signal on halt\n\
+             \x20 line = c~lineIn\n\
+             \x20 return \"ended\"\n\
+             halt: return \"halted\"\n\
+             ::method read\n\
+             \x20 use arg c\n\
+             \x20 signal on halt\n\
+             \x20 text = c~charIn(, {MOST})\n\
+             \x20 return \"ended\"\n\
+             halt: return \"halted\"\n\
+             ::method write\n\
+             \x20 use arg c, data\n\
+             \x20 signal on halt\n\
+             \x20 c~charOut(data)\n\
+             \x20 return \"ended\"\n\
+             halt: return \"halted\"\n\
+             ::requires \"oosockets.cls\"\n"
+        );
+        let outcome = crate::run_program("/t.rex", source.into_bytes(), crate::Invocation::none());
+        assert_eq!(rendered(&outcome), "rc> 0\nout> halted\n", "{what}");
+        peer.join().expect("the peer");
+    }
+}
+
 /// On Linux, which reports a full queue apart from a socket file with no
 /// server, a full Unix server's refusal says the queue is full (spec:
 /// oosockets.unixsocket.new.full). The case files check only the code, as

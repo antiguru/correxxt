@@ -17,9 +17,9 @@ c~close; s~close; srv~close
 ::requires "oosockets.cls" namespace oo
 ::class HeldSocket subclass oo:TCPSocket
 ::method hold
-  self~enterRead
+  self~enterRead(self)
 ::method release
-  self~leaveRead
+  self~leaveRead(self)
 ----
 rc> 0
 out> 97.2
@@ -44,9 +44,9 @@ c~close; srv~close
 ::requires "oosockets.cls" namespace oo
 ::class HeldSocket subclass oo:TCPSocket
 ::method hold
-  self~enterRead
+  self~enterRead(self)
 ::method release
-  self~leaveRead
+  self~leaveRead(self)
 ----
 rc> 0
 out> 3 0 1 0
@@ -77,9 +77,9 @@ c~close; s~close; srv~close
 ::requires "oosockets.cls" namespace oo
 ::class HeldSocket subclass oo:TCPSocket
 ::method hold
-  self~enterRead
+  self~enterRead(self)
 ::method release
-  self~leaveRead
+  self~leaveRead(self)
 ::class Reader
 ::method read
   use arg s
@@ -138,9 +138,9 @@ c~close; s~close; srv~close
 ::requires "oosockets.cls" namespace oo
 ::class HeldSocket subclass oo:TCPSocket
 ::method hold unguarded
-  self~enterRead
+  self~enterRead(self)
 ::method release unguarded
-  self~leaveRead
+  self~leaveRead(self)
 ::class Holder
 ::method take
   use arg s, name

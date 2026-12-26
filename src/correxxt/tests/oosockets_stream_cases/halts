@@ -1,0 +1,147 @@
+# spec: oosockets.tcpsocket.bufferoutput.halt oosockets.index.timeouts.halt
+# A halt that ends a call of a stream socket, and what it leaves.
+
+# what bufferOutput kept, and the halted write's own bytes, are kept, whatever
+# the call that sends them, and go out later in their order
+program
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+do what over "charOut", "lineOut", "flush", "shutdownOutput", "close", "off"
+  c = .TCPSocket~new("127.0.0.1", srv~localPort)
+  s = srv~accept
+  c~sendBufferSize = 20000
+  s~receiveBufferSize = 20000
+  c~bufferOutput = 300000
+  c~charOut(copies("k", 299900))
+  m = .Waiter~new~start("run", c, what)
+  call sysSleep 0.3
+  m~halt
+  say what m~result c~bufferOutput
+  r = .Waiter~new~start("count", s)
+  c~charOut("z")
+  say c~close r~result
+end
+srv~close
+::class Waiter
+::method run
+  use arg c, what
+  signal on halt
+  select case what
+    when "charOut" then c~charOut(copies("o", 1000))
+    when "lineOut" then c~lineOut(copies("o", 1000))
+    when "flush" then c~flush
+    when "shutdownOutput" then c~shutdownOutput
+    when "close" then c~close
+    when "off" then c~bufferOutput = .false
+  end
+  return "ended"
+halt:
+  return "halted"
+::method count
+  use arg s
+  got = .mutableBuffer~new
+  call on notready
+  do until piece == ""
+    piece = s~charIn(, 65536)
+    got~append(piece)
+  end
+  return "k" got~countStr("k") "o" got~countStr("o") "z" got~countStr("z") got~string~right(1)
+notready: return
+::requires "oosockets.cls"
+----
+rc> 0
+out> charOut halted 1
+out> READY: k 299900 o 1000 z 1 z
+out> lineOut halted 1
+out> READY: k 299900 o 1000 z 1 z
+out> flush halted 1
+out> READY: k 299900 o 0 z 1 z
+out> shutdownOutput halted 1
+out> READY: k 299900 o 0 z 1 z
+out> close halted 1
+out> READY: k 299900 o 0 z 1 z
+out> off halted 1
+out> READY: k 299900 o 0 z 1 z
+
+# without a buffer, what a halted write has not sent is dropped
+program
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~sendBufferSize = 20000
+s~receiveBufferSize = 20000
+m = .Waiter~new~start("write", c, copies("o", 9000000))
+call sysSleep 0.3
+m~halt
+say m~result c~bufferOutput
+r = .Waiter~new~start("count", s)
+c~charOut("z")
+say c~close r~result
+srv~close
+::class Waiter
+::method write
+  use arg c, data
+  signal on halt
+  c~charOut(data)
+  return "written"
+halt: return "halted"
+::method count
+  use arg s
+  got = .mutableBuffer~new
+  call on notready
+  do until piece == ""
+    piece = s~charIn(, 65536)
+    got~append(piece)
+  end
+  o = got~countStr("o")
+  return (o > 0) (o < 9000000) "z" got~countStr("z") got~string~right(1)
+notready: return
+::requires "oosockets.cls"
+----
+rc> 0
+out> halted 0
+out> READY: 1 1 z 1 z
+
+# a halt asked for before the wait begins, in the clause that makes it, ends
+# the wait
+program
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+w = .Waiter~new
+do what over "lineIn", "accept", "readable"
+  m = .Message~new(w, "run", "i", s, srv, what)
+  w~message = m
+  m~start
+  do 20 until m~completed
+    call sysSleep 0.1
+  end
+  say what m~completed
+  if \m~completed then do
+    c~lineOut("late")
+    late = .TCPSocket~new("127.0.0.1", srv~localPort)
+  end
+  say m~result
+end
+c~close; s~close; srv~close
+::class Waiter
+::attribute message
+::method run
+  use arg s, srv, what
+  signal on halt
+  select case what
+    when "lineIn" then x = self~message~halt s~lineIn
+    when "accept" then x = self~message~halt srv~accept
+    when "readable" then x = self~message~halt s~readable
+  end
+  return "ended"
+halt:
+  return "halted"
+::requires "oosockets.cls"
+----
+rc> 0
+out> lineIn 1
+out> halted
+out> accept 1
+out> halted
+out> readable 1
+out> halted
