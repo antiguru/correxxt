@@ -2010,6 +2010,11 @@ struct Interp {
     /// 11.1 in place of the call's completion.
     #[cfg(test)]
     fail_native_wait: bool,
+    /// The file a vacated call writes once it posts a recall for a vacancy out
+    /// of force: once it exists, no vacancy server starts, so that a vacancy
+    /// is freed rather than handed on ([`Interp::start_vacancy_server`]).
+    #[cfg(test)]
+    recall_posted: Option<std::path::PathBuf>,
     /// Whether socket waits leave out the process's reactor, as where the
     /// platform has none.
     #[cfg(test)]
@@ -2965,6 +2970,8 @@ impl Interp {
             panic_at_call_end: PANIC_AT_CALL_END.with(|path| path.borrow().clone()),
             #[cfg(test)]
             fail_native_wait: FAIL_NATIVE_WAIT.with(std::cell::Cell::get),
+            #[cfg(test)]
+            recall_posted: crate::dispatch::library::recall_posted(),
             #[cfg(test)]
             refuse_socket_reactor: REFUSE_SOCKET_REACTOR.with(std::cell::Cell::get),
             #[cfg(test)]
@@ -4176,6 +4183,8 @@ impl Interp {
                 panic_at_call_end: _,
             #[cfg(test)]
                 fail_native_wait: _,
+            #[cfg(test)]
+                recall_posted: _,
             #[cfg(test)]
                 refuse_socket_reactor: _,
             #[cfg(test)]

@@ -3392,3 +3392,50 @@ fn a_message_halt_ends_an_rxsock_wait_begun_after_it_or_pinned() {
     message_halt_ends("r = SockRecv(c, 'd', self~start('nap')~result + 10)", run_with);
     message_halt_ends("interpret 'r = SockAccept(l)'", run_with);
 }
+
+/// A call's thread that took its vacancy back after posting a recall for a
+/// callback takes back its own recall, posted or held, and leaves another
+/// thread's, and a recall that ends a call, as they are (#1795).
+#[test]
+fn a_withdrawn_recall_is_taken_from_the_inbox_and_the_held_callbacks() {
+    use crate::scheduler::{Posted, Recall, Recaller};
+    let mut interp = Interp::new();
+    let me = std::thread::current().id();
+    let other = std::thread::spawn(|| ()).thread().id();
+    let running = interp.activities.running;
+    let recall = |thread, ends| Recall {
+        by: Recaller::Call {
+            activity: running,
+            frame: 1,
+        },
+        thread,
+        base: None,
+        room: None,
+        ends,
+    };
+    let (mine, theirs, ending) = (recall(me, false), recall(other, false), recall(me, true));
+    let inbox = interp.timer.inbox();
+    inbox.post(Posted::Recall(theirs));
+    inbox.post(Posted::Recall(ending));
+    inbox.post(Posted::Recall(mine));
+    interp.withdraw_recall(me);
+    let left: Vec<_> = (inbox.drain().into_iter())
+        .map(|posted| match posted {
+            Posted::Recall(recall) => (recall.thread, recall.ends),
+            _ => panic!("only recalls were posted"),
+        })
+        .collect();
+    assert_eq!(left, [(other, false), (me, true)]);
+
+    let held = recall(me, false);
+    interp
+        .activities
+        .held
+        .push_back((recall(other, false), None));
+    interp.activities.held.push_back((held, None));
+    interp.withdraw_recall(me);
+    let left: Vec<_> = (interp.activities.held.iter())
+        .map(|(recall, _)| recall.thread)
+        .collect();
+    assert_eq!(left, [other]);
+}

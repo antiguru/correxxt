@@ -596,6 +596,14 @@ pub(crate) struct Activities {
     /// begun ([`Interp::await_room`]), for a test to see that it was.
     #[cfg(test)]
     held_back: u64,
+    /// The thread whose held recalls of a callback of a blocked call are
+    /// never served, so that it takes its vacancy back and withdraws them,
+    /// for a test to see that it does ([`hold_call_recalls`]).
+    #[cfg(test)]
+    hold_call_recalls: Option<std::thread::ThreadId>,
+    /// How many recalls a callback withdrew ([`Interp::withdraw_recall`]).
+    #[cfg(test)]
+    withdrawn: u64,
     /// The activities whose native call waits for a guard lock on its own
     /// thread, off the baton, each with what ends the wait as it drops
     /// ([`Interp::reserve_call_guard`]).
@@ -844,6 +852,12 @@ impl Activities {
             room_by: None,
             #[cfg(test)]
             held_back: 0,
+            #[cfg(test)]
+            hold_call_recalls: HOLD_CALL_RECALLS
+                .with(std::cell::Cell::get)
+                .then(|| std::thread::current().id()),
+            #[cfg(test)]
+            withdrawn: 0,
             call_waits: Vec::new(),
             nobody: None,
             resumed_woken: false,
@@ -3130,6 +3144,12 @@ impl Interp {
         let leaves = self.activities.leaves_callbacks;
         (self.activities.held.iter()).position(|(recall, waited)| match *waited {
             Some((key, held)) => self.activities.guards.owner(key) == Some(held),
+            #[cfg(test)]
+            None if self.activities.hold_call_recalls == Some(recall.thread)
+                && self.recalls_a_call(recall) =>
+            {
+                false
+            }
             None => !(leaves && self.recalls_a_call(recall)) && !self.holds_back(recall),
         })
     }
@@ -3198,6 +3218,38 @@ impl Interp {
         self.leave_recall(served);
         self.pass_unreserved_grant(waited);
         crate::sync::Arc::clone(&self.baton)
+    }
+
+    /// Takes back the recall that `thread` posted for a callback of its call
+    /// and nothing served, where that thread took its call's vacancy back or
+    /// claimed the one above it meanwhile ([`crate::baton::Took::Recall`]):
+    /// from the inbox, or from the callbacks held, where a drain in the middle
+    /// of a run left it. Served later, it would lend the baton to a thread
+    /// that holds it, or that waits for no lend.
+    pub(crate) fn withdraw_recall(&mut self, thread: std::thread::ThreadId) {
+        let ours = |recall: &Recall| {
+            recall.thread == thread && matches!(recall.by, Recaller::Call { .. }) && !recall.ends
+        };
+        if self
+            .timer
+            .inbox()
+            .withdraw(|posted| matches!(posted, Posted::Recall(recall) if ours(recall)))
+        {
+            #[cfg(test)]
+            {
+                self.activities.withdrawn += 1;
+            }
+            return;
+        }
+        if let Some(at) = (self.activities.held.iter())
+            .position(|(recall, waited)| waited.is_none() && ours(recall))
+        {
+            self.activities.held.remove(at);
+            #[cfg(test)]
+            {
+                self.activities.withdrawn += 1;
+            }
+        }
     }
 
     /// Holds `recall`, queued for the guard lock of `retrying` where its
@@ -3807,6 +3859,14 @@ impl Interp {
     /// stopped, so the call goes on only once that has ended
     /// (`r[native.threads.blocking.deviation.235]`).
     pub(crate) fn start_vacancy_server(&self) -> Option<std::thread::ThreadId> {
+        #[cfg(test)]
+        if self
+            .recall_posted
+            .as_ref()
+            .is_some_and(|path| path.exists())
+        {
+            return None;
+        }
         let lends = (self.activities.strands()).map(|strand| strand.lends.len());
         if lends.sum::<usize>() > self.pool.strand_bound()
             && let Some(lender) = self.baton.lender_serving_below()
@@ -6154,6 +6214,29 @@ pub(crate) fn abandoned_held() -> usize {
 pub(crate) fn note_abandoned_held(activities: &Activities) {
     ABANDONED_HELD.with(|held| held.set(activities.abandoned.len()));
     HELD_BACK.with(|held| held.set(activities.held_back));
+    WITHDRAWN.with(|withdrawn| withdrawn.set(activities.withdrawn));
+}
+
+#[cfg(test)]
+thread_local! {
+    /// [`Activities::hold_call_recalls`] for the interpreters this thread makes.
+    static HOLD_CALL_RECALLS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// How many recalls the last run on this thread had withdrawn
+    /// ([`Activities::withdrawn`]).
+    static WITHDRAWN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Has the interpreters this thread makes never serve a held recall of a
+/// callback of a blocked call of this thread's ([`Activities::hold_call_recalls`]).
+#[cfg(test)]
+pub(crate) fn hold_call_recalls() {
+    HOLD_CALL_RECALLS.with(|hold| hold.set(true));
+}
+
+/// [`WITHDRAWN`]'s count.
+#[cfg(test)]
+pub(crate) fn withdrawn() -> u64 {
+    WITHDRAWN.with(std::cell::Cell::get)
 }
 
 #[cfg(test)]
