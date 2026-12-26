@@ -268,6 +268,14 @@ jobs:
             if ($LASTEXITCODE -ne 300) { throw "exit 300 ended with $LASTEXITCODE" }
             & ./target/debug/rexx.exe -e 'call correxxt_no_such_routine' 2>$null
             if ($LASTEXITCODE -ne -43) { throw "Error 43 ended with $LASTEXITCODE" }
+            $ends = Join-Path $env:RUNNER_TEMP 'correxxt-status.rex'
+            foreach ($case in @(@('2147483647', 2147483647), @('-2147483648', 0), @('-32769', -32769), @('2147483648', 0))) {
+              Set-Content -LiteralPath $ends -Value "exit $($case[0])"
+              & ./target/debug/rexx.exe $ends
+              if ($LASTEXITCODE -ne $case[1]) { throw "exit $($case[0]) ended with $LASTEXITCODE" }
+            }
+            & ./target/debug/rexx.exe (Join-Path $env:RUNNER_TEMP 'correxxt-no-such-program.rex') 2>$null
+            if ($LASTEXITCODE -ne -3) { throw "A missing program ended with $LASTEXITCODE" }
           } finally {
             $holder.Dispose()
             Remove-Item -LiteralPath $held

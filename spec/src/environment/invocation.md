@@ -271,8 +271,9 @@ an error ended it, `256` minus the major number of the error
 ([the error rule](r:cond.index.syntax)). On Linux the command's status is the
 low eight bits of that integer, so that `exit 300` gives 44 and `exit 70000`
 gives 112. Windows keeps all 32 bits of a status: there `exit 300` gives 300,
-and an error, also one that the command finds itself, ends the command with
-its major number negated, as `-90` for Error 90. A program that `-e` runs hands on its value as a 16-bit integer,
+`exit -2147483648`, which is not from -2147483647 to 2147483647, gives 0, and
+an error, also one that the command finds itself, ends the command with its
+major number negated, as `-90` for Error 90. A program that `-e` runs hands on its value as a 16-bit integer,
 read as a whole number at nine digits where a file's is read at eighteen: a
 whole number from -32768 to 32767 gives its status as from a file, a value
 that rounds to such a whole number at nine digits, such as `1.00000000001`,
