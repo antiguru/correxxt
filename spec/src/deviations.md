@@ -2015,13 +2015,12 @@ On r13934 SIGL names the next clause. The control gives 11 on correxxt and
 ## 210. A DateTime period boundary outside the range
 
 `DateTime`'s `startOf` and `endOf` raise `SYNTAX 88.917` exactly where the
-boundary they answer lies outside the range of a `DateTime`, and answer the
-last microsecond of 9999 as the end of a period that ends then. ooRexx raises
-`SYNTAX 40.19` from an inner DATE call where the boundary of a minute, hour,
-day, week, month or quarter is outside the range, and refuses `endOf` for a
-period that ends at the last microsecond of 9999. It also refuses both
-methods, whatever the shift, where the receiver's own week, decade, century or
-millennium starts before year 1 ([rule](r:class.datetime.deviation.210)).
+boundary they answer lies outside the range of a `DateTime`. ooRexx's `endOf`
+raises it too for an end inside the range where the period, a week, a decade, a
+century or a millennium, starts before year 1. For a shift of quarters, decades,
+centuries or millennia that stands for a count of months or years with more than
+nine digits, ooRexx raises `SYNTAX 88.903`
+([rule](r:class.datetime.deviation.210)).
 Ruled by the owner on 2026-12-11 (#1456).
 
 ## 211. Withdrawn
@@ -2029,13 +2028,11 @@ Ruled by the owner on 2026-12-11 (#1456).
 `D` names a day for `DateTime`'s `endOf` as for `startOf`, as in ooRexx r14385
 ([rule](r:class.datetime.period.names)). Withdrawn on 2026-12-26.
 
-## 212. DateTime's negative first weekday
+## 212. Withdrawn
 
-A first weekday given to `DateTime`'s `startOf` or `endOf` raises `SYNTAX
-88.916` for a negative number, as for any other number outside 1 to 7. ooRexx
-takes a negative whole number and starts the week on the day it names modulo 7,
-while it refuses 8 and over ([rule](r:class.datetime.deviation.212)). Ruled by
-the owner on 2026-12-11 (#1456).
+A negative first weekday given to `DateTime`'s `startOf` or `endOf` raises
+`SYNTAX 88.916`, as in ooRexx r14385 ([rule](r:class.datetime.period.weekday)).
+Withdrawn on 2026-12-26.
 
 ## 213. An array read from a VariableReference
 
