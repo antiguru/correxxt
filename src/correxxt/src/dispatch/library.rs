@@ -159,15 +159,15 @@ impl Interp {
         let exits = self.leaves_driver();
         self.push_native_frame(owner, resolution.scope, Some(receiver), name, args, None);
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
-        let packaged = self.external_package_path(resolution.method).is_some();
-        self.native_frame_mut().packaged = packaged;
+        let package = self.external_package_program(resolution.method);
+        self.native_frame_mut().package = package;
         self.native_frame_mut().guard = guard;
         let Some((answered, pending)) =
             self.native_call(held, args, exits, receiver, resume_library_method)
         else {
             return Ok(Started::Entered);
         };
-        self.end_library_method(answered, pending, packaged)
+        self.end_library_method(answered, pending, package.is_some())
             .map(Started::Ran)
     }
 
@@ -343,7 +343,10 @@ impl Interp {
     ) -> Option<ObjRef> {
         match ran {
             crate::RoutineObject::OfCode => code.map(|code| self.library_routine_object(code)),
-            crate::RoutineObject::Given(object) => Some(object),
+            crate::RoutineObject::Given(object)
+            | crate::RoutineObject::Sent {
+                routine: object, ..
+            } => Some(object),
         }
     }
 
@@ -411,7 +414,8 @@ impl Interp {
         self.native_frame_mut().base = root;
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let program = self.library_code_program(code);
-        self.native_frame_mut().packaged = program.is_some();
+        // An instance's root stands for its host, whose calls have no package.
+        self.native_frame_mut().package = program.filter(|_| !root);
         let Some((answered, pending)) =
             self.native_call(held, args, exits, ObjRef::NIL, resume_library_routine)
         else {
@@ -448,8 +452,8 @@ impl Interp {
     ) -> Result<Started<Option<ObjRef>>, Failure> {
         self.push_native_frame(owner, resolution.scope, Some(receiver), name, args, None);
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
-        let packaged = self.external_package_path(resolution.method).is_some();
-        self.native_frame_mut().packaged = packaged;
+        let package = self.external_package_program(resolution.method);
+        self.native_frame_mut().package = package;
         self.native_frame_mut().guard = guard;
         // A failure is held on the frame as a callback's condition is, which
         // settles the sends it ended where the call returns.
@@ -511,7 +515,7 @@ impl Interp {
         self.native_frame_mut().executable = executable;
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let program = self.library_code_program(code);
-        self.native_frame_mut().packaged = program.is_some();
+        self.native_frame_mut().package = program;
         let answered = match body(self, args) {
             Ok(value) => {
                 self.roots.activity_mut().push_temp(value);
@@ -1357,7 +1361,7 @@ impl Interp {
                 lent: Vec::new(),
                 caller: None,
                 id: 0,
-                packaged: false,
+                package: None,
                 guard: CallGuard::Free,
                 lends: 0,
                 base: false,
@@ -1376,7 +1380,7 @@ impl Interp {
         // activation, though it runs above the one the call was made from.
         frame.callerless = frame.caller.is_none_or(|id| self.below_api_base(id));
         frame.id = self.next_native_id();
-        frame.packaged = false;
+        frame.package = None;
         frame.guard = CallGuard::Free;
         frame.lends = self.activities.lends_made();
         frame.base = false;
@@ -1883,7 +1887,7 @@ fn resume_library_method(interp: &mut Interp, receiver: ObjRef) -> Result<Option
         frame.scope,
         frame.name.clone(),
         frame.arguments.clone(),
-        frame.packaged,
+        frame.package.is_some(),
     );
     let (answered, pending) = interp.finish_native_call(&call, completion);
     let Some(HeldCall::Method(_, method)) = call.call.take().map(|call| call.held) else {

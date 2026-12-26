@@ -2685,9 +2685,10 @@ struct NativeFrame {
     /// This native activation's number among its activity's, which is what
     /// correxxt-api names the frame by.
     id: u32,
-    /// Whether the code reports a package, which then leads a condition it
-    /// raises with no line, so the condition has no `POSITION`.
-    packaged: bool,
+    /// The program whose package the code reports, if any: a condition held
+    /// for the call names it, with no `POSITION`, as native code has no line
+    /// (`r[cond.information.object.native]`).
+    package: Option<ProgramId>,
     /// What a method's call has of its guard lock.
     guard: crate::guards::CallGuard,
     /// How many lends for callbacks were made before the call.
@@ -2711,9 +2712,29 @@ pub(crate) enum RoutineObject {
     /// The one `Routine` object standing for the frame's library code, which
     /// `.routines`, `findRoutine` and `loadExternalRoutine` answer.
     OfCode,
-    /// This `Routine` object: the one `~call` was sent to, or the copy a call
-    /// by name found.
+    /// This `Routine` object: the one run directly, or the copy a call by name
+    /// found.
     Given(ObjRef),
+    /// The `Routine` object that `message`, `CALL`, `[]` or `CALLWITH`, was
+    /// sent to. That message has a level of its own, with the routine's
+    /// arguments, or `array` for the one `CALLWITH` was given.
+    Sent {
+        routine: ObjRef,
+        message: &'static [u8],
+        array: Option<ObjRef>,
+    },
+}
+
+impl RoutineObject {
+    /// Every object this names.
+    fn objects(self) -> impl Iterator<Item = ObjRef> {
+        let (routine, array) = match self {
+            RoutineObject::OfCode => (None, None),
+            RoutineObject::Given(routine) => (Some(routine), None),
+            RoutineObject::Sent { routine, array, .. } => (Some(routine), array),
+        };
+        routine.into_iter().chain(array)
+    }
 }
 
 impl NativeFrame {
@@ -2722,9 +2743,7 @@ impl NativeFrame {
         out.extend([self.owner, self.scope, self.receiver]);
         out.extend(self.arguments.iter().copied().flatten());
         out.extend(self.argument_list);
-        if let RoutineObject::Given(object) = self.executable {
-            out.push(object);
-        }
+        out.extend(self.executable.objects());
         out.extend(self.lent.iter().copied());
         out.extend(
             [

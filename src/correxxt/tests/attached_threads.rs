@@ -2137,8 +2137,11 @@ fn a_callback_after_terminate_is_refused() {
 
 /// A condition that an embedding host's own call leaves with no Rexx code running names no program,
 /// package or line, and the host is no level of a stack: on the thread that created the instance
-/// as on one that attached.
+/// as on one that attached. One that a native routine holds names the routine's package, and the
+/// message that ran the routine is a level of it. One with which a native routine returns to the
+/// host names nothing either.
 // spec: cond.information.object.unpositioned
+// spec: native.calls.condition-object.place
 #[test]
 fn an_embedding_host_is_no_level_of_a_condition() {
     let calls = "\
@@ -2152,6 +2155,16 @@ in Rexx message 2 1
 in Rexx message 3 2
 in Rexx 2
 message below a native routine: 97.1 PROGRAM [inner] POSITION 3 PACKAGE given, frames 3
+  held: 97.1 PROGRAM [natives] POSITION none PACKAGE given, frames 1
+CallRoutine of a native routine: 97.1 PROGRAM [] POSITION none PACKAGE none, frames 1
+  held: 97.1 PROGRAM [natives] POSITION none PACKAGE given, frames 2
+CALL of a native routine: 97.1 PROGRAM [] POSITION none PACKAGE none, frames 2
+  held: 97.1 PROGRAM [natives] POSITION none PACKAGE given, frames 3
+SENDS: 97.1 PROGRAM [caller] POSITION 3 PACKAGE given, frames 3
+  held: 97.1 PROGRAM [natives] POSITION none PACKAGE given, frames 5
+  nested: 97.1 PROGRAM [caller] POSITION 3 PACKAGE given, frames 5
+RAISES: 88.0 PROGRAM [caller] POSITION 3 PACKAGE given, frames 3
+  nested: 88.0 PROGRAM [caller] POSITION 3 PACKAGE given, frames 5
 ";
     let expected = (format!("{calls}attached\n{calls}"), String::new(), 0);
     assert_eq!(run_driver("hostcondition", &[]), expected);
