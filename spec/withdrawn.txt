@@ -121,3 +121,9 @@ class.datetime.deviation.288
 class.datetime.period.scope
 class.file.deviation.244
 bif.stream.deviation.290
+class.commandcontext.deviation.285
+class.directory.deviation.29
+class.properties.deviation.29
+class.stringtable.deviation.29
+instr.address.deviation.284
+class.routine.call.method.trace
