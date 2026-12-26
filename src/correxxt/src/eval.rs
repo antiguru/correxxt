@@ -456,18 +456,10 @@ impl Interp {
         // lost-digits check to make, and the answer is the one the general
         // path below renders. Anything else -- a value spelled with blanks, a
         // sign, an exponent or more digits than DIGITS -- falls through.
-        let dyadic = match op {
-            PrefixOp::Plus => Some(Operator::Plus),
-            PrefixOp::Minus => Some(Operator::Subtract),
-            PrefixOp::Not => None,
-        };
-        if let Some(dyadic) = dyadic
-            && let Some(operand) = small_int_operand(value)
+        if op != PrefixOp::Not
+            && let Some(result) = quick_prefix(op, value, self.numeric_settings().digits())
         {
-            let digits = self.numeric_settings().digits();
-            if let Some(result) = small_int_arith(dyadic, 0, operand, digits) {
-                return Ok(result);
-            }
+            return Ok(result);
         }
         let result = self.apply_prefix_body(op, value);
         // Blamed on any failure, the same reason `Interp::arith_general`
@@ -1210,12 +1202,7 @@ impl Interp {
         let left_bool = self.operand_truth(left_value, Raised::not_logical)?;
         let right_bool = self.truth(right_value, Raised::not_logical)?;
 
-        let holds = match op {
-            Operator::And => left_bool && right_bool,
-            Operator::Or => left_bool || right_bool,
-            Operator::Xor => left_bool != right_bool,
-            other => return Err(Loud::binary_operator(other).into()),
-        };
+        let holds = combine(op, left_bool, right_bool).ok_or_else(|| Loud::binary_operator(op))?;
 
         let result = logical(holds);
         Ok(result)
@@ -1648,6 +1635,41 @@ pub(crate) fn truth_without_conversion(value: ObjRef) -> Option<bool> {
     }
 }
 
+/// `left op right` of two truth values, or `None` where `op` isn't one of the
+/// operators that [`is_logical`] names.
+#[inline]
+fn combine(op: Operator, left: bool, right: bool) -> Option<bool> {
+    match op {
+        Operator::And => Some(left && right),
+        Operator::Or => Some(left || right),
+        Operator::Xor => Some(left != right),
+        _ => None,
+    }
+}
+
+/// `left op right` for a logical operator and two operands that
+/// [`truth_without_conversion`] answers for.
+#[inline]
+pub(crate) fn quick_logic(op: Operator, left: ObjRef, right: ObjRef) -> Option<ObjRef> {
+    let (left, right) = (
+        truth_without_conversion(left)?,
+        truth_without_conversion(right)?,
+    );
+    combine(op, left, right).map(logical)
+}
+
+/// `op value` for an integer operand within DIGITS, or for `\` one that
+/// [`truth_without_conversion`] answers for.
+#[inline]
+pub(crate) fn quick_prefix(op: PrefixOp, value: ObjRef, digits: u64) -> Option<ObjRef> {
+    let dyadic = match op {
+        PrefixOp::Plus => Operator::Plus,
+        PrefixOp::Minus => Operator::Subtract,
+        PrefixOp::Not => return truth_without_conversion(value).map(|holds| logical(!holds)),
+    };
+    small_int_arith(dyadic, 0, small_int_operand(value)?, digits)
+}
+
 impl Interp {
     /// Whether `value` is logically true: the one judgment every keyword,
     /// operator and method that takes a logical value makes. The value's
@@ -1830,7 +1852,7 @@ fn is_inequality(op: Operator) -> bool {
 }
 
 /// Whether `op` is one of the operators [`Interp::logical_values`] computes.
-fn is_logical(op: Operator) -> bool {
+pub(crate) fn is_logical(op: Operator) -> bool {
     use Operator::*;
     matches!(op, And | Or | Xor)
 }
