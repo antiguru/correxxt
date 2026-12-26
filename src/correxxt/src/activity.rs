@@ -114,7 +114,7 @@ pub(crate) struct Activity {
     /// An outermost run clears it as it starts and where its install fails,
     /// so nothing passes from one top-level program or loaded package to the
     /// next.
-    pub(crate) outer_streams: Option<Box<crate::activation::StreamTable>>,
+    pub(crate) outer_streams: Option<Box<crate::stream_table::StreamTable>>,
     /// The native activations on the stack, innermost last. Each carries the
     /// objects an extension's handles name (D5), rooted by
     /// [`Activity::object_roots`] for exactly as long as the frame is on this
@@ -1533,7 +1533,7 @@ impl Activity {
         // The streams a `::REQUIRES` prologue left for the program after it,
         // which only this table holds until that program takes it.
         if let Some(table) = outer_streams {
-            out.extend(table.values().map(|entry| entry.object()));
+            out.extend(table.objects());
         }
     }
 }

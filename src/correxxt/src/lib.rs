@@ -145,6 +145,10 @@ mod value;
 // and the "replace the object, mutate a tail in place" split.
 mod stem;
 
+// The streams the builtins opened by name, one table for each activation
+// that owns some.
+mod stream_table;
+
 // The search for a short pattern that `PARSE`, `POS` and their like share.
 mod short_search;
 

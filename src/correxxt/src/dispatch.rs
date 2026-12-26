@@ -4365,7 +4365,7 @@ impl Interp {
             let opened = std::mem::take(&mut callee.streams);
             self.recycle_activation(callee);
             if let Some(opened) = opened.filter(|table| !table.is_empty()) {
-                self.close_opened_streams(opened.into_values().map(|entry| entry.object()));
+                self.close_opened_streams(opened.objects());
             }
             return None;
         };

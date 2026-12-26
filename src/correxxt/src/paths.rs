@@ -36,26 +36,26 @@ pub(crate) fn os_path(path: &[u8]) -> &Path {
 /// (`r[bif.qualify.normal]`). A name that is not UTF-8 keeps its bytes.
 #[cfg(unix)]
 pub(crate) fn normalize_bytes(path: &[u8], cwd: &[u8]) -> Vec<u8> {
-    let mut absolute = Vec::with_capacity(cwd.len() + path.len() + 1);
-    if path.first() != Some(&b'/') {
-        absolute.extend_from_slice(cwd);
-        absolute.push(b'/');
-    }
-    absolute.extend_from_slice(path);
-    let mut parts: Vec<&[u8]> = Vec::new();
-    for part in absolute.split(|byte| *byte == b'/') {
+    let base = if path.first() == Some(&b'/') {
+        &[]
+    } else {
+        cwd
+    };
+    let mut out = Vec::with_capacity(base.len() + path.len() + 2);
+    let slash = |byte: &u8| *byte == b'/';
+    for part in base.split(slash).chain(path.split(slash)) {
         match part {
             b"" | b"." => {}
             b".." => {
-                parts.pop();
+                // A part holds no slash, so the last one starts it.
+                let start = out.iter().rposition(slash);
+                out.truncate(start.unwrap_or(0));
             }
-            other => parts.push(other),
+            other => {
+                out.push(b'/');
+                out.extend_from_slice(other);
+            }
         }
-    }
-    let mut out = Vec::with_capacity(absolute.len());
-    for part in &parts {
-        out.push(b'/');
-        out.extend_from_slice(part);
     }
     if out.is_empty() || path.last() == Some(&b'/') {
         out.push(b'/');

@@ -5,7 +5,7 @@ mod use_args;
 
 use crate::activation::{
     Activation, AutoExpose, CallType, Entry, ExtraNames, Inherited, InstanceVar, ReplyState,
-    StreamEntry, TraceEntry, Trap, TrappedCondition, body_of,
+    TraceEntry, Trap, TrappedCondition, body_of,
 };
 use crate::activity::Opening;
 use crate::builtin;
@@ -14,6 +14,7 @@ use crate::error::{FailureSite, FailureSites, Raised, Search};
 use crate::ir::BodyEngine;
 use crate::plan::{BodyKey, CompoundName, Package, TailPiece};
 use crate::scheduler::ExecOutcome;
+use crate::stream_table::StreamEntry;
 use crate::trace::{
     Announced, is_whole_number, raised_invalid_trace_letter, raised_numeric_trace_interactive_only,
 };
@@ -4294,10 +4295,11 @@ impl Interp {
             return self.local_route(entry);
         }
         let qualified = crate::builtin::platform::qualify_name(self, name);
-        if let Some(found) = self
-            .stream_table()
-            .and_then(|table| table.get(qualified.as_slice()))
-        {
+        if let Some(found) = self.stream_table().and_then(|table| table.get(&qualified)) {
+            let directory = self.cwd_bytes().to_vec();
+            if let Some(table) = self.stream_table_mut().and_then(Option::as_deref_mut) {
+                table.remember(name, &directory, found.object());
+            }
             return Ok(Some(found.object()));
         }
         // **The manager sees the qualified name, and only a table miss.**
@@ -4319,6 +4321,18 @@ impl Interp {
                 .insert(qualified.into_boxed_slice(), StreamEntry::Opened(built));
         }
         Ok(Some(built))
+    }
+
+    /// What [`Interp::resolve_stream`] answers for the name `value`, where the
+    /// owning activation's table still knows it from the last calls, and
+    /// `None` where it has to be asked.
+    pub(crate) fn remembered_stream(&self, value: ObjRef) -> Option<ObjRef> {
+        let table = self.stream_table()?;
+        let directory = self.cwd_bytes();
+        match value.decode() {
+            Decoded::Text(inline) => table.spelled(&inline, directory),
+            _ => table.spelled(self.try_text(value)?, directory),
+        }
     }
 
     /// `.Stream~new(name)`, with the name as written, in no table.
@@ -4366,7 +4380,7 @@ impl Interp {
     pub(crate) fn forget_stream(&mut self, name: &[u8]) {
         let qualified = crate::builtin::platform::qualify_name(self, name);
         if let Some(table) = self.stream_table_mut().and_then(Option::as_deref_mut) {
-            table.remove(qualified.as_slice());
+            table.remove(&qualified);
         }
     }
 
@@ -4380,14 +4394,7 @@ impl Interp {
         ended: &Result<Ended, Failure>,
     ) -> Option<Failure> {
         let table = self.activation_mut().streams.as_deref_mut()?;
-        let mut replacements = Vec::new();
-        table.retain(|_, entry| match *entry {
-            StreamEntry::Opened(_) => true,
-            StreamEntry::Replacement(object) => {
-                replacements.push(object);
-                false
-            }
-        });
+        let replacements = table.take_replacements();
         if replacements.is_empty() {
             return None;
         }
