@@ -2998,6 +2998,7 @@ call show '(d = m) (d == m) (d~compareTo(m)) (d~hashCode == m~hashCode)'
 call show 'd~year d~month d~day d~hours d~minutes d~seconds d~microseconds'
 call show 'd~dayName d~weekDay d~yearDay d~ticks d~baseDate d~timeOfDay'
 call show 'd~addDays(1) d~addYears(1) d~toTimezone(60)'
+call show 'd~startOf("day", 5) d~endOf("year", 3)'
 call show 'd + .timespan~fromHours(1)'
 call show '(d - m) (d - .timespan~new(0))'
 call show 'd~date d~toUtcTime d~copy d~makeString'
@@ -3020,6 +3021,7 @@ failed: say '=>' condition('o')~code
 0001 1 1 0 0 0 0
 Monday 1 1 -62135596800 0 00:00:00.000000
 0001-01-02T00:00:00.000000 0002-01-01T00:00:00.000000 0001-01-01T01:00:00.000000
+0001-01-06T00:00:00.000000 0004-12-31T23:59:59.999999
 0001-01-01T01:00:00.000000
 00:00:00.000000 0001-01-01T00:00:00.000000
 0001-01-01T00:00:00.000000 0001-01-01T00:00:00.000000 0001-01-01T00:00:00.000000 0001-01-01T00:00:00.000000
