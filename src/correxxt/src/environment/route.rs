@@ -239,7 +239,13 @@ impl Interp {
                 pinned!(
                     interp,
                     crate::pinning::PinKind::TraceWrapper,
-                    interp.deliver_trace_line(class, &line, entry, variable, &mut rendering_refused)
+                    interp.deliver_trace_line(
+                        class,
+                        &line,
+                        entry,
+                        variable,
+                        &mut rendering_refused
+                    )
                 )
             }),
             None => pinned!(
