@@ -1435,7 +1435,7 @@ b~append('d')
 say x b~makeString
 ```
 
-```output
+```output alike
 1 1 1
 abc abcd
 ```

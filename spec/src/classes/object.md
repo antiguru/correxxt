@@ -2038,7 +2038,7 @@ n = 10 + 2
 say (n == 12) (n~hashCode == 12~hashCode)
 ```
 
-```output
+```output alike
 1 1
 1 1
 1 1

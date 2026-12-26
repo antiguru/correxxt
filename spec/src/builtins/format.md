@@ -341,6 +341,6 @@ s = '12' || '5'
 say (format(s) == s) (format('125') == '125') (format(s, 5) == '  125')
 ```
 
-```output
+```output alike
 1 1 1
 ```

@@ -176,6 +176,6 @@ s = 'ab' || 'c'
 say (right(s, 3) == s) (right('xabc', 3) == 'abc')
 ```
 
-```output
+```output alike
 1 1
 ```

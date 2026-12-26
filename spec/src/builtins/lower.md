@@ -171,6 +171,6 @@ s = 'pq' || 'rs'
 say (lower(s) == s) (lower('GH' || 'IJ') == 'ghij')
 ```
 
-```output
+```output alike
 1 1
 ```

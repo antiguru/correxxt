@@ -801,7 +801,7 @@ t~put(3, s)
 say t~at(u)
 ```
 
-```output
+```output alike
 1
 3
 ```

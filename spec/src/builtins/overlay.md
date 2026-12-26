@@ -252,6 +252,6 @@ s = 'ab' || 'c'
 say (overlay('', s) == s) (overlay('', s, 1, 0) == 'abc')
 ```
 
-```output
+```output alike
 1 1
 ```

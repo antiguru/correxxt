@@ -304,6 +304,6 @@ which is equal under `==`.
 say (x2d('') == 0) (x2d('61') == 97) (x2d('0a') == '10')
 ```
 
-```output
+```output alike
 1 1 1
 ```

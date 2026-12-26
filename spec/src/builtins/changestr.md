@@ -223,6 +223,6 @@ s = 'ban' || 'ana'
 say (changestr('x', s, 'y') == s) (changestr('', s, 'y') == 'banana')
 ```
 
-```output
+```output alike
 1 1
 ```

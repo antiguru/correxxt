@@ -108,7 +108,7 @@ s = '12' || '5'
 say (abs(s) == s) (abs('125') == '125') (abs(-s) == s)
 ```
 
-```output
+```output alike
 1 1 1
 ```
 

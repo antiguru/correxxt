@@ -319,7 +319,7 @@ v = copies('a', 1300)
 say (verify(v, '', 'N', n) == n) (verify(copies('a', 1200) || 'b', 'a') == '1201')
 ```
 
-```output
+```output alike
 1 1 1
 1 1
 ```
@@ -479,7 +479,7 @@ s = 'ab' || 'cd'
 say (bitor(s) == s) (bitand('', s) == 'abcd') (bitand('a', 'a') == 'a')
 ```
 
-```output
+```output alike
 1 1 1
 ```
 
@@ -851,7 +851,7 @@ say (b2x('10000') == '10') (c2x('a') == s) (x2c(s) == 'a')
 say (d2c(97) == 'a') (c2d('') == 0) (c2d(s) == 13873)
 ```
 
-```output
+```output alike
 1 1 1
 1 1 1
 ```

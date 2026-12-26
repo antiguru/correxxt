@@ -305,6 +305,6 @@ s = 'mn' || 'op'
 say (translate(s, '', '') == s) (translate('mn' || 'op') == 'MNOP')
 ```
 
-```output
+```output alike
 1 1
 ```

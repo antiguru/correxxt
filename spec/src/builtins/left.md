@@ -180,6 +180,6 @@ s = 'ab' || 'c'
 say (left(s, 3) == s) (left('abcde', 3) == 'abc')
 ```
 
-```output
+```output alike
 1 1
 ```
