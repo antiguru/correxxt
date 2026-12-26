@@ -276,6 +276,13 @@ jobs:
             }
             & ./target/debug/rexx.exe (Join-Path $env:RUNNER_TEMP 'correxxt-no-such-program.rex') 2>$null
             if ($LASTEXITCODE -ne -3) { throw "A missing program ended with $LASTEXITCODE" }
+            # A line that SAY writes ends with a carriage return and a line feed.
+            $say = Join-Path $env:RUNNER_TEMP 'host-smoke-say.rex'
+            $said = Join-Path $env:RUNNER_TEMP 'host-smoke-say.out'
+            Set-Content -LiteralPath $say -Value "say 'x'"
+            Start-Process ./target/debug/rexx.exe -ArgumentList "`"$say`"" -RedirectStandardOutput $said -NoNewWindow -Wait
+            $bytes = [IO.File]::ReadAllBytes($said)
+            if (($bytes -join ',') -ne '120,13,10') { throw "SAY wrote $($bytes -join ',')" }
           } finally {
             $holder.Dispose()
             Remove-Item -LiteralPath $held

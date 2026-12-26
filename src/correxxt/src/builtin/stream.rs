@@ -72,7 +72,7 @@ fn missing_standard_stream(
     if let Some(value) = arg(args, 2) {
         let mut bytes = interp.to_text(value).into_owned();
         if line {
-            bytes.push(b'\n');
+            bytes.extend_from_slice(crate::version::LINE_END);
         }
         let bare = name.strip_suffix(b":").unwrap_or(name);
         if bare.eq_ignore_ascii_case(b"STDERR") {
