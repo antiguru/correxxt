@@ -27,4 +27,7 @@ call lineout file, 'y'
 if stream(file, 'd') \== 'ERROR:13 Permission denied' then exit 9
 call stream file, 'c', 'close'
 call SysFileDelete file
+held = value('REXX_TEST_HELD_FILE', , 'ENVIRONMENT')
+if held == '' then exit 10
+if stream(held, 'c', 'open read') \== 'ERROR:13' then exit 11
 exit 0
