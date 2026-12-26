@@ -579,7 +579,7 @@ fn cself_survives_a_collection_between_two_calls() {
     let garbage = session.interpreter.text(b"garbage nothing holds");
     session.between_calls();
     assert!(
-        session.interpreter.heap.get(garbage).is_none(),
+        session.interpreter.heap.peek(garbage).is_none(),
         "the collection reclaimed nothing, so it witnesses nothing"
     );
 
@@ -610,7 +610,7 @@ fn the_cself_object_is_swept_when_the_receiver_is_not_a_root() {
     let stats = session.interpreter.heap.collect(&RootSet::new());
     assert!(stats.swept > 0);
     assert!(
-        session.interpreter.heap.get(held).is_none(),
+        session.interpreter.heap.peek(held).is_none(),
         "the pointer object outlived a collection that rooted nothing"
     );
 
@@ -648,7 +648,7 @@ fn a_collection_inside_the_call_leaves_the_cself_intact() {
     let collections = std::mem::take(&mut session.interpreter.collections);
     assert_eq!(collections, 1, "the collection hook did not run once");
     assert!(
-        session.interpreter.heap.get(garbage).is_none(),
+        session.interpreter.heap.peek(garbage).is_none(),
         "the collection inside the call reclaimed nothing, so it witnesses nothing"
     );
     assert_eq!(
@@ -689,7 +689,7 @@ fn the_object_keyed_copy_outlives_the_object_it_came_from() {
     session.interpreter.locals().clear();
     let stats = session.interpreter.heap.collect(&RootSet::new());
     assert!(stats.swept > 0);
-    assert!(session.interpreter.heap.get(subject).is_none());
+    assert!(session.interpreter.heap.peek(subject).is_none());
 
     assert_eq!(
         session.strings.bytes_at(pointer),

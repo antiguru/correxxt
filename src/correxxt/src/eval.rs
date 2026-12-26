@@ -965,6 +965,7 @@ impl Interp {
         let grown = bytes.try_extend_from_slice(joined);
         *num = None;
         let after = bytes.heap_len();
+        self.heap.written(left);
         if let Some(buffer) = piece {
             self.give_result_buffer(buffer);
             if grown.is_some() {

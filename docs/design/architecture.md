@@ -95,7 +95,11 @@ shape the parser never builds and the image decoder refuses.
 
 A handle (`ObjRef`) is 64 bits with a 2-bit tag: a heap slot with a 30-bit generation, a small
 integer, `.nil`, or a string of up to 7 bytes held inline. The heap is a vector of slots; a freed
-slot's generation moves on, so a stale handle misses instead of naming a new object. Collection is
+slot's generation moves on, so a stale handle misses instead of naming a new object. A byte beside
+each slot says whether its object can reach others and whether it owns memory of its own, so that a
+collection marks and sweeps most strings without reading them; the slot of a string swept this way
+keeps its generation until it is used again, and `Heap::peek` is the lookup that a handle nothing
+kept alive goes through. Collection is
 mark-and-sweep, triggered at allocation by slot count and by bytes allocated; every allocation is a
 potential collection point, and values in flight are held in rooted registers or temps. A Rust local
 or a Rust collection is not a root: an object held only there is swept by the next allocation, so a

@@ -13,7 +13,7 @@ const SLOT_FITS: &str = "the heap admits only slot indices that fit a u32";
 /// A slot carries its generation whether occupied or not, so that a handle
 /// minted before a sweep cannot read the slot's next occupant.
 enum Slot {
-    Free { next: Option<u32>, generation: u32 },
+    Free { generation: u32 },
     Live { object: Object, generation: u32 },
 }
 
@@ -22,6 +22,38 @@ enum Slot {
 /// the term that moves it. Measured at 96 across a change that took
 /// `correxxt_num::Number` from 32 bytes to 40 without either width shifting.
 const _: () = assert!(size_of::<Slot>() <= 96);
+
+/// What a collection needs to know of a slot without reading it: most objects
+/// are strings, and reading a slot is most of what one of them costs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[repr(u8)]
+enum Kind {
+    /// Free, with the generation its next object gets.
+    Free,
+    /// Free since a sweep that left the slot as it was: it still holds the
+    /// swept string, under that string's generation. [`Heap::next_free`] moves
+    /// the generation on.
+    Swept,
+    /// Free, and never to be used again: its generations have run out.
+    Retired,
+    /// An object that owns no memory outside its slot and reaches nothing.
+    Bare,
+    /// An object that reaches nothing.
+    Leaf,
+    /// Any other object, or one that was written to since the last collection.
+    Object,
+}
+
+impl Kind {
+    #[inline]
+    fn of(body: &Body) -> Kind {
+        match body {
+            Body::Text { bytes, num: None } if bytes.is_inline() => Kind::Bare,
+            Body::Text { .. } | Body::Num { .. } => Kind::Leaf,
+            _ => Kind::Object,
+        }
+    }
+}
 
 impl Slot {
     fn generation(&self) -> u32 {
@@ -51,7 +83,12 @@ pub struct CollectStats {
 
 pub struct Heap {
     slots: Vec<Slot>,
-    free_head: Option<u32>,
+    /// Each slot's [`Kind`].
+    kinds: Vec<Kind>,
+    /// Where the search for the next free slot goes on.
+    cursor: usize,
+    /// How many slots from `cursor` on are free to use.
+    free: usize,
     live: usize,
     marks: Vec<bool>,
     /// The slots this heap will never sweep, in allocation order.
@@ -72,8 +109,7 @@ pub struct Heap {
     live_bytes: usize,
     /// The body bytes every live object holds: the survivors' sum at the
     /// last collection, plus what was held and less what was released
-    /// since. Only the debug build's check in [`Heap::collect`] uses its
-    /// value: a release collection overwrites it unread.
+    /// since. A debug build's collection checks it against the survivors.
     held_bytes: usize,
     /// The most body bytes held at once as of the last collection.
     peak_bytes: usize,
@@ -119,11 +155,23 @@ pub struct SharingCount {
     pub shared: u64,
 }
 
+/// The generation after `generation`, or `None` where it would overflow: such
+/// a slot is retired, not reused, as wrapping would let a stale handle alias a
+/// live object again, which is the whole reason the generation exists.
+#[inline]
+fn next_generation(generation: u32) -> Option<u32> {
+    generation
+        .checked_add(1)
+        .filter(|&next| next <= crate::GENERATION_MAX)
+}
+
 impl Heap {
     pub fn new() -> Self {
         Heap {
             slots: Vec::new(),
-            free_head: None,
+            kinds: Vec::new(),
+            cursor: 0,
+            free: 0,
             live: 0,
             marks: Vec::new(),
             immortal: Vec::new(),
@@ -252,11 +300,16 @@ impl Heap {
         // read of every slot in the table. Whether a *target* survived cannot
         // be decided here, so the decision waits for the loop to finish.
         let mut weak_marked: Vec<u32> = Vec::new();
-        // The survivors' body bytes, which become the running figure after
-        // the sweep. Summed here, the cost scales with the survivors rather
-        // than with the garbage the sweep frees.
-        let mut survivor_bytes = 0;
         while let Some(r) = work.pop() {
+            // An object that reaches nothing is marked without a look at its
+            // slot.
+            if let Decoded::Heap { slot, .. } = r.decode() {
+                let slot = usize::cast_from(slot);
+                if matches!(self.kinds.get(slot), Some(Kind::Bare | Kind::Leaf)) {
+                    self.marks[slot] = true;
+                    continue;
+                }
+            }
             let Some(slot) = self.resolve(r) else {
                 continue;
             };
@@ -266,23 +319,12 @@ impl Heap {
             let Slot::Live { object, .. } = &self.slots[slot] else {
                 unreachable!("resolve rejects free slots")
             };
-            let held = match &object.body {
-                // A string reaches nothing, so it skips the call to trace,
-                // which costs more than reading the string's length.
-                Body::Text { bytes, .. } => {
-                    debug_assert_eq!(bytes.heap_len(), object.body.held_bytes());
-                    bytes.heap_len()
-                }
-                // A weak reference reaches nothing and holds no bytes.
-                Body::WeakRef(_) => {
-                    weak_marked.push(u32::try_from(slot).expect(SLOT_FITS));
-                    0
-                }
+            self.kinds[slot] = Kind::of(&object.body);
+            match &object.body {
+                // A weak reference reaches nothing.
+                Body::WeakRef(_) => weak_marked.push(u32::try_from(slot).expect(SLOT_FITS)),
                 // A cell's value is in the root set, which `trace` cannot see.
-                Body::Cell(cell, _) => {
-                    work.extend(roots.cell_value(*cell));
-                    0
-                }
+                Body::Cell(cell, _) => work.extend(roots.cell_value(*cell)),
                 body => {
                     reached.clear();
                     body.trace(&mut reached);
@@ -290,10 +332,8 @@ impl Heap {
                         class_refs(r, &mut reached);
                     }
                     work.extend(reached.iter().copied());
-                    body.held_bytes()
                 }
-            };
-            survivor_bytes += held;
+            }
         }
 
         // Pass 1: clear weak references whose target did not survive.
@@ -372,8 +412,6 @@ impl Heap {
             let Slot::Live { object, .. } = &self.slots[slot] else {
                 unreachable!("resolve rejects free slots")
             };
-            // A resurrected body survives, so its bytes stay held.
-            survivor_bytes += object.body.held_bytes();
             reached.clear();
             object.body.trace(&mut reached);
             match object.body {
@@ -385,24 +423,35 @@ impl Heap {
         }
 
         let mut swept = 0;
-        // The freed bodies' bytes, summed only to check the survivors' sum
-        // against the running figure.
-        #[cfg(debug_assertions)]
         let mut freed_bytes = 0;
         let mut freed_classes = Vec::new();
         let mut freed_cells = Vec::new();
-        // Walked as one pass over the slots beside their marks, with the
-        // free list's head and the live count in locals, so a slot costs no
-        // bound check and no write back to `self` until the end.
         debug_assert_eq!(self.marks.len(), self.slots.len(), "a slot has no mark");
-        let mut free_head = self.free_head;
         let mut live = self.live;
-        for (slot, (entry, &marked)) in self.slots.iter_mut().zip(&self.marks).enumerate() {
+        let mut free = 0;
+        for (slot, (kind, &marked)) in self.kinds.iter_mut().zip(&self.marks).enumerate() {
             if marked {
                 continue;
             }
+            match kind {
+                Kind::Free | Kind::Swept => {
+                    free += 1;
+                    continue;
+                }
+                Kind::Retired => continue,
+                // Nothing to drop, so the slot waits for its next object.
+                Kind::Bare => {
+                    *kind = Kind::Swept;
+                    swept += 1;
+                    live -= 1;
+                    free += 1;
+                    continue;
+                }
+                Kind::Leaf | Kind::Object => {}
+            }
+            let entry = &mut self.slots[slot];
             let Slot::Live { object, generation } = &*entry else {
-                continue;
+                unreachable!("the slot's kind says it is live")
             };
             let generation = *generation;
             match &object.body {
@@ -423,65 +472,46 @@ impl Heap {
                     ));
                 }
                 Body::Cell(cell, _) => freed_cells.push(*cell),
-                _ => {
-                    #[cfg(debug_assertions)]
-                    {
-                        freed_bytes += object.body.held_bytes();
-                    }
-                }
+                body => freed_bytes += body.held_bytes(),
             }
-            // **A string whose bytes are its own and which caches no number
-            // owns nothing to free**, and most of what a sweep frees is such a
-            // string: the intermediates of string work. Its slot is
-            // overwritten without running `Body`'s drop glue, which would
-            // only rediscover that, at a match over every variant per slot.
-            let owns_nothing = matches!(
-                &object.body,
-                Body::Text { bytes, num: None } if bytes.is_inline()
-            );
             swept += 1;
             live -= 1;
-            // A slot whose generation would overflow is retired, not reused:
-            // wrapping would let a stale handle alias a live object again,
-            // which is the whole reason the generation exists.
-            let free = match generation.checked_add(1) {
-                Some(next) if next <= crate::GENERATION_MAX => {
-                    let free = Slot::Free {
-                        next: free_head,
-                        generation: next,
-                    };
-                    free_head = Some(u32::try_from(slot).expect(SLOT_FITS));
-                    free
-                }
-                _ => Slot::Free {
-                    next: None,
-                    generation,
+            *entry = Slot::Free {
+                generation: match next_generation(generation) {
+                    Some(next) => {
+                        *kind = Kind::Free;
+                        free += 1;
+                        next
+                    }
+                    None => {
+                        *kind = Kind::Retired;
+                        generation
+                    }
                 },
             };
-            if owns_nothing {
-                std::mem::forget(std::mem::replace(entry, free));
-            } else {
-                *entry = free;
-            }
         }
-        self.free_head = free_head;
         self.live = live;
-        // The running figure less the freed bytes must equal the survivors'
-        // sum. A charge site that missed `hold_body_bytes` or its release
-        // shows up here.
+        self.free = free;
+        self.cursor = 0;
+        self.release_body_bytes(freed_bytes);
+        // The running figure less the freed bytes is the survivors' sum. A
+        // charge site that missed `hold_body_bytes` or its release shows up
+        // here.
         #[cfg(debug_assertions)]
         {
-            self.release_body_bytes(freed_bytes);
+            let survivors: usize = self
+                .live_objects()
+                .map(|object| object.body.held_bytes())
+                .sum();
             assert_eq!(
-                survivor_bytes, self.held_bytes,
-                "the survivors hold {survivor_bytes} body bytes, the running figure says {}",
+                survivors, self.held_bytes,
+                "the survivors hold {survivors} body bytes, the running figure says {}",
                 self.held_bytes
             );
         }
         if !self.names.is_empty() {
             self.prune_names();
         }
-        self.held_bytes = survivor_bytes;
         self.peak_bytes = self.peak_body_bytes();
         self.live_bytes = self.held_bytes;
         self.bytes_since = 0;
@@ -499,16 +529,9 @@ impl Heap {
     #[cold]
     #[inline(never)]
     fn prune_names(&mut self) {
-        let slots = &self.slots;
-        self.names.retain(|r, _| {
-            let Decoded::Heap { slot, generation } = r.decode() else {
-                return false;
-            };
-            matches!(
-                slots.get(usize::cast_from(slot)),
-                Some(Slot::Live { generation: live, .. }) if *live == generation
-            )
-        });
+        let mut names = std::mem::take(&mut self.names);
+        names.retain(|&r, _| self.resolve_checked(r).is_some());
+        self.names = names;
     }
 
     /// Allocates `body` and holds the bytes it holds outside its slot.
@@ -626,29 +649,33 @@ impl Heap {
         // of being written to a stack temporary and copied. A slot is wide --
         // see this module's `size_of::<Slot>()` assertion -- and the copy is
         // its full width. Measured on the allocating benchmark axes.
-        match self.free_head {
-            Some(slot) => {
-                let Slot::Free { next, generation } = self.slots[usize::cast_from(slot)] else {
-                    unreachable!("the free list only threads free slots")
-                };
-                self.free_head = next;
-                self.slots[usize::cast_from(slot)] = Slot::Live {
-                    object: Object {
-                        behaviour,
-                        body,
-                        has_uninit: false,
-                        ready_for_uninit: false,
-                        watched: false,
-                        lent: false,
+        match self.next_free() {
+            Some((slot, generation)) => {
+                self.kinds[slot] = Kind::of(&body);
+                // What is there owns nothing, so its drop glue has nothing to
+                // find.
+                std::mem::forget(std::mem::replace(
+                    &mut self.slots[slot],
+                    Slot::Live {
+                        object: Object {
+                            behaviour,
+                            body,
+                            has_uninit: false,
+                            ready_for_uninit: false,
+                            watched: false,
+                            lent: false,
+                        },
+                        generation,
                     },
-                    generation,
-                };
+                ));
+                let slot = u32::try_from(slot).expect(SLOT_FITS);
                 #[cfg(feature = "sharing")]
                 self.made(slot);
                 ObjRef::heap(slot, generation)
             }
             None => {
                 let slot = u32::try_from(self.slots.len()).expect("heap exceeds 2^32 slots");
+                self.kinds.push(Kind::of(&body));
                 self.slots.push(Slot::Live {
                     object: Object {
                         behaviour,
@@ -667,15 +694,61 @@ impl Heap {
         }
     }
 
+    /// Takes the next free slot and the generation its object gets, or `None`
+    /// where every slot is in use.
+    #[inline]
+    fn next_free(&mut self) -> Option<(usize, u32)> {
+        while self.free > 0 {
+            // The slot after the last one taken is free as often as not.
+            let mut slot = self.cursor;
+            if self.kinds[slot] > Kind::Swept {
+                slot += self.kinds[slot..]
+                    .iter()
+                    .position(|&kind| kind <= Kind::Swept)
+                    .expect("`free` counts the free slots from here on");
+            }
+            self.cursor = slot + 1;
+            self.free -= 1;
+            let generation = self.slots[slot].generation();
+            if self.kinds[slot] == Kind::Free {
+                return Some((slot, generation));
+            }
+            if let Some(next) = next_generation(generation) {
+                return Some((slot, next));
+            }
+            self.kinds[slot] = Kind::Retired;
+            self.slots[slot] = Slot::Free { generation };
+        }
+        None
+    }
+
     /// Resolves a handle, or `None` if it names no slot, a free slot, or a
-    /// slot whose generation has moved on.
+    /// slot whose generation has moved on. A string swept with its slot left
+    /// as it was still resolves until the slot is used again, so a handle that
+    /// nothing kept alive goes through [`Heap::resolve_checked`].
     fn resolve(&self, r: ObjRef) -> Option<usize> {
         let Decoded::Heap { slot, generation } = r.decode() else {
             return None;
         };
-        let entry = self.slots.get(usize::cast_from(slot))?;
-        (entry.generation() == generation && matches!(entry, Slot::Live { .. }))
-            .then_some(usize::cast_from(slot))
+        let slot = usize::cast_from(slot);
+        let entry = self.slots.get(slot)?;
+        let live = entry.generation() == generation && matches!(entry, Slot::Live { .. });
+        debug_assert!(
+            !live || self.kinds[slot] != Kind::Swept,
+            "a string was read through a handle that did not keep it alive"
+        );
+        live.then_some(slot)
+    }
+
+    /// [`Heap::resolve`] for a handle whose object may have been collected.
+    fn resolve_checked(&self, r: ObjRef) -> Option<usize> {
+        let Decoded::Heap { slot, .. } = r.decode() else {
+            return None;
+        };
+        if self.kinds.get(usize::cast_from(slot)) == Some(&Kind::Swept) {
+            return None;
+        }
+        self.resolve(r)
     }
 
     /// Whether `r` names a live `Body::Stem`: one indexing and one match, and
@@ -723,6 +796,8 @@ impl Heap {
         }
     }
 
+    /// The object `r` names, for a handle that something kept alive.
+    /// [`Heap::peek`] answers whether one still names an object.
     pub fn get(&self, r: ObjRef) -> Option<&Object> {
         let slot = self.resolve(r)?;
         #[cfg(feature = "sharing")]
@@ -734,9 +809,10 @@ impl Heap {
     }
 
     /// [`Heap::get`] for a walk of the interpreter's own tables rather than
-    /// a program's resolution: the sharing instrument does not count it.
+    /// a program's resolution: the sharing instrument does not count it, and
+    /// the object may have been collected.
     pub fn peek(&self, r: ObjRef) -> Option<&Object> {
-        let slot = self.resolve(r)?;
+        let slot = self.resolve_checked(r)?;
         match &self.slots[slot] {
             Slot::Live { object, .. } => Some(object),
             Slot::Free { .. } => unreachable!("resolve rejects free slots"),
@@ -747,6 +823,7 @@ impl Heap {
     /// the sharing instrument does not count, as [`Heap::peek`].
     pub fn peek_mut(&mut self, r: ObjRef) -> Option<&mut Object> {
         let slot = self.resolve(r)?;
+        self.kinds[slot] = Kind::Object;
         match &mut self.slots[slot] {
             Slot::Live { object, .. } => Some(object),
             Slot::Free { .. } => unreachable!("resolve rejects free slots"),
@@ -761,11 +838,24 @@ impl Heap {
     /// holds for [`Heap::peek_mut`].
     pub fn get_mut(&mut self, r: ObjRef) -> Option<&mut Object> {
         let slot = self.resolve(r)?;
+        self.kinds[slot] = Kind::Object;
         #[cfg(feature = "sharing")]
         self.resolved(slot);
         match &mut self.slots[slot] {
             Slot::Live { object, .. } => Some(object),
             Slot::Free { .. } => unreachable!("resolve rejects free slots"),
+        }
+    }
+
+    /// Takes note of what `r`'s body has become, once a caller of
+    /// [`Heap::get_mut`] has written it, so that the next collection need not
+    /// look. Leaving it out costs that look and nothing else.
+    #[inline]
+    pub fn written(&mut self, r: ObjRef) {
+        if let Some(slot) = self.resolve(r)
+            && let Slot::Live { object, .. } = &self.slots[slot]
+        {
+            self.kinds[slot] = Kind::of(&object.body);
         }
     }
 
@@ -779,10 +869,13 @@ impl Heap {
 
     /// Every live object, in slot order.
     pub fn live_objects(&self) -> impl Iterator<Item = &Object> {
-        self.slots.iter().filter_map(|slot| match slot {
-            Slot::Live { object, .. } => Some(object),
-            Slot::Free { .. } => None,
-        })
+        self.slots
+            .iter()
+            .zip(&self.kinds)
+            .filter_map(|(slot, kind)| match slot {
+                Slot::Live { object, .. } if *kind > Kind::Retired => Some(object),
+                _ => None,
+            })
     }
 
     pub fn live_count(&self) -> usize {
@@ -792,7 +885,7 @@ impl Heap {
     /// Whether the next allocation would **grow** the arena rather than reuse
     /// a slot an earlier collection freed.
     pub fn will_grow(&self) -> bool {
-        self.free_head.is_none()
+        self.free == 0
     }
 
     /// A tag for a new activity, distinct from every earlier one and from
@@ -911,8 +1004,8 @@ mod retire_tests {
             2,
             "the retired slot must not be reused"
         );
-        assert!(heap.get(stale).is_none(), "the stale handle still misses");
-        assert!(heap.get(next).is_some());
+        assert!(heap.peek(stale).is_none(), "the stale handle still misses");
+        assert!(heap.peek(next).is_some());
     }
 }
 
