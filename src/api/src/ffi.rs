@@ -585,8 +585,9 @@ impl<'a> RedirectorContext<'a> {
 /// Its callbacks reach the innermost native call in flight, which is what
 /// a thread context's callbacks do. A clone addresses the same
 /// context; the allocation lives until the last clone is dropped, unless it
-/// is kept ([`ThreadContext::keep`], `AttachThread`), when it outlasts them
-/// ([`Kept`]).
+/// is kept ([`ThreadContext::keep`], `AttachThread`). A kept one outlasts them
+/// until 256 more kept ones have been left behind, and as long as a thread is
+/// attached to it.
 #[derive(Clone)]
 pub struct ThreadContext {
     home: Rc<Home>,
@@ -597,7 +598,7 @@ pub struct ThreadContext {
 /// one instance, which every context linking the table links too
 /// (`r[native.threads.instance]`). A clone addresses the same table; the
 /// table's allocation lives until the last clone, or the last context linking
-/// it, is dropped, and the instance's outlasts them ([`Kept`]). A thread other than the
+/// it, is dropped, and the instance's outlasts them (`Kept`). A thread other than the
 /// interpreter's reaches the table through the instance while a clone lives
 /// (`AttachThread`), so clones are shared between threads.
 #[derive(Clone)]
@@ -902,7 +903,7 @@ impl ThreadTable {
     }
 
     /// The interpreter's instance, which every context linking this table
-    /// links, at one address for as long as it is kept ([`Kept`]).
+    /// links, at one address for as long as it is kept (`Kept`).
     #[must_use]
     pub fn instance(&self) -> *mut RexxInstance_ {
         let block = self.home.1.as_ptr();
@@ -1473,7 +1474,7 @@ impl ThreadContext {
     }
 
     /// Keeps this context's allocation and the table it links once the last
-    /// clone is dropped ([`Kept`]), as an embedding's root context is: the thread
+    /// clone is dropped (`Kept`), as an embedding's root context is: the thread
     /// that created the instance, and any thread still attached when it
     /// terminates, call through them afterwards.
     pub fn keep(&self) {
@@ -1562,7 +1563,7 @@ impl ThreadContext {
     /// running no native call of the interpreter attaches to. The root is
     /// kept ([`ThreadContext::keep`]), so a thread that read the root's
     /// address from the instance, on any thread, addresses live memory while
-    /// the instance is reachable ([`Kept`]).
+    /// the instance is reachable (`Kept`).
     pub fn make_root(&self) {
         let raw = self.home.0.as_ptr();
         // SAFETY: the allocation is live while `self` is; the link is written
