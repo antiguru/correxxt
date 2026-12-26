@@ -43,67 +43,134 @@ struct Unwinding {
     reraised_object: Option<ObjRef>,
 }
 
-/// The indexes a condition's directory is keyed by.
-mod key {
-    pub(super) const ADDITIONAL: &[u8] = b"ADDITIONAL";
-    pub(super) const CODE: &[u8] = b"CODE";
-    pub(super) const CONDITION: &[u8] = b"CONDITION";
-    pub(super) const DESCRIPTION: &[u8] = b"DESCRIPTION";
-    pub(super) const ERRORTEXT: &[u8] = b"ERRORTEXT";
-    pub(super) const INSTRUCTION: &[u8] = b"INSTRUCTION";
-    pub(super) const MESSAGE: &[u8] = b"MESSAGE";
-    pub(super) const PACKAGE: &[u8] = b"PACKAGE";
-    pub(super) const POSITION: &[u8] = b"POSITION";
-    pub(super) const PROGRAM: &[u8] = b"PROGRAM";
-    pub(super) const PROPAGATED: &[u8] = b"PROPAGATED";
-    pub(super) const RC: &[u8] = b"RC";
-    pub(super) const RESULT: &[u8] = b"RESULT";
-    pub(super) const STACKFRAMES: &[u8] = b"STACKFRAMES";
-    pub(super) const THROWN: &[u8] = b"THROWN";
-    pub(super) const TRACEBACK: &[u8] = b"TRACEBACK";
+/// The entries of a condition object, a directory.
+#[derive(Clone, Copy)]
+enum Key {
+    Additional,
+    Code,
+    Condition,
+    Description,
+    ErrorText,
+    Instruction,
+    Message,
+    Package,
+    Position,
+    Program,
+    Propagated,
+    Rc,
+    Result,
+    StackFrames,
+    Thrown,
+    Traceback,
+}
 
+impl Key {
     /// The order of a `SYNTAX` condition's entries, then the trap's
     /// `INSTRUCTION`; iteration order depends on it.
-    pub(super) const SYNTAX_ORDER: &[&[u8]] = &[
-        CODE,
-        RC,
-        ERRORTEXT,
-        ADDITIONAL,
-        MESSAGE,
-        DESCRIPTION,
-        RESULT,
-        STACKFRAMES,
-        TRACEBACK,
-        POSITION,
-        PROGRAM,
-        PACKAGE,
-        CONDITION,
-        PROPAGATED,
-        THROWN,
-        INSTRUCTION,
+    const SYNTAX_ORDER: [Key; 16] = [
+        Key::Code,
+        Key::Rc,
+        Key::ErrorText,
+        Key::Additional,
+        Key::Message,
+        Key::Description,
+        Key::Result,
+        Key::StackFrames,
+        Key::Traceback,
+        Key::Position,
+        Key::Program,
+        Key::Package,
+        Key::Condition,
+        Key::Propagated,
+        Key::Thrown,
+        Key::Instruction,
     ];
 
-    /// The order for every other condition.
-    pub(super) const ORDER: &[&[u8]] = &[
-        CONDITION,
-        DESCRIPTION,
-        PROPAGATED,
-        THROWN,
-        RC,
-        ADDITIONAL,
-        RESULT,
-        STACKFRAMES,
-        TRACEBACK,
-        POSITION,
-        PROGRAM,
-        PACKAGE,
-        INSTRUCTION,
+    /// The order for every other condition, which has no `CODE`, `ERRORTEXT`
+    /// or `MESSAGE`.
+    const ORDER: [Key; 13] = [
+        Key::Condition,
+        Key::Description,
+        Key::Propagated,
+        Key::Thrown,
+        Key::Rc,
+        Key::Additional,
+        Key::Result,
+        Key::StackFrames,
+        Key::Traceback,
+        Key::Position,
+        Key::Program,
+        Key::Package,
+        Key::Instruction,
     ];
 
-    /// The order for a condition object that has `CODE`, which only a
-    /// `SYNTAX` condition has, or not.
-    pub(super) fn order(syntax: bool) -> &'static [&'static [u8]] {
-        if syntax { SYNTAX_ORDER } else { ORDER }
+    /// The entry's place in [`Entries::values`].
+    #[expect(
+        clippy::as_conversions,
+        reason = "the discriminant of a field-less enum"
+    )]
+    fn place(self) -> usize {
+        self as usize
+    }
+
+    /// The index the entry has in the object.
+    fn name(self) -> &'static [u8] {
+        match self {
+            Key::Additional => b"ADDITIONAL",
+            Key::Code => b"CODE",
+            Key::Condition => b"CONDITION",
+            Key::Description => b"DESCRIPTION",
+            Key::ErrorText => b"ERRORTEXT",
+            Key::Instruction => b"INSTRUCTION",
+            Key::Message => b"MESSAGE",
+            Key::Package => b"PACKAGE",
+            Key::Position => b"POSITION",
+            Key::Program => b"PROGRAM",
+            Key::Propagated => b"PROPAGATED",
+            Key::Rc => b"RC",
+            Key::Result => b"RESULT",
+            Key::StackFrames => b"STACKFRAMES",
+            Key::Thrown => b"THROWN",
+            Key::Traceback => b"TRACEBACK",
+        }
+    }
+}
+
+/// The values of a condition object being built, set in any order and read in
+/// the object's.
+struct Entries {
+    order: &'static [Key],
+    /// By [`Key::place`].
+    values: [Option<ObjRef>; Key::SYNTAX_ORDER.len()],
+}
+
+impl Entries {
+    fn new(syntax: bool) -> Entries {
+        Entries {
+            order: if syntax {
+                &Key::SYNTAX_ORDER
+            } else {
+                &Key::ORDER
+            },
+            values: [None; Key::SYNTAX_ORDER.len()],
+        }
+    }
+
+    /// Sets the entry `key`, in place of a value set before.
+    fn set(&mut self, key: Key, value: ObjRef) {
+        debug_assert!(
+            self.order
+                .iter()
+                .any(|ordered| ordered.place() == key.place()),
+            "an entry its kind of condition has no place for"
+        );
+        self.values[key.place()] = Some(value);
+    }
+
+    fn iter(&self) -> impl Iterator<Item = (&'static [u8], ObjRef)> + '_ {
+        self.order
+            .iter()
+            .filter_map(|&key| Some((key.name(), self.values[key.place()]?)))
     }
 }
 
@@ -163,18 +230,18 @@ impl Interp {
         let package = self.reported_package(package);
         if let Some(line) = line {
             let position = self.counted(line);
-            self.condition_put(object, key::POSITION, position)?;
+            self.condition_put(object, Key::Position.name(), position)?;
         }
         let program = match package {
             Package::Program(id) => self.program_display_name(id).to_vec(),
             Package::Rexx => crate::LIBRARY_PACKAGE_NAME.to_vec(),
         };
         let program = self.text_built(program);
-        self.condition_put(object, key::PROGRAM, program)?;
+        self.condition_put(object, Key::Program.name(), program)?;
         let package = self.package_object(package)?;
-        self.condition_put(object, key::PACKAGE, package)?;
+        self.condition_put(object, Key::Package.name(), package)?;
         let propagated = crate::eval::LOGICAL_TRUE;
-        self.condition_put(object, key::PROPAGATED, propagated)?;
+        self.condition_put(object, Key::Propagated.name(), propagated)?;
         Ok(object)
     }
 
@@ -230,13 +297,13 @@ impl Interp {
             // in a copy of its own (`r[class.message.errorcondition.fixed]`).
             Some(object) if raised.delivery.marks.thrown() && !self.activity.failure_reraised => {
                 let copy = self.condition_copy(object)?;
-                crate::dispatch::hash::directory_remove(self, copy, key::INSTRUCTION)?;
+                crate::dispatch::hash::directory_remove(self, copy, Key::Instruction.name())?;
                 let propagated = self.activity.failure_propagated.level;
                 self.propagate_thrown_condition_object(copy, propagated)
             }
             Some(object) => {
                 let copy = self.condition_copy(object)?;
-                crate::dispatch::hash::directory_remove(self, copy, key::INSTRUCTION)?;
+                crate::dispatch::hash::directory_remove(self, copy, Key::Instruction.name())?;
                 self.reraise_condition_object(copy, origin)
             }
             None => {
@@ -496,7 +563,7 @@ impl Interp {
     ) -> Result<ObjRef, Failure> {
         let object = self.reraise_condition_object(object, origin)?;
         let instruction = self.text(b"SIGNAL");
-        self.condition_put(object, key::INSTRUCTION, instruction)?;
+        self.condition_put(object, Key::Instruction.name(), instruction)?;
         Ok(object)
     }
 
@@ -513,7 +580,10 @@ impl Interp {
         self.roots.activity_mut().push_temp(frame);
         let line = self.text(text);
         self.roots.activity_mut().push_temp(line);
-        for (name, item) in [(key::STACKFRAMES, frame), (key::TRACEBACK, line)] {
+        for (name, item) in [
+            (Key::StackFrames.name(), frame),
+            (Key::Traceback.name(), line),
+        ] {
             if let Some(list) = self.condition_entry(object, name) {
                 let caller = self.caller();
                 self.send_message(
@@ -525,11 +595,11 @@ impl Interp {
                 )?;
             }
         }
-        crate::dispatch::hash::directory_remove(self, object, key::POSITION)?;
+        crate::dispatch::hash::directory_remove(self, object, Key::Position.name())?;
         let program = self.text(crate::LIBRARY_PACKAGE_NAME);
-        self.condition_put(object, key::PROGRAM, program)?;
+        self.condition_put(object, Key::Program.name(), program)?;
         let package = self.package_object(Package::Rexx)?;
-        self.condition_put(object, key::PACKAGE, package)?;
+        self.condition_put(object, Key::Package.name(), package)?;
         self.roots.activity_mut().pop_frame(held);
         Ok(())
     }
@@ -542,9 +612,9 @@ impl Interp {
     ) -> Result<ObjRef, Failure> {
         self.roots.activity_mut().push_temp(object);
         let propagated = crate::eval::LOGICAL_TRUE;
-        self.condition_put(object, key::PROPAGATED, propagated)?;
+        self.condition_put(object, Key::Propagated.name(), propagated)?;
         let instruction = self.text(b"SIGNAL");
-        self.condition_put(object, key::INSTRUCTION, instruction)?;
+        self.condition_put(object, Key::Instruction.name(), instruction)?;
         Ok(object)
     }
 
@@ -559,7 +629,7 @@ impl Interp {
     ) -> Result<ObjRef, Failure> {
         let object = self.propagate_thrown_condition_object(object, propagated)?;
         let instruction = self.text(b"SIGNAL");
-        self.condition_put(object, key::INSTRUCTION, instruction)?;
+        self.condition_put(object, Key::Instruction.name(), instruction)?;
         Ok(object)
     }
 
@@ -576,7 +646,7 @@ impl Interp {
             true => crate::eval::LOGICAL_TRUE,
             false => crate::eval::LOGICAL_FALSE,
         };
-        self.condition_put(object, key::PROPAGATED, propagated)?;
+        self.condition_put(object, Key::Propagated.name(), propagated)?;
         Ok(object)
     }
 
@@ -589,7 +659,7 @@ impl Interp {
     pub(crate) fn trap_held_condition_object(&mut self, object: ObjRef) -> Result<ObjRef, Failure> {
         self.roots.activity_mut().push_temp(object);
         let instruction = self.text(b"SIGNAL");
-        self.condition_put(object, key::INSTRUCTION, instruction)?;
+        self.condition_put(object, Key::Instruction.name(), instruction)?;
         Ok(object)
     }
 
@@ -598,16 +668,16 @@ impl Interp {
     #[cold]
     pub(crate) fn call_trap_condition_object(&mut self, object: ObjRef) -> Result<(), Failure> {
         let instruction = self.text(b"CALL");
-        self.condition_put(object, key::INSTRUCTION, instruction)
+        self.condition_put(object, Key::Instruction.name(), instruction)
     }
 
     /// Marks a condition object `PROPAGATED` and taken by a `CALL ON` trap,
     /// as `RAISE PROPAGATE` passes it to the caller's trap.
     pub(crate) fn propagate_to_call_trap(&mut self, object: ObjRef) -> Result<(), Failure> {
         let propagated = crate::eval::LOGICAL_TRUE;
-        self.condition_put(object, key::PROPAGATED, propagated)?;
+        self.condition_put(object, Key::Propagated.name(), propagated)?;
         let instruction = self.text(b"CALL");
-        self.condition_put(object, key::INSTRUCTION, instruction)
+        self.condition_put(object, Key::Instruction.name(), instruction)
     }
 
     /// `put` of `value` under `name` on a condition object, rooting `value`
@@ -734,15 +804,15 @@ impl Interp {
 
         // Each value is rooted as it is made: the allocations after it can
         // collect any that are not.
-        let mut entries: Vec<(&[u8], ObjRef)> = Vec::new();
+        let mut entries = Entries::new(syntax);
         let condition = self.text(raised.condition.as_bytes());
         self.roots.activity_mut().push_temp(condition);
-        entries.push((key::CONDITION, condition));
+        entries.set(Key::Condition, condition);
         // A condition raised from a condition object keeps that object's
         // `DESCRIPTION` as it is, a string or not
         // (`r[native.calls.condition-object.description]`).
         let kept = supplied.and_then(|supplied| {
-            let index = self.text(key::DESCRIPTION);
+            let index = self.text(Key::Description.name());
             crate::dispatch::hash::store_item(self, supplied, index)
         });
         let description = match self.activity.pending_description.take().or(kept) {
@@ -750,11 +820,11 @@ impl Interp {
             None => self.text(raised.description.as_deref().unwrap_or(b"")),
         };
         self.roots.activity_mut().push_temp(description);
-        entries.push((key::DESCRIPTION, description));
+        entries.set(Key::Description, description);
         if let Some(call) = call {
             let instruction = self.text(if call { b"CALL" } else { b"SIGNAL" });
             self.roots.activity_mut().push_temp(instruction);
-            entries.push((key::INSTRUCTION, instruction));
+            entries.set(Key::Instruction, instruction);
         }
         let unwound_origin = unwound.and_then(|unwound| unwound.origin);
         let origin = unwound_origin
@@ -782,7 +852,7 @@ impl Interp {
         if !frameless && placed {
             let package = self.package_object(origin)?;
             self.roots.activity_mut().push_temp(package);
-            entries.push((key::PACKAGE, package));
+            entries.set(Key::Package, package);
         }
         // There is no `POSITION` where the frame the package comes from is
         // native, which has no line.
@@ -813,7 +883,7 @@ impl Interp {
         };
         if let Some(position) = position {
             self.roots.activity_mut().push_temp(position);
-            entries.push((key::POSITION, position));
+            entries.set(Key::Position, position);
         }
         let program = match origin {
             _ if frameless => Vec::new(),
@@ -823,31 +893,31 @@ impl Interp {
         if placed {
             let program = self.text_built(program);
             self.roots.activity_mut().push_temp(program);
-            entries.push((key::PROGRAM, program));
+            entries.set(Key::Program, program);
         }
         let propagated = match unwound.is_some_and(|unwound| unwound.propagated) {
             true => crate::eval::LOGICAL_TRUE,
             false => crate::eval::LOGICAL_FALSE,
         };
-        entries.push((key::PROPAGATED, propagated));
+        entries.set(Key::Propagated, propagated);
         // r[cond.information.object.thrown]
         let thrown = match raised.delivery.marks.thrown() {
             true => crate::eval::LOGICAL_TRUE,
             false => crate::eval::LOGICAL_FALSE,
         };
-        entries.push((key::THROWN, thrown));
+        entries.set(Key::Thrown, thrown);
         self.roots.activity_mut().push_temp(frames);
-        entries.push((key::STACKFRAMES, frames));
+        entries.set(Key::StackFrames, frames);
         self.roots.activity_mut().push_temp(traceback);
-        entries.push((key::TRACEBACK, traceback));
+        entries.set(Key::Traceback, traceback);
 
         if let Some(rc) = self.activity.pending_rc.take() {
             self.roots.activity_mut().push_temp(rc);
-            entries.push((key::RC, rc));
+            entries.set(Key::Rc, rc);
         } else if let Some(rc) = raised.rc.as_deref() {
             let rc = self.text(rc);
             self.roots.activity_mut().push_temp(rc);
-            entries.push((key::RC, rc));
+            entries.set(Key::Rc, rc);
         }
         // The same bytes as `RC`, which is why `Raised` carries a flag
         // rather than the value.
@@ -856,7 +926,7 @@ impl Interp {
         {
             let result = self.text(rc);
             self.roots.activity_mut().push_temp(result);
-            entries.push((key::RESULT, result));
+            entries.set(Key::Result, result);
         }
         if syntax {
             let code = match raised
@@ -868,10 +938,10 @@ impl Interp {
                 None => self.text(format!("{}.{}", raised.number, raised.sub).as_bytes()),
             };
             self.roots.activity_mut().push_temp(code);
-            entries.push((key::CODE, code));
+            entries.set(Key::Code, code);
             let (errortext, message) = self.syntax_texts(raised);
-            entries.push((key::ERRORTEXT, errortext));
-            entries.push((key::MESSAGE, message));
+            entries.set(Key::ErrorText, errortext);
+            entries.set(Key::Message, message);
         }
         // **Rendered bytes, not the object the raise named.** `Raised`
         // carries its substitutions as bytes, so a `RAISE ... ADDITIONAL (an
@@ -880,13 +950,13 @@ impl Interp {
         // are text to begin with; an approximation for `USER`.
         if let Some(result) = self.activity.pending_result.take() {
             self.roots.activity_mut().push_temp(result);
-            entries.push((key::RESULT, result));
+            entries.set(Key::Result, result);
         }
         match self.activity.pending_additional.take() {
             // The raise's own object, whatever its class.
             Some(object) => {
                 self.roots.activity_mut().push_temp(object);
-                entries.push((key::ADDITIONAL, object));
+                entries.set(Key::Additional, object);
             }
             // A `SYNTAX` condition always carries the entry, as the Array its
             // substitutions make -- empty for one raised with none, measured
@@ -894,21 +964,19 @@ impl Interp {
             None if syntax => {
                 let additional = self.additional_array(&raised.additional);
                 self.roots.activity_mut().push_temp(additional);
-                entries.push((key::ADDITIONAL, additional));
+                entries.set(Key::Additional, additional);
             }
             None => {}
         }
 
-        let order = key::order(syntax);
-        entries.sort_by_key(|(name, _)| order.iter().position(|k| k == name));
-        let object = self.store_directory(&entries)?;
+        let object = crate::dispatch::hash::directory_of_names(self, entries.iter())?;
         // The condition object an extension raised the condition from keeps
         // every entry the condition does not set
         // (`r[native.calls.condition-object.entries]`).
         if let Some(supplied) = supplied {
             for index in crate::dispatch::hash::store_indexes(self, supplied) {
                 let name = self.unsent_string_value_text(index);
-                if entries.iter().any(|&(built, _)| built == name.as_slice()) {
+                if entries.iter().any(|(built, _)| built == name.as_slice()) {
                     continue;
                 }
                 if let Some(item) = crate::dispatch::hash::store_item(self, supplied, index) {
@@ -951,15 +1019,18 @@ impl Interp {
     ) -> Result<(), Failure> {
         if let Some(rc) = raised.rc.as_deref() {
             let rc = self.text(rc);
-            self.condition_put(object, key::RC, rc)?;
+            self.condition_put(object, Key::Rc.name(), rc)?;
         }
-        if self.condition_entry_held(object, key::ADDITIONAL).is_none() {
+        if self
+            .condition_entry_held(object, Key::Additional.name())
+            .is_none()
+        {
             let additional = self.additional_array(&[]);
-            self.condition_put(object, key::ADDITIONAL, additional)?;
+            self.condition_put(object, Key::Additional.name(), additional)?;
         }
         let (errortext, message) = self.syntax_texts(raised);
-        self.condition_put(object, key::ERRORTEXT, errortext)?;
-        self.condition_put(object, key::MESSAGE, message)
+        self.condition_put(object, Key::ErrorText.name(), errortext)?;
+        self.condition_put(object, Key::Message.name(), message)
     }
 
     /// A copy of the entries `directory` holds, for the condition object of
@@ -988,26 +1059,6 @@ impl Interp {
         Ok(copy)
     }
 
-    /// A store-backed `Directory` holding `entries`, put in their order. The
-    /// caller roots every value.
-    fn store_directory(&mut self, entries: &[(&[u8], ObjRef)]) -> Result<ObjRef, Failure> {
-        let class = self
-            .classes()
-            .lookup("Directory")
-            .expect("Directory is a native class");
-        let caller = self.caller();
-        let object = self
-            .send_message(class, b"NEW", None, &[], caller)?
-            .expect("Directory~new answers an instance");
-        self.roots.activity_mut().push_temp(object);
-        for &(name, value) in entries {
-            let index = self.text(name);
-            self.roots.activity_mut().push_temp(index);
-            crate::dispatch::hash::store_insert(self, object, index, value)?;
-        }
-        Ok(object)
-    }
-
     /// The `STACKFRAMES` and `TRACEBACK` pair, innermost first. Both walk the
     /// same frames: the first holds the `StackFrame` objects and the second
     /// the trace line each one renders as, which is why they print alike and
@@ -1018,19 +1069,10 @@ impl Interp {
         unwound: Option<&Unwound<'_>>,
         stack: Option<&deferred::Stack>,
     ) -> Result<(ObjRef, ObjRef, Option<ObjRef>), Failure> {
-        let list_class = self
-            .classes()
-            .lookup("List")
-            .expect("List is a native class");
-        // **`NEW` rather than `native_instance`.** A `List` is a
-        // `Body::Instance` carrying the class's behaviour, which is what
-        // `is_list`'s `class_of_value`/`is_a` pair asks about; a
-        // `Body::Native` of class `List` matches no `Primitive` arm and every
-        // send to it is refused as "one of the interpreter's own objects".
-        // Measured: building them that way refused before the program touched
-        // the object at all.
-        let frames = self.new_list(list_class)?;
-        let lines = self.new_list(list_class)?;
+        // The frames are rooted by what builds them, or by the caller, and the
+        // lines here or by their frame; the lists are built whole from them.
+        let mut frames: Vec<ObjRef> = Vec::new();
+        let mut lines: Vec<ObjRef> = Vec::new();
         // `POSITION` is the **innermost frame's** line, not
         // `clause_state.line()`. By the time a raise is trapped from a called
         // routine the clause state has moved to the caller -- 4 for a `RAISE
@@ -1039,24 +1081,23 @@ impl Interp {
         // than derived a second way.
         let mut position = None;
         if let Some(unwound) = unwound {
-            for &frame in &unwound.frames {
-                let caller = self.caller();
-                self.send_message(frames, b"APPEND", None, &[Some(frame)], caller)?;
-            }
+            frames.extend(&unwound.frames);
             for site in unwound.sites.outward() {
                 let mut text = Vec::new();
                 site.push_trace_line(&mut text);
                 let line = self.text_built(text);
                 self.roots.activity_mut().push_temp(line);
-                let caller = self.caller();
-                self.send_message(lines, b"APPEND", None, &[Some(line)], caller)?;
+                lines.push(line);
             }
         }
         if let Some(stack) = stack {
             for &frame in &stack.frames {
-                self.append_frame(frames, lines, frame)?;
+                let (_, line) = crate::dispatch::context::frame_place(self, frame)?;
+                frames.push(frame);
+                lines.push(line);
             }
             // `stack.line` is the line of the innermost.
+            let (frames, lines) = self.frame_lists(&frames, &lines)?;
             return Ok((frames, lines, None));
         }
         let mut levels = crate::dispatch::context::live_levels(self);
@@ -1071,47 +1112,32 @@ impl Interp {
         for level in levels {
             let frame = crate::dispatch::context::build_live_frame(self, level)?;
             self.roots.activity_mut().push_temp(frame);
-            self.append_frame(frames, lines, frame)?;
+            let (at, line) = crate::dispatch::context::frame_place(self, frame)?;
+            frames.push(frame);
+            lines.push(line);
             if level == LiveLevel::Activation(0) {
-                let caller = self.caller();
-                position = self.send_message(frame, b"LINE", None, &[], caller)?;
+                position = Some(at);
             }
         }
         for frame in crate::dispatch::context::owner_live_frames(self)? {
-            self.append_frame(frames, lines, frame)?;
+            let (_, line) = crate::dispatch::context::frame_place(self, frame)?;
+            frames.push(frame);
+            lines.push(line);
         }
+        let (frames, lines) = self.frame_lists(&frames, &lines)?;
         Ok((frames, lines, position))
     }
 
-    /// Puts `frame` last in `frames`, and its trace line last in `lines`.
-    fn append_frame(
+    /// The two lists of [`Interp::condition_frames`], of `frames` and their
+    /// trace `lines`.
+    fn frame_lists(
         &mut self,
-        frames: ObjRef,
-        lines: ObjRef,
-        frame: ObjRef,
-    ) -> Result<(), Failure> {
-        let caller = self.caller();
-        self.send_message(frames, b"APPEND", None, &[Some(frame)], caller)?;
-        let caller = self.caller();
-        let line = self
-            .send_message(frame, b"TRACELINE", None, &[], caller)?
-            .unwrap_or(ObjRef::NIL);
-        self.roots.activity_mut().push_temp(line);
-        let caller = self.caller();
-        self.send_message(lines, b"APPEND", None, &[Some(line)], caller)?;
-        Ok(())
-    }
-
-    /// An empty `List`, built the way a program's `.List~new` builds one so
-    /// that its body kind and behaviour are the ones the collection methods
-    /// expect.
-    fn new_list(&mut self, list_class: ObjRef) -> Result<ObjRef, Failure> {
-        let caller = self.caller();
-        let list = self
-            .send_message(list_class, b"NEW", None, &[], caller)?
-            .expect("List~new answers an instance");
-        self.roots.activity_mut().push_temp(list);
-        Ok(list)
+        frames: &[ObjRef],
+        lines: &[ObjRef],
+    ) -> Result<(ObjRef, ObjRef), Failure> {
+        let frames = crate::dispatch::list_of(self, frames)?;
+        let lines = crate::dispatch::list_of(self, lines)?;
+        Ok((frames, lines))
     }
 
     /// The `STACKFRAMES` and `TRACEBACK` entries of `supplied`, the Directory
@@ -1129,8 +1155,8 @@ impl Interp {
                 .condition_entry_held(supplied, name)
                 .filter(|&entry| interp.class_of_value(entry) == Some(list))
         };
-        let frames = list_entry(self, key::STACKFRAMES)?;
-        let traceback = list_entry(self, key::TRACEBACK)?;
+        let frames = list_entry(self, Key::StackFrames.name())?;
+        let traceback = list_entry(self, Key::Traceback.name())?;
         Some((frames, traceback))
     }
 

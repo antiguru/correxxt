@@ -33,6 +33,76 @@ fn a_syntax_condition_objects_entries_survive_a_collection_at_every_allocation()
     assert!(swept.collections > 0, "the stress mode did not collect");
 }
 
+/// The entries come in one order, which depends on the kind of condition, and
+/// `STACKFRAMES` and `TRACEBACK` are lists of every level that a program can
+/// go on using. Under a collection at every allocation it is all still there.
+#[test]
+fn a_condition_objects_entries_are_whole_and_in_their_order() {
+    let text = b"call syntaxes\n\
+        call users\n\
+        signal on syntax name here; x = 1 / 0; here: say condition('O')~position; exit\n\
+        syntaxes: signal on syntax\n\
+        call failing 2\n\
+        syntax: call show condition('O'); return\n\
+        failing: signal off syntax; if arg(1) > 0 then call failing arg(1) - 1; return 1 / 0\n\
+        users: call on user long_condition_name name handler\n\
+        call raising\n\
+        return\n\
+        handler: call show condition('O'); return\n\
+        ::routine raising\n\
+        raise user long_condition_name description 'why' additional 5 return 7\n\
+        ::routine show\n\
+        use arg o\n\
+        say o~allIndexes~makeString('L', ' ')\n\
+        do line over o~traceback; say line~strip; end\n\
+        do frame over o~stackframes; say frame~type frame~line frame~traceline~length; end\n\
+        index = o~traceback~append('mine')\n\
+        say index o~traceback~items o~traceback[index] o~traceback~firstItem~strip\n\
+        o~traceback~remove(o~traceback~first)\n\
+        say o~traceback~items o~traceback~insert('front', .nil) o~traceback~firstItem\n\
+        o~extra = 'one more'; o~description = 'other'\n\
+        say o~items o~extra o~description o~hasIndex('RC') o~position\n"
+        .to_vec();
+    let expected = "\
+        CODE RC ERRORTEXT ADDITIONAL MESSAGE DESCRIPTION STACKFRAMES TRACEBACK POSITION PROGRAM PACKAGE CONDITION PROPAGATED THROWN INSTRUCTION\n\
+        7 *-*                 return 1 / 0\n\
+        7 *-*               call failing arg(1) - 1;\n\
+        7 *-*         call failing arg(1) - 1;\n\
+        5 *-*   call failing 2\n\
+        1 *-* call syntaxes\n\
+        INTERNALCALL 7 39\n\
+        INTERNALCALL 7 49\n\
+        INTERNALCALL 7 43\n\
+        INTERNALCALL 5 27\n\
+        PROGRAM 1 24\n\
+        5 6 mine 7 *-*                 return 1 / 0\n\
+        5 0 front\n\
+        16 one more other 1 7\n\
+        CONDITION DESCRIPTION PROPAGATED THROWN ADDITIONAL RESULT STACKFRAMES TRACEBACK POSITION PROGRAM PACKAGE INSTRUCTION\n\
+        13 *-* raise user long_condition_name description 'why' additional 5 return 7\n\
+        9 *-*   call raising\n\
+        2 *-* call users\n\
+        ROUTINE 13 81\n\
+        INTERNALCALL 9 25\n\
+        PROGRAM 2 21\n\
+        3 4 mine 13 *-* raise user long_condition_name description 'why' additional 5 return 7\n\
+        3 0 front\n\
+        13 one more other 0 13\n\
+        3\n";
+    let name = "/tmp/condition_order.rex";
+    let plain = crate::run_program(name, text.clone(), crate::Invocation::none());
+    let stderr = String::from_utf8_lossy(&plain.stderr);
+    assert_eq!(plain.exit_code, 0, "{stderr}");
+    assert_eq!(String::from_utf8_lossy(&plain.stdout), expected);
+    let swept = crate::run_program_collect_every_alloc(name, text, crate::Invocation::none());
+    assert_eq!(
+        String::from_utf8_lossy(&swept.stdout),
+        expected,
+        "under a collection at every allocation"
+    );
+    assert!(swept.collections > 0, "the stress mode did not collect");
+}
+
 /// **A `CALL ON` handler's condition object is a root for as long as the
 /// handler runs**, a routine it calls included, once the trap queue has
 /// handed it to the handler's activation. The stdout is the oracle's; the

@@ -2,6 +2,7 @@
 //! prefix's line: pure functions on bytes, which `trace.rs`'s emission calls.
 
 use super::{Number, Raised, Trace};
+use std::io::Write as _;
 
 /// The visible-output shape of the current `TRACE` setting, and whether
 /// interactive debug is on. There is no field for separate per-kind pause
@@ -513,8 +514,12 @@ pub(crate) fn push_clause(out: &mut Vec<u8>, line: usize, indent: usize, text: &
 /// and only a line that is written out shows them as `?`
 /// (`r[class.stackframe.traceline.bytes]`).
 pub(crate) fn push_clause_bytes(out: &mut Vec<u8>, line: usize, indent: usize, text: &[u8]) {
-    out.extend_from_slice(format!("{line:>6} *-* ").as_bytes());
-    push_indent(out, indent.min(MAX_CLAUSE_INDENT));
+    let indent = indent.min(MAX_CLAUSE_INDENT);
+    // Room for a line number of any length, so that the line is one
+    // allocation.
+    out.reserve(24 + indent + text.len());
+    write!(out, "{line:>6} *-* ").expect("a Vec takes every write");
+    push_indent(out, indent);
     out.extend_from_slice(text);
     out.push(b'\n');
 }

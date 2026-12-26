@@ -1099,6 +1099,30 @@ pub(crate) fn new_directory(interp: &mut Interp, capacity: usize) -> Result<ObjR
     Ok(directory)
 }
 
+/// A fresh `Directory` of `entries` in their order, each under a name of its
+/// own: what [`new_directory`] and a `put` of each make, without looking each
+/// name up. The caller roots the values. Rooted as a temp, as its indexes are.
+pub(crate) fn directory_of_names(
+    interp: &mut Interp,
+    entries: impl Iterator<Item = (&'static [u8], ObjRef)>,
+) -> Result<ObjRef, Failure> {
+    let class = interp.object_model().held.directory;
+    let directory = new_instance(interp, class)?;
+    let filed: Vec<_> = entries
+        .map(|(name, item)| {
+            let index = interp.text(name);
+            interp.roots.activity_mut().push_temp(index);
+            (
+                index,
+                Some(item),
+                code_of(interp.hash_seed.store_hash(name)),
+            )
+        })
+        .collect();
+    build(interp, directory, CONTENTS, &filed, filed.len())?;
+    Ok(directory)
+}
+
 /// A fresh `StringTable` with the store `.StringTable~new` gives one.
 pub(crate) fn new_string_table(interp: &mut Interp) -> Result<ObjRef, Failure> {
     let class = interp.object_model().held.string_table;
