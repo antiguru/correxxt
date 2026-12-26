@@ -109,6 +109,24 @@ pub(crate) fn server_name(name: &[u8]) -> Option<ServerName<'static>> {
     ServerName::try_from(text.to_owned()).ok()
 }
 
+/// Refuses a name that no certificate can be checked for, before anything is
+/// done with it: 88.908 for the null string, 88.917 for one with a NUL
+/// (`r[oosockets.tlssocket.name.refused]`).
+pub(crate) fn check_name(name: &[u8]) -> Result<(), Failure> {
+    if name.is_empty() {
+        return Err(Raised::syntax(88, 908, vec![b"host".to_vec()]).into());
+    }
+    if name.contains(&0) {
+        return Err(Raised::syntax(
+            88,
+            917,
+            vec![b"host".to_vec(), b"must not contain a NUL".to_vec()],
+        )
+        .into());
+    }
+    Ok(())
+}
+
 /// The failure of a name that is no host name or address.
 pub(crate) fn not_a_name(subject: Subject<'_>) -> Failure {
     let error = NetError {
@@ -909,6 +927,7 @@ pub(crate) fn start_tls(
         Some(value) if value != ObjRef::NIL => interp.string_representation(value)?,
         _ => hosts.first().cloned().unwrap_or_default(),
     };
+    check_name(&asked)?;
     let name = server_name(&asked);
     let (client, off_baton) = client_config(&settings)?;
     let deadline = connection.borrow().read_timeout.deadline(interp);
