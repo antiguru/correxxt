@@ -382,6 +382,7 @@ class FILE public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMPARABLE,
   instance CANWRITE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance CANWRITEIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_can_write
   instance COMPARETO private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_DRIVE_ROOT private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance CORREXXT_STRING private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=correxxt_file_string
   instance DELETE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance DELETEDIR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_delete_directory

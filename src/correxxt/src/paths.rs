@@ -100,68 +100,152 @@ pub(crate) fn normalize_bytes(path: &[u8], cwd: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Qualifies a Windows path against the interpreter's selected directory.
+/// Qualifies a Windows path against the interpreter's selected directory, as [`windows_full_name`]
+/// does where no drive has a directory of its own.
 #[cfg(windows)]
 pub(crate) fn normalize_bytes(path: &[u8], cwd: &[u8]) -> Vec<u8> {
-    use std::path::{Component, PathBuf, Prefix};
+    windows_full_name(path, cwd, |_| None)
+}
 
-    let (Some(path_name), Some(cwd_name)) = (os_str(path), os_str(cwd)) else {
-        return Vec::new();
-    };
-    let path_name = Path::new(path_name);
-    let cwd = Path::new(cwd_name);
-    let prefix = |part| match part {
-        Some(Component::Prefix(prefix)) => Some(prefix.kind()),
-        _ => None,
-    };
-    let drive = prefix(path_name.components().next());
-    if matches!(
-        drive,
-        Some(Prefix::Verbatim(_) | Prefix::VerbatimDisk(_) | Prefix::VerbatimUNC(..))
-    ) {
-        return path.to_vec();
+/// The names that Windows keeps for a device in every directory.
+#[cfg(any(windows, test))]
+fn is_device_name(name: &[u8]) -> bool {
+    let upper = name.to_ascii_uppercase();
+    match upper.as_slice() {
+        b"CON" | b"PRN" | b"AUX" | b"NUL" => true,
+        [b'C', b'O', b'M', digit] | [b'L', b'P', b'T', digit] => (b'1'..=b'9').contains(digit),
+        _ => false,
     }
-    // A slash is spelled as the backslash that Windows reads it as, also in a server's name, so that
-    // `//a/../b` is `\\a\..\b` (`bif.qualify.windows`).
+}
+
+/// The full name of `path` on Windows, as ooRexx gives it there (`bif.qualify.windows`): made
+/// absolute against `cwd`, the interpreter's directory, with each `/` spelled `\`, `.`, `..` and
+/// doubled separators resolved, the drive letter in upper case and the dots and blanks at the end of
+/// the last part dropped. A name that ends with a separator keeps one. A name relative to another
+/// drive than `cwd`'s uses `drive_directory` of that drive's letter, or else its root. A name in
+/// `\\?\` or `\\.\` form is only spelled, and a device's name, such as `NUL`, is the answer
+/// alone. The null string where `cwd` is not absolute.
+#[cfg(any(windows, test))]
+pub(crate) fn windows_full_name(
+    path: &[u8],
+    cwd: &[u8],
+    drive_directory: impl Fn(u8) -> Option<Vec<u8>>,
+) -> Vec<u8> {
     let spelled: Vec<u8> = path
         .iter()
         .map(|&byte| if byte == b'/' { b'\\' } else { byte })
         .collect();
-    let Some(path_name) = os_str(&spelled) else {
+    if spelled.is_empty() {
         return Vec::new();
-    };
-    let path_name = Path::new(path_name);
-    let drive = prefix(path_name.components().next());
-    let input = if let (false, Some(Prefix::Disk(drive))) = (path_name.has_root(), drive) {
-        // A drive-relative name uses the interpreter's directory only if it
-        // is on that drive. Never consult the process's per-drive directory.
-        if prefix(cwd.components().next()) != Some(Prefix::Disk(drive)) {
+    }
+    if spelled.starts_with(br"\\?\") || spelled.starts_with(br"\\.\") {
+        return spelled;
+    }
+    let last = spelled
+        .rsplit(|byte| *byte == b'\\')
+        .next()
+        .unwrap_or_default();
+    if is_device_name(last) {
+        return last.to_vec();
+    }
+    // Where the name ends with a separator decides, not the directory it is joined to.
+    let ends_divided = spelled.ends_with(b"\\");
+    let absolute = if spelled.starts_with(br"\\") {
+        spelled
+    } else if let [letter, b':', after @ ..] = spelled.as_slice()
+        && *letter != b'\\'
+    {
+        let letter = letter.to_ascii_uppercase();
+        if after.first() == Some(&b'\\') {
+            [&[letter, b':'][..], after].concat()
+        } else {
+            let base = match cwd {
+                [own, b':', ..] if own.eq_ignore_ascii_case(&letter) => cwd.to_vec(),
+                _ => drive_directory(letter)
+                    .filter(|directory| matches!(directory.as_slice(), [own, b':', b'\\', ..] if own.eq_ignore_ascii_case(&letter)))
+                    .unwrap_or_else(|| vec![letter, b':', b'\\']),
+            };
+            [&base[..], b"\\", after].concat()
+        }
+    } else if spelled.first() == Some(&b'\\') {
+        match cwd {
+            [own, b':', ..] => [&[own.to_ascii_uppercase(), b':'][..], &spelled].concat(),
+            _ if cwd.starts_with(br"\\") => [unc_root(cwd).0, &spelled].concat(),
+            _ => return Vec::new(),
+        }
+    } else {
+        if !(cwd.starts_with(br"\\") || matches!(cwd, [_, b':', b'\\', ..])) {
             return Vec::new();
         }
-        let mut components = path_name.components();
-        components.next();
-        cwd.join(components.as_path())
-    } else {
-        cwd.join(path_name)
+        [cwd, b"\\", &spelled].concat()
     };
-    if !input.is_absolute() {
-        return Vec::new();
-    }
-    let mut result = PathBuf::new();
-    for component in input.components() {
-        match component {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                result.pop();
+    let (root, rest) = if absolute.starts_with(br"\\") {
+        unc_root(&absolute)
+    } else {
+        // `X:\` and what follows it.
+        absolute.split_at(3)
+    };
+    let mut out = root.to_vec();
+    let mut parts: Vec<&[u8]> = Vec::new();
+    let pieces: Vec<&[u8]> = rest.split(|byte| *byte == b'\\').collect();
+    let mut emptied = false;
+    for (at, piece) in pieces.iter().enumerate() {
+        match *piece {
+            b"" | b"." => {}
+            b".." => {
+                parts.pop();
             }
-            other => result.push(other.as_os_str()),
+            other => {
+                let kept = if at + 1 == pieces.len() {
+                    let end = other
+                        .iter()
+                        .rposition(|byte| !matches!(byte, b'.' | b' '))
+                        .map_or(0, |at| at + 1);
+                    &other[..end]
+                } else {
+                    other
+                };
+                if kept.is_empty() {
+                    emptied = true;
+                } else {
+                    parts.push(kept);
+                }
+            }
         }
     }
-    let mut out = result.as_os_str().as_encoded_bytes().to_vec();
-    if path.last().is_some_and(|end| matches!(end, b'/' | b'\\')) && !out.ends_with(b"\\") {
+    for (at, part) in parts.iter().enumerate() {
+        if at > 0 || !out.ends_with(b"\\") {
+            out.push(b'\\');
+        }
+        out.extend_from_slice(part);
+    }
+    if (ends_divided || emptied) && !out.ends_with(b"\\") {
         out.push(b'\\');
     }
     out
+}
+
+/// The `\\server\share` that starts the UNC name `name`, which no `..` goes above, and what
+/// follows it. A missing share or server leaves the root shorter: `\\server` and `\\`.
+#[cfg(any(windows, test))]
+fn unc_root(name: &[u8]) -> (&[u8], &[u8]) {
+    let body = &name[2..];
+    let server = body
+        .iter()
+        .position(|byte| *byte == b'\\')
+        .map_or(body.len(), |at| at);
+    let after_server = &body[server..];
+    let share = after_server
+        .iter()
+        .skip(1)
+        .position(|byte| *byte == b'\\')
+        .map_or(after_server.len(), |at| at + 1);
+    let end = if after_server.len() <= 1 {
+        2 + server
+    } else {
+        2 + server + share
+    };
+    name.split_at(end)
 }
 
 /// Relativize two spellings on the same Windows root without folding names.
@@ -284,5 +368,185 @@ mod windows_tests {
             br"\\server\share\dir\"
         );
         assert!(os_str(b"bad\xffname").is_none());
+    }
+}
+
+#[cfg(test)]
+mod windows_tests {
+    use super::windows_full_name;
+
+    /// **`QUALIFY` on Windows gives ooRexx's answers there**: each row is a name, the current
+    /// directory, and what ooRexx r14327 answered on Windows with its current directory there
+    /// (engine-comparison/windows-paths-probe.md, with `TMP` as `C:\T` and no drive with a
+    /// directory of its own).
+    // spec: bif.qualify.windows
+    #[test]
+    fn qualify_answers_on_windows_as_oorexx_does() {
+        let rows: &[(&[u8], &[u8], &[u8])] = &[
+            (b"C:/a/b.txt", b"C:\\T\\one\\two", b"C:\\a\\b.txt"),
+            (b"C:\\a/b.txt", b"C:\\T\\one\\two", b"C:\\a\\b.txt"),
+            (b"C:\\a\\b.txt", b"C:\\T\\one\\two", b"C:\\a\\b.txt"),
+            (b"C:b.txt", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\b.txt"),
+            (b"a/b", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\a\\b"),
+            (b"a\\b", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\a\\b"),
+            (b"\\a\\b", b"C:\\T\\one\\two", b"C:\\a\\b"),
+            (b"/a/b", b"C:\\T\\one\\two", b"C:\\a\\b"),
+            (
+                b"\\\\server\\share\\d\\f.txt",
+                b"C:\\T\\one\\two",
+                b"\\\\server\\share\\d\\f.txt",
+            ),
+            (
+                b"//server/share/f.txt",
+                b"C:\\T\\one\\two",
+                b"\\\\server\\share\\f.txt",
+            ),
+            (
+                b"\\\\server\\share",
+                b"C:\\T\\one\\two",
+                b"\\\\server\\share",
+            ),
+            (
+                b"\\\\?\\C:\\a\\b.txt",
+                b"C:\\T\\one\\two",
+                b"\\\\?\\C:\\a\\b.txt",
+            ),
+            (b"\\\\.\\NUL", b"C:\\T\\one\\two", b"\\\\.\\NUL"),
+            (b"C:\\", b"C:\\T\\one\\two", b"C:\\"),
+            (b"C:/", b"C:\\T\\one\\two", b"C:\\"),
+            (b"C:", b"C:\\T\\one\\two", b"C:\\T\\one\\two"),
+            (b"C:\\a\\", b"C:\\T\\one\\two", b"C:\\a\\"),
+            (b"C:/a/", b"C:\\T\\one\\two", b"C:\\a\\"),
+            (b"C:\\a\\\\b.txt", b"C:\\T\\one\\two", b"C:\\a\\b.txt"),
+            (b"C:\\a\\..\\b.txt", b"C:\\T\\one\\two", b"C:\\b.txt"),
+            (b"C:/a/./b.txt", b"C:\\T\\one\\two", b"C:\\a\\b.txt"),
+            (b"../b", b"C:\\T\\one\\two", b"C:\\T\\one\\b"),
+            (b"..\\..\\b", b"C:\\T\\one\\two", b"C:\\T\\b"),
+            (b".", b"C:\\T\\one\\two", b"C:\\T\\one\\two"),
+            (b"..", b"C:\\T\\one\\two", b"C:\\T\\one"),
+            (b"", b"C:\\T\\one\\two", b""),
+            (b"\\", b"C:\\T\\one\\two", b"C:\\"),
+            (b"/", b"C:\\T\\one\\two", b"C:\\"),
+            (
+                b"C:\\a.b\\c.tar.gz",
+                b"C:\\T\\one\\two",
+                b"C:\\a.b\\c.tar.gz",
+            ),
+            (b"C:\\a.b\\c", b"C:\\T\\one\\two", b"C:\\a.b\\c"),
+            (b"C:/a.b/c", b"C:\\T\\one\\two", b"C:\\a.b\\c"),
+            (b".config", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\.config"),
+            (b"c.", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\c"),
+            (b"c:\\x\\y.z", b"C:\\T\\one\\two", b"C:\\x\\y.z"),
+            (b"NUL", b"C:\\T\\one\\two", b"NUL"),
+            (b"1:\\a", b"C:\\T\\one\\two", b"1:\\a"),
+            (b"ab:\\c", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\ab:\\c"),
+            (b"C:\\a\\b.txt ", b"C:\\T\\one\\two", b"C:\\a\\b.txt"),
+            (b"C:\\a\\b.txt.", b"C:\\T\\one\\two", b"C:\\a\\b.txt"),
+            (b"C:\\a\\b.txt:s", b"C:\\T\\one\\two", b"C:\\a\\b.txt:s"),
+            (
+                b"C:/a/b.txt:s:$DATA",
+                b"C:\\T\\one\\two",
+                b"C:\\a\\b.txt:s:$DATA",
+            ),
+            (b"a\\b:c", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\a\\b:c"),
+            (b"a/b:c", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\a\\b:c"),
+            (b"a:b:c", b"C:\\T\\one\\two", b"A:\\b:c"),
+            (b"b.txt:s", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\b.txt:s"),
+            (b":", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\:"),
+            (b":b", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\:b"),
+            (b":\\b", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\:\\b"),
+            (b"C::b", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\:b"),
+            (b"C:\\a.b\\", b"C:\\T\\one\\two", b"C:\\a.b\\"),
+            (b"a.b/", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\a.b\\"),
+            (
+                b"\\\\?\\UNC\\server\\share\\f.txt",
+                b"C:\\T\\one\\two",
+                b"\\\\?\\UNC\\server\\share\\f.txt",
+            ),
+            (
+                b"//?/C:/a/b.txt",
+                b"C:\\T\\one\\two",
+                b"\\\\?\\C:\\a\\b.txt",
+            ),
+            (b"\\\\server", b"C:\\T\\one\\two", b"\\\\server"),
+            (b"\\\\server\\", b"C:\\T\\one\\two", b"\\\\server\\"),
+            (
+                b"\\\\server\\share\\",
+                b"C:\\T\\one\\two",
+                b"\\\\server\\share\\",
+            ),
+            (b"\\\\", b"C:\\T\\one\\two", b"\\\\"),
+            (b"//", b"C:\\T\\one\\two", b"\\\\"),
+            (b"C:\\\\", b"C:\\T\\one\\two", b"C:\\"),
+            (b"C:\\\\a", b"C:\\T\\one\\two", b"C:\\a"),
+            (b"a\\\\", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\a\\"),
+            (b"a//b//", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\a\\b\\"),
+            (b"..\\", b"C:\\T\\one\\two", b"C:\\T\\one\\"),
+            (b"./", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\"),
+            (b"C:..", b"C:\\T\\one\\two", b"C:\\T\\one"),
+            (b"C:.", b"C:\\T\\one\\two", b"C:\\T\\one\\two"),
+            (b"C:\\..\\a", b"C:\\T\\one\\two", b"C:\\a"),
+            (
+                b"\\\\server\\share\\..\\..\\f",
+                b"C:\\T\\one\\two",
+                b"\\\\server\\share\\f",
+            ),
+            (b"C:\\a\\...", b"C:\\T\\one\\two", b"C:\\a\\"),
+            (b"...", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\"),
+            (b".a.b", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\.a.b"),
+            (b"a..b", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\a..b"),
+            (b"a.", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\a"),
+            (
+                b"a b\\c d.e f",
+                b"C:\\T\\one\\two",
+                b"C:\\T\\one\\two\\a b\\c d.e f",
+            ),
+            (b"COM1", b"C:\\T\\one\\two", b"COM1"),
+            (b"nul.txt", b"C:\\T\\one\\two", b"C:\\T\\one\\two\\nul.txt"),
+            (b"C:\\a\\NUL", b"C:\\T\\one\\two", b"NUL"),
+            (b"z:b", b"C:\\T\\one\\two", b"Z:\\b"),
+            (b"Z:\\q", b"C:\\T\\one\\two", b"Z:\\q"),
+            (b"C:\\a\\ ", b"C:\\T\\one\\two", b"C:\\a\\"),
+            (b"C:\\ a", b"C:\\T\\one\\two", b"C:\\ a"),
+            (b"C:b.txt", b"D:\\a\\correxxt\\correxxt", b"C:\\b.txt"),
+            (b"C:", b"D:\\a\\correxxt\\correxxt", b"C:\\"),
+            (
+                b"D:b.txt",
+                b"D:\\a\\correxxt\\correxxt",
+                b"D:\\a\\correxxt\\correxxt\\b.txt",
+            ),
+            (b"\\a\\b", b"D:\\a\\correxxt\\correxxt", b"D:\\a\\b"),
+            (
+                b"b",
+                b"D:\\a\\correxxt\\correxxt",
+                b"D:\\a\\correxxt\\correxxt\\b",
+            ),
+        ];
+        for (name, cwd, want) in rows {
+            let full = windows_full_name(name, cwd, |_| None);
+            assert_eq!(
+                String::from_utf8_lossy(&full),
+                String::from_utf8_lossy(want),
+                "{} in {}",
+                String::from_utf8_lossy(name),
+                String::from_utf8_lossy(cwd)
+            );
+        }
+    }
+
+    /// A name relative to another drive uses that drive's own directory where it has one, and
+    /// that drive's root where the directory named is on another drive.
+    #[test]
+    fn a_name_relative_to_another_drive_uses_its_own_directory() {
+        let own = |letter: u8| (letter == b'C').then(|| br"C:\x\y".to_vec());
+        assert_eq!(
+            windows_full_name(b"c:b.txt", br"D:\w", own),
+            br"C:\x\y\b.txt"
+        );
+        let elsewhere = |_: u8| Some(br"E:\x".to_vec());
+        assert_eq!(
+            windows_full_name(b"C:b.txt", br"D:\w", elsewhere),
+            br"C:\b.txt"
+        );
     }
 }

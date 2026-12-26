@@ -51,6 +51,13 @@ pub(crate) fn qualify_name(interp: &Interp, name: &[u8]) -> Vec<u8> {
             _ => Vec::new(),
         };
     }
+    // A name relative to another drive uses that drive's own directory, which Windows keeps in the
+    // variable `=C:` for drive C.
+    #[cfg(windows)]
+    return crate::paths::windows_full_name(name, interp.cwd_bytes(), |letter| {
+        interp.env_get(&[b'=', letter, b':']).map(<[u8]>::to_vec)
+    });
+    #[cfg(not(windows))]
     crate::paths::normalize_bytes(name, interp.cwd_bytes())
 }
 
