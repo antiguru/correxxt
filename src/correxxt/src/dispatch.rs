@@ -4841,18 +4841,25 @@ impl Interp {
         begun: bool,
     ) -> Result<Option<Option<ObjRef>>, Failure> {
         let frameless = self.frameless_unknown(resolution, receiver, behaviour);
-        // A read of an entry a `Directory` or `StringTable` of the base class
-        // answers through its primitive `UNKNOWN` uses neither the forwarded
-        // arguments nor the message name as an object, so neither is built.
-        if frameless == Some(Frameless::Hash) && !name.ends_with(b"=") {
+        // An entry of a `Directory` or `StringTable` of the base class, read
+        // or written through its primitive `UNKNOWN`, uses neither the
+        // forwarded arguments' array nor the message name as an object, so
+        // neither is built. A write without a value is that method's to
+        // refuse.
+        let written = name.ends_with(b"=");
+        let item = args.first().copied().flatten().filter(|_| written);
+        if frameless == Some(Frameless::Hash) && (!written || item.is_some()) {
             let frame = self.roots.activity_mut().push_frame();
-            let read = pinned!(
+            let entry = pinned!(
                 self,
                 crate::pinning::PinKind::Unknown,
-                hash::unknown_entry_read(self, receiver, name)
+                match item {
+                    Some(item) => hash::unknown_entry_write(self, receiver, name, item),
+                    None => hash::unknown_entry_read(self, receiver, name),
+                }
             );
             self.roots.activity_mut().pop_frame(frame);
-            return read.map(Some);
+            return entry.map(Some);
         }
         // **Each of the forward's arguments is rooted, and only the array's
         // root has a witness.** `alloc_with` collects *before* it allocates,

@@ -1581,6 +1581,21 @@ pub(super) fn unknown_entry_read(
     entry_read_upper(interp, receiver, upper, store)
 }
 
+/// [`hash_unknown`] for a message `name` that ends in `=`, sent with `item`,
+/// for the same receivers as [`unknown_entry_read`]: the write.
+pub(super) fn unknown_entry_write(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    name: &[u8],
+    item: ObjRef,
+) -> Result<Option<ObjRef>, Failure> {
+    let store = owned_kind(interp, receiver);
+    let mut upper = interp.take_result_buffer();
+    upper.extend_from_slice(name.strip_suffix(b"=").unwrap_or(name));
+    upper.make_ascii_uppercase();
+    entry_write_upper(interp, receiver, upper, store, item)
+}
+
 /// The entry an upper-cased `name` reads: from the store when `store` holds
 /// the receiver's [`HashKind`], and otherwise from `NativeObject`'s map.
 fn entry_read_upper(
@@ -1634,15 +1649,27 @@ pub(super) fn hash_unknown(
     else {
         return Err(Loud::entry_method_without_a_value(&index).into());
     };
+    entry_write_upper(interp, receiver, index, store, item)
+}
+
+/// Stores `item` under an upper-cased `name`: in the store when `store` holds
+/// the receiver's [`HashKind`], and otherwise in `NativeObject`'s map.
+fn entry_write_upper(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    name: Vec<u8>,
+    store: Option<HashKind>,
+    item: ObjRef,
+) -> Result<Option<ObjRef>, Failure> {
     if store.is_some() {
         // **Rooted**: a long name is an object of its own, and putting it in
         // may build or grow the store, which allocates. The caller's frame
         // pops it.
-        let index = interp.text_built(index);
+        let index = interp.text_built(name);
         interp.roots.activity_mut().push_temp(index);
         return store_entry_write(interp, receiver, index, item);
     }
-    interp.hash_entry_write(receiver, &index, item)?;
+    interp.hash_entry_write(receiver, &name, item)?;
     Ok(None)
 }
 
