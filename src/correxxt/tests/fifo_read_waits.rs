@@ -88,7 +88,7 @@ fn a_line_in_pieces_is_read_whole_while_the_others_run() {
 /// **A read of a stream of records waits for its record while the others
 /// run**, by LINEIN, CHARIN and ARRAYIN of six-byte records: the main activity
 /// has ticked five times when the record comes 1.5 seconds in, and the read
-/// answers the record whole.
+/// answers the record whole, ARRAYIN each record up to the end of the input.
 // spec: bif.linein.transient
 // spec: bif.charin.transient
 #[test]
@@ -96,13 +96,13 @@ fn a_record_is_read_while_the_others_run() {
     for (name, read) in [
         ("linein", "s~linein"),
         ("charin", "s~charin(, 6)"),
-        ("arrayin", "s~arrayin~at(1)"),
+        ("arrayin", "s~arrayin~toString('L', ',')"),
     ] {
         let dir = fixture(
             &format!("fifo-read-record-{name}"),
             &format!(
                 ".environment~ticks = 0\n\
-                 address system '(sleep 1.5; printf \"a line\"; sleep 0.3) > f &'\n\
+                 address system '(sleep 1.5; printf \"a line\"; sleep 0.3; printf \"b line\") > f &'\n\
                  s = .stream~new('f')\n\
                  s~open('read binary reclength 6')\n\
                  r = .rd~new~start('go', s)\n\
@@ -115,7 +115,16 @@ fn a_record_is_read_while_the_others_run() {
                  \x20 return got 'after' .ticks 'ticks'\n"
             ),
         );
-        assert_eq!(output(&dir), "reader: a line after 5 ticks\n", "{name}");
+        let got = if name == "arrayin" {
+            "a line,b line"
+        } else {
+            "a line"
+        };
+        assert_eq!(
+            output(&dir),
+            format!("reader: {got} after 5 ticks\n"),
+            "{name}"
+        );
     }
 }
 
