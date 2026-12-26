@@ -72,6 +72,7 @@ on:
       - scripts/third_party_notices.py
       - scripts/check-glibc-floor.sh
       - scripts/apt-install.sh
+      - docs/sdk/**
       - Cargo.toml
       - src/capi/Cargo.toml
       - src/capi-rxapi/Cargo.toml
@@ -405,7 +406,7 @@ jobs:
   # containers of the oldest supported distributions, the macOS archive and the Windows ZIP on
   # their runners. Each unpacks into a path with a space, checks the banner, a clause, a program
   # file with an argument, the shipped commands, a shared queue through the `rxapi` service, and,
-  # a C host linked against the SDK. Debian starts with the runtime alone, then installs the
+  # the SDK example of the user guide (`docs/sdk/`), linked against the SDK and run. Debian starts with the runtime alone, then installs the
   # matching dev package, exercises both C and C++ and removes the dev package again. The summary lists the SHA-256 of
   # every asset it accepted, which are the files the publish job attaches.
   accept-unix:
@@ -441,6 +442,17 @@ jobs:
         with:
           name: release-${{ matrix.asset }}
           path: ${{ runner.temp }}/asset
+      - name: Fetch the SDK example
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+          submodules: false
+          persist-credentials: false
+          sparse-checkout: docs/sdk
+          sparse-checkout-cone-mode: false
+          path: source
+      - name: Put the SDK example beside the asset
+        run: cp -R source/docs/sdk "$RUNNER_TEMP/asset/sdk"
       - name: Write the acceptance script
         run: |
           cat > "$RUNNER_TEMP/asset/accept.sh" <<'SCRIPT'
@@ -511,22 +523,8 @@ jobs:
                   apt-get update -qq
                   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc libc6-dev > /dev/null
               fi
-              printf '%s\n' "say 'host' arg(1)" 'return 6 * 7' > "$work/host.rex"
-              cat > "$work/host.c" <<'C'
-          #include <stdio.h>
-          #include "rexx.h"
-          int main(void)
-          {
-              CONSTRXSTRING arg = {5, "ready"};
-              RXSTRING result = {0, NULL};
-              short rc = 0;
-              int code = RexxStart(1, &arg, "host.rex", NULL, NULL, RXCOMMAND, NULL, &rc, &result);
-              if (code != 0 || result.strptr == NULL)
-                  return 2;
-              printf("%.*s\n", (int)result.strlength, result.strptr);
-              return 0;
-          }
-          C
+              # The user guide's SDK example, as a user saves it.
+              cp "$dir/sdk/host.c" "$dir/sdk/host.rex" "$work/"
               if [ "$sdk" = debian ]; then
                   cc -o "$work/host" "$work/host.c" -lrexx -lrexxapi
                   cat > "$work/host.cpp" <<'CPP'
@@ -559,8 +557,8 @@ jobs:
                       [ "$(dpkg-query -S "/usr/lib/$library.so.4")" = "correxxt: /usr/lib/$library.so.4" ] ||
                           fail "runtime does not own $library.so.4"
                   done
-                  answer=$(cd "$work" && ./host | tr '\n' ' ')
-                  [ "$answer" = "host ready 42 " ] || fail "the C host answered '$answer'"
+                  answer=$(cd "$work" && ./host)
+                  [ "$answer" = "Hello, Ada" ] || fail "the C host answered '$answer'"
                   "$work/host-cpp"
                   # Removing the dev package must leave the already linked host and runtime working.
                   DEBIAN_FRONTEND=noninteractive apt-get remove -y -qq correxxt-dev > /dev/null
@@ -573,8 +571,8 @@ jobs:
                   cc -o "$work/host" "$work/host.c" -I "$sdk/include" -I "$sdk/include/platform/unix" \
                       -L "$sdk/lib" -lrexx -lrexxapi -Wl,-rpath,"$sdk/lib"
               fi
-              answer=$(cd "$work" && ./host | tr '\n' ' ')
-              [ "$answer" = "host ready 42 " ] || fail "the C host answered '$answer'"
+              answer=$(cd "$work" && ./host)
+              [ "$answer" = "Hello, Ada" ] || fail "the C host answered '$answer'"
           fi
           echo "accepted"
           SCRIPT
@@ -642,7 +640,33 @@ jobs:
           $answer = @(& $rexx $queue)
           & (Join-Path $bin 'rxapi.exe') --stop
           if ($answer.Count -ne 1 -or $answer[0] -cne 'through the service') { throw "The queue answered '$($answer -join '|')'" }
-          Write-Output 'accepted'
+      - name: Fetch the SDK example
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+          submodules: false
+          persist-credentials: false
+          sparse-checkout: docs/sdk
+          sparse-checkout-cone-mode: false
+          path: source
+      - name: Build and run the SDK example against the ZIP
+        # The user guide's commands for MSVC, with the ZIP's headers, import libraries and DLLs.
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
+          call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          for /d %%d in ("%RUNNER_TEMP%\correxxt accept\*") do set "SDK=%%d"
+          set "HOST=%RUNNER_TEMP%\sdk host"
+          mkdir "%HOST%" || exit /b 1
+          copy source\docs\sdk\host.c "%HOST%" || exit /b 1
+          copy source\docs\sdk\host.rex "%HOST%" || exit /b 1
+          cd /d "%HOST%" || exit /b 1
+          cl /nologo host.c /I "%SDK%\include" /I "%SDK%\include\platform\windows" "%SDK%\lib\rexx.lib" "%SDK%\lib\rexxapi.lib" || exit /b 1
+          set "PATH=%SDK%\bin;%PATH%"
+          host.exe > answer.txt || exit /b 1
+          type answer.txt
+          findstr /x /c:"Hello, Ada" answer.txt > nul || exit /b 1
+          echo accepted
 
   # Attaches every asset, and a SHA256SUMS file over them, to the tag's draft release. It checks
   # out nothing and runs only `gh` and `sha256sum` on the files the jobs above made.
