@@ -308,9 +308,9 @@ native method run on a receiver of the wrong kind raises a trappable
 
 ## 29. An entry assignment with no value
 
-`d~"A="()` on a Directory, a StringTable or a Properties, with no argument,
-removes the entry, as `setEntry` with the item omitted does, where ooRexx
-stores an unrelated leftover object at it
+`d~"A="()` on a Directory or a StringTable, with no argument, removes the
+entry, as `setEntry` with the item omitted does, where ooRexx stores an
+unrelated leftover object at it
 ([rule](r:class.directory.deviation.29)). Proposed in place of the refusal
 (exit code 120) that this entry recorded, not yet ruled.
 
