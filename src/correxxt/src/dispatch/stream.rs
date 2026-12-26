@@ -1284,8 +1284,8 @@ impl Reading {
 
 /// Runs `reading` with a read of a pipe or FIFO that would wait for data parking the activity
 /// instead, until the data or the end of input comes or a halt ends the wait, and then running
-/// the read again; the other activities run meanwhile (`bif.linein.transient`). A stream of
-/// records reads as before.
+/// the read again; the other activities run meanwhile (`bif.linein.transient`), also for a
+/// stream of records.
 #[inline(always)]
 fn read_off_baton(
     interp: &mut Interp,
@@ -1356,8 +1356,7 @@ fn run_off_baton(
     let state = require(interp, receiver)?;
     // A stream open on a file that is not transient never waits, so its read skips the
     // bookkeeping of one that might: an ordinary file reads as fast as before.
-    let may_wait =
-        !state.mode.record_based && state.open.as_ref().is_none_or(|open| open.transient);
+    let may_wait = state.open.as_ref().is_none_or(|open| open.transient);
     if !may_wait {
         return Ok((reading.run(interp, receiver, args)?, None));
     }
@@ -1514,6 +1513,10 @@ fn linein_now(
         // `NOTREADY:EOF` answering what it got.
         let read = read_record(interp, receiver, record_length)?;
         let wanted = record_remainder(read.from, record_length);
+        // A record of a pipe whose data has yet to come waits off the baton, keeping what came.
+        if read.bytes.is_empty() && read::waits() {
+            return Ok(None);
+        }
         if read.bytes.is_empty() {
             return notready(interp, receiver, past_the_end(read.errno), Vec::new());
         }
@@ -1722,6 +1725,9 @@ fn arrayin_now(
     if let Some(record_length) = record_length(interp, receiver)? {
         loop {
             let read = read_record(interp, receiver, record_length)?;
+            if read.bytes.is_empty() && read::waits() {
+                return Ok(None);
+            }
             if read.bytes.is_empty() {
                 notready(interp, receiver, past_the_end(read.errno), Vec::new())?;
                 return Ok(None);
