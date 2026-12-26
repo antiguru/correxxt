@@ -224,11 +224,27 @@ impl Interp {
         let outer = self.copy_failure_levels();
         let (values, mark) = self.take_value_buffer();
         let mut rendering_refused = false;
-        let delivered = pinned!(
-            self,
-            crate::pinning::PinKind::TraceWrapper,
-            self.deliver_trace_line(class, &line, entry, variable, &mut rendering_refused)
-        );
+        // A halt asked for while the line goes to standard error or standard
+        // output runs no code of the program's, only the library's own, written
+        // in Rexx: it is the traced clause's, as where ooRexx writes the line
+        // itself. One asked for while a destination of the program's runs is
+        // that destination's (`r[instr.trace.delivery.owner]`).
+        let owner = (self.routes_to_standard_error() || self.routes_to_standard_output())
+            .then(|| (self.activation().id, self.activity.fragment_depth));
+        let delivered = match owner {
+            Some(owner) => self.halts_owned_by(owner, |interp| {
+                pinned!(
+                    interp,
+                    crate::pinning::PinKind::TraceWrapper,
+                    interp.deliver_trace_line(class, &line, entry, variable, &mut rendering_refused)
+                )
+            }),
+            None => pinned!(
+                self,
+                crate::pinning::PinKind::TraceWrapper,
+                self.deliver_trace_line(class, &line, entry, variable, &mut rendering_refused)
+            ),
+        };
         self.give_value_buffer(values, mark);
         self.activity.permit_procedure(permitted.0);
         self.activity.permit_region_procedure(permitted.1);
