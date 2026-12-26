@@ -3266,7 +3266,7 @@ fn timer_post_visits_each_sleeper_once() {
 
 /// A started activity that waits in an rxsock call, `$WAIT`, and is sent `Message~halt` 0.3
 /// seconds in: `l` is a listening socket nothing connects to, `c` a socket connected to one
-/// whose connection nobody accepts, and `gate` answers its argument after 0.6 seconds.
+/// whose connection nobody accepts.
 #[cfg(unix)]
 const MESSAGE_HALTED_SOCKET_WAIT: &str = "\
 call RxFuncAdd 'SockLoadFuncs', 'rxsock', 'SockLoadFuncs'\ncall SockLoadFuncs 'quiet'\n\
@@ -3278,8 +3278,7 @@ l = SockSocket('AF_INET', 'SOCK_STREAM', 0)\nb.family = 'AF_INET'; b.port = 0\n\
 b.addr = '127.0.0.1'\ncall SockBind l, 'b.'\ncall SockListen l, 1\n\
 m = .w~new~start('run', l, c)\ncall SysSleep 0.3\nm~halt\nm~wait\n\
 say 'halted' m~errorCondition~code\n\
-::class w\n::method run\n  use arg l, c\n  $WAIT\n  say 'answered'\n\
-::routine gate\n  call SysSleep 0.6\n  return arg(1)\n";
+::class w\n::method run\n  use arg l, c\n  $WAIT\n  say 'answered'\n";
 
 /// [`MESSAGE_HALTED_SOCKET_WAIT`] with `wait` as its wait, run by `run`: it ends with the HALT
 /// at once, where it would wait for ever, as ooRexx r14327 does.
@@ -3332,11 +3331,12 @@ fn a_message_halt_ends_an_rxsock_wait_that_polls() {
 }
 
 /// [`a_message_halt_ends_an_rxsock_wait`] for a wait the activity begins after the halt was
-/// asked for, in the clause it was asked in, and for a wait pinned beneath an `INTERPRET`.
+/// asked for, in the clause it was asked in (its `SysSleep`, which the halt does not end, is
+/// part of the same clause), and for a wait pinned beneath an `INTERPRET`.
 // spec: rxsock.halt
 #[cfg(unix)]
 #[test]
 fn a_message_halt_ends_an_rxsock_wait_begun_after_it_or_pinned() {
-    message_halt_ends("r = SockRecv(c, 'd', gate(10))", run_with);
+    message_halt_ends("r = SockRecv(c, 'd', SysSleep(0.6) + 10)", run_with);
     message_halt_ends("interpret 'r = SockAccept(l)'", run_with);
 }
