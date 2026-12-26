@@ -4,9 +4,10 @@
 /// The platform name `PARSE SOURCE`'s first word carries.
 pub(crate) const PLATFORM: &[u8] = b"LINUX";
 
-/// The line terminator `.ENDOFLINE` answers -- measured, `c2x(.endOfLine)`
-/// is `0A` here.
-pub(crate) const LINE_END: &[u8] = b"\n";
+/// The line terminator `.ENDOFLINE` answers, and the end of each line that a program writes --
+/// measured, `c2x(.endOfLine)` is `0A` on Linux, and Windows ends a line with a carriage return and a
+/// line feed (`env.line.end`).
+pub(crate) const LINE_END: &[u8] = if cfg!(windows) { b"\r\n" } else { b"\n" };
 
 /// `PARSE VERSION`'s string: ooRexx's shape and language level, stamped with this build's date.
 #[cfg(target_pointer_width = "64")]

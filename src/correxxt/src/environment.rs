@@ -399,7 +399,7 @@ impl Interp {
         );
         self.roots.activity_mut().push_temp(rexx_info);
         // `.ENDOFLINE` is the platform's line terminator as a String --
-        // measured, `c2x(.endOfLine)` is `0A` here and its length is 1. The
+        // measured, `c2x(.endOfLine)` is `0A` on Linux and its length is 1. The
         // ooTest framework's own prologue reads it (`OOREXXUNIT.CLS:77`).
         let end_of_line = self.text(crate::version::LINE_END);
         self.roots.activity_mut().push_temp(end_of_line);
