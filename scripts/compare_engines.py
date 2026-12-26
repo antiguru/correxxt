@@ -2,7 +2,7 @@
 """Run the differential corpus on correxxt and on ooRexx and list the programs that differ.
 
 usage: compare_engines.py REXX OOREXX LIBRARIES [--jobs N] [--timeout SECONDS] [--only TEXT]
-                          [--expected FILE]
+                          [--windows] [--expected FILE]
 
 REXX and OOREXX are the paths of the two `rexx` commands, each with its library where it finds it.
 The programs are those of `corpus/differential.txt`, which `tests/corpus.rs` runs on Linux. This
@@ -18,6 +18,10 @@ LIBRARIES is the directory of the native libraries that some programs load. ooRe
 beside its own. A program's `.env` names the directory as `{oraclelib}`, and gets a copy of it without
 the interpreter's own libraries: macOS prefers what the search path holds even where a program gives
 a full path, so correxxt would load ooRexx's.
+
+`--windows` puts two differences aside that every program there would show: correxxt ends a line with a
+line feed where ooRexx writes a carriage return too, and ooRexx's exit status of an error is
+negative.
 
 FILE names programs that may differ, one a line, with the reason after a tab. The exit status is 1
 when another program differs, or when one that FILE names does not.
@@ -111,13 +115,16 @@ def run(rexx, program, directory, service, libraries, timeout):
     return ended.stdout, ended.returncode & 0xFFFFFFFF, CODE.findall(ended.stderr), ended.stderr
 
 
-def first_difference(ours, theirs):
-    """The first line that differs, on both sides."""
+def first_difference(ours, theirs, directory):
+    """The first line that differs, on both sides, with the program's directory as `<dir>`."""
+    places = [(str(directory).encode(), b"<dir>"), (str(CORPUS).encode(), b"<corpus>")]
+    for place, name in places:
+        ours, theirs = ours.replace(place, name), theirs.replace(place, name)
     left, right = ours.splitlines(), theirs.splitlines()
     for at in range(max(len(left), len(right))):
         pair = [side[at] if at < len(side) else b"(no line)" for side in (left, right)]
         if pair[0] != pair[1]:
-            shown = [line.decode("utf-8", "backslashreplace")[:100] for line in pair]
+            shown = [line.decode("utf-8", "backslashreplace")[:200] for line in pair]
             return f"line {at + 1}: correxxt {shown[0]!r}, ooRexx {shown[1]!r}"
     return "line ends"
 
@@ -135,6 +142,11 @@ def compare(program, options, work):
         except InUse:
             return "correxxt left a process that uses the program's directory"
     shutil.rmtree(directory, ignore_errors=True)
+    if options.windows:
+        answers = [
+            answer and (answer[0].replace(b"\r\n", b"\n"), answer[1] & 0xFF, *answer[2:])
+            for answer in answers
+        ]
     ours, theirs = answers
     if ours is None or theirs is None:
         late = [name for name, answer in (("correxxt", ours), ("ooRexx", theirs)) if answer is None]
@@ -145,7 +157,7 @@ def compare(program, options, work):
         if answer[3] and ours[2] != theirs[2]
     )
     if ours[0] != theirs[0]:
-        return "output, " + first_difference(ours[0], theirs[0]) + said
+        return "output, " + first_difference(ours[0], theirs[0], directory) + said
     if ours[1] != theirs[1]:
         return f"exit status: correxxt {ours[1]}, ooRexx {theirs[1]}{said}"
     if ours[2] != theirs[2]:
@@ -174,6 +186,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
     parser.add_argument("--timeout", type=float, default=60)
     parser.add_argument("--only", default="")
+    parser.add_argument("--windows", action="store_true")
     parser.add_argument("--expected")
     options = parser.parse_args()
     names = programs(options.only)

@@ -82,6 +82,7 @@ jobs:
             third_party/oracle/bin/rexx${{ matrix.exe }} third_party/oracle/${{ matrix.libraries }}
             --timeout 30)
           if [ -f "$expected" ]; then compare+=(--expected "$expected"); fi
+          if [ "$RUNNER_OS" = Windows ]; then compare+=(--windows); fi
           if [ "$RUNNER_OS" = macOS ]; then compare=(scripts/rss-cap.sh 8388608 "${compare[@]}"); fi
           "${compare[@]}" | tee differences.txt
           exit "${PIPESTATUS[0]}"
