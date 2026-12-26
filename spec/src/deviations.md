@@ -2883,6 +2883,14 @@ with the first program or instance, a handler of the host's own included, and
 leaves its own in place, so that from then on the signals halt the program that
 runs, and do nothing where none does. Ruled by the owner on 2026-12-27.
 
+## 306. Files equal but for case hash alike
+
+Where file names don't count their case, two `File` objects that `=` finds
+equal have the same hash code, so that a `Set` or a `Table` finds one by the
+other ([rule](r:class.file.deviation.306)). ooRexx hashes the absolute path as
+it is spelled, on Windows and on macOS, against its own rule that objects equal
+by `==` hash alike. Proposed, not yet ruled.
+
 ## 307. A colon after more than one character in FILESPEC on Windows
 
 On Windows `FILESPEC` takes a drive only as one character and a colon at the
