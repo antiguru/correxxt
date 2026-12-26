@@ -467,6 +467,9 @@ pub(crate) enum First {
 
 /// Every activity but the running one, and what the scheduler knows of them.
 pub(crate) struct Activities {
+    /// The thread table every activity's context links. The first field, so
+    /// that the interpreter reads as ended before the contexts drop.
+    thread_table: correxxt_api::ffi::InterpreterTable,
     running: ActivityId,
     /// Indexed by [`ActivityId`]; `None` for the running activity and for a
     /// free handle.
@@ -513,8 +516,6 @@ pub(crate) struct Activities {
     /// ran a package hook, which an extension may have kept and which last
     /// until interpreter termination.
     retired: Vec<correxxt_api::ffi::ThreadContext>,
-    /// The thread table every activity's context links.
-    thread_table: correxxt_api::ffi::ThreadTable,
     /// The numbers of ended activities a new one takes first, oldest first: a
     /// pool of idle threads, whose threads keep their numbers, including none.
     pooled: VecDeque<Option<u32>>,
@@ -801,7 +802,7 @@ impl Activities {
 
     /// The table of an interpreter whose activities' thread contexts link
     /// `thread_table`.
-    pub(crate) fn new(thread_table: correxxt_api::ffi::ThreadTable) -> Activities {
+    pub(crate) fn new(thread_table: correxxt_api::ffi::InterpreterTable) -> Activities {
         Activities {
             running: MAIN,
             idle: vec![None],

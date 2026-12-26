@@ -2939,7 +2939,7 @@ impl Interp {
             collections_before_program: 0,
             #[cfg(feature = "pinning")]
             pinning: pinning::Pinning::default(),
-            activities: scheduler::Activities::new(thread_table),
+            activities: scheduler::Activities::new(thread_table.into()),
             library_programs: Vec::new(),
             library_checks: None,
             library_external_directives: FxHashMap::default(),

@@ -2163,6 +2163,22 @@ fn an_embedding_hosts_terminate_waits_for_a_wait_nothing_ends() {
     assert!(!stderr.contains(UNENDING_WAIT), "{stderr}");
 }
 
+/// A host ends 1,600 instances one after the other: its memory stays level, and a thread attached
+/// to the first of them still finds it ended and detaches. The oracle, with the same driver,
+/// stays level too and answers a string to the attached thread.
+// spec: native.threads.end.deviation.176
+#[test]
+fn an_embedding_host_that_ends_many_instances_stays_level() {
+    assert_eq!(
+        run_driver("hostmany", &[]),
+        (
+            "attached 1\nsent nothing\nlevel\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
 /// A program `RexxStart` runs waits on an event semaphore nothing in it posts: the wait is not
 /// refused, and the halt the host sends later ends it.
 // spec: conc.activities.deviation.20
