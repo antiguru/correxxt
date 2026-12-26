@@ -257,6 +257,21 @@ RexxRoutine2(RexxObjectPtr, FxSend, RexxObjectPtr, target, CSTRING, message)
     return answer == NULLOBJECT ? context->String("no result") : answer;
 }
 
+// Sends `message` to `target` with the method search starting at the class `scope`, and answers
+// its result, or `no result`. A condition the message raised is left for the caller.
+// Serves r[native.calls.send.scope].
+RexxRoutine3(RexxObjectPtr, FxSendScoped, RexxObjectPtr, target, CSTRING, message,
+             RexxObjectPtr, scope)
+{
+    RexxObjectPtr answer = context->SendMessageScoped(
+        target, message, (RexxClassObject)scope, context->NewArray(0));
+    if (context->CheckCondition())
+    {
+        return NULLOBJECT;
+    }
+    return answer == NULLOBJECT ? context->String("no result") : answer;
+}
+
 // Sends `message` to `target` and answers the entry `name` of the condition the message raised,
 // or `(none)` where the condition has no such entry, clearing the condition; answers
 // `no condition` where the message raised none.
@@ -817,6 +832,7 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxSend, FxSend),
     REXX_TYPED_ROUTINE(FxDiscard, FxDiscard),
     REXX_TYPED_ROUTINE(FxSendEntry, FxSendEntry),
+    REXX_TYPED_ROUTINE(FxSendScoped, FxSendScoped),
     REXX_TYPED_ROUTINE(FxThrow, FxThrow),
     REXX_TYPED_ROUTINE(FxThrowObject, FxThrowObject),
     REXX_TYPED_ROUTINE(FxThrowObjectRaise, FxThrowObjectRaise),

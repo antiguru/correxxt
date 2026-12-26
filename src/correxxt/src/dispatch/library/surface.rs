@@ -367,7 +367,12 @@ impl Surface for Interp {
         if let Some(frame) = self.activity.native_handles.last() {
             caller.receiver = frame.method.then_some(frame.receiver);
         }
-        let answered = self.send_message(receiver, name, scope, arguments, caller);
+        // A scope that the receiver's classes don't include is refused, as for
+        // `~name:scope`, before the search.
+        let answered = match self.validate_scope_override(receiver, scope) {
+            Ok(()) => self.send_message(receiver, name, scope, arguments, caller),
+            Err(refused) => Err(refused),
+        };
         self.sent(answered)
     }
 

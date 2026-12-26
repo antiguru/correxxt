@@ -1009,6 +1009,45 @@ fine / no result / condition 40.900
 still running
 ```
 
+r[native.calls.send.scope]
+`SendMessageScoped` starts the method search at a class, as `~name:class` does.
+A class that is not among the receiver's classes, and an object that is no
+class, raise error 93.957 before the search, so the receiver's `UNKNOWN` method
+does not run. A class that is among them, but has no such method at or above
+it, gives the message to `UNKNOWN`, or raises NOMETHOD.
+
+```rexx
+o = .n5zqs~new
+say fxsendscoped(o, 'who', .n5zqs) fxsendscoped(o, 'who', .n4zqs)
+say fxsendscoped(o, 'who', .object)
+call refused .string
+call refused 5
+exit
+refused:
+  signal on syntax
+  say fxsendscoped(o, 'who', arg(1))
+  return
+syntax:
+  say condition('o')~code
+  return
+::requires 'specfixture' LIBRARY
+::class n4zqs
+::method who
+  return 'first'
+::class n5zqs subclass n4zqs
+::method who
+  return 'second'
+::method unknown
+  return 'unknown' arg(1)
+```
+
+```output
+second first
+unknown WHO
+93.957
+93.957
+```
+
 r[native.calls.send.entries]
 The condition a routine reads after a message has the entries a CATCH clause
 around the send would see. A condition that THROW PROPAGATE passed on keeps
