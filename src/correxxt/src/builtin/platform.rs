@@ -27,6 +27,9 @@ pub(crate) fn qualify(
 ) -> Result<ObjRef, Failure> {
     let text = required_string(interp, args, 1);
     let qualified = qualify_name(interp, &text);
+    // The parts that name entries are spelled as stored, as ooRexx answers (`bif.qualify.windows`).
+    #[cfg(windows)]
+    let qualified = crate::paths::with_stored_spelling(&qualified, crate::host::stored_name);
     Ok(interp.text_built(qualified))
 }
 

@@ -59,6 +59,9 @@ file = 'correxxt-host-lines.txt'
 call lineout file, 'ab'
 call lineout file
 if charin(file, 1, 4) \== 'ab' || '0d0a'x then exit 21
+/* spec: bif.qualify.windows, class.file.windows */
+if filespec('n', qualify('CORREXXT-HOST-LINES.TXT')) \== file then exit 29
+if .File~new('CORREXXT-HOST-LINES.TXT')~name \== file then exit 30
 call stream file, 'c', 'close'
 call SysFileDelete file
 saved = .endOfLine
