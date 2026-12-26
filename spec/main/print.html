@@ -113075,11 +113075,13 @@ other activities run during the read (<a href="concurrency/../deviations.html#de
 13</a>). The examples of
 this book have no input to wait for, so a test shows this.</p>
 <div class="rule" id="r-conc.activities.deviation.16"><a href="concurrency/activities.html#r-conc.activities.deviation.16">[conc.activities.deviation.16]</a> <a class="deviation-link" href="concurrency/../deviations.html#deviation-16">Deviation 16</a></div>
-<p>While a stream builtin waits, such as a LINEIN of a FIFO that no writer has
-written to yet, no other activity runs a clause either; they go on once it
-returns. In ooRexx the other activities run during the wait (<a href="concurrency/../deviations.html#deviation-16">Deviation
+<p>While a stream builtin waits, other than those named below, such as a CHARIN
+of a FIFO opened as a stream of records, no other activity runs a clause
+either; they go on once it returns. In ooRexx the other activities run during the wait (<a href="concurrency/../deviations.html#deviation-16">Deviation
 16</a>). An <code>OPEN</code> for reading of a FIFO that waits for a writer lets the others
-run, as <a href="concurrency/../builtins/stream.html#r-bif.stream.open.fifo">its rule</a> says. A test shows
+run, as <a href="concurrency/../builtins/stream.html#r-bif.stream.open.fifo">its rule</a> says, and so do LINEIN, CHARIN,
+CHARS, LINES and ARRAYIN waiting for input of a named pipe (<a href="concurrency/../builtins/linein.html#r-bif.linein.transient">the LINEIN
+rule</a>, <a href="concurrency/../builtins/charin.html#r-bif.charin.transient">the CHARIN rule</a>). A test shows
 this, since the wait needs a writer outside the program.</p>
 <div class="rule" id="r-conc.activities.deviation.20"><a href="concurrency/activities.html#r-conc.activities.deviation.20">[conc.activities.deviation.20]</a> <a class="deviation-link" href="concurrency/../deviations.html#deviation-20">Deviation 20</a></div>
 <p>A wait that no other activity, alarm, ticker or call can end is refused, and
@@ -114438,7 +114440,12 @@ post of an <a href="concurrency/../classes/eventsemaphore.html#r-class.eventsema
 for the <a href="concurrency/../classes/message.html#r-class.message.result">result</a> or the <a href="concurrency/../classes/message.html#r-class.message.wait">end</a>
 of a message, in <code>SysSleep</code>, or for a <a href="concurrency/../environment/commands.html#r-env.commands.rc">command</a> to end,
 goes on only when what it waits for has happened, and takes the HALT at the
-first clause boundary after the one that waited. <code>halt</code> answers 1 meanwhile
+first clause boundary after the one that waited. A LINEIN, CHARIN, CHARS or
+LINES waiting for input of a named pipe or another transient stream other than
+the standard input is the exception: the HALT ends it as a signal's HALT does
+(<a href="concurrency/../builtins/linein.html#r-bif.linein.transient">the LINEIN rule</a>, <a href="concurrency/../builtins/charin.html#r-bif.charin.transient">the CHARIN
+rule</a>, <a href="concurrency/../builtins/chars.html#r-bif.chars.transient">the CHARS rule</a>)
+(<a href="concurrency/../deviations.html#deviation-10">Deviation 10</a>). <code>halt</code> answers 1 meanwhile
 and the message is not completed. The clause that waited is finished when the
 HALT is taken: a variable that it assigns has the answer of the wait.</p>
 <pre><code class="language-rexx">box = .box~new
@@ -115597,8 +115604,9 @@ ooRexx's RC for a forwarded command changes from run to run. SIGINT and
 SIGTERM halt the program with <code>4.1</code> even when SIGHUP is ignored, as under
 <code>nohup</code>; ooRexx installs no handler then and the signal ends it, and no
 example tests that. A wait for the result or the end of a message, or for the lock of an object, is
-not ended. A <code>halt</code> of a message ends no wait
-(<a href="concurrency/halt.html#r-conc.halt.pending">the rule</a>). ooRexx ends some of these waits for a
+not ended. A <code>halt</code> of a message ends no other wait than a LINEIN's, a
+CHARIN's, a CHARS's or a LINES's on a named pipe (<a href="concurrency/halt.html#r-conc.halt.pending">the
+rule</a>). ooRexx ends some of these waits for a
 signal, and only on the activity that the <code>rexx</code> command began the program on:
 there the wait in <code>SysSleep</code>, the wait with no limit in <code>SysWaitEventSem</code> or
 <code>SysRequestMutexSem</code>, and the wait for a command end at once; its LINEIN on a
@@ -118628,15 +118636,20 @@ that waits in <code>SysSleep</code>, for a <code>GUARD ... WHEN</code> condition
 <code>EventSemaphore</code>, for a <code>MutexSemaphore</code>, or in <code>SysWaitEventSem</code> or
 <code>SysRequestMutexSem</code> stops waiting and takes the HALT at once, as for <a href="native/../concurrency/halt.html#r-conc.halt.deviation.10">a HALT
 that a signal asks for</a> (<a href="native/../deviations.html#deviation-10">Deviation
-10</a>). So does the first such wait
+10</a>). A LINEIN, CHARIN, CHARS or LINES that waits for input of a named pipe,
+and a LINEIN or CHARIN that waits for the standard input, end as they end for
+a HALT that a signal asks for (<a href="native/../builtins/linein.html#r-bif.linein.transient">the LINEIN rule</a>, <a href="native/../builtins/charin.html#r-bif.charin.transient">the
+CHARIN rule</a>).
+So does the first such wait
 that the activity begins after the halt was asked for and before it takes the
 HALT, in the call it was running then. A <code>SysWaitEventSem</code> or
 <code>SysRequestMutexSem</code> that the halt ends answers <code>0</code> with no limit and <code>121</code>
 with one (<a href="native/../rexxutil/syseventsem.html#r-util.syseventsem.wait">the event rule</a>, <a href="native/../rexxutil/sysmutexsem.html#r-util.sysmutexsem.request">the mutex
 rule</a>). ooRexx ends none of these
 waits for such a halt: the sleep runs its full time, the wait for a post or a
-release goes on until it comes or the time is up, and the guard waits until its
-condition holds, and only then does the activity take the HALT. In the examples
+release goes on until it comes or the time is up, the guard waits until its
+condition holds, and a read of a named pipe waits for its data, and only then
+does the activity take the HALT. In the examples
 the worker sleeps for three seconds, or waits up to three seconds for a post
 that never comes, waits for a guard condition that never holds, or waits up to
 three seconds for a mutex that the main activity holds, and the last word is 1
@@ -147248,10 +147261,15 @@ name of the standard input waits so: <code>stdin</code>, <code>HANDLE:0</code>, 
 Stream object made for it, also one opened NOBUFFER, and the method <code>charIn</code>. A
 HALT that a signal asks for (<a href="builtins/../concurrency/halt.html#r-conc.halt.signal">the host's request</a>) ends the
 wait as a read that fails: CHARIN answers the null string, also when some of
-the characters had come, leaves the state <code>ERROR</code> with the system's reason for
-the interrupted read, and raises NOTREADY, and the HALT is taken at the end of
-the clause that waited. Another HALT does not end the wait, as
-<a href="builtins/chars.html#r-bif.chars.transient">CHARS</a> says.</p>
+the characters had come, and the characters it had taken, those that came and
+those that an earlier LINEIN kept (<a href="builtins/linein.html#r-bif.linein.stdin.halt">the LINEIN rule</a>),
+stay for the next read of the stream, which returns them first (<a href="builtins/../deviations.html#deviation-10">Deviation 10</a>).
+It leaves the state <code>ERROR</code> with the system's reason for the interrupted read
+and raises NOTREADY, and the HALT is taken at the end of the clause that
+waited. A HALT that native code asks for of every activity, such as one of
+<code>RexxSetHalt</code>, ends the wait in the same way (<a href="builtins/../deviations.html#deviation-10">Deviation 10</a>). On a stream other
+than the standard input, so does a HALT that <code>halt</code> sends to the message the
+waiting activity runs, and the other activities run while CHARIN waits.</p>
 <h2 id="deviations-115"><a class="header" href="#deviations-115">Deviations</a></h2>
 <div class="rule" id="r-bif.charin.deviation.274"><a href="builtins/charin.html#r-bif.charin.deviation.274">[bif.charin.deviation.274]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-274">Deviation 274</a></div>
 <p>A <code>length</code> larger than the memory the interpreter can take is answered as one
@@ -147568,10 +147586,10 @@ stream is open, and CHARS waits until a character comes. A HALT that a
 signal asks for (<a href="builtins/../concurrency/halt.html#r-conc.halt.signal">the host's request</a>) ends the wait:
 CHARS answers 0, the HALT is taken at the end of the clause that waited, and
 CHARS and LINES answer 0 without waiting until the next read of the stream.
-A HALT that <code>RexxSetHalt</code> asks for does not end the wait: it is taken once
-the wait has ended, as for the <a href="builtins/../concurrency/halt.html#r-conc.halt.pending">other waits</a>. Nor can
-<a href="builtins/../concurrency/halt.html#r-conc.halt.sent"><code>halt</code></a> of a message end it, since no other activity runs a
-clause while the wait lasts (<a href="builtins/../deviations.html#deviation-16">Deviation 16</a>). The examples of this book run with
+A HALT that native code asks for of every activity, such as one of
+<code>RexxSetHalt</code>, and one that <a href="builtins/../concurrency/halt.html#r-conc.halt.sent"><code>halt</code></a> sends to the message
+the waiting activity runs end the wait in the same way (<a href="builtins/../deviations.html#deviation-10">Deviation 10</a>). The
+other activities run while CHARS waits. The examples of this book run with
 an empty standard input.</p>
 <pre><code class="language-rexx">f = 'spec-chars-transient.tmp'
 address system 'rm -f' f '; mkfifo' f
@@ -152314,6 +152332,16 @@ return
 <pre><code class="language-output">notready STDIN
 [] []
 </code></pre>
+<div class="rule" id="r-bif.linein.stdin.halt"><a href="builtins/linein.html#r-bif.linein.stdin.halt">[bif.linein.stdin.halt]</a></div>
+<p>A HALT that a signal asks for (<a href="builtins/../concurrency/halt.html#r-conc.halt.signal">the host's
+request</a>) ends a LINEIN that waits for a line of the
+standard input: LINEIN answers the null string and raises NOTREADY and HALT, as
+in ooRexx. The part of the line that had come stays for the next read of the
+standard input, which returns it first (<a href="builtins/../deviations.html#deviation-10">Deviation 10</a>). ooRexx loses it, and its
+next LINEIN fails too, answering the null string with NOTREADY and the state
+<code>ERROR:4</code>, so that the rest of that line is lost as well. A HALT that native
+code asks for of every activity, such as one of <code>RexxSetHalt</code>, ends the wait in
+the same way (<a href="builtins/../deviations.html#deviation-10">Deviation 10</a>).</p>
 <div class="rule" id="r-bif.linein.transient"><a href="builtins/linein.html#r-bif.linein.transient">[bif.linein.transient]</a></div>
 <p>On a <a href="builtins/index.html#r-bif.index.stream.transient">transient stream</a> that is not the standard
 input, such as a <a href="builtins/index.html#r-bif.index.stream.transient.named">named pipe</a>, LINEIN
@@ -152323,8 +152351,11 @@ LINEIN answers the null string, leaves the state <code>ERROR</code> with the sys
 reason for the interrupted read, and raises NOTREADY, and the HALT is taken at
 the end of the clause that waited. The part of the line that had come is kept
 for the next read of the stream, which returns it first, and CHARS and LINES
-count it (<a href="builtins/../deviations.html#deviation-10">Deviation 10</a>). Another HALT does not end the wait, as
-<a href="builtins/chars.html#r-bif.chars.transient">CHARS</a> says.</p>
+count it (<a href="builtins/../deviations.html#deviation-10">Deviation 10</a>). A HALT that <code>halt</code> sends to the message the waiting
+activity runs, and one that native code asks for of every activity, such as
+one of <code>RexxSetHalt</code>, end the wait in the same way (<a href="builtins/../deviations.html#deviation-10">Deviation 10</a>). The other
+activities run while LINEIN waits, and another activity's <code>CLOSE</code> of the same
+stream waits until the read has answered.</p>
 <h2 id="deviations-127"><a class="header" href="#deviations-127">Deviations</a></h2>
 <div class="rule" id="r-bif.linein.deviation.274"><a href="builtins/linein.html#r-bif.linein.deviation.274">[bif.linein.deviation.274]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-274">Deviation 274</a></div>
 <p>The record length of a stream can be larger than the memory the interpreter can
@@ -161925,17 +161956,27 @@ ooRexx a collection reclaims the old storage and the routine reads garbage.</p>
 under <code>nohup</code>; ooRexx installs no handler then and the signal kills it. A halt
 that a signal asks for wakes an activity that waits in SysSleep, for a GUARD
 WHEN condition or for a semaphore, and ends a LINEIN's wait for a line of a
-named pipe, keeping the part of the line that had come for the next read; a
-wait for the result or the end of a
-message, or for a lock, is not woken. ooRexx ends only the SysSleep, the
-SysGetKey, the SysWaitEventSem or SysRequestMutexSem with no time limit and
-the wait for a command of the activity that the program began on, and can
-leave the other waits waiting for ever; its LINEIN on a named pipe goes on
-waiting until a line end or the end of the input comes. A halted wait for a command sets RC to -4, where
-ooRexx's RC is unpredictable. When native code asks for a halt of every
-activity, that halt wakes the same waits, and ooRexx ends none of them. The
-LINEIN wait was added by the owner on 2026-12-21 (#1960).</p>
-<p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.10"><code>conc.halt.deviation.10</code></a>, <a href="native/threads.html#r-native.threads.halt.deviation.10"><code>native.threads.halt.deviation.10</code></a>. Cited in <a href="classes/eventsemaphore.html">EventSemaphore</a>, <a href="classes/mutexsemaphore.html">MutexSemaphore</a>, <a href="environment/commands.html">Command environments</a>, <a href="builtins/linein.html">LINEIN</a>, <a href="deviations.html#deviation-20">Deviation 20</a>.</p>
+named pipe, keeping the part of the line that had come for the next read, as
+does a LINEIN that it ends waiting for the standard input, where ooRexx loses
+the rest of that line too, since its next LINEIN fails; a CHARIN that it ends
+keeps the characters it had taken for the next read too, where ooRexx loses
+them; a wait for the result or the end of a message, or for a lock, is not
+woken. ooRexx ends only the SysSleep, the SysGetKey, the SysWaitEventSem or
+SysRequestMutexSem with no time limit and the wait for a command of the activity
+that the program began on, and can leave the other waits waiting for ever; its
+LINEIN on a named pipe goes on waiting until a line end or the end of the input
+comes. A halted wait for a command sets RC to -4, where ooRexx's RC is
+unpredictable. When native code asks for a halt of every activity, that halt
+wakes the same waits, and ends a LINEIN, CHARIN, CHARS or LINES waiting for
+input of a named pipe and a LINEIN or CHARIN waiting for the standard input, and
+ooRexx ends none of them. A <code>halt</code> sent to the message an activity runs ends
+that activity's LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe
+in the same way, with the state <code>ERROR:4</code> for LINEIN and CHARIN, each keeping
+what it had taken for the next read, as on a signal; ooRexx goes on waiting. The
+LINEIN wait was added by the owner on 2026-12-21 (#1960), and the <code>halt</code> of a
+waiting read, by a message's <code>halt</code> or by native code, was ruled by the owner on
+2026-12-25; that a halted CHARIN keeps what it had taken, on 2026-12-26.</p>
+<p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.10"><code>conc.halt.deviation.10</code></a>, <a href="native/threads.html#r-native.threads.halt.deviation.10"><code>native.threads.halt.deviation.10</code></a>. Cited in <a href="classes/eventsemaphore.html">EventSemaphore</a>, <a href="classes/mutexsemaphore.html">MutexSemaphore</a>, <a href="environment/commands.html">Command environments</a>, <a href="builtins/charin.html">CHARIN</a>, <a href="builtins/chars.html">CHARS</a>, <a href="builtins/linein.html">LINEIN</a>, <a href="deviations.html#deviation-20">Deviation 20</a>.</p>
 <h2 id="deviation-11"><a class="header" href="#deviation-11">11. SIGPIPE in a command's child</a></h2>
 <p>A command started by ADDRESS starts with SIGPIPE at its default action. Under
 ooRexx the child inherits SIGPIPE ignored, so a pipeline such as
@@ -162005,8 +162046,11 @@ WITH redirection, condition handling, package loading or a library routine
 call is blocked, every other activity waits. In ooRexx the others run
 (<a href="concurrency/activities.html#r-conc.activities.deviation.16">rule</a>). An <code>OPEN</code> for reading of a FIFO that
 waits for a writer is not among them: the others run during it, as in ooRexx
-(<a href="builtins/stream.html#r-bif.stream.open.fifo">rule</a>). Narrowed by the owner on 2026-12-25.</p>
-<p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.16"><code>conc.activities.deviation.16</code></a>. Cited in <a href="builtins/chars.html">CHARS</a>.</p>
+(<a href="builtins/stream.html#r-bif.stream.open.fifo">rule</a>), and neither are LINEIN, CHARIN, CHARS, LINES
+and ARRAYIN waiting for input of a named pipe that was not opened as a stream
+of records (<a href="builtins/linein.html#r-bif.linein.transient">rule</a>). Narrowed by the owner on
+2026-12-25, for <code>OPEN</code> and for LINEIN and CHARIN.</p>
+<p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.16"><code>conc.activities.deviation.16</code></a>.</p>
 <h2 id="deviation-17"><a class="header" href="#deviation-17">17. Withdrawn</a></h2>
 <p>A HALT sent to an activity while others run during its nested wait is taken at
 the activity's next clause, as in ooRexx, except as

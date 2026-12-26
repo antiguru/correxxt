@@ -430,6 +430,16 @@ return
 <pre><code class="language-output">notready STDIN
 [] []
 </code></pre>
+<div class="rule" id="r-bif.linein.stdin.halt"><a href="#r-bif.linein.stdin.halt">[bif.linein.stdin.halt]</a></div>
+<p>A HALT that a signal asks for (<a href="../concurrency/halt.html#r-conc.halt.signal">the host's
+request</a>) ends a LINEIN that waits for a line of the
+standard input: LINEIN answers the null string and raises NOTREADY and HALT, as
+in ooRexx. The part of the line that had come stays for the next read of the
+standard input, which returns it first (<a href="../deviations.html#deviation-10">Deviation 10</a>). ooRexx loses it, and its
+next LINEIN fails too, answering the null string with NOTREADY and the state
+<code>ERROR:4</code>, so that the rest of that line is lost as well. A HALT that native
+code asks for of every activity, such as one of <code>RexxSetHalt</code>, ends the wait in
+the same way (<a href="../deviations.html#deviation-10">Deviation 10</a>).</p>
 <div class="rule" id="r-bif.linein.transient"><a href="#r-bif.linein.transient">[bif.linein.transient]</a></div>
 <p>On a <a href="index.html#r-bif.index.stream.transient">transient stream</a> that is not the standard
 input, such as a <a href="index.html#r-bif.index.stream.transient.named">named pipe</a>, LINEIN
@@ -439,8 +449,11 @@ LINEIN answers the null string, leaves the state <code>ERROR</code> with the sys
 reason for the interrupted read, and raises NOTREADY, and the HALT is taken at
 the end of the clause that waited. The part of the line that had come is kept
 for the next read of the stream, which returns it first, and CHARS and LINES
-count it (<a href="../deviations.html#deviation-10">Deviation 10</a>). Another HALT does not end the wait, as
-<a href="chars.html#r-bif.chars.transient">CHARS</a> says.</p>
+count it (<a href="../deviations.html#deviation-10">Deviation 10</a>). A HALT that <code>halt</code> sends to the message the waiting
+activity runs, and one that native code asks for of every activity, such as
+one of <code>RexxSetHalt</code>, end the wait in the same way (<a href="../deviations.html#deviation-10">Deviation 10</a>). The other
+activities run while LINEIN waits, and another activity's <code>CLOSE</code> of the same
+stream waits until the read has answered.</p>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-bif.linein.deviation.274"><a href="#r-bif.linein.deviation.274">[bif.linein.deviation.274]</a> <a class="deviation-link" href="../deviations.html#deviation-274">Deviation 274</a></div>
 <p>The record length of a stream can be larger than the memory the interpreter can

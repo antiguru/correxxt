@@ -401,10 +401,15 @@ name of the standard input waits so: <code>stdin</code>, <code>HANDLE:0</code>, 
 Stream object made for it, also one opened NOBUFFER, and the method <code>charIn</code>. A
 HALT that a signal asks for (<a href="../concurrency/halt.html#r-conc.halt.signal">the host's request</a>) ends the
 wait as a read that fails: CHARIN answers the null string, also when some of
-the characters had come, leaves the state <code>ERROR</code> with the system's reason for
-the interrupted read, and raises NOTREADY, and the HALT is taken at the end of
-the clause that waited. Another HALT does not end the wait, as
-<a href="chars.html#r-bif.chars.transient">CHARS</a> says.</p>
+the characters had come, and the characters it had taken, those that came and
+those that an earlier LINEIN kept (<a href="linein.html#r-bif.linein.stdin.halt">the LINEIN rule</a>),
+stay for the next read of the stream, which returns them first (<a href="../deviations.html#deviation-10">Deviation 10</a>).
+It leaves the state <code>ERROR</code> with the system's reason for the interrupted read
+and raises NOTREADY, and the HALT is taken at the end of the clause that
+waited. A HALT that native code asks for of every activity, such as one of
+<code>RexxSetHalt</code>, ends the wait in the same way (<a href="../deviations.html#deviation-10">Deviation 10</a>). On a stream other
+than the standard input, so does a HALT that <code>halt</code> sends to the message the
+waiting activity runs, and the other activities run while CHARIN waits.</p>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-bif.charin.deviation.274"><a href="#r-bif.charin.deviation.274">[bif.charin.deviation.274]</a> <a class="deviation-link" href="../deviations.html#deviation-274">Deviation 274</a></div>
 <p>A <code>length</code> larger than the memory the interpreter can take is answered as one

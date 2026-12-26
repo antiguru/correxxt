@@ -280,7 +280,12 @@ post of an <a href="../classes/eventsemaphore.html#r-class.eventsemaphore.wait">
 for the <a href="../classes/message.html#r-class.message.result">result</a> or the <a href="../classes/message.html#r-class.message.wait">end</a>
 of a message, in <code>SysSleep</code>, or for a <a href="../environment/commands.html#r-env.commands.rc">command</a> to end,
 goes on only when what it waits for has happened, and takes the HALT at the
-first clause boundary after the one that waited. <code>halt</code> answers 1 meanwhile
+first clause boundary after the one that waited. A LINEIN, CHARIN, CHARS or
+LINES waiting for input of a named pipe or another transient stream other than
+the standard input is the exception: the HALT ends it as a signal's HALT does
+(<a href="../builtins/linein.html#r-bif.linein.transient">the LINEIN rule</a>, <a href="../builtins/charin.html#r-bif.charin.transient">the CHARIN
+rule</a>, <a href="../builtins/chars.html#r-bif.chars.transient">the CHARS rule</a>)
+(<a href="../deviations.html#deviation-10">Deviation 10</a>). <code>halt</code> answers 1 meanwhile
 and the message is not completed. The clause that waited is finished when the
 HALT is taken: a variable that it assigns has the answer of the wait.</p>
 <pre><code class="language-rexx">box = .box~new
@@ -1439,8 +1444,9 @@ ooRexx's RC for a forwarded command changes from run to run. SIGINT and
 SIGTERM halt the program with <code>4.1</code> even when SIGHUP is ignored, as under
 <code>nohup</code>; ooRexx installs no handler then and the signal ends it, and no
 example tests that. A wait for the result or the end of a message, or for the lock of an object, is
-not ended. A <code>halt</code> of a message ends no wait
-(<a href="#r-conc.halt.pending">the rule</a>). ooRexx ends some of these waits for a
+not ended. A <code>halt</code> of a message ends no other wait than a LINEIN's, a
+CHARIN's, a CHARS's or a LINES's on a named pipe (<a href="#r-conc.halt.pending">the
+rule</a>). ooRexx ends some of these waits for a
 signal, and only on the activity that the <code>rexx</code> command began the program on:
 there the wait in <code>SysSleep</code>, the wait with no limit in <code>SysWaitEventSem</code> or
 <code>SysRequestMutexSem</code>, and the wait for a command end at once; its LINEIN on a

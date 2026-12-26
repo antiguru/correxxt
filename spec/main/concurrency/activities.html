@@ -977,11 +977,13 @@ other activities run during the read (<a href="../deviations.html#deviation-13">
 13</a>). The examples of
 this book have no input to wait for, so a test shows this.</p>
 <div class="rule" id="r-conc.activities.deviation.16"><a href="#r-conc.activities.deviation.16">[conc.activities.deviation.16]</a> <a class="deviation-link" href="../deviations.html#deviation-16">Deviation 16</a></div>
-<p>While a stream builtin waits, such as a LINEIN of a FIFO that no writer has
-written to yet, no other activity runs a clause either; they go on once it
-returns. In ooRexx the other activities run during the wait (<a href="../deviations.html#deviation-16">Deviation
+<p>While a stream builtin waits, other than those named below, such as a CHARIN
+of a FIFO opened as a stream of records, no other activity runs a clause
+either; they go on once it returns. In ooRexx the other activities run during the wait (<a href="../deviations.html#deviation-16">Deviation
 16</a>). An <code>OPEN</code> for reading of a FIFO that waits for a writer lets the others
-run, as <a href="../builtins/stream.html#r-bif.stream.open.fifo">its rule</a> says. A test shows
+run, as <a href="../builtins/stream.html#r-bif.stream.open.fifo">its rule</a> says, and so do LINEIN, CHARIN,
+CHARS, LINES and ARRAYIN waiting for input of a named pipe (<a href="../builtins/linein.html#r-bif.linein.transient">the LINEIN
+rule</a>, <a href="../builtins/charin.html#r-bif.charin.transient">the CHARIN rule</a>). A test shows
 this, since the wait needs a writer outside the program.</p>
 <div class="rule" id="r-conc.activities.deviation.20"><a href="#r-conc.activities.deviation.20">[conc.activities.deviation.20]</a> <a class="deviation-link" href="../deviations.html#deviation-20">Deviation 20</a></div>
 <p>A wait that no other activity, alarm, ticker or call can end is refused, and

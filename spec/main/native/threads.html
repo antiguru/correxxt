@@ -559,15 +559,20 @@ that waits in <code>SysSleep</code>, for a <code>GUARD ... WHEN</code> condition
 <code>EventSemaphore</code>, for a <code>MutexSemaphore</code>, or in <code>SysWaitEventSem</code> or
 <code>SysRequestMutexSem</code> stops waiting and takes the HALT at once, as for <a href="../concurrency/halt.html#r-conc.halt.deviation.10">a HALT
 that a signal asks for</a> (<a href="../deviations.html#deviation-10">Deviation
-10</a>). So does the first such wait
+10</a>). A LINEIN, CHARIN, CHARS or LINES that waits for input of a named pipe,
+and a LINEIN or CHARIN that waits for the standard input, end as they end for
+a HALT that a signal asks for (<a href="../builtins/linein.html#r-bif.linein.transient">the LINEIN rule</a>, <a href="../builtins/charin.html#r-bif.charin.transient">the
+CHARIN rule</a>).
+So does the first such wait
 that the activity begins after the halt was asked for and before it takes the
 HALT, in the call it was running then. A <code>SysWaitEventSem</code> or
 <code>SysRequestMutexSem</code> that the halt ends answers <code>0</code> with no limit and <code>121</code>
 with one (<a href="../rexxutil/syseventsem.html#r-util.syseventsem.wait">the event rule</a>, <a href="../rexxutil/sysmutexsem.html#r-util.sysmutexsem.request">the mutex
 rule</a>). ooRexx ends none of these
 waits for such a halt: the sleep runs its full time, the wait for a post or a
-release goes on until it comes or the time is up, and the guard waits until its
-condition holds, and only then does the activity take the HALT. In the examples
+release goes on until it comes or the time is up, the guard waits until its
+condition holds, and a read of a named pipe waits for its data, and only then
+does the activity take the HALT. In the examples
 the worker sleeps for three seconds, or waits up to three seconds for a post
 that never comes, waits for a guard condition that never holds, or waits up to
 three seconds for a mutex that the main activity holds, and the last word is 1
