@@ -378,7 +378,7 @@ impl Interp {
         // a default is never absent here (`Interp::use_arg_op` says why).
         let value = argument;
         // A message or bracket term's default, which its ops evaluated into
-        // the register its `Op::AssignTarget` reads: its `>>>` line, ahead of
+        // the register its setter's op reads: its `>>>` line, ahead of
         // the parts' ops (`Interp::hold_use_target`).
         if matches!(
             code.body.expr(target.target).kind(),

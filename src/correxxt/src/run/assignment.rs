@@ -273,10 +273,23 @@ impl Interp {
             crate::pinning::PinKind::TargetSend,
             self.send_message(receiver, &setter, scope, values, caller)
         )?;
-        if let Some(answer) = answer
-            && let Some(shown) = self.intermediate_text(answer)?
-        {
-            self.trace_assignment(indent, &setter, &shown, answer);
+        match answer {
+            Some(answer) => self.trace_target_answer(&setter, answer, indent),
+            None => Ok(()),
+        }
+    }
+
+    /// The line that a message-term target owes for what its setter
+    /// `setter` answered.
+    #[inline]
+    pub(crate) fn trace_target_answer(
+        &mut self,
+        setter: &[u8],
+        answer: ObjRef,
+        indent: usize,
+    ) -> Result<(), Failure> {
+        if let Some(shown) = self.intermediate_text(answer)? {
+            self.trace_assignment(indent, setter, &shown, answer);
         }
         Ok(())
     }

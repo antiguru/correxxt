@@ -2853,7 +2853,7 @@ impl Interp {
     /// [`Op::Send`] `op`'s answer `sent` settled, and the `>M>` line it
     /// owes, and what its `dst` takes: the answer for a send in an
     /// expression, and `.nil` for the other forms, whose answer goes to
-    /// `RESULT`. The line comes before `RESULT` is settled.
+    /// `RESULT` or nowhere. The line comes before `RESULT` is settled.
     #[inline(always)]
     fn deliver_sent(
         &mut self,
@@ -2880,6 +2880,14 @@ impl Interp {
     ) -> Result<ObjRef, Failure> {
         if form == SendForm::Value && sent.is_none() {
             return Err(Raised::no_result(chunk.send_name(site).unwrap_or_default()).into());
+        }
+        if form == SendForm::Target {
+            if let Some(answer) = sent {
+                let indent = self.activity.clause_state.current_value_indent;
+                let setter = chunk.send_name(site).unwrap_or_default();
+                self.trace_target_answer(setter, answer, indent)?;
+            }
+            return Ok(ObjRef::NIL);
         }
         if let Some(value) = sent
             && self.tracing_intermediates()
