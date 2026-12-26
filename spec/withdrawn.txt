@@ -114,3 +114,6 @@ oosockets.dns.deviation.232
 oosockets.dns.deviation.240
 oosockets.tlsoptions.deviation.248
 class.array.deviation.107
+class.datetime.deviation.211
+class.datetime.deviation.288
+class.datetime.period.scope

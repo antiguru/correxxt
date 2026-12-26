@@ -1,8 +1,8 @@
 ---
 element: "DateTime"
 kind: class
-rexxref: "Builtin Classes > Utility Classes > DateTime Class; Builtin Classes > Utility Classes > DateTime Class > init; Builtin Classes > Utility Classes > DateTime Class > fromBaseDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromCivilTime (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromEuropeanDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromIsoDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromLongTime (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromNormalDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromNormalTime (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromOrderedDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromOrdinalDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromStandardDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromTicks (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromUsaDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromUtcIsoDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromWeekNumberDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > maxDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > minDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > today (Class Method); Builtin Classes > Utility Classes > DateTime Class > Arithmetic Methods; Builtin Classes > Utility Classes > DateTime Class > addDays; Builtin Classes > Utility Classes > DateTime Class > addHours; Builtin Classes > Utility Classes > DateTime Class > addMicroseconds; Builtin Classes > Utility Classes > DateTime Class > addMinutes; Builtin Classes > Utility Classes > DateTime Class > addSeconds; Builtin Classes > Utility Classes > DateTime Class > addWeeks; Builtin Classes > Utility Classes > DateTime Class > addYears; Builtin Classes > Utility Classes > DateTime Class > baseDate; Builtin Classes > Utility Classes > DateTime Class > civilTime; Builtin Classes > Utility Classes > DateTime Class > compareTo; Builtin Classes > Utility Classes > DateTime Class > date; Builtin Classes > Utility Classes > DateTime Class > day; Builtin Classes > Utility Classes > DateTime Class > dayMicroseconds; Builtin Classes > Utility Classes > DateTime Class > dayMinutes; Builtin Classes > Utility Classes > DateTime Class > dayName; Builtin Classes > Utility Classes > DateTime Class > daySeconds; Builtin Classes > Utility Classes > DateTime Class > daysInMonth; Builtin Classes > Utility Classes > DateTime Class > daysInYear; Builtin Classes > Utility Classes > DateTime Class > elapsed; Builtin Classes > Utility Classes > DateTime Class > europeanDate; Builtin Classes > Utility Classes > DateTime Class > fullDate; Builtin Classes > Utility Classes > DateTime Class > hashCode; Builtin Classes > Utility Classes > DateTime Class > hours; Builtin Classes > Utility Classes > DateTime Class > isLeapYear; Builtin Classes > Utility Classes > DateTime Class > isoDate; Builtin Classes > Utility Classes > DateTime Class > languageDate; Builtin Classes > Utility Classes > DateTime Class > longTime; Builtin Classes > Utility Classes > DateTime Class > makeString; Builtin Classes > Utility Classes > DateTime Class > microseconds; Builtin Classes > Utility Classes > DateTime Class > minutes; Builtin Classes > Utility Classes > DateTime Class > month; Builtin Classes > Utility Classes > DateTime Class > monthName; Builtin Classes > Utility Classes > DateTime Class > normalDate; Builtin Classes > Utility Classes > DateTime Class > normalTime; Builtin Classes > Utility Classes > DateTime Class > offset; Builtin Classes > Utility Classes > DateTime Class > orderedDate; Builtin Classes > Utility Classes > DateTime Class > ordinalDate; Builtin Classes > Utility Classes > DateTime Class > seconds; Builtin Classes > Utility Classes > DateTime Class > standardDate; Builtin Classes > Utility Classes > DateTime Class > string; Builtin Classes > Utility Classes > DateTime Class > ticks; Builtin Classes > Utility Classes > DateTime Class > timeOfDay; Builtin Classes > Utility Classes > DateTime Class > toLocalTime; Builtin Classes > Utility Classes > DateTime Class > toTimezone; Builtin Classes > Utility Classes > DateTime Class > toUtcTime; Builtin Classes > Utility Classes > DateTime Class > usaDate; Builtin Classes > Utility Classes > DateTime Class > utcDate; Builtin Classes > Utility Classes > DateTime Class > utcIsoDate; Builtin Classes > Utility Classes > DateTime Class > weekDay; Builtin Classes > Utility Classes > DateTime Class > weekNumber; Builtin Classes > Utility Classes > DateTime Class > weekNumberDate; Builtin Classes > Utility Classes > DateTime Class > weekNumberYear; Builtin Classes > Utility Classes > DateTime Class > weeksInYear; Builtin Classes > Utility Classes > DateTime Class > year; Builtin Classes > Utility Classes > DateTime Class > yearDay"
-deviations: [109, 126, 127, 128, 129, 130, 131, 132, 163, 183, 206, 210, 211, 212, 239, 288]
+rexxref: "Builtin Classes > Utility Classes > DateTime Class; Builtin Classes > Utility Classes > DateTime Class > init; Builtin Classes > Utility Classes > DateTime Class > fromBaseDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromCivilTime (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromEuropeanDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromIsoDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromLongTime (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromNormalDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromNormalTime (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromOrderedDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromOrdinalDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromStandardDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromTicks (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromUsaDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromUtcIsoDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromWeekNumberDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > maxDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > minDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > today (Class Method); Builtin Classes > Utility Classes > DateTime Class > Arithmetic Methods; Builtin Classes > Utility Classes > DateTime Class > addDays; Builtin Classes > Utility Classes > DateTime Class > addHours; Builtin Classes > Utility Classes > DateTime Class > addMicroseconds; Builtin Classes > Utility Classes > DateTime Class > addMinutes; Builtin Classes > Utility Classes > DateTime Class > addSeconds; Builtin Classes > Utility Classes > DateTime Class > addWeeks; Builtin Classes > Utility Classes > DateTime Class > addYears; Builtin Classes > Utility Classes > DateTime Class > baseDate; Builtin Classes > Utility Classes > DateTime Class > civilTime; Builtin Classes > Utility Classes > DateTime Class > compareTo; Builtin Classes > Utility Classes > DateTime Class > date; Builtin Classes > Utility Classes > DateTime Class > day; Builtin Classes > Utility Classes > DateTime Class > dayMicroseconds; Builtin Classes > Utility Classes > DateTime Class > dayMinutes; Builtin Classes > Utility Classes > DateTime Class > dayName; Builtin Classes > Utility Classes > DateTime Class > daySeconds; Builtin Classes > Utility Classes > DateTime Class > daysInMonth; Builtin Classes > Utility Classes > DateTime Class > daysInYear; Builtin Classes > Utility Classes > DateTime Class > elapsed; Builtin Classes > Utility Classes > DateTime Class > endOf; Builtin Classes > Utility Classes > DateTime Class > europeanDate; Builtin Classes > Utility Classes > DateTime Class > fullDate; Builtin Classes > Utility Classes > DateTime Class > hashCode; Builtin Classes > Utility Classes > DateTime Class > hours; Builtin Classes > Utility Classes > DateTime Class > isLeapYear; Builtin Classes > Utility Classes > DateTime Class > isoDate; Builtin Classes > Utility Classes > DateTime Class > languageDate; Builtin Classes > Utility Classes > DateTime Class > longTime; Builtin Classes > Utility Classes > DateTime Class > makeString; Builtin Classes > Utility Classes > DateTime Class > microseconds; Builtin Classes > Utility Classes > DateTime Class > minutes; Builtin Classes > Utility Classes > DateTime Class > month; Builtin Classes > Utility Classes > DateTime Class > monthName; Builtin Classes > Utility Classes > DateTime Class > normalDate; Builtin Classes > Utility Classes > DateTime Class > normalTime; Builtin Classes > Utility Classes > DateTime Class > offset; Builtin Classes > Utility Classes > DateTime Class > orderedDate; Builtin Classes > Utility Classes > DateTime Class > ordinalDate; Builtin Classes > Utility Classes > DateTime Class > seconds; Builtin Classes > Utility Classes > DateTime Class > standardDate; Builtin Classes > Utility Classes > DateTime Class > startOf; Builtin Classes > Utility Classes > DateTime Class > string; Builtin Classes > Utility Classes > DateTime Class > ticks; Builtin Classes > Utility Classes > DateTime Class > timeOfDay; Builtin Classes > Utility Classes > DateTime Class > toLocalTime; Builtin Classes > Utility Classes > DateTime Class > toTimezone; Builtin Classes > Utility Classes > DateTime Class > toUtcTime; Builtin Classes > Utility Classes > DateTime Class > usaDate; Builtin Classes > Utility Classes > DateTime Class > utcDate; Builtin Classes > Utility Classes > DateTime Class > utcIsoDate; Builtin Classes > Utility Classes > DateTime Class > weekDay; Builtin Classes > Utility Classes > DateTime Class > weekNumber; Builtin Classes > Utility Classes > DateTime Class > weekNumberDate; Builtin Classes > Utility Classes > DateTime Class > weekNumberYear; Builtin Classes > Utility Classes > DateTime Class > weeksInYear; Builtin Classes > Utility Classes > DateTime Class > year; Builtin Classes > Utility Classes > DateTime Class > yearDay"
+deviations: [109, 126, 127, 128, 129, 130, 131, 132, 163, 183, 206, 210, 212, 239]
 ---
 
 # DateTime
@@ -1069,16 +1069,17 @@ d~isLeapYear(1) => 93.902
 ```
 
 r[class.datetime.period]
-`startOf(period, shift, timeOption, firstWeekday, scope)` and `endOf(period,
-shift, timeOption, firstWeekday, scope)` return a DateTime at the start or end
-of the selected minute, hour, day, week, month, quarter, year, decade, century
-or millennium. The whole-number shift defaults to zero and counts periods. For
-startOf a day and for either boundary of a week or longer, Start takes
-midnight, End takes the last microsecond of the day, and Respect keeps the
-receiver's time. The default is Start for `startOf` and End for `endOf`.
-Minute and hour boundaries ignore the time option, the end of a day is always
-its last microsecond, and where the option applies an empty or invalid option
-raises 40.920.
+`startOf(period, shift, timeOption, firstWeekday)` and `endOf(period, shift,
+timeOption, firstWeekday)` return a DateTime at the start or end of the
+selected minute, hour, day, week, month, quarter, year, decade, century or
+millennium. A decade, a century and a millennium start with the year that ends
+in 0, 00 or 000. The whole-number shift defaults to zero and counts periods.
+The time option is read only for a period longer than a day, and for any other
+it is ignored, whatever it holds. `Start` takes midnight, `End` the last
+microsecond of the day, and `Respect` keeps the receiver's time of day; each may
+be abbreviated down to its first letter, in any case. The default is `Start`
+for `startOf` and `End` for `endOf`. An empty or any other option raises
+`SYNTAX 40.920`. The end of a minute, an hour or a day is its last microsecond.
 
 ```rexx
 d = .datetime~new(2026, 12, 8, 13, 47, 26, 123456, 0)
@@ -1086,37 +1087,11 @@ say d~startOf('hour', 1)
 say d~endOf('quarter', -2)
 say d~startOf('week', , 'Respect', 'Thursday')
 say d~startOf('decade', , 'End') d~endOf('decade')
-```
-
-```output
-2026-12-08T14:00:00.000000
-2026-06-30T23:59:59.999999
-2026-12-03T13:47:26.123456
-2020-01-01T23:59:59.999999 2029-12-31T23:59:59.999999
-```
-
-r[class.datetime.period.week]
-The first weekday and the scope are read for a week only, and for any other
-period they are ignored, whatever they hold. A week starts on the receiver's
-first weekday, which a new instance takes from its class and which is Monday
-until a Class scope changes it. Where the first weekday is given, the call sets
-it on the receiver before it finds the boundary, and the receiver keeps it for
-later calls, also where the call then raises for its time option or because the
-boundary lies outside the range. Where it is omitted, the receiver keeps the
-weekday it has. A DateTime that a call derives takes the class's first weekday,
-not the receiver's.
-
-```rexx
-d = .datetime~new(2026,12,9,10,30,15,0,0)
-say d~startOf('day',,'End') d~startOf('day',,'Respect')
-say d~endOf('day',,'bad') d~startOf('hour',,'bad')
-say d~startOf('week', , , 4) d~startOf('week') d~startOf('day')~startOf('week')
-say d~addDays(0)~startOf('week')
-say d~startOf('week', , , 'MONXYZ', 'bogus') d~startOf('week', , , )
-say d~startOf('minute',,'bad','extra') d~endOf('minute',,'bad','extra')
-do x over .array~of("d~startOf('day',,'bad')","d~startOf('day',,'')","d~startOf('week',,,'Mo')","d~setStartOfWeek(4)","say d~weekStart","d~weekStart = 3")
+say d~startOf('century') d~startOf('millennium', -1)
+say d~startOf('day', , 'End') d~endOf('day', , 'bad') d~startOf('hour', , 'bad')
+do option over .array~of('', 'bad')
   do
-    interpret x
+    say d~startOf('month', , option)
   catch syntax
     say condition('o')~code
   end
@@ -1124,95 +1099,110 @@ end
 ```
 
 ```output
-2026-12-09T23:59:59.999999 2026-12-09T10:30:15.000000
-2026-12-09T23:59:59.999999 2026-12-09T10:00:00.000000
-2026-12-03T00:00:00.000000 2026-12-03T00:00:00.000000 2026-12-07T00:00:00.000000
-2026-12-07T00:00:00.000000
-2026-12-07T00:00:00.000000 2026-12-07T00:00:00.000000
-2026-12-09T10:30:00.000000 2026-12-09T10:30:59.999999
+2026-12-08T14:00:00.000000
+2026-06-30T23:59:59.999999
+2026-12-03T13:47:26.123456
+2020-01-01T23:59:59.999999 2029-12-31T23:59:59.999999
+2000-01-01T00:00:00.000000 1000-01-01T00:00:00.000000
+2026-12-08T00:00:00.000000 2026-12-08T23:59:59.999999 2026-12-08T13:00:00.000000
 40.920
 40.920
-88.916
-97.2
-97.2
-97.2
 ```
 
-r[class.datetime.period.weekday]
-A first weekday is a number from 0 to 7, where Monday is 1, Sunday is 7 and 0
-also names Sunday. It is a word that names a day by its first three
-characters, which must be the first three letters of the day's English name in
-any case, so `mon`, `Monday` and `MONXYZ` each name Monday but ` mon` names no
-day. `ISO`, in capitals, is Monday, and `Locale`, in any case, is the host's
-first weekday. A number is a weekday when it is whole at nine digits, and the
-whole number it rounds to is the weekday set. Any other first weekday, a
-negative number and the null string included, raises `SYNTAX 88.916`
-([Deviation 212](r:class.datetime.deviation.212)). The `NIL` object, or any
-other object that has no string methods, as first weekday or as scope raises
-`SYNTAX 97.1`. Where the host does not report a first weekday, `Locale` is the
-class's first weekday at that time, and the class keeps that answer for every
-later `Locale`.
-
-```rexx
-d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
-say d~startOf('week', , , 0) d~startOf('week', , , 'Fridays')
-```
-
-```output
-2026-12-06T00:00:00.000000 2026-12-04T00:00:00.000000
-```
-
-> **Note.** The next example gives weekdays close to whole numbers, with the
-> instance's scope and with Class.
+r[class.datetime.period.arguments]
+Both methods require the period and take at most four arguments. A call with no
+argument raises `SYNTAX 93.901`, one that omits the period and gives a later
+argument `93.903`, and one with more than four arguments `93.902`, whatever the
+period.
 
 ```rexx
 d = .datetime~new(2026, 12, 9)
-do start over .array~of(7.000000001, 7.0000000001, 6.9999999999, 1.000000001, -
-    4.0000000004, 5.00000000000000000001, 4)
-  say start d~startOf('week', , , start)~standardDate d~endOf('week', , , start)~standardDate
-end
-say d~startOf('week', , , 4, 'Class')~standardDate
-say d~startOf('week', , , 1.000000001, 'Class')~standardDate
-e = .datetime~new(2026, 12, 9)
-say e~startOf('week')~standardDate e~endOf('week')~standardDate
-do
-  d~startOf('week', , , -1.5)
-catch syntax
-  say condition('o')~code
+do call over .array~of("d~startOf", "d~endOf(, 1)", "d~startOf('day', , , 1, 2)", -
+    "d~endOf('week', , , 1, 'Class')")
+  do
+    interpret 'say' call
+  catch syntax
+    say call '=>' condition('o')~code
+  end
 end
 ```
 
 ```output
+d~startOf => 93.901
+d~endOf(, 1) => 93.903
+d~startOf('day', , , 1, 2) => 93.902
+d~endOf('week', , , 1, 'Class') => 93.902
+```
+
+r[class.datetime.period.week]
+A week starts on the first weekday that the call is given, and on Monday where
+the call omits it. The first weekday holds for that call only: neither the
+receiver nor its class keeps it. It is read for a week only, and for any other
+period it is ignored, whatever it holds.
+
+```rexx
+d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
+say d~startOf('week', , , 4) d~startOf('week')
+say d~endOf('week', , , 'Sat') d~endOf('week')
+say .datetime~new(2026, 12, 9, 0, 0, 0, 0, 0)~startOf('week')
+say d~startOf('day', , , 'bogus') d~endOf('month', , , .nil)
+```
+
+```output
+2026-12-03T00:00:00.000000 2026-12-07T00:00:00.000000
+2026-12-11T23:59:59.999999 2026-12-13T23:59:59.999999
+2026-12-07T00:00:00.000000
+2026-12-09T00:00:00.000000 2026-12-31T23:59:59.999999
+```
+
+r[class.datetime.period.weekday]
+A first weekday is a number from 1 for Monday to 7 for Sunday, a day's English
+name, `ISO` or `Locale`, each word in any case. A name may be abbreviated down
+to its first three letters, so `mon`, `Mond` and `MONDAY` each name Monday, and
+`mo`, `mondays`, `monkey` and ` mon` name no day. `ISO` is Monday, and `Locale`
+is the host's first weekday. A number is a weekday when it is whole at nine
+digits, and the whole number it rounds to is the weekday. Any other first
+weekday, zero, a negative number and the null string included, raises `SYNTAX
+88.916` ([Deviation 212](r:class.datetime.deviation.212)). The `NIL` object, or
+any other object that has no string methods, raises `SYNTAX 97.1`.
+
+```rexx
+d = .datetime~new(2026, 12, 9)
+do start over .array~of('fri', 'Frida', 'FRIDAY', 'iso', 7.000000001, -
+    7.0000000001, 6.9999999999, 1.000000001, 4.0000000004, 0.9999999999, 4)
+  say start d~startOf('week', , , start)~standardDate d~endOf('week', , , start)~standardDate
+end
+do start over .array~of('Fr', 'Fridays', 'monkey', ' mon', '', 0, 8, -1.5, 1.5, .nil)
+  do
+    say d~startOf('week', , , start)
+  catch syntax
+    say '"'start'"' condition('o')~code
+  end
+end
+```
+
+```output
+fri 20261204 20261210
+Frida 20261204 20261210
+FRIDAY 20261204 20261210
+iso 20261207 20261213
 7.000000001 20261206 20261212
 7.0000000001 20261206 20261212
 6.9999999999 20261206 20261212
 1.000000001 20261207 20261213
 4.0000000004 20261203 20261209
-5.00000000000000000001 20261204 20261210
+0.9999999999 20261207 20261213
 4 20261203 20261209
-20261203
-20261207
-20261207 20261213
-88.916
-```
-
-> **Note.** The next example lets the host command that reports the first
-> weekday fail, by taking the search path away. `Locale` then takes the
-> class's first weekday, and keeps it for later calls.
-
-```rexx
-ignore = .datetime~new~startOf('week', , , 3, 'Class')
-call value 'PATH', '/nonexistent', 'ENVIRONMENT'
-say .datetime~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate
-ignore = .datetime~new~startOf('week', , , 5, 'Class')
-say .datetime~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate
-say .datetime~new(2026, 12, 9)~startOf('week')~standardDate
-```
-
-```output
-20261209
-20261209
-20261204
+"Fr" 88.916
+"Fridays" 88.916
+"monkey" 88.916
+" mon" 88.916
+"" 88.916
+"0" 88.916
+"8" 88.916
+"-1.5" 88.916
+"1.5" 88.916
+"The NIL object" 97.1
 ```
 
 r[class.datetime.period.locale]
@@ -1225,6 +1215,33 @@ is not such a number, and a line after the first changes nothing. A key and a
 value in one line, such as `first_weekday=3`, is not such a number. The
 program's standard error is the command's standard error, so that what the
 command writes there reaches it.
+
+> **Note.** The next example lets the command fail, by taking the search path
+> away while `DateTime` asks. The subclass asks with a path on which the
+> command answers Wednesday.
+
+```rexx
+dir = directory() || '/c4zqonce'
+address system 'mkdir' dir
+do name over .array~of('locale', 'osascript')
+  call lineout dir'/'name, 'echo 4'
+  call lineout dir'/'name
+  address system 'chmod +x' dir'/'name
+end
+path = value('PATH', '/nonexistent', 'ENVIRONMENT')
+say .datetime~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate
+call value 'PATH', dir':'path, 'ENVIRONMENT'
+say .datetime~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate
+say .moment~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate
+address system 'rm -r' dir
+::class moment subclass datetime
+```
+
+```output
+20261207
+20261207
+20261209
+```
 
 > **Note.** The example runs a second program once for each row. Before each
 > run it writes a command named `locale` and one named `osascript`, which print
@@ -1276,67 +1293,24 @@ try: procedure expose dir
 20261207 1 1
 ```
 
-r[class.datetime.period.scope]
-The scope selects the class where it is the word `Class`, in any case, and
-otherwise the receiver, so `Cl` and the null string select the receiver. A
-Class scope also sets the first weekday of the instances that the receiver's
-class creates afterwards, and no instance created before it changes. A class
-that inherits from `DateTime` has a first weekday of its own. `setStartOfWeek`,
-and `weekStart` and `weekStart=`, which answer and set the receiver's first
-weekday, are private methods of the class, so that a send of any of them from
-outside it raises `SYNTAX 97.2`. A fourth or fifth argument that follows a period other than a
-week, and any argument after the fifth, is accepted and ignored.
-
-> **Note.** The next example gives the scope. The first weekday of the
-> receiver and of the class are separate, and only the word Class, whole,
-> reaches the class.
-
-```rexx
-d = .datetime~new(2026, 12, 9)
-say d~startOf('week', , , 'Wed', 'Cl')~standardDate .datetime~new(2026, 12, 9)~startOf('week')~standardDate
-say d~endOf('week', , , 'Sat', 'cLASS')~standardDate .datetime~new(2026, 12, 9)~startOf('week')~standardDate
-say d~startOf('week', , , 'ISO')~standardDate d~startOf('week')~standardDate d~addDays(0)~startOf('week')~standardDate
-say d~startOf('day', , , 'bogus', .nil)~standardDate
-do x over .array~of('iso', .nil, ' mon', '')
-  do
-    d~startOf('week', , , x)
-  catch syntax
-    say condition('o')~code
-  end
-end
-do
-  d~startOf('week', , , 'Mon', .nil)
-catch syntax
-  say condition('o')~code
-end
-```
-
-```output
-20261209 20261207
-20261211 20261205
-20261207 20261207 20261205
-20261209
-88.916
-97.1
-88.916
-88.916
-97.1
-```
-
 r[class.datetime.period.names]
 A period is named by its name or an abbreviation that keeps its capitals:
 `MINute`, `Hour`, `Day`, `Week`, `MOnth`, `Quarter`, `Year`, `DEcade`,
-`Century` or `MILlennium`, in any case, for both methods ([Deviation
-211](r:class.datetime.deviation.211)). Any other period raises `SYNTAX 88.916`,
-and a shift that is not a whole number at nine digits, such as 1000000000 or
-more, raises `SYNTAX 88.903`. A boundary
+`Century` or `MILlennium`, in any case, for both methods. Any other period
+raises `SYNTAX 88.916`, and one that is an object without a string value
+`88.909`. A shift that is not a whole number at nine
+digits, such as 1000000000 or more, raises `SYNTAX 88.903`. A boundary
 outside the range of a `DateTime` raises `SYNTAX 88.917`, and only then
 ([Deviation 210](r:class.datetime.deviation.210)).
 
 ```rexx
 d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
-call show 'd~startOf()'
+say d~startOf('d') d~endOf('d')
+say d~startOf('mo') d~endOf('MIL')
+call show 'd~startOf("")'
 call show 'd~startOf("minutes")'
+call show 'd~endOf("m")'
+call show 'd~endOf(.nil)'
 call show 'd~startOf("day", 0.5)'
 exit
 show:
@@ -1348,8 +1322,12 @@ failed: say '=>' condition('o')~code
 ```
 
 ```output
+2026-12-09T00:00:00.000000 2026-12-09T23:59:59.999999
+2026-12-01T00:00:00.000000 2999-12-31T23:59:59.999999
 => 88.916
 => 88.916
+=> 88.916
+=> 88.909
 => 88.903
 ```
 
@@ -1406,23 +1384,9 @@ failed: say '=>' condition('o')~code
 => 88.917
 ```
 
-r[class.datetime.deviation.211]
-`endOf` takes the abbreviations of a period that `startOf` takes, so `D` names
-a day for both (Deviation 211). ooRexx's `endOf` raises
-`SYNTAX 88.916` for `D` and takes a day from `DA` on.
-
-```rexx
-d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
-say d~startOf('d') d~endOf('d')
-```
-
-```output
-2026-12-09T00:00:00.000000 2026-12-09T23:59:59.999999
-```
-
 r[class.datetime.deviation.212]
 A first weekday that `startOf` or `endOf` is given raises `SYNTAX 88.916` for
-a negative number, as for any other number outside 0 to 7
+a negative number, as for any other number outside 1 to 7
 (Deviation 212). ooRexx takes a negative whole number and
 starts the week on the day it names modulo 7, so -1 and -8 name Saturday, while
 it raises `SYNTAX 88.916` for 8 and over.
@@ -1446,7 +1410,7 @@ failed: say '=>' condition('o')~code
 2026-12-04T00:00:00.000000
 => 88.916
 => 88.916
-2026-12-04T00:00:00.000000
+2026-12-07T00:00:00.000000
 ```
 
 r[class.datetime.isoweek]
@@ -2136,6 +2100,28 @@ say c c~offset (c == d) (c = d) (c~identityHash == d~identityHash) c~class~id
 
 ```output
 2016-02-29T09:08:07.012345 05:30:00.000000 1 1 0 DateTime
+```
+
+r[class.datetime.instance-methods]
+`.DateTime~instanceMethods(.DateTime)` lists the methods that the class object has
+from `DateTime`, such as `today`. `INIT` is not among them, as it is not for any
+other built-in class but `Object`.
+
+```rexx
+do class over .array~of(.datetime, .timespan)
+  init = 0
+  s = class~instanceMethods(class)
+  do while s~available
+    if s~index = 'INIT' then init = 1
+    s~next
+  end
+  say class~id init
+end
+```
+
+```output
+DateTime 0
+TimeSpan 0
 ```
 
 r[class.datetime.numeric]
@@ -3301,27 +3287,4 @@ bad: return condition('o')~code
 1
 34.901
 34.901
-```
-
-r[class.datetime.deviation.288]
-`instanceMethods(.DateTime)` of the class lists the methods that its instances
-have for their users, without `INIT`, as it does for every other built-in class
-but `Object`, which has it as a method of its own. ooRexx lists `INIT` for
-`DateTime` too (Deviation 288).
-
-```rexx
-do class over .array~of(.datetime, .timespan)
-  init = 0
-  s = class~instanceMethods(class)
-  do while s~available
-    if s~index = 'INIT' then init = 1
-    s~next
-  end
-  say class~id init
-end
-```
-
-```output
-DateTime 0
-TimeSpan 0
 ```

@@ -2024,17 +2024,15 @@ methods, whatever the shift, where the receiver's own week, decade, century or
 millennium starts before year 1 ([rule](r:class.datetime.deviation.210)).
 Ruled by the owner on 2026-12-11 (#1456).
 
-## 211. DateTime endOf's day abbreviation
+## 211. Withdrawn
 
-`DateTime`'s `endOf` takes the abbreviations of a period that `startOf`
-takes, so `D` names a day. ooRexx's `endOf` raises `SYNTAX 88.916` for `D`
-and needs `DA` ([rule](r:class.datetime.deviation.211)). Ruled by the owner
-on 2026-12-11 (#1456).
+`D` names a day for `DateTime`'s `endOf` as for `startOf`, as in ooRexx r14385
+([rule](r:class.datetime.period.names)). Withdrawn on 2026-12-26.
 
 ## 212. DateTime's negative first weekday
 
 A first weekday given to `DateTime`'s `startOf` or `endOf` raises `SYNTAX
-88.916` for a negative number, as for any other number outside 0 to 7. ooRexx
+88.916` for a negative number, as for any other number outside 1 to 7. ooRexx
 takes a negative whole number and starts the week on the day it names modulo 7,
 while it refuses 8 and over ([rule](r:class.datetime.deviation.212)). Ruled by
 the owner on 2026-12-11 (#1456).
@@ -2819,11 +2817,10 @@ word it does not know ([rule](r:bif.stream.deviation.287)). ooRexx ignores the 0
 byte and what follows it. [Deviation 165](r:bif.date.deviation.165) is the same
 for DATE. Ruled by the owner on 2026-12-25.
 
-## 288. INIT among the instance methods of DateTime
+## 288. Withdrawn
 
-`instanceMethods` does not list `INIT` for `DateTime`, as for every other built-in
-class but `Object` ([rule](r:class.datetime.deviation.288)). ooRexx lists it. Ruled by the
-owner on 2026-12-25.
+`instanceMethods` does not list `INIT` for `DateTime`, as in ooRexx r14385
+([rule](r:class.datetime.instance-methods)). Withdrawn on 2026-12-26.
 
 ## 289. A RETURN after a REPLY that found no memory
 
