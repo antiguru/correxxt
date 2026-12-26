@@ -224,13 +224,16 @@ impl Interp {
         let outer = self.copy_failure_levels();
         let (values, mark) = self.take_value_buffer();
         let mut rendering_refused = false;
-        // A halt asked for while the line goes to standard error or standard
-        // output runs no code of the program's, only the library's own, written
-        // in Rexx: it is the traced clause's, as where ooRexx writes the line
-        // itself. One asked for while a destination of the program's runs is
-        // that destination's (`r[instr.trace.delivery.owner]`).
-        let owner = (self.routes_to_standard_error() || self.routes_to_standard_output())
-            .then(|| (self.activation().id, self.activity.fragment_depth));
+        // A delivery to standard error or standard output runs only the
+        // library's own code, written in Rexx, and a failure there leaves the
+        // line on that stream, so a halt taken there would be lost: a halt asked
+        // for meanwhile is the traced clause's. One asked for while a
+        // destination of the program's runs is that destination's
+        // (`r[instr.trace.delivery.owner]`).
+        let owner = self
+            .running_activation()
+            .map(|running| (running.id, self.activity.fragment_depth))
+            .filter(|_| self.routes_to_standard_error() || self.routes_to_standard_output());
         let delivered = match owner {
             Some(owner) => self.halts_owned_by(owner, |interp| {
                 pinned!(
