@@ -264,3 +264,20 @@ fn a_return_after_a_refused_reply_hands_its_value_to_the_caller() {
         )
     );
 }
+
+/// SPACE of a string of many short words needs memory for its answer only, as ooRexx r14327
+/// answers it under the same cap: it used to keep a table of every word first, 16 bytes a
+/// word on 64-bit, so that 300 million words ended the process for want of 4.8 GB (#2068). The
+/// string and its answer take 1.2 GB together, which fits under [`CAP_KIB`].
+// spec: bif.space.result env.invocation.heap-limit.raise
+#[test]
+fn space_of_many_words_needs_room_for_its_answer_only() {
+    let dir = probe(
+        "space-many-words",
+        "a = copies('a ', 300000000)\nsay length(space(a, 1))\n",
+    );
+    assert_eq!(
+        capped_run(&dir, CAP_KIB),
+        (Some(0), "599999999\n".to_owned(), String::new())
+    );
+}
