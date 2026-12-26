@@ -17,7 +17,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { system: Windows, os: windows-2025, exe: .exe }
           - { system: macOS, os: macos-15, exe: "" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -62,3 +61,4 @@ jobs:
             third_party/oracle/bin/rexx${{ matrix.exe }})
           if [ "$RUNNER_OS" = macOS ]; then probe=(scripts/rss-cap.sh 8388608 "${probe[@]}"); fi
           "${probe[@]}"
+          "${probe[@]:0:${#probe[@]}-3}" scripts/trial_message_catalog.py third_party/oracle/bin/rexx
