@@ -2864,3 +2864,11 @@ the halt came, as for a signal. ooRexx goes on waiting until the call answers,
 which for a connection or data that never comes is for ever
 ([rule](r:rxsock.sockets.deviation.293)). Ruled by the owner on 2026-12-26
 (#1690).
+
+## 306. Files equal but for case hash alike
+
+Where file names don't count their case, two `File` objects that `=` finds
+equal have the same hash code, so that a `Set` or a `Table` finds one by the
+other ([rule](r:class.file.deviation.306)). ooRexx hashes the absolute path as
+it is spelled, on Windows and on macOS, against its own rule that objects equal
+by `==` hash alike. Proposed, not yet ruled.

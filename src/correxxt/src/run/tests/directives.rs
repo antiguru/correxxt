@@ -521,7 +521,7 @@ fn sys_lin_ver_is_there_on_linux_alone_of_the_unix_like_systems() {
 /// `isCaseSensitive` of a directory answers 0 exactly where a file made there as `a` is found as
 /// `A`, the class and `RexxInfo` answer the same for the root, and `PARSE SOURCE` and
 /// `.RexxInfo~platform` name the system as ooRexx does there.
-// spec: class.file.iscasesensitive
+// spec: class.file.iscasesensitive, class.file.deviation.306
 #[test]
 fn file_names_count_their_case_as_the_file_system_does() {
     let dir = std::env::temp_dir().join(format!("correxxt-case-{}", std::process::id()));
@@ -531,7 +531,8 @@ fn file_names_count_their_case_as_the_file_system_does() {
         "d = '{}'\n\
         f = .File~new(d)\n\
         say (f~isCaseSensitive == \\.File~new(d'/A')~exists),\n\
-            (.File~isCaseSensitive == .RexxInfo~caseSensitiveFiles)\n\
+            (.File~isCaseSensitive == .RexxInfo~caseSensitiveFiles),\n\
+            ((.File~new(d'/B')~hashCode == .File~new(d'/b')~hashCode) == \\f~isCaseSensitive)\n\
         parse source system .\n\
         say system .RexxInfo~platform\n",
         dir.display()
@@ -546,6 +547,6 @@ fn file_names_count_their_case_as_the_file_system_does() {
     };
     assert_eq!(
         String::from_utf8_lossy(&outcome.stdout),
-        format!("1 1\n{system} {system}\n")
+        format!("1 1 1\n{system} {system}\n")
     );
 }
