@@ -131,6 +131,64 @@ fn a_condition_that_needs_more_than_two_small_integers_is_the_drivers() {
     assert_eq!(plain, 8);
 }
 
+/// Logical and prefix operators are part of a run, over comparisons, over the
+/// integers 0 and 1, and over each other's answers.
+#[test]
+fn a_run_takes_logical_and_prefix_operators() {
+    let (out, plain) = same(concat!(
+        "numeric digits 5\n",
+        "zero = 0; one = 1; list = ''\n",
+        "do pass = 1 to 2\n",
+        "  do i = 0 to 3\n",
+        "    p = i // 2; q = i % 2\n",
+        "    a = p & q; b = p | q; c = p && q\n",
+        "    d = i > one & i < 3; e = \\p; f = \\(q = one)\n",
+        "    g = -i; h = +i; j = i * -1 - -one; k = -(p | q)\n",
+        "    if \\(p & q) | i = 3 && q then m = 'then'\n",
+        "    else m = 'else'\n",
+        "    n = pass\n",
+        "    list = list a || b || c d || e || f g h j k m','\n",
+        "  end\n",
+        "end\n",
+        "say list\n",
+    ));
+    let pass = " 000 011 0 0 1 0 then, 011 001 -1 1 0 -1 then, \
+                011 110 -2 2 -1 -1 else, 110 000 -3 3 -2 -1 else,";
+    assert_eq!(out, format!("{pass}{pass}\n"));
+    // The second pass and the last two values of the first run whole: 15
+    // clauses each, and the branch's end isn't one.
+    assert!(plain >= 6 * 15, "{plain}");
+}
+
+/// An operand that a logical or prefix operator can't take from the run goes
+/// to the driver, which converts it or raises the condition at its clause.
+#[test]
+fn an_operand_of_another_kind_is_the_drivers() {
+    for (value, clause, answer) in [
+        ("2", "x = v & 1", "34.901 6"),
+        ("2", "x = 1 | v", "34.901 6"),
+        ("'x'", "x = v && one", "34.901 6"),
+        ("2", "x = \\v", "34.901 6"),
+        ("'01'", "if \\v then x = 1", "34.901 6"),
+        ("2", "if one > 0 & v then x = 1", "34.901 6"),
+        ("'x'", "x = -v", "41.1 6"),
+        ("'x'", "x = one + +v", "41.1 6"),
+        ("1.5", "x = -v", "-1.5"),
+        ("' 7 '", "x = +v", "7"),
+        ("123456", "x = -v", "-1.2346E+5"),
+        ("'1'", "x = \\v", "0"),
+    ] {
+        let (out, plain) = same(&format!(
+            "signal on syntax\none = 1; numeric digits 5; v = 1\n\
+             do i = 1 to 3\n  a = i\n  b = a\n  {clause}\n  c = b\n  d = c\n  \
+             if i = 2 then v = {value}\nend\nsay x\nexit\n\
+             syntax: say condition('o')~code sigl\n",
+        ));
+        assert_eq!(out, format!("{answer}\n"), "{clause} with {value}");
+        assert!(plain > 0, "{clause} with {value}");
+    }
+}
+
 #[test]
 fn a_lone_plain_clause_is_left_to_the_driver() {
     let (_, plain) = same("y = 'a'\ndo 10\n  x = y\nend\nsay x");
@@ -250,6 +308,18 @@ fn a_traced_clause_is_echoed_where_a_run_would_take_it() {
     }
     let (_, traced) = same("trace r\na = 1\nb = a\nc = b\nsay a b c");
     assert_eq!(traced, 0);
+    // A body that may be traced has an op for the line of each operator.
+    let (out, plain) = same(concat!(
+        "a = 1; b = 0\n",
+        "do i = 1 to 5\n",
+        "  c = -a\n",
+        "  d = \\b & a\n",
+        "  if i = 4 then trace i\n",
+        "end\n",
+        "say c d\n",
+    ));
+    assert_eq!(out, "-1 1\n");
+    assert!(plain >= 8, "{plain}");
 }
 
 #[test]
