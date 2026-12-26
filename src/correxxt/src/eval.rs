@@ -1849,13 +1849,6 @@ pub(crate) fn view_target_name<'a>(code: &Code<'a>, target: Target<'a>) -> (&'a 
     }
 }
 
-/// Whether `op` is one of the eight strict comparison operators -- decided
-/// directly off `Operator` rather than off `CompareOp`, because
-/// `CompareOp::is_strict` is private to `correxxt-num` (`compare.rs`) and this
-/// crate has no other need for a public one: strictness is only ever asked
-/// here, to decide whether calling `to_number` is worth it at all before
-/// `compare_decoded` is reached (a strict comparison never looks at a
-/// `Number`, so parsing one first would be pure waste).
 /// Whether [`small_int_compare`] answers for `op` at all.
 pub(crate) fn compares_small_ints(op: Operator) -> bool {
     is_comparison(op)
@@ -1894,6 +1887,13 @@ pub(crate) fn small_int_compare(
     })
 }
 
+/// Whether `op` is one of the eight strict comparison operators -- decided
+/// directly off `Operator` rather than off `CompareOp`, because
+/// `CompareOp::is_strict` is private to `correxxt-num` (`compare.rs`) and this
+/// crate has no other need for a public one: strictness is only ever asked
+/// here, to decide whether calling `to_number` is worth it at all before
+/// `compare_decoded` is reached (a strict comparison never looks at a
+/// `Number`, so parsing one first would be pure waste).
 fn is_strict_compare(op: Operator) -> bool {
     use Operator::*;
     matches!(
