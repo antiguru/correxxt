@@ -72,9 +72,9 @@ fn no_two_anchors_have_one_name() {
     assert_eq!(
         answer,
         [
-            "- &a [1] - &id002 [2] - *a - *id002 - &id003 [3] - *id003 - &id001 [4]",
-            "--- - &id001 [1] - *id001 --- - [2]",
-            "--- - &id001 [1] - *id001 --- - [1]",
+            "- &a   - 1 - &id002   - 2 - *a - *id002 - &id003   - 3 - *id003 - &id001   - 4",
+            "--- - &id001   - 1 - *id001  --- - [2]",
+            "--- - &id001   - 1 - *id001  --- - [1]",
         ]
     );
 }
@@ -101,7 +101,10 @@ fn a_collection_is_written_in_itself_and_after_an_error() {
          syntax: say condition('o')~code\n\
          return",
     );
-    assert_eq!(answer, ["&id001/- 1/- *id001/- - *id001", "11.1", "- !t 2"]);
+    assert_eq!(
+        answer,
+        ["&id001/- 1/- *id001/-/  - *id001", "11.1", "- !t 2"]
+    );
 }
 
 /// A collection equals itself also where it is its own item, which a
@@ -192,4 +195,21 @@ end
             "1".into(),
         ]
     );
+}
+
+/// The empty line between two documents is no part of a text that keeps the
+/// line ends behind it (`r[pkg.yaml.write.back]`).
+#[test]
+fn a_document_keeps_its_line_ends_before_another_one() {
+    let answer = lines_of(
+        "documents",
+        "nl = '0a'x\n\
+         texts = .Array~of('a', 'b'nl, 'c'nl || nl, 'd'nl || nl || nl, .Array~of('e'nl || nl), 'f')\n\
+         back = .Yaml~new~parseAll(.Yaml~toYamlAll(texts))\n\
+         say back~items\n\
+         do n = 1 to texts~items\n\
+         say yaml.deepEqual(texts[n], back[n])\n\
+         end",
+    );
+    assert_eq!(answer, ["6", "1", "1", "1", "1", "1", "1"]);
 }

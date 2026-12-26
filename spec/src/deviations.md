@@ -2500,26 +2500,28 @@ owner ruled on 2026-12-21 that correxxt preserves the reusable socket state
 
 Where ooRexx's `yaml.cls` reads valid YAML as something else than the YAML 1.2.2
 specification says, correxxt's follows the specification
-([rule](r:pkg.yaml.deviation.259)). The rule lists the kinds of text: flow
-collections with an anchor or a tag, pairs in flow sequences, keys without a
+([rule](r:pkg.yaml.deviation.259)). The rule lists the kinds of text: pairs in flow sequences, keys without a
 value, folded blocks, tags, merge keys, long numbers and documents that are null.
 ooRexx reads such a text without an error and answers another object, often a
 string. Flow collections more than 255 deep are refused, a limit of the parser
 that ooRexx does not have. In double quotes `\x` stands for a character, and ooRexx
 answers a byte. A text that is no YAML is refused, while ooRexx often answers an
 object, such as what comes before the fault. One kind is read all the same: a plain scalar in a flow
-collection that goes on at the left edge. Ruled by the owner on 2026-12-23 (#2069, #2082).
+collection that goes on at the left edge. Ruled by the owner on 2026-12-23 (#2069, #2082). Narrowed for
+flow collections with an anchor or a tag (ooRexx r14381, upstream bug #2337).
 
 ## 260. YAML that is written reads back as the same object
 
 correxxt's `yaml.cls` writes a negative number plain, and quotes each string that
 would be read as something else ([rule](r:pkg.yaml.deviation.260)). ooRexx's puts
 a negative number in quotes, which makes it a string for other YAML readers, and
-writes some strings, anchors and merged mappings so that they do not come back.
+writes some strings, the anchors of tagged objects and some merged mappings so that they do
+not come back.
 A collection that is in more than one place gets an anchor also where the program
 gives none, so it is still one object when it is read, and a short text of nested
 aliases does not grow without bound when it is written again. The owner ruled on
-the negative numbers, the strings and the anchors on 2026-12-23 (#2069).
+the negative numbers, the strings and the anchors on 2026-12-23 (#2069). Narrowed for
+the anchors of sequences in sequences (ooRexx r14381, upstream bug #2337).
 
 ## 261. CSV that is written is valid
 
