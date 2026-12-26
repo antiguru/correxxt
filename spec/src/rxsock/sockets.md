@@ -701,9 +701,11 @@ wait in a call that waits on a socket, `SockAccept`, `SockConnect`,
 HALT that a signal asks for does: the call answers `-1` with the error `4`,
 the number of `EINTR`, a send that sent some answering its count, and the
 activity takes the HALT at the end of the clause that waited. The first such
-wait that the activity begins after the HALT was asked for and before it takes
-it ends at once in the same way. ooRexx goes on waiting until the call
-answers, so the example is not run against it (Deviation 293).
+wait that the activity begins in the call it was running then, after the HALT
+was asked for and before it takes it, ends at once in the same way. A wait
+begun in a routine or method that the call goes on to call is not ended, as for
+a HALT that a signal asks for. ooRexx goes on waiting until the call answers,
+so the example is not run against it (Deviation 293).
 
 ```rexx
 s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
