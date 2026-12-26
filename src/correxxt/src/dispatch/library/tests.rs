@@ -935,11 +935,11 @@ fn a_released_local_reference_is_collectable_inside_its_call() {
     assert_eq!(Host::resolve(&mut interp, released_handle), Some(released));
     interp.collect_now();
     assert!(
-        interp.heap.get(released).is_none(),
+        interp.heap.peek(released).is_none(),
         "the released object lived"
     );
     assert!(
-        interp.heap.get(held).is_some(),
+        interp.heap.peek(held).is_some(),
         "the held object was collected"
     );
     assert_eq!(Host::resolve(&mut interp, released_handle), None);
@@ -969,11 +969,11 @@ fn a_released_global_reference_is_collectable() {
     assert_eq!(Host::resolve(&mut interp, released_handle), Some(released));
     interp.collect_now();
     assert!(
-        interp.heap.get(released).is_none(),
+        interp.heap.peek(released).is_none(),
         "the released object lived"
     );
     assert!(
-        interp.heap.get(held).is_some(),
+        interp.heap.peek(held).is_some(),
         "the held object was collected"
     );
     assert_eq!(Host::resolve(&mut interp, released_handle), None);
@@ -1003,13 +1003,13 @@ fn a_global_reference_requested_twice_is_held_until_released_twice() {
     Surface::release_global_reference(&mut interp, handle);
     interp.collect_now();
     assert!(
-        interp.heap.get(object).is_some(),
+        interp.heap.peek(object).is_some(),
         "one release dropped both requests' holds"
     );
     Surface::release_global_reference(&mut interp, handle);
     interp.collect_now();
     assert!(
-        interp.heap.get(object).is_none(),
+        interp.heap.peek(object).is_none(),
         "the object outlived its last release"
     );
 }
@@ -1040,11 +1040,11 @@ fn registering_a_local_pops_only_the_calls_own_temporary() {
     interp.pop_native_frame();
     interp.collect_now();
     assert!(
-        interp.heap.get(during).is_none(),
+        interp.heap.peek(during).is_none(),
         "a temporary kept the call's object"
     );
     assert!(
-        interp.heap.get(before).is_some(),
+        interp.heap.peek(before).is_some(),
         "the caller's temporary was popped"
     );
 }

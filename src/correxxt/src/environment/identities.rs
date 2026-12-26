@@ -175,7 +175,7 @@ impl Interp {
             }
         }
         if let Some(found) = built {
-            let live = self.heap.get(found).is_some();
+            let live = self.heap.peek(found).is_some();
             debug_assert!(
                 live,
                 "{package:?}'s package was asked for after it was collected"
@@ -364,7 +364,7 @@ impl Interp {
         self.executable_objects
             .get(method)
             .copied()
-            .filter(|object| self.heap.get(*object).is_some())
+            .filter(|object| self.heap.peek(*object).is_some())
     }
 
     /// What `RexxContext~executable` answers from a method activation running
@@ -411,7 +411,7 @@ impl Interp {
             && resolution.scope == scope
             && runs(self, resolution.method)
             && let Some(object) = self.executable_objects.get(resolution.method).copied()
-            && self.heap.get(object).is_some()
+            && self.heap.peek(object).is_some()
         {
             return Ok(object);
         }
@@ -422,7 +422,7 @@ impl Interp {
         let standing = self
             .executable_objects
             .entries()
-            .filter(|(method, object)| runs(self, *method) && self.heap.get(**object).is_some())
+            .filter(|(method, object)| runs(self, *method) && self.heap.peek(**object).is_some())
             .min_by_key(|(method, _)| method.0)
             .map(|(_, object)| *object);
         if let Some(object) = standing {

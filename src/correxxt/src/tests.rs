@@ -980,7 +980,7 @@ fn a_native_activations_local_references_are_roots_only_while_it_lives() {
     interp.activity.native_handles.push(Box::new(frame));
     interp.collect_now();
     assert!(
-        interp.heap.get(object).is_some(),
+        interp.heap.peek(object).is_some(),
         "a live native activation's local reference was collected"
     );
     assert_eq!(
@@ -991,7 +991,7 @@ fn a_native_activations_local_references_are_roots_only_while_it_lives() {
     interp.activity.native_handles.pop();
     interp.collect_now();
     assert!(
-        interp.heap.get(object).is_none(),
+        interp.heap.peek(object).is_none(),
         "the table was popped and nothing else held the object, so a \
          collection that leaves it alive means these are rooted by \
          something other than the destructure this test is about"
@@ -1058,13 +1058,13 @@ fn a_native_activations_call_state_is_rooted_only_while_it_lives() {
     ];
     interp.collect_now();
     for (held, what) in held {
-        assert!(interp.heap.get(held).is_some(), "the {what} was collected");
+        assert!(interp.heap.peek(held).is_some(), "the {what} was collected");
     }
     interp.activity.native_handles.pop();
     interp.collect_now();
     for (held, what) in held {
         assert!(
-            interp.heap.get(held).is_none(),
+            interp.heap.peek(held).is_none(),
             "the {what} outlived its frame, so something else roots it"
         );
     }

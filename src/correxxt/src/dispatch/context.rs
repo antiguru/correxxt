@@ -541,7 +541,7 @@ fn routine_object_running(interp: &Interp, program: ProgramId, directive: usize)
         .executable_sources
         .iter()
         .find(|(object, record)| {
-            record.routine == Some((program, directive)) && interp.heap.get(**object).is_some()
+            record.routine == Some((program, directive)) && interp.heap.peek(**object).is_some()
         })
         .map(|(object, _)| *object)
 }

@@ -28,7 +28,7 @@ fn enhanced_metaclass_nil_entry_keeps_its_registered_method_through_gc() {
     let owner = interp.class_of_value(receiver).expect("metaclass owner");
     for _ in 0..3 {
         interp.collect_now();
-        assert!(interp.heap.get(executable).is_some());
+        assert!(interp.heap.peek(executable).is_some());
         assert_eq!(interp.executable_objects.get(method), Some(&executable));
         assert_eq!(
             lookup(&mut interp, selection, b"PING"),

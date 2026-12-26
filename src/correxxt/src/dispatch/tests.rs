@@ -191,7 +191,7 @@ fn a_class_identity_used_as_a_receiver_answers_from_the_class_side() {
     ] {
         last = interp.text(text);
         assert!(
-            interp.heap.get(last).is_some(),
+            interp.heap.peek(last).is_some(),
             "the occupant went inline instead of into a slot"
         );
     }
@@ -2805,13 +2805,13 @@ fn a_native_tails_objects_are_rooted_only_while_it_is_parked() {
     ];
     interp.collect_now();
     for (held, what) in held {
-        assert!(interp.heap.get(held).is_some(), "the {what} was collected");
+        assert!(interp.heap.peek(held).is_some(), "the {what} was collected");
     }
     interp.activity.native_tails.pop();
     interp.collect_now();
     for (held, what) in held {
         assert!(
-            interp.heap.get(held).is_none(),
+            interp.heap.peek(held).is_none(),
             "the {what} outlived its tail, so something else roots it"
         );
     }

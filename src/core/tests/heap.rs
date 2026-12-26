@@ -25,7 +25,7 @@ fn a_handle_from_a_stale_generation_does_not_read_the_slots_new_occupant() {
     };
     let forged = ObjRef::heap(slot, generation + 1);
     assert!(
-        heap.get(forged).is_none(),
+        heap.peek(forged).is_none(),
         "a generation mismatch is a miss, not an alias"
     );
 }
@@ -33,7 +33,7 @@ fn a_handle_from_a_stale_generation_does_not_read_the_slots_new_occupant() {
 #[test]
 fn small_integer_handles_are_not_in_the_heap() {
     let heap = Heap::new();
-    assert!(heap.get(ObjRef::small_int(7).unwrap()).is_none());
+    assert!(heap.peek(ObjRef::small_int(7).unwrap()).is_none());
     assert_eq!(heap.live_count(), 0);
 }
 
@@ -101,7 +101,7 @@ fn a_class_is_an_ordinary_arena_object_and_a_freed_one_misses() {
     let roots = RootSet::new();
     heap.collect(&roots);
     assert!(
-        heap.get(class).is_none(),
+        heap.peek(class).is_none(),
         "a collected class handle misses rather than answering the slot's next tenant"
     );
 }
