@@ -494,7 +494,7 @@ fn uncounted(
     receiver: ObjRef,
     error: &std::io::Error,
 ) -> Result<Option<ObjRef>, Failure> {
-    let number = error.raw_os_error().unwrap_or(0);
+    let number = super::stream_errno(&error, 0);
     let mut answer = b"ERROR:".to_vec();
     append_stream_errno(&mut answer, number);
     notready(interp, receiver, StreamStatus::Error(number), answer)

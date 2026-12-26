@@ -12,7 +12,7 @@ use crate::lines::{as_position, size_of};
 
 /// The number of an error that has none of the host's: that of a missing file.
 pub(super) fn host_number(error: &Error) -> i32 {
-    error.raw_os_error().unwrap_or(libc::ENOENT)
+    super::stream_errno(error, libc::ENOENT)
 }
 
 /// The mode of a stream that is opened for `access`, and nothing else of a mode.

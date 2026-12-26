@@ -1015,7 +1015,7 @@ impl Interp {
         let out = written(redirects[0], &waited.out);
         let err = written(redirects[1] && !shared, &waited.err);
         self.forwarded_lines(cself, out, err)?;
-        Ok(CommandOutcome::of(waited.rc))
+        Ok(waited.outcome())
     }
 
     /// Writes what a forwarded command wrote, `out` to the output of the running command `cself`
