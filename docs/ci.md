@@ -14,6 +14,7 @@ included.
 | `macos-nightly.yml` | with the label `macos`, or when it changes this workflow | nightly, by hand |
 | `loom.yml` | when it changes a source of the models, the models or this workflow | nightly, by hand |
 | `windows-check.yml` | when it changes the sources, the headers, the manifests, the toolchain, the pinned ooRexx or the Windows checks | by hand |
+| `coverage.yml` | never | weekly, by hand |
 | `parser-nightly.yml` | when it changes the parser, its programs or this workflow | nightly, by hand |
 | `oosqlite-nightly.yml` | when it changes this workflow, its script or its lists | nightly, by hand |
 | `fuzz-program-readers.yml` | never | by hand |
