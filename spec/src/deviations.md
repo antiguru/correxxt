@@ -99,7 +99,8 @@ under `nohup`; ooRexx installs no handler then and the signal kills it. A halt
 that a signal asks for wakes an activity that waits in SysSleep, for a GUARD
 WHEN condition or for a semaphore, and ends a LINEIN's wait for a line of a
 named pipe, keeping the part of the line that had come for the next read, as
-does a LINEIN that it ends waiting for the standard input; a CHARIN that it ends
+does a LINEIN that it ends waiting for the standard input, where ooRexx loses
+the rest of that line too, since its next LINEIN fails; a CHARIN that it ends
 keeps the characters it had taken for the next read too, where ooRexx loses
 them; a wait for the result or the end of a message, or for a lock, is not
 woken. ooRexx ends only the SysSleep, the SysGetKey, the SysWaitEventSem or

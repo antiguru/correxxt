@@ -284,11 +284,10 @@ those that an earlier LINEIN kept ([the LINEIN rule](r:bif.linein.stdin.halt)),
 stay for the next read of the stream, which returns them first (Deviation 10).
 It leaves the state `ERROR` with the system's reason for the interrupted read
 and raises NOTREADY, and the HALT is taken at the end of the clause that
-waited. A HALT
-that native code asks for of every activity, such as one of `RexxSetHalt`,
-ends the wait in the same way (Deviation 10). On a stream other than the
-standard input, so does a HALT that `halt` sends to the message the waiting
-activity runs, and the other activities run while CHARIN waits.
+waited. A HALT that native code asks for of every activity, such as one of
+`RexxSetHalt`, ends the wait in the same way (Deviation 10). On a stream other
+than the standard input, so does a HALT that `halt` sends to the message the
+waiting activity runs, and the other activities run while CHARIN waits.
 
 ## Deviations
 
