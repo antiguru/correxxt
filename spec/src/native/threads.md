@@ -238,10 +238,9 @@ ooRexx runs the message and answers its result. The example needs an
 embedding that calls `Terminate`, which the `rexx` command does not, so the
 tests of this rule run one instead.
 
-> **Note.** The memory of an ended instance and its contexts lasts at least
-> until every thread has detached from it. A thread that is not attached and
-> still uses them is refused in the same way, as long as fewer than 256 more
-> interpreters have ended since.
+> **Note.** This holds for good, also for a thread that is not attached any
+> more: about 64 bytes of each ended instance stay, so that a call through its
+> address or the address of its thread context is refused.
 
 r[native.threads.instance]
 Every activity of one interpreter is given the same interpreter instance by
