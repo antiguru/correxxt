@@ -657,7 +657,7 @@ fn begin_routine(
     receiver: ObjRef,
     mut values: Vec<Option<ObjRef>>,
     name: Option<&[u8]>,
-    sent: (&[u8], &[Option<ObjRef>]),
+    sent: (&'static [u8], &[Option<ObjRef>]),
 ) -> Result<NativeStarted, Failure> {
     let Some(record) = interp.executable_sources.get(&receiver).copied() else {
         return Err(unrecorded(interp, receiver, "Routine"));
@@ -675,8 +675,18 @@ fn begin_routine(
     };
     if let Some(code) = code {
         let name = interp.library_code_key(code).procedure.clone();
+        let executable = match sent {
+            (b"", _) => crate::RoutineObject::Given(receiver),
+            (message, arguments) => crate::RoutineObject::Sent {
+                routine: receiver,
+                message,
+                array: (message == b"CALLWITH")
+                    .then(|| arguments.first().copied().flatten())
+                    .flatten(),
+            },
+        };
         return interp
-            .run_library_routine(code, &name, &values, crate::RoutineObject::Given(receiver))
+            .run_library_routine(code, &name, &values, executable)
             .map(|started| match started {
                 crate::run::Started::Ran(value) => NativeStarted::Ran(value),
                 crate::run::Started::Entered => NativeStarted::Entered(super::Then::Pass),

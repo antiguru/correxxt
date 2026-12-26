@@ -6,6 +6,7 @@
 // arose, and how many frames it lists.
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <thread>
 #include "oorexxapi.h"
 
@@ -54,12 +55,64 @@ RexxRoutine1(RexxObjectPtr, runs, CSTRING, source)
     return NULLOBJECT;
 }
 
-static RexxRoutineEntry routines[] = {REXX_TYPED_ROUTINE(runs, runs), REXX_LAST_ROUTINE()};
+// Sends a message that nothing answers, prints the condition while it holds it, and returns with
+// it.
+RexxRoutine1(RexxObjectPtr, sends, OPTIONAL_RexxObjectPtr, unused)
+{
+    context->SendMessage0(context->String("a"), "NOSUCH");
+    report(context->threadContext, "  held", context->GetConditionInfo());
+    return NULLOBJECT;
+}
+
+// As `sends`, for a condition the routine raises itself and never asks for.
+RexxRoutine1(RexxObjectPtr, raises, OPTIONAL_RexxObjectPtr, unused)
+{
+    context->RaiseException0(Rexx_Error_Invalid_argument);
+    return NULLOBJECT;
+}
+
+// Calls `routine` by its CALL message, and prints the condition that returns with it.
+RexxRoutine1(RexxObjectPtr, nests, RexxObjectPtr, routine)
+{
+    context->SendMessage0(routine, "CALL");
+    report(context->threadContext, "  nested", context->GetConditionInfo());
+    return NULLOBJECT;
+}
+
+static RexxRoutineEntry routines[] = {
+    REXX_TYPED_ROUTINE(runs, runs), REXX_TYPED_ROUTINE(sends, sends),
+    REXX_TYPED_ROUTINE(raises, raises), REXX_TYPED_ROUTINE(nests, nests), REXX_LAST_ROUTINE()};
 
 static RexxPackageEntry library = {STANDARD_PACKAGE_HEADER REXX_CURRENT_INTERPRETER_VERSION,
                                    "hostcondition", "1.0", NULL, NULL, routines, NULL};
 
-static const char natives[] = "::routine runs public external 'LIBRARY hostcondition runs'";
+static const char natives[] =
+    "::routine runs public external 'LIBRARY hostcondition runs'\n"
+    "::routine sends public external 'LIBRARY hostcondition sends'\n"
+    "::routine raises public external 'LIBRARY hostcondition raises'\n"
+    "::routine nests public external 'LIBRARY hostcondition nests'";
+
+// The conditions of native routines of the package `natives`, called by the host itself, by their
+// CALL message and from Rexx code of another package.
+static void in_natives(RexxThreadContext *context, RexxDirectoryObject natives)
+{
+    const char *caller = "use arg routine, argument\n\nroutine~call(argument)";
+    RexxRoutineObject calls = context->NewRoutine("caller", caller, strlen(caller));
+    RexxObjectPtr sends = context->DirectoryAt(natives, "SENDS");
+    context->CallRoutine((RexxRoutineObject)sends, NULLOBJECT);
+    context->ClearCondition();
+    context->SendMessage0(sends, "CALL");
+    context->ClearCondition();
+    for (const char *name : {"SENDS", "RAISES"})
+    {
+        RexxObjectPtr routine = context->DirectoryAt(natives, name);
+        context->CallRoutine(calls, context->ArrayOfTwo(routine, context->String("")));
+        report(context, name);
+        context->CallRoutine(calls, context->ArrayOfTwo(context->DirectoryAt(natives, "NESTS"),
+                                                        routine));
+        context->ClearCondition();
+    }
+}
 
 static void calls(RexxThreadContext *context)
 {
@@ -95,6 +148,7 @@ static void calls(RexxThreadContext *context)
     RexxObjectPtr failed = context->DirectoryAt(context->GetLocalEnvironment(), "FAILED");
     report(context, "message below a native routine",
            (RexxDirectoryObject)context->SendMessage0(failed, "ERRORCONDITION"));
+    in_natives(context, context->GetPackageRoutines(package));
 }
 
 int main()

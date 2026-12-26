@@ -158,7 +158,7 @@ fn a_stale_native_frame_token_is_refused() {
             caller: Some(caller),
             callerless: false,
             id,
-            packaged: false,
+            package: None,
             guard: crate::guards::CallGuard::Free,
             lends: 0,
             base: false,
