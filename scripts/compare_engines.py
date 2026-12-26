@@ -24,7 +24,8 @@ line feed where ooRexx writes a carriage return too, and ooRexx's exit status of
 negative.
 
 FILE names programs that may differ, one a line, with the reason after a tab. The exit status is 1
-when another program differs, or when one that FILE names does not.
+when another program differs, or when one that FILE names does not, unless its reason starts with
+`at times:`.
 """
 
 import argparse
@@ -206,7 +207,11 @@ def main():
     for name, answer in differing.items():
         note = f" (expected: {allowed[name]})" if name in allowed else ""
         print(f"{name}\t{answer}{note}")
-    gone = [name for name in names if name in allowed and name not in differing]
+    gone = [
+        name
+        for name in names
+        if name in allowed and name not in differing and not allowed[name].startswith("at times:")
+    ]
     for name in gone:
         print(f"{name}\tno longer differs; take it out of {options.expected}")
     unexpected = [name for name in differing if name not in allowed]
