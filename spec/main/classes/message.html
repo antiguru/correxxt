@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="message"><a class="header" href="#message">Message</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Fundamental Classes &gt; Message Class; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; new (Class Method); Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; arguments; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; completed; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; errorCondition; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; halt; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; hasError; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; hasResult; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; messageComplete; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; messageName; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; notify; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; reply; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; replyWith; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; result; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; send; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; sendWith; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; start; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; startWith; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; target; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; triggered; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; wait; Builtin Classes &gt; Utility Classes &gt; AlarmNotification Class &gt; cancel</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-105">D105</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-113">D113</a>, <a href="../deviations.html#deviation-116">D116</a>, <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-124">D124</a>, <a href="../deviations.html#deviation-173">D173</a>, <a href="../deviations.html#deviation-189">D189</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-105">D105</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-113">D113</a>, <a href="../deviations.html#deviation-116">D116</a>, <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-173">D173</a>, <a href="../deviations.html#deviation-189">D189</a></p>
 <p>A <code>Message</code> object is a message that has been written down as an object: a
 target, the name of a message and its arguments. A program makes one with
 <code>new</code>, or gets one from the <code>start</code> and <code>startWith</code> methods of
@@ -2687,6 +2687,37 @@ notify override
 send override
 messageComplete override
 </code></pre>
+<div class="rule" id="r-class.message.request.array"><a href="#r-class.message.request.array">[class.message.request.array]</a></div>
+<p>An answer of <code>request</code> with <code>ARRAY</code> that is not an <code>Array</code> or an instance of a
+subclass of <code>Array</code> is refused as the array of arguments by <code>new</code> with the
+option <code>A</code>, <code>sendWith</code>, <code>startWith</code> and <code>replyWith</code>, which raise <code>SYNTAX 88.913</code>, whatever collection the answer is. In the example the answer is a
+queue.</p>
+<pre><code class="language-rexx">a = .ans~new
+t = .w~new
+call try ".message~new(t, 'count', 'A', a)"
+call try ".message~new(t, 'count')~sendWith(t, a)"
+call try ".message~new(t, 'count')~startWith(t, a)"
+call try ".message~new(t, 'count')~replyWith(t, a)"
+exit
+try:
+  signal on syntax name bad
+  interpret 'r =' arg(1)
+  say arg(1) '=&gt;' r
+  return
+bad: say arg(1) '=&gt;' condition('o')~code
+  return
+::class w
+::method count
+  return arg()
+::class ans
+::method request
+  return .queue~of('x')
+</code></pre>
+<pre><code class="language-output">.message~new(t, 'count', 'A', a) =&gt; 88.913
+.message~new(t, 'count')~sendWith(t, a) =&gt; 88.913
+.message~new(t, 'count')~startWith(t, a) =&gt; 88.913
+.message~new(t, 'count')~replyWith(t, a) =&gt; 88.913
+</code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-class.message.deviation.173"><a href="#r-class.message.deviation.173">[class.message.deviation.173]</a> <a class="deviation-link" href="../deviations.html#deviation-173">Deviation 173</a></div>
 <p>The <code>CODE</code> that <a href="#r-class.message.result.changed">the changed condition rule</a>
@@ -2862,40 +2893,6 @@ request ARRAY
 2
 request ARRAY
 2
-</code></pre>
-<div class="rule" id="r-class.message.deviation.124"><a href="#r-class.message.deviation.124">[class.message.deviation.124]</a> <a class="deviation-link" href="../deviations.html#deviation-124">Deviation 124</a></div>
-<p>An answer of <code>request</code> with <code>ARRAY</code> that is not an <code>Array</code> or an instance of a
-subclass of <code>Array</code> is refused as the array of arguments by <code>new</code> with the
-option <code>A</code>, <code>sendWith</code>, <code>startWith</code> and <code>replyWith</code>, which raise <code>SYNTAX 88.913</code>, whatever collection the answer is. ooRexx accepts a <code>Queue</code> or a
-<code>CircularQueue</code> as such an answer, but passes arguments by the storage the queue
-holds rather than by its items: a new queue of two items gives the two items
-followed by fourteen omitted arguments. It crashes for a <code>List</code>, a <code>Bag</code>, a
-<code>Table</code> or a <code>Directory</code>, among others. In the example the answer is a queue.</p>
-<pre><code class="language-rexx">a = .ans~new
-t = .w~new
-call try ".message~new(t, 'count', 'A', a)"
-call try ".message~new(t, 'count')~sendWith(t, a)"
-call try ".message~new(t, 'count')~startWith(t, a)"
-call try ".message~new(t, 'count')~replyWith(t, a)"
-exit
-try:
-  signal on syntax name bad
-  interpret 'r =' arg(1)
-  say arg(1) '=&gt;' r
-  return
-bad: say arg(1) '=&gt;' condition('o')~code
-  return
-::class w
-::method count
-  return arg()
-::class ans
-::method request
-  return .queue~of('x')
-</code></pre>
-<pre><code class="language-output">.message~new(t, 'count', 'A', a) =&gt; 88.913
-.message~new(t, 'count')~sendWith(t, a) =&gt; 88.913
-.message~new(t, 'count')~startWith(t, a) =&gt; 88.913
-.message~new(t, 'count')~replyWith(t, a) =&gt; 88.913
 </code></pre>
 <div class="rule" id="r-class.message.deviation.189"><a href="#r-class.message.deviation.189">[class.message.deviation.189]</a> <a class="deviation-link" href="../deviations.html#deviation-189">Deviation 189</a></div>
 <p>The condition object that <code>errorCondition</code> answers for a failed send is fixed

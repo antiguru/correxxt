@@ -174,7 +174,7 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="udpsocket"><a class="header" href="#udpsocket">UDPSocket</a></h1>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-223">D223</a>, <a href="../deviations.html#deviation-254">D254</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-254">D254</a></p>
 <p>A <code>UDPSocket</code> of <a href="index.html">the ooSockets package</a> sends and receives
 datagrams: each <code>send</code> sends one, which arrives whole or not at all, and each
 <code>receive</code> answers the next one as a <a href="datagram.html"><code>Datagram</code></a>, with the
@@ -677,12 +677,9 @@ say u~close
 1
 READY:
 </code></pre>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-oosockets.udpsocket.deviation.223"><a href="#r-oosockets.udpsocket.deviation.223">[oosockets.udpsocket.deviation.223]</a> <a class="deviation-link" href="../deviations.html#deviation-223">Deviation 223</a></div>
+<div class="rule" id="r-oosockets.udpsocket.noargs"><a href="#r-oosockets.udpsocket.noargs">[oosockets.udpsocket.noargs]</a></div>
 <p>A method of the package that takes no arguments raises <code>SYNTAX 93.902</code> when
-given one, as <a href="tcpsocket.html#r-oosockets.tcpsocket.deviation.223">the TCPSocket rule</a> has
-it. ooRexx ignores the argument for many of a <code>UDPSocket</code>'s, so that the
-example below prints <code>0</code> there (<a href="../deviations.html#deviation-223">Deviation 223</a>).</p>
+given one, as <a href="tcpsocket.html#r-oosockets.tcpsocket.noargs">the TCPSocket rule</a> has it.</p>
 <pre><code class="language-rexx">u = .UDPSocket~new(0, "127.0.0.1")
 signal on syntax
 say u~available(1)
@@ -692,6 +689,7 @@ u~close
 </code></pre>
 <pre><code class="language-output">93.902
 </code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-oosockets.udpsocket.deviation.254"><a href="#r-oosockets.udpsocket.deviation.254">[oosockets.udpsocket.deviation.254]</a> <a class="deviation-link" href="../deviations.html#deviation-254">Deviation 254</a></div>
 <p>A socket with a peer that is connected to its own address and port has no
 peer afterwards: <code>connected</code> returns <code>.false</code>, and a <code>send</code> without a host and

@@ -1051,9 +1051,10 @@ exit
 ::method cancel unguarded
   say 'cancel sent'
 </code></pre>
-<pre><code class="language-output">cancel sent
+<pre><code class="language-output no-oracle">cancel sent
 done
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.alarm.deviation.135"><a href="#r-class.alarm.deviation.135">[class.alarm.deviation.135]</a> <a class="deviation-link" href="../deviations.html#deviation-135">Deviation 135</a></div>
 <p>A subclass of <code>Alarm</code> whose <code>init</code> does not send <code>init</code> to its superclass, by
 <code>self~init:super</code> or <code>FORWARD</code>, makes an alarm that is not set, and every

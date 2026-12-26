@@ -1776,10 +1776,11 @@ say (a == b) (a~hashCode == b~hashCode) (a~makeString == a) (a~copy == a)
 say (12~makeString == '12') (12~hashCode == '12'~hashCode)
 say ('abc'~strip == 'abc') ('abc'~substr(1) == 'abc')
 </code></pre>
-<pre><code class="language-output">1 1 1 1
+<pre><code class="language-output alike">1 1 1 1
 1 1
 1 1
 </code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
 <div class="rule" id="r-class.string.deviation.36"><a href="#r-class.string.deviation.36">[class.string.deviation.36]</a> <a class="deviation-link" href="../deviations.html#deviation-36">Deviation 36</a></div>
 <p><code>objectName=</code> sent to a string that is no instance of a subclass and not
 enhanced is refused, and the program ends with exit code 120, as <a href="index.html#r-class.index.deviation.36">the chapter

@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="directory"><a class="header" href="#directory">Directory</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Collection Classes &gt; Directory Class; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; new (Class Method); Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; []; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; []=; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; allIndexes; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; allItems; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; at; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; empty; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; entry; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; hasEntry; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; hasIndex; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; hasItem; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; index; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; isEmpty; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; items; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; makeArray; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; put; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; remove; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; removeEntry; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; removeItem; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; setEntry; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; setMethod; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; supplier; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; unknown; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; unsetMethod</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-29">D29</a>, <a href="../deviations.html#deviation-33">D33</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-123">D123</a>, <a href="../deviations.html#deviation-124">D124</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-29">D29</a>, <a href="../deviations.html#deviation-33">D33</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-123">D123</a></p>
 <p>A <code>Directory</code> maps string indexes to items. An index is a string compared in
 full and by its exact characters, so <code>ab</code> and <code>AB</code> are two indexes, and an
 item is any object. A directory can also hold methods: a method that
@@ -1107,6 +1107,30 @@ say n 'calls,' extra 'sent more than one message to the receiver'
 </code></pre>
 <pre><code class="language-output">27 calls, 0 sent more than one message to the receiver
 </code></pre>
+<div class="rule" id="r-class.directory.request.array"><a href="#r-class.directory.request.array">[class.directory.request.array]</a></div>
+<p>An answer of <code>request</code> with <code>ARRAY</code> that is not an <code>Array</code> or an instance of a
+subclass of <code>Array</code> is refused as the array of arguments of <code>unknown</code>, which
+raises <code>SYNTAX 98.913</code>, whatever collection the answer is, also when the
+message name ends in <code>=</code> or the arguments are otherwise ignored. In the example
+the answer is a queue.</p>
+<pre><code class="language-rexx">d = .directory~new
+call try "d~unknown('Q=', .ans~new)"
+call try "d~unknown('Q', .ans~new)"
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say arg(1) '=&gt; no error'
+  return
+bad: say arg(1) '=&gt;' condition('o')~code
+  return
+::class ans
+::method request
+  return .queue~of('x')
+</code></pre>
+<pre><code class="language-output">d~unknown('Q=', .ans~new) =&gt; 98.913
+d~unknown('Q', .ans~new) =&gt; 98.913
+</code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-class.directory.deviation.29"><a href="#r-class.directory.deviation.29">[class.directory.deviation.29]</a> <a class="deviation-link" href="../deviations.html#deviation-29">Deviation 29</a></div>
 <p>An assignment to a name that gives no value, <code>d~"A="()</code>, or the same through
@@ -1287,32 +1311,6 @@ say d~unknown('X', .ml~of('a'))
 </code></pre>
 <pre><code class="language-output">request ARRAY
 held
-</code></pre>
-<div class="rule" id="r-class.directory.deviation.124"><a href="#r-class.directory.deviation.124">[class.directory.deviation.124]</a> <a class="deviation-link" href="../deviations.html#deviation-124">Deviation 124</a></div>
-<p>An answer of <code>request</code> with <code>ARRAY</code> that is not an <code>Array</code> or an instance of a
-subclass of <code>Array</code> is refused as the array of arguments of <code>unknown</code>, which
-raises <code>SYNTAX 98.913</code>, whatever collection the answer is, also when the
-message name ends in <code>=</code> or the arguments are otherwise ignored. ooRexx
-accepts a <code>Queue</code> or a <code>CircularQueue</code> as such an answer and uses its items,
-and crashes for a <code>List</code>, a <code>Bag</code>, a <code>Table</code> or a <code>Directory</code>, among others. In
-the example the answer is a queue.</p>
-<pre><code class="language-rexx">d = .directory~new
-call try "d~unknown('Q=', .ans~new)"
-call try "d~unknown('Q', .ans~new)"
-exit
-try:
-  signal on syntax name bad
-  interpret arg(1)
-  say arg(1) '=&gt; no error'
-  return
-bad: say arg(1) '=&gt;' condition('o')~code
-  return
-::class ans
-::method request
-  return .queue~of('x')
-</code></pre>
-<pre><code class="language-output">d~unknown('Q=', .ans~new) =&gt; 98.913
-d~unknown('Q', .ans~new) =&gt; 98.913
 </code></pre>
 
                     </main>

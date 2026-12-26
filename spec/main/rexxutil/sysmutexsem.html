@@ -526,45 +526,44 @@ say 'after'
 <p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-util.sysmutexsem.deviation.158"><a href="#r-util.sysmutexsem.deviation.158">[util.sysmutexsem.deviation.158]</a> <a class="deviation-link" href="../deviations.html#deviation-158">Deviation 158</a></div>
 <p>A whole number that is not the handle of an open semaphore makes
-SysRequestMutexSem, SysReleaseMutexSem and SysCloseMutexSem answer <code>6</code>, and
-use no semaphore, as <a href="syseventsem.html#r-util.syseventsem.deviation.158">the event semaphore
-functions</a> do: the handle of a semaphore
-that is closed, a handle that arithmetic has rounded, as the sum <code>h + 0</code> of a
-handle of thirteen digits is under <code>NUMERIC DIGITS 9</code>, and a number that no
-call answered. ooRexx uses the number as the address of the semaphore and
-crashes, with a signal that ends the program, for a closed handle
-(SysRequestMutexSem and SysReleaseMutexSem), for a rounded one, as it does for
-SysPostEventSem, and for a number that no call answered; SysRequestMutexSem
-with an event semaphore's handle hangs. SysCloseMutexSem can answer <code>6</code> for
-a closed handle or terminate with a signal. The handle of an open event semaphore
-is such a number too: these calls answer <code>6</code> for it and change neither
-semaphore (<a href="syseventsem.html#r-util.syseventsem.deviation.158">the event semaphore rule</a> has
-the example and says what a handle is). The first
-example uses a rounded handle and a closed one. The second closes the same
-handle repeatedly, and the third uses a number that no call answered. A
-handle that is spelled again, with blanks, a sign or a fraction of zeros,
-names no semaphore. A string value that is exactly the handle does, as the
-last example shows.</p>
+SysRequestMutexSem, SysReleaseMutexSem and SysCloseMutexSem answer <code>6</code>, and use
+no semaphore, as <a href="syseventsem.html#r-util.syseventsem.deviation.158">the event semaphore
+functions</a> do: the handle of a semaphore that
+is closed, a handle that arithmetic has rounded, as the sum <code>h + 0</code> of a handle
+of thirteen digits is under <code>NUMERIC DIGITS 9</code>, and a number that no call
+answered. ooRexx answers <code>6</code> for these as well. The handle of an open event
+semaphore is such a number too: these calls answer <code>6</code> for it and change
+neither semaphore, where ooRexx uses it as the event semaphore and
+SysRequestMutexSem answers <code>121</code> (<a href="syseventsem.html#r-util.syseventsem.deviation.158">the event semaphore
+rule</a> has the example and says what a handle
+is). The first example uses a rounded handle and a closed one. The second
+closes the same handle repeatedly, and the third uses a number that no call
+answered. A handle that is spelled again, with blanks, a sign or a fraction of
+zeros, names no semaphore; ooRexx reads it as the handle. A string value that
+is exactly the handle does, as the last example shows.</p>
 <pre><code class="language-rexx">m = SysCreateMutexSem('')
 r = m + 0
 say (r \== m) SysRequestMutexSem(r, 10) SysReleaseMutexSem(r) SysCloseMutexSem(r)
 call SysCloseMutexSem m
 say SysRequestMutexSem(m, 10) SysReleaseMutexSem(m)
 </code></pre>
-<pre><code class="language-output">1 6 6 6
+<pre><code class="language-output alike">1 6 6 6
 6 6
 </code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
 <pre><code class="language-rexx">h = SysCreateMutexSem('')
 say SysCloseMutexSem(h)
 say SysCloseMutexSem(h) SysCloseMutexSem(h)
 </code></pre>
-<pre><code class="language-output">0
+<pre><code class="language-output alike">0
 6 6
 </code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
 <pre><code class="language-rexx">say SysRequestMutexSem(12345, 10) SysReleaseMutexSem(12345) SysCloseMutexSem(12345)
 </code></pre>
-<pre><code class="language-output">6 6 6
+<pre><code class="language-output alike">6 6 6
 </code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
 <pre><code class="language-rexx">numeric digits 20
 h = SysCreateMutexSem('')
 say SysRequestMutexSem(' ' || h || ' ', 20) SysReleaseMutexSem('+' || h)

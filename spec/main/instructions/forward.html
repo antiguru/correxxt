@@ -177,7 +177,7 @@
 <pre><code>FORWARD [TO expr] [MESSAGE expr] [ARGUMENTS expr | ARRAY (expr, ...)] [CLASS expr] [CONTINUE]
 </code></pre>
 <p class="references">rexxref: Keyword Instructions &gt; FORWARD</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-124">D124</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-118">D118</a></p>
 <p>FORWARD sends again the message that started the running method, with parts
 of it changed: the object that receives it, the name, the arguments, or the
 class where the search for the method starts. It is the way for a method to
@@ -727,6 +727,25 @@ forward to self =&gt; 35.1
 forward message m =&gt; 35.1
 forward to (a =&gt; 36.901
 </code></pre>
+<div class="rule" id="r-instr.forward.request.array"><a href="#r-instr.forward.request.array">[instr.forward.request.array]</a></div>
+<p>A value of ARGUMENTS whose <code>request</code> with <code>ARRAY</code> answers an object that is not
+an <code>Array</code> or an instance of a subclass of <code>Array</code> raises <code>SYNTAX 98.946</code>,
+whatever collection the answer is. In the example the answer is a queue.</p>
+<pre><code class="language-rexx">signal on syntax name bad
+say .w~new~relay(.ans~new)
+exit
+bad: say condition('o')~code
+::class w
+::method count
+  return arg()
+::method relay
+  forward message 'count' arguments (arg(1))
+::class ans
+::method request
+  return .queue~of('x')
+</code></pre>
+<pre><code class="language-output">98.946
+</code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-instr.forward.deviation.118"><a href="#r-instr.forward.deviation.118">[instr.forward.deviation.118]</a> <a class="deviation-link" href="../deviations.html#deviation-118">Deviation 118</a></div>
 <p>The value of ARGUMENTS that is an instance of a subclass of <code>List</code> is sent
@@ -750,27 +769,6 @@ say .w~new~relay(l)
 </code></pre>
 <pre><code class="language-output">request ARRAY
 2
-</code></pre>
-<div class="rule" id="r-instr.forward.deviation.124"><a href="#r-instr.forward.deviation.124">[instr.forward.deviation.124]</a> <a class="deviation-link" href="../deviations.html#deviation-124">Deviation 124</a></div>
-<p>A value of ARGUMENTS whose <code>request</code> with <code>ARRAY</code> answers an object that is not
-an <code>Array</code> or an instance of a subclass of <code>Array</code> raises <code>SYNTAX 98.946</code>,
-whatever collection the answer is. ooRexx accepts a <code>Queue</code> or a <code>CircularQueue</code>
-as such an answer and uses its items, and crashes for a <code>List</code>, a <code>Bag</code>, a
-<code>Table</code> or a <code>Directory</code>, among others. In the example the answer is a queue.</p>
-<pre><code class="language-rexx">signal on syntax name bad
-say .w~new~relay(.ans~new)
-exit
-bad: say condition('o')~code
-::class w
-::method count
-  return arg()
-::method relay
-  forward message 'count' arguments (arg(1))
-::class ans
-::method request
-  return .queue~of('x')
-</code></pre>
-<pre><code class="language-output">98.946
 </code></pre>
 
                     </main>

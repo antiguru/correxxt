@@ -1471,9 +1471,10 @@ say (x == y) (x == 'abc') (x~hashCode == y~hashCode)
 b~append('d')
 say x b~makeString
 </code></pre>
-<pre><code class="language-output">1 1 1
+<pre><code class="language-output alike">1 1 1
 abc abcd
 </code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
 <div class="rule" id="r-class.mutablebuffer.deviation.9"><a href="#r-class.mutablebuffer.deviation.9">[class.mutablebuffer.deviation.9]</a> <a class="deviation-link" href="../deviations.html#deviation-9">Deviation 9</a></div>
 <p>A native routine that holds the address of the characters of a buffer keeps
 reading valid storage when the buffer grows, even across a collection
@@ -1488,9 +1489,10 @@ end
 say b~length b~substr(1, 6) b~substr(1001)
 say b~string~length
 </code></pre>
-<pre><code class="language-output">1003 abcxxx xxx
+<pre><code class="language-output alike">1003 abcxxx xxx
 1003
 </code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
 <div class="rule" id="r-class.mutablebuffer.deviation.109"><a href="#r-class.mutablebuffer.deviation.109">[class.mutablebuffer.deviation.109]</a> <a class="deviation-link" href="../deviations.html#deviation-109">Deviation 109</a></div>
 <p>An instance of a subclass of <code>String</code> that is given to a method of the buffer
 as a string, a number or a whole number, for the text of <code>new</code>, the size, a

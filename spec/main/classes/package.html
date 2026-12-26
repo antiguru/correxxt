@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="package"><a class="header" href="#package">Package</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Fundamental Classes &gt; Package Class; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; new (Class Method); Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; defaultOptions (Class Method); Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; addClass; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; addPackage; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; addPublicClass; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; addPublicRoutine; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; addRoutine; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; annotation; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; annotations; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; classes; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; definedMethods; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; digits; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; findClass; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; findNamespace; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; findProgram; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; findPublicClass; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; findPublicRoutine; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; findRoutine; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; form; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; fuzz; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; importedClasses; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; importedPackages; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; importedRoutines; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; loadLibrary; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; loadPackage; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; local; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; name; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; namespaces; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; options; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; prolog; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; publicClasses; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; publicRoutines; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; resource; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; resources; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; routines; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; setSecurityManager; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; source; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; sourceLine; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; sourceSize; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; trace</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-41">D41</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-112">D112</a>, <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-278">D278</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-41">D41</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-278">D278</a></p>
 <p>A <code>Package</code> object is a unit of code that the interpreter loads: the program
 that a user runs, a file that <code>::REQUIRES</code> loads, a source that <code>new</code> is
 given. It holds the source text, the classes, routines and unattached methods
@@ -2052,8 +2052,8 @@ and any other item is sent <code>request</code> with the argument <code>STRING</
 that <a href="index.html#r-class.index.string">gives no
 string</a>, <code>.nil</code> among them, or a hole before an item,
 raises
-<code>SYNTAX 93.952</code> and an answer that has a line end raises <code>13.1</code> (<a href="#r-class.package.deviation.112">Deviation
-112</a>). An object for which <code>request</code> answers
+<code>SYNTAX 93.952</code> and an answer that has a line end raises <code>13.1</code> (<a href="#r-class.package.loadpackage.items">the items
+rule</a>). An object for which <code>request</code> answers
 <code>.nil</code>, <code>.nil</code> itself among them, raises <code>SYNTAX 88.913</code>, and <code>request</code> is not
 sent with <code>STRING</code>. A source that does not translate raises its translation
 error. A package that is installed from a source is found afterwards by its
@@ -2722,6 +2722,44 @@ request STRING
 request ARRAY
 .package~new("n", .src~new(.array~of("nop")))~source[1] =&gt; nop
 </code></pre>
+<div class="rule" id="r-class.package.loadpackage.items"><a href="#r-class.package.loadpackage.items">[class.package.loadpackage.items]</a></div>
+<p>An item of the source array of <code>loadPackage</code> that is not a string is sent
+<code>request</code> with the argument <code>STRING</code>, as <a href="#r-class.package.loadpackage">the rule of
+<code>loadPackage</code></a> says and the source rule of <code>new</code>
+reads an item: an instance of a subclass of <code>String</code> or a <code>MutableBuffer</code> is
+its own text, an object whose <code>request</code> answers a string is the string it
+answers, and an object that gives none raises <code>SYNTAX 93.952</code>. The example
+gives the objects a package source line each.</p>
+<pre><code class="language-rexx">p = .package~new('n', 'nop')
+a = .array~of('say "first"', .mk~new, .ss~new('say "third"'))
+a~append(.mutablebuffer~new('say "fourth"'))
+q = p~loadPackage('cp112_zq.cls', a)
+say q~sourceSize q~source[2]
+call try 'p~loadPackage("cp112b_zq.cls", .array~of("nop", .object~new))'
+call try 'p~loadPackage("cp112c_zq.cls", .array~of("nop", .nil))'
+call try 'p~loadPackage("cp112d_zq.cls", .array~of(.array~of("nop", "nop")))'
+exit
+try:
+  signal on syntax name bad
+  interpret 'zres =' arg(1)
+  say arg(1) '=&gt;' zres
+  return
+bad: say arg(1) '=&gt;' condition('o')~code
+  return
+::class mk
+::method makestring
+  return 'say "second"'
+::class ss subclass string
+</code></pre>
+<pre><code class="language-output">first
+second
+third
+fourth
+4 say "second"
+p~loadPackage("cp112b_zq.cls", .array~of("nop", .object~new)) =&gt; 93.952
+p~loadPackage("cp112c_zq.cls", .array~of("nop", .nil)) =&gt; 93.952
+p~loadPackage("cp112d_zq.cls", .array~of(.array~of("nop", "nop"))) =&gt; 13.1
+</code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-class.package.deviation.41"><a href="#r-class.package.deviation.41">[class.package.deviation.41]</a> <a class="deviation-link" href="../deviations.html#deviation-41">Deviation 41</a></div>
 <p>A source that is an encoded program image whose decoded bytes lack the tag of
@@ -2758,52 +2796,6 @@ say .package~new('q', .name~new('nop'))~source[1]
 <pre><code class="language-output">Foo
 0
 nop
-</code></pre>
-<div class="rule" id="r-class.package.deviation.112"><a href="#r-class.package.deviation.112">[class.package.deviation.112]</a> <a class="deviation-link" href="../deviations.html#deviation-112">Deviation 112</a></div>
-<p>An item of the source array of <code>loadPackage</code> that is not a string is sent
-<code>request</code> with the argument <code>STRING</code>, as <a href="#r-class.package.loadpackage">the rule of
-<code>loadPackage</code></a> says and the source rule of <code>new</code>
-reads an item: an instance of a subclass of <code>String</code> or a <code>MutableBuffer</code> is its
-own text, an object whose <code>request</code> answers a string is the string it answers,
-and an
-object that gives none raises <code>SYNTAX 93.952</code>. ooRexx reads an instance of a
-subclass of <code>String</code> and a <code>MutableBuffer</code> by their text as well. Any other
-item it sends <code>objectName</code>, not <code>request</code>, and uses the answer as the line,
-so the default name of an object, such as <code>a MK</code>, is a line that the package
-runs as a command, and an item that gives no string, <code>.nil</code> among them,
-raises no error. A hole followed by an item raises the error that the source
-rule of <code>new</code> gives for it, and crashes ooRexx. The example gives the objects a
-package source line each; on ooRexx the second line runs <code>a MK</code> as a command,
-the fifth shows <code>a MK</code>, and the three calls at the end answer a package.</p>
-<pre><code class="language-rexx">p = .package~new('n', 'nop')
-a = .array~of('say "first"', .mk~new, .ss~new('say "third"'))
-a~append(.mutablebuffer~new('say "fourth"'))
-q = p~loadPackage('cp112_zq.cls', a)
-say q~sourceSize q~source[2]
-call try 'p~loadPackage("cp112b_zq.cls", .array~of("nop", .object~new))'
-call try 'p~loadPackage("cp112c_zq.cls", .array~of("nop", .nil))'
-call try 'p~loadPackage("cp112d_zq.cls", .array~of(.array~of("nop", "nop")))'
-exit
-try:
-  signal on syntax name bad
-  interpret 'zres =' arg(1)
-  say arg(1) '=&gt;' zres
-  return
-bad: say arg(1) '=&gt;' condition('o')~code
-  return
-::class mk
-::method makestring
-  return 'say "second"'
-::class ss subclass string
-</code></pre>
-<pre><code class="language-output">first
-second
-third
-fourth
-4 say "second"
-p~loadPackage("cp112b_zq.cls", .array~of("nop", .object~new)) =&gt; 93.952
-p~loadPackage("cp112c_zq.cls", .array~of("nop", .nil)) =&gt; 93.952
-p~loadPackage("cp112d_zq.cls", .array~of(.array~of("nop", "nop"))) =&gt; 13.1
 </code></pre>
 <div class="rule" id="r-class.package.deviation.118"><a href="#r-class.package.deviation.118">[class.package.deviation.118]</a> <a class="deviation-link" href="../deviations.html#deviation-118">Deviation 118</a></div>
 <p>A source that is an instance of a subclass of <code>List</code> is sent <code>request</code> with

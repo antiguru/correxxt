@@ -177,7 +177,7 @@
 <pre><code>RAISE condition [DESCRIPTION expr] [ADDITIONAL expr | ARRAY (expr, ...)] [RETURN [expr] | EXIT [expr]]
 </code></pre>
 <p class="references">rexxref: Keyword Instructions &gt; RAISE</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-65">D65</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-201">D201</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-201">D201</a></p>
 <p>RAISE raises a condition on purpose, and it also ends the code that runs it.
 The condition is raised in the code that called the code that ended, so the
 instruction is how a routine or a method reports an event to its caller,
@@ -1480,7 +1480,7 @@ condition that travelled on its own. The <code>POSITION</code> entry of a propag
 condition is still the line of the original RAISE, and that of a propagated
 SYNTAX is the line of the clause in the caller, which is also <code>SIGL</code>. A RETURN
 or EXIT value on the clause is the value that the code hands back, as <a href="#r-instr.raise.leave">the
-rule for leaving</a> says, and <a href="#r-instr.raise.deviation.65">the Deviation on
+rule for leaving</a> says, and <a href="#r-instr.raise.result.condition">the rule on
 values</a> says what the condition holds of it.
 Where no trap takes a propagated SYNTAX, its report names the line of that
 clause in the caller, also where the error was raised in an internal routine of
@@ -1658,11 +1658,9 @@ s: say 'syntax' condition('o')~code
 </code></pre>
 <pre><code class="language-output">syntax 98.918
 </code></pre>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-instr.raise.deviation.65"><a href="#r-instr.raise.deviation.65">[instr.raise.deviation.65]</a> <a class="deviation-link" href="../deviations.html#deviation-65">Deviation 65</a></div>
-<p>A value on RAISE's RETURN or EXIT option is the condition object's <code>RESULT</code>
-for every condition, and a RAISE PROPAGATE keeps it. ooRexx sets <code>RESULT</code> only
-for SYNTAX.</p>
+<div class="rule" id="r-instr.raise.result.condition"><a href="#r-instr.raise.result.condition">[instr.raise.result.condition]</a></div>
+<p>A value on RAISE's RETURN or EXIT option is the condition object's <code>RESULT</code> for
+every condition, and a RAISE PROPAGATE keeps it.</p>
 <pre><code class="language-rexx">call on user foo name h
 call on error name h
 call r1
@@ -1699,6 +1697,7 @@ USER FOO no RESULT entry
 USER FOO RESULT kept
 SYNTAX 40.3 RESULT five
 </code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-instr.raise.deviation.109"><a href="#r-instr.raise.deviation.109">[instr.raise.deviation.109]</a> <a class="deviation-link" href="../deviations.html#deviation-109">Deviation 109</a></div>
 <p>A DESCRIPTION that is an instance of a subclass of <code>String</code> is read by its own
 characters, and <code>request</code>, <code>makeString</code> and <code>string</code> are not sent to it

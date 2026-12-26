@@ -177,7 +177,7 @@
 <pre><code>SysFileCopy(source, target)
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysFileCopy</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-155">D155</a>, <a href="../deviations.html#deviation-265">D265</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-265">D265</a></p>
 <p>SysFileCopy copies the bytes of a file to another file. It answers <code>0</code> when
 the copy was made and a number that is not zero when it was not. Both names
 are read as <a href="index.html">the chapter page</a> says for every name.</p>
@@ -280,13 +280,13 @@ checks in this order. First, when <code>source</code> names an entry and <code>t
 the same file, under the same name, under another spelling of its name, such
 as <code>./</code> before it, through a symbolic link or through a hard link, the call
 answers <code>17</code> and changes nothing. Two names are the same file when they are on
-the same device and have the same inode number (<a href="#r-util.sysfilecopy.deviation.155">Deviation
-155</a>). Then <code>source</code> is checked: the call
+the same device and have the same inode number (<a href="#r-util.sysfilecopy.target">the target
+rule</a>). Then <code>source</code> is checked: the call
 answers <code>20</code> when a component of <code>source</code> before the last is a file, <code>2</code> when
 <code>source</code> names nothing otherwise, and <code>13</code> when the program may not read it,
 and a <code>target</code> that is not there is not made. Then a <code>source</code> that is a
-directory answers <code>21</code>, and <code>target</code> is neither made nor changed (<a href="#r-util.sysfilecopy.deviation.155">Deviation
-155</a>). Last, <code>target</code> is opened to be
+directory answers <code>21</code>, and <code>target</code> is neither made nor changed (<a href="#r-util.sysfilecopy.target">the target
+rule</a>). Last, <code>target</code> is opened to be
 written, made when no entry has the name and emptied when a file has it: the
 call answers <code>2</code> when the directory of <code>target</code> does not exist, <code>20</code> when a
 component of <code>target</code> before the last is a file, <code>21</code> when <code>target</code> is a
@@ -337,17 +337,13 @@ call SysRmDir 'c1zqcod'
 13 0
 2 13 13
 </code></pre>
-<div class="rule" id="r-util.sysfilecopy.deviation.155"><a href="#r-util.sysfilecopy.deviation.155">[util.sysfilecopy.deviation.155]</a> <a class="deviation-link" href="../deviations.html#deviation-155">Deviation 155</a></div>
+<div class="rule" id="r-util.sysfilecopy.target"><a href="#r-util.sysfilecopy.target">[util.sysfilecopy.target]</a></div>
 <p>SysFileCopy protects the bytes of <code>target</code>. A <code>source</code> that is a directory
-answers <code>21</code> before <code>target</code> is opened, so a <code>target</code> that is not there is
-not made and one that is there keeps its bytes, whatever its permissions and
+answers <code>21</code> before <code>target</code> is opened, so a <code>target</code> that is not there is not
+made and one that is there keeps its bytes, whatever its permissions and
 whether or not its directory exists. A <code>target</code> that is the same file as
 <code>source</code>, on the same device with the same inode number, answers <code>17</code> and
-changes nothing, whichever name, hard link or symbolic link reaches it. ooRexx
-opens <code>target</code> and empties it before it finds that <code>source</code> is a directory,
-and makes <code>target</code> when it is not there; for a hard link it does not see the
-same file, so it empties the file and answers <code>0</code>. The example is not run
-against ooRexx.</p>
+changes nothing, whichever name, hard link or symbolic link reaches it.</p>
 <pre><code class="language-rexx">call SysMkDir 'c1zqcgd'
 call charout 'c1zqcgt', 'TTTTTT'
 call charout 'c1zqcgt'

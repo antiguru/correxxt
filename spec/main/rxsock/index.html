@@ -427,7 +427,7 @@ exit
   say SockClose(s) SockSock_Errno()
   return SockSock_Errno()
 </code></pre>
-<pre><code class="language-output">-1 9
+<pre><code class="language-output alike">-1 9
 later 9
 b start 0
 -1 107
@@ -436,6 +436,24 @@ result 107
 after 9
 0 9
 1 0
+</code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
+<blockquote>
+<p><strong>Note.</strong> The second example reads the number after a failed <code>CHARIN</code>, which
+is no call of the library, and <code>SysGeterrno</code> after a failed call of this
+library. Neither changes the other: <code>SockSock_Errno()</code> still answers <code>9</code>, and
+<code>SysGeterrno</code> answers <code>0</code>. ooRexx answers the process's number in both, so
+that <code>SysGeterrno</code> reads <code>9</code> and the failed open makes <code>SockSock_Errno()</code>
+answer <code>2</code>.</p>
+</blockquote>
+<pre><code class="language-rexx">say SockClose(999) SockSock_Errno() SysGeterrno()
+x = charin('c2zqno/such')
+say 'after charin' SockSock_Errno()
+::requires 'rxsock' library
+::requires 'rxunixsys' library
+</code></pre>
+<pre><code class="language-output">-1 9 0
+after charin 9
 </code></pre>
 
                     </main>

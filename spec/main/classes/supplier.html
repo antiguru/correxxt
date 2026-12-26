@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="supplier"><a class="header" href="#supplier">Supplier</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; Supplier Class; Builtin Classes &gt; Utility Classes &gt; Supplier Class &gt; new (Class Method); Builtin Classes &gt; Utility Classes &gt; Supplier Class &gt; init; Builtin Classes &gt; Utility Classes &gt; Supplier Class &gt; allIndexes; Builtin Classes &gt; Utility Classes &gt; Supplier Class &gt; allItems; Builtin Classes &gt; Utility Classes &gt; Supplier Class &gt; available; Builtin Classes &gt; Utility Classes &gt; Supplier Class &gt; index; Builtin Classes &gt; Utility Classes &gt; Supplier Class &gt; item; Builtin Classes &gt; Utility Classes &gt; Supplier Class &gt; next; Builtin Classes &gt; Utility Classes &gt; Supplier Class &gt; supplier</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-124">D124</a>, <a href="../deviations.html#deviation-135">D135</a>, <a href="../deviations.html#deviation-138">D138</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-135">D135</a>, <a href="../deviations.html#deviation-138">D138</a></p>
 <p>A <code>Supplier</code> walks over a series of entries, one at a time. An entry is an
 index and an item. The <code>supplier</code> method of every collection class answers a
 supplier that holds the entries of the collection; the page of each collection
@@ -268,7 +268,7 @@ with more than one of these faults raises the error of one of them, as <a href="
 precedence rule</a> says. Each answer must be an <code>Array</code>
 of one dimension, whatever its items; an answer that is <code>.nil</code>, a string or an
 array of more than one dimension raises <code>98.913</code>, and so does any other kind of
-object, a <code>Queue</code> included (<a href="#r-class.supplier.deviation.124">Deviation 124</a>);
+object, a <code>Queue</code> included (<a href="#r-class.supplier.request.array">the request rule</a>);
 the supplier then has as many entries as the first array has slots (<a href="#r-class.supplier.available">the
 walking rules</a>). <code>init</code> sent to a supplier that has
 been made already does the same again with new arrays and starts it over at its
@@ -819,32 +819,11 @@ bad: say arg(1) '=&gt;' condition('o')~code
 <pre><code class="language-output">s~copy(1) =&gt; 93.902
 s~allIndexes(1) =&gt; 93.902
 </code></pre>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-class.supplier.deviation.118"><a href="#r-class.supplier.deviation.118">[class.supplier.deviation.118]</a> <a class="deviation-link" href="../deviations.html#deviation-118">Deviation 118</a></div>
-<p>An instance of a subclass of <code>List</code> that is given to <code>new</code> or <code>init</code> as the
-items or the indexes is sent <code>request</code> with <code>ARRAY</code>, as <a href="#r-class.supplier.init.convert">the conversion
-rule</a> says of any other object, so that an
-override is used and nothing else is sent. See
-<a href="../deviations.html#deviation-118">Deviation 118</a>. ooRexx sends the instance no <code>request</code> and
-uses the items it holds, so the example answers <code>a</code> on ooRexx. The <code>request</code>
-of the class <code>ml</code> answers one item.</p>
-<pre><code class="language-rexx">l = .ml~of('a', 'b')
-s = .supplier~new(l, .array~of(1, 2))
-say s~item
-::class ml subclass list
-::method request
-  say 'request' arg(1)
-  return .array~of('R')
-</code></pre>
-<pre><code class="language-output">request ARRAY
-R
-</code></pre>
-<div class="rule" id="r-class.supplier.deviation.124"><a href="#r-class.supplier.deviation.124">[class.supplier.deviation.124]</a> <a class="deviation-link" href="../deviations.html#deviation-124">Deviation 124</a></div>
+<div class="rule" id="r-class.supplier.request.array"><a href="#r-class.supplier.request.array">[class.supplier.request.array]</a></div>
 <p>An answer of <code>request</code> with <code>ARRAY</code> that is not an <code>Array</code> or an instance of a
-subclass of <code>Array</code> is refused as the items or the indexes of <code>new</code> and
-<code>init</code>, which raise <code>SYNTAX 98.913</code>, whatever collection the answer is.
-ooRexx accepts a <code>Queue</code> or a <code>CircularQueue</code> as such an answer and uses its
-items. In the example the answer is a queue.</p>
+subclass of <code>Array</code> is refused as the items or the indexes of <code>new</code> and <code>init</code>,
+which raise <code>SYNTAX 98.913</code>, whatever collection the answer is. In the example
+the answer is a queue.</p>
 <pre><code class="language-rexx">call try ".supplier~new(.ans~new, .array~of(1))"
 call try ".supplier~new(.array~of(1), .ans~new)"
 s = .supplier~new(.array~of(1), .array~of(1))
@@ -864,6 +843,26 @@ bad: say arg(1) '=&gt;' condition('o')~code
 <pre><code class="language-output">.supplier~new(.ans~new, .array~of(1)) =&gt; 98.913
 .supplier~new(.array~of(1), .ans~new) =&gt; 98.913
 s~init(.ans~new, .array~of(1)) =&gt; 98.913
+</code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-class.supplier.deviation.118"><a href="#r-class.supplier.deviation.118">[class.supplier.deviation.118]</a> <a class="deviation-link" href="../deviations.html#deviation-118">Deviation 118</a></div>
+<p>An instance of a subclass of <code>List</code> that is given to <code>new</code> or <code>init</code> as the
+items or the indexes is sent <code>request</code> with <code>ARRAY</code>, as <a href="#r-class.supplier.init.convert">the conversion
+rule</a> says of any other object, so that an
+override is used and nothing else is sent. See
+<a href="../deviations.html#deviation-118">Deviation 118</a>. ooRexx sends the instance no <code>request</code> and
+uses the items it holds, so the example answers <code>a</code> on ooRexx. The <code>request</code>
+of the class <code>ml</code> answers one item.</p>
+<pre><code class="language-rexx">l = .ml~of('a', 'b')
+s = .supplier~new(l, .array~of(1, 2))
+say s~item
+::class ml subclass list
+::method request
+  say 'request' arg(1)
+  return .array~of('R')
+</code></pre>
+<pre><code class="language-output">request ARRAY
+R
 </code></pre>
 <div class="rule" id="r-class.supplier.uninitialised"><a href="#r-class.supplier.uninitialised">[class.supplier.uninitialised]</a></div>
 <p>A class that a program declares as a subclass of <code>Supplier</code>, whose <code>init</code> does

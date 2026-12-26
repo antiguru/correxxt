@@ -424,9 +424,10 @@ say (wordpos('y', w, n) == n) (wordindex(copies(' ', 1200) || 'a', 1) == '1201')
 v = copies('a', 1300)
 say (verify(v, '', 'N', n) == n) (verify(copies('a', 1200) || 'b', 'a') == '1201')
 </code></pre>
-<pre><code class="language-output">1 1 1
+<pre><code class="language-output alike">1 1 1
 1 1
 </code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
 <h2 id="bit-by-bit-functions"><a class="header" href="#bit-by-bit-functions">Bit-by-bit functions</a></h2>
 <div class="rule" id="r-bif.index.bit.args"><a href="#r-bif.index.bit.args">[bif.index.bit.args]</a></div>
 <p>BITAND, BITOR and BITXOR take the same arguments: <code>string1</code>, <code>string2</code> and
@@ -543,8 +544,9 @@ object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'ab' || 'cd'
 say (bitor(s) == s) (bitand('', s) == 'abcd') (bitand('a', 'a') == 'a')
 </code></pre>
-<pre><code class="language-output">1 1 1
+<pre><code class="language-output alike">1 1 1
 </code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
 <h2 id="conversion-functions"><a class="header" href="#conversion-functions">Conversion functions</a></h2>
 <blockquote>
 <p><strong>Note.</strong> B2X, C2D, C2X, D2C, D2X, X2B, X2C and X2D convert between the
@@ -862,9 +864,10 @@ one.</p>
 say (b2x('10000') == '10') (c2x('a') == s) (x2c(s) == 'a')
 say (d2c(97) == 'a') (c2d('') == 0) (c2d(s) == 13873)
 </code></pre>
-<pre><code class="language-output">1 1 1
+<pre><code class="language-output alike">1 1 1
 1 1 1
 </code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
 <h2 id="numbers"><a class="header" href="#numbers">Numbers</a></h2>
 <blockquote>
 <p><strong>Note.</strong> ABS, SIGN, TRUNC, FORMAT, MAX and MIN take a number as their first
@@ -1784,11 +1787,12 @@ exit
 std: say condition('d')
 return
 </code></pre>
-<pre><code class="language-output">[]
+<pre><code class="language-output alike">[]
 STDOUT
 []
 STDERR
 </code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
 <div class="rule" id="r-bif.index.stream.line-end"><a href="#r-bif.index.stream.line-end">[bif.index.stream.line-end]</a></div>
 <p>A line of a stream ends at the first line feed (<code>'0a'x</code>) after its start.
 When the character before that line feed is a carriage return (<code>'0d'x</code>), the

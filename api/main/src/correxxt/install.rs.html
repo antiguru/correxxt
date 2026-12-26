@@ -2726,7 +2726,7 @@
 <a href=#2726 id=2726 data-nosnippet>2726</a>            <span class="kw">let </span>upper = routine.name.to_ascii_uppercase();
 <a href=#2727 id=2727 data-nosnippet>2727</a>            <span class="comment">// Only a library without a package entry exports classic functions:
 <a href=#2728 id=2728 data-nosnippet>2728</a>            // a packaged library's exports are its typed stubs, and an entry
-<a href=#2729 id=2729 data-nosnippet>2729</a>            // naming one is 90.999 (r[dir.routine.deviation.143]).
+<a href=#2729 id=2729 data-nosnippet>2729</a>            // naming one is 90.999 (r[dir.routine.registered.entry]).
 <a href=#2730 id=2730 data-nosnippet>2730</a>            </span><span class="kw">let </span>classic_library = <span class="kw">match </span><span class="self">self</span>.resolve_library(<span class="kw-2">&amp;</span>spec.library) {
 <a href=#2731 id=2731 data-nosnippet>2731</a>                LibraryLoad::Missing =&gt; <span class="bool-val">true</span>,
 <a href=#2732 id=2732 data-nosnippet>2732</a>                LibraryLoad::Raised(failure) =&gt; {

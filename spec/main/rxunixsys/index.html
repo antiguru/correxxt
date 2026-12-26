@@ -549,7 +549,7 @@ exit
   call SysRmdirUnix 'c1zqd1x'
   return SysGeterrno()
 </code></pre>
-<pre><code class="language-output">-1 2
+<pre><code class="language-output alike">-1 2
 later 2
 b start 0
 -1 17
@@ -557,6 +557,24 @@ b ok 17
 result 17
 after 2
 lookup 0
+</code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
+<blockquote>
+<p><strong>Note.</strong> The second example writes and deletes a file after a failed call,
+and reads the number again. The write succeeds, and the number stays the
+failed call's. ooRexx answers the C library's number of the process there,
+which the write has changed to <code>25</code>.</p>
+</blockquote>
+<pre><code class="language-rexx">say SysUnlink('c2zqnone') SysGeterrno()
+call stream 'c2zqw.tmp', 'c', 'open write'
+call lineout 'c2zqw.tmp', 'a'
+call stream 'c2zqw.tmp', 'c', 'close'
+call SysFileDelete 'c2zqw.tmp'
+say 'after io' SysGeterrno()
+::requires 'rxunixsys' library
+</code></pre>
+<pre><code class="language-output">-1 2
+after io 2
 </code></pre>
 
                     </main>

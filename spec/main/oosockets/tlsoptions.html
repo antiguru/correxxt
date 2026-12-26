@@ -174,7 +174,7 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="tlsoptions"><a class="header" href="#tlsoptions">TLSOptions</a></h1>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-223">D223</a>, <a href="../deviations.html#deviation-248">D248</a>, <a href="../deviations.html#deviation-249">D249</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-249">D249</a></p>
 <p>A <code>TLSOptions</code> of <a href="index.html">the ooSockets package</a> holds the settings of a TLS
 or DTLS connection, for either end: which certificates are trusted, which
 certificates this end presents, whether a server asks its clients for one,
@@ -188,8 +188,8 @@ system decides (<a href="index.html#r-oosockets.index.trust.system">the system r
 certificate of its own, pins nothing, has no revocation list, speaks no
 application protocol, has
 <code>clientCertificate</code> <code>none</code>, <code>minVersion</code> <code>1.2</code> and <code>maxVersion</code> <code>1.3</code>. It
-takes no argument, and one raises <code>SYNTAX 93.902</code> (<a href="#r-oosockets.tlsoptions.deviation.223">the deviation
-rule</a>).</p>
+takes no argument, and one raises <code>SYNTAX 93.902</code> (<a href="#r-oosockets.tlsoptions.noargs">the rule
+below</a>).</p>
 <pre><code class="language-rexx">o = .TLSOptions~new
 say o~clientCertificate o~minVersion o~maxVersion
 say o~trusted~items o~pins~items o~protocols~items
@@ -292,7 +292,7 @@ certificate that cannot be read is damaged and cannot be read. A keystore's
 or a key's encryption other than PBES2 with PBKDF2 and AES, such as the older
 PKCS#12 encryptions and the encryption of a PEM key named in <code>Proc-Type</code> and
 <code>DEK-Info</code> lines
-(<a href="#r-oosockets.tlsoptions.deviation.248">the deviation rule</a>), cannot be read.
+(<a href="#r-oosockets.tlsoptions.key.legacy">the rule below</a>), cannot be read.
 A keystore, or an encrypted key in PEM text, whose key derivations together
 take more than 10,000,000 iterations of their hash cannot be read either, as
 a file made to stall its reader
@@ -589,8 +589,8 @@ not <code>none</code>; the count of the calls of <code>revocationList</code>, wh
 and <code>protocols:</code> and the application protocols separated by blanks, where there
 are any. A count is a number and <code>certificate</code>, <code>revocation list</code> or <code>pin</code>,
 with an <code>s</code> after it
-for any count but one. It takes no argument; one raises <code>SYNTAX 93.902</code> (<a href="#r-oosockets.tlsoptions.deviation.223">the
-deviation rule</a>).</p>
+for any count but one. It takes no argument; one raises <code>SYNTAX 93.902</code> (<a href="#r-oosockets.tlsoptions.noargs">the
+rule below</a>).</p>
 <pre><code class="language-rexx">o = .TLSOptions~new
 say o
 o~maxVersion = "1.2"
@@ -616,12 +616,9 @@ library is unspecified, as <a href="../conventions.html#r-conv.error.text">the t
 <pre><code class="language-output no-oracle">1
 </code></pre>
 <p class="example-status">Not run on the oracle.</p>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-oosockets.tlsoptions.deviation.223"><a href="#r-oosockets.tlsoptions.deviation.223">[oosockets.tlsoptions.deviation.223]</a> <a class="deviation-link" href="../deviations.html#deviation-223">Deviation 223</a></div>
+<div class="rule" id="r-oosockets.tlsoptions.noargs"><a href="#r-oosockets.tlsoptions.noargs">[oosockets.tlsoptions.noargs]</a></div>
 <p>A method of the package that takes no arguments raises <code>SYNTAX 93.902</code> when
-given one, as <a href="tcpsocket.html#r-oosockets.tcpsocket.deviation.223">the TCPSocket rule</a> has
-it. ooRexx ignores an argument of <code>TLSOptions~new</code>, so that the example below
-prints <code>made 1.2</code> there (<a href="../deviations.html#deviation-223">Deviation 223</a>).</p>
+given one, as <a href="tcpsocket.html#r-oosockets.tcpsocket.noargs">the TCPSocket rule</a> has it.</p>
 <pre><code class="language-rexx">signal on syntax
 o = .TLSOptions~new("1.3")
 say "made" o~minVersion
@@ -632,12 +629,10 @@ say condition("o")~code
 </code></pre>
 <pre><code class="language-output">93.902
 </code></pre>
-<div class="rule" id="r-oosockets.tlsoptions.deviation.248"><a href="#r-oosockets.tlsoptions.deviation.248">[oosockets.tlsoptions.deviation.248]</a> <a class="deviation-link" href="../deviations.html#deviation-248">Deviation 248</a></div>
+<div class="rule" id="r-oosockets.tlsoptions.key.legacy"><a href="#r-oosockets.tlsoptions.key.legacy">[oosockets.tlsoptions.key.legacy]</a></div>
 <p>A private key in PEM text encrypted in the older way, which <code>Proc-Type</code> and
 <code>DEK-Info</code> lines before its base64 name, cannot be read on any system: it
-raises <a href="#r-oosockets.tlsoptions.files.errors">the files' error</a> with <code>cannot read the private key</code>, whatever the password. ooRexx refuses such a key on
-Windows only and reads it elsewhere, so that the example below prints <code>made</code>
-there (<a href="../deviations.html#deviation-248">Deviation 248</a>).</p>
+raises <a href="#r-oosockets.tlsoptions.files.errors">the files' error</a> with <code>cannot read the private key</code>, whatever the password.</p>
 <pre><code class="language-rexx">nl = "0a"x
 pem = ,
   "-----BEGIN CERTIFICATE-----"nl ||,
@@ -674,6 +669,7 @@ junk = .file~new("legacy.pem")~delete
 </code></pre>
 <pre><code class="language-output">48.4 cannot read the private key
 </code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-oosockets.tlsoptions.deviation.249"><a href="#r-oosockets.tlsoptions.deviation.249">[oosockets.tlsoptions.deviation.249]</a> <a class="deviation-link" href="../deviations.html#deviation-249">Deviation 249</a></div>
 <p>A keystore or an encrypted key whose key derivations together take more than
 10,000,000 iterations of their hash cannot be read

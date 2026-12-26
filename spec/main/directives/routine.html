@@ -177,7 +177,6 @@
 <pre><code>::ROUTINE name [PUBLIC | PRIVATE] [EXTERNAL spec]
 </code></pre>
 <p class="references">rexxref: Directives &gt; ::ROUTINE</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-143">D143</a></p>
 <p>::ROUTINE declares a routine that the code of its package calls by name, as a
 function or with CALL. A routine is private to its package unless PUBLIC
 makes it visible to the packages that require it. This page specifies the
@@ -470,8 +469,8 @@ other directives. The operand of the LIBRARY form is the one that
 <a href="../environment/search.html#r-env.search.library">the library rule</a>. Which routine of a library the
 declaration binds is <a href="../native/loading.html#r-native.loading.entry">the entry rule</a> for LIBRARY and
 <a href="../native/loading.html#r-native.loading.registered">the registered rule</a> for REGISTERED, except for
-the REGISTERED entry that <a href="#r-dir.routine.deviation.143">the rule of Deviation
-143</a> refuses.</p>
+the REGISTERED entry that <a href="#r-dir.routine.registered.entry">the rule on
+registered entries</a> refuses.</p>
 <pre><code class="language-rexx">call try '::routine r external "library spec_no_such_lib_xyz"'
 call try '::routine r external "Library spec_no_such_lib_xyz entry"'
 call try '::routine r external "registered spec_no_such_lib_xyz"'
@@ -583,27 +582,18 @@ say (f == shared) (f == me~findRoutine('FIRST')) (f == me~findRoutine('SECOND'))
 <p>When a call by name to a routine declared with <code>EXTERNAL "LIBRARY REXX ..."</code>
 raises an error in that routine, the error report's traceback names the
 binding as a compiled routine.</p>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-dir.routine.deviation.143"><a href="#r-dir.routine.deviation.143">[dir.routine.deviation.143]</a> <a class="deviation-link" href="../deviations.html#deviation-143">Deviation 143</a></div>
-<p>A REGISTERED declaration whose library loads, and whose entry is not a
-function that the library registers through the classic interface, raises
-<code>SYNTAX 90.999</code> when the section of the directive ends, as every REGISTERED
-declaration that finds no routine does. The entry <code>RxCalcTan</code> of the library
-<code>rxmath</code> is such an entry. ooRexx accepts the directive for that entry and
-raises nothing when the package is loaded; the process ends when the routine
-is called. For other such entries, <code>SysSleep</code> of <code>rexxutil</code> among them,
-ooRexx raises the same error.
-correxxt raises the error where the directive is, so a package with the
-declaration never loads. The examples are not run against ooRexx: the
-process would end in the first, and in the second ooRexx installs the
-directive and prints <code>installed</code>.
-A library with a package entry is loaded as a package to find which kind its
-entry is, so its loader runs. When the loader raises a condition, the
-directive raises that condition, and leaves no registration behind: <a href="../native/index.html#the-fixture-libraries">the
-fixture library <code>specraising</code></a> has
-a loader that raises <code>SYNTAX 93.900</code>. ooRexx looks the entry up without
-loading the library as a package, so its loader does not run; the directive
-installs, the registration stays, and the routine calls the entry.</p>
+<h2 id="registered-entries-that-are-not-classic-functions"><a class="header" href="#registered-entries-that-are-not-classic-functions">Registered entries that are not classic functions</a></h2>
+<div class="rule" id="r-dir.routine.registered.entry"><a href="#r-dir.routine.registered.entry">[dir.routine.registered.entry]</a></div>
+<p>A REGISTERED declaration whose library loads, and whose entry is not a function
+that the library registers through the classic interface, raises <code>SYNTAX 90.999</code> when the section of the directive ends, as every REGISTERED declaration
+that finds no routine does. The entry <code>RxCalcTan</code> of the library <code>rxmath</code> is
+such an entry. The error is reported at the line of the directive, so a package
+with the declaration never loads. A library with a package entry is loaded as a
+package to find which kind its entry is, so its loader runs. When the loader
+raises a condition, the directive raises that condition, and leaves no
+registration behind: <a href="../native/index.html#the-fixture-libraries">the fixture library
+<code>specraising</code></a> has a loader that
+raises <code>SYNTAX 93.900</code>.</p>
 <pre><code class="language-rexx">signal on syntax name e
 src = .array~of('call tt 0', -
   '::routine tt external "registered rxmath RxCalcTan"')

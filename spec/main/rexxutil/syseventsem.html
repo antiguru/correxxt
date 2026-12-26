@@ -598,32 +598,52 @@ say 'after'
 </code></pre>
 <p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-util.syseventsem.deviation.158"><a href="#r-util.syseventsem.deviation.158">[util.syseventsem.deviation.158]</a> <a class="deviation-link" href="../deviations.html#deviation-158">Deviation 158</a></div>
-<p>A whole number that is not the handle of an open semaphore makes every
-function of this page and of <a href="sysmutexsem.html">the mutex semaphore functions</a>
-that takes a handle answer <code>6</code>, and use no semaphore: the handle of a
-semaphore that is closed, a handle that arithmetic has rounded, as the sum `h</p>
-<ul>
-<li>0<code>of a handle of thirteen digits is under</code>NUMERIC DIGITS 9<code>, and a number that no call answered. ooRexx uses the number as the address of the semaphore and crashes, with a signal that ends the program, for a closed handle (all calls but SysCloseEventSem, which answers </code>6<code>), for a rounded one, as SysPostEventSem shows, and for a number that no call answered; SysRequestMutexSem with an event semaphore's handle hangs. The first example is a rounded handle and a closed one, the second a number that no call answered. SysResetEventSem answers </code>6<code>for such a handle like the others, as the third example shows. The handle of an open semaphore of the other kind, a mutex semaphore's handle given to an event function or an event semaphore's handle given to a mutex function, is such a number too: the call answers</code>6<code>and changes neither semaphore, as the fourth example shows. The spelling of a handle is unspecified: it is a string that carries the kind of its semaphore and a generation, so that the handle of a closed semaphore never names a semaphore that is created later. A call answers</code>6<code>for any whole number whose text is not exactly a handle that a create answered and that is still open, a handle that is spelled again (with a sign, a blank or an exponent) included. Programs compare the answers of the calls and do not depend on the text of a handle. The fifth example spells a handle again, and gives the handle of a closed semaphore after a new one is created: both answer</code>6` and change nothing, and the new semaphore is still open.</li>
-</ul>
+<p>A whole number that is not the handle of an open semaphore makes every function
+of this page and of <a href="sysmutexsem.html">the mutex semaphore functions</a> that takes
+a handle answer <code>6</code>, and use no semaphore: the handle of a semaphore that is
+closed, a handle that arithmetic has rounded, as the sum <code>h + 0</code> of a handle of
+thirteen digits is under <code>NUMERIC DIGITS 9</code>, and a number that no call
+answered. ooRexx answers <code>6</code> for these as well. The first example is a rounded
+handle and a closed one, the second a number that no call answered.
+SysResetEventSem answers <code>6</code> for such a handle like the others, as the third
+example shows. The handle of an open semaphore of the other kind, a mutex
+semaphore's handle given to an event function or an event semaphore's handle
+given to a mutex function, is such a number too: the call answers <code>6</code> and
+changes neither semaphore, as the fourth example shows. ooRexx uses such a
+handle as the semaphore it names, so that the call answers <code>0</code> and acts on that
+semaphore. The spelling of a handle is unspecified: it is a string that carries
+the kind of its semaphore and a generation, so that the handle of a closed
+semaphore never names a semaphore that is created later. A call answers <code>6</code> for
+any whole number whose text is not exactly a handle that a create answered and
+that is still open, a handle that is spelled again (with a sign, a blank or an
+exponent) included. Programs compare the answers of the calls and do not depend
+on the text of a handle. The fifth example spells a handle again, and gives the
+handle of a closed semaphore after a new one is created: both answer <code>6</code> and
+change nothing, and the new semaphore is still open. ooRexx reads a handle that
+is spelled again as the handle, and the handle of a closed semaphore can name a
+semaphore created later.</p>
 <pre><code class="language-rexx">h = SysCreateEventSem()
 r = h + 0
 say (r \== h) SysPostEventSem(r) SysWaitEventSem(r, 10) SysCloseEventSem(r)
 call SysCloseEventSem h
 say SysPostEventSem(h) SysWaitEventSem(h, 10)
 </code></pre>
-<pre><code class="language-output">1 6 6 6
+<pre><code class="language-output alike">1 6 6 6
 6 6
 </code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
 <pre><code class="language-rexx">say SysPostEventSem(12345) SysWaitEventSem(12345, 10) SysCloseEventSem(12345)
 </code></pre>
-<pre><code class="language-output">6 6 6
+<pre><code class="language-output alike">6 6 6
 </code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
 <pre><code class="language-rexx">h = SysCreateEventSem()
 call SysCloseEventSem h
 say SysResetEventSem(h)
 </code></pre>
-<pre><code class="language-output">6
+<pre><code class="language-output alike">6
 </code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
 <pre><code class="language-rexx">e = SysCreateEventSem()
 m = SysCreateMutexSem('')
 say SysPostEventSem(m) SysResetEventSem(m) SysCloseEventSem(m)

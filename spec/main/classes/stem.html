@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="stem"><a class="header" href="#stem">Stem</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Collection Classes &gt; Stem Class; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; new (Class Method); Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; []; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; []=; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; allIndexes; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; allItems; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; at; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; empty; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; hasIndex; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; hasItem; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; index; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; isEmpty; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; items; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; makeArray; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; put; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; remove; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; removeItem; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; request; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; supplier; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; toDirectory; Builtin Classes &gt; Collection Classes &gt; Stem Class &gt; unknown</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-1">D1</a>, <a href="../deviations.html#deviation-68">D68</a>, <a href="../deviations.html#deviation-81">D81</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-124">D124</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-1">D1</a>, <a href="../deviations.html#deviation-68">D68</a>, <a href="../deviations.html#deviation-81">D81</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-118">D118</a></p>
 <p>A <code>Stem</code> is the collection that a stem symbol names: <a href="../expressions/variables.html#r-expr.variables.stem">the value of a stem
 symbol</a> is a <code>Stem</code> object, and the compound variables
 of the stem are its entries. An entry is a tail, a string, and the item stored
@@ -1043,6 +1043,28 @@ say (s~removeItem(q) == .nil) .local~n s~items
 1 3
 1 3 3
 </code></pre>
+<div class="rule" id="r-class.stem.request.array"><a href="#r-class.stem.request.array">[class.stem.request.array]</a></div>
+<p>An answer of <code>request</code> with <code>ARRAY</code> that is not an <code>Array</code> or an instance of a
+subclass of <code>Array</code> is refused as the array of arguments of <code>unknown</code>, which
+raises <code>SYNTAX 98.913</code>, whatever collection the answer is. In the example the
+answer is a queue.</p>
+<pre><code class="language-rexx">s = .stem~new
+s[] = 'abc'
+call try "s~unknown('SUBSTR', .ans~new)"
+exit
+try:
+  signal on syntax name bad
+  interpret 'r =' arg(1)
+  say arg(1) '=&gt;' r
+  return
+bad: say arg(1) '=&gt;' condition('o')~code
+  return
+::class ans
+::method request
+  return .queue~of('x')
+</code></pre>
+<pre><code class="language-output">s~unknown('SUBSTR', .ans~new) =&gt; 98.913
+</code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-class.stem.deviation.1"><a href="#r-class.stem.deviation.1">[class.stem.deviation.1]</a> <a class="deviation-link" href="../deviations.html#deviation-1">Deviation 1</a></div>
 <p>The answers of <code>allIndexes</code>, <code>allItems</code>, <code>makeArray</code> and <code>supplier</code> list the
@@ -1154,30 +1176,6 @@ say s~unknown('SUBSTR', l)
 </code></pre>
 <pre><code class="language-output">request ARRAY
 b
-</code></pre>
-<div class="rule" id="r-class.stem.deviation.124"><a href="#r-class.stem.deviation.124">[class.stem.deviation.124]</a> <a class="deviation-link" href="../deviations.html#deviation-124">Deviation 124</a></div>
-<p>An answer of <code>request</code> with <code>ARRAY</code> that is not an <code>Array</code> or an instance of a
-subclass of <code>Array</code> is refused as the array of arguments of <code>unknown</code>, which
-raises <code>SYNTAX 98.913</code>, whatever collection the answer is. ooRexx accepts a
-<code>Queue</code> or a <code>CircularQueue</code> as such an answer and uses its items, and crashes
-for a <code>List</code>, a <code>Bag</code>, a <code>Table</code> or a <code>Directory</code>, among others. In the example
-the answer is a queue.</p>
-<pre><code class="language-rexx">s = .stem~new
-s[] = 'abc'
-call try "s~unknown('SUBSTR', .ans~new)"
-exit
-try:
-  signal on syntax name bad
-  interpret 'r =' arg(1)
-  say arg(1) '=&gt;' r
-  return
-bad: say arg(1) '=&gt;' condition('o')~code
-  return
-::class ans
-::method request
-  return .queue~of('x')
-</code></pre>
-<pre><code class="language-output">s~unknown('SUBSTR', .ans~new) =&gt; 98.913
 </code></pre>
 
                     </main>

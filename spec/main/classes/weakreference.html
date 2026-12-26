@@ -372,9 +372,10 @@ do 2000000 while w~value \== .nil
 end
 say (w~value == .nil)
 </code></pre>
-<pre><code class="language-output">1
+<pre><code class="language-output alike">1
 1
 </code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
 <div class="rule" id="r-class.weakreference.deviation.36"><a href="#r-class.weakreference.deviation.36">[class.weakreference.deviation.36]</a> <a class="deviation-link" href="../deviations.html#deviation-36">Deviation 36</a></div>
 <p>A string or a number that is not an instance of a subclass is value-based, and
 whether equal values are one object is not specified, so when a reference to
@@ -388,8 +389,9 @@ n = 12 + 30
 v = .weakreference~new(n)
 say w~value v~value
 </code></pre>
-<pre><code class="language-output">abcdef 42
+<pre><code class="language-output alike">abcdef 42
 </code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
 
                     </main>
 

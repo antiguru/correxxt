@@ -655,11 +655,10 @@ route. ooRexx copies them when the copy is reached through a scope override.</p>
 happens at once and SIGL names the raising clause. ooRexx runs the next
 clause first.</p>
 <p class="deviation-uses">Stated in <a href="conditions/traps.html#r-cond.traps.deviation.64"><code>cond.traps.deviation.64</code></a>.</p>
-<h2 id="deviation-65"><a class="header" href="#deviation-65">65. RAISE RETURN and EXIT values</a></h2>
-<p>A value on RAISE's RETURN or EXIT option is the condition object's RESULT
-for every condition, and a RAISE PROPAGATE keeps it. ooRexx sets RESULT only
-for SYNTAX.</p>
-<p class="deviation-uses">Stated in <a href="instructions/raise.html#r-instr.raise.deviation.65"><code>instr.raise.deviation.65</code></a>.</p>
+<h2 id="deviation-65"><a class="header" href="#deviation-65">65. Withdrawn</a></h2>
+<p>RAISE RETURN and EXIT values, as in ooRexx r14327
+(<a href="instructions/raise.html#r-instr.raise.result.condition">rule</a>). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).</p>
 <h2 id="deviation-66"><a class="header" href="#deviation-66">66. Frame name for a 16.1 inside INTERPRET</a></h2>
 <p>When a condition occurs in INTERPRET text and the SIGNAL ON trap for it names
 a label that does not exist, the one PROGRAM frame of the 16.1 condition keeps
@@ -936,11 +935,11 @@ was written or computed. <code>request('ARRAY')</code> sent to a number literal 
 <code>12</code> answers the array that <code>makeArray</code> answers. ooRexx answers <code>.nil</code> when the
 number is stored as a whole number, as a whole-number literal or the result of
 arithmetic is. Equal literals of a program share one stored value, so a quoted
-<code>'12'</code> behaves the same way when the literal <code>12</code> was used before it. The same
-storage shows where a string is read as text: an item of an <code>Array</code> whose
-<code>objectName</code> answers such a number is written by <code>makeString</code> and <code>toString</code>
-as the digits; ooRexx writes bytes of its stored form.</p>
-<p class="deviation-uses">Stated in <a href="classes/array.html#r-class.array.deviation.107"><code>class.array.deviation.107</code></a>, <a href="classes/object.html#r-class.object.deviation.107"><code>class.object.deviation.107</code></a>.</p>
+<code>'12'</code> behaves the same way when the literal <code>12</code> was used before it. An item
+of an <code>Array</code> whose <code>objectName</code> answers such a number is written as its digits
+on both (<a href="classes/array.html#r-class.array.makestring.objectname">rule</a>). Narrowed on 2026-12-26,
+when ooRexx r14327 wrote such an item as its digits too (#2244).</p>
+<p class="deviation-uses">Stated in <a href="classes/object.html#r-class.object.deviation.107"><code>class.object.deviation.107</code></a>.</p>
 <h2 id="deviation-108"><a class="header" href="#deviation-108">108. Withdrawn</a></h2>
 <p>A supplier that is not a Supplier: correxxt raises <code>SYNTAX 98.994</code> as ooRexx
 does since upstream bug #2152, ruled by the owner on 2026-11-20 (#855).</p>
@@ -986,16 +985,11 @@ first message only to look for a package that is already loaded under that
 name and for a macro of that name; otherwise it sends the second message
 with the full name of the file the program asked for, and loads that file.</p>
 <p class="deviation-uses">Stated in <a href="classes/routine.html#r-class.routine.deviation.111"><code>class.routine.deviation.111</code></a>.</p>
-<h2 id="deviation-112"><a class="header" href="#deviation-112">112. Array items of a loadPackage source are read through request</a></h2>
-<p>An item of the source array of <code>loadPackage</code> that is not a string is read as
-<code>Method~new</code> and <code>Package~new</code> read one, by sending it <code>request</code> with the
-argument <code>STRING</code>; an answer that is not a string raises the same error as
-there, and a hole followed by an item raises the error that the source rule of
-<code>new</code> gives for it. ooRexx reads an instance of a subclass of <code>String</code> and a
-<code>MutableBuffer</code> by their text as well. Any other item it sends <code>objectName</code>,
-not <code>request</code>, and uses the answer as the line, so an item whose <code>request</code>
-answers no string raises no error; it crashes on a hole followed by an item.</p>
-<p class="deviation-uses">Stated in <a href="classes/package.html#r-class.package.deviation.112"><code>class.package.deviation.112</code></a>.</p>
+<h2 id="deviation-112"><a class="header" href="#deviation-112">112. Withdrawn</a></h2>
+<p>Array items of a loadPackage source are read through request, as in ooRexx
+r14327 (<a href="classes/package.html#r-class.package.loadpackage.items">rule</a>). Withdrawn on 2026-12-26,
+when the oracle answered every example of the Deviation as correxxt does
+(#2244).</p>
 <h2 id="deviation-113"><a class="header" href="#deviation-113">113. A message keeps a copy of its argument array</a></h2>
 <p><code>Message~new</code> with the option <code>A</code> keeps a copy of the argument array, so later
 changes to the caller's array do not reach the message, and the number of
@@ -1074,21 +1068,10 @@ that holds a method of a name other than <code>UNKNOWN</code>, also when that is
 holds, and 1 when <code>items</code> answers 0. ooRexx answers 1 for a directory that
 holds only methods.</p>
 <p class="deviation-uses">Stated in <a href="classes/directory.html#r-class.directory.deviation.123"><code>class.directory.deviation.123</code></a>, <a href="classes/properties.html#r-class.properties.deviation.123"><code>class.properties.deviation.123</code></a>.</p>
-<h2 id="deviation-124"><a class="header" href="#deviation-124">124. An argument array answered by request is an Array</a></h2>
-<p>An answer of <code>request</code> with <code>ARRAY</code> that is used as an array of arguments
-(<code>sendWith</code>, <code>startWith</code> and <code>run</code> with the option <code>A</code> of <code>Object</code>, <code>new</code>,
-<code>sendWith</code>, <code>startWith</code> and <code>replyWith</code> of <code>Message</code>, <code>callWith</code> of <code>Routine</code>,
-<code>unknown</code> of <code>Stem</code>, <code>VariableReference</code>, <code>Directory</code>, <code>StringTable</code> and
-<code>Monitor</code>, and the value of ARGUMENTS of FORWARD) or as an array of items or
-indexes (<code>new</code> and <code>init</code> of <code>Supplier</code>) is accepted only when it is an
-<code>Array</code> or an instance of a subclass of <code>Array</code> of one dimension; any other
-object, a <code>Queue</code> included, raises the error that the reading method gives for
-an answer that is no array. ooRexx uses the items of a <code>Queue</code> or a
-<code>CircularQueue</code> as the arguments, or as the items or indexes of a <code>Supplier</code>,
-except that <code>Message</code> passes as many arguments as the queue has storage, the
-items followed by omitted ones, and for the arguments it crashes for a <code>List</code>,
-a <code>Bag</code>, a <code>Table</code> or a <code>Directory</code>.</p>
-<p class="deviation-uses">Stated in <a href="classes/directory.html#r-class.directory.deviation.124"><code>class.directory.deviation.124</code></a>, <a href="classes/message.html#r-class.message.deviation.124"><code>class.message.deviation.124</code></a>, <a href="classes/monitor.html#r-class.monitor.deviation.124"><code>class.monitor.deviation.124</code></a>, <a href="classes/object.html#r-class.object.deviation.124"><code>class.object.deviation.124</code></a>, <a href="classes/properties.html#r-class.properties.deviation.124"><code>class.properties.deviation.124</code></a>, <a href="classes/routine.html#r-class.routine.deviation.124"><code>class.routine.deviation.124</code></a>, <a href="classes/stem.html#r-class.stem.deviation.124"><code>class.stem.deviation.124</code></a>, <a href="classes/stringtable.html#r-class.stringtable.deviation.124"><code>class.stringtable.deviation.124</code></a>, <a href="classes/supplier.html#r-class.supplier.deviation.124"><code>class.supplier.deviation.124</code></a>, <a href="classes/variablereference.html#r-class.variablereference.deviation.124"><code>class.variablereference.deviation.124</code></a>, <a href="instructions/forward.html#r-instr.forward.deviation.124"><code>instr.forward.deviation.124</code></a>.</p>
+<h2 id="deviation-124"><a class="header" href="#deviation-124">124. Withdrawn</a></h2>
+<p>An argument array answered by request is an Array, as in ooRexx r14327
+(<a href="classes/object.html#r-class.object.request.array">rule</a>). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).</p>
 <h2 id="deviation-125"><a class="header" href="#deviation-125">125. A List operand is read in its own order</a></h2>
 <p>A <code>List</code> that <code>allItems</code> or <code>makeArray</code> answers for the argument of <code>putAll</code>,
 <code>union</code>, <code>intersection</code>, <code>xor</code> or <code>subset</code> of a <code>Set</code>, or of those and
@@ -1246,21 +1229,10 @@ not open, as any new stream with that name is; the original is unchanged, and
 the copy and the original do not share a read position. ooRexx's copy shares
 the original's internal state, and the process ends abnormally when it ends.</p>
 <p class="deviation-uses">Stated in <a href="classes/stream.html#r-class.stream.deviation.142"><code>class.stream.deviation.142</code></a>.</p>
-<h2 id="deviation-143"><a class="header" href="#deviation-143">143. A REGISTERED routine whose entry is not a classic function</a></h2>
-<p>A <code>::ROUTINE</code> directive with <code>EXTERNAL "REGISTERED library entry"</code>, whose
-library loads and whose entry is not a function that the library registers
-through the classic interface, is refused with <code>SYNTAX 90.999</code> when the
-directive ends. ooRexx accepts the directive for some such entries,
-<code>RxCalcTan</code> of <code>rxmath</code> among them, and the process ends when the routine is
-called; for others, <code>SysSleep</code> of <code>rexxutil</code> among them, it raises the same
-error.</p>
-<p>A library with a package entry is loaded as a package to find which kind its
-entry is, so its loader runs. When the loader raises a condition, the
-directive raises that condition instead, and leaves no registration behind.
-ooRexx looks the entry up in the library without loading it as a package: the
-loader does not run, the directive installs, the registration stays, and
-calling the routine calls the entry. Ruled by the owner on 2026-11-20 (#853).</p>
-<p class="deviation-uses">Stated in <a href="directives/routine.html#r-dir.routine.deviation.143"><code>dir.routine.deviation.143</code></a>.</p>
+<h2 id="deviation-143"><a class="header" href="#deviation-143">143. Withdrawn</a></h2>
+<p>A REGISTERED routine whose entry is not a classic function, as in ooRexx r14327
+(<a href="directives/routine.html#r-dir.routine.registered.entry">rule</a>). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).</p>
 <h2 id="deviation-144"><a class="header" href="#deviation-144">144. LINES of a standard stream in normal mode</a></h2>
 <p>LINES with a name that denotes the standard input, output or error stream, and
 no option or an option other than <code>C</code>, sends the message <code>LINES</code> to that entry
@@ -1340,13 +1312,10 @@ of the listing, and a symbolic link that points to nothing is listed as a
 file with the data of the link itself and the kind <code>l</code>. ooRexx lists both
 with the date, size and permissions that it left from another entry.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/sysfiletree.html#r-util.sysfiletree.deviation.154"><code>util.sysfiletree.deviation.154</code></a>.</p>
-<h2 id="deviation-155"><a class="header" href="#deviation-155">155. SysFileCopy protects the target</a></h2>
-<p>A <code>source</code> that is a directory answers <code>21</code> before <code>target</code> is opened, so
-<code>target</code> is neither made nor changed, and a <code>target</code> that is the same file as
-<code>source</code>, found by device and inode number through any name, hard link or
-symbolic link, answers <code>17</code> and changes nothing. ooRexx empties <code>target</code> in
-both cases, makes it when it is not there, and answers <code>0</code> for a hard link.</p>
-<p class="deviation-uses">Stated in <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.155"><code>util.sysfilecopy.deviation.155</code></a>.</p>
+<h2 id="deviation-155"><a class="header" href="#deviation-155">155. Withdrawn</a></h2>
+<p>SysFileCopy protects the target, as in ooRexx r14327
+(<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.target">rule</a>). Withdrawn on 2026-12-26, when the oracle
+answered every example of the Deviation as correxxt does (#2244).</p>
 <h2 id="deviation-156"><a class="header" href="#deviation-156">156. SysSetPriority changes the priority of the process</a></h2>
 <p>SysSetPriority changes the priority of the whole process, whichever activity
 calls it, so that every activity, running or started later, and every command
@@ -1358,19 +1327,20 @@ system thread that runs the calling activity.</p>
 correxxt and on ooRexx r14327 (ooRexx r14252, upstream bug #2277). See the
 <a href="rexxutil/syswait.html#r-util.syswait.no-child">rule</a>.</p>
 <h2 id="deviation-158"><a class="header" href="#deviation-158">158. A semaphore function with a handle that names no open semaphore</a></h2>
-<p>A RexxUtil semaphore function called with a whole number that is not the
-handle of an open semaphore, such as the handle of a closed semaphore, a
-handle that arithmetic has rounded, a number that no call answered or the
-handle of an open semaphore of the other kind, answers <code>6</code> and changes no
-semaphore. A handle carries the kind of its semaphore and a generation, so
-that a stale handle never names a semaphore that reuses its place, and a
-number whose text is not exactly a live handle, a handle that is spelled again
-included, names no semaphore. ooRexx uses the number as an address. A closed
-handle can end the program with a signal. A repeated SysCloseEventSem answers
-<code>6</code>, and a repeated SysCloseMutexSem can answer <code>6</code> or end with a signal.
-A rounded handle, as SysPostEventSem shows, or a number that no call answered
-can also end the program with a signal. SysRequestMutexSem with an event
-semaphore's handle hangs.</p>
+<p>A RexxUtil semaphore function called with a whole number that is not the handle
+of an open semaphore, such as the handle of a closed semaphore, a handle that
+arithmetic has rounded, a number that no call answered or the handle of an open
+semaphore of the other kind, answers <code>6</code> and changes no semaphore. A handle
+carries the kind of its semaphore and a generation, so that a stale handle
+never names a semaphore that reuses its place, and a number whose text is not
+exactly a live handle, a handle that is spelled again included, names no
+semaphore. ooRexx answers <code>6</code> for a closed handle, a rounded one and a number
+that no call answered as well. It uses the handle of a semaphore of the other
+kind as that semaphore, so that a post, a reset or a close acts on it, and
+SysRequestMutexSem with an event semaphore's handle answers <code>121</code>. It reads a
+handle that is spelled again as the handle, and the handle of a closed
+semaphore can name a semaphore created later. Narrowed on 2026-12-26, when
+ooRexx r14327 answered <code>6</code> for the closed, rounded and unknown handles (#2244).</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/syseventsem.html#r-util.syseventsem.deviation.158"><code>util.syseventsem.deviation.158</code></a>, <a href="rexxutil/sysmutexsem.html#r-util.sysmutexsem.deviation.158"><code>util.sysmutexsem.deviation.158</code></a>.</p>
 <h2 id="deviation-159"><a class="header" href="#deviation-159">159. A save onto a file that may not be written</a></h2>
 <p>A save of the macrospace onto a file that is there and may not be written
@@ -1731,35 +1701,27 @@ leaves this Deviation. Ruled by the owner on 2026-11-28, with the faults of
 a feature using codes ooRexx already defines (25.924, and error 15 for
 <code>UNICODE_LITERALS</code>).</p>
 <p class="deviation-uses">Stated in <a href="directives/options.html#r-dir.options.deviation.186"><code>dir.options.deviation.186</code></a>, <a href="experimental/index.html#r-exp.index.deviation.186"><code>exp.index.deviation.186</code></a>.</p>
-<h2 id="deviation-187"><a class="header" href="#deviation-187">187. Traceback and position of a HALT, NOMETHOD or SYNTAX raised below a block with FINALLY</a></h2>
+<h2 id="deviation-187"><a class="header" href="#deviation-187">187. Indentation of a RAISE in a block with FINALLY below the trap</a></h2>
 <p>A SYNTAX error that a RAISE SYNTAX with no RETURN raises in an internal routine
-or an INTERPRET, and the SYNTAX error that an untrapped HALT or NOMETHOD becomes
-when a RAISE with no RETURN raises it there, has a traceback with a line for
-each level the error leaves, the level of the RAISE first, and its position is
-the line of the RAISE. Each clause of that traceback shows at the indentation of
-its block, as for any other block. Where the error leaves a DO, LOOP or SELECT
-block with a FINALLY clause in those internal routines and that INTERPRET text,
-ooRexx drops the levels below the level of the outermost such block: the
-traceback starts at the clause of that level in the block, and the position of
-the error, and the line its report names, are that clause's. ooRexx also shows a
-clause of the traceback that is inside such a block at the indentation of the
-outermost such block around it. Where the blocks the error leaves have no
-FINALLY clause, and where they are in the code of the program, <code>::ROUTINE</code> or
-method itself, outside its internal routines and INTERPRET text, the two give
-the same traceback and position (<a href="instructions/finally.html#r-instr.finally.deviation.187">rule</a>). Ruled
-by the owner on 2026-11-27, for the dropped levels on 2026-12-04 (#1248), and
-for SYNTAX on 2026-12-08 (#1414).</p>
+or an INTERPRET, and the SYNTAX error that an untrapped HALT or NOMETHOD
+becomes when a RAISE with no RETURN raises it there, has a traceback with a
+line for each level the error leaves, the level of the RAISE first, and its
+position is the line of the RAISE. Each clause of that traceback shows at the
+indentation of its block, as for any other block. Where the RAISE is inside a
+DO, LOOP or SELECT block with a FINALLY clause in those internal routines and
+that INTERPRET text, ooRexx shows the RAISE at the indentation of the outermost
+such block around it. The levels and the position are the same on both, and so
+is the indentation of every other clause
+(<a href="instructions/finally.html#r-instr.finally.deviation.187">rule</a>). Ruled by the owner on 2026-11-27, for
+the dropped levels on 2026-12-04 (#1248), and for SYNTAX on 2026-12-08 (#1414).
+Narrowed on 2026-12-26, when ooRexx r14327 kept the levels that it had dropped
+(#2244).</p>
 <p class="deviation-uses">Stated in <a href="instructions/finally.html#r-instr.finally.deviation.187"><code>instr.finally.deviation.187</code></a>. Cited in <a href="instructions/catch.html">CATCH</a>.</p>
-<h2 id="deviation-188"><a class="header" href="#deviation-188">188. The FINALLY clause after a RETURN, EXIT or SIGNAL typed at a pause</a></h2>
-<p>A RETURN, EXIT or SIGNAL typed at an interactive trace pause in a block with a
-FINALLY clause leaves the block as the same instruction in the program does:
-the FINALLY clause is traced when it starts, and its instructions and the END
-of the block as they run. ooRexx runs the clause without tracing the FINALLY
-itself after a typed RETURN or SIGNAL, and without tracing anything of the
-clause after a typed EXIT
-(<a href="instructions/finally.html#r-instr.finally.deviation.188">rule</a>). Ruled by the owner on 2026-11-27, and
-for EXIT and SIGNAL on 2026-11-28.</p>
-<p class="deviation-uses">Stated in <a href="instructions/finally.html#r-instr.finally.deviation.188"><code>instr.finally.deviation.188</code></a>.</p>
+<h2 id="deviation-188"><a class="header" href="#deviation-188">188. Withdrawn</a></h2>
+<p>The FINALLY clause after a RETURN, EXIT or SIGNAL typed at a pause, as in
+ooRexx r14327 (<a href="instructions/finally.html#r-instr.finally.pause.trace">rule</a>). Withdrawn on 2026-12-26,
+when the oracle answered every example of the Deviation as correxxt does
+(#2244).</p>
 <h2 id="deviation-189"><a class="header" href="#deviation-189">189. A failed send's condition object that ooRexx changes once settled, or shares with other messages</a></h2>
 <p>The condition object <code>errorCondition</code> answers for a failed send is fixed once
 the send is settled (<a href="classes/message.html#r-class.message.errorcondition.fixed">rule</a>), where
@@ -1987,13 +1949,10 @@ the loopback range is there, it does not find it and answers an address that no
 interface has (<a href="rxsock/sockets.html#r-rxsock.sockets.deviation.217">rule</a>). Ruled by the owner on
 2026-12-11 (#1548).</p>
 <p class="deviation-uses">Stated in <a href="rxsock/sockets.html#r-rxsock.sockets.deviation.217"><code>rxsock.sockets.deviation.217</code></a>.</p>
-<h2 id="deviation-218"><a class="header" href="#deviation-218">218. A MIME multipart takes its type</a></h2>
-<p><code>.mimemultipart~new</code> of the <code>mime.cls</code> package takes an optional content type,
-by default <code>multipart/mixed</code>, as the rxsock book says. ooRexx takes no
-argument and raises <code>SYNTAX 93.902</code> for one
-(<a href="rxsock/mime.html#r-rxsock.mime.deviation.218">rule</a>). Ruled by the owner on 2026-12-13
-(#1550).</p>
-<p class="deviation-uses">Stated in <a href="rxsock/mime.html#r-rxsock.mime.deviation.218"><code>rxsock.mime.deviation.218</code></a>.</p>
+<h2 id="deviation-218"><a class="header" href="#deviation-218">218. Withdrawn</a></h2>
+<p>A MIME multipart takes its type, as in ooRexx r14327
+(<a href="rxsock/mime.html#r-rxsock.mime.multipart.type">rule</a>). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).</p>
 <h2 id="deviation-219"><a class="header" href="#deviation-219">219. An SMTP session's local host is its name</a></h2>
 <p><code>localhost</code> of an <code>smtp</code> session from the <code>smtp.cls</code> package answers the local
 host's name as <code>SockGetHostName</code> answers it and cannot be assigned, as the
@@ -2014,89 +1973,53 @@ it the null string after <code>connect</code> and an empty <code>Array</code> af
 <p>A <code>::REQUIRES</code> directive without <code>LIBRARY</code>, and <code>new</code> and <code>loadPackage</code> of
 <code>Package</code> given only a name, find a macro in the macrospace as ooRexx does
 (<a href="environment/search.html#r-env.search.required">the required rule</a>). Withdrawn (#1673).</p>
-<h2 id="deviation-222"><a class="header" href="#deviation-222">222. Network resolves no null string</a></h2>
-<p><code>resolve</code> of the <code>Network</code> class from the <code>oosockets.cls</code> package raises
-<code>SYNTAX 88.908</code> for a host that is the null string, as the ooSockets book says
-of an empty host. ooRexx looks the null string up and raises <code>SYNTAX 48.3</code>,
-unknown host (<a href="oosockets/network.html#r-oosockets.network.deviation.222">rule</a>). Ruled by the owner
-on 2026-12-15 (#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/network.html#r-oosockets.network.deviation.222"><code>oosockets.network.deviation.222</code></a>.</p>
-<h2 id="deviation-223"><a class="header" href="#deviation-223">223. ooSockets methods without arguments take none</a></h2>
-<p>A method of the <code>oosockets.cls</code> package that its book documents without
-arguments, such as <code>close</code>, <code>flush</code>, <code>description</code> or <code>localAddress</code>, raises
-<code>SYNTAX 93.902</code> when it is given one, as a built-in method does. ooRexx raises
-it for some of them, such as <code>shutdownInput</code> and the getters of attributes
-like <code>lineEnd</code> and <code>readTimeout</code>, and ignores the argument for the others,
-which then do what they do without it
-(<a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.223">rule</a>). Ruled by the owner on
-2026-12-15 (#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/dns.html#r-oosockets.dns.deviation.223"><code>oosockets.dns.deviation.223</code></a>, <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.223"><code>oosockets.tcpsocket.deviation.223</code></a>, <a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.deviation.223"><code>oosockets.tlsoptions.deviation.223</code></a>, <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.223"><code>oosockets.udpsocket.deviation.223</code></a>.</p>
+<h2 id="deviation-222"><a class="header" href="#deviation-222">222. Withdrawn</a></h2>
+<p>Network resolves no null string, as in ooRexx r14327
+(<a href="oosockets/network.html#r-oosockets.network.resolve.empty">rule</a>). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).</p>
+<h2 id="deviation-223"><a class="header" href="#deviation-223">223. Withdrawn</a></h2>
+<p>ooSockets methods without arguments take none, as in ooRexx r14327
+(<a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.noargs">rule</a>). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).</p>
 <h2 id="deviation-224"><a class="header" href="#deviation-224">224. Withdrawn</a></h2>
 <p>A read or a write of a <code>TCPSocket</code> that waits while another activity closes
 the socket ends with the description <code>NOTREADY:closed</code> on correxxt and on
 ooRexx r14230. See the <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.close.others.description">rule for
 TCPSocket</a>. Withdrawn on
 2026-12-21.</p>
-<h2 id="deviation-225"><a class="header" href="#deviation-225">225. bufferOutput takes no .nil</a></h2>
-<p>Setting <code>bufferOutput</code> of a <code>TCPSocket</code> of the <code>oosockets.cls</code> package to
-<code>.nil</code> raises <code>SYNTAX 88.917</code>, as any other value that is not <code>.true</code>,
-<code>.false</code> or a positive whole number does. ooRexx raises <code>SYNTAX 97.1</code>
-(<a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.225">rule</a>). Ruled by the owner on
-2026-12-15 (#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.225"><code>oosockets.tcpsocket.deviation.225</code></a>.</p>
-<h2 id="deviation-226"><a class="header" href="#deviation-226">226. select takes a collection's items</a></h2>
-<p><code>select</code> of the <code>Network</code> class from the <code>oosockets.cls</code> package takes the
-sockets of any collection from its items, a <code>Directory</code>'s and a <code>Stem</code>'s as
-well. ooRexx takes a <code>Directory</code>'s indexes and a <code>Stem</code>'s tails, and raises
-<code>SYNTAX 88.917</code> for them as items that are not sockets
-(<a href="oosockets/network.html#r-oosockets.network.deviation.226">rule</a>). Ruled by the owner on 2026-12-16
-(#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/network.html#r-oosockets.network.deviation.226"><code>oosockets.network.deviation.226</code></a>.</p>
-<h2 id="deviation-227"><a class="header" href="#deviation-227">227. read takes what has come since</a></h2>
-<p><code>read</code> of a <code>TCPSocket</code> of the <code>oosockets.cls</code> package returns, besides the
-bytes it has taken in already, what has come since, as far as it goes without
-waiting, as the ooSockets book's "the bytes that have come" says. ooRexx
-returns only the bytes it had taken in
-(<a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.227">rule</a>). Ruled by the owner on
-2026-12-16 (#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.227"><code>oosockets.tcpsocket.deviation.227</code></a>.</p>
+<h2 id="deviation-225"><a class="header" href="#deviation-225">225. Withdrawn</a></h2>
+<p>bufferOutput takes no .nil, as in ooRexx r14327
+(<a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.bufferoutput.nil">rule</a>). Withdrawn on 2026-12-26, when
+the oracle answered every example of the Deviation as correxxt does (#2244).</p>
+<h2 id="deviation-226"><a class="header" href="#deviation-226">226. Withdrawn</a></h2>
+<p>select takes a collection's items, as in ooRexx r14327
+(<a href="oosockets/network.html#r-oosockets.network.select.items">rule</a>). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).</p>
+<h2 id="deviation-227"><a class="header" href="#deviation-227">227. Withdrawn</a></h2>
+<p>read takes what has come since, as in ooRexx r14327
+(<a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.read.more">rule</a>). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).</p>
 <h2 id="deviation-228"><a class="header" href="#deviation-228">228. Withdrawn</a></h2>
 <p>A value of <code>IP_TOS</code> outside 0 to 255 raises <code>SYNTAX 88.907</code> with the bounds on
 correxxt and on ooRexx r14230, as do values outside the bounds of
 <code>IPV6_TCLASS</code>, <code>IP_TTL</code> and <code>IPV6_UNICAST_HOPS</code>. See the <a href="oosockets/options.html#r-oosockets.options.range">rule for the
 bounds</a>. Withdrawn on 2026-12-21.</p>
-<h2 id="deviation-229"><a class="header" href="#deviation-229">229. SO_LINGER takes a fraction of a second</a></h2>
-<p>The option <code>SO_LINGER</code> of a <code>TCPSocket</code> of the <code>oosockets.cls</code> package takes
-its seconds with a fraction, as the <code>linger</code> attribute does, so that what it
-reads can be set again. ooRexx takes only whole seconds and raises
-<code>SYNTAX 88.917</code> for a fraction, though it reads the fraction <code>linger</code> was set
-to (<a href="oosockets/options.html#r-oosockets.options.deviation.229">rule</a>). Ruled by the owner on
-2026-12-16 (#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/options.html#r-oosockets.options.deviation.229"><code>oosockets.options.deviation.229</code></a>.</p>
-<h2 id="deviation-230"><a class="header" href="#deviation-230">230. DNS answer codes 6 to 11 by their names</a></h2>
-<p>The second item of <code>ADDITIONAL</code> of the error a <code>Network~lookup</code> of the
-<code>oosockets.cls</code> package raises for a name server's answer code from 6 to 11
-is the name the DNS gives that code (<code>YXDOMAIN</code>, <code>YXRRSET</code>, <code>NXRRSET</code>,
-<code>NOTAUTH</code>, <code>NOTZONE</code>, <code>DSOTYPENI</code>); <code>RCODE</code> and the number is kept for 12 to
-15, which have none. ooRexx writes <code>RCODE</code> and the number for 6 to 11 as
-well (<a href="oosockets/dns.html#r-oosockets.dns.deviation.230">rule</a>). Ruled by the owner on
-2026-12-16 (#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/dns.html#r-oosockets.dns.deviation.230"><code>oosockets.dns.deviation.230</code></a>.</p>
-<h2 id="deviation-231"><a class="header" href="#deviation-231">231. A lookup's timeout is a SOCKET error</a></h2>
-<p>A <code>Network~lookup</code> of the <code>oosockets.cls</code> package that runs out of time
-raises <code>SYNTAX 48.3</code> with <code>SOCKET</code> as the fifth item of <code>ADDITIONAL</code>, as the
-package's other waits that run out do. ooRexx gives <code>DNS</code> there
-(<a href="oosockets/dns.html#r-oosockets.dns.deviation.231">rule</a>). Ruled by the owner on 2026-12-16
-(#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/dns.html#r-oosockets.dns.deviation.231"><code>oosockets.dns.deviation.231</code></a>.</p>
-<h2 id="deviation-232"><a class="header" href="#deviation-232">232. An IPv4-mapped AAAA address in mixed form</a></h2>
-<p>The <code>address</code> and <code>data</code> of an <code>AAAA</code> record that <code>Network~lookup</code> of the
-<code>oosockets.cls</code> package returns write an IPv4-mapped address with its last 32
-bits in dotted decimal (<code>::ffff:1.2.3.4</code>), as RFC 5952's section 5 recommends.
-ooRexx writes them as hexadecimal groups (<code>::ffff:102:304</code>)
-(<a href="oosockets/dns.html#r-oosockets.dns.deviation.232">rule</a>). Ruled by the owner on 2026-12-16
-(#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/dns.html#r-oosockets.dns.deviation.232"><code>oosockets.dns.deviation.232</code></a>.</p>
+<h2 id="deviation-229"><a class="header" href="#deviation-229">229. Withdrawn</a></h2>
+<p>SO_LINGER takes a fraction of a second, as in ooRexx r14327
+(<a href="oosockets/options.html#r-oosockets.options.linger.fraction">rule</a>). Withdrawn on 2026-12-26, when
+the oracle answered every example of the Deviation as correxxt does (#2244).</p>
+<h2 id="deviation-230"><a class="header" href="#deviation-230">230. Withdrawn</a></h2>
+<p>DNS answer codes 6 to 11 by their names, as in ooRexx r14327
+(<a href="oosockets/dns.html#r-oosockets.dns.rcode.names">rule</a>). Withdrawn on 2026-12-26, when the oracle
+answered every example of the Deviation as correxxt does (#2244).</p>
+<h2 id="deviation-231"><a class="header" href="#deviation-231">231. Withdrawn</a></h2>
+<p>A lookup's timeout is a SOCKET error, as in ooRexx r14327
+(<a href="oosockets/dns.html#r-oosockets.dns.timeout.place">rule</a>). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).</p>
+<h2 id="deviation-232"><a class="header" href="#deviation-232">232. Withdrawn</a></h2>
+<p>An IPv4-mapped AAAA address in mixed form, as in ooRexx r14327
+(<a href="oosockets/dns.html#r-oosockets.dns.aaaa.mapped">rule</a>). Withdrawn on 2026-12-26, when the oracle
+answered every example of the Deviation as correxxt does (#2244).</p>
 <h2 id="deviation-233"><a class="header" href="#deviation-233">233. Withdrawn</a></h2>
 <p>A <code>UDPSocket</code> made with <code>0.0.0.0</code> or <code>::</code> answers a sender from the address
 its datagram came to on correxxt and on ooRexx r14230. See the <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.send.from.every">rule for
@@ -2219,14 +2142,10 @@ it, <code>.nil</code> included, raises <code>SYNTAX 97.1</code>.</li>
 </ul>
 <p>Ruled by the owner on 2026-12-17 (#1806).</p>
 <p class="deviation-uses">Stated in <a href="classes/alarm.html#r-class.alarm.deviation.239"><code>class.alarm.deviation.239</code></a>, <a href="classes/circularqueue.html#r-class.circularqueue.deviation.239"><code>class.circularqueue.deviation.239</code></a>, <a href="classes/collection.html#r-class.collection.deviation.239"><code>class.collection.deviation.239</code></a>, <a href="classes/commandcontext.html#r-class.commandcontext.deviation.239"><code>class.commandcontext.deviation.239</code></a>, <a href="classes/commandhandler.html#r-class.commandhandler.deviation.239"><code>class.commandhandler.deviation.239</code></a>, <a href="classes/datetime.html#r-class.datetime.deviation.239"><code>class.datetime.deviation.239</code></a>, <a href="classes/file.html#r-class.file.deviation.239"><code>class.file.deviation.239</code></a>, <a href="classes/mapcollection.html#r-class.mapcollection.deviation.239"><code>class.mapcollection.deviation.239</code></a>, <a href="classes/orderedcollection.html#r-class.orderedcollection.deviation.239"><code>class.orderedcollection.deviation.239</code></a>, <a href="classes/set.html#r-class.set.deviation.239"><code>class.set.deviation.239</code></a>, <a href="classes/ticker.html#r-class.ticker.deviation.239"><code>class.ticker.deviation.239</code></a>, <a href="classes/timespan.html#r-class.timespan.deviation.239"><code>class.timespan.deviation.239</code></a>, <a href="classes/validate.html#r-class.validate.deviation.239"><code>class.validate.deviation.239</code></a>, <a href="instructions/catch.html#r-instr.catch.deviation.239"><code>instr.catch.deviation.239</code></a>.</p>
-<h2 id="deviation-240"><a class="header" href="#deviation-240">240. A short escape in a DNS name is refused</a></h2>
-<p>A name given to <code>Network~lookup</code> of the <code>oosockets.cls</code> package in which a
-<code>\</code> is followed by one or two digits and not a third raises <code>SYNTAX 88.917</code>,
-as a zone file's <code>\DDD</code> escape takes exactly three. ooRexx takes the digits as
-the label's text and asks for the name
-(<a href="oosockets/dns.html#r-oosockets.dns.deviation.240">rule</a>). Ruled by the owner on 2026-12-18
-(#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/dns.html#r-oosockets.dns.deviation.240"><code>oosockets.dns.deviation.240</code></a>.</p>
+<h2 id="deviation-240"><a class="header" href="#deviation-240">240. Withdrawn</a></h2>
+<p>A short escape in a DNS name is refused, as in ooRexx r14327
+(<a href="oosockets/dns.html#r-oosockets.dns.lookup.escape">rule</a>). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).</p>
 <h2 id="deviation-241"><a class="header" href="#deviation-241">241. The session queue with no API service</a></h2>
 <p>The <code>SESSION</code> queue works when the API service cannot be reached, whether no
 service runs and none can be started or its directory is refused (<a href="#deviation-86">Deviation
@@ -2302,14 +2221,10 @@ file goes (<a href="classes/file.html#r-class.file.deviation.247">rule</a>). ooR
 <code>absolutePath</code> and moves the file to the path the instance was made with.
 Ruled by the owner on 2026-12-18 (#1917).</p>
 <p class="deviation-uses">Stated in <a href="classes/file.html#r-class.file.deviation.247"><code>class.file.deviation.247</code></a>.</p>
-<h2 id="deviation-248"><a class="header" href="#deviation-248">248. A PEM key encrypted the older way is refused everywhere</a></h2>
-<p>A private key that <code>TLSOptions~certificate</code> of the <code>oosockets.cls</code> package
-reads from PEM text encrypted in the older way, with <code>Proc-Type</code> and
-<code>DEK-Info</code> lines, raises <code>SYNTAX 48.4</code> on every system, as ooRexx's book says
-Windows refuses it. ooRexx on other systems decrypts it with the password and
-takes it (<a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.deviation.248">rule</a>). Ruled by the owner on
-2026-12-18 (#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.deviation.248"><code>oosockets.tlsoptions.deviation.248</code></a>.</p>
+<h2 id="deviation-248"><a class="header" href="#deviation-248">248. Withdrawn</a></h2>
+<p>A PEM key encrypted the older way is refused everywhere, as in ooRexx r14327
+(<a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.key.legacy">rule</a>). Withdrawn on 2026-12-26, when the
+oracle answered every example of the Deviation as correxxt does (#2244).</p>
 <h2 id="deviation-249"><a class="header" href="#deviation-249">249. The key derivation budget</a></h2>
 <p>A PKCS#12 keystore or an encrypted private key that <code>TLSOptions~trust</code> or
 <code>TLSOptions~certificate</code> of the <code>oosockets.cls</code> package reads, whose key

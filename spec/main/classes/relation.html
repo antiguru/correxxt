@@ -1742,16 +1742,19 @@ z,y,w x
 keeps its own order: an entry put into one comes last in that one only (<a href="#r-class.relation.deviation.33">the
 hash order rule</a>).</p>
 <pre><code class="language-rexx">r = .relation~new
-r~put('x', 'k')
-r~put('y', 'j')
-r~remove('k')
-r~put('z', 'k')
+do i = 1 to 9
+  r~put(i, 'k' || i)
+end
+r~remove('k4')
+r~put('z', 'k4')
 c = r~copy
 c~put('q', 'n')
 r~put('w', 'm')
-say c~allIndexes~makeString('L', ',') r~allIndexes~makeString('L', ',')
+say c~allIndexes~makeString('L', ',')
+say r~allIndexes~makeString('L', ',')
 </code></pre>
-<pre><code class="language-output">j,k,n j,k,m
+<pre><code class="language-output">k1,k2,k3,k5,k6,k7,k8,k9,k4,n
+k1,k2,k3,k5,k6,k7,k8,k9,k4,m
 </code></pre>
 <div class="rule" id="r-class.relation.deviation.84"><a href="#r-class.relation.deviation.84">[class.relation.deviation.84]</a> <a class="deviation-link" href="../deviations.html#deviation-84">Deviation 84</a></div>
 <p>When the <code>==</code> that <code>remove</code> sends to an index, or that <code>removeItem</code> sends to

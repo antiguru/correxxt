@@ -72,7 +72,7 @@
 <a href=#72 id=72 data-nosnippet>72</a>/// (`\.` a dot, `\\` a backslash); every other byte is itself. An empty
 <a href=#73 id=73 data-nosnippet>73</a>/// label, a label past 63 bytes, a name past 255 on the wire, a `\` at the
 <a href=#74 id=74 data-nosnippet>74</a>/// end and a `\` with fewer than three digits
-<a href=#75 id=75 data-nosnippet>75</a>/// (`r[oosockets.dns.deviation.240]`) or a value past 255 are not names.
+<a href=#75 id=75 data-nosnippet>75</a>/// (`r[oosockets.dns.lookup.escape]`) or a value past 255 are not names.
 <a href=#76 id=76 data-nosnippet>76</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>parse_name(text: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;Labels&gt; {
 <a href=#77 id=77 data-nosnippet>77</a>    <span class="kw">if </span>text == <span class="string">b"." </span>{
 <a href=#78 id=78 data-nosnippet>78</a>        <span class="kw">return </span><span class="prelude-val">Some</span>(Vec::new());
@@ -693,7 +693,7 @@
 <a href=#693 id=693 data-nosnippet>693</a>}
 <a href=#694 id=694 data-nosnippet>694</a>
 <a href=#695 id=695 data-nosnippet>695</a><span class="doccomment">/// An address as a record shows it: IPv4 dotted, IPv6 as RFC 5952 writes
-<a href=#696 id=696 data-nosnippet>696</a>/// it, an IPv4-mapped one in mixed form (`r[oosockets.dns.deviation.232]`)
+<a href=#696 id=696 data-nosnippet>696</a>/// it, an IPv4-mapped one in mixed form (`r[oosockets.dns.aaaa.mapped]`)
 <a href=#697 id=697 data-nosnippet>697</a>/// and every other one in hexadecimal.
 <a href=#698 id=698 data-nosnippet>698</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>address_text(address: IpAddr) -&gt; String {
 <a href=#699 id=699 data-nosnippet>699</a>    <span class="kw">match </span>address {

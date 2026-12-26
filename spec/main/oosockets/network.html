@@ -174,7 +174,6 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="network-and-networkinterface"><a class="header" href="#network-and-networkinterface">Network and NetworkInterface</a></h1>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-222">D222</a>, <a href="../deviations.html#deviation-226">D226</a></p>
 <p>The <code>Network</code> class of <a href="index.html">the ooSockets package</a> looks up names and
 addresses and tells what the machine's own names, addresses and interfaces
 are; a <code>NetworkInterface</code> is one of those interfaces. Every method on this page
@@ -186,7 +185,7 @@ only what holds on every one.</p>
 <p><code>resolve(host [, timeout])</code> returns an array of the host's addresses as
 strings, each once, IPv6 and IPv4 in the order the resolver gives them, and an
 address as the only item for an address. A host that is the null string raises
-<code>SYNTAX 88.908</code> (<a href="#r-oosockets.network.deviation.222">the deviation rule</a>). A
+<code>SYNTAX 88.908</code> (<a href="#r-oosockets.network.resolve.empty">the rule below</a>). A
 host that is not found raises
 <code>SYNTAX 48.3</code> with the error name the resolver gives, <code>EAI_NONAME</code> for a name
 no name server knows. The host is required (<code>93.901</code>), and arguments past the
@@ -319,7 +318,7 @@ is ready, and returns a new <code>Array</code> of those that are, in the order t
 collection's <code>allItems</code> gives them; an empty one when the timeout (<code>.nil</code>, the
 default, for as long as it takes) runs out first. The sockets are an <code>Array</code>
 or any other collection, and may be of any of the package's classes, mixed
-(<a href="#r-oosockets.network.deviation.226">the deviation rule</a>). A socket that is
+(<a href="#r-oosockets.network.select.items">the rule below</a>). A socket that is
 closed, also by another activity while <code>select</code> waits, is ready. A <code>HALT</code> ends
 the wait at the caller.</p>
 <div class="rule" id="r-oosockets.network.select.mode"><a href="#r-oosockets.network.select.mode">[oosockets.network.select.mode]</a></div>
@@ -380,12 +379,10 @@ bad: say condition("o")~code
 88.916
 88.916
 </code></pre>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-oosockets.network.deviation.222"><a href="#r-oosockets.network.deviation.222">[oosockets.network.deviation.222]</a> <a class="deviation-link" href="../deviations.html#deviation-222">Deviation 222</a></div>
+<h2 id="empty-hosts-and-collections"><a class="header" href="#empty-hosts-and-collections">Empty hosts and collections</a></h2>
+<div class="rule" id="r-oosockets.network.resolve.empty"><a href="#r-oosockets.network.resolve.empty">[oosockets.network.resolve.empty]</a></div>
 <p><code>resolve</code> raises <code>SYNTAX 88.908</code> for a host that is the null string, as every
-method of the package does for an empty host. ooRexx looks the null string up
-and raises <code>SYNTAX 48.3</code>, so that the example below prints <code>48.3</code> there
-(<a href="../deviations.html#deviation-222">Deviation 222</a>).</p>
+method of the package does for an empty host.</p>
 <pre><code class="language-rexx">signal on syntax
 say .Network~resolve("")
 syntax: say condition("o")~code
@@ -393,11 +390,9 @@ syntax: say condition("o")~code
 </code></pre>
 <pre><code class="language-output">88.908
 </code></pre>
-<div class="rule" id="r-oosockets.network.deviation.226"><a href="#r-oosockets.network.deviation.226">[oosockets.network.deviation.226]</a> <a class="deviation-link" href="../deviations.html#deviation-226">Deviation 226</a></div>
+<div class="rule" id="r-oosockets.network.select.items"><a href="#r-oosockets.network.select.items">[oosockets.network.select.items]</a></div>
 <p><code>select</code> takes the sockets of a collection from its <code>allItems</code>, the items of a
-<code>Directory</code> or a <code>Stem</code> as well. ooRexx takes a <code>Directory</code>'s indexes and a
-<code>Stem</code>'s tails there, and raises <code>SYNTAX 88.917</code> for the index below, so that
-the example prints <code>88.917</code> (<a href="../deviations.html#deviation-226">Deviation 226</a>).</p>
+<code>Directory</code> or a <code>Stem</code> as well.</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 signal on syntax

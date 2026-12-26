@@ -174,7 +174,6 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="tcpsocket"><a class="header" href="#tcpsocket">TCPSocket</a></h1>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-223">D223</a>, <a href="../deviations.html#deviation-225">D225</a>, <a href="../deviations.html#deviation-227">D227</a></p>
 <p>A <code>TCPSocket</code> of <a href="index.html">the ooSockets package</a> is one end of a TCP
 connection, and a stream: what one end writes, the other reads, in order. A
 program makes one by connecting to a server with <code>new</code>, and a
@@ -342,7 +341,8 @@ NOTREADY NOTREADY:EOF
 <div class="rule" id="r-oosockets.tcpsocket.read"><a href="#r-oosockets.tcpsocket.read">[oosockets.tcpsocket.read]</a></div>
 <p><code>read([max])</code> returns the bytes that have come, at most <code>max</code> of them (65536
 if omitted), waiting only until there is one; what has come since the bytes
-already taken in counts too (<a href="#r-oosockets.tcpsocket.deviation.227">the deviation rule</a>). At the end of the stream it
+already taken in counts too (<a href="#r-oosockets.tcpsocket.read.more">the rule
+below</a>). At the end of the stream it
 returns the null string and raises <code>NOTREADY</code>. A <code>max</code> that is not a positive
 whole number raises <code>SYNTAX 93.907</code>.</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -512,7 +512,7 @@ activity's write is under way or waiting, or a read is sending what was kept, a
 write is not kept but waits its turn, so kept bytes never go out before an
 earlier write. Set to <code>.false</code>, which it
 is at first, what was kept is sent and writes are sent at once again. It
-returns <code>.true</code> or <code>.false</code>. Another value, <code>.nil</code> as well, raises <code>SYNTAX 88.917</code> (<a href="#r-oosockets.tcpsocket.deviation.225">the deviation rule</a>).</p>
+returns <code>.true</code> or <code>.false</code>. Another value, <code>.nil</code> as well, raises <code>SYNTAX 88.917</code> (<a href="#r-oosockets.tcpsocket.bufferoutput.nil">the rule below</a>).</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 s = srv~accept
@@ -829,7 +829,8 @@ caught: return
 <h2 id="arguments"><a class="header" href="#arguments">Arguments</a></h2>
 <div class="rule" id="r-oosockets.tcpsocket.arguments"><a href="#r-oosockets.tcpsocket.arguments">[oosockets.tcpsocket.arguments]</a></div>
 <p>A method whose description here takes no arguments raises <code>SYNTAX 93.902</code>
-when given one (<a href="#r-oosockets.tcpsocket.deviation.223">the deviation rule</a>). <code>position</code> raises <code>SYNTAX 93.963</code>, as for a transient
+when given one (<a href="#r-oosockets.tcpsocket.noargs">the rule below</a>). <code>position</code>
+raises <code>SYNTAX 93.963</code>, as for a transient
 stream.</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
@@ -869,13 +870,11 @@ c~close; srv~close
 <pre><code class="language-output">0 []
 The NIL object 0 0
 </code></pre>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-oosockets.tcpsocket.deviation.223"><a href="#r-oosockets.tcpsocket.deviation.223">[oosockets.tcpsocket.deviation.223]</a> <a class="deviation-link" href="../deviations.html#deviation-223">Deviation 223</a></div>
+<h2 id="arguments-bufferoutput-and-read"><a class="header" href="#arguments-bufferoutput-and-read">Arguments, bufferOutput and read</a></h2>
+<div class="rule" id="r-oosockets.tcpsocket.noargs"><a href="#r-oosockets.tcpsocket.noargs">[oosockets.tcpsocket.noargs]</a></div>
 <p>A method of the package that takes no arguments, such as <code>close</code>, <code>flush</code>,
 <code>description</code> or <code>localAddress</code>, raises <code>SYNTAX 93.902</code> when given one, on
-every class of the package. ooRexx ignores the argument for many of them, so
-that the example below prints <code>READY:</code> there
-(<a href="../deviations.html#deviation-223">Deviation 223</a>).</p>
+every class of the package.</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 signal on syntax
@@ -886,10 +885,8 @@ c~close; srv~close
 </code></pre>
 <pre><code class="language-output">93.902
 </code></pre>
-<div class="rule" id="r-oosockets.tcpsocket.deviation.225"><a href="#r-oosockets.tcpsocket.deviation.225">[oosockets.tcpsocket.deviation.225]</a> <a class="deviation-link" href="../deviations.html#deviation-225">Deviation 225</a></div>
-<p>Setting <code>bufferOutput</code> to <code>.nil</code> raises <code>SYNTAX 88.917</code>. ooRexx raises
-<code>SYNTAX 97.1</code> there, so that the example below prints <code>97.1</code>
-(<a href="../deviations.html#deviation-225">Deviation 225</a>).</p>
+<div class="rule" id="r-oosockets.tcpsocket.bufferoutput.nil"><a href="#r-oosockets.tcpsocket.bufferoutput.nil">[oosockets.tcpsocket.bufferoutput.nil]</a></div>
+<p>Setting <code>bufferOutput</code> to <code>.nil</code> raises <code>SYNTAX 88.917</code>.</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 signal on syntax
@@ -900,10 +897,9 @@ c~close; srv~close
 </code></pre>
 <pre><code class="language-output">88.917
 </code></pre>
-<div class="rule" id="r-oosockets.tcpsocket.deviation.227"><a href="#r-oosockets.tcpsocket.deviation.227">[oosockets.tcpsocket.deviation.227]</a> <a class="deviation-link" href="../deviations.html#deviation-227">Deviation 227</a></div>
+<div class="rule" id="r-oosockets.tcpsocket.read.more"><a href="#r-oosockets.tcpsocket.read.more">[oosockets.tcpsocket.read.more]</a></div>
 <p><code>read</code> takes, besides the bytes already taken in, what has come since, as far
-as it goes without waiting. ooRexx answers only the bytes it had taken in, so
-that the example below prints <code>45</code> there (<a href="../deviations.html#deviation-227">Deviation 227</a>).</p>
+as it goes without waiting.</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 s = srv~accept

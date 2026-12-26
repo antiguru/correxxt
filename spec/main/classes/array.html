@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="array"><a class="header" href="#array">Array</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Collection Classes &gt; Array Class; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; new (Class Method); Builtin Classes &gt; Collection Classes &gt; Array Class &gt; of (Class Method); Builtin Classes &gt; Collection Classes &gt; Array Class &gt; []; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; []=; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; allIndexes; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; allItems; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; append; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; at; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; delete; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; dimension; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; dimensions; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; empty; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; fill; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; first; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; firstItem; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; hasIndex; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; hasItem; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; index; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; insert; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; isEmpty; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; items; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; last; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; lastItem; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; makeArray; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; makeString; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; next; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; previous; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; put; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; remove; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; removeItem; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; section; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; size; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; sort; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; sortWith; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; stableSort; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; stableSortWith; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; supplier; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; toString</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-107">D107</a>, <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-120">D120</a>, <a href="../deviations.html#deviation-282">D282</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-120">D120</a>, <a href="../deviations.html#deviation-282">D282</a></p>
 <p>An <code>Array</code> is an ordered collection whose entries are addressed by positive
 whole numbers. Its indexes may have gaps, so an array can hold items at 1 and
 5 and nothing between, and it may have more than one dimension, in which case
@@ -1364,7 +1364,7 @@ call whose mode and separator are both in error raises the error of one of
 them, as <a href="../conventions.html#r-conv.error.precedence">the precedence rule</a> says. An item that is a
 string is used as it is, and any other object, <code>.nil</code> included, gives the
 answer of its <code>objectName</code> message (a whole-number answer is written as its
-digits, <a href="#r-class.array.deviation.107">Deviation 107</a>). An empty slot gives
+digits, as <a href="#r-class.array.makestring.objectname">the item rule</a> says). An empty slot gives
 nothing, and no separator is added for it, but an item that is the null string
 still takes its separator. An array with no item answers the null string.</p>
 <pre><code class="language-rexx">a = .array~of(1, 2, 3)
@@ -1777,14 +1777,11 @@ say n 'calls,' extra 'sent more than one message to the receiver'
 </code></pre>
 <pre><code class="language-output">37 calls, 0 sent more than one message to the receiver
 </code></pre>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-class.array.deviation.107"><a href="#r-class.array.deviation.107">[class.array.deviation.107]</a> <a class="deviation-link" href="../deviations.html#deviation-107">Deviation 107</a></div>
-<p>An item whose <code>objectName</code> answers a string that names a number is written
-by <code>makeString</code> and <code>toString</code> as the characters of that string, however the
+<div class="rule" id="r-class.array.makestring.objectname"><a href="#r-class.array.makestring.objectname">[class.array.makestring.objectname]</a></div>
+<p>An item whose <code>objectName</code> answers a string that names a number is written by
+<code>makeString</code> and <code>toString</code> as the characters of that string, however the
 number was written or computed, as <a href="object.html#r-class.object.deviation.107">the Object
-rule</a> says of every string. ooRexx writes bytes
-of its stored form instead when the answer is a whole-number literal or the
-result of arithmetic (<a href="../deviations.html#deviation-107">Deviation 107</a>).</p>
+rule</a> says of every string.</p>
 <pre><code class="language-rexx">say .array~of(.n3~new, 'x')~makeString('L', '-')
 say .array~of(.n3~new)~toString~c2x
 ::class n3
@@ -1794,6 +1791,7 @@ say .array~of(.n3~new)~toString~c2x
 <pre><code class="language-output">3-x
 33
 </code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-class.array.deviation.109"><a href="#r-class.array.deviation.109">[class.array.deviation.109]</a> <a class="deviation-link" href="../deviations.html#deviation-109">Deviation 109</a></div>
 <p>An index, a size, a count, the <code>n</code> of <code>dimension</code>, a mode or a separator that
 is an instance of a subclass of <code>String</code> is read by its own characters, and
@@ -1845,17 +1843,17 @@ say b~previous(4, 1)~makeString('L', ',') b~previous(1, 5)~makeString('L', ',')
 array raises no error for that: the sort goes on with the items that the array
 held when it started. <a href="#r-class.array.sort">The sort rule</a> leaves open what the
 array holds afterwards. ooRexx can raise an error, as <code>SYNTAX 97.1</code>, or end
-abnormally (<a href="../deviations.html#deviation-282">Deviation 282</a>).</p>
-<pre><code class="language-rexx">.local~a = .array~of('e', 'c', 'a', 'b', 'd')
+abnormally (<a href="../deviations.html#deviation-282">Deviation 282</a>). In the example the <code>compareTo</code> of an item removes
+the last item, which ends ooRexx r14327.</p>
+<pre><code class="language-rexx">.local~a = .array~of(.it~new, .it~new, .it~new, .it~new, .it~new)
 .local~n = 0
-.a~sortWith(.empties~new)
+.a~sort
 say 'sorted' (.n &gt; 2)
-::class empties mixinclass comparator
-::method compare
-  use arg x, y
+::class it
+::method compareTo
   .local~n = .n + 1
-  if .n = 2 then .a~empty
-  return x~compareTo(y)
+  if .n = 2 then .a~remove(5)
+  return 0
 </code></pre>
 <pre><code class="language-output">sorted 1
 </code></pre>

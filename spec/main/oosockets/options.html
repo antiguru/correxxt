@@ -174,13 +174,12 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="socket-options"><a class="header" href="#socket-options">Socket options</a></h1>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-229">D229</a></p>
 <p>Every socket class of <a href="index.html">the ooSockets package</a> has the same option
 names, asked and set with <code>option</code>, listed with <code>options</code>, and, for the
 options a program sets most, attributes. What value an option has on a new
 socket is the system's, so that the examples show only what holds on every
 system. A method on this page that takes no arguments raises <code>SYNTAX 93.902</code>
-when given one (<a href="tcpsocket.html#r-oosockets.tcpsocket.deviation.223">the deviation rule</a>).</p>
+when given one (<a href="tcpsocket.html#r-oosockets.tcpsocket.noargs">the TCPSocket rule</a>).</p>
 <h2 id="the-names"><a class="header" href="#the-names">The names</a></h2>
 <div class="rule" id="r-oosockets.options.names"><a href="#r-oosockets.options.names">[oosockets.options.names]</a></div>
 <p>The names are <code>IPV6_TCLASS</code>, <code>IPV6_UNICAST_HOPS</code>, <code>IPV6_V6ONLY</code>, <code>IP_TOS</code>,
@@ -392,7 +391,8 @@ are not negative and may have a fraction, as <code>linger</code>'s. Set on, it s
 seconds. On with <code>0</code> seconds is what <code>abort</code> does, and raises
 <code>SYNTAX 88.937</code>; any other value raises <code>88.917</code>. It reads <code>1</code> and <code>linger</code>
 while <code>linger</code> is set, and <code>0 0</code> otherwise, so that what it reads can be set
-again (<a href="#r-oosockets.options.deviation.229">the deviation rule</a>). A server has no <code>SO_LINGER</code> of its
+again (<a href="#r-oosockets.options.linger.fraction">the rule below</a>). A server has no
+<code>SO_LINGER</code> of its
 own: it reads <code>0 0</code>, and setting it raises <code>88.938</code>.</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
@@ -630,12 +630,10 @@ caught: return
 <pre><code class="language-output">NOTREADY:TIMEOUT 0.3
 READY:
 </code></pre>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-oosockets.options.deviation.229"><a href="#r-oosockets.options.deviation.229">[oosockets.options.deviation.229]</a> <a class="deviation-link" href="../deviations.html#deviation-229">Deviation 229</a></div>
+<h2 id="a-linger-with-a-fraction"><a class="header" href="#a-linger-with-a-fraction">A linger with a fraction</a></h2>
+<div class="rule" id="r-oosockets.options.linger.fraction"><a href="#r-oosockets.options.linger.fraction">[oosockets.options.linger.fraction]</a></div>
 <p><code>SO_LINGER</code> takes seconds with a fraction, as <code>linger</code> does, so that the value
-it reads after <code>linger</code> was set to a fraction can be set again. ooRexx takes
-only whole seconds there and raises <code>SYNTAX 88.917</code>, so that the example below
-prints <code>88.917</code> (<a href="../deviations.html#deviation-229">Deviation 229</a>).</p>
+it reads after <code>linger</code> was set to a fraction can be set again.</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 c~linger = 0.5
