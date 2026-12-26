@@ -394,8 +394,8 @@ impl IoContext {
     }
 
     /// What a child reads on standard input: every line not read yet, each
-    /// with its terminator, the last one included -- measured, `'cat -A' with input using 'x'`
-    /// prints `x$`.
+    /// with the system's line end, the last one included -- measured, `'cat -A' with input using 'x'`
+    /// prints `x$` (`env.objects.line-end.windows`).
     pub(crate) fn input_bytes(&self) -> Option<Vec<u8>> {
         let input = self.input.borrow();
         let Input::Ready(lines) = &*input else {
@@ -404,7 +404,7 @@ impl IoContext {
         let mut buffer = Vec::new();
         for line in lines.iter().skip(self.read.get()) {
             buffer.extend_from_slice(line);
-            buffer.push(b'\n');
+            buffer.extend_from_slice(crate::version::LINE_END);
         }
         Some(buffer)
     }
