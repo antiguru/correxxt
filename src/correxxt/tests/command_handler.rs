@@ -284,6 +284,9 @@ fn a_condition_of_a_target_ends_the_redirection() {
   call file
   call same
 end
+.local~how = 'USER'
+call early
+call both
 exit
 file: procedure
   signal on any
@@ -300,6 +303,21 @@ same: procedure
   say 'not reached'
 ended: say condition('c') s.0 s.1
   return
+early: procedure
+  signal on any name stopped
+  address system 'echo out; sleep 0.3; echo e >&2' with output using (.refuses~new) error stream 'kept.txt'
+  say 'not reached'
+stopped: say 'early' condition('c') files()
+  return
+both: procedure
+  signal on user full
+  call on user last
+  address system 'printf b; echo e >&2' with output using (.last~new) error using (.refuses~new)
+  say 'not reached'
+full: say 'both' condition('c')
+  return
+last: say 'not reached'
+  return
 files: procedure
   address system 'ls -l /proc/$PPID/fd | grep -c kept.txt' with output stem open.
   return open.1
@@ -307,13 +325,18 @@ files: procedure
 ::method lineOut
   if .how = 'USER' then raise user full return 0
   raise syntax 93.900 array('x')
+::class last inherit OutputStream
+::method lineOut
+  say 'last' arg(1)
+  raise user last return 0
 "#;
     let run = scratch("target-ends");
     std::fs::write(run.join("ends.rex"), PROGRAM).expect("the program");
     let output = run_rexx(&["ends.rex"], &run, None);
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        "USER FULL 0 a b 0\nUSER FULL 2 in\nSYNTAX 0 a b 0\nSYNTAX 2 in\n"
+        "USER FULL 0 a b 0\nUSER FULL 2 in\nSYNTAX 0 a b 0\nSYNTAX 2 in\n\
+         early USER FULL 0\nlast b\nboth USER FULL\n"
     );
     assert_eq!(String::from_utf8_lossy(&output.stderr), "");
     assert_eq!(output.status.code(), Some(0), "the exit status");
