@@ -269,7 +269,7 @@ fn a_return_after_a_refused_reply_hands_its_value_to_the_caller() {
 /// answers it under the same cap: it used to keep a table of every word first, 16 bytes a
 /// word on 64-bit, so that 300 million words ended the process for want of 4.8 GB (#2068). The
 /// string and its answer take 1.2 GB together, which fits under [`CAP_KIB`].
-// spec: bif.space
+// spec: bif.space.result env.invocation.heap-limit.raise
 #[test]
 fn space_of_many_words_needs_room_for_its_answer_only() {
     let dir = probe(
