@@ -1,7 +1,6 @@
 ---
 element: "Network"
 kind: class
-deviations: [222, 226]
 ---
 
 # Network and NetworkInterface
@@ -19,7 +18,7 @@ r[oosockets.network.resolve]
 `resolve(host [, timeout])` returns an array of the host's addresses as
 strings, each once, IPv6 and IPv4 in the order the resolver gives them, and an
 address as the only item for an address. A host that is the null string raises
-`SYNTAX 88.908` ([the deviation rule](r:oosockets.network.deviation.222)). A
+`SYNTAX 88.908` ([the rule below](r:oosockets.network.resolve.empty)). A
 host that is not found raises
 `SYNTAX 48.3` with the error name the resolver gives, `EAI_NONAME` for a name
 no name server knows. The host is required (`93.901`), and arguments past the
@@ -196,7 +195,7 @@ is ready, and returns a new `Array` of those that are, in the order the
 collection's `allItems` gives them; an empty one when the timeout (`.nil`, the
 default, for as long as it takes) runs out first. The sockets are an `Array`
 or any other collection, and may be of any of the package's classes, mixed
-([the deviation rule](r:oosockets.network.deviation.226)). A socket that is
+([the rule below](r:oosockets.network.select.items)). A socket that is
 closed, also by another activity while `select` waits, is ready. A `HALT` ends
 the wait at the caller.
 
@@ -266,13 +265,11 @@ bad: say condition("o")~code
 88.916
 ```
 
-## Deviations
+## Empty hosts and collections
 
-r[oosockets.network.deviation.222]
+r[oosockets.network.resolve.empty]
 `resolve` raises `SYNTAX 88.908` for a host that is the null string, as every
-method of the package does for an empty host. ooRexx looks the null string up
-and raises `SYNTAX 48.3`, so that the example below prints `48.3` there
-(Deviation 222).
+method of the package does for an empty host.
 
 ```rexx
 signal on syntax
@@ -285,11 +282,9 @@ syntax: say condition("o")~code
 88.908
 ```
 
-r[oosockets.network.deviation.226]
+r[oosockets.network.select.items]
 `select` takes the sockets of a collection from its `allItems`, the items of a
-`Directory` or a `Stem` as well. ooRexx takes a `Directory`'s indexes and a
-`Stem`'s tails there, and raises `SYNTAX 88.917` for the index below, so that
-the example prints `88.917` (Deviation 226).
+`Directory` or a `Stem` as well.
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")

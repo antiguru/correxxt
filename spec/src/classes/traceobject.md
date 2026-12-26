@@ -1684,7 +1684,7 @@ say n 'clause lines' c~items 'objects' .traceobject~counter
   return 1
 ```
 
-```output
+```output alike
 4 clause lines 7 objects 7
 ```
 

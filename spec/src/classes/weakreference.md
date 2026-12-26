@@ -241,7 +241,7 @@ end
 say (w~value == .nil)
 ```
 
-```output
+```output alike
 1
 1
 ```
@@ -262,6 +262,6 @@ v = .weakreference~new(n)
 say w~value v~value
 ```
 
-```output
+```output alike
 abcdef 42
 ```

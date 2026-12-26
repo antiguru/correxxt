@@ -133,6 +133,6 @@ which is equal under `==`.
 say (x2b('6') == '0110') (x2b('') == '') (x2b('f0') == '11110000')
 ```
 
-```output
+```output alike
 1 1 1
 ```

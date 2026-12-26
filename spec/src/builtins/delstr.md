@@ -162,6 +162,6 @@ s = 'ab' || 'c'
 say (delstr(s, 4) == s) (delstr('abcde', 4) == 'abc')
 ```
 
-```output
+```output alike
 1 1
 ```

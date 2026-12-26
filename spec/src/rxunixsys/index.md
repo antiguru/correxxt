@@ -433,7 +433,7 @@ exit
   return SysGeterrno()
 ```
 
-```output
+```output alike
 -1 2
 later 2
 b start 0
@@ -442,4 +442,24 @@ b ok 17
 result 17
 after 2
 lookup 0
+```
+
+> **Note.** The second example writes and deletes a file after a failed call,
+> and reads the number again. The write succeeds, and the number stays the
+> failed call's. ooRexx answers the C library's number of the process there,
+> which the write has changed to `25`.
+
+```rexx
+say SysUnlink('c2zqnone') SysGeterrno()
+call stream 'c2zqw.tmp', 'c', 'open write'
+call lineout 'c2zqw.tmp', 'a'
+call stream 'c2zqw.tmp', 'c', 'close'
+call SysFileDelete 'c2zqw.tmp'
+say 'after io' SysGeterrno()
+::requires 'rxunixsys' library
+```
+
+```output
+-1 2
+after io 2
 ```

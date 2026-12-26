@@ -644,7 +644,7 @@ pub(crate) fn attach(
 // --- Arguments ---------------------------------------------------------------
 
 /// 93.902 past `most` arguments, also for a method that takes none
-/// (`r[oosockets.tcpsocket.deviation.223]`), 93.901 where fewer than
+/// (`r[oosockets.tcpsocket.noargs]`), 93.901 where fewer than
 /// `least`, and 93.903 for a required one omitted.
 pub(crate) fn check_count(
     args: &[Option<ObjRef>],
@@ -2351,7 +2351,7 @@ pub(crate) fn set_buffer_output(
         (_, Some(count)) if count > 0 => usize::try_from(count).ok(),
         _ => None,
     };
-    // Any other value, `.nil` as well (`r[oosockets.tcpsocket.deviation.225]`).
+    // Any other value, `.nil` as well (`r[oosockets.tcpsocket.bufferoutput.nil]`).
     if size.is_none() && text.as_slice() != b"0" {
         let mut found =
             b"must be .true, .false or a positive whole number of bytes; found ".to_vec();

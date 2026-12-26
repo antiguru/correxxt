@@ -280,7 +280,7 @@ call lineout , ' three'
 say 'four'
 ```
 
-```output
+```output alike
 one
 two three
 four

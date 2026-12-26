@@ -150,6 +150,6 @@ which is equal under `==`.
 say (x2c('61') == 'a') (x2c('') == '') (x2c('6162') == 'ab')
 ```
 
-```output
+```output alike
 1 1 1
 ```

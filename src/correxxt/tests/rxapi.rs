@@ -1233,7 +1233,7 @@ fn spec_fixture() -> PathBuf {
     out
 }
 
-/// spec: dir.routine.deviation.143
+/// spec: dir.routine.registered.entry
 ///
 /// A `REGISTERED` routine whose library's package loader raises raises that condition and
 /// leaves no registration, so neither the same program nor a later one finds the name.

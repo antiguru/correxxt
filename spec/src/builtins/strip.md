@@ -215,6 +215,6 @@ s = 'p' || 'q'
 say (strip(s) == s) (strip('  ab') == 'ab')
 ```
 
-```output
+```output alike
 1 1
 ```

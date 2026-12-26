@@ -155,6 +155,6 @@ w = 'a' || ' b'
 say (subword(w, 1) == w) (subword('a b c', 1, 2) == 'a b')
 ```
 
-```output
+```output alike
 1 1
 ```

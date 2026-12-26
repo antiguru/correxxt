@@ -34,6 +34,10 @@ pub struct Example {
     /// differently depending on its host on this program, so the oracle gate
     /// does not run it.
     pub no_oracle: bool,
+    /// The example is under a Deviation's rule and the oracle answers it as
+    /// shown: it gives the rule's context, not the difference, so the oracle
+    /// gate expects agreement where it otherwise expects the oracle to differ.
+    pub alike: bool,
     /// The output block is written with escapes.
     pub escaped: bool,
 }
@@ -430,7 +434,15 @@ fn finish_block(
             let mut upstream = None;
             let mut escaped = false;
             let mut no_oracle = false;
+            let mut alike = false;
             for w in words {
+                if w == "alike" {
+                    if alike {
+                        err(f.line, "duplicate `alike` option".into());
+                    }
+                    alike = true;
+                    continue;
+                }
                 if w == "no-oracle" {
                     if no_oracle {
                         err(f.line, "duplicate `no-oracle` option".into());
@@ -506,6 +518,7 @@ fn finish_block(
                     defect,
                     upstream,
                     no_oracle,
+                    alike,
                     escaped,
                 }),
                 None => err(line, "example appears before any rule".into()),

@@ -1435,7 +1435,7 @@ b~append('d')
 say x b~makeString
 ```
 
-```output
+```output alike
 1 1 1
 abc abcd
 ```
@@ -1457,7 +1457,7 @@ say b~length b~substr(1, 6) b~substr(1001)
 say b~string~length
 ```
 
-```output
+```output alike
 1003 abcxxx xxx
 1003
 ```

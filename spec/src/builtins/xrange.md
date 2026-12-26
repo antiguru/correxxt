@@ -317,6 +317,6 @@ one.
 say (xrange('a', 'a') == 'a') (xrange('a', 'b') == 'ab') (xrange('digit') == xrange('0', '9'))
 ```
 
-```output
+```output alike
 1 1 1
 ```

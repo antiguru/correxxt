@@ -117,6 +117,6 @@ s = 'ab' || 'c'
 say (word(s, 1) == s) (word('abc def', 1) == 'abc')
 ```
 
-```output
+```output alike
 1 1
 ```

@@ -3,7 +3,7 @@ element: RAISE
 kind: instruction
 syntax: "RAISE condition [DESCRIPTION expr] [ADDITIONAL expr | ARRAY (expr, ...)] [RETURN [expr] | EXIT [expr]]"
 rexxref: "Keyword Instructions > RAISE"
-deviations: [65, 109, 201]
+deviations: [109, 201]
 ---
 
 # RAISE
@@ -1524,8 +1524,8 @@ condition that travelled on its own. The `POSITION` entry of a propagated user
 condition is still the line of the original RAISE, and that of a propagated
 SYNTAX is the line of the clause in the caller, which is also `SIGL`. A RETURN
 or EXIT value on the clause is the value that the code hands back, as [the
-rule for leaving](r:instr.raise.leave) says, and [the Deviation on
-values](r:instr.raise.deviation.65) says what the condition holds of it.
+rule for leaving](r:instr.raise.leave) says, and [the rule on
+values](r:instr.raise.result.condition) says what the condition holds of it.
 Where no trap takes a propagated SYNTAX, its report names the line of that
 clause in the caller, also where the error was raised in an internal routine of
 the code, as the fifth example shows.
@@ -1742,12 +1742,9 @@ s: say 'syntax' condition('o')~code
 syntax 98.918
 ```
 
-## Deviations
-
-r[instr.raise.deviation.65]
-A value on RAISE's RETURN or EXIT option is the condition object's `RESULT`
-for every condition, and a RAISE PROPAGATE keeps it. ooRexx sets `RESULT` only
-for SYNTAX.
+r[instr.raise.result.condition]
+A value on RAISE's RETURN or EXIT option is the condition object's `RESULT` for
+every condition, and a RAISE PROPAGATE keeps it.
 
 ```rexx
 call on user foo name h
@@ -1788,6 +1785,8 @@ USER FOO no RESULT entry
 USER FOO RESULT kept
 SYNTAX 40.3 RESULT five
 ```
+
+## Deviations
 
 r[instr.raise.deviation.109]
 A DESCRIPTION that is an instance of a subclass of `String` is read by its own

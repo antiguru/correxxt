@@ -84,6 +84,6 @@ program can rely only on the value, which is equal under `==`.
 say (bitand('ab', 'ab') == 'ab') (bitand('x', , 'ff'x) == 'x')
 ```
 
-```output
+```output alike
 1 1
 ```

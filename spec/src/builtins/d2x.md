@@ -204,6 +204,6 @@ which is equal under `==`.
 say (d2x(97) == '61') (d2x(0, 0) == '') (d2x(10, 1) == 'A')
 ```
 
-```output
+```output alike
 1 1 1
 ```

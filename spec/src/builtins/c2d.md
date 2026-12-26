@@ -185,6 +185,6 @@ program can rely only on the value, which is equal under `==`.
 say (c2d('') == 0) (c2d('a') == 97) (c2d('00'x) == '0')
 ```
 
-```output
+```output alike
 1 1 1
 ```
