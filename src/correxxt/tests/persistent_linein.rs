@@ -65,6 +65,43 @@ fn linein_sees_an_overwrite_from_another_handle_between_calls() {
     );
 }
 
+/// `QUERY POSITION SYS` answers the end of what a LINEIN read from the file, and so it does after a
+/// SEEK past the end, and the end of a write after that write.
+#[test]
+fn the_host_offset_is_behind_what_a_line_read_took() {
+    check(
+        "linein-host-offset",
+        &b"0123456789abcde\n".repeat(300),
+        "s = .Stream~new('data.txt')\n\
+         say s~open('both nobuffer') s~query('position sys')\n\
+         say s~linein s~query('position sys') s~query('position read')\n\
+         say s~linein(3) s~query('position sys')\n\
+         say s~seek('9999 read') s~query('position sys')\n\
+         say s~seek('4001 read') s~linein s~query('position sys')\n\
+         say s~charout('X', 1) s~query('position sys') s~linein s~query('position sys')\n",
+        "READY: 0\n0123456789abcde 4096 17\n0123456789abcde 4128\n9999 4128\n\
+         4001 0123456789abcde 4800\n0 1 0123456789abcde 4800\n",
+    );
+}
+
+/// The descriptor that `QUERY HANDLE` tells stands where the stream's line reads have left it,
+/// those before the query and those after it.
+#[cfg(unix)]
+#[test]
+fn a_told_descriptor_moves_with_the_line_reads() {
+    check(
+        "linein-told-handle",
+        &b"0123456789abcde\n".repeat(300),
+        "s = .Stream~new('data.txt')\n\
+         x = s~linein\n\
+         h = .Stream~new('HANDLE:' || s~query('handle'))\n\
+         say h~open('read') h~query('position sys')\n\
+         say s~linein h~query('position sys')\n\
+         say h~linein(4) s~query('position sys')\n",
+        "READY: 4096\n0123456789abcde 4112\n0123456789abcde 4144\n",
+    );
+}
+
 /// Files whose last line has no line end, or has one, with sizes around one and two 4096-byte
 /// chunks: a name, the bytes, and the number of lines and the length of the last one.
 fn chunk_sized_files() -> Vec<(String, Vec<u8>, String)> {

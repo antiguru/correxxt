@@ -10,6 +10,19 @@ enum WriteBuffering {
     Positioned,
 }
 
+/// Who uses the descriptor's own offset, and whether the descriptor stands
+/// there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Offset {
+    /// Someone else can see it, so each read moves it.
+    Shared,
+    /// Only this stream uses it.
+    Own,
+    /// Only this stream uses it, and it is `held_at`: a read at a position has
+    /// left the descriptor elsewhere. No writes are held.
+    Owed,
+}
+
 /// What a look for data on a transient stream leaves for the next read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lookahead {
@@ -55,6 +68,7 @@ pub struct OpenFile {
     /// `held_at` (where the file stands, on a transient stream).
     held: Vec<u8>,
     held_at: u64,
+    offset: Offset,
     buffering: WriteBuffering,
     pub read_position: i64,
     pub write_position: i64,
@@ -135,6 +149,7 @@ impl OpenFile {
             file,
             held: Vec::new(),
             held_at: 0,
+            offset: Offset::Shared,
             buffering: if buffered {
                 WriteBuffering::Positioned
             } else {
@@ -152,6 +167,13 @@ impl OpenFile {
             line_mark_digest: None,
             line_total_digest: None,
         }
+    }
+
+    /// The persistent stream as one whose descriptor's offset nobody else
+    /// uses, so that [`OpenFile::read_window`] needn't move it.
+    pub fn with_own_offset(mut self) -> OpenFile {
+        self.offset = Offset::Own;
+        self
     }
 
     /// An owned duplicate of a persistent standard output descriptor, with
@@ -193,11 +215,28 @@ impl OpenFile {
         &self.file
     }
 
-    /// The descriptor once the held writes are in it, for anything that reads,
-    /// measures or positions it. A write that fails here is not this caller's
+    /// The descriptor for someone who then uses its offset too: each later
+    /// read moves it.
+    pub fn share(&mut self) -> &std::fs::File {
+        self.settle_offset();
+        self.offset = Offset::Shared;
+        &self.file
+    }
+
+    /// The descriptor once the held writes are in it, for anything that reads
+    /// or positions it. It stands at [`OpenFile::offset`].
+    pub fn flushed(&mut self) -> &mut std::fs::File {
+        self.written();
+        self.settle_offset();
+        &mut self.file
+    }
+
+    /// The descriptor once the held writes are in it, for its size and the
+    /// rest of its metadata alone: its offset can be another than
+    /// [`OpenFile::offset`]. A write that fails here is not this caller's
     /// to report: it is kept for the next [`OpenFile::flush`], which is what a
     /// program's flush or close asks.
-    pub fn flushed(&mut self) -> &mut std::fs::File {
+    pub fn written(&mut self) -> &std::fs::File {
         if let Err(error) = self.write_held() {
             let errno = error.raw_os_error().unwrap_or(0);
             self.rare
@@ -205,7 +244,41 @@ impl OpenFile {
                 .lost_write
                 .get_or_insert(errno);
         }
-        &mut self.file
+        &self.file
+    }
+
+    /// Fills `buffer` from byte `offset` of a persistent stream, and answers
+    /// how many bytes the file had for it. The held writes are in the file
+    /// before.
+    ///
+    /// Where nobody else uses the descriptor's offset, this makes no seek:
+    /// [`OpenFile::offset`] answers the end of what was read, and
+    /// [`OpenFile::flushed`] moves the descriptor there.
+    pub fn read_window(&mut self, offset: u64, buffer: &mut [u8]) -> std::io::Result<usize> {
+        use std::io::{Seek, SeekFrom};
+        self.written();
+        if self.offset == Offset::Shared {
+            self.file.seek(SeekFrom::Start(offset))?;
+            return fill(&mut self.file, buffer);
+        }
+        let mut reader = ReaderAt {
+            file: &self.file,
+            offset,
+        };
+        let filled = fill(&mut reader, buffer);
+        self.held_at = reader.offset;
+        self.offset = Offset::Owed;
+        filled
+    }
+
+    /// Moves the descriptor to where the reads at a position would have left
+    /// it, had they moved it.
+    fn settle_offset(&mut self) {
+        use std::io::{Seek, SeekFrom};
+        if self.offset == Offset::Owed {
+            let _ = self.file.seek(SeekFrom::Start(self.held_at));
+            self.offset = Offset::Own;
+        }
     }
 
     /// The size the file has once the held writes are in it, without
@@ -219,9 +292,13 @@ impl OpenFile {
     }
 
     /// The descriptor's byte offset as the stream sees it: past the held
-    /// writes, which have not moved the descriptor yet.
+    /// writes, which have not moved the descriptor yet, or behind the last
+    /// read that didn't move it.
     pub fn offset(&mut self) -> u64 {
         use std::io::Seek;
+        if self.offset == Offset::Owed {
+            return self.held_at;
+        }
         match self.held.is_empty() || self.transient {
             true => self.file.stream_position().unwrap_or(0),
             false => self.held_at + u64::cast_from(self.held.len()),
@@ -252,6 +329,7 @@ impl OpenFile {
     /// buffer fills, and written at once, after the held bytes, when they
     /// are more than a buffer holds.
     pub fn write(&mut self, offset: u64, bytes: &[u8]) -> std::io::Result<()> {
+        self.settle_offset();
         if self.buffering == WriteBuffering::None {
             return self.write_through(offset, bytes);
         }
@@ -286,6 +364,40 @@ impl OpenFile {
         }
         self.file.write_all(bytes)
     }
+}
+
+/// Reads a file from byte `offset` on, wherever its descriptor stands. On
+/// Windows, unlike on Unix-like systems, that moves the descriptor.
+struct ReaderAt<'f> {
+    file: &'f std::fs::File,
+    offset: u64,
+}
+
+impl std::io::Read for ReaderAt<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        #[cfg(unix)]
+        let count = std::os::unix::fs::FileExt::read_at(self.file, buffer, self.offset)?;
+        #[cfg(windows)]
+        let count = std::os::windows::fs::FileExt::seek_read(self.file, buffer, self.offset)?;
+        self.offset += u64::cast_from(count);
+        Ok(count)
+    }
+}
+
+/// Read into a bounded window, returning the bytes filled.
+/// Retry interruptions and keep reading after a positive short read.
+fn fill(file: &mut impl std::io::Read, buffer: &mut [u8]) -> std::io::Result<usize> {
+    use std::io::ErrorKind;
+    let mut filled = 0;
+    while filled < buffer.len() {
+        match file.read(&mut buffer[filled..]) {
+            Ok(0) => break,
+            Ok(count) => filled += count,
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(filled)
 }
 
 /// Writes what is held, except while a panic unwinds: a crash loses held
@@ -324,5 +436,43 @@ impl OpenFile {
             return Vec::new();
         };
         rare.unread.drain(..len.min(rare.unread.len())).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{self, ErrorKind, Read};
+
+    use super::fill;
+
+    /// A real EOF (not a positive short read or EINTR) ends a partial window.
+    #[test]
+    fn a_window_fills_across_short_reads_and_interrupts() {
+        struct Scripted(usize);
+
+        impl Read for Scripted {
+            fn read(&mut self, dst: &mut [u8]) -> io::Result<usize> {
+                self.0 += 1;
+                match self.0 {
+                    1 | 3 => Err(ErrorKind::Interrupted.into()),
+                    2 => {
+                        dst[..2].copy_from_slice(b"ab");
+                        Ok(2)
+                    }
+                    4 => {
+                        dst[0] = b'c';
+                        Ok(1)
+                    }
+                    5 => Ok(0),
+                    _ => panic!("read after EOF"),
+                }
+            }
+        }
+
+        let mut file = Scripted(0);
+        let mut chunk = [b'!'; 5];
+        assert_eq!(fill(&mut file, &mut chunk).unwrap(), 3);
+        assert_eq!(&chunk, b"abc!!");
+        assert_eq!(file.0, 5);
     }
 }

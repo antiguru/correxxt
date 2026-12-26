@@ -17,7 +17,7 @@ mod options;
 mod seeking;
 
 use correxxt_cast::CastFrom;
-use opening::{Opened, host_number, mode_for, open_as_asked, open_unasked};
+use opening::{Opened, host_number, mode_for, open_as_asked, open_unasked, shares_offset};
 use options::{Access, OpenOptions, Records, SeekOptions, Unit};
 use read::{read_at, read_line_from, transient_has_data};
 use seeking::{Seekable, seek_standard_output, start_of_line};
@@ -445,7 +445,8 @@ fn finish_open(
         ..mode_for(options.access)
     };
     state.set_append_extent(if append { opened.size } else { 0 });
-    state.open = Some(opened.at(write_position, options.nobuffer));
+    let shared = shares_offset(descriptor.is_some(), &state.qualified);
+    state.open = Some(opened.at(write_position, options.nobuffer, shared));
     state.status = StreamStatus::Ready;
     Ok(Some(interp.text(b"READY:")))
 }
@@ -814,7 +815,8 @@ fn ensure_open(
     }
     state.mode = mode;
     state.set_append_extent(0);
-    state.open = Some(opened.at(write_position, false));
+    let shared = shares_offset(descriptor.is_some(), &state.qualified);
+    state.open = Some(opened.at(write_position, false, shared));
     state.status = StreamStatus::Ready;
     Ok(true)
 }
@@ -1185,7 +1187,7 @@ fn charin_now(
             return Err(Raised::transient_positioning().into());
         }
         let start = as_position(positive(start)?);
-        if start > as_position(size_of(open.flushed())) {
+        if start > as_position(size_of(open.written())) {
             return notready(interp, receiver, StreamStatus::NotReady, Vec::new());
         }
         open.read_position = start;
@@ -2331,7 +2333,7 @@ fn chars_now(
         }
         return Ok(Some(interp.text(if waiting { b"1" } else { b"0" })));
     }
-    let left = (as_position(size_of(open.flushed())) - (open.read_position - 1)).max(0);
+    let left = (as_position(size_of(open.written())) - (open.read_position - 1)).max(0);
     Ok(Some(interp.text_built(left.to_string().into_bytes())))
 }
 
@@ -2400,7 +2402,7 @@ fn lines_now(
         return Ok(Some(interp.text(if waiting { b"1" } else { b"0" })));
     }
     // Measured once: the counts below take this size too.
-    let bytes = size_of(open.flushed());
+    let bytes = size_of(open.written());
     let size = as_position(bytes);
     if open.read_position > size {
         return Ok(Some(interp.text(b"0")));

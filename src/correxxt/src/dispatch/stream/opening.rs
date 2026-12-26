@@ -111,6 +111,15 @@ pub(super) fn reopen_for_reading(_file: &File) -> Result<File> {
     Err(std::io::ErrorKind::Unsupported.into())
 }
 
+/// Whether the file that a stream opens shares the offset of a descriptor that the process has
+/// already, which a child process may have too: a `HANDLE:n` stream's file (`descriptor`), and on a
+/// host other than Linux, where opening `/dev/fd/n` can duplicate descriptor `n`, one of that
+/// `path`.
+pub(super) fn shares_offset(descriptor: bool, path: &[u8]) -> bool {
+    let opens_anew = cfg!(any(target_os = "linux", target_os = "android"));
+    descriptor || !opens_anew && path.starts_with(b"/dev/")
+}
+
 /// A file that a stream is about to have open.
 pub(super) struct Opened {
     file: File,
@@ -135,9 +144,15 @@ impl Opened {
         as_position(self.size).saturating_add(1)
     }
 
-    /// The file with its positions. NOBUFFER and a terminal leave it without a buffer.
-    pub fn at(self, write_position: i64, nobuffer: bool) -> OpenFile {
+    /// The file with its positions. NOBUFFER and a terminal leave it without a buffer. `shared`
+    /// says whether someone else can use the descriptor's offset ([`shares_offset`]).
+    pub fn at(self, write_position: i64, nobuffer: bool, shared: bool) -> OpenFile {
         let buffered = !nobuffer && !(self.transient && self.file.is_terminal());
-        OpenFile::new(self.file, write_position, self.transient, buffered)
+        let open = OpenFile::new(self.file, write_position, self.transient, buffered);
+        if shared || self.transient {
+            open
+        } else {
+            open.with_own_offset()
+        }
     }
 }

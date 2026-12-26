@@ -94,7 +94,7 @@ pub(in crate::dispatch) fn query_size(
         && !unopened
     {
         let size = open
-            .flushed()
+            .written()
             .metadata()
             .ok()
             .filter(std::fs::Metadata::is_file)
@@ -122,7 +122,7 @@ fn standard_file(
     if owned_stdout_alias(interp, receiver)?
         && let Some(open) = require_mut(interp, receiver)?.open.as_mut()
     {
-        open.flushed();
+        open.written();
     }
     let metadata = match which {
         StandardStream::In => interp
@@ -251,16 +251,17 @@ pub(in crate::dispatch) fn query_handle(
         Some(StandardStream::Out) => b"1",
         Some(StandardStream::Err) => b"2",
         None => {
+            // The program can hand the descriptor on, to a `HANDLE:n` stream or to native code.
             #[cfg(unix)]
-            let handle = require(interp, receiver)?
+            let handle = require_mut(interp, receiver)?
                 .open
-                .as_ref()
-                .map(|open| open.file().as_raw_fd().to_string().into_bytes());
+                .as_mut()
+                .map(|open| open.share().as_raw_fd().to_string().into_bytes());
             #[cfg(windows)]
             let handle = {
                 use std::os::windows::io::AsRawHandle;
-                require(interp, receiver)?.open.as_ref().map(|open| {
-                    (open.file().as_raw_handle().addr())
+                require_mut(interp, receiver)?.open.as_mut().map(|open| {
+                    (open.share().as_raw_handle().addr())
                         .to_string()
                         .into_bytes()
                 })
