@@ -1521,7 +1521,7 @@ struct PendingTrap {
     /// For `Message~halt`'s request, which ends a wait for a socket alone,
     /// that it has yet to end one: the activity was in no such wait when it
     /// was asked for, so the first socket wait it begins before taking it ends
-    /// at once (`r[rxsock.halt]`).
+    /// at once (`r[rxsock.sockets.deviation.293]`).
     wakes_socket: bool,
     /// [`Activity::fragment_depth`] as it stood when this was queued: which
     /// `INTERPRET` fragment, if any, was running.

@@ -2860,3 +2860,14 @@ days of the United States at 02:00 local time, on every host
 ([rule](r:bif.time.deviation.292)). ooRexx takes the days and the hour from the
 file `posixrules` of the host where there is one, so that one `TZ` can mean
 another time on another host. Ruled by the owner on 2026-12-25.
+
+## 293. A message's halt ends a wait on a socket
+
+A `halt` sent to the message an activity runs ends that activity's wait in a
+call of the `rxsock` library that waits on a socket, `SockAccept`,
+`SockConnect`, `SockRecv`, `SockRecvFrom`, `SockSend`, `SockSendTo` or
+`SockSelect`, as a halt that a signal asks for does: the call answers `-1`
+with `EINTR`, and the activity takes the HALT at the end of that clause. ooRexx
+goes on waiting until the call answers, which for a connection or data that
+never comes is for ever ([rule](r:rxsock.sockets.deviation.293)). Proposed in
+#1690.

@@ -3305,7 +3305,7 @@ fn message_halt_ends(wait: &str, run: fn(&str, Invocation) -> Outcome) {
 
 /// `Message~halt` ends an rxsock wait for a connection, for data, for a select and for a
 /// send that the peer does not read, each at once, and HALT is raised at the call.
-// spec: rxsock.halt
+// spec: rxsock.sockets.deviation.293
 #[cfg(unix)]
 #[test]
 fn a_message_halt_ends_an_rxsock_wait() {
@@ -3321,7 +3321,7 @@ fn a_message_halt_ends_an_rxsock_wait() {
 
 /// [`a_message_halt_ends_an_rxsock_wait`] where the wait polls its sockets on a short sleep,
 /// as where it can have neither the process's reactor nor a pool thread.
-// spec: rxsock.halt
+// spec: rxsock.sockets.deviation.293
 #[cfg(unix)]
 #[test]
 fn a_message_halt_ends_an_rxsock_wait_that_polls() {
@@ -3333,7 +3333,7 @@ fn a_message_halt_ends_an_rxsock_wait_that_polls() {
 /// [`a_message_halt_ends_an_rxsock_wait`] for a wait the activity begins after the halt was
 /// asked for, in the clause it was asked in (its `SysSleep`, which the halt does not end, is
 /// part of the same clause), and for a wait pinned beneath an `INTERPRET`.
-// spec: rxsock.halt
+// spec: rxsock.sockets.deviation.293
 #[cfg(unix)]
 #[test]
 fn a_message_halt_ends_an_rxsock_wait_begun_after_it_or_pinned() {

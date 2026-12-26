@@ -5762,7 +5762,7 @@ impl Interp {
         };
         let queued = request_halt(record, description, false, false);
         // A wait for a socket, of rxsock or of the `oosockets` library, ends on
-        // this halt as on a signal's (`r[rxsock.halt]`,
+        // this halt as on a signal's (`r[rxsock.sockets.deviation.293]`,
         // `r[oosockets.index.timeouts.halt]`), and so does the first one the
         // activity begins before it takes the HALT; every other park sees it
         // at its next clause.
