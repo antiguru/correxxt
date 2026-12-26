@@ -14,6 +14,14 @@ struct PreparedFragment {
     chunk: crate::ir::Chunk,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// For a test: whether the next read of a pause's line first asks every activity to halt,
+    /// as a signal does, so that the halt is served while the read's `LINEIN` runs.
+    pub(crate) static HALT_BEFORE_DEBUG_READ: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
 impl Interp {
     /// Parses `text` as an `INTERPRET` fragment and compiles it. Not inlined,
     /// and its answer is boxed, so that what the parse and the compile need is
@@ -461,7 +469,12 @@ impl Interp {
         }
         loop {
             self.activity.reading_debug_input = true;
-            let line = self.debug_input_line();
+            // A halt asked for while the line is read is the paused clause's:
+            // taken in the `LINEIN` that the read sends, which is written in
+            // Rexx, it would escape the program's trap
+            // (`r[conc.halt.deviation.294]`).
+            let owner = (self.activation().id, self.activity.fragment_depth);
+            let line = self.halts_owned_by(owner, |interp| interp.debug_input_line());
             self.activity.reading_debug_input = false;
             let line = line?;
             if line.is_empty() {
@@ -516,6 +529,10 @@ impl Interp {
             return Ok(Vec::new());
         };
         let caller = self.caller();
+        #[cfg(test)]
+        if HALT_BEFORE_DEBUG_READ.replace(false) {
+            self.timer.inbox().post_halt();
+        }
         let answer = pinned!(
             self,
             crate::pinning::PinKind::TraceWrapper,

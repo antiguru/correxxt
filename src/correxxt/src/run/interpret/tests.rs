@@ -298,3 +298,29 @@ exit
         "asked again\nerror 93.900 2\n"
     );
 }
+
+/// A halt asked for while a pause reads its line, served in the library's `LINEIN` that the read
+/// sends, is the paused clause's, so that the program's `SIGNAL ON HALT` traps it, here with the
+/// input at its end. Taken in that `LINEIN`, it was an untrapped 4.1.
+// spec: conc.halt.deviation.294
+#[test]
+fn a_halt_while_a_pause_reads_its_line_is_the_paused_clauses() {
+    let source = b"signal on halt\ntrace ?r\nsay 'one'\nexit 0\nhalt: trace n; say 'trapped'\n";
+    let outcome = crate::on_thread_of(crate::INTERPRETER_STACK_BYTES, move || {
+        super::HALT_BEFORE_DEBUG_READ.set(true);
+        crate::execute_kept(
+            b"/t.rex",
+            source.to_vec(),
+            crate::Entry::Run,
+            Invocation::none(),
+            Some(crate::INTERPRETER_STACK_BYTES),
+        )
+    });
+    let stdout = String::from_utf8_lossy(&outcome.stdout);
+    assert_eq!(
+        (stdout.lines().last(), outcome.exit_code),
+        (Some("trapped"), 0),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+}

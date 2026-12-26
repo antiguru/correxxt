@@ -2875,3 +2875,14 @@ days of the United States at 02:00 local time, on every host
 ([rule](r:bif.time.deviation.292)). ooRexx takes the days and the hour from the
 file `posixrules` of the host where there is one, so that one `TZ` can mean
 another time on another host. Ruled by the owner on 2026-12-25.
+
+## 294. A HALT while a trace line is written or a pause reads its line
+
+A HALT asked for while the interpreter writes a trace line to the standard
+error or the standard output, or reads the line typed at an interactive trace
+pause, belongs to the traced clause, so that the program's `SIGNAL ON HALT` or
+`CALL ON HALT` traps it ([rule](r:conc.halt.deviation.294)). ooRexx takes it in
+its own code that writes the line or reads the input, where the program's trap
+does not apply: under `TRACE ?R` or `TRACE R`, a Ctrl-C usually ends the program
+with `4.1` reported at a line of ooRexx's built-in code, though the program
+traps HALT. Ruled by the owner on 2026-12-26.

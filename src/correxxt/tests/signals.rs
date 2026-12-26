@@ -2694,3 +2694,43 @@ fn only_the_interpreter_and_its_waits_take_the_halting_signals() {
         ]
     );
 }
+
+/// A Ctrl-C while a program runs under `TRACE R` or `TRACE ?R` is trapped by the program's
+/// `SIGNAL ON HALT`. Nearly all of the time goes to writing trace lines and reading the
+/// pause's input, both done in code of the interpreter's own written in Rexx, and a halt asked
+/// for there was lost, so that the program ran on. Three runs of each, since where the signal
+/// lands depends on timing. The sleep after the ready line hands it to the test before the
+/// loop starts. With the standard input a pipe that nothing has written yet, the
+/// pause waits for its line, so that the signal always comes while it is read; the `TRACE OFF`
+/// written after it lets the handler's pause go on.
+// spec: conc.halt.deviation.294
+#[test]
+fn a_signal_under_trace_is_trapped_by_the_program() {
+    let signal = [Step::Pause(Duration::from_millis(200)), Step::Signal("INT")];
+    let reading = [
+        Step::Pause(Duration::from_millis(200)),
+        Step::Signal("INT"),
+        Step::Pause(Duration::from_millis(300)),
+        Step::Write("trace off\n"),
+    ];
+    for (setting, launch, steps, runs) in [
+        ("r", Launch::Plain, &signal[..], 3),
+        ("?r", Launch::Plain, &signal[..], 3),
+        ("?r", Launch::Reading, &reading[..], 1),
+    ] {
+        for _ in 0..runs {
+            let source = format!(
+                "signal on halt\nsay 'go'\ncall syssleep 0.01\ntrace {setting}\n\
+                 do i = 1 to 1e9; nop; end\n\
+                 exit 0\nhalt: trace n; say 'trapped'\n"
+            );
+            let (ended, took) = run_steps("trace_halt", &source, "go\n", steps, launch);
+            assert_eq!(
+                (ended.code, ended.stdout.as_str()),
+                (Some(0), "go\ntrapped\n"),
+                "trace {setting}: {ended:?}"
+            );
+            assert!(took < PROMPT, "trace {setting}: the halt took {took:?}");
+        }
+    }
+}
