@@ -6,20 +6,16 @@
 // the end.
 #include <condition_variable>
 #include <cstdio>
+#include <malloc.h>
 #include <mutex>
 #include <thread>
 #include "oorexxapi.h"
 
-static long resident_kib()
+// What the program holds of the heap. The resident size also counts what the allocator has not given
+// back, which varies by more than what 1,000 instances may leave.
+static long heap_kib()
 {
-    long size = 0, pages = 0;
-    FILE *file = fopen("/proc/self/statm", "r");
-    if (fscanf(file, "%ld %ld", &size, &pages) != 2)
-    {
-        pages = 0;
-    }
-    fclose(file);
-    return pages * 4;
+    return (long)(mallinfo2().uordblks / 1024);
 }
 
 static std::mutex mutex;
@@ -66,15 +62,15 @@ int main()
     {
         if (ended == 600)
         {
-            before = resident_kib();
+            before = heap_kib();
         }
         create()->Terminate();
     }
-    long grown = resident_kib() - before;
+    long grown = heap_kib() - before;
     reach(2);
     attached.join();
     lives->Terminate();
-    if (grown < 1024)
+    if (grown < 512)
     {
         printf("level\n");
     }
