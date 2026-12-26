@@ -849,6 +849,106 @@ pub unsafe extern "C-unwind" fn await_file_briefly(
     std::ptr::null_mut()
 }
 
+/// `NAPSIGNALAWAIT(signal, path)`: sleeps 300 ms, writes a file at `signal`,
+/// then waits up to two seconds for a file at `path`, answering whether it
+/// appeared: a native that blocks for a while before it says it is in
+/// flight, for a test.
+///
+/// # Safety
+/// As [`send_then_await`].
+#[doc(hidden)]
+pub unsafe extern "C-unwind" fn nap_signal_await(
+    _context: *mut RexxCallContext_,
+    arguments: *mut ValueDescriptor,
+) -> *mut u16 {
+    use crate::values::code;
+    static SIGNATURE: [u16; 4] = [
+        code::LOGICAL_T,
+        code::CSTRING,
+        code::CSTRING,
+        ARGUMENT_TERMINATOR,
+    ];
+    if arguments.is_null() {
+        return SIGNATURE.as_ptr().cast_mut();
+    }
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    // SAFETY: as `send_then_await`'s; `SIGNATURE` declares two arguments.
+    unsafe {
+        let signal = CStr::from_ptr((*arguments.add(1)).value.value_CSTRING);
+        std::fs::write(&*signal.to_string_lossy(), "go").expect("the test's file is written");
+        let path = CStr::from_ptr((*arguments.add(2)).value.value_CSTRING);
+        let path = std::path::PathBuf::from(path.to_string_lossy().into_owned());
+        let appeared = (0..200).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            path.exists()
+        });
+        (*arguments).value.value_logical_t = usize::from(appeared);
+    }
+    std::ptr::null_mut()
+}
+
+/// `AWAITATTACHSEND(path, object, message)`: waits for a file at `path`,
+/// then has a thread of its own attach to the interpreter through the
+/// instance the call's thread context links, send `message` to `object`, and
+/// detach, and waits for that thread: a callback from an attached thread
+/// that starts when a test says, for a test.
+///
+/// # Safety
+/// As [`send_then_await`].
+#[doc(hidden)]
+pub unsafe extern "C-unwind" fn await_attach_send(
+    context: *mut RexxCallContext_,
+    arguments: *mut ValueDescriptor,
+) -> *mut u16 {
+    use crate::values::code;
+    static SIGNATURE: [u16; 5] = [
+        code::LOGICAL_T,
+        code::CSTRING,
+        code::REXX_OBJECT_PTR,
+        code::CSTRING,
+        ARGUMENT_TERMINATOR,
+    ];
+    if arguments.is_null() {
+        return SIGNATURE.as_ptr().cast_mut();
+    }
+    // SAFETY: as `send_then_await`'s; `SIGNATURE` declares three arguments.
+    let (instance, object, message) = unsafe {
+        await_file_long(CStr::from_ptr((*arguments.add(1)).value.value_CSTRING));
+        (
+            (*(*context).threadContext).instance.expose_provenance(),
+            (*arguments.add(2))
+                .value
+                .value_RexxObjectPtr
+                .expose_provenance(),
+            (*arguments.add(3)).value.value_CSTRING.expose_provenance(),
+        )
+    };
+    let attached = std::thread::spawn(move || {
+        let instance: *mut crate::layout::RexxInstance_ =
+            std::ptr::with_exposed_provenance_mut(instance);
+        let mut thread: *mut crate::layout::RexxThreadContext_ = std::ptr::null_mut();
+        // SAFETY: the instance, the object and the message are live while the
+        // calling native waits for this thread, as it does below; the context
+        // `AttachThread` answers is live until `DetachThread`.
+        unsafe {
+            if ((*(*instance).functions).AttachThread)(instance, &raw mut thread) == 0 {
+                return false;
+            }
+            ((*(*thread).functions).SendMessage0)(
+                thread,
+                std::ptr::with_exposed_provenance_mut(object),
+                std::ptr::with_exposed_provenance(message),
+            );
+            ((*(*thread).functions).DetachThread)(thread);
+        }
+        true
+    });
+    let attached = attached.join().unwrap_or(false);
+    // SAFETY: as above; the result slot is the first argument's.
+    unsafe { (*arguments).value.value_logical_t = usize::from(attached) };
+    std::ptr::null_mut()
+}
+
 /// Waits up to thirty seconds for a file at `path`, a bound only a test
 /// whose file never appears reaches.
 fn await_file_long(path: &CStr) {
