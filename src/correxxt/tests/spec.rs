@@ -1758,7 +1758,9 @@ fn a_deviation_example_the_oracle_answers_as_shown_is_reported_unless_alike() {
     let problems = oracle_disagreements(&listed(&deviation(" alike\n2")), &oracle, None);
     assert_eq!(problems.len(), 1, "{}", render(&problems));
     assert!(
-        problems[0].message.contains("is marked `alike`, but the oracle answers it otherwise"),
+        problems[0]
+            .message
+            .contains("is marked `alike`, but the oracle answers it otherwise"),
         "{}",
         problems[0].message
     );
@@ -1767,7 +1769,9 @@ fn a_deviation_example_the_oracle_answers_as_shown_is_reported_unless_alike() {
     let problems = oracle_disagreements(&root, &oracle, None);
     assert_eq!(problems.len(), 1, "{}", render(&problems));
     assert!(
-        problems[0].message.contains("its rule is not a listed Deviation's"),
+        problems[0]
+            .message
+            .contains("its rule is not a listed Deviation's"),
         "{}",
         problems[0].message
     );
