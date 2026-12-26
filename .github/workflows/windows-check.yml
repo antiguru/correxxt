@@ -268,6 +268,35 @@ jobs:
             Remove-Item -LiteralPath $held
           }
 
+      - name: Check that the API service keeps neither the output nor the directory of its starter
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          $api = Join-Path $env:RUNNER_TEMP 'api-starter-service'
+          $work = Join-Path $env:RUNNER_TEMP 'api-starter-work'
+          New-Item -ItemType Directory -Path $api, $work | Out-Null
+          # A named queue left behind keeps the service running after the program ends.
+          Set-Content -LiteralPath (Join-Path $work 'left.rex') -Value "call RxQueue 'Create', 'LEFTQZ'", "say 'one'"
+          $rxapi = (Resolve-Path target/debug/rxapi.exe).Path
+          $start = [Diagnostics.ProcessStartInfo]::new((Resolve-Path target/debug/rexx.exe).Path, 'left.rex')
+          $start.WorkingDirectory = $work
+          $start.RedirectStandardOutput = $true
+          $start.UseShellExecute = $false
+          $start.Environment['REXX_API_DIR'] = $api
+          try {
+            $program = [Diagnostics.Process]::Start($start)
+            $output = $program.StandardOutput.ReadToEndAsync()
+            if (-not $output.Wait(20000)) { throw 'The output of the program stayed open after it ended' }
+            if ($output.Result.Trim() -ne 'one') { throw "The program wrote '$($output.Result)'" }
+            $program.WaitForExit()
+            # Fails while the service holds the directory.
+            Remove-Item -LiteralPath $work -Recurse
+          } finally {
+            $env:REXX_API_DIR = $api
+            & $rxapi --stop
+            Remove-Item Env:REXX_API_DIR
+          }
+
       - name: Exercise Windows RexxUtil filesystem routines
         shell: pwsh
         run: |
