@@ -520,7 +520,8 @@ r[class.file.windows]
 On Windows `new` spells each `/` of the path and of the directory as `\`, and
 keeps the separator of a drive's root, so that `.file~new('C:/')~path` is
 `C:\`. The absolute path is the name that [`QUALIFY`](r:bif.qualify.windows)
-gives for the path. `parent` answers `.nil` for the root of a drive, as `C:\`,
+gives for the path, with the stored spelling of each part that exists, so that
+`.file~new('A.TXT')~name` is `a.txt` where the directory holds `a.txt`. `parent` answers `.nil` for the root of a drive, as `C:\`,
 for a server, as `\\s`, and for a share, as `\\s\x`, and a parent that is
 the root of a drive keeps its separator, so that the parent of `C:\a` is
 `C:\`. `listRoots` answers the root of each drive that the system lists.
