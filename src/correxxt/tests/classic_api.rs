@@ -2669,6 +2669,11 @@ instore ran b
 instore image: rc=0 short=0 result=is b len=4
 macrospace missing: rc=-3 short=-3 result=preset len=16
 instore bad: rc=-35 short=-35 result=preset len=16
+text as image: rc=-3 short=-3 result=preset len=16
+image kept: yes
+instore ran d
+text as image, with source: rc=0 short=0 result=is d len=4
+image replaced: yes
 translate instore rc=0 image=yes
 instore ran c
 translated image: rc=0 short=0 result=is c len=4
@@ -2704,6 +2709,8 @@ Error 3.1:  ⟨3.1¦nores.rex⟩
      1 *-* if then
 Error 35 running ibad line 1:  ⟨35⟩
 Error 35.929:  ⟨35.929⟩
+Error 3:  ⟨3⟩
+Error 3.1:  ⟨3.1¦itext⟩
      2 *-* if then
 Error 35 running {dir}/bad.rex line 2:  ⟨35⟩
 Error 35.929:  ⟨35.929⟩

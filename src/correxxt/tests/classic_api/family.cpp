@@ -114,6 +114,21 @@ int main()
     in[1].strlength = 0;
     start("instore bad", "ibad", in, NULL);
 
+    // Text where the image belongs is not run, whatever it holds.
+    char text[] = "say 'text ran'; return 'text'";
+    in[0].strptr = NULL;
+    in[0].strlength = 0;
+    in[1].strptr = text;
+    in[1].strlength = strlen(text);
+    start("text as image", "itext", in, NULL);
+    printf("image kept: %s\n", in[1].strptr == text ? "yes" : "no");
+    in[0].strptr = (char *)src;
+    in[0].strlength = strlen(src);
+    start("text as image, with source", "itext", in, "d");
+    printf("image replaced: %s\n", in[1].strptr != text ? "yes" : "no");
+    if (in[1].strptr != text)
+        RexxFreeMemory(in[1].strptr);
+
     CONSTRXSTRING s1;
     RXSTRING img = {0, NULL};
     s1.strptr = src;
