@@ -1562,12 +1562,12 @@ with a refusal of one of the Deviations, exit code 120: they are cut off. In
 the second example a started message waits for a gate that the program opens
 just before the refusal (Deviation
 29), and never
-writes its line. A native call that an activity, the main program's included,
-is in when a refusal ends the program is not ended with it: correxxt cannot
-end the call, which runs on. A host's `RexxStart` returns meanwhile, and the
-program's interpreter, with a thread that waits for the call, stays in memory
-until the call returns; a call that never returns keeps them, and its own
-thread, for as long as the process runs.
+writes its line. A native call that an activity is in when a refusal ends the
+program is not ended with it: correxxt cannot end the call, which runs on. A
+host's `RexxStart` returns meanwhile, unless the call is the main program's own,
+which runs on the host's thread. The program's interpreter, with a thread that
+waits for the call, stays in memory until the call returns; a call that never
+returns keeps them, and its own thread, for as long as the process runs.
 
 ```rexx
 x = .keeper~new

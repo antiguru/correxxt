@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use crate::invocation::{ProgramInput, Sinks, StartType};
-use crate::{Invocation, launcher, run_program_named};
+use crate::{Invocation, launcher, run_program_here};
 
 /// What `RexxStart` runs: the program `name`, or the in-store pair `instore`.
 pub struct Start {
@@ -228,7 +228,7 @@ pub fn rexx_start(start: Start) -> Started {
     if let Some(environment) = environment {
         invocation = invocation.with_address(environment);
     }
-    let outcome = run_program_named(&loaded.path, loaded.text, invocation);
+    let outcome = run_program_here(&loaded.path, loaded.text, invocation);
     write_outcome(&outcome);
     if let Some(number) = outcome.error {
         // The `rc` is the negated error number too.

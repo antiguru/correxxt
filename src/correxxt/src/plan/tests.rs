@@ -43,6 +43,36 @@ fn indent_of_answers_what_static_indent_answers_at_every_index() {
     );
 }
 
+/// Both walks go through blocks nested deeper than calls of one another fit the stack, and agree.
+#[test]
+fn indents_of_deeply_nested_blocks_need_no_stack() {
+    let block = "if 1 then do; select; when 1 then loop 1;";
+    let depth = 2000;
+    let source = format!(
+        "{}say 1;{}",
+        block.repeat(depth),
+        "end; otherwise nop; end; catch syntax; nop; end; ".repeat(depth)
+    );
+    let program = parse_program(source.into_bytes()).expect("test program parses");
+    std::thread::scope(|scope| {
+        let instructions = &program.main.instructions;
+        std::thread::Builder::new()
+            .stack_size(128 << 10)
+            .spawn_scoped(scope, || {
+                let all = crate::run::all_indents(instructions);
+                // IF 4, DO 2, the WHEN's body 6 and LOOP 2 for each level.
+                let deepest = all.iter().max().copied();
+                assert_eq!(deepest, Some(depth * 14));
+                for at in (0..instructions.len()).step_by(997) {
+                    assert_eq!(all[at], crate::run::static_indent(instructions, at), "{at}");
+                }
+            })
+            .expect("the thread starts")
+            .join()
+            .expect("the walks agree");
+    });
+}
+
 /// `line_at` answers what `ProgramSource::line_of` answers, for every
 /// index.
 #[test]

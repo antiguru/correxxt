@@ -74,48 +74,87 @@ impl Interp {
 
 /// How many spaces of nesting depth each clause sits at: **computed fresh
 /// from the flat instruction list every time, never carried on a running
-/// `Interp` counter.**
-fn fill_indents(
+/// `Interp` counter.** The blocks still to walk are a list rather than nested
+/// calls, since a program may nest deeper than a host's stack allows.
+fn fill_indents(instructions: &[Instruction], out: &mut [usize]) {
+    let mut todo = vec![Fill::Walk {
+        start: 0,
+        end: instructions.len(),
+        base: 0,
+    }];
+    while let Some(next) = todo.pop() {
+        match next {
+            Fill::Set { at, indent } => {
+                if let Some(slot) = out.get_mut(at) {
+                    *slot = indent;
+                }
+            }
+            Fill::Walk { start, end, base } => {
+                fill_level(instructions, start, end, base, out, &mut todo);
+            }
+        }
+    }
+}
+
+/// A step of [`fill_indents`]. The steps run in the order that nested calls
+/// would, so where two write one position the later one holds.
+enum Fill {
+    /// The clauses in `[start, end)`, whose own level is `base`.
+    Walk {
+        start: usize,
+        end: usize,
+        base: usize,
+    },
+    /// One clause, whatever a walk before it wrote there.
+    Set { at: usize, indent: usize },
+}
+
+/// Fills the clauses in `[start, end)` up to the first block, and puts what the
+/// block holds and what follows it on `todo`, the last step first.
+fn fill_level(
     instructions: &[Instruction],
     start: usize,
     end: usize,
     base: usize,
     out: &mut [usize],
+    todo: &mut Vec<Fill>,
 ) {
     let len = instructions.len();
     let mut pc = start;
+    let first = todo.len();
     while pc < end {
         out[pc] = base;
         match &instructions[pc].kind {
             InstructionKind::If { false_target, .. } => {
                 let false_target = false_target.unwrap_or(len);
                 let then_start = pc + 1;
-                fill_indents(
-                    instructions,
-                    then_start,
-                    false_target.min(len),
-                    base + 4,
-                    out,
-                );
-                if then_start < len {
-                    out[then_start] = base + 2;
+                todo.extend([
+                    Fill::Walk {
+                        start: then_start,
+                        end: false_target.min(len),
+                        base: base + 4,
+                    },
+                    Fill::Set {
+                        at: then_start,
+                        indent: base + 2,
+                    },
+                ]);
+                let mut after = false_target;
+                if let Some(InstructionKind::Else { then_exit }) =
+                    instructions.get(false_target).map(|i| &i.kind)
+                {
+                    after = then_exit.unwrap_or(len);
+                    todo.push(Fill::Walk {
+                        start: false_target + 1,
+                        end: after.min(len),
+                        base: base + 4,
+                    });
+                    todo.push(Fill::Set {
+                        at: false_target,
+                        indent: base + 2,
+                    });
                 }
-                match instructions.get(false_target).map(|i| &i.kind) {
-                    Some(InstructionKind::Else { then_exit }) => {
-                        let else_end = then_exit.unwrap_or(len);
-                        fill_indents(
-                            instructions,
-                            false_target + 1,
-                            else_end.min(len),
-                            base + 4,
-                            out,
-                        );
-                        out[false_target] = base + 2;
-                        pc = else_end;
-                    }
-                    _ => pc = false_target,
-                }
-                continue;
+                return defer(todo, first, after, end, base);
             }
             InstructionKind::Do(body) | InstructionKind::Loop(body) => {
                 let body_start = pc + 1;
@@ -123,19 +162,23 @@ fn fill_indents(
                     "an unclosed DO/LOOP is error 14.1/14.5, so a body that parsed has this set",
                 );
                 let body_end = block_body_end(body, end_index);
-                fill_indents(instructions, body_start, body_end.min(len), base + 2, out);
+                todo.push(Fill::Walk {
+                    start: body_start,
+                    end: body_end.min(len),
+                    base: base + 2,
+                });
                 if let Some(handlers) = body.handlers.as_deref() {
-                    fill_handler_indents(instructions, handlers, end_index, base, out);
+                    fill_handlers(handlers, end_index, len, base, todo);
                 }
-                // `END`'s own position: `indent_in_range` skips past it
+                // `END`'s own position: `static_indent` skips past it
                 // (`pc = end_index + 1`) and so answers for it from the
                 // enclosing level, which is what aligns an `END` with its
                 // `DO`.
-                if end_index < len {
-                    out[end_index] = base;
-                }
-                pc = end_index + 1;
-                continue;
+                todo.push(Fill::Set {
+                    at: end_index,
+                    indent: base,
+                });
+                return defer(todo, first, end_index + 1, end, base);
             }
             InstructionKind::Select {
                 whens,
@@ -177,17 +220,18 @@ fn fill_indents(
                     gap = gap.max(to);
                 }
                 if let Some(otherwise_index) = otherwise {
-                    fill_indents(
-                        instructions,
-                        otherwise_index + 1,
-                        branches_end.min(len),
-                        base + 4,
-                        out,
-                    );
-                    out[*otherwise_index] = base + 2;
+                    todo.push(Fill::Walk {
+                        start: otherwise_index + 1,
+                        end: branches_end.min(len),
+                        base: base + 4,
+                    });
+                    todo.push(Fill::Set {
+                        at: *otherwise_index,
+                        indent: base + 2,
+                    });
                 }
                 if let Some(handlers) = handlers {
-                    fill_handler_indents(instructions, handlers, select_end, base, out);
+                    fill_handlers(handlers, select_end, len, base, todo);
                 }
                 for &when_index in whens.iter().rev() {
                     let (body_start, body_end) = match &instructions[when_index].kind {
@@ -197,14 +241,21 @@ fn fill_indents(
                         }
                         _ => continue,
                     };
-                    fill_indents(instructions, body_start, body_end.min(len), base + 6, out);
-                    if body_start < len {
-                        out[body_start] = base + 4;
-                    }
-                    out[when_index] = base + 2;
+                    todo.push(Fill::Walk {
+                        start: body_start,
+                        end: body_end.min(len),
+                        base: base + 6,
+                    });
+                    todo.push(Fill::Set {
+                        at: body_start,
+                        indent: base + 4,
+                    });
+                    todo.push(Fill::Set {
+                        at: when_index,
+                        indent: base + 2,
+                    });
                 }
-                pc = select_end;
-                continue;
+                return defer(todo, first, select_end, end, base);
             }
             _ => {}
         }
@@ -212,16 +263,21 @@ fn fill_indents(
     }
 }
 
+/// Puts the rest of the level from `after` on behind the steps that `todo` has
+/// from `first` on in their order, and turns them so that the first is next.
+fn defer(todo: &mut Vec<Fill>, first: usize, after: usize, end: usize, base: usize) {
+    todo.push(Fill::Walk {
+        start: after,
+        end,
+        base,
+    });
+    todo[first..].reverse();
+}
+
 /// The CATCH and FINALLY clauses of a block at `base`, its own level, and
-/// their instructions two deeper (`r[instr.catch.trace]`).
-fn fill_handler_indents(
-    instructions: &[Instruction],
-    handlers: &Handlers,
-    end: usize,
-    base: usize,
-    out: &mut [usize],
-) {
-    let len = instructions.len();
+/// their instructions two deeper (`r[instr.catch.trace]`), in a body of `len`
+/// clauses.
+fn fill_handlers(handlers: &Handlers, end: usize, len: usize, base: usize, todo: &mut Vec<Fill>) {
     let clauses: Vec<usize> = handlers
         .catches
         .iter()
@@ -230,22 +286,22 @@ fn fill_handler_indents(
         .collect();
     for (at, &clause) in clauses.iter().enumerate() {
         let clause_end = clauses.get(at + 1).copied().unwrap_or(end);
-        if clause < len {
-            out[clause] = base;
-        }
-        fill_indents(instructions, clause + 1, clause_end.min(len), base + 2, out);
+        todo.push(Fill::Set {
+            at: clause,
+            indent: base,
+        });
+        todo.push(Fill::Walk {
+            start: clause + 1,
+            end: clause_end.min(len),
+            base: base + 2,
+        });
     }
 }
 
-/// The indent of `target` relative to the block whose CATCH and FINALLY
-/// clauses `handlers` are and whose `END` is `end`, where `target` is one of
-/// those clauses or inside one.
-fn handler_indent(
-    instructions: &[Instruction],
-    handlers: &Handlers,
-    end: usize,
-    target: usize,
-) -> Option<usize> {
+/// Where `target` is one of the CATCH and FINALLY clauses `handlers` of the
+/// block whose `END` is `end`, or inside one: the indent of the range that has
+/// it, relative to the block, and that range.
+fn handler_range(handlers: &Handlers, end: usize, target: usize) -> Option<(usize, usize, usize)> {
     let clauses: Vec<usize> = handlers
         .catches
         .iter()
@@ -255,10 +311,10 @@ fn handler_indent(
     for (at, &clause) in clauses.iter().enumerate() {
         let clause_end = clauses.get(at + 1).copied().unwrap_or(end);
         if target == clause {
-            return Some(0);
+            return Some((0, clause, clause_end));
         }
         if target > clause && target < clause_end {
-            return Some(2 + indent_in_range(instructions, clause + 1, clause_end, target));
+            return Some((2, clause + 1, clause_end));
         }
     }
     None
@@ -267,29 +323,27 @@ fn handler_indent(
 /// Every position's static clause indent, in one walk.
 pub(crate) fn all_indents(instructions: &[Instruction]) -> Box<[usize]> {
     let mut out = vec![0usize; instructions.len()];
-    fill_indents(instructions, 0, instructions.len(), 0, &mut out);
+    fill_indents(instructions, &mut out);
     out.into_boxed_slice()
 }
 
+/// The indent of the clause at `target`, found without the table. It walks one
+/// `[pc, end)` range at a time, the range shape `run_bounded` itself runs, and
+/// goes on in the range of the block that has `target`, adding that block's
+/// `indent`. Its dispatch on `If`/`Select`/`Do`/`Loop` mirrors `step`'s own arms
+/// for them, reading the identical fields, just never evaluating anything.
 pub(crate) fn static_indent(instructions: &[Instruction], target: usize) -> usize {
-    indent_in_range(instructions, 0, instructions.len(), target)
-}
-
-/// `static_indent`'s own recursive worker, over one `[start, end)` range --
-/// the same range shape `run_bounded` itself runs, so this function's
-/// dispatch on `If`/`Select`/`Do`/`Loop` mirrors `step`'s own arms for them,
-/// reading the identical fields, just never evaluating anything.
-fn indent_in_range(instructions: &[Instruction], start: usize, end: usize, target: usize) -> usize {
     let len = instructions.len();
-    let mut pc = start;
-    while pc < end {
+    let (mut pc, mut end) = (0, len);
+    let mut indent = 0;
+    'walk: while pc < end {
         if pc == target {
             // `target` is this range's own instruction at this position --
             // a plain clause, or a block-opener's own clause (a `DO`'s
             // control-setup expressions, a `SELECT`'s own `CASE` scrutinee),
-            // with nothing further to add beyond whatever the caller already
-            // contributed before recursing in here.
-            return 0;
+            // with nothing further to add beyond whatever the blocks around it
+            // already contributed.
+            return indent;
         }
         match &instructions[pc].kind {
             InstructionKind::If { false_target, .. } => {
@@ -307,10 +361,12 @@ fn indent_in_range(instructions: &[Instruction], start: usize, end: usize, targe
                 // clause carries no expression, so it can never be a
                 // `FailureSite`, only ever a `TRACE` echo).
                 if target == then_start {
-                    return 2;
+                    return indent + 2;
                 }
                 if target > then_start && target < false_target {
-                    return 4 + indent_in_range(instructions, then_start, false_target, target);
+                    indent += 4;
+                    (pc, end) = (then_start, false_target);
+                    continue;
                 }
                 match instructions.get(false_target).map(|i| &i.kind) {
                     Some(InstructionKind::Else { then_exit }) => {
@@ -326,15 +382,12 @@ fn indent_in_range(instructions: &[Instruction], start: usize, end: usize, targe
                         // returning whatever the *enclosing* level happened to
                         // be (0 too shallow) rather than erroring.
                         if target == false_target {
-                            return 2;
+                            return indent + 2;
                         }
                         if target > false_target && target < else_end {
-                            return 4 + indent_in_range(
-                                instructions,
-                                false_target + 1,
-                                else_end,
-                                target,
-                            );
+                            indent += 4;
+                            (pc, end) = (false_target + 1, else_end);
+                            continue;
                         }
                         pc = else_end;
                     }
@@ -349,14 +402,18 @@ fn indent_in_range(instructions: &[Instruction], start: usize, end: usize, targe
                 );
                 let body_end = block_body_end(body, end_index);
                 if target > pc && target < body_end {
-                    return 2 + indent_in_range(instructions, body_start, body_end, target);
+                    indent += 2;
+                    (pc, end) = (body_start, body_end);
+                    continue;
                 }
                 if target > pc
                     && target < end_index
                     && let Some(handlers) = body.handlers.as_deref()
-                    && let Some(indent) = handler_indent(instructions, handlers, end_index, target)
+                    && let Some((more, from, to)) = handler_range(handlers, end_index, target)
                 {
-                    return indent;
+                    indent += more;
+                    (pc, end) = (from, to);
+                    continue;
                 }
                 pc = end_index + 1;
                 continue;
@@ -375,9 +432,11 @@ fn indent_in_range(instructions: &[Instruction], start: usize, end: usize, targe
                 if target > pc
                     && target < select_end
                     && let Some(handlers) = handlers
-                    && let Some(indent) = handler_indent(instructions, handlers, select_end, target)
+                    && let Some((more, from, to)) = handler_range(handlers, select_end, target)
                 {
-                    return indent;
+                    indent += more;
+                    (pc, end) = (from, to);
+                    continue;
                 }
                 let branches_end = handlers.and_then(first_handler).unwrap_or(select_end);
                 if target > pc && target < select_end {
@@ -388,7 +447,7 @@ fn indent_in_range(instructions: &[Instruction], start: usize, end: usize, targe
                     // extra applies.
                     for &when_index in whens {
                         if when_index == target {
-                            return 2;
+                            return indent + 2;
                         }
                         let (body_start, body_end) = match &instructions[when_index].kind {
                             InstructionKind::When { false_target, .. }
@@ -419,10 +478,12 @@ fn indent_in_range(instructions: &[Instruction], start: usize, end: usize, targe
                         // the body's own value -- again invisible before
                         // `TRACE`, since a `Then` marker never raises.
                         if target == body_start {
-                            return 4;
+                            return indent + 4;
                         }
                         if target > body_start && target < body_end {
-                            return 6 + indent_in_range(instructions, body_start, body_end, target);
+                            indent += 6;
+                            (pc, end) = (body_start, body_end);
+                            continue 'walk;
                         }
                     }
                     if let Some(otherwise_index) = otherwise {
@@ -437,15 +498,12 @@ fn indent_in_range(instructions: &[Instruction], start: usize, end: usize, targe
                         // `static_indent` on `select\nwhen 1 = 0 then nop\notherwise\nsay
                         // 'y'\nend`'s own `otherwise_index` before this fix existed.
                         if target == *otherwise_index {
-                            return 2;
+                            return indent + 2;
                         }
                         if target > *otherwise_index && target < branches_end {
-                            return 4 + indent_in_range(
-                                instructions,
-                                otherwise_index + 1,
-                                branches_end,
-                                target,
-                            );
+                            indent += 4;
+                            (pc, end) = (otherwise_index + 1, branches_end);
+                            continue;
                         }
                     }
                     // `target` is in range but matches none of the above.
@@ -474,7 +532,7 @@ fn indent_in_range(instructions: &[Instruction], start: usize, end: usize, targe
                     // should have contributed, this is where to look: it
                     // means some future `SELECT`-shaped clause position is
                     // not one of the five cases enumerated above.
-                    return 0;
+                    return indent;
                 }
                 pc = select_end;
                 continue;
@@ -483,5 +541,5 @@ fn indent_in_range(instructions: &[Instruction], start: usize, end: usize, targe
         }
         pc += 1;
     }
-    0
+    indent
 }
