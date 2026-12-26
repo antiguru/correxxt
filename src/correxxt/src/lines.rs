@@ -115,20 +115,18 @@ pub(crate) fn read_into(
 pub(crate) fn count_lines_from(file: &mut std::fs::File, position: u64) -> std::io::Result<u64> {
     let mut count = 0;
     let mut at = position;
+    let mut last = None;
     loop {
+        // An empty read ends the count, whatever the sizes of the reads before
+        // it: a full chunk can be the last one.
         let chunk = read_from(file, at, CHUNK)?;
-        if chunk.is_empty() {
-            return Ok(count);
-        }
+        let Some(byte) = chunk.last() else {
+            // A tail with no newline after the last one is a line of its own.
+            return Ok(count + u64::from(last.is_some_and(|byte| byte != b'\n')));
+        };
+        last = Some(*byte);
         count += u64::cast_from(chunk.iter().filter(|byte| **byte == b'\n').count());
         at += u64::cast_from(chunk.len());
-        if chunk.len() < CHUNK {
-            // A tail with no newline after the last one is a line of its own.
-            if chunk.last() != Some(&b'\n') {
-                count += 1;
-            }
-            return Ok(count);
-        }
     }
 }
 
@@ -419,6 +417,49 @@ mod tests {
         assert_eq!(read_into(&mut file, 3, &mut chunk).unwrap(), 3);
         assert_eq!(&chunk, b"abc!!");
         assert_eq!(file.0, 6);
+    }
+
+    /// The count is that of the bytes however they fall into chunks, for a last
+    /// line with and without a line end, from any position.
+    #[test]
+    fn a_line_count_does_not_depend_on_the_chunks() {
+        use super::{CHUNK, count_lines_from};
+
+        let path =
+            std::env::temp_dir().join(format!("correxxt-line-count-chunks-{}", std::process::id()));
+        for size in [
+            CHUNK - 1,
+            CHUNK,
+            CHUNK + 1,
+            2 * CHUNK - 1,
+            2 * CHUNK,
+            2 * CHUNK + 1,
+        ] {
+            // Line ends at no place, inside a chunk, and around the last byte.
+            for ends in [
+                vec![],
+                vec![2000],
+                vec![size - 1],
+                vec![2000, size - 2],
+                vec![2000, size - 1],
+            ] {
+                let mut bytes = vec![b'x'; size];
+                for &end in &ends {
+                    bytes[end] = b'\n';
+                }
+                std::fs::write(&path, &bytes).unwrap();
+                let mut file = std::fs::File::open(&path).unwrap();
+                for from in [0, 1, 2001, size - CHUNK.min(size), size - 1, size] {
+                    let expected = bytes[from..].split_inclusive(|byte| *byte == b'\n').count();
+                    assert_eq!(
+                        count_lines_from(&mut file, u64::try_from(from + 1).unwrap()).unwrap(),
+                        u64::try_from(expected).unwrap(),
+                        "{size} bytes with line ends at {ends:?}, from offset {from}"
+                    );
+                }
+            }
+        }
+        std::fs::remove_file(path).unwrap();
     }
 
     /// Full-file debug verification may not repeat after every cached count
