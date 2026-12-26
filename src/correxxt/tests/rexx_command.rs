@@ -497,6 +497,63 @@ fn a_dash_e_program_gets_its_argument_as_a_file_does() {
     remove(&dir);
 }
 
+// Deviation 295: the oracle gives the usage text for a help word, so the
+// harness above cannot hold the case; this one runs correxxt alone.
+// spec: env.invocation.help, env.invocation.deviation.295
+#[test]
+fn a_help_word_without_a_program_writes_the_help_text() {
+    let ours = Path::new(env!("CARGO_BIN_EXE_rexx"));
+    let dir = fixture("help");
+    let ended = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
+            .args(["-k", "5", "20"])
+            .arg(ours)
+            .args(args)
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .output()
+            .expect("the binary starts");
+        let output = bounded::ended_on_its_own(output, &format!("{args:?}"));
+        (
+            output.status.code(),
+            String::from_utf8(output.stdout).expect("text"),
+            String::from_utf8(output.stderr).expect("text"),
+        )
+    };
+    let (status, help, errors) = ended(&["-h"]);
+    assert_eq!((status, errors.as_str()), (Some(0), ""));
+    for named in [
+        "-e",
+        "-o",
+        "-od",
+        "-u",
+        "-v",
+        "--help",
+        "REXX_PATH",
+        "REXX_UNBUFFERED",
+        "REXX_HEAP_LIMIT",
+    ] {
+        assert!(help.contains(named), "the help names {named}:\n{help}");
+    }
+    for words in [&["-H"][..], &["--help"], &["-x", "-u", "-help"]] {
+        assert_eq!(
+            ended(words),
+            (Some(0), help.clone(), String::new()),
+            "{words:?}"
+        );
+    }
+    // `-v` and a missing word say otherwise.
+    let (status, banner, _) = ended(&["-h", "-v"]);
+    assert_eq!(status, Some(0));
+    assert!(banner.starts_with("correxxt "), "{banner}");
+    for words in [&["-h", "-e"][..], &["--help", "-o"], &["--HELP"]] {
+        let (status, out, usage) = ended(words);
+        assert_eq!((status, out.as_str()), (Some(255), ""), "{words:?}");
+        assert!(usage.contains("-u"), "the usage names -u: {usage}");
+    }
+    remove(&dir);
+}
+
 // spec: instr.say.deviation.40, env.invocation.unbuffered
 /// Standard output and error sharing one pipe: buffered, the error line lands first and standard
 /// output at the end; with `-u` or `REXX_UNBUFFERED` set to anything but the empty string, each

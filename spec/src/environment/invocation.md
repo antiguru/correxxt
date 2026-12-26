@@ -2,7 +2,7 @@
 element: "Invocation"
 kind: concept
 rexxref: "Rexx Runtime Objects > The SYSCARGS Array (.SYSCARGS); Rexx Runtime Objects > The Local Directory (.LOCAL); Useful Services > Distributing Programs without Source"
-deviations: [41, 96, 141, 153, 277]
+deviations: [41, 96, 141, 153, 277, 295]
 ---
 
 # Invocation
@@ -16,7 +16,8 @@ shell has quoted and split them, and a word may be empty.
 
 The command has three forms. `rexx` with a program name and any arguments runs
 a file. `rexx -e` with a string runs the string as a program. `rexx -v` prints
-a version banner. A second command, `rexxc`, [translates a program into a file
+a version banner. `rexx -h` prints a help text that lists the option words. A
+second command, `rexxc`, [translates a program into a file
 that holds no source](#programs-without-source), which `rexx` then runs.
 
 > **Note.** The test harness starts each example's program without any words
@@ -45,13 +46,15 @@ after it is an argument, even one that begins with a minus sign. Only the
 letter after the minus sign of an option word says which option it is, in
 either case: `e` is [the expression option](r:env.invocation.expression), `o`
 is [the options option](r:env.invocation.optstring), `u` is [the unbuffered
-option](r:env.invocation.unbuffered), and `v` is [the version
-option](r:env.invocation.version). Any later letter of the word is ignored,
+option](r:env.invocation.unbuffered), `v` is [the version
+option](r:env.invocation.version), and `h` is [the help
+option](r:env.invocation.help). Any later letter of the word is ignored,
 except the `d` that may follow `o`, so `-ev` is an expression option and `-vo`
 a version option. An option word whose letter is none of these, a minus sign
-alone, and a word of two minus signs are ignored, and do not end the option
-words, so that `-x` before a program name has no effect other than [the place
-it takes in `.syscargs`](r:env.invocation.syscargs).
+alone, and a word that begins with two minus signs, other than `--help`, are
+ignored, and do not end the option words, so that `-x` before a program name
+has no effect other than [the place it takes in
+`.syscargs`](r:env.invocation.syscargs).
 
 r[env.invocation.version]
 An option word `-v`, in either case, makes the command print the version
@@ -62,6 +65,19 @@ What the banner says is [stated below](r:env.invocation.deviation.96). A `-v`
 that stands after the program name, or is the word after `-e`, is not an
 option word: the first is an argument and the second is the text of the
 program, and neither prints the banner.
+
+r[env.invocation.help]
+An option word `-h`, in either case, and the word `--help` are help words.
+Where the words end before a program name or a string is found and no `-v` is
+among them, a help word makes the command write a help text to its standard
+output stream, in place of the usage text, and end with the status 0. The text
+names the forms of the command, each option word, and the environment
+variables `REXX_PATH`, `REXX_UNBUFFERED` and `REXX_HEAP_LIMIT`; its wording is
+not specified. An `-e` or an `-o` with no word after it still gives the usage
+text. A help word before a program name or an `-e` is ignored as any other
+option word is, so the program runs, and `-h` takes [the place of an option
+word in `.syscargs`](r:env.invocation.syscargs). ooRexx writes no help text,
+as [Deviation 295](r:env.invocation.deviation.295) says.
 
 r[env.invocation.unbuffered]
 An option word `-u`, in either case, makes the program's standard output and
@@ -728,6 +744,11 @@ or licence lines (Deviation
 96). Its other two lines,
 `Build date:` followed by the date of the build, and `Addressing mode:`
 followed by the width of an address in bits, are as ooRexx writes them.
+
+r[env.invocation.deviation.295]
+ooRexx ignores a help word as it ignores any option word that it does not
+know, so `rexx -h` and `rexx --help` give the usage text and the status 255
+there (Deviation 295). A command that names a program runs it on both.
 
 r[env.invocation.deviation.141]
 The argument string of a program that `rexx -e` runs is made as [the

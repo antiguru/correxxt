@@ -141,7 +141,7 @@ retries = 1
 # correxxt-parse::samples: source: binary: samples/ programs of the submodule (1 test)
 # correxxt-parse::variants: source: binary: samples/ programs of the submodule (1 test)
 # correxxt::classic_api: oracle+source: every test but those that run a driver this repository owns, linked against the staged librexx and librexxapi: testbinaries/, extensions/ and samples/ sources of the submodule, built into test extensions; a few also run the oracle (36 tests)
-# correxxt::rexx_command: oracle: binary: runs the oracle binary and copies its librxmath.so (10 tests)
+# correxxt::rexx_command: oracle: binary: runs the oracle binary and copies its librxmath.so (11 tests)
 # every binary: oracle: runs the oracle (the arity identity test compiled into about 40 binaries)
 # correxxt-capi::exports: oracle: compares the exported names with the oracle's librexx.so.4 (fails loudly without it) (1 test)
 # correxxt-capi-rxapi::exports: oracle: compares the exported names with the oracle's librexxapi.so.4 (fails loudly without it) (1 test)

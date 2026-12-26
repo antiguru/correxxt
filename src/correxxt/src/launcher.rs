@@ -22,9 +22,35 @@ use correxxt_num::Number;
 
 /// The usage text, written to standard error: a blank line, then one line
 /// per form of the command (`r[env.invocation.forms]`).
-pub const USAGE: &[u8] = b"\nUsage: rexx [-o[d] options] program [arguments]\n\
-\x20      rexx -e program-text [arguments]\n\
-\x20      rexx -v\n";
+pub const USAGE: &[u8] = b"\nUsage: rexx [-u] [-o[d] options] program [arguments]\n\
+\x20      rexx [-u] -e program-text [arguments]\n\
+\x20      rexx -v | -h\n";
+
+/// The help text, written to standard output: the forms of the command, then
+/// every option word and the environment variables the command reads
+/// (`r[env.invocation.help]`).
+pub const HELP: &[u8] = b"Usage: rexx [options] program [arguments]\n\
+\x20      rexx [options] -e program-text [arguments]\n\
+\x20      rexx -v\n\
+\x20      rexx -h\n\
+\n\
+Options:\n\
+\x20 -e text       Run text as the program. The words after it are its arguments.\n\
+\x20 -o options    Read options as an ::OPTIONS directive for the program.\n\
+\x20 -od options   The same, for every program the run translates.\n\
+\x20 -u            Write standard output and standard error unbuffered.\n\
+\x20 -v            Print the version banner.\n\
+\x20 -h, --help    Print this help.\n\
+\n\
+The options end at the first word that does not begin with a minus sign. That\n\
+word names the program, and every word after it is an argument.\n\
+\n\
+Environment:\n\
+\x20 REXX_PATH        Directories, separated by colons, where a program and the\n\
+\x20                  files of ::REQUIRES are looked for after the directory of\n\
+\x20                  the calling file and the current directory, before PATH.\n\
+\x20 REXX_UNBUFFERED  Any value but the empty string works as -u.\n\
+\x20 REXX_HEAP_LIMIT  Bounds the memory that the program's objects hold, as in 64M.\n";
 
 /// The program that `name` names, for one with no caller (`env.search.program`).
 pub fn resolve_program(
