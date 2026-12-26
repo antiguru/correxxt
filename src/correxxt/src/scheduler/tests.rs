@@ -2156,7 +2156,7 @@ fn deeply_nested_pinned_waits_end() {
 fn recursion_is_bounded_by_the_stack_remaining() {
     let outcome = crate::run_program_on_stack(
         "/tmp/scheduler.rex",
-        b"say f(1)\nexit\nf: procedure\n  use arg n\n  if n >= 9000 then return n\n  \
+        b"say f(1)\nexit\nf: procedure\n  use arg n\n  if n >= 40000 then return n\n  \
           interpret '/*pinned*/ r = f(n + 1)'\n  return r\n"
             .to_vec(),
         Invocation::none().with_deadline(RUN_DEADLINE),
