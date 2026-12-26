@@ -765,8 +765,10 @@ directory by it. Called directly, it takes exactly two arguments: a missing
 name or a missing second argument raises `SYNTAX 93.903`, a third raises
 `SYNTAX 93.902`, a name that cannot be read as a string raises
 `SYNTAX 88.909`, and an arguments value that is `.nil` raises `SYNTAX 98.913`.
-The page says nothing about an assignment that has no value, which [a
-deviation](r:class.directory.deviation.29) covers.
+An assignment with no first argument removes the entry, as `setEntry` with
+the item omitted does, so `.message~new(d, 'A=')~send` and
+`d~unknown('A=', .array~new)` leave no entry `A`; for the message sent
+directly with no argument, see [the deviation](r:class.directory.deviation.29).
 
 ```rexx
 d = .spy~new
@@ -1108,24 +1110,19 @@ d~unknown('Q', .ans~new) => 98.913
 ## Deviations
 
 r[class.directory.deviation.29]
-An assignment to a name that gives no value, `d~"A="()`, or the same through
-`sendWith`, is refused: correxxt ends the program with exit code 120. ooRexx
-stores an unrelated leftover object at the entry. A direct call of
-[`unknown`](r:class.directory.unknown) with a name that ends in `=` and an
-argument array that holds no item, `d~unknown('A=', .array~new(3))`, is
-refused the same way; ooRexx removes the entry, as `setEntry` with the item
-omitted does. The assignment with a value is [the unknown
-rule](r:class.directory.unknown). See Deviation 29.
+An assignment message sent with no argument, `d~"A="()`, removes the entry as
+[the unknown rule](r:class.directory.unknown) says, where ooRexx stores an
+unrelated leftover object at it. See Deviation 29.
 
 ```rexx
-say 'before'
 d = .directory~new
+d~a = 1
 d~"A="()
-say 'after'
+say d~hasEntry('A') d~items
 ```
 
-```output rc=120
-before
+```output
+0 0
 ```
 
 ```rexx

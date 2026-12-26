@@ -1632,7 +1632,17 @@ pub(super) fn hash_unknown(
         .array_slots(forwarded)
         .and_then(|slots| slots.first().copied())
     else {
-        return Err(Loud::entry_method_without_a_value(&index).into());
+        // No value to store: the entry goes, as `setEntry` with the item omitted removes it
+        // (`class.directory.unknown`, Deviation 29).
+        if store.is_some() {
+            note_routines_write(interp, receiver);
+            let index = interp.text_built(index);
+            interp.roots.activity_mut().push_temp(index);
+            take_merged(interp, receiver, index, Removal::Discarded)?;
+            return Ok(None);
+        }
+        interp.hash_entry_remove(receiver, &index)?;
+        return Ok(None);
     };
     if store.is_some() {
         // **Rooted**: a long name is an object of its own, and putting it in

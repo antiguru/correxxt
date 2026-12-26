@@ -1567,7 +1567,7 @@ Nor does correxxt wait for the other activities when the main program ends
 with a refusal of one of the Deviations, exit code 120: they are cut off. In
 the second example a started message waits for a gate that the program opens
 just before the refusal (Deviation
-29), and never
+36), and never
 writes its line. A native call that an activity, the main program's included,
 is in when a refusal ends the program is not ended with it: correxxt cannot
 end the call, which runs on. A host's `RexxStart` returns meanwhile, and the
@@ -1601,7 +1601,7 @@ g = .gate~new
 m = g~start('later')
 say 'main: before the refusal'
 g~open
-say .local~sendWith('ZZZ=', .array~new(1))
+say 'ZZZ'~sendWith('OBJECTNAME=', .array~of('n'))
 ::class gate
 ::method init
   expose up

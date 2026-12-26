@@ -132,7 +132,6 @@ Raised	d2c_value_not_whole	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	d2x_value_not_whole	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	date_format_invalid	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	deadlock	body+send	src/correxxt/src/error.rs	agrees	yes	98.905	m~wait inside a guarded method whose started send m waits for that method's lock (message_wait_deadlock.rex); two activities each holding a lock and sending to the other's (guard_deadlock_two_activities.rex)
-Loud	entry_method_without_a_value	send	src/correxxt/src/lib.rs	recorded	yes	an entry-method assignment to	.local~sendWith('ZZZ=', .array~new(1))
 Loud	environment_entry	body+send	src/correxxt/src/lib.rs	diverges	yes	directory entry	.local['STDQUE'] or .context~package~findClass('STDQUE'), before STDQUE is replaced
 Raised	environment_name_too_long	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	environment_symbol	body+send	src/correxxt/src/lib.rs	agrees	no	no route: the send sites ask for .MESSAGENOTIFICATION and .FILE, REXX package classes the library bootstrap installs before any program runs	m~notify(.w~new) over ::class w inherit MessageNotification, after .environment~remove('MESSAGENOTIFICATION') and .local~remove('MESSAGENOTIFICATION') and .rexxinfo~executable: rc 0 on both

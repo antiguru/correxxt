@@ -2328,22 +2328,61 @@ fn a_hash_collection_forwards_a_missing_name_to_its_own_unknown() {
     assert!(stderr.contains("Error 97.1:"), "{stderr:?}");
 }
 
-/// **The entry-method assignment with no value to store**, which the
-/// oracle answers by reading uninitialised memory -- see
-/// [`Loud::entry_method_without_a_value`] for the measurement.
+/// **An assignment with no value removes the entry**, as `setEntry` with the item omitted does,
+/// whether it comes as a message with no argument, through `send` or as a direct `unknown` call
+/// whose array holds no item (Deviation 29): on a store, on the environment's own directories and
+/// on a package's tables.
+// spec: class.directory.unknown, class.directory.deviation.29, class.stringtable.deviation.29
 #[test]
-fn an_entry_method_send_with_no_value_is_loud() {
-    for source in [
-        ".local~\"MYTHING=\"()\n",
-        ".local~\"MYTHING=\"(,)\n",
-        ".methods~\"Q=\"()\n::method z\n",
+fn an_assignment_with_no_value_removes_the_entry() {
+    for (setup, removal, check) in [
+        (
+            ".local~mything = 'v'",
+            ".local~\"MYTHING=\"()",
+            ".local~hasEntry('MYTHING')",
+        ),
+        (
+            ".local~mything = 'v'",
+            ".local~\"MYTHING=\"(,)",
+            ".local~hasEntry('MYTHING')",
+        ),
+        (
+            ".methods~q = 'v'",
+            ".methods~\"Q=\"()",
+            ".methods~hasEntry('Q')",
+        ),
+        (
+            "d = .directory~new; d~a = 1",
+            "d~\"A=\"()",
+            "d~hasEntry('A') d~items",
+        ),
+        (
+            "d = .stringtable~new; d~a = 1",
+            "d~\"A=\"()",
+            "d~hasEntry('A') d~items",
+        ),
+        (
+            "d = .properties~new; d~a = 1",
+            "d~\"A=\"()",
+            "d~hasEntry('A') d~items",
+        ),
+        (
+            "d = .directory~new; d~a = 1",
+            ".message~new(d, 'A=')~send",
+            "d~hasEntry('A') d~items",
+        ),
+        (
+            "d = .stringtable~new; d~a = 1",
+            "d~unknown('A=', .array~new(3))",
+            "d~hasEntry('A') d~items",
+        ),
     ] {
-        let (code, stdout, stderr) = run_source(source);
-        assert_eq!((code, stdout.as_str()), (120, ""), "{source:?}");
+        let source = format!("{setup}\n{removal}\nsay {check}\n::method z\n");
+        let (code, stdout, stderr) = run_source(&source);
+        assert_eq!((code, stderr.as_str()), (0, ""), "{source:?}");
         assert!(
-            stderr.starts_with("correxxt: an entry-method assignment to ")
-                && stderr.ends_with("with no value is not implemented\n"),
-            "{source:?} refused with {stderr:?}"
+            stdout == "0\n" || stdout == "0 0\n",
+            "{source:?} left the entry: {stdout:?}"
         );
     }
     assert_eq!(

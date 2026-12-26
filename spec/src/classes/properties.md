@@ -1216,21 +1216,19 @@ two
 ```
 
 r[class.properties.deviation.29]
-An assignment through `unknown` that gives no value, by message or by a direct
-call, is refused as it is for a directory ([the Directory
-rule](r:class.directory.deviation.29)): correxxt ends the program with exit
-code 120, and ooRexx stores an unrelated leftover object for the message and
-removes the entry for the direct call. See Deviation 29.
+An assignment message sent with no argument, `p~"A="()`, removes the entry, as
+it does for a directory ([the Directory rule](r:class.directory.deviation.29)),
+where ooRexx stores an unrelated leftover object at it. See Deviation 29.
 
 ```rexx
-say 'before'
 p = .properties~new
+p~a = 1
 p~"A="()
-say 'after'
+say p~hasEntry('A') p~items
 ```
 
-```output rc=120
-before
+```output
+0 0
 ```
 
 r[class.properties.deviation.33]

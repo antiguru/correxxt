@@ -24,7 +24,6 @@ classic_style_routine	GUARD	no routine table this crate loads on Linux has a ROU
 command_not_opened	GUARD	compiler invariant: the compiler emits an ADDRESS ... WITH clause as CommandOpen, then one Redirect per stream after the ops that evaluate that stream's own expression, then ExecWith, and a raise out of any of them leaves the clause (docs/design/expressions.md)
 constant_out_of_range	GUARD	compiler invariant: a Const op names a constant of its own chunk (census d-guard)
 conversion_raised	GUARD	c_native_raised raises the callee's condition on both engines (rc 163); both callers of Interp::refusal answer Refused::Raised before reaching it
-entry_method_without_a_value	DEVIATION	Deviation 29: the oracle stores its evaluation stack for a value-less NAME= send
 environment_entry	GUARD	envx_* (every .environment and .local index in its own program), env_new_activity, env_reply_activity: with no owner it is an entry the library bootstrap fills, and only STDQUE refused
 environment_symbol	GUARD	c2_stream_first_clause, c2_address_with_stream_first (.STREAM before the embedded stream library), envx_*, env_new_activity, env_reply_activity; only STDQUE refused. Message~notify after removing MESSAGENOTIFICATION from .environment and .local, and from a ::REQUIRES prolog, and .rexxinfo~executable and ~libraryPath (which build a .FILE) answer
 expose_receiver	GUARD	EXPOSE from methods of Directory, .local, .environment and a Directory subclass, a borrowed Object RUN row on an instance; all answer, oracle-identical

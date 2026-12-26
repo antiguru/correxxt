@@ -309,9 +309,10 @@ native method run on a receiver of the wrong kind raises a trappable
 ## 29. An entry assignment with no value
 
 `d~"A="()` on a Directory, a StringTable or a Properties, with no argument,
-is refused, exit code 120, and so is `d~unknown('A=', args)` sent directly
-with an argument array that holds no item. ooRexx stores an unrelated leftover
-value for the first and removes the entry for the second.
+removes the entry, as `setEntry` with the item omitted does, where ooRexx
+stores an unrelated leftover object at it
+([rule](r:class.directory.deviation.29)). Proposed in place of the refusal
+(exit code 120) that this entry recorded, not yet ruled.
 
 ## 30. Withdrawn
 

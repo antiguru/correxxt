@@ -1495,6 +1495,23 @@ impl Interp {
         Ok(())
     }
 
+    /// Removes the entry `index` names on a `Body::Native` `Directory` or `StringTable`.
+    pub(crate) fn hash_entry_remove(
+        &mut self,
+        receiver: ObjRef,
+        index: &[u8],
+    ) -> Result<(), Failure> {
+        let Some(object) = self.heap.get_mut(receiver) else {
+            return Err(Loud::unknown_receiver("a value whose object is no longer live").into());
+        };
+        let Body::Native(native) = &mut object.body else {
+            let kind = self.receiver_kind_name("MapCollection");
+            return Err(crate::Raised::receiver_kind(&kind).into());
+        };
+        native.remove_entry(index);
+        Ok(())
+    }
+
     /// [`crate::dispatch::hash::store_indexes`], reachable from this module.
     fn store_indexes(&mut self, object: ObjRef) -> Vec<ObjRef> {
         crate::dispatch::hash::store_indexes(self, object)
