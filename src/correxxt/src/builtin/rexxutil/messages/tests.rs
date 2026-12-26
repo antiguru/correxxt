@@ -1,5 +1,8 @@
-use super::{rexx_message, strerror, substitute};
+#[cfg(unix)]
+use super::rexx_message;
+use super::{strerror, substitute};
 
+#[cfg(unix)]
 #[test]
 fn rexx_messages_are_found_by_message_number() {
     // The answer is the catalogue's own template, inserts still marked.
