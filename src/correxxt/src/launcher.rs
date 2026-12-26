@@ -181,6 +181,24 @@ pub fn output_unwritable(name: &[u8]) -> (Vec<u8>, i32) {
     positionless(Raised::syntax(3, 902, vec![name.to_vec()]))
 }
 
+/// `text`, whose lines end with a line feed, with the system's line end in place of each
+/// (`env.objects.line-end.windows`): the same text on a Unix-like system, and a carriage return
+/// before each line feed on Windows.
+pub fn with_line_ends(text: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    if crate::version::LINE_END == b"\n" {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    let mut out = Vec::with_capacity(text.len() + text.len() / 16);
+    for &byte in text {
+        if byte == b'\n' {
+            out.extend_from_slice(crate::version::LINE_END);
+        } else {
+            out.push(byte);
+        }
+    }
+    std::borrow::Cow::Owned(out)
+}
+
 /// The text `rexx -v` writes, without the line end: the product, its version and
 /// the ooRexx version it follows (and ` (nightly)` on a build with the experimental
 /// features), the build date, the addressing mode and the licence.

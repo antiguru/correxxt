@@ -3834,6 +3834,12 @@ impl Interp {
         }
     }
 
+    /// [`Interp::write_err`] of `line` and the system's line end (`env.objects.line-end.windows`),
+    /// for a message of the interpreter's own.
+    pub(crate) fn write_err_line(&mut self, line: &[u8]) {
+        self.write_err(&[line, version::LINE_END].concat());
+    }
+
     /// `SETLOCAL`: saves the directory and the whole environment on the
     /// nearest top-level activation's list, and answers whether it saved one.
     pub(crate) fn push_local_environment(&mut self) -> bool {
@@ -4881,8 +4887,8 @@ impl Interp {
     /// one.
     fn warn_of_refused_hash_seed(&mut self) {
         if let Err(message) = named_hash_seed(&self.env) {
-            self.write_err(
-                format!("correxxt: {message}; the seed is drawn as if unset\n").as_bytes(),
+            self.write_err_line(
+                format!("correxxt: {message}; the seed is drawn as if unset").as_bytes(),
             );
         }
     }
@@ -4899,8 +4905,8 @@ impl Interp {
             None => match named_heap_limit(&self.env) {
                 Ok(limit) => limit,
                 Err(message) => {
-                    self.write_err(
-                        format!("correxxt: {message}; the heap is left unbounded\n").as_bytes(),
+                    self.write_err_line(
+                        format!("correxxt: {message}; the heap is left unbounded").as_bytes(),
                     );
                     None
                 }
