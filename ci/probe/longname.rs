@@ -1,5 +1,9 @@
 use std::io::Write;
 
+unsafe extern "C" {
+    fn _get_errno_from_oserr(number: u32) -> i32;
+}
+
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn CreateFileW(name: *const u16, access: u32, share: u32, security: *const u8, disposition: u32, flags: u32, template: isize) -> isize;
@@ -35,4 +39,8 @@ fn main() {
         if let Err(e) = stdin.write_all(&[b'a'; 4096]) { code = e.raw_os_error(); break; }
     }
     println!("write to a closed pipe: {code:?}");
+    for number in [0u32, 1, 2, 3, 4, 5, 6, 8, 15, 32, 33, 80, 87, 109, 112, 123, 145, 161, 183, 206, 232, 267, 1920] {
+        // SAFETY: the C library's mapping takes any number.
+        println!("errno of {number}: {}", unsafe { _get_errno_from_oserr(number) });
+    }
 }

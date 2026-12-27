@@ -6,22 +6,17 @@ permissions:
   contents: read
 
 jobs:
-  oracle:
-    name: ooRexx at the pin, a message halt during a read of stdin
-    runs-on: ubuntu-26.04
-    timeout-minutes: 40
+  longname:
+    name: Raw errors of a long name and a closed pipe, and the C library's numbers
+    runs-on: windows-2025
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          submodules: true
-      - run: scripts/apt-install.sh cmake libxml2-dev libncurses-dev
-      - name: Build ooRexx
+          cache: false
+      - shell: pwsh
         run: |
-          git -C third_party/ooRexx log -1 --format=%b | grep git-svn-id
-          cmake -S third_party/ooRexx -B oracle -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release
-          cmake --build oracle -j4
-      - name: Run the probe
-        run: |
-          cd ci/probe
-          (sleep 6) | timeout 10 env PATH="$GITHUB_WORKSPACE/oracle/bin:$PATH" LD_LIBRARY_PATH="$GITHUB_WORKSPACE/oracle/lib" rexx stdin-halt.rex
-          echo "exit $?"
+          rustc --edition=2024 ci/probe/longname.rs -o longname.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./longname.exe
