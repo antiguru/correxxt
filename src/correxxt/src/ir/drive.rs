@@ -1655,8 +1655,7 @@ impl Interp {
                                 Op::Escape { index: at } => {
                                     let clause = region_clause!();
                                     debug_assert_names_the_clause!(*at, "Escape");
-                                    let origin =
-                                        Box::new(self.leave_origin(code, index, source, clause));
+                                    let origin = self.leave_origin(code, index);
                                     let flow = match clause.kind {
                                         InstructionKind::Leave { name } => {
                                             Flow::Leave(name, origin)
@@ -3621,7 +3620,7 @@ impl Interp {
         arrival: Flow,
     ) -> Result<crate::run::FlatStep, Failure> {
         let iterated = match &arrival {
-            Flow::Iterate(_, origin) | Flow::Leave(_, origin) => Some(origin.index),
+            Flow::Iterate(_, origin) | Flow::Leave(_, origin) => Some(origin.index()),
             _ => None,
         };
         // The one boundary of a `LEAVE` or an `ITERATE` clause has run by now
@@ -3958,7 +3957,7 @@ impl Interp {
                 return Err(Loud::op_not_driven("a guard frame ran off its own end").into());
             }
         };
-        let flow = self.leave_branch(code, &frame, Flow::Next)?;
+        let flow = self.leave_branch(code, source, &frame, Flow::Next)?;
         Ok(
             match self.settle(code, chunk, registers, base, flow, pc, start, end, source)? {
                 Settled::At(target) => BranchEnd::At(target),
@@ -4432,7 +4431,7 @@ impl Interp {
                                 flow
                             };
                             loop {
-                                match self.apply_flow(code, flow) {
+                                match self.apply_flow(code, source, flow) {
                                     Ok(Some(ended)) => break 'ended Ok(ended),
                                     Ok(None) => break,
                                     // A `LEAVE` or `ITERATE` that matched nothing raises
@@ -4523,7 +4522,7 @@ impl Interp {
                             self.record_failure_at(source, instruction, indent);
                         }
                         match self.offer_to_trap(failure) {
-                            Ok(flow) => match self.apply_flow(code, flow) {
+                            Ok(flow) => match self.apply_flow(code, source, flow) {
                                 Ok(Some(ended)) => Ok(ended),
                                 Ok(None) => {
                                     next = Next::Body;
@@ -5964,14 +5963,14 @@ impl Interp {
                         .kind
                     {
                         FrameKind::Select(frame) => {
-                            flow = self.leave_branch(code, &frame, other)?;
+                            flow = self.leave_branch(code, source, &frame, other)?;
                         }
                         FrameKind::Block(frame) => {
                             let resume = SelectResume {
                                 done: frame.resume,
                                 left: frame.resume,
                             };
-                            flow = self.leave_select(code, frame.label, resume, other)?;
+                            flow = self.leave_select(code, source, frame.label, resume, other)?;
                         }
                         FrameKind::Guard(guard) => match self.settle_guard(
                             code,
@@ -6019,6 +6018,7 @@ impl Interp {
     fn leave_branch(
         &mut self,
         code: &Code<'_>,
+        source: Option<&ProgramSource>,
         frame: &SelectFrame,
         flow: Flow,
     ) -> Result<Flow, Failure> {
@@ -6042,6 +6042,7 @@ impl Interp {
             Branch::Otherwise => {
                 return self.leave_otherwise(
                     code,
+                    source,
                     frame.select,
                     frame.label,
                     frame.end,
@@ -6050,7 +6051,7 @@ impl Interp {
                 );
             }
         };
-        let flow = self.leave_select(code, frame.label, frame.resume, flow)?;
+        let flow = self.leave_select(code, source, frame.label, frame.resume, flow)?;
         // A `LEAVE` or `ITERATE` that nothing around this `SELECT` can select
         // fails as it runs, so its branch never finishes and owes no boundary
         // (`r[instr.leave.error.trap]`).
