@@ -1991,6 +1991,9 @@ struct Interp {
     /// Whether the halt or the trace exit is installed and so runs at each clause
     /// boundary.
     pub(crate) clause_exits: bool,
+    /// What stops the program between two ops, where a viewer asked for it.
+    #[cfg(feature = "ir-view")]
+    pub(crate) stepper: Option<ir::view::Stepper>,
     /// Whether another thread can switch the trace of this run at a clause boundary
     /// (`RexxSetTrace`, or `SetTrace` through the instance once it has been served), so that
     /// no chunk compiled from then on settles a clause's trace setting at compile time.
@@ -3061,6 +3064,8 @@ impl Interp {
             subcom_aliases: FxHashMap::default(),
             exits: None,
             clause_exits: false,
+            #[cfg(feature = "ir-view")]
+            stepper: None,
             trace_switchable: false,
             boundary_posts: None,
             heap_limit: None,
@@ -3150,6 +3155,8 @@ impl Interp {
         address: Option<Vec<u8>>,
     ) -> Result<Option<ObjRef>, Failure> {
         let program = Rc::new(program);
+        #[cfg(feature = "ir-view")]
+        self.start_stepping(&program.source);
         let program_id = self.load_program(Rc::clone(&program));
         let call_type = match start {
             StartType::Command => CallType::Command,
@@ -4281,6 +4288,8 @@ impl Interp {
             // Entry points, not objects.
             exits: _,
             clause_exits: _,
+            #[cfg(feature = "ir-view")]
+                stepper: _,
             trace_switchable: _,
             boundary_posts: _,
             heap_limit: _,
@@ -5148,6 +5157,18 @@ pub fn run_program_collect_every_alloc(
     })
 }
 
+#[cfg(feature = "ir-view")]
+#[doc(hidden)]
+pub use ir::view::Stepper;
+
+/// Every body of `text` compiled as [`render_ir`] does, as a JSON object for a viewer:
+/// `docs/design/architecture.md`, "The IR view".
+#[cfg(feature = "ir-view")]
+#[doc(hidden)]
+pub fn ir_listing(text: Vec<u8>) -> Vec<u8> {
+    ir::view::listing(text)
+}
+
 /// Every body of `text`, compiled to a chunk and rendered as text: what the
 /// `rexx-ir` binary prints.
 #[doc(hidden)]
@@ -5518,6 +5539,10 @@ fn execute_kept(
         interp.set_buffering(sinks.stdout_terminal, sinks.unbuffered);
     }
     interp.sinks = parts.sinks;
+    #[cfg(feature = "ir-view")]
+    {
+        interp.stepper = parts.stepper;
+    }
     interp.command_words = parts.words;
     interp.command_words_base = parts.words_base;
     let default_options = parts.default_options;

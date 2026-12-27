@@ -4611,6 +4611,36 @@ fn block_holds(opener: usize, end: Option<usize>, index: usize) -> bool {
     opener < index && end.is_none_or(|end| end > index)
 }
 
+/// The block that the `LEAVE` or `ITERATE` at `index` leaves or iterates.
+pub(crate) fn block_left_at(
+    instructions: &[correxxt_parse::Instruction],
+    index: usize,
+) -> Option<usize> {
+    let (name, leave) = match &instructions.get(index)?.kind {
+        InstructionKind::Leave { name } => (name, true),
+        InstructionKind::Iterate { name } => (name, false),
+        _ => return None,
+    };
+    instructions[..index]
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|(at, opener)| match &opener.kind {
+            InstructionKind::Do(body) | InstructionKind::Loop(body) => {
+                block_holds(*at, body.end, index)
+                    && match name {
+                        None => body.kind != LoopKind::Simple,
+                        Some(name) => body.label == Some(*name),
+                    }
+            }
+            InstructionKind::Select { label, end, .. } => {
+                leave && name.is_some() && label == name && block_holds(*at, *end, index)
+            }
+            _ => false,
+        })
+        .map(|(at, _)| at)
+}
+
 /// The clause an activation that ran off the end of its body last ran, when
 /// `index` is the last clause it reached on its own: each `DO` or `LOOP`
 /// holding that clause ran its `END` on the way out, so the last clause run
@@ -4624,32 +4654,10 @@ pub(crate) fn clause_run_last(code: &Code<'_>, index: usize) -> usize {
     let Some(instruction) = instructions.get(index) else {
         return index;
     };
-    let (name, leave) = match &instruction.kind {
-        InstructionKind::Leave { name } => (name, true),
-        InstructionKind::Iterate { name } => (name, false),
-        _ => (&None, false),
-    };
     let from = match &instruction.kind {
         InstructionKind::Leave { .. } | InstructionKind::Iterate { .. } => {
-            let target = instructions[..index]
-                .iter()
-                .enumerate()
-                .rev()
-                .find(|(at, opener)| match &opener.kind {
-                    InstructionKind::Do(body) | InstructionKind::Loop(body) => {
-                        block_holds(*at, body.end, index)
-                            && match name {
-                                None => body.kind != LoopKind::Simple,
-                                Some(name) => body.label == Some(*name),
-                            }
-                    }
-                    InstructionKind::Select { label, end, .. } => {
-                        leave && name.is_some() && label == name && block_holds(*at, *end, index)
-                    }
-                    _ => false,
-                });
-            match target {
-                Some((at, _)) => at,
+            match block_left_at(instructions, index) {
+                Some(at) => at,
                 None => return index,
             }
         }

@@ -137,6 +137,27 @@ async function picture(name) {
   writeFileSync(join(pictures, `${name}.png`), Buffer.from(data, "base64"));
 }
 
+/** Opens the playground with `text` in the editor and its IR beside it. */
+async function openIr(text) {
+  await openPage("main", "playground.html");
+  await program(text);
+  await click("show-ir");
+  await until("document.querySelectorAll('#listing .op').length > 0");
+}
+
+/** Presses the stepping button that sends `word`. */
+const step = (word) => evaluate(`document.querySelector("[data-step=${word}]").click()`);
+
+/** The row of the first op with this name, and with this source where it opens a clause. */
+const rowOf = (name, source = "") => `[...document.querySelectorAll("#listing .op")].find((row) =>
+  row.querySelector("b").textContent === "${name}" &&
+  (row.querySelector(".source")?.textContent ?? "").includes("${source}"))`;
+
+/** The sources, or the names, of the ops that have the class `name`. */
+const marked = (name) => `[...document.querySelectorAll("#listing .op.${name}")].map((row) =>
+  (row.querySelector("b").textContent === "Clause" && row.querySelector(".source") ||
+    row.querySelector("b")).textContent).join()`;
+
 const tests = {
   async "a program runs and its output shows"() {
     await lesson("say");
@@ -258,6 +279,75 @@ const tests = {
     await until("document.getElementById('message').textContent.includes('cannot be read')");
     await openPage("main");
   },
+  async "the IR shows what a clause compiles to, its partners and its branches"() {
+    await openIr("total = 0\ndo i = 1 to 3\n  if i = 2 then iterate\n  total = total + i * i\nend\n"
+      + "say 'Total:' total\nsay twice(4)\nexit\n::routine twice\nreturn 2 * arg(1)\n");
+    expect("the bodies", await evaluate("[...document.querySelectorAll('#listing h2')]" +
+      ".map((name) => name.textContent).join()"), "main,::ROUTINE TWICE");
+    const point = (expression) => evaluate(`(() => { const row = ${expression};
+      row.scrollIntoView({ block: "center" });
+      row.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })); })()`);
+    await point(rowOf("Clause", "do i = 1 to 3"));
+    expect("the partner", await evaluate(marked("with")), "do i = 1 to 3,LoopNext");
+    expect("the lines", await evaluate("[...document.querySelectorAll('#gutter .with')]" +
+      ".map((line) => line.textContent).join()"), "2,5");
+    await point(rowOf("ConditionJump"));
+    expect("the target", await evaluate(marked("target")), "total = total + i * i");
+    expect("the arrows", await evaluate("document.querySelectorAll('#listing path').length"), 1);
+    await picture("ir");
+    await point(rowOf("LoopNext"));
+    expect("where it comes from", await evaluate(marked("origin")), "Escape");
+  },
+  async "a program stops at breakpoints and shows its registers and variables"() {
+    await openIr("total = 0\ndo i = 1 to 3\n  total = total + i * i\nend\nsay 'Total:' total\n");
+    // A breakpoint on line 5, and one on the op that adds.
+    await evaluate("document.querySelectorAll('#gutter span')[4].click()");
+    await evaluate(`[...document.querySelectorAll('#listing .op')]
+      .find((row) => row.textContent.includes("op=+")).querySelector(".at").click()`);
+    const stopped = (at) => until(
+      `document.getElementById("state").textContent.startsWith("Stopped before op ${at}")`);
+    await step("go");
+    await stopped(14);
+    expect("the variables", await shown("variables"), "I'1'TOTAL'0'");
+    expect("the registers", await shown("registers"), "r0'1'r1'3'r2'0'r3'1'r4'1'");
+    expect("the line", await evaluate("document.querySelector('#gutter .here').textContent"), "3");
+    await step("go");
+    await stopped(14);
+    await step("op");
+    await stopped(15);
+    expect("what changed", await evaluate("[...document.querySelectorAll('#values .changed')]" +
+      ".map((value) => value.textContent).join()"), "'5'");
+    await picture("ir-stopped");
+    await evaluate("document.querySelectorAll('#listing .breakpoint .at')[0].click()");
+    await step("go");
+    await stopped(17);
+    expect("the output", await shown("output"), "");
+    await step("go");
+    await idle();
+    expect("the output", await shown("output"), "Total: 14\n");
+    await step("over");
+    await stopped(0);
+    await click("run");
+    await idle();
+    expect("the output", await shown("output"), "Stopped.\n");
+  },
+  async "stepping goes into an INTERPRET and a call, and waits for input"() {
+    await openIr("interpret 'x = 1; y = 2'\ncall sub\nparse pull line\nexit\nsub: say 'in'\nreturn\n");
+    const seen = [];
+    for (let clause = 0; clause < 8; clause += 1) {
+      await step("clause");
+      await until(`/^Stopped/.test(document.getElementById("state").textContent)`);
+      seen.push((await shown("state")).replace("Stopped before op ", "").replace(" in calls", ""));
+    }
+    expect("the stops", seen.join("; "), "0; 0; 3; 4; 10, 1 deep; 11, 1 deep; 15, 1 deep; 6");
+    await step("go");
+    await until("!document.getElementById('asking').hidden");
+    await send("Input.insertText", { text: "line" });
+    await enter();
+    await idle();
+    expect("the output", await shown("output"), "in\nline\n");
+    await until("document.querySelectorAll('#listing h2').length === 1");
+  },
   async "an older browser takes the whole input before the run"() {
     await openPage("old");
     await lesson("ask");
@@ -274,6 +364,10 @@ const tests = {
     await click("run");
     await idle();
     expect("the output", await shown("output"), "slept\nStopped.\n");
+    await openPage("old", "playground.html");
+    await click("show-ir");
+    await until("document.querySelectorAll('#listing .op').length > 0");
+    expect("stepping", await evaluate("document.querySelector('[data-step]').disabled"), true);
     await openPage("main");
   },
   async "the page fits a phone"() {
@@ -285,6 +379,16 @@ const tests = {
     await openPage("main", "playground.html");
     expect("the playground's width", await evaluate("document.documentElement.scrollWidth"), 390);
     await picture("phone-playground");
+    await click("show-ir");
+    await until("document.querySelectorAll('#listing .op').length > 0");
+    expect("the width with the IR", await evaluate("document.documentElement.scrollWidth"), 390);
+    await step("clause");
+    await until("document.getElementById('state').textContent.startsWith('Stopped')");
+    await step("clause");
+    await until("document.getElementById('state').textContent === 'Stopped before op 2'");
+    expect("the listing's height",
+      await evaluate("document.getElementById('listing').clientHeight > 200"), true);
+    await picture("phone-ir");
     await send("Emulation.clearDeviceMetricsOverride");
   },
 };

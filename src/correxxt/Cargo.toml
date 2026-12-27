@@ -190,6 +190,8 @@ assets = [
 nightly = ["correxxt-parse/nightly"]
 # The pinned-park counter, `src/pinning.rs`.
 pinning = []
+# The IR as JSON and a stop between two ops, for the browser module's viewer (`src/ir/view.rs`).
+ir-view = []
 # The sharing-fraction instrument, `Outcome::sharing`.
 sharing = ["correxxt-core/sharing"]
 # Compiles hot flat loops to native code (`src/jit.rs`).

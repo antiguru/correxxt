@@ -14,7 +14,7 @@ test = false
 
 # Only the module holds the interpreter, so a build of the workspace does not link it once more.
 [target.'cfg(target_family = "wasm")'.dependencies]
-correxxt.workspace = true
+correxxt = { workspace = true, features = ["ir-view"] }
 
 [lints]
 workspace = true

@@ -43,6 +43,22 @@ A program that a link brings waits for *Run*, under a line that says where it ca
 therefore starts nothing by itself. The part of an address after `#` is not sent to the server, so
 only those who have the link see the program.
 
+#### The IR
+
+**IR** opens a pane with the ops that each clause compiles to, listed again as the program changes.
+Pointing at an op, or the arrow keys, mark three things:
+
+* the ops of its clause, and the clause in the editor;
+* the clauses that make one construct with it, a `SELECT` with its branches for example;
+* its branches, as arrows to the ops it can go to and from those that come to it.
+
+The cursor in the editor marks the clause it is on. A press on a line's or an op's number sets a
+breakpoint. **Step op**, **Step clause**, **Step over** and **Continue** start the program, or run it
+on from where it is stopped. At a stop the pane shows the registers and the variables, with those that
+the last step changed in another colour. The [architecture](architecture.md#the-ir-view) has what the
+page and the interpreter say to each other. An older browser cannot suspend the module, so it has the
+listing and no stepping.
+
 ## Lessons
 
 Each lesson has one idea, a program that shows it, and mostly a task that changes the program. The
@@ -120,7 +136,7 @@ code beside them, as a release's archive has them. `node tutorial/test.mjs` runs
 page does: each program must do what its lesson says, each answer must pass its own check, and the
 program that the lesson starts with must not. It also fails for a link to a page that the
 specification lacks. A second test drives the page in Chrome, where it types input, stops an endless
-loop, checks a task and follows a link to the playground. Both run in the `wasm` job of `test.yml`.
+loop, checks a task, follows a link to the playground and steps through a program's IR. Both run in the `wasm` job of `test.yml`.
 
 `deploy-spec.yml` publishes the page beside the other documents: `tutorial/main/` from `main`,
 `tutorial/<tag>/` for each tag, and `tutorial/` leading to the newest tag. Each of these directories

@@ -431,6 +431,39 @@ libraries are not built for it. What differs is the following:
 The `wasm` job of `test.yml` lints and builds the module and runs `scripts/check-wasm-module.mjs`
 on it, in Node.
 
+### The IR view
+
+The `ir-view` feature of the `correxxt` crate lets a viewer show the [IR](#the-ir-and-executor) and
+step through it (`src/correxxt/src/ir/view.rs`). Stepping costs the driver a test per op, which made
+small loops up to 5% slower in Node, so only the browser's module has the feature. The playground is the viewer
+([Tutorial and playground](tutorial.md#the-ir)).
+
+**The listing.** The module writes the IR of a file as JSON when its first word is `rexx-ir` in place
+of `rexx`. The object has `bodies`, or `error` where the program does not parse. A body has a `key`,
+the place in the source where its first clause starts, a `name`, and `ops`. An op has its `text`, as
+the `rexx-ir` command prints it, `names`, the variable or constant that a load or a store is of, and
+`to`, the ops it can go to besides the next. One that starts a
+clause also has the clause's `line` and `source`, the `end` of its ops, and `with`: the clauses that
+make one construct with it, such as a `DO` and its `END`.
+
+**Stepping.** `REXX_STEP` names a file that takes a line of JSON for each stop and gives a line for
+each command. The first command comes before the program starts. It is a word, and after it every
+breakpoint there is: `L12` for the clauses on line 12, or `0:4` for op 4 of the body with key 0.
+
+| Word | Runs to |
+|---|---|
+| `op` | the next op |
+| `clause` | the next clause |
+| `over` | the next clause that is not in a deeper activation |
+| `go` | the next breakpoint |
+
+A stop comes in front of an op. It has the body's `key` and the op's place as `at`, the `depth` of
+the activation, its `registers` and `variables`, and the `body` where it is not that of the last stop.
+A value shows as the text it has without a message sent to it, so that a look runs no Rexx code. A
+program that is stepped runs no [plain clauses](#the-ir-and-executor) together, and otherwise runs as
+it does alone. Code of another package runs without a stop, and a string that `INTERPRET` runs has the
+key `interpret`.
+
 ### 32-bit targets
 
 correxxt also builds and runs on 32-bit x86 Linux. The language is the 64-bit host's
