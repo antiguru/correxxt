@@ -1857,8 +1857,12 @@ fn a_program_callprogram_runs_announces_no_entry() {
         &["p.rex", "q.rex"],
     );
     assert!(output.status.success(), "{output:?}");
-    assert_eq!(String::from_utf8_lossy(&output.stdout), "x\nin r\n");
     let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "x\nin r\n",
+        "{stderr}"
+    );
     let lines: Vec<&str> = stderr.lines().map(str::trim_start).collect();
     assert_eq!(
         lines[..4],
