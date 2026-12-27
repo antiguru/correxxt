@@ -300,28 +300,20 @@ fn stored_spelling(path: Vec<u8>) -> Vec<u8> {
     // The separator stays with the directory, so that `C:\x.rex` reads `C:\` and not the current
     // directory of the drive.
     let (directory, name) = path.split_at(at + 1);
-    let Ok(name) = std::str::from_utf8(name) else {
+    // One lookup of the entry itself, not a listing of the directory, which a call made in a large
+    // one would read through each time.
+    let Some(stored) = crate::host::stored_name(&path) else {
         return path;
     };
-    let Ok(entries) = std::fs::read_dir(crate::paths::os_path(directory)) else {
-        return path;
+    // Only another case of the same name: a short name stays as it was written.
+    let same = match (std::str::from_utf8(&stored), std::str::from_utf8(name)) {
+        (Ok(stored), Ok(name)) => stored != name && stored.to_uppercase() == name.to_uppercase(),
+        _ => false,
     };
-    let mut stored = None;
-    for entry in entries.flatten() {
-        let entry = entry.file_name();
-        let Some(entry) = entry.to_str() else {
-            continue;
-        };
-        if entry == name {
-            return path;
-        }
-        if stored.is_none() && entry.to_uppercase() == name.to_uppercase() {
-            stored = Some(entry.to_owned());
-        }
-    }
-    match stored {
-        Some(stored) => [directory, stored.as_bytes()].concat(),
-        None => path,
+    if same {
+        [directory, &stored[..]].concat()
+    } else {
+        path
     }
 }
 
