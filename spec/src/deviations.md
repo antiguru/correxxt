@@ -137,12 +137,12 @@ returns. For a redirected command interrupted by a signal, ooRexx raises
 `98.923`, while correxxt keeps what the command wrote to its output and
 error targets so far and raises `4.1` ([rule](r:conc.halt.deviation.12)).
 
-## 13. Reading the default input stream
+## 13. Withdrawn
 
-While one activity reads the default input stream, every other activity
-waits; in ooRexx they keep running. A halt during the read therefore misses an
-activity that has not yet started to run
-([rule](r:conc.activities.deviation.13)).
+While one activity read the default input stream, every other activity waited.
+The others now run during the read, as in ooRexx
+([rule](r:conc.activities.stdin)). Withdrawn by the owner on 2026-12-27
+(#2358).
 
 ## 14. A nested wait once no thread is left for the others
 

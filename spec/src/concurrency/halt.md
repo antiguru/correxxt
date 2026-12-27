@@ -316,8 +316,8 @@ or for a command, as a HALT that a signal asks for does ([the
 rule](r:conc.halt.deviation.10)): the clause that waited finishes with the
 answers that rule gives, RC is `-4` after the command, and the activity takes
 the HALT at once. It ends a LINEIN, CHARIN, CHARS or LINES waiting for input of
-a named pipe or another transient stream other than the standard input in the
-same way ([the LINEIN rule](r:bif.linein.transient), [the CHARIN
+a named pipe, the standard input or another transient stream in the same way
+([the LINEIN rule](r:bif.linein.transient), [the CHARIN
 rule](r:bif.charin.transient), [the CHARS rule](r:bif.chars.transient)). The
 first such wait that the activity begins in the call it was running then, after
 the HALT was asked for and before it takes it, ends at once in the same way.
@@ -699,10 +699,7 @@ running, as [the rule above](r:conc.halt.sent) says, with no description.
 On Linux, SIGINT and SIGTERM make this request, and a program can send one to
 itself with a command: `kill` of the shell's parent, which is the
 interpreter. Deviation 10 says
-how the waits of the activities are treated. While one activity reads the
-default input stream, correxxt runs no other, so that a request made then
-can miss an activity that has not begun to run
-(Deviation 13).
+how the waits of the activities are treated.
 
 ```rexx
 f = SysTempFileName('conc-halt-????.rex')

@@ -287,7 +287,8 @@ and raises NOTREADY, and the HALT is taken at the end of the clause that
 waited. A HALT that native code asks for of every activity, such as one of
 `RexxSetHalt`, ends the wait in the same way (Deviation 10). On a stream other
 than the standard input, so does a HALT that `halt` sends to the message the
-waiting activity runs, and the other activities run while CHARIN waits.
+waiting activity runs. The other activities run while CHARIN waits, on the
+standard input too ([the activities rule](r:conc.activities.stdin)).
 
 ## Deviations
 

@@ -1,6 +1,7 @@
-//! A read of the default input stream holds every activity (Deviation 13), and
-//! so does a read of a FIFO opened as a stream of records (Deviation 16), but a
-//! stream builtin's other reads of a FIFO do not (`bif.linein.transient`). Each test
+//! A read of a FIFO opened as a stream of records holds every activity
+//! (Deviation 16), but a read of the default input stream does not
+//! (`conc.activities.stdin`), nor do a stream builtin's other reads of a FIFO
+//! (`bif.linein.transient`). Each test
 //! runs `rexx` as a process of its own, starts an activity that counts about
 //! a hundred times a second, and has its main activity write the file
 //! `reading` and then read a line that this test writes a second after it sees
@@ -107,10 +108,10 @@ fn counted(child: Owned) -> u64 {
 }
 
 /// While the main activity reads the default input stream, the counting
-/// activity does not run. The oracle counts about 95 during the read.
-// spec: conc.activities.deviation.13
+/// activity runs on, as on the oracle, which counts about 95 during the read.
+// spec: conc.activities.stdin
 #[test]
-fn reading_the_default_input_stream_holds_every_activity() {
+fn reading_the_default_input_stream_lets_the_others_run() {
     let dir = fixture("blocking-read-stdin", &program("parse pull line"));
     let mut child = started(&dir, Stdio::piped(), BOUND);
     let mut stdin = child.child().stdin.take().expect("a piped stdin");
@@ -119,7 +120,55 @@ fn reading_the_default_input_stream_holds_every_activity() {
     drop(stdin);
     let count = counted(child);
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(count < 10, "the count went {count} during the read");
+    assert!(count > 50, "the count went only {count} during the read");
+}
+
+/// A HALT that `halt` sends to the message of an activity that waits for a
+/// line of the default input stream ends the wait, as it ends a wait on a FIFO,
+/// though no line ever comes. The oracle goes on waiting (Deviation 10).
+// spec: bif.linein.stdin.halt
+#[test]
+fn a_message_halt_ends_a_read_of_the_default_input_stream() {
+    let source = ".local~reading = 0\n\
+                  m = .r~new~start('run')\n\
+                  do while .local~reading = 0; call syssleep 0.01; end\n\
+                  call syssleep 0.2\n\
+                  m~halt\n\
+                  m~wait\n\
+                  say 'ended' m~hasError\n\
+                  exit\n\
+                  ::class r\n\
+                  ::method run\n\
+                  \x20 signal on halt\n\
+                  \x20 .local~reading = 1\n\
+                  \x20 l = linein()\n\
+                  \x20 say 'read ['l']'\n\
+                  \x20 return\n\
+                  halt: say 'halted' '['l']'\n";
+    let dir = fixture("blocking-read-stdin-halt", source);
+    let mut child = Owned::new(
+        Command::new(env!("CARGO_BIN_EXE_rexx"))
+            .arg(dir.join("p.rex"))
+            .current_dir(&dir)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("rexx starts"),
+    );
+    // Held open and never written, so that only the halt can end the read.
+    let stdin = child.child().stdin.take().expect("a piped stdin");
+    let output = child.output_within(BOUND, "rexx");
+    drop(stdin);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        (
+            output.status.success(),
+            String::from_utf8_lossy(&output.stdout).as_ref()
+        ),
+        (true, "halted [L]\nended 0\n"),
+        "{output:?}"
+    );
 }
 
 /// While the main activity's LINEIN waits on a FIFO, the counting activity
