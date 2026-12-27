@@ -2904,4 +2904,4 @@ the drive `\\server\share\f.txt:`. Here `a\b:c` has the path `a\` and the name
 `txt:s`, and `\\server\share\f.txt:s` the path `\\server\share\` and the name
 `f.txt:s`, as ooRexx's own `.File` and the `_wsplitpath_s` function of the
 Windows C runtime divide these four names
-([rule](r:bif.filespec.deviation.307)). Proposed (#2341).
+([rule](r:bif.filespec.deviation.307)). Ruled by the owner on 2026-12-27.
