@@ -1191,6 +1191,24 @@ fn live_slots_count_towards_the_byte_allowance() {
     assert!(many <= few, "{many} collections against {few}");
 }
 
+/// The slots stop counting at the ceiling, so that a large heap holds no more
+/// garbage on their account than a middling one.
+#[test]
+fn live_slots_count_up_to_their_ceiling() {
+    use crate::{COLLECT_BYTES_FLOOR, COLLECT_SLOTS_CEILING, bytes_due_after};
+    let slot = correxxt_core::Heap::SLOT_BYTES;
+    let full = COLLECT_SLOTS_CEILING.div_ceil(slot);
+    assert_eq!(bytes_due_after(0, 0), COLLECT_BYTES_FLOOR);
+    assert_eq!(bytes_due_after(full / 2, 0), full / 2 * slot);
+    assert_eq!(bytes_due_after(full, 0), COLLECT_SLOTS_CEILING);
+    assert_eq!(bytes_due_after(full * 10, 0), COLLECT_SLOTS_CEILING);
+    let bodies = 1 << 30;
+    assert_eq!(
+        bytes_due_after(full * 10, bodies),
+        bodies + COLLECT_SLOTS_CEILING
+    );
+}
+
 /// Runs two rounds of 300 finalizable objects, each holding a 300,000-byte
 /// string, made by `make` in a loop of a label `round`, and answers the
 /// outcome. It prints `1 1` where `UNINIT`s ran before the first round ended
