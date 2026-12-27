@@ -217,8 +217,10 @@ fn count_around(
 ) -> std::io::Result<()> {
     open.set_line_mark(None);
     open.line_mark_digest = None;
-    let before = u64::try_from(text_line_of(open, position, size)? - 1).unwrap_or(0);
+    // The lines before the position last: a walk up to it leaves the
+    // descriptor there, which `QUERY POSITION SYS` tells.
     let after = count_lines_from(open.flushed(), offset_of(position))?;
+    let before = u64::try_from(text_line_of(open, position, size)? - 1).unwrap_or(0);
     hold_total(open, before + after, size);
     Ok(())
 }
