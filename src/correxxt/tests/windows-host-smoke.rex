@@ -71,7 +71,11 @@ call SysFileDelete file
 lines.0 = 2
 lines.1 = 'a'
 lines.2 = 'b'
-child = '"'.RexxInfo~executable'" -e "say c2x(charin(, , 6))"'
-address system child with input stem lines. output stem got.
+/* A program file, since cmd takes the outer quotes off a command with two quoted parts. */
+reader = 'correxxt-host-reader.rex'
+call lineout reader, 'say c2x(charin(, , 6))'
+call lineout reader
+address system '"'.RexxInfo~executable'"' reader with input stem lines. output stem got.
+call SysFileDelete reader
 if got.1 \== '610D0A620D0A' then exit 23
 exit 0
