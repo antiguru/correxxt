@@ -15,7 +15,7 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
             return 255;
         }
         Command::Version => {
-            let mut banner = super::version_banner();
+            let mut banner = super::with_line_ends(&super::version_banner()).into_owned();
             banner.extend_from_slice(crate::version::LINE_END);
             let _ = std::io::stdout().write_all(&banner);
             let _ = std::io::stdout().flush();
