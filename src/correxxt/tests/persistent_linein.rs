@@ -186,12 +186,13 @@ fn a_loop_while_a_redirected_standard_input_has_lines_reads_every_line() {
     }
 }
 
-/// Routines for the programs below, whose file is `data.txt`: `put` gives it other data and `add`
-/// appends to it, both as another writer does, and `at` tells the line that the read position of a
+/// Routines for the programs below, whose file is `data.txt`: `put` gives it other data, `add`
+/// appends to it and `over` writes from a position on, all as another writer does, and `at` tells the line that the read position of a
 /// stream is in and the lines left from there.
 const OTHERS: &str = "\nexit\n\
      put: .stream~new('data.txt')~~open('write replace')~~charout(arg(1))~close; return\n\
      add: .stream~new('data.txt')~~open('write append')~~charout(arg(1))~close; return\n\
+     over: .stream~new('data.txt')~~open('both')~~charout(arg(1), arg(2))~close; return\n\
      at: return arg(1)~query('position read line')':'arg(1)~lines\n";
 
 fn check_with_others(case: &str, data: &[u8], program: &str, expected: &str) {
@@ -347,6 +348,41 @@ fn a_replaced_file_is_counted_again() {
             "2\n",
         );
     }
+}
+
+/// Another writer joins two lines that were read, and the file keeps its size. After a write of the
+/// stream's own, the lines are counted as they are then, by whatever asks for them.
+#[test]
+fn joined_lines_are_counted_after_an_own_write() {
+    for (case, call, expected) in [
+        ("lines", "s~lines at(s)", "4 2:4\n"),
+        ("query", "s~query('position read line')", "2\n"),
+        ("numbered", "s~linein(5) at(s)", "7 6:0\n"),
+        ("seek", "s~seek('+1 read line') s~linein", "3 5\n"),
+        ("position", "s~position('=5 read line') s~linein", "5 7\n"),
+    ] {
+        check_with_others(
+            &format!("linein-joined-{case}"),
+            b"1\n2\n3\n4\n5\n6\n",
+            &format!(
+                "s~open('both'); s~lines; do 3; s~linein; end; s~lineout('7'); s~flush\n\
+                 call over 'xxxx', 1; say {call}\n"
+            ),
+            expected,
+        );
+    }
+}
+
+/// Lines joined after a LINEIN of a numbered line and before the first count of the lines.
+#[test]
+fn joined_lines_are_found_after_a_later_count() {
+    check_with_others(
+        "linein-joined-uncounted",
+        b"1\n2\n3\n4\n5\n6\n",
+        "s~open('both'); s~linein(4, 0); call over 'xxx', 1\n\
+         say s~seek('<1 read line') s~linein at(s)\n",
+        "4 5 5:1\n",
+    );
 }
 
 /// The same with no count of the lines before the read.

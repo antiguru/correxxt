@@ -80,7 +80,8 @@ pub struct OpenFile {
     rare: Option<Box<Rare>>,
     /// A character position and the line it lies in, from the last line
     /// operation. Any write landing before the position drops it, so it is
-    /// always what a count from the start would answer. [`OpenFile::NO_MARK`]
+    /// always what a count from the start would answer. It goes with the line
+    /// count too ([`OpenFile::drop_line_total`]). [`OpenFile::NO_MARK`]
     /// in the position marks it as not held; the two numbers share the room
     /// that an `Option` of the pair would take with its tag.
     line_mark_at: i64,
@@ -132,9 +133,17 @@ impl OpenFile {
         self.line_total_size = size;
     }
 
-    /// Drops the held line count.
+    /// Drops the held line count, and with it the line mark: reads move the
+    /// mark while a count is held, over lines that no walk looks at again, and
+    /// only the size kept with the count shows that another writer has changed
+    /// them. Where no count is held, the mark stays.
     pub fn drop_line_total(&mut self) {
-        self.line_total_size = Self::NO_TOTAL;
+        if self.line_total().is_some() {
+            self.line_total_size = Self::NO_TOTAL;
+            self.line_total_digest = None;
+            self.set_line_mark(None);
+            self.line_mark_digest = None;
+        }
     }
 
     /// `file` opened, read from position 1 and written at `write_position`.

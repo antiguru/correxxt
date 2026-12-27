@@ -308,7 +308,6 @@ impl FileConsole {
             Some(counted_at) if counted_at == size => {}
             _ => {
                 self.open.drop_line_total();
-                self.open.line_total_digest = None;
                 self.counted_size = Some(size);
             }
         }
