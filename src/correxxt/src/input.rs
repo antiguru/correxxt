@@ -789,17 +789,24 @@ impl Interp {
                     });
                 }));
             }
+            // A named halt that reaches another activity leaves this read waiting.
             let mut halted = false;
+            let mut all = false;
             for post in self.timer.idle() {
                 match post {
                     crate::scheduler::Posted::Input(chunk) => self.input.receive(chunk),
-                    crate::scheduler::Posted::Halt => halted = true,
+                    crate::scheduler::Posted::Halt => all = true,
+                    crate::scheduler::Posted::HaltNamed(named) => {
+                        halted |= self.halt_named(named);
+                    }
                     other => kept.push_back(other),
                 }
             }
-            if halted {
-                self.input.interrupted();
+            if all {
                 self.halt_all();
+            }
+            if halted || all {
+                self.input.interrupted();
                 return Ok(false);
             }
         }

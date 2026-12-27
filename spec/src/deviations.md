@@ -108,10 +108,10 @@ SysRequestMutexSem with no time limit and the wait for a command of the activity
 that the program began on, and can leave the other waits waiting for ever; its
 LINEIN on a named pipe goes on waiting until a line end or the end of the input
 comes. A halted wait for a command sets RC to -4, where ooRexx's RC is
-unpredictable. When native code asks for a halt of every activity, that halt
-wakes the same waits, and ends a LINEIN, CHARIN, CHARS or LINES waiting for
-input of a named pipe and a LINEIN or CHARIN waiting for the standard input, and
-ooRexx ends none of them. A `halt` sent to the message an activity runs ends
+unpredictable. When native code asks for a halt of every activity, or with
+`RexxSetHalt` of the one on a thread, that halt wakes the same waits, and ends a
+LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe and a LINEIN or
+CHARIN waiting for the standard input, and ooRexx ends none of them. A `halt` sent to the message an activity runs ends
 that activity's LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe
 in the same way, with the state `ERROR:4` for LINEIN and CHARIN, each keeping
 what it had taken for the next read, as on a signal; ooRexx goes on waiting. Such
@@ -270,8 +270,11 @@ from another activity lands.
 ## 23. Threads of native calls
 
 Successive native calls of one activity may run on different threads, so a
-thread-affine extension sees more than one thread. ooRexx keeps each
-activity on one thread. The depth at which recursion through native callbacks
+thread-affine extension sees more than one thread, and one thread may run the
+native calls of several activities. `RexxSetHalt`, `RexxSetTrace` and
+`RexxResetTrace` naming the thread of a native call that has returned therefore
+reach every activity whose native code has run on that thread. ooRexx keeps each
+activity on one thread, so that the thread names that activity alone. The depth at which recursion through native callbacks
 raises `11.1` differs too.
 
 ## 24. A call context used by another activity

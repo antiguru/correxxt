@@ -1,7 +1,7 @@
 ---
 element: "Threads and halting"
 kind: concept
-deviations: [10, 19, 166, 176, 177, 178, 235]
+deviations: [10, 19, 23, 166, 176, 177, 178, 235]
 ---
 
 # Threads and halting
@@ -422,8 +422,9 @@ main HALT / worker not halted
 ```
 
 r[native.threads.halt.deviation.10]
-When native code asks the interpreter to halt every activity, an activity
-that waits in `SysSleep`, for a `GUARD ... WHEN` condition, for the post of an
+When native code asks the interpreter to halt every activity, or with
+`RexxSetHalt` [the one on a thread](r:native.threads.named), an activity that is
+asked and waits in `SysSleep`, for a `GUARD ... WHEN` condition, for the post of an
 `EventSemaphore`, for a `MutexSemaphore`, or in `SysWaitEventSem` or
 `SysRequestMutexSem` stops waiting and takes the HALT at once, as for [a HALT
 that a signal asks for](r:conc.halt.deviation.10) (Deviation
@@ -717,3 +718,29 @@ entered after that first request prints every line, as ooRexx does. ooRexx
 prints every line in code that was already running too. The trace lines name
 the program's path, so the tests that witness this rule compare them outside
 this page.
+
+## Requests that name a thread
+
+r[native.threads.named]
+`RexxSetHalt`, `RexxSetTrace` and `RexxResetTrace` name a thread, and ask the
+activity on that thread, and no other, to halt at its next clause, as [the halt
+rule](r:native.threads.halt) says, or to turn its external trace on or off, as
+[the trace rule](r:native.threads.trace) says. The thread that called
+`RexxStart` names the main activity of the program that call runs. Where native
+code that this activity called has called `RexxStart` in turn, the thread names
+the main activity of the innermost such program. The thread that runs a native
+call, a command handler or an exit names the activity whose code called it,
+also when that native code names its own thread. The functions answer 0 where
+they reach a thread, and `RXARI_NOT_FOUND`, which is 1, where the thread runs no
+such code. A request made after the program has ended answers 1 and does
+nothing. Rexx code can't call these functions, so the tests that witness this
+rule and the next do so outside this page.
+
+r[native.threads.named.deviation.23]
+Once a native call has returned, its thread names every activity whose native
+code has run on it (Deviation
+23),
+since one thread may run the native code of several activities, one after the
+other. A request that names it reaches each of them that still runs. ooRexx
+runs each activity on a thread of its own, so that the thread goes on naming
+that activity alone.

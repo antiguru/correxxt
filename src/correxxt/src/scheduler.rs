@@ -46,7 +46,7 @@ const _: () = assert!(std::mem::size_of::<Result<ExecOutcome, Failure>>() == 40)
 
 /// An activity's handle: its offset in the interpreter's activity table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct ActivityId(u32);
+pub(crate) struct ActivityId(pub(crate) u32);
 
 impl ActivityId {
     /// The handle's offset in the activity table.
@@ -307,9 +307,12 @@ pub(crate) enum Posted {
     Panicked(Box<dyn std::any::Any + Send>),
     /// A signal arrived: every activity is halted ([`Interp::halt_all`]).
     Halt,
-    /// `RexxSetTrace` (`true`) or `RexxResetTrace` named this run's thread: the running Rexx
-    /// frame's external trace ([`Interp::set_external_trace`]).
-    Trace(bool),
+    /// `RexxSetHalt` named a thread: the activities it names are halted
+    /// ([`Interp::halt_named`]).
+    HaltNamed(Named),
+    /// `RexxSetTrace` (`true`) or `RexxResetTrace` named a thread: the external trace of the
+    /// activities it names ([`Interp::set_external_trace_named`]).
+    TraceNamed(Named, bool),
     /// `SetTrace` of an instance: every activity's external trace, on or off
     /// ([`Interp::set_external_trace_all`]).
     TraceAll(bool),
@@ -322,6 +325,17 @@ pub(crate) enum Posted {
         activity: ActivityId,
         frame: u64,
     },
+}
+
+/// The activities a thread that native code names stands for (`r[native.threads.named]`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Named {
+    /// The thread called `RexxStart`: the main activity.
+    Main,
+    /// The activity's native code was running on the thread, innermost there, as it was named.
+    Running { activity: ActivityId, thread: usize },
+    /// None was running there: each activity whose native code has run on the thread.
+    Ran { thread: usize },
 }
 
 /// A native call running with the baton vacated, from just before it
@@ -346,13 +360,30 @@ pub(crate) struct Vacancy {
 
 impl crate::timer::Inbox<Posted> {
     /// Asks every activity of the interpreter to halt at its next clause
-    /// (`r[native.threads.halt]`): `Halt` of an instance, from any thread, and
-    /// `RexxSetHalt` naming a run. A native call that finds the request pending when
-    /// it returns has the calling clause's boundary serve it.
+    /// (`r[native.threads.halt]`): `Halt` of an instance, from any thread. A native call that
+    /// finds the request pending when it returns has the calling clause's boundary serve it.
     pub(crate) fn post_halt(&self) {
-        if self.post_unless_closed(Posted::Halt) {
+        self.post_halt_request(Posted::Halt);
+    }
+
+    /// Asks the activities `named` stands for to halt at their next clause
+    /// (`r[native.threads.named]`), served as [`Self::post_halt`]'s request is.
+    pub(crate) fn post_halt_named(&self, named: Named) {
+        self.post_halt_request(Posted::HaltNamed(named));
+    }
+
+    fn post_halt_request(&self, request: Posted) {
+        if self.post_unless_closed(request) {
             self.requests()
                 .set(crate::timer::HALT | crate::timer::BOUNDARY);
+        }
+    }
+
+    /// Asks the activities `named` stands for to turn their external trace on or off
+    /// (`r[native.threads.named]`), served as [`Self::post_halt`]'s request is.
+    pub(crate) fn post_trace_named(&self, named: Named, on: bool) {
+        if self.post_unless_closed(Posted::TraceNamed(named, on)) {
+            self.requests().set(crate::timer::BOUNDARY);
         }
     }
 
@@ -728,7 +759,7 @@ pub(crate) const TIMER_DAY: std::time::Duration = std::time::Duration::from_secs
 
 /// Main's handle, which `Activities::new` gives the activity that runs the
 /// program.
-const MAIN: ActivityId = ActivityId(0);
+pub(crate) const MAIN: ActivityId = ActivityId(0);
 
 /// What runs in place of an activity where a thread serving a vacancy picks
 /// the next one ([`Interp::serve_vacancy`]): none of the frames on that
@@ -1399,13 +1430,7 @@ impl Scheduler for Interp {
         if let Some(worker) = worker {
             let to = worker.thread();
             let pooled = crate::dispatch::library::PooledCall::new(
-                call,
-                thread,
-                frame,
-                pending,
-                activity,
-                &baton,
-                crate::sync::Arc::clone(&inbox),
+                call, thread, frame, pending, activity, &baton,
             );
             let lent = crate::sync::Arc::clone(&baton);
             let simulation = simulated.then(|| crate::sync::Arc::new(crate::timer::Inbox::new()));
@@ -3404,10 +3429,11 @@ impl Interp {
                     self.timer.requests().clear(crate::timer::HALT);
                     self.halt_all();
                 }
-                Posted::Trace(on) if self.activities.running == NOBODY => {
-                    self.with_idle_activity(MAIN, |interp| interp.set_external_trace(on));
+                Posted::HaltNamed(named) => {
+                    self.timer.requests().clear(crate::timer::HALT);
+                    self.halt_named(named);
                 }
-                Posted::Trace(on) => self.set_external_trace(on),
+                Posted::TraceNamed(named, on) => self.set_external_trace_named(named, on),
                 Posted::TraceAll(on) => self.set_external_trace_all(on),
                 Posted::Input(chunk) => self.input.receive(chunk),
                 Posted::Returned { activity, frame } => self.vacancy_returned(activity, frame),
@@ -5802,12 +5828,7 @@ impl Interp {
             return self.message_outcomes.contains_key(&message)
                 || self.unsettled_sends.contains_key(&message);
         };
-        let target = self
-            .activities
-            .delivery_owners
-            .iter()
-            .find(|(_, owner)| **owner == target)
-            .map_or(target, |(delivery, _)| *delivery);
+        let target = self.delivery_of(target);
         let record = if target == self.activities.running {
             Some(&mut self.activity)
         } else {
@@ -5829,6 +5850,16 @@ impl Interp {
         queued != Some(false)
     }
 
+    /// The activity that delivers a trace line of `target`'s, which runs as part of it
+    /// (`r[instr.trace.delivery.owner]`), or `target` where none does.
+    fn delivery_of(&self, target: ActivityId) -> ActivityId {
+        self.activities
+            .delivery_owners
+            .iter()
+            .find(|(_, owner)| **owner == target)
+            .map_or(target, |(delivery, _)| *delivery)
+    }
+
     /// Records the running activity as `message`'s sender, which
     /// [`Interp::halt_message`] asks.
     pub(crate) fn record_message_sender(&mut self, message: ObjRef) {
@@ -5847,6 +5878,63 @@ impl Interp {
         if self.sim.is_some() {
             self.sim_order_event(mark);
         }
+    }
+
+    /// A halt for the activities `named` stands for (`r[native.threads.named]`), each asked and
+    /// woken as [`Interp::halt_all`] asks it. Answers whether the running one is among them.
+    pub(crate) fn halt_named(&mut self, named: Named) -> bool {
+        let mut reached = false;
+        for activity in self.named_activities(named) {
+            let activity = self.delivery_of(activity);
+            reached |= activity == self.activities.running;
+            if self
+                .record_of(activity)
+                .and_then(|record| request_halt(record, None, false, false))
+                == Some(true)
+            {
+                self.halt_wait(activity);
+            }
+        }
+        reached
+    }
+
+    /// The live activities `named` stands for, in handle order. An activity that ran on the
+    /// thread as it was named and has ended since is not taken for one that got its handle.
+    fn named_activities(&mut self, named: Named) -> Vec<ActivityId> {
+        match named {
+            Named::Main => vec![MAIN],
+            Named::Running { activity, thread } => self
+                .record_of(activity)
+                .is_some_and(|record| record.native_threads.contains(&thread))
+                .then_some(activity)
+                .into_iter()
+                .collect(),
+            Named::Ran { thread } => (0..self.activities.idle.len())
+                .map(|index| ActivityId(u32::try_from(index).expect("handles fit u32")))
+                .filter(|activity| {
+                    self.record_of(*activity)
+                        .is_some_and(|record| record.native_threads.contains(&thread))
+                })
+                .collect(),
+        }
+    }
+
+    /// Notes that native code of the running activity runs on the calling thread from here on, until
+    /// the answer is dropped: what `RexxSetHalt` naming the thread finds
+    /// ([`crate::embedding::OtherRun`]).
+    pub(crate) fn enter_native(&mut self) -> crate::embedding::OtherRun {
+        self.enter_native_of(self.activities.running)
+    }
+
+    /// [`Interp::enter_native`] for `activity`.
+    pub(crate) fn enter_native_of(&mut self, activity: ActivityId) -> crate::embedding::OtherRun {
+        let thread = crate::signal::current_thread();
+        if let Some(record) = self.record_of(activity)
+            && !record.native_threads.contains(&thread)
+        {
+            record.native_threads.push(thread);
+        }
+        crate::embedding::OtherRun::enter(self.timer.inbox_ref(), activity)
     }
 
     /// A halt for the running activity (`HaltThread`): its running Rexx frame
@@ -5921,6 +6009,19 @@ impl Interp {
         for index in 0..self.activities.idle.len() {
             if self.activities.idle[index].is_some() {
                 let activity = ActivityId(u32::try_from(index).expect("handles fit u32"));
+                self.with_idle_activity(activity, |interp| interp.set_instance_activity_trace(on));
+            }
+        }
+    }
+
+    /// [`Interp::set_external_trace_all`] for the activities `named` stands for
+    /// (`r[native.threads.named]`).
+    fn set_external_trace_named(&mut self, named: Named, on: bool) {
+        self.make_trace_switchable();
+        for activity in self.named_activities(named) {
+            if activity == self.activities.running {
+                self.set_instance_activity_trace(on);
+            } else if self.activities.idle[activity.index()].is_some() {
                 self.with_idle_activity(activity, |interp| interp.set_instance_activity_trace(on));
             }
         }
@@ -6077,13 +6178,21 @@ impl Interp {
     #[inline(never)]
     fn serve_halt_now(&mut self) {
         self.timer.requests().clear(crate::timer::HALT);
-        let mut posted = self.timer.drain();
-        let before = posted.len();
-        posted.retain(|post| !matches!(post, Posted::Halt));
-        let halted = posted.len() < before;
+        let (halts, posted) = self
+            .timer
+            .drain()
+            .into_iter()
+            .partition::<std::collections::VecDeque<_>, _>(|post| {
+                matches!(post, Posted::Halt | Posted::HaltNamed(_))
+            });
         self.timer.requeue(posted);
-        if halted {
-            self.halt_all();
+        for halt in halts {
+            match halt {
+                Posted::HaltNamed(named) => {
+                    self.halt_named(named);
+                }
+                _ => self.halt_all(),
+            }
         }
     }
 
