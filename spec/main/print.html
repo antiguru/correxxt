@@ -122166,10 +122166,20 @@ character: nothing in a pattern is escaped. So is a <code>[</code> with no <code
 Linux, where on macOS such a pattern matches nothing. Only the last component
 is a pattern. In an earlier component <code>*</code>, <code>?</code> and <code>[</code> are ordinary characters
 of a directory's name, so <code>s*/x</code> looks in a directory whose name is <code>s*</code>. The
-match is case-sensitive, and the option letter <code>I</code> makes it ignore case for the
-last component only: the directory part of a path always has to be spelled as
-the directory is. On macOS, with <code>I</code>, <code>[:upper:]</code> matches no letter. A pattern
-with no wildcards matches the entry of that name. In the <code>rexx</code> command each
+match is case-sensitive where the file system that holds the directory tells
+names apart by their case, as Linux's do; on one that ignores case, such as
+macOS's, it ignores case, so <code>Sub/*.TXT</code> matches <code>Sub/b.txt</code>. Each directory
+that the search reaches asks its own file system. The option letter <code>I</code> makes
+the match ignore case everywhere, for the last component only: the directory part of a path is looked up as the system
+looks up any name, so it has to be spelled as the directory is where the file
+system tells names apart by their case. On macOS, with <code>I</code>, <code>[:upper:]</code>
+matches no letter. A pattern with no <code>*</code>, <code>?</code> or <code>[</code> matches the entry of that
+name. Where no entry in the list of the directory matches it, the name is
+looked up as the system looks up any name: on a file system that ignores case,
+such as macOS's, <code>upperfile</code> then finds the entry <code>UpperFile</code>, and
+<code>SUB/B.TXT</code> finds <code>Sub/b.txt</code>. The line shows the name that the directory
+lists for the entry, after the directory part as the pattern spells it, so
+<code>SUB/b.txt</code>. With <code>I</code> the list has the entry, which is shown as it is stored. In the <code>rexx</code> command each
 byte of a name is one character. Where a program that embeds the interpreter
 has set a locale, the characters are those of its locale, so with UTF-8 <code>?</code>
 matches <code>é</code>.</p>
@@ -129648,6 +129658,10 @@ other [A]
 <p>SysLinVer answers a string that identifies the version of a Linux system. This
 page describes it on a Linux host. Like <a href="rexxutil/sysversion.html">SysVersion</a>, its
 answer is a host value, and a program reads the value from the system.</p>
+<h2 id="systems"><a class="header" href="#systems">Systems</a></h2>
+<div class="rule" id="r-util.syslinver.linux"><a href="rexxutil/syslinver.html#r-util.syslinver.linux">[util.syslinver.linux]</a></div>
+<p>Among the Unix-like systems SysLinVer is provided on Linux alone. On another
+one, such as macOS, no routine has its name, so that a call raises <code>SYNTAX 43.1</code> as a call of <a href="rexxutil/index.html#r-util.index.windows">a Windows-only function</a> does there.</p>
 <h2 id="arguments-42"><a class="header" href="#arguments-42">Arguments</a></h2>
 <div class="rule" id="r-util.syslinver.args"><a href="rexxutil/syslinver.html#r-util.syslinver.args">[util.syslinver.args]</a></div>
 <p>SysLinVer takes no argument. An argument raises <code>SYNTAX 88.922</code>, and an

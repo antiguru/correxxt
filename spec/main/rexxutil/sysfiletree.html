@@ -374,10 +374,20 @@ character: nothing in a pattern is escaped. So is a <code>[</code> with no <code
 Linux, where on macOS such a pattern matches nothing. Only the last component
 is a pattern. In an earlier component <code>*</code>, <code>?</code> and <code>[</code> are ordinary characters
 of a directory's name, so <code>s*/x</code> looks in a directory whose name is <code>s*</code>. The
-match is case-sensitive, and the option letter <code>I</code> makes it ignore case for the
-last component only: the directory part of a path always has to be spelled as
-the directory is. On macOS, with <code>I</code>, <code>[:upper:]</code> matches no letter. A pattern
-with no wildcards matches the entry of that name. In the <code>rexx</code> command each
+match is case-sensitive where the file system that holds the directory tells
+names apart by their case, as Linux's do; on one that ignores case, such as
+macOS's, it ignores case, so <code>Sub/*.TXT</code> matches <code>Sub/b.txt</code>. Each directory
+that the search reaches asks its own file system. The option letter <code>I</code> makes
+the match ignore case everywhere, for the last component only: the directory part of a path is looked up as the system
+looks up any name, so it has to be spelled as the directory is where the file
+system tells names apart by their case. On macOS, with <code>I</code>, <code>[:upper:]</code>
+matches no letter. A pattern with no <code>*</code>, <code>?</code> or <code>[</code> matches the entry of that
+name. Where no entry in the list of the directory matches it, the name is
+looked up as the system looks up any name: on a file system that ignores case,
+such as macOS's, <code>upperfile</code> then finds the entry <code>UpperFile</code>, and
+<code>SUB/B.TXT</code> finds <code>Sub/b.txt</code>. The line shows the name that the directory
+lists for the entry, after the directory part as the pattern spells it, so
+<code>SUB/b.txt</code>. With <code>I</code> the list has the entry, which is shown as it is stored. In the <code>rexx</code> command each
 byte of a name is one character. Where a program that embeds the interpreter
 has set a locale, the characters are those of its locale, so with UTF-8 <code>?</code>
 matches <code>é</code>.</p>
