@@ -575,6 +575,10 @@ impl Input {
     /// descriptor readable, a read that cannot block takes what is there into
     /// the buffer (rexxref iostrms.xml:189-193). `None` while a read is
     /// already in flight, when the state cannot be learned.
+    ///
+    /// WebAssembly's host cannot say whether data waits, so there the read may
+    /// wait for the data or the end of the input. An answer of 1 at the end
+    /// would send a loop over the input round once too often.
     fn stdin_waiting(&mut self) -> Option<bool> {
         #[cfg(unix)]
         use rustix::event::{PollFd, PollFlags, Timespec, poll};
@@ -604,7 +608,7 @@ impl Input {
                 Err(_) => return None,
             }
         }
-        #[cfg(not(unix))]
+        #[cfg(windows)]
         {
             let file = crate::host::standard_file(0).ok()?;
             if crate::host::bytes_waiting(&file)? == 0 {

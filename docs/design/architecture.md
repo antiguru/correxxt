@@ -419,6 +419,9 @@ libraries are not built for it. What differs is the following:
 * A command returns 30, the code of one that the system does not find. A library that a directive
   names raises 98.903, since `src/api/src/no_libraries.rs` stands in for the loader. The RexxUtil
   functions that call Unix directly, such as `SysFileTree` and `SysGetKey`, raise 43.1.
+* LINES and CHARS of the standard input wait for a character or the end of the input, where they
+  answer 0 at once on Linux while none is there. A loop over the input thus asks a page's reader for
+  the next line, and stops at the end of the input.
 * `STREAM` and the RexxUtil functions answer the error numbers of WASI, which differ from Linux's.
 * `correxxt-browser` links the stack that the interpreter runs on, 1 MiB instead of 192 MiB. A
   JavaScript engine keeps the module's calls on a stack of its own, of about the same size, which some

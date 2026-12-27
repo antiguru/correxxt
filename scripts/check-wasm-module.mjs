@@ -61,6 +61,17 @@ say first second`,
     output: "QUEUED typed\n",
   },
   {
+    name: "a loop over the input ends with it",
+    program: `count = 0
+do while lines() > 0
+  count = count + 1
+  say count linein()
+end
+say "read" count lines() chars()`,
+    input: "one\ntwo\n",
+    output: "1 one\n2 two\nread 2 0 0\n",
+  },
+  {
     name: "files",
     program: `file = "/work/data"
 call lineout file, "one"
