@@ -831,7 +831,7 @@ jobs:
   # module are then loaded in Node and asked for two programs' spans, and the book's script
   # (`spec/assets/rexx-highlight.js`) highlights a page of blocks with them. Then the interpreter
   # (`src/browser`), for `wasm32-wasip1`, whose module runs a few programs in Node, and the tutorial
-  # (`tutorial/`) with both: its lessons in Node and its page in Chrome.
+  # (`tutorial/`) with both: its lessons in Node and its pages in Chrome.
   wasm:
     name: wasm highlighter, interpreter and tutorial
     runs-on: ubuntu-26.04
@@ -899,7 +899,7 @@ jobs:
           test -f tutorial/page/rexx-highlight.wasm
       - name: The tutorial's lessons do what they say
         run: node tutorial/test.mjs
-      - name: The tutorial's page works in Chrome
+      - name: The tutorial and the playground work in Chrome
         run: node tutorial/test-page.mjs
 
   # Every loop compiled at its first pass (`--cfg jit_eager`), so that the specification's

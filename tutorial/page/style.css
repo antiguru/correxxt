@@ -101,6 +101,7 @@ header .home { color: var(--ink); font-weight: 600; text-decoration: none; }
 #contents a.done::after { content: " \2713"; color: var(--good); }
 
 main {
+  grid-row: 3;
   display: grid;
   grid-template-columns: minmax(20rem, 5fr) minmax(24rem, 6fr);
   min-height: 0;
@@ -134,7 +135,11 @@ main {
 .bar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
 #run { min-width: 4.5rem; }
 #state { color: var(--muted); font-size: 0.9rem; }
-#reset { margin-left: auto; }
+#aside { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.2rem; }
+#aside button { padding-inline: 0.5rem; }
+.panes, .answers { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column;
+  gap: 0.75rem; }
+.answers { flex: 2 1 9rem; }
 
 #editor, #console {
   border: 1px solid var(--line);
@@ -202,7 +207,7 @@ main {
 #result dd { margin: 0; font: 0.9rem/1.55 var(--mono); white-space: pre-wrap;
   overflow-wrap: anywhere; }
 
-#console { flex: 2 1 9rem; min-height: 6rem; padding: 0.6rem 0.7rem; background: var(--sunken); }
+#console { flex: 1; min-height: 6rem; padding: 0.6rem 0.7rem; background: var(--sunken); }
 #output { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 #output .error { color: var(--bad); }
 #output .typed { color: var(--accent); }
@@ -210,6 +215,18 @@ main {
 #asking { display: flex; gap: 0.5rem; margin-top: 0.2rem; font-size: 0.9rem; }
 #answer { flex: 1; min-width: 6rem; font-family: var(--mono); background: var(--panel);
   border: 1px solid var(--accent); border-radius: 0.35rem; padding: 0.2rem 0.5rem; }
+
+/* The playground, which has no lesson beside the program. */
+main.alone { display: flex; flex-direction: column; min-width: 0; }
+.alone #work { position: static; flex: 1; height: auto; border: 0; }
+#message { margin: 1rem 1.25rem 0; padding: 0.5rem 0.8rem; border-left: 3px solid var(--accent);
+  background: var(--sunken); }
+@media (min-width: 56.01rem) {
+  main.alone { height: calc(100dvh - var(--header)); }
+  .alone #work { min-height: 0; }
+  .alone .panes { flex-direction: row; }
+  .alone #editor, .alone .answers { flex: 1 1 0; }
+}
 
 @media (max-width: 56rem) {
   main { grid-template-columns: minmax(0, 1fr); }
@@ -223,5 +240,5 @@ main {
 @media (max-width: 34rem) {
   header { flex-wrap: wrap; gap: 0.5rem 0.9rem; padding: 0.6rem 1rem; }
   #lesson, #work { padding: 1rem; }
-  #reset { margin-left: 0; }
+  #aside { margin-left: 0; }
 }

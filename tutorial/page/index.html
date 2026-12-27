@@ -8,14 +8,14 @@
 <title>correxxt tutorial</title>
 <link rel="stylesheet" href="style.css">
 <script src="rexx-highlight-glue.js" defer></script>
-<script type="module" src="page.js"></script>
+<script type="module" src="tutorial.js"></script>
 </head>
 <body>
 <header>
   <a class="home" href="#">correxxt tutorial</a>
   <button id="contents-button" aria-expanded="false" aria-controls="contents">Lessons</button>
   <span id="progress"></span>
-  <nav class="around">
+  <nav class="around" aria-label="Lessons in order">
     <a id="previous" rel="prev">Previous</a>
     <a id="next" rel="next">Next</a>
   </nav>
@@ -25,36 +25,7 @@
   <article id="lesson" aria-live="off">
     <noscript>The lessons run Rexx in this page, which needs JavaScript.</noscript>
   </article>
-  <section id="work" aria-label="Program">
-    <div class="bar">
-      <button id="run" class="main" title="Ctrl+Enter in the editor">Run</button>
-      <button id="check" hidden>Check</button>
-      <span id="state" role="status">Loading the interpreter</span>
-      <button id="reset" class="quiet">Start over</button>
-    </div>
-    <div id="editor">
-      <div id="gutter" aria-hidden="true"></div>
-      <div class="code">
-        <pre id="shown" aria-hidden="true"></pre>
-        <textarea id="program" aria-label="Program" spellcheck="false" autocapitalize="off"
-          autocomplete="off" autocorrect="off" wrap="off"></textarea>
-      </div>
-    </div>
-    <label id="given-label" hidden>
-      Input for the whole run, since this browser cannot pause a program to ask for it
-      <textarea id="given" rows="3" spellcheck="false"></textarea>
-    </label>
-    <div id="result" role="status" hidden></div>
-    <div id="console">
-      <pre id="output" role="log" aria-label="Output"></pre>
-      <form id="asking" hidden>
-        <input id="answer" aria-label="Input for the program" autocomplete="off" autocapitalize="off"
-          spellcheck="false">
-        <button>Enter</button>
-        <button id="end-input" type="button">End input</button>
-      </form>
-    </div>
-  </section>
+  <section id="work" aria-label="Program"></section>
 </main>
 </body>
 </html>

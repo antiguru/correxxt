@@ -1,29 +1,47 @@
-# Tutorial
+# Tutorial and playground
 
-The tutorial teaches Rexx to someone who has programmed before, in a page where correxxt itself
-runs the programs. A reader needs no installation and no account, and nothing they type leaves the
-browser. It is built like the [tutorial of differential
+Two pages run Rexx programs in the browser, on correxxt itself. The *tutorial* teaches Rexx to
+someone who has programmed before. The *playground* runs any program, and a link can bring one. A
+reader needs no installation and no account, and nothing they type leaves the browser.
+
+The tutorial is built like the [one of differential
 dataflow](https://github.com/TimelyDataflow/differential-dataflow/pull/1198): lessons are Markdown
-files, and the interpreter is a WebAssembly module. The site publishes it as `tutorial/`, beside
-the specification.
+files, and the interpreter is a WebAssembly module. The site has the two pages as `tutorial/` and
+`playground/`, beside the specification.
 
 ## What a reader sees
 
-A lesson has three parts on one screen. The text is on the left, the program is in an editor on the
-right, and the console is under the program. On a narrow screen they stand one below the other. A
-list of the lessons opens from the header and marks those that are done.
+Both pages have the same workbench, an editor with a console and the buttons of a run
+(`tutorial/page/workbench.js`):
 
 * **Run** (Ctrl+Enter) starts the program, and its output appears as the program writes it. The
   button is **Stop** while the program runs, so a program that never ends does no harm.
-* **Input** is typed into the console, where a cursor appears when the program asks with `PULL`.
-  An *End input* button stands for the end of the input.
+* **Input** is typed into the console, where a field appears when the program asks with `PULL`. An
+  *End input* button stands for the end of the input.
 * **An error** keeps the interpreter's own report. The editor marks the line that the report names.
+* **Start over** brings back the program that the page opened with.
+
+### The tutorial
+
+A lesson has its text on the left and the workbench on the right. On a narrow screen they stand one
+below the other. A list of the lessons opens from the header and marks those that are done.
+
 * **Check** is there where the lesson has a task. It says that the task is done, or shows the first
   line that differs, with the input that led to it.
 * **Hint** and **Show an answer** stay closed until the reader opens them.
+* **Open in the playground** takes the program along.
 
-The page keeps the reader's programs and finished lessons in the browser's local storage. *Start
-over* brings back the lesson's own program.
+The page keeps the reader's programs and finished lessons in the browser's local storage.
+
+### The playground
+
+The playground has the workbench alone. Its address holds the program: `#program=`, and then the
+program in percent encoding, as in `playground/#program=say%20%22hi%22`. The address follows what
+the reader types, so a reload or a bookmark brings the program back, and **Copy link** copies it.
+
+A program that a link brings waits for *Run*, under a line that says where it came from. A link
+therefore starts nothing by itself. The part of an address after `#` is not sent to the server, so
+only those who have the link see the program.
 
 ## Lessons
 
@@ -67,7 +85,7 @@ two write. A lesson gives more than one input where a fixed text could pass othe
 input gets a run of its own. The comparison ignores blanks at the end of a line and empty lines at
 the end of the output. A run that takes more than ten seconds fails the check.
 
-## The interpreter in the page
+## The interpreter in the pages
 
 `src/browser` is the `rexx` command [built for WebAssembly](architecture.md#webassembly), and
 `tutorial/page/wasi.js` answers its system calls over files in memory. The module is 4.9 MB, of which
@@ -102,10 +120,11 @@ code beside them, as a release's archive has them. `node tutorial/test.mjs` runs
 page does: each program must do what its lesson says, each answer must pass its own check, and the
 program that the lesson starts with must not. It also fails for a link to a page that the
 specification lacks. A second test drives the page in Chrome, where it types input, stops an endless
-loop and checks a task. Both run in the `wasm` job of `test.yml`.
+loop, checks a task and follows a link to the playground. Both run in the `wasm` job of `test.yml`.
 
 `deploy-spec.yml` publishes the page beside the other documents: `tutorial/main/` from `main`,
-`tutorial/<tag>/` for each tag, and `tutorial/` leading to the newest tag. The site's first page
-links to it. The branch that holds the site keeps every module it has had, so a push to `main`
+`tutorial/<tag>/` for each tag, and `tutorial/` leading to the newest tag. Each of these directories
+has both pages, which share the module and the scripts, and `playground/` leads to the newest tag's
+playground with the program of the link. The site's first page links to both. The branch that holds the site keeps every module it has had, so a push to `main`
 publishes a new one only where `tutorial/` or `src/browser` has changed. A change to the interpreter
 alone reaches the page with the next of those, or when the workflow is started by hand.

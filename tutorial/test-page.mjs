@@ -71,10 +71,10 @@ socket.onmessage = ({ data }) => {
     problems.push(exceptionDetails.exception?.description ?? exceptionDetails.text);
   }
 };
-const send = (method, params = {}) => new Promise((resolve, reject) => {
+const send = (method, params = {}, sessionId = session) => new Promise((resolve, reject) => {
   calls += 1;
   waiting.set(calls, { resolve, reject });
-  socket.send(JSON.stringify({ id: calls, method, params, sessionId: session }));
+  socket.send(JSON.stringify({ id: calls, method, params, sessionId: sessionId ?? undefined }));
 });
 
 /** What `expression` is in the page. */
@@ -100,10 +100,10 @@ const shown = (id) => evaluate(`document.getElementById("${id}").textContent`);
 const idle = () => until("document.getElementById('run').textContent === 'Run' && " +
   "document.getElementById('state').textContent === ''");
 
-async function openPage(version) {
-  await send("Page.navigate", { url: `${site}${version}/` });
-  await until(`location.pathname === "/tutorial/${version}/" && ` +
-    "!!document.getElementById('progress')?.textContent");
+async function openPage(version, file = "") {
+  await send("Page.navigate", { url: `${site}${version}/${file}` });
+  await until(`location.pathname === "/tutorial/${version}/${file}" && ` +
+    "!!document.getElementById('program')?.value");
   await idle();
 }
 
@@ -220,6 +220,40 @@ const tests = {
     await idle();
     expect("the output", await shown("output"), /Only an installed correxxt has those/);
   },
+  async "the playground opens a lesson's program and links to it"() {
+    const text = "/* 100% (a+b) *~ 'ä' */\nsay 'from a link' 1 + 1\n";
+    await lesson("say");
+    await program(text);
+    await click("to-playground");
+    await until("location.pathname.endsWith('/playground.html') && " +
+      "document.getElementById('program')?.value.includes('from a link')");
+    await idle();
+    expect("the program", await evaluate("document.getElementById('program').value"), text);
+    expect("the message", await shown("message"), /came with a link/);
+    expect("the output", await shown("output"), "");
+    await picture("playground-link");
+    await click("run");
+    await idle();
+    expect("the output", await shown("output"), "from a link 2\n");
+    await click("copy-link");
+    await until("document.getElementById('copy-link').textContent === 'Copied'");
+    const link = await evaluate("navigator.clipboard.readText()");
+    expect("the link", link, /\/tutorial\/main\/playground\.html#program=[\w%.-]+$/);
+    expect("the address", link, await evaluate("location.href"));
+    await program("say 'edited'");
+    await until("location.hash === '#program=say%20%27edited%27'");
+    expect("the message is gone", await evaluate("document.getElementById('message').hidden"), true);
+  },
+  async "the playground starts without a link, and says so of a broken one"() {
+    await openPage("main", "playground.html");
+    await click("run");
+    await idle();
+    expect("the output", await shown("output"), /^This is REXX-ooRexx/);
+    await picture("playground");
+    await evaluate("location.hash = 'program=%E4%zz'");
+    await until("document.getElementById('message').textContent.includes('cannot be read')");
+    await openPage("main");
+  },
   async "an older browser takes the whole input before the run"() {
     await openPage("old");
     await lesson("ask");
@@ -244,6 +278,9 @@ const tests = {
     await lesson("select");
     expect("the page's width", await evaluate("document.documentElement.scrollWidth"), 390);
     await picture("phone");
+    await openPage("main", "playground.html");
+    expect("the playground's width", await evaluate("document.documentElement.scrollWidth"), 390);
+    await picture("phone-playground");
     await send("Emulation.clearDeviceMetricsOverride");
   },
 };
@@ -254,6 +291,9 @@ try {
   ({ sessionId: session } = await send("Target.attachToTarget", { targetId, flatten: true }));
   await send("Runtime.enable");
   await send("Page.enable");
+  await send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await send("Browser.grantPermissions",
+    { permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] }, null);
   await send("Emulation.setDeviceMetricsOverride",
     { width: 1360, height: 860, deviceScaleFactor: 1, mobile: false });
   await openPage("main");

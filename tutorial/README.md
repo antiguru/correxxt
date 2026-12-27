@@ -1,8 +1,10 @@
-# Tutorial
+# Tutorial and playground
 
-An interactive tutorial for Rexx, whose lessons run in the reader's browser on correxxt itself. The
-site publishes it as [`tutorial/`](https://antiguru.github.io/correxxt/tutorial/). [The
-design](../docs/design/tutorial.md) says how it works and what it leaves out.
+An interactive tutorial for Rexx, and a playground for any program. Both run in the reader's browser
+on correxxt itself. The site publishes them as
+[`tutorial/`](https://antiguru.github.io/correxxt/tutorial/) and
+[`playground/`](https://antiguru.github.io/correxxt/playground/). [The
+design](../docs/design/tutorial.md) says how they work and what they leave out.
 
 ## Run it
 
@@ -12,7 +14,7 @@ tutorial/build.sh
 python3 -m http.server -d tutorial/page
 ```
 
-Then open <http://localhost:8000/>. After a change to a lesson, the script or the style, reload the
+Then open <http://localhost:8000/> or <http://localhost:8000/playground.html>. After a change to a lesson, the script or the style, reload the
 page. Only a change to the interpreter or the highlighter needs `build.sh` again. The links to the
 specification work on the published site only.
 
@@ -23,7 +25,7 @@ node tutorial/test.mjs              # every lesson, or those that you name
 CHROME=chromium node tutorial/test-page.mjs
 ```
 
-The first runs the lessons in Node. The second uses the page in Chrome, and writes screenshots to
+The first runs the lessons in Node. The second uses both pages in Chrome, and writes screenshots to
 the directory that you name after it.
 
 ## Write a lesson

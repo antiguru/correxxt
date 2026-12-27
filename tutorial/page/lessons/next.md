@@ -1,8 +1,9 @@
 # Where next
 
 You have seen most of the language. What remains is its library, and the ways in which a program
-reaches the system around it. The specification describes both, and each of its examples is a whole
-program that you can paste into this editor.
+reaches the system around it. The specification describes both, and most of its examples are whole
+programs that you can paste into the playground. It has the same editor without a lesson, and its
+*Copy link* button makes a link that brings your program to someone else.
 
 A browser keeps some of Rexx out of reach. Clauses that are only a string are *commands* for the
 system, such as `"ls"`, and there is no system here to run them. The same goes for sockets, for

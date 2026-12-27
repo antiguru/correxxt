@@ -2,8 +2,8 @@ name: "Deploy documentation"
 # Builds the language specification (spec/, an mdBook), the API
 # documentation of the workspace's published libraries (rustdoc), the C and
 # C++ API reference of the headers in include/ (Doxygen) and the interactive
-# tutorial (tutorial/) and publishes them to the gh-pages branch under
-# `spec/`, `api/`, `capi/` and `tutorial/`, one directory per
+# tutorial with the playground (tutorial/), and publishes them to the gh-pages
+# branch under `spec/`, `api/`, `capi/` and `tutorial/`, one directory per
 # version: `<doc>/main/` for every push to main, `<doc>/<tag>/` for every `v*`
 # tag. The deploy starts from the published branch, deletes the directories of
 # its own version and writes them afresh, so a page for an item that is gone
@@ -14,7 +14,8 @@ name: "Deploy documentation"
 # directory of it; the book's version picker reads `spec/versions.json`.
 # `spec/index.html`, `api/index.html`, `capi/index.html` and
 # `tutorial/index.html` redirect to that document's newest tag, or to `main/`
-# while it has none. Other documents get
+# while it has none, and `playground/index.html` to the tutorial's playground
+# with the program that its address names. Other documents get
 # their own top-level directory beside these: the gate workflow publishes the
 # conformance summary to `conformance/` (`gate.yml`), and the site root links it
 # once it is there.
@@ -183,6 +184,17 @@ jobs:
           redirect "$site/api/index.html" "correxxt API documentation" "$(latest api)"
           redirect "$site/capi/index.html" "correxxt C and C++ API reference" "$(latest capi)"
           redirect "$site/tutorial/index.html" "correxxt tutorial" "$(latest tutorial)"
+          # A script leads to the playground, since a refresh would drop the program after `#`.
+          mkdir -p "$site/playground"
+          cat > "$site/playground/index.html" <<EOF
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>correxxt playground</title>
+          <script>
+          location.replace("../tutorial/$(latest tutorial)/playground.html" + location.hash);
+          </script>
+          <p><a href="../tutorial/$(latest tutorial)/playground.html">correxxt playground</a></p>
+          EOF
           # The site root lists the documents.
           conformance=
           if [ -f "$site/conformance/index.html" ]; then
@@ -194,6 +206,7 @@ jobs:
           <title>correxxt documentation</title>
           <ul>
           <li><a href="tutorial/">correxxt tutorial, in the browser</a></li>
+          <li><a href="playground/">correxxt playground, for programs of your own</a></li>
           <li><a href="spec/">The correxxt Language Specification</a></li>
           <li><a href="api/">correxxt API documentation</a></li>
           <li><a href="capi/">correxxt C and C++ API reference</a></li>
