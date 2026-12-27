@@ -160,13 +160,17 @@ const tests = {
     expect("the output", await shown("output"),
       "What is your name?\nAda\nHello, Ada!\nAnd what do you like to eat?\nsoup\nSOUP it is.\n");
   },
-  async "the end of the input ends a wait"() {
+  async "a loop over the input asks for each line, until the input ends"() {
     await program("do while lines() > 0; parse pull line; say '['line']'; end; say 'over'");
     await enter(2);
     await until("!document.getElementById('asking').hidden");
+    await send("Input.insertText", { text: "one" });
+    await enter();
+    await until("document.getElementById('output').textContent.includes('[one]') && " +
+      "!document.getElementById('asking').hidden");
     await click("end-input");
     await idle();
-    expect("the output", await shown("output"), /over\n$/);
+    expect("the output", await shown("output"), "one\n[one]\nover\n");
   },
   async "an error marks its line"() {
     await lesson("errors");
