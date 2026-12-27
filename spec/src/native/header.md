@@ -31,9 +31,10 @@ directory `platform/<platform>/`. A library includes `oorexxapi.h`, which
 includes all the others; a program that uses only the classic interface may
 include `rexx.h` alone, which includes the other classic and platform files.
 The files include a platform file by its bare name, so both `include/` and
-its platform directory belong on the compiler's search path. Every file may
-be included more than once, and compiles as C99 or later and as C++11 or
-later.
+its platform directory belong on the compiler's search path. A release
+archive and the `correxxt-dev` package hold a platform's three files beside
+the others, so there one directory is enough. Every file may be included more
+than once, and compiles as C99 or later and as C++11 or later.
 
 r[native.header.platform]
 The names whose definition is a platform's are the types `REXXPFN`,

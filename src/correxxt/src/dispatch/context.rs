@@ -677,38 +677,57 @@ impl<'a, T, F: Fn(&T) -> Option<ActivationId>> Rows<'a, T, F> {
 /// Every level of the running stack, innermost first: before each
 /// activation, the native calls it made and then the fragments running in
 /// it, each innermost first, and after it the sent primitive methods that
-/// entered it. A primitive's level is listed only where its method is found
-/// ([`Interp::running_primitive`]).
+/// entered it. Last come the calls that no activation made, those of a thread
+/// a host attached. A primitive's level is listed only where its method is found
+/// ([`Interp::running_primitive`]). The root of an embedding's instance is not
+/// listed, nor the native frame its host's calls run in, as neither is code of
+/// a program's (`r[native.calls.no-caller]`).
 pub(crate) fn live_levels(interp: &mut Interp) -> Vec<LiveLevel> {
     live_levels_of(interp, 0, usize::MAX)
 }
 
 /// The part of [`live_levels`] that is `count` activations' from depth `from`
-/// out.
+/// out. The calls that no activation made count as one activation more.
 pub(crate) fn live_levels_of(interp: &mut Interp, from: usize, count: usize) -> Vec<LiveLevel> {
+    let made_by = |caller: Option<ActivationId>| Some(caller.unwrap_or(ActivationId::HOST));
     let mut levels = Vec::new();
     let activity = &interp.activity;
     let mut internal = Rows::new(
         &activity.internal_levels[..activity.internal_depth],
-        |level| level.caller,
+        |level| made_by(level.caller),
     );
-    let mut native = Rows::new(&activity.native_handles, |frame| frame.caller);
-    let mut methods = Rows::new(&activity.method_levels, |level| level.caller);
+    let mut native = Rows::new(&activity.native_handles, |frame| made_by(frame.caller));
+    let mut methods = Rows::new(&activity.method_levels, |level| made_by(level.caller));
     let mut fragments = Rows::new(&activity.fragments, |level| Some(level.owner));
     let mut entering = Rows::new(&activity.native_tails, |tail| {
         tail.entered.filter(|_| tail.blame.is_some())
     });
+    let called = |row: &usize| !activity.native_handles[*row].base;
+    let mut above_root = false;
+    let mut asked = 0;
     for (depth, activation) in interp.frames().enumerate().skip(from).take(count) {
+        asked += 1;
         let id = activation.id;
         levels.extend(internal.of(id).map(LiveLevel::Internal));
-        levels.extend(native.of(id).map(LiveLevel::Native));
+        levels.extend(native.of(id).filter(called).map(LiveLevel::Native));
         levels.extend(methods.of(id).map(LiveLevel::Method));
+        // The instance's root is no Rexx code, only what its host called from it.
+        if interp.is_instance_root(activation.program_id) {
+            above_root = true;
+            break;
+        }
         levels.extend(fragments.of(id).map(LiveLevel::Fragment));
         levels.push(LiveLevel::Activation(depth));
         // The method that entered the activation has the first row, before those that sent it.
         let from = levels.len();
         levels.extend(entering.of(id).map(LiveLevel::Entering));
         levels[from..].reverse();
+    }
+    if !above_root && asked < count && from <= interp.frames().count() {
+        let host = ActivationId::HOST;
+        levels.extend(internal.of(host).map(LiveLevel::Internal));
+        levels.extend(native.of(host).filter(called).map(LiveLevel::Native));
+        levels.extend(methods.of(host).map(LiveLevel::Method));
     }
     if !interp.activity.method_levels.is_empty() {
         retain_found_primitives(interp, &mut levels);
