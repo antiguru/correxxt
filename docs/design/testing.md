@@ -266,13 +266,14 @@ the concurrency test groups and corpus programs, run under seeds derived by rule
 policies (`corpus/sim-gate.tsv`). It fails on a panic, a scheduler invariant breach, a
 determinism breach, a hang, a design-limit refusal where ooRexx does not deadlock, or a failed
 check of the program's own that no recorded ooRexx outcome shares. Known exceptions are rows in
-`corpus/sim-exempt.tsv`. ooRexx outcomes per group part are committed under
-`corpus/sim-oracle/`, and differences from them are reported, never gating. A program row
-compares its stdout whole and its stderr after the structural cut of `tests/support/error_text.rs`;
-a group part's stdout is cut like the group runner's (error-report and built-in traceback lines
-only). A change to what a row compares changes the digests of its recorded outcomes, so the sets
-are refreshed with a full `REXX_SIM_ORACLE_REFRESH=1` run in the same change. A failing run
-prints a replay line naming the group, part, seed and policy.
+`corpus/sim-exempt.tsv`. ooRexx outcomes per group part are committed under `corpus/sim-oracle/`,
+and differences from them are reported, never gating. A program row compares its stdout whole and
+its stderr after the structural cut of `tests/support/error_text.rs`; a group part's stdout is cut
+like the group runner's (error-report and built-in traceback lines only). Both have the checkout's
+and the run directory's paths replaced by `RUN`, so a program's recorded outcome holds in every
+checkout. A change to what a row compares changes the digests of its recorded outcomes, so the sets
+are refreshed with a full `REXX_SIM_ORACLE_REFRESH=1` run in the same change. A failing run prints
+a replay line naming the group, part, seed and policy.
 
 ## Test tiers
 
