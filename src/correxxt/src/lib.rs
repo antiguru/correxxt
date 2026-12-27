@@ -2102,6 +2102,8 @@ struct Interp {
     out: Vec<u8>,
     /// The lines among what has been written there.
     output_lines: output_lines::OutputLines,
+    /// The streams that have opened a file of their own.
+    opened_streams: dispatch::stream::OpenedStreams,
     /// The trace sink, which becomes `Outcome::stderr`.
     trace: Vec<u8>,
     /// The length past which `out` is handed to the stdout sink after a
@@ -2690,6 +2692,10 @@ struct NativeFrame {
     guard: crate::guards::CallGuard,
     /// How many lends for callbacks were made before the call.
     lends: u64,
+    /// Whether it is the frame a host's calls run in, an instance root's or an
+    /// attached activity's: it is no level of the program's, so no traceback
+    /// lists it.
+    base: bool,
     /// Whether the frame is a registered command handler's, whose condition
     /// meets its `::OPTIONS ... SYNTAX` only once the command raises it, after
     /// the CATCH clauses (`r[instr.catch.options]`).
@@ -2777,6 +2783,24 @@ impl Interp {
             return Rc::clone(&self.empty_arguments);
         }
         Rc::from(values)
+    }
+
+    /// [`Interp::shared_arguments`] written into `spare` where that has the
+    /// same length and no other holder.
+    #[inline]
+    pub(crate) fn shared_arguments_over(
+        &self,
+        spare: Option<Rc<[Option<ObjRef>]>>,
+        values: &[Option<ObjRef>],
+    ) -> Rc<[Option<ObjRef>]> {
+        if let Some(mut spare) = spare
+            && spare.len() == values.len()
+            && let Some(slots) = Rc::get_mut(&mut spare)
+        {
+            slots.copy_from_slice(values);
+            return spare;
+        }
+        self.shared_arguments(values)
     }
 }
 
@@ -3017,12 +3041,13 @@ impl Interp {
             special_methods: method_rows::MethodRows::new(),
             out: Vec::new(),
             output_lines: Default::default(),
+            opened_streams: Default::default(),
             trace: Vec::new(),
             say_bound: usize::MAX,
             out_bound: usize::MAX,
             err_bound: OUTPUT_BOUND,
             out_lines: false,
-            next_activation_id: 0,
+            next_activation_id: ActivationId::HOST.0 + 1,
             next_invocation: 0,
             stress_collect: false,
             collect_due: false,
@@ -4237,6 +4262,8 @@ impl Interp {
             special_methods: _,
             out: _,
             output_lines: _,
+            // A stream that nothing else holds is collected, and its file closed with it.
+            opened_streams: _,
             trace: _,
             say_bound: _,
             out_bound: _,

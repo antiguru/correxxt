@@ -187,6 +187,19 @@ pub(crate) use correxxt_rxapi::inheritance::spawning;
 // child `spawning` starts meanwhile inherits them.
 use correxxt_rxapi::inheritance::creating;
 
+/// Whether the file system that holds the existing file `path` tells names apart by their case
+/// (`class.file.iscasesensitive`). Apple's systems ask the file system, and the file systems of the
+/// other Unix-like systems do.
+pub(crate) fn case_sensitive(path: &std::path::Path) -> bool {
+    #[cfg(target_vendor = "apple")]
+    return sys::case_sensitive(path).unwrap_or(true);
+    #[cfg(not(target_vendor = "apple"))]
+    {
+        let _ = path;
+        true
+    }
+}
+
 /// A pipe of the interpreter's own, its two ends close-on-exec, as `(read,
 /// write)`; no child process inherits either. Where there is no `pipe2`,
 /// `std` sets the flag apart from the call, so the pipe is made while

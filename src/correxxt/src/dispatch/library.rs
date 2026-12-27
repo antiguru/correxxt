@@ -408,6 +408,7 @@ impl Interp {
         let root = std::mem::take(&mut self.leave_next_native);
         self.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, name, args, Some(code));
         self.native_frame_mut().executable = executable;
+        self.native_frame_mut().base = root;
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let program = self.library_code_program(code);
         self.native_frame_mut().packaged = program.is_some();
@@ -1361,6 +1362,7 @@ impl Interp {
                 packaged: false,
                 guard: CallGuard::Free,
                 lends: 0,
+                base: false,
                 handler: false,
                 temps_floor: 0,
             })
@@ -1379,6 +1381,7 @@ impl Interp {
         frame.packaged = false;
         frame.guard = CallGuard::Free;
         frame.lends = self.activities.lends_made();
+        frame.base = false;
         frame.handler = false;
         frame.temps_floor = self.roots.activity().temps_len();
         frame.name.extend_from_slice(name);
@@ -1426,6 +1429,7 @@ impl Interp {
     /// one leaves (`r[native.threads.attach]`).
     pub(crate) fn push_attached_frame(&mut self) {
         self.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
+        self.native_frame_mut().base = true;
     }
 
     /// Pops [`Interp::push_attached_frame`]'s frame off the running activity,
