@@ -110,22 +110,220 @@ the caller took SYNTAX []
 > all three have.
 
 r[conc.halt.pending]
-A HALT that `halt` sends does not end the waits of the activity that runs the
-message. An activity that is waiting for a `GUARD ... WHEN` condition, for
-the lock of an object that a guarded method or `GUARD ON` asks for, for the
-post of an [`EventSemaphore`](r:class.eventsemaphore.wait), for a
-[`MutexSemaphore`](r:class.mutexsemaphore.acquire) held by another activity,
-for the [result](r:class.message.result) or the [end](r:class.message.wait)
-of a message, in `SysSleep`, or for a [command](r:env.commands.rc) to end,
-goes on only when what it waits for has happened, and takes the HALT at the
-first clause boundary after the one that waited. A LINEIN, CHARIN, CHARS or
-LINES waiting for input of a named pipe or another transient stream other than
-the standard input is the exception: the HALT ends it as a signal's HALT does
-([the LINEIN rule](r:bif.linein.transient), [the CHARIN
-rule](r:bif.charin.transient), [the CHARS rule](r:bif.chars.transient))
-(Deviation 10). `halt` answers 1 meanwhile
-and the message is not completed. The clause that waited is finished when the
-HALT is taken: a variable that it assigns has the answer of the wait.
+A HALT that `halt` sends does not end a wait of the activity that runs the
+message for the lock of an object that a guarded method or `GUARD ON` asks for,
+or for the [result](r:class.message.result) or the
+[end](r:class.message.wait) of a message. The activity goes on only when what
+it waits for has happened, and takes the HALT at the first clause boundary
+after the one that waited. `halt` answers 1 meanwhile and the message is not
+completed. The clause that waited is finished when the HALT is taken: a
+variable that it assigns has the answer of the wait. The other waits that a
+signal's HALT ends, it ends in the same way ([the
+rule](r:conc.halt.pending.deviation.10)).
+
+```rexx
+box = .box~new
+box~mx~acquire
+m = .array~new
+do name over .array~of('byResult', 'byEnd')
+  m~append(box~start(name))
+end
+box~allWaiting
+say 'all wait:' states(m)
+say 'halts answered:' halts(m)
+call syssleep 0.3
+say 'after the halts:' states(m)
+box~finish
+say m[1]~result
+say m[2]~result
+::routine states
+  use arg m
+  r = ''
+  do x over m
+    r = r x~completed
+  end
+  return r~strip
+::routine halts
+  use arg m
+  r = ''
+  do i = 1 to m~items
+    r = r m[i]~halt(i)
+  end
+  return r~strip
+::class box
+::method init
+  expose up fin ev mx marks helper
+  up = .false
+  fin = .false
+  ev = .EventSemaphore~new
+  mx = .MutexSemaphore~new
+  marks = .array~new
+  helper = .message~new(self, 'slow')
+  helper~start
+::method arm unguarded
+  expose marks
+  use arg name, seconds
+  return seconds + 0 * marks~append(name)
+::method idle unguarded
+  expose marks
+  return marks~append('guard') = 0
+::method peer unguarded
+  expose marks helper
+  use arg name
+  return .array~of(helper, marks~append(name))~at(1)
+::method allWaiting unguarded
+  expose marks
+  do until marks~items = 2
+    call syssleep 0.01
+  end
+::method open unguarded
+  expose up
+  up = .true
+::method finish unguarded
+  expose fin
+  fin = .true
+::method ev unguarded
+  expose ev
+  return ev
+::method mx unguarded
+  expose mx
+  return mx
+::method slow unguarded
+  expose fin
+  guard on when fin
+  return 'slow done'
+::method byGuard unguarded
+  expose up
+  signal on halt
+  guard on when up | self~idle
+  return 'not reached'
+halt:
+  return 'guard wait ended, then' condition('d')
+::method byEvent unguarded
+  expose ev
+  signal on halt
+  got = ev~wait(self~arm('event', 60))
+  return 'not reached'
+halt:
+  return 'event wait answered' got 'then' condition('d')
+::method byMutex unguarded
+  expose mx
+  signal on halt
+  got = mx~acquire(self~arm('mutex', 60))
+  return 'not reached'
+halt:
+  return 'acquire answered' got 'then' condition('d')
+::method byResult unguarded
+  signal on halt
+  got = self~peer('result')~result
+  return 'not reached'
+halt:
+  return 'result answered' got 'then' condition('d')
+::method byEnd unguarded
+  signal on halt
+  self~peer('end')~wait
+  return 'not reached'
+halt:
+  return 'the end wait ended, then' condition('d')
+::method bySleep unguarded
+  signal on halt
+  call syssleep self~arm('sleep', 1)
+  return 'not reached'
+halt:
+  return 'the sleep ended, then' condition('d')
+```
+
+```output
+all wait: 0 0
+halts answered: 1 1
+after the halts: 0 0
+result answered slow done then 1
+the end wait ended, then 2
+```
+
+```rexx
+box = .box~new
+m1 = box~start('holder')
+box~holding
+m2 = box~start('byLock')
+box~allWaiting
+say 'halt answers' m2~halt('stop')
+call syssleep 0.3
+say 'while the lock is held: completed' m2~completed
+box~ev~post
+say m1~result
+say m2~result
+::class box
+::method init
+  expose held marks ev
+  held = .false
+  marks = .array~new
+  ev = .EventSemaphore~new
+::method ev unguarded
+  expose ev
+  return ev
+::method arm unguarded
+  expose marks
+  return marks~append('lock')
+::method holding unguarded
+  expose held
+  guard off when held
+::method allWaiting unguarded
+  expose marks
+  do until marks~items = 1
+    call syssleep 0.01
+  end
+::method holder
+  expose held ev
+  held = .true
+  ev~wait
+  return 'the holder ended'
+::method byLock unguarded
+  return self~locked(self~arm)
+::method locked
+  signal on halt
+  return 'not reached'
+halt:
+  return 'the guarded method took' condition('c') 'then' condition('d')
+```
+
+```output
+halt answers 1
+while the lock is held: completed 0
+the holder ended
+the guarded method took HALT then stop
+```
+
+> **Note.** The first example starts two messages that wait for the result
+> and for the end of a message that is itself waiting for the program. The
+> clause that waits also marks the message: the receiver of `result` and `wait`
+> comes from a method whose only clause after `expose` and `use arg` is a
+> `RETURN` that appends the mark to an array. No clause boundary is left between
+> the mark and the wait, so the program knows that each message is in its
+> waiting clause when it sends the HALTs. The 0.3 seconds are a window in which
+> a wait that a HALT ended would show. In the second example a guarded method
+> holds the lock of the object while it waits for a post. The message asks for
+> the same lock by sending a guarded method, whose argument carries the mark, so
+> that the HALT is sent while the message waits for the lock. It is taken in the
+> guarded method, after its first clause, `signal on halt`, after the program
+> has let the holder go.
+
+r[conc.halt.pending.deviation.10]
+A HALT that `halt` sends to the message an activity runs ends that activity's
+wait for a `GUARD ... WHEN` condition, for the post of an `EventSemaphore`, for
+a `MutexSemaphore`, in `SysWaitEventSem`, `SysRequestMutexSem` or `SysSleep`,
+or for a command, as a HALT that a signal asks for does ([the
+rule](r:conc.halt.deviation.10)): the clause that waited finishes with the
+answers that rule gives, RC is `-4` after the command, and the activity takes
+the HALT at once. It ends a LINEIN, CHARIN, CHARS or LINES waiting for input of
+a named pipe or another transient stream other than the standard input in the
+same way ([the LINEIN rule](r:bif.linein.transient), [the CHARIN
+rule](r:bif.charin.transient), [the CHARS rule](r:bif.chars.transient)). The
+first such wait that the activity begins in the call it was running then, after
+the HALT was asked for and before it takes it, ends at once in the same way.
+ooRexx ends none of these waits for a message's HALT: the activity goes on
+waiting until its condition holds, the post or the release comes, the time is
+up or the command ends, and then takes the HALT (Deviation 10).
 
 ```rexx
 box = .box~new
@@ -249,66 +447,13 @@ halt:
 ```output
 all wait: 0 0 0 0 0 0
 halts answered: 1 1 1 1 1 1
-after the halts: 0 0 0 0 0 0
+after the halts: 1 1 1 0 0 1
 guard wait ended, then 1
-event wait answered 1 then 2
-acquire answered 1 then 3
+event wait answered 0 then 2
+acquire answered 0 then 3
 result answered slow done then 4
 the end wait ended, then 5
 the sleep ended, then 6
-```
-
-```rexx
-box = .box~new
-m1 = box~start('holder')
-box~holding
-m2 = box~start('byLock')
-box~allWaiting
-say 'halt answers' m2~halt('stop')
-call syssleep 0.3
-say 'while the lock is held: completed' m2~completed
-box~ev~post
-say m1~result
-say m2~result
-::class box
-::method init
-  expose held marks ev
-  held = .false
-  marks = .array~new
-  ev = .EventSemaphore~new
-::method ev unguarded
-  expose ev
-  return ev
-::method arm unguarded
-  expose marks
-  return marks~append('lock')
-::method holding unguarded
-  expose held
-  guard off when held
-::method allWaiting unguarded
-  expose marks
-  do until marks~items = 1
-    call syssleep 0.01
-  end
-::method holder
-  expose held ev
-  held = .true
-  ev~wait
-  return 'the holder ended'
-::method byLock unguarded
-  return self~locked(self~arm)
-::method locked
-  signal on halt
-  return 'not reached'
-halt:
-  return 'the guarded method took' condition('c') 'then' condition('d')
-```
-
-```output
-halt answers 1
-while the lock is held: completed 0
-the holder ended
-the guarded method took HALT then stop
 ```
 
 ```rexx
@@ -338,31 +483,19 @@ halt:
 
 ```output
 halt answers 1
-while the command runs: completed 0
-the command ended with rc 0, then stop
+while the command runs: completed 1
+the command ended with rc -4, then stop
 ```
 
 > **Note.** The first example starts six messages that each wait in a
 > different way: for a condition, for the post of an event, for the mutex, for
 > the result of a message, for the end of a message and in `SysSleep` for a
-> second. The clause that waits also marks the message: the `WHEN` condition,
-> the argument of `wait`, `acquire` and `SysSleep`, and the receiver of
-> `result` and `wait` each come from a method whose only clause after `expose`
-> and `use arg` is a `RETURN` that appends the mark to an array (a time out of
-> 60 seconds, which nothing uses up, is only an argument to give). No clause
-> boundary is left between the mark and the wait, so the program knows that
-> each message is in its waiting clause when it sends the HALTs. The program
-> holds the mutex, and the fourth and fifth messages wait for a message that
-> is itself waiting for the program. The 0.3 seconds are a window in which a
-> wait that a HALT ended would show; it ends before the second of the sleep
-> does. In the second example a guarded method holds the lock of the object
-> while it waits for a post. The message asks for the same lock by sending a
-> guarded method, whose argument carries the mark, so that the HALT is sent
-> while the message waits for the lock. It is taken in the guarded method,
-> after its first clause, `signal on halt`, after the program has let the
-> holder go. The third example makes the command say that it has started by
-> creating a file, so that the HALT is sent while the command runs, and the
-> program ends the command by creating a second file.
+> second. They are marked as in the first example of the rule before, and the
+> program holds the mutex. The 0.3 seconds end before the second of the sleep
+> does, so that only a wait that the HALT ended shows as completed. The second
+> example makes the command say that it has started by creating a file, so
+> that the HALT is sent while the command runs, and the program would end the
+> command by creating a second file.
 
 r[conc.halt.pending.interpret]
 Where the clause that waited is an INTERPRET clause and the wait is in its
@@ -1379,9 +1512,8 @@ ooRexx's RC for a forwarded command changes from run to run. SIGINT and
 SIGTERM halt the program with `4.1` even when SIGHUP is ignored, as under
 `nohup`; ooRexx installs no handler then and the signal ends it, and no
 example tests that. A wait for the result or the end of a message, or for the lock of an object, is
-not ended. A `halt` of a message ends no other wait than a LINEIN's, a
-CHARIN's, a CHARS's or a LINES's on a named pipe ([the
-rule](r:conc.halt.pending)). ooRexx ends some of these waits for a
+not ended. A `halt` sent to a message ends the same waits of the
+activity that runs it ([the rule](r:conc.halt.pending.deviation.10)). ooRexx ends some of these waits for a
 signal, and only on the activity that the `rexx` command began the program on:
 there the wait in `SysSleep`, the wait with no limit in `SysWaitEventSem` or
 `SysRequestMutexSem`, and the wait for a command end at once; its LINEIN on a

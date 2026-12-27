@@ -2696,14 +2696,15 @@ fn only_the_interpreter_and_its_waits_take_the_halting_signals() {
 }
 
 /// A signal ends a `SysSleep` of an activity that `Message~halt` has already asked to halt:
-/// the request that message queued, which a sleep does not end, does not keep the signal's from
-/// ending it (`r[conc.halt.deviation.10]`). Before, the sleep went on for its five seconds.
+/// the request that message queued, which ended the clause's first sleep and so ends no
+/// second one, does not keep the signal's from ending it (`r[conc.halt.deviation.10]`).
+/// Before, the second sleep went on for its five seconds.
 // spec: conc.halt.deviation.10
 #[test]
 fn a_signal_ends_a_sleep_that_a_message_halt_left_waiting() {
     let source = "m = .w~new~start('run')\ncall SysSleep 0.3\nm~halt\nsay 'asked'\n\
                   signal on halt\ncall SysSleep 5\nhalt: m~wait\nsay 'ended' m~hasError\n\
-                  ::class w\n::method run\n  rc = SysSleep(5)\n";
+                  ::class w\n::method run\n  rc = SysSleep(5) + SysSleep(5)\n";
     let (ended, took) = run_steps(
         "message_halt_then_signal",
         source,
