@@ -1,46 +1,42 @@
-use std::io::Write;
+use std::os::windows::io::IntoRawHandle;
 
 unsafe extern "C" {
-    fn _get_errno_from_oserr(number: u32) -> i32;
+    fn _open_osfhandle(handle: isize, flags: i32) -> i32;
+    fn _write(fd: i32, buffer: *const u8, count: u32) -> i32;
+    fn _wopen(name: *const u16, flags: i32, mode: i32) -> i32;
+    fn _errno() -> *mut i32;
 }
 
-#[link(name = "kernel32")]
-unsafe extern "system" {
-    fn CreateFileW(name: *const u16, access: u32, share: u32, security: *const u8, disposition: u32, flags: u32, template: isize) -> isize;
-    fn GetLastError() -> u32;
-    fn CloseHandle(handle: isize) -> i32;
+fn errno() -> i32 {
+    // SAFETY: the calling thread's errno.
+    unsafe { *_errno() }
 }
 
-fn raw(name: &str, disposition: u32) -> u32 {
+fn wopen(name: &str) -> (i32, i32) {
     let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
-    // SAFETY: a NUL-terminated name and no template.
-    unsafe {
-        let handle = CreateFileW(wide.as_ptr(), 0x8000_0000 | 0x4000_0000, 3, std::ptr::null(), disposition, 0x80, 0);
-        if handle == -1 { GetLastError() } else { CloseHandle(handle); 0 }
-    }
+    // SAFETY: a NUL-terminated name; _O_WRONLY | _O_CREAT, _S_IWRITE.
+    let fd = unsafe { _wopen(wide.as_ptr(), 0x0001 | 0x0100, 0x0080) };
+    (fd, errno())
 }
 
 fn main() {
-    let long = "x".repeat(300);
-    let cwd = std::env::current_dir().unwrap();
-    let absolute = cwd.join(&long);
-    for (label, path) in [("relative", std::path::PathBuf::from(&long)), ("absolute", absolute.clone())] {
-        let read = std::fs::File::open(&path).err().and_then(|e| e.raw_os_error());
-        let create = std::fs::OpenOptions::new().write(true).create(true).open(&path).err().and_then(|e| e.raw_os_error());
-        println!("std {label}: open {read:?}, create {create:?}");
+    std::fs::create_dir_all("d").unwrap();
+    for (label, name) in [("long", format!("d/{}.txt", "n".repeat(300))), ("odd", "d/a<b>c|d.txt".to_string()), ("missing dir", "d/nodir/x.txt".to_string())] {
+        println!("_wopen {label}: {:?}", wopen(&name));
     }
-    println!("CreateFileW relative: existing {}, create {}", raw(&long, 3), raw(&long, 4));
-    println!("CreateFileW absolute: existing {}, create {}", raw(absolute.to_str().unwrap(), 3), raw(absolute.to_str().unwrap(), 4));
-    let mut child = std::process::Command::new("cmd").args(["/c", "exit"]).stdin(std::process::Stdio::piped()).spawn().unwrap();
-    let mut stdin = child.stdin.take().unwrap();
-    child.wait().unwrap();
-    let mut code = None;
-    for _ in 0..100 {
-        if let Err(e) = stdin.write_all(&[b'a'; 4096]) { code = e.raw_os_error(); break; }
-    }
-    println!("write to a closed pipe: {code:?}");
-    for number in [0u32, 1, 2, 3, 4, 5, 6, 8, 15, 32, 33, 80, 87, 109, 112, 123, 145, 161, 183, 206, 232, 267, 1920] {
-        // SAFETY: the C library's mapping takes any number.
-        println!("errno of {number}: {}", unsafe { _get_errno_from_oserr(number) });
+    for (label, args) in [("exited", vec!["/c", "exit"])] {
+        let mut child = std::process::Command::new("cmd").args(&args).stdin(std::process::Stdio::piped()).spawn().unwrap();
+        let stdin = child.stdin.take().unwrap();
+        child.wait().unwrap();
+        // SAFETY: the handle is given to the C library, which owns it from here.
+        let fd = unsafe { _open_osfhandle(stdin.into_raw_handle() as isize, 0) };
+        let buffer = [b'a'; 4096];
+        let mut answer = (0, 0);
+        for _ in 0..100 {
+            // SAFETY: a buffer of 4096 bytes.
+            let written = unsafe { _write(fd, buffer.as_ptr(), 4096) };
+            if written < 0 { answer = (written, errno()); break; }
+        }
+        println!("_write to a closed pipe ({label}): {answer:?}");
     }
 }
