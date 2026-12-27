@@ -785,16 +785,6 @@ impl Heap {
         })
     }
 
-    /// [`Heap::live_objects`] for a walk that writes them. What
-    /// [`Heap::get_mut`] says of a change to what a body holds outside its slot
-    /// goes for each.
-    pub fn live_objects_mut(&mut self) -> impl Iterator<Item = &mut Object> {
-        self.slots.iter_mut().filter_map(|slot| match slot {
-            Slot::Live { object, .. } => Some(object),
-            Slot::Free { .. } => None,
-        })
-    }
-
     pub fn live_count(&self) -> usize {
         self.live
     }
