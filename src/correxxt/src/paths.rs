@@ -272,7 +272,7 @@ fn unc_root(name: &[u8]) -> (&[u8], &[u8]) {
     let server = body
         .iter()
         .position(|byte| *byte == b'\\')
-        .map_or(body.len(), |at| at);
+        .unwrap_or(body.len());
     let after_server = &body[server..];
     let share = after_server
         .iter()
