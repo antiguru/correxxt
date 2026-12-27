@@ -280,6 +280,8 @@ jobs:
             $holder.Dispose()
             Remove-Item -LiteralPath $held
           }
+          # The last status checked is not 0, and the step would end with it.
+          exit 0
 
       - name: Check that the API service keeps neither the output nor the directory of its starter
         shell: pwsh
