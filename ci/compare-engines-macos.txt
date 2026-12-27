@@ -1,7 +1,6 @@
 # The programs that may differ in `compare-engines.yml`: the program, a tab, the reason. `open:` marks a
 # difference to be fixed or ruled on, and `at times:` a program that need not differ in every run.
 lang/file_queries.rex	open: .File~isCaseSensitive answers 1
-lang/guard_deadlock_two_activities.rex	at times: the first of two sends that are 50 ms apart
 lang/package_writes.rex	the order of a hash collection (Deviation 33)
 lang/parse_sources.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/rexx_info_readers.rex	open: PARSE SOURCE and RexxInfo name Linux
