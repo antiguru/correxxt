@@ -211,12 +211,12 @@ x.txt C:\win\f.txt
 
 r[bif.filespec.windows]
 On Windows a name can start with a drive: one character and a colon, as in
-`C:`, also after `\\?\` or `//?/`, as in `\\?\C:`. Both `\` and `/`
-divide what follows the drive, and a later colon divides nothing. `Path` is
-what follows the drive up to and including the last divider, `Location` the
-drive and the path, and `Name` the rest. So `C:\a\b.rex` answers `C:`,
-`\a\`, `C:\a\` and `b.rex`, `C:\a\b.txt:s` has the name `b.txt:s`, and a
-name in the form `\\server\share\f` has no drive.
+`C:`, also after `\\?\` or `\\.\`, or `//?/` or `//./`, as in `\\?\C:`. Both
+`\` and `/` divide what follows the drive, and a later colon divides nothing.
+`Path` is what follows the drive up to and including the last divider,
+`Location` the drive and the path, and `Name` the rest. So `C:\a\b.rex`
+answers `C:`, `\a\`, `C:\a\` and `b.rex`, `C:\a\b.txt:s` has the name
+`b.txt:s`, and a name in the form `\\server\share\f` has no drive.
 
 r[bif.filespec.null]
 The null string has no pieces: every option answers the null string for it.
