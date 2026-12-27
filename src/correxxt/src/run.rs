@@ -156,13 +156,13 @@ pub(crate) enum Flow {
     Return(Option<ObjRef>),
     /// `LEAVE`, bare (`None`) or by name, with where the instruction itself
     /// sits (see `LeaveOrigin`).
-    Leave(Option<SymbolId>, Box<LeaveOrigin>),
+    Leave(Option<SymbolId>, LeaveOrigin),
     /// `ITERATE`, bare or by name. See `Leave`'s own doc comment; the two
     /// variants are handled by nearly identical logic in `Do`/`Select`'s own
     /// arms, differing only in which of the asymmetries applies (`Select` never
     /// consumes a bare `Iterate` at all, and a named one that matches its own
     /// label but is not a loop is 28.5, not simply "not mine, keep looking").
-    Iterate(Option<SymbolId>, Box<LeaveOrigin>),
+    Iterate(Option<SymbolId>, LeaveOrigin),
     /// `SIGNAL label` and `SIGNAL VALUE`, once the target resolves to an
     /// instruction index.
     Signal(usize),
@@ -355,28 +355,27 @@ impl Repin {
     }
 }
 
-/// Where a `LEAVE`/`ITERATE` instruction itself sits, captured the instant
-/// it steps rather than reconstructed later. A search that ends in 28.1 to
-/// 28.5 reports this clause, at this indent, only after control has unwound
-/// past every construct the search walked out through, so neither can be
-/// read back by then.
+/// Where a `LEAVE`/`ITERATE` instruction itself sits. A search that ends in
+/// 28.1 to 28.5 reports this clause, at this indent, only after control has
+/// unwound past every construct the search walked out through. The search
+/// never leaves the instruction's own body or fragment, so the clause's line
+/// and text are read there by `index` when a report needs them.
+#[derive(Clone, Copy)]
 pub(crate) struct LeaveOrigin {
-    /// `None` only when `source` was `None` at the moment this instruction
-    /// stepped, which **no caller produces**: `prepare_text` passes its own
-    /// fragment source, so a `LEAVE`/`ITERATE` inside fragment text resolves a
-    /// real site and becomes the report's innermost echo. See
-    /// `Interp::clause_site`.
-    site: Option<(usize, Vec<u8>)>,
-    /// The clause's own indent, as `failure_indent` gives it where the
-    /// instruction steps. The constructs the search is forwarded past leave
-    /// it unchanged.
-    indent: usize,
-    /// This `LEAVE`/`ITERATE` clause's own line, captured the same way and at
-    /// the same moment as `site` and `indent`, and for the same reason.
-    clause_line: usize,
     /// The instruction's own index, which `=` at the pause after an
     /// `ITERATE` runs again.
-    pub(crate) index: usize,
+    index: u32,
+    /// The clause's own indent, as `failure_indent` gives it where the
+    /// instruction steps, captured there because no later point can read it
+    /// back. The constructs the search is forwarded past leave it unchanged.
+    indent: u32,
+}
+
+impl LeaveOrigin {
+    /// The instruction's own index.
+    pub(crate) fn index(self) -> usize {
+        usize::cast_from(self.index)
+    }
 }
 
 /// What [`Interp::condition_value`] should do with the value a condition
@@ -687,6 +686,7 @@ impl Interp {
     pub(crate) fn apply_flow(
         &mut self,
         code: &Code<'_>,
+        source: Option<&ProgramSource>,
         flow: Flow,
     ) -> Result<Option<Ended>, Failure> {
         match flow {
@@ -742,7 +742,7 @@ impl Interp {
             // is a different family, raised where the match was found, in
             // `Select`/`Do`'s own arms, and never reaches here.
             Flow::Leave(name, origin) => {
-                self.record_leave_failure(&origin);
+                self.record_leave_failure(code.body, source, origin);
                 let raised = match name {
                     None => raised_leave_no_loop(),
                     Some(n) => raised_leave_no_match(code.symbols.name(n).as_bytes()),
@@ -750,7 +750,7 @@ impl Interp {
                 return Err(raised.into());
             }
             Flow::Iterate(name, origin) => {
-                self.record_leave_failure(&origin);
+                self.record_leave_failure(code.body, source, origin);
                 let raised = match name {
                     None => raised_iterate_no_loop(),
                     Some(n) => raised_iterate_no_match(code.symbols.name(n).as_bytes()),
@@ -952,14 +952,12 @@ impl Interp {
             // this instruction's own name matches anything is answered by
             // whichever `Do`/`Select` (or `run_activation`'s own top level,
             // if none does) inspects the `Flow` this returns, never here.
-            InstructionKind::Leave { name } => Ok(Flow::Leave(
-                *name,
-                Box::new(self.leave_origin(code, index, source, instruction)),
-            )),
-            InstructionKind::Iterate { name } => Ok(Flow::Iterate(
-                *name,
-                Box::new(self.leave_origin(code, index, source, instruction)),
-            )),
+            InstructionKind::Leave { name } => {
+                Ok(Flow::Leave(*name, self.leave_origin(code, index)))
+            }
+            InstructionKind::Iterate { name } => {
+                Ok(Flow::Iterate(*name, self.leave_origin(code, index)))
+            }
 
             // The END of a SELECT without an OTHERWISE is reached only when no
             // WHEN was true, which is error 7.3 (r[instr.select.none]). Every
@@ -3389,51 +3387,30 @@ impl Interp {
         }
     }
 
-    /// Captures a `LEAVE`/`ITERATE` instruction's own clause site and static
-    /// indent the instant it steps, before any propagation -- see
-    /// `LeaveOrigin` for why then. `clause_site` is the free function `record_failure_site`
-    /// itself resolves through, shared rather than duplicated: this needs
-    /// the same (line, text) pair, just held onto instead of assigned to
-    /// `self.failure_site` immediately, since a `LEAVE`/`ITERATE` might
-    /// still be consumed by an enclosing `Do`/`Select` rather than ever
-    /// becoming a failure at all.
-    pub(crate) fn leave_origin(
-        &self,
-        code: &Code<'_>,
-        index: usize,
-        source: Option<&ProgramSource>,
-        instruction: &Instruction,
-    ) -> LeaveOrigin {
+    /// Captures where the `LEAVE`/`ITERATE` at `index` sits, the instant it
+    /// steps and before any propagation: see `LeaveOrigin`.
+    #[inline]
+    pub(crate) fn leave_origin(&self, code: &Code<'_>, index: usize) -> LeaveOrigin {
+        let indent = self.failure_indent(code, index);
         LeaveOrigin {
-            site: self.clause_site(source, instruction),
-            indent: self.failure_indent(code, index),
-            // Already this instruction's own line: `Op::Clause`'s region's
-            // `in_clause` set it before dispatching this `step`, through the
-            // same `clause_line` call `SIGL` reads.
-            clause_line: self.activity.clause_state.line(),
-            index,
+            index: u32::try_from(index).expect("a compiled body's indexes fit its ops"),
+            // An indent past the range is one no line can be printed at.
+            indent: u32::try_from(indent).unwrap_or(u32::MAX),
         }
     }
 
-    /// Assigns `origin`'s own captured site to `self.failure_site`, first
+    /// Records the `LEAVE`/`ITERATE` at `origin` as the failing clause, first
     /// call wins, at `origin`'s own captured indent.
-    pub(crate) fn record_leave_failure(&mut self, origin: &LeaveOrigin) {
-        self.record_failure_site_at(origin.site.clone(), origin.indent);
-    }
-
-    /// The same first-wins record from an already-resolved `(line, text)`
-    /// pair rather than from an `&Instruction`, for the one caller that has
-    /// no instruction left to resolve: a loop re-test blamed on the
-    /// `ITERATE` that transferred control back to it, whose site was
-    /// captured a pass earlier (`HeaderClause::Iterate`). `indent` is the
-    /// caller's, because that blame prints at the loop body's indent rather
-    /// than at the `ITERATE`'s own -- see that variant's doc comment.
-    fn record_failure_site_at(&mut self, site: Option<(usize, Vec<u8>)>, indent: usize) {
-        if self.activity.failure_site.is_some() {
-            return;
-        }
-        if let Some((line, text)) = site {
-            self.activity.failure_site = Some(FailureSite::Clause { line, text, indent });
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn record_leave_failure(
+        &mut self,
+        body: &CodeBody,
+        source: Option<&ProgramSource>,
+        origin: LeaveOrigin,
+    ) {
+        if let Some(instruction) = body.instructions.get(origin.index()) {
+            self.record_failure_at(source, instruction, usize::cast_from(origin.indent));
         }
     }
 
