@@ -5424,11 +5424,11 @@ fn execute_kept(
     let (argument, deadline, switch_mode) = (parts.argument, parts.deadline, parts.switch_mode);
     let (arguments, start, address) = (parts.arguments, parts.start, parts.address);
     let exits = parts.exits;
-    // Reachable by `RexxSetHalt` and `RexxSetTrace` through either thread while it runs.
+    // Reachable by `RexxSetHalt` and `RexxSetTrace` through the caller's thread while it runs.
     interp.trace_switchable = parts.classic_thread.is_some();
-    let _classic = parts.classic_thread.map(|caller| {
-        embedding::ClassicRun::register([caller, signal::current_thread()], interp.timer.inbox())
-    });
+    let _classic = parts
+        .classic_thread
+        .map(|caller| embedding::ClassicRun::register(caller, interp.timer.inbox()));
     // The host's native code may end a wait nothing in the program can.
     if parts.hosted {
         interp.note_outside_host();
