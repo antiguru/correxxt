@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/wait.h>
 #define INCL_REXXSAA
 #include <rexx.h>
 #include <oorexxapi.h>
@@ -40,6 +41,39 @@ static size_t Change(const char *, size_t, PCONSTRXSTRING, const char *, PRXSTRI
     return 0;
 }
 
+// Says what a SIGTERM does to a child forked here.
+static void child(const char *when)
+{
+    pid_t child = fork();
+    if (child == 0)
+    {
+        usleep(3000000);
+        _exit(0);
+    }
+    usleep(100000);
+    kill(child, SIGTERM);
+    int status = 0;
+    waitpid(child, &status, 0);
+    printf("a child %s: %s\n", when, WIFSIGNALED(status) ? "ended" : "went on");
+}
+
+// FORKS(): forks a child while a program runs.
+static size_t Forks(const char *, size_t, PCONSTRXSTRING, const char *, PRXSTRING ret)
+{
+    child("of a native function");
+    ret->strlength = 0;
+    return 0;
+}
+
+// TERMINATE(): sends the driver a SIGTERM.
+static size_t Terminate(const char *, size_t, PCONSTRXSTRING, const char *, PRXSTRING ret)
+{
+    kill(getpid(), SIGTERM);
+    ret->strlength = 1;
+    ret->strptr[0] = '0';
+    return 0;
+}
+
 static void start(const char *source)
 {
     RXSTRING instore[2] = {{strlen(source), (char *)source}, {0, NULL}};
@@ -53,6 +87,7 @@ static void call(RexxThreadContext *context, const char *source)
     RexxRoutineObject routine = context->NewRoutine("called", source, strlen(source));
     RexxObjectPtr result = context->CallRoutine(routine, context->NewArray(0));
     printf("called: %s\n", result == NULLOBJECT ? "(none)" : context->CString(result));
+    context->ClearCondition();
 }
 
 int main(int, char **argv)
@@ -70,17 +105,40 @@ int main(int, char **argv)
     {
         signal(SIGTERM, own);
     }
+    RexxRegisterFunctionExe("CHANGE", (REXXPFN)Change);
+    RexxRegisterFunctionExe("FORKS", (REXXPFN)Forks);
+    RexxRegisterFunctionExe("TERMINATE", (REXXPFN)Terminate);
+    const char *halts = "signal on halt; address system 'kill -INT' SysQueryProcess('PID');"
+                        "call syssleep 5; return 'not halted'; halt: return 'halted'";
     if (strcmp(which, "idle") == 0 || strcmp(which, "terminated") == 0)
     {
         RexxCreateInterpreter(&instance, &context, NULL);
         start("exit");
         show("while the instance lives");
-        call(context, "signal on halt; address system 'kill' SysQueryProcess('PID');"
-                      "call syssleep 5; return 'not halted'; halt: return 'halted'");
+        call(context, halts);
+        kill(getpid(), SIGINT);
+        usleep(100000);
+        instance->Halt();
+        context->HaltThread();
+        call(context, halts);
+    }
+    else if (strcmp(which, "forks") == 0)
+    {
+        start("call forks");
+        RexxCreateInterpreter(&instance, &context, NULL);
+        child("beside an idle instance");
+        call(context, halts);
+    }
+    else if (strcmp(which, "fails") == 0)
+    {
+        RexxCreateInterpreter(&instance, &context, NULL);
+        const char *source = "return terminate() + syssleep(5) + 'a'";
+        context->CallRoutine(context->NewRoutine("called", source, strlen(source)),
+                             context->NewArray(0));
+        usleep(200000);
     }
     else
     {
-        RexxRegisterFunctionExe("CHANGE", (REXXPFN)Change);
         start(strcmp(which, "changed") == 0 ? "call change" : "exit");
     }
     if (strcmp(which, "terminated") == 0)

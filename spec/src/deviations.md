@@ -2872,11 +2872,12 @@ which for a connection or data that never comes is for ever
 
 ## 298. A host's signals once its programs have ended
 
-A host's SIGINT, SIGTERM, SIGHUP and SIGPIPE have the actions the host gave
-them again once the last program that it ran with `RexxStart` and the last
-instance it created have ended, so that a SIGTERM ends a server that has run a
-program, and so does one that comes while an instance lives and runs no program.
-A handler that the host has set itself is never replaced
+A host's SIGINT, SIGTERM, SIGHUP and SIGPIPE have the actions the host gave them
+again once the last program that it ran with `RexxStart` and the last instance
+it created have ended, so that a SIGTERM ends a server that has run a program,
+and so does one that comes while an instance lives and runs no program, or that
+the program ends without taking. A child that the host forks has them too. A
+handler that the host has set itself is never replaced
 ([rule](r:native.threads.signals.deviation.298)). ooRexx replaces the actions
 with the first program or instance, a handler of the host's own included, and
 leaves its own in place, so that from then on the signals halt the program that

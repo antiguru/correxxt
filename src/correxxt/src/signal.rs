@@ -10,6 +10,7 @@
 
 #![allow(unsafe_code)]
 
+use std::cell::{Cell, RefCell};
 use std::os::fd::RawFd;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, Once, PoisonError};
@@ -37,6 +38,9 @@ static INSTALLED: AtomicBool = AtomicBool::new(false);
 struct Installation {
     /// The [`Installed`]s that live.
     users: usize,
+    /// How often this process was forked off: an [`Installed`] of a process
+    /// before is none of this one's.
+    forks: u32,
     /// Whether a process entry point installed them for good.
     kept: bool,
     /// The action each of [`HALTING`] had, where ours replaced it.
@@ -48,6 +52,7 @@ struct Installation {
 fn installation() -> MutexGuard<'static, Installation> {
     static INSTALLATION: Mutex<Installation> = Mutex::new(Installation {
         users: 0,
+        forks: 0,
         kept: false,
         halting: [None; HALTING.len()],
         pipe: None,
@@ -91,13 +96,22 @@ pub(crate) fn flush_c_streams() {
 }
 
 /// The handlers installed for a program or an instance of a host's, until
-/// this drops.
+/// this drops, with [`Installation::forks`] as it stood.
 #[must_use]
-pub(crate) struct Installed(());
+pub(crate) struct Installed(u32);
 
 /// Installs the handlers where they are not, with `wake` as the socket they
 /// write to.
 pub(crate) fn install(wake: RawFd) -> Installed {
+    static FORKS: Once = Once::new();
+    FORKS.call_once(|| {
+        // SAFETY: the three functions take no argument, live as long as the
+        // library, and do only what a fork's handlers may (their own notes).
+        // Where the registration fails, a child keeps the handlers.
+        unsafe {
+            libc::pthread_atfork(Some(before_fork), Some(in_parent), Some(in_child));
+        }
+    });
     let mut installation = installation();
     installation.users += 1;
     if !INSTALLED.load(Ordering::Acquire) {
@@ -108,7 +122,79 @@ pub(crate) fn install(wake: RawFd) -> Installed {
         installation.pipe = replace(libc::SIGPIPE, &ignoring());
         INSTALLED.store(true, Ordering::Release);
     }
-    Installed(())
+    Installed(installation.forks)
+}
+
+thread_local! {
+    /// The installation, held by the thread that forks from before the fork
+    /// until after it, so that the child finds it whole and unlocked.
+    static FORKING: RefCell<Option<MutexGuard<'static, Installation>>> =
+        const { RefCell::new(None) };
+    /// Whether [`block`] blocked the halting signals in this thread.
+    static BLOCKED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Locks the installation for the fork. Nothing forks while it holds the
+/// lock, so this waits only for another thread to be done with it.
+extern "C" fn before_fork() {
+    let _ = FORKING.try_with(|forking| {
+        if let Ok(mut forking) = forking.try_borrow_mut() {
+            *forking = Some(installation());
+        }
+    });
+}
+
+/// Unlocks the installation, in the process that forked.
+extern "C" fn in_parent() {
+    let _ = FORKING.try_with(|forking| {
+        if let Ok(mut forking) = forking.try_borrow_mut() {
+            *forking = None;
+        }
+    });
+}
+
+/// Gives a host's forked child the host's own actions, since no timer thread
+/// serves a signal there and [`WAKE`] is the parent's
+/// (`r[native.threads.signals.deviation.298]`). Only the thread that forked
+/// lives in the child, and what this does is async-signal-safe: `sigaction`,
+/// `pthread_sigmask`, atomics, and a lock and a cell of this thread's own.
+extern "C" fn in_child() {
+    let _ = FORKING.try_with(|forking| {
+        let Ok(mut forking) = forking.try_borrow_mut() else {
+            return;
+        };
+        if let Some(installation) = forking.as_deref_mut()
+            && !installation.kept
+        {
+            INSTALLED.store(false, Ordering::Release);
+            installation.put_back();
+            installation.users = 0;
+            installation.forks = installation.forks.wrapping_add(1);
+            PENDING.store(0, Ordering::Release);
+        }
+        *forking = None;
+    });
+    if BLOCKED.try_with(Cell::get).unwrap_or(false) {
+        mask(libc::SIG_UNBLOCK, &halting());
+    }
+}
+
+impl Installation {
+    /// Puts back each action that is still ours.
+    fn put_back(&mut self) {
+        for (before, (signal, _)) in self.halting.iter_mut().zip(HALTING) {
+            if let Some(before) = before.take()
+                && ours(signal)
+            {
+                replace(signal, &before);
+            }
+        }
+        if let Some(before) = self.pipe.take()
+            && ours(libc::SIGPIPE)
+        {
+            replace(libc::SIGPIPE, &before);
+        }
+    }
 }
 
 impl Installed {
@@ -123,23 +209,15 @@ impl Drop for Installed {
     /// signal that no program took is then left to the action it has now.
     fn drop(&mut self) {
         let mut installation = installation();
+        if installation.forks != self.0 {
+            return;
+        }
         installation.users -= 1;
         if installation.users != 0 || installation.kept {
             return;
         }
         INSTALLED.store(false, Ordering::Release);
-        for (at, (signal, _)) in HALTING.into_iter().enumerate() {
-            if let Some(before) = installation.halting[at].take()
-                && ours(signal)
-            {
-                replace(signal, &before);
-            }
-        }
-        if let Some(before) = installation.pipe.take()
-            && ours(libc::SIGPIPE)
-        {
-            replace(libc::SIGPIPE, &before);
-        }
+        installation.put_back();
         drop(installation);
         drop(take_pending());
     }
@@ -277,6 +355,7 @@ fn mask(how: libc::c_int, set: &libc::sigset_t) -> libc::sigset_t {
 /// Blocks the halting signals in this thread, so the kernel delivers them
 /// only to a thread that takes them.
 pub(crate) fn block() {
+    BLOCKED.with(|blocked| blocked.set(true));
     mask(libc::SIG_BLOCK, &halting());
 }
 

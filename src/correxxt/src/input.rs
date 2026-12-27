@@ -804,7 +804,7 @@ impl Interp {
             }
             halted |= !all.is_empty();
             for arrived in all {
-                self.halt_for(arrived);
+                self.halt_all_for(arrived);
             }
             if halted {
                 self.input.interrupted();

@@ -3429,7 +3429,7 @@ impl Interp {
                 Posted::Panicked(payload) => std::panic::resume_unwind(payload),
                 Posted::Halt(arrived) => {
                     self.timer.requests().clear(crate::timer::HALT);
-                    self.halt_for(arrived);
+                    self.halt_all_for(arrived);
                 }
                 Posted::HaltNamed(named) => {
                     self.timer.requests().clear(crate::timer::HALT);
@@ -5738,11 +5738,12 @@ impl Interp {
     /// queues it, a delayed one included, a `SIGNAL ON` trap takes it, and
     /// untrapped it is 4.1, and an active CATCH clause that names it
     /// catches it.
-    pub(crate) fn raise_requested_halt(
-        &mut self,
-        description: Option<Vec<u8>>,
-        description_is_nil: bool,
-    ) -> Result<(), Failure> {
+    pub(crate) fn raise_requested_halt(&mut self, request: PendingTrap) -> Result<(), Failure> {
+        for arrived in &request.signals {
+            arrived.taken();
+        }
+        let description = request.description;
+        let description_is_nil = request.object == Some(ObjRef::NIL);
         let raised = Raised {
             description: description.clone(),
             ..Raised::condition(std::borrow::Cow::Borrowed("HALT"))
@@ -5781,6 +5782,7 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
+                    signals: Vec::new(),
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });
@@ -5842,7 +5844,7 @@ impl Interp {
         let Some(record) = record else {
             return true;
         };
-        let queued = request_halt(record, description, false, false);
+        let queued = request_halt(record, self.instance_root, description, false, false);
         // It ends the waits a signal's halt ends, and the first one the
         // activity begins before it takes the HALT (`r[conc.halt.deviation.10]`,
         // `r[rxsock.sockets.deviation.293]`, `r[oosockets.index.timeouts.halt]`).
@@ -5875,8 +5877,20 @@ impl Interp {
     /// WHEN`, a semaphore wait or a command's wait is woken to take it, in
     /// handle order.
     pub(crate) fn halt_all(&mut self) {
+        self.halt_all_for(None);
+    }
+
+    /// [`Interp::halt_all`], with the signals `arrived` that it is for, which
+    /// each request holds until its HALT is raised. While no program runs, as
+    /// in an instance between a host's calls or before a program's first
+    /// clause, the requests don't hold them.
+    pub(crate) fn halt_all_for(
+        &mut self,
+        arrived: Option<crate::sync::Arc<crate::signal::Arrived>>,
+    ) {
         let mark = self.activities.ready.len();
-        self.halt_each();
+        let arrived = arrived.filter(|_| self.runs_a_program());
+        self.halt_each(arrived.as_ref());
         if self.sim.is_some() {
             self.sim_order_event(mark);
         }
@@ -5886,12 +5900,13 @@ impl Interp {
     /// woken as [`Interp::halt_all`] asks it. Answers whether the running one is among them.
     pub(crate) fn halt_named(&mut self, named: Named) -> bool {
         let mut reached = false;
+        let root = self.instance_root;
         for activity in self.named_activities(named) {
             let activity = self.delivery_of(activity);
             reached |= activity == self.activities.running;
             if self
                 .record_of(activity)
-                .and_then(|record| request_halt(record, None, false, false))
+                .and_then(|record| request_halt(record, root, None, false, false))
                 == Some(true)
             {
                 self.halt_wait(activity);
@@ -5939,19 +5954,8 @@ impl Interp {
         crate::embedding::OtherRun::enter(self.timer.inbox_ref(), activity)
     }
 
-    /// [`Interp::halt_all`] for the signals `arrived`, if it is for any, which are taken where a
-    /// program is there to halt.
-    pub(crate) fn halt_for(&mut self, arrived: Option<crate::sync::Arc<crate::signal::Arrived>>) {
-        if let Some(arrived) = arrived
-            && self.runs_a_program()
-        {
-            arrived.taken();
-        }
-        self.halt_all();
-    }
-
-    /// Whether an activity runs Rexx code: any but the root program of an instance, which stands
-    /// for the host.
+    /// Whether an activity runs Rexx code of a program: any but the interpreter's own and the
+    /// root program of an instance, which stands for the host.
     fn runs_a_program(&self) -> bool {
         self.activities
             .idle
@@ -5959,8 +5963,11 @@ impl Interp {
             .flatten()
             .map(|idle| &idle.activity)
             .chain(std::iter::once(&self.activity))
-            .filter_map(|activity| activity.running.as_ref())
-            .any(|running| !self.is_instance_root(running.program_id))
+            .flat_map(|activity| activity.running.iter().chain(&activity.suspended))
+            .any(|frame| {
+                !self.library_programs.contains(&frame.program_id)
+                    && !self.is_instance_root(frame.program_id)
+            })
     }
 
     /// A halt for the running activity (`HaltThread`): its running Rexx frame
@@ -5977,7 +5984,8 @@ impl Interp {
 
     fn request_running_activity_halt(&mut self, polled: bool) {
         let running = self.activities.running;
-        if request_halt(&mut self.activity, None, false, polled) == Some(true) {
+        let root = self.instance_root;
+        if request_halt(&mut self.activity, root, None, false, polled) == Some(true) {
             self.halt_wait(running);
         }
     }
@@ -5988,6 +5996,7 @@ impl Interp {
     pub(crate) fn request_running_halt(&mut self, description: Vec<u8>, description_is_nil: bool) {
         request_halt(
             &mut self.activity,
+            self.instance_root,
             Some(description),
             description_is_nil,
             false,
@@ -5996,7 +6005,8 @@ impl Interp {
 
     /// [`Interp::halt_all`] before the order of the activities it readies is
     /// settled.
-    fn halt_each(&mut self) {
+    fn halt_each(&mut self, arrived: Option<&crate::sync::Arc<crate::signal::Arrived>>) {
+        let root = self.instance_root;
         let running = self.activities.running;
         // An activity whose trace line is being delivered is halted once, in
         // the delivery, which runs as part of it
@@ -6018,7 +6028,15 @@ impl Interp {
             };
             // A request already queued, as `Message~halt` queues one, is ended
             // a wait by the signal's all the same.
-            if request_halt(record, None, false, false).is_some() {
+            if request_halt(record, root, None, false, false).is_some() {
+                if let Some(arrived) = arrived
+                    && let Some(pending) = record
+                        .pending_traps
+                        .iter_mut()
+                        .find(|pending| pending.request)
+                {
+                    pending.signals.push(crate::sync::Arc::clone(arrived));
+                }
                 self.halt_wait(activity);
             }
         }
@@ -6217,7 +6235,7 @@ impl Interp {
                 Posted::HaltNamed(named) => {
                     self.halt_named(named);
                 }
-                Posted::Halt(arrived) => self.halt_for(arrived),
+                Posted::Halt(arrived) => self.halt_all_for(arrived),
                 _ => unreachable!("a post that halts nothing was partitioned off"),
             }
         }
@@ -6240,7 +6258,7 @@ impl Interp {
             .pending_traps
             .remove(at)
             .expect("position answered an index inside the queue");
-        self.raise_requested_halt(pending.description, pending.object == Some(ObjRef::NIL))?;
+        self.raise_requested_halt(pending)?;
         Ok(true)
     }
 
@@ -6257,6 +6275,10 @@ impl Interp {
             .trap_or_catch_for(b"HALT", crate::ir::drive::RaisedCode::None)
             .is_some_and(|trap| trap.call);
         if call {
+            for arrived in (self.activity.pending_traps.iter()).flat_map(|pending| &pending.signals)
+            {
+                arrived.taken();
+            }
             return Err(Raised::halt().into());
         }
         self.take_requested_halt().map(drop)
@@ -6275,17 +6297,39 @@ fn halt_owes_a_wait(activity: &Activity) -> bool {
         .any(|pending| pending.request && pending.wakes && pending.activation == here)
 }
 
+/// Drops the halt requests of `activity` for activations that have ended,
+/// as one ends by an error before the clause boundary that would have raised
+/// the HALT.
+pub(crate) fn drop_ended_halts(activity: &mut Activity) {
+    let Activity {
+        pending_traps,
+        running,
+        suspended,
+        ..
+    } = activity;
+    pending_traps.retain(|pending| {
+        !pending.request
+            || (running.iter().chain(suspended.iter())).any(|frame| frame.id == pending.activation)
+    });
+}
+
 /// Queues a halt request for `target`'s running activation, or for the code
 /// that issued the command it hands to a handler ([`halt_target`]): `None`
-/// where it has none, `Some(false)` where one is already queued, else
-/// `Some(true)`.
+/// where it has none or runs `root`, the program that stands for an
+/// instance's host and has no clause boundary to come, `Some(false)` where one
+/// is already queued, else `Some(true)`.
 fn request_halt(
     target: &mut Activity,
+    root: Option<crate::ProgramId>,
     description: Option<Vec<u8>>,
     description_is_nil: bool,
     polled: bool,
 ) -> Option<bool> {
     let (activation, fragment_depth) = halt_target(target)?;
+    if root.is_some() && target.running.as_ref().map(|running| running.program_id) == root {
+        return None;
+    }
+    drop_ended_halts(target);
     if target.pending_traps.iter().any(|pending| pending.request) {
         return Some(false);
     }
@@ -6299,6 +6343,7 @@ fn request_halt(
         request: true,
         polled,
         wakes: false,
+        signals: Vec::new(),
         fragment_depth,
         trace_failure: None,
     });
