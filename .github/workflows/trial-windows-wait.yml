@@ -56,9 +56,13 @@ jobs:
           cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi
           -p correxxt-rxapi --lib --bin rexx --bin rxapi
       - name: Probe
+        shell: pwsh
         run: |
-          probe=("$(command -v python3 || command -v python)" scripts/trial_deviations.py target/release/rexx${{ matrix.exe }}
-            third_party/oracle/bin/rexx${{ matrix.exe }})
-          if [ "$RUNNER_OS" = macOS ]; then probe=(scripts/rss-cap.sh 8388608 "${probe[@]}"); fi
-          "${probe[@]}"
-          if [ "$RUNNER_OS" = macOS ]; then "${probe[@]:0:${#probe[@]}-3}" scripts/trial_tree_case.py "${probe[@]: -2}"; fi
+          $env:REXX_TEST_NAME = [string][char]0xFC + [char]0x4E2D
+          & ./target/release/rexx.exe src/correxxt/tests/windows-deviations.rex $env:RUNNER_TEMP $env:REXX_TEST_NAME
+          Write-Host "ours: $LASTEXITCODE"
+          Remove-Item -Recurse -Force "$env:RUNNER_TEMP/deviations-smoke" -ErrorAction SilentlyContinue
+          Get-Content src/correxxt/tests/windows-deviations.rex | Where-Object { $_ -notmatch ', -1\)' } | Set-Content no-endless-wait.rex
+          & ./third_party/oracle/bin/rexx.exe no-endless-wait.rex $env:RUNNER_TEMP $env:REXX_TEST_NAME
+          Write-Host "ooRexx: $LASTEXITCODE"
+          exit 0
