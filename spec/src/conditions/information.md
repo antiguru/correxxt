@@ -1,6 +1,7 @@
 ---
 element: "Condition information"
 kind: concept
+deviations: [296]
 ansi: "8.4.1, 9.5.3"
 rexxref: "Conditions and Condition Traps > Condition Information; Conditions and Condition Traps > Condition Information > Condition Object"
 ---
@@ -359,6 +360,14 @@ say c~code c~hasindex('POSITION') c~hasindex('PACKAGE') '['c~program']'
 ```output
 93.901 0 0 []
 ```
+
+r[cond.information.object.unpositioned.deviation.296]
+The `PROGRAM` is the null string also for a SYNTAX with which a native routine
+or method returns to a host that called it with no Rexx code running (Deviation
+296). ooRexx's
+object has no `PROGRAM` entry then, though it has the null string for the other
+calls of such a host. Rexx code can't be such a host, so the test that witnesses
+this rule does so outside this page.
 
 r[cond.information.object.thrown]
 `THROWN` is `1` in the object of a condition that [THROW](../instructions/throw.md)

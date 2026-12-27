@@ -2860,3 +2860,20 @@ days of the United States at 02:00 local time, on every host
 ([rule](r:bif.time.deviation.292)). ooRexx takes the days and the hour from the
 file `posixrules` of the host where there is one, so that one `TZ` can mean
 another time on another host. Ruled by the owner on 2026-12-25.
+
+## 296. PROGRAM of an error that a native routine returns to its host
+
+The condition object of a SYNTAX with which a native routine or method returns
+to a host that called it, with no Rexx code running, has a `PROGRAM` that is
+the null string, as that of any other error of such a host's calls has
+([rule](r:cond.information.object.unpositioned.deviation.296)). ooRexx's object
+has no `PROGRAM` entry there, and the null string for the others, such as a
+`CallProgram` that finds no program. Ruled by the owner on 2026-12-27.
+
+## 297. A condition that a host raises itself
+
+A condition that a host raises by name with `RaiseCondition`, with no Rexx code
+and no native routine running, is held until the host clears it, so that
+`CheckCondition` and `GetConditionInfo` answer it
+([rule](r:native.calls.condition.deviation.297)). ooRexx holds a `SYNTAX` only,
+and drops any other, a `HALT` included. Ruled by the owner on 2026-12-27.
