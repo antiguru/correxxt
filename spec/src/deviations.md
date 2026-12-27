@@ -2870,6 +2870,14 @@ which for a connection or data that never comes is for ever
 ([rule](r:rxsock.sockets.deviation.293)). Ruled by the owner on 2026-12-26
 (#1690).
 
+## 295. Help for the command
+
+`rexx -h` and `rexx --help` with no program write a help text that lists the
+option words to standard output and end with the status 0
+([rule](r:env.invocation.deviation.295)). ooRexx gives the usage text and the
+status 255 for them, as for any option word that it does not know. A command
+that names a program runs it on both. Ruled by the owner on 2026-12-26.
+
 ## 298. A host's signals once its programs have ended
 
 A host's SIGINT, SIGTERM, SIGHUP and SIGPIPE have the actions the host gave them
