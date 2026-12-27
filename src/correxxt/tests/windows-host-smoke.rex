@@ -45,6 +45,11 @@ end
 /* spec: bif.qualify.windows */
 if qualify('//a/../b') \== '\\a\..\b' then exit 14
 if qualify('~\x') \== directory() || '\~\x' then exit 31
+/* A drive after \\?\ or \\.\ keeps its separator as a parent, as on ooRexx. */
+do name over .array~of('\\?\C:\a', '\\.\C:\a', '//?/C:/a')
+  prefix = name~left(4)~changeStr('/', '\')
+  if .File~new(name)~parent \== prefix'C:\' then exit 35
+end
 /* spec: class.file.separators */
 if .File~separator \== '\' | .File~pathSeparator \== ';' then exit 15
 /* spec: bif.directory.windows */
