@@ -40,6 +40,7 @@ lang/message_send_held_thrown_objects.rex	open: a line ends with a line feed alo
 lang/message_send_settled_propagated_required.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
 lang/method_source_conversions.rex	open: a line ends with a line feed alone
 lang/native_reraise_position.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/object_new_own_kind.rex	classes and routines that one of the two has on Windows alone
 lang/package_external_merge_held.rex	open: the search for an external program beside its caller
 lang/package_writes.rex	the order of a hash collection (Deviation 33)
 lang/parse_sources.rex	open: PARSE SOURCE and RexxInfo name Linux
