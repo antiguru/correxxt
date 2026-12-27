@@ -30,7 +30,6 @@ lang/rexxutil_file_tests.rex	open: a name that begins with a tilde; a file name 
 lang/rexxutil_file_tree.rex	open: a path of the system begins with \\?\
 lang/rexxutil_library_requires.rex	classes and routines that one of the two has on Windows alone
 lang/rexxutil_messages.rex	open: not looked at yet
-lang/rexxutil_qualified_names.rex	open: the code of an error at opening a file
 lang/rexxutil_temp_file_name.rex	open: a name that begins with a tilde; Deviations 304 and 305 too
 lang/routine_introspection.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/scope_internal_depth.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)
