@@ -126,7 +126,8 @@ fn a_close_from_another_activity_waits_for_the_open() {
 /// One halted FIFO `OPEN`: `trap` is the reader's trap instruction, `open`
 /// the expression that opens the FIFO and `describe` the one that describes
 /// it. The main activity halts the reader, runs on, and then tries a writer
-/// that gives up after three seconds.
+/// that gives up after three seconds, by a loop of the shell's own, since
+/// macOS has no `timeout` command.
 fn halted_open(trap: &str, open: &str, describe: &str) -> String {
     format!(
         "f = 'f'\n\
@@ -137,7 +138,8 @@ fn halted_open(trap: &str, open: &str, describe: &str) -> String {
          r~halt\n\
          call syssleep 0.2\n\
          say 'the program runs on'\n\
-         address system 'timeout 3 sh -c \"echo a line > f\"'\n\
+         address system '(echo a line > f) & w=$!; i=0; while kill -0 $w 2>/dev/null \
+         && [ $i -lt 30 ]; do sleep 0.1; i=$((i + 1)); done; kill $w 2>/dev/null'\n\
          signal on syntax\n\
          say r~result\n\
          exit\n\

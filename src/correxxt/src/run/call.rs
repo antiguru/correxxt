@@ -4,8 +4,8 @@ use crate::activity::LevelName;
 
 use super::{
     Activation, BehaviourId, Body, BodyKey, CallContext, CallType, Code, Ended, Failure, Flow,
-    Inherited, InstalledRoutine, Interp, Loud, ObjRef, Raised, Rc, Resolved, SymbolId, VarRefHome,
-    body_of, builtin,
+    InstalledRoutine, Interp, Loud, ObjRef, Raised, Rc, Resolved, SymbolId, VarRefHome, body_of,
+    builtin,
 };
 
 /// The name an internal routine's call passes it, which its frame and
@@ -979,6 +979,10 @@ impl Interp {
         }
 
         let callee_id = self.next_activation_id();
+        let mut spare = self.spare_activation();
+        // The list the last activation in that box was entered with, which this
+        // call's arguments are written into where nothing else holds it.
+        let spare_arguments = spare.as_mut().and_then(|spare| spare.call_arguments.take());
         match entered {
             Entered::Label(target) => {
                 // **D9r's default: a shared pool.** The callee reuses the
@@ -988,88 +992,20 @@ impl Interp {
                 // because the frame is not this activation's to free. Task
                 // 5's `PROCEDURE` is what will ever push a frame of its own.
                 let caller = self.activation();
-                // The caller's own program and body selector, which a label
-                // callee inherits: the same pair `resolve_call` searched.
-                let program = Rc::clone(&caller.program);
-                let program_id = caller.program_id;
-                let selector = caller.body;
-                let plan = Rc::clone(&caller.plan);
-                let frame = caller.frame;
-                // The `call_type` parameter is deliberately not read here: an
-                // internal label answers `PARSE SOURCE`'s second word from the
-                // activation it was called out of, whichever form called it.
-                // Measured, a `::routine` invoked as a function whose body
-                // `CALL`s a label reads `FUNCTION` inside that label, not
-                // `SUBROUTINE`.
-                let caller_call_type = caller.call_type;
-                let caller_rs = caller.rs;
-                let settings = caller.settings.clone();
-                let trace_mode = caller.trace_mode;
-                // Inherited with `settings` and for its reason: a `SIGNAL ON`
-                // in the caller turned the package's escalation off for the
-                // rest of that activation, and an internal call is still
-                // inside it.
-                let condition_syntax = caller.condition_syntax;
-                let extra = caller.extra.clone();
-                // Cloned with `extra`, and for the same reason: a label
-                // reached without `PROCEDURE` shares the caller's pool, and an
-                // exposed name is part of that pool. Measured -- a class
-                // method exposing `v`, calling a label that assigns `v`, and a
-                // second class method reading `v` back -- the assignment
-                // reaches the object variable. Without this the label writes
-                // the frame slot the exposure left empty and the write is
-                // lost.
-                let exposed = caller.exposed.clone();
-                // Cloned in and never written back, exactly like `settings`
-                // and `trace_mode` beside it -- `Activation::traps`' own doc
-                // comment has the three probes that measure the inheritance
-                // and its one-way direction.
-                let traps = caller.traps.clone();
-                // Both halves of the pair, not just the current one:
-                // measured, a callee's own bare `ADDRESS` swaps to the
-                // *caller's* alternate. `Activation::address`' own doc
-                // comment has the transcript.
-                let address = caller.address.clone();
-                let caller_io_configs = caller.io_configs.clone();
-                // Same one-way rule again: an internal call sees the caller's
-                // `CONDITION()` answers and a reset inside the callee dies
-                // with it. `TrappedCondition`'s own doc comment has the
-                // four-line transcript. `RAISE PROPAGATE`'s condition and the
-                // elapsed clock are copied the same way.
-                let cold = caller
-                    .cold
-                    .as_deref()
-                    .and_then(crate::activation::ActivationCold::inherited);
-                let clock = caller.clock.for_label();
-                let debug = caller.debug;
-                let mut callee = Activation::nested(
-                    callee_id,
-                    program,
-                    program_id,
-                    selector,
-                    plan,
-                    frame,
-                    target,
-                    Inherited {
-                        call_type: caller_call_type,
-                        rs: caller_rs,
-                        settings,
-                        condition_syntax,
-                        trace_mode,
-                        address,
-                        // The refcount, not the table: a write in the callee
-                        // clones first, which is how the inheritance stays
-                        // one-way.
-                        io_configs: caller_io_configs,
-                        traps,
-                        cold,
-                        clock,
-                        debug,
-                    },
-                );
-                callee.extra = extra;
-                callee.exposed = exposed;
-                self.push_activation(callee);
+                // Written over a recycled activation: an activation moved in
+                // is a copy of a struct just written, as
+                // [`Activation::reset_method`] says.
+                //
+                // The `call_type` parameter is deliberately not read here:
+                // [`Activation::reset_nested`] has the measurement.
+                let callee = match spare {
+                    Some(mut callee) => {
+                        callee.reset_nested(callee_id, caller, target);
+                        callee
+                    }
+                    None => Box::new(Activation::nested(callee_id, caller, target)),
+                };
+                self.push_boxed_activation(callee);
                 // A label inside a block starts the callee in a block it
                 // never opened (`r[instr.signal.ends]`). Once it is in its
                 // box: a borrow of the local first would copy the whole of it
@@ -1127,7 +1063,7 @@ impl Interp {
                 if let Some(start) = start {
                     start.apply(&mut callee);
                 }
-                self.push_activation(callee);
+                self.push_activation_in(spare, callee);
                 if self.trace_mode().labels {
                     // The `>I>` line's `STACKFRAME` names the routine by the
                     // name it was called by (`r[class.stackframe.name]`), and
@@ -1155,7 +1091,7 @@ impl Interp {
         let saved_base = std::mem::replace(&mut self.activity.activation_indent, callee_indent);
         let saved_line = self.activity.replace_clause_line_override(None);
         let inherited = entered_receiver(entered, self.activity.call_context.receiver);
-        let arguments = self.shared_arguments(&arguments[from..]);
+        let arguments = self.shared_arguments_over(spare_arguments, &arguments[from..]);
         let name = self.activity.invocation_name(name);
         let saved_context = std::mem::replace(
             &mut self.activity.call_context,

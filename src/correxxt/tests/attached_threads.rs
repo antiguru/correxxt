@@ -2135,6 +2135,31 @@ fn a_callback_after_terminate_is_refused() {
     );
 }
 
+/// A condition that an embedding host's own call leaves with no Rexx code running names no program,
+/// package or line, and the host is no level of a stack: on the thread that created the instance
+/// as on one that attached.
+// spec: cond.information.object.unpositioned
+#[test]
+fn an_embedding_host_is_no_level_of_a_condition() {
+    let calls = "\
+CallProgram: 3.901 PROGRAM [] POSITION none PACKAGE none, frames 0
+LoadPackage: 43.901 PROGRAM [] POSITION none PACKAGE none, frames 0
+SendMessage: 97.1 PROGRAM [] POSITION none PACKAGE none, frames 0
+RaiseException: 88.0 PROGRAM [] POSITION none PACKAGE none, frames 0
+CallRoutine: 42.3 PROGRAM [fails] POSITION 2 PACKAGE given, frames 1
+RAISE PROPAGATE: 42.3 PROGRAM [none] POSITION none PACKAGE none, frames 1
+in Rexx message 2 1
+in Rexx message 3 2
+in Rexx 2
+message below a native routine: 97.1 PROGRAM [inner] POSITION 3 PACKAGE given, frames 3
+";
+    let expected = (format!("{calls}attached\n{calls}"), String::new(), 0);
+    assert_eq!(run_driver("hostcondition", &[]), expected);
+    if gate_mode() {
+        assert_eq!(run_oracle_driver("hostcondition", &[], SECONDS), expected);
+    }
+}
+
 /// An embedding host's program waits on an event semaphore that only a thread of the host posts,
 /// after it attaches: the host holds the instance, so the wait is not refused, and the routine
 /// answers once the thread has posted.

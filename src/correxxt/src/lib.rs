@@ -1511,6 +1511,10 @@ struct PendingTrap {
     /// taking it ends at once (`r[native.threads.halt.deviation.10]`,
     /// `r[conc.halt.deviation.10]`).
     wakes: bool,
+    /// For a halt request, the signals it was asked for: taken once the HALT
+    /// is raised, and left to a host's own actions where it never is
+    /// (`r[native.threads.signals.deviation.298]`).
+    signals: Vec<crate::sync::Arc<crate::signal::Arrived>>,
     /// [`Activity::fragment_depth`] as it stood when this was queued: which
     /// `INTERPRET` fragment, if any, was running.
     fragment_depth: usize,
@@ -2692,6 +2696,10 @@ struct NativeFrame {
     guard: crate::guards::CallGuard,
     /// How many lends for callbacks were made before the call.
     lends: u64,
+    /// Whether it is the frame a host's calls run in, an instance root's or an
+    /// attached activity's: it is no level of the program's, so no traceback
+    /// lists it.
+    base: bool,
     /// Whether the frame is a registered command handler's, whose condition
     /// meets its `::OPTIONS ... SYNTAX` only once the command raises it, after
     /// the CATCH clauses (`r[instr.catch.options]`).
@@ -2779,6 +2787,24 @@ impl Interp {
             return Rc::clone(&self.empty_arguments);
         }
         Rc::from(values)
+    }
+
+    /// [`Interp::shared_arguments`] written into `spare` where that has the
+    /// same length and no other holder.
+    #[inline]
+    pub(crate) fn shared_arguments_over(
+        &self,
+        spare: Option<Rc<[Option<ObjRef>]>>,
+        values: &[Option<ObjRef>],
+    ) -> Rc<[Option<ObjRef>]> {
+        if let Some(mut spare) = spare
+            && spare.len() == values.len()
+            && let Some(slots) = Rc::get_mut(&mut spare)
+        {
+            slots.copy_from_slice(values);
+            return spare;
+        }
+        self.shared_arguments(values)
     }
 }
 
@@ -3025,7 +3051,7 @@ impl Interp {
             out_bound: usize::MAX,
             err_bound: OUTPUT_BOUND,
             out_lines: false,
-            next_activation_id: 0,
+            next_activation_id: ActivationId::HOST.0 + 1,
             next_invocation: 0,
             stress_collect: false,
             collect_due: false,
@@ -4930,12 +4956,12 @@ pub fn unbuffered_requested() -> bool {
 }
 
 /// Installs the SIGINT, SIGTERM and SIGHUP handlers that halt every live
-/// interpreter, once per process: for
+/// interpreter, for as long as the process lives: for
 /// a process entry point that starts Rexx for a user. An embedding that does
 /// not call it keeps its own dispositions. Blocks them in the calling thread:
 /// the interpreter's thread and its blocking waits take them.
 pub fn install_signal_handlers() {
-    timer::install_signals();
+    timer::install_signals().keep();
     signal::block();
 }
 
@@ -5433,11 +5459,11 @@ fn execute_kept(
     let (argument, deadline, switch_mode) = (parts.argument, parts.deadline, parts.switch_mode);
     let (arguments, start, address) = (parts.arguments, parts.start, parts.address);
     let exits = parts.exits;
-    // Reachable by `RexxSetHalt` and `RexxSetTrace` through either thread while it runs.
+    // Reachable by `RexxSetHalt` and `RexxSetTrace` through the caller's thread while it runs.
     interp.trace_switchable = parts.classic_thread.is_some();
-    let _classic = parts.classic_thread.map(|caller| {
-        embedding::ClassicRun::register([caller, signal::current_thread()], interp.timer.inbox())
-    });
+    let _classic = parts
+        .classic_thread
+        .map(|caller| embedding::ClassicRun::register(caller, interp.timer.inbox()));
     // The host's native code may end a wait nothing in the program can.
     if parts.hosted {
         interp.note_outside_host();

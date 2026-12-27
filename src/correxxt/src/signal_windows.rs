@@ -5,7 +5,7 @@ use correxxt_cast::CastFrom;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::sync::{
     OnceLock,
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 use windows_sys::Win32::System::{
     Console::{CTRL_BREAK_EVENT, CTRL_C_EVENT, SetConsoleCtrlHandler},
@@ -16,8 +16,14 @@ use windows_sys::Win32::System::{
 static WAKE: OnceLock<&'static crate::sync::Wake> = OnceLock::new();
 static PENDING: AtomicBool = AtomicBool::new(false);
 
+/// The [`Installed`]s that live, and one more once a process entry point keeps
+/// the handler for good.
+static USERS: AtomicUsize = AtomicUsize::new(0);
+
 unsafe extern "system" fn console_event(event: u32) -> i32 {
-    if !matches!(event, CTRL_C_EVENT | CTRL_BREAK_EVENT) {
+    // With no program or instance of the host's alive, the handler before this
+    // one, the host's or the default, takes it.
+    if !matches!(event, CTRL_C_EVENT | CTRL_BREAK_EVENT) || USERS.load(Ordering::Acquire) == 0 {
         return 0;
     }
     PENDING.store(true, Ordering::Release);
@@ -27,15 +33,43 @@ unsafe extern "system" fn console_event(event: u32) -> i32 {
     1
 }
 
-pub(crate) fn install(wake: &'static crate::sync::Wake) {
+/// The handler taking events for a program or an instance of a host's, until
+/// this drops.
+#[must_use]
+pub(crate) struct Installed(());
+
+pub(crate) fn install(wake: &'static crate::sync::Wake) -> Installed {
+    USERS.fetch_add(1, Ordering::AcqRel);
     if WAKE.set(wake).is_ok() {
         // SAFETY: the process-lifetime callback uses a process-lifetime wake.
         unsafe { SetConsoleCtrlHandler(Some(console_event), 1) };
     }
+    Installed(())
 }
 
-pub(crate) fn take_pending() -> bool {
-    PENDING.swap(false, Ordering::AcqRel)
+impl Installed {
+    /// Keeps the handler for as long as the process lives.
+    pub(crate) fn keep(self) {
+        std::mem::forget(self);
+    }
+}
+
+impl Drop for Installed {
+    fn drop(&mut self) {
+        USERS.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+/// An event that arrived. One that comes while an instance runs no program is
+/// swallowed: the handler has answered it by then.
+pub(crate) struct Arrived(());
+
+impl Arrived {
+    pub(crate) fn taken(&self) {}
+}
+
+pub(crate) fn take_pending() -> Option<Arrived> {
+    PENDING.swap(false, Ordering::AcqRel).then_some(Arrived(()))
 }
 
 pub(crate) fn current_thread() -> usize {

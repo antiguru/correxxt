@@ -244,6 +244,12 @@ fn physical_directory(interp: &Interp, target: &[u8]) -> Result<std::path::PathB
     };
     #[cfg(windows)]
     let joined = crate::paths::normalize_bytes(target, interp.cwd_bytes());
+    // macOS's `realpath` takes `file/..` without looking at `file`, where the system's own lookup finds
+    // that `file` is no directory.
+    #[cfg(unix)]
+    if cfg!(target_vendor = "apple") {
+        rustix::fs::stat(crate::paths::os_path(&joined)).map_err(|errno| errno.raw_os_error())?;
+    }
     let directory = std::fs::canonicalize(crate::paths::os_path(&joined))
         .map_err(|error| error.raw_os_error().unwrap_or(ENOENT))?;
     if !directory.is_dir() {
@@ -1825,6 +1831,7 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
+                    signals: Vec::new(),
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });
@@ -1927,6 +1934,7 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
+                    signals: Vec::new(),
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });

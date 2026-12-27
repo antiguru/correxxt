@@ -72,6 +72,29 @@ fn cd_home_with_home_unset_goes_to_the_shell() {
     assert_eq!(String::from_utf8_lossy(&outcome.stdout), "stayed 1\n");
 }
 
+/// `cd` to `..` after the name of a file answers 20 and leaves the directory as it was, though macOS's
+/// `realpath` resolves such a name (`env.commands.cd`).
+#[test]
+fn cd_to_the_parent_of_a_file_is_refused() {
+    use std::hash::BuildHasher as _;
+    let unique = std::hash::RandomState::new().hash_one(std::process::id());
+    let directory = std::env::temp_dir().join(format!("command-cd-{unique:016x}"));
+    std::fs::create_dir(&directory).expect("a new directory");
+    std::fs::write(directory.join("file"), b"").expect("a file");
+    let directory = std::fs::canonicalize(&directory).expect("its physical name");
+    let source = format!(
+        "call directory '{}'\n\
+        here = directory()\n\
+        'cd file/..'\n\
+        say rc (directory() == here)\n",
+        directory.display()
+    );
+    let outcome = crate::run_program("/t.rex", source.into_bytes(), crate::Invocation::none());
+    let _ = std::fs::remove_dir_all(&directory);
+    assert_eq!(outcome.exit_code, 0);
+    assert_eq!(String::from_utf8_lossy(&outcome.stdout), "20 1\n");
+}
+
 /// The value half of an in-process `export`, read as a shell reads it: the
 /// braced reference, single quotes that stop expansion, a backslash that keeps
 /// the next byte, and a `$` that starts no reference.
