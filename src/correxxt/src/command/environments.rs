@@ -141,7 +141,6 @@ struct CommandState {
 }
 
 /// What a handler written in Rexx made of a command.
-#[derive(Default)]
 struct Handled {
     /// What its method answered.
     answer: Option<ObjRef>,
@@ -599,7 +598,8 @@ impl Interp {
     ///
     /// What the handler wrote reaches its targets once the command is over, also when a condition
     /// ended the handler's method (`class.commandhandler.conditions.redirected`), and before a
-    /// condition that the handler asked for is raised.
+    /// condition that the handler asked for is raised. A condition that ended the method is the one
+    /// that is raised, whatever the targets raise while the redirection ends.
     pub(super) fn run_rexx_command(
         &mut self,
         handler: ObjRef,
@@ -626,68 +626,30 @@ impl Interp {
         });
         let handled = self.hand_over_command(cself, handler, environment, command);
         let state = self.environments.end_command(cself);
-        let (handled, mut raised) = match handled {
-            Ok(handled) => (handled, None),
-            Err(raised @ Failure::Raised(_)) => (Handled::default(), Some(raised)),
-            Err(ending) => return Err(ending),
-        };
         if let Some(io) = state.and_then(|state| state.io) {
-            self.write_lines_of(&io, &mut raised)?;
+            match &handled {
+                Ok(_) => self.write_lines_of(&io)?,
+                Err(Failure::Raised(_)) => {
+                    io.context
+                        .end_behind_condition(self, &io.out, Some(&io.err))?;
+                }
+                Err(_) => {}
+            }
         }
-        match raised {
-            Some(raised) => Err(raised),
-            None => self.handled_outcome(handled, command),
-        }
+        self.handled_outcome(handled?, command)
     }
 
     /// Tells of the writes that a target of `io` refused, writes what the handler wrote to a target
-    /// that is the input too, and closes the files, while `raised` may hold the condition that ended
-    /// the handler's method. That condition keeps the objects that it brings, such as its
-    /// `ADDITIONAL`, whatever conditions the targets' own methods meet, and a condition of a target
-    /// that takes its place gets none of them.
-    fn write_lines_of(
-        &mut self,
-        io: &CommandIo,
-        raised: &mut Option<Failure>,
-    ) -> Result<(), Failure> {
-        let activity = &mut self.activity;
-        let brought = [
-            activity.pending_additional.take(),
-            activity.pending_result.take(),
-            activity.pending_description.take(),
-            activity.pending_rc.take(),
-            activity.pending_entries.take(),
-        ];
-        for object in brought.into_iter().flatten() {
-            self.roots.activity_mut().push_temp(object);
-        }
-        let mut replaced = false;
+    /// that is the input too, and closes the files.
+    fn write_lines_of(&mut self, io: &CommandIo) -> Result<(), Failure> {
         for write in &io.refused {
             self.roots.activity_mut().push_temp(write.stream);
             self.roots.activity_mut().push_temp(write.result);
         }
-        let written = self.write_holding_last(raised, |interp| {
-            let written = io
-                .refused
-                .iter()
-                .try_for_each(|write| {
-                    interp.raise_notready(&write.name, write.stream, write.result)
-                })
-                .and_then(|()| io.context.finish_lines(interp, &io.out, &io.err));
-            replaced = written.is_err();
-            written
-        });
-        if !replaced {
-            let activity = &mut self.activity;
-            [
-                activity.pending_additional,
-                activity.pending_result,
-                activity.pending_description,
-                activity.pending_rc,
-                activity.pending_entries,
-            ] = brought;
+        for write in &io.refused {
+            self.raise_notready(&write.name, write.stream, write.result)?;
         }
-        written
+        io.context.finish_lines(self, &io.out, &io.err)
     }
 
     /// Sends `command` to `handler` with a new context for the running command `cself`, and has the
@@ -721,7 +683,18 @@ impl Interp {
         self.roots.activity_mut().push_temp(command);
 
         let arguments = [Some(command), Some(context)];
-        let answer = self.send_message(handler, b"COMMAND", None, &arguments, caller)?;
+        let answer = match self.send_message(handler, b"COMMAND", None, &arguments, caller) {
+            Err(raised @ Failure::Raised(_)) if self.environments.io_of(cself).is_some() => {
+                self.behind_condition(|interp| {
+                    interp.halts_owned_by(sender, |interp| {
+                        interp.send_message(context, b"FINISH", None, &[], caller)
+                    })?;
+                    Ok(())
+                })?;
+                return Err(raised);
+            }
+            answer => answer?,
+        };
         if let Some(answer) = answer {
             self.roots.activity_mut().push_temp(answer);
         }
@@ -950,8 +923,7 @@ impl Interp {
                 }
                 let handled = self.run_command_handler(&handler, name, command, &redirector)?;
                 let (out, err) = redirector.finish();
-                self.command_write_lines(cself, false, out)?;
-                self.command_write_lines(cself, true, err)?;
+                self.forwarded_lines(cself, out, err)?;
                 self.registered_outcome(handled)
             }
             NativeKind::Classic(entry) => {
@@ -1036,12 +1008,33 @@ impl Interp {
         if !redirects[1] {
             self.write_err(&waited.err);
         }
-        if redirects[0] {
-            self.command_write_lines(cself, false, split_lines(&waited.out))?;
-        }
-        if redirects[1] && !shared {
-            self.command_write_lines(cself, true, split_lines(&waited.err))?;
-        }
+        let written = |redirected: bool, bytes: &[u8]| match redirected {
+            true => split_lines(bytes),
+            false => Vec::new(),
+        };
+        let out = written(redirects[0], &waited.out);
+        let err = written(redirects[1] && !shared, &waited.err);
+        self.forwarded_lines(cself, out, err)?;
         Ok(CommandOutcome::of(waited.rc))
+    }
+
+    /// Writes what a forwarded command wrote, `out` to the output of the running command `cself`
+    /// and then `err` to its error. A condition that the output's target raises on a line is held
+    /// while the error is written, and one that the error's target raises replaces it, as for a
+    /// command that is not forwarded.
+    fn forwarded_lines(
+        &mut self,
+        cself: ObjRef,
+        out: Vec<Vec<u8>>,
+        err: Vec<Vec<u8>>,
+    ) -> Result<(), Failure> {
+        let mut held = None;
+        self.write_holding_last(&mut held, |interp| {
+            interp.command_write_lines(cself, false, out)
+        })?;
+        self.write_holding_last(&mut held, |interp| {
+            interp.command_write_lines(cself, true, err)
+        })?;
+        held.map_or(Ok(()), Err)
     }
 }
