@@ -5,7 +5,6 @@ lang/builtin_class_names.rex	classes and routines that one of the two has on Win
 lang/class_new.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
 lang/command_background_child.rex	at times: a command of the program goes on after its end
 lang/command_internal.rex	open: a path of the system begins with \\?\
-lang/command_redirected_off_baton.rex	at times: the API service that the program starts keeps its output open (#2346)
 lang/command_redirected_target_raises_part_line.rex	at times: a command waits for a pipe until the time is up
 lang/command_redirected_targets_mid_command.rex	at times: a command waits for a pipe until the time is up
 lang/compile_failure_condition_origin.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
@@ -13,7 +12,6 @@ lang/concat_operand_shapes.rex	open: a line ends with a line feed alone
 lang/condition_object_origin.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
 lang/constant_expression_level.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
 lang/constant_expression_traceline.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
-lang/context_rs_command.rex	at times: the API service that the program starts keeps its output open (#2346)
 lang/directive_attribute_external_bind.rex	open: the separator of .File is a slash
 lang/directive_method_external_bind.rex	open: the separator of .File is a slash
 lang/environment_directory_surface.rex	classes and routines that one of the two has on Windows alone
