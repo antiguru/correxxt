@@ -321,9 +321,10 @@ fn piece(letter: u8, spec: &[u8], drive: usize, location: usize) -> Vec<u8> {
 #[cfg(any(windows, test))]
 fn windows_division(spec: &[u8]) -> (usize, usize) {
     let separator = |byte: &u8| matches!(byte, b'\\' | b'/');
-    // `\\?\` or `//?/` in front of a drive, as in `\\?\C:\a`, belongs to it.
+    // `\\?\` or `\\.\`, or the same with slashes, in front of a drive, as in
+    // `\\?\C:\a` or `\\.\C:\a`, belongs to it.
     let start = match spec {
-        [a, b, b'?', c, ..] if separator(a) && separator(b) && separator(c) => 4,
+        [a, b, b'?' | b'.', c, ..] if separator(a) && separator(b) && separator(c) => 4,
         _ => 0,
     };
     // A drive is at most one character and a colon. ooRexx takes everything
@@ -801,6 +802,30 @@ mod tests {
             (b"b.txt:s", b"", b"", b"b.txt:s", b"", b"txt:s"),
         ];
         for (spec, drive, path, name, location, extension) in differing {
+            let want = [drive, path, name, location, extension].map(|piece| piece.to_vec());
+            assert_eq!(pieces(spec), want, "{}", String::from_utf8_lossy(spec));
+        }
+        // Not asked of ooRexx: `\\.\` names the same file as `\\?\`, and ooRexx's
+        // drive, everything up to the first colon, gives both the same drive.
+        let device: &[Row] = &[
+            (
+                b"\\\\.\\C:\\a\\b.txt",
+                b"\\\\.\\C:",
+                b"\\a\\",
+                b"b.txt",
+                b"\\\\.\\C:\\a\\",
+                b"txt",
+            ),
+            (
+                b"//./C:/a/b.txt",
+                b"//./C:",
+                b"/a/",
+                b"b.txt",
+                b"//./C:/a/",
+                b"txt",
+            ),
+        ];
+        for (spec, drive, path, name, location, extension) in device {
             let want = [drive, path, name, location, extension].map(|piece| piece.to_vec());
             assert_eq!(pieces(spec), want, "{}", String::from_utf8_lossy(spec));
         }
