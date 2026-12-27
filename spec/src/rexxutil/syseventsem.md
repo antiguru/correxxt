@@ -607,6 +607,21 @@ functions](sysmutexsem.md) are provided on macOS too, and answer there as the
 rules of the two pages say (Deviation 299). ooRexx has none of them on macOS: a
 call raises `SYNTAX 43.1`, and RXFUNCQUERY answers `1`.
 
+```rexx
+names = 'SysCreateEventSem SysOpenEventSem SysPostEventSem SysResetEventSem',
+        'SysWaitEventSem SysCloseEventSem SysCreateMutexSem SysOpenMutexSem',
+        'SysRequestMutexSem SysReleaseMutexSem SysCloseMutexSem'
+missing = 0
+do name over names~makeArray(' ')
+  missing += rxfuncquery(name)
+end
+say missing
+```
+
+```output alike
+0
+```
+
 r[util.syseventsem.deviation.300]
 The rules of this page hold on Windows too (Deviation 300). There, an event
 semaphore of ooRexx keeps one post at the most, so that a second post before a
