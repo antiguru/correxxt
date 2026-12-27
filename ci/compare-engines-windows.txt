@@ -72,7 +72,6 @@ lang/stream_command_position.rex	open: a line ends with a line feed alone
 lang/stream_lineout_position.rex	open: a line ends with a line feed alone
 lang/stream_nobuffer_positions.rex	open: a line ends with a line feed alone
 lang/stream_notready_names.rex	the text of a system error
-lang/stream_open_failure_numbers.rex	open: a name too long for the path answers 22, not 2
 lang/stream_open_write_only.rex	open: a line ends with a line feed alone
 lang/stream_position_arguments.rex	open: not looked at yet
 lang/stream_seek.rex	open: a line ends with a line feed alone
