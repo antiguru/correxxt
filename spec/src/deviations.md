@@ -2890,3 +2890,18 @@ handler that the host has set itself is never replaced
 with the first program or instance, a handler of the host's own included, and
 leaves its own in place, so that from then on the signals halt the program that
 runs, and do nothing where none does. Ruled by the owner on 2026-12-27.
+
+## 307. A colon after more than one character in FILESPEC on Windows
+
+On Windows `FILESPEC` takes a drive only as one character and a colon at the
+start of the name, also after `\\?\` or `\\.\`, and a later colon is part of
+the path or the name. ooRexx takes all the text up to and including the first
+colon as the drive, wherever that colon stands: for it `a\b:c` has the drive
+`a\b:` and the name `c`, `ab:\c` the drive `ab:` and the path `\`, `b.txt:s`
+the drive `b.txt:`, the name `s` and no extension, and `\\server\share\f.txt:s`
+the drive `\\server\share\f.txt:`. Here `a\b:c` has the path `a\` and the name
+`b:c`, `ab:\c` the path `ab:\`, `b.txt:s` the name `b.txt:s` and the extension
+`txt:s`, and `\\server\share\f.txt:s` the path `\\server\share\` and the name
+`f.txt:s`, as ooRexx's own `.File` and the `_wsplitpath_s` function of the
+Windows C runtime divide these four names
+([rule](r:bif.filespec.deviation.307)). Proposed (#2341).
