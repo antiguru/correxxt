@@ -1624,3 +1624,4 @@ lang/borrowed_class_method_receivers.rex
 lang/object_new_own_kind.rex
 lang/sys_semaphore_posts_and_owner.rex
 lang/external_call_slashed_name.rex
+lang/rxunixsys_groups.rex
