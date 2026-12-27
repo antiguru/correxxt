@@ -233,7 +233,7 @@ impl Interp {
         // A native `LINEIN` the input reader sent runs in the reader's own
         // activation.
         let running = self.running_activation().map(|activation| activation.id);
-        if self.input_dispatcher_takes(running) {
+        if self.dispatcher_takes(running) {
             return Ok(());
         }
         if let Some(write) = &mut self.activity.target_write

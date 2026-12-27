@@ -874,7 +874,7 @@ impl Loud {
     /// A native method meeting an object of a class it does not read: a
     /// metaclass `NEW` answer that is not a class, or a `.ROUTINES` entry that
     /// is not a routine (Deviation 28). A receiver of the wrong kind raises
-    /// `SYNTAX 98.907` instead ([`Raised::receiver_kind`]).
+    /// `SYNTAX 98.901` instead ([`Interp::accepts_receiver`]).
     #[cold]
     fn receiver_class(kind: &str) -> Loud {
         Loud {
@@ -957,9 +957,10 @@ impl Loud {
     }
 
     /// A hash collection method sent to an instance of `class` that has no
-    /// store, which only `Class~new` sent with `.Class` as the scope builds,
-    /// and which the reference run answers by dying (oracle defect,
-    /// `corpus/oracle-crashes.txt` entry 50).
+    /// store, which only the `NEW` of a built-in class of another kind builds,
+    /// given to the metaclass of `class`, and which the reference run answers
+    /// by dying (oracle defect,
+    /// `corpus/oracle-crashes.txt` entry 82).
     #[cold]
     fn hash_collection_without_store(method: &[u8], class: &[u8]) -> Loud {
         let shown = String::from_utf8_lossy(method);
@@ -980,17 +981,6 @@ impl Loud {
     fn frame_without_executable() -> Loud {
         Loud {
             message: owned_message("the executable of a stack frame built without one"),
-        }
-    }
-
-    /// A `receiver~NAME=` entry-method send that carried no value argument,
-    /// which is stored as whatever the evaluation stack holds (Deviation 29).
-    fn entry_method_without_a_value(index: &[u8]) -> Loud {
-        let shown = String::from_utf8_lossy(index);
-        Loud {
-            message: owned_message(&format!(
-                "an entry-method assignment to \"{shown}\" with no value"
-            )),
         }
     }
 
@@ -1516,11 +1506,10 @@ struct PendingTrap {
     /// (`r[cond.halt.raise.handlers]`). The others wait for the handlers the
     /// clause owes (`r[conc.halt.pending.handlers]`).
     polled: bool,
-    /// For a halt request that ends a wait (a signal's, the instance's
-    /// `Halt`, `HaltThread` or the halt exit's, not `Message~halt`'s), that it
-    /// has yet to end one: the activity was in no such wait when it was asked
-    /// for, so the first wait it begins before taking it ends at once
-    /// (`r[native.threads.halt.deviation.10]`, `r[conc.halt.deviation.10]`).
+    /// For a halt request, that it has yet to end a wait: the activity was in
+    /// no such wait when it was asked for, so the first wait it begins before
+    /// taking it ends at once (`r[native.threads.halt.deviation.10]`,
+    /// `r[conc.halt.deviation.10]`).
     wakes: bool,
     /// [`Activity::fragment_depth`] as it stood when this was queued: which
     /// `INTERPRET` fragment, if any, was running.
@@ -2015,6 +2004,11 @@ struct Interp {
     /// 11.1 in place of the call's completion.
     #[cfg(test)]
     fail_native_wait: bool,
+    /// The file a vacated call writes once it posts a recall for a vacancy out
+    /// of force: once it exists, no vacancy server starts, so that a vacancy
+    /// is freed rather than handed on ([`Interp::start_vacancy_server`]).
+    #[cfg(test)]
+    recall_posted: Option<std::path::PathBuf>,
     /// Whether socket waits leave out the process's reactor, as where the
     /// platform has none.
     #[cfg(test)]
@@ -2970,6 +2964,8 @@ impl Interp {
             panic_at_call_end: PANIC_AT_CALL_END.with(|path| path.borrow().clone()),
             #[cfg(test)]
             fail_native_wait: FAIL_NATIVE_WAIT.with(std::cell::Cell::get),
+            #[cfg(test)]
+            recall_posted: crate::dispatch::library::recall_posted(),
             #[cfg(test)]
             refuse_socket_reactor: REFUSE_SOCKET_REACTOR.with(std::cell::Cell::get),
             #[cfg(test)]
@@ -4181,6 +4177,8 @@ impl Interp {
                 panic_at_call_end: _,
             #[cfg(test)]
                 fail_native_wait: _,
+            #[cfg(test)]
+                recall_posted: _,
             #[cfg(test)]
                 refuse_socket_reactor: _,
             #[cfg(test)]

@@ -173,7 +173,9 @@ pub(crate) fn tls_init(
     check_count(args, 2, 6)?;
     let arg = |index: usize| args.get(index).copied().flatten();
     let host = arg(0).unwrap_or(ObjRef::NIL);
-    if !crate::redirect::is_string(interp, host) {
+    if !crate::redirect::is_string(interp, host)
+        && interp.is_instance_of_rexx_class(host, b"COLLECTION")
+    {
         // The certificate is verified by one name: a collection has none
         // (`r[oosockets.tlssocket.new]`).
         return Err(Raised::syntax(
@@ -209,6 +211,11 @@ fn init(
     let arg = |index: usize| args[index];
     let host = arg(0).unwrap_or(ObjRef::NIL);
     let (texts, single) = host_entries(interp, host)?;
+    if tls.is_some() {
+        for name in &texts {
+            stream::secure::check_name(name)?;
+        }
+    }
     let port = address::connecting_port(interp, arg(1).unwrap_or(ObjRef::NIL), "port")?;
     let limit = wait::timeout_argument(interp, arg(2), "connectTimeout")?;
     let local = match arg(3) {

@@ -135,7 +135,7 @@ pub(super) fn store_of(interp: &mut Interp, receiver: ObjRef) -> Result<ObjRef, 
     // -- both of which this crate refused with `a value that is not an array`
     // when the store was `INIT`'s to make.
     if !holds_array_store(interp, receiver) {
-        return Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into());
+        return Err(Raised::receiver_kind("Array").into());
     }
     let store = interp.alloc_charged(BehaviourId::ARRAY, Body::array(Vec::new()));
     interp.roots.activity_mut().push_temp(store);
@@ -293,7 +293,7 @@ pub(super) fn append_slot(
     // `Array~append` puts at `lastItem + 1`, which the slots keep.
     let (at, length) = match interp.heap.get(store).map(|object| &object.body) {
         Some(Body::Array { slots, .. }) => (slots.last_item(), slots.len()),
-        _ => return Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
+        _ => return Err(Raised::receiver_kind("Array").into()),
     };
     append_to_array_body(interp, store, item, at, length)
 }
@@ -362,7 +362,7 @@ pub(super) fn array_splice(
                 }
                 Ok(())
             }
-            _ => Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
+            _ => Err(Raised::receiver_kind("Array").into()),
         },
     }
 }
@@ -399,7 +399,7 @@ pub(super) fn array_splice_slot(
             slots.insert(at, item);
             slots.capacity() - before
         }
-        _ => return Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
+        _ => return Err(Raised::receiver_kind("Array").into()),
     };
     interp.charge_growth(grown * correxxt_core::SLOT_BYTES);
     Ok(())
@@ -420,7 +420,7 @@ fn write_slot(
             slots.set_within(at, item);
             Ok(())
         }
-        _ => Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
+        _ => Err(Raised::receiver_kind("Array").into()),
     }
 }
 
@@ -449,7 +449,7 @@ fn array_grow_store(interp: &mut Interp, receiver: ObjRef, length: usize) -> Res
             slots.resize(length);
             slots.capacity().saturating_sub(before)
         }
-        _ => return Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
+        _ => return Err(Raised::receiver_kind("Array").into()),
     };
     interp.charge_growth(grown * correxxt_core::SLOT_BYTES);
     Ok(())

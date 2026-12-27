@@ -201,6 +201,31 @@ impl Interp {
                 return Err(failure);
             }
         }
+        let (value, readable) = self.readable_string(value)?;
+        self.fallback_string_value(value, readable)
+    }
+
+    /// The string value of `value`, or its readable string representation
+    /// where it has none, without offering NOSTRING.
+    #[cold]
+    pub(crate) fn unoffered_string_text(&mut self, value: ObjRef) -> Result<Vec<u8>, Failure> {
+        if self.is_acyclic_stem(value) {
+            return self.stem_string_value_text(value);
+        }
+        match self.required_string_answer(value) {
+            Ok(Some(RequiredString::Object(text))) => Ok(self.to_text(text).into_owned()),
+            Ok(Some(RequiredString::Bytes(bytes))) => Ok(bytes),
+            Ok(None) => Ok(self.readable_string(value)?.1),
+            Err(failure) => {
+                self.blame_request(value);
+                Err(failure)
+            }
+        }
+    }
+
+    /// The readable string representation of `value`, which has no string
+    /// value, after the object that it is of and that NOSTRING names.
+    fn readable_string(&mut self, value: ObjRef) -> Result<(ObjRef, Vec<u8>), Failure> {
         // A reference whose referenced value has no string value stands for
         // that value from here on: it is the object causing NOSTRING, and the
         // object sent `STRING` (rexxref condtra.xml, NOSTRING's DESCRIPTION
@@ -237,7 +262,7 @@ impl Interp {
         } else {
             self.string_value_text(value)?
         };
-        self.fallback_string_value(value, readable)
+        Ok((value, readable))
     }
 
     /// Whether `value` is a stem whose chain of defaults and references ends

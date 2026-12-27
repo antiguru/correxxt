@@ -44,9 +44,6 @@ struct Rare {
     /// part of a line that a LINEIN had read when a signal ended its wait.
     /// [`OpenFile::keep_unread`] keeps them.
     unread: Vec<u8>,
-    /// The system's number for a write of held bytes that failed where nobody
-    /// was told, which [`OpenFile::flush`] answers.
-    lost_write: Option<i32>,
 }
 
 /// The descriptor an open stream holds, with the logical positions one
@@ -59,8 +56,10 @@ struct Rare {
 /// [`STREAM_BUFFER`] bytes have gathered, when the next write does not follow
 /// on, and before anything reads, measures or positions the descriptor
 /// through [`OpenFile::flushed`], so another stream or process sees them only
-/// from then on. A drop writes what is left, and tells nobody of a write that
-/// fails: a stream a program closes is flushed first.
+/// from then on. Bytes that the file does not take stay held, so a later flush
+/// writes them or fails again (`r[bif.stream.write.failed]`). A drop writes
+/// what is left, and tells nobody of a write that fails: a stream a program
+/// closes goes through [`OpenFile::finish`] first.
 #[derive(Debug)]
 pub struct OpenFile {
     file: std::fs::File,
@@ -224,7 +223,9 @@ impl OpenFile {
     }
 
     /// The descriptor once the held writes are in it, for anything that reads
-    /// or positions it. It stands at [`OpenFile::offset`].
+    /// or positions it. It stands at [`OpenFile::offset`]. Where the held writes
+    /// can't be written they stay held, for the next [`OpenFile::flush`] to
+    /// report, and the file is as it stands.
     pub fn flushed(&mut self) -> &mut std::fs::File {
         self.written();
         self.settle_offset();
@@ -233,23 +234,17 @@ impl OpenFile {
 
     /// The descriptor once the held writes are in it, for its size and the
     /// rest of its metadata alone: its offset can be another than
-    /// [`OpenFile::offset`]. A write that fails here is not this caller's
-    /// to report: it is kept for the next [`OpenFile::flush`], which is what a
-    /// program's flush or close asks.
+    /// [`OpenFile::offset`]. Where the held writes can't be written they stay
+    /// held, as [`OpenFile::flushed`] leaves them.
     pub fn written(&mut self) -> &std::fs::File {
-        if let Err(error) = self.write_held() {
-            let errno = error.raw_os_error().unwrap_or(0);
-            self.rare
-                .get_or_insert_default()
-                .lost_write
-                .get_or_insert(errno);
-        }
+        let _ = self.flush();
         &self.file
     }
 
     /// Fills `buffer` from byte `offset` of a persistent stream, and answers
     /// how many bytes the file had for it. The held writes are in the file
-    /// before. A short read that holds the byte `until` ends the window.
+    /// before, unless they can't be written, as for [`OpenFile::flushed`]. A
+    /// short read that holds the byte `until` ends the window.
     ///
     /// Where nobody else uses the descriptor's offset, this makes no seek:
     /// [`OpenFile::offset`] answers the end of what was read, and
@@ -262,7 +257,8 @@ impl OpenFile {
     ) -> std::io::Result<usize> {
         use std::io::{Seek, SeekFrom};
         self.written();
-        if self.offset == Offset::Shared {
+        // Writes that are still held need `held_at` for the place they land at.
+        if self.offset == Offset::Shared || !self.held.is_empty() {
             self.file.seek(SeekFrom::Start(offset))?;
             return fill(&mut self.file, buffer, until);
         }
@@ -310,50 +306,59 @@ impl OpenFile {
         }
     }
 
-    /// Writes the held bytes, and answers the error of the write that fails or
-    /// of an earlier one that [`OpenFile::flushed`] kept, once.
+    /// Writes the held bytes. Those that a write that fails has not written
+    /// stay held.
     pub fn flush(&mut self) -> std::io::Result<()> {
-        let written = self.write_held();
-        match self.rare.as_mut().and_then(|rare| rare.lost_write.take()) {
-            None => written,
-            Some(lost) => Err(std::io::Error::from_raw_os_error(lost)),
-        }
-    }
-
-    fn write_held(&mut self) -> std::io::Result<()> {
         if self.held.is_empty() {
             return Ok(());
         }
-        let held = std::mem::take(&mut self.held);
-        self.write_through(self.held_at, &held)
+        let mut held = std::mem::take(&mut self.held);
+        let (written, result) = self.write_through(self.held_at, &held);
+        self.held_at += u64::cast_from(written);
+        if result.is_err() {
+            held.drain(..written);
+            self.held = held;
+        }
+        result
+    }
+
+    /// Writes the held bytes for the last time: those that can't be written
+    /// are lost.
+    pub fn finish(&mut self) -> std::io::Result<()> {
+        let result = self.flush();
+        self.held.clear();
+        result
     }
 
     /// Writes `bytes` at byte offset `offset` (where the file stands, on a
     /// transient stream): held while they follow
     /// on from the held bytes and fit, written in buffer-sized pieces as the
     /// buffer fills, and written at once, after the held bytes, when they
-    /// are more than a buffer holds.
+    /// are more than a buffer holds. Where that fails none of `bytes` is held,
+    /// so the program can write them again.
     pub fn write(&mut self, offset: u64, bytes: &[u8]) -> std::io::Result<()> {
         self.settle_offset();
         if self.buffering == WriteBuffering::None {
-            return self.write_through(offset, bytes);
+            return self.write_through(offset, bytes).1;
         }
         let follows = self.transient || self.held_at + u64::cast_from(self.held.len()) == offset;
         if !follows || bytes.len() > STREAM_BUFFER {
-            self.write_held()?;
+            self.flush()?;
         }
         if bytes.len() > STREAM_BUFFER {
-            return self.write_through(offset, bytes);
+            return self.write_through(offset, bytes).1;
         }
         if self.held.is_empty() {
             self.held_at = offset;
         }
         let mut rest = bytes;
         while !rest.is_empty() {
-            if self.held.len() == STREAM_BUFFER {
-                let at = self.held_at + u64::cast_from(STREAM_BUFFER);
-                self.write_held()?;
-                self.held_at = at;
+            if self.held.len() == STREAM_BUFFER
+                && let Err(error) = self.flush()
+            {
+                let added = bytes.len() - rest.len();
+                self.held.truncate(self.held.len().saturating_sub(added));
+                return Err(error);
             }
             let take = rest.len().min(STREAM_BUFFER - self.held.len());
             self.held.extend_from_slice(&rest[..take]);
@@ -362,12 +367,24 @@ impl OpenFile {
         Ok(())
     }
 
-    fn write_through(&mut self, offset: u64, bytes: &[u8]) -> std::io::Result<()> {
-        use std::io::{Seek, SeekFrom, Write};
-        if !self.transient {
-            self.file.seek(SeekFrom::Start(offset))?;
+    /// Writes `bytes` to the file, and answers how many of them it took.
+    fn write_through(&mut self, offset: u64, bytes: &[u8]) -> (usize, std::io::Result<()>) {
+        use std::io::{Error, ErrorKind, Seek, SeekFrom, Write};
+        if !self.transient
+            && let Err(error) = self.file.seek(SeekFrom::Start(offset))
+        {
+            return (0, Err(error));
         }
-        self.file.write_all(bytes)
+        let mut written = 0;
+        while written < bytes.len() {
+            match self.file.write(&bytes[written..]) {
+                Ok(0) => return (written, Err(Error::from(ErrorKind::WriteZero))),
+                Ok(count) => written += count,
+                Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                Err(error) => return (written, Err(error)),
+            }
+        }
+        (written, Ok(()))
     }
 }
 
@@ -421,7 +438,7 @@ fn fill(
 impl Drop for OpenFile {
     fn drop(&mut self) {
         if !std::thread::panicking() {
-            let _ = self.write_held();
+            let _ = self.flush();
         }
     }
 }
@@ -460,6 +477,29 @@ mod tests {
     use std::io::{self, ErrorKind, Read};
 
     use super::fill;
+
+    /// A read behind a write that failed leaves the held bytes where they are
+    /// to land.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_window_keeps_the_place_of_writes_that_stay_held() {
+        let file = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .open("/dev/full")
+            .unwrap();
+        let mut open = super::OpenFile::new(file, 1, false, true).with_own_offset();
+        open.write(10, b"abc").unwrap();
+        let mut window = [b'!'; 4];
+        assert_eq!(open.read_window(2, &mut window, None).unwrap(), 4);
+        assert_eq!(window, [0; 4]);
+        assert_eq!(open.offset(), 13);
+        let (_, held_at, held) = open.with_held();
+        assert_eq!((held_at, held), (10, b"abc".as_slice()));
+        assert!(open.flush().is_err());
+        assert!(open.finish().is_err());
+        assert!(open.flush().is_ok());
+    }
 
     /// A real EOF (not a positive short read or EINTR) ends a partial window.
     #[test]

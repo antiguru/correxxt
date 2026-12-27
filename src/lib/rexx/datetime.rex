@@ -306,8 +306,7 @@ unreadable:
 -- r[class.datetime.new.init-again]. The count of the arguments picks the form;
 -- the argument types and conversions follow r[class.datetime.sends.new].
 ::method init
-  expose stamp zone weekStart
-  weekStart = self~class~weekStarts['DEFAULT']
+  expose stamp zone
   numeric digits 18
   count = arg()
   if count > 8 then raise syntax 93.902 array(8)
@@ -473,54 +472,32 @@ whole: procedure
   numeric digits 18
   return self~daySeconds * 1000000 + self~microseconds
 
--- r[class.datetime.period]
--- The first weekdays of a class by key: DEFAULT for a new instance, ISO, and
--- LOCALE once the host has been asked.
-::attribute weekStarts class private get
-  expose weekStarts
-  if \var('WEEKSTARTS') then do
-    weekStarts = .stringtable~new
-    weekStarts['DEFAULT'] = 1
-    weekStarts['ISO'] = 1
+-- r[class.datetime.period.weekday]: a first weekday as a number from 1 for
+-- Monday to 7 for Sunday. Only startOf and endOf send this, for a Week.
+::method weekStartNumber private
+  use strict arg start
+  word = start~upper
+  if word = 'ISO' then return 1
+  if word = 'LOCALE' then return self~class~localeWeekStart
+  if datatype(start, 'W') then do
+    number = start + 0
+    if number >= 1 & number <= 7 then return number
   end
-  return weekStarts
-::attribute weekStarts class private set
-
--- r[class.datetime.period.scope]: the receiver's first weekday, private, as
--- setStartOfWeek is.
-::attribute weekStart private get
-  expose weekStart
-  if \var('WEEKSTART') then weekStart = self~class~weekStarts['DEFAULT']
-  return weekStart
-::attribute weekStart private set
-
--- r[class.datetime.period]: only startOf and endOf send this, for a Week.
-::method setStartOfWeek private
-  expose weekStart
-  use strict arg start, scope = 'Instance'
-  days = .array~of('MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN')
-  named = days~index(start~left(3)~upper)
-  select
-    when start~upper = 'LOCALE' then do
-      if \self~class~weekStarts~hasIndex('LOCALE') then self~class~weekStarts['LOCALE'] = self~fetchLocaleFirstDayOfWeek
-      first = self~class~weekStarts['LOCALE']
-    end
-    when start = 'ISO' then first = self~class~weekStarts['ISO']
-    when \named~isNil then first = named
-    when datatype(start, 'W') then first = start
-    otherwise first = -1
+  else do number = 1 to 7
+    if abbrev(word('MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY SATURDAY SUNDAY', number), word, 3) then return number
   end
-  -- A name or LOCALE and ISO are always a weekday, a number only 0 to 7.
-  if first < 0 | first > 7 then
-    raise syntax 88.916 array(1, 'weekday name, number, ISO or Locale', start)
-  weekStart = +first
-  if abbrev('CLASS', translate(scope), 1) then self~class~weekStarts['DEFAULT'] = weekStart
+  raise syntax 88.916 array(4, 'weekday name, number from 1 to 7, ISO or Locale', start)
+
+-- r[class.datetime.period.locale]: a class asks the host once and keeps the
+-- answer, Monday included where the host does not say.
+::method localeWeekStart class private
+  expose first
+  if \var('FIRST') then first = self~fetchLocaleFirstDayOfWeek
   return first
 
--- The host's first weekday, or the class default where the host does not say.
--- setStartOfWeek keeps the answer, default included, for later calls.
-::method fetchLocaleFirstDayOfWeek private
-  -- A failed host command is answered by the default, not traced.
+-- The host's first weekday, or Monday where the host does not say.
+::method fetchLocaleFirstDayOfWeek class private
+  -- A failed host command is answered by Monday, not traced.
   trace off
   platform = translate(word(SysVersion(), 1))
   day = 0
@@ -540,55 +517,47 @@ whole: procedure
       if rc = 0 & answer.0 > 0 then if datatype(answer.1, 'W') then if answer.1 >= 1 & answer.1 <= 7 then day = (answer.1 + 5) // 7 + 1
     end
   end
-  if day < 1 | day > 7 then day = self~class~weekStarts['DEFAULT']
+  if day < 1 | day > 7 then day = 1
   return day
 
--- Arguments 4 and 5 are the first weekday and its scope, read only for a Week.
 ::method startOf
-  use arg period = '', shift = 0, timeOption = 'Start'
-  return self~periodBoundary(period, shift, timeOption, 0, arg(4, 'E'), arg(4), arg(5, 'E'), arg(5))
+  use strict arg period, shift = 0, timeOption = 'Start', firstWeekday = 'ISO'
+  return self~periodBoundary(period, shift, timeOption, firstWeekday, 0)
 
 ::method endOf
-  use arg period = '', shift = 0, timeOption = 'End'
-  return self~periodBoundary(period, shift, timeOption, 1, arg(4, 'E'), arg(4), arg(5, 'E'), arg(5))
+  use strict arg period, shift = 0, timeOption = 'End', firstWeekday = 'ISO'
+  return self~periodBoundary(period, shift, timeOption, firstWeekday, 1)
 
+-- r[class.datetime.period]
 ::method periodBoundary private
-  expose stamp zone weekStart
-  use strict arg period, shift, timeOption, ending, hasStart, start, hasScope, scope
-  numeric digits 18
-  if \var('STAMP') then parse value 0 0 with stamp zone
-  if \var('WEEKSTART') then weekStart = self~class~weekStarts['DEFAULT']
-  unit = translate(period)
-  if ending then operation = 'endOf'
-  else operation = 'startOf'
-  -- r[class.datetime.period]: a first weekday is applied for a Week only. endOf
-  -- applies it before it checks the shift and startOf after, and the instance
-  -- keeps it whatever else the call raises.
-  if ending then call applyWeekStart
+  expose stamp zone
+  use strict arg period, shift, timeOption, firstWeekday, ending
   -- The shift is a whole number at the default 9 digits, as ooRexx's
   -- DateTime checks it (#1963).
-  numeric digits 9
   whole = datatype(shift, 'W')
   numeric digits 18
+  if \var('STAMP') then parse value 0 0 with stamp zone
+  if ending then operation = 'endOf'
+  else operation = 'startOf'
   if \whole then raise syntax 88.903 array(operation'_shift', shift)
-  if \ending then call applyWeekStart
   daySize = 86400000000
   days = stamp % daySize
   limit = 3652059 * daySize
   size = 0
   select
-    when abbrev('MINUTE', unit, 3) then size = 60000000
-    when abbrev('HOUR', unit, 1) then size = 3600000000
-    when abbrev('DAY', unit, 1) then size = daySize
-    when abbrev('WEEK', unit, 1) then size = 7 * daySize
-    when abbrev('MONTH', unit, 2) then months = 1
-    when abbrev('QUARTER', unit, 1) then months = 3
-    when abbrev('YEAR', unit, 1) then months = 12
-    when abbrev('DECADE', unit, 2) then months = 120
-    when abbrev('CENTURY', unit, 1) then months = 1200
-    when abbrev('MILLENNIUM', unit, 3) then months = 12000
-    otherwise raise syntax 88.916 array('period', 'calendar period', period)
+    when 'MINUTE'~caselessAbbrev(period, 3) then size = 60000000
+    when 'HOUR'~caselessAbbrev(period, 1) then size = 3600000000
+    when 'DAY'~caselessAbbrev(period, 1) then size = daySize
+    when 'WEEK'~caselessAbbrev(period, 1) then size = 7 * daySize
+    when 'MONTH'~caselessAbbrev(period, 2) then months = 1
+    when 'QUARTER'~caselessAbbrev(period, 1) then months = 3
+    when 'YEAR'~caselessAbbrev(period, 1) then months = 12
+    when 'DECADE'~caselessAbbrev(period, 2) then months = 120
+    when 'CENTURY'~caselessAbbrev(period, 1) then months = 1200
+    when 'MILLENNIUM'~caselessAbbrev(period, 3) then months = 12000
+    otherwise raise syntax 88.916 array(1, 'calendar period', period)
   end
+  if size = 7 * daySize then first = self~weekStartNumber(firstWeekday)
   if abs(shift) > 5258966400 then signal outside
   if size = 0 then do
     serial = self~year * 12 + self~month - 1
@@ -600,41 +569,28 @@ whole: procedure
       month = serial // 12 + 1
       days = date('B', right(year, 4, 0) || right(month, 2, 0) || '01', 'S')
     end
-    days -= ending
-    count = days * daySize
+    count = (days - ending) * daySize
   end
-  else if size < daySize then
+  else if size <= daySize then
     count = (stamp % size + shift + ending) * size - ending
   else do
-    if size = 7 * daySize then days -= (self~weekDay - weekStart + 7) // 7
+    days -= (self~weekDay - first + 7) // 7
     count = days * daySize + (shift + ending) * size - ending * daySize
   end
-  if size = 0 | size >= daySize then do
-    option = translate(timeOption)
+  -- The time option applies to a period longer than a day.
+  if size = 0 | size > daySize then
     select
-      when ending & size == daySize then count += daySize - 1
-      when abbrev('START', option, 1) then nop
-      when abbrev('END', option, 1) then count += daySize - 1
-      when abbrev('RESPECT', option, 1) then count += stamp // daySize
+      when 'START'~caselessAbbrev(timeOption, 1) then nop
+      when 'END'~caselessAbbrev(timeOption, 1) then count += daySize - 1
+      when 'RESPECT'~caselessAbbrev(timeOption, 1) then count += stamp // daySize
       otherwise raise syntax 40.920 array('StartOf/EndOf', 'TimeOption', 'Respect, Start or End', timeOption)
     end
-  end
   if count < 0 | count >= limit then signal outside
-  return self~class~new(count, self~offset)
+  answer = self~class~new(count, self~offset)
+  answer~setTimestamp(count, zone)
+  return answer
 outside:
   raise syntax 88.917 array(2, 'period shift outside the DateTime range')
-
-applyWeekStart:
-  if hasStart & abbrev('WEEK', unit, 1) then do
-    -- Only the word Class, in any case, selects the class.
-    if hasScope then do
-      if scope~upper = 'CLASS' then scopeWord = 'Class'
-      else scopeWord = 'Instance'
-    end
-    else scopeWord = 'Instance'
-    self~setStartOfWeek(start, scopeWord)
-  end
-  return
 
 -- r[class.datetime.calendar]
 ::method weekDay
