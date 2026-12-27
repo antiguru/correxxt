@@ -65,6 +65,43 @@ fn linein_sees_an_overwrite_from_another_handle_between_calls() {
     );
 }
 
+/// `QUERY POSITION SYS` answers the end of what a LINEIN read from the file, and so it does after a
+/// SEEK past the end, and the end of a write after that write.
+#[test]
+fn the_host_offset_is_behind_what_a_line_read_took() {
+    check(
+        "linein-host-offset",
+        &b"0123456789abcde\n".repeat(300),
+        "s = .Stream~new('data.txt')\n\
+         say s~open('both nobuffer') s~query('position sys')\n\
+         say s~linein s~query('position sys') s~query('position read')\n\
+         say s~linein(3) s~query('position sys')\n\
+         say s~seek('9999 read') s~query('position sys')\n\
+         say s~seek('4001 read') s~linein s~query('position sys')\n\
+         say s~charout('X', 1) s~query('position sys') s~linein s~query('position sys')\n",
+        "READY: 0\n0123456789abcde 4096 17\n0123456789abcde 4128\n9999 4128\n\
+         4001 0123456789abcde 4800\n0 1 0123456789abcde 4800\n",
+    );
+}
+
+/// The descriptor that `QUERY HANDLE` tells stands where the stream's line reads have left it,
+/// those before the query and those after it.
+#[cfg(unix)]
+#[test]
+fn a_told_descriptor_moves_with_the_line_reads() {
+    check(
+        "linein-told-handle",
+        &b"0123456789abcde\n".repeat(300),
+        "s = .Stream~new('data.txt')\n\
+         x = s~linein\n\
+         h = .Stream~new('HANDLE:' || s~query('handle'))\n\
+         say h~open('read') h~query('position sys')\n\
+         say s~linein h~query('position sys')\n\
+         say h~linein(4) s~query('position sys')\n",
+        "READY: 4096\n0123456789abcde 4112\n0123456789abcde 4144\n",
+    );
+}
+
 /// Files whose last line has no line end, or has one, with sizes around one and two 4096-byte
 /// chunks: a name, the bytes, and the number of lines and the length of the last one.
 fn chunk_sized_files() -> Vec<(String, Vec<u8>, String)> {
@@ -126,6 +163,7 @@ fn check_redirected(case: &str, data: &[u8], program: &str, expected: &str) {
     let input = fs::File::open(dir.join("data.txt")).expect("the input file opens");
     let child = Command::new(env!("CARGO_BIN_EXE_rexx"))
         .arg(&path)
+        .current_dir(&dir)
         .stdin(Stdio::from(input))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -409,6 +447,18 @@ fn check_descriptor(case: &str, data: &[u8], program: &str, expected: &str) {
     check_with_others(case, data, &program, expected);
 }
 
+/// [`check_descriptor`] in a process of its own, where no other test takes or gives up a descriptor,
+/// for a program that names the number of one. `pair()` makes two objects.
+#[cfg(unix)]
+fn check_numbers(case: &str, data: &[u8], program: &str, expected: &str) {
+    let program = format!(
+        "s = .stream~new('data.txt')\n{program}exit\n\
+         sys: return '('arg(1)~query('position sys')')'\n\
+         pair: return .array~of(1, 2)\n"
+    );
+    check_redirected(case, data, &program, expected);
+}
+
 /// Three short lines and `count` of 3000 characters, so that the 4096 bytes a read takes end inside
 /// a line.
 fn short_and_long_lines(count: usize) -> Vec<u8> {
@@ -552,6 +602,102 @@ fn a_stream_on_the_same_descriptor_sees_where_it_is() {
          say sys(h) s~linein s~linein~length s~lines sys(h)\n\
          say h~seek('=4 read line') sys(s) s~seek('+1 read line') sys(h)\n",
         "6 a b 4\n(4) c 2999 2 (3006)\n4 (4096) 6 (7102)\n",
+    );
+}
+
+/// So does one on a number that the program wasn't told for the stream that has it now: here the one
+/// of a stream closed since, which the next open takes again.
+#[cfg(unix)]
+#[test]
+fn a_stream_on_a_number_of_an_earlier_open_sees_where_the_descriptor_is() {
+    check_numbers(
+        "descriptor-number-again",
+        &short_and_long_lines(3),
+        "s~open('read'); n = s~query('handle'); s~close\n\
+         s~open('read'); say s~linein s~lines s~linein(3, 0)'.'\n\
+         h = .stream~new('HANDLE:'n); h~open('read')\n\
+         say sys(h) s~linein sys(h) s~lines sys(h) (n = s~query('handle'))\n\
+         s~close; h~close\n\
+         s~open('read'); say s~linein(2)\n\
+         h = .stream~new('HANDLE:'n); say h~chars sys(h) (n = s~query('handle'))\n",
+        "a 5 .\n(4098) c (4100) 3 (6) 1\nb\n9006 (4098) 1\n",
+    );
+}
+
+/// So does one on a number that the program was never told.
+#[cfg(unix)]
+#[test]
+fn a_stream_on_a_guessed_number_sees_where_the_descriptor_is() {
+    check_numbers(
+        "descriptor-number-guessed",
+        &short_and_long_lines(3),
+        "s~open('read'); say s~linein s~lines s~linein(3, 0)'.'; found = 0\n\
+         do n = 3 to 60 until found\n\
+           h = .stream~new('HANDLE:'n); h~open('read'); found = sys(h) = '(4098)'\n\
+         end\n\
+         say sys(h) s~linein sys(h) s~lines sys(h) (n = s~query('handle'))\n",
+        "a 5 .\n(4098) c (4100) 3 (6) 1\n",
+    );
+}
+
+/// A number goes from stream to stream, the ones that `HANDLE:n` opened included, and tells where its
+/// newest descriptor is. A stream that was on it before keeps the descriptor that it opened.
+#[cfg(unix)]
+#[test]
+fn a_number_taken_again_tells_the_place_of_the_stream_that_has_it() {
+    check_numbers(
+        "descriptor-number-taken",
+        &short_and_long_lines(3),
+        "s~open('read'); n = s~query('handle'); say s~linein s~linein(3)\n\
+         h = .stream~new('HANDLE:'n); h~open('read'); m = h~query('handle'); s~close\n\
+         t = .stream~new('data.txt'); t~open('read'); say t~linein(2)\n\
+         k = .stream~new('HANDLE:'n); k~open('read')\n\
+         say sys(k) sys(h) t~linein sys(k) sys(h) (n = t~query('handle'))\n\
+         x = .stream~new('HANDLE:'m); x~open('read'); say sys(x) h~linein~length sys(x)\n\
+         h~close; x~close; k~close\n\
+         u = .stream~new('data.txt'); u~open('read'); say u~linein u~lines\n\
+         x = .stream~new('HANDLE:'m); x~open('read')\n\
+         say sys(x) u~linein sys(x) (m = u~query('handle'))\n",
+        "a c\nb\n(4098) (4100) c (4100) (4100) 1\n(4100) 1 (4096)\na 5\n(2) b (4098) 1\n",
+    );
+}
+
+/// The number of a stream that nobody closed is free once its object is gone, and the next stream
+/// that takes it is the one that it names.
+#[cfg(unix)]
+#[test]
+fn a_number_of_a_dropped_stream_is_the_next_one_s() {
+    check_numbers(
+        "descriptor-number-dropped",
+        &short_and_long_lines(3),
+        "s~open('read'); n = s~query('handle'); say s~linein; s = .nil\n\
+         do until n = m\n\
+           do 10000; call pair; end\n\
+           s = .stream~new('data.txt'); s~open('read'); call linein s\n\
+           m = s~query('handle'); s~close\n\
+         end\n\
+         s~open('read'); say s~linein s~lines s~linein(3, 0)'.'\n\
+         h = .stream~new('HANDLE:'n); h~open('read')\n\
+         say sys(h) s~linein sys(h) (n = s~query('handle'))\n\
+         s = .nil; do 100000; call pair; end\n\
+         say sys(h) h~linein~length sys(h)\n",
+        "a\na 5 .\n(4098) c (4100) 1\n(4100) 1 (4096)\n",
+    );
+}
+
+/// Every stream on one number sees where the others leave it.
+#[cfg(unix)]
+#[test]
+fn two_streams_on_one_number_see_where_the_descriptor_is() {
+    check_numbers(
+        "descriptor-number-twice",
+        &short_and_long_lines(3),
+        "s~open('read'); n = s~query('handle'); s~close; s~open('read'); say s~linein\n\
+         h = .stream~new('HANDLE:'n); h~open('read'); k = .stream~new('HANDLE:'n); k~open('read')\n\
+         say sys(h) sys(k) h~linein sys(s) sys(k) s~linein sys(h) sys(k) s~linein(2, 0)'.' sys(h) sys(k)\n\
+         say k~linein(4)~length sys(s) sys(h)\n\
+         h~close; say s~linein~length sys(k) k~lines sys(s)\n",
+        "a\n(4096) (4096) a (4096) (4096) b (4098) (4098) . (4096) (4096)\n2999 (4102) (4102)\n1 (4098) 2 (3006)\n",
     );
 }
 

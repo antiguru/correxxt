@@ -197,10 +197,10 @@ impl FileConsole {
             return None;
         }
         let offset = file.stream_position().unwrap_or(0);
+        // The process's children and `left_at` see the offset, so it stays a
+        // shared one.
         let mut open = correxxt_core::OpenFile::new(file, 1, false, false);
         open.read_position = as_position(offset + 1);
-        // The process's children and `left_at` see the offset.
-        open.share_offset();
         Some(FileConsole {
             open,
             buffered: Vec::new(),

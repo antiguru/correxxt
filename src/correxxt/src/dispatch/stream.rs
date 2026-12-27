@@ -13,11 +13,12 @@ pub(super) use query::{
 mod read;
 
 mod opening;
+pub(crate) use opening::OpenedStreams;
 mod options;
 mod seeking;
 
 use correxxt_cast::CastFrom;
-use opening::{Opened, host_number, mode_for, open_as_asked, open_unasked};
+use opening::{Opened, host_number, mode_for, open_as_asked, open_unasked, shares_offset};
 use options::{Access, OpenOptions, Records, SeekOptions, Unit};
 use read::{read_at, read_line_from, transient_has_data};
 use seeking::{Seekable, seek_standard_output, start_of_line};
@@ -445,8 +446,10 @@ fn finish_open(
         ..mode_for(options.access)
     };
     state.set_append_extent(if append { opened.size } else { 0 });
-    state.open = Some(opened.at(write_position, options.nobuffer, descriptor.is_some()));
+    let shared = shares_offset(descriptor.is_some(), &state.qualified);
+    state.open = Some(opened.at(write_position, options.nobuffer, shared));
     state.status = StreamStatus::Ready;
+    note_open(interp, receiver, shared);
     Ok(Some(interp.text(b"READY:")))
 }
 
@@ -814,9 +817,24 @@ fn ensure_open(
     }
     state.mode = mode;
     state.set_append_extent(0);
-    state.open = Some(opened.at(write_position, false, descriptor.is_some()));
+    let shared = shares_offset(descriptor.is_some(), &state.qualified);
+    state.open = Some(opened.at(write_position, false, shared));
     state.status = StreamStatus::Ready;
+    note_open(interp, receiver, shared);
     Ok(true)
+}
+
+/// Notes that `receiver` has opened a file, which `shared` says is on a descriptor that someone else
+/// can use ([`shares_offset`]). Then the descriptor of every open stream is put where it belongs and
+/// kept there, as this one may be a duplicate of any of them: a program can name a number that it was
+/// told for a stream closed since, or that it was never told. So no stream has to know who may have
+/// its number.
+fn note_open(interp: &mut Interp, receiver: ObjRef, shared: bool) {
+    if shared {
+        interp.opened_streams.share(&mut interp.heap);
+    } else {
+        interp.opened_streams.add(&mut interp.heap, receiver);
+    }
 }
 
 /// The descriptor a `HANDLE:n` stream for some `n` other than 0, 1 and 2
@@ -1202,7 +1220,7 @@ fn charin_now(
         return notready(interp, receiver, status, Vec::new());
     }
     if let Some(start) = start {
-        if start > as_position(size_of(open.flushed())) {
+        if start > as_position(size_of(open.written())) {
             return notready(interp, receiver, StreamStatus::NotReady, Vec::new());
         }
         open.read_position = start;
@@ -2374,7 +2392,7 @@ fn chars_now(
         }
         return Ok(Some(interp.text(if waiting { b"1" } else { b"0" })));
     }
-    let left = (as_position(size_of(open.flushed())) - (open.read_position - 1)).max(0);
+    let left = (as_position(size_of(open.written())) - (open.read_position - 1)).max(0);
     Ok(Some(interp.text_built(left.to_string().into_bytes())))
 }
 
@@ -2443,8 +2461,8 @@ fn lines_now(
         return Ok(Some(interp.text(if waiting { b"1" } else { b"0" })));
     }
     // Measured once, after the held writes: the counts below take this size too.
-    let _ = open.flush();
-    let bytes = size_of(open.file());
+    let settled = settle(open);
+    let bytes = size_of(open.written());
     let size = as_position(bytes);
     if open.read_position > size {
         return Ok(Some(interp.text(b"0")));
@@ -2460,7 +2478,7 @@ fn lines_now(
     if quick {
         return Ok(Some(interp.text(b"1")));
     }
-    if let Err(status) = settle(open) {
+    if let Err(status) = settled {
         return notready(interp, receiver, status, b"0".to_vec());
     }
     let answer = lines_after(open, open.read_position, bytes).unwrap_or(0);

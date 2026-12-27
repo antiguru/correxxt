@@ -19,8 +19,8 @@ thread_local! {
     static SIZE_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// What this thread has done so far: the bytes that [`read_from`] has read,
-/// and how often [`size_of`] has asked for a size.
+/// What this thread has done so far: the bytes that [`read_from`] and
+/// [`follows_line_end`] have read, and how often [`size_of`] has asked for a size.
 #[cfg(test)]
 pub(crate) fn file_work() -> (usize, usize) {
     (
@@ -101,27 +101,6 @@ pub(crate) fn read_from(
     Ok(out)
 }
 
-/// Read into a bounded window at a 1-based position, returning the bytes filled.
-/// Retry interruptions and keep reading after a positive short read.
-pub(crate) fn read_into(
-    file: &mut (impl std::io::Read + std::io::Seek),
-    position: u64,
-    buffer: &mut [u8],
-) -> std::io::Result<usize> {
-    use std::io::ErrorKind;
-    seek_to_position(file, position)?;
-    let mut filled = 0;
-    while filled < buffer.len() {
-        match file.read(&mut buffer[filled..]) {
-            Ok(0) => break,
-            Ok(count) => filled += count,
-            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
-            Err(error) => return Err(error),
-        }
-    }
-    Ok(filled)
-}
-
 /// The lines from `position` to the end, counted as follows: an unterminated
 /// final line counts.
 pub(crate) fn count_lines_from(file: &mut std::fs::File, position: u64) -> std::io::Result<u64> {
@@ -184,7 +163,7 @@ fn leaving_at<T>(
     offset: Option<u64>,
     work: impl FnOnce(&mut correxxt_core::OpenFile) -> std::io::Result<T>,
 ) -> std::io::Result<T> {
-    let offset = offset.unwrap_or_else(|| open.offset());
+    let offset = offset.unwrap_or_else(|| open.place());
     let answer = work(open)?;
     open.leave_at(offset);
     Ok(answer)
@@ -209,8 +188,7 @@ pub(crate) fn line_count(
     open: &mut correxxt_core::OpenFile,
     record_length: u64,
 ) -> std::io::Result<u64> {
-    let _ = open.flush();
-    let size = size_of(open.file());
+    let size = size_of(open.written());
     if record_length > 0 {
         let whole = size.checked_div(record_length).unwrap_or(0);
         return Ok(whole + u64::from(!size.is_multiple_of(record_length)));
@@ -330,7 +308,7 @@ pub(crate) fn total_intact(open: &mut correxxt_core::OpenFile) -> bool {
     if open.line_total_digest.is_none() {
         return false;
     }
-    let size = size_of(open.file());
+    let size = size_of(open.written());
     let end = as_position(size) + 1;
     size <= DEBUG_CHECK_BYTES
         && digest_before(open.flushed_to_seek(), end) == open.line_total_digest
@@ -375,7 +353,7 @@ pub(crate) fn pass_line(open: &mut correxxt_core::OpenFile, from: i64, next: i64
     let line = line + i64::from(ended);
     // The checks of a debug build read the file, and the descriptor stays
     // where the read left it.
-    let read_end = cfg!(debug_assertions).then(|| open.offset());
+    let read_end = cfg!(debug_assertions).then(|| open.place());
     let trusted = cfg!(debug_assertions) && size <= DEBUG_CHECK_BYTES && mark_intact(open);
     if trusted {
         assert_eq!(
@@ -444,14 +422,14 @@ pub(crate) fn record_start(line: i64, record_length: u64) -> Option<i64> {
 /// Line ends are counted from the start every time (rexxref
 /// iostrms.xml:476-490).
 pub(crate) fn seek_line(open: &mut correxxt_core::OpenFile, target: i64) -> (u64, i64) {
-    let _ = open.flush();
+    open.written();
     if target <= 1 {
         return (1, 1);
     }
     let line = u64::try_from(target).unwrap_or(1);
     let counted = open.line_total().is_some();
     if counted {
-        let size = size_of(open.file());
+        let size = size_of(open.written());
         // A count that fails has dropped the mark, and the walk from the start
         // then answers for a file that can't be read.
         let _ = recount_if_resized(open, size);
@@ -469,9 +447,12 @@ pub(crate) fn seek_line(open: &mut correxxt_core::OpenFile, target: i64) -> (u64
         _ => (1, 1),
     };
     let trusted = cfg!(debug_assertions)
-        && size_of(open.file()) <= DEBUG_CHECK_BYTES
+        && size_of(open.written()) <= DEBUG_CHECK_BYTES
         && (from == 1 || mark_intact(open));
-    let walked = seek_forward_lines(open.flushed_to_seek(), from, line - from_line);
+    let walked = match line - from_line {
+        0 => Ok((0, from)),
+        count => seek_forward_lines(open.flushed_to_seek(), from, count),
+    };
     let read = walked.is_ok();
     let (moved, at) = walked.unwrap_or((0, from));
     let reached = from_line + moved;
@@ -505,9 +486,19 @@ pub(crate) fn seek_line(open: &mut correxxt_core::OpenFile, target: i64) -> (u64
 
 /// Whether the character before `position` is a line end.
 fn follows_line_end(open: &mut correxxt_core::OpenFile, position: i64) -> bool {
-    position > 1
-        && read_from(open.flushed_to_seek(), offset_of(position - 1), 1)
-            .is_ok_and(|before| before == b"\n")
+    if position <= 1 {
+        return false;
+    }
+    let mut before = [0];
+    if !matches!(
+        open.read_window(offset_of(position - 2), &mut before, None),
+        Ok(1)
+    ) {
+        return false;
+    }
+    #[cfg(test)]
+    FILE_READ_BYTES.with(|bytes| bytes.set(bytes.get() + 1));
+    before == *b"\n"
 }
 
 /// Moves forward over up to `count` line ends from `position`, answering how
@@ -546,11 +537,11 @@ pub(crate) fn line_of(
     position: i64,
     record_length: u64,
 ) -> std::io::Result<i64> {
-    let _ = open.flush();
+    open.written();
     if record_length > 0 {
         return Ok((position.max(1) - 1) / as_position(record_length) + 1);
     }
-    let size = size_of(open.file());
+    let size = size_of(open.written());
     let position = within(position, size);
     if !resized(open, size)
         && let Some(line) = line_at_hand(open, position)
@@ -586,7 +577,10 @@ fn text_line_of(
     };
     let trusted =
         cfg!(debug_assertions) && size <= DEBUG_CHECK_BYTES && (from == 1 || mark_intact(open));
-    let line = from_line + line_ends_between(open.flushed_to_seek(), from, position)?;
+    let line = match from == position {
+        true => from_line,
+        false => from_line + line_ends_between(open.flushed_to_seek(), from, position)?,
+    };
     if trusted {
         assert_eq!(
             line,
@@ -621,50 +615,6 @@ pub(crate) fn line_ends_between(
 
 #[cfg(test)]
 mod tests {
-    use std::io::{self, ErrorKind, Read, Seek, SeekFrom};
-
-    use super::read_into;
-
-    /// A real EOF (not a positive short read or EINTR) ends a partial window.
-    #[test]
-    fn a_positioned_read_fills_across_short_reads_and_interrupts() {
-        struct Scripted(usize);
-
-        impl Seek for Scripted {
-            fn seek(&mut self, from: SeekFrom) -> io::Result<u64> {
-                assert_eq!(from, SeekFrom::Start(2));
-                assert_eq!(self.0, 0);
-                self.0 = 1;
-                Ok(2)
-            }
-        }
-
-        impl Read for Scripted {
-            fn read(&mut self, dst: &mut [u8]) -> io::Result<usize> {
-                self.0 += 1;
-                match self.0 {
-                    2 | 4 => Err(ErrorKind::Interrupted.into()),
-                    3 => {
-                        dst[..2].copy_from_slice(b"ab");
-                        Ok(2)
-                    }
-                    5 => {
-                        dst[0] = b'c';
-                        Ok(1)
-                    }
-                    6 => Ok(0),
-                    _ => panic!("read after EOF"),
-                }
-            }
-        }
-
-        let mut file = Scripted(0);
-        let mut chunk = [b'!'; 5];
-        assert_eq!(read_into(&mut file, 3, &mut chunk).unwrap(), 3);
-        assert_eq!(&chunk, b"abc!!");
-        assert_eq!(file.0, 6);
-    }
-
     /// The count is that of the bytes however they fall into chunks, for a last
     /// line with and without a line end, from any position.
     #[test]
@@ -737,6 +687,24 @@ mod tests {
             "{read} bytes read from a {}-byte file",
             contents.len()
         );
+        drop(open);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    /// A line query that reads nothing leaves the descriptor where it is, which
+    /// is not where writes that the file doesn't take end.
+    #[test]
+    fn a_line_query_behind_writes_that_stay_held_moves_nothing() {
+        use super::line_of;
+
+        let path =
+            std::env::temp_dir().join(format!("correxxt-line-query-held-{}", std::process::id()));
+        std::fs::write(&path, b"a\nb\n").unwrap();
+        let file = std::fs::File::open(&path).unwrap();
+        let mut open = correxxt_core::OpenFile::new(file, 1, false, true).with_own_offset();
+        open.write(4, b"c\n").unwrap();
+        assert_eq!(line_of(&mut open, 1, 0).unwrap(), 1);
+        assert_eq!((open.offset(), open.place()), (6, 4));
         drop(open);
         std::fs::remove_file(path).unwrap();
     }

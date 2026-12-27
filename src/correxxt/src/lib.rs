@@ -2102,6 +2102,8 @@ struct Interp {
     out: Vec<u8>,
     /// The lines among what has been written there.
     output_lines: output_lines::OutputLines,
+    /// The streams that have opened a file of their own.
+    opened_streams: dispatch::stream::OpenedStreams,
     /// The trace sink, which becomes `Outcome::stderr`.
     trace: Vec<u8>,
     /// The length past which `out` is handed to the stdout sink after a
@@ -3039,6 +3041,7 @@ impl Interp {
             special_methods: method_rows::MethodRows::new(),
             out: Vec::new(),
             output_lines: Default::default(),
+            opened_streams: Default::default(),
             trace: Vec::new(),
             say_bound: usize::MAX,
             out_bound: usize::MAX,
@@ -4259,6 +4262,8 @@ impl Interp {
             special_methods: _,
             out: _,
             output_lines: _,
+            // A stream that nothing else holds is collected, and its file closed with it.
+            opened_streams: _,
             trace: _,
             say_bound: _,
             out_bound: _,
