@@ -888,7 +888,7 @@ impl Surface for Interp {
 
     fn halt(&mut self, all: bool) {
         if all {
-            self.halt_all_ending(true);
+            self.halt_all();
         } else {
             self.halt_running();
         }

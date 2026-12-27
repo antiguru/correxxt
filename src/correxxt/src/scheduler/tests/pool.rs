@@ -1871,3 +1871,28 @@ fn a_run_ending_with_a_call_in_flight_serves_the_call_then_drops_the_interpreter
     assert_eq!(ran.stdout(), "");
     assert_eq!(ran.pool_released, Some(true), "{}", ran.stderr());
 }
+
+/// A command whose wait is made on the baton, as with a pool of no thread, is ended by the halt
+/// that ends its wait, as one whose wait leaves the baton is.
+// spec: conc.halt.pending.deviation.10
+#[cfg(unix)]
+#[test]
+fn a_halt_ends_a_command_waited_for_on_the_baton() {
+    let ran = run_shaped(
+        "late = SysTempFileName('/tmp/on-baton-????')\n\
+         w = .w~new\nm = .message~new(w, 'run', 'i', late)\nw~me = m\nm~start\n\
+         say m~result\ncall SysSleep 0.8\nsay 'went on' SysFileExists(late)\n\
+         call SysFileDelete late\n\
+         ::class w\n::attribute me\n::method run\n  use arg late\n  signal on halt\n\
+         \x20 address system 'sleep 0.4; touch' late '; :' self~me~halt\n  return 'not reached'\n\
+         halt: return 'rc' rc\n",
+        Shape {
+            bound: Some(0),
+            ..SHAPE
+        },
+    )
+    .expect("the run did not panic");
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "rc -4\nwent on 0\n");
+    assert_eq!(ran.spawned, 0);
+}

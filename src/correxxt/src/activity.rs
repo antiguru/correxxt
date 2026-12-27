@@ -330,6 +330,10 @@ pub(crate) struct Activity {
     /// re-raises in the caller, rather than one its arguments' conversion
     /// raised on the way in.
     pub(crate) native_reraise: bool,
+    /// The threads the activity's native code has run on, as
+    /// [`crate::signal::current_thread`] names them, each once: what
+    /// `RexxSetHalt` finds the activity by ([`crate::scheduler::Named`]).
+    pub(crate) native_threads: Vec<usize>,
     /// Whether the failure an extension's method or routine call is answering
     /// is the error the native boundary reports for an untrapped `HALT` or
     /// `NOMETHOD` the call raised. It is reported from the native level, which
@@ -564,11 +568,6 @@ pub(crate) struct Activity {
     /// the clause runs again; `None` while it runs or is parked on anything
     /// else.
     pub(crate) parked_block: Option<u64>,
-    /// Whether the halt request queued for this activity interrupts the
-    /// command whose wait it ends: a program or native code asked for it. A
-    /// signal's leaves the command alone, since Ctrl-C at a terminal reaches
-    /// the command by itself.
-    pub(crate) halt_ends_command: bool,
     /// The token of the socket wait it is parked on, until that wait's end
     /// has been posted; `None` while it runs or is parked on
     /// anything else.
@@ -719,6 +718,15 @@ pub(crate) enum Spawner {
 }
 
 impl Activity {
+    /// Whether the halt request queued for this activity ends the command
+    /// whose wait it ends: a program or native code asked for it, and no
+    /// signal. Ctrl-C at a terminal reaches the command by itself, which a
+    /// signal's request would interrupt a second time
+    /// (`r[conc.halt.pending.deviation.10]`).
+    pub(crate) fn halt_ends_command(&self) -> bool {
+        (self.pending_traps.iter()).any(|pending| pending.request && pending.signals.is_empty())
+    }
+
     /// The objects the raise of a condition supplied for its condition object:
     /// `ADDITIONAL`, `RESULT`, `DESCRIPTION`, `RC`, and the object it was
     /// raised from.
@@ -897,6 +905,7 @@ impl Activity {
             failure_frame: _,
             failure_frames: _,
             native_reraise: _,
+            native_threads: _,
             native_reported_on_return: _,
             dispatcher: _,
             target_write: _,
@@ -965,7 +974,6 @@ impl Activity {
             scoped_guard: _,
             semaphore_wait: _,
             parked_block: _,
-            halt_ends_command: _,
             parked_socket: _,
             waiting_traced: _,
             #[cfg(feature = "pinning")]
@@ -1091,6 +1099,7 @@ impl Activity {
             failure_propagated: Propagated::default(),
             failure_reraised: false,
             native_reraise: false,
+            native_threads: Vec::new(),
             native_reported_on_return: false,
             dispatcher: None,
             target_write: None,
@@ -1160,7 +1169,6 @@ impl Activity {
             scoped_guard: None,
             semaphore_wait: None,
             parked_block: None,
-            halt_ends_command: false,
             parked_socket: None,
             waiting_traced: None,
             trace_cache: crate::trace::TraceCache::of(crate::trace::TraceMode::OFF, false),
@@ -1313,6 +1321,8 @@ impl Activity {
             failure_origin: _,
             failure_propagated: _,
             failure_reraised: _,
+            // Thread names.
+            native_threads: _,
             // Flags and an activation identity.
             native_reraise: _,
             native_reported_on_return: _,
@@ -1390,7 +1400,6 @@ impl Activity {
             scoped_guard: _,
             semaphore_wait: _,
             parked_block: _,
-            halt_ends_command: _,
             parked_socket: _,
             waiting_traced: _,
             #[cfg(feature = "pinning")]
@@ -1502,6 +1511,7 @@ impl Activity {
             request: _,
             polled: _,
             wakes: _,
+            signals: _,
             fragment_depth: _,
             trace_failure: _,
         } in pending_traps

@@ -164,13 +164,13 @@ impl Wake {
     }
 
     /// Installs the signal handlers, writing to this socket.
-    pub(crate) fn install_signals(&self) {
+    pub(crate) fn install_signals(&self) -> crate::signal::Installed {
         use std::os::fd::AsRawFd;
-        crate::signal::install(self.writer.as_raw_fd());
+        crate::signal::install(self.writer.as_raw_fd())
     }
 
-    /// Whether a signal arrived since the last call.
-    pub(crate) fn take_signal(&self) -> bool {
+    /// The signals that arrived since the last call.
+    pub(crate) fn take_signal(&self) -> Option<crate::signal::Arrived> {
         crate::signal::take_pending()
     }
 }
@@ -215,11 +215,11 @@ impl Wake {
         *pending = false;
     }
 
-    pub(crate) fn install_signals(&'static self) {
-        crate::signal::install(self);
+    pub(crate) fn install_signals(&'static self) -> crate::signal::Installed {
+        crate::signal::install(self)
     }
 
-    pub(crate) fn take_signal(&self) -> bool {
+    pub(crate) fn take_signal(&self) -> Option<crate::signal::Arrived> {
         crate::signal::take_pending()
     }
 }
@@ -265,10 +265,11 @@ impl Wake {
     }
 
     /// The shipped take, `signal::take_pending`'s.
-    pub(crate) fn take_signal(&self) -> bool {
+    pub(crate) fn take_signal(&self) -> Option<()> {
         self.signalled
             .compare_exchange(true, false, Ordering::AcqRel, Ordering::Acquire)
-            .is_ok()
+            .ok()
+            .map(drop)
     }
 }
 

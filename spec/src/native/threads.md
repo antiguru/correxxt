@@ -1,7 +1,7 @@
 ---
 element: "Threads and halting"
 kind: concept
-deviations: [10, 19, 166, 176, 177, 178, 235]
+deviations: [10, 19, 23, 166, 176, 177, 178, 235, 298]
 ---
 
 # Threads and halting
@@ -331,19 +331,20 @@ extension that calls them by name, so they run outside this page.
 ## Halting
 
 r[native.threads.halt]
-Native code may ask the interpreter to halt every activity, or only the
-activity whose call is running it. Each activity that is asked takes the
-[HALT condition](../conditions/halt.md) at its next clause, which for the
-activity of the call is the first clause after the call returns, and an
-activity that was not asked runs on. An [attached
-thread](r:native.threads.attach) whose activity runs no message when the
-interpreter is asked to halt every activity is not asked: the next message it
-sends runs unhalted. A message that has arrived but is held under [Deviation
-178](r:native.threads.attach.deviation.178) has not begun, so its activity
-runs no message and is not asked either: the message runs to its end once it
-is let go. A call to the instance's `Halt` after its interpreter has ended
-does nothing. In the examples a second activity loops with a short sleep and
-records whether it was halted.
+Native code may ask the interpreter to halt every activity, or only the activity
+whose call is running it. Each activity that is asked takes the [HALT
+condition](../conditions/halt.md) at its next clause, which for the activity of
+the call is the first clause after the call returns, and an activity that was
+not asked runs on. An [attached thread](r:native.threads.attach) whose activity
+runs no message when the interpreter is asked to halt every activity is not
+asked: the next message it sends runs unhalted. Nor is the host of an instance
+that runs no program: the next program it runs is halted only by a later
+request. A message that has arrived but is held under [Deviation
+178](r:native.threads.attach.deviation.178) has not begun, so its activity runs
+no message and is not asked either: the message runs to its end once it is let
+go. A call to the instance's `Halt` after its interpreter has ended does
+nothing. In the examples a second activity loops with a short sleep and records
+whether it was halted.
 
 ```rexx
 w = .n3zqw~new
@@ -422,12 +423,13 @@ main HALT / worker not halted
 ```
 
 r[native.threads.halt.deviation.10]
-When native code asks the interpreter to halt every activity, an activity
-that waits in `SysSleep`, for a `GUARD ... WHEN` condition, for the post of an
+When native code asks the interpreter to halt every activity, or with
+`RexxSetHalt` [the one on a thread](r:native.threads.named), an activity that is
+asked and waits in `SysSleep`, for a `GUARD ... WHEN` condition, for the post of an
 `EventSemaphore`, for a `MutexSemaphore`, in `SysWaitEventSem` or
-`SysRequestMutexSem`, or for a command stops waiting and takes the HALT at
-once, as for [a HALT that a signal asks for](r:conc.halt.deviation.10)
-(Deviation 10). The command is ended too, as by [a `halt` sent to a
+`SysRequestMutexSem`, or for a command stops waiting and takes the HALT at once, as for [a HALT
+that a signal asks for](r:conc.halt.deviation.10) (Deviation
+10). The command is ended too, as by [a `halt` sent to a
 message](r:conc.halt.pending.deviation.10). A LINEIN, CHARIN, CHARS or LINES that waits for input of a named pipe,
 and a LINEIN or CHARIN that waits for the standard input, end as they end for
 a HALT that a signal asks for ([the LINEIN rule](r:bif.linein.transient), [the
@@ -728,6 +730,32 @@ main HALT / worker halted -4 1
 the command went on: 0
 ```
 
+## Signals of the host
+
+r[native.threads.signals]
+On a Unix-like system, while a program that native code runs with `RexxStart`
+or an instance that it created lives, a SIGINT, SIGTERM or SIGHUP sent to the
+process is [a request to halt](r:conc.halt.signal) every program that runs, and
+SIGPIPE is ignored. SIGHUP makes no such request where the process ignored it.
+Rexx code can't be the host of an instance, so the tests that witness this rule
+and the next do so outside this page.
+
+r[native.threads.signals.deviation.298]
+Once the last such program and the last such instance have ended, each of the
+four signals has the action again that it had before the first of them began,
+unless native code has changed it meanwhile (Deviation 298). A signal that has a
+handler of the host's own keeps it all along. While an instance lives but runs
+no program, a SIGINT, SIGTERM or SIGHUP does what the action before did: by
+default it ends the process. So does one that no program takes as a HALT,
+because it comes before a program's first clause or because the program ends
+first, as by an error in the clause that runs. A child that native code forks
+has the actions from before too, also while the program or the instance lives.
+SIGPIPE stays ignored until the instance ends. On Windows, Ctrl-C and Ctrl-Break
+go to the host's own handlers, or end the process, once the last program and the
+last instance have ended. ooRexx gives the four signals actions of its own with
+the first program or instance, in place of a handler of the host's too, and
+leaves them for good: a signal that comes while no program runs does nothing.
+
 ## Tracing
 
 r[native.threads.trace]
@@ -767,3 +795,29 @@ entered after that first request prints every line, as ooRexx does. ooRexx
 prints every line in code that was already running too. The trace lines name
 the program's path, so the tests that witness this rule compare them outside
 this page.
+
+## Requests that name a thread
+
+r[native.threads.named]
+`RexxSetHalt`, `RexxSetTrace` and `RexxResetTrace` name a thread, and ask the
+activity on that thread, and no other, to halt at its next clause, as [the halt
+rule](r:native.threads.halt) says, or to turn its external trace on or off, as
+[the trace rule](r:native.threads.trace) says. The thread that called
+`RexxStart` names the main activity of the program that call runs. Where native
+code that this activity called has called `RexxStart` in turn, the thread names
+the main activity of the innermost such program. The thread that runs a native
+call, a command handler or an exit names the activity whose code called it, also
+when that native code names its own thread. The functions answer 0 where they
+reach a thread, and `RXARI_NOT_FOUND`, which is 1, where the thread runs no such
+code. A request that names the thread that called `RexxStart` after the program
+has ended answers 1 and does nothing. Rexx code can't call these functions, so
+the tests that witness this rule and the next do so outside this page.
+
+r[native.threads.named.deviation.23]
+Once a native call has returned, its thread names every activity whose native
+code has run on it (Deviation 23), since one thread may run the native code of
+several activities, one after the other. A request that names it reaches each of
+them that still runs. ooRexx runs each activity on a thread of its own, so that
+the thread goes on naming that activity alone. Once the program has ended, a
+request that names a thread on which an activity it started ran native code
+answers 1. ooRexx answers 0 to `RexxSetHalt` there, and halts nothing either.

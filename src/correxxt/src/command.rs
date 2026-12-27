@@ -977,7 +977,7 @@ impl Interp {
         loop {
             if self.halt_owes_a_wait() {
                 self.halt_ended_a_wait();
-                if self.activity.halt_ends_command {
+                if self.activity.halt_ends_command() {
                     end.interrupt();
                 }
                 *crate::sync::lock(&abandoned) = true;
@@ -1852,6 +1852,7 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
+                    signals: Vec::new(),
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });
@@ -1954,6 +1955,7 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
+                    signals: Vec::new(),
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });
