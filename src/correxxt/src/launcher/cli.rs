@@ -215,13 +215,12 @@ fn report((text, status): (Vec<u8>, i32)) -> i32 {
 /// The status of the command for a run that ended with `outcome` and the status `status`: that of
 /// its error where an error ended it, and 0 for the one value that is not from -2147483647 to
 /// 2147483647 (`env.invocation.status`).
-fn status_of(outcome: &Outcome, status: i32) -> i32 {
+pub(super) fn status_of(outcome: &Outcome, status: i32) -> i32 {
     // ooRexx on Windows ends `exit -2147483648` with 0, which Linux's eight bits can't show.
     let status = if status == i32::MIN { 0 } else { status };
+    // A run that a refusal or a deadline ended after an error keeps that status.
     match outcome.error {
-        // An error that ended the run gave it 256 minus its number. A run that a refusal ended
-        // keeps the refusal's status, also where another activity's error was reported.
-        Some(major) if status == 256 - major => super::error_status(major),
+        Some(major) if outcome.status_from_error => super::error_status(major),
         _ => status,
     }
 }
