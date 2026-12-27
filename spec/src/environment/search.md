@@ -983,5 +983,5 @@ name, for [the caller rule](r:env.search.caller) and for `findProgram`, however
 the caller was loaded (Deviation 303). ooRexx on Windows takes only `\` there
 when the name of the caller comes from `new` or `newFile` of `Routine`: a call
 in a routine that `.routine~newFile('C:/dir/called.rex')` made doesn't find
-`C:\dir\beside.rex`, and raises `SYNTAX 43.1`, while it does for
-`C:/dir\called.rex`.
+`C:\dir\beside.rex` and raises `SYNTAX 43.1`, and a `::REQUIRES` in its source
+raises `SYNTAX 43.901`. For `C:/dir\called.rex` it finds the file.
