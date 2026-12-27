@@ -4,7 +4,7 @@ kind: instruction
 syntax: "ADDRESS [name | VALUE expression | (expression)] [command] [WITH redirection]"
 ansi: "6.3.2.21, 8.3.1"
 rexxref: "Keyword Instructions > ADDRESS"
-deviations: [52, 283, 284]
+deviations: [52, 283]
 ---
 
 # ADDRESS
@@ -866,7 +866,63 @@ it wrote before: a command that a halt ends while the program waits for it
 ([the halt rule](r:conc.halt.deviation.12)), and one that a handler written in
 Rexx runs and that ends with a condition the handler raised or did not trap
 ([the conditions rule](r:class.commandhandler.conditions.redirected)). The
-condition is raised once those lines are written.
+condition is raised once the redirection has ended: those lines are written, a
+last one without a line end included, and the files are closed. A target that is
+also the input is treated as any other: a replace has emptied it, and it holds
+the lines that were written before the condition.
+
+```rexx
+x = .commandhandler~register('spec_addr_ended', .halts~new)
+do write over .array~of(0, 1)
+  .local~write = write
+  do target over .array~of('s.', 'o.')
+    s.0 = 2; s.1 = 'a'; s.2 = 'b'
+    o.0 = 2; o.1 = 'c'; o.2 = 'd'
+    call run
+    say target s.0 s.1 '|' o.0 o.1
+  end
+end
+x = .commandhandler~deregister('spec_addr_ended')
+exit
+run:
+  signal on halt
+  interpret "address spec_addr_ended 'x' with input stem s. output stem" target
+halt: return
+::class halts inherit commandhandler
+::method command
+  use arg command, context
+  if .write then context~output~lineOut('line')
+  raise halt return 1
+```
+
+```output
+s. 0 S.1 | 2 c
+o. 2 a | 0 O.1
+s. 1 line | 2 c
+o. 2 a | 1 line
+```
+
+r[instr.address.with.ended.target]
+A condition that a target raises for a line of a command, and that is raised at
+the command, ends the redirection in the same way: the other target has its lines
+first, and the files are closed.
+
+```rexx
+signal on user full
+f = 'spec-address-ended.tmp'
+address system 'printf "a\nb"; echo e >&2' with output stream (f) error using (.full~new)
+say 'not reached'
+full: say condition('c') chars(f) linein(f) linein(f)
+call stream f, 'c', 'close'
+call sysfiledelete f
+::class full inherit OutputStream
+::method lineOut
+  raise user full return 0
+```
+
+```output
+USER FULL 4 a b
+```
 
 r[instr.address.with.set]
 A clause with a redirection and no command sets the redirection of the
@@ -1115,42 +1171,4 @@ call sysfiledelete f
 2 61 620D
 2 61 620D
 620D0A
-```
-
-r[instr.address.deviation.284]
-When a condition ends a command, a target that is also the input is treated as
-any other: a replace has emptied it, and it holds the lines that were written
-before the condition, as [the rule for an ended command](r:instr.address.with.ended)
-says. ooRexx leaves such a target as it was and loses the lines, though it
-treats a target that is not the input as correxxt does (Deviation 284).
-
-```rexx
-x = .commandhandler~register('spec_addr_dev284', .halts~new)
-do write over .array~of(0, 1)
-  .local~write = write
-  do target over .array~of('s.', 'o.')
-    s.0 = 2; s.1 = 'a'; s.2 = 'b'
-    o.0 = 2; o.1 = 'c'; o.2 = 'd'
-    call run
-    say target s.0 s.1 '|' o.0 o.1
-  end
-end
-x = .commandhandler~deregister('spec_addr_dev284')
-exit
-run:
-  signal on halt
-  interpret "address spec_addr_dev284 'x' with input stem s. output stem" target
-halt: return
-::class halts inherit commandhandler
-::method command
-  use arg command, context
-  if .write then context~output~lineOut('line')
-  raise halt return 1
-```
-
-```output
-s. 0 S.1 | 2 c
-o. 2 a | 0 O.1
-s. 1 line | 2 c
-o. 2 a | 1 line
 ```

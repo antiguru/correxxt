@@ -362,7 +362,7 @@ out> abort ERROR:ECONNRESET connection reset by peer
 # closes the socket, TLSSocket~new does not connect
 program
 srv = .TCPServerSocket~new(0, "127.0.0.1")
-do name over "", "a b"
+do name over "", "a" || "00"x, "a b", ".example", "a..b"
   c = .TCPSocket~new("127.0.0.1", srv~localPort)
   s = srv~accept
   say start(c, name) c~state c~description
@@ -389,6 +389,9 @@ refusal: procedure
 ::requires "oosockets.cls"
 ----
 rc> 0
+out> 88.908 [host] The NIL object READY READY:
+out> 88.917 [host] The NIL object READY READY:
+out> 48.4 [not a host name or address] TLS UNKNOWN UNKNOWN:
 out> 48.4 [not a host name or address] TLS UNKNOWN UNKNOWN:
 out> 48.4 [not a host name or address] TLS UNKNOWN UNKNOWN:
 out> 48.4 [not a host name or address] TLS
