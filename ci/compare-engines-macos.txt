@@ -8,7 +8,6 @@ lang/rexxutil_file_date_time.rex	open: a file time before 1677
 lang/rexxutil_library_requires.rex	a RexxUtil function that ooRexx leaves out on macOS
 lang/routine_introspection.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/source_arg.rex	open: PARSE SOURCE and RexxInfo name Linux
-lang/sys_file_functions.rex	a RexxUtil function that ooRexx leaves out on macOS
 lang/sys_semaphore_names_rejected.rex	a RexxUtil function that ooRexx leaves out on macOS
 lang/sys_semaphore_poll_takes_at_its_poll.rex	a RexxUtil function that ooRexx leaves out on macOS
 lang/sys_semaphore_post_waits_for_the_next_poll.rex	a RexxUtil function that ooRexx leaves out on macOS
