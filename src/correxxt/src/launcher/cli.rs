@@ -242,7 +242,12 @@ fn report((text, status): (Vec<u8>, i32)) -> i32 {
 fn status_of(outcome: &Outcome, status: i32) -> i32 {
     // ooRexx on Windows ends `exit -2147483648` with 0, which Linux's eight bits can't show.
     let status = if status == i32::MIN { 0 } else { status };
-    outcome.error.map_or(status, super::error_status)
+    match outcome.error {
+        // An error that ended the run gave it 256 minus its number. A run that a refusal ended
+        // keeps the refusal's status, also where another activity's error was reported.
+        Some(major) if status == 256 - major => super::error_status(major),
+        _ => status,
+    }
 }
 
 /// Whether standard input, output and error are each a terminal or a pipe, from
