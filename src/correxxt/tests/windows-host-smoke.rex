@@ -37,6 +37,7 @@ if filespec('p', spec) \== '\a\' | filespec('n', spec) \== 'b.rex' then exit 13
 if filespec('d', '\\?\C:\a') \== '\\?\C:' | filespec('n', 'C:\a\b.txt:s') \== 'b.txt:s' then exit 24
 /* spec: bif.qualify.windows */
 if qualify('//a/../b') \== '\\a\..\b' then exit 14
+if qualify('~\x') \== directory() || '\~\x' then exit 31
 /* spec: class.file.separators */
 if .File~separator \== '\' | .File~pathSeparator \== ';' then exit 15
 /* spec: bif.directory.windows */
