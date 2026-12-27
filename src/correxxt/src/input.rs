@@ -184,7 +184,7 @@ impl FileConsole {
         ))
     }
 
-    #[cfg(windows)]
+    #[cfg(not(unix))]
     fn open() -> Option<FileConsole> {
         Self::over(crate::host::standard_file(0).ok()?)
     }
@@ -604,7 +604,7 @@ impl Input {
                 Err(_) => return None,
             }
         }
-        #[cfg(windows)]
+        #[cfg(not(unix))]
         {
             let file = crate::host::standard_file(0).ok()?;
             if crate::host::bytes_waiting(&file)? == 0 {

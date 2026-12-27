@@ -829,9 +829,10 @@ jobs:
   # loads it, for `wasm32-unknown-unknown`, through `wasm-bindgen` at the version `Cargo.lock`
   # pins, with the module's and its script glue's sizes in the job's summary; the glue and the
   # module are then loaded in Node and asked for two programs' spans, and the book's script
-  # (`spec/assets/rexx-highlight.js`) highlights a page of blocks with them.
+  # (`spec/assets/rexx-highlight.js`) highlights a page of blocks with them. Then the interpreter
+  # (`src/browser`), for `wasm32-wasip1`, whose module runs a few programs in Node.
   wasm:
-    name: wasm highlighter
+    name: wasm highlighter and interpreter
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -839,7 +840,7 @@ jobs:
           submodules: false
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          target: wasm32-unknown-unknown
+          target: wasm32-unknown-unknown,wasm32-wasip1
           components: clippy
           cache-key: wasm
       - name: Clippy for wasm32
@@ -881,6 +882,16 @@ jobs:
           cp "$RUNNER_TEMP/highlight/correxxt_highlight_bg.wasm" "$RUNNER_TEMP/book/rexx-highlight.wasm"
           cp "$RUNNER_TEMP/highlight/correxxt_highlight.js" "$RUNNER_TEMP/book/rexx-highlight-glue.js"
           node scripts/check-highlight-page.cjs "$RUNNER_TEMP/book"
+      - name: Clippy of the interpreter's module
+        # The `cfg` arms of this target are compiled in no other job.
+        run: cargo clippy --locked -p correxxt-browser --target wasm32-wasip1 -- -D warnings
+      - name: Build the interpreter's module
+        run: |
+          cargo build --locked --profile wasm -p correxxt-browser --target wasm32-wasip1
+          f=target/wasm32-wasip1/wasm/correxxt-browser.wasm
+          echo "$(basename "$f"): $(wc -c < "$f") bytes, $(gzip -9c "$f" | wc -c) gzipped" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The module runs programs
+        run: node scripts/check-wasm-module.mjs target/wasm32-wasip1/wasm/correxxt-browser.wasm
 
   # Every loop compiled at its first pass (`--cfg jit_eager`), so that the specification's
   # examples and the differential corpus, whose loops seldom reach the JIT's threshold, check that

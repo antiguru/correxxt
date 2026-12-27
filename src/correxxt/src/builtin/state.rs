@@ -11,9 +11,9 @@ use crate::error::{Failure, Raised};
 
 /// The environment `ADDRESS()` names before any `ADDRESS` instruction has
 /// run, and after a bare `ADDRESS` swaps back to it.
-#[cfg(unix)]
+#[cfg(not(windows))]
 pub(crate) const DEFAULT_ENVIRONMENT: &[u8] = b"sh";
-#[cfg(not(unix))]
+#[cfg(windows)]
 pub(crate) const DEFAULT_ENVIRONMENT: &[u8] = b"CMD";
 
 /// The first byte of an option argument, upcased, or `None` when the

@@ -55,6 +55,14 @@ fn reachable(path: &Path, write: bool) -> bool {
         };
         rustix::fs::access(path, mode).is_ok()
     }
+    #[cfg(target_family = "wasm")]
+    {
+        std::fs::File::options()
+            .read(!write)
+            .write(write)
+            .open(path)
+            .is_ok()
+    }
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt as _;
@@ -357,6 +365,20 @@ fn set_one_stamp(zone: &Zone, path: &Path, when: i64, which: Stamp) -> bool {
     rustix::fs::utimensat(rustix::fs::CWD, path, &times, rustix::fs::AtFlags::empty()).is_ok()
 }
 
+#[cfg(target_family = "wasm")]
+fn set_one_stamp(zone: &Zone, path: &Path, when: i64, which: Stamp) -> bool {
+    let times = std::fs::FileTimes::new();
+    let times = match which {
+        Stamp::Modified => times.set_modified(system_time_of(zone, when)),
+        Stamp::Accessed => times.set_accessed(system_time_of(zone, when)),
+    };
+    std::fs::File::options()
+        .write(true)
+        .open(path)
+        .and_then(|file| file.set_times(times))
+        .is_ok()
+}
+
 #[cfg(windows)]
 fn set_one_stamp(zone: &Zone, path: &Path, when: i64, which: Stamp) -> bool {
     use std::os::windows::fs::OpenOptionsExt as _;
@@ -516,7 +538,7 @@ fn write_bits(
             };
             let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(rewritten));
         }
-        #[cfg(windows)]
+        #[cfg(not(unix))]
         {
             let mut permissions = meta.permissions();
             permissions.set_readonly(!writable);

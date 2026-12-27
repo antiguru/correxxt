@@ -63,9 +63,9 @@ correxxt-lib.workspace = true
 # and the system's zoneinfo (`tzdb-zoneinfo`), on Android its concatenated
 # tzdata (`tzdb-concatenated`), and on Windows the zone Windows is set to,
 # named in the IANA database jiff bundles there (`tzdb-bundle-platform`,
-# which bundles nothing on Unix). `default-features = false` leaves out
+# below). `default-features = false` leaves out
 # `tz-fat`, lookup tables an offset read once per stamp does not need.
-jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-concatenated", "tzdb-bundle-platform"] }
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-concatenated"] }
 # The system calls `std` does not expose: `access(2)`, which answers for the
 # caller's own credentials where a mode bit does not; `utimensat` with
 # `UTIME_OMIT`, which sets one file stamp and leaves the other, and which
@@ -86,31 +86,6 @@ libc = "0.2.192"
 # type's `is_dst`, which glibc's `mktime` uses to place a skipped reading.
 # `#![forbid(unsafe_code)]`, no dependencies.
 tz-rs = "0.7.3"
-# The `rxunixsys` calls `rustix` does not make safely: the process-wide
-# `setuid`, `seteuid`, `setgid`, `setegid` and `setgroups` glibc broadcasts to
-# every thread (rustix's are per thread), the password and group databases
-# through NSS, `getsid`/`getpgid`/`setpgid` with any raw pid (rustix's `Pid`
-# is positive), and `close` of a descriptor number. `SysSignal` and `SysKill`
-# go through `src/signal.rs`. 0.29 is the last release whose `close` takes a
-# raw descriptor; later ones take an owned one, which no safe code can make
-# from a number.
-#
-# `rxsock` takes the socket options whose values `rustix` reshapes (`SO_LINGER`
-# with its seconds when off, the timeouts and buffer sizes as the kernel's
-# numbers) from `socket`, and the interface list `SockGetHostId` reads from
-# `net` (`getifaddrs`).
-#
-# `event` is `kqueue`, which tells a command's end where there is no pidfd
-# (`src/host.rs`), and `resource` is `getrusage`, which `SysQueryProcess`
-# reads. `uio` is `recvmsg` and `sendmsg`, with which a `UDPSocket` of the
-# `oosockets` package learns where a datagram was sent to and chooses where
-# its answer leaves from.
-nix = { version = "0.32.0", default-features = false, features = ["event", "net", "process", "resource", "socket", "uio", "user"] }
-# `rxsock`'s host lookups: `getaddrinfo` with the canonical name and
-# `getnameinfo`, through which the system's resolver consults every source the
-# host's name service configuration names, and which no safe crate offers
-# directly (`src/builtin/rxsock/hosts.rs`).
-dns-lookup = "4"
 # The CRC-32 of the shipped `checksum.cls` (`src/builtin/checksum.rs`), with the
 # processor's instructions for it where there are any.
 crc32fast = "1"
@@ -120,23 +95,6 @@ json-event-parser = "0.3.0"
 # The reading of a YAML text for the shipped `yaml.cls` (`src/builtin/yaml.rs`).
 # It reads every case of the YAML test suite as the suite says.
 yaml-rust2 = { version = "0.13.2", default-features = false }
-# The `oosockets` package's TLS: `rustls` with the `aws-lc-rs` provider, which
-# the DTLS library shares (`src/builtin/oosockets/tls/`). `logging` is left out.
-rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
-# The certificate, key and name types `rustls` takes.
-rustls-pki-types = { version = "1.16.0", features = ["std"] }
-# The reading of the revocation lists `TLSOptions~revocationList` gives the
-# verifiers (`r[oosockets.tlsoptions.revocationlist]`). Already in the graph
-# through `rustls`.
-rustls-webpki = { version = "0.103.17", default-features = false, features = ["alloc"] }
-# The system's own verification of a server's certificate where a program
-# trusts nothing explicitly (`r[oosockets.index.trust.system]`): the system's
-# verifier on Windows and macOS, the system's certificate store elsewhere.
-rustls-platform-verifier = "0.7.1"
-# The key derivation, ciphers and MACs of PKCS#12 files and encrypted PKCS#8
-# keys (`src/builtin/oosockets/tls/pkcs12.rs`). Already in the graph through
-# `rustls`.
-aws-lc-rs = { version = "1.16.0", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
 
 # The time limit the tests put around a program they start, so that no test
 # depends on which `timeout` the system has (`tests/support/bounded_run.rs`).
@@ -237,7 +195,53 @@ sharing = ["correxxt-core/sharing"]
 # Compiles hot flat loops to native code (`src/jit.rs`).
 jit = ["correxxt-core/jit", "dep:cranelift-codegen", "dep:cranelift-frontend", "dep:cranelift-jit", "dep:cranelift-module", "dep:cranelift-native"]
 
+# WebAssembly in a browser has no sockets, users or processes for these to reach.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+# The `rxunixsys` calls `rustix` does not make safely: the process-wide
+# `setuid`, `seteuid`, `setgid`, `setegid` and `setgroups` glibc broadcasts to
+# every thread (rustix's are per thread), the password and group databases
+# through NSS, `getsid`/`getpgid`/`setpgid` with any raw pid (rustix's `Pid`
+# is positive), and `close` of a descriptor number. `SysSignal` and `SysKill`
+# go through `src/signal.rs`. 0.29 is the last release whose `close` takes a
+# raw descriptor; later ones take an owned one, which no safe code can make
+# from a number.
+#
+# `rxsock` takes the socket options whose values `rustix` reshapes (`SO_LINGER`
+# with its seconds when off, the timeouts and buffer sizes as the kernel's
+# numbers) from `socket`, and the interface list `SockGetHostId` reads from
+# `net` (`getifaddrs`).
+#
+# `event` is `kqueue`, which tells a command's end where there is no pidfd
+# (`src/host.rs`), and `resource` is `getrusage`, which `SysQueryProcess`
+# reads. `uio` is `recvmsg` and `sendmsg`, with which a `UDPSocket` of the
+# `oosockets` package learns where a datagram was sent to and chooses where
+# its answer leaves from.
+nix = { version = "0.32.0", default-features = false, features = ["event", "net", "process", "resource", "socket", "uio", "user"] }
+# `rxsock`'s host lookups: `getaddrinfo` with the canonical name and
+# `getnameinfo`, through which the system's resolver consults every source the
+# host's name service configuration names, and which no safe crate offers
+# directly (`src/builtin/rxsock/hosts.rs`).
+dns-lookup = "4"
+# The `oosockets` package's TLS: `rustls` with the `aws-lc-rs` provider, which
+# the DTLS library shares (`src/builtin/oosockets/tls/`). `logging` is left out.
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+# The certificate, key and name types `rustls` takes.
+rustls-pki-types = { version = "1.16.0", features = ["std"] }
+# The reading of the revocation lists `TLSOptions~revocationList` gives the
+# verifiers (`r[oosockets.tlsoptions.revocationlist]`). Already in the graph
+# through `rustls`.
+rustls-webpki = { version = "0.103.17", default-features = false, features = ["alloc"] }
+# The system's own verification of a server's certificate where a program
+# trusts nothing explicitly (`r[oosockets.index.trust.system]`): the system's
+# verifier on Windows and macOS, the system's certificate store elsewhere.
+rustls-platform-verifier = "0.7.1"
+# The key derivation, ciphers and MACs of PKCS#12 files and encrypted PKCS#8
+# keys (`src/builtin/oosockets/tls/pkcs12.rs`). Already in the graph through
+# `rustls`.
+aws-lc-rs = { version = "1.16.0", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
+
 [target.'cfg(windows)'.dependencies]
+jiff = { version = "1.1.1", default-features = false, features = ["tzdb-bundle-platform"] }
 # `IP_TOS` of the `oosockets` package's sockets, which `rustix` does not
 # reach on Windows: a safe borrowed-socket call (`src/builtin/oosockets/options.rs`).
 # Already in the graph through the networking crates.

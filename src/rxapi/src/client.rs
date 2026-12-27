@@ -26,6 +26,15 @@ pub fn session_value(handle: u64) -> Vec<u8> {
     format!("0x{handle:x}").into_bytes()
 }
 
+/// This process's id, or 1 where the host numbers no processes and `std` has no answer.
+pub fn process_id() -> u32 {
+    if cfg!(target_family = "wasm") {
+        1
+    } else {
+        std::process::id()
+    }
+}
+
 /// A process's session queue.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Session {
@@ -44,7 +53,7 @@ impl Session {
                 inherited: true,
             },
             None => Session {
-                handle: u64::from(std::process::id()),
+                handle: u64::from(process_id()),
                 inherited: false,
             },
         }

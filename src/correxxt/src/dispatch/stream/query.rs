@@ -241,7 +241,7 @@ pub(in crate::dispatch) fn query_handle(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    #[cfg(unix)]
+    #[cfg(not(windows))]
     use std::os::fd::AsRawFd;
     if unopened_standard(interp, receiver)? {
         return Ok(Some(interp.text(b"")));
@@ -252,7 +252,7 @@ pub(in crate::dispatch) fn query_handle(
         Some(StandardStream::Err) => b"2",
         None => {
             // The program can hand the descriptor on, to a `HANDLE:n` stream or to native code.
-            #[cfg(unix)]
+            #[cfg(not(windows))]
             let handle = require_mut(interp, receiver)?
                 .open
                 .as_mut()

@@ -17,7 +17,7 @@ allow = [
 confidence-threshold = 0.9
 
 # The root certificates `rustls-platform-verifier` takes on wasm32 only, a
-# target correxxt is not built for.
+# target correxxt is built for without its TLS crates.
 [[licenses.exceptions]]
 crate = "webpki-root-certs"
 allow = ["CDLA-Permissive-2.0"]
