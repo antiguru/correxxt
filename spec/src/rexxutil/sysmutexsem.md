@@ -2,7 +2,7 @@
 element: "SysCreateMutexSem"
 kind: function
 syntax: "SysCreateMutexSem(name); SysOpenMutexSem(name); SysRequestMutexSem(handle, [timeout]); SysReleaseMutexSem(handle); SysCloseMutexSem(handle)"
-deviations: [20, 43, 158]
+deviations: [20, 43, 158, 300]
 rexxref: "Deprecated Rexx features > RexxUtil Semaphore functions"
 ---
 
@@ -479,3 +479,10 @@ say SysCloseMutexSem(' ' || h || ' ')
 6 0
 6
 ```
+
+r[util.sysmutexsem.deviation.300]
+The rules of this page hold on Windows too (Deviation 300). There, a lock of
+ooRexx belongs to the activity that took it. That activity can take it again
+without a wait, and a release by another activity, or of a lock that nobody
+holds, answers `288` and frees nothing. A request whose time ran out answers
+`258` and not `121`, and a `timeout` below `0` sets no limit.

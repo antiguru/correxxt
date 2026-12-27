@@ -2,7 +2,7 @@
 element: "SysCreateEventSem"
 kind: function
 syntax: "SysCreateEventSem([name], [reserved]); SysOpenEventSem(name); SysPostEventSem(handle); SysResetEventSem(handle); SysWaitEventSem(handle, [timeout]); SysCloseEventSem(handle); SysPulseEventSem(handle)"
-deviations: [20, 43, 158]
+deviations: [20, 43, 158, 299, 300]
 rexxref: "Deprecated Rexx features > RexxUtil Semaphore functions"
 ---
 
@@ -600,3 +600,16 @@ say SysPostEventSem(h) SysCloseEventSem(h) SysPostEventSem(n)
 6
 6 6 0
 ```
+
+r[util.syseventsem.deviation.299]
+The functions of this page and of [the mutex semaphore
+functions](sysmutexsem.md) are provided on macOS too, and answer there as the
+rules of the two pages say (Deviation 299). ooRexx has none of them on macOS: a
+call raises `SYNTAX 43.1`, and RXFUNCQUERY answers `1`.
+
+r[util.syseventsem.deviation.300]
+The rules of this page hold on Windows too (Deviation 300). There, an event
+semaphore of ooRexx keeps one post at the most, so that a second post before a
+wait is lost. A wait whose time ran out answers `258` and not `121`, and a
+`timeout` below `0` sets no limit. `SysCreateEventSem('')` makes a semaphore and
+answers its handle, and SysPulseEventSem is provided.
