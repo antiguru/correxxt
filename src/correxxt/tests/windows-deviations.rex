@@ -31,6 +31,7 @@ call directory dir
 call check 'ENDLOCAL', endlocal() endlocal() value('REXX_TEST_LOCAL', , 'ENVIRONMENT') (directory() == here), '1 0 before 1'
 call change dir
 call check 'the end of a routine', value('REXX_TEST_LOCAL', , 'ENVIRONMENT') (directory() == here), 'before 1'
+call directory here
 
 /* spec: bif.stream.deviation.302 */
 file = dir || '\shared.txt'
