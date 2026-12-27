@@ -534,8 +534,8 @@ rc> 0
 out> callee done
 out> caller halted 0 3
 
-# A message's halt ends no wait (r[conc.halt.pending]), also one that begins
-# after it was asked for.
+# A message's halt ends a wait that begins after it was asked for, in the call
+# it was asked in, as a signal's does (r[conc.halt.pending.deviation.10]).
 program
 o = .t~new
 m = .message~new(o, 'nap')
@@ -555,4 +555,4 @@ say o~how
 h: self~how = 'halted' (time('e') < 2) sigl
 ----
 rc> 0
-out> halted 0 13
+out> halted 1 13

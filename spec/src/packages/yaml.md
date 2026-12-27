@@ -229,7 +229,8 @@ E9
 ## Anchors, merge keys, tags and directives
 
 r[pkg.yaml.read.anchors]
-An alias answers the object of the last anchor of its name, so a collection is
+An anchor can be in front of any node but an alias, and a tag before or after it. An
+alias answers the object of the last anchor of its name, so a collection is
 then in two places. The attribute `anchorMap` is an `IdentityTable` of the last
 text read, from each object with an anchor to its name. `.nil` has no entry.
 
@@ -239,11 +240,19 @@ lines = .Array~of('base: &b', '  size: 1', 'also: *b')
 value = parser~parseString(lines)
 value['also']['size'] = 2
 say value['base']['size'] parser~anchorMap~class~id parser~anchorMap[value['base']]
+do text over '- &a [x, y]', '- &a {k: 1}', '- &a !t [x]', '- !t &a [x]'
+  value = parser~parseString(.Array~of(text, '- *a'))
+  say value[1]~class~id (value[1] == value[2])
+end
 ::requires "yaml.cls"
 ```
 
 ```output
 2 IdentityTable b
+Array 1
+Table 1
+Array 1
+Array 1
 ```
 
 r[pkg.yaml.read.merge]
@@ -324,21 +333,19 @@ say parser~resolveTagHandle('!y', directives['tagHandles'])
 r[pkg.yaml.deviation.259]
 `yaml.cls` reads a text as the YAML 1.2.2 specification says where ooRexx's class
 reads valid YAML as something else, and keeps every digit of a number. These are the
-kinds of text that differ. A flow collection with an anchor or a tag is a
-collection, not a string. So are a pair in a flow sequence, `[a: 1]`, and a key
-without a value in a flow mapping, `{a, b: 1}`. The lines of a folded block are
+kinds of text that differ. A pair in a flow sequence, `[a: 1]`, is a mapping, and a
+key without a value in a flow mapping, `{a, b: 1}`, has the value `.nil`. The lines of a folded block are
 joined as the specification says also at its start and around lines that are
 indented further. `!!str`, and any tag that is not of the core schema, leaves a
 scalar the string that is written, and the tags of the core schema read a scalar in
 quotes as well. Of several mappings that are merged, the first with a key counts, a
 merge works in a flow mapping, and `"<<"` in quotes is an ordinary key. A number
 longer than nine digits is not rounded, nor is a `0x` or `0o` number too long to
-read. A document that is null is `.nil`, not an empty `Table`. The marks `---` and
-`...` on the last line are marks and not text. Flow collections that are more than
+read. A document that is null is `.nil`, not an empty `Table`. Flow collections that are more than
 255 deep raise `SYNTAX 88.941`, and ooRexx reads them. A text that is no YAML raises
 `SYNTAX 88.941` also where ooRexx's class answers an object, such as what comes before
 the fault. A tab
-can be behind the mark of any key, a comment behind a tab is a comment, a collection
+can be behind the question mark of a key, a comment behind a tab is a comment, a collection
 can be a key without a question mark, and a byte order mark in front of a text is no
 part of it. `\x` stands for the character of its number in UTF-8, and not for a byte.
 A plain scalar in a flow collection can go on at the left edge, which the
@@ -519,7 +526,7 @@ class puts it in quotes, which other YAML readers take for a string. It also
 writes a text that is read back as the same object where that of ooRexx's class
 is not: `<<`, `...`, a text that ends with a colon, `0x1F` and `.INF` are in
 quotes. A text that ends with a line feed is indented also where it is the whole
-document. The anchor of a sequence in a sequence is written, and a mapping whose
+document. The anchor of an object with a tag is written, and a mapping whose
 merged mappings have no anchor has their entries. A collection that is in more
 than one place, or in itself, is written once and an alias stands for it
 elsewhere, in the XML form too. If the anchor map has no name for it, or another
@@ -557,7 +564,8 @@ end
 - '0x1F'
 1
 &id001
-- &id002 [a]
+- &id002
+  - a
 - *id002
 - *id001
 2 2

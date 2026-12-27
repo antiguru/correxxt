@@ -72,6 +72,15 @@ Other tables in `corpus/` are derived from ooRexx, ooTest or `oodocs` and commit
 revision they were derived at: builtin and keyword exemptions, method bodies, collection and
 introspection argument tables, refusal sites and their dispositions.
 
+### On Windows and macOS
+
+The harness of `tests/corpus.rs` does not build on Windows, and the macOS tests run without ooRexx.
+`scripts/compare_engines.py` runs the same programs there, and it needs only the two `rexx` commands.
+It compares stdout, the exit status and the error codes. `compare-engines.yml` builds the pinned
+ooRexx on each system and runs the script. The programs that may differ there are in
+`ci/compare-engines-windows.txt` and `ci/compare-engines-macos.txt`, each with its reason, and a
+program that is listed and no longer differs fails the run.
+
 ## The ooTest suite gate
 
 `tests/suite.rs`, under `REXX_SUITE_GATE=1`, runs every group `testOORexx.rex` finds under

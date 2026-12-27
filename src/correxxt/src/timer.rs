@@ -180,6 +180,17 @@ impl<T> Inbox<T> {
         self.arrived.notify_one();
     }
 
+    /// Takes back the first item posted and not yet taken for which `posted`
+    /// holds: whether there was one.
+    pub(crate) fn withdraw(&self, posted: impl Fn(&T) -> bool) -> bool {
+        let mut queue = lock(&self.queue);
+        let Some(at) = queue.posted.iter().position(posted) else {
+            return false;
+        };
+        queue.posted.remove(at);
+        true
+    }
+
     /// What was posted since the holder last took, in order; without
     /// locking while `INBOX` is clear.
     pub(crate) fn drain(&self) -> VecDeque<T> {
