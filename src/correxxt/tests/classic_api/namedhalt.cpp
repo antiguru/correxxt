@@ -24,7 +24,7 @@ static int line[2];
 
 static size_t answer(PRXSTRING ret, int value)
 {
-    ret->strlength = sprintf(ret->strptr, "%d", value);
+    ret->strlength = snprintf(ret->strptr, RXAUTOBUFLEN, "%d", value);
     return 0;
 }
 
