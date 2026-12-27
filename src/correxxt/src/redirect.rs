@@ -542,8 +542,7 @@ impl IoContext {
     /// `held` is the condition a target raised on an earlier piece. A condition
     /// raised here replaces it ([`Interp::write_holding_last`]); one standing
     /// once standard error has been offered is raised again at the command's
-    /// clause and answered, and the cleanup does not run, as it is raised
-    /// before the cleanup.
+    /// clause and answered, after the cleanup ([`IoContext::ended_by`]).
     ///
     /// Under [`IoContext::shares_one_target`] the caller has already merged
     /// both streams into `out` and `err` is empty.
@@ -555,30 +554,100 @@ impl IoContext {
         held: Option<Failure>,
     ) -> Result<(), Failure> {
         let mut held = held;
-        interp.write_holding_last(&mut held, |interp| self.write_output(interp, out))?;
+        if let Err(failure) =
+            interp.write_holding_last(&mut held, |interp| self.write_output(interp, out))
+        {
+            return Err(self.ended_by(interp, failure, false));
+        }
         let error = self.error.as_ref().filter(|_| !self.shares_one_target());
         if let Some(target) = error {
-            interp.write_holding_last(&mut held, |interp| {
+            let written = interp.write_holding_last(&mut held, |interp| {
                 if self.deferred == Some(Stream::Error) {
                     self.begin_target(interp, target, 1)?;
                 }
                 self.write_lines(interp, target, 1, &split_lines(err))
-            })?;
+            });
+            if let Err(failure) = written {
+                return Err(self.ended_by(interp, failure, true));
+            }
         }
         if let Some(held) = held {
             // Raised again at the command's clause, which the report names.
             interp.reraise_failure_levels();
-            return Err(held);
+            return Err(self.ended_by(interp, held, true));
         }
+        let rest = self.take_carry();
+        self.write_rest(interp, &rest, None)?;
+        self.close_named(interp)
+    }
+
+    /// The lines of the output that are not written yet, a part line last.
+    fn take_carry(&self) -> Vec<Vec<u8>> {
+        split_lines(&std::mem::take(&mut *self.carry.borrow_mut()))
+    }
+
+    /// Ends the redirection of a command of the built-in handler that
+    /// `failure` ends, where it is a condition, and answers what goes on.
+    /// `error_offered` is whether the error target has been offered its lines.
+    pub(crate) fn ended_by(
+        &self,
+        interp: &mut Interp,
+        failure: Failure,
+        error_offered: bool,
+    ) -> Failure {
+        if !matches!(failure, Failure::Raised(_)) {
+            return failure;
+        }
+        let rest = self.take_carry();
+        let err: Option<&[Vec<u8>]> = if error_offered { None } else { Some(&[]) };
+        match self.end_behind_condition(interp, &rest, err) {
+            Ok(()) => failure,
+            Err(other) => other,
+        }
+    }
+
+    /// Ends the redirection of a command that a condition ended and that is
+    /// raised after this: the remaining lines are written as
+    /// [`IoContext::write_rest`] writes them, and each named stream is closed,
+    /// also when a target refused a line. A condition met here is ignored
+    /// (`r[class.commandhandler.conditions.redirected]`).
+    pub(crate) fn end_behind_condition(
+        &self,
+        interp: &mut Interp,
+        out: &[Vec<u8>],
+        err: Option<&[Vec<u8>]>,
+    ) -> Result<(), Failure> {
+        interp.behind_condition(|interp| self.write_rest(interp, out, err))?;
+        interp.behind_condition(|interp| self.close_named(interp))
+    }
+
+    /// Hands each redirected stream's remaining lines to its target, a
+    /// deferred one emptied first. `err` is `None` where the error target has
+    /// its lines. Under [`IoContext::shares_one_target`] every line is in
+    /// `out`.
+    pub(crate) fn write_rest(
+        &self,
+        interp: &mut Interp,
+        out: &[Vec<u8>],
+        err: Option<&[Vec<u8>]>,
+    ) -> Result<(), Failure> {
         if let Some(target) = &self.output {
             if self.deferred == Some(Stream::Output) {
                 self.begin_target(interp, target, 0)?;
             }
-            let rest = split_lines(&std::mem::take(&mut *self.carry.borrow_mut()));
-            self.write_lines(interp, target, 0, &rest)?;
-            self.write_deferred_again(interp, &rest)?;
+            self.write_lines(interp, target, 0, out)?;
+            self.write_deferred_again(interp, out)?;
         }
-        self.close_named(interp)
+        // **One object for both streams is written once.** Everything the
+        // command produced is in `out` and `err` is empty.
+        let error = self.error.as_ref().filter(|_| !self.shares_one_target());
+        if let (Some(target), Some(err)) = (error, err) {
+            if self.deferred == Some(Stream::Error) {
+                self.begin_target(interp, target, 1)?;
+            }
+            self.write_lines(interp, target, 1, err)?;
+        }
+        Ok(())
     }
 
     /// The lines of a deferred output, written once more to an error target
@@ -597,7 +666,7 @@ impl IoContext {
 
     /// Closes each named stream this redirection opened, an error target
     /// that shares the output's file among them, which is a stream of its own.
-    fn close_named(&self, interp: &mut Interp) -> Result<(), Failure> {
+    pub(crate) fn close_named(&self, interp: &mut Interp) -> Result<(), Failure> {
         for target in self.output.iter().chain(&self.error) {
             if let Target::Named { stream, .. } = target
                 && let Some(object) = stream.get()
@@ -642,22 +711,7 @@ impl IoContext {
         out: &[Vec<u8>],
         err: &[Vec<u8>],
     ) -> Result<(), Failure> {
-        if let Some(target) = &self.output {
-            if self.deferred == Some(Stream::Output) {
-                self.begin_target(interp, target, 0)?;
-            }
-            self.write_lines(interp, target, 0, out)?;
-            self.write_deferred_again(interp, out)?;
-        }
-        // **One object for both streams is written once.** Everything the
-        // command produced is in `out` and `err` is empty.
-        let error = self.error.as_ref().filter(|_| !self.shares_one_target());
-        if let Some(target) = error {
-            if self.deferred == Some(Stream::Error) {
-                self.begin_target(interp, target, 1)?;
-            }
-            self.write_lines(interp, target, 1, err)?;
-        }
+        self.write_rest(interp, out, Some(err))?;
         self.close_named(interp)
     }
 
@@ -1573,14 +1627,9 @@ impl Interp {
     fn read_stream_lines(&mut self, stream: ObjRef) -> Result<Vec<Vec<u8>>, Failure> {
         let mut lines = Vec::new();
         loop {
-            let dispatcher = self.running_activation().map(|activation| activation.id);
-            let outer = std::mem::replace(&mut self.activity.input_dispatch, dispatcher);
-            let outer_trapped = std::mem::take(&mut self.activity.input_dispatch_trapped);
             let caller = self.caller();
-            let answered = self.send_message(stream, b"LINEIN", None, &[], caller);
-            let trapped =
-                std::mem::replace(&mut self.activity.input_dispatch_trapped, outer_trapped);
-            self.activity.input_dispatch = outer;
+            let (answered, trapped) = self
+                .dispatching(|interp| interp.send_message(stream, b"LINEIN", None, &[], caller));
             let value = match answered {
                 Ok(Some(value)) => value,
                 // The input ends at a `LINEIN` that answers nothing.
@@ -1603,13 +1652,13 @@ impl Interp {
     }
 
     /// Whether a condition raised now, by the activation `raiser` or by a
-    /// native method running in it, is raised straight into the input
-    /// reader, which then takes it.
-    pub(crate) fn input_dispatcher_takes(&mut self, raiser: Option<ActivationId>) -> bool {
-        if self.activity.input_dispatch.is_none() || raiser != self.activity.input_dispatch {
+    /// native method running in it, is raised straight into the dispatcher in
+    /// force ([`Interp::dispatching`]), which then takes it.
+    pub(crate) fn dispatcher_takes(&mut self, raiser: Option<ActivationId>) -> bool {
+        if self.activity.dispatcher.is_none() || raiser != self.activity.dispatcher {
             return false;
         }
-        self.activity.input_dispatch_trapped = true;
+        self.activity.dispatcher_trapped = true;
         true
     }
 

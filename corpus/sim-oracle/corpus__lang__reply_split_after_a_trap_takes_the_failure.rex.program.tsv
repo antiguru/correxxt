@@ -1,3 +1,4 @@
-# The oracle's outcomes of corpus/lang/reply_split_after_a_trap_takes_the_failure.rex program, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of corpus/lang/reply_split_after_a_trap_takes_the_failure.rex program, 10 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
 5	0	7cc2235264522f45	rc 0, stdout 2 lines, stderr 3 lines
+5	0	fe44d231dba00416	rc 0, stdout 2 lines, stderr 3 lines
