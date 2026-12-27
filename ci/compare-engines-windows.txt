@@ -13,6 +13,7 @@ lang/concat_operand_shapes.rex	open: a line ends with a line feed alone
 lang/condition_object_origin.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
 lang/constant_expression_level.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
 lang/constant_expression_traceline.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
+lang/context_rs_command.rex	at times: correxxt does not end within 30 s, also on main, not looked into yet
 lang/directive_attribute_external_bind.rex	open: the separator of .File is a slash
 lang/directive_method_external_bind.rex	open: the separator of .File is a slash
 lang/environment_directory_surface.rex	classes and routines that one of the two has on Windows alone
