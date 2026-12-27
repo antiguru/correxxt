@@ -1,10 +1,29 @@
 //! The signal module of a host with no signals: nothing arrives, so nothing
 //! is pending and nothing is blocked. A run is ended from outside.
 
-pub(crate) fn install(_wake: &'static crate::sync::Wake) {}
+/// The handlers a program or an instance holds, of which there are none.
+#[must_use]
+pub(crate) struct Installed(());
 
-pub(crate) fn take_pending() -> bool {
-    false
+pub(crate) fn install(_wake: &'static crate::sync::Wake) -> Installed {
+    Installed(())
+}
+
+impl Installed {
+    pub(crate) fn keep(self) {}
+}
+
+/// A signal that arrived, which none does.
+pub(crate) enum Arrived {}
+
+impl Arrived {
+    pub(crate) fn taken(&self) {
+        match *self {}
+    }
+}
+
+pub(crate) fn take_pending() -> Option<Arrived> {
+    None
 }
 
 /// The one thread's identity, the `thread_id_t` the classic API names threads by.
