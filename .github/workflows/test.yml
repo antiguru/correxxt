@@ -101,6 +101,9 @@ jobs:
         # `test_preflight.py` runs before any rexx is built, so it stays Python; its own
         # controls run here with the other script tests.
         run: python3 scripts/test_preflight_tests.py
+      - name: Check the coverage summary
+        # `coverage.yml` never runs on a pull request, so the controls of its script run here.
+        run: python3 scripts/coverage_summary_tests.py
       - name: Check the standalone filter names
         # Every test the `standalone` profile filters out must still exist in the archive, so a
         # renamed test cannot silently leave the upstream set. A step here, not a test, because

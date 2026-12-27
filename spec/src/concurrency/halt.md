@@ -469,13 +469,15 @@ say 'while the command runs: completed' m~completed
 call lineout go, 'now'
 call lineout go
 say m~result
-call SysFileDelete up
+do while SysFileExists(up)
+  call syssleep 0.01
+end
 call SysFileDelete go
 ::class runner
 ::method work unguarded
   use arg up, go
   signal on halt
-  address system 'touch' up '; while [ ! -e' go ']; do sleep 0.01; done'
+  address system 'touch' up '; while [ ! -e' go ']; do sleep 0.01; done; rm' up
   return 'not reached'
 halt:
   return 'the command ended with rc' rc', then' condition('d')
@@ -494,8 +496,10 @@ the command ended with rc -4, then stop
 > program holds the mutex. The 0.3 seconds end before the second of the sleep
 > does, so that only a wait that the HALT ended shows as completed. The second
 > example makes the command say that it has started by creating a file, so
-> that the HALT is sent while the command runs, and the program would end the
-> command by creating a second file.
+> that the HALT is sent while the command runs, and the program ends the
+> command by creating a second file. The command deletes the first file as it
+> ends, and the program deletes the second only then, since a command that never
+> saw it would run for ever.
 
 r[conc.halt.pending.interpret]
 Where the clause that waited is an INTERPRET clause and the wait is in its

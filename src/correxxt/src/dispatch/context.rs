@@ -541,7 +541,7 @@ fn routine_object_running(interp: &Interp, program: ProgramId, directive: usize)
         .executable_sources
         .iter()
         .find(|(object, record)| {
-            record.routine == Some((program, directive)) && interp.heap.get(**object).is_some()
+            record.routine == Some((program, directive)) && interp.heap.peek(**object).is_some()
         })
         .map(|(object, _)| *object)
 }
@@ -603,6 +603,9 @@ pub(crate) enum LiveLevel {
     Activation(usize),
     /// This row of [`Activity::native_handles`](crate::activity::Activity::native_handles).
     Native(usize),
+    /// The message to a `Routine` object that ran the library routine in this
+    /// row of [`Activity::native_handles`](crate::activity::Activity::native_handles).
+    Sent(usize),
     /// This row of [`Activity::method_levels`](crate::activity::Activity::method_levels).
     Method(usize),
     /// This row of [`Activity::internal_levels`](crate::activity::Activity::internal_levels).
@@ -677,38 +680,67 @@ impl<'a, T, F: Fn(&T) -> Option<ActivationId>> Rows<'a, T, F> {
 /// Every level of the running stack, innermost first: before each
 /// activation, the native calls it made and then the fragments running in
 /// it, each innermost first, and after it the sent primitive methods that
-/// entered it. A primitive's level is listed only where its method is found
-/// ([`Interp::running_primitive`]).
+/// entered it. Last come the calls that no activation made, those of a thread
+/// a host attached. A primitive's level is listed only where its method is found
+/// ([`Interp::running_primitive`]). The root of an embedding's instance is not
+/// listed, nor the native frame its host's calls run in, as neither is code of
+/// a program's (`r[native.calls.no-caller]`).
 pub(crate) fn live_levels(interp: &mut Interp) -> Vec<LiveLevel> {
     live_levels_of(interp, 0, usize::MAX)
 }
 
 /// The part of [`live_levels`] that is `count` activations' from depth `from`
-/// out.
+/// out. The calls that no activation made count as one activation more.
 pub(crate) fn live_levels_of(interp: &mut Interp, from: usize, count: usize) -> Vec<LiveLevel> {
+    let made_by = |caller: Option<ActivationId>| Some(caller.unwrap_or(ActivationId::HOST));
     let mut levels = Vec::new();
     let activity = &interp.activity;
     let mut internal = Rows::new(
         &activity.internal_levels[..activity.internal_depth],
-        |level| level.caller,
+        |level| made_by(level.caller),
     );
-    let mut native = Rows::new(&activity.native_handles, |frame| frame.caller);
-    let mut methods = Rows::new(&activity.method_levels, |level| level.caller);
+    let mut native = Rows::new(&activity.native_handles, |frame| made_by(frame.caller));
+    let mut methods = Rows::new(&activity.method_levels, |level| made_by(level.caller));
     let mut fragments = Rows::new(&activity.fragments, |level| Some(level.owner));
     let mut entering = Rows::new(&activity.native_tails, |tail| {
         tail.entered.filter(|_| tail.blame.is_some())
     });
+    // A native call's levels: its own, and that of the message that ran it.
+    let called = |row: usize| {
+        let frame = &activity.native_handles[row];
+        let sent = matches!(frame.executable, crate::RoutineObject::Sent { .. });
+        [
+            (!frame.base).then_some(LiveLevel::Native(row)),
+            (!frame.base && sent).then_some(LiveLevel::Sent(row)),
+        ]
+        .into_iter()
+        .flatten()
+    };
+    let mut above_root = false;
+    let mut asked = 0;
     for (depth, activation) in interp.frames().enumerate().skip(from).take(count) {
+        asked += 1;
         let id = activation.id;
         levels.extend(internal.of(id).map(LiveLevel::Internal));
-        levels.extend(native.of(id).map(LiveLevel::Native));
+        levels.extend(native.of(id).flat_map(called));
         levels.extend(methods.of(id).map(LiveLevel::Method));
+        // The instance's root is no Rexx code, only what its host called from it.
+        if interp.is_instance_root(activation.program_id) {
+            above_root = true;
+            break;
+        }
         levels.extend(fragments.of(id).map(LiveLevel::Fragment));
         levels.push(LiveLevel::Activation(depth));
         // The method that entered the activation has the first row, before those that sent it.
         let from = levels.len();
         levels.extend(entering.of(id).map(LiveLevel::Entering));
         levels[from..].reverse();
+    }
+    if !above_root && asked < count && from <= interp.frames().count() {
+        let host = ActivationId::HOST;
+        levels.extend(internal.of(host).map(LiveLevel::Internal));
+        levels.extend(native.of(host).flat_map(called));
+        levels.extend(methods.of(host).map(LiveLevel::Method));
     }
     if !interp.activity.method_levels.is_empty() {
         retain_found_primitives(interp, &mut levels);
@@ -737,6 +769,7 @@ pub(crate) fn build_live_frame(interp: &mut Interp, level: LiveLevel) -> Result<
     match level {
         LiveLevel::Activation(depth) => build_frame(interp, depth),
         LiveLevel::Native(row) => build_native_frame_at(interp, row),
+        LiveLevel::Sent(row) => Ok(build_sent_level_frame(interp, row)),
         LiveLevel::Method(row) => build_method_level_frame(interp, row),
         LiveLevel::Internal(row) => build_internal_frame_at(interp, row),
         LiveLevel::Fragment(row) => build_fragment_frame(interp, row),
@@ -755,25 +788,63 @@ fn build_method_level_frame(interp: &mut Interp, row: usize) -> Result<ObjRef, F
     let level = &interp.activity.method_levels[row];
     let (resolution, receiver) = (level.resolution, level.receiver);
     let (name, arguments) = (level.name.clone(), level.arguments.clone());
-    let resolution = resolution.or_else(|| interp.running_primitive(receiver, &name));
+    Ok(build_primitive_frame(
+        interp, resolution, receiver, &name, &arguments,
+    ))
+}
+
+/// The `StackFrame` of the message to a `Routine` object that ran the library
+/// routine in row `row` of
+/// [`Activity::native_handles`](crate::activity::Activity::native_handles), as
+/// [`build_method_level_frame`] builds one.
+///
+/// # Panics
+/// If no such message ran it.
+fn build_sent_level_frame(interp: &mut Interp, row: usize) -> ObjRef {
+    let native = &interp.activity.native_handles[row];
+    let crate::RoutineObject::Sent {
+        routine,
+        message,
+        array,
+    } = native.executable
+    else {
+        unreachable!("only a row that a message ran has a level for it")
+    };
+    let arguments = match array {
+        Some(_) => vec![array],
+        None => native.arguments.clone(),
+    };
+    build_primitive_frame(interp, None, routine, message, &arguments)
+}
+
+/// The `StackFrame` of the primitive method `name`, run for `receiver` as
+/// `resolution` where that is known already.
+fn build_primitive_frame(
+    interp: &mut Interp,
+    resolution: Option<super::Resolution>,
+    receiver: ObjRef,
+    name: &[u8],
+    arguments: &[Option<ObjRef>],
+) -> ObjRef {
+    let resolution = resolution.or_else(|| interp.running_primitive(receiver, name));
     let (scope_name, executable) = match resolution {
         Some(found) => (
             interp.scope_id(found.scope),
             interp
-                .running_native_executable(found.scope, found.method, &name, receiver)
-                .or_else(|| interp.method_executable(found.scope, &name).ok()),
+                .running_native_executable(found.scope, found.method, name, receiver)
+                .or_else(|| interp.method_executable(found.scope, name).ok()),
         ),
         None => (interp.scope_id(ObjRef::NIL), None),
     };
-    Ok(build_native_level_frame(
+    build_native_level_frame(
         interp,
         None,
-        &name,
+        name,
         receiver,
-        &arguments,
-        &Raised::compiled_method_line(&name, &scope_name),
+        arguments,
+        &Raised::compiled_method_line(name, &scope_name),
         executable,
-    ))
+    )
 }
 
 /// The `StackFrame` of the running fragment in row `row`, stopped on its
