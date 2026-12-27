@@ -446,7 +446,8 @@ impl OpenFile {
 }
 
 /// Reads a file from byte `offset` on, wherever its descriptor stands. On
-/// Windows, unlike on Unix-like systems, that moves the descriptor.
+/// Windows and WebAssembly, unlike on Unix-like systems, that moves the
+/// descriptor.
 struct ReaderAt<'f> {
     file: &'f std::fs::File,
     offset: u64,
@@ -458,6 +459,13 @@ impl std::io::Read for ReaderAt<'_> {
         let count = std::os::unix::fs::FileExt::read_at(self.file, buffer, self.offset)?;
         #[cfg(windows)]
         let count = std::os::windows::fs::FileExt::seek_read(self.file, buffer, self.offset)?;
+        #[cfg(target_family = "wasm")]
+        let count = {
+            use std::io::Seek;
+            let mut file = self.file;
+            file.seek(std::io::SeekFrom::Start(self.offset))?;
+            file.read(buffer)?
+        };
         self.offset += u64::cast_from(count);
         Ok(count)
     }
