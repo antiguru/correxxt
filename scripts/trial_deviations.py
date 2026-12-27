@@ -23,13 +23,11 @@ call t "SysOpenMutexSem('')"
 call t "SysOpenEventSem('//')"
 .local~e = SysCreateEventSem()
 call t "'wait, no post' SysWaitEventSem(.e, 20)"
-call t "'wait -1' SysWaitEventSem(.e, -1)"
 call t "'post, post, wait, wait' SysPostEventSem(.e) SysPostEventSem(.e) SysWaitEventSem(.e, 20) SysWaitEventSem(.e, 20)"
 call t "'post, reset, wait' SysPostEventSem(.e) SysResetEventSem(.e) SysWaitEventSem(.e, 20)"
 call t "'reset, no post' SysResetEventSem(.e)"
 .local~m = SysCreateMutexSem('')
 call t "'request, request, release, release' SysRequestMutexSem(.m, 20) SysRequestMutexSem(.m, 20) SysReleaseMutexSem(.m) SysReleaseMutexSem(.m) SysReleaseMutexSem(.m)"
-call t "'other kind' SysPostEventSem(.m) SysWaitEventSem(.m, 20) SysRequestMutexSem(.e, 20) SysReleaseMutexSem(.e) SysResetEventSem(.m)"
 call t "'spelled again' SysPostEventSem('+'.e) SysPostEventSem(.e + 0) SysPostEventSem(' '.e)"
 call t "'unknown handle' SysPostEventSem(1234567) SysWaitEventSem(1234567, 20) SysCloseEventSem(1234567) SysRequestMutexSem(1234567, 20) SysReleaseMutexSem(1234567) SysCloseMutexSem(1234567) SysResetEventSem(1234567)"
 call t "'close, close, post' SysCloseEventSem(.e) SysCloseEventSem(.e) SysPostEventSem(.e)"
@@ -74,6 +72,15 @@ kind: procedure
 ::method request
   return SysRequestMutexSem(arg(1), 20)
 """
+ALONE = {name: "numeric digits 20; e = SysCreateEventSem(); m = SysCreateMutexSem(''); say 'before'; say " + call for name, call in {
+    "wait -1, no post": "SysWaitEventSem(e, -1)", "wait -1, posted": "SysPostEventSem(e) SysWaitEventSem(e, -1) SysWaitEventSem(e, 20)",
+    "request -1, free": "SysRequestMutexSem(m, -1) SysRequestMutexSem(m, 20)", "request -1, held": "SysRequestMutexSem(m, 20) .o~new~start('r', m)~result; ::class o; ::method r; return SysRequestMutexSem(arg(1), -1)",
+    "wait 0, posted": "SysPostEventSem(e) SysWaitEventSem(e, 0)", "mutex handle to post": "SysPostEventSem(m)", "mutex handle to reset": "SysResetEventSem(m)",
+    "mutex handle to wait": "SysWaitEventSem(m, 20)", "event handle to request": "SysRequestMutexSem(e, 20)", "event handle to release": "SysReleaseMutexSem(e)",
+    "event handle to the other close": "SysCloseMutexSem(e) SysPostEventSem(e)", "rounded handle": "SysPostEventSem(e + 0) SysWaitEventSem(e, 20)",
+    "a mutex held at the end of its activity": "SysReleaseMutexSem(m) .o~new~start('r', m)~result SysRequestMutexSem(m, 100); ::class o; ::method r; return SysRequestMutexSem(arg(1), 20)",
+    "pulse": "rxfuncquery('SysPulseEventSem') SysPulseEventSem(e) SysWaitEventSem(e, 20)",
+}.items()}
 NAMED = {"named create event": "say 'before'; h = SysCreateEventSem('c5zqevent'); say 'handle' (h \\== '') (h \\== 0) 'open' (SysOpenEventSem('c5zqevent') \\== 0)",
          "named create mutex": "say 'before'; h = SysCreateMutexSem('c5zqmutex'); say 'handle' (h \\== '') (h \\== 0) 'open' (SysOpenMutexSem('c5zqmutex') \\== 0)",
          "open a name nobody made": "say 'before'; say SysOpenEventSem('none-such-c5zq')",
@@ -108,13 +115,13 @@ SHARING = r"""
 f = 'f.txt'
 call lineout f, 'one'; call lineout f, 'two'; call lineout f
 say 'readable at first' linein(f) stream(f, 'c', 'close')
-do how over .array~of('read', 'write', 'both', 'both append', 'read shared', 'both shared', 'both shareread', 'both sharewrite', 'read shareread', 'implicit linein', 'implicit lineout')
+do how over .array~of('read', 'write', 'both', 'both append', 'read shared', 'both shared', 'both shareread', 'both sharewrite', 'read shareread', 'write shared', 'implicit linein', 'implicit lineout')
   a = .stream~new(f)
   if how == 'implicit linein' then opened = a~linein~length a~state
   else if how == 'implicit lineout' then opened = a~lineout(, 1) a~state
   else opened = a~open(how)
   line = left(how, 17) 'opened' left(opened, 10)
-  do second over .array~of('read', 'both', 'linein')
+  do second over .array~of('read', 'read shared', 'both shared', 'linein')
     b = .stream~new(f)
     if second == 'linein' then got = '[' || b~linein || ']' b~description
     else got = b~open(second)
@@ -128,7 +135,11 @@ end
 s = linein(f)
 address system 'type' f with output stem o.
 say 'another program while a LINEIN has it open' rc o.0
-call SysFileDelete f; say 'delete while open' result
+say 'state' s
+call SysFileMove f, 'g.txt'; say 'move while open' result SysFileExists(f)
+call SysFileDelete 'g.txt'; call lineout f; call new f; s = linein(f)
+call SysFileCopy f, 'g.txt'; say 'copy while open' result
+call SysFileDelete f; say 'delete while open' result SysFileExists(f)
 call lineout f
 exit
 new: call SysFileDelete arg(1); call lineout arg(1), 'one'; call lineout arg(1), 'two'; call lineout arg(1); return
@@ -150,17 +161,17 @@ def run(rexx, name, text):
         directory = Path(directory).resolve()
         (directory / "program.rex").write_text(text)
         try:
-            done = subprocess.run([rexx, "program.rex"], capture_output=True, check=False, cwd=directory, timeout=10, stdin=subprocess.DEVNULL)
+            done = subprocess.run([rexx, "program.rex"], capture_output=True, check=False, cwd=directory, timeout=3, stdin=subprocess.DEVNULL)
             status, out = done.returncode, done.stdout + done.stderr
         except subprocess.TimeoutExpired as late:
-            status, out = "still running after 10 s", (late.stdout or b"") + (late.stderr or b"")
+            status, out = "still running after 3 s", (late.stdout or b"") + (late.stderr or b"")
         lines = out.decode("cp1252", "replace").replace("\r", "").replace(str(directory), "CWD").splitlines()
         return [f"-- {name}, status {status}", *lines]
 
 
 def main():
     print(platform.platform())
-    programs = {"semaphores": SEMAPHORES, **NAMED, "setlocal": SETLOCAL, "sharing": SHARING, "tempnames": TEMPNAMES}
+    programs = {"semaphores": SEMAPHORES, **ALONE, "sharing": SHARING}
     engines = [("correxxt", str(Path(sys.argv[1]).resolve())), ("ooRexx r14327", str(Path(sys.argv[2]).resolve()))]
     for name, text in programs.items():
         ours, theirs = (run(rexx, name, text) for _, rexx in engines)
