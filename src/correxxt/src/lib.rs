@@ -4921,12 +4921,12 @@ pub fn unbuffered_requested() -> bool {
 }
 
 /// Installs the SIGINT, SIGTERM and SIGHUP handlers that halt every live
-/// interpreter, once per process: for
+/// interpreter, for as long as the process lives: for
 /// a process entry point that starts Rexx for a user. An embedding that does
 /// not call it keeps its own dispositions. Blocks them in the calling thread:
 /// the interpreter's thread and its blocking waits take them.
 pub fn install_signal_handlers() {
-    timer::install_signals();
+    timer::install_signals().keep();
     signal::block();
 }
 

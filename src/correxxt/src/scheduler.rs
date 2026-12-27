@@ -305,8 +305,10 @@ pub(crate) enum Posted {
     },
     /// A pool thread's job panicked; the baton's holder panics with it.
     Panicked(Box<dyn std::any::Any + Send>),
-    /// A signal arrived: every activity is halted ([`Interp::halt_all`]).
-    Halt,
+    /// A signal arrived, or native code asked for it: every activity is halted
+    /// ([`Interp::halt_all`]). It holds the signals, which know whether a
+    /// program took them.
+    Halt(Option<crate::sync::Arc<crate::signal::Arrived>>),
     /// `RexxSetHalt` named a thread: the activities it names are halted
     /// ([`Interp::halt_named`]).
     HaltNamed(Named),
@@ -363,7 +365,7 @@ impl crate::timer::Inbox<Posted> {
     /// (`r[native.threads.halt]`): `Halt` of an instance, from any thread. A native call that
     /// finds the request pending when it returns has the calling clause's boundary serve it.
     pub(crate) fn post_halt(&self) {
-        self.post_halt_request(Posted::Halt);
+        self.post_halt_request(Posted::Halt(None));
     }
 
     /// Asks the activities `named` stands for to halt at their next clause
@@ -3425,9 +3427,9 @@ impl Interp {
                     }
                 }
                 Posted::Panicked(payload) => std::panic::resume_unwind(payload),
-                Posted::Halt => {
+                Posted::Halt(arrived) => {
                     self.timer.requests().clear(crate::timer::HALT);
-                    self.halt_all();
+                    self.halt_for(arrived);
                 }
                 Posted::HaltNamed(named) => {
                     self.timer.requests().clear(crate::timer::HALT);
@@ -5937,6 +5939,30 @@ impl Interp {
         crate::embedding::OtherRun::enter(self.timer.inbox_ref(), activity)
     }
 
+    /// [`Interp::halt_all`] for the signals `arrived`, if it is for any, which are taken where a
+    /// program is there to halt.
+    pub(crate) fn halt_for(&mut self, arrived: Option<crate::sync::Arc<crate::signal::Arrived>>) {
+        if let Some(arrived) = arrived
+            && self.runs_a_program()
+        {
+            arrived.taken();
+        }
+        self.halt_all();
+    }
+
+    /// Whether an activity runs Rexx code: any but the root program of an instance, which stands
+    /// for the host.
+    fn runs_a_program(&self) -> bool {
+        self.activities
+            .idle
+            .iter()
+            .flatten()
+            .map(|idle| &idle.activity)
+            .chain(std::iter::once(&self.activity))
+            .filter_map(|activity| activity.running.as_ref())
+            .any(|running| !self.is_instance_root(running.program_id))
+    }
+
     /// A halt for the running activity (`HaltThread`): its running Rexx frame
     /// is asked to halt.
     pub(crate) fn halt_running(&mut self) {
@@ -6183,7 +6209,7 @@ impl Interp {
             .drain()
             .into_iter()
             .partition::<std::collections::VecDeque<_>, _>(|post| {
-                matches!(post, Posted::Halt | Posted::HaltNamed(_))
+                matches!(post, Posted::Halt(_) | Posted::HaltNamed(_))
             });
         self.timer.requeue(posted);
         for halt in halts {
@@ -6191,7 +6217,8 @@ impl Interp {
                 Posted::HaltNamed(named) => {
                     self.halt_named(named);
                 }
-                _ => self.halt_all(),
+                Posted::Halt(arrived) => self.halt_for(arrived),
+                _ => unreachable!("a post that halts nothing was partitioned off"),
             }
         }
     }

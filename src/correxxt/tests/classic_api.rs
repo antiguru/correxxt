@@ -2819,7 +2819,7 @@ fn a_sigint_during_rexx_start_halts_the_program_not_the_process() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        "before\nsleeping\nafter rc=-4 short=-4 result=(null)\nhandler afterwards: installed\n"
+        "before\nsleeping\nafter rc=-4 short=-4 result=(null)\nhandler afterwards: default\n"
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
@@ -2830,8 +2830,80 @@ fn a_sigint_during_rexx_start_halts_the_program_not_the_process() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        "before\nsleeping\nafter rc=0 short=0 result=halted\nhandler afterwards: installed\n"
+        "before\nsleeping\nafter rc=0 short=0 result=halted\nhandler afterwards: default\n"
     );
+}
+
+/// The signals of a host whose programs have ended do what the host has them do: its SIGTERM and
+/// SIGPIPE end it, the SIGINT it ignores stays ignored, a handler of its own is called, and an
+/// action it changed while a program ran stays. While an instance lives, a signal halts the
+/// program it runs, also once a `RexxStart` beside it has ended, and SIGTERM ends a host whose
+/// instance runs none. The oracle keeps its own handlers and an ignored SIGPIPE in every case, the
+/// one that replaced the host's handler included, and swallows each signal but the one whose
+/// action the host changed while a program ran.
+// spec: native.threads.signals, native.threads.signals.deviation.298
+#[test]
+fn a_hosts_signals_are_its_own_once_its_programs_have_ended() {
+    const HANGUP: i32 = 1;
+    const INTERRUPT: i32 = 2;
+    const PIPE: i32 = 13;
+    const TERMINATE: i32 = 15;
+    let live = "while the instance lives: installed installed installed ignored\ncalled: halted\n";
+    let before = "ignored default default default\n";
+    for (case, signal, ends, expected) in [
+        ("ended", TERMINATE, true, format!("at the end: {before}")),
+        ("ended", HANGUP, true, format!("at the end: {before}")),
+        ("ended", PIPE, true, format!("at the end: {before}")),
+        (
+            "ended",
+            INTERRUPT,
+            false,
+            format!("at the end: {before}alive\n"),
+        ),
+        (
+            "handler",
+            TERMINATE,
+            false,
+            "at the end: ignored own default default\nown handler\nalive\n".to_owned(),
+        ),
+        (
+            "changed",
+            TERMINATE,
+            false,
+            "at the end: ignored own default ignored\nown handler\nalive\n".to_owned(),
+        ),
+        (
+            "idle",
+            TERMINATE,
+            true,
+            format!("{live}at the end: installed installed installed ignored\n"),
+        ),
+        (
+            "idle",
+            INTERRUPT,
+            false,
+            format!("{live}at the end: installed installed installed ignored\nalive\n"),
+        ),
+        (
+            "terminated",
+            TERMINATE,
+            true,
+            format!("{live}at the end: {before}"),
+        ),
+    ] {
+        let output = run_driver("hostsignals", &[], &[case, &signal.to_string()]);
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            expected,
+            "{case} {signal}: {output:?}"
+        );
+        // The runner answers for a program that a signal ended as a shell does.
+        assert_eq!(
+            output.status.code(),
+            Some(if ends { 128 + signal } else { 0 }),
+            "{case} {signal}"
+        );
+    }
 }
 
 /// The family driver's standard output. The version line is the first line of correxxt's own banner (Deviation 96).

@@ -1,16 +1,18 @@
 //! The signal handlers. A process entry point that starts Rexx for a user
-//! installs them once: SIGINT and SIGTERM where the action is the default or
-//! ignored, SIGHUP only where it is the default, never over a handler,
-//! without `SA_RESTART`; SIGPIPE is ignored (`:146-148`). A handler sets
-//! [`PENDING`] and writes one byte to the timer's wake socket, nothing else;
-//! the timer thread serves it. These statics are the signal half of the
-//! timer's wake source.
+//! installs them once and for good; a host's `RexxStart` or instance has them
+//! installed from its first until its last ends, and the host's own actions
+//! put back then (`r[native.threads.signals.deviation.298]`): SIGINT and
+//! SIGTERM where the action is the default or ignored, SIGHUP only where it
+//! is the default, never over a handler, without `SA_RESTART`; SIGPIPE is
+//! ignored. A handler notes its signal in [`PENDING`] and writes one byte to
+//! the timer's wake socket, nothing else; the timer thread serves it. These
+//! statics are the signal half of the timer's wake source.
 
 #![allow(unsafe_code)]
 
 use std::os::fd::RawFd;
-use std::sync::Once;
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard, Once, PoisonError};
 
 /// The signals that halt every live interpreter, each with whether it is
 /// installed over an ignored action too.
@@ -20,14 +22,38 @@ const HALTING: [(libc::c_int, bool); 3] = [
     (libc::SIGHUP, false),
 ];
 
-/// A signal arrived that the timer has not yet served.
-static PENDING: AtomicBool = AtomicBool::new(false);
+/// The signals that arrived and that the timer has not yet served, each the
+/// bit of its place in [`HALTING`].
+static PENDING: AtomicU32 = AtomicU32::new(0);
 
 /// The nonblocking write end of the timer's wake socket, which lives as
 /// long as the process.
 static WAKE: AtomicI32 = AtomicI32::new(-1);
 
-static INSTALL: Once = Once::new();
+/// Whether the handlers are installed.
+static INSTALLED: AtomicBool = AtomicBool::new(false);
+
+/// Who has the handlers installed, and the actions they replaced.
+struct Installation {
+    /// The [`Installed`]s that live.
+    users: usize,
+    /// Whether a process entry point installed them for good.
+    kept: bool,
+    /// The action each of [`HALTING`] had, where ours replaced it.
+    halting: [Option<libc::sigaction>; HALTING.len()],
+    /// The action SIGPIPE had.
+    pipe: Option<libc::sigaction>,
+}
+
+fn installation() -> MutexGuard<'static, Installation> {
+    static INSTALLATION: Mutex<Installation> = Mutex::new(Installation {
+        users: 0,
+        kept: false,
+        halting: [None; HALTING.len()],
+        pipe: None,
+    });
+    INSTALLATION.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// The calling thread's `pthread_t`, the `thread_id_t` the classic API names threads by.
 pub(crate) fn current_thread() -> usize {
@@ -64,48 +90,129 @@ pub(crate) fn flush_c_streams() {
     }
 }
 
-/// Installs the handlers, once per process, with `wake` as the socket they
+/// The handlers installed for a program or an instance of a host's, until
+/// this drops.
+#[must_use]
+pub(crate) struct Installed(());
+
+/// Installs the handlers where they are not, with `wake` as the socket they
 /// write to.
-pub(crate) fn install(wake: RawFd) {
-    INSTALL.call_once(|| {
+pub(crate) fn install(wake: RawFd) -> Installed {
+    let mut installation = installation();
+    installation.users += 1;
+    if !INSTALLED.load(Ordering::Acquire) {
         WAKE.store(wake, Ordering::Release);
-        for (signal, over_ignored) in HALTING {
-            install_where_unset(signal, over_ignored);
+        for (at, (signal, over_ignored)) in HALTING.into_iter().enumerate() {
+            installation.halting[at] = install_where_unset(signal, over_ignored);
         }
-        // SAFETY: `signal` with `SIG_IGN` installs no code of ours.
-        unsafe {
-            libc::signal(libc::SIGPIPE, libc::SIG_IGN);
-        }
-    });
+        installation.pipe = replace(libc::SIGPIPE, &ignoring());
+        INSTALLED.store(true, Ordering::Release);
+    }
+    Installed(())
 }
 
-/// Installs [`handler`] for `signal` where its action is the default, or
-/// ignored where `over_ignored`.
-fn install_where_unset(signal: libc::c_int, over_ignored: bool) {
-    // SAFETY: both `sigaction` structs are zeroed plain data, which is a
-    // valid value for every field, and each pointer passed is to a live
-    // local or null. The handler installed is async-signal-safe (see its
-    // own note).
-    unsafe {
-        let mut previous: libc::sigaction = std::mem::zeroed();
-        if libc::sigaction(signal, std::ptr::null(), &raw mut previous) != 0 {
-            return;
-        }
-        let unset = previous.sa_sigaction == libc::SIG_DFL
-            || over_ignored && previous.sa_sigaction == libc::SIG_IGN;
-        if !unset {
-            return;
-        }
-        let mut action: libc::sigaction = std::mem::zeroed();
-        action.sa_sigaction = handler_address(handler);
-        libc::sigfillset(&raw mut action.sa_mask);
-        action.sa_flags = 0;
-        libc::sigaction(signal, &raw const action, std::ptr::null_mut());
+impl Installed {
+    /// Keeps the handlers for as long as the process lives.
+    pub(crate) fn keep(self) {
+        installation().kept = true;
     }
 }
 
-extern "C" fn handler(_: libc::c_int) {
-    PENDING.store(true, Ordering::Release);
+impl Drop for Installed {
+    /// Puts back, with the last of them, each action that is still ours. A
+    /// signal that no program took is then left to the action it has now.
+    fn drop(&mut self) {
+        let mut installation = installation();
+        installation.users -= 1;
+        if installation.users != 0 || installation.kept {
+            return;
+        }
+        INSTALLED.store(false, Ordering::Release);
+        for (at, (signal, _)) in HALTING.into_iter().enumerate() {
+            if let Some(before) = installation.halting[at].take()
+                && ours(signal)
+            {
+                replace(signal, &before);
+            }
+        }
+        if let Some(before) = installation.pipe.take()
+            && ours(libc::SIGPIPE)
+        {
+            replace(libc::SIGPIPE, &before);
+        }
+        drop(installation);
+        drop(take_pending());
+    }
+}
+
+/// The action that ignores a signal, told from a host's own by a flag that
+/// changes nothing there.
+fn ignoring() -> libc::sigaction {
+    // SAFETY: a zeroed `sigaction` is plain data, valid for every field.
+    let mut action: libc::sigaction = unsafe { std::mem::zeroed() };
+    action.sa_sigaction = libc::SIG_IGN;
+    action.sa_flags = libc::SA_NODEFER;
+    action
+}
+
+/// The action that runs [`handler`].
+fn halting_action() -> libc::sigaction {
+    // SAFETY: as in `ignoring`; the mask filled is a live local's.
+    let mut action: libc::sigaction = unsafe { std::mem::zeroed() };
+    action.sa_sigaction = handler_address(handler);
+    // SAFETY: as above.
+    unsafe { libc::sigfillset(&raw mut action.sa_mask) };
+    action
+}
+
+/// The action of `signal`, or `None` where it can't be told.
+fn action_of(signal: libc::c_int) -> Option<libc::sigaction> {
+    // SAFETY: the struct is zeroed plain data and the pointer to it live; a
+    // null new action changes nothing.
+    unsafe {
+        let mut action: libc::sigaction = std::mem::zeroed();
+        (libc::sigaction(signal, std::ptr::null(), &raw mut action) == 0).then_some(action)
+    }
+}
+
+/// Gives `signal` the action `action`, answering the one it had.
+fn replace(signal: libc::c_int, action: &libc::sigaction) -> Option<libc::sigaction> {
+    // SAFETY: as in `action_of`; `action` ignores the signal, is one the
+    // process had, or runs `handler`, which is async-signal-safe (see its own
+    // note).
+    unsafe {
+        let mut previous: libc::sigaction = std::mem::zeroed();
+        (libc::sigaction(signal, action, &raw mut previous) == 0).then_some(previous)
+    }
+}
+
+/// Whether `signal` still has the action [`install`] gave it.
+fn ours(signal: libc::c_int) -> bool {
+    action_of(signal).is_some_and(|action| {
+        if signal == libc::SIGPIPE {
+            action.sa_sigaction == libc::SIG_IGN && action.sa_flags & libc::SA_NODEFER != 0
+        } else {
+            action.sa_sigaction == handler_address(handler)
+        }
+    })
+}
+
+/// Installs [`handler`] for `signal` where its action is the default, or
+/// ignored where `over_ignored`, answering the action it replaced.
+fn install_where_unset(signal: libc::c_int, over_ignored: bool) -> Option<libc::sigaction> {
+    let previous = action_of(signal)?;
+    let unset = previous.sa_sigaction == libc::SIG_DFL
+        || over_ignored && previous.sa_sigaction == libc::SIG_IGN;
+    if !unset {
+        return None;
+    }
+    replace(signal, &halting_action())
+}
+
+extern "C" fn handler(signal: libc::c_int) {
+    if let Some(at) = HALTING.iter().position(|(halting, _)| *halting == signal) {
+        PENDING.fetch_or(1 << at, Ordering::Release);
+    }
     let wake = WAKE.load(Ordering::Acquire);
     // SAFETY: async-signal-safe: an atomic load and store, `write(2)` and
     // `errno`'s own location, which the handler saves and restores for the
@@ -178,7 +285,7 @@ pub(crate) fn block() {
 /// what a blocking wait posts, so a handler it takes has run before it
 /// files that post.
 pub(crate) fn receive() {
-    if INSTALL.is_completed() {
+    if INSTALLED.load(Ordering::Acquire) {
         mask(libc::SIG_UNBLOCK, &halting());
     }
 }
@@ -205,7 +312,7 @@ pub(crate) fn unblocked<R>(wait: impl FnOnce() -> R) -> R {
             mask(libc::SIG_SETMASK, &self.0);
         }
     }
-    if !INSTALL.is_completed() {
+    if !INSTALLED.load(Ordering::Acquire) {
         return wait();
     }
     let _restore = Restore(mask(libc::SIG_UNBLOCK, &halting()));
@@ -317,11 +424,72 @@ fn last_errno() -> i32 {
         .unwrap_or(libc::EINVAL)
 }
 
-/// Whether a signal arrived since the last call.
-pub(crate) fn take_pending() -> bool {
-    PENDING
-        .compare_exchange(true, false, Ordering::AcqRel, Ordering::Acquire)
-        .is_ok()
+/// Signals that arrived together, until each interpreter has seen them. Where
+/// none had a program to halt, the last to drop them leaves them to the action
+/// each had before ours (`r[native.threads.signals.deviation.298]`).
+pub(crate) struct Arrived {
+    /// As in [`PENDING`].
+    signals: u32,
+    taken: AtomicBool,
+}
+
+impl Arrived {
+    /// A program is asked to halt for them.
+    pub(crate) fn taken(&self) {
+        self.taken.store(true, Ordering::Release);
+    }
+}
+
+impl Drop for Arrived {
+    fn drop(&mut self) {
+        if *self.taken.get_mut() {
+            return;
+        }
+        for (at, (signal, _)) in HALTING.into_iter().enumerate() {
+            if self.signals & (1 << at) != 0 {
+                leave_to_the_host(at, signal);
+            }
+        }
+    }
+}
+
+/// Has `signal`, at `at` in [`HALTING`], do what it would without our
+/// handler, which ends the process where the action was the default. In a
+/// process that keeps the handlers it does nothing.
+fn leave_to_the_host(at: usize, signal: libc::c_int) {
+    let installation = installation();
+    if installation.kept {
+        return;
+    }
+    if INSTALLED.load(Ordering::Acquire) {
+        let Some(before) = &installation.halting[at] else {
+            return;
+        };
+        if before.sa_sigaction != libc::SIG_DFL || !ours(signal) {
+            return;
+        }
+        replace(signal, before);
+    }
+    drop(installation);
+    let mut only = halting();
+    // SAFETY: the set is a live local that `halting` initialised, and `raise`
+    // takes a plain integer.
+    unsafe {
+        libc::sigemptyset(&raw mut only);
+        libc::sigaddset(&raw mut only, signal);
+        let before = mask(libc::SIG_UNBLOCK, &only);
+        libc::raise(signal);
+        mask(libc::SIG_SETMASK, &before);
+    }
+}
+
+/// The signals that arrived since the last call, if any did.
+pub(crate) fn take_pending() -> Option<Arrived> {
+    let signals = PENDING.swap(0, Ordering::AcqRel);
+    (signals != 0).then(|| Arrived {
+        signals,
+        taken: AtomicBool::new(false),
+    })
 }
 
 #[cfg(test)]
@@ -338,7 +506,7 @@ mod tests {
             crate::Invocation::none(),
         );
         assert_eq!(outcome.stdout, b"ran\n");
-        assert!(!super::INSTALL.is_completed());
+        assert!(!super::INSTALLED.load(super::Ordering::Acquire));
     }
 
     /// Set in the process a test runs its case in alone.
@@ -377,7 +545,7 @@ mod tests {
         ] {
             let raiser = std::thread::spawn(|| {
                 std::thread::sleep(std::time::Duration::from_millis(200));
-                super::PENDING.store(true, super::Ordering::Release);
+                super::PENDING.store(1, super::Ordering::Release);
             });
             let outcome = crate::run_program(
                 "/no/such/dir/t.rex",
@@ -410,7 +578,7 @@ mod tests {
         }
         let raiser = std::thread::spawn(|| {
             std::thread::sleep(std::time::Duration::from_secs(1));
-            super::PENDING.store(true, super::Ordering::Release);
+            super::PENDING.store(1, super::Ordering::Release);
             crate::timer::serve_signal();
         });
         let outcome = crate::run_program_without_threads(

@@ -2867,3 +2867,15 @@ the halt came, as for a signal. ooRexx goes on waiting until the call answers,
 which for a connection or data that never comes is for ever
 ([rule](r:rxsock.sockets.deviation.293)). Ruled by the owner on 2026-12-26
 (#1690).
+
+## 298. A host's signals once its programs have ended
+
+A host's SIGINT, SIGTERM, SIGHUP and SIGPIPE have the actions the host gave
+them again once the last program that it ran with `RexxStart` and the last
+instance it created have ended, so that a SIGTERM ends a server that has run a
+program, and so does one that comes while an instance lives and runs no program.
+A handler that the host has set itself is never replaced
+([rule](r:native.threads.signals.deviation.298)). ooRexx replaces the actions
+with the first program or instance, a handler of the host's own included, and
+leaves its own in place, so that from then on the signals halt the program that
+runs, and do nothing where none does. Ruled by the owner on 2026-12-27.

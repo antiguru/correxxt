@@ -1,0 +1,99 @@
+// What a host's signals do once its Rexx programs have ended. The first argument is the case, the
+// second the number of the signal the driver sends itself at the case's end. SIGINT is ignored
+// from the start and the other actions are the default. A line lists the actions of SIGINT,
+// SIGTERM, SIGHUP and SIGPIPE.
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#define INCL_REXXSAA
+#include <rexx.h>
+#include <oorexxapi.h>
+
+static void own(int)
+{
+    (void)!write(1, "own handler\n", 12);
+}
+
+static const char *action(int number)
+{
+    struct sigaction now;
+    sigaction(number, NULL, &now);
+    return now.sa_handler == SIG_DFL ? "default" : now.sa_handler == SIG_IGN ? "ignored"
+           : now.sa_handler == own   ? "own"
+                                     : "installed";
+}
+
+static void show(const char *when)
+{
+    printf("%s: %s %s %s %s\n", when, action(SIGINT), action(SIGTERM), action(SIGHUP),
+           action(SIGPIPE));
+}
+
+// CHANGE(): the host's own code sets two actions while a program runs.
+static size_t Change(const char *, size_t, PCONSTRXSTRING, const char *, PRXSTRING ret)
+{
+    signal(SIGTERM, own);
+    signal(SIGPIPE, SIG_IGN);
+    ret->strlength = 0;
+    return 0;
+}
+
+static void start(const char *source)
+{
+    RXSTRING instore[2] = {{strlen(source), (char *)source}, {0, NULL}};
+    RXSTRING result = {0, NULL};
+    short code = 0;
+    RexxStart(0, NULL, "started", instore, NULL, RXCOMMAND, NULL, &code, &result);
+}
+
+static void call(RexxThreadContext *context, const char *source)
+{
+    RexxRoutineObject routine = context->NewRoutine("called", source, strlen(source));
+    RexxObjectPtr result = context->CallRoutine(routine, context->NewArray(0));
+    printf("called: %s\n", result == NULLOBJECT ? "(none)" : context->CString(result));
+}
+
+int main(int, char **argv)
+{
+    setvbuf(stdout, NULL, _IONBF, 0);
+    alarm(60);
+    const char *which = argv[1];
+    signal(SIGINT, SIG_IGN);
+    signal(SIGTERM, SIG_DFL);
+    signal(SIGHUP, SIG_DFL);
+    signal(SIGPIPE, SIG_DFL);
+    RexxInstance *instance = NULL;
+    RexxThreadContext *context = NULL;
+    if (strcmp(which, "handler") == 0)
+    {
+        signal(SIGTERM, own);
+    }
+    if (strcmp(which, "idle") == 0 || strcmp(which, "terminated") == 0)
+    {
+        RexxCreateInterpreter(&instance, &context, NULL);
+        start("exit");
+        show("while the instance lives");
+        call(context, "signal on halt; address system 'kill' SysQueryProcess('PID');"
+                      "call syssleep 5; return 'not halted'; halt: return 'halted'");
+    }
+    else
+    {
+        RexxRegisterFunctionExe("CHANGE", (REXXPFN)Change);
+        start(strcmp(which, "changed") == 0 ? "call change" : "exit");
+    }
+    if (strcmp(which, "terminated") == 0)
+    {
+        instance->Terminate();
+    }
+    show("at the end");
+    kill(getpid(), atoi(argv[2]));
+    usleep(200000);
+    printf("alive\n");
+    if (instance != NULL && strcmp(which, "terminated") != 0)
+    {
+        instance->Terminate();
+    }
+    return 0;
+}
