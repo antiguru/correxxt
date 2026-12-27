@@ -1,4 +1,6 @@
-//! A read that blocks holds every activity (Deviations 13 and 16). Each test
+//! A read of the default input stream holds every activity (Deviation 13), and
+//! so does a read of a FIFO opened as a stream of records (Deviation 16), but a
+//! stream builtin's other reads of a FIFO do not (`bif.linein.transient`). Each test
 //! runs `rexx` as a process of its own, starts an activity that counts about
 //! a hundred times a second, and has its main activity write the file
 //! `reading` and then read a line that this test writes a second after it sees
@@ -121,10 +123,10 @@ fn reading_the_default_input_stream_holds_every_activity() {
 }
 
 /// While the main activity's LINEIN waits on a FIFO, the counting activity
-/// does not run. The oracle counts about 95 during the read.
-// spec: conc.activities.deviation.16
+/// runs on, as on the oracle, which counts about 95 during the read.
+// spec: bif.linein.transient
 #[test]
-fn a_blocked_stream_builtin_holds_every_activity() {
+fn a_stream_builtin_waiting_on_a_fifo_lets_the_others_run() {
     let dir = fixture("blocking-read-fifo", &program("line = linein('f')"));
     let made = Command::new("mkfifo")
         .arg(dir.join("f"))
@@ -139,6 +141,35 @@ fn a_blocked_stream_builtin_holds_every_activity() {
         .open(dir.join("f"))
         .expect("the FIFO opened to write");
     file.write_all(b"hello\n").expect("the line written");
+    drop(file);
+    let count = counted(child);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(count > 50, "the count went only {count} during the read");
+}
+
+/// While the main activity's CHARIN waits on a FIFO opened as a stream of
+/// records, the counting activity does not run (Deviation 16). The oracle
+/// counts on during the read. The stream opens the FIFO for writing too, so
+/// the open waits for nothing.
+// spec: conc.activities.deviation.16
+#[test]
+fn a_record_read_of_a_fifo_holds_every_activity() {
+    let dir = fixture(
+        "blocking-read-fifo-records",
+        &program("call stream 'f', 'c', 'open both binary reclength 5'; line = charin('f', , 5)"),
+    );
+    let made = Command::new("mkfifo")
+        .arg(dir.join("f"))
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "mkfifo failed");
+    let child = started(&dir, Stdio::null(), BOUND);
+    std::thread::sleep(Duration::from_secs(1));
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .open(dir.join("f"))
+        .expect("the FIFO opened to write");
+    file.write_all(b"hello").expect("the record written");
     drop(file);
     let count = counted(child);
     let _ = std::fs::remove_dir_all(&dir);

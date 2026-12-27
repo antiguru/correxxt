@@ -47,10 +47,14 @@ pub(crate) type Posted = crate::scheduler::Posted;
 #[cfg(all(loom, test))]
 pub(crate) type Posted = u32;
 
-/// What the timer posts for a signal.
+/// Signals that arrived, as each interpreter's halt carries them.
 #[cfg(not(all(loom, test)))]
-fn halt() -> Posted {
-    crate::scheduler::Posted::Halt
+type Arrived = Arc<crate::signal::Arrived>;
+
+/// What the timer posts for signals that arrived.
+#[cfg(not(all(loom, test)))]
+fn halt(arrived: &Arrived) -> Posted {
+    crate::scheduler::Posted::Halt(Some(Arc::clone(arrived)))
 }
 
 /// A model's stand-in for a signal's halt.
@@ -58,7 +62,10 @@ fn halt() -> Posted {
 pub(crate) const HALT_POSTED: Posted = u32::MAX;
 
 #[cfg(all(loom, test))]
-fn halt() -> Posted {
+type Arrived = Arc<()>;
+
+#[cfg(all(loom, test))]
+fn halt(_: &Arrived) -> Posted {
     HALT_POSTED
 }
 
@@ -178,6 +185,17 @@ impl<T> Inbox<T> {
         self.requests.set(INBOX);
         drop(queue);
         self.arrived.notify_one();
+    }
+
+    /// Takes back the first item posted and not yet taken for which `posted`
+    /// holds: whether there was one.
+    pub(crate) fn withdraw(&self, posted: impl Fn(&T) -> bool) -> bool {
+        let mut queue = lock(&self.queue);
+        let Some(at) = queue.posted.iter().position(posted) else {
+            return false;
+        };
+        queue.posted.remove(at);
+        true
     }
 
     /// What was posted since the holder last took, in order; without
@@ -567,8 +585,8 @@ impl Registration {
 
 /// Installs the signal handlers, writing to the timer's wake source.
 #[cfg(not(all(loom, test)))]
-pub(crate) fn install_signals() {
-    registry().wake.install_signals();
+pub(crate) fn install_signals() -> crate::signal::Installed {
+    registry().wake.install_signals()
 }
 
 /// What a signal handler does to the wake source.
@@ -597,9 +615,10 @@ impl Drop for Registration {
 /// Posts a halt to every live interpreter if a signal arrived since the
 /// last take.
 fn post_signal_halts(wake: &Wake, live: &State) {
-    if wake.take_signal() {
+    if let Some(arrived) = wake.take_signal() {
+        let arrived: Arrived = Arc::new(arrived);
         for entry in &live.live {
-            entry.inbox.post(halt());
+            entry.inbox.post(halt(&arrived));
             entry.inbox.requests().set(HALT);
         }
     }

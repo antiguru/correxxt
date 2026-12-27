@@ -597,7 +597,7 @@ impl Interp {
         if !exits {
             // Registered ahead of the activation, which holds the interpreter: nothing reads
             // the registration but `RexxSetHalt` from another thread.
-            let _reachable = crate::embedding::OtherRun::enter(self.timer.inbox_ref());
+            let _reachable = self.enter_native();
             let stress = self.stress_collect;
             let pool = self.opens_variable_pool(&held);
             // A deterministic switch mode runs every native call on the baton.
@@ -882,7 +882,7 @@ impl Interp {
         pin_enter!(self, crate::pinning::PinKind::LibraryEntry);
         let mut strings = CStringPool::new();
         let thread = self.thread_context();
-        let inbox = self.timer.inbox();
+        let reachable = self.enter_native();
         let frame = self.native_token();
         // A loader or unloader is external code, so it runs as
         // `run_classic_handler` runs a classic handler. The vacancy's root
@@ -897,7 +897,6 @@ impl Interp {
                     strings: &mut strings,
                 });
                 activation.set_frame(frame);
-                let _reachable = crate::embedding::OtherRun::enter(&inbox);
                 let ran = thread.enter(&activation, |contexts| {
                     vacated.around(|| returned(invoke::hook(library, hook, contexts, &activation)))
                 });
@@ -912,12 +911,12 @@ impl Interp {
                 strings: &mut strings,
             });
             activation.set_frame(frame);
-            let _reachable = crate::embedding::OtherRun::enter(&inbox);
             let ran = thread.enter(&activation, |contexts| {
                 returned(invoke::hook(library, hook, contexts, &activation))
             });
             (ran, activation.pending())
         };
+        drop(reachable);
         let popped = self.pop_native_frame();
         pin_leave!(self);
         if let Some(number) = pending {
@@ -954,7 +953,7 @@ impl Interp {
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let mut strings = CStringPool::new();
         let thread = self.thread_context();
-        let inbox = self.timer.inbox();
+        let reachable = self.enter_native();
         let (answered, pending) = {
             let frame = self.native_token();
             let activation = Activation::new(Conversion {
@@ -962,12 +961,12 @@ impl Interp {
                 strings: &mut strings,
             });
             activation.set_frame(frame);
-            let _reachable = crate::embedding::OtherRun::enter(&inbox);
             let answered = thread.enter(&activation, |contexts| {
                 invoke::command(handler, contexts, &activation, address, issued, redirector)
             });
             (answered, activation.pending())
         };
+        drop(reachable);
         let mut popped = self.pop_native_frame();
         pin_leave!(self);
         if let Some(number) = pending {
@@ -987,8 +986,10 @@ impl Interp {
         }
         let raised = popped.raise(self);
         // A condition that does not travel keeps its `RC` object and its
-        // entries for the condition object the command raises.
-        for object in [popped.rc, popped.entries].into_iter().flatten() {
+        // entries for the condition object the command raises, and the end of
+        // the redirection can run code before any condition is raised.
+        let kept = [popped.rc, popped.entries, popped.additional, popped.result];
+        for object in kept.into_iter().flatten() {
             self.roots.activity_mut().push_temp(object);
         }
         Ok(HandledCommand {
@@ -1229,6 +1230,7 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
+                    signals: Vec::new(),
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });
@@ -1933,7 +1935,7 @@ impl OffBaton {
         thread: &correxxt_api::ffi::ThreadContext,
         post: impl FnOnce(Completion),
     ) -> Option<usize> {
-        let inbox = host.timer.inbox();
+        let _reachable = host.enter_native();
         let OffBaton {
             held,
             native,
@@ -1951,7 +1953,6 @@ impl OffBaton {
         if *pool {
             activation.open_variable_pool();
         }
-        let _reachable = crate::embedding::OtherRun::enter(&inbox);
         thread.enter(&activation, |contexts| post(held.call(native, contexts)));
         activation.pending()
     }
@@ -1980,7 +1981,6 @@ pub(crate) struct PooledCall {
     pending: Option<usize>,
     activity: ActivityId,
     baton: Arc<InterpBaton>,
-    inbox: Arc<Inbox<Posted>>,
 }
 
 impl PooledCall {
@@ -1993,7 +1993,6 @@ impl PooledCall {
         pending: Option<usize>,
         activity: ActivityId,
         baton: &Arc<InterpBaton>,
-        inbox: Arc<Inbox<Posted>>,
     ) -> PooledCall {
         PooledCall {
             work: Islanded::new((call, thread), baton),
@@ -2001,7 +2000,6 @@ impl PooledCall {
             pending,
             activity,
             baton: Arc::clone(baton),
-            inbox,
         }
     }
 
@@ -2018,7 +2016,8 @@ impl PooledCall {
             frame: self.frame,
             base: (&raw const probe).addr(),
         };
-        let entered = Lent::wait(&self.baton);
+        let mut entered = Lent::wait(&self.baton);
+        let _reachable = entered.interp().enter_native_of(self.activity);
         let (mut call, thread) = self.work.take(&self.baton);
         let (completion, mut ended, pending, blocked) = {
             let OffBaton {
@@ -2038,7 +2037,6 @@ impl PooledCall {
             if *pool {
                 activation.open_variable_pool();
             }
-            let _reachable = crate::embedding::OtherRun::enter(&self.inbox);
             let (completion, ended, blocked) = thread.enter(&activation, |contexts| {
                 drop(entered);
                 let watch = bound.map(crate::sim::native_watch::Watch::start);
@@ -2216,7 +2214,7 @@ impl correxxt_api::values::Baton for Vacated {
         // Where the claimer has lent the baton on and a vacancy made above
         // that lend is free, this thread claims that one and runs the callback
         // in it: its maker may be waiting at native level for this callback.
-        let recall = Recall {
+        let recall = || Recall {
             by: Recaller::Call {
                 activity: self.activity,
                 frame: self.frame,
@@ -2230,13 +2228,38 @@ impl correxxt_api::values::Baton for Vacated {
             match self.baton.take_vacancy(vacancy) {
                 crate::baton::Took::Back => return true,
                 crate::baton::Took::Above(island) => {
-                    std::mem::forget(crate::island::serve_above(&self.baton, island, recall));
+                    std::mem::forget(crate::island::serve_above(&self.baton, island, recall()));
+                    return true;
+                }
+                // The claimer's callback may wait at native level for this
+                // one, so the strand in force serves it; but where its call
+                // returns first and the claimer frees the vacancy, nothing
+                // may hold the baton to serve it, so this thread takes the
+                // vacancy back and its recall with it (#1795).
+                crate::baton::Took::Recall => {
+                    self.inbox.post(Posted::Recall(recall()));
+                    #[cfg(test)]
+                    if let Some(path) = RECALL_POSTED.with(|path| path.borrow().clone()) {
+                        std::fs::write(path, b"x").expect("the test's file is writable");
+                    }
+                    match self.baton.await_lend_or_back(vacancy) {
+                        crate::baton::Recalled::Lent(_) => {}
+                        crate::baton::Recalled::Back => crate::island::withdraw_recall(self.own),
+                        crate::baton::Recalled::Above(island) => {
+                            crate::island::withdraw_recall(island);
+                            std::mem::forget(crate::island::serve_above(
+                                &self.baton,
+                                island,
+                                recall(),
+                            ));
+                        }
+                    }
                     return true;
                 }
                 crate::baton::Took::Served => {}
             }
         }
-        self.inbox.post(Posted::Recall(recall));
+        self.inbox.post(Posted::Recall(recall()));
         std::mem::forget(crate::island::Lent::wait(&self.baton));
         true
     }
@@ -2449,6 +2472,28 @@ thread_local! {
     /// How many times a vacated native call this thread made asked its
     /// baton whether this thread holds it ([`Vacated::holds`]).
     static VACATED_ASKS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A file a vacated native call of this thread's writes once it has
+    /// posted a recall for a vacancy that its strand does not hold in force
+    /// ([`set_recall_posted`]).
+    static RECALL_POSTED: std::cell::RefCell<Option<std::path::PathBuf>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Has a vacated native call of this thread's write `path` once it has
+/// posted such a recall, for a test to order what follows after it.
+#[cfg(test)]
+pub(crate) fn set_recall_posted(path: std::path::PathBuf) {
+    RECALL_POSTED.with(|posted| *posted.borrow_mut() = Some(path));
+}
+
+/// [`RECALL_POSTED`]'s file, for the interpreters this thread makes.
+#[cfg(test)]
+pub(crate) fn recall_posted() -> Option<std::path::PathBuf> {
+    RECALL_POSTED.with(|posted| posted.borrow().clone())
 }
 
 /// [`VACATED_ASKS`]'s count.
@@ -3006,6 +3051,7 @@ impl Interp {
     /// Holds `failure` on the running native frame for the call to raise once
     /// the boundary has answered [`Refused::Raised`].
     pub(crate) fn hold_native_condition(&mut self, failure: Failure) -> Condition {
+        crate::scheduler::drop_ended_halts(&mut self.activity);
         let refused = match &failure {
             Failure::Raised(raised) => self.settle_failed_sends(raised).err(),
             _ => None,

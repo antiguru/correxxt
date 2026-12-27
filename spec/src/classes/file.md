@@ -2,7 +2,7 @@
 element: "File"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > File Class; Builtin Classes > Utility Classes > File Class > isCaseSensitive (Class Method); Builtin Classes > Utility Classes > File Class > listRoots (Class Method); Builtin Classes > Utility Classes > File Class > pathSeparator (Class Method); Builtin Classes > Utility Classes > File Class > readChars (Class Method); Builtin Classes > Utility Classes > File Class > readLines (Class Method); Builtin Classes > Utility Classes > File Class > searchPath (Class Method); Builtin Classes > Utility Classes > File Class > separator (Class Method); Builtin Classes > Utility Classes > File Class > temporaryPath (Class Method); Builtin Classes > Utility Classes > File Class > writeChars (Class Method); Builtin Classes > Utility Classes > File Class > writeLines (Class Method); Builtin Classes > Utility Classes > File Class > absoluteFile; Builtin Classes > Utility Classes > File Class > absolutePath; Builtin Classes > Utility Classes > File Class > canRead; Builtin Classes > Utility Classes > File Class > canWrite; Builtin Classes > Utility Classes > File Class > compareTo; Builtin Classes > Utility Classes > File Class > delete; Builtin Classes > Utility Classes > File Class > exists; Builtin Classes > Utility Classes > File Class > extension; Builtin Classes > Utility Classes > File Class > hashCode; Builtin Classes > Utility Classes > File Class > init; Builtin Classes > Utility Classes > File Class > isCaseSensitive; Builtin Classes > Utility Classes > File Class > isDirectory; Builtin Classes > Utility Classes > File Class > isFile; Builtin Classes > Utility Classes > File Class > isHidden; Builtin Classes > Utility Classes > File Class > lastAccessed (Attribute); Builtin Classes > Utility Classes > File Class > lastModified (Attribute); Builtin Classes > Utility Classes > File Class > length; Builtin Classes > Utility Classes > File Class > list; Builtin Classes > Utility Classes > File Class > listFiles; Builtin Classes > Utility Classes > File Class > makeDir; Builtin Classes > Utility Classes > File Class > makeDirs; Builtin Classes > Utility Classes > File Class > makeString; Builtin Classes > Utility Classes > File Class > name; Builtin Classes > Utility Classes > File Class > parent; Builtin Classes > Utility Classes > File Class > parentFile; Builtin Classes > Utility Classes > File Class > path; Builtin Classes > Utility Classes > File Class > pathSeparator; Builtin Classes > Utility Classes > File Class > renameTo; Builtin Classes > Utility Classes > File Class > separator; Builtin Classes > Utility Classes > File Class > setReadOnly; Builtin Classes > Utility Classes > File Class > setWritable; Builtin Classes > Utility Classes > File Class > string; Builtin Classes > Utility Classes > Orderable Class > Comparison Methods"
-deviations: [109, 118, 126, 137, 183, 206, 239, 242, 244, 247, 286]
+deviations: [109, 118, 126, 137, 183, 206, 239, 242, 247, 286]
 ---
 
 # File
@@ -2415,7 +2415,7 @@ value](r:expr.logical.truth): one that is then neither 0 nor 1 raises `SYNTAX
 `request` is an array is a property of its class, and no message is sent to it
 for that. The collection and its items are read before the file is opened, so
 a `writeLines` that raises neither creates the file nor changes one that
-exists ([Deviation 244](r:class.file.deviation.244)).
+exists.
 
 ```rexx
 f = 'spec-file-writelines.tmp'
@@ -2538,6 +2538,33 @@ bad: return condition('o')~code
 ```output
 98.913 98.913
 isA sent 0 times
+```
+
+```rexx
+f = 'spec-file-writelines-raises.tmp'
+junk = .file~new(f)~delete
+say try(f, 'Append') 'exists' .file~new(f)~exists
+call charOut f, 'old'
+call charOut f
+say try(f, 'Replace') .file~readChars(f)
+junk = .file~new(f)~delete
+exit
+try: procedure
+  use arg f, mode
+  signal on syntax name bad
+  .file~writeLines(f, .giver~new, mode)
+  return 'written'
+bad: return 'SYNTAX' condition('o')~code
+::class giver
+::method isA
+  return 1
+::method request
+  return .nil
+```
+
+```output
+SYNTAX 98.913 exists 0
+SYNTAX 98.913 old
 ```
 
 ## Deviations
@@ -3178,51 +3205,6 @@ written 610A620A
 SYNTAX 34.901
 SYNTAX 34.901
 written
-```
-
-r[class.file.deviation.244]
-A `writeLines` that raises leaves the file as it was, as [the writeLines
-rule](r:class.file.writelines) says: in the example the collection's `request`
-answers `.nil` and then an `Array` subclass whose `hasIndex` answers `x`, and
-neither call creates the file; a `Replace` that raises keeps the text of a file
-that exists. ooRexx opens the file before it reads the collection, so both
-calls raise `SYNTAX 98.913` and leave an empty file behind, and the `Replace`
-leaves the file empty.
-
-```rexx
-f = 'spec-file-dev244.tmp'
-junk = .file~new(f)~delete
-do answer over .array~of(.nil, .badarr~of('a'))
-  .local~answer = answer
-  say try(f, 'Append') 'exists' .file~new(f)~exists
-  junk = .file~new(f)~delete
-end
-call charOut f, 'old'
-call charOut f
-.local~answer = .nil
-say try(f, 'Replace') .file~readChars(f)
-junk = .file~new(f)~delete
-exit
-try: procedure
-  use arg f, mode
-  signal on syntax name bad
-  .file~writeLines(f, .giver~new, mode)
-  return 'written'
-bad: return 'SYNTAX' condition('o')~code
-::class giver
-::method isA
-  return 1
-::method request
-  return .local~answer
-::class badarr subclass array
-::method hasIndex
-  return 'x'
-```
-
-```output
-SYNTAX 98.913 exists 0
-SYNTAX 34.901 exists 0
-SYNTAX 98.913 old
 ```
 
 r[class.file.deviation.247]

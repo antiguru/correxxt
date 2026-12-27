@@ -46,7 +46,7 @@ const _: () = assert!(std::mem::size_of::<Result<ExecOutcome, Failure>>() == 40)
 
 /// An activity's handle: its offset in the interpreter's activity table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct ActivityId(u32);
+pub(crate) struct ActivityId(pub(crate) u32);
 
 impl ActivityId {
     /// The handle's offset in the activity table.
@@ -305,11 +305,16 @@ pub(crate) enum Posted {
     },
     /// A pool thread's job panicked; the baton's holder panics with it.
     Panicked(Box<dyn std::any::Any + Send>),
-    /// A signal arrived: every activity is halted ([`Interp::halt_all`]).
-    Halt,
-    /// `RexxSetTrace` (`true`) or `RexxResetTrace` named this run's thread: the running Rexx
-    /// frame's external trace ([`Interp::set_external_trace`]).
-    Trace(bool),
+    /// A signal arrived, or native code asked for it: every activity is halted
+    /// ([`Interp::halt_all`]). It holds the signals, which know whether a
+    /// program took them.
+    Halt(Option<crate::sync::Arc<crate::signal::Arrived>>),
+    /// `RexxSetHalt` named a thread: the activities it names are halted
+    /// ([`Interp::halt_named`]).
+    HaltNamed(Named),
+    /// `RexxSetTrace` (`true`) or `RexxResetTrace` named a thread: the external trace of the
+    /// activities it names ([`Interp::set_external_trace_named`]).
+    TraceNamed(Named, bool),
     /// `SetTrace` of an instance: every activity's external trace, on or off
     /// ([`Interp::set_external_trace_all`]).
     TraceAll(bool),
@@ -322,6 +327,17 @@ pub(crate) enum Posted {
         activity: ActivityId,
         frame: u64,
     },
+}
+
+/// The activities a thread that native code names stands for (`r[native.threads.named]`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Named {
+    /// The thread called `RexxStart`: the main activity.
+    Main,
+    /// The activity's native code was running on the thread, innermost there, as it was named.
+    Running { activity: ActivityId, thread: usize },
+    /// None was running there: each activity whose native code has run on the thread.
+    Ran { thread: usize },
 }
 
 /// A native call running with the baton vacated, from just before it
@@ -346,13 +362,30 @@ pub(crate) struct Vacancy {
 
 impl crate::timer::Inbox<Posted> {
     /// Asks every activity of the interpreter to halt at its next clause
-    /// (`r[native.threads.halt]`): `Halt` of an instance, from any thread, and
-    /// `RexxSetHalt` naming a run. A native call that finds the request pending when
-    /// it returns has the calling clause's boundary serve it.
+    /// (`r[native.threads.halt]`): `Halt` of an instance, from any thread. A native call that
+    /// finds the request pending when it returns has the calling clause's boundary serve it.
     pub(crate) fn post_halt(&self) {
-        if self.post_unless_closed(Posted::Halt) {
+        self.post_halt_request(Posted::Halt(None));
+    }
+
+    /// Asks the activities `named` stands for to halt at their next clause
+    /// (`r[native.threads.named]`), served as [`Self::post_halt`]'s request is.
+    pub(crate) fn post_halt_named(&self, named: Named) {
+        self.post_halt_request(Posted::HaltNamed(named));
+    }
+
+    fn post_halt_request(&self, request: Posted) {
+        if self.post_unless_closed(request) {
             self.requests()
                 .set(crate::timer::HALT | crate::timer::BOUNDARY);
+        }
+    }
+
+    /// Asks the activities `named` stands for to turn their external trace on or off
+    /// (`r[native.threads.named]`), served as [`Self::post_halt`]'s request is.
+    pub(crate) fn post_trace_named(&self, named: Named, on: bool) {
+        if self.post_unless_closed(Posted::TraceNamed(named, on)) {
+            self.requests().set(crate::timer::BOUNDARY);
         }
     }
 
@@ -596,6 +629,14 @@ pub(crate) struct Activities {
     /// begun ([`Interp::await_room`]), for a test to see that it was.
     #[cfg(test)]
     held_back: u64,
+    /// The thread whose held recalls of a callback of a blocked call are
+    /// never served, so that it takes its vacancy back and withdraws them,
+    /// for a test to see that it does ([`hold_call_recalls`]).
+    #[cfg(test)]
+    hold_call_recalls: Option<std::thread::ThreadId>,
+    /// How many recalls a callback withdrew ([`Interp::withdraw_recall`]).
+    #[cfg(test)]
+    withdrawn: u64,
     /// The activities whose native call waits for a guard lock on its own
     /// thread, off the baton, each with what ends the wait as it drops
     /// ([`Interp::reserve_call_guard`]).
@@ -720,7 +761,7 @@ pub(crate) const TIMER_DAY: std::time::Duration = std::time::Duration::from_secs
 
 /// Main's handle, which `Activities::new` gives the activity that runs the
 /// program.
-const MAIN: ActivityId = ActivityId(0);
+pub(crate) const MAIN: ActivityId = ActivityId(0);
 
 /// What runs in place of an activity where a thread serving a vacancy picks
 /// the next one ([`Interp::serve_vacancy`]): none of the frames on that
@@ -844,6 +885,12 @@ impl Activities {
             room_by: None,
             #[cfg(test)]
             held_back: 0,
+            #[cfg(test)]
+            hold_call_recalls: HOLD_CALL_RECALLS
+                .with(std::cell::Cell::get)
+                .then(|| std::thread::current().id()),
+            #[cfg(test)]
+            withdrawn: 0,
             call_waits: Vec::new(),
             nobody: None,
             resumed_woken: false,
@@ -1385,13 +1432,7 @@ impl Scheduler for Interp {
         if let Some(worker) = worker {
             let to = worker.thread();
             let pooled = crate::dispatch::library::PooledCall::new(
-                call,
-                thread,
-                frame,
-                pending,
-                activity,
-                &baton,
-                crate::sync::Arc::clone(&inbox),
+                call, thread, frame, pending, activity, &baton,
             );
             let lent = crate::sync::Arc::clone(&baton);
             let simulation = simulated.then(|| crate::sync::Arc::new(crate::timer::Inbox::new()));
@@ -3130,6 +3171,12 @@ impl Interp {
         let leaves = self.activities.leaves_callbacks;
         (self.activities.held.iter()).position(|(recall, waited)| match *waited {
             Some((key, held)) => self.activities.guards.owner(key) == Some(held),
+            #[cfg(test)]
+            None if self.activities.hold_call_recalls == Some(recall.thread)
+                && self.recalls_a_call(recall) =>
+            {
+                false
+            }
             None => !(leaves && self.recalls_a_call(recall)) && !self.holds_back(recall),
         })
     }
@@ -3198,6 +3245,38 @@ impl Interp {
         self.leave_recall(served);
         self.pass_unreserved_grant(waited);
         crate::sync::Arc::clone(&self.baton)
+    }
+
+    /// Takes back the recall that `thread` posted for a callback of its call
+    /// and nothing served, where that thread took its call's vacancy back or
+    /// claimed the one above it meanwhile ([`crate::baton::Took::Recall`]):
+    /// from the inbox, or from the callbacks held, where a drain in the middle
+    /// of a run left it. Served later, it would lend the baton to a thread
+    /// that holds it, or that waits for no lend.
+    pub(crate) fn withdraw_recall(&mut self, thread: std::thread::ThreadId) {
+        let ours = |recall: &Recall| {
+            recall.thread == thread && matches!(recall.by, Recaller::Call { .. }) && !recall.ends
+        };
+        if self
+            .timer
+            .inbox()
+            .withdraw(|posted| matches!(posted, Posted::Recall(recall) if ours(recall)))
+        {
+            #[cfg(test)]
+            {
+                self.activities.withdrawn += 1;
+            }
+            return;
+        }
+        if let Some(at) = (self.activities.held.iter())
+            .position(|(recall, waited)| waited.is_none() && ours(recall))
+        {
+            self.activities.held.remove(at);
+            #[cfg(test)]
+            {
+                self.activities.withdrawn += 1;
+            }
+        }
     }
 
     /// Holds `recall`, queued for the guard lock of `retrying` where its
@@ -3348,14 +3427,15 @@ impl Interp {
                     }
                 }
                 Posted::Panicked(payload) => std::panic::resume_unwind(payload),
-                Posted::Halt => {
+                Posted::Halt(arrived) => {
                     self.timer.requests().clear(crate::timer::HALT);
-                    self.halt_all();
+                    self.halt_all_for(arrived);
                 }
-                Posted::Trace(on) if self.activities.running == NOBODY => {
-                    self.with_idle_activity(MAIN, |interp| interp.set_external_trace(on));
+                Posted::HaltNamed(named) => {
+                    self.timer.requests().clear(crate::timer::HALT);
+                    self.halt_named(named);
                 }
-                Posted::Trace(on) => self.set_external_trace(on),
+                Posted::TraceNamed(named, on) => self.set_external_trace_named(named, on),
                 Posted::TraceAll(on) => self.set_external_trace_all(on),
                 Posted::Input(chunk) => self.input.receive(chunk),
                 Posted::Returned { activity, frame } => self.vacancy_returned(activity, frame),
@@ -3807,6 +3887,14 @@ impl Interp {
     /// stopped, so the call goes on only once that has ended
     /// (`r[native.threads.blocking.deviation.235]`).
     pub(crate) fn start_vacancy_server(&self) -> Option<std::thread::ThreadId> {
+        #[cfg(test)]
+        if self
+            .recall_posted
+            .as_ref()
+            .is_some_and(|path| path.exists())
+        {
+            return None;
+        }
         let lends = (self.activities.strands()).map(|strand| strand.lends.len());
         if lends.sum::<usize>() > self.pool.strand_bound()
             && let Some(lender) = self.baton.lender_serving_below()
@@ -5650,11 +5738,12 @@ impl Interp {
     /// queues it, a delayed one included, a `SIGNAL ON` trap takes it, and
     /// untrapped it is 4.1, and an active CATCH clause that names it
     /// catches it.
-    pub(crate) fn raise_requested_halt(
-        &mut self,
-        description: Option<Vec<u8>>,
-        description_is_nil: bool,
-    ) -> Result<(), Failure> {
+    pub(crate) fn raise_requested_halt(&mut self, request: PendingTrap) -> Result<(), Failure> {
+        for arrived in &request.signals {
+            arrived.taken();
+        }
+        let description = request.description;
+        let description_is_nil = request.object == Some(ObjRef::NIL);
         let raised = Raised {
             description: description.clone(),
             ..Raised::condition(std::borrow::Cow::Borrowed("HALT"))
@@ -5693,6 +5782,7 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
+                    signals: Vec::new(),
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });
@@ -5742,12 +5832,7 @@ impl Interp {
             return self.message_outcomes.contains_key(&message)
                 || self.unsettled_sends.contains_key(&message);
         };
-        let target = self
-            .activities
-            .delivery_owners
-            .iter()
-            .find(|(_, owner)| **owner == target)
-            .map_or(target, |(delivery, _)| *delivery);
+        let target = self.delivery_of(target);
         let record = if target == self.activities.running {
             Some(&mut self.activity)
         } else {
@@ -5759,15 +5844,24 @@ impl Interp {
         let Some(record) = record else {
             return true;
         };
-        let queued = request_halt(record, description, false, false);
-        // A wait of the `oosockets` library ends on any halt
-        // (`r[oosockets.index.timeouts.halt]`), this one included; every other
-        // park sees it at its next clause.
-        #[cfg(any(unix, windows))]
-        if queued == Some(true) && crate::builtin::rxsock::waits_externally(record) {
-            self.wake_for_halt(target);
+        let queued = request_halt(record, self.instance_root, description, false, false);
+        // It ends the waits a signal's halt ends, and the first one the
+        // activity begins before it takes the HALT (`r[conc.halt.deviation.10]`,
+        // `r[rxsock.sockets.deviation.293]`, `r[oosockets.index.timeouts.halt]`).
+        if queued == Some(true) {
+            self.halt_wait(target);
         }
         queued != Some(false)
+    }
+
+    /// The activity that delivers a trace line of `target`'s, which runs as part of it
+    /// (`r[instr.trace.delivery.owner]`), or `target` where none does.
+    fn delivery_of(&self, target: ActivityId) -> ActivityId {
+        self.activities
+            .delivery_owners
+            .iter()
+            .find(|(_, owner)| **owner == target)
+            .map_or(target, |(delivery, _)| *delivery)
     }
 
     /// Records the running activity as `message`'s sender, which
@@ -5783,11 +5877,97 @@ impl Interp {
     /// WHEN`, a semaphore wait or a command's wait is woken to take it, in
     /// handle order.
     pub(crate) fn halt_all(&mut self) {
+        self.halt_all_for(None);
+    }
+
+    /// [`Interp::halt_all`], with the signals `arrived` that it is for, which
+    /// each request holds until its HALT is raised. While no program runs, as
+    /// in an instance between a host's calls or before a program's first
+    /// clause, the requests don't hold them.
+    pub(crate) fn halt_all_for(
+        &mut self,
+        arrived: Option<crate::sync::Arc<crate::signal::Arrived>>,
+    ) {
         let mark = self.activities.ready.len();
-        self.halt_each();
+        let arrived = arrived.filter(|_| self.runs_a_program());
+        self.halt_each(arrived.as_ref());
         if self.sim.is_some() {
             self.sim_order_event(mark);
         }
+    }
+
+    /// A halt for the activities `named` stands for (`r[native.threads.named]`), each asked and
+    /// woken as [`Interp::halt_all`] asks it. Answers whether the running one is among them.
+    pub(crate) fn halt_named(&mut self, named: Named) -> bool {
+        let mut reached = false;
+        let root = self.instance_root;
+        for activity in self.named_activities(named) {
+            let activity = self.delivery_of(activity);
+            reached |= activity == self.activities.running;
+            if self
+                .record_of(activity)
+                .and_then(|record| request_halt(record, root, None, false, false))
+                == Some(true)
+            {
+                self.halt_wait(activity);
+            }
+        }
+        reached
+    }
+
+    /// The live activities `named` stands for, in handle order. An activity that ran on the
+    /// thread as it was named and has ended since is not taken for one that got its handle.
+    fn named_activities(&mut self, named: Named) -> Vec<ActivityId> {
+        match named {
+            Named::Main => vec![MAIN],
+            Named::Running { activity, thread } => self
+                .record_of(activity)
+                .is_some_and(|record| record.native_threads.contains(&thread))
+                .then_some(activity)
+                .into_iter()
+                .collect(),
+            Named::Ran { thread } => (0..self.activities.idle.len())
+                .map(|index| ActivityId(u32::try_from(index).expect("handles fit u32")))
+                .filter(|activity| {
+                    self.record_of(*activity)
+                        .is_some_and(|record| record.native_threads.contains(&thread))
+                })
+                .collect(),
+        }
+    }
+
+    /// Notes that native code of the running activity runs on the calling thread from here on, until
+    /// the answer is dropped: what `RexxSetHalt` naming the thread finds
+    /// ([`crate::embedding::OtherRun`]).
+    pub(crate) fn enter_native(&mut self) -> crate::embedding::OtherRun {
+        self.enter_native_of(self.activities.running)
+    }
+
+    /// [`Interp::enter_native`] for `activity`.
+    pub(crate) fn enter_native_of(&mut self, activity: ActivityId) -> crate::embedding::OtherRun {
+        let thread = crate::signal::current_thread();
+        if let Some(record) = self.record_of(activity)
+            && !record.native_threads.contains(&thread)
+        {
+            record.native_threads.push(thread);
+        }
+        crate::embedding::OtherRun::enter(self.timer.inbox_ref(), activity)
+    }
+
+    /// Whether an activity runs Rexx code of a program: any but the interpreter's own and the
+    /// root program of an instance, which stands for the host.
+    fn runs_a_program(&self) -> bool {
+        self.activities
+            .idle
+            .iter()
+            .flatten()
+            .map(|idle| &idle.activity)
+            .chain(std::iter::once(&self.activity))
+            .flat_map(|activity| activity.running.iter().chain(&activity.suspended))
+            .any(|frame| {
+                !self.library_programs.contains(&frame.program_id)
+                    && !self.is_instance_root(frame.program_id)
+            })
     }
 
     /// A halt for the running activity (`HaltThread`): its running Rexx frame
@@ -5804,7 +5984,8 @@ impl Interp {
 
     fn request_running_activity_halt(&mut self, polled: bool) {
         let running = self.activities.running;
-        if request_halt(&mut self.activity, None, false, polled) == Some(true) {
+        let root = self.instance_root;
+        if request_halt(&mut self.activity, root, None, false, polled) == Some(true) {
             self.halt_wait(running);
         }
     }
@@ -5815,6 +5996,7 @@ impl Interp {
     pub(crate) fn request_running_halt(&mut self, description: Vec<u8>, description_is_nil: bool) {
         request_halt(
             &mut self.activity,
+            self.instance_root,
             Some(description),
             description_is_nil,
             false,
@@ -5823,7 +6005,8 @@ impl Interp {
 
     /// [`Interp::halt_all`] before the order of the activities it readies is
     /// settled.
-    fn halt_each(&mut self) {
+    fn halt_each(&mut self, arrived: Option<&crate::sync::Arc<crate::signal::Arrived>>) {
+        let root = self.instance_root;
         let running = self.activities.running;
         // An activity whose trace line is being delivered is halted once, in
         // the delivery, which runs as part of it
@@ -5843,7 +6026,17 @@ impl Interp {
                     _ => continue,
                 }
             };
-            if request_halt(record, None, false, false) == Some(true) {
+            // A request already queued, as `Message~halt` queues one, is ended
+            // a wait by the signal's all the same.
+            if request_halt(record, root, None, false, false).is_some() {
+                if let Some(arrived) = arrived
+                    && let Some(pending) = record
+                        .pending_traps
+                        .iter_mut()
+                        .find(|pending| pending.request)
+                {
+                    pending.signals.push(crate::sync::Arc::clone(arrived));
+                }
                 self.halt_wait(activity);
             }
         }
@@ -5860,6 +6053,19 @@ impl Interp {
         for index in 0..self.activities.idle.len() {
             if self.activities.idle[index].is_some() {
                 let activity = ActivityId(u32::try_from(index).expect("handles fit u32"));
+                self.with_idle_activity(activity, |interp| interp.set_instance_activity_trace(on));
+            }
+        }
+    }
+
+    /// [`Interp::set_external_trace_all`] for the activities `named` stands for
+    /// (`r[native.threads.named]`).
+    fn set_external_trace_named(&mut self, named: Named, on: bool) {
+        self.make_trace_switchable();
+        for activity in self.named_activities(named) {
+            if activity == self.activities.running {
+                self.set_instance_activity_trace(on);
+            } else if self.activities.idle[activity.index()].is_some() {
                 self.with_idle_activity(activity, |interp| interp.set_instance_activity_trace(on));
             }
         }
@@ -5904,6 +6110,18 @@ impl Interp {
     /// ([`Interp::wake_for_pending_halt`]).
     pub(crate) fn halt_owes_a_wait(&self) -> bool {
         halt_owes_a_wait(&self.activity)
+    }
+
+    /// Has a halt request queued for the running call end the next wait the
+    /// call begins, whoever asked for it and whether or not it has ended one:
+    /// for the waits any halt ends (`r[oosockets.index.timeouts.halt]`).
+    pub(crate) fn halt_ends_next_wait(&mut self) {
+        let here = self.activity.running.as_ref().map(|running| running.id);
+        for pending in self.activity.pending_traps.iter_mut() {
+            if pending.request && Some(pending.activation) == here {
+                pending.wakes = true;
+            }
+        }
     }
 
     /// Records that the running activity's halt requests have ended their
@@ -6004,13 +6222,22 @@ impl Interp {
     #[inline(never)]
     fn serve_halt_now(&mut self) {
         self.timer.requests().clear(crate::timer::HALT);
-        let mut posted = self.timer.drain();
-        let before = posted.len();
-        posted.retain(|post| !matches!(post, Posted::Halt));
-        let halted = posted.len() < before;
+        let (halts, posted) = self
+            .timer
+            .drain()
+            .into_iter()
+            .partition::<std::collections::VecDeque<_>, _>(|post| {
+                matches!(post, Posted::Halt(_) | Posted::HaltNamed(_))
+            });
         self.timer.requeue(posted);
-        if halted {
-            self.halt_all();
+        for halt in halts {
+            match halt {
+                Posted::HaltNamed(named) => {
+                    self.halt_named(named);
+                }
+                Posted::Halt(arrived) => self.halt_all_for(arrived),
+                _ => unreachable!("a post that halts nothing was partitioned off"),
+            }
         }
     }
 
@@ -6031,7 +6258,7 @@ impl Interp {
             .pending_traps
             .remove(at)
             .expect("position answered an index inside the queue");
-        self.raise_requested_halt(pending.description, pending.object == Some(ObjRef::NIL))?;
+        self.raise_requested_halt(pending)?;
         Ok(true)
     }
 
@@ -6048,6 +6275,10 @@ impl Interp {
             .trap_or_catch_for(b"HALT", crate::ir::drive::RaisedCode::None)
             .is_some_and(|trap| trap.call);
         if call {
+            for arrived in (self.activity.pending_traps.iter()).flat_map(|pending| &pending.signals)
+            {
+                arrived.taken();
+            }
             return Err(Raised::halt().into());
         }
         self.take_requested_halt().map(drop)
@@ -6066,17 +6297,39 @@ fn halt_owes_a_wait(activity: &Activity) -> bool {
         .any(|pending| pending.request && pending.wakes && pending.activation == here)
 }
 
+/// Drops the halt requests of `activity` for activations that have ended,
+/// as one ends by an error before the clause boundary that would have raised
+/// the HALT.
+pub(crate) fn drop_ended_halts(activity: &mut Activity) {
+    let Activity {
+        pending_traps,
+        running,
+        suspended,
+        ..
+    } = activity;
+    pending_traps.retain(|pending| {
+        !pending.request
+            || (running.iter().chain(suspended.iter())).any(|frame| frame.id == pending.activation)
+    });
+}
+
 /// Queues a halt request for `target`'s running activation, or for the code
 /// that issued the command it hands to a handler ([`halt_target`]): `None`
-/// where it has none, `Some(false)` where one is already queued, else
-/// `Some(true)`.
+/// where it has none or runs `root`, the program that stands for an
+/// instance's host and has no clause boundary to come, `Some(false)` where one
+/// is already queued, else `Some(true)`.
 fn request_halt(
     target: &mut Activity,
+    root: Option<crate::ProgramId>,
     description: Option<Vec<u8>>,
     description_is_nil: bool,
     polled: bool,
 ) -> Option<bool> {
     let (activation, fragment_depth) = halt_target(target)?;
+    if root.is_some() && target.running.as_ref().map(|running| running.program_id) == root {
+        return None;
+    }
+    drop_ended_halts(target);
     if target.pending_traps.iter().any(|pending| pending.request) {
         return Some(false);
     }
@@ -6090,6 +6343,7 @@ fn request_halt(
         request: true,
         polled,
         wakes: false,
+        signals: Vec::new(),
         fragment_depth,
         trace_failure: None,
     });
@@ -6153,6 +6407,29 @@ pub(crate) fn abandoned_held() -> usize {
 pub(crate) fn note_abandoned_held(activities: &Activities) {
     ABANDONED_HELD.with(|held| held.set(activities.abandoned.len()));
     HELD_BACK.with(|held| held.set(activities.held_back));
+    WITHDRAWN.with(|withdrawn| withdrawn.set(activities.withdrawn));
+}
+
+#[cfg(test)]
+thread_local! {
+    /// [`Activities::hold_call_recalls`] for the interpreters this thread makes.
+    static HOLD_CALL_RECALLS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// How many recalls the last run on this thread had withdrawn
+    /// ([`Activities::withdrawn`]).
+    static WITHDRAWN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Has the interpreters this thread makes never serve a held recall of a
+/// callback of a blocked call of this thread's ([`Activities::hold_call_recalls`]).
+#[cfg(test)]
+pub(crate) fn hold_call_recalls() {
+    HOLD_CALL_RECALLS.with(|hold| hold.set(true));
+}
+
+/// [`WITHDRAWN`]'s count.
+#[cfg(test)]
+pub(crate) fn withdrawn() -> u64 {
+    WITHDRAWN.with(std::cell::Cell::get)
 }
 
 #[cfg(test)]

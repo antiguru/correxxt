@@ -1339,13 +1339,25 @@ fn sigint_during_a_long_tail_halts_at_the_end_of_its_instruction() {
     halts("exposed_by_method", "o~m", "nop", "    17 *-* expose c s.c");
 }
 
-/// The conversion of a long number that bounds a loop.
+/// The conversion of a long number that bounds a loop. The program first grows the number until
+/// its conversion takes a fifth of a second, more than the signal's delay on any machine, or to
+/// about a gigabyte of blanks, and then makes it afresh, since a string keeps its number once
+/// converted: a fixed length was converted before the signal came on a fast machine.
 // spec: conc.halt.signal.work
 #[test]
 fn sigint_during_a_long_loop_header_halts_at_the_end_of_its_clause() {
     halts_after(
         "header",
-        "a = copies(' ', 200000000)'1'\nsay 'a'; call SysSleep 0.01\n\
+        "n = 1000000\n\
+         do forever\n\
+         \x20 a = copies(' ', n)'1'\n\
+         \x20 call time 'R'\n\
+         \x20 do j = 1 to a; leave; end\n\
+         \x20 if time('E') > 0.2 | n > 1000000000 then leave\n\
+         \x20 n = n * 4\n\
+         end\n\
+         a = copies(' ', n)'1'\n\
+         say 'a'; call SysSleep 0.01\n\
          do j = 1 to a\n  say 'pass' j\nend\nsay 'b'\n",
         "a\n",
         &[Step::Pause(Duration::from_millis(40)), Step::Signal("INT")],
@@ -1354,8 +1366,8 @@ fn sigint_during_a_long_loop_header_halts_at_the_end_of_its_clause() {
             code: Some(252),
             stdout: "a\n".to_string(),
             stderr: expand(
-                "     3 *-* do j = 1 to a\n\
-                 Error 4 running PROGRAM line 3:  ⟨4⟩\n\
+                "    11 *-* do j = 1 to a\n\
+                 Error 4 running PROGRAM line 11:  ⟨4⟩\n\
                  Error 4.1:  ⟨4.1¦HALT⟩\n",
             )
             .to_string(),
@@ -2693,4 +2705,29 @@ fn only_the_interpreter_and_its_waits_take_the_halting_signals() {
             vec![run, api, interp, waiting, timer],
         ]
     );
+}
+
+/// A signal ends a `SysSleep` of an activity that `Message~halt` has already asked to halt:
+/// the request that message queued, which ended the clause's first sleep and so ends no
+/// second one, does not keep the signal's from ending it (`r[conc.halt.deviation.10]`).
+/// Before, the second sleep went on for its five seconds.
+// spec: conc.halt.deviation.10
+#[test]
+fn a_signal_ends_a_sleep_that_a_message_halt_left_waiting() {
+    let source = "m = .w~new~start('run')\ncall SysSleep 0.3\nm~halt\nsay 'asked'\n\
+                  signal on halt\ncall SysSleep 5\nhalt: m~wait\nsay 'ended' m~hasError\n\
+                  ::class w\n::method run\n  rc = SysSleep(5) + SysSleep(5)\n";
+    let (ended, took) = run_steps(
+        "message_halt_then_signal",
+        source,
+        "asked\n",
+        &[Step::Signal("INT")],
+        Launch::Plain,
+    );
+    assert_eq!(
+        (ended.code, ended.stdout.as_str()),
+        (Some(0), "asked\nended 1\n"),
+        "{ended:?}"
+    );
+    assert!(took < PROMPT, "the sleep took {took:?} to end");
 }

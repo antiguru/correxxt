@@ -187,7 +187,8 @@ fn a_halt_ends_the_wait_of_a_count() {
 /// A SIGINT ends a CHARIN that waits on a FIFO as a read that fails: CHARIN answers the null
 /// string, also when some of the characters it asked for had come, leaves `ERROR:4`, raises
 /// NOTREADY, and the HALT is taken at the end of that clause, before the clause after it, with or
-/// without a NOTREADY trap. ooRexx answers the same. A later read finds what was written after.
+/// without a NOTREADY trap, as in ooRexx. A later read gets the characters that had come and then
+/// what was written after (Deviation 10); ooRexx loses those that had come.
 // spec: bif.charin.transient
 #[test]
 fn a_halt_ends_the_wait_of_a_read() {
@@ -196,7 +197,8 @@ fn a_halt_ends_the_wait_of_a_read() {
             "transient-read-halt",
             "f = 'f'\n\
              n = 0\n\
-             if arg(1) then call on notready name nr\n\
+             parse arg trap count\n\
+             if trap then call on notready name nr\n\
              signal on halt name h\n\
              call lineout 'waiting', 'x'; call lineout 'waiting'\n\
              c = 'unset'\n\
@@ -206,7 +208,7 @@ fn a_halt_ends_the_wait_of_a_read() {
              h:\n\
              say 'halted [' || c || ']' sigl stream(f, 'd') n\n\
              call lineout 'halted', 'x'; call lineout 'halted'\n\
-             say 'read' charin(f)\n\
+             say 'read' charin(f, , count)\n\
              call stream f, 'c', 'close'\n\
              exit\n\
              nr: n = n + 1; return\n",
@@ -218,7 +220,7 @@ fn a_halt_ends_the_wait_of_a_read() {
         assert!(made.success(), "mkfifo failed");
         let mut child = Owned::new(
             Command::new(env!("CARGO_BIN_EXE_rexx"))
-                .args(["p.rex", trap])
+                .args(["p.rex", trap, &(before.len() + 1).to_string()])
                 .current_dir(&dir)
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
@@ -247,7 +249,7 @@ fn a_halt_ends_the_wait_of_a_read() {
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(
             stdout,
-            format!("halted [] 7 ERROR:4 Interrupted system call {trap}\nread z\n"),
+            format!("halted [] 8 ERROR:4 Interrupted system call {trap}\nread {before}z\n"),
             "{before:?} before the signal, NOTREADY trapped: {trap}"
         );
     }
@@ -399,5 +401,62 @@ fn a_kept_part_of_a_line_outlasts_a_second_halted_read() {
     assert_eq!(
         stdout,
         "second [] ERROR:4 Interrupted system call 1\nnext [abcd]\n"
+    );
+}
+
+/// The part of a line that a halted LINEIN of the standard input kept outlasts a halted CHARIN:
+/// the CHARIN takes it, a second SIGINT ends the CHARIN's wait, and the CHARIN gives it back with
+/// what else it had taken, so the next read returns it first (Deviation 10). ooRexx loses it.
+// spec: bif.charin.transient
+#[test]
+fn a_halted_charin_of_the_standard_input_gives_back_what_it_took() {
+    let dir = fixture(
+        "stdin-halt-give-back",
+        "call on halt name h\n\
+         call on notready name nr\n\
+         call lineout 'first', 'x'; call lineout 'first'\n\
+         a = linein()\n\
+         say 'r1 [' || a || ']'\n\
+         call lineout 'second', 'x'; call lineout 'second'\n\
+         b = charin(, , 5)\n\
+         say 'r2 [' || b || ']'\n\
+         call lineout 'third', 'x'; call lineout 'third'\n\
+         c = charin(, , 4)\n\
+         say 'r3 [' || c || ']'\n\
+         exit\n\
+         h: say 'halted'; return\n\
+         nr: say 'notready'; return\n",
+    );
+    let mut child = Owned::new(
+        Command::new(env!("CARGO_BIN_EXE_rexx"))
+            .arg("p.rex")
+            .current_dir(&dir)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("rexx starts"),
+    );
+    let mut stdin = child.child().stdin.take().expect("the standard input");
+    let pid = i32::try_from(child.child().id())
+        .ok()
+        .and_then(rustix::process::Pid::from_raw)
+        .expect("a pid");
+    await_marker(&mut child, &dir, "first");
+    stdin.write_all(b"ab").expect("the first data written");
+    std::thread::sleep(PAUSE);
+    rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("first SIGINT sent");
+    await_marker(&mut child, &dir, "second");
+    stdin.write_all(b"c").expect("the second data written");
+    std::thread::sleep(PAUSE);
+    rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("second SIGINT sent");
+    await_marker(&mut child, &dir, "third");
+    stdin.write_all(b"def\n").expect("the last data written");
+    drop(stdin);
+    let stdout = finished(child);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        stdout,
+        "halted\nnotready\nr1 []\nhalted\nnotready\nr2 []\nr3 [abcd]\n"
     );
 }

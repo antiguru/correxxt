@@ -1,3 +1,4 @@
-# The oracle's outcomes of base/keyword/RAISE.testGroup whole, 30 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of base/keyword/RAISE.testGroup whole, 35 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
 30	0	5d3e49a6762e6cef	pass, assertions 200, rc 0, last started TEST_RAISE_USER, failing []
+5	0	0bbbf796caf7ce97	pass, assertions 215, rc 0, last started TEST_RAISE_USER, failing []

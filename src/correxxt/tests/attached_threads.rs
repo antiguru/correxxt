@@ -1092,7 +1092,7 @@ fn a_refusal_beside_a_blocked_callback_ends_the_program() {
         run_ours("attach-lostrefusal", "lostrefusal.rex"),
         (
             String::new(),
-            "correxxt: an entry-method assignment to \"ZZZ\" with no value is not implemented\n"
+            "correxxt: OBJECTNAME= on a String is refused because a String is value-based (Deviation 36)\n"
                 .to_owned(),
             120
         )
@@ -2199,6 +2199,44 @@ fn an_embedding_hosts_terminate_waits_for_a_wait_nothing_ends() {
         "{stderr}"
     );
     assert!(!stderr.contains(UNENDING_WAIT), "{stderr}");
+}
+
+/// A host registers a native library of its own, whose routines and methods a program calls. They
+/// reach the members of the interface that no other test does.
+// spec: native.calls.send.scope
+#[test]
+fn a_program_calls_the_library_its_host_registers() {
+    let expected = "\
+registered 1
+again 0
+types 1 1 1 0 0
+pointer 1
+40.1 for refuse()
+displayed 0 93 40
+scoped second first
+93.957 for sendScoped(a, \"who\", .second)
+93.957 for sendScoped(b, \"who\", .string)
+no method WHO for sendScoped(b, \"who\", .object)
+93.957 for sendScoped(b, \"who\", 5)
+93.957 for sendScoped(.third~new, \"who\", .string)
+text one one none
+text two one none
+";
+    let check = |(stdout, stderr, status): Answer| {
+        assert_eq!(stdout, expected, "{stderr}");
+        assert_eq!(status, 0, "{stderr}");
+        // What `DisplayCondition` wrote, but for the wording and the traceback.
+        let codes: Vec<&str> = stderr
+            .lines()
+            .filter_map(|line| line.strip_prefix("Error "))
+            .filter_map(|line| line.split([' ', ':']).next())
+            .collect();
+        assert_eq!(codes, ["93", "93.900", "40", "40.1"], "{stderr}");
+    };
+    check(run_driver("hostlibrary", &[]));
+    if gate_mode() {
+        check(run_oracle_driver("hostlibrary", &[], SECONDS));
+    }
 }
 
 /// A program `RexxStart` runs waits on an event semaphore nothing in it posts: the wait is not

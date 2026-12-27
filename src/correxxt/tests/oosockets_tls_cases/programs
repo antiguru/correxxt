@@ -425,7 +425,7 @@ out> 48.4 TLS failure: cannot use tests/oosockets_tls/nosuch.pem: no such file o
 out> 93.901 Too few arguments for method; the minimum is 1.
 out> 93.902 Too many arguments for method; the maximum is 3.
 
-# certificate: the names, checked after the file is read
+# certificate: the names, checked before the file is read
 program
 f = "tests/oosockets_tls/server.pem"
 do name over "localhost", "a-.b", "-", "1.2.3.4", "*.a", copies("a.", 126)"a", copies("a.", 126)"a."
@@ -475,8 +475,8 @@ out> 88.917 Argument names must be DNS names (a leading "*." for any one label);
 out> 88.917 Argument names must have at least one name.
 out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "not ok".
 out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "a List".
-out> 48.4 TLS failure: cannot use tests/oosockets_tls/nosuch.pem: no such file or directory.
-out> 48.4 TLS failure: cannot use tests/oosockets_tls/ca.pem: no private key in the file.
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "a b".
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "a b".
 
 # a copy has the trusted certificates, its own and the pins made before the
 # copy, and lists of its own after it, as the other settings are its own
