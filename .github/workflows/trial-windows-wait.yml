@@ -17,7 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { system: Windows, os: windows-2025, exe: .exe }
+          - { system: Windows, os: windows-2025, exe: .exe, libraries: bin }
+          - { system: macOS, os: macos-15, exe: "", libraries: lib }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -56,13 +57,9 @@ jobs:
           cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi
           -p correxxt-rxapi --lib --bin rexx --bin rxapi
       - name: Probe
-        shell: pwsh
         run: |
-          $env:REXX_TEST_NAME = [string][char]0xFC + [char]0x4E2D
-          & ./target/release/rexx.exe src/correxxt/tests/windows-deviations.rex $env:RUNNER_TEMP $env:REXX_TEST_NAME
-          Write-Host "ours: $LASTEXITCODE"
-          Remove-Item -Recurse -Force "$env:RUNNER_TEMP/deviations-smoke" -ErrorAction SilentlyContinue
-          Get-Content src/correxxt/tests/windows-deviations.rex | Where-Object { $_ -notmatch ', -1\)' } | Set-Content no-endless-wait.rex
-          & ./third_party/oracle/bin/rexx.exe no-endless-wait.rex $env:RUNNER_TEMP $env:REXX_TEST_NAME
-          Write-Host "ooRexx: $LASTEXITCODE"
-          exit 0
+          probe=("$(command -v python3 || command -v python)" scripts/trial_all_differences.py target/release/rexx${{ matrix.exe }}
+            third_party/oracle/bin/rexx${{ matrix.exe }} third_party/oracle/${{ matrix.libraries }} --timeout 30)
+          if [ "$RUNNER_OS" = Windows ]; then probe+=(--windows); fi
+          if [ "$RUNNER_OS" = macOS ]; then probe=(scripts/rss-cap.sh 8388608 "${probe[@]}"); fi
+          "${probe[@]}"
