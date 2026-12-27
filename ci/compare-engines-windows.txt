@@ -4,10 +4,7 @@ lang/address_cd.rex	open: a path of the system begins with \\?\
 lang/builtin_class_names.rex	classes and routines that one of the two has on Windows alone
 lang/class_new.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
 lang/command_background_child.rex	at times: a command of the program goes on after its end
-lang/command_dispatch.rex	open: the return status of a command that fails or is not there
-lang/command_environments.rex	open: the return status of a command that fails or is not there
 lang/command_internal.rex	open: a path of the system begins with \\?\
-lang/command_options_failure_syntax.rex	open: the return status of a command that fails or is not there
 lang/command_redirected_off_baton.rex	at times: a command waits for a pipe until the time is up
 lang/command_redirected_target_raises_part_line.rex	at times: a command waits for a pipe until the time is up
 lang/command_redirected_targets_mid_command.rex	at times: a command waits for a pipe until the time is up
@@ -16,7 +13,6 @@ lang/concat_operand_shapes.rex	open: a line ends with a line feed alone
 lang/condition_object_origin.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
 lang/constant_expression_level.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
 lang/constant_expression_traceline.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
-lang/context_rs_command.rex	open: the return status of a command that fails or is not there
 lang/directive_attribute_external_bind.rex	open: the separator of .File is a slash
 lang/directive_method_external_bind.rex	open: the separator of .File is a slash
 lang/environment_directory_surface.rex	classes and routines that one of the two has on Windows alone
@@ -40,10 +36,8 @@ lang/message_send_held_thrown_objects.rex	open: a line ends with a line feed alo
 lang/message_send_settled_propagated_required.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
 lang/method_source_conversions.rex	open: a line ends with a line feed alone
 lang/native_reraise_position.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
-lang/package_external_merge_held.rex	open: the search for an external program beside its caller
 lang/package_writes.rex	the order of a hash collection (Deviation 33)
 lang/parse_sources.rex	open: PARSE SOURCE and RexxInfo name Linux
-lang/path_names_not_utf8.rex	open: the code of an error at opening a file
 lang/platform_internal_routines.rex	open: a path of the system begins with \\?\
 lang/platform_qualify_setlocal.rex	open: not looked at yet
 lang/primitive_frame_past_override.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
@@ -70,19 +64,15 @@ lang/security_manager_set_during_install.rex	open: FILESPEC divides a path only 
 lang/signal_on_missing_label_native.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
 lang/source_arg.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/stackframes_sortwith_comparator.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
-lang/std_stream_writes.rex	the text of a system error
 lang/stream_append_held.rex	open: a line ends with a line feed alone
 lang/stream_boundary_report.rex	open: FILESPEC divides a path only at a slash, not at a backslash or colon
 lang/stream_builtins.rex	open: a line ends with a line feed alone
 lang/stream_charin_eof.rex	open: not looked at yet
 lang/stream_chars_lines.rex	open: a line ends with a line feed alone
-lang/stream_command_open_failure.rex	open: the code of an error at opening a file
 lang/stream_command_position.rex	open: a line ends with a line feed alone
 lang/stream_lineout_position.rex	open: a line ends with a line feed alone
 lang/stream_nobuffer_positions.rex	open: a line ends with a line feed alone
 lang/stream_notready_names.rex	the text of a system error
-lang/stream_notready_trap.rex	the text of a system error
-lang/stream_open_errors.rex	the text of a system error
 lang/stream_open_write_only.rex	open: a line ends with a line feed alone
 lang/stream_position_arguments.rex	open: not looked at yet
 lang/stream_seek.rex	open: a line ends with a line feed alone
