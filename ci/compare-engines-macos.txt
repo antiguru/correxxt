@@ -2,6 +2,7 @@
 # difference to be fixed or ruled on, and `at times:` a program that need not differ in every run.
 lang/address_cd.rex	open: a cd to file/.. succeeds
 lang/file_queries.rex	open: .File~isCaseSensitive answers 1
+lang/guard_deadlock_two_activities.rex	at times: the first of two sends that are 50 ms apart
 lang/package_writes.rex	the order of a hash collection (Deviation 33)
 lang/parse_sources.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/rexx_info_readers.rex	open: PARSE SOURCE and RexxInfo name Linux
