@@ -795,6 +795,7 @@ mod tests {
             let want = [drive, path, name, location, extension].map(|piece| piece.to_vec());
             assert_eq!(pieces(spec), want, "{}", String::from_utf8_lossy(spec));
         }
+        // spec: bif.filespec.deviation.307
         let differing: &[Row] = &[
             (b"ab:\\c", b"", b"ab:\\", b"c", b"ab:\\", b""),
             (b"a\\b:c", b"", b"a\\", b"b:c", b"a\\", b""),
@@ -805,6 +806,18 @@ mod tests {
             let want = [drive, path, name, location, extension].map(|piece| piece.to_vec());
             assert_eq!(pieces(spec), want, "{}", String::from_utf8_lossy(spec));
         }
+        // Not asked of ooRexx either: a UNC name whose last part has a colon, whose drive
+        // ooRexx takes to be the text up to that colon.
+        let unc = b"\\\\server\\share\\f.txt:s";
+        let want = [
+            &b""[..],
+            b"\\\\server\\share\\",
+            b"f.txt:s",
+            b"\\\\server\\share\\",
+            b"txt:s",
+        ]
+        .map(|piece| piece.to_vec());
+        assert_eq!(pieces(unc), want);
         // Not asked of ooRexx: `\\.\` names the same file as `\\?\`, and ooRexx's
         // drive, everything up to the first colon, gives both the same drive.
         let device: &[Row] = &[
