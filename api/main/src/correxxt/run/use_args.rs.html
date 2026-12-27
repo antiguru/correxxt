@@ -378,7 +378,7 @@
 <a href=#378 id=378 data-nosnippet>378</a>        // a default is never absent here (`Interp::use_arg_op` says why).
 <a href=#379 id=379 data-nosnippet>379</a>        </span><span class="kw">let </span>value = argument;
 <a href=#380 id=380 data-nosnippet>380</a>        <span class="comment">// A message or bracket term's default, which its ops evaluated into
-<a href=#381 id=381 data-nosnippet>381</a>        // the register its `Op::AssignTarget` reads: its `&gt;&gt;&gt;` line, ahead of
+<a href=#381 id=381 data-nosnippet>381</a>        // the register its setter's op reads: its `&gt;&gt;&gt;` line, ahead of
 <a href=#382 id=382 data-nosnippet>382</a>        // the parts' ops (`Interp::hold_use_target`).
 <a href=#383 id=383 data-nosnippet>383</a>        </span><span class="kw">if </span><span class="macro">matches!</span>(
 <a href=#384 id=384 data-nosnippet>384</a>            code.body.expr(target.target).kind(),
