@@ -1,14 +1,16 @@
 // RexxSetHalt or RexxSetTrace naming a thread of a program with more than one activity. The first
 // argument is the program; the second says which thread another thread of the driver names: the one
 // that called RexxStart (0), or one a native function noted (1 and 2), or none (-1), where the
-// program calls ASKHERE; the third is what is asked of it, and the fourth how many notes come
-// before. Its standard output is the oracle's, line for line.
+// program calls ASKHERE; the third is what is asked of it, "read" being a halt while a LINEIN of
+// the standard input waits for the rest of a line, and the fourth how many notes come before. Its
+// standard output is the oracle's, line for line.
 #include <atomic>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include <pthread.h>
+#include <sys/ioctl.h>
 #define INCL_REXXSAA
 #include <rexx.h>
 
@@ -16,8 +18,8 @@ static pthread_t named[3];
 static std::atomic<int> noted;
 static std::atomic<bool> asked;
 static int which, notes;
-static bool trace;
-// The standard input where a halt is asked for: a line that comes after the request.
+static bool trace, reads;
+// The standard input of a "read": a line whose end comes after the request.
 static int line[2];
 
 static size_t answer(PRXSTRING ret, int value)
@@ -32,6 +34,12 @@ static size_t Here(const char *, size_t, PCONSTRXSTRING args, const char *, PRXS
     named[atoi(args[0].strptr)] = pthread_self();
     noted++;
     return answer(ret, 0);
+}
+
+// NOTED(): how many threads have been noted.
+static size_t Noted(const char *, size_t, PCONSTRXSTRING, const char *, PRXSTRING ret)
+{
+    return answer(ret, noted);
 }
 
 // HOLD(n): as HERE, and returns once the request has been made.
@@ -70,6 +78,14 @@ static size_t Nested(const char *, size_t, PCONSTRXSTRING args, const char *, PR
     return 0;
 }
 
+static void send(const char *text)
+{
+    if (write(line[1], text, strlen(text)) != (ssize_t)strlen(text))
+    {
+        printf("nothing written\n");
+    }
+}
+
 static void *asker(void *)
 {
     while (noted < notes)
@@ -77,15 +93,22 @@ static void *asker(void *)
         usleep(1000);
     }
     usleep(50000);
+    if (reads)
+    {
+        // The start of the line is gone once the LINEIN has taken it.
+        send("a ");
+        int left = 1;
+        while (ioctl(line[0], FIONREAD, &left) == 0 && left > 0)
+        {
+            usleep(1000);
+        }
+    }
     printf("asked=%d\n", ask(named[which]));
     asked = true;
-    if (!trace)
+    if (reads)
     {
         usleep(100000);
-        if (write(line[1], "a line\n", 7) != 7)
-        {
-            printf("no line written\n");
-        }
+        send("line\n");
     }
     return NULL;
 }
@@ -97,12 +120,14 @@ int main(int, char **argv)
     which = atoi(argv[2]);
     notes = atoi(argv[4]);
     trace = strcmp(argv[3], "trace") == 0;
+    reads = strcmp(argv[3], "read") == 0;
     named[0] = pthread_self();
     RexxRegisterFunctionExe("HERE", (REXXPFN)Here);
+    RexxRegisterFunctionExe("NOTED", (REXXPFN)Noted);
     RexxRegisterFunctionExe("HOLD", (REXXPFN)Hold);
     RexxRegisterFunctionExe("ASKHERE", (REXXPFN)AskHere);
     RexxRegisterFunctionExe("NESTED", (REXXPFN)Nested);
-    if (!trace && (pipe(line) != 0 || dup2(line[0], 0) != 0))
+    if (reads && (pipe(line) != 0 || dup2(line[0], 0) != 0))
     {
         printf("no pipe\n");
         return 1;

@@ -2175,7 +2175,8 @@ fn a_request_names_the_activity_on_a_thread() {
     let itself = "w = .worker~new(.eventsemaphore~new)\nh = w~start('names')\n\
                   m = w~loops\nreturn 'main' m '/ itself' h~result\n";
     let reader = "signal on halt\nw = .worker~new(.eventsemaphore~new)\n\
-                  h = w~start('holds', 1)\ncall syssleep .2\nl = linein()\n\
+                  h = w~start('holds', 1)\n\
+                  do until noted() > 0; call syssleep .01; end\nl = linein()\n\
                   return 'main read' l '/ held' h~result\n\
                   halt: return 'main halted / held' h~result\n";
     let nested = "signal on halt\nn = nested('signal on halt; call hold 1; return ' ||,\n\
@@ -2229,7 +2230,7 @@ fn a_request_names_the_activity_on_a_thread() {
             "reader",
             reader,
             "1",
-            "halt",
+            "read",
             "asked=0\nmain read a line / held halted N\n",
         ),
         (
@@ -2300,8 +2301,10 @@ fn a_thread_that_ran_native_calls_names_each_activity_that_made_one() {
                    m = w~loops\nreturn 'main' m '/ held' h~result ||,\n\
                    ' / first' f~result '/ second' s~result\n";
     let source = format!("{program}{NAMED_HALT_WORKER}");
-    let output = run_driver(
-        "namedhalt",
+    // A directory of its own, since the test above runs the driver at the same time.
+    let output = run_binary(
+        &driver("namedhalt"),
+        "namedhalt-shared",
         &[("named.rex", &source)],
         &["named.rex", "2", "halt", "3"],
     );

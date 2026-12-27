@@ -753,18 +753,18 @@ rule](r:native.threads.halt) says, or to turn its external trace on or off, as
 `RexxStart` names the main activity of the program that call runs. Where native
 code that this activity called has called `RexxStart` in turn, the thread names
 the main activity of the innermost such program. The thread that runs a native
-call, a command handler or an exit names the activity whose code called it,
-also when that native code names its own thread. The functions answer 0 where
-they reach a thread, and `RXARI_NOT_FOUND`, which is 1, where the thread runs no
-such code. A request made after the program has ended answers 1 and does
-nothing. Rexx code can't call these functions, so the tests that witness this
-rule and the next do so outside this page.
+call, a command handler or an exit names the activity whose code called it, also
+when that native code names its own thread. The functions answer 0 where they
+reach a thread, and `RXARI_NOT_FOUND`, which is 1, where the thread runs no such
+code. A request that names the thread that called `RexxStart` after the program
+has ended answers 1 and does nothing. Rexx code can't call these functions, so
+the tests that witness this rule and the next do so outside this page.
 
 r[native.threads.named.deviation.23]
 Once a native call has returned, its thread names every activity whose native
-code has run on it (Deviation
-23),
-since one thread may run the native code of several activities, one after the
-other. A request that names it reaches each of them that still runs. ooRexx
-runs each activity on a thread of its own, so that the thread goes on naming
-that activity alone.
+code has run on it (Deviation 23), since one thread may run the native code of
+several activities, one after the other. A request that names it reaches each of
+them that still runs. ooRexx runs each activity on a thread of its own, so that
+the thread goes on naming that activity alone. Once the program has ended, a
+request that names a thread on which an activity it started ran native code
+answers 1. ooRexx answers 0 to `RexxSetHalt` there, and halts nothing either.

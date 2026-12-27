@@ -274,8 +274,10 @@ thread-affine extension sees more than one thread, and one thread may run the
 native calls of several activities. `RexxSetHalt`, `RexxSetTrace` and
 `RexxResetTrace` naming the thread of a native call that has returned therefore
 reach every activity whose native code has run on that thread. ooRexx keeps each
-activity on one thread, so that the thread names that activity alone. The depth at which recursion through native callbacks
-raises `11.1` differs too.
+activity on one thread, so that the thread names that activity alone. Once the
+program has ended, `RexxSetHalt` naming such a thread answers 1, where ooRexx
+answers 0 and halts nothing. The depth at which recursion through native
+callbacks raises `11.1` differs too.
 
 ## 24. A call context used by another activity
 
