@@ -102,3 +102,37 @@ fn a_refused_directive_ends_the_run_before_the_program() {
         assert_eq!(report.contains(" line 1:"), status == 231, "{report}");
     }
 }
+
+/// A run that an error ended has that error's status (`env.invocation.status`), and one that a
+/// refusal ended after the error keeps the refusal's, which a status equal to an error's must not
+/// change either: on Windows the error's status is its number negated.
+#[test]
+fn the_status_is_the_errors_only_where_the_error_ended_the_run() {
+    let errored = crate::run_program("/t.rex", b"x = 1 + 'a'\n".to_vec(), Invocation::none());
+    assert_eq!((errored.error, errored.status_from_error), (Some(41), true));
+    assert_eq!(
+        super::cli::status_of(&errored, errored.exit_code),
+        super::error_status(41)
+    );
+    // A started method waits for its own message's result, and the main program then raises an
+    // error: the error is reported, and the wait is refused only then.
+    let source = b"m = .message~new(.k~new, 'run')\n\
+                   .environment~mm = m\n\
+                   m~start\n\
+                   call SysSleep 0.2\n\
+                   x = 1 + 'a'\n\
+                   ::class k\n\
+                   ::method run\n\
+                   \x20 say .environment~mm~result\n";
+    let refused = crate::run_program("/t.rex", source.to_vec(), Invocation::none());
+    assert_eq!(
+        (refused.exit_code, refused.error, refused.status_from_error),
+        (120, Some(41), false)
+    );
+    assert_eq!(super::cli::status_of(&refused, refused.exit_code), 120);
+    let exited = Outcome {
+        error: Some(41),
+        ..Outcome::new(215, Vec::new(), Vec::new())
+    };
+    assert_eq!(super::cli::status_of(&exited, 215), 215);
+}

@@ -651,6 +651,9 @@ pub struct Outcome {
     /// The error number of the condition the program ended on untrapped, or
     /// `None` where it ended otherwise.
     pub error: Option<i32>,
+    /// Whether `exit_code` is the status of that error, and not one that a refusal or a deadline
+    /// set after it.
+    pub(crate) status_from_error: bool,
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
     /// What the run cost in stack; see `StackSpan`.
@@ -715,6 +718,7 @@ impl Outcome {
             result: None,
             number: None,
             error: None,
+            status_from_error: false,
             stdout,
             stderr,
             stack: StackSpan::default(),
@@ -5276,13 +5280,14 @@ fn ir_bodies(
 
 /// Reports what a body run after the main one failed with: a refusal on its
 /// own line and in the exit status, a condition as its traceback; the status
-/// stays the main body's otherwise.
+/// stays the main body's otherwise. Answers whether a refusal set the status.
 fn report_late_failures(
     interp: &mut Interp,
     failures: Vec<(Failure, Vec<FailureSite>)>,
     path: &[u8],
     exit_code: &mut i32,
-) {
+) -> bool {
+    let mut refused = false;
     for (failure, sites) in failures {
         match failure {
             // A started activity answers `Ok` for this variant, exactly as a
@@ -5297,6 +5302,7 @@ fn report_late_failures(
                     .trace
                     .extend_from_slice(format!("correxxt: {}\n", loud.message).as_bytes());
                 *exit_code = NOT_IMPLEMENTED_EXIT;
+                refused = true;
             }
             Failure::Slice => {
                 let loud = Loud::scheduler_inconsistency("a slice outside a root driver");
@@ -5304,6 +5310,7 @@ fn report_late_failures(
                     .trace
                     .extend_from_slice(format!("correxxt: {}\n", loud.message).as_bytes());
                 *exit_code = NOT_IMPLEMENTED_EXIT;
+                refused = true;
             }
             Failure::Raised(raised) => {
                 // An empty stack names no program or line, as for the main
@@ -5322,6 +5329,7 @@ fn report_late_failures(
             }
         }
     }
+    refused
 }
 
 /// Runs `body` on a thread with `INTERPRETER_STACK_BYTES` of stack.
@@ -5407,6 +5415,7 @@ fn parse_failure_outcome(path: &[u8], rejected: &correxxt_parse::Rejected) -> Ou
     });
     Outcome {
         error: Some(i32::from(raised.number)),
+        status_from_error: true,
         ..Outcome::new(raised.exit_code(), Vec::new(), stderr)
     }
 }
@@ -5430,6 +5439,7 @@ fn unrestorable_outcome(raised: Raised) -> Outcome {
     let (stderr, exit_code) = launcher::positionless(raised);
     Outcome {
         error: Some(number),
+        status_from_error: true,
         ..Outcome::new(exit_code, Vec::new(), stderr)
     }
 }
@@ -5679,6 +5689,8 @@ fn execute_kept(
     // as a whole value, and every other call above this one only reads or
     // takes a single field, never the whole struct.
     let refused_main = matches!(result, Err(Failure::Loud(_) | Failure::Slice));
+    // Cleared below where a refusal or a deadline sets the status after the error.
+    let mut status_from_error = matches!(result, Err(Failure::Raised(_)));
     let error = match &result {
         Err(Failure::Raised(raised)) => Some(i32::from(raised.uncaught().number)),
         _ => None,
@@ -5744,7 +5756,9 @@ fn execute_kept(
     } else {
         interp.run_started_to_end()
     };
-    report_late_failures(&mut interp, started, path, &mut exit_code);
+    if report_late_failures(&mut interp, started, path, &mut exit_code) {
+        status_from_error = false;
+    }
 
     // The last-chance uninit pass, reached from interpreter termination --
     // after everything the program and its activities do, and reached whatever
@@ -5759,6 +5773,7 @@ fn execute_kept(
             .trace
             .extend_from_slice(format!("correxxt: {}\n", loud.message).as_bytes());
         exit_code = NOT_IMPLEMENTED_EXIT;
+        status_from_error = false;
     }
 
     // **The one place a deadline becomes an answer**, below everything that
@@ -5773,6 +5788,7 @@ fn execute_kept(
     if interp.deadline_expired() {
         interp.trace.extend_from_slice(DEADLINE_REPORT);
         exit_code = DEADLINE_EXIT;
+        status_from_error = false;
     }
 
     // Read after the activities above, so a collection or a refused chunk
@@ -5793,6 +5809,7 @@ fn execute_kept(
         result: returned,
         number,
         error,
+        status_from_error,
         stdout: std::mem::take(&mut interp.out),
         stderr: std::mem::take(&mut interp.trace),
         stack,
@@ -5952,7 +5969,7 @@ pub(crate) fn run_instance(
     }
     let mut refused = interp.run_ready_uninits();
     let late = interp.run_started_to_end();
-    report_late_failures(&mut interp, late, b"RexxCreateInterpreter", &mut 0);
+    let _ = report_late_failures(&mut interp, late, b"RexxCreateInterpreter", &mut 0);
     refused.extend(interp.terminate());
     for loud in refused {
         stderr.extend_from_slice(format!("correxxt: {}\n", loud.message).as_bytes());
@@ -5964,6 +5981,7 @@ pub(crate) fn run_instance(
         result: None,
         number: None,
         error: None,
+        status_from_error: false,
         stdout: std::mem::take(&mut interp.out),
         stderr: trace,
         stack: interp.stack_span(),
