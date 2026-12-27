@@ -1837,8 +1837,8 @@ order of `Object` itself `Class` comes first, for its instance methods. The
 class method `new` that makes classes belongs to `Class`. A metaclass that
 inherits a mixin class based on `Object` has `Class` last as the metaclass of
 that mixin class, so it finds the `new` of `Object` in its place and can't make
-a class: `subclass`, `mixinClass` and a directive that name it raise `SYNTAX
-93.902`. In the example, `N` inherits such a mixin class, and `M` inherits one
+a class: `subclass`, `mixinClass` and a directive that name it raise [`SYNTAX
+93.967`](r:class.object.new.own-kind). In the example, `N` inherits such a mixin class, and `M` inherits one
 based on `Class`.
 
 ```rexx
@@ -1861,7 +1861,7 @@ Class Object
 Object Class
 Class Object
 M
-93.902
+93.967
 ```
 
 ## Deviations

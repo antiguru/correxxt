@@ -132,7 +132,6 @@ Raised	d2c_value_not_whole	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	d2x_value_not_whole	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	date_format_invalid	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	deadlock	body+send	src/correxxt/src/error.rs	agrees	yes	98.905	m~wait inside a guarded method whose started send m waits for that method's lock (message_wait_deadlock.rex); two activities each holding a lock and sending to the other's (guard_deadlock_two_activities.rex)
-Loud	entry_method_without_a_value	send	src/correxxt/src/lib.rs	recorded	yes	an entry-method assignment to	.local~sendWith('ZZZ=', .array~new(1))
 Loud	environment_entry	body+send	src/correxxt/src/lib.rs	diverges	yes	directory entry	.local['STDQUE'] or .context~package~findClass('STDQUE'), before STDQUE is replaced
 Raised	environment_name_too_long	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	environment_symbol	body+send	src/correxxt/src/lib.rs	agrees	no	no route: the send sites ask for .MESSAGENOTIFICATION and .FILE, REXX package classes the library bootstrap installs before any program runs	m~notify(.w~new) over ::class w inherit MessageNotification, after .environment~remove('MESSAGENOTIFICATION') and .local~remove('MESSAGENOTIFICATION') and .rexxinfo~executable: rc 0 on both
@@ -156,7 +155,7 @@ Raised	from	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	guard_outside_method	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	guard_test_unopened	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	halt	body+send	src/correxxt/src/error.rs	agrees	yes	4.1	t~rc('HALT', 'stop') untrapped, over ::method rc external "LIBRARY orxmethod TestRaiseCondition": rc 252, the native level a routine's and the major line naming the package with no line (corpus/lang/library_condition_reported_on_return.rex)
-Loud	hash_collection_without_store	send	src/correxxt/src/lib.rs	not-run	no	oracle-crashes.txt entry 50: never run	-
+Loud	hash_collection_without_store	send	src/correxxt/src/lib.rs	not-run	no	oracle-crashes.txt entry 82: never run	-
 Loud	immovable_reply	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	incorrect_list_index	send	src/correxxt/src/error.rs	agrees	yes	93.918	q=.Queue~new;q~queue('a');q~put('Y',99)
 Raised	incorrect_native_signature	send	src/correxxt/src/error.rs	agrees	yes	40.918	ForgeSelf() over ::requires 'forgesig' LIBRARY in a required package, a forged routine library declaring CSELF; a method over a forged procedure declaring parameter code 9 is 93.968 -- no oracle-built extension declares either, so neither program can be a corpus witness
@@ -255,6 +254,7 @@ Raised	not_enough_arguments	body	src/correxxt/src/error.rs	off-send-surface	-	-	
 Raised	not_enough_method_arguments	body+send	src/correxxt/src/error.rs	agrees	yes	93.901	(1,2,3)~at()
 Raised	not_enough_subscripts	send	src/correxxt/src/error.rs	agrees	yes	93.925	.array~new(2,2)~at(1)
 Raised	not_inherited	body+send	src/correxxt/src/error.rs	agrees	yes	98.945	.K~uninherit(.Comparable)
+Raised	not_initialized	send	src/correxxt/src/error.rs	agrees	yes	98.901	.k~define('SORTWITH', .array~method('SORTWITH')); .k~new~sortWith(.numericComparator~new)
 Raised	not_logical	body+send	src/correxxt/src/error.rs	agrees	yes	34.901	.String~new("abc")~"?"("y", "n") -- it has to be the ? method: say \'abc' is the identical 34.901 from the body site in eval.rs and reaches nothing here
 Raised	not_one_of	body+send	src/correxxt/src/error.rs	agrees	yes	88.916	self~setMethod('Z', "return 1", 'BOGUS')
 Raised	notready_syntax	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
@@ -300,7 +300,7 @@ Raised	raised_while_not_logical	body	src/correxxt/src/run/raised.rs	off-send-sur
 Raised	random_bounds_reversed	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	random_range_too_wide	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	receiver_class	body+send	src/correxxt/src/lib.rs	recorded	yes	a message send to	Deviation 28: a metaclass whose NEW answers something other than a class
-Raised	receiver_kind	body+send	src/correxxt/src/error.rs	not-run	yes	98.907	oracle-crashes.txt entry 62: never run
+Raised	receiver_kind	body+send	src/correxxt/src/error.rs	recorded	yes	98.907	Deviation 206: .object~enhanced(.directory~of(('X', .timeSpan~method('HOURS'))))~x
 Raised	recursive_inherit	body+send	src/correxxt/src/error.rs	agrees	yes	98.944	.M~inherit(.M) with M a mixinclass
 Raised	redirection_failed	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	redirection_not_supported	body	src/correxxt/src/error.rs	off-send-surface	-	-	-

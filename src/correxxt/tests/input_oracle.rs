@@ -17,6 +17,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use support::oracle::{CppOutcome, assert_finished, classify_termination, write_and_wait};
@@ -35,13 +36,20 @@ fn gate_mode() -> bool {
 /// current directory for an external routine -- `support::oracle::Oracle::run`'s
 /// own doc has the measured consequence of running a synthesised program from a
 /// directory of stale `.rex` files.
+///
+/// Tests of one process run at the same time and can read the same clock
+/// value, so a count tells their directories apart.
 fn fresh_run_dir() -> PathBuf {
+    static DIRS: AtomicUsize = AtomicUsize::new(0);
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .expect("the clock is after the epoch")
         .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("input-oracle-{}-{nanos}", std::process::id()));
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
+        "input-oracle-{}-{nanos}-{}",
+        std::process::id(),
+        DIRS.fetch_add(1, Ordering::Relaxed)
+    ));
     fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("cannot create {}: {e}", dir.display()));
     dir
 }

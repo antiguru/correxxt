@@ -282,17 +282,17 @@ user went through, rc 0
 ```
 
 r[class.commandhandler.conditions.redirected]
-When such a condition ends `command` after the method wrote lines to the
+When such a condition ends `command` after the method wrote to the
 [output or error](r:class.commandcontext.output) of a command sent with `WITH
-OUTPUT` or `WITH ERROR`, those lines are in their targets as they would be if the
-method had returned, and then the condition is raised: a halt that ends a
-command keeps what the command wrote too ([the halt
-rule](r:conc.halt.deviation.12)). The text that `charOut` has kept after the
-last line end is not written, since the method did not return ([the pending
-rule](r:class.commandoutput.pending)). When a target raises a condition of its
-own after the method has ended, as [one that gets its lines
-then](r:class.commandoutput.written) may, which of the two conditions is raised
-is unspecified.
+OUTPUT` or `WITH ERROR`, the redirection ends first, as it does when the method
+returns: the text that `charOut` has kept after the last line end is written as
+a line ([the pending rule](r:class.commandoutput.pending)), a target that is
+also the input gets its lines, and each file that the redirection opened is
+closed. Then the condition is raised, with the objects that it brings. A halt
+that ends a command keeps what the command wrote too ([the halt
+rule](r:conc.halt.deviation.12)). A condition that a target raises while the
+redirection ends this way is ignored, and no trap takes it; which of the lines
+after the one it was raised for are written is unspecified.
 
 ```rexx
 x = .commandhandler~register('spec_ch_kept', .writer~new)
@@ -322,8 +322,37 @@ a: say condition('o')~code o~items o~toString('l', '|')
 ```
 
 ```output
-40.1 1 one LIT 1 bad
-41.1 2 one|bad
+40.1 2 one VAR 1 bad
+41.1 3 one|bad|part
+```
+
+```rexx
+x = .commandhandler~register('spec_ch_first', .writer~new)
+signal on user first
+signal on user second
+target = .refuses~new
+address spec_ch_first 'x' with output using (target)
+say 'not reached'
+first: say condition('c') condition('d') condition('a') '|' target~got
+  x = .commandhandler~deregister('spec_ch_first')
+  exit
+second: say 'not reached'
+  exit
+::class writer inherit CommandHandler
+::method command
+  use arg command, caller
+  caller~output~charout('part')
+  raise user first description 'of the handler' additional 'kept'
+::class refuses inherit OutputStream
+::attribute got get
+::method lineOut
+  expose got
+  use arg got
+  raise user second description 'of the target'
+```
+
+```output
+USER FIRST of the handler kept | part
 ```
 
 ## Class methods

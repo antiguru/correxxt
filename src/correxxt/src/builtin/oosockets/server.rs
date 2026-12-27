@@ -211,13 +211,13 @@ fn attach(interp: &mut Interp, receiver: ObjRef, server: Server) -> Result<(), F
     let Some(Body::Instance { native, .. }) =
         interp.heap.get_mut(receiver).map(|object| &mut object.body)
     else {
-        return Err(Raised::receiver_kind(&interp.receiver_kind_name("TCPServerSocket")).into());
+        return Err(Raised::receiver_kind("TCPServerSocket").into());
     };
     if native
         .as_deref()
         .is_some_and(|held| !matches!(held, NativeState::Extension(_)))
     {
-        return Err(Raised::receiver_kind(&interp.receiver_kind_name("TCPServerSocket")).into());
+        return Err(Raised::receiver_kind("TCPServerSocket").into());
     }
     *native = Some(Box::new(NativeState::Extension(ExtensionState::new(
         Box::new(Held(Rc::new(RefCell::new(server)))),

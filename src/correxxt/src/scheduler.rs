@@ -5827,12 +5827,11 @@ impl Interp {
             return true;
         };
         let queued = request_halt(record, description, false, false);
-        // A wait of the `oosockets` library ends on any halt
-        // (`r[oosockets.index.timeouts.halt]`), this one included; every other
-        // park sees it at its next clause.
-        #[cfg(any(unix, windows))]
-        if queued == Some(true) && crate::builtin::rxsock::waits_externally(record) {
-            self.wake_for_halt(target);
+        // It ends the waits a signal's halt ends, and the first one the
+        // activity begins before it takes the HALT (`r[conc.halt.deviation.10]`,
+        // `r[rxsock.sockets.deviation.293]`, `r[oosockets.index.timeouts.halt]`).
+        if queued == Some(true) {
+            self.halt_wait(target);
         }
         queued != Some(false)
     }
@@ -5910,7 +5909,9 @@ impl Interp {
                     _ => continue,
                 }
             };
-            if request_halt(record, None, false, false) == Some(true) {
+            // A request already queued, as `Message~halt` queues one, is ended
+            // a wait by the signal's all the same.
+            if request_halt(record, None, false, false).is_some() {
                 self.halt_wait(activity);
             }
         }
@@ -5971,6 +5972,18 @@ impl Interp {
     /// ([`Interp::wake_for_pending_halt`]).
     pub(crate) fn halt_owes_a_wait(&self) -> bool {
         halt_owes_a_wait(&self.activity)
+    }
+
+    /// Has a halt request queued for the running call end the next wait the
+    /// call begins, whoever asked for it and whether or not it has ended one:
+    /// for the waits any halt ends (`r[oosockets.index.timeouts.halt]`).
+    pub(crate) fn halt_ends_next_wait(&mut self) {
+        let here = self.activity.running.as_ref().map(|running| running.id);
+        for pending in self.activity.pending_traps.iter_mut() {
+            if pending.request && Some(pending.activation) == here {
+                pending.wakes = true;
+            }
+        }
     }
 
     /// Records that the running activity's halt requests have ended their

@@ -878,14 +878,6 @@ pub(crate) fn polls(activity: &crate::activity::Activity) -> bool {
     (activity.socket_wait.as_ref()).is_some_and(|wait| wait.helper.is_none())
 }
 
-/// Whether `activity` is parked in an external wait ([`park_external`]).
-pub(crate) fn waits_externally(activity: &crate::activity::Activity) -> bool {
-    activity
-        .socket_wait
-        .as_ref()
-        .is_some_and(|wait| matches!(wait.op, Pending::External(_)))
-}
-
 /// Tells `activity`'s socket wait's thread, if it has one, to stop.
 pub(crate) fn cancel_helper(activity: &crate::activity::Activity) {
     if let Some(helper) = activity
