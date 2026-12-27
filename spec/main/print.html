@@ -118557,7 +118557,7 @@ live object. The API does not define such a use, and ooRexx may reach the
 object that took the collected one's place (<a href="native/../deviations.html#deviation-95">Deviation
 95</a>).</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="threads-and-halting"><a class="header" href="#threads-and-halting">Threads and halting</a></h1>
-<p class="deviations">Deviations: <a href="native/../deviations.html#deviation-10">D10</a>, <a href="native/../deviations.html#deviation-19">D19</a>, <a href="native/../deviations.html#deviation-23">D23</a>, <a href="native/../deviations.html#deviation-166">D166</a>, <a href="native/../deviations.html#deviation-176">D176</a>, <a href="native/../deviations.html#deviation-177">D177</a>, <a href="native/../deviations.html#deviation-178">D178</a>, <a href="native/../deviations.html#deviation-235">D235</a></p>
+<p class="deviations">Deviations: <a href="native/../deviations.html#deviation-10">D10</a>, <a href="native/../deviations.html#deviation-19">D19</a>, <a href="native/../deviations.html#deviation-23">D23</a>, <a href="native/../deviations.html#deviation-166">D166</a>, <a href="native/../deviations.html#deviation-176">D176</a>, <a href="native/../deviations.html#deviation-177">D177</a>, <a href="native/../deviations.html#deviation-178">D178</a>, <a href="native/../deviations.html#deviation-235">D235</a>, <a href="native/../deviations.html#deviation-298">D298</a></p>
 <p>Native code may start threads of its own, and may ask the interpreter to halt
 activities. This page states what a program sees of both. The examples use
 <a href="native/index.html#the-fixture-libraries">the fixture library <code>specfixture</code></a>. The ones
@@ -118855,19 +118855,20 @@ members act the same on every thread, attached or not. Their tests need an
 extension that calls them by name, so they run outside this page.</p>
 <h2 id="halting"><a class="header" href="#halting">Halting</a></h2>
 <div class="rule" id="r-native.threads.halt"><a href="native/threads.html#r-native.threads.halt">[native.threads.halt]</a></div>
-<p>Native code may ask the interpreter to halt every activity, or only the
-activity whose call is running it. Each activity that is asked takes the
-<a href="native/../conditions/halt.html">HALT condition</a> at its next clause, which for the
-activity of the call is the first clause after the call returns, and an
-activity that was not asked runs on. An <a href="native/threads.html#r-native.threads.attach">attached
-thread</a> whose activity runs no message when the
-interpreter is asked to halt every activity is not asked: the next message it
-sends runs unhalted. A message that has arrived but is held under <a href="native/threads.html#r-native.threads.attach.deviation.178">Deviation
-178</a> has not begun, so its activity
-runs no message and is not asked either: the message runs to its end once it
-is let go. A call to the instance's <code>Halt</code> after its interpreter has ended
-does nothing. In the examples a second activity loops with a short sleep and
-records whether it was halted.</p>
+<p>Native code may ask the interpreter to halt every activity, or only the activity
+whose call is running it. Each activity that is asked takes the <a href="native/../conditions/halt.html">HALT
+condition</a> at its next clause, which for the activity of
+the call is the first clause after the call returns, and an activity that was
+not asked runs on. An <a href="native/threads.html#r-native.threads.attach">attached thread</a> whose activity
+runs no message when the interpreter is asked to halt every activity is not
+asked: the next message it sends runs unhalted. Nor is the host of an instance
+that runs no program: the next program it runs is halted only by a later
+request. A message that has arrived but is held under <a href="native/threads.html#r-native.threads.attach.deviation.178">Deviation
+178</a> has not begun, so its activity runs
+no message and is not asked either: the message runs to its end once it is let
+go. A call to the instance's <code>Halt</code> after its interpreter has ended does
+nothing. In the examples a second activity loops with a short sleep and records
+whether it was halted.</p>
 <pre><code class="language-rexx">w = .n3zqw~new
 w~start('spin')
 w~ready~wait
@@ -119169,6 +119170,29 @@ h: how = 'halted' r
 </code></pre>
 <pre><code class="language-output">main HALT / worker halted 121 1
 </code></pre>
+<h2 id="signals-of-the-host"><a class="header" href="#signals-of-the-host">Signals of the host</a></h2>
+<div class="rule" id="r-native.threads.signals"><a href="native/threads.html#r-native.threads.signals">[native.threads.signals]</a></div>
+<p>On a Unix-like system, while a program that native code runs with <code>RexxStart</code>
+or an instance that it created lives, a SIGINT, SIGTERM or SIGHUP sent to the
+process is <a href="native/../concurrency/halt.html#r-conc.halt.signal">a request to halt</a> every program that runs, and
+SIGPIPE is ignored. SIGHUP makes no such request where the process ignored it.
+Rexx code can't be the host of an instance, so the tests that witness this rule
+and the next do so outside this page.</p>
+<div class="rule" id="r-native.threads.signals.deviation.298"><a href="native/threads.html#r-native.threads.signals.deviation.298">[native.threads.signals.deviation.298]</a> <a class="deviation-link" href="native/../deviations.html#deviation-298">Deviation 298</a></div>
+<p>Once the last such program and the last such instance have ended, each of the
+four signals has the action again that it had before the first of them began,
+unless native code has changed it meanwhile (<a href="native/../deviations.html#deviation-298">Deviation 298</a>). A signal that has a
+handler of the host's own keeps it all along. While an instance lives but runs
+no program, a SIGINT, SIGTERM or SIGHUP does what the action before did: by
+default it ends the process. So does one that no program takes as a HALT,
+because it comes before a program's first clause or because the program ends
+first, as by an error in the clause that runs. A child that native code forks
+has the actions from before too, also while the program or the instance lives.
+SIGPIPE stays ignored until the instance ends. On Windows, Ctrl-C and Ctrl-Break
+go to the host's own handlers, or end the process, once the last program and the
+last instance have ended. ooRexx gives the four signals actions of its own with
+the first program or instance, in place of a handler of the host's too, and
+leaves them for good: a signal that comes while no program runs does nothing.</p>
 <h2 id="tracing-2"><a class="header" href="#tracing-2">Tracing</a></h2>
 <div class="rule" id="r-native.threads.trace"><a href="native/threads.html#r-native.threads.trace">[native.threads.trace]</a></div>
 <p>Native code may turn the external trace of the interpreter on or off from any
@@ -164863,6 +164887,18 @@ which for a connection or data that never comes is for ever
 (<a href="rxsock/sockets.html#r-rxsock.sockets.deviation.293">rule</a>). Ruled by the owner on 2026-12-26
 (#1690).</p>
 <p class="deviation-uses">Stated in <a href="rxsock/sockets.html#r-rxsock.sockets.deviation.293"><code>rxsock.sockets.deviation.293</code></a>.</p>
+<h2 id="deviation-298"><a class="header" href="#deviation-298">298. A host's signals once its programs have ended</a></h2>
+<p>A host's SIGINT, SIGTERM, SIGHUP and SIGPIPE have the actions the host gave them
+again once the last program that it ran with <code>RexxStart</code> and the last instance
+it created have ended, so that a SIGTERM ends a server that has run a program,
+and so does one that comes while an instance lives and runs no program, or that
+the program ends without taking. A child that the host forks has them too. A
+handler that the host has set itself is never replaced
+(<a href="native/threads.html#r-native.threads.signals.deviation.298">rule</a>). ooRexx replaces the actions
+with the first program or instance, a handler of the host's own included, and
+leaves its own in place, so that from then on the signals halt the program that
+runs, and do nothing where none does. Ruled by the owner on 2026-12-27.</p>
+<p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.signals.deviation.298"><code>native.threads.signals.deviation.298</code></a>.</p>
 
                     </main>
 

@@ -1825,126 +1825,128 @@
 <a href=#1825 id=1825 data-nosnippet>1825</a>                    request: <span class="bool-val">false</span>,
 <a href=#1826 id=1826 data-nosnippet>1826</a>                    polled: <span class="bool-val">false</span>,
 <a href=#1827 id=1827 data-nosnippet>1827</a>                    wakes: <span class="bool-val">false</span>,
-<a href=#1828 id=1828 data-nosnippet>1828</a>                    fragment_depth: <span class="self">self</span>.activity.fragment_depth,
-<a href=#1829 id=1829 data-nosnippet>1829</a>                    trace_failure: <span class="prelude-val">None</span>,
-<a href=#1830 id=1830 data-nosnippet>1830</a>                });
-<a href=#1831 id=1831 data-nosnippet>1831</a>                <span class="prelude-val">Ok</span>(())
-<a href=#1832 id=1832 data-nosnippet>1832</a>            }
-<a href=#1833 id=1833 data-nosnippet>1833</a>            <span class="prelude-val">Some</span>(<span class="kw">_</span>) =&gt; {
-<a href=#1834 id=1834 data-nosnippet>1834</a>                <span class="self">self</span>.activity.pending_rc = rc;
-<a href=#1835 id=1835 data-nosnippet>1835</a>                <span class="self">self</span>.activity.pending_entries = held.entries;
-<a href=#1836 id=1836 data-nosnippet>1836</a>                <span class="self">self</span>.activity.pending_additional = held.additional;
-<a href=#1837 id=1837 data-nosnippet>1837</a>                <span class="self">self</span>.activity.pending_result = held.result.filter(|<span class="kw">_</span>| held.result_entry);
-<a href=#1838 id=1838 data-nosnippet>1838</a>                <span class="self">self</span>.activity.pending_description = description;
-<a href=#1839 id=1839 data-nosnippet>1839</a>                <span class="prelude-val">Err</span>(raised.into())
-<a href=#1840 id=1840 data-nosnippet>1840</a>            }
-<a href=#1841 id=1841 data-nosnippet>1841</a>            <span class="prelude-val">None </span><span class="kw">if </span>name == <span class="string">b"FAILURE" </span>=&gt; <span class="self">self</span>.raise_handler_condition(held, <span class="string">b"ERROR"</span>),
-<a href=#1842 id=1842 data-nosnippet>1842</a>            <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Ok</span>(()),
-<a href=#1843 id=1843 data-nosnippet>1843</a>        }
-<a href=#1844 id=1844 data-nosnippet>1844</a>    }
-<a href=#1845 id=1845 data-nosnippet>1845</a>
-<a href=#1846 id=1846 data-nosnippet>1846</a>    <span class="doccomment">/// Offers `ERROR` or `FAILURE` to the traps in force.
-<a href=#1847 id=1847 data-nosnippet>1847</a>    ///
-<a href=#1848 id=1848 data-nosnippet>1848</a>    /// **An untrapped `FAILURE` is re-raised as `ERROR`** and an untrapped
-<a href=#1849 id=1849 data-nosnippet>1849</a>    /// `ERROR` is silent -- measured, a command exiting 127 reaches a
-<a href=#1850 id=1850 data-nosnippet>1850</a>    /// `SIGNAL ON ERROR` handler with no failure trap anywhere, and one
-<a href=#1851 id=1851 data-nosnippet>1851</a>    /// exiting 3 reaches a lone `SIGNAL ON FAILURE` handler not at all.
-<a href=#1852 id=1852 data-nosnippet>1852</a>    ///
-<a href=#1853 id=1853 data-nosnippet>1853</a>    /// `supplied` is the `RC` a security manager set: the condition carries
-<a href=#1854 id=1854 data-nosnippet>1854</a>    /// that object as its `RC` and no `RESULT`, as the command check builds it,
-<a href=#1855 id=1855 data-nosnippet>1855</a>    /// and a CATCH clause compares its text (`r[instr.catch.code]`).
-<a href=#1856 id=1856 data-nosnippet>1856</a>    </span><span class="kw">fn </span>raise_command_condition(
-<a href=#1857 id=1857 data-nosnippet>1857</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#1858 id=1858 data-nosnippet>1858</a>        condition: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str,
-<a href=#1859 id=1859 data-nosnippet>1859</a>        command: <span class="kw-2">&amp;</span>[u8],
-<a href=#1860 id=1860 data-nosnippet>1860</a>        rc: i32,
-<a href=#1861 id=1861 data-nosnippet>1861</a>        supplied: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Supplied&gt;,
-<a href=#1862 id=1862 data-nosnippet>1862</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
-<a href=#1863 id=1863 data-nosnippet>1863</a>        <span class="comment">// **Ahead of the traps**, which is where it is checked. That cannot
-<a href=#1864 id=1864 data-nosnippet>1864</a>        // overtake a handler: arming one clears the escalation first
-<a href=#1865 id=1865 data-nosnippet>1865</a>        // (`ConditionSyntax::disable_for` turns ERROR and FAILURE off for `CALL
-<a href=#1866 id=1866 data-nosnippet>1866</a>        // ON` as well as `SIGNAL ON`), so `::OPTIONS ERROR SYNTAX` with `signal
-<a href=#1867 id=1867 data-nosnippet>1867</a>        // on error` armed runs the handler and exits 0. The reraise below
-<a href=#1868 id=1868 data-nosnippet>1868</a>        // re-enters here, which is the second check after a FAILURE becomes an
-<a href=#1869 id=1869 data-nosnippet>1869</a>        // ERROR.
-<a href=#1870 id=1870 data-nosnippet>1870</a>        // A CATCH clause that takes the condition answers it first.
-<a href=#1871 id=1871 data-nosnippet>1871</a>        </span><span class="kw">let </span>code = <span class="kw">match </span>supplied {
-<a href=#1872 id=1872 data-nosnippet>1872</a>            <span class="prelude-val">Some</span>(supplied) =&gt; supplied.text.clone(),
-<a href=#1873 id=1873 data-nosnippet>1873</a>            <span class="prelude-val">None </span>=&gt; rc.to_string().into_bytes(),
-<a href=#1874 id=1874 data-nosnippet>1874</a>        };
-<a href=#1875 id=1875 data-nosnippet>1875</a>        <span class="kw">let </span>rc_object = <span class="self">self</span>.rc_object(supplied.map(|supplied| supplied.object));
-<a href=#1876 id=1876 data-nosnippet>1876</a>        <span class="kw">let </span>keep: Vec&lt;ObjRef&gt; = rc_object.into_iter().collect();
-<a href=#1877 id=1877 data-nosnippet>1877</a>        <span class="kw">if </span><span class="self">self</span>.condition_raises_syntax(condition.as_bytes())
-<a href=#1878 id=1878 data-nosnippet>1878</a>            &amp;&amp; !<span class="self">self</span>.caught_by_catch(
-<a href=#1879 id=1879 data-nosnippet>1879</a>                condition.as_bytes(),
-<a href=#1880 id=1880 data-nosnippet>1880</a>                <span class="self">self</span>.return_code(rc_object, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>code)),
-<a href=#1881 id=1881 data-nosnippet>1881</a>                <span class="kw-2">&amp;</span>keep,
-<a href=#1882 id=1882 data-nosnippet>1882</a>            )<span class="question-mark">?
-<a href=#1883 id=1883 data-nosnippet>1883</a>        </span>{
-<a href=#1884 id=1884 data-nosnippet>1884</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(
-<a href=#1885 id=1885 data-nosnippet>1885</a>                escalated(condition.as_bytes(), command, <span class="kw-2">&amp;</span>rc.to_string().into_bytes()).into(),
-<a href=#1886 id=1886 data-nosnippet>1886</a>            );
-<a href=#1887 id=1887 data-nosnippet>1887</a>        }
-<a href=#1888 id=1888 data-nosnippet>1888</a>        <span class="comment">// One `Raised` for both branches. `result` beside `rc` is what parts
-<a href=#1889 id=1889 data-nosnippet>1889</a>        // a command's condition from every other: measured, its directory
-<a href=#1890 id=1890 data-nosnippet>1890</a>        // carries `RESULT` under `SIGNAL ON` and under `CALL ON` alike, where
-<a href=#1891 id=1891 data-nosnippet>1891</a>        // `raise error 5` carries `RC` alone.
-<a href=#1892 id=1892 data-nosnippet>1892</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>raised = Raised {
-<a href=#1893 id=1893 data-nosnippet>1893</a>            <span class="comment">// A supplied `RC` is already the variable's value, and
-<a href=#1894 id=1894 data-nosnippet>1894</a>            // `pending_rc` carries it into the condition object; its text
-<a href=#1895 id=1895 data-nosnippet>1895</a>            // is only the code a CATCH clause compares.
-<a href=#1896 id=1896 data-nosnippet>1896</a>            </span>rc: <span class="prelude-val">Some</span>(code),
-<a href=#1897 id=1897 data-nosnippet>1897</a>            result_is_rc: supplied.is_none(),
-<a href=#1898 id=1898 data-nosnippet>1898</a>            description: <span class="prelude-val">Some</span>(command.to_vec()),
-<a href=#1899 id=1899 data-nosnippet>1899</a>            ..Raised::condition(std::borrow::Cow::Borrowed(condition))
-<a href=#1900 id=1900 data-nosnippet>1900</a>        };
-<a href=#1901 id=1901 data-nosnippet>1901</a>        raised.set_rc_object(rc_object);
-<a href=#1902 id=1902 data-nosnippet>1902</a>        <span class="kw">let </span>supplied_object = supplied.map(|supplied| supplied.object);
-<a href=#1903 id=1903 data-nosnippet>1903</a>        <span class="kw">let </span>code = <span class="kw">crate</span>::ir::drive::RaisedCode::of(<span class="kw-2">&amp;</span>raised);
-<a href=#1904 id=1904 data-nosnippet>1904</a>        <span class="kw">let </span>trap = <span class="self">self</span>.resolve_catch(code, <span class="kw-2">&amp;</span>keep, |interp| {
-<a href=#1905 id=1905 data-nosnippet>1905</a>            interp.trap_or_catch_for(condition.as_bytes(), code)
-<a href=#1906 id=1906 data-nosnippet>1906</a>        })<span class="question-mark">?</span>;
-<a href=#1907 id=1907 data-nosnippet>1907</a>        <span class="kw">match </span>trap {
-<a href=#1908 id=1908 data-nosnippet>1908</a>            <span class="comment">// rexxref (Condition traps, CALL ON): a trap is in the delayed
-<a href=#1909 id=1909 data-nosnippet>1909</a>            // state from the raise on, and an ERROR or FAILURE raised again
-<a href=#1910 id=1910 data-nosnippet>1910</a>            // while it is delayed is ignored -- as here, after a redirect
-<a href=#1911 id=1911 data-nosnippet>1911</a>            // target's method raised the same condition in this clause.
-<a href=#1912 id=1912 data-nosnippet>1912</a>            </span><span class="prelude-val">Some</span>(trap) <span class="kw">if </span>trap.call &amp;&amp; <span class="self">self</span>.call_trap_delayed(condition.as_bytes()) =&gt; <span class="prelude-val">Ok</span>(()),
-<a href=#1913 id=1913 data-nosnippet>1913</a>            <span class="prelude-val">Some</span>(trap) <span class="kw">if </span>trap.call =&gt; {
-<a href=#1914 id=1914 data-nosnippet>1914</a>                <span class="self">self</span>.activity.pending_rc = supplied_object;
-<a href=#1915 id=1915 data-nosnippet>1915</a>                <span class="self">self</span>.activity.pending_entries = <span class="prelude-val">None</span>;
-<a href=#1916 id=1916 data-nosnippet>1916</a>                <span class="comment">// Built now, not at delivery: by then this clause has
-<a href=#1917 id=1917 data-nosnippet>1917</a>                // finished and `POSITION` and `STACKFRAMES` no longer exist
-<a href=#1918 id=1918 data-nosnippet>1918</a>                // to be read.
-<a href=#1919 id=1919 data-nosnippet>1919</a>                </span><span class="kw">let </span>object = <span class="self">self</span>.build_condition_object(<span class="kw-2">&amp;</span>raised, <span class="prelude-val">Some</span>(<span class="bool-val">true</span>))<span class="question-mark">?</span>;
-<a href=#1920 id=1920 data-nosnippet>1920</a>                <span class="self">self</span>.activity.pending_traps.push_back(<span class="kw">crate</span>::PendingTrap {
-<a href=#1921 id=1921 data-nosnippet>1921</a>                    condition: condition.as_bytes().into(),
-<a href=#1922 id=1922 data-nosnippet>1922</a>                    rc: raised.rc.clone().filter(|<span class="kw">_</span>| supplied.is_none()),
-<a href=#1923 id=1923 data-nosnippet>1923</a>                    description: <span class="prelude-val">Some</span>(command.to_vec()),
-<a href=#1924 id=1924 data-nosnippet>1924</a>                    object: <span class="prelude-val">Some</span>(object),
-<a href=#1925 id=1925 data-nosnippet>1925</a>                    activation: <span class="self">self</span>.activation().id,
-<a href=#1926 id=1926 data-nosnippet>1926</a>                    boundary: <span class="kw">crate</span>::TrapBoundary::Current,
-<a href=#1927 id=1927 data-nosnippet>1927</a>                    request: <span class="bool-val">false</span>,
-<a href=#1928 id=1928 data-nosnippet>1928</a>                    polled: <span class="bool-val">false</span>,
-<a href=#1929 id=1929 data-nosnippet>1929</a>                    wakes: <span class="bool-val">false</span>,
-<a href=#1930 id=1930 data-nosnippet>1930</a>                    fragment_depth: <span class="self">self</span>.activity.fragment_depth,
-<a href=#1931 id=1931 data-nosnippet>1931</a>                    trace_failure: <span class="prelude-val">None</span>,
-<a href=#1932 id=1932 data-nosnippet>1932</a>                });
-<a href=#1933 id=1933 data-nosnippet>1933</a>                <span class="prelude-val">Ok</span>(())
-<a href=#1934 id=1934 data-nosnippet>1934</a>            }
-<a href=#1935 id=1935 data-nosnippet>1935</a>            <span class="prelude-val">Some</span>(<span class="kw">_</span>) =&gt; {
-<a href=#1936 id=1936 data-nosnippet>1936</a>                <span class="self">self</span>.activity.pending_rc = supplied_object;
-<a href=#1937 id=1937 data-nosnippet>1937</a>                <span class="self">self</span>.activity.pending_entries = <span class="prelude-val">None</span>;
-<a href=#1938 id=1938 data-nosnippet>1938</a>                <span class="prelude-val">Err</span>(raised.into())
-<a href=#1939 id=1939 data-nosnippet>1939</a>            }
-<a href=#1940 id=1940 data-nosnippet>1940</a>            <span class="prelude-val">None </span><span class="kw">if </span>condition == <span class="string">"FAILURE" </span>=&gt; {
-<a href=#1941 id=1941 data-nosnippet>1941</a>                <span class="self">self</span>.raise_command_condition(<span class="string">"ERROR"</span>, command, rc, supplied)
-<a href=#1942 id=1942 data-nosnippet>1942</a>            }
-<a href=#1943 id=1943 data-nosnippet>1943</a>            <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Ok</span>(()),
-<a href=#1944 id=1944 data-nosnippet>1944</a>        }
-<a href=#1945 id=1945 data-nosnippet>1945</a>    }
-<a href=#1946 id=1946 data-nosnippet>1946</a>}
-<a href=#1947 id=1947 data-nosnippet>1947</a>
-<a href=#1948 id=1948 data-nosnippet>1948</a><span class="attr">#[cfg(test)]
-<a href=#1949 id=1949 data-nosnippet>1949</a></span><span class="kw">mod </span>tests;
+<a href=#1828 id=1828 data-nosnippet>1828</a>                    signals: Vec::new(),
+<a href=#1829 id=1829 data-nosnippet>1829</a>                    fragment_depth: <span class="self">self</span>.activity.fragment_depth,
+<a href=#1830 id=1830 data-nosnippet>1830</a>                    trace_failure: <span class="prelude-val">None</span>,
+<a href=#1831 id=1831 data-nosnippet>1831</a>                });
+<a href=#1832 id=1832 data-nosnippet>1832</a>                <span class="prelude-val">Ok</span>(())
+<a href=#1833 id=1833 data-nosnippet>1833</a>            }
+<a href=#1834 id=1834 data-nosnippet>1834</a>            <span class="prelude-val">Some</span>(<span class="kw">_</span>) =&gt; {
+<a href=#1835 id=1835 data-nosnippet>1835</a>                <span class="self">self</span>.activity.pending_rc = rc;
+<a href=#1836 id=1836 data-nosnippet>1836</a>                <span class="self">self</span>.activity.pending_entries = held.entries;
+<a href=#1837 id=1837 data-nosnippet>1837</a>                <span class="self">self</span>.activity.pending_additional = held.additional;
+<a href=#1838 id=1838 data-nosnippet>1838</a>                <span class="self">self</span>.activity.pending_result = held.result.filter(|<span class="kw">_</span>| held.result_entry);
+<a href=#1839 id=1839 data-nosnippet>1839</a>                <span class="self">self</span>.activity.pending_description = description;
+<a href=#1840 id=1840 data-nosnippet>1840</a>                <span class="prelude-val">Err</span>(raised.into())
+<a href=#1841 id=1841 data-nosnippet>1841</a>            }
+<a href=#1842 id=1842 data-nosnippet>1842</a>            <span class="prelude-val">None </span><span class="kw">if </span>name == <span class="string">b"FAILURE" </span>=&gt; <span class="self">self</span>.raise_handler_condition(held, <span class="string">b"ERROR"</span>),
+<a href=#1843 id=1843 data-nosnippet>1843</a>            <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Ok</span>(()),
+<a href=#1844 id=1844 data-nosnippet>1844</a>        }
+<a href=#1845 id=1845 data-nosnippet>1845</a>    }
+<a href=#1846 id=1846 data-nosnippet>1846</a>
+<a href=#1847 id=1847 data-nosnippet>1847</a>    <span class="doccomment">/// Offers `ERROR` or `FAILURE` to the traps in force.
+<a href=#1848 id=1848 data-nosnippet>1848</a>    ///
+<a href=#1849 id=1849 data-nosnippet>1849</a>    /// **An untrapped `FAILURE` is re-raised as `ERROR`** and an untrapped
+<a href=#1850 id=1850 data-nosnippet>1850</a>    /// `ERROR` is silent -- measured, a command exiting 127 reaches a
+<a href=#1851 id=1851 data-nosnippet>1851</a>    /// `SIGNAL ON ERROR` handler with no failure trap anywhere, and one
+<a href=#1852 id=1852 data-nosnippet>1852</a>    /// exiting 3 reaches a lone `SIGNAL ON FAILURE` handler not at all.
+<a href=#1853 id=1853 data-nosnippet>1853</a>    ///
+<a href=#1854 id=1854 data-nosnippet>1854</a>    /// `supplied` is the `RC` a security manager set: the condition carries
+<a href=#1855 id=1855 data-nosnippet>1855</a>    /// that object as its `RC` and no `RESULT`, as the command check builds it,
+<a href=#1856 id=1856 data-nosnippet>1856</a>    /// and a CATCH clause compares its text (`r[instr.catch.code]`).
+<a href=#1857 id=1857 data-nosnippet>1857</a>    </span><span class="kw">fn </span>raise_command_condition(
+<a href=#1858 id=1858 data-nosnippet>1858</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#1859 id=1859 data-nosnippet>1859</a>        condition: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str,
+<a href=#1860 id=1860 data-nosnippet>1860</a>        command: <span class="kw-2">&amp;</span>[u8],
+<a href=#1861 id=1861 data-nosnippet>1861</a>        rc: i32,
+<a href=#1862 id=1862 data-nosnippet>1862</a>        supplied: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Supplied&gt;,
+<a href=#1863 id=1863 data-nosnippet>1863</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
+<a href=#1864 id=1864 data-nosnippet>1864</a>        <span class="comment">// **Ahead of the traps**, which is where it is checked. That cannot
+<a href=#1865 id=1865 data-nosnippet>1865</a>        // overtake a handler: arming one clears the escalation first
+<a href=#1866 id=1866 data-nosnippet>1866</a>        // (`ConditionSyntax::disable_for` turns ERROR and FAILURE off for `CALL
+<a href=#1867 id=1867 data-nosnippet>1867</a>        // ON` as well as `SIGNAL ON`), so `::OPTIONS ERROR SYNTAX` with `signal
+<a href=#1868 id=1868 data-nosnippet>1868</a>        // on error` armed runs the handler and exits 0. The reraise below
+<a href=#1869 id=1869 data-nosnippet>1869</a>        // re-enters here, which is the second check after a FAILURE becomes an
+<a href=#1870 id=1870 data-nosnippet>1870</a>        // ERROR.
+<a href=#1871 id=1871 data-nosnippet>1871</a>        // A CATCH clause that takes the condition answers it first.
+<a href=#1872 id=1872 data-nosnippet>1872</a>        </span><span class="kw">let </span>code = <span class="kw">match </span>supplied {
+<a href=#1873 id=1873 data-nosnippet>1873</a>            <span class="prelude-val">Some</span>(supplied) =&gt; supplied.text.clone(),
+<a href=#1874 id=1874 data-nosnippet>1874</a>            <span class="prelude-val">None </span>=&gt; rc.to_string().into_bytes(),
+<a href=#1875 id=1875 data-nosnippet>1875</a>        };
+<a href=#1876 id=1876 data-nosnippet>1876</a>        <span class="kw">let </span>rc_object = <span class="self">self</span>.rc_object(supplied.map(|supplied| supplied.object));
+<a href=#1877 id=1877 data-nosnippet>1877</a>        <span class="kw">let </span>keep: Vec&lt;ObjRef&gt; = rc_object.into_iter().collect();
+<a href=#1878 id=1878 data-nosnippet>1878</a>        <span class="kw">if </span><span class="self">self</span>.condition_raises_syntax(condition.as_bytes())
+<a href=#1879 id=1879 data-nosnippet>1879</a>            &amp;&amp; !<span class="self">self</span>.caught_by_catch(
+<a href=#1880 id=1880 data-nosnippet>1880</a>                condition.as_bytes(),
+<a href=#1881 id=1881 data-nosnippet>1881</a>                <span class="self">self</span>.return_code(rc_object, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>code)),
+<a href=#1882 id=1882 data-nosnippet>1882</a>                <span class="kw-2">&amp;</span>keep,
+<a href=#1883 id=1883 data-nosnippet>1883</a>            )<span class="question-mark">?
+<a href=#1884 id=1884 data-nosnippet>1884</a>        </span>{
+<a href=#1885 id=1885 data-nosnippet>1885</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(
+<a href=#1886 id=1886 data-nosnippet>1886</a>                escalated(condition.as_bytes(), command, <span class="kw-2">&amp;</span>rc.to_string().into_bytes()).into(),
+<a href=#1887 id=1887 data-nosnippet>1887</a>            );
+<a href=#1888 id=1888 data-nosnippet>1888</a>        }
+<a href=#1889 id=1889 data-nosnippet>1889</a>        <span class="comment">// One `Raised` for both branches. `result` beside `rc` is what parts
+<a href=#1890 id=1890 data-nosnippet>1890</a>        // a command's condition from every other: measured, its directory
+<a href=#1891 id=1891 data-nosnippet>1891</a>        // carries `RESULT` under `SIGNAL ON` and under `CALL ON` alike, where
+<a href=#1892 id=1892 data-nosnippet>1892</a>        // `raise error 5` carries `RC` alone.
+<a href=#1893 id=1893 data-nosnippet>1893</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>raised = Raised {
+<a href=#1894 id=1894 data-nosnippet>1894</a>            <span class="comment">// A supplied `RC` is already the variable's value, and
+<a href=#1895 id=1895 data-nosnippet>1895</a>            // `pending_rc` carries it into the condition object; its text
+<a href=#1896 id=1896 data-nosnippet>1896</a>            // is only the code a CATCH clause compares.
+<a href=#1897 id=1897 data-nosnippet>1897</a>            </span>rc: <span class="prelude-val">Some</span>(code),
+<a href=#1898 id=1898 data-nosnippet>1898</a>            result_is_rc: supplied.is_none(),
+<a href=#1899 id=1899 data-nosnippet>1899</a>            description: <span class="prelude-val">Some</span>(command.to_vec()),
+<a href=#1900 id=1900 data-nosnippet>1900</a>            ..Raised::condition(std::borrow::Cow::Borrowed(condition))
+<a href=#1901 id=1901 data-nosnippet>1901</a>        };
+<a href=#1902 id=1902 data-nosnippet>1902</a>        raised.set_rc_object(rc_object);
+<a href=#1903 id=1903 data-nosnippet>1903</a>        <span class="kw">let </span>supplied_object = supplied.map(|supplied| supplied.object);
+<a href=#1904 id=1904 data-nosnippet>1904</a>        <span class="kw">let </span>code = <span class="kw">crate</span>::ir::drive::RaisedCode::of(<span class="kw-2">&amp;</span>raised);
+<a href=#1905 id=1905 data-nosnippet>1905</a>        <span class="kw">let </span>trap = <span class="self">self</span>.resolve_catch(code, <span class="kw-2">&amp;</span>keep, |interp| {
+<a href=#1906 id=1906 data-nosnippet>1906</a>            interp.trap_or_catch_for(condition.as_bytes(), code)
+<a href=#1907 id=1907 data-nosnippet>1907</a>        })<span class="question-mark">?</span>;
+<a href=#1908 id=1908 data-nosnippet>1908</a>        <span class="kw">match </span>trap {
+<a href=#1909 id=1909 data-nosnippet>1909</a>            <span class="comment">// rexxref (Condition traps, CALL ON): a trap is in the delayed
+<a href=#1910 id=1910 data-nosnippet>1910</a>            // state from the raise on, and an ERROR or FAILURE raised again
+<a href=#1911 id=1911 data-nosnippet>1911</a>            // while it is delayed is ignored -- as here, after a redirect
+<a href=#1912 id=1912 data-nosnippet>1912</a>            // target's method raised the same condition in this clause.
+<a href=#1913 id=1913 data-nosnippet>1913</a>            </span><span class="prelude-val">Some</span>(trap) <span class="kw">if </span>trap.call &amp;&amp; <span class="self">self</span>.call_trap_delayed(condition.as_bytes()) =&gt; <span class="prelude-val">Ok</span>(()),
+<a href=#1914 id=1914 data-nosnippet>1914</a>            <span class="prelude-val">Some</span>(trap) <span class="kw">if </span>trap.call =&gt; {
+<a href=#1915 id=1915 data-nosnippet>1915</a>                <span class="self">self</span>.activity.pending_rc = supplied_object;
+<a href=#1916 id=1916 data-nosnippet>1916</a>                <span class="self">self</span>.activity.pending_entries = <span class="prelude-val">None</span>;
+<a href=#1917 id=1917 data-nosnippet>1917</a>                <span class="comment">// Built now, not at delivery: by then this clause has
+<a href=#1918 id=1918 data-nosnippet>1918</a>                // finished and `POSITION` and `STACKFRAMES` no longer exist
+<a href=#1919 id=1919 data-nosnippet>1919</a>                // to be read.
+<a href=#1920 id=1920 data-nosnippet>1920</a>                </span><span class="kw">let </span>object = <span class="self">self</span>.build_condition_object(<span class="kw-2">&amp;</span>raised, <span class="prelude-val">Some</span>(<span class="bool-val">true</span>))<span class="question-mark">?</span>;
+<a href=#1921 id=1921 data-nosnippet>1921</a>                <span class="self">self</span>.activity.pending_traps.push_back(<span class="kw">crate</span>::PendingTrap {
+<a href=#1922 id=1922 data-nosnippet>1922</a>                    condition: condition.as_bytes().into(),
+<a href=#1923 id=1923 data-nosnippet>1923</a>                    rc: raised.rc.clone().filter(|<span class="kw">_</span>| supplied.is_none()),
+<a href=#1924 id=1924 data-nosnippet>1924</a>                    description: <span class="prelude-val">Some</span>(command.to_vec()),
+<a href=#1925 id=1925 data-nosnippet>1925</a>                    object: <span class="prelude-val">Some</span>(object),
+<a href=#1926 id=1926 data-nosnippet>1926</a>                    activation: <span class="self">self</span>.activation().id,
+<a href=#1927 id=1927 data-nosnippet>1927</a>                    boundary: <span class="kw">crate</span>::TrapBoundary::Current,
+<a href=#1928 id=1928 data-nosnippet>1928</a>                    request: <span class="bool-val">false</span>,
+<a href=#1929 id=1929 data-nosnippet>1929</a>                    polled: <span class="bool-val">false</span>,
+<a href=#1930 id=1930 data-nosnippet>1930</a>                    wakes: <span class="bool-val">false</span>,
+<a href=#1931 id=1931 data-nosnippet>1931</a>                    signals: Vec::new(),
+<a href=#1932 id=1932 data-nosnippet>1932</a>                    fragment_depth: <span class="self">self</span>.activity.fragment_depth,
+<a href=#1933 id=1933 data-nosnippet>1933</a>                    trace_failure: <span class="prelude-val">None</span>,
+<a href=#1934 id=1934 data-nosnippet>1934</a>                });
+<a href=#1935 id=1935 data-nosnippet>1935</a>                <span class="prelude-val">Ok</span>(())
+<a href=#1936 id=1936 data-nosnippet>1936</a>            }
+<a href=#1937 id=1937 data-nosnippet>1937</a>            <span class="prelude-val">Some</span>(<span class="kw">_</span>) =&gt; {
+<a href=#1938 id=1938 data-nosnippet>1938</a>                <span class="self">self</span>.activity.pending_rc = supplied_object;
+<a href=#1939 id=1939 data-nosnippet>1939</a>                <span class="self">self</span>.activity.pending_entries = <span class="prelude-val">None</span>;
+<a href=#1940 id=1940 data-nosnippet>1940</a>                <span class="prelude-val">Err</span>(raised.into())
+<a href=#1941 id=1941 data-nosnippet>1941</a>            }
+<a href=#1942 id=1942 data-nosnippet>1942</a>            <span class="prelude-val">None </span><span class="kw">if </span>condition == <span class="string">"FAILURE" </span>=&gt; {
+<a href=#1943 id=1943 data-nosnippet>1943</a>                <span class="self">self</span>.raise_command_condition(<span class="string">"ERROR"</span>, command, rc, supplied)
+<a href=#1944 id=1944 data-nosnippet>1944</a>            }
+<a href=#1945 id=1945 data-nosnippet>1945</a>            <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Ok</span>(()),
+<a href=#1946 id=1946 data-nosnippet>1946</a>        }
+<a href=#1947 id=1947 data-nosnippet>1947</a>    }
+<a href=#1948 id=1948 data-nosnippet>1948</a>}
+<a href=#1949 id=1949 data-nosnippet>1949</a>
+<a href=#1950 id=1950 data-nosnippet>1950</a><span class="attr">#[cfg(test)]
+<a href=#1951 id=1951 data-nosnippet>1951</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

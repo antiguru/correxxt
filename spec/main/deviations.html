@@ -2636,6 +2636,18 @@ which for a connection or data that never comes is for ever
 (<a href="rxsock/sockets.html#r-rxsock.sockets.deviation.293">rule</a>). Ruled by the owner on 2026-12-26
 (#1690).</p>
 <p class="deviation-uses">Stated in <a href="rxsock/sockets.html#r-rxsock.sockets.deviation.293"><code>rxsock.sockets.deviation.293</code></a>.</p>
+<h2 id="deviation-298"><a class="header" href="#deviation-298">298. A host's signals once its programs have ended</a></h2>
+<p>A host's SIGINT, SIGTERM, SIGHUP and SIGPIPE have the actions the host gave them
+again once the last program that it ran with <code>RexxStart</code> and the last instance
+it created have ended, so that a SIGTERM ends a server that has run a program,
+and so does one that comes while an instance lives and runs no program, or that
+the program ends without taking. A child that the host forks has them too. A
+handler that the host has set itself is never replaced
+(<a href="native/threads.html#r-native.threads.signals.deviation.298">rule</a>). ooRexx replaces the actions
+with the first program or instance, a handler of the host's own included, and
+leaves its own in place, so that from then on the signals halt the program that
+runs, and do nothing where none does. Ruled by the owner on 2026-12-27.</p>
+<p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.signals.deviation.298"><code>native.threads.signals.deviation.298</code></a>.</p>
 
                     </main>
 

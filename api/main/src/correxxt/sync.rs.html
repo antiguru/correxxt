@@ -164,13 +164,13 @@
 <a href=#164 id=164 data-nosnippet>164</a>    }
 <a href=#165 id=165 data-nosnippet>165</a>
 <a href=#166 id=166 data-nosnippet>166</a>    <span class="doccomment">/// Installs the signal handlers, writing to this socket.
-<a href=#167 id=167 data-nosnippet>167</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>install_signals(<span class="kw-2">&amp;</span><span class="self">self</span>) {
+<a href=#167 id=167 data-nosnippet>167</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>install_signals(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw">crate</span>::signal::Installed {
 <a href=#168 id=168 data-nosnippet>168</a>        <span class="kw">use </span>std::os::fd::AsRawFd;
-<a href=#169 id=169 data-nosnippet>169</a>        <span class="kw">crate</span>::signal::install(<span class="self">self</span>.writer.as_raw_fd());
+<a href=#169 id=169 data-nosnippet>169</a>        <span class="kw">crate</span>::signal::install(<span class="self">self</span>.writer.as_raw_fd())
 <a href=#170 id=170 data-nosnippet>170</a>    }
 <a href=#171 id=171 data-nosnippet>171</a>
-<a href=#172 id=172 data-nosnippet>172</a>    <span class="doccomment">/// Whether a signal arrived since the last call.
-<a href=#173 id=173 data-nosnippet>173</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>take_signal(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#172 id=172 data-nosnippet>172</a>    <span class="doccomment">/// The signals that arrived since the last call.
+<a href=#173 id=173 data-nosnippet>173</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>take_signal(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::signal::Arrived&gt; {
 <a href=#174 id=174 data-nosnippet>174</a>        <span class="kw">crate</span>::signal::take_pending()
 <a href=#175 id=175 data-nosnippet>175</a>    }
 <a href=#176 id=176 data-nosnippet>176</a>}
@@ -215,11 +215,11 @@
 <a href=#215 id=215 data-nosnippet>215</a>        <span class="kw-2">*</span>pending = <span class="bool-val">false</span>;
 <a href=#216 id=216 data-nosnippet>216</a>    }
 <a href=#217 id=217 data-nosnippet>217</a>
-<a href=#218 id=218 data-nosnippet>218</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>install_signals(<span class="kw-2">&amp;</span><span class="lifetime">'static </span><span class="self">self</span>) {
-<a href=#219 id=219 data-nosnippet>219</a>        <span class="kw">crate</span>::signal::install(<span class="self">self</span>);
+<a href=#218 id=218 data-nosnippet>218</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>install_signals(<span class="kw-2">&amp;</span><span class="lifetime">'static </span><span class="self">self</span>) -&gt; <span class="kw">crate</span>::signal::Installed {
+<a href=#219 id=219 data-nosnippet>219</a>        <span class="kw">crate</span>::signal::install(<span class="self">self</span>)
 <a href=#220 id=220 data-nosnippet>220</a>    }
 <a href=#221 id=221 data-nosnippet>221</a>
-<a href=#222 id=222 data-nosnippet>222</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>take_signal(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#222 id=222 data-nosnippet>222</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>take_signal(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::signal::Arrived&gt; {
 <a href=#223 id=223 data-nosnippet>223</a>        <span class="kw">crate</span>::signal::take_pending()
 <a href=#224 id=224 data-nosnippet>224</a>    }
 <a href=#225 id=225 data-nosnippet>225</a>}
@@ -265,100 +265,101 @@
 <a href=#265 id=265 data-nosnippet>265</a>    }
 <a href=#266 id=266 data-nosnippet>266</a>
 <a href=#267 id=267 data-nosnippet>267</a>    <span class="doccomment">/// The shipped take, `signal::take_pending`'s.
-<a href=#268 id=268 data-nosnippet>268</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>take_signal(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#268 id=268 data-nosnippet>268</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>take_signal(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;()&gt; {
 <a href=#269 id=269 data-nosnippet>269</a>        <span class="self">self</span>.signalled
 <a href=#270 id=270 data-nosnippet>270</a>            .compare_exchange(<span class="bool-val">true</span>, <span class="bool-val">false</span>, Ordering::AcqRel, Ordering::Acquire)
-<a href=#271 id=271 data-nosnippet>271</a>            .is_ok()
-<a href=#272 id=272 data-nosnippet>272</a>    }
-<a href=#273 id=273 data-nosnippet>273</a>}
-<a href=#274 id=274 data-nosnippet>274</a>
-<a href=#275 id=275 data-nosnippet>275</a><span class="doccomment">/// The timer thread's clock, which slices and wakes on real time.
-<a href=#276 id=276 data-nosnippet>276</a></span><span class="attr">#[cfg(not(all(loom, test)))]
-<a href=#277 id=277 data-nosnippet>277</a>#[expect(
-<a href=#278 id=278 data-nosnippet>278</a>    clippy::disallowed_methods,
-<a href=#279 id=279 data-nosnippet>279</a>    reason = <span class="string">"the timer thread, which the simulation mode does not arm"
-<a href=#280 id=280 data-nosnippet>280</a></span>)]
-<a href=#281 id=281 data-nosnippet>281</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>now() -&gt; Instant {
-<a href=#282 id=282 data-nosnippet>282</a>    Instant::now()
-<a href=#283 id=283 data-nosnippet>283</a>}
-<a href=#284 id=284 data-nosnippet>284</a>
-<a href=#285 id=285 data-nosnippet>285</a><span class="doccomment">/// The model clock: the instant the model execution began, plus what
-<a href=#286 id=286 data-nosnippet>286</a>/// [`advance`] added.
-<a href=#287 id=287 data-nosnippet>287</a></span><span class="attr">#[cfg(all(loom, test))]
-<a href=#288 id=288 data-nosnippet>288</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>now() -&gt; Instant {
-<a href=#289 id=289 data-nosnippet>289</a>    <span class="kw">let </span>(began, elapsed) = <span class="kw-2">&amp;*</span>CLOCK;
-<a href=#290 id=290 data-nosnippet>290</a>    <span class="kw-2">*</span>began + Duration::from_nanos(elapsed.load(std::sync::atomic::Ordering::SeqCst))
-<a href=#291 id=291 data-nosnippet>291</a>}
-<a href=#292 id=292 data-nosnippet>292</a>
-<a href=#293 id=293 data-nosnippet>293</a><span class="doccomment">/// Moves the model clock on by `by`.
-<a href=#294 id=294 data-nosnippet>294</a></span><span class="attr">#[cfg(all(loom, test))]
-<a href=#295 id=295 data-nosnippet>295</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>advance(by: Duration) {
-<a href=#296 id=296 data-nosnippet>296</a>    <span class="kw">let </span>nanos = u64::try_from(by.as_nanos()).expect(<span class="string">"a model advance fits in u64 nanoseconds"</span>);
-<a href=#297 id=297 data-nosnippet>297</a>    CLOCK
-<a href=#298 id=298 data-nosnippet>298</a>        .<span class="number">1
-<a href=#299 id=299 data-nosnippet>299</a>        </span>.fetch_add(nanos, std::sync::atomic::Ordering::SeqCst);
-<a href=#300 id=300 data-nosnippet>300</a>}
-<a href=#301 id=301 data-nosnippet>301</a>
-<a href=#302 id=302 data-nosnippet>302</a><span class="attr">#[cfg(all(loom, test))]
-<a href=#303 id=303 data-nosnippet>303</a>#[expect(
-<a href=#304 id=304 data-nosnippet>304</a>    clippy::disallowed_methods,
-<a href=#305 id=305 data-nosnippet>305</a>    reason = <span class="string">"the model clock's origin: the model runs on virtual time from here"
-<a href=#306 id=306 data-nosnippet>306</a></span>)]
-<a href=#307 id=307 data-nosnippet>307</a></span><span class="kw">fn </span>clock_origin() -&gt; Instant {
-<a href=#308 id=308 data-nosnippet>308</a>    Instant::now()
-<a href=#309 id=309 data-nosnippet>309</a>}
-<a href=#310 id=310 data-nosnippet>310</a>
-<a href=#311 id=311 data-nosnippet>311</a><span class="attr">#[cfg(all(loom, test))]
-<a href=#312 id=312 data-nosnippet>312</a></span><span class="macro">loom::lazy_static!</span> {
-<a href=#313 id=313 data-nosnippet>313</a>    <span class="kw">static </span><span class="kw-2">ref </span>CLOCK: (Instant, std::sync::atomic::AtomicU64) =
-<a href=#314 id=314 data-nosnippet>314</a>        (clock_origin(), std::sync::atomic::AtomicU64::new(<span class="number">0</span>));
-<a href=#315 id=315 data-nosnippet>315</a>}
-<a href=#316 id=316 data-nosnippet>316</a>
-<a href=#317 id=317 data-nosnippet>317</a><span class="attr">#[cfg(all(test, not(loom)))]
-<a href=#318 id=318 data-nosnippet>318</a>#[expect(clippy::disallowed_methods, reason = <span class="string">"these tests time real waits"</span>)]
-<a href=#319 id=319 data-nosnippet>319</a></span><span class="kw">mod </span>tests {
-<a href=#320 id=320 data-nosnippet>320</a>    <span class="kw">use </span><span class="kw">super</span>::Wake;
-<a href=#321 id=321 data-nosnippet>321</a>    <span class="kw">use </span>std::time::{Duration, Instant};
-<a href=#322 id=322 data-nosnippet>322</a>
-<a href=#323 id=323 data-nosnippet>323</a>    <span class="doccomment">/// A timed wait with nothing written ends at its timeout: the best of
-<a href=#324 id=324 data-nosnippet>324</a>    /// three 300 ms waits is under 1 ms late where a timerfd holds the
-<a href=#325 id=325 data-nosnippet>325</a>    /// deadline, and under 5 ms where the poll's timeout, in whole
-<a href=#326 id=326 data-nosnippet>326</a>    /// milliseconds, does. Measured at niceness 5, a socket read timeout was
-<a href=#327 id=327 data-nosnippet>327</a>    /// 15 to 24 ms late and a poll timeout about 1.5 ms.
-<a href=#328 id=328 data-nosnippet>328</a>    </span><span class="attr">#[test]
-<a href=#329 id=329 data-nosnippet>329</a>    </span><span class="kw">fn </span>a_timed_wait_ends_close_to_its_timeout() {
-<a href=#330 id=330 data-nosnippet>330</a>        <span class="kw">let </span>wake = Wake::new();
-<a href=#331 id=331 data-nosnippet>331</a>        <span class="kw">let </span>timeout = Duration::from_millis(<span class="number">300</span>);
-<a href=#332 id=332 data-nosnippet>332</a>        <span class="kw">let </span>late = (<span class="number">0</span>..<span class="number">3</span>)
-<a href=#333 id=333 data-nosnippet>333</a>            .map(|<span class="kw">_</span>| {
-<a href=#334 id=334 data-nosnippet>334</a>                <span class="kw">let </span>began = Instant::now();
-<a href=#335 id=335 data-nosnippet>335</a>                wake.wait(<span class="prelude-val">Some</span>(timeout));
-<a href=#336 id=336 data-nosnippet>336</a>                <span class="kw">let </span>waited = began.elapsed();
-<a href=#337 id=337 data-nosnippet>337</a>                <span class="macro">assert!</span>(waited &gt;= timeout, <span class="string">"a wait ended early, after {waited:?}"</span>);
-<a href=#338 id=338 data-nosnippet>338</a>                waited - timeout
-<a href=#339 id=339 data-nosnippet>339</a>            })
-<a href=#340 id=340 data-nosnippet>340</a>            .min()
-<a href=#341 id=341 data-nosnippet>341</a>            .expect(<span class="string">"three waits"</span>);
-<a href=#342 id=342 data-nosnippet>342</a>        <span class="kw">let </span>bound = <span class="kw">if </span><span class="macro">cfg!</span>(any(target_os = <span class="string">"linux"</span>, target_os = <span class="string">"android"</span>)) {
-<a href=#343 id=343 data-nosnippet>343</a>            Duration::from_millis(<span class="number">1</span>)
-<a href=#344 id=344 data-nosnippet>344</a>        } <span class="kw">else </span>{
-<a href=#345 id=345 data-nosnippet>345</a>            Duration::from_millis(<span class="number">5</span>)
-<a href=#346 id=346 data-nosnippet>346</a>        };
-<a href=#347 id=347 data-nosnippet>347</a>        <span class="macro">assert!</span>(late &lt; bound, <span class="string">"{late:?} late"</span>);
-<a href=#348 id=348 data-nosnippet>348</a>    }
-<a href=#349 id=349 data-nosnippet>349</a>
-<a href=#350 id=350 data-nosnippet>350</a>    <span class="doccomment">/// A wake written before the wait ends it at once, and the wait takes
-<a href=#351 id=351 data-nosnippet>351</a>    /// it, so the next wait runs to its timeout.
-<a href=#352 id=352 data-nosnippet>352</a>    </span><span class="attr">#[test]
-<a href=#353 id=353 data-nosnippet>353</a>    </span><span class="kw">fn </span>a_written_wake_ends_one_wait() {
-<a href=#354 id=354 data-nosnippet>354</a>        <span class="kw">let </span>wake = Wake::new();
-<a href=#355 id=355 data-nosnippet>355</a>        wake.notify();
-<a href=#356 id=356 data-nosnippet>356</a>        <span class="kw">let </span>began = Instant::now();
-<a href=#357 id=357 data-nosnippet>357</a>        wake.wait(<span class="prelude-val">Some</span>(Duration::from_secs(<span class="number">5</span>)));
-<a href=#358 id=358 data-nosnippet>358</a>        <span class="macro">assert!</span>(began.elapsed() &lt; Duration::from_secs(<span class="number">1</span>));
-<a href=#359 id=359 data-nosnippet>359</a>        <span class="kw">let </span>began = Instant::now();
-<a href=#360 id=360 data-nosnippet>360</a>        wake.wait(<span class="prelude-val">Some</span>(Duration::from_millis(<span class="number">50</span>)));
-<a href=#361 id=361 data-nosnippet>361</a>        <span class="macro">assert!</span>(began.elapsed() &gt;= Duration::from_millis(<span class="number">50</span>));
-<a href=#362 id=362 data-nosnippet>362</a>    }
-<a href=#363 id=363 data-nosnippet>363</a>}
+<a href=#271 id=271 data-nosnippet>271</a>            .ok()
+<a href=#272 id=272 data-nosnippet>272</a>            .map(drop)
+<a href=#273 id=273 data-nosnippet>273</a>    }
+<a href=#274 id=274 data-nosnippet>274</a>}
+<a href=#275 id=275 data-nosnippet>275</a>
+<a href=#276 id=276 data-nosnippet>276</a><span class="doccomment">/// The timer thread's clock, which slices and wakes on real time.
+<a href=#277 id=277 data-nosnippet>277</a></span><span class="attr">#[cfg(not(all(loom, test)))]
+<a href=#278 id=278 data-nosnippet>278</a>#[expect(
+<a href=#279 id=279 data-nosnippet>279</a>    clippy::disallowed_methods,
+<a href=#280 id=280 data-nosnippet>280</a>    reason = <span class="string">"the timer thread, which the simulation mode does not arm"
+<a href=#281 id=281 data-nosnippet>281</a></span>)]
+<a href=#282 id=282 data-nosnippet>282</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>now() -&gt; Instant {
+<a href=#283 id=283 data-nosnippet>283</a>    Instant::now()
+<a href=#284 id=284 data-nosnippet>284</a>}
+<a href=#285 id=285 data-nosnippet>285</a>
+<a href=#286 id=286 data-nosnippet>286</a><span class="doccomment">/// The model clock: the instant the model execution began, plus what
+<a href=#287 id=287 data-nosnippet>287</a>/// [`advance`] added.
+<a href=#288 id=288 data-nosnippet>288</a></span><span class="attr">#[cfg(all(loom, test))]
+<a href=#289 id=289 data-nosnippet>289</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>now() -&gt; Instant {
+<a href=#290 id=290 data-nosnippet>290</a>    <span class="kw">let </span>(began, elapsed) = <span class="kw-2">&amp;*</span>CLOCK;
+<a href=#291 id=291 data-nosnippet>291</a>    <span class="kw-2">*</span>began + Duration::from_nanos(elapsed.load(std::sync::atomic::Ordering::SeqCst))
+<a href=#292 id=292 data-nosnippet>292</a>}
+<a href=#293 id=293 data-nosnippet>293</a>
+<a href=#294 id=294 data-nosnippet>294</a><span class="doccomment">/// Moves the model clock on by `by`.
+<a href=#295 id=295 data-nosnippet>295</a></span><span class="attr">#[cfg(all(loom, test))]
+<a href=#296 id=296 data-nosnippet>296</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>advance(by: Duration) {
+<a href=#297 id=297 data-nosnippet>297</a>    <span class="kw">let </span>nanos = u64::try_from(by.as_nanos()).expect(<span class="string">"a model advance fits in u64 nanoseconds"</span>);
+<a href=#298 id=298 data-nosnippet>298</a>    CLOCK
+<a href=#299 id=299 data-nosnippet>299</a>        .<span class="number">1
+<a href=#300 id=300 data-nosnippet>300</a>        </span>.fetch_add(nanos, std::sync::atomic::Ordering::SeqCst);
+<a href=#301 id=301 data-nosnippet>301</a>}
+<a href=#302 id=302 data-nosnippet>302</a>
+<a href=#303 id=303 data-nosnippet>303</a><span class="attr">#[cfg(all(loom, test))]
+<a href=#304 id=304 data-nosnippet>304</a>#[expect(
+<a href=#305 id=305 data-nosnippet>305</a>    clippy::disallowed_methods,
+<a href=#306 id=306 data-nosnippet>306</a>    reason = <span class="string">"the model clock's origin: the model runs on virtual time from here"
+<a href=#307 id=307 data-nosnippet>307</a></span>)]
+<a href=#308 id=308 data-nosnippet>308</a></span><span class="kw">fn </span>clock_origin() -&gt; Instant {
+<a href=#309 id=309 data-nosnippet>309</a>    Instant::now()
+<a href=#310 id=310 data-nosnippet>310</a>}
+<a href=#311 id=311 data-nosnippet>311</a>
+<a href=#312 id=312 data-nosnippet>312</a><span class="attr">#[cfg(all(loom, test))]
+<a href=#313 id=313 data-nosnippet>313</a></span><span class="macro">loom::lazy_static!</span> {
+<a href=#314 id=314 data-nosnippet>314</a>    <span class="kw">static </span><span class="kw-2">ref </span>CLOCK: (Instant, std::sync::atomic::AtomicU64) =
+<a href=#315 id=315 data-nosnippet>315</a>        (clock_origin(), std::sync::atomic::AtomicU64::new(<span class="number">0</span>));
+<a href=#316 id=316 data-nosnippet>316</a>}
+<a href=#317 id=317 data-nosnippet>317</a>
+<a href=#318 id=318 data-nosnippet>318</a><span class="attr">#[cfg(all(test, not(loom)))]
+<a href=#319 id=319 data-nosnippet>319</a>#[expect(clippy::disallowed_methods, reason = <span class="string">"these tests time real waits"</span>)]
+<a href=#320 id=320 data-nosnippet>320</a></span><span class="kw">mod </span>tests {
+<a href=#321 id=321 data-nosnippet>321</a>    <span class="kw">use </span><span class="kw">super</span>::Wake;
+<a href=#322 id=322 data-nosnippet>322</a>    <span class="kw">use </span>std::time::{Duration, Instant};
+<a href=#323 id=323 data-nosnippet>323</a>
+<a href=#324 id=324 data-nosnippet>324</a>    <span class="doccomment">/// A timed wait with nothing written ends at its timeout: the best of
+<a href=#325 id=325 data-nosnippet>325</a>    /// three 300 ms waits is under 1 ms late where a timerfd holds the
+<a href=#326 id=326 data-nosnippet>326</a>    /// deadline, and under 5 ms where the poll's timeout, in whole
+<a href=#327 id=327 data-nosnippet>327</a>    /// milliseconds, does. Measured at niceness 5, a socket read timeout was
+<a href=#328 id=328 data-nosnippet>328</a>    /// 15 to 24 ms late and a poll timeout about 1.5 ms.
+<a href=#329 id=329 data-nosnippet>329</a>    </span><span class="attr">#[test]
+<a href=#330 id=330 data-nosnippet>330</a>    </span><span class="kw">fn </span>a_timed_wait_ends_close_to_its_timeout() {
+<a href=#331 id=331 data-nosnippet>331</a>        <span class="kw">let </span>wake = Wake::new();
+<a href=#332 id=332 data-nosnippet>332</a>        <span class="kw">let </span>timeout = Duration::from_millis(<span class="number">300</span>);
+<a href=#333 id=333 data-nosnippet>333</a>        <span class="kw">let </span>late = (<span class="number">0</span>..<span class="number">3</span>)
+<a href=#334 id=334 data-nosnippet>334</a>            .map(|<span class="kw">_</span>| {
+<a href=#335 id=335 data-nosnippet>335</a>                <span class="kw">let </span>began = Instant::now();
+<a href=#336 id=336 data-nosnippet>336</a>                wake.wait(<span class="prelude-val">Some</span>(timeout));
+<a href=#337 id=337 data-nosnippet>337</a>                <span class="kw">let </span>waited = began.elapsed();
+<a href=#338 id=338 data-nosnippet>338</a>                <span class="macro">assert!</span>(waited &gt;= timeout, <span class="string">"a wait ended early, after {waited:?}"</span>);
+<a href=#339 id=339 data-nosnippet>339</a>                waited - timeout
+<a href=#340 id=340 data-nosnippet>340</a>            })
+<a href=#341 id=341 data-nosnippet>341</a>            .min()
+<a href=#342 id=342 data-nosnippet>342</a>            .expect(<span class="string">"three waits"</span>);
+<a href=#343 id=343 data-nosnippet>343</a>        <span class="kw">let </span>bound = <span class="kw">if </span><span class="macro">cfg!</span>(any(target_os = <span class="string">"linux"</span>, target_os = <span class="string">"android"</span>)) {
+<a href=#344 id=344 data-nosnippet>344</a>            Duration::from_millis(<span class="number">1</span>)
+<a href=#345 id=345 data-nosnippet>345</a>        } <span class="kw">else </span>{
+<a href=#346 id=346 data-nosnippet>346</a>            Duration::from_millis(<span class="number">5</span>)
+<a href=#347 id=347 data-nosnippet>347</a>        };
+<a href=#348 id=348 data-nosnippet>348</a>        <span class="macro">assert!</span>(late &lt; bound, <span class="string">"{late:?} late"</span>);
+<a href=#349 id=349 data-nosnippet>349</a>    }
+<a href=#350 id=350 data-nosnippet>350</a>
+<a href=#351 id=351 data-nosnippet>351</a>    <span class="doccomment">/// A wake written before the wait ends it at once, and the wait takes
+<a href=#352 id=352 data-nosnippet>352</a>    /// it, so the next wait runs to its timeout.
+<a href=#353 id=353 data-nosnippet>353</a>    </span><span class="attr">#[test]
+<a href=#354 id=354 data-nosnippet>354</a>    </span><span class="kw">fn </span>a_written_wake_ends_one_wait() {
+<a href=#355 id=355 data-nosnippet>355</a>        <span class="kw">let </span>wake = Wake::new();
+<a href=#356 id=356 data-nosnippet>356</a>        wake.notify();
+<a href=#357 id=357 data-nosnippet>357</a>        <span class="kw">let </span>began = Instant::now();
+<a href=#358 id=358 data-nosnippet>358</a>        wake.wait(<span class="prelude-val">Some</span>(Duration::from_secs(<span class="number">5</span>)));
+<a href=#359 id=359 data-nosnippet>359</a>        <span class="macro">assert!</span>(began.elapsed() &lt; Duration::from_secs(<span class="number">1</span>));
+<a href=#360 id=360 data-nosnippet>360</a>        <span class="kw">let </span>began = Instant::now();
+<a href=#361 id=361 data-nosnippet>361</a>        wake.wait(<span class="prelude-val">Some</span>(Duration::from_millis(<span class="number">50</span>)));
+<a href=#362 id=362 data-nosnippet>362</a>        <span class="macro">assert!</span>(began.elapsed() &gt;= Duration::from_millis(<span class="number">50</span>));
+<a href=#363 id=363 data-nosnippet>363</a>    }
+<a href=#364 id=364 data-nosnippet>364</a>}
 </code></pre></div></section></main></body></html>

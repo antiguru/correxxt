@@ -1527,7 +1527,7 @@
 <a href=#1527 id=1527 data-nosnippet>1527</a>        <span class="kw">for </span>post <span class="kw">in </span>posted {
 <a href=#1528 id=1528 data-nosnippet>1528</a>            <span class="kw">let </span>what = <span class="kw">match </span>post {
 <a href=#1529 id=1529 data-nosnippet>1529</a>                Posted::Completed(<span class="kw">_</span>)
-<a href=#1530 id=1530 data-nosnippet>1530</a>                | Posted::Halt
+<a href=#1530 id=1530 data-nosnippet>1530</a>                | Posted::Halt(<span class="kw">_</span>)
 <a href=#1531 id=1531 data-nosnippet>1531</a>                | Posted::HaltNamed(<span class="kw">_</span>)
 <a href=#1532 id=1532 data-nosnippet>1532</a>                | Posted::TraceNamed(..)
 <a href=#1533 id=1533 data-nosnippet>1533</a>                | Posted::TraceAll(<span class="kw">_</span>) =&gt; {
