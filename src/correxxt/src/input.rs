@@ -197,6 +197,8 @@ impl FileConsole {
             return None;
         }
         let offset = file.stream_position().unwrap_or(0);
+        // The process's children and `left_at` see the offset, so it stays a
+        // shared one.
         let mut open = correxxt_core::OpenFile::new(file, 1, false, false);
         open.read_position = as_position(offset + 1);
         Some(FileConsole {
@@ -257,8 +259,8 @@ impl FileConsole {
 
     /// Moves the read position over `taken` characters holding `line_ends`
     /// line ends. A line mark at the old position moves with it, so a count
-    /// after a loop of reads walks nothing; its debug digest is dropped, as
-    /// a mark moved without a walk cannot vouch for one.
+    /// after a loop of reads walks nothing, and so does the walk mark; the debug
+    /// digest is dropped, as a mark moved without a walk cannot vouch for one.
     fn advance(&mut self, taken: usize, line_ends: i64) {
         let from = self.open.read_position;
         self.open.read_position += memory_count(taken);
@@ -268,6 +270,12 @@ impl FileConsole {
             self.open
                 .set_line_mark(Some((self.open.read_position, line + line_ends)));
             self.open.line_mark_digest = None;
+        }
+        if let Some((mark, line)) = self.open.walk_mark()
+            && mark == from
+        {
+            self.open
+                .set_walk_mark(Some((self.open.read_position, line + line_ends)));
         }
     }
 
@@ -369,6 +377,7 @@ impl FileConsole {
         self.left_at.set(Some(offset));
         self.open.read_position = as_position(offset + 1);
         self.open.set_line_mark(None);
+        self.open.set_walk_mark(None);
         self.open.line_mark_digest = None;
         self.buffered.clear();
     }

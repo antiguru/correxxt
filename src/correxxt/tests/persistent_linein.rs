@@ -153,35 +153,40 @@ fn a_loop_while_lines_counts_some_reads_every_line() {
     }
 }
 
+/// Runs `program` in a process of its own, with a file of `data` as its standard input.
+fn check_redirected(case: &str, data: &[u8], program: &str, expected: &str) {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(case);
+    fs::create_dir_all(&dir).expect("a scratch directory");
+    let path = dir.join("p.rex");
+    fs::write(&path, program).expect("the program");
+    fs::write(dir.join("data.txt"), data).expect("the input file");
+    let input = fs::File::open(dir.join("data.txt")).expect("the input file opens");
+    let child = Command::new(env!("CARGO_BIN_EXE_rexx"))
+        .arg(&path)
+        .stdin(Stdio::from(input))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("rexx starts");
+    let output = bounded::Owned::new(child).output_within(Duration::from_secs(60), "the program");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        expected,
+        "{case}, stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 #[test]
 fn a_loop_while_a_redirected_standard_input_has_lines_reads_every_line() {
     for (name, data, expected) in chunk_sized_files() {
-        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("stdin-lines-{name}"));
-        fs::create_dir_all(&dir).expect("a scratch directory");
-        let program = dir.join("p.rex");
-        fs::write(
-            &program,
+        check_redirected(
+            &format!("stdin-lines-{name}"),
+            &data,
             "n = 0\n\
              do while lines(, 'C') > 0; last = linein(); n = n + 1; end\n\
              say n length(last)\n",
-        )
-        .expect("the program");
-        fs::write(dir.join("data.txt"), data).expect("the input file");
-        let input = fs::File::open(dir.join("data.txt")).expect("the input file opens");
-        let child = Command::new(env!("CARGO_BIN_EXE_rexx"))
-            .arg(&program)
-            .stdin(Stdio::from(input))
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("rexx starts");
-        let output =
-            bounded::Owned::new(child).output_within(Duration::from_secs(60), "the loop of reads");
-        assert_eq!(
-            String::from_utf8_lossy(&output.stdout),
-            expected,
-            "{name}, stderr: {}",
-            String::from_utf8_lossy(&output.stderr)
+            &expected,
         );
     }
 }
@@ -431,5 +436,174 @@ fn records_are_not_counted_by_line_ends() {
          say s~lines s~linein~length at(s) s~linein~length at(s) s~linein~length at(s) s~state\n\
          say s~linein(2)~length at(s) s~linein(1)~length at(s)\n",
         "3 3 2:2 3 3:1 2 3:0 NOTREADY\n3 3:1 3 2:2\n",
+    );
+}
+
+/// Runs `program` as [`check_with_others`] does, with `sys(s)` for what `QUERY POSITION SYS` of a
+/// stream tells.
+fn check_descriptor(case: &str, data: &[u8], program: &str, expected: &str) {
+    let program = format!("{program}exit\nsys: return '('arg(1)~query('position sys')')'\n");
+    check_with_others(case, data, &program, expected);
+}
+
+/// Three short lines and `count` of 3000 characters, so that the 4096 bytes a read takes end inside
+/// a line.
+fn short_and_long_lines(count: usize) -> Vec<u8> {
+    let mut data = b"a\nb\nc\n".to_vec();
+    for _ in 0..count {
+        data.extend_from_slice(&[b'x'; 2999]);
+        data.push(b'\n');
+    }
+    data
+}
+
+/// LINES of a stream whose lines are counted leaves the descriptor at the read position, whether or
+/// not the reads before it went by the lines in between.
+#[test]
+fn lines_leaves_the_descriptor_at_the_read_position() {
+    check_descriptor(
+        "descriptor-count-after-read",
+        b"a\nb\n",
+        "s~open('read')\n\
+         say s~lines sys(s) s~linein sys(s) s~lines sys(s) s~linein s~lines sys(s)\n",
+        "2 (4) a (4) 1 (2) b 0 (4)\n",
+    );
+}
+
+/// The first LINES after a write counts the lines to the end of the file. It goes back to the read
+/// position only where the last count wasn't made there, or the write was before it.
+#[test]
+fn lines_after_a_write_leaves_the_descriptor_at_the_end() {
+    check_descriptor(
+        "descriptor-count-after-write",
+        b"a\nb\n",
+        "s~open('both')\n\
+         say s~linein s~lines sys(s) s~lineout('c') s~lines('C') sys(s) s~linein s~lines sys(s)\n",
+        "a 1 (2) 0 2 (6) b 1 (4)\n",
+    );
+    check_descriptor(
+        "descriptor-write-before",
+        b"a\nb\nc\n",
+        "s~open('both nobuffer')\n\
+         say s~linein s~linein s~lines sys(s) s~charout('x', 1) sys(s) s~lines sys(s)\n",
+        "a b 1 (4) 0 (1) 1 (4)\n",
+    );
+}
+
+/// LINES moves nothing where the read position is back at the place of the last count.
+#[test]
+fn lines_at_the_place_of_the_last_count_moves_nothing() {
+    check_descriptor(
+        "descriptor-count-back",
+        &short_and_long_lines(3),
+        "s~open('read')\n\
+         say s~linein s~lines sys(s) s~linein s~linein s~seek('=3 read char') sys(s) s~lines sys(s)\n\
+         say s~seek('=5 read char') s~lines sys(s) s~seek('=1 read char') s~lines sys(s)\n",
+        "a 5 (2) b c 3 (4100) 5 (4100)\n5 4 (4) 1 6 (4)\n",
+    );
+}
+
+/// A read past the end leaves the descriptor there, and a line query that has nothing to count
+/// doesn't take it back.
+#[test]
+fn a_descriptor_past_the_end_stays_there() {
+    check_descriptor(
+        "descriptor-past-the-end",
+        b"",
+        "s~open('read'); say s~seek('=60 read char') '['s~linein']' sys(s)\n\
+         say s~query('position read line') sys(s) s~lines sys(s)\n",
+        "60 [] (59)\n1 (59) 0 (59)\n",
+    );
+}
+
+/// A query of a position's line leaves the descriptor at that position.
+#[test]
+fn a_query_of_the_line_leaves_the_descriptor_at_the_position() {
+    check_descriptor(
+        "descriptor-query-line",
+        &short_and_long_lines(3),
+        "s~open('read')\n\
+         say s~lines s~linein s~linein s~query('position read line') sys(s) s~linein sys(s)\n\
+         say s~query('position read line') sys(s)\n\
+         say s~seek('=5 read char') s~query('position read line') sys(s)\n\
+         say s~charin(, 9)~length s~query('position read line') sys(s)\n",
+        "6 a b 3 (4) c (4100)\n4 (6)\n5 3 (4)\n9 4 (13)\n",
+    );
+}
+
+/// A SEEK to a line reads on from the last place where lines were counted, in pieces of 4096 bytes,
+/// whatever LINEIN has read since.
+#[test]
+fn a_seek_to_a_line_leaves_the_descriptor_behind_what_it_read() {
+    check_descriptor(
+        "descriptor-seek-line",
+        &short_and_long_lines(5),
+        "s~open('read')\n\
+         say s~lines s~linein s~linein s~lines sys(s) s~linein s~linein~length\n\
+         say s~seek('+1 read line') sys(s) s~seek('=4 read line') sys(s)\n\
+         say s~seek('<1 read line') sys(s) s~seek('=99 read line') sys(s)\n\
+         say s~seek('-3 read line') sys(s) s~seek('=1 read line') sys(s)\n",
+        "8 a b 6 (4) c 2999\n6 (7102) 4 (4096)\n7 (12294) 9 (15006)\n6 (8192) 1 (1)\n",
+    );
+    check_descriptor(
+        "descriptor-numbered",
+        &short_and_long_lines(3),
+        "s~open('read'); say s~lines\n\
+         do i over 2, 3, 5, 1\n\
+         say s~linein(i)~length sys(s) s~linein(i, 0)sys(s) s~lines sys(s)\n\
+         end\n",
+        "6\n1 (4098) (4096) 5 (4096)\n1 (4100) (4096) 4 (4096)\n\
+         2999 (7102) (4096) 2 (4096)\n1 (4096) (4096) 6 (4096)\n",
+    );
+}
+
+/// LINES('N'), CHARS and a count of records need no read, so they move nothing.
+#[test]
+fn a_count_without_a_read_moves_nothing() {
+    check_descriptor(
+        "descriptor-no-read",
+        b"a\nb\nc\n",
+        "s~open('read')\n\
+         say s~linein s~lines('N') sys(s) s~lines sys(s) s~linein s~lines('N') sys(s) s~chars sys(s)\n",
+        "a 1 (6) 2 (2) b 1 (6) 2 (6)\n",
+    );
+    check_descriptor(
+        "descriptor-records",
+        b"a\nb\nc\nde",
+        "s~open('both binary reclength 3')\n\
+         say s~lines sys(s) s~linein~length s~lines sys(s) s~seek('=3 read line') sys(s)\n",
+        "3 (0) 3 2 (3) 3 (3)\n",
+    );
+}
+
+/// A stream on the number of another's descriptor shares its place, and sees it where the other one
+/// left it.
+#[cfg(unix)]
+#[test]
+fn a_stream_on_the_same_descriptor_sees_where_it_is() {
+    check_descriptor(
+        "descriptor-shared",
+        &short_and_long_lines(3),
+        "s~open('read'); say s~lines s~linein s~linein s~lines\n\
+         h = .stream~new('HANDLE:'s~query('handle')); h~open('read')\n\
+         say sys(h) s~linein s~linein~length s~lines sys(h)\n\
+         say h~seek('=4 read line') sys(s) s~seek('+1 read line') sys(h)\n",
+        "6 a b 4\n(4) c 2999 2 (3006)\n4 (4096) 6 (7102)\n",
+    );
+}
+
+/// The same for the descriptor of a redirected standard input, whose reads move the place where its
+/// lines were last counted.
+#[test]
+fn a_count_of_standard_input_leaves_its_descriptor_as_a_walk_does() {
+    check_redirected(
+        "descriptor-stdin",
+        &short_and_long_lines(4),
+        "say linein(, 2) lines(, 'C') sys() linein() lines(, 'C') sys()\n\
+         say linein(, 1) lines(, 'C') sys() stream('stdin', 'c', 'query position read line') sys()\n\
+         say linein(, 5, 0)'.' sys() lines(, 'C') sys()\n\
+         exit\n\
+         sys: return '('stream('stdin', 'c', 'query position sys')')'\n",
+        "b 5 (12006) c 4 (12006)\na 6 (2) 2 (2)\n. (4098) 3 (4098)\n",
     );
 }

@@ -128,6 +128,58 @@ pub(crate) fn size_of(file: &std::fs::File) -> u64 {
     file.metadata().map_or(0, |meta| meta.len())
 }
 
+/// The byte offset where a walk over the lines up to character `position`,
+/// which is not past the end of the file, leaves the descriptor: at that
+/// character. `None` for a walk that starts there and so reads nothing.
+///
+/// `QUERY POSITION SYS` tells this offset. The walk is the one from the walk
+/// mark ([`correxxt_core::OpenFile::walk_mark`]) and not the one made, which
+/// starts at the line mark: how many of the lines the stream has already seen
+/// go by, and what a debug build checks, are not to show in the answer.
+fn walk_end(open: &correxxt_core::OpenFile, position: i64) -> Option<u64> {
+    let from = match open.walk_mark() {
+        Some((mark, _)) if mark <= position => mark,
+        _ => 1,
+    };
+    (from != position).then(|| offset_of(position) - 1)
+}
+
+/// The byte offset where a walk to the start of a line, at character `at`,
+/// leaves the descriptor: behind the pieces of `CHUNK` bytes from `from` on that
+/// it reads until one holds the line end before `at`. The last piece can be
+/// short, as the file has `size` bytes.
+fn chunks_end(from: i64, at: i64, size: u64) -> u64 {
+    let start = offset_of(from) - 1;
+    let chunk = u64::cast_from(CHUNK);
+    let read = (offset_of(at) - 1 - start).div_ceil(chunk) * chunk;
+    (start + read).min(size)
+}
+
+/// What `work` answers, with the descriptor left at byte offset `offset`, or
+/// where it was for `None`, wherever `work` moves it. After a read that fails
+/// the descriptor stays where that read was to start.
+fn leaving_at<T>(
+    open: &mut correxxt_core::OpenFile,
+    offset: Option<u64>,
+    work: impl FnOnce(&mut correxxt_core::OpenFile) -> std::io::Result<T>,
+) -> std::io::Result<T> {
+    let offset = offset.unwrap_or_else(|| open.place());
+    let answer = work(open)?;
+    open.leave_at(offset);
+    Ok(answer)
+}
+
+/// The line of character `position` where both marks lie at it, so that its
+/// walk neither reads nor moves anything. A debug build has none, as it checks
+/// the line mark.
+fn line_at_hand(open: &correxxt_core::OpenFile, position: i64) -> Option<i64> {
+    if cfg!(debug_assertions) || walk_end(open, position).is_some() {
+        return None;
+    }
+    open.line_mark()
+        .and_then(|(mark, line)| (mark == position).then_some(line))
+}
+
 /// The lines a stream holds, for a `<n` line seek: an unterminated last line
 /// counts, and on a record stream a partial last record does. Like every walk
 /// here it writes the stream's held writes first, whether or not it reads,
@@ -141,19 +193,31 @@ pub(crate) fn line_count(
         let whole = size.checked_div(record_length).unwrap_or(0);
         return Ok(whole + u64::from(!size.is_multiple_of(record_length)));
     }
-    text_line_count(open, size)
+    drop_if_resized(open, size);
+    let end = counting_end(open, size);
+    leaving_at(open, end, |open| text_line_count(open, size))
 }
 
-/// Drops the line count, and the line mark with it, where the count was made
-/// at another size than `size`, which the file has now: another stream or
-/// process may have written and flushed the file since. Such a file is counted
-/// again from its start.
-fn drop_if_resized(open: &mut correxxt_core::OpenFile, size: u64) {
-    if open
-        .line_total_size()
+/// The byte offset where the count of the lines leaves the descriptor: the end
+/// of the file, which has `size` bytes, or `None` where the count is held.
+fn counting_end(open: &correxxt_core::OpenFile, size: u64) -> Option<u64> {
+    open.line_total().is_none().then_some(size)
+}
+
+/// Whether the line count was made at another size than `size`, which the file
+/// has now: another stream or process may have written and flushed the file
+/// since.
+fn resized(open: &correxxt_core::OpenFile, size: u64) -> bool {
+    open.line_total_size()
         .is_some_and(|counted| counted != size)
-    {
+}
+
+/// Drops the line count, and the marks with it, of a file that is
+/// [`resized`]. Such a file is counted again from its start.
+fn drop_if_resized(open: &mut correxxt_core::OpenFile, size: u64) {
+    if resized(open, size) {
         open.drop_line_total();
+        open.set_walk_mark(None);
     }
 }
 
@@ -165,7 +229,7 @@ fn text_line_count(open: &mut correxxt_core::OpenFile, size: u64) -> std::io::Re
         if cfg!(debug_assertions) && total_intact(open) {
             assert_eq!(
                 Some(total),
-                count_lines_from(open.flushed(), 1).ok(),
+                count_lines_from(open.flushed_to_seek(), 1).ok(),
                 "the cached line count"
             );
         }
@@ -174,7 +238,7 @@ fn text_line_count(open: &mut correxxt_core::OpenFile, size: u64) -> std::io::Re
     // A mark older than the count may lie over lines that have changed since.
     open.set_line_mark(None);
     open.line_mark_digest = None;
-    let total = count_lines_from(open.flushed(), 1)?;
+    let total = count_lines_from(open.flushed_to_seek(), 1)?;
     hold_total(open, total, size);
     Ok(total)
 }
@@ -183,7 +247,7 @@ fn text_line_count(open: &mut correxxt_core::OpenFile, size: u64) -> std::io::Re
 fn hold_total(open: &mut correxxt_core::OpenFile, total: u64, size: u64) {
     open.set_line_total(total, size);
     if cfg!(debug_assertions) {
-        open.line_total_digest = digest_before(open.flushed(), as_position(size) + 1);
+        open.line_total_digest = digest_before(open.flushed_to_seek(), as_position(size) + 1);
     }
 }
 
@@ -196,9 +260,7 @@ fn count_around(
 ) -> std::io::Result<()> {
     open.set_line_mark(None);
     open.line_mark_digest = None;
-    // The lines before the position last: a walk up to it leaves the
-    // descriptor there, which `QUERY POSITION SYS` tells.
-    let after = count_lines_from(open.flushed(), offset_of(position))?;
+    let after = count_lines_from(open.flushed_to_seek(), offset_of(position))?;
     let before = u64::try_from(text_line_of(open, position, size)? - 1).unwrap_or(0);
     hold_total(open, before + after, size);
     Ok(())
@@ -210,10 +272,7 @@ fn count_around(
 /// over lines that nobody has looked at since. The stream has a count
 /// afterwards, so that the next change of the size is noticed as well.
 fn recount_if_resized(open: &mut correxxt_core::OpenFile, size: u64) -> std::io::Result<()> {
-    if open
-        .line_total_size()
-        .is_some_and(|counted| counted != size)
-    {
+    if resized(open, size) {
         text_line_count(open, size)?;
     }
     Ok(())
@@ -236,7 +295,9 @@ pub(crate) fn digest_before(file: &mut std::fs::File, upto: i64) -> Option<u64> 
 /// they were.
 pub(crate) fn mark_intact(open: &mut correxxt_core::OpenFile) -> bool {
     match (open.line_mark(), open.line_mark_digest) {
-        (Some((mark, _)), Some(digest)) => digest_before(open.flushed(), mark) == Some(digest),
+        (Some((mark, _)), Some(digest)) => {
+            digest_before(open.flushed_to_seek(), mark) == Some(digest)
+        }
         _ => false,
     }
 }
@@ -249,7 +310,8 @@ pub(crate) fn total_intact(open: &mut correxxt_core::OpenFile) -> bool {
     }
     let size = size_of(open.written());
     let end = as_position(size) + 1;
-    size <= DEBUG_CHECK_BYTES && digest_before(open.flushed(), end) == open.line_total_digest
+    size <= DEBUG_CHECK_BYTES
+        && digest_before(open.flushed_to_seek(), end) == open.line_total_digest
 }
 
 /// Sets the line mark. In a debug build its digest is kept only when the
@@ -263,7 +325,7 @@ pub(crate) fn set_mark(
 ) {
     open.set_line_mark(Some((position, line)));
     open.line_mark_digest = if cfg!(debug_assertions) && trusted {
-        digest_before(open.flushed(), position)
+        digest_before(open.flushed_to_seek(), position)
     } else {
         None
     };
@@ -289,17 +351,23 @@ pub(crate) fn pass_line(open: &mut correxxt_core::OpenFile, from: i64, next: i64
         return;
     }
     let line = line + i64::from(ended);
+    // The checks of a debug build read the file, and the descriptor stays
+    // where the read left it.
+    let read_end = cfg!(debug_assertions).then(|| open.place());
     let trusted = cfg!(debug_assertions) && size <= DEBUG_CHECK_BYTES && mark_intact(open);
     if trusted {
         assert_eq!(
             Some(line),
-            line_ends_between(open.flushed(), 1, next)
+            line_ends_between(open.flushed_to_seek(), 1, next)
                 .ok()
                 .map(|line_ends| 1 + line_ends),
             "a line mark moved over a line"
         );
     }
     set_mark(open, next, line, trusted);
+    if let Some(offset) = read_end {
+        open.leave_at(offset);
+    }
 }
 
 /// The lines of a text stream from `position` on, which is not past its end:
@@ -312,19 +380,31 @@ pub(crate) fn lines_after(
     size: u64,
 ) -> std::io::Result<u64> {
     drop_if_resized(open, size);
-    if open.line_total().is_none() {
-        count_around(open, position, size)?;
+    let less_before = |total: u64, line: i64| {
+        let before = u64::try_from(line - 1).unwrap_or(0);
+        total.saturating_sub(before)
+    };
+    if let (Some(total), Some(line)) = (open.line_total(), line_at_hand(open, position)) {
+        return Ok(less_before(total, line));
     }
-    let total = text_line_count(open, size)?;
-    let before = u64::try_from(text_line_of(open, position, size)? - 1).unwrap_or(0);
-    let answer = total.saturating_sub(before);
-    if cfg!(debug_assertions) && total_intact(open) && mark_intact(open) {
-        assert_eq!(
-            Some(answer),
-            count_lines_from(open.flushed(), offset_of(position)).ok(),
-            "the lines after a position, from the cached count"
-        );
-    }
+    // The count comes first and the walk to the position second.
+    let end = walk_end(open, position).or_else(|| counting_end(open, size));
+    let answer = leaving_at(open, end, |open| {
+        if open.line_total().is_none() {
+            count_around(open, position, size)?;
+        }
+        let total = text_line_count(open, size)?;
+        let answer = less_before(total, text_line_of(open, position, size)?);
+        if cfg!(debug_assertions) && total_intact(open) && mark_intact(open) {
+            assert_eq!(
+                Some(answer),
+                count_lines_from(open.flushed_to_seek(), offset_of(position)).ok(),
+                "the lines after a position, from the cached count"
+            );
+        }
+        Ok(answer)
+    })?;
+    open.set_walk_mark(open.line_mark());
     Ok(answer)
 }
 
@@ -369,19 +449,38 @@ pub(crate) fn seek_line(open: &mut correxxt_core::OpenFile, target: i64) -> (u64
     let trusted = cfg!(debug_assertions)
         && size_of(open.written()) <= DEBUG_CHECK_BYTES
         && (from == 1 || mark_intact(open));
-    let (moved, at) = match line - from_line {
-        0 => (0, from),
-        count => seek_forward_lines(open.flushed(), from, count).unwrap_or((0, from)),
+    let walked = match line - from_line {
+        0 => Ok((0, from)),
+        count => seek_forward_lines(open.flushed_to_seek(), from, count),
     };
+    let read = walked.is_ok();
+    let (moved, at) = walked.unwrap_or((0, from));
     let reached = from_line + moved;
     if trusted {
         assert_eq!(
             Some((reached - 1, at)),
-            seek_forward_lines(open.flushed(), 1, line - 1).ok(),
+            seek_forward_lines(open.flushed_to_seek(), 1, line - 1).ok(),
             "a line walk from the mark"
         );
     }
     set_mark(open, at, as_position(reached), trusted);
+    let walk_from = match open.walk_mark() {
+        Some((mark, mark_line)) if mark_line < target => mark,
+        _ => 1,
+    };
+    // A walk from the walk mark itself has just left the descriptor right,
+    // unless a debug build's checks have moved it since.
+    if read && (walk_from != from || cfg!(debug_assertions)) {
+        let size = open
+            .line_total_size()
+            .unwrap_or_else(|| size_of(open.file()));
+        open.leave_at(if reached == line {
+            chunks_end(walk_from, at, size)
+        } else {
+            size
+        });
+    }
+    open.set_walk_mark(open.line_mark());
     (reached, at)
 }
 
@@ -443,8 +542,25 @@ pub(crate) fn line_of(
         return Ok((position.max(1) - 1) / as_position(record_length) + 1);
     }
     let size = size_of(open.written());
-    recount_if_resized(open, size)?;
-    text_line_of(open, position, size)
+    let position = within(position, size);
+    if !resized(open, size)
+        && let Some(line) = line_at_hand(open, position)
+    {
+        return Ok(line);
+    }
+    let end = walk_end(open, position);
+    let line = leaving_at(open, end, |open| {
+        recount_if_resized(open, size)?;
+        text_line_of(open, position, size)
+    })?;
+    open.set_walk_mark(open.line_mark());
+    Ok(line)
+}
+
+/// `position`, or the one behind the last character of a file of `size` bytes
+/// where it is past that.
+fn within(position: i64, size: u64) -> i64 {
+    position.clamp(1, as_position(size) + 1)
 }
 
 /// [`line_of`] of a text stream whose file has `size` bytes, held writes
@@ -454,7 +570,7 @@ fn text_line_of(
     position: i64,
     size: u64,
 ) -> std::io::Result<i64> {
-    let position = position.clamp(1, as_position(size) + 1);
+    let position = within(position, size);
     let (from, from_line) = match open.line_mark() {
         Some((mark, mark_line)) if mark <= position => (mark, mark_line),
         _ => (1, 1),
@@ -463,12 +579,12 @@ fn text_line_of(
         cfg!(debug_assertions) && size <= DEBUG_CHECK_BYTES && (from == 1 || mark_intact(open));
     let line = match from == position {
         true => from_line,
-        false => from_line + line_ends_between(open.flushed(), from, position)?,
+        false => from_line + line_ends_between(open.flushed_to_seek(), from, position)?,
     };
     if trusted {
         assert_eq!(
             line,
-            1 + line_ends_between(open.flushed(), 1, position)?,
+            1 + line_ends_between(open.flushed_to_seek(), 1, position)?,
             "a line counted from the mark"
         );
     }
@@ -571,6 +687,24 @@ mod tests {
             "{read} bytes read from a {}-byte file",
             contents.len()
         );
+        drop(open);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    /// A line query that reads nothing leaves the descriptor where it is, which
+    /// is not where writes that the file doesn't take end.
+    #[test]
+    fn a_line_query_behind_writes_that_stay_held_moves_nothing() {
+        use super::line_of;
+
+        let path =
+            std::env::temp_dir().join(format!("correxxt-line-query-held-{}", std::process::id()));
+        std::fs::write(&path, b"a\nb\n").unwrap();
+        let file = std::fs::File::open(&path).unwrap();
+        let mut open = correxxt_core::OpenFile::new(file, 1, false, true).with_own_offset();
+        open.write(4, b"c\n").unwrap();
+        assert_eq!(line_of(&mut open, 1, 0).unwrap(), 1);
+        assert_eq!((open.offset(), open.place()), (6, 4));
         drop(open);
         std::fs::remove_file(path).unwrap();
     }
