@@ -1,7 +1,7 @@
 ---
 element: "Threads and halting"
 kind: concept
-deviations: [10, 19, 23, 166, 176, 177, 178, 235]
+deviations: [10, 19, 23, 166, 176, 177, 178, 235, 298]
 ---
 
 # Threads and halting
@@ -331,19 +331,20 @@ extension that calls them by name, so they run outside this page.
 ## Halting
 
 r[native.threads.halt]
-Native code may ask the interpreter to halt every activity, or only the
-activity whose call is running it. Each activity that is asked takes the
-[HALT condition](../conditions/halt.md) at its next clause, which for the
-activity of the call is the first clause after the call returns, and an
-activity that was not asked runs on. An [attached
-thread](r:native.threads.attach) whose activity runs no message when the
-interpreter is asked to halt every activity is not asked: the next message it
-sends runs unhalted. A message that has arrived but is held under [Deviation
-178](r:native.threads.attach.deviation.178) has not begun, so its activity
-runs no message and is not asked either: the message runs to its end once it
-is let go. A call to the instance's `Halt` after its interpreter has ended
-does nothing. In the examples a second activity loops with a short sleep and
-records whether it was halted.
+Native code may ask the interpreter to halt every activity, or only the activity
+whose call is running it. Each activity that is asked takes the [HALT
+condition](../conditions/halt.md) at its next clause, which for the activity of
+the call is the first clause after the call returns, and an activity that was
+not asked runs on. An [attached thread](r:native.threads.attach) whose activity
+runs no message when the interpreter is asked to halt every activity is not
+asked: the next message it sends runs unhalted. Nor is the host of an instance
+that runs no program: the next program it runs is halted only by a later
+request. A message that has arrived but is held under [Deviation
+178](r:native.threads.attach.deviation.178) has not begun, so its activity runs
+no message and is not asked either: the message runs to its end once it is let
+go. A call to the instance's `Halt` after its interpreter has ended does
+nothing. In the examples a second activity loops with a short sleep and records
+whether it was halted.
 
 ```rexx
 w = .n3zqw~new
@@ -678,6 +679,32 @@ h: how = 'halted' r
 ```output
 main HALT / worker halted 121 1
 ```
+
+## Signals of the host
+
+r[native.threads.signals]
+On a Unix-like system, while a program that native code runs with `RexxStart`
+or an instance that it created lives, a SIGINT, SIGTERM or SIGHUP sent to the
+process is [a request to halt](r:conc.halt.signal) every program that runs, and
+SIGPIPE is ignored. SIGHUP makes no such request where the process ignored it.
+Rexx code can't be the host of an instance, so the tests that witness this rule
+and the next do so outside this page.
+
+r[native.threads.signals.deviation.298]
+Once the last such program and the last such instance have ended, each of the
+four signals has the action again that it had before the first of them began,
+unless native code has changed it meanwhile (Deviation 298). A signal that has a
+handler of the host's own keeps it all along. While an instance lives but runs
+no program, a SIGINT, SIGTERM or SIGHUP does what the action before did: by
+default it ends the process. So does one that no program takes as a HALT,
+because it comes before a program's first clause or because the program ends
+first, as by an error in the clause that runs. A child that native code forks
+has the actions from before too, also while the program or the instance lives.
+SIGPIPE stays ignored until the instance ends. On Windows, Ctrl-C and Ctrl-Break
+go to the host's own handlers, or end the process, once the last program and the
+last instance have ended. ooRexx gives the four signals actions of its own with
+the first program or instance, in place of a handler of the host's too, and
+leaves them for good: a signal that comes while no program runs does nothing.
 
 ## Tracing
 

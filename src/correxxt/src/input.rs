@@ -791,21 +791,22 @@ impl Interp {
             }
             // A named halt that reaches another activity leaves this read waiting.
             let mut halted = false;
-            let mut all = false;
+            let mut all = Vec::new();
             for post in self.timer.idle() {
                 match post {
                     crate::scheduler::Posted::Input(chunk) => self.input.receive(chunk),
-                    crate::scheduler::Posted::Halt => all = true,
+                    crate::scheduler::Posted::Halt(arrived) => all.push(arrived),
                     crate::scheduler::Posted::HaltNamed(named) => {
                         halted |= self.halt_named(named);
                     }
                     other => kept.push_back(other),
                 }
             }
-            if all {
-                self.halt_all();
+            halted |= !all.is_empty();
+            for arrived in all {
+                self.halt_all_for(arrived);
             }
-            if halted || all {
+            if halted {
                 self.input.interrupted();
                 return Ok(false);
             }

@@ -1527,7 +1527,7 @@ impl Interp {
         for post in posted {
             let what = match post {
                 Posted::Completed(_)
-                | Posted::Halt
+                | Posted::Halt(_)
                 | Posted::HaltNamed(_)
                 | Posted::TraceNamed(..)
                 | Posted::TraceAll(_) => {

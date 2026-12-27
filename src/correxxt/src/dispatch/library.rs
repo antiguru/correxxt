@@ -1225,6 +1225,7 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
+                    signals: Vec::new(),
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });
@@ -3042,6 +3043,7 @@ impl Interp {
     /// Holds `failure` on the running native frame for the call to raise once
     /// the boundary has answered [`Refused::Raised`].
     pub(crate) fn hold_native_condition(&mut self, failure: Failure) -> Condition {
+        crate::scheduler::drop_ended_halts(&mut self.activity);
         let refused = match &failure {
             Failure::Raised(raised) => self.settle_failed_sends(raised).err(),
             _ => None,

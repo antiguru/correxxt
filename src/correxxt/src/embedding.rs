@@ -152,10 +152,9 @@ fn write_outcome(outcome: &crate::Outcome) {
 /// argument `//T` translates the program without running it, leaving the `short` alone.
 pub fn rexx_start(start: Start) -> Started {
     // The interpreter takes the halting signals, so a SIGINT during the run halts the program
-    // rather than ending the process, and the handlers stay installed once it returns:
-    // `RexxStart` of `call SysSleep 5` answers -4 with Error 4.1 reported, or the trapped
-    // halt's result.
-    crate::timer::install_signals();
+    // rather than ending the process: `RexxStart` of `call SysSleep 5` answers -4 with Error 4.1
+    // reported, or the trapped halt's result. The host has its own actions back once it returns.
+    let _signals = crate::timer::install_signals();
     let Start {
         name,
         instore,
@@ -636,6 +635,8 @@ struct Shared {
     instance: std::sync::OnceLock<usize>,
     /// What the interpreter thread left unwritten, once it has ended.
     outcome: std::sync::Mutex<Option<crate::Outcome>>,
+    /// The signal handlers, until the instance has ended.
+    signals: std::sync::Mutex<Option<crate::signal::Installed>>,
 }
 
 impl Shared {
@@ -698,10 +699,12 @@ static PANIC_IN_ROOT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 /// `None` where the interpreter did not start.
 pub fn create_instance(options: InstanceOptions) -> Option<usize> {
     correxxt_api::ffi::set_embedder(&EMBEDDER);
-    // The instance takes the halting signals, which reach every live
-    // interpreter; the caller's mask is its own.
-    crate::timer::install_signals();
-    let shared = std::sync::Arc::new(Shared::default());
+    // The instance takes the halting signals until it ends, which reach every
+    // live interpreter; the caller's mask is its own.
+    let shared = std::sync::Arc::new(Shared {
+        signals: std::sync::Mutex::new(Some(crate::timer::install_signals())),
+        ..Shared::default()
+    });
     let starting = std::sync::Arc::clone(&shared);
     // Marks the instance ended however the thread leaves, a panic included:
     // the panic is reported by the hook, and `Terminate` returns.
@@ -807,6 +810,11 @@ fn end(shared: &Shared) {
         let _ = std::io::stdout().flush();
         let _ = std::io::stderr().write_all(&outcome.stderr);
     }
+    shared
+        .signals
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take();
 }
 
 /// The [`correxxt_api::ffi::Embedder`] the instance members reach.
