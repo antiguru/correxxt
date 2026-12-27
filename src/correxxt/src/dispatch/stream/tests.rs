@@ -750,27 +750,28 @@ fn descriptor_at(heap: &mut Heap, stream: ObjRef) -> u64 {
 fn a_collected_stream_does_not_stand_for_the_next_in_its_slot() {
     let path = own_path("stream-slot");
     std::fs::write(&path, b"0123456789").expect("the file is written");
-    let mut heap = Heap::new();
-    let mut opened = OpenedStreams::default();
+    let mut interp = crate::Interp::new();
+    // So that the next slot freed is the first one taken.
+    interp.collect_now();
 
-    let collected = own_offset(&mut heap, &path);
-    opened.add(&mut heap, collected);
-    heap.collect(&correxxt_core::RootSet::new());
-    let next = own_offset(&mut heap, &path);
+    let collected = own_offset(&mut interp.heap, &path);
+    interp.opened_streams.add(&mut interp.heap, collected);
+    interp.collect_now();
+    let next = own_offset(&mut interp.heap, &path);
     let slot = |stream: ObjRef| match stream.decode() {
         Decoded::Heap { slot, .. } => slot,
         other => panic!("a heap object, not {other:?}"),
     };
     assert_eq!(slot(next), slot(collected));
-    opened.share(&mut heap);
-    assert_eq!(descriptor_at(&mut heap, next), 0);
+    interp.opened_streams.share(&mut interp.heap);
+    assert_eq!(descriptor_at(&mut interp.heap, next), 0);
 
-    let other = own_offset(&mut heap, &path);
-    opened.add(&mut heap, next);
-    opened.add(&mut heap, other);
-    opened.share(&mut heap);
-    assert_eq!(descriptor_at(&mut heap, next), 4);
-    assert_eq!(descriptor_at(&mut heap, other), 4);
+    let other = own_offset(&mut interp.heap, &path);
+    interp.opened_streams.add(&mut interp.heap, next);
+    interp.opened_streams.add(&mut interp.heap, other);
+    interp.opened_streams.share(&mut interp.heap);
+    assert_eq!(descriptor_at(&mut interp.heap, next), 4);
+    assert_eq!(descriptor_at(&mut interp.heap, other), 4);
     let _ = std::fs::remove_file(&path);
 }
 
