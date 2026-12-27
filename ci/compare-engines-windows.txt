@@ -30,7 +30,6 @@ lang/rexxutil_file_tests.rex	open: a file name that is not UTF-8
 lang/rexxutil_file_tree.rex	open: a path of the system begins with \\?\
 lang/rexxutil_library_requires.rex	classes and routines that one of the two has on Windows alone
 lang/rexxutil_messages.rex	open: not looked at yet
-lang/rexxutil_qualified_names.rex	open: the code of an error at opening a file
 lang/rexxutil_temp_file_name.rex	open: not looked at yet
 lang/routine_introspection.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/scope_internal_depth.rex	open: SETLOCAL answers 1 and restores more
