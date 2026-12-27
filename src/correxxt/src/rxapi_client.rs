@@ -74,7 +74,7 @@ fn connect_on_host<T>(connect: impl FnOnce() -> T) -> T {
     {
         crate::signal::blocked(connect)
     }
-    #[cfg(windows)]
+    #[cfg(not(unix))]
     {
         connect()
     }

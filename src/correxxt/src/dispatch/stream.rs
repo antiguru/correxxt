@@ -947,7 +947,7 @@ fn owned_stdout_alias(interp: &Interp, receiver: ObjRef) -> Result<bool, Failure
 fn output_file() -> std::io::Result<std::fs::File> {
     #[cfg(unix)]
     return Ok(rustix::io::dup(std::io::stdout())?.into());
-    #[cfg(windows)]
+    #[cfg(not(unix))]
     return crate::host::standard_file(1);
 }
 
@@ -1338,6 +1338,13 @@ fn read_off_baton(
 /// [`read_off_baton`]'s park, once its read would have waited on `descriptor`.
 #[cold]
 #[inline(never)]
+#[cfg_attr(
+    target_family = "wasm",
+    expect(
+        clippy::needless_pass_by_ref_mut,
+        reason = "no read parks on this host"
+    )
+)]
 fn park_read(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -1348,7 +1355,7 @@ fn park_read(
     #[cfg(not(unix))]
     {
         let _ = (&interp, receiver, args, reading, descriptor);
-        return Err(crate::Loud::scheduler_inconsistency("a read parked off Unix").into());
+        Err(crate::Loud::scheduler_inconsistency("a read parked off Unix").into())
     }
     #[cfg(unix)]
     let kept = read_kept(interp, receiver, args);
@@ -2591,7 +2598,7 @@ fn whole_number(interp: &mut Interp, value: ObjRef, which: usize) -> Result<u64,
 const EACCES: i32 = libc::EACCES;
 
 /// The host's number for a read of a file that is open for writing only.
-#[cfg(unix)]
+#[cfg(not(windows))]
 const NOT_FOR_READING: i32 = libc::EBADF;
 /// `ERROR_ACCESS_DENIED`.
 #[cfg(windows)]
@@ -2864,9 +2871,15 @@ pub(super) fn uninit(
     Ok(None)
 }
 
-#[cfg(windows)]
+#[cfg(not(unix))]
 fn is_transient(file: &std::fs::File) -> bool {
     crate::host::transient(file)
+}
+
+/// No stream of this host is a device file.
+#[cfg(target_family = "wasm")]
+fn is_device(_file: &std::fs::File) -> bool {
+    false
 }
 
 #[cfg(windows)]
@@ -2874,12 +2887,12 @@ fn is_device(file: &std::fs::File) -> bool {
     crate::host::file_kind(file) == windows_sys::Win32::Storage::FileSystem::FILE_TYPE_CHAR
 }
 
-#[cfg(windows)]
+#[cfg(not(unix))]
 fn descriptor_file(descriptor: i32) -> std::io::Result<std::fs::File> {
     crate::host::standard_file(descriptor)
 }
 
-#[cfg(windows)]
+#[cfg(not(unix))]
 fn descriptor_mode(_file: &std::fs::File) -> correxxt_core::OpenMode {
     correxxt_core::OpenMode {
         read_write: true,

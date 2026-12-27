@@ -59,7 +59,7 @@ pub struct RexxLegacyQueueTime {
 }
 
 /// The legacy Unix queue timestamp.
-#[cfg(unix)]
+#[cfg(not(windows))]
 pub type RexxLegacyQueueTime = REXXDATETIME;
 
 /// `process_id_t`, the identifier of a process. A platform type, in the header
@@ -75,6 +75,14 @@ pub type process_id_t = u32;
 /// generator's per-platform table.
 #[cfg(all(unix, not(target_vendor = "apple")))]
 pub type thread_id_t = libc::pthread_t;
+
+/// `process_id_t` where the host has no processes, as wide as Unix's.
+#[cfg(target_family = "wasm")]
+pub type process_id_t = i32;
+
+/// `thread_id_t` where the host has no threads, as wide as a pointer.
+#[cfg(target_family = "wasm")]
+pub type thread_id_t = usize;
 
 /// `thread_id_t` is `DWORD` in ooRexx's Windows API.
 #[cfg(windows)]

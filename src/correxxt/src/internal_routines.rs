@@ -159,6 +159,11 @@ pub(crate) static INTERNAL_ROUTINES: &[InternalRoutine] = &[
     ),
     #[cfg(unix)]
     util_run("SysFileDelete", crate::builtin::rexxutil::file_delete),
+    #[cfg(target_family = "wasm")]
+    util_run(
+        "SysFileDelete",
+        crate::builtin::rexxutil::wasm_files::file_delete,
+    ),
     util_run("SysFileExists", crate::builtin::rexxutil::file_exists),
     #[cfg(windows)]
     util_run(
@@ -176,6 +181,7 @@ pub(crate) static INTERNAL_ROUTINES: &[InternalRoutine] = &[
         "SysFileSystemType",
         crate::builtin::rexxutil::windows_files::file_system_type,
     ),
+    #[cfg(any(unix, windows))]
     util_run("SysFileTree", crate::builtin::rexxutil::tree::file_tree),
     #[cfg(unix)]
     util_run("SysFork", crate::builtin::rexxutil::process::fork),
@@ -304,6 +310,8 @@ pub(crate) static INTERNAL_ROUTINES: &[InternalRoutine] = &[
     util_run("SysMkDir", crate::builtin::rexxutil::windows_files::mk_dir),
     #[cfg(unix)]
     util_run("SysMkDir", crate::builtin::rexxutil::mk_dir),
+    #[cfg(target_family = "wasm")]
+    util_run("SysMkDir", crate::builtin::rexxutil::wasm_files::mk_dir),
     util_run("SysOpenEventSem", crate::builtin::rexxutil::open_sem),
     util_run("SysOpenMutexSem", crate::builtin::rexxutil::open_sem),
     util_run("SysPostEventSem", crate::builtin::rexxutil::post_event_sem),
@@ -335,6 +343,8 @@ pub(crate) static INTERNAL_ROUTINES: &[InternalRoutine] = &[
     util_run("SysRmDir", crate::builtin::rexxutil::windows_files::rm_dir),
     #[cfg(unix)]
     util_run("SysRmDir", crate::builtin::rexxutil::rm_dir),
+    #[cfg(target_family = "wasm")]
+    util_run("SysRmDir", crate::builtin::rexxutil::wasm_files::rm_dir),
     util_run(
         "SysSaveRexxMacroSpace",
         crate::builtin::rexxutil::macros::save,

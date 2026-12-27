@@ -1,4 +1,4 @@
-//! A `Core` called in process, for test isolation.
+//! A `Core` called in process, for test isolation and for a host with no processes.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -93,6 +93,13 @@ impl Transport for Direct {
         if let Outcome::Reply(reply) = outcome {
             return Ok(reply);
         }
+        // No other thread can add what this call waits for.
+        #[cfg(target_family = "wasm")]
+        return state
+            .replies
+            .remove(&id)
+            .ok_or_else(|| TransportError::Unavailable("nothing ends the wait".into()));
+        #[cfg(not(target_family = "wasm"))]
         loop {
             if let Some(reply) = state.replies.remove(&id) {
                 return Ok(reply);

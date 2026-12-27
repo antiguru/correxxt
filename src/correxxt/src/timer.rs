@@ -9,9 +9,9 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use crate::sync::{
-    Arc, AtomicU32, Condvar, Mutex, MutexGuard, Ordering, Wake, lock, now, thread, wait,
-};
+#[cfg(not(target_family = "wasm"))]
+use crate::sync::thread;
+use crate::sync::{Arc, AtomicU32, Condvar, Mutex, MutexGuard, Ordering, Wake, lock, now, wait};
 
 /// The running activity's slice is over.
 pub(crate) const SLICE: u32 = 1;
@@ -225,6 +225,13 @@ impl<T> Inbox<T> {
         self.arrived.notify_one();
     }
 
+    /// Whether [`Inbox::idle`] would return at once.
+    #[cfg(target_family = "wasm")]
+    fn is_woken(&self) -> bool {
+        let queue = lock(&self.queue);
+        queue.woken || !queue.posted.is_empty()
+    }
+
     /// Blocks the holder until the timer wakes it or something is posted,
     /// and answers what was posted.
     pub(crate) fn idle(&self) -> VecDeque<T> {
@@ -373,6 +380,7 @@ impl State {
     }
 
     /// Starts the timer thread unless it runs.
+    #[cfg(not(target_family = "wasm"))]
     fn start_timer(&mut self) {
         if self.timer_running {
             return;
@@ -484,6 +492,7 @@ impl Registration {
         if live.live.is_empty() {
             registry().wake.take_signal();
         }
+        #[cfg(not(target_family = "wasm"))]
         live.start_timer();
         live.next_id += 1;
         let id = live.next_id;
@@ -534,12 +543,17 @@ impl Registration {
     /// the timer to find due, and answers what was posted.
     pub(crate) fn idle(&self) -> VecDeque<Posted> {
         self.inbox.expect_wake();
+        #[cfg(target_family = "wasm")]
+        self.keep_time();
         self.inbox.idle()
     }
 
     /// Has the timer set `SLICE` each slice from now on.
     pub(crate) fn arm(&mut self) {
         if self.armed {
+            // A visit of the clause countdown stands in for the timer thread.
+            #[cfg(target_family = "wasm")]
+            live().tick(now(), &mut Vec::new());
             return;
         }
         self.armed = true;
@@ -575,11 +589,32 @@ impl Registration {
             entry.idle_until = Some(at);
         }
         registry().wake.notify();
+        #[cfg(target_family = "wasm")]
+        self.keep_time();
         let posted = self.inbox.idle();
         if let Some(entry) = live().entry(self.id) {
             entry.idle_until = None;
         }
         posted
+    }
+}
+
+#[cfg(target_family = "wasm")]
+impl Registration {
+    /// The timer thread's part of an idle, on the one thread there is: sleeps until each deadline
+    /// in turn until the holder is woken.
+    ///
+    /// # Panics
+    /// Where nothing is posted and no deadline remains, since no other thread can post.
+    #[expect(clippy::disallowed_methods, reason = "the idle's own sleep")]
+    fn keep_time(&self) {
+        while !self.inbox.is_woken() {
+            let now = now();
+            match live().tick(now, &mut Vec::new()) {
+                Some(at) => std::thread::sleep(at.saturating_duration_since(now)),
+                None => assert!(self.inbox.is_woken(), "an idle that nothing can end"),
+            }
+        }
     }
 }
 
@@ -636,6 +671,7 @@ pub(crate) fn serve_signal() {
 /// The timer thread: posts a halt to every interpreter if a signal arrived,
 /// ticks, then sleeps until the next deadline, or with no deadline where
 /// there is none, until a wake; it ends when none is registered.
+#[cfg(not(target_family = "wasm"))]
 fn run_timer() {
     #[cfg(not(all(loom, test)))]
     crate::signal::block();

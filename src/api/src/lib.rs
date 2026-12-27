@@ -16,6 +16,8 @@ pub mod invoke;
 pub mod layout;
 pub use correxxt_names as library_names;
 pub mod load;
+#[cfg(target_family = "wasm")]
+mod no_libraries;
 pub mod redirect;
 mod scan;
 pub mod values;
