@@ -233,7 +233,7 @@ impl Interp {
         // A native `LINEIN` the input reader sent runs in the reader's own
         // activation.
         let running = self.running_activation().map(|activation| activation.id);
-        if self.input_dispatcher_takes(running) {
+        if self.dispatcher_takes(running) {
             return Ok(());
         }
         if let Some(write) = &mut self.activity.target_write
@@ -285,6 +285,7 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
+                    signals: Vec::new(),
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });
@@ -1211,10 +1212,7 @@ impl Interp {
                 return Err(failure);
             }
             if pending.request {
-                self.raise_requested_halt(
-                    pending.description,
-                    pending.object == Some(ObjRef::NIL),
-                )?;
+                self.raise_requested_halt(pending)?;
                 continue;
             }
             let delivery = self.deliver_one_pending_trap(pending).inspect_err(|_| {
@@ -1517,6 +1515,7 @@ impl Interp {
             request: false,
             polled: false,
             wakes: false,
+            signals: Vec::new(),
             fragment_depth: self.activity.fragment_depth,
             trace_failure: None,
         });

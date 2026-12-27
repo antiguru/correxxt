@@ -1450,6 +1450,57 @@ fn the_compiled_walk_folds_its_source() {
     );
 }
 
+/// The setter of a message-term target gets the assigned value ahead of the
+/// term's arguments, leaves `RESULT` alone whatever it answers, and fails in
+/// the clause of its `PARSE`, after the targets before it. A `USE ARG` with
+/// no argument for the target sends none.
+#[test]
+fn a_message_target_sends_its_setter_and_keeps_result() {
+    let outcome = execute(
+        TEST_PATH,
+        br"o = .c~new; result = 'kept'
+parse value 'p q' with o~a[1] o~m(3,,5)
+say o~log result
+call r o, 1
+o~log = ''
+call r o
+say o~log
+signal on syntax name failed
+parse value 'p q r' with x o~bad y
+say 'not reached'
+failed: say sigl condition('o')~code x symbol('Y')
+exit
+r: use arg o, o~m(7); say o~log symbol('RESULT'); result = 0; return
+::class c
+::attribute log
+::method init
+  expose log a; log = ''; a = self
+::method a
+  expose a; return a
+::method '[]='
+  expose log; log = log '[]='arg(1)'|'arg(2); return 'answer'
+::method 'M='
+  expose log; log = log 'm='arg(1)'|'arg(2)'|'arg(3, 'o')'|'arg(4)'|'arg(); return 'answer'
+::method 'BAD='
+  return 1/0
+"
+        .to_vec(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        concat!(
+            " []=p|1 m=q|3|1|5|4 kept\n",
+            " []=p|1 m=q|3|1|5|4 m=1|7|1||2 VAR\n",
+            " LIT\n",
+            "\n",
+            "9 42.3 p LIT\n"
+        )
+    );
+    assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
+}
+
 /// A message-term target's parts are evaluated into registers apart from the
 /// walk's own: the walk's filed parse string is all that roots it while the
 /// walk reads it in place, so a part that reused its register would leave the

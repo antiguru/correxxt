@@ -516,7 +516,9 @@ fn served(on: bool, due: u32, post: fn(&Interp)) -> (String, u32, usize) {
 fn a_request_is_served_at_the_same_clause() {
     let posts: [(&str, fn(&Interp)); 3] = [
         ("nothing", |_| ()),
-        ("halt", |interp| interp.timer.inbox().post(Posted::Halt)),
+        ("halt", |interp| {
+            interp.timer.inbox().post(Posted::Halt(None))
+        }),
         ("trace", |interp| {
             interp.timer.inbox().post(Posted::TraceAll(true))
         }),

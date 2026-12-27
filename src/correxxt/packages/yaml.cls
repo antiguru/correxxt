@@ -27,7 +27,8 @@
     directivesMap)~emit(object)
 
 /* A document whose directives would be read as the text of the one before it */
-/* needs an end marker in front.                                              */
+/* needs an end marker in front. Any other one gets an empty line in front,   */
+/* but not after a text that keeps its empty lines, as it would be one more.  */
 ::method toYamlAll class unguarded
   use strict arg documents, indentSize = 2, anchorMap = .nil, -
     mergeSourceMap = .nil, directivesMap = .nil
@@ -35,8 +36,11 @@
   text = .MutableBuffer~new
   do document over documents
     part = emitter~emit(document)
+    if text~length > 0 then do
+      if part~startsWith('%') then text~append('...', '0a'x)
+      else if \text~endsWith('0a0a'x) then text~append('0a'x)
+    end
     if \part~startsWith('%') then text~append('---', '0a'x)
-    else if text~length > 0 then text~append('...', '0a'x)
     text~append(part)
   end
   return text~string
@@ -652,8 +656,8 @@ each: procedure
   return placedKeys~~appendAll(first)~~appendAll(last)
 
 
-/* Writes block collections. A small collection of plain values is a flow     */
-/* collection, except at the top.                                             */
+/* Writes block collections. A small collection of plain values that has no   */
+/* anchor is a flow collection, except at the top.                            */
 ::class YamlEmitter public
 
 ::method init
@@ -688,8 +692,8 @@ each: procedure
   return text~append(body)~string
 
 /* The text of OBJECT, which ends with a line end. LEAD is what is on its     */
-/* first line already and INDENT the column of a collection in it, which      */
-/* starts on that line if it is COMPACT and has no properties. It is STEP     */
+/* first line already and INDENT the column of a collection in it. A mapping  */
+/* starts on that line if it is COMPACT and has no properties. INDENT is STEP */
 /* columns to the right of the collection that OBJECT is in.                  */
 ::method node private
   expose size notes
@@ -706,11 +710,11 @@ each: procedure
   kind = kindOf(object)
   if kind == '' then return lead || properties || self~scalar(object, indent, step) || '0a'x
   if object~isEmpty then return lead || properties || word('[] {}', (kind == 'map') + 1) || '0a'x
-  if lead \== '' then do
+  if lead \== '', name == '' then do
     flow = self~flow(object, kind)
     if flow \== '' then return lead || properties || flow || '0a'x
   end
-  if properties == '', compact then start = lead
+  if properties == '', lead == '' | (compact & kind == 'map') then start = lead
   else start = (lead || properties)~strip('T') || '0a'x || ' '~copies(indent)
   notes~begin(object)
   if kind == 'seq' then text = self~sequence(object, indent, start)
@@ -718,8 +722,8 @@ each: procedure
   notes~end(object)
   return text
 
-/* A collection of at most four plain values in one line, or a null string    */
-/* where OBJECT is no such.                                                   */
+/* A collection of at most four plain values in one line of at most 80        */
+/* characters, or a null string where OBJECT is no such.                      */
 ::method flow private
   expose notes
   use strict arg object, kind
@@ -738,6 +742,7 @@ each: procedure
     end
   end
   text = parts~toString('L', ', ')
+  if text~length > 78 then return ''
   if kind == 'seq' then return '['text']'
   return '{'text'}'
 
@@ -755,14 +760,13 @@ each: procedure
   if object~isA(.LogicalWrapper) then return word('false true', object + 1)
   return lineText(object~string, .true)
 
-/* A column of INDENT, with START in front of the first item.                 */
+/* A column of INDENT, with START in front of the first item. An item is two  */
+/* columns to the right of its dash, whatever the size of an indentation is.  */
 ::method sequence private
-  expose size
   use strict arg object, indent, start
   text = .MutableBuffer~new
-  width = max(size, 2)
   do item over object~allItems
-    text~append(self~node(item, indent + width, width, start || '-'~left(width), .true))
+    text~append(self~node(item, indent + 2, 2, start'- ', .true))
     start = ' '~copies(indent)
   end
   return text~string

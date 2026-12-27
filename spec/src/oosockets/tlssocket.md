@@ -21,10 +21,11 @@ without a limit where it is omitted. `options` is a
 [`TLSOptions`](tlsoptions.md), and where it is omitted or `.nil` the defaults
 of `TLSOptions~new` are used, so that the system decides whether the server's
 certificate is trusted. Options that are not a `TLSOptions` raise
-`SYNTAX 88.914`, and a host that is a collection raises `SYNTAX 88.938`, both
-before anything is looked up: the certificate is verified for one host, and a
-list of hosts to try is a `TCPSocket`'s, which `startTLS` with the name the
-certificate has secures. Where the handshake fails, the socket is closed and
+`SYNTAX 88.914`, a host that is a collection raises `SYNTAX 88.938`, and one
+that is [no name at all](r:oosockets.tlssocket.name.refused) `88.908` or
+`88.917`, all before anything is looked up: the certificate is verified for one
+host, and a list of hosts to try is a `TCPSocket`'s, which `startTLS` with the
+name the certificate has secures. Where the handshake fails, the socket is closed and
 `new` raises [the errors](r:oosockets.tlssocket.errors). A halt during the
 handshake closes the socket too. When a change to the system's trusted
 certificates made while the program runs is seen by a later handshake is not
@@ -92,6 +93,55 @@ verifies the server's certificate for it ([the trust
 rules](r:oosockets.index.trust)): a host name is sent to the server as the
 name the client asks for, and an address is verified as an address and sends
 no name.
+
+r[oosockets.tlssocket.name.refused]
+The null string is no name to verify a certificate for, and raises `SYNTAX
+88.908`; a name with a NUL (`'00'x`) anywhere in it raises `SYNTAX 88.917`.
+`TLSSocket~new` raises them before it looks anything up, and `startTLS` before
+it does anything to the connection, which stays open, without TLS, and can be
+used. A socket whose own host is the null string must therefore be given a
+name. An object that is no string is the name it answers `STRING` with, as
+[any host](r:oosockets.index.arguments.string) is.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+do name over "", "localhost" || "00"x, .Unnamed~new
+  call try c, "startTLS", name
+  call try .TLSSocket, "new", name, srv~localPort
+end
+c~lineOut("still in clear")
+say s~lineIn c~secure
+c~close
+s~close
+srv~close
+exit
+try: procedure
+  use arg receiver, method, name, port
+  signal on syntax
+  if method == "new" then receiver~new(name, port)
+  else receiver~startTLS(name)
+  say "taken"
+  return
+syntax:
+  say method condition("o")~code
+  return
+::class Unnamed
+::method string
+  return ""
+::requires "oosockets.cls"
+```
+
+```output
+startTLS 88.908
+new 88.908
+startTLS 88.917
+new 88.917
+startTLS 88.908
+new 88.908
+still in clear 0
+```
 
 r[oosockets.tlssocket.errors]
 Every failure of a `TLSSocket`, of `startTLS` and `startTLSServer`, and of a
@@ -311,21 +361,20 @@ alert's items.
 nl = "0a"x
 pem = ,
   "-----BEGIN CERTIFICATE-----"nl ||,
-  "MIIBvzCCAWWgAwIBAgIUOzztmY22YwEhADNqILHQYr+KKy4wCgYIKoZIzj0EAwIw"nl ||,
-  "FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MDEwMTAwMDAwMFoYDzIxMjYwMTAx"nl ||,
-  "MDAwMDAwWjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO"nl ||,
-  "PQMBBwNCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0HlFKze9h4XUXlmM2pKjCHIII"nl ||,
-  "HEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LAo4GSMIGPMB0GA1UdDgQWBBRNOy53/BuD"nl ||,
-  "Ecog7DFO6RGdkm7FjjAfBgNVHSMEGDAWgBRNOy53/BuDEcog7DFO6RGdkm7FjjAa"nl ||,
-  "BgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwDAYDVR0TAQH/BAIwADATBgNVHSUE"nl ||,
-  "DDAKBggrBgEFBQcDATAOBgNVHQ8BAf8EBAMCB4AwCgYIKoZIzj0EAwIDSAAwRQIh"nl ||,
-  "APSzHGqD1LU+EY2/0Dwuk2YmhPoFjA62Uw6upEy8v7FHAiAO23CYtlncXNNbFaZK"nl ||,
-  "znMPEv7sH4v1RBtISTcd88AxDw=="nl ||,
+  "MIIBqjCCAVCgAwIBAgIUOVF2QPI1WoSgtW1f4btie2dI71MwCgYIKoZIzj0EAwIw"nl ||,
+  "GzEZMBcGA1UEAwwQY29ycmV4eHQgZXhhbXBsZTAgFw0yNjAxMDEwMDAwMDBaGA8y"nl ||,
+  "MTI2MDEwMTAwMDAwMFowGzEZMBcGA1UEAwwQY29ycmV4eHQgZXhhbXBsZTBZMBMG"nl ||,
+  "ByqGSM49AgEGCCqGSM49AwEHA0IABFPxSHaDGfAWa5U/GOUMPtvWgYirFmWtDbXw"nl ||,
+  "kToopadbUi7cYa/A4IcG1mNA39p2dbtX1s04fHlK+eYFh9hB0bKjcDBuMB0GA1Ud"nl ||,
+  "DgQWBBRm2IWtmO6DVcEnjztOoQRB03rTRDAaBgNVHREEEzARgglsb2NhbGhvc3SH"nl ||,
+  "BH8AAAEwDAYDVR0TAQH/BAIwADATBgNVHSUEDDAKBggrBgEFBQcDATAOBgNVHQ8B"nl ||,
+  "Af8EBAMCB4AwCgYIKoZIzj0EAwIDSAAwRQIhAPApjOaVO/ODrhA8zk70sLNGEFqn"nl ||,
+  "BYohc+5KmpahzKBCAiBlY+oUHIoWRnCmW8TisemMpsuoOwSlDfZ+s/w+CGmrVA=="nl ||,
   "-----END CERTIFICATE-----"nl ||,
   "-----BEGIN PRIVATE KEY-----"nl ||,
-  "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBCGbCpJPCG6dStjP"nl ||,
-  "CbG4+PFJSsDI36ZfKTjpiwYKjSmhRANCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0"nl ||,
-  "HlFKze9h4XUXlmM2pKjCHIIIHEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LA"nl ||,
+  "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgqYS+qVYWIWplVDhX"nl ||,
+  "ViPFoZsi0kxCcgKKT+8TvM813cuhRANCAART8Uh2gxnwFmuVPxjlDD7b1oGIqxZl"nl ||,
+  "rQ218JE6KKWnW1Iu3GGvwOCHBtZjQN/adnW7V9bNOHx5SvnmBYfYQdGy"nl ||,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
@@ -493,7 +542,9 @@ r[oosockets.tlssocket.starttls]
 returns nothing. `serverName` is the name the client asks for and
 verifies by ([the name rule](r:oosockets.tlssocket.name)); where it is omitted
 or `.nil`, it is the host the socket was connected to, as `string` shows it,
-or a `UnixSocket`'s path. A name that is no host name or address raises
+or a `UnixSocket`'s path. The null string and a name with a NUL are
+[refused](r:oosockets.tlssocket.name.refused), the connection as it was. Any
+other name that is no host name or address raises
 `SYNTAX 48.4` with `not a host name or address` and closes the socket
 ([the deviation rule](r:oosockets.tlssocket.deviation.251)). `options` are as
 `TLSSocket~new`'s. TLS that has already started on
@@ -575,13 +626,13 @@ UNKNOWN:
 ## Deviations
 
 r[oosockets.tlssocket.deviation.251]
-A name that is no host name or address, such as `""` or `127.1`, is refused
-before any handshake: `startTLS` raises `SYNTAX 48.4` with `not a host name or
-address` and the place `TLS`, and closes the socket, as a failed `startTLS`
-does, and `TLSSocket~new` raises the same before it connects. ooRexx starts the
-handshake with such a name. With `""` it checks no name at all, so that a
-certificate made for any host is accepted; another name, such as `127.1`, is
-checked as a host name (Deviation 251).
+A name that is no host name or address, such as `127.1`, `.example`, `a..b` or
+a `UnixSocket`'s path, is refused before any handshake: `startTLS` raises
+`SYNTAX 48.4` with `not a host name or address` and the place `TLS`, and closes
+the socket, as a failed `startTLS` does, and `TLSSocket~new` raises the same
+before it connects. ooRexx makes the handshake with such a name and checks the
+certificate for it as a host name, so that the `SYNTAX 48.4` it raises says
+`certificate does not match the host name` (Deviation 251).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -589,7 +640,7 @@ c = .TCPSocket~new("127.0.0.1", srv~localPort)
 s = srv~accept
 c~readTimeout = 2
 signal on syntax name started
-c~startTLS("")
+c~startTLS("a..b")
 started:
 call show condition("o")
 say c~description

@@ -13,6 +13,8 @@ static void *interrupter(void *) {
 }
 int main(int, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
+    // A job that a shell starts in the background has it ignored.
+    signal(SIGINT, SIG_DFL);
     printf("before\n");
     pthread_t t;
     pthread_create(&t, NULL, interrupter, NULL);
