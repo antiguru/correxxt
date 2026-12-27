@@ -44,6 +44,7 @@ do prefix over .array~of('\\?\', '\\.\')
 end
 /* spec: bif.qualify.windows */
 if qualify('//a/../b') \== '\\a\..\b' then exit 14
+if qualify('~\x') \== directory() || '\~\x' then exit 31
 /* spec: class.file.separators */
 if .File~separator \== '\' | .File~pathSeparator \== ';' then exit 15
 /* spec: bif.directory.windows */

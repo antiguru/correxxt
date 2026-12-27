@@ -141,7 +141,9 @@ variable `=D:` names one, and else to its root. A name in the form `\\?\` or
 exists, up to the first that doesn't, is spelled as its directory stores it,
 so that `qualify('SUB/B.TXT')` gives `Sub\b.txt` after the current directory
 where the directory holds `Sub\b.txt`, and a short name such as `ALONGF~1.TXT`
-gives the long name.
+gives the long name. A `~` at the start of the name is a character of
+the name, so that `qualify('~')` is the current directory, a backslash and
+`~`.
 
 r[bif.qualify.null]
 A name that is the null string has no full name: QUALIFY answers the null
