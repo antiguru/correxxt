@@ -3,8 +3,8 @@
 //! operand the stream evaluates, and each [`Op::ParseRun`] walks one such
 //! entry, with its operand from a register, and the entries after it up to
 //! the next. A walk also stops at each message-term target it reaches, whose
-//! parts the stream evaluates and [`Op::AssignTarget`] assigns, and a run
-//! goes on from the target after it. Inside one op the walk is the template
+//! parts the stream evaluates and whose setter it sends, and a run goes on
+//! from the target after it. Inside one op the walk is the template
 //! engine's own loop, with the cursor in locals; between two ops it lives in
 //! registers of the clause's own frame, so it is rooted, it is the frame's to
 //! move and to drop, and a nested activation that parses has a walk of its
@@ -12,7 +12,6 @@
 //!
 //! [`Op::ParseBegin`]: crate::ir::Op::ParseBegin
 //! [`Op::ParseRun`]: crate::ir::Op::ParseRun
-//! [`Op::AssignTarget`]: crate::ir::Op::AssignTarget
 
 use super::*;
 use crate::ir::ParseOpening;

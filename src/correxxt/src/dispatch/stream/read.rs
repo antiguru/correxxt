@@ -1,8 +1,6 @@
 use super::*;
 use correxxt_cast::CastFrom;
 
-use crate::lines::read_into;
-
 /// Up to `len` bytes: from `position` (1-based) of a persistent stream, or
 /// the next ones of a transient stream, which has no position and waits
 /// until `len` arrive or its input ends (rexxref funct.xml:1329-1335). A
@@ -15,7 +13,7 @@ pub(super) fn read_at(
 ) -> std::io::Result<Vec<u8>> {
     use std::io::Read;
     if !open.transient {
-        return read_from(open.flushed(), position, len);
+        return read_from(open.flushed_to_seek(), position, len);
     }
     let mut out = open.take_unread(len);
     let kept = out.len();
@@ -63,6 +61,9 @@ pub(super) fn read_at(
 thread_local! {
     /// Whether a read of a transient stream that would wait parks instead ([`OffBaton`]).
     static OFF_BATON: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The room that [`read_line_from`] reads persistent streams into, empty before the first
+    /// read. What a read leaves there is no part of any later read.
+    static WINDOW: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
     /// The descriptor a read that parked waits on, until its caller takes it ([`take_wait`]).
     static WAITS_ON: std::cell::Cell<Option<i32>> = const { std::cell::Cell::new(None) };
 }
@@ -206,6 +207,15 @@ pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
     }
 }
 
+/// One line that a read has taken from a stream.
+pub(super) struct LineRead {
+    pub text: Vec<u8>,
+    /// The position after the line and its line end.
+    pub next: i64,
+    /// Whether a line end was read; a last line can have none.
+    pub ended: bool,
+}
+
 /// One line from `position`, and the position after it. The line drops its
 /// terminating `\n` and the `\r` immediately before that -- a bare `\r` is
 /// data -- and a final unterminated line is still a line.
@@ -214,27 +224,30 @@ pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
 pub(super) fn read_line_from(
     open: &mut correxxt_core::OpenFile,
     position: u64,
-) -> std::io::Result<Option<(Vec<u8>, i64)>> {
+) -> std::io::Result<Option<LineRead>> {
     if open.transient {
-        read_line_chunks::<0>(open, position)
-    } else {
-        read_line_chunks::<CHUNK>(open, position)
+        return read_line_chunks(open, position, &mut []);
     }
+    WINDOW.with_borrow_mut(|window| {
+        window.resize(CHUNK, 0);
+        read_line_chunks(open, position, window)
+    })
 }
 
-/// A zero-sized scratch leaves transient streams on the one-byte path.
-/// Persistent streams fill their scratch in place; nothing is retained past
-/// this call, since another handle can change the bytes before the next read.
-fn read_line_chunks<const SCRATCH: usize>(
+/// An empty scratch leaves transient streams on the one-byte path.
+/// Persistent streams fill their scratch in place, or stop at a short read that
+/// holds a line end; nothing read is used past this call, since another handle
+/// can change the bytes before the next read.
+fn read_line_chunks(
     open: &mut correxxt_core::OpenFile,
     position: u64,
-) -> std::io::Result<Option<(Vec<u8>, i64)>> {
+    scratch: &mut [u8],
+) -> std::io::Result<Option<LineRead>> {
     let mut line = Vec::new();
     let mut at = position;
-    let mut scratch = [0; SCRATCH];
     loop {
         let transient;
-        let chunk = if SCRATCH == 0 {
+        let chunk = if scratch.is_empty() {
             // A signal that ends the wait keeps the part of the line read so
             // far for the next read (`r[bif.linein.transient]`).
             transient = match read_at(open, at, 1) {
@@ -251,14 +264,18 @@ fn read_line_chunks<const SCRATCH: usize>(
             };
             transient.as_slice()
         } else {
-            let count = read_into(open.flushed(), at, &mut scratch)?;
+            let count = open.read_window(at.saturating_sub(1), scratch, Some(b'\n'))?;
             &scratch[..count]
         };
         if chunk.is_empty() {
             return Ok(if line.is_empty() {
                 None
             } else {
-                Some((line, as_position(at)))
+                Some(LineRead {
+                    text: line,
+                    next: as_position(at),
+                    ended: false,
+                })
             });
         }
         match chunk.iter().position(|byte| *byte == b'\n') {
@@ -267,7 +284,11 @@ fn read_line_chunks<const SCRATCH: usize>(
                 if line.last() == Some(&b'\r') {
                     line.pop();
                 }
-                return Ok(Some((line, as_position(at + u64::cast_from(end) + 1))));
+                return Ok(Some(LineRead {
+                    text: line,
+                    next: as_position(at + u64::cast_from(end) + 1),
+                    ended: true,
+                }));
             }
             None => {
                 line.extend_from_slice(chunk);
