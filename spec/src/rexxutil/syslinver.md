@@ -11,6 +11,13 @@ SysLinVer answers a string that identifies the version of a Linux system. This
 page describes it on a Linux host. Like [SysVersion](sysversion.md), its
 answer is a host value, and a program reads the value from the system.
 
+## Systems
+
+r[util.syslinver.linux]
+Among the Unix-like systems SysLinVer is provided on Linux alone. On another
+one, such as macOS, no routine has its name, so that a call raises `SYNTAX
+43.1` as a call of [a Windows-only function](r:util.index.windows) does there.
+
 ## Arguments
 
 r[util.syslinver.args]

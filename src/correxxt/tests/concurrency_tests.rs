@@ -1601,16 +1601,16 @@ mod measured {
             "say .k~c\n::class s\n::method m class\n  call SysSleep 0\n  return 1\n\
              ::class k\n::constant c (.s~m)\n",
         ),
-        // A message-term `PARSE` target's setter is sent from the clause's
-        // step function, once its parts ran from their value regions.
+        // A traced message-term `PARSE` target's setter is sent from
+        // `Op::AssignTarget`, once its parts ran from their ops.
         (
             "TargetSend",
-            "o = .c~new\nparse value 1 with o~m\n::class c\n::method 'M='\n  call SysSleep 0\n",
+            "o = .c~new\ntrace i\nparse value 1 with o~m\n::class c\n::method 'M='\n  call SysSleep 0\n",
         ),
         // The same for a message-term `USE ARG` target.
         (
             "TargetSend",
-            "o = .c~new\ncall r 1\nexit\nr: use arg o~m\nreturn\n\
+            "o = .c~new\ntrace i\ncall r 1\nexit\nr: use arg o~m\nreturn\n\
              ::class c\n::method 'M='\n  call SysSleep 0\n",
         ),
         (
@@ -1669,11 +1669,13 @@ mod measured {
     /// Calls and sends in argument positions, sends, the natives that run a
     /// Rexx body, calls inside an unlabelled plain `DO` block, calls and
     /// sends in a loop's `WHILE` or `UNTIL` or in a `GUARD`'s `WHEN`, and the
-    /// text of an `INTERPRET` run on the driver's frame, so a park inside them
-    /// has no pinned frame above it.
+    /// setters of message-term `PARSE` and `USE ARG` targets run on the
+    /// driver's frame, and so does the text of an `INTERPRET`, so a park inside
+    /// them has no pinned frame above it.
     #[test]
     fn a_park_inside_a_stackless_entry_is_under_no_pinned_frame() {
         const CLASS: &str = "::class c\n::method m\n  call SysSleep 0\n  return 1\n\
+                             ::method 's='\n  call SysSleep 0\n\
                              ::method init\n  if arg() > 0 then call SysSleep 0\n";
         let mut pinned = Vec::new();
         for program in [
@@ -1704,6 +1706,9 @@ mod measured {
              ::routine f\n  call SysSleep 0\n  return 1\n",
             "x = .k~new~g\n::class k\n::method g\n  expose v\n  guard off when v <> '', .c~new~m\n  \
              return 1\n",
+            "o = .c~new\nparse value 1 2 with o~s x\n",
+            "o = .c~new\nparse value 1 2 with x o~s(3)\n",
+            "o = .c~new\ncall r 1\nexit\nr: use arg o~s\nreturn\n",
             "x = .f~new~f\n::class f\n::method f\n  forward to (.c~new) message('M')\n",
             "x = .f~new~f\n::class f\n::method f\n  forward continue to (.c~new) message('M')\n  \
              return result\n",
@@ -1711,6 +1716,7 @@ mod measured {
             "interpret 'call SysSleep 0'\n",
             "interpret 'x = g()'\nexit\ng:\n  call SysSleep 0\n  return 2\n",
             "call f\nexit\nf:\n  interpret 'interpret \"x = .c~new~m\"'\n  return\n",
+            "o = .c~new\ninterpret 'parse value 1 2 with o~s x'\n",
         ] {
             let source = format!("{program}{CLASS}");
             let report = report_of(&source);

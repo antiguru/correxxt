@@ -333,6 +333,10 @@ pub(crate) struct Activity {
     /// re-raises in the caller, rather than one its arguments' conversion
     /// raised on the way in.
     pub(crate) native_reraise: bool,
+    /// The threads the activity's native code has run on, as
+    /// [`crate::signal::current_thread`] names them, each once: what
+    /// `RexxSetHalt` finds the activity by ([`crate::scheduler::Named`]).
+    pub(crate) native_threads: Vec<usize>,
     /// Whether the failure an extension's method or routine call is answering
     /// is the error the native boundary reports for an untrapped `HALT` or
     /// `NOMETHOD` the call raised. It is reported from the native level, which
@@ -897,6 +901,7 @@ impl Activity {
             failure_frame: _,
             failure_frames: _,
             native_reraise: _,
+            native_threads: _,
             native_reported_on_return: _,
             dispatcher: _,
             target_write: _,
@@ -1091,6 +1096,7 @@ impl Activity {
             failure_propagated: Propagated::default(),
             failure_reraised: false,
             native_reraise: false,
+            native_threads: Vec::new(),
             native_reported_on_return: false,
             dispatcher: None,
             target_write: None,
@@ -1314,6 +1320,8 @@ impl Activity {
             failure_origin: _,
             failure_propagated: _,
             failure_reraised: _,
+            // Thread names.
+            native_threads: _,
             // Flags and an activation identity.
             native_reraise: _,
             native_reported_on_return: _,
@@ -1502,6 +1510,7 @@ impl Activity {
             request: _,
             polled: _,
             wakes: _,
+            signals: _,
             fragment_depth: _,
             trace_failure: _,
         } in pending_traps

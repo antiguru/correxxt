@@ -90,8 +90,10 @@ shape the parser never builds and the image decoder refuses.
   filed for a `ParseRun` makes a line a string of its own, and files the others as the
   value they came from, which each op renders or folds again. The walk also stops at each
   message-term target and files the piece it holds; the target's parts are ops of the clause,
-  `AssignTarget` sends its setter, and a `ParseRun` goes on from the target after it, so a
-  call in a target runs in the driver loop like any other. `USE ARG` holds the argument (or
+  a `Send` of the form `Target` sends its setter, and a `ParseRun` goes on from the target after
+  it, so a call in a target and a setter written in Rexx run in the driver loop like any other.
+  `AssignTarget` sends the setter instead, on the Rust stack, where results are traced or the term
+  has a `:scope`. `USE ARG` holds the argument (or
   computes its default) and assigns a message-term target with the same ops.
 
 ## Values and the object model
@@ -302,7 +304,9 @@ table, not guessed.
 * **Signals.** SIGINT and SIGTERM handlers are installed where the action is the default or ignored,
   as ooRexx does, and SIGHUP's only where it is the default; none replaces a handler that is set. A
   handler sets an atomic and writes a byte to a self-pipe; the timer thread turns that into HALT in
-  every live interpreter.
+  every live interpreter. The command installs them for good. A host has its own actions back once
+  its last `RexxStart` or instance has ended, and so has a child it forks, since the timer thread
+  doesn't live there. A signal that no program takes as a HALT is left to them.
 * **Rexx semantics.** Guard locks per object and scope, FIFO, with deadlock detection raising
   98.905; `GUARD WHEN` re-evaluates on a set or drop of a variable it names; `REPLY` splits the
   continuation into a new activity, moving its frames; `.context~thread` numbers reuse freed ones

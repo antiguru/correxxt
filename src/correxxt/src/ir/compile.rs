@@ -1340,6 +1340,7 @@ fn compile_attempt(
                             src,
                             opening,
                             echoes_values,
+                            echoes_keyword,
                         )?;
                     }
                     close_region(&mut ops, at)?;
@@ -2092,6 +2093,7 @@ fn compile_attempt(
                             push_target_assignment(
                                 &mut ops,
                                 echoes_values,
+                                echoes_keyword,
                                 &mut consts,
                                 &mut registers,
                                 &mut hints,
@@ -2671,7 +2673,8 @@ fn message_target(exprs: &Exprs, target: ExprId) -> bool {
 /// message-term target `target` of a `PARSE` or `USE ARG`: its receiver's,
 /// its scope's and each argument's, in that order, each into a register of
 /// its own and each argument's followed by the `>>>` line it owes, and the
-/// [`Op::AssignTarget`] that sends the setter. They run when the target is
+/// [`Op::Send`] or, for a traced or scoped one, the [`Op::AssignTarget`] that
+/// sends the setter. They run when the target is
 /// assigned, after the targets before it (`r[parse.templates.targets]`,
 /// `r[instr.use.message]`).
 #[expect(
@@ -2681,6 +2684,7 @@ fn message_target(exprs: &Exprs, target: ExprId) -> bool {
 fn push_target_assignment<'a>(
     ops: &mut Vec<Op>,
     echoes_values: bool,
+    echoes_results: bool,
     consts: &mut Constants<'a>,
     registers: &mut Registers,
     hints: &mut Hints,
@@ -2693,6 +2697,7 @@ fn push_target_assignment<'a>(
 ) -> Result<(), Emit> {
     let ExprView::Message {
         target: receiver,
+        name,
         super_class,
         args,
         ..
@@ -2700,6 +2705,54 @@ fn push_target_assignment<'a>(
     else {
         unreachable!("push_target_assignment is given a message term");
     };
+    // Where no result is traced, an unscoped setter is sent as the message
+    // instruction `receiver~name = value` sends it: from a site of its own,
+    // with a method in Rexx run in the driver's loop. That instruction traces
+    // its arguments as `>A>` lines and not as results, and checks a `:scope`
+    // before them and not after.
+    if !echoes_results && !echoes_values && super_class.is_none() {
+        let mark = registers.mark();
+        let recv = registers.alloc()?;
+        compile_slot(
+            ops,
+            echoes_values,
+            consts,
+            registers,
+            hints,
+            calls,
+            stack,
+            plan,
+            exprs,
+            receiver.id(),
+            recv,
+        )?;
+        ops.push(Op::PushArg { src: value });
+        let argc = push_arguments(
+            ops,
+            echoes_values,
+            consts,
+            registers,
+            hints,
+            calls,
+            stack,
+            plan,
+            exprs,
+            args,
+            true,
+        )?
+        .checked_add(1)
+        .ok_or(Width::CallArguments)?;
+        let site = calls.reserve_send([&name[..], b"="].concat().into_boxed_slice());
+        ops.push(Op::Send {
+            site,
+            recv,
+            argc,
+            dst: recv,
+            form: SendForm::Target,
+        });
+        registers.release(mark);
+        return Ok(());
+    }
     let first = 1 + usize::from(super_class.is_some());
     let count = u16::try_from(first + args.len()).map_err(|_| Width::CallArguments)?;
     let mark = registers.mark();
@@ -2967,7 +3020,7 @@ fn compiled_template(exprs: &Exprs, parse: &correxxt_parse::Parse) -> bool {
 /// are assigned (`r[parse.patterns.variable]`). A literal or a simple
 /// variable is read where its run reaches it, as the template engine reads
 /// it. A message-term target stops the run it is in the same way: its parts'
-/// ops and the setter's [`Op::AssignTarget`] follow, then a run that goes on
+/// ops and the setter's send follow, then a run that goes on
 /// from the target after it.
 #[expect(
     clippy::too_many_arguments,
@@ -2988,6 +3041,7 @@ fn push_template<'a>(
     src: Option<u16>,
     opening: ParseOpening,
     echoes: bool,
+    echoes_results: bool,
 ) -> Result<(), Emit> {
     let runs = opening != ParseOpening::Engine && compiled_template(&body.exprs, parse);
     /// The operand of `entry` that the stream evaluates: one that is not a
@@ -3098,6 +3152,7 @@ fn push_template<'a>(
                 push_target_assignment(
                     ops,
                     echoes,
+                    echoes_results,
                     consts,
                     registers,
                     hints,

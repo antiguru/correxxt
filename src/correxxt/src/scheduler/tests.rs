@@ -1319,6 +1319,31 @@ fn a_request_through_the_instance_after_termination_posts_nothing() {
     assert_eq!(inbox.drain().len(), 0, "a dropped interpreter's inbox grew");
 }
 
+/// A halt naming the activity that ran native code on a thread reaches no activity that has since
+/// got its handle, whose native code ran on no such thread, and one naming an activity whose trace
+/// line is being delivered goes to the activity that delivers it
+/// (`r[instr.trace.delivery.owner]`).
+// spec: native.threads.named
+#[test]
+fn a_named_halt_passes_over_a_reused_handle_and_a_delivery_takes_its_owners() {
+    use super::{ActivityId, MAIN, Named};
+    let mut interp = Interp::new();
+    let thread = crate::signal::current_thread();
+    let named = Named::Running {
+        activity: MAIN,
+        thread,
+    };
+    assert!(!interp.halt_named(named), "main ran no native code here");
+    drop(interp.enter_native());
+    assert!(interp.halt_named(named));
+    let delivery = ActivityId(1);
+    interp.activities.delivery_owners.insert(delivery, MAIN);
+    assert!(
+        !interp.halt_named(named),
+        "main is halted beside its line's delivery"
+    );
+}
+
 /// A request that reaches a closed inbox is not posted, so one that a `Halt`
 /// racing the close got past the instance's check posts nothing either
 /// (`r[native.threads.trace]`).
