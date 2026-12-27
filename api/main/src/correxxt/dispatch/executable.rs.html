@@ -654,7 +654,7 @@
 <a href=#654 id=654 data-nosnippet>654</a>    receiver: ObjRef,
 <a href=#655 id=655 data-nosnippet>655</a>    <span class="kw-2">mut </span>values: Vec&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;&gt;,
 <a href=#656 id=656 data-nosnippet>656</a>    name: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt;,
-<a href=#657 id=657 data-nosnippet>657</a>    sent: (<span class="kw-2">&amp;</span>[u8], <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]),
+<a href=#657 id=657 data-nosnippet>657</a>    sent: (<span class="kw-2">&amp;</span><span class="lifetime">'static </span>[u8], <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]),
 <a href=#658 id=658 data-nosnippet>658</a>) -&gt; <span class="prelude-ty">Result</span>&lt;NativeStarted, Failure&gt; {
 <a href=#659 id=659 data-nosnippet>659</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(record) = interp.executable_sources.get(<span class="kw-2">&amp;</span>receiver).copied() <span class="kw">else </span>{
 <a href=#660 id=660 data-nosnippet>660</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(unrecorded(interp, receiver, <span class="string">"Routine"</span>));
@@ -672,80 +672,90 @@
 <a href=#672 id=672 data-nosnippet>672</a>    };
 <a href=#673 id=673 data-nosnippet>673</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(code) = code {
 <a href=#674 id=674 data-nosnippet>674</a>        <span class="kw">let </span>name = interp.library_code_key(code).procedure.clone();
-<a href=#675 id=675 data-nosnippet>675</a>        <span class="kw">return </span>interp
-<a href=#676 id=676 data-nosnippet>676</a>            .run_library_routine(code, <span class="kw-2">&amp;</span>name, <span class="kw-2">&amp;</span>values, <span class="kw">crate</span>::RoutineObject::Given(receiver))
-<a href=#677 id=677 data-nosnippet>677</a>            .map(|started| <span class="kw">match </span>started {
-<a href=#678 id=678 data-nosnippet>678</a>                <span class="kw">crate</span>::run::Started::Ran(value) =&gt; NativeStarted::Ran(value),
-<a href=#679 id=679 data-nosnippet>679</a>                <span class="kw">crate</span>::run::Started::Entered =&gt; NativeStarted::Entered(<span class="kw">super</span>::Then::Pass),
-<a href=#680 id=680 data-nosnippet>680</a>            });
-<a href=#681 id=681 data-nosnippet>681</a>    }
-<a href=#682 id=682 data-nosnippet>682</a>    <span class="kw">let </span>row = <span class="kw">match </span>record.routine {
-<a href=#683 id=683 data-nosnippet>683</a>        <span class="prelude-val">Some</span>((program, directive)) =&gt; {
-<a href=#684 id=684 data-nosnippet>684</a>            interp.rexx_routine_row(<span class="kw">crate</span>::InstalledRoutine { program, directive })
-<a href=#685 id=685 data-nosnippet>685</a>        }
-<a href=#686 id=686 data-nosnippet>686</a>        <span class="prelude-val">None </span>=&gt; interp.rexx_routine_object(receiver),
-<a href=#687 id=687 data-nosnippet>687</a>    };
-<a href=#688 id=688 data-nosnippet>688</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(row) = row {
-<a href=#689 id=689 data-nosnippet>689</a>        <span class="kw">return </span>interp
-<a href=#690 id=690 data-nosnippet>690</a>            .run_internal_given(row, <span class="kw">crate</span>::run::InternalName::Row, <span class="kw-2">&amp;mut </span>values, <span class="number">0</span>, receiver)
-<a href=#691 id=691 data-nosnippet>691</a>            .map(|started| <span class="kw">match </span>started {
-<a href=#692 id=692 data-nosnippet>692</a>                Started::Ran(value) =&gt; NativeStarted::Ran(<span class="prelude-val">Some</span>(value)),
-<a href=#693 id=693 data-nosnippet>693</a>                Started::Entered =&gt; NativeStarted::Entered(Then::Pass),
-<a href=#694 id=694 data-nosnippet>694</a>            });
-<a href=#695 id=695 data-nosnippet>695</a>    }
-<a href=#696 id=696 data-nosnippet>696</a>    <span class="kw">let </span><span class="prelude-val">Some</span>((program, directive)) = record.routine <span class="kw">else </span>{
-<a href=#697 id=697 data-nosnippet>697</a>        <span class="kw">let </span><span class="kw">crate</span>::ExecutableSource::Main { program } = record.source <span class="kw">else </span>{
-<a href=#698 id=698 data-nosnippet>698</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Loud::unrecorded_executable().into());
-<a href=#699 id=699 data-nosnippet>699</a>        };
-<a href=#700 id=700 data-nosnippet>700</a>        <span class="kw">let </span>name = <span class="kw">match </span>name {
-<a href=#701 id=701 data-nosnippet>701</a>            <span class="prelude-val">Some</span>(name) =&gt; name.to_vec(),
-<a href=#702 id=702 data-nosnippet>702</a>            <span class="prelude-val">None </span>=&gt; <span class="kw">match </span>interp
-<a href=#703 id=703 data-nosnippet>703</a>                .programs
-<a href=#704 id=704 data-nosnippet>704</a>                .get(program)
-<a href=#705 id=705 data-nosnippet>705</a>                .and_then(|program| program.source.image_name())
-<a href=#706 id=706 data-nosnippet>706</a>            {
-<a href=#707 id=707 data-nosnippet>707</a>                <span class="prelude-val">Some</span>(name) =&gt; name.to_vec(),
-<a href=#708 id=708 data-nosnippet>708</a>                <span class="prelude-val">None </span>=&gt; interp.program_display_name(program).to_vec(),
-<a href=#709 id=709 data-nosnippet>709</a>            },
-<a href=#710 id=710 data-nosnippet>710</a>        };
-<a href=#711 id=711 data-nosnippet>711</a>        <span class="kw">let </span>(message, arguments) = sent;
-<a href=#712 id=712 data-nosnippet>712</a>        <span class="kw">let </span>level = (!message.is_empty())
-<a href=#713 id=713 data-nosnippet>713</a>            .then(|| interp.lookup(receiver, message, <span class="prelude-val">None</span>))
-<a href=#714 id=714 data-nosnippet>714</a>            .flatten();
-<a href=#715 id=715 data-nosnippet>715</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(resolution) = level {
-<a href=#716 id=716 data-nosnippet>716</a>            <span class="comment">// A level held aside goes on below this one
-<a href=#717 id=717 data-nosnippet>717</a>            // ([`Interp::deferred_level`]).
-<a href=#718 id=718 data-nosnippet>718</a>            </span><span class="kw">if </span>interp.activity.deferred_level.is_some() {
-<a href=#719 id=719 data-nosnippet>719</a>                interp.raise_deferred_level();
-<a href=#720 id=720 data-nosnippet>720</a>            }
-<a href=#721 id=721 data-nosnippet>721</a>            <span class="kw">let </span>caller = interp.running_activation().map(|activation| activation.id);
-<a href=#722 id=722 data-nosnippet>722</a>            interp
-<a href=#723 id=723 data-nosnippet>723</a>                .activity
-<a href=#724 id=724 data-nosnippet>724</a>                .method_levels
-<a href=#725 id=725 data-nosnippet>725</a>                .push(<span class="kw">crate</span>::activity::MethodLevel {
-<a href=#726 id=726 data-nosnippet>726</a>                    caller,
-<a href=#727 id=727 data-nosnippet>727</a>                    name: message.into(),
-<a href=#728 id=728 data-nosnippet>728</a>                    resolution: <span class="prelude-val">Some</span>(resolution),
-<a href=#729 id=729 data-nosnippet>729</a>                    receiver,
-<a href=#730 id=730 data-nosnippet>730</a>                    arguments: arguments.into(),
-<a href=#731 id=731 data-nosnippet>731</a>                });
-<a href=#732 id=732 data-nosnippet>732</a>        }
-<a href=#733 id=733 data-nosnippet>733</a>        <span class="kw">let </span>ran = interp.call_program_main(program, values, <span class="kw-2">&amp;</span>name);
-<a href=#734 id=734 data-nosnippet>734</a>        <span class="kw">if </span>level.is_some() {
-<a href=#735 id=735 data-nosnippet>735</a>            interp.activity.method_levels.pop();
-<a href=#736 id=736 data-nosnippet>736</a>        }
-<a href=#737 id=737 data-nosnippet>737</a>        <span class="kw">return </span>ran.map(NativeStarted::Ran);
-<a href=#738 id=738 data-nosnippet>738</a>    };
-<a href=#739 id=739 data-nosnippet>739</a>    <span class="kw">let </span>name = <span class="kw">match </span>name {
-<a href=#740 id=740 data-nosnippet>740</a>        <span class="prelude-val">Some</span>(name) =&gt; name.to_vec(),
-<a href=#741 id=741 data-nosnippet>741</a>        <span class="prelude-val">None </span>=&gt; interp.routine_directive_name(program, directive),
-<a href=#742 id=742 data-nosnippet>742</a>    };
-<a href=#743 id=743 data-nosnippet>743</a>    <span class="kw">let </span>started = interp.begin_installed_routine(program, directive, <span class="kw-2">&amp;mut </span>values, <span class="kw-2">&amp;</span>name)<span class="question-mark">?</span>;
-<a href=#744 id=744 data-nosnippet>744</a>    <span class="comment">// `.context~executable` inside answers the object the call came through:
-<a href=#745 id=745 data-nosnippet>745</a>    // `r~call == r` and `r~copy~call == r~copy`.
-<a href=#746 id=746 data-nosnippet>746</a>    </span><span class="kw">if let </span>NativeStarted::Entered(<span class="kw">_</span>) = started {
-<a href=#747 id=747 data-nosnippet>747</a>        interp.activation_mut().cold_mut().executable = <span class="prelude-val">Some</span>(receiver);
-<a href=#748 id=748 data-nosnippet>748</a>    }
-<a href=#749 id=749 data-nosnippet>749</a>    <span class="prelude-val">Ok</span>(started)
-<a href=#750 id=750 data-nosnippet>750</a>}
+<a href=#675 id=675 data-nosnippet>675</a>        <span class="kw">let </span>executable = <span class="kw">match </span>sent {
+<a href=#676 id=676 data-nosnippet>676</a>            (<span class="string">b""</span>, <span class="kw">_</span>) =&gt; <span class="kw">crate</span>::RoutineObject::Given(receiver),
+<a href=#677 id=677 data-nosnippet>677</a>            (message, arguments) =&gt; <span class="kw">crate</span>::RoutineObject::Sent {
+<a href=#678 id=678 data-nosnippet>678</a>                routine: receiver,
+<a href=#679 id=679 data-nosnippet>679</a>                message,
+<a href=#680 id=680 data-nosnippet>680</a>                array: (message == <span class="string">b"CALLWITH"</span>)
+<a href=#681 id=681 data-nosnippet>681</a>                    .then(|| arguments.first().copied().flatten())
+<a href=#682 id=682 data-nosnippet>682</a>                    .flatten(),
+<a href=#683 id=683 data-nosnippet>683</a>            },
+<a href=#684 id=684 data-nosnippet>684</a>        };
+<a href=#685 id=685 data-nosnippet>685</a>        <span class="kw">return </span>interp
+<a href=#686 id=686 data-nosnippet>686</a>            .run_library_routine(code, <span class="kw-2">&amp;</span>name, <span class="kw-2">&amp;</span>values, executable)
+<a href=#687 id=687 data-nosnippet>687</a>            .map(|started| <span class="kw">match </span>started {
+<a href=#688 id=688 data-nosnippet>688</a>                <span class="kw">crate</span>::run::Started::Ran(value) =&gt; NativeStarted::Ran(value),
+<a href=#689 id=689 data-nosnippet>689</a>                <span class="kw">crate</span>::run::Started::Entered =&gt; NativeStarted::Entered(<span class="kw">super</span>::Then::Pass),
+<a href=#690 id=690 data-nosnippet>690</a>            });
+<a href=#691 id=691 data-nosnippet>691</a>    }
+<a href=#692 id=692 data-nosnippet>692</a>    <span class="kw">let </span>row = <span class="kw">match </span>record.routine {
+<a href=#693 id=693 data-nosnippet>693</a>        <span class="prelude-val">Some</span>((program, directive)) =&gt; {
+<a href=#694 id=694 data-nosnippet>694</a>            interp.rexx_routine_row(<span class="kw">crate</span>::InstalledRoutine { program, directive })
+<a href=#695 id=695 data-nosnippet>695</a>        }
+<a href=#696 id=696 data-nosnippet>696</a>        <span class="prelude-val">None </span>=&gt; interp.rexx_routine_object(receiver),
+<a href=#697 id=697 data-nosnippet>697</a>    };
+<a href=#698 id=698 data-nosnippet>698</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(row) = row {
+<a href=#699 id=699 data-nosnippet>699</a>        <span class="kw">return </span>interp
+<a href=#700 id=700 data-nosnippet>700</a>            .run_internal_given(row, <span class="kw">crate</span>::run::InternalName::Row, <span class="kw-2">&amp;mut </span>values, <span class="number">0</span>, receiver)
+<a href=#701 id=701 data-nosnippet>701</a>            .map(|started| <span class="kw">match </span>started {
+<a href=#702 id=702 data-nosnippet>702</a>                Started::Ran(value) =&gt; NativeStarted::Ran(<span class="prelude-val">Some</span>(value)),
+<a href=#703 id=703 data-nosnippet>703</a>                Started::Entered =&gt; NativeStarted::Entered(Then::Pass),
+<a href=#704 id=704 data-nosnippet>704</a>            });
+<a href=#705 id=705 data-nosnippet>705</a>    }
+<a href=#706 id=706 data-nosnippet>706</a>    <span class="kw">let </span><span class="prelude-val">Some</span>((program, directive)) = record.routine <span class="kw">else </span>{
+<a href=#707 id=707 data-nosnippet>707</a>        <span class="kw">let </span><span class="kw">crate</span>::ExecutableSource::Main { program } = record.source <span class="kw">else </span>{
+<a href=#708 id=708 data-nosnippet>708</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Loud::unrecorded_executable().into());
+<a href=#709 id=709 data-nosnippet>709</a>        };
+<a href=#710 id=710 data-nosnippet>710</a>        <span class="kw">let </span>name = <span class="kw">match </span>name {
+<a href=#711 id=711 data-nosnippet>711</a>            <span class="prelude-val">Some</span>(name) =&gt; name.to_vec(),
+<a href=#712 id=712 data-nosnippet>712</a>            <span class="prelude-val">None </span>=&gt; <span class="kw">match </span>interp
+<a href=#713 id=713 data-nosnippet>713</a>                .programs
+<a href=#714 id=714 data-nosnippet>714</a>                .get(program)
+<a href=#715 id=715 data-nosnippet>715</a>                .and_then(|program| program.source.image_name())
+<a href=#716 id=716 data-nosnippet>716</a>            {
+<a href=#717 id=717 data-nosnippet>717</a>                <span class="prelude-val">Some</span>(name) =&gt; name.to_vec(),
+<a href=#718 id=718 data-nosnippet>718</a>                <span class="prelude-val">None </span>=&gt; interp.program_display_name(program).to_vec(),
+<a href=#719 id=719 data-nosnippet>719</a>            },
+<a href=#720 id=720 data-nosnippet>720</a>        };
+<a href=#721 id=721 data-nosnippet>721</a>        <span class="kw">let </span>(message, arguments) = sent;
+<a href=#722 id=722 data-nosnippet>722</a>        <span class="kw">let </span>level = (!message.is_empty())
+<a href=#723 id=723 data-nosnippet>723</a>            .then(|| interp.lookup(receiver, message, <span class="prelude-val">None</span>))
+<a href=#724 id=724 data-nosnippet>724</a>            .flatten();
+<a href=#725 id=725 data-nosnippet>725</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(resolution) = level {
+<a href=#726 id=726 data-nosnippet>726</a>            <span class="comment">// A level held aside goes on below this one
+<a href=#727 id=727 data-nosnippet>727</a>            // ([`Interp::deferred_level`]).
+<a href=#728 id=728 data-nosnippet>728</a>            </span><span class="kw">if </span>interp.activity.deferred_level.is_some() {
+<a href=#729 id=729 data-nosnippet>729</a>                interp.raise_deferred_level();
+<a href=#730 id=730 data-nosnippet>730</a>            }
+<a href=#731 id=731 data-nosnippet>731</a>            <span class="kw">let </span>caller = interp.running_activation().map(|activation| activation.id);
+<a href=#732 id=732 data-nosnippet>732</a>            interp
+<a href=#733 id=733 data-nosnippet>733</a>                .activity
+<a href=#734 id=734 data-nosnippet>734</a>                .method_levels
+<a href=#735 id=735 data-nosnippet>735</a>                .push(<span class="kw">crate</span>::activity::MethodLevel {
+<a href=#736 id=736 data-nosnippet>736</a>                    caller,
+<a href=#737 id=737 data-nosnippet>737</a>                    name: message.into(),
+<a href=#738 id=738 data-nosnippet>738</a>                    resolution: <span class="prelude-val">Some</span>(resolution),
+<a href=#739 id=739 data-nosnippet>739</a>                    receiver,
+<a href=#740 id=740 data-nosnippet>740</a>                    arguments: arguments.into(),
+<a href=#741 id=741 data-nosnippet>741</a>                });
+<a href=#742 id=742 data-nosnippet>742</a>        }
+<a href=#743 id=743 data-nosnippet>743</a>        <span class="kw">let </span>ran = interp.call_program_main(program, values, <span class="kw-2">&amp;</span>name);
+<a href=#744 id=744 data-nosnippet>744</a>        <span class="kw">if </span>level.is_some() {
+<a href=#745 id=745 data-nosnippet>745</a>            interp.activity.method_levels.pop();
+<a href=#746 id=746 data-nosnippet>746</a>        }
+<a href=#747 id=747 data-nosnippet>747</a>        <span class="kw">return </span>ran.map(NativeStarted::Ran);
+<a href=#748 id=748 data-nosnippet>748</a>    };
+<a href=#749 id=749 data-nosnippet>749</a>    <span class="kw">let </span>name = <span class="kw">match </span>name {
+<a href=#750 id=750 data-nosnippet>750</a>        <span class="prelude-val">Some</span>(name) =&gt; name.to_vec(),
+<a href=#751 id=751 data-nosnippet>751</a>        <span class="prelude-val">None </span>=&gt; interp.routine_directive_name(program, directive),
+<a href=#752 id=752 data-nosnippet>752</a>    };
+<a href=#753 id=753 data-nosnippet>753</a>    <span class="kw">let </span>started = interp.begin_installed_routine(program, directive, <span class="kw-2">&amp;mut </span>values, <span class="kw-2">&amp;</span>name)<span class="question-mark">?</span>;
+<a href=#754 id=754 data-nosnippet>754</a>    <span class="comment">// `.context~executable` inside answers the object the call came through:
+<a href=#755 id=755 data-nosnippet>755</a>    // `r~call == r` and `r~copy~call == r~copy`.
+<a href=#756 id=756 data-nosnippet>756</a>    </span><span class="kw">if let </span>NativeStarted::Entered(<span class="kw">_</span>) = started {
+<a href=#757 id=757 data-nosnippet>757</a>        interp.activation_mut().cold_mut().executable = <span class="prelude-val">Some</span>(receiver);
+<a href=#758 id=758 data-nosnippet>758</a>    }
+<a href=#759 id=759 data-nosnippet>759</a>    <span class="prelude-val">Ok</span>(started)
+<a href=#760 id=760 data-nosnippet>760</a>}
 </code></pre></div></section></main></body></html>

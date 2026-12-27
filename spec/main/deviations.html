@@ -345,9 +345,9 @@ call is blocked, every other activity waits. In ooRexx the others run
 (<a href="concurrency/activities.html#r-conc.activities.deviation.16">rule</a>). An <code>OPEN</code> for reading of a FIFO that
 waits for a writer is not among them: the others run during it, as in ooRexx
 (<a href="builtins/stream.html#r-bif.stream.open.fifo">rule</a>), and neither are LINEIN, CHARIN, CHARS, LINES
-and ARRAYIN waiting for input of a named pipe that was not opened as a stream
-of records (<a href="builtins/linein.html#r-bif.linein.transient">rule</a>). Narrowed by the owner on
-2026-12-25, for <code>OPEN</code> and for LINEIN and CHARIN.</p>
+and ARRAYIN waiting for input of a named pipe, also one opened as a stream of
+records (<a href="builtins/linein.html#r-bif.linein.transient">rule</a>). Narrowed by the owner on 2026-12-25,
+for <code>OPEN</code> and for LINEIN and CHARIN, and on 2026-12-26 for streams of records.</p>
 <p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.16"><code>conc.activities.deviation.16</code></a>.</p>
 <h2 id="deviation-17"><a class="header" href="#deviation-17">17. Withdrawn</a></h2>
 <p>A HALT sent to an activity while others run during its nested wait is taken at
@@ -2636,6 +2636,13 @@ which for a connection or data that never comes is for ever
 (<a href="rxsock/sockets.html#r-rxsock.sockets.deviation.293">rule</a>). Ruled by the owner on 2026-12-26
 (#1690).</p>
 <p class="deviation-uses">Stated in <a href="rxsock/sockets.html#r-rxsock.sockets.deviation.293"><code>rxsock.sockets.deviation.293</code></a>.</p>
+<h2 id="deviation-295"><a class="header" href="#deviation-295">295. Help for the command</a></h2>
+<p><code>rexx -h</code> and <code>rexx --help</code> with no program write a help text that lists the
+option words to standard output and end with the status 0
+(<a href="environment/invocation.html#r-env.invocation.deviation.295">rule</a>). ooRexx gives the usage text and the
+status 255 for them, as for any option word that it does not know. A command
+that names a program runs it on both. Ruled by the owner on 2026-12-26.</p>
+<p class="deviation-uses">Stated in <a href="environment/invocation.html#r-env.invocation.deviation.295"><code>env.invocation.deviation.295</code></a>.</p>
 <h2 id="deviation-298"><a class="header" href="#deviation-298">298. A host's signals once its programs have ended</a></h2>
 <p>A host's SIGINT, SIGTERM, SIGHUP and SIGPIPE have the actions the host gave them
 again once the last program that it ran with <code>RexxStart</code> and the last instance

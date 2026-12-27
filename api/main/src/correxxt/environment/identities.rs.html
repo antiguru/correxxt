@@ -175,7 +175,7 @@
 <a href=#175 id=175 data-nosnippet>175</a>            }
 <a href=#176 id=176 data-nosnippet>176</a>        }
 <a href=#177 id=177 data-nosnippet>177</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(found) = built {
-<a href=#178 id=178 data-nosnippet>178</a>            <span class="kw">let </span>live = <span class="self">self</span>.heap.get(found).is_some();
+<a href=#178 id=178 data-nosnippet>178</a>            <span class="kw">let </span>live = <span class="self">self</span>.heap.peek(found).is_some();
 <a href=#179 id=179 data-nosnippet>179</a>            <span class="macro">debug_assert!</span>(
 <a href=#180 id=180 data-nosnippet>180</a>                live,
 <a href=#181 id=181 data-nosnippet>181</a>                <span class="string">"{package:?}'s package was asked for after it was collected"
@@ -364,7 +364,7 @@
 <a href=#364 id=364 data-nosnippet>364</a>        <span class="self">self</span>.executable_objects
 <a href=#365 id=365 data-nosnippet>365</a>            .get(method)
 <a href=#366 id=366 data-nosnippet>366</a>            .copied()
-<a href=#367 id=367 data-nosnippet>367</a>            .filter(|object| <span class="self">self</span>.heap.get(<span class="kw-2">*</span>object).is_some())
+<a href=#367 id=367 data-nosnippet>367</a>            .filter(|object| <span class="self">self</span>.heap.peek(<span class="kw-2">*</span>object).is_some())
 <a href=#368 id=368 data-nosnippet>368</a>    }
 <a href=#369 id=369 data-nosnippet>369</a>
 <a href=#370 id=370 data-nosnippet>370</a>    <span class="doccomment">/// What `RexxContext~executable` answers from a method activation running
@@ -411,7 +411,7 @@
 <a href=#411 id=411 data-nosnippet>411</a>            &amp;&amp; resolution.scope == scope
 <a href=#412 id=412 data-nosnippet>412</a>            &amp;&amp; runs(<span class="self">self</span>, resolution.method)
 <a href=#413 id=413 data-nosnippet>413</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(object) = <span class="self">self</span>.executable_objects.get(resolution.method).copied()
-<a href=#414 id=414 data-nosnippet>414</a>            &amp;&amp; <span class="self">self</span>.heap.get(object).is_some()
+<a href=#414 id=414 data-nosnippet>414</a>            &amp;&amp; <span class="self">self</span>.heap.peek(object).is_some()
 <a href=#415 id=415 data-nosnippet>415</a>        {
 <a href=#416 id=416 data-nosnippet>416</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(object);
 <a href=#417 id=417 data-nosnippet>417</a>        }
@@ -422,7 +422,7 @@
 <a href=#422 id=422 data-nosnippet>422</a>        </span><span class="kw">let </span>standing = <span class="self">self
 <a href=#423 id=423 data-nosnippet>423</a>            </span>.executable_objects
 <a href=#424 id=424 data-nosnippet>424</a>            .entries()
-<a href=#425 id=425 data-nosnippet>425</a>            .filter(|(method, object)| runs(<span class="self">self</span>, <span class="kw-2">*</span>method) &amp;&amp; <span class="self">self</span>.heap.get(<span class="kw-2">**</span>object).is_some())
+<a href=#425 id=425 data-nosnippet>425</a>            .filter(|(method, object)| runs(<span class="self">self</span>, <span class="kw-2">*</span>method) &amp;&amp; <span class="self">self</span>.heap.peek(<span class="kw-2">**</span>object).is_some())
 <a href=#426 id=426 data-nosnippet>426</a>            .min_by_key(|(method, <span class="kw">_</span>)| method.<span class="number">0</span>)
 <a href=#427 id=427 data-nosnippet>427</a>            .map(|(<span class="kw">_</span>, object)| <span class="kw-2">*</span>object);
 <a href=#428 id=428 data-nosnippet>428</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(object) = standing {

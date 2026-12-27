@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="invocation"><a class="header" href="#invocation">Invocation</a></h1>
 <p class="references">rexxref: Rexx Runtime Objects &gt; The SYSCARGS Array (.SYSCARGS); Rexx Runtime Objects &gt; The Local Directory (.LOCAL); Useful Services &gt; Distributing Programs without Source</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-41">D41</a>, <a href="../deviations.html#deviation-96">D96</a>, <a href="../deviations.html#deviation-141">D141</a>, <a href="../deviations.html#deviation-153">D153</a>, <a href="../deviations.html#deviation-277">D277</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-41">D41</a>, <a href="../deviations.html#deviation-96">D96</a>, <a href="../deviations.html#deviation-141">D141</a>, <a href="../deviations.html#deviation-153">D153</a>, <a href="../deviations.html#deviation-277">D277</a>, <a href="../deviations.html#deviation-295">D295</a></p>
 <p>A program is started by the command <code>rexx</code>, which reads the words after its
 name, finds the program, runs it, and ends with a status. This page specifies
 what the command does with its words, what a program sees of how it was
@@ -184,7 +184,8 @@ to the command: a program that is started from a shell sees them after the
 shell has quoted and split them, and a word may be empty.</p>
 <p>The command has three forms. <code>rexx</code> with a program name and any arguments runs
 a file. <code>rexx -e</code> with a string runs the string as a program. <code>rexx -v</code> prints
-a version banner. A second command, <code>rexxc</code>, <a href="#programs-without-source">translates a program into a file
+a version banner. <code>rexx -h</code> prints a help text that lists the option words. A
+second command, <code>rexxc</code>, <a href="#programs-without-source">translates a program into a file
 that holds no source</a>, which <code>rexx</code> then runs.</p>
 <blockquote>
 <p><strong>Note.</strong> The test harness starts each example's program without any words
@@ -211,13 +212,15 @@ after it is an argument, even one that begins with a minus sign. Only the
 letter after the minus sign of an option word says which option it is, in
 either case: <code>e</code> is <a href="#r-env.invocation.expression">the expression option</a>, <code>o</code>
 is <a href="#r-env.invocation.optstring">the options option</a>, <code>u</code> is <a href="#r-env.invocation.unbuffered">the unbuffered
-option</a>, and <code>v</code> is <a href="#r-env.invocation.version">the version
+option</a>, <code>v</code> is <a href="#r-env.invocation.version">the version
+option</a>, and <code>h</code> is <a href="#r-env.invocation.help">the help
 option</a>. Any later letter of the word is ignored,
 except the <code>d</code> that may follow <code>o</code>, so <code>-ev</code> is an expression option and <code>-vo</code>
 a version option. An option word whose letter is none of these, a minus sign
-alone, and a word of two minus signs are ignored, and do not end the option
-words, so that <code>-x</code> before a program name has no effect other than <a href="#r-env.invocation.syscargs">the place
-it takes in <code>.syscargs</code></a>.</p>
+alone, and a word that begins with two minus signs, other than <code>--help</code>, are
+ignored, and do not end the option words, so that <code>-x</code> before a program name
+has no effect other than <a href="#r-env.invocation.syscargs">the place it takes in
+<code>.syscargs</code></a>.</p>
 <div class="rule" id="r-env.invocation.version"><a href="#r-env.invocation.version">[env.invocation.version]</a></div>
 <p>An option word <code>-v</code>, in either case, makes the command print the version
 banner to its standard output stream and end with the status 0. It does so
@@ -227,6 +230,18 @@ What the banner says is <a href="#r-env.invocation.deviation.96">stated below</a
 that stands after the program name, or is the word after <code>-e</code>, is not an
 option word: the first is an argument and the second is the text of the
 program, and neither prints the banner.</p>
+<div class="rule" id="r-env.invocation.help"><a href="#r-env.invocation.help">[env.invocation.help]</a></div>
+<p>An option word <code>-h</code>, in either case, and the word <code>--help</code> are help words.
+Where the words end before a program name or a string is found and no <code>-v</code> is
+among them, a help word makes the command write a help text to its standard
+output stream, in place of the usage text, and end with the status 0. The text
+names the forms of the command, each option word, and the environment
+variables <code>REXX_PATH</code>, <code>REXX_UNBUFFERED</code>, <code>REXX_HEAP_LIMIT</code>, <code>RXTRACE</code> and
+<code>REXX_API_DIR</code>; its wording is not specified. An <code>-e</code> or an <code>-o</code> with no word after it still gives the usage
+text. A help word before a program name or an <code>-e</code> is ignored as any other
+option word is, so the program runs, and <code>-h</code> takes <a href="#r-env.invocation.syscargs">the place of an option
+word in <code>.syscargs</code></a>. ooRexx writes no help text,
+as <a href="#r-env.invocation.deviation.295">Deviation 295</a> says.</p>
 <div class="rule" id="r-env.invocation.unbuffered"><a href="#r-env.invocation.unbuffered">[env.invocation.unbuffered]</a></div>
 <p>An option word <code>-u</code>, in either case, makes the program's standard output and
 standard error unbuffered: each write reaches its stream as it is made,
@@ -812,6 +827,10 @@ or licence lines (<a href="../deviations.html#deviation-96">Deviation
 96</a>). Its other two lines,
 <code>Build date:</code> followed by the date of the build, and <code>Addressing mode:</code>
 followed by the width of an address in bits, are as ooRexx writes them.</p>
+<div class="rule" id="r-env.invocation.deviation.295"><a href="#r-env.invocation.deviation.295">[env.invocation.deviation.295]</a> <a class="deviation-link" href="../deviations.html#deviation-295">Deviation 295</a></div>
+<p>ooRexx ignores a help word as it ignores any option word that it does not
+know, so <code>rexx -h</code> and <code>rexx --help</code> give the usage text and the status 255
+there (<a href="../deviations.html#deviation-295">Deviation 295</a>). A command that names a program runs it on both.</p>
 <div class="rule" id="r-env.invocation.deviation.141"><a href="#r-env.invocation.deviation.141">[env.invocation.deviation.141]</a> <a class="deviation-link" href="../deviations.html#deviation-141">Deviation 141</a></div>
 <p>The argument string of a program that <code>rexx -e</code> runs is made as <a href="#r-env.invocation.arguments">the
 arguments rule</a> makes it for a program in a file,

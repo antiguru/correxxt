@@ -648,7 +648,7 @@
 <a href=#648 id=648 data-nosnippet>648</a>        <span class="prelude-val">Ok</span>(Primitive::Stem) =&gt; correxxt_core::BehaviourId::STEM,
 <a href=#649 id=649 data-nosnippet>649</a>        <span class="comment">// A value carried in its handle is its own copy (D15).
 <a href=#650 id=650 data-nosnippet>650</a>        </span><span class="prelude-val">Ok</span>(Primitive::SmallInt) =&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>(receiver),
-<a href=#651 id=651 data-nosnippet>651</a>        <span class="prelude-val">Ok</span>(Primitive::String) <span class="kw">if </span>interp.heap.get(receiver).is_none() =&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>(receiver),
+<a href=#651 id=651 data-nosnippet>651</a>        <span class="prelude-val">Ok</span>(Primitive::String) <span class="kw">if </span>interp.heap.peek(receiver).is_none() =&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>(receiver),
 <a href=#652 id=652 data-nosnippet>652</a>        <span class="prelude-val">Ok</span>(Primitive::String) =&gt; correxxt_core::BehaviourId::STRING,
 <a href=#653 id=653 data-nosnippet>653</a>        <span class="prelude-val">Ok</span>(Primitive::StackFrame) =&gt; correxxt_core::BehaviourId::OBJECT,
 <a href=#654 id=654 data-nosnippet>654</a>        <span class="comment">// For example, a copy reads and writes the variable the original names.

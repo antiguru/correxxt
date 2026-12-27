@@ -711,6 +711,16 @@ h: say 'handler'; return
 </code></pre>
 <pre><code class="language-output">x Array
 </code></pre>
+<div class="rule" id="r-native.calls.condition-object.place"><a href="#r-native.calls.condition-object.place">[native.calls.condition-object.place]</a></div>
+<p>A condition that a native routine or method raises, or that a method or routine
+without Rexx code that it called raises, arose in the native code. While the
+routine or method holds it, the condition object's <code>PACKAGE</code> and <code>PROGRAM</code> are
+those of the package whose <code>EXTERNAL</code> directive declares the native code, and
+it has no <code>POSITION</code>, as native code has no line. Once the call returns with a
+<code>SYNTAX</code> condition, the condition is the caller's: the three entries are those
+of the clause that made the call. Native code that no directive declares, such
+as a routine that <code>loadExternalRoutine</code> answers, has its caller's from the
+start.</p>
 <div class="rule" id="r-native.calls.condition-object.shared"><a href="#r-native.calls.condition-object.shared">[native.calls.condition-object.shared]</a></div>
 <p>The object that <code>GetConditionInfo</code> gives a routine is the condition object
 itself. What the routine puts into it, replaces or removes stays so when a
