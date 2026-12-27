@@ -400,21 +400,6 @@ pub(crate) fn drive_type(letter: u8) -> u32 {
     unsafe { GetDriveTypeW(root.as_ptr()) }
 }
 
-/// The name that its directory stores for the entry `name` names, its long name in the case it was
-/// made in, or `None` where there is no such entry.
-pub(crate) fn stored_name(name: &[u8]) -> Option<Vec<u8>> {
-    use std::os::windows::ffi::OsStringExt as _;
-    let path = crate::paths::os_path(name);
-    let [entry] = find_files(path).try_into().ok()?;
-    let length = entry
-        .cFileName
-        .iter()
-        .position(|unit| *unit == 0)
-        .unwrap_or(entry.cFileName.len());
-    let stored = std::ffi::OsString::from_wide(&entry.cFileName[..length]);
-    stored.into_string().ok().map(String::into_bytes)
-}
-
 /// Enumerates a Windows search path whose final component can contain wildcards.
 pub(crate) fn find_files(
     search: &std::path::Path,
