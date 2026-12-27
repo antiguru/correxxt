@@ -611,4 +611,21 @@ say n m
     );
     assert_eq!(out, summed);
     assert_eq!(bytes, data.len() + ROWS - 1, "bytes read to find each line");
+
+    // A write drops the count, and the next LINES makes it again in one read of the file.
+    let (out, bytes, _) = file_work(
+        "walk-append",
+        &data,
+        "s = .stream~new(f); s~open('both'); m = 0
+do 9; m += s~lines; m += s~linein~length; s~lineout('nineteen characters'); end
+say m
+",
+    );
+    let grown: usize = (0..9).map(|lines| data.len() + 20 * lines).sum();
+    // The first line written ends the last one, and each later one makes up for the line just read.
+    assert_eq!(out, format!("{}\n", ROWS + 8 * (ROWS - 1) + 9 * 19));
+    assert_eq!(
+        bytes, grown,
+        "bytes read to count the lines after each write"
+    );
 }

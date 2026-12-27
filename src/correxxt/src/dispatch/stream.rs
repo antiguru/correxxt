@@ -2308,12 +2308,12 @@ fn position_after(at: i64, len: usize) -> i64 {
 }
 
 /// Writes `bytes` at `at` (1-based) of an open stream, dropping the line
-/// count and any line mark the write lands at or before. The marks rest on
-/// rexxref's condition for its positioning optimizations, that nothing else
-/// writes the file meanwhile (iostrms.xml:495-500).
+/// count with its line mark, and any other line mark the write lands at or
+/// before. The marks rest on rexxref's condition for its positioning
+/// optimizations, that nothing else writes the file meanwhile
+/// (iostrms.xml:495-500).
 fn write_open(open: &mut correxxt_core::OpenFile, at: i64, bytes: &[u8]) -> std::io::Result<()> {
     open.drop_line_total();
-    open.line_total_digest = None;
     if open.line_mark().is_some_and(|(mark, _)| at <= mark) {
         open.set_line_mark(None);
         open.line_mark_digest = None;

@@ -144,21 +144,23 @@ pub(crate) fn line_count(
     text_line_count(open, size)
 }
 
-/// [`line_count`] of a text stream whose file has `size` bytes, held writes
-/// included.
-fn text_line_count(open: &mut correxxt_core::OpenFile, size: u64) -> std::io::Result<u64> {
-    // Another stream or process may have written and flushed the file since
-    // the count and the mark were made; a file of another size is counted
-    // again from its start.
+/// Drops the line count, and the line mark with it, where the count was made
+/// at another size than `size`, which the file has now: another stream or
+/// process may have written and flushed the file since. Such a file is counted
+/// again from its start.
+fn drop_if_resized(open: &mut correxxt_core::OpenFile, size: u64) {
     if open
         .line_total_size()
         .is_some_and(|counted| counted != size)
     {
         open.drop_line_total();
-        open.line_total_digest = None;
-        open.set_line_mark(None);
-        open.line_mark_digest = None;
     }
+}
+
+/// [`line_count`] of a text stream whose file has `size` bytes, held writes
+/// included.
+fn text_line_count(open: &mut correxxt_core::OpenFile, size: u64) -> std::io::Result<u64> {
+    drop_if_resized(open, size);
     if let Some(total) = open.line_total() {
         if cfg!(debug_assertions) && total_intact(open) {
             assert_eq!(
@@ -169,12 +171,35 @@ fn text_line_count(open: &mut correxxt_core::OpenFile, size: u64) -> std::io::Re
         }
         return Ok(total);
     }
+    // A mark older than the count may lie over lines that have changed since.
+    open.set_line_mark(None);
+    open.line_mark_digest = None;
     let total = count_lines_from(open.flushed(), 1)?;
+    hold_total(open, total, size);
+    Ok(total)
+}
+
+/// Holds `total` as the line count of the file, which has `size` bytes.
+fn hold_total(open: &mut correxxt_core::OpenFile, total: u64, size: u64) {
     open.set_line_total(total, size);
     if cfg!(debug_assertions) {
         open.line_total_digest = digest_before(open.flushed(), as_position(size) + 1);
     }
-    Ok(total)
+}
+
+/// Makes the line count and a line mark at `position`, which is not past the
+/// end of the file, in one read of the file from its start.
+fn count_around(
+    open: &mut correxxt_core::OpenFile,
+    position: i64,
+    size: u64,
+) -> std::io::Result<()> {
+    open.set_line_mark(None);
+    open.line_mark_digest = None;
+    let before = u64::try_from(text_line_of(open, position, size)? - 1).unwrap_or(0);
+    let after = count_lines_from(open.flushed(), offset_of(position))?;
+    hold_total(open, before + after, size);
+    Ok(())
 }
 
 /// Counts the lines again where the count that a stream holds was made at
@@ -252,7 +277,8 @@ pub(crate) fn set_mark(
 /// count is held: only the size kept with the count shows a later use of the
 /// mark that another writer has changed the file since
 /// ([`recount_if_resized`]), and a count from the old mark would have read the
-/// line as it is then.
+/// line as it is then. For the same reason a moved mark goes when the count
+/// does ([`correxxt_core::OpenFile::drop_line_total`]).
 pub(crate) fn pass_line(open: &mut correxxt_core::OpenFile, from: i64, next: i64, ended: bool) {
     let (Some((mark, line)), Some(size)) = (open.line_mark(), open.line_total_size()) else {
         return;
@@ -283,6 +309,10 @@ pub(crate) fn lines_after(
     position: i64,
     size: u64,
 ) -> std::io::Result<u64> {
+    drop_if_resized(open, size);
+    if open.line_total().is_none() {
+        count_around(open, position, size)?;
+    }
     let total = text_line_count(open, size)?;
     let before = u64::try_from(text_line_of(open, position, size)? - 1).unwrap_or(0);
     let answer = total.saturating_sub(before);
