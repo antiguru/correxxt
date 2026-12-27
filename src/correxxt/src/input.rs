@@ -733,14 +733,10 @@ impl Interp {
     /// Up to `wanted` bytes of `.input`, for `.STDIN~CHARIN`: from a pipe it
     /// waits until all of them have come or the input has ended. `None` where
     /// a halt ended the wait, as an interrupted read: what had come of the
-    /// count is dropped (`r[bif.charin.transient]`).
+    /// count stays for the next read (`r[bif.charin.transient]`).
     pub(crate) fn input_bytes(&mut self, wanted: usize) -> Result<Option<Vec<u8>>, Failure> {
         self.hand_over_before_read();
         if !self.fill_stdin(Need::Bytes(wanted))? {
-            if let Source::Stdin(stdin) = &mut self.input.source {
-                stdin.line_scan.consume(stdin.buffered.len());
-                stdin.buffered.clear();
-            }
             return Ok(None);
         }
         Ok(Some(self.input.read_bytes(wanted)))
@@ -793,17 +789,25 @@ impl Interp {
                     });
                 }));
             }
+            // A named halt that reaches another activity leaves this read waiting.
             let mut halted = false;
+            let mut all = Vec::new();
             for post in self.timer.idle() {
                 match post {
                     crate::scheduler::Posted::Input(chunk) => self.input.receive(chunk),
-                    crate::scheduler::Posted::Halt => halted = true,
+                    crate::scheduler::Posted::Halt(arrived) => all.push(arrived),
+                    crate::scheduler::Posted::HaltNamed(named) => {
+                        halted |= self.halt_named(named);
+                    }
                     other => kept.push_back(other),
                 }
             }
+            halted |= !all.is_empty();
+            for arrived in all {
+                self.halt_all_for(arrived);
+            }
             if halted {
                 self.input.interrupted();
-                self.halt_all();
                 return Ok(false);
             }
         }

@@ -191,14 +191,14 @@ static LIBRARY_REXX_METHODS: &[NativeExternal] = &[
         super::stream::open,
         Receiver::Read,
     ),
-    implemented(
+    scoped(
         "stream_chars",
         Family::Stream,
         Arity::Fixed(0),
         super::stream::chars,
         Receiver::Read,
     ),
-    implemented(
+    scoped(
         "stream_lines",
         Family::Stream,
         Arity::Counted,
@@ -240,14 +240,14 @@ static LIBRARY_REXX_METHODS: &[NativeExternal] = &[
         super::stream::charout,
         Receiver::Read,
     ),
-    implemented(
+    scoped(
         "stream_charin",
         Family::Stream,
         Arity::Counted,
         super::stream::charin,
         Receiver::Read,
     ),
-    implemented(
+    scoped(
         "stream_linein",
         Family::Stream,
         Arity::Counted,
@@ -261,7 +261,7 @@ static LIBRARY_REXX_METHODS: &[NativeExternal] = &[
         super::stream::lineout,
         Receiver::Read,
     ),
-    implemented(
+    scoped(
         "stream_arrayin",
         Family::Stream,
         Arity::Fixed(1),

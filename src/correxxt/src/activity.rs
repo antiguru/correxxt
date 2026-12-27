@@ -145,11 +145,6 @@ pub(crate) struct Activity {
     /// body, until Rexx code starts and pushes it onto
     /// [`Activity::method_levels`].
     pub(crate) deferred_level: Option<DeferredLevel>,
-    /// The identity of the primitive method running on this Rust stack,
-    /// innermost, while its code runs: the class it was borrowed from is
-    /// what a refusal of a receiver of another class names
-    /// ([`crate::Interp::receiver_kind_name`]).
-    pub(crate) native_method: Option<correxxt_core::MethodId>,
     /// While [`crate::Interp::run_loaded`] installs a program's directives, the
     /// settings `::OPTIONS NUMERIC INHERIT` inherits from there: the outer
     /// `Some` says an install is running, the inner value is its caller's.
@@ -335,6 +330,10 @@ pub(crate) struct Activity {
     /// re-raises in the caller, rather than one its arguments' conversion
     /// raised on the way in.
     pub(crate) native_reraise: bool,
+    /// The threads the activity's native code has run on, as
+    /// [`crate::signal::current_thread`] names them, each once: what
+    /// `RexxSetHalt` finds the activity by ([`crate::scheduler::Named`]).
+    pub(crate) native_threads: Vec<usize>,
     /// Whether the failure an extension's method or routine call is answering
     /// is the error the native boundary reports for an untrapped `HALT` or
     /// `NOMETHOD` the call raised. It is reported from the native level, which
@@ -342,10 +341,11 @@ pub(crate) struct Activity {
     /// line; and the native call has given up a method's receiver by then, so
     /// a method's level reports itself as a routine's.
     pub(crate) native_reported_on_return: bool,
-    /// The activation a redirection's input reader is sending `LINEIN` from,
-    /// for as long as that send runs. A condition
-    /// raised straight into it is taken by the reader and ends the input.
-    pub(crate) input_dispatch: Option<crate::activation::ActivationId>,
+    /// The activation that [`Interp::dispatching`](crate::Interp::dispatching)
+    /// runs code from: a redirection's input reader sending `LINEIN`, or the
+    /// end of the redirection of a command that a condition ended. A condition
+    /// raised straight into it is taken by the dispatcher and meets no trap.
+    pub(crate) dispatcher: Option<crate::activation::ActivationId>,
     /// The innermost write of a command handler's lines to a redirection's
     /// target that is running.
     pub(crate) target_write: Option<crate::command::environments::TargetWrite>,
@@ -353,7 +353,7 @@ pub(crate) struct Activity {
     /// each runs its code on a fresh activation stack, with no Rexx caller.
     pub(crate) api_bases: Vec<ApiBase>,
     /// Whether the dispatcher took a condition during the current send.
-    pub(crate) input_dispatch_trapped: bool,
+    pub(crate) dispatcher_trapped: bool,
     /// A SYNTAX or thrown condition the dispatcher took, which is
     /// handed to the command's own callout to raise once the
     /// command completes.
@@ -837,7 +837,6 @@ impl Activity {
             catch_paused: _,
             builtin_answered_nothing: _,
             // Read only by a refusal a running primitive raises.
-            native_method: _,
             install_caller: _,
             install_call: _,
             value_buffer: _,
@@ -897,11 +896,12 @@ impl Activity {
             failure_frame: _,
             failure_frames: _,
             native_reraise: _,
+            native_threads: _,
             native_reported_on_return: _,
-            input_dispatch: _,
+            dispatcher: _,
             target_write: _,
             api_bases: _,
-            input_dispatch_trapped: _,
+            dispatcher_trapped: _,
             input_dispatch_syntax: _,
             failure_origin: _,
             failure_propagated: _,
@@ -1042,7 +1042,6 @@ impl Activity {
             internal_depth: 0,
             method_levels: Vec::new(),
             deferred_level: None,
-            native_method: None,
             install_caller: None,
             install_call: None,
             clause_state: ClauseState::new(),
@@ -1091,11 +1090,12 @@ impl Activity {
             failure_propagated: Propagated::default(),
             failure_reraised: false,
             native_reraise: false,
+            native_threads: Vec::new(),
             native_reported_on_return: false,
-            input_dispatch: None,
+            dispatcher: None,
             target_write: None,
             api_bases: Vec::new(),
-            input_dispatch_trapped: false,
+            dispatcher_trapped: false,
             input_dispatch_syntax: None,
             clause_line_override: None,
             fragment_depth: 0,
@@ -1256,7 +1256,6 @@ impl Activity {
             method_levels,
             deferred_level,
             // An identity, which holds no object.
-            native_method: _,
             install_caller: _,
             install_call: _,
             clause_state: _,
@@ -1313,14 +1312,16 @@ impl Activity {
             failure_origin: _,
             failure_propagated: _,
             failure_reraised: _,
+            // Thread names.
+            native_threads: _,
             // Flags and an activation identity.
             native_reraise: _,
             native_reported_on_return: _,
-            input_dispatch: _,
+            dispatcher: _,
             target_write,
             // Activation identities and native rows.
             api_bases: _,
-            input_dispatch_trapped: _,
+            dispatcher_trapped: _,
             // A condition, whose ADDITIONAL `pending_additional` roots.
             input_dispatch_syntax: _,
             clause_line_override: _,
@@ -1501,6 +1502,7 @@ impl Activity {
             request: _,
             polled: _,
             wakes: _,
+            signals: _,
             fragment_depth: _,
             trace_failure: _,
         } in pending_traps

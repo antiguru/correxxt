@@ -292,6 +292,8 @@ pub(crate) static INTERNAL_ROUTINES: &[InternalRoutine] = &[
             { windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_TEMPORARY },
         >,
     ),
+    // Not on the other Unix-like systems (`util.syslinver.linux`).
+    #[cfg(any(target_os = "linux", windows))]
     util_run("SysLinVer", crate::builtin::rexxutil::version),
     util_run("SysLoadFuncs", crate::builtin::rexxutil::load_funcs),
     util_run(

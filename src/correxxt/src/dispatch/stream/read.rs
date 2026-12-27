@@ -29,15 +29,18 @@ pub(super) fn read_at(
     }
     let mut chunk = [0; CHUNK];
     let file = open.flushed();
+    let mut waits = false;
     while len > 0 {
+        if would_wait(file) {
+            waits = true;
+            break;
+        }
         let wanted = len.min(chunk.len());
         let read = match file.read(&mut chunk[..wanted]) {
             Ok(read) => read,
-            // A signal that ends the wait leaves the bytes kept for the next
-            // read kept for the one after; what this read took from the input
-            // is lost, as in ooRexx (`r[bif.charin.transient]`).
+            // A signal that ends the wait keeps what this read had taken for the next read, as
+            // a LINEIN keeps the part of its line (`r[bif.charin.transient]`).
             Err(error) => {
-                out.truncate(kept);
                 open.keep_unread(out);
                 return Err(error);
             }
@@ -48,7 +51,83 @@ pub(super) fn read_at(
         out.extend_from_slice(&chunk[..read]);
         len -= read;
     }
+    if waits {
+        // Everything read so far waits for the read that runs once data has come, or for the
+        // next read where a halt ends the wait.
+        open.keep_unread(out);
+        return Err(std::io::ErrorKind::WouldBlock.into());
+    }
     Ok(out)
+}
+
+thread_local! {
+    /// Whether a read of a transient stream that would wait parks instead ([`OffBaton`]).
+    static OFF_BATON: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The descriptor a read that parked waits on, until its caller takes it ([`take_wait`]).
+    static WAITS_ON: std::cell::Cell<Option<i32>> = const { std::cell::Cell::new(None) };
+}
+
+/// While this lives, a read of a pipe or FIFO that would wait for data answers
+/// [`std::io::ErrorKind::WouldBlock`] instead, leaving what it read for the next read, and
+/// [`take_wait`] names the descriptor to wait on, so that the activity waits off the baton
+/// (`bif.linein.transient`).
+pub(super) struct OffBaton {
+    before: bool,
+}
+
+impl OffBaton {
+    pub(super) fn enter() -> OffBaton {
+        WAITS_ON.set(None);
+        OffBaton {
+            before: OFF_BATON.replace(true),
+        }
+    }
+}
+
+impl Drop for OffBaton {
+    fn drop(&mut self) {
+        OFF_BATON.set(self.before);
+    }
+}
+
+/// The descriptor that a read which answered [`std::io::ErrorKind::WouldBlock`] waits on.
+pub(super) fn take_wait() -> Option<i32> {
+    WAITS_ON.take()
+}
+
+/// Whether a read has parked since the [`OffBaton`] was entered.
+pub(super) fn waits() -> bool {
+    WAITS_ON.get().is_some()
+}
+
+/// Whether a read of `file` now would wait, where an [`OffBaton`] lives: no data, no end of input
+/// and no error is ready on it. A terminal is read as before, and so is a file whose readiness
+/// cannot be learned.
+#[cfg(unix)]
+fn would_wait(file: &std::fs::File) -> bool {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    use std::os::fd::AsRawFd as _;
+    if !OFF_BATON.get() || std::io::IsTerminal::is_terminal(file) {
+        return false;
+    }
+    let zero = Timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    let mut polled = [PollFd::new(file, PollFlags::IN)];
+    let ready = match poll(&mut polled, Some(&zero)) {
+        Ok(_) => !polled[0].revents().is_empty(),
+        Err(_) => true,
+    };
+    if !ready {
+        WAITS_ON.set(Some(file.as_raw_fd()));
+    }
+    !ready
+}
+
+#[cfg(not(unix))]
+fn would_wait(_file: &std::fs::File) -> bool {
+    false
 }
 
 /// Whether data waits on a transient stream (rexxref iostrms.xml:189-193). A
@@ -90,6 +169,9 @@ pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
     }
     let mut byte = [0u8];
     if waits {
+        if would_wait(open.flushed()) {
+            return false;
+        }
         return match open.flushed().read(&mut byte) {
             Ok(0) => false,
             Ok(_) => {
@@ -156,7 +238,12 @@ fn read_line_chunks<const SCRATCH: usize>(
             // A signal that ends the wait keeps the part of the line read so
             // far for the next read (`r[bif.linein.transient]`).
             transient = match read_at(open, at, 1) {
-                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        std::io::ErrorKind::Interrupted | std::io::ErrorKind::WouldBlock
+                    ) =>
+                {
                     open.keep_unread(line);
                     return Err(error);
                 }

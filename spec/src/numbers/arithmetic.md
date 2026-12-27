@@ -237,6 +237,20 @@ c: say condition('o')~code
 26.12
 ```
 
+r[num.arithmetic.integer.whole]
+Where the divisor is larger than the dividend, `//` answers the whole
+dividend, and rounds it to DIGITS digits as it rounds any remainder, so that
+the digit the cut keeps beyond DIGITS does not reach a later operation.
+
+```rexx
+a = 1234567896 // 99999999999
+say a (a * 3) (0.1234567896 // 1 * 3) (-1234567896 // 99999999999 * 3)
+```
+
+```output
+1.23456790E+9 3.70370370E+9 0.370370370 -3.70370370E+9
+```
+
 ## Powers
 
 r[num.arithmetic.exponent]

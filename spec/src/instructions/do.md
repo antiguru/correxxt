@@ -682,7 +682,7 @@ try:
     say 'pass' it
   end
   return
-e: say condition('o')~code condition('o')~message
+e: say condition('o')~code
   return
 ::class sup subclass supplier
 ::method init
@@ -692,9 +692,9 @@ e: say condition('o')~code condition('o')~message
   return .local~answer
 ```
 
-```output no-oracle
-34.906 Result of a supplier's AVAILABLE method must be exactly "0" or "1"; found "The NIL object".
-91.999 No result returned from message "AVAILABLE".
+```output
+34.906
+91.999
 ```
 
 ## Conditions

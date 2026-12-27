@@ -51,7 +51,8 @@ fn alarm_woken(interp: &mut Interp, handle: ObjRef) -> Result<Option<ObjRef>, Fa
 /// posts the timer, each waiter reading its own object's `CANCELED`. Where
 /// the post woke a waiter, the caller yields once so that the waiter has run
 /// when the call returns: a second `cancel` finds the timer cleared and sends
-/// its target nothing (Deviation 119).
+/// its target nothing, as ooRexx does for a ticker (Deviation 119 for an
+/// alarm).
 pub(super) fn stop_timer(
     interp: &mut Interp,
     _cleared: Cleared,

@@ -113,7 +113,7 @@ fn change<R>(
     };
     match held {
         Some(held) => Ok(change(held)),
-        None => Err(Raised::receiver_kind(&interp.receiver_kind_name("TLSOptions")).into()),
+        None => Err(Raised::receiver_kind("TLSOptions").into()),
     }
 }
 
@@ -220,10 +220,10 @@ pub(crate) fn init(
     let Some(Body::Instance { native, .. }) =
         interp.heap.get_mut(receiver).map(|object| &mut object.body)
     else {
-        return Err(Raised::receiver_kind(&interp.receiver_kind_name("TLSOptions")).into());
+        return Err(Raised::receiver_kind("TLSOptions").into());
     };
     if native.is_some() {
-        return Err(Raised::receiver_kind(&interp.receiver_kind_name("TLSOptions")).into());
+        return Err(Raised::receiver_kind("TLSOptions").into());
     }
     *native = Some(Box::new(NativeState::Extension(ExtensionState::new(
         Box::new(Held::default()),
@@ -355,16 +355,8 @@ pub(crate) fn certificate(
     read(interp, receiver)?;
     let file = interp.string_representation(args[0].unwrap_or(ObjRef::NIL))?;
     let password = text_or(interp, args, 1, b"")?;
-    let identity =
-        files::identity(&path(interp, &file), &password).map_err(|why| unusable(&file, &why))?;
-    if let Err(problem) = config::check_identity(&identity.chain, &identity.key) {
-        let why = match problem {
-            rustls::Error::InconsistentKeys(_) => FileError::KeyMismatch,
-            _ => FileError::KeyUnreadable(None),
-        };
-        return Err(unusable(&file, &why));
-    }
-    // `.nil` is taken as an omitted `names`.
+    // `.nil` is taken as an omitted `names`. The names are checked before the
+    // file is read, as every argument is before the work.
     let names = match args
         .get(2)
         .copied()
@@ -386,6 +378,15 @@ pub(crate) fn certificate(
         }
         None => None,
     };
+    let identity =
+        files::identity(&path(interp, &file), &password).map_err(|why| unusable(&file, &why))?;
+    if let Err(problem) = config::check_identity(&identity.chain, &identity.key) {
+        let why = match problem {
+            rustls::Error::InconsistentKeys(_) => FileError::KeyMismatch,
+            _ => FileError::KeyUnreadable(None),
+        };
+        return Err(unusable(&file, &why));
+    }
     let names = names.unwrap_or_else(|| {
         x509::read(&identity.chain[0])
             .map(|fields| {

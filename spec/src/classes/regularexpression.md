@@ -252,7 +252,7 @@ exit
 r[class.regularexpression.parse]
 `parse(pattern, mode)` replaces the pattern of the expression and, when `mode`
 is given, its mode; without it the mode stays what it was. It answers a code:
-0 when the pattern was read, and otherwise one of 1 to 6 that [the next
+0 when the pattern was read, and otherwise one of 1 to 7 that [the next
 rule](r:class.regularexpression.parse.codes) lists. The pattern is required.
 The arguments are checked as [the argument
 rule](r:class.regularexpression.args) says, and a `mode` that is not `MAXIMAL`
@@ -312,17 +312,19 @@ inside a count: `a{` and `a{3`. Code 5 is a count that is not a number or is
 below 2, as in `a{}`, `a{x}` and `a{1}`, and a number too large for the
 pattern to be built. Code 6 is a symbolic name in a set that is not one of the
 [defined names](r:class.regularexpression.grammar.names), or has no closing
-colon: `[:foo:]` and `[:alpha]`. `position` answers the number of characters
+colon: `[:foo:]` and `[:alpha]`. Code 7 is a pattern whose [groups are nested too
+deep](r:class.regularexpression.nesting). `position` answers the number of characters
 before the one at fault, so 0 when the first character is at fault (`*`), 1
 for `()` and 2 for `a|*`, and the length of the pattern when it ends where
-something has to follow (`(a`, `a|`, `a\`, `[`, `[a`, `[a-c`). Two kinds of
+something has to follow (`(a`, `a|`, `a\`, `[`, `[a`, `[a-c`). Three kinds of
 error count differently. An error in a set other than a missing `]`, which is
 codes 3 and 6 and a `\` that ends the pattern inside a set, counts the
 characters up to and including the `[` (`[]` 1, `xy[a-]` 3, `[a\` 1,
 `xy[:foo:]` 3), and so does a set that the pattern ends before its first
 member (`q[^` 2). An error in a count, codes 4 and 5, counts those before its
-`{` (`a{` 1, `xyz{3` 3, `xyz{x}` 3). The example shows it for a pattern of
-each kind.
+`{` (`a{` 1, `xyz{3` 3, `xyz{x}` 3). Code 7 counts the characters up to and
+including the `(` of the group that is too deep. The example shows it for a pattern of
+each kind but the last.
 
 ```rexx
 re = .RegularExpression~new
@@ -502,6 +504,37 @@ empty 1 3 1 0
 nested 1 7
 empty alt 1 1 1
 then c 1 1 1 1
+```
+
+r[class.regularexpression.nesting]
+A pattern may have groups nested up to 1000 deep. The first `(` that opens a
+group inside 1000 others is error 7, whatever follows it, so `new` raises
+`SYNTAX 38.0` for such a pattern. Only the groups that are open count: a
+pattern may have any number of groups side by side, and any number of
+alternatives.
+
+```rexx
+re = .RegularExpression~new
+deep = copies('(', 1000) || 'a' || copies(')', 1000)
+say re~parse(deep) re~position re~match('a')
+say re~parse('xy(' || deep || ')') re~position
+say re~parse(copies('(', 1001)) re~position
+say re~parse(copies('(a)', 2000)) re~match(copies('a', 2000))
+say re~parse(copies('ab|', 100000) || 'cd') re~match('cd') re~match('ac')
+signal on syntax
+re = .RegularExpression~new('(' || deep || ')')
+exit
+syntax: say condition('o')~code
+::requires "rxregexp.cls"
+```
+
+```output
+0 2001 1
+7 1003
+7 1001
+0 1
+0 1 0
+38.0
 ```
 
 r[class.regularexpression.grammar.set]
@@ -836,42 +869,6 @@ gone~match('ab') => 98.901
 gone~pos('ab') => 98.901
 gone~parse('ab') => 98.901
 gone~uninit => 91.999
-```
-
-r[class.regularexpression.nesting]
-A pattern may nest groups and alternatives 99999 levels deep, each `(` and
-each `|` being a level. A pattern that nests deeper raises `SYNTAX 5`, which
-is no compile error of the pattern: `parse` leaves the expression and `!POS`
-as they were, and `new` makes no expression. ooRexx runs out of stack and
-crashes on such a pattern, and already on one of about 50000 groups
-(Deviation 88). The limit holds in optimised builds, which releases are: a
-correxxt that a plain `cargo build` makes also runs out of stack and crashes,
-on a pattern nested somewhat less deep than that.
-
-```rexx
-re = .RegularExpression~new('b')
-deep = copies('(', 99999) || 'a' || copies(')', 99999)
-say re~parse(deep) re~position re~match('a')
-say re~parse('a' || copies('|a', 99999))
-x = re~parse(deep)
-signal on syntax name a
-say re~parse('(' || deep || ')')
-a: say condition('o')~code re~position re~match('a')
-signal on syntax name b
-say re~parse('a' || copies('|a', 100000))
-b: say condition('o')~code
-signal on syntax name c
-other = .RegularExpression~new('(' || deep || ')')
-c: say condition('o')~code
-::requires "rxregexp.cls"
-```
-
-```output no-oracle
-0 199999 1
-0
-5.0 199999 1
-5.0
-5.0
 ```
 
 r[class.regularexpression.deviation.89]

@@ -79,8 +79,8 @@ The library holds native methods used only by `rxregexp.cls`, whose public class
   range starts at its closing colon, which is left out unless the other end is below it.
 * **Parsing stops quietly** at the first byte that cannot continue a complete expression: `a)`
   compiles as `a`, and a second quantifier ends the pattern (`a**` is `a*`).
-* **Compile errors** are codes 1 to 6 (unexpected symbol, missing `)`, bad set, unexpected end, bad
-  count, bad class name). `new` raises 38 for a bad pattern and 93 for a bad match type; `parse`
+* **Compile errors** are codes 1 to 7 (unexpected symbol, missing `)`, bad set, unexpected end, bad
+  count, bad class name, groups nested more than 1000 deep). `new` raises 38 for a bad pattern and 93 for a bad match type; `parse`
   returns the code. After an error the object matches everything at position 0.
 * **Repetition counts** whose automaton would pass 2,000,000 states are error 5 (a Deviation).
 * **Meaning.** Alternation and repetition have their standard meaning, and every pattern compiles

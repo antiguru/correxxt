@@ -394,7 +394,12 @@ pub(in crate::dispatch) fn query_position(
                     let line = if shares_offset {
                         line_of_unwritten_output(open, position)
                     } else {
-                        line_of(open, position, record_length)
+                        // Only the write position can be behind characters that are held.
+                        let settled = match position == open.write_position {
+                            true => open.flush(),
+                            false => Ok(()),
+                        };
+                        settled.and_then(|()| line_of(open, position, record_length))
                     };
                     let line = match line {
                         Ok(line) => line,
