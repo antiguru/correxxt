@@ -198,9 +198,10 @@ directory <code>platform/&lt;platform&gt;/</code>. A library includes <code>oore
 includes all the others; a program that uses only the classic interface may
 include <code>rexx.h</code> alone, which includes the other classic and platform files.
 The files include a platform file by its bare name, so both <code>include/</code> and
-its platform directory belong on the compiler's search path. Every file may
-be included more than once, and compiles as C99 or later and as C++11 or
-later.</p>
+its platform directory belong on the compiler's search path. A release
+archive and the <code>correxxt-dev</code> package hold a platform's three files beside
+the others, so there one directory is enough. Every file may be included more
+than once, and compiles as C99 or later and as C++11 or later.</p>
 <div class="rule" id="r-native.header.platform"><a href="#r-native.header.platform">[native.header.platform]</a></div>
 <p>The names whose definition is a platform's are the types <code>REXXPFN</code>,
 <code>process_id_t</code> and <code>thread_id_t</code>, the struct <code>REXXDATETIME</code>, the type of the
