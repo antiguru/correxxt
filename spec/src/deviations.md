@@ -108,10 +108,10 @@ SysRequestMutexSem with no time limit and the wait for a command of the activity
 that the program began on, and can leave the other waits waiting for ever; its
 LINEIN on a named pipe goes on waiting until a line end or the end of the input
 comes. A halted wait for a command sets RC to -4, where ooRexx's RC is
-unpredictable. When native code asks for a halt of every activity, that halt
-wakes the same waits, and ends a LINEIN, CHARIN, CHARS or LINES waiting for
-input of a named pipe and a LINEIN or CHARIN waiting for the standard input, and
-ooRexx ends none of them. A `halt` sent to the message an activity runs ends
+unpredictable. When native code asks for a halt of every activity, or with
+`RexxSetHalt` of the one on a thread, that halt wakes the same waits, and ends a
+LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe and a LINEIN or
+CHARIN waiting for the standard input, and ooRexx ends none of them. A `halt` sent to the message an activity runs ends
 that activity's LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe
 in the same way, with the state `ERROR:4` for LINEIN and CHARIN, each keeping
 what it had taken for the next read, as on a signal; ooRexx goes on waiting. Such
@@ -270,9 +270,14 @@ from another activity lands.
 ## 23. Threads of native calls
 
 Successive native calls of one activity may run on different threads, so a
-thread-affine extension sees more than one thread. ooRexx keeps each
-activity on one thread. The depth at which recursion through native callbacks
-raises `11.1` differs too.
+thread-affine extension sees more than one thread, and one thread may run the
+native calls of several activities. `RexxSetHalt`, `RexxSetTrace` and
+`RexxResetTrace` naming the thread of a native call that has returned therefore
+reach every activity whose native code has run on that thread. ooRexx keeps each
+activity on one thread, so that the thread names that activity alone. Once the
+program has ended, `RexxSetHalt` naming such a thread answers 1, where ooRexx
+answers 0 and halts nothing. The depth at which recursion through native
+callbacks raises `11.1` differs too.
 
 ## 24. A call context used by another activity
 
@@ -2864,6 +2869,19 @@ the halt came, as for a signal. ooRexx goes on waiting until the call answers,
 which for a connection or data that never comes is for ever
 ([rule](r:rxsock.sockets.deviation.293)). Ruled by the owner on 2026-12-26
 (#1690).
+
+## 298. A host's signals once its programs have ended
+
+A host's SIGINT, SIGTERM, SIGHUP and SIGPIPE have the actions the host gave them
+again once the last program that it ran with `RexxStart` and the last instance
+it created have ended, so that a SIGTERM ends a server that has run a program,
+and so does one that comes while an instance lives and runs no program, or that
+the program ends without taking. A child that the host forks has them too. A
+handler that the host has set itself is never replaced
+([rule](r:native.threads.signals.deviation.298)). ooRexx replaces the actions
+with the first program or instance, a handler of the host's own included, and
+leaves its own in place, so that from then on the signals halt the program that
+runs, and do nothing where none does. Ruled by the owner on 2026-12-27.
 
 ## 299. The RexxUtil semaphore functions on macOS
 

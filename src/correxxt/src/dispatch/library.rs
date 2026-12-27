@@ -592,7 +592,7 @@ impl Interp {
         if !exits {
             // Registered ahead of the activation, which holds the interpreter: nothing reads
             // the registration but `RexxSetHalt` from another thread.
-            let _reachable = crate::embedding::OtherRun::enter(self.timer.inbox_ref());
+            let _reachable = self.enter_native();
             let stress = self.stress_collect;
             let pool = self.opens_variable_pool(&held);
             // A deterministic switch mode runs every native call on the baton.
@@ -877,7 +877,7 @@ impl Interp {
         pin_enter!(self, crate::pinning::PinKind::LibraryEntry);
         let mut strings = CStringPool::new();
         let thread = self.thread_context();
-        let inbox = self.timer.inbox();
+        let reachable = self.enter_native();
         let frame = self.native_token();
         // A loader or unloader is external code, so it runs as
         // `run_classic_handler` runs a classic handler. The vacancy's root
@@ -892,7 +892,6 @@ impl Interp {
                     strings: &mut strings,
                 });
                 activation.set_frame(frame);
-                let _reachable = crate::embedding::OtherRun::enter(&inbox);
                 let ran = thread.enter(&activation, |contexts| {
                     vacated.around(|| returned(invoke::hook(library, hook, contexts, &activation)))
                 });
@@ -907,12 +906,12 @@ impl Interp {
                 strings: &mut strings,
             });
             activation.set_frame(frame);
-            let _reachable = crate::embedding::OtherRun::enter(&inbox);
             let ran = thread.enter(&activation, |contexts| {
                 returned(invoke::hook(library, hook, contexts, &activation))
             });
             (ran, activation.pending())
         };
+        drop(reachable);
         let popped = self.pop_native_frame();
         pin_leave!(self);
         if let Some(number) = pending {
@@ -949,7 +948,7 @@ impl Interp {
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let mut strings = CStringPool::new();
         let thread = self.thread_context();
-        let inbox = self.timer.inbox();
+        let reachable = self.enter_native();
         let (answered, pending) = {
             let frame = self.native_token();
             let activation = Activation::new(Conversion {
@@ -957,12 +956,12 @@ impl Interp {
                 strings: &mut strings,
             });
             activation.set_frame(frame);
-            let _reachable = crate::embedding::OtherRun::enter(&inbox);
             let answered = thread.enter(&activation, |contexts| {
                 invoke::command(handler, contexts, &activation, address, issued, redirector)
             });
             (answered, activation.pending())
         };
+        drop(reachable);
         let mut popped = self.pop_native_frame();
         pin_leave!(self);
         if let Some(number) = pending {
@@ -1226,6 +1225,7 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
+                    signals: Vec::new(),
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });
@@ -1927,7 +1927,7 @@ impl OffBaton {
         thread: &correxxt_api::ffi::ThreadContext,
         post: impl FnOnce(Completion),
     ) -> Option<usize> {
-        let inbox = host.timer.inbox();
+        let _reachable = host.enter_native();
         let OffBaton {
             held,
             native,
@@ -1945,7 +1945,6 @@ impl OffBaton {
         if *pool {
             activation.open_variable_pool();
         }
-        let _reachable = crate::embedding::OtherRun::enter(&inbox);
         thread.enter(&activation, |contexts| post(held.call(native, contexts)));
         activation.pending()
     }
@@ -1974,7 +1973,6 @@ pub(crate) struct PooledCall {
     pending: Option<usize>,
     activity: ActivityId,
     baton: Arc<InterpBaton>,
-    inbox: Arc<Inbox<Posted>>,
 }
 
 impl PooledCall {
@@ -1987,7 +1985,6 @@ impl PooledCall {
         pending: Option<usize>,
         activity: ActivityId,
         baton: &Arc<InterpBaton>,
-        inbox: Arc<Inbox<Posted>>,
     ) -> PooledCall {
         PooledCall {
             work: Islanded::new((call, thread), baton),
@@ -1995,7 +1992,6 @@ impl PooledCall {
             pending,
             activity,
             baton: Arc::clone(baton),
-            inbox,
         }
     }
 
@@ -2012,7 +2008,8 @@ impl PooledCall {
             frame: self.frame,
             base: (&raw const probe).addr(),
         };
-        let entered = Lent::wait(&self.baton);
+        let mut entered = Lent::wait(&self.baton);
+        let _reachable = entered.interp().enter_native_of(self.activity);
         let (mut call, thread) = self.work.take(&self.baton);
         let (completion, mut ended, pending, blocked) = {
             let OffBaton {
@@ -2032,7 +2029,6 @@ impl PooledCall {
             if *pool {
                 activation.open_variable_pool();
             }
-            let _reachable = crate::embedding::OtherRun::enter(&self.inbox);
             let (completion, ended, blocked) = thread.enter(&activation, |contexts| {
                 drop(entered);
                 let watch = bound.map(crate::sim::native_watch::Watch::start);
@@ -3047,6 +3043,7 @@ impl Interp {
     /// Holds `failure` on the running native frame for the call to raise once
     /// the boundary has answered [`Refused::Raised`].
     pub(crate) fn hold_native_condition(&mut self, failure: Failure) -> Condition {
+        crate::scheduler::drop_ended_halts(&mut self.activity);
         let refused = match &failure {
             Failure::Raised(raised) => self.settle_failed_sends(raised).err(),
             _ => None,

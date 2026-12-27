@@ -382,6 +382,7 @@ impl Interp {
             request: false,
             polled: false,
             wakes: false,
+            signals: Vec::new(),
             fragment_depth: self.activity.fragment_depth,
             trace_failure: Some(failure),
         });
