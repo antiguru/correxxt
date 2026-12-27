@@ -2120,6 +2120,201 @@ fn a_halt_from_another_thread_reaches_a_native_calls_activity() {
     );
 }
 
+/// The class of [`a_request_names_the_activity_on_a_thread`]'s activities: `loops` until the
+/// activity in `holds` is past its native call, and each reports whether it was halted and its
+/// trace setting then.
+const NAMED_HALT_WORKER: &str = "\
+::class worker
+::method init
+  expose asked
+  use strict arg asked
+::method loops unguarded
+  expose asked
+  signal on halt
+  if arg(1, 'e') then call here arg(1)
+  do until asked~isposted
+    call syssleep .01
+  end
+  call syssleep .05
+  return 'ran on' trace()
+halt: return 'halted' trace()
+::method holds unguarded
+  expose asked
+  signal on halt
+  call hold arg(1)
+  asked~post
+  return 'ran on' trace()
+halt: asked~post
+  return 'halted' trace()
+::method names unguarded
+  expose asked
+  signal on halt
+  rc = askhere()
+  asked~post
+  return rc 'ran on' trace()
+halt: asked~post
+  return rc 'halted' trace()
+";
+
+/// `RexxSetHalt` and `RexxSetTrace` reach the activity on the thread they name and no other: the
+/// main one by the thread that called `RexxStart`, one in a native call by the thread the call
+/// runs on, from another thread and from the call itself, one whose native code ran on a thread
+/// that ran no other's, and the innermost where a native call has called `RexxStart` in turn. A
+/// LINEIN of the standard input goes on waiting where another activity is halted.
+/// Standard output is the oracle's, measured with the same driver built against it.
+// spec: native.threads.named
+#[test]
+fn a_request_names_the_activity_on_a_thread() {
+    let started = "w = .worker~new(.eventsemaphore~new)\nh = w~start('holds', 1)\n\
+                   m = w~loops\nreturn 'main' m '/ held' h~result\n";
+    let held = "w = .worker~new(.eventsemaphore~new)\nl = w~start('loops')\n\
+                m = w~holds(1)\nreturn 'main' m '/ other' l~result\n";
+    let third = "w = .worker~new(.eventsemaphore~new)\nh = w~start('holds', 1)\n\
+                 call syssleep .2\nl = w~start('loops', 2)\n\
+                 m = w~loops\nreturn 'main' m '/ held' h~result '/ third' l~result\n";
+    let itself = "w = .worker~new(.eventsemaphore~new)\nh = w~start('names')\n\
+                  m = w~loops\nreturn 'main' m '/ itself' h~result\n";
+    let reader = "signal on halt\nw = .worker~new(.eventsemaphore~new)\n\
+                  h = w~start('holds', 1)\n\
+                  do until noted() > 0; call syssleep .01; end\nl = linein()\n\
+                  return 'main read' l '/ held' h~result\n\
+                  halt: return 'main halted / held' h~result\n";
+    let nested = "signal on halt\nn = nested('signal on halt; call hold 1; return ' ||,\n\
+                  '\"ran on\"; halt: return \"halted\"')\ndo 3; nop; end\n\
+                  return 'main ran on' trace() '/ nested' n\n\
+                  halt: return 'main halted / nested' n\n";
+    for (name, program, which, what, expected) in [
+        (
+            "started",
+            started,
+            "0",
+            "halt",
+            "asked=0\nmain halted N / held ran on N\n",
+        ),
+        (
+            "started",
+            started,
+            "1",
+            "halt",
+            "asked=0\nmain ran on N / held halted N\n",
+        ),
+        (
+            "held",
+            held,
+            "0",
+            "halt",
+            "asked=0\nmain halted N / other ran on N\n",
+        ),
+        (
+            "held",
+            held,
+            "1",
+            "halt",
+            "asked=0\nmain halted N / other ran on N\n",
+        ),
+        (
+            "third",
+            third,
+            "2",
+            "halt",
+            "asked=0\nmain ran on N / held ran on N / third halted N\n",
+        ),
+        (
+            "itself",
+            itself,
+            "-1",
+            "halt",
+            "main ran on N / itself 0 halted N\n",
+        ),
+        (
+            "reader",
+            reader,
+            "1",
+            "read",
+            "asked=0\nmain read a line / held halted N\n",
+        ),
+        (
+            "nested",
+            nested,
+            "0",
+            "halt",
+            "asked=0\nmain ran on N / nested halted\n",
+        ),
+        (
+            "started",
+            started,
+            "0",
+            "trace",
+            "asked=0\nmain ran on ?R / held ran on N\n",
+        ),
+        (
+            "started",
+            started,
+            "1",
+            "trace",
+            "asked=0\nmain ran on N / held ran on ?R\n",
+        ),
+        (
+            "held",
+            held,
+            "1",
+            "trace",
+            "asked=0\nmain ran on ?R / other ran on N\n",
+        ),
+        (
+            "itself",
+            itself,
+            "-1",
+            "trace",
+            "main ran on N / itself 0 ran on ?R\n",
+        ),
+    ] {
+        let source = format!("{program}{NAMED_HALT_WORKER}");
+        let output = run_driver(
+            "namedhalt",
+            &[("named.rex", &source)],
+            &[
+                "named.rex",
+                which,
+                what,
+                if name == "third" { "2" } else { "1" },
+            ],
+        );
+        assert!(output.status.success(), "{name} {which} {what}: {output:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            expected,
+            "{name} {which} {what}"
+        );
+    }
+}
+
+/// The thread of native calls that have returned names each activity that made one there: here
+/// two activities note their thread, which is one thread, and both are halted, while the main
+/// activity, which made none, runs on. The oracle halts the one that noted the thread last
+/// (Deviation 23).
+// spec: native.threads.named.deviation.23
+#[test]
+fn a_thread_that_ran_native_calls_names_each_activity_that_made_one() {
+    let program = "w = .worker~new(.eventsemaphore~new)\nh = w~start('holds', 1)\n\
+                   call syssleep .2\nf = w~start('loops', 2)\ns = w~start('loops', 2)\n\
+                   m = w~loops\nreturn 'main' m '/ held' h~result ||,\n\
+                   ' / first' f~result '/ second' s~result\n";
+    let source = format!("{program}{NAMED_HALT_WORKER}");
+    // A directory of its own, since the test above runs the driver at the same time.
+    let output = run_binary(
+        &driver("namedhalt"),
+        "namedhalt-shared",
+        &[("named.rex", &source)],
+        &["named.rex", "2", "halt", "3"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "asked=0\nmain ran on N / held ran on N / first halted N / second halted N\n"
+    );
+}
+
 /// `RexxSetHalt` naming `RexxStart`'s thread, from another thread, while the program waits in
 /// CHARS on a named pipe that a writer feeds a second later: the halt ends the wait as a signal's
 /// does, CHARS answers 0, and the HALT is taken at the end of that clause; a later read gets the
@@ -2627,7 +2822,7 @@ fn a_sigint_during_rexx_start_halts_the_program_not_the_process() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        "before\nsleeping\nafter rc=-4 short=-4 result=(null)\nhandler afterwards: installed\n"
+        "before\nsleeping\nafter rc=-4 short=-4 result=(null)\nhandler afterwards: default\n"
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
@@ -2638,8 +2833,99 @@ fn a_sigint_during_rexx_start_halts_the_program_not_the_process() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        "before\nsleeping\nafter rc=0 short=0 result=halted\nhandler afterwards: installed\n"
+        "before\nsleeping\nafter rc=0 short=0 result=halted\nhandler afterwards: default\n"
     );
+}
+
+/// The signals of a host whose programs have ended do what the host has them do: its SIGTERM and
+/// SIGPIPE end it, the SIGINT it ignores stays ignored, a handler of its own is called, and an
+/// action it changed while a program ran stays. A SIGTERM that a program takes as a HALT, trapped
+/// or not, spares it. While an instance lives, a signal halts the program it runs, also once a
+/// `RexxStart` beside it has ended or a signal has come while it ran none, and SIGTERM ends a host
+/// whose instance runs none, one whose program ends before it takes the HALT, and a child forked
+/// while a program runs or an instance lives. The oracle keeps its own handlers and an ignored
+/// SIGPIPE in every case, the one that replaced the host's handler included, and swallows each
+/// signal but the one whose action the host changed while a program ran.
+// spec: native.threads.halt, native.threads.signals
+// spec: native.threads.signals.deviation.298
+#[test]
+fn a_hosts_signals_are_its_own_once_its_programs_have_ended() {
+    const HANGUP: i32 = 1;
+    const INTERRUPT: i32 = 2;
+    const PIPE: i32 = 13;
+    const TERMINATE: i32 = 15;
+    let live = "while the instance lives: installed installed installed ignored\n\
+                called: halted\ncalled: halted\n";
+    let before = "ignored default default default\n";
+    for (case, signal, ends, expected) in [
+        ("ended", TERMINATE, true, format!("at the end: {before}")),
+        ("ended", HANGUP, true, format!("at the end: {before}")),
+        ("ended", PIPE, true, format!("at the end: {before}")),
+        (
+            "ended",
+            INTERRUPT,
+            false,
+            format!("at the end: {before}alive\n"),
+        ),
+        (
+            "handler",
+            TERMINATE,
+            false,
+            "at the end: ignored own default default\nown handler\nalive\n".to_owned(),
+        ),
+        (
+            "changed",
+            TERMINATE,
+            false,
+            "at the end: ignored own default ignored\nown handler\nalive\n".to_owned(),
+        ),
+        (
+            "idle",
+            TERMINATE,
+            true,
+            format!("{live}at the end: installed installed installed ignored\n"),
+        ),
+        (
+            "idle",
+            INTERRUPT,
+            false,
+            format!("{live}at the end: installed installed installed ignored\nalive\n"),
+        ),
+        (
+            "terminated",
+            TERMINATE,
+            true,
+            format!("{live}at the end: {before}"),
+        ),
+        (
+            "forks",
+            TERMINATE,
+            true,
+            "a child of a native function: ended\na child beside an idle instance: ended\n\
+             called: halted\nat the end: installed installed installed ignored\n"
+                .to_owned(),
+        ),
+        ("fails", TERMINATE, true, String::new()),
+        (
+            "takes",
+            INTERRUPT,
+            false,
+            format!("trapped: halted\nuntrapped: -4\nat the end: {before}alive\n"),
+        ),
+    ] {
+        let output = run_driver("hostsignals", &[], &[case, &signal.to_string()]);
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            expected,
+            "{case} {signal}: {output:?}"
+        );
+        // The runner answers for a program that a signal ended as a shell does.
+        assert_eq!(
+            output.status.code(),
+            Some(if ends { 128 + signal } else { 0 }),
+            "{case} {signal}"
+        );
+    }
 }
 
 /// The family driver's standard output. The version line is the first line of correxxt's own banner (Deviation 96).

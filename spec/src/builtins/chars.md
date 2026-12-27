@@ -117,11 +117,11 @@ stream is open, and CHARS waits until a character comes. A HALT that a
 signal asks for ([the host's request](r:conc.halt.signal)) ends the wait:
 CHARS answers 0, the HALT is taken at the end of the clause that waited, and
 CHARS and LINES answer 0 without waiting until the next read of the stream.
-A HALT that native code asks for of every activity, such as one of
-`RexxSetHalt`, and one that [`halt`](r:conc.halt.sent) sends to the message
-the waiting activity runs end the wait in the same way (Deviation 10). The
-other activities run while CHARS waits. The examples of this book run with
-an empty standard input.
+A HALT that native code asks for of every activity, or with
+[`RexxSetHalt`](r:native.threads.named) of the waiting one, and one that
+[`halt`](r:conc.halt.sent) sends to the message the waiting activity runs end
+the wait in the same way (Deviation 10). The other activities run while CHARS
+waits. The examples of this book run with an empty standard input.
 
 ```rexx
 f = 'spec-chars-transient.tmp'

@@ -331,7 +331,7 @@ fn a_post_from_another_thread_is_refused() {
                 .into()
         )
     );
-    assert_eq!(post(crate::scheduler::Posted::Halt), None);
+    assert_eq!(post(crate::scheduler::Posted::Halt(None)), None);
 }
 
 /// Main reads a fifo with a command another activity's command writes. On
