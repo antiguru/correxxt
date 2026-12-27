@@ -1,0 +1,13 @@
+diff --git a/src/rxapi/src/transport/windows.rs b/src/rxapi/src/transport/windows.rs
+index c105d3a52..adb75485c 100644
+--- a/src/rxapi/src/transport/windows.rs
++++ b/src/rxapi/src/transport/windows.rs
+@@ -176,7 +176,7 @@ impl Windows {
+                 // The service starts in its own directory, so that it holds no directory of the
+                 // program that started it.
+                 let program = std::path::absolute(daemon).map_err(unavailable)?;
+-                let working = program.parent().unwrap_or(dir).to_path_buf();
++                let working = std::env::current_dir().map_err(unavailable)?;
+                 sys::start_service(&program, dir, &working).map_err(unavailable)?;
+                 start_at = Instant::now() + Duration::from_millis(250);
+             }
