@@ -691,7 +691,7 @@ jobs:
           copy source\docs\sdk\host.c "%HOST%" || exit /b 1
           copy source\docs\sdk\host.rex "%HOST%" || exit /b 1
           cd /d "%HOST%" || exit /b 1
-          cl /nologo host.c /I "%SDK%\include" /I "%SDK%\include\platform\windows" "%SDK%\lib\rexx.lib" "%SDK%\lib\rexxapi.lib" || exit /b 1
+          cl /nologo host.c /I "%SDK%\include" "%SDK%\lib\rexx.lib" "%SDK%\lib\rexxapi.lib" || exit /b 1
           set "PATH=%SDK%\bin;%PATH%"
           host.exe > answer.txt || exit /b 1
           type answer.txt

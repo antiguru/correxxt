@@ -142,9 +142,8 @@ paths are needed on the supported Debian/Ubuntu installation.
 
 The Linux and macOS archives and the Windows ZIP carry their own SDK, so a
 host can be built against an unpacked archive without installing anything.
-The headers are in `include/`, with the platform headers in
-`include/platform/unix/` or `include/platform/windows/`. On Linux and macOS
-the shared libraries are in `lib/`. On Windows the DLLs are in `bin/` and
+The headers, the platform's own among them, are in `include/`. On Linux and
+macOS the shared libraries are in `lib/`. On Windows the DLLs are in `bin/` and
 their MSVC import libraries in `lib/`.
 
 ### The SDK example
@@ -189,8 +188,8 @@ from the directory of the two files:
 
 ```sh
 SDK=$HOME/correxxt-v0.1.0-x86_64-unknown-linux-gnu
-cc host.c -o host -I "$SDK/include" -I "$SDK/include/platform/unix" \
-    -L "$SDK/lib" -lrexx -lrexxapi -Wl,-rpath,"$SDK/lib"
+cc host.c -o host -I "$SDK/include" -L "$SDK/lib" -lrexx -lrexxapi \
+    -Wl,-rpath,"$SDK/lib"
 ./host
 ```
 
@@ -214,8 +213,8 @@ files:
 
 ```bat
 set SDK=%USERPROFILE%\correxxt-v0.1.0-x86_64-pc-windows-msvc
-cl /nologo host.c /I "%SDK%\include" /I "%SDK%\include\platform\windows" ^
-    "%SDK%\lib\rexx.lib" "%SDK%\lib\rexxapi.lib"
+cl /nologo host.c /I "%SDK%\include" "%SDK%\lib\rexx.lib" ^
+    "%SDK%\lib\rexxapi.lib"
 set PATH=%SDK%\bin;%PATH%
 host.exe
 ```
