@@ -19,9 +19,9 @@ beside its own. A program's `.env` names the directory as `{oraclelib}`, and get
 the interpreter's own libraries: macOS prefers what the search path holds even where a program gives
 a full path, so correxxt would load ooRexx's.
 
-`--windows` puts two differences aside that every program there would show: correxxt ends a line with a
-line feed where ooRexx writes a carriage return too, and ooRexx's exit status of an error is
-negative.
+`--windows` puts aside a difference that every program there would show: ooRexx's exit status of an
+error is negative, and it is compared as the low byte that a status has elsewhere. Both write a
+carriage return and a line feed at the end of a line there, so line ends are compared as they are.
 
 FILE names programs that may differ, one a line, with the reason after a tab. The exit status is 1
 when another program differs, or when one that FILE names does not, unless its reason starts with
@@ -145,7 +145,7 @@ def compare(program, options, work):
     shutil.rmtree(directory, ignore_errors=True)
     if options.windows:
         answers = [
-            answer and (answer[0].replace(b"\r\n", b"\n"), answer[1] & 0xFF, *answer[2:])
+            answer and (answer[0], answer[1] & 0xFF, *answer[2:])
             for answer in answers
         ]
     ours, theirs = answers
