@@ -6,24 +6,19 @@ lang/command_background_child.rex	at times: a command of the program goes on aft
 lang/command_internal.rex	open: a path of the system begins with \\?\
 lang/command_redirected_target_raises_part_line.rex	at times: a command waits for a pipe until the time is up
 lang/command_redirected_targets_mid_command.rex	at times: a command waits for a pipe until the time is up
-lang/concat_operand_shapes.rex	open: a line ends with a line feed alone
 lang/environment_directory_surface.rex	classes and routines that one of the two has on Windows alone
 lang/environment_symbol_after_store_changes.rex	classes and routines that one of the two has on Windows alone
 lang/event_semaphore_post_reset_wait.rex	open: an event or mutex semaphore, or the timer
 lang/external_call_dynamic_search_start.rex	open: the search for an external program beside its caller
 lang/file_queries.rex	open: not looked at yet
-lang/finally_pending_survives_collection.rex	open: a line ends with a line feed alone
 lang/library_callback_numbers.rex	open: not looked at yet
 lang/library_command_redirect.rex	open: a line ends with a line feed alone
-lang/local_entries.rex	open: a line ends with a line feed alone
-lang/message_send_held_thrown_objects.rex	open: a line ends with a line feed alone
 lang/method_source_conversions.rex	open: a line ends with a line feed alone
 lang/package_writes.rex	the order of a hash collection (Deviation 33)
 lang/parse_sources.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/platform_qualify_setlocal.rex	open: not looked at yet
 lang/requires_dynamic_search_start.rex	open: the search for an external program beside its caller
 lang/rexx_info_readers.rex	open: PARSE SOURCE and RexxInfo name Linux
-lang/rexxutil_dump_variables.rex	open: a line ends with a line feed alone
 lang/rexxutil_file_copy_move.rex	open: a file name that is not UTF-8
 lang/rexxutil_file_date_time.rex	at times: the free space changes between the runs
 lang/rexxutil_file_search.rex	open: the search for an external program beside its caller
@@ -41,28 +36,15 @@ lang/source_arg.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/stream_append_held.rex	open: a line ends with a line feed alone
 lang/stream_builtins.rex	open: a line ends with a line feed alone
 lang/stream_charin_eof.rex	open: not looked at yet
-lang/stream_chars_lines.rex	open: a line ends with a line feed alone
-lang/stream_command_position.rex	open: a line ends with a line feed alone
-lang/stream_lineout_position.rex	open: a line ends with a line feed alone
-lang/stream_nobuffer_positions.rex	open: a line ends with a line feed alone
 lang/stream_notready_names.rex	the text of a system error
-lang/stream_open_write_only.rex	open: a line ends with a line feed alone
 lang/stream_position_arguments.rex	open: not looked at yet
-lang/stream_seek.rex	open: a line ends with a line feed alone
-lang/stream_seek_line.rex	open: a line ends with a line feed alone
 lang/stream_table_sharing.rex	open: not looked at yet
 lang/stream_transient_queries.rex	at times: a command of the program goes on after its end
 lang/stream_write_only_reads.rex	at times: a command of the program goes on after its end
-lang/stream_write_positions.rex	open: a line ends with a line feed alone
 lang/stream_writes_held.rex	open: a line ends with a line feed alone
-lang/string_answer_array.rex	open: a line ends with a line feed alone
-lang/string_equals_string_value.rex	open: a line ends with a line feed alone
 lang/sys_semaphore_names_rejected.rex	open: an event or mutex semaphore, or the timer
 lang/sys_semaphore_post_waits_for_the_next_poll.rex	open: an event or mutex semaphore, or the timer
-lang/throw_description_object_caught.rex	open: a line ends with a line feed alone
-lang/throw_objects_survive_collection.rex	open: a line ends with a line feed alone
 lang/timer_post_reads_the_waiters_cancel.rex	open: an event or mutex semaphore, or the timer
 lang/timer_remainder_modulo_2_32.rex	open: an event or mutex semaphore, or the timer
 lang/trace_entry_refused.rex	the text of a trace line
 lang/trace_output_invalid_destination.rex	the text of a trace line
-lang/write_position_after_buffered_read.rex	open: a line ends with a line feed alone
