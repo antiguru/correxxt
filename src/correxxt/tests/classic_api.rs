@@ -2839,12 +2839,13 @@ fn a_sigint_during_rexx_start_halts_the_program_not_the_process() {
 
 /// The signals of a host whose programs have ended do what the host has them do: its SIGTERM and
 /// SIGPIPE end it, the SIGINT it ignores stays ignored, a handler of its own is called, and an
-/// action it changed while a program ran stays. While an instance lives, a signal halts the program
-/// it runs, also once a `RexxStart` beside it has ended or a signal has come while it ran none, and
-/// SIGTERM ends a host whose instance runs none, one whose program ends before it takes the HALT,
-/// and a child forked while a program runs or an instance lives. The oracle keeps its own handlers
-/// and an ignored SIGPIPE in every case, the one that replaced the host's handler included, and
-/// swallows each signal but the one whose action the host changed while a program ran.
+/// action it changed while a program ran stays. A SIGTERM that a program takes as a HALT, trapped
+/// or not, spares it. While an instance lives, a signal halts the program it runs, also once a
+/// `RexxStart` beside it has ended or a signal has come while it ran none, and SIGTERM ends a host
+/// whose instance runs none, one whose program ends before it takes the HALT, and a child forked
+/// while a program runs or an instance lives. The oracle keeps its own handlers and an ignored
+/// SIGPIPE in every case, the one that replaced the host's handler included, and swallows each
+/// signal but the one whose action the host changed while a program ran.
 // spec: native.threads.halt, native.threads.signals
 // spec: native.threads.signals.deviation.298
 #[test]
@@ -2905,6 +2906,12 @@ fn a_hosts_signals_are_its_own_once_its_programs_have_ended() {
                 .to_owned(),
         ),
         ("fails", TERMINATE, true, String::new()),
+        (
+            "takes",
+            INTERRUPT,
+            false,
+            format!("trapped: halted\nuntrapped: -4\nat the end: {before}alive\n"),
+        ),
     ] {
         let output = run_driver("hostsignals", &[], &[case, &signal.to_string()]);
         assert_eq!(

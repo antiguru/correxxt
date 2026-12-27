@@ -74,12 +74,13 @@ static size_t Terminate(const char *, size_t, PCONSTRXSTRING, const char *, PRXS
     return 0;
 }
 
-static void start(const char *source)
+static int start(const char *source, RXSTRING *result = NULL)
 {
     RXSTRING instore[2] = {{strlen(source), (char *)source}, {0, NULL}};
-    RXSTRING result = {0, NULL};
+    RXSTRING unused = {0, NULL};
     short code = 0;
-    RexxStart(0, NULL, "started", instore, NULL, RXCOMMAND, NULL, &code, &result);
+    return RexxStart(0, NULL, "started", instore, NULL, RXCOMMAND, NULL, &code,
+                     result != NULL ? result : &unused);
 }
 
 static void call(RexxThreadContext *context, const char *source)
@@ -128,6 +129,16 @@ int main(int, char **argv)
         RexxCreateInterpreter(&instance, &context, NULL);
         child("beside an idle instance");
         call(context, halts);
+    }
+    else if (strcmp(which, "takes") == 0)
+    {
+        // The program takes the SIGTERM, so the host lives on.
+        RXSTRING result = {0, NULL};
+        start("signal on halt; call terminate; call syssleep 5; return 'not halted';"
+              "halt: return 'halted'",
+              &result);
+        printf("trapped: %.*s\n", (int)result.strlength, result.strptr);
+        printf("untrapped: %d\n", start("call terminate; call syssleep 5"));
     }
     else if (strcmp(which, "fails") == 0)
     {
