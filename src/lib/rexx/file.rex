@@ -141,14 +141,17 @@
   if at == 1 then return separator
   if separator \== '\' then return qualifiedPath~left(at - 1)
   -- r[class.file.windows]: a drive's root, a server and a share have no
-  -- parent, and a parent that is a drive or \\. keeps its separator.
+  -- parent, and a parent that is a drive, also after \\?\ or \\.\, or \\.
+  -- keeps its separator.
   if self~correxxt_drive_root(qualifiedPath, separator) then return .nil
   if qualifiedPath~left(2) == '\\' then do
     if qualifiedPath~left(4) \== '\\?\' & qualifiedPath~left(4) \== '\\.\' then
       if qualifiedPath~substr(3)~countStr('\') <= 1 then return .nil
   end
   parent = qualifiedPath~left(at - 1)
-  if self~correxxt_drive_root(parent'\', separator) | parent == '\\.' then
+  prefixed = parent~length == 6 & parent~right(1) == ':',
+    & (parent~left(4) == '\\?\' | parent~left(4) == '\\.\')
+  if self~correxxt_drive_root(parent'\', separator) | parent == '\\.' | prefixed then
     return parent'\'
   return parent
 
