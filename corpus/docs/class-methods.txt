@@ -68,12 +68,12 @@
 # denominator allows -- every other mth* section is a row:
 #     mthObjectInit  fundclasses.xml:2953
 #     mthPropertiesNew  collclasses.xml:5767
-#     mthRegularExpressionNew  utilityclasses.xml:8151
-#     mthRegularExpressionMatch  utilityclasses.xml:8190
-#     mthRegularExpressionParse  utilityclasses.xml:8245
-#     mthRegularExpressionPos  utilityclasses.xml:8381
-#     mthRegularExpressionPosition  utilityclasses.xml:8428
-#     mthStackFrameExecutable  utilityclasses.xml:10422
+#     mthRegularExpressionNew  utilityclasses.xml:8329
+#     mthRegularExpressionMatch  utilityclasses.xml:8368
+#     mthRegularExpressionParse  utilityclasses.xml:8423
+#     mthRegularExpressionPos  utilityclasses.xml:8562
+#     mthRegularExpressionPosition  utilityclasses.xml:8609
+#     mthStackFrameExecutable  utilityclasses.xml:10603
 #
 # (3) classes that class-set.txt carries and that have no row here at
 # all, with why their method set is empty. A class with zero method rows
@@ -83,7 +83,7 @@
 #     CommandOutput  --  clsCommandOutput names no methods, utilityclasses.xml:1227
 #     ArgUtil  --  the books document it nowhere; its only citation is provide.xml:838
 #
-# derived-at: oodocs/rexxref/en-US r14315
+# derived-at: oodocs/rexxref/en-US r14377
 
 Class	=	instance	covered	mthClassComparisonMethods	fundclasses.xml:134	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
 Class	==	instance	covered	mthClassComparisonMethods	fundclasses.xml:134	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
@@ -967,440 +967,442 @@ InvertingComparator	compare	instance	covered	mthInvertingComparatorCompare	utili
 InvertingComparator	init	instance	covered	mthInvertingComparatorInit	utilityclasses.xml:1894	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
 NumericComparator	compare	instance	covered	mthNumericComparatorCompare	utilityclasses.xml:1975	a bare ~new constructs an instance on the oracle
 NumericComparator	init	instance	covered	mthNumericComparatorInit	utilityclasses.xml:1995	a bare ~new constructs an instance on the oracle
-DateTime	init	instance	covered	mthDateTimeInit	utilityclasses.xml:2570	a bare ~new constructs an instance on the oracle
+DateTime	init	instance	covered	mthDateTimeInit	utilityclasses.xml:2572	a bare ~new constructs an instance on the oracle
 DateTime	new	class	covered	mthDateTimeInit	utilityclasses.xml:2076	a bare ~new constructs an instance on the oracle
-DateTime	fromBaseDate	class	covered	mthDateTimeFromBaseDate	utilityclasses.xml:2215	a bare ~new constructs an instance on the oracle
-DateTime	fromCivilTime	class	covered	mthDateTimeFromCivilTime	utilityclasses.xml:2463	a bare ~new constructs an instance on the oracle
-DateTime	fromEuropeanDate	class	covered	mthDateTimeFromEuropeanDate	utilityclasses.xml:2236	a bare ~new constructs an instance on the oracle
-DateTime	fromIsoDate	class	covered	mthDateTimeFromIsoDate	utilityclasses.xml:2527	a bare ~new constructs an instance on the oracle
-DateTime	fromLongTime	class	covered	mthDateTimeFromLongTime	utilityclasses.xml:2484	a bare ~new constructs an instance on the oracle
-DateTime	fromNormalDate	class	covered	mthDateTimeFromNormalDate	utilityclasses.xml:2262	a bare ~new constructs an instance on the oracle
-DateTime	fromNormalTime	class	covered	mthDateTimeFromNormalTime	utilityclasses.xml:2442	a bare ~new constructs an instance on the oracle
-DateTime	fromOrderedDate	class	covered	mthDateTimeFromOrderedDate	utilityclasses.xml:2287	a bare ~new constructs an instance on the oracle
-DateTime	fromOrdinalDate	class	covered	mthDateTimeFromOrdinalDate	utilityclasses.xml:2315	a bare ~new constructs an instance on the oracle
-DateTime	fromStandardDate	class	covered	mthDateTimeFromStandardDate	utilityclasses.xml:2350	a bare ~new constructs an instance on the oracle
-DateTime	fromTicks	class	covered	mthDateTimeFromTicks	utilityclasses.xml:2505	a bare ~new constructs an instance on the oracle
-DateTime	fromUsaDate	class	covered	mthDateTimeFromUsaDate	utilityclasses.xml:2375	a bare ~new constructs an instance on the oracle
-DateTime	fromUtcIsoDate	class	covered	mthDateTimeFromUtcIsoDate	utilityclasses.xml:2551	a bare ~new constructs an instance on the oracle
-DateTime	fromWeekNumberDate	class	covered	mthDateTimeFromWeekNumberDate	utilityclasses.xml:2402	a bare ~new constructs an instance on the oracle
-DateTime	maxDate	class	covered	mthDateTimeMaxDate	utilityclasses.xml:2178	a bare ~new constructs an instance on the oracle
-DateTime	minDate	class	covered	mthDateTimeMinDate	utilityclasses.xml:2160	a bare ~new constructs an instance on the oracle
-DateTime	today	class	covered	mthDateTimeToday	utilityclasses.xml:2196	a bare ~new constructs an instance on the oracle
-DateTime	+	instance	covered	mthDateTimeArithmeticMethods	utilityclasses.xml:2629	a bare ~new constructs an instance on the oracle
-DateTime	-	instance	covered	mthDateTimeArithmeticMethods	utilityclasses.xml:2629	a bare ~new constructs an instance on the oracle
-DateTime	addDays	instance	covered	mthDateTimeAddDays	utilityclasses.xml:3181	a bare ~new constructs an instance on the oracle
-DateTime	addHours	instance	covered	mthDateTimeAddHours	utilityclasses.xml:3211	a bare ~new constructs an instance on the oracle
-DateTime	addMicroseconds	instance	covered	mthDateTimeAddMicroseconds	utilityclasses.xml:3277	a bare ~new constructs an instance on the oracle
-DateTime	addMinutes	instance	covered	mthDateTimeAddMinutes	utilityclasses.xml:3233	a bare ~new constructs an instance on the oracle
-DateTime	addSeconds	instance	covered	mthDateTimeAddSeconds	utilityclasses.xml:3255	a bare ~new constructs an instance on the oracle
-DateTime	addWeeks	instance	covered	mthDateTimeAddWeeks	utilityclasses.xml:3158	a bare ~new constructs an instance on the oracle
-DateTime	addYears	instance	covered	mthDateTimeAddYears	utilityclasses.xml:3124	a bare ~new constructs an instance on the oracle
-DateTime	baseDate	instance	covered	mthDateTimeBaseDate	utilityclasses.xml:3343	a bare ~new constructs an instance on the oracle
-DateTime	civilTime	instance	covered	mthDateTimeCivilTime	utilityclasses.xml:3590	a bare ~new constructs an instance on the oracle
-DateTime	compareTo	instance	covered	mthDateTimeCompareTo	utilityclasses.xml:2721	a bare ~new constructs an instance on the oracle
-DateTime	date	instance	covered	mthDateTimeDate	utilityclasses.xml:3796	a bare ~new constructs an instance on the oracle
-DateTime	day	instance	covered	mthDateTimeDay	utilityclasses.xml:2917	a bare ~new constructs an instance on the oracle
-DateTime	dayMicroseconds	instance	covered	mthDateTimeDayMicroseconds	utilityclasses.xml:3088	a bare ~new constructs an instance on the oracle
-DateTime	dayMinutes	instance	covered	mthDateTimeDayMinutes	utilityclasses.xml:3052	a bare ~new constructs an instance on the oracle
-DateTime	dayName	instance	covered	mthDateTimeDayName	utilityclasses.xml:3484	a bare ~new constructs an instance on the oracle
-DateTime	daySeconds	instance	covered	mthDateTimeDaySeconds	utilityclasses.xml:3070	a bare ~new constructs an instance on the oracle
-DateTime	daysInMonth	instance	covered	mthDateTimeDaysInMonth	utilityclasses.xml:3871	a bare ~new constructs an instance on the oracle
-DateTime	daysInYear	instance	covered	mthDateTimeDaysInYear	utilityclasses.xml:3892	a bare ~new constructs an instance on the oracle
-DateTime	elapsed	instance	covered	mthDateTimeElapsed	utilityclasses.xml:3832	a bare ~new constructs an instance on the oracle
-DateTime	europeanDate	instance	covered	mthDateTimeEuropeanDate	utilityclasses.xml:3417	a bare ~new constructs an instance on the oracle
-DateTime	fullDate	instance	covered	mthDateTimeFullDate	utilityclasses.xml:3664	a bare ~new constructs an instance on the oracle
-DateTime	hashCode	instance	covered	mthDateTimeHashCode	utilityclasses.xml:3106	a bare ~new constructs an instance on the oracle
-DateTime	hours	instance	covered	mthDateTimeHours	utilityclasses.xml:2935	a bare ~new constructs an instance on the oracle
-DateTime	isLeapYear	instance	covered	mthDateTimeIsLeapYear	utilityclasses.xml:3853	a bare ~new constructs an instance on the oracle
-DateTime	isoDate	instance	covered	mthDateTimeIsoDate	utilityclasses.xml:3299	a bare ~new constructs an instance on the oracle
-DateTime	languageDate	instance	covered	mthDateTimeLanguageDate	utilityclasses.xml:3439	a bare ~new constructs an instance on the oracle
-DateTime	longTime	instance	covered	mthDateTimeLongTime	utilityclasses.xml:3645	a bare ~new constructs an instance on the oracle
-DateTime	makeString	instance	covered	mthDateTimeMakeString	utilityclasses.xml:3018	a bare ~new constructs an instance on the oracle
-DateTime	microseconds	instance	covered	mthDateTimeMicroseconds	utilityclasses.xml:3034	a bare ~new constructs an instance on the oracle
-DateTime	minutes	instance	covered	mthDateTimeMinutes	utilityclasses.xml:2953	a bare ~new constructs an instance on the oracle
-DateTime	month	instance	covered	mthDateTimeMonth	utilityclasses.xml:2899	a bare ~new constructs an instance on the oracle
-DateTime	monthName	instance	covered	mthDateTimeMonthName	utilityclasses.xml:3466	a bare ~new constructs an instance on the oracle
-DateTime	normalDate	instance	covered	mthDateTimeNormalDate	utilityclasses.xml:3502	a bare ~new constructs an instance on the oracle
-DateTime	normalTime	instance	covered	mthDateTimeNormalTime	utilityclasses.xml:3621	a bare ~new constructs an instance on the oracle
-DateTime	offset	instance	covered	mthDateTimeOffset	utilityclasses.xml:3777	a bare ~new constructs an instance on the oracle
-DateTime	orderedDate	instance	covered	mthDateTimeOrderedDate	utilityclasses.xml:3524	a bare ~new constructs an instance on the oracle
-DateTime	ordinalDate	instance	covered	mthDateTimeOrdinalDate	utilityclasses.xml:2973	a bare ~new constructs an instance on the oracle
-DateTime	seconds	instance	covered	mthDateTimeSeconds	utilityclasses.xml:2999	a bare ~new constructs an instance on the oracle
-DateTime	standardDate	instance	covered	mthDateTimeStandardDate	utilityclasses.xml:3546	a bare ~new constructs an instance on the oracle
-DateTime	string	instance	covered	mthDateTimeString	utilityclasses.xml:3911	a bare ~new constructs an instance on the oracle
-DateTime	ticks	instance	covered	mthDateTimeTicks	utilityclasses.xml:3757	a bare ~new constructs an instance on the oracle
-DateTime	timeOfDay	instance	covered	mthDateTimeTimeOfDay	utilityclasses.xml:3814	a bare ~new constructs an instance on the oracle
-DateTime	toLocalTime	instance	covered	mthDateTimeToLocalTime	utilityclasses.xml:3702	a bare ~new constructs an instance on the oracle
-DateTime	toTimezone	instance	covered	mthDateTimeToTimezone	utilityclasses.xml:3738	a bare ~new constructs an instance on the oracle
-DateTime	toUtcTime	instance	covered	mthDateTimeToUtcTime	utilityclasses.xml:3720	a bare ~new constructs an instance on the oracle
-DateTime	usaDate	instance	covered	mthDateTimeUsaDate	utilityclasses.xml:3568	a bare ~new constructs an instance on the oracle
-DateTime	utcDate	instance	covered	mthDateTimeUtcDate	utilityclasses.xml:3683	a bare ~new constructs an instance on the oracle
-DateTime	utcIsoDate	instance	covered	mthDateTimeUtcIsoDate	utilityclasses.xml:3320	a bare ~new constructs an instance on the oracle
-DateTime	weekDay	instance	covered	mthDateTimeWeekDay	utilityclasses.xml:3397	a bare ~new constructs an instance on the oracle
-DateTime	weekNumber	instance	covered	mthDateTimeWeekNumber	utilityclasses.xml:2742	a bare ~new constructs an instance on the oracle
-DateTime	weekNumberDate	instance	covered	mthDateTimeWeekNumberDate	utilityclasses.xml:2780	a bare ~new constructs an instance on the oracle
-DateTime	weekNumberYear	instance	covered	mthDateTimeWeekNumberYear	utilityclasses.xml:2812	a bare ~new constructs an instance on the oracle
-DateTime	weeksInYear	instance	covered	mthDateTimeWeeksInYear	utilityclasses.xml:2849	a bare ~new constructs an instance on the oracle
-DateTime	year	instance	covered	mthDateTimeYear	utilityclasses.xml:2881	a bare ~new constructs an instance on the oracle
-DateTime	yearDay	instance	covered	mthDateTimeYearDay	utilityclasses.xml:3368	a bare ~new constructs an instance on the oracle
-DateTime	=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	<<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	<>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	><	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	>>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	\=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	\==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	\<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	\<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	\>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-DateTime	\>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-EventSemaphore	new	class	covered	mthEventSemaphoreNew	utilityclasses.xml:3988	a bare ~new constructs an instance on the oracle
-EventSemaphore	isPosted	instance	covered	mthEventSemaphoreIsPosted	utilityclasses.xml:4003	a bare ~new constructs an instance on the oracle
-EventSemaphore	post	instance	covered	mthEventSemaphorePost	utilityclasses.xml:4032	a bare ~new constructs an instance on the oracle
-EventSemaphore	reset	instance	covered	mthEventSemaphoreReset	utilityclasses.xml:4054	a bare ~new constructs an instance on the oracle
-EventSemaphore	uninit	instance	covered	mthEventSemaphoreUninit	utilityclasses.xml:4073	a bare ~new constructs an instance on the oracle
-EventSemaphore	wait	instance	covered	mthEventSemaphoreWait	utilityclasses.xml:4092	a bare ~new constructs an instance on the oracle
-File	isCaseSensitive	class	covered	mthFileIsCaseSensitiveClsMth	utilityclasses.xml:4283	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	listRoots	class	covered	mthFileListRoots	utilityclasses.xml:4304	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	pathSeparator	class	covered	mthFilePathSeparatorClsMth	utilityclasses.xml:4331	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	readChars	class	covered	mthFileReadCharsClsMth	utilityclasses.xml:4351	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	readLines	class	covered	mthFileReadLinesClsMth	utilityclasses.xml:4374	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	searchPath	class	covered	mthFileSearchPath	utilityclasses.xml:4399	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	separator	class	covered	mthFileSeparatorClsMth	utilityclasses.xml:4435	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	temporaryPath	class	covered	mthFileTemporaryPath	utilityclasses.xml:4464	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	writeChars	class	covered	mthFileWriteCharsClsMth	utilityclasses.xml:4496	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	writeLines	class	covered	mthFileWriteLinesClsMth	utilityclasses.xml:4520	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	absoluteFile	instance	covered	mthFileAbsoluteFile	utilityclasses.xml:4548	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	absolutePath	instance	covered	mthFileAbsolutePath	utilityclasses.xml:4582	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	canRead	instance	covered	mthFileCanRead	utilityclasses.xml:4616	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	canWrite	instance	covered	mthFileCanWrite	utilityclasses.xml:4638	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	compareTo	instance	covered	mthFileCompareTo	utilityclasses.xml:4660	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	delete	instance	covered	mthFileDelete	utilityclasses.xml:4691	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	exists	instance	covered	mthFileExists	utilityclasses.xml:4711	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	extension	instance	covered	mthFileExtension	utilityclasses.xml:4731	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	hashCode	instance	covered	mthFileHashCode	utilityclasses.xml:4758	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	init	instance	covered	mthFileInit	utilityclasses.xml:4776	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	isCaseSensitive	instance	covered	mthFileIsCaseSensitive	utilityclasses.xml:4821	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	isDirectory	instance	covered	mthFileIsDirectory	utilityclasses.xml:4843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	isFile	instance	covered	mthFileIsFile	utilityclasses.xml:4861	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	isHidden	instance	covered	mthFileIsHidden	utilityclasses.xml:4879	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	lastAccessed	instance	covered	mthFileLastAccessed	utilityclasses.xml:4914	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	lastModified	instance	covered	mthFileLastModified	utilityclasses.xml:4961	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	length	instance	covered	mthFileLength	utilityclasses.xml:5026	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	list	instance	covered	mthFileList	utilityclasses.xml:5044	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	listFiles	instance	covered	mthFileListFiles	utilityclasses.xml:5081	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	makeDir	instance	covered	mthFileMakeDir	utilityclasses.xml:5136	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	makeDirs	instance	covered	mthFileMakeDirs	utilityclasses.xml:5158	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	makeString	instance	covered	mthFileMakeString	utilityclasses.xml:5181	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	name	instance	covered	mthFileName	utilityclasses.xml:5196	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	parent	instance	covered	mthFileParent	utilityclasses.xml:5229	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	parentFile	instance	covered	mthFileParentFile	utilityclasses.xml:5261	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	path	instance	covered	mthFilePath	utilityclasses.xml:5281	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	pathSeparator	instance	covered	mthFilePathSeparator	utilityclasses.xml:5300	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	renameTo	instance	covered	mthFileRenameTo	utilityclasses.xml:5320	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	separator	instance	covered	mthFileSeparator	utilityclasses.xml:5344	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	setReadOnly	instance	covered	mthFileSetReadOnly	utilityclasses.xml:5364	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	setWritable	instance	covered	mthFileSetWritable	utilityclasses.xml:5389	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	string	instance	covered	mthFileString	utilityclasses.xml:5408	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	<<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	<>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	><	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	>>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	\=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	\==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	\<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	\<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	\>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-File	\>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-MessageNotification	messageComplete	instance	covered	mthMessageNotificationMessageComplete	utilityclasses.xml:5474	a bare ~new constructs an instance on the oracle
-Monitor	current	instance	covered	mthMonitorCurrent	utilityclasses.xml:5534	a bare ~new constructs an instance on the oracle
-Monitor	destination	instance	covered	mthMonitorDestination	utilityclasses.xml:5550	a bare ~new constructs an instance on the oracle
-Monitor	init	instance	covered	mthMonitorInit	utilityclasses.xml:5570	a bare ~new constructs an instance on the oracle
-Monitor	unknown	instance	covered	mthMonitorUnknown	utilityclasses.xml:5586	a bare ~new constructs an instance on the oracle
-MutableBuffer	new	class	covered	mthMutableBufferNew	utilityclasses.xml:5718	a bare ~new constructs an instance on the oracle
-MutableBuffer	[]	instance	covered	mthMutableBufferAtGet	utilityclasses.xml:5738	a bare ~new constructs an instance on the oracle
-MutableBuffer	[]=	instance	covered	mthMutableBufferPutSet	utilityclasses.xml:5771	a bare ~new constructs an instance on the oracle
-MutableBuffer	append	instance	covered	mthMutableBufferAppend	utilityclasses.xml:5810	a bare ~new constructs an instance on the oracle
-MutableBuffer	caselessChangeStr	instance	covered	mthMutableBufferCaselessChangeStr	utilityclasses.xml:5829	a bare ~new constructs an instance on the oracle
-MutableBuffer	caselessContains	instance	covered	mthMutableBufferCaselessContains	utilityclasses.xml:5855	a bare ~new constructs an instance on the oracle
-MutableBuffer	caselessContainsWord	instance	covered	mthMutableBufferCaselessContainsWord	utilityclasses.xml:5893	a bare ~new constructs an instance on the oracle
-MutableBuffer	caselessCountStr	instance	covered	mthMutableBufferCaselessCountStr	utilityclasses.xml:5936	a bare ~new constructs an instance on the oracle
-MutableBuffer	caselessEndsWith	instance	covered	mthMutableBufferCaselessEndsWith	utilityclasses.xml:5961	a bare ~new constructs an instance on the oracle
-MutableBuffer	caselessLastPos	instance	covered	mthMutableBufferCaselessLastPos	utilityclasses.xml:5985	a bare ~new constructs an instance on the oracle
-MutableBuffer	caselessMatch	instance	covered	mthMutableBufferCaselessMatch	utilityclasses.xml:6028	a bare ~new constructs an instance on the oracle
-MutableBuffer	caselessMatchChar	instance	covered	mthMutableBufferCaselessMatchChar	utilityclasses.xml:6066	a bare ~new constructs an instance on the oracle
-MutableBuffer	caselessPos	instance	covered	mthMutableBufferCaselessPos	utilityclasses.xml:6091	a bare ~new constructs an instance on the oracle
-MutableBuffer	caselessStartsWith	instance	covered	mthMutableBufferCaselessStartsWith	utilityclasses.xml:6131	a bare ~new constructs an instance on the oracle
-MutableBuffer	caselessWordPos	instance	covered	mthMutableBufferCaselessWordPos	utilityclasses.xml:6155	a bare ~new constructs an instance on the oracle
-MutableBuffer	changeStr	instance	covered	mthMutableBufferChangeStr	utilityclasses.xml:6188	a bare ~new constructs an instance on the oracle
-MutableBuffer	contains	instance	covered	mthMutableBufferContains	utilityclasses.xml:6212	a bare ~new constructs an instance on the oracle
-MutableBuffer	containsWord	instance	covered	mthMutableBufferContainsWord	utilityclasses.xml:6250	a bare ~new constructs an instance on the oracle
-MutableBuffer	countStr	instance	covered	mthMutableBufferCountStr	utilityclasses.xml:6294	a bare ~new constructs an instance on the oracle
-MutableBuffer	delete	instance	covered	mthMutableBufferDelStr	utilityclasses.xml:6312	a bare ~new constructs an instance on the oracle
-MutableBuffer	delStr	instance	covered	mthMutableBufferDelStr	utilityclasses.xml:6312	a bare ~new constructs an instance on the oracle
-MutableBuffer	delWord	instance	covered	mthMutableBufferDelWord	utilityclasses.xml:6351	a bare ~new constructs an instance on the oracle
-MutableBuffer	endsWith	instance	covered	mthMutableBufferEndsWith	utilityclasses.xml:6389	a bare ~new constructs an instance on the oracle
-MutableBuffer	getBufferSize	instance	covered	mthMutableBufferGetBufferSize	utilityclasses.xml:6412	a bare ~new constructs an instance on the oracle
-MutableBuffer	insert	instance	covered	mthMutableBufferInsert	utilityclasses.xml:6430	a bare ~new constructs an instance on the oracle
-MutableBuffer	lastPos	instance	covered	mthMutableBufferLastPos	utilityclasses.xml:6460	a bare ~new constructs an instance on the oracle
-MutableBuffer	length	instance	covered	mthMutableBufferLength	utilityclasses.xml:6513	a bare ~new constructs an instance on the oracle
-MutableBuffer	lower	instance	covered	mthMutableBufferLower	utilityclasses.xml:6529	a bare ~new constructs an instance on the oracle
-MutableBuffer	makeArray	instance	covered	mthMutableBufferMakeArray	utilityclasses.xml:6552	a bare ~new constructs an instance on the oracle
-MutableBuffer	makeString	instance	covered	mthMutableBufferMakeString	utilityclasses.xml:6578	a bare ~new constructs an instance on the oracle
-MutableBuffer	match	instance	covered	mthMutableBufferMatch	utilityclasses.xml:6595	a bare ~new constructs an instance on the oracle
-MutableBuffer	matchChar	instance	covered	mthMutableBufferMatchChar	utilityclasses.xml:6628	a bare ~new constructs an instance on the oracle
-MutableBuffer	overlay	instance	covered	mthMutableBufferOverlay	utilityclasses.xml:6647	a bare ~new constructs an instance on the oracle
-MutableBuffer	pos	instance	covered	mthMutableBufferPos	utilityclasses.xml:6673	a bare ~new constructs an instance on the oracle
-MutableBuffer	replaceAt	instance	covered	mthMutableBufferReplaceAt	utilityclasses.xml:6725	a bare ~new constructs an instance on the oracle
-MutableBuffer	setBufferSize	instance	covered	mthMutableBufferSetBufferSize	utilityclasses.xml:6759	a bare ~new constructs an instance on the oracle
-MutableBuffer	setText	instance	covered	mthMutableBufferSetText	utilityclasses.xml:6782	a bare ~new constructs an instance on the oracle
-MutableBuffer	space	instance	covered	mthMutableBufferSpace	utilityclasses.xml:6795	a bare ~new constructs an instance on the oracle
-MutableBuffer	startsWith	instance	covered	mthMutableBufferStartsWith	utilityclasses.xml:6824	a bare ~new constructs an instance on the oracle
-MutableBuffer	string	instance	covered	mthMutableBufferString	utilityclasses.xml:6847	a bare ~new constructs an instance on the oracle
-MutableBuffer	subChar	instance	covered	mthMutableBufferSubChar	utilityclasses.xml:6865	a bare ~new constructs an instance on the oracle
-MutableBuffer	substr	instance	covered	mthMutableBufferSubstr	utilityclasses.xml:6884	a bare ~new constructs an instance on the oracle
-MutableBuffer	subWord	instance	covered	mthMutableBufferSubWord	utilityclasses.xml:6908	a bare ~new constructs an instance on the oracle
-MutableBuffer	subWords	instance	covered	mthMutableBufferSubWords	utilityclasses.xml:6935	a bare ~new constructs an instance on the oracle
-MutableBuffer	translate	instance	covered	mthMutableBufferTranslate	utilityclasses.xml:6963	a bare ~new constructs an instance on the oracle
-MutableBuffer	upper	instance	covered	mthMutableBufferUpper	utilityclasses.xml:7016	a bare ~new constructs an instance on the oracle
-MutableBuffer	verify	instance	covered	mthMutableBufferVerify	utilityclasses.xml:7038	a bare ~new constructs an instance on the oracle
-MutableBuffer	word	instance	covered	mthMutableBufferWord	utilityclasses.xml:7117	a bare ~new constructs an instance on the oracle
-MutableBuffer	wordIndex	instance	covered	mthMutableBufferWordIndex	utilityclasses.xml:7143	a bare ~new constructs an instance on the oracle
-MutableBuffer	wordLength	instance	covered	mthMutableBufferWordLength	utilityclasses.xml:7166	a bare ~new constructs an instance on the oracle
-MutableBuffer	wordPos	instance	covered	mthMutableBufferWordPos	utilityclasses.xml:7188	a bare ~new constructs an instance on the oracle
-MutableBuffer	words	instance	covered	mthMutableBufferWords	utilityclasses.xml:7218	a bare ~new constructs an instance on the oracle
-MutexSemaphore	new	class	covered	mthMutexSemaphoreNew	utilityclasses.xml:7298	a bare ~new constructs an instance on the oracle
-MutexSemaphore	acquire	instance	covered	mthMutexSemaphoreAcquire	utilityclasses.xml:7313	a bare ~new constructs an instance on the oracle
-MutexSemaphore	release	instance	covered	mthMutexSemaphoreRelease	utilityclasses.xml:7401	a bare ~new constructs an instance on the oracle
-MutexSemaphore	uninit	instance	covered	mthMutexSemaphoreUninit	utilityclasses.xml:7423	a bare ~new constructs an instance on the oracle
-NativeCommandHandler	command	instance	covered	mthNativeCommandHandlerCommand	utilityclasses.xml:7492	a committed construction program answers an instance; a bare ~new raises 97.2 on the oracle
-NativeCommandHandler	kind	instance	covered	mthNativeCommandHandlerKind	utilityclasses.xml:7539	a committed construction program answers an instance; a bare ~new raises 97.2 on the oracle
-NativeCommandHandler	name	instance	covered	mthNativeCommandHandlerName	utilityclasses.xml:7565	a committed construction program answers an instance; a bare ~new raises 97.2 on the oracle
-Orderable	=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	<<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	<>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	><	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	>>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	\=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	\==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	\<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	\<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	\>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	\>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a bare ~new constructs an instance on the oracle
-Orderable	compareTo	instance	covered	mthOrderableCompareTo	utilityclasses.xml:7623	a bare ~new constructs an instance on the oracle
-Pointer	new	class	unreachable	mthPointerNew	utilityclasses.xml:7877	the reference says instances come only from native code -- utilityclasses.xml:7844
-Pointer	=	instance	unreachable	mthPointerComparisonMethods	utilityclasses.xml:7894	the reference says instances come only from native code -- utilityclasses.xml:7844
-Pointer	==	instance	unreachable	mthPointerComparisonMethods	utilityclasses.xml:7894	the reference says instances come only from native code -- utilityclasses.xml:7844
-Pointer	\=	instance	unreachable	mthPointerComparisonMethods	utilityclasses.xml:7894	the reference says instances come only from native code -- utilityclasses.xml:7844
-Pointer	\==	instance	unreachable	mthPointerComparisonMethods	utilityclasses.xml:7894	the reference says instances come only from native code -- utilityclasses.xml:7844
-Pointer	isNull	instance	unreachable	mthPointerIsNull	utilityclasses.xml:7957	the reference says instances come only from native code -- utilityclasses.xml:7844
-RexxContext	args	instance	covered	mthRexxContextArgs	utilityclasses.xml:8531	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479
-RexxContext	condition	instance	covered	mthRexxContextCondition	utilityclasses.xml:8550	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479
-RexxContext	digits	instance	covered	mthRexxContextDigits	utilityclasses.xml:8569	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479
-RexxContext	executable	instance	covered	mthRexxContextExecutable	utilityclasses.xml:8587	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479
-RexxContext	form	instance	covered	mthRexxContextForm	utilityclasses.xml:8609	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479
-RexxContext	fuzz	instance	covered	mthRexxContextFuzz	utilityclasses.xml:8628	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479
-RexxContext	interpreter	instance	covered	mthRexxContextInterpreter	utilityclasses.xml:8647	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479
-RexxContext	invocation	instance	covered	mthRexxContextInvocation	utilityclasses.xml:8665	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479
-RexxContext	line	instance	covered	mthRexxContextLine	utilityclasses.xml:8683	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479
-RexxContext	name	instance	covered	mthRexxContextName	utilityclasses.xml:8701	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479
-RexxContext	package	instance	covered	mthRexxContextPackage	utilityclasses.xml:8724	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479
-RexxContext	rs	instance	covered	mthRexxContextRs	utilityclasses.xml:8742	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479
-RexxContext	stackFrames	instance	covered	mthRexxContextStackFrames	utilityclasses.xml:8761	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479
-RexxContext	thread	instance	covered	mthRexxContextThread	utilityclasses.xml:8780	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479
-RexxContext	variables	instance	covered	mthRexxContextVariables	utilityclasses.xml:8798	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479
-RexxInfo	architecture	instance	covered	mthRexxInfoArchitecture	utilityclasses.xml:9000	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	caseSensitiveFiles	instance	covered	mthRexxInfoCaseSensitiveFiles	utilityclasses.xml:9021	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	date	instance	covered	mthRexxInfoDate	utilityclasses.xml:9048	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	debug	instance	covered	mthRexxInfoDebug	utilityclasses.xml:9079	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	digits	instance	covered	mthRexxInfoDigits	utilityclasses.xml:9097	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	directorySeparator	instance	covered	mthRexxInfoDirectorySeparator	utilityclasses.xml:9128	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	endofline	instance	covered	mthRexxInfoEndofline	utilityclasses.xml:9151	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	executable	instance	covered	mthRexxInfoExecutable	utilityclasses.xml:9176	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	form	instance	covered	mthRexxInfoForm	utilityclasses.xml:9200	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	fuzz	instance	covered	mthRexxInfoFuzz	utilityclasses.xml:9231	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	internalDigits	instance	covered	mthRexxInfoInternalDigits	utilityclasses.xml:9262	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	internalMaxNumber	instance	covered	mthRexxInfoInternalMaxNumber	utilityclasses.xml:9286	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	internalMinNumber	instance	covered	mthRexxInfoInternalMinNumber	utilityclasses.xml:9316	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	languageLevel	instance	covered	mthRexxInfoLanguageLevel	utilityclasses.xml:9346	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	libraryPath	instance	covered	mthRexxInfoLibraryPath	utilityclasses.xml:9375	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	majorVersion	instance	covered	mthRexxInfoMajorVersion	utilityclasses.xml:9399	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	maxArraySize	instance	covered	mthRexxInfoMaxArraySize	utilityclasses.xml:9432	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	maxExponent	instance	covered	mthRexxInfoMaxExponent	utilityclasses.xml:9455	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	maxPathLength	instance	covered	mthRexxInfoMaxPathLength	utilityclasses.xml:9479	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	minExponent	instance	covered	mthRexxInfoMinExponent	utilityclasses.xml:9502	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	modification	instance	covered	mthRexxInfoModification	utilityclasses.xml:9526	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	name	instance	covered	mthRexxInfoName	utilityclasses.xml:9559	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	package	instance	covered	mthRexxInfoPackage	utilityclasses.xml:9597	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	pathSeparator	instance	covered	mthRexxInfoPathSeparator	utilityclasses.xml:9618	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	platform	instance	covered	mthRexxInfoPlatform	utilityclasses.xml:9640	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	release	instance	covered	mthRexxInfoRelease	utilityclasses.xml:9664	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	revision	instance	covered	mthRexxInfoRevision	utilityclasses.xml:9697	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxInfo	version	instance	covered	mthRexxInfoVersion	utilityclasses.xml:9719	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876
-RexxQueue	new	class	covered	mthRexxQueueNew	utilityclasses.xml:9799	a bare ~new constructs an instance on the oracle
-RexxQueue	create	class	covered	mthRexxQueueCreate	utilityclasses.xml:9839	a bare ~new constructs an instance on the oracle
-RexxQueue	delete	class	covered	mthRexxQueueDeleteClsMth	utilityclasses.xml:9873	a bare ~new constructs an instance on the oracle
-RexxQueue	exists	class	covered	mthRexxQueueExists	utilityclasses.xml:9893	a bare ~new constructs an instance on the oracle
-RexxQueue	open	class	covered	mthRexxQueueOpen	utilityclasses.xml:9920	a bare ~new constructs an instance on the oracle
-RexxQueue	delete	instance	covered	mthRexxQueueDelete	utilityclasses.xml:9941	a bare ~new constructs an instance on the oracle
-RexxQueue	empty	instance	covered	mthRexxQueueEmpty	utilityclasses.xml:9971	a bare ~new constructs an instance on the oracle
-RexxQueue	get	instance	covered	mthRexxQueueGet	utilityclasses.xml:9990	a bare ~new constructs an instance on the oracle
-RexxQueue	init	instance	covered	mthRexxQueueInit	utilityclasses.xml:10008	a bare ~new constructs an instance on the oracle
-RexxQueue	lineIn	instance	covered	mthRexxQueueLineIn	utilityclasses.xml:10030	a bare ~new constructs an instance on the oracle
-RexxQueue	lineOut	instance	covered	mthRexxQueueLineOut	utilityclasses.xml:10048	a bare ~new constructs an instance on the oracle
-RexxQueue	makeArray	instance	covered	mthRexxQueueMakeArray	utilityclasses.xml:10066	a bare ~new constructs an instance on the oracle
-RexxQueue	pull	instance	covered	mthRexxQueuePull	utilityclasses.xml:10085	a bare ~new constructs an instance on the oracle
-RexxQueue	push	instance	covered	mthRexxQueuePush	utilityclasses.xml:10103	a bare ~new constructs an instance on the oracle
-RexxQueue	queue	instance	covered	mthRexxQueueQueue	utilityclasses.xml:10121	a bare ~new constructs an instance on the oracle
-RexxQueue	queued	instance	covered	mthRexxQueueQueued	utilityclasses.xml:10139	a bare ~new constructs an instance on the oracle
-RexxQueue	say	instance	covered	mthRexxQueueSay	utilityclasses.xml:10156	a bare ~new constructs an instance on the oracle
-RexxQueue	set	instance	covered	mthRexxQueueSet	utilityclasses.xml:10174	a bare ~new constructs an instance on the oracle
-Singleton	new	class	not-covered	mthSingletonNew	utilityclasses.xml:10237	no construction program is committed; a bare ~new raises 93.901 on the oracle
-StackFrame	arguments	instance	not-covered	mthStackFrameArguments	utilityclasses.xml:10384	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10341
-StackFrame	context	instance	not-covered	mthStackFrameContext	utilityclasses.xml:10402	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10341
-StackFrame	invocation	instance	not-covered	mthStackFrameInvocation	utilityclasses.xml:10444	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10341
-StackFrame	line	instance	not-covered	mthStackFrameLine	utilityclasses.xml:10461	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10341
-StackFrame	makeString	instance	not-covered	mthStackFrameMakeString	utilityclasses.xml:10480	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10341
-StackFrame	name	instance	not-covered	mthStackFrameName	utilityclasses.xml:10498	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10341
-StackFrame	string	instance	not-covered	mthStackFrameString	utilityclasses.xml:10542	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10341
-StackFrame	target	instance	not-covered	mthStackFrameTarget	utilityclasses.xml:10560	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10341
-StackFrame	traceLine	instance	not-covered	mthStackFrameTraceLine	utilityclasses.xml:10579	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10341
-StackFrame	type	instance	not-covered	mthStackFrameType	utilityclasses.xml:10598	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10341
-StreamSupplier	available	instance	covered	mthStreamSupplierAvailable	utilityclasses.xml:10738	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
-StreamSupplier	index	instance	covered	mthStreamSupplierIndex	utilityclasses.xml:10758	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
-StreamSupplier	init	instance	covered	mthStreamSupplierInit	utilityclasses.xml:10777	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
-StreamSupplier	item	instance	covered	mthStreamSupplierItem	utilityclasses.xml:10793	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
-StreamSupplier	next	instance	covered	mthStreamSupplierNext	utilityclasses.xml:10812	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
-StreamSupplier	new	class	covered	mthSupplierNew	utilityclasses.xml:10890	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
-StreamSupplier	allIndexes	instance	covered	mthSupplierAllIndexes	utilityclasses.xml:10918	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
-StreamSupplier	allItems	instance	covered	mthSupplierAllItems	utilityclasses.xml:10937	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
-StreamSupplier	supplier	instance	covered	mthSupplierSupplier	utilityclasses.xml:11081	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
-Supplier	new	class	covered	mthSupplierNew	utilityclasses.xml:10890	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
-Supplier	allIndexes	instance	covered	mthSupplierAllIndexes	utilityclasses.xml:10918	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
-Supplier	allItems	instance	covered	mthSupplierAllItems	utilityclasses.xml:10937	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
-Supplier	available	instance	covered	mthSupplierAvailable	utilityclasses.xml:10956	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
-Supplier	index	instance	covered	mthSupplierIndex	utilityclasses.xml:10976	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
-Supplier	item	instance	covered	mthSupplierItem	utilityclasses.xml:11013	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
-Supplier	next	instance	covered	mthSupplierNext	utilityclasses.xml:11032	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
-Supplier	supplier	instance	covered	mthSupplierSupplier	utilityclasses.xml:11081	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
-Ticker	attachment	instance	covered	mthTickerAttachment	utilityclasses.xml:11152	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-Ticker	cancel	instance	covered	mthTickerCancel	utilityclasses.xml:11185	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-Ticker	canceled	instance	covered	mthTickerCanceled	utilityclasses.xml:11217	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-Ticker	cancelled	instance	covered	mthTickerCanceled	utilityclasses.xml:11217	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-Ticker	init	instance	covered	mthTickerInit	utilityclasses.xml:11247	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-Ticker	interval	instance	covered	mthTickerInterval	utilityclasses.xml:11348	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	init	instance	covered	mthTimeSpanInit	utilityclasses.xml:11634	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	new	class	covered	mthTimeSpanInit	utilityclasses.xml:11426	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	fromCivilTime	class	covered	mthTimeSpanFromCivilTime	utilityclasses.xml:11578	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	fromDays	class	covered	mthTimeSpanFromDays	utilityclasses.xml:11469	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	fromHours	class	covered	mthTimeSpanFromHours	utilityclasses.xml:11487	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	fromLongTime	class	covered	mthTimeSpanFromLongTime	utilityclasses.xml:11597	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	fromMicroseconds	class	covered	mthTimeSpanFromMicroseconds	utilityclasses.xml:11541	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	fromMinutes	class	covered	mthTimeSpanFromMinutes	utilityclasses.xml:11505	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	fromNormalTime	class	covered	mthTimeSpanFromNormalTime	utilityclasses.xml:11559	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	fromSeconds	class	covered	mthTimeSpanFromSeconds	utilityclasses.xml:11523	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	fromStringFormat	class	covered	mthTimeSpanFromStringFormat	utilityclasses.xml:11616	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	+	instance	covered	mthTimeSpanArithmeticMethods	utilityclasses.xml:11671	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	-	instance	covered	mthTimeSpanArithmeticMethods	utilityclasses.xml:11671	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	*	instance	covered	mthTimeSpanArithmeticMethods	utilityclasses.xml:11671	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	/	instance	covered	mthTimeSpanArithmeticMethods	utilityclasses.xml:11671	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	//	instance	covered	mthTimeSpanArithmeticMethods	utilityclasses.xml:11671	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	%	instance	covered	mthTimeSpanArithmeticMethods	utilityclasses.xml:11671	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	addDays	instance	covered	mthTimeSpanAddDays	utilityclasses.xml:12078	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	addHours	instance	covered	mthTimeSpanAddHours	utilityclasses.xml:12100	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	addMicroseconds	instance	covered	mthTimeSpanAddMicroseconds	utilityclasses.xml:12166	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	addMinutes	instance	covered	mthTimeSpanAddMinutes	utilityclasses.xml:12122	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	addSeconds	instance	covered	mthTimeSpanAddSeconds	utilityclasses.xml:12144	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	addWeeks	instance	covered	mthTimeSpanAddWeeks	utilityclasses.xml:12056	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	compareTo	instance	covered	mthTimeSpanCompareTo	utilityclasses.xml:11808	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	days	instance	covered	mthTimeSpanDays	utilityclasses.xml:11845	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	duration	instance	covered	mthTimeSpanDuration	utilityclasses.xml:11828	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	hashCode	instance	covered	mthTimeSpanHashCode	utilityclasses.xml:12038	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	hours	instance	covered	mthTimeSpanHours	utilityclasses.xml:11862	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	makeString	instance	covered	mthTimeSpanMakeString	utilityclasses.xml:11915	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	microseconds	instance	covered	mthTimeSpanMicroseconds	utilityclasses.xml:11931	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	minutes	instance	covered	mthTimeSpanMinutes	utilityclasses.xml:11879	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	seconds	instance	covered	mthTimeSpanSeconds	utilityclasses.xml:11896	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	sign	instance	covered	mthTimeSpanSign	utilityclasses.xml:12187	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	string	instance	covered	mthTimeSpanString	utilityclasses.xml:12208	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	totalDays	instance	covered	mthTimeSpanTotalDays	utilityclasses.xml:11948	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	totalHours	instance	covered	mthTimeSpanTotalHours	utilityclasses.xml:11966	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	totalMicroseconds	instance	covered	mthTimeSpanTotalMicroseconds	utilityclasses.xml:12020	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	totalMinutes	instance	covered	mthTimeSpanTotalMinutes	utilityclasses.xml:11984	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	totalSeconds	instance	covered	mthTimeSpanTotalSeconds	utilityclasses.xml:12002	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	<<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	<>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	><	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	>>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	\=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	\==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	\<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	\<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	\>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TimeSpan	\>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7665	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-TraceObject	activate	class	covered	mthTraceObjectActivate	utilityclasses.xml:12330	a bare ~new constructs an instance on the oracle
-TraceObject	collector	class	covered	mthTraceObjectCollectorGet	utilityclasses.xml:12361	a bare ~new constructs an instance on the oracle
-TraceObject	collector=	class	covered	mthTraceObjectCollectorSet	utilityclasses.xml:12385	a bare ~new constructs an instance on the oracle
-TraceObject	counter	class	covered	mthTraceObjectCounterGet	utilityclasses.xml:12443	a bare ~new constructs an instance on the oracle
-TraceObject	makeStringImpl	class	covered	mthTraceObjectMakeStringImpl	utilityclasses.xml:12470	a bare ~new constructs an instance on the oracle
-TraceObject	new	class	covered	mthTraceObjectNew	utilityclasses.xml:12567	a bare ~new constructs an instance on the oracle
-TraceObject	notify	class	covered	mthTraceObjectNotifyGet	utilityclasses.xml:12868	a bare ~new constructs an instance on the oracle
-TraceObject	notify=	class	covered	mthTraceObjectNotifySet	utilityclasses.xml:12892	a bare ~new constructs an instance on the oracle
-TraceObject	option	class	covered	mthTraceObjectOptionGet	utilityclasses.xml:12945	a bare ~new constructs an instance on the oracle
-TraceObject	option=	class	covered	mthTraceObjectOptionSet	utilityclasses.xml:12970	a bare ~new constructs an instance on the oracle
-TraceObject	setMakeString	class	covered	mthTraceObjectSetMakeString	utilityclasses.xml:13038	a bare ~new constructs an instance on the oracle
-TraceObject	unsetMakeString	class	covered	mthTraceObjectUnsetMakeString	utilityclasses.xml:13074	a bare ~new constructs an instance on the oracle
-TraceObject	compareTo	instance	covered	mthTraceObjectCompareTo	utilityclasses.xml:13092	a bare ~new constructs an instance on the oracle
-TraceObject	makeString	instance	covered	mthTraceObjectMakeString	utilityclasses.xml:13114	a bare ~new constructs an instance on the oracle
-Validate	classType	class	covered	mthValidateClassType	utilityclasses.xml:13185	a bare ~new constructs an instance on the oracle
-Validate	length	class	covered	mthValidateLength	utilityclasses.xml:13205	a bare ~new constructs an instance on the oracle
-Validate	logical	class	covered	mthValidateLogical	utilityclasses.xml:13229	a bare ~new constructs an instance on the oracle
-Validate	nonNegativeNumber	class	covered	mthValidateNonNegativeNumber	utilityclasses.xml:13247	a bare ~new constructs an instance on the oracle
-Validate	nonNegativeWholeNumber	class	covered	mthValidateNonNegativeWholeNumber	utilityclasses.xml:13271	a bare ~new constructs an instance on the oracle
-Validate	number	class	covered	mthValidateNumber	utilityclasses.xml:13295	a bare ~new constructs an instance on the oracle
-Validate	numberRange	class	covered	mthValidateNumberRange	utilityclasses.xml:13315	a bare ~new constructs an instance on the oracle
-Validate	position	class	covered	mthValidatePosition	utilityclasses.xml:13340	a bare ~new constructs an instance on the oracle
-Validate	positiveNumber	class	covered	mthValidatePositiveNumber	utilityclasses.xml:13364	a bare ~new constructs an instance on the oracle
-Validate	positiveWholeNumber	class	covered	mthValidatePositiveWholeNumber	utilityclasses.xml:13409	a bare ~new constructs an instance on the oracle
-Validate	requestClassType	class	covered	mthValidateRequestClassType	utilityclasses.xml:13388	a bare ~new constructs an instance on the oracle
-Validate	wholeNumber	class	covered	mthValidateWholeNumber	utilityclasses.xml:13433	a bare ~new constructs an instance on the oracle
-Validate	wholeNumberRange	class	covered	mthValidateWholeNumberRange	utilityclasses.xml:13455	a bare ~new constructs an instance on the oracle
-VariableReference	name	instance	covered	mthVariableReferenceName	utilityclasses.xml:13533	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:13490-13491
-VariableReference	request	instance	covered	mthVariableReferenceRequest	utilityclasses.xml:13557	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:13490-13491
-VariableReference	unknown	instance	covered	mthVariableReferenceUnknown	utilityclasses.xml:13572	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:13490-13491
-VariableReference	value	instance	covered	mthVariableReferenceValue	utilityclasses.xml:13587	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:13490-13491
-WeakReference	new	class	covered	mthWeakReferenceNew	utilityclasses.xml:13674	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
-WeakReference	value	instance	covered	mthWeakReferenceValue	utilityclasses.xml:13691	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
+DateTime	fromBaseDate	class	covered	mthDateTimeFromBaseDate	utilityclasses.xml:2217	a bare ~new constructs an instance on the oracle
+DateTime	fromCivilTime	class	covered	mthDateTimeFromCivilTime	utilityclasses.xml:2465	a bare ~new constructs an instance on the oracle
+DateTime	fromEuropeanDate	class	covered	mthDateTimeFromEuropeanDate	utilityclasses.xml:2238	a bare ~new constructs an instance on the oracle
+DateTime	fromIsoDate	class	covered	mthDateTimeFromIsoDate	utilityclasses.xml:2529	a bare ~new constructs an instance on the oracle
+DateTime	fromLongTime	class	covered	mthDateTimeFromLongTime	utilityclasses.xml:2486	a bare ~new constructs an instance on the oracle
+DateTime	fromNormalDate	class	covered	mthDateTimeFromNormalDate	utilityclasses.xml:2264	a bare ~new constructs an instance on the oracle
+DateTime	fromNormalTime	class	covered	mthDateTimeFromNormalTime	utilityclasses.xml:2444	a bare ~new constructs an instance on the oracle
+DateTime	fromOrderedDate	class	covered	mthDateTimeFromOrderedDate	utilityclasses.xml:2289	a bare ~new constructs an instance on the oracle
+DateTime	fromOrdinalDate	class	covered	mthDateTimeFromOrdinalDate	utilityclasses.xml:2317	a bare ~new constructs an instance on the oracle
+DateTime	fromStandardDate	class	covered	mthDateTimeFromStandardDate	utilityclasses.xml:2352	a bare ~new constructs an instance on the oracle
+DateTime	fromTicks	class	covered	mthDateTimeFromTicks	utilityclasses.xml:2507	a bare ~new constructs an instance on the oracle
+DateTime	fromUsaDate	class	covered	mthDateTimeFromUsaDate	utilityclasses.xml:2377	a bare ~new constructs an instance on the oracle
+DateTime	fromUtcIsoDate	class	covered	mthDateTimeFromUtcIsoDate	utilityclasses.xml:2553	a bare ~new constructs an instance on the oracle
+DateTime	fromWeekNumberDate	class	covered	mthDateTimeFromWeekNumberDate	utilityclasses.xml:2404	a bare ~new constructs an instance on the oracle
+DateTime	maxDate	class	covered	mthDateTimeMaxDate	utilityclasses.xml:2180	a bare ~new constructs an instance on the oracle
+DateTime	minDate	class	covered	mthDateTimeMinDate	utilityclasses.xml:2162	a bare ~new constructs an instance on the oracle
+DateTime	today	class	covered	mthDateTimeToday	utilityclasses.xml:2198	a bare ~new constructs an instance on the oracle
+DateTime	+	instance	covered	mthDateTimeArithmeticMethods	utilityclasses.xml:2631	a bare ~new constructs an instance on the oracle
+DateTime	-	instance	covered	mthDateTimeArithmeticMethods	utilityclasses.xml:2631	a bare ~new constructs an instance on the oracle
+DateTime	addDays	instance	covered	mthDateTimeAddDays	utilityclasses.xml:3183	a bare ~new constructs an instance on the oracle
+DateTime	addHours	instance	covered	mthDateTimeAddHours	utilityclasses.xml:3213	a bare ~new constructs an instance on the oracle
+DateTime	addMicroseconds	instance	covered	mthDateTimeAddMicroseconds	utilityclasses.xml:3279	a bare ~new constructs an instance on the oracle
+DateTime	addMinutes	instance	covered	mthDateTimeAddMinutes	utilityclasses.xml:3235	a bare ~new constructs an instance on the oracle
+DateTime	addSeconds	instance	covered	mthDateTimeAddSeconds	utilityclasses.xml:3257	a bare ~new constructs an instance on the oracle
+DateTime	addWeeks	instance	covered	mthDateTimeAddWeeks	utilityclasses.xml:3160	a bare ~new constructs an instance on the oracle
+DateTime	addYears	instance	covered	mthDateTimeAddYears	utilityclasses.xml:3126	a bare ~new constructs an instance on the oracle
+DateTime	baseDate	instance	covered	mthDateTimeBaseDate	utilityclasses.xml:3345	a bare ~new constructs an instance on the oracle
+DateTime	civilTime	instance	covered	mthDateTimeCivilTime	utilityclasses.xml:3592	a bare ~new constructs an instance on the oracle
+DateTime	compareTo	instance	covered	mthDateTimeCompareTo	utilityclasses.xml:2723	a bare ~new constructs an instance on the oracle
+DateTime	date	instance	covered	mthDateTimeDate	utilityclasses.xml:3798	a bare ~new constructs an instance on the oracle
+DateTime	day	instance	covered	mthDateTimeDay	utilityclasses.xml:2919	a bare ~new constructs an instance on the oracle
+DateTime	dayMicroseconds	instance	covered	mthDateTimeDayMicroseconds	utilityclasses.xml:3090	a bare ~new constructs an instance on the oracle
+DateTime	dayMinutes	instance	covered	mthDateTimeDayMinutes	utilityclasses.xml:3054	a bare ~new constructs an instance on the oracle
+DateTime	dayName	instance	covered	mthDateTimeDayName	utilityclasses.xml:3486	a bare ~new constructs an instance on the oracle
+DateTime	daySeconds	instance	covered	mthDateTimeDaySeconds	utilityclasses.xml:3072	a bare ~new constructs an instance on the oracle
+DateTime	daysInMonth	instance	covered	mthDateTimeDaysInMonth	utilityclasses.xml:3873	a bare ~new constructs an instance on the oracle
+DateTime	daysInYear	instance	covered	mthDateTimeDaysInYear	utilityclasses.xml:3894	a bare ~new constructs an instance on the oracle
+DateTime	elapsed	instance	covered	mthDateTimeElapsed	utilityclasses.xml:3834	a bare ~new constructs an instance on the oracle
+DateTime	endOf	instance	covered	mthDateTimeEndOf	utilityclasses.xml:4046	a bare ~new constructs an instance on the oracle
+DateTime	europeanDate	instance	covered	mthDateTimeEuropeanDate	utilityclasses.xml:3419	a bare ~new constructs an instance on the oracle
+DateTime	fullDate	instance	covered	mthDateTimeFullDate	utilityclasses.xml:3666	a bare ~new constructs an instance on the oracle
+DateTime	hashCode	instance	covered	mthDateTimeHashCode	utilityclasses.xml:3108	a bare ~new constructs an instance on the oracle
+DateTime	hours	instance	covered	mthDateTimeHours	utilityclasses.xml:2937	a bare ~new constructs an instance on the oracle
+DateTime	isLeapYear	instance	covered	mthDateTimeIsLeapYear	utilityclasses.xml:3855	a bare ~new constructs an instance on the oracle
+DateTime	isoDate	instance	covered	mthDateTimeIsoDate	utilityclasses.xml:3301	a bare ~new constructs an instance on the oracle
+DateTime	languageDate	instance	covered	mthDateTimeLanguageDate	utilityclasses.xml:3441	a bare ~new constructs an instance on the oracle
+DateTime	longTime	instance	covered	mthDateTimeLongTime	utilityclasses.xml:3647	a bare ~new constructs an instance on the oracle
+DateTime	makeString	instance	covered	mthDateTimeMakeString	utilityclasses.xml:3020	a bare ~new constructs an instance on the oracle
+DateTime	microseconds	instance	covered	mthDateTimeMicroseconds	utilityclasses.xml:3036	a bare ~new constructs an instance on the oracle
+DateTime	minutes	instance	covered	mthDateTimeMinutes	utilityclasses.xml:2955	a bare ~new constructs an instance on the oracle
+DateTime	month	instance	covered	mthDateTimeMonth	utilityclasses.xml:2901	a bare ~new constructs an instance on the oracle
+DateTime	monthName	instance	covered	mthDateTimeMonthName	utilityclasses.xml:3468	a bare ~new constructs an instance on the oracle
+DateTime	normalDate	instance	covered	mthDateTimeNormalDate	utilityclasses.xml:3504	a bare ~new constructs an instance on the oracle
+DateTime	normalTime	instance	covered	mthDateTimeNormalTime	utilityclasses.xml:3623	a bare ~new constructs an instance on the oracle
+DateTime	offset	instance	covered	mthDateTimeOffset	utilityclasses.xml:3779	a bare ~new constructs an instance on the oracle
+DateTime	orderedDate	instance	covered	mthDateTimeOrderedDate	utilityclasses.xml:3526	a bare ~new constructs an instance on the oracle
+DateTime	ordinalDate	instance	covered	mthDateTimeOrdinalDate	utilityclasses.xml:2975	a bare ~new constructs an instance on the oracle
+DateTime	seconds	instance	covered	mthDateTimeSeconds	utilityclasses.xml:3001	a bare ~new constructs an instance on the oracle
+DateTime	standardDate	instance	covered	mthDateTimeStandardDate	utilityclasses.xml:3548	a bare ~new constructs an instance on the oracle
+DateTime	startOf	instance	covered	mthDateTimeStartOf	utilityclasses.xml:3913	a bare ~new constructs an instance on the oracle
+DateTime	string	instance	covered	mthDateTimeString	utilityclasses.xml:4089	a bare ~new constructs an instance on the oracle
+DateTime	ticks	instance	covered	mthDateTimeTicks	utilityclasses.xml:3759	a bare ~new constructs an instance on the oracle
+DateTime	timeOfDay	instance	covered	mthDateTimeTimeOfDay	utilityclasses.xml:3816	a bare ~new constructs an instance on the oracle
+DateTime	toLocalTime	instance	covered	mthDateTimeToLocalTime	utilityclasses.xml:3704	a bare ~new constructs an instance on the oracle
+DateTime	toTimezone	instance	covered	mthDateTimeToTimezone	utilityclasses.xml:3740	a bare ~new constructs an instance on the oracle
+DateTime	toUtcTime	instance	covered	mthDateTimeToUtcTime	utilityclasses.xml:3722	a bare ~new constructs an instance on the oracle
+DateTime	usaDate	instance	covered	mthDateTimeUsaDate	utilityclasses.xml:3570	a bare ~new constructs an instance on the oracle
+DateTime	utcDate	instance	covered	mthDateTimeUtcDate	utilityclasses.xml:3685	a bare ~new constructs an instance on the oracle
+DateTime	utcIsoDate	instance	covered	mthDateTimeUtcIsoDate	utilityclasses.xml:3322	a bare ~new constructs an instance on the oracle
+DateTime	weekDay	instance	covered	mthDateTimeWeekDay	utilityclasses.xml:3399	a bare ~new constructs an instance on the oracle
+DateTime	weekNumber	instance	covered	mthDateTimeWeekNumber	utilityclasses.xml:2744	a bare ~new constructs an instance on the oracle
+DateTime	weekNumberDate	instance	covered	mthDateTimeWeekNumberDate	utilityclasses.xml:2782	a bare ~new constructs an instance on the oracle
+DateTime	weekNumberYear	instance	covered	mthDateTimeWeekNumberYear	utilityclasses.xml:2814	a bare ~new constructs an instance on the oracle
+DateTime	weeksInYear	instance	covered	mthDateTimeWeeksInYear	utilityclasses.xml:2851	a bare ~new constructs an instance on the oracle
+DateTime	year	instance	covered	mthDateTimeYear	utilityclasses.xml:2883	a bare ~new constructs an instance on the oracle
+DateTime	yearDay	instance	covered	mthDateTimeYearDay	utilityclasses.xml:3370	a bare ~new constructs an instance on the oracle
+DateTime	=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	<<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	<>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	><	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	>>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	\=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	\==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	\<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	\<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	\>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+DateTime	\>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+EventSemaphore	new	class	covered	mthEventSemaphoreNew	utilityclasses.xml:4166	a bare ~new constructs an instance on the oracle
+EventSemaphore	isPosted	instance	covered	mthEventSemaphoreIsPosted	utilityclasses.xml:4181	a bare ~new constructs an instance on the oracle
+EventSemaphore	post	instance	covered	mthEventSemaphorePost	utilityclasses.xml:4210	a bare ~new constructs an instance on the oracle
+EventSemaphore	reset	instance	covered	mthEventSemaphoreReset	utilityclasses.xml:4232	a bare ~new constructs an instance on the oracle
+EventSemaphore	uninit	instance	covered	mthEventSemaphoreUninit	utilityclasses.xml:4251	a bare ~new constructs an instance on the oracle
+EventSemaphore	wait	instance	covered	mthEventSemaphoreWait	utilityclasses.xml:4270	a bare ~new constructs an instance on the oracle
+File	isCaseSensitive	class	covered	mthFileIsCaseSensitiveClsMth	utilityclasses.xml:4461	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	listRoots	class	covered	mthFileListRoots	utilityclasses.xml:4482	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	pathSeparator	class	covered	mthFilePathSeparatorClsMth	utilityclasses.xml:4509	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	readChars	class	covered	mthFileReadCharsClsMth	utilityclasses.xml:4529	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	readLines	class	covered	mthFileReadLinesClsMth	utilityclasses.xml:4552	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	searchPath	class	covered	mthFileSearchPath	utilityclasses.xml:4577	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	separator	class	covered	mthFileSeparatorClsMth	utilityclasses.xml:4613	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	temporaryPath	class	covered	mthFileTemporaryPath	utilityclasses.xml:4642	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	writeChars	class	covered	mthFileWriteCharsClsMth	utilityclasses.xml:4674	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	writeLines	class	covered	mthFileWriteLinesClsMth	utilityclasses.xml:4698	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	absoluteFile	instance	covered	mthFileAbsoluteFile	utilityclasses.xml:4726	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	absolutePath	instance	covered	mthFileAbsolutePath	utilityclasses.xml:4760	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	canRead	instance	covered	mthFileCanRead	utilityclasses.xml:4794	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	canWrite	instance	covered	mthFileCanWrite	utilityclasses.xml:4816	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	compareTo	instance	covered	mthFileCompareTo	utilityclasses.xml:4838	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	delete	instance	covered	mthFileDelete	utilityclasses.xml:4869	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	exists	instance	covered	mthFileExists	utilityclasses.xml:4889	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	extension	instance	covered	mthFileExtension	utilityclasses.xml:4909	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	hashCode	instance	covered	mthFileHashCode	utilityclasses.xml:4936	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	init	instance	covered	mthFileInit	utilityclasses.xml:4954	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	isCaseSensitive	instance	covered	mthFileIsCaseSensitive	utilityclasses.xml:4999	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	isDirectory	instance	covered	mthFileIsDirectory	utilityclasses.xml:5021	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	isFile	instance	covered	mthFileIsFile	utilityclasses.xml:5039	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	isHidden	instance	covered	mthFileIsHidden	utilityclasses.xml:5057	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	lastAccessed	instance	covered	mthFileLastAccessed	utilityclasses.xml:5092	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	lastModified	instance	covered	mthFileLastModified	utilityclasses.xml:5139	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	length	instance	covered	mthFileLength	utilityclasses.xml:5204	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	list	instance	covered	mthFileList	utilityclasses.xml:5222	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	listFiles	instance	covered	mthFileListFiles	utilityclasses.xml:5259	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	makeDir	instance	covered	mthFileMakeDir	utilityclasses.xml:5314	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	makeDirs	instance	covered	mthFileMakeDirs	utilityclasses.xml:5336	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	makeString	instance	covered	mthFileMakeString	utilityclasses.xml:5359	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	name	instance	covered	mthFileName	utilityclasses.xml:5374	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	parent	instance	covered	mthFileParent	utilityclasses.xml:5407	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	parentFile	instance	covered	mthFileParentFile	utilityclasses.xml:5439	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	path	instance	covered	mthFilePath	utilityclasses.xml:5459	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	pathSeparator	instance	covered	mthFilePathSeparator	utilityclasses.xml:5478	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	renameTo	instance	covered	mthFileRenameTo	utilityclasses.xml:5498	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	separator	instance	covered	mthFileSeparator	utilityclasses.xml:5522	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	setReadOnly	instance	covered	mthFileSetReadOnly	utilityclasses.xml:5542	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	setWritable	instance	covered	mthFileSetWritable	utilityclasses.xml:5567	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	string	instance	covered	mthFileString	utilityclasses.xml:5586	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	<<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	<>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	><	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	>>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	\=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	\==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	\<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	\<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	\>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+File	\>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+MessageNotification	messageComplete	instance	covered	mthMessageNotificationMessageComplete	utilityclasses.xml:5652	a bare ~new constructs an instance on the oracle
+Monitor	current	instance	covered	mthMonitorCurrent	utilityclasses.xml:5712	a bare ~new constructs an instance on the oracle
+Monitor	destination	instance	covered	mthMonitorDestination	utilityclasses.xml:5728	a bare ~new constructs an instance on the oracle
+Monitor	init	instance	covered	mthMonitorInit	utilityclasses.xml:5748	a bare ~new constructs an instance on the oracle
+Monitor	unknown	instance	covered	mthMonitorUnknown	utilityclasses.xml:5764	a bare ~new constructs an instance on the oracle
+MutableBuffer	new	class	covered	mthMutableBufferNew	utilityclasses.xml:5896	a bare ~new constructs an instance on the oracle
+MutableBuffer	[]	instance	covered	mthMutableBufferAtGet	utilityclasses.xml:5916	a bare ~new constructs an instance on the oracle
+MutableBuffer	[]=	instance	covered	mthMutableBufferPutSet	utilityclasses.xml:5949	a bare ~new constructs an instance on the oracle
+MutableBuffer	append	instance	covered	mthMutableBufferAppend	utilityclasses.xml:5988	a bare ~new constructs an instance on the oracle
+MutableBuffer	caselessChangeStr	instance	covered	mthMutableBufferCaselessChangeStr	utilityclasses.xml:6007	a bare ~new constructs an instance on the oracle
+MutableBuffer	caselessContains	instance	covered	mthMutableBufferCaselessContains	utilityclasses.xml:6033	a bare ~new constructs an instance on the oracle
+MutableBuffer	caselessContainsWord	instance	covered	mthMutableBufferCaselessContainsWord	utilityclasses.xml:6071	a bare ~new constructs an instance on the oracle
+MutableBuffer	caselessCountStr	instance	covered	mthMutableBufferCaselessCountStr	utilityclasses.xml:6114	a bare ~new constructs an instance on the oracle
+MutableBuffer	caselessEndsWith	instance	covered	mthMutableBufferCaselessEndsWith	utilityclasses.xml:6139	a bare ~new constructs an instance on the oracle
+MutableBuffer	caselessLastPos	instance	covered	mthMutableBufferCaselessLastPos	utilityclasses.xml:6163	a bare ~new constructs an instance on the oracle
+MutableBuffer	caselessMatch	instance	covered	mthMutableBufferCaselessMatch	utilityclasses.xml:6206	a bare ~new constructs an instance on the oracle
+MutableBuffer	caselessMatchChar	instance	covered	mthMutableBufferCaselessMatchChar	utilityclasses.xml:6244	a bare ~new constructs an instance on the oracle
+MutableBuffer	caselessPos	instance	covered	mthMutableBufferCaselessPos	utilityclasses.xml:6269	a bare ~new constructs an instance on the oracle
+MutableBuffer	caselessStartsWith	instance	covered	mthMutableBufferCaselessStartsWith	utilityclasses.xml:6309	a bare ~new constructs an instance on the oracle
+MutableBuffer	caselessWordPos	instance	covered	mthMutableBufferCaselessWordPos	utilityclasses.xml:6333	a bare ~new constructs an instance on the oracle
+MutableBuffer	changeStr	instance	covered	mthMutableBufferChangeStr	utilityclasses.xml:6366	a bare ~new constructs an instance on the oracle
+MutableBuffer	contains	instance	covered	mthMutableBufferContains	utilityclasses.xml:6390	a bare ~new constructs an instance on the oracle
+MutableBuffer	containsWord	instance	covered	mthMutableBufferContainsWord	utilityclasses.xml:6428	a bare ~new constructs an instance on the oracle
+MutableBuffer	countStr	instance	covered	mthMutableBufferCountStr	utilityclasses.xml:6472	a bare ~new constructs an instance on the oracle
+MutableBuffer	delete	instance	covered	mthMutableBufferDelStr	utilityclasses.xml:6490	a bare ~new constructs an instance on the oracle
+MutableBuffer	delStr	instance	covered	mthMutableBufferDelStr	utilityclasses.xml:6490	a bare ~new constructs an instance on the oracle
+MutableBuffer	delWord	instance	covered	mthMutableBufferDelWord	utilityclasses.xml:6529	a bare ~new constructs an instance on the oracle
+MutableBuffer	endsWith	instance	covered	mthMutableBufferEndsWith	utilityclasses.xml:6567	a bare ~new constructs an instance on the oracle
+MutableBuffer	getBufferSize	instance	covered	mthMutableBufferGetBufferSize	utilityclasses.xml:6590	a bare ~new constructs an instance on the oracle
+MutableBuffer	insert	instance	covered	mthMutableBufferInsert	utilityclasses.xml:6608	a bare ~new constructs an instance on the oracle
+MutableBuffer	lastPos	instance	covered	mthMutableBufferLastPos	utilityclasses.xml:6638	a bare ~new constructs an instance on the oracle
+MutableBuffer	length	instance	covered	mthMutableBufferLength	utilityclasses.xml:6691	a bare ~new constructs an instance on the oracle
+MutableBuffer	lower	instance	covered	mthMutableBufferLower	utilityclasses.xml:6707	a bare ~new constructs an instance on the oracle
+MutableBuffer	makeArray	instance	covered	mthMutableBufferMakeArray	utilityclasses.xml:6730	a bare ~new constructs an instance on the oracle
+MutableBuffer	makeString	instance	covered	mthMutableBufferMakeString	utilityclasses.xml:6756	a bare ~new constructs an instance on the oracle
+MutableBuffer	match	instance	covered	mthMutableBufferMatch	utilityclasses.xml:6773	a bare ~new constructs an instance on the oracle
+MutableBuffer	matchChar	instance	covered	mthMutableBufferMatchChar	utilityclasses.xml:6806	a bare ~new constructs an instance on the oracle
+MutableBuffer	overlay	instance	covered	mthMutableBufferOverlay	utilityclasses.xml:6825	a bare ~new constructs an instance on the oracle
+MutableBuffer	pos	instance	covered	mthMutableBufferPos	utilityclasses.xml:6851	a bare ~new constructs an instance on the oracle
+MutableBuffer	replaceAt	instance	covered	mthMutableBufferReplaceAt	utilityclasses.xml:6903	a bare ~new constructs an instance on the oracle
+MutableBuffer	setBufferSize	instance	covered	mthMutableBufferSetBufferSize	utilityclasses.xml:6937	a bare ~new constructs an instance on the oracle
+MutableBuffer	setText	instance	covered	mthMutableBufferSetText	utilityclasses.xml:6960	a bare ~new constructs an instance on the oracle
+MutableBuffer	space	instance	covered	mthMutableBufferSpace	utilityclasses.xml:6973	a bare ~new constructs an instance on the oracle
+MutableBuffer	startsWith	instance	covered	mthMutableBufferStartsWith	utilityclasses.xml:7002	a bare ~new constructs an instance on the oracle
+MutableBuffer	string	instance	covered	mthMutableBufferString	utilityclasses.xml:7025	a bare ~new constructs an instance on the oracle
+MutableBuffer	subChar	instance	covered	mthMutableBufferSubChar	utilityclasses.xml:7043	a bare ~new constructs an instance on the oracle
+MutableBuffer	substr	instance	covered	mthMutableBufferSubstr	utilityclasses.xml:7062	a bare ~new constructs an instance on the oracle
+MutableBuffer	subWord	instance	covered	mthMutableBufferSubWord	utilityclasses.xml:7086	a bare ~new constructs an instance on the oracle
+MutableBuffer	subWords	instance	covered	mthMutableBufferSubWords	utilityclasses.xml:7113	a bare ~new constructs an instance on the oracle
+MutableBuffer	translate	instance	covered	mthMutableBufferTranslate	utilityclasses.xml:7141	a bare ~new constructs an instance on the oracle
+MutableBuffer	upper	instance	covered	mthMutableBufferUpper	utilityclasses.xml:7194	a bare ~new constructs an instance on the oracle
+MutableBuffer	verify	instance	covered	mthMutableBufferVerify	utilityclasses.xml:7216	a bare ~new constructs an instance on the oracle
+MutableBuffer	word	instance	covered	mthMutableBufferWord	utilityclasses.xml:7295	a bare ~new constructs an instance on the oracle
+MutableBuffer	wordIndex	instance	covered	mthMutableBufferWordIndex	utilityclasses.xml:7321	a bare ~new constructs an instance on the oracle
+MutableBuffer	wordLength	instance	covered	mthMutableBufferWordLength	utilityclasses.xml:7344	a bare ~new constructs an instance on the oracle
+MutableBuffer	wordPos	instance	covered	mthMutableBufferWordPos	utilityclasses.xml:7366	a bare ~new constructs an instance on the oracle
+MutableBuffer	words	instance	covered	mthMutableBufferWords	utilityclasses.xml:7396	a bare ~new constructs an instance on the oracle
+MutexSemaphore	new	class	covered	mthMutexSemaphoreNew	utilityclasses.xml:7476	a bare ~new constructs an instance on the oracle
+MutexSemaphore	acquire	instance	covered	mthMutexSemaphoreAcquire	utilityclasses.xml:7491	a bare ~new constructs an instance on the oracle
+MutexSemaphore	release	instance	covered	mthMutexSemaphoreRelease	utilityclasses.xml:7579	a bare ~new constructs an instance on the oracle
+MutexSemaphore	uninit	instance	covered	mthMutexSemaphoreUninit	utilityclasses.xml:7601	a bare ~new constructs an instance on the oracle
+NativeCommandHandler	command	instance	covered	mthNativeCommandHandlerCommand	utilityclasses.xml:7670	a committed construction program answers an instance; a bare ~new raises 97.2 on the oracle
+NativeCommandHandler	kind	instance	covered	mthNativeCommandHandlerKind	utilityclasses.xml:7717	a committed construction program answers an instance; a bare ~new raises 97.2 on the oracle
+NativeCommandHandler	name	instance	covered	mthNativeCommandHandlerName	utilityclasses.xml:7743	a committed construction program answers an instance; a bare ~new raises 97.2 on the oracle
+Orderable	=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	<<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	<>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	><	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	>>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	\=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	\==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	\<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	\<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	\>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	\>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a bare ~new constructs an instance on the oracle
+Orderable	compareTo	instance	covered	mthOrderableCompareTo	utilityclasses.xml:7801	a bare ~new constructs an instance on the oracle
+Pointer	new	class	unreachable	mthPointerNew	utilityclasses.xml:8055	the reference says instances come only from native code -- utilityclasses.xml:8022
+Pointer	=	instance	unreachable	mthPointerComparisonMethods	utilityclasses.xml:8072	the reference says instances come only from native code -- utilityclasses.xml:8022
+Pointer	==	instance	unreachable	mthPointerComparisonMethods	utilityclasses.xml:8072	the reference says instances come only from native code -- utilityclasses.xml:8022
+Pointer	\=	instance	unreachable	mthPointerComparisonMethods	utilityclasses.xml:8072	the reference says instances come only from native code -- utilityclasses.xml:8022
+Pointer	\==	instance	unreachable	mthPointerComparisonMethods	utilityclasses.xml:8072	the reference says instances come only from native code -- utilityclasses.xml:8022
+Pointer	isNull	instance	unreachable	mthPointerIsNull	utilityclasses.xml:8135	the reference says instances come only from native code -- utilityclasses.xml:8022
+RexxContext	args	instance	covered	mthRexxContextArgs	utilityclasses.xml:8712	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8660
+RexxContext	condition	instance	covered	mthRexxContextCondition	utilityclasses.xml:8731	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8660
+RexxContext	digits	instance	covered	mthRexxContextDigits	utilityclasses.xml:8750	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8660
+RexxContext	executable	instance	covered	mthRexxContextExecutable	utilityclasses.xml:8768	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8660
+RexxContext	form	instance	covered	mthRexxContextForm	utilityclasses.xml:8790	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8660
+RexxContext	fuzz	instance	covered	mthRexxContextFuzz	utilityclasses.xml:8809	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8660
+RexxContext	interpreter	instance	covered	mthRexxContextInterpreter	utilityclasses.xml:8828	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8660
+RexxContext	invocation	instance	covered	mthRexxContextInvocation	utilityclasses.xml:8846	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8660
+RexxContext	line	instance	covered	mthRexxContextLine	utilityclasses.xml:8864	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8660
+RexxContext	name	instance	covered	mthRexxContextName	utilityclasses.xml:8882	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8660
+RexxContext	package	instance	covered	mthRexxContextPackage	utilityclasses.xml:8905	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8660
+RexxContext	rs	instance	covered	mthRexxContextRs	utilityclasses.xml:8923	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8660
+RexxContext	stackFrames	instance	covered	mthRexxContextStackFrames	utilityclasses.xml:8942	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8660
+RexxContext	thread	instance	covered	mthRexxContextThread	utilityclasses.xml:8961	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8660
+RexxContext	variables	instance	covered	mthRexxContextVariables	utilityclasses.xml:8979	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8660
+RexxInfo	architecture	instance	covered	mthRexxInfoArchitecture	utilityclasses.xml:9181	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	caseSensitiveFiles	instance	covered	mthRexxInfoCaseSensitiveFiles	utilityclasses.xml:9202	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	date	instance	covered	mthRexxInfoDate	utilityclasses.xml:9229	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	debug	instance	covered	mthRexxInfoDebug	utilityclasses.xml:9260	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	digits	instance	covered	mthRexxInfoDigits	utilityclasses.xml:9278	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	directorySeparator	instance	covered	mthRexxInfoDirectorySeparator	utilityclasses.xml:9309	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	endofline	instance	covered	mthRexxInfoEndofline	utilityclasses.xml:9332	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	executable	instance	covered	mthRexxInfoExecutable	utilityclasses.xml:9357	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	form	instance	covered	mthRexxInfoForm	utilityclasses.xml:9381	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	fuzz	instance	covered	mthRexxInfoFuzz	utilityclasses.xml:9412	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	internalDigits	instance	covered	mthRexxInfoInternalDigits	utilityclasses.xml:9443	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	internalMaxNumber	instance	covered	mthRexxInfoInternalMaxNumber	utilityclasses.xml:9467	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	internalMinNumber	instance	covered	mthRexxInfoInternalMinNumber	utilityclasses.xml:9497	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	languageLevel	instance	covered	mthRexxInfoLanguageLevel	utilityclasses.xml:9527	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	libraryPath	instance	covered	mthRexxInfoLibraryPath	utilityclasses.xml:9556	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	majorVersion	instance	covered	mthRexxInfoMajorVersion	utilityclasses.xml:9580	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	maxArraySize	instance	covered	mthRexxInfoMaxArraySize	utilityclasses.xml:9613	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	maxExponent	instance	covered	mthRexxInfoMaxExponent	utilityclasses.xml:9636	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	maxPathLength	instance	covered	mthRexxInfoMaxPathLength	utilityclasses.xml:9660	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	minExponent	instance	covered	mthRexxInfoMinExponent	utilityclasses.xml:9683	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	modification	instance	covered	mthRexxInfoModification	utilityclasses.xml:9707	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	name	instance	covered	mthRexxInfoName	utilityclasses.xml:9740	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	package	instance	covered	mthRexxInfoPackage	utilityclasses.xml:9778	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	pathSeparator	instance	covered	mthRexxInfoPathSeparator	utilityclasses.xml:9799	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	platform	instance	covered	mthRexxInfoPlatform	utilityclasses.xml:9821	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	release	instance	covered	mthRexxInfoRelease	utilityclasses.xml:9845	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	revision	instance	covered	mthRexxInfoRevision	utilityclasses.xml:9878	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxInfo	version	instance	covered	mthRexxInfoVersion	utilityclasses.xml:9900	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:9057
+RexxQueue	new	class	covered	mthRexxQueueNew	utilityclasses.xml:9980	a bare ~new constructs an instance on the oracle
+RexxQueue	create	class	covered	mthRexxQueueCreate	utilityclasses.xml:10020	a bare ~new constructs an instance on the oracle
+RexxQueue	delete	class	covered	mthRexxQueueDeleteClsMth	utilityclasses.xml:10054	a bare ~new constructs an instance on the oracle
+RexxQueue	exists	class	covered	mthRexxQueueExists	utilityclasses.xml:10074	a bare ~new constructs an instance on the oracle
+RexxQueue	open	class	covered	mthRexxQueueOpen	utilityclasses.xml:10101	a bare ~new constructs an instance on the oracle
+RexxQueue	delete	instance	covered	mthRexxQueueDelete	utilityclasses.xml:10122	a bare ~new constructs an instance on the oracle
+RexxQueue	empty	instance	covered	mthRexxQueueEmpty	utilityclasses.xml:10152	a bare ~new constructs an instance on the oracle
+RexxQueue	get	instance	covered	mthRexxQueueGet	utilityclasses.xml:10171	a bare ~new constructs an instance on the oracle
+RexxQueue	init	instance	covered	mthRexxQueueInit	utilityclasses.xml:10189	a bare ~new constructs an instance on the oracle
+RexxQueue	lineIn	instance	covered	mthRexxQueueLineIn	utilityclasses.xml:10211	a bare ~new constructs an instance on the oracle
+RexxQueue	lineOut	instance	covered	mthRexxQueueLineOut	utilityclasses.xml:10229	a bare ~new constructs an instance on the oracle
+RexxQueue	makeArray	instance	covered	mthRexxQueueMakeArray	utilityclasses.xml:10247	a bare ~new constructs an instance on the oracle
+RexxQueue	pull	instance	covered	mthRexxQueuePull	utilityclasses.xml:10266	a bare ~new constructs an instance on the oracle
+RexxQueue	push	instance	covered	mthRexxQueuePush	utilityclasses.xml:10284	a bare ~new constructs an instance on the oracle
+RexxQueue	queue	instance	covered	mthRexxQueueQueue	utilityclasses.xml:10302	a bare ~new constructs an instance on the oracle
+RexxQueue	queued	instance	covered	mthRexxQueueQueued	utilityclasses.xml:10320	a bare ~new constructs an instance on the oracle
+RexxQueue	say	instance	covered	mthRexxQueueSay	utilityclasses.xml:10337	a bare ~new constructs an instance on the oracle
+RexxQueue	set	instance	covered	mthRexxQueueSet	utilityclasses.xml:10355	a bare ~new constructs an instance on the oracle
+Singleton	new	class	not-covered	mthSingletonNew	utilityclasses.xml:10418	no construction program is committed; a bare ~new raises 93.901 on the oracle
+StackFrame	arguments	instance	not-covered	mthStackFrameArguments	utilityclasses.xml:10565	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10522
+StackFrame	context	instance	not-covered	mthStackFrameContext	utilityclasses.xml:10583	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10522
+StackFrame	invocation	instance	not-covered	mthStackFrameInvocation	utilityclasses.xml:10625	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10522
+StackFrame	line	instance	not-covered	mthStackFrameLine	utilityclasses.xml:10642	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10522
+StackFrame	makeString	instance	not-covered	mthStackFrameMakeString	utilityclasses.xml:10661	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10522
+StackFrame	name	instance	not-covered	mthStackFrameName	utilityclasses.xml:10679	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10522
+StackFrame	string	instance	not-covered	mthStackFrameString	utilityclasses.xml:10723	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10522
+StackFrame	target	instance	not-covered	mthStackFrameTarget	utilityclasses.xml:10741	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10522
+StackFrame	traceLine	instance	not-covered	mthStackFrameTraceLine	utilityclasses.xml:10760	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10522
+StackFrame	type	instance	not-covered	mthStackFrameType	utilityclasses.xml:10779	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10522
+StreamSupplier	available	instance	covered	mthStreamSupplierAvailable	utilityclasses.xml:10919	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
+StreamSupplier	index	instance	covered	mthStreamSupplierIndex	utilityclasses.xml:10939	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
+StreamSupplier	init	instance	covered	mthStreamSupplierInit	utilityclasses.xml:10958	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
+StreamSupplier	item	instance	covered	mthStreamSupplierItem	utilityclasses.xml:10974	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
+StreamSupplier	next	instance	covered	mthStreamSupplierNext	utilityclasses.xml:10993	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
+StreamSupplier	new	class	covered	mthSupplierNew	utilityclasses.xml:11071	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
+StreamSupplier	allIndexes	instance	covered	mthSupplierAllIndexes	utilityclasses.xml:11099	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
+StreamSupplier	allItems	instance	covered	mthSupplierAllItems	utilityclasses.xml:11118	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
+StreamSupplier	supplier	instance	covered	mthSupplierSupplier	utilityclasses.xml:11262	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle
+Supplier	new	class	covered	mthSupplierNew	utilityclasses.xml:11071	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
+Supplier	allIndexes	instance	covered	mthSupplierAllIndexes	utilityclasses.xml:11099	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
+Supplier	allItems	instance	covered	mthSupplierAllItems	utilityclasses.xml:11118	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
+Supplier	available	instance	covered	mthSupplierAvailable	utilityclasses.xml:11137	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
+Supplier	index	instance	covered	mthSupplierIndex	utilityclasses.xml:11157	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
+Supplier	item	instance	covered	mthSupplierItem	utilityclasses.xml:11194	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
+Supplier	next	instance	covered	mthSupplierNext	utilityclasses.xml:11213	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
+Supplier	supplier	instance	covered	mthSupplierSupplier	utilityclasses.xml:11262	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
+Ticker	attachment	instance	covered	mthTickerAttachment	utilityclasses.xml:11333	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+Ticker	cancel	instance	covered	mthTickerCancel	utilityclasses.xml:11366	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+Ticker	canceled	instance	covered	mthTickerCanceled	utilityclasses.xml:11398	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+Ticker	cancelled	instance	covered	mthTickerCanceled	utilityclasses.xml:11398	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+Ticker	init	instance	covered	mthTickerInit	utilityclasses.xml:11428	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+Ticker	interval	instance	covered	mthTickerInterval	utilityclasses.xml:11529	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	init	instance	covered	mthTimeSpanInit	utilityclasses.xml:11815	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	new	class	covered	mthTimeSpanInit	utilityclasses.xml:11607	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	fromCivilTime	class	covered	mthTimeSpanFromCivilTime	utilityclasses.xml:11759	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	fromDays	class	covered	mthTimeSpanFromDays	utilityclasses.xml:11650	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	fromHours	class	covered	mthTimeSpanFromHours	utilityclasses.xml:11668	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	fromLongTime	class	covered	mthTimeSpanFromLongTime	utilityclasses.xml:11778	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	fromMicroseconds	class	covered	mthTimeSpanFromMicroseconds	utilityclasses.xml:11722	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	fromMinutes	class	covered	mthTimeSpanFromMinutes	utilityclasses.xml:11686	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	fromNormalTime	class	covered	mthTimeSpanFromNormalTime	utilityclasses.xml:11740	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	fromSeconds	class	covered	mthTimeSpanFromSeconds	utilityclasses.xml:11704	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	fromStringFormat	class	covered	mthTimeSpanFromStringFormat	utilityclasses.xml:11797	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	+	instance	covered	mthTimeSpanArithmeticMethods	utilityclasses.xml:11852	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	-	instance	covered	mthTimeSpanArithmeticMethods	utilityclasses.xml:11852	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	*	instance	covered	mthTimeSpanArithmeticMethods	utilityclasses.xml:11852	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	/	instance	covered	mthTimeSpanArithmeticMethods	utilityclasses.xml:11852	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	//	instance	covered	mthTimeSpanArithmeticMethods	utilityclasses.xml:11852	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	%	instance	covered	mthTimeSpanArithmeticMethods	utilityclasses.xml:11852	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	addDays	instance	covered	mthTimeSpanAddDays	utilityclasses.xml:12259	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	addHours	instance	covered	mthTimeSpanAddHours	utilityclasses.xml:12281	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	addMicroseconds	instance	covered	mthTimeSpanAddMicroseconds	utilityclasses.xml:12347	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	addMinutes	instance	covered	mthTimeSpanAddMinutes	utilityclasses.xml:12303	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	addSeconds	instance	covered	mthTimeSpanAddSeconds	utilityclasses.xml:12325	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	addWeeks	instance	covered	mthTimeSpanAddWeeks	utilityclasses.xml:12237	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	compareTo	instance	covered	mthTimeSpanCompareTo	utilityclasses.xml:11989	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	days	instance	covered	mthTimeSpanDays	utilityclasses.xml:12026	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	duration	instance	covered	mthTimeSpanDuration	utilityclasses.xml:12009	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	hashCode	instance	covered	mthTimeSpanHashCode	utilityclasses.xml:12219	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	hours	instance	covered	mthTimeSpanHours	utilityclasses.xml:12043	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	makeString	instance	covered	mthTimeSpanMakeString	utilityclasses.xml:12096	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	microseconds	instance	covered	mthTimeSpanMicroseconds	utilityclasses.xml:12112	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	minutes	instance	covered	mthTimeSpanMinutes	utilityclasses.xml:12060	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	seconds	instance	covered	mthTimeSpanSeconds	utilityclasses.xml:12077	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	sign	instance	covered	mthTimeSpanSign	utilityclasses.xml:12368	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	string	instance	covered	mthTimeSpanString	utilityclasses.xml:12389	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	totalDays	instance	covered	mthTimeSpanTotalDays	utilityclasses.xml:12129	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	totalHours	instance	covered	mthTimeSpanTotalHours	utilityclasses.xml:12147	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	totalMicroseconds	instance	covered	mthTimeSpanTotalMicroseconds	utilityclasses.xml:12201	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	totalMinutes	instance	covered	mthTimeSpanTotalMinutes	utilityclasses.xml:12165	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	totalSeconds	instance	covered	mthTimeSpanTotalSeconds	utilityclasses.xml:12183	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	<<=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	<>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	><	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	>>=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	\=	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	\==	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	\<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	\<<	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	\>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TimeSpan	\>>	instance	covered	mthOrderableComparisonMethods	utilityclasses.xml:7843	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+TraceObject	activate	class	covered	mthTraceObjectActivate	utilityclasses.xml:12511	a bare ~new constructs an instance on the oracle
+TraceObject	collector	class	covered	mthTraceObjectCollectorGet	utilityclasses.xml:12542	a bare ~new constructs an instance on the oracle
+TraceObject	collector=	class	covered	mthTraceObjectCollectorSet	utilityclasses.xml:12566	a bare ~new constructs an instance on the oracle
+TraceObject	counter	class	covered	mthTraceObjectCounterGet	utilityclasses.xml:12624	a bare ~new constructs an instance on the oracle
+TraceObject	makeStringImpl	class	covered	mthTraceObjectMakeStringImpl	utilityclasses.xml:12651	a bare ~new constructs an instance on the oracle
+TraceObject	new	class	covered	mthTraceObjectNew	utilityclasses.xml:12748	a bare ~new constructs an instance on the oracle
+TraceObject	notify	class	covered	mthTraceObjectNotifyGet	utilityclasses.xml:13049	a bare ~new constructs an instance on the oracle
+TraceObject	notify=	class	covered	mthTraceObjectNotifySet	utilityclasses.xml:13073	a bare ~new constructs an instance on the oracle
+TraceObject	option	class	covered	mthTraceObjectOptionGet	utilityclasses.xml:13126	a bare ~new constructs an instance on the oracle
+TraceObject	option=	class	covered	mthTraceObjectOptionSet	utilityclasses.xml:13151	a bare ~new constructs an instance on the oracle
+TraceObject	setMakeString	class	covered	mthTraceObjectSetMakeString	utilityclasses.xml:13219	a bare ~new constructs an instance on the oracle
+TraceObject	unsetMakeString	class	covered	mthTraceObjectUnsetMakeString	utilityclasses.xml:13255	a bare ~new constructs an instance on the oracle
+TraceObject	compareTo	instance	covered	mthTraceObjectCompareTo	utilityclasses.xml:13273	a bare ~new constructs an instance on the oracle
+TraceObject	makeString	instance	covered	mthTraceObjectMakeString	utilityclasses.xml:13295	a bare ~new constructs an instance on the oracle
+Validate	classType	class	covered	mthValidateClassType	utilityclasses.xml:13366	a bare ~new constructs an instance on the oracle
+Validate	length	class	covered	mthValidateLength	utilityclasses.xml:13386	a bare ~new constructs an instance on the oracle
+Validate	logical	class	covered	mthValidateLogical	utilityclasses.xml:13410	a bare ~new constructs an instance on the oracle
+Validate	nonNegativeNumber	class	covered	mthValidateNonNegativeNumber	utilityclasses.xml:13428	a bare ~new constructs an instance on the oracle
+Validate	nonNegativeWholeNumber	class	covered	mthValidateNonNegativeWholeNumber	utilityclasses.xml:13452	a bare ~new constructs an instance on the oracle
+Validate	number	class	covered	mthValidateNumber	utilityclasses.xml:13476	a bare ~new constructs an instance on the oracle
+Validate	numberRange	class	covered	mthValidateNumberRange	utilityclasses.xml:13496	a bare ~new constructs an instance on the oracle
+Validate	position	class	covered	mthValidatePosition	utilityclasses.xml:13521	a bare ~new constructs an instance on the oracle
+Validate	positiveNumber	class	covered	mthValidatePositiveNumber	utilityclasses.xml:13545	a bare ~new constructs an instance on the oracle
+Validate	positiveWholeNumber	class	covered	mthValidatePositiveWholeNumber	utilityclasses.xml:13590	a bare ~new constructs an instance on the oracle
+Validate	requestClassType	class	covered	mthValidateRequestClassType	utilityclasses.xml:13569	a bare ~new constructs an instance on the oracle
+Validate	wholeNumber	class	covered	mthValidateWholeNumber	utilityclasses.xml:13614	a bare ~new constructs an instance on the oracle
+Validate	wholeNumberRange	class	covered	mthValidateWholeNumberRange	utilityclasses.xml:13636	a bare ~new constructs an instance on the oracle
+VariableReference	name	instance	covered	mthVariableReferenceName	utilityclasses.xml:13714	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:13671-13672
+VariableReference	request	instance	covered	mthVariableReferenceRequest	utilityclasses.xml:13738	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:13671-13672
+VariableReference	unknown	instance	covered	mthVariableReferenceUnknown	utilityclasses.xml:13753	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:13671-13672
+VariableReference	value	instance	covered	mthVariableReferenceValue	utilityclasses.xml:13768	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:13671-13672
+WeakReference	new	class	covered	mthWeakReferenceNew	utilityclasses.xml:13855	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
+WeakReference	value	instance	covered	mthWeakReferenceValue	utilityclasses.xml:13872	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle
 InputOutputStream	arrayOut	instance	covered	mthOutputStreamArrayOut	streamclasses.xml:288	a bare ~new constructs an instance on the oracle
 InputOutputStream	charIn	instance	covered	mthOutputStreamCharIn	streamclasses.xml:298	a bare ~new constructs an instance on the oracle
 InputOutputStream	charOut	instance	covered	mthOutputStreamCharOut	streamclasses.xml:308	a bare ~new constructs an instance on the oracle

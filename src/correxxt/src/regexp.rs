@@ -41,8 +41,8 @@ enum Node {
     Set(ByteSet),
     /// Each in turn.
     Concat(Vec<Node>),
-    /// Either.
-    Alternate(Box<Node>, Box<Node>),
+    /// Any one of these, at least 2.
+    Alternate(Vec<Node>),
     /// Zero or more.
     Star(Box<Node>),
     /// One or more.
@@ -60,9 +60,11 @@ impl Node {
             Node::Concat(nodes) => nodes
                 .iter()
                 .fold(0, |sum, node| sum.saturating_add(node.size())),
-            Node::Alternate(left, right) => {
-                left.size().saturating_add(right.size()).saturating_add(1)
-            }
+            // One state joins each alternative after the first to the rest.
+            Node::Alternate(nodes) => nodes.iter().fold(0, |sum, node| {
+                sum.saturating_add(node.size())
+                    .saturating_add(u64::from(sum > 0))
+            }),
             Node::Star(inner) | Node::Plus(inner) => inner.size().saturating_add(1),
             Node::Count(inner, count) => inner.size().saturating_mul(u64::from(*count)),
         }
@@ -75,35 +77,18 @@ impl Node {
 /// on `a{2000000000}` and on `((a{1000}){1000}){1000}`.
 const STATE_BUDGET: u64 = 2_000_000;
 
-/// The most levels a pattern may nest: each `(` and each `|` is one, since
-/// the parser, the automaton's builder and the tree's drop recurse once for
-/// each. Past it, compiling raises `SYNTAX 5` (Deviation 88): the depth is a
-/// limit of the implementation's stack, not of the pattern language, and
-/// ooRexx's own parser runs out of stack on shallower patterns. An optimised
-/// build's stack holds a pattern at the bound, also with debug assertions; one
-/// without optimisation runs out of stack below it.
-const MAX_NESTING: usize = 100_000;
+/// The most groups a pattern may nest inside each other
+/// (`r[class.regularexpression.nesting]`). The parser, the automaton's builder
+/// and the tree's drop recurse once for each, so the bound also keeps them
+/// within the stack.
+const MAX_NESTING: usize = 1000;
 
-/// A compile error: its code (1 to 6) and the position `!POS` reports, or
-/// [`TOO_DEEP`], which is no compile error of the pattern language but
-/// `SYNTAX 5`.
+/// A compile error: its code (1 to 7) and the position `!POS` reports.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub(crate) struct CompileError {
     pub(crate) code: u8,
     pub(crate) position: usize,
 }
-
-impl CompileError {
-    /// Whether the pattern nests deeper than [`MAX_NESTING`], which raises
-    /// `SYNTAX 5` rather than answering a compile error code.
-    pub(crate) fn exhausts_resources(&self) -> bool {
-        self.code == TOO_DEEP
-    }
-}
-
-/// The code of a pattern nested past [`MAX_NESTING`]; outside 1 to 6, so no
-/// caller answers it as a compile error.
-const TOO_DEEP: u8 = u8::MAX;
 
 const UNEXPECTED: u8 = 1;
 const MISSING_PAREN: u8 = 2;
@@ -111,6 +96,7 @@ const ILLEGAL_SET: u8 = 3;
 const UNEXPECTED_END: u8 = 4;
 const ILLEGAL_NUMBER: u8 = 5;
 const BAD_CLASS: u8 = 6;
+const TOO_DEEP: u8 = 7;
 
 /// The bytes that cannot begin an atom.
 fn ends_term(byte: u8) -> bool {
@@ -124,8 +110,7 @@ struct Parser<'a> {
     /// The index of the last `{` parsed, which a pattern over the state
     /// budget is blamed on.
     last_count: Option<usize>,
-    /// How many expressions are being parsed, the one in progress included:
-    /// the levels [`MAX_NESTING`] bounds.
+    /// How many groups are open.
     depth: usize,
 }
 
@@ -138,26 +123,19 @@ impl Parser<'_> {
         CompileError { code, position }
     }
 
-    /// `expression ::= term [ "|" expression ]`, one level of nesting.
+    /// `expression ::= term { "|" term }`. Alternatives do not nest, so any
+    /// number of them is read without recursion.
     fn expression(&mut self) -> Result<Node, CompileError> {
-        if self.depth == MAX_NESTING {
-            return Err(self.error(TOO_DEEP, self.at));
-        }
-        self.depth += 1;
-        let node = self.alternatives();
-        self.depth -= 1;
-        node
-    }
-
-    /// The body of [`Self::expression`].
-    fn alternatives(&mut self) -> Result<Node, CompileError> {
         let term = self.term()?;
-        if self.peek() == Some(b'|') {
-            self.at += 1;
-            let rest = self.expression()?;
-            return Ok(Node::Alternate(Box::new(term), Box::new(rest)));
+        if self.peek() != Some(b'|') {
+            return Ok(term);
         }
-        Ok(term)
+        let mut terms = vec![term];
+        while self.peek() == Some(b'|') {
+            self.at += 1;
+            terms.push(self.term()?);
+        }
+        Ok(Node::Alternate(terms))
     }
 
     /// `term ::= factor { factor }`.
@@ -233,7 +211,12 @@ impl Parser<'_> {
             b'[' => self.set(),
             b'(' => {
                 self.at += 1;
+                if self.depth == MAX_NESTING {
+                    return Err(self.error(TOO_DEEP, self.at));
+                }
+                self.depth += 1;
                 let inner = self.expression()?;
+                self.depth -= 1;
                 if self.peek() != Some(b')') {
                     return Err(self.error(MISSING_PAREN, self.at));
                 }
@@ -480,11 +463,14 @@ impl Builder {
                 .iter()
                 .rev()
                 .fold(next, |after, node| self.build(node, after)),
-            Node::Alternate(left, right) => {
-                let left = self.build(left, next);
-                let right = self.build(right, next);
-                self.push(State::Split(left, right))
-            }
+            Node::Alternate(nodes) => nodes
+                .iter()
+                .rev()
+                .map(|node| self.build(node, next))
+                .collect::<Vec<_>>()
+                .into_iter()
+                .reduce(|rest, first| self.push(State::Split(first, rest)))
+                .expect("at least two alternatives"),
             Node::Star(inner) => {
                 let split = self.push(State::Jump(next));
                 let body = self.build(inner, split);
@@ -746,11 +732,7 @@ pub fn exercise(pattern: &[u8], subject: &[u8]) {
     let (regex, consumed) = match compile(pattern) {
         Ok(compiled) => compiled,
         Err(error) => {
-            assert!(
-                error.exhausts_resources() || (1..=6).contains(&error.code),
-                "error code {}",
-                error.code
-            );
+            assert!((1..=7).contains(&error.code), "error code {}", error.code);
             assert!(
                 error.position <= effective + 1,
                 "error position {}",
@@ -859,39 +841,37 @@ mod tests {
         assert!(!regex.match_maximal(&subject[1..]).0);
     }
 
-    /// `MAX_NESTING` levels of groups or of alternatives compile, match and
-    /// drop on an interpreter thread's stack, where native methods run; one
-    /// level more is refused before it recurses further, at the byte it
-    /// stopped on.
+    /// `MAX_NESTING` nested groups compile and match; one more is error 7
+    /// just after its parenthesis. Neither groups side by side nor
+    /// alternatives nest, so more of them than that compile, and drop, on a
+    /// small stack.
     #[test]
     fn nesting_is_bounded() {
+        let groups = |n: usize| [vec![b'('; n], vec![b'a'], vec![b')'; n]].concat();
+        let (regex, _) = compile(&groups(MAX_NESTING)).expect("within the bound");
+        assert_eq!(regex.match_maximal(b"a"), (true, 1));
+        for (pattern, position) in [
+            (groups(MAX_NESTING + 1), MAX_NESTING + 1),
+            ([b"xy|".to_vec(), groups(50_000)].concat(), MAX_NESTING + 4),
+        ] {
+            assert_eq!(
+                compile(&pattern).err(),
+                Some(CompileError {
+                    code: TOO_DEEP,
+                    position
+                })
+            );
+        }
         std::thread::Builder::new()
-            .stack_size(crate::INTERPRETER_STACK_BYTES)
+            .stack_size(256 * 1024)
             .spawn(|| {
-                let groups = |n: usize| [vec![b'('; n], vec![b'a'], vec![b')'; n]].concat();
-                let alternatives = |n: usize| {
-                    let mut pattern = b"a".to_vec();
-                    pattern.extend(b"|a".repeat(n));
-                    pattern
-                };
-                let (regex, _) = compile(&groups(MAX_NESTING - 1)).expect("within the bound");
-                assert_eq!(regex.match_maximal(b"a"), (true, 1));
-                let (regex, _) = compile(&alternatives(MAX_NESTING - 1)).expect("within the bound");
-                assert_eq!(regex.match_maximal(b"a"), (true, 1));
-                assert_eq!(
-                    compile(&groups(MAX_NESTING)).err(),
-                    Some(CompileError {
-                        code: TOO_DEEP,
-                        position: MAX_NESTING
-                    })
-                );
-                assert_eq!(
-                    compile(&alternatives(MAX_NESTING)).err(),
-                    Some(CompileError {
-                        code: TOO_DEEP,
-                        position: 2 * MAX_NESTING
-                    })
-                );
+                let side_by_side = b"(a)".repeat(2 * MAX_NESTING);
+                let (regex, _) = compile(&side_by_side).expect("one level deep");
+                assert!(regex.match_maximal(&vec![b'a'; 2 * MAX_NESTING]).0);
+                let alternatives = [b"ab|".repeat(200_000), b"cd".to_vec()].concat();
+                let (regex, _) = compile(&alternatives).expect("not nested");
+                assert_eq!(regex.match_maximal(b"cd"), (true, 2));
+                assert!(!regex.match_maximal(b"ac").0);
             })
             .expect("spawning a thread")
             .join()

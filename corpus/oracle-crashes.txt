@@ -990,6 +990,10 @@ way and stops at Error 11.1 (control stack full), rc 245. No upstream ticket.
 
 ## 33. A primitive's native method run on an object of another class
 
+Dropped at r14385 (SF #2318, r14339): each of the native methods below raises 98.901, rc 158, and so does the
+`Supplier` subclass; 3 of 3 from fresh directories on an r14385 build under `memcap 2G`,
+`ulimit -v 1048576` and `timeout 20`. The variable reference list prints `end` there, 3 of 3.
+
     say .t~new~go(.list~method('ITEMS'))
     ::class t
     ::method go
@@ -1318,6 +1322,10 @@ Dropped at r13346: both programs answer rc 0, 5 of 5, with the crate's output. N
 
 ## 50. `Class~new` sent to a hash class with `.Class` as the message scope
 
+Dropped at r14385 (SF #2317, r14337): the `NEW` raises 93.967, rc 163, for each class named below, 3 of 3
+from fresh directories on an r14385 build under `memcap 2G`, `ulimit -v 1048576` and `timeout 20`.
+This crate raises it too (`r[class.object.new.own-kind]`).
+
     s = .Message~new(.Stem, .array~of('NEW', .Class))~send
     say 'built' s~class~id
     say s~items
@@ -1561,6 +1569,10 @@ standard wrapper from a fresh empty directory. This crate answers 11.1 (`a_cycli
 whose stem shapes it holds). No upstream ticket.
 
 ## 62. Array's native SORTWITH defined on a class that is not an Array, sent to an instance
+
+Dropped at r14385 (SF #2318, r14339): 98.901, rc 158, 3 of 3 from fresh directories on an r14385 build under
+`memcap 2G`, `ulimit -v 1048576` and `timeout 20`. This crate raises it too
+(`r[class.object.borrowed-native]`).
 
     .k~define('SORTWITH', .array~method('SORTWITH'))
     .ksub~new~sortWith(.numericComparator~new)
@@ -1910,6 +1922,9 @@ upstream ticket.
 
 ## 73. Table's `supplier` set as a Directory's method entry, then run
 
+Dropped at r14385 (SF #2320, r14343): 11.1, rc 245, 3 of 3 from fresh directories on an r14385 build under
+`memcap 2G`, `ulimit -v 1048576` and `timeout 20`.
+
     o = .directory~new; o~setMethod('ZZ', .table~method('SUPPLIER')); say o~zz
 
 Effect: SIGSEGV, rc 139, deterministic: 3 of 3 under the standard wrapper at
@@ -1925,6 +1940,9 @@ from fresh directories on an r13878 build under the standard wrapper's
 `ulimit -v`, `memcap 8G` and `timeout 20`.
 
 ## 74. A condition that came back to a method, then a failed stream close
+
+Dropped at r14385 (SF #2319, r14341): prints `close failed` and `caller caught USER DONE`, rc 0, 3 of 3 from
+fresh directories on an r14385 build under `memcap 2G`, `ulimit -v 1048576` and `timeout 20`.
 
     src = .array~of('call on user done name handler', -
       'call lineout "c74.tmp", "a line"', 'interpret "raise user done return"', -
@@ -2066,6 +2084,9 @@ upstream ticket.
 
 ## 78. DO WITH ... OVER a supplier whose `available` answers nothing
 
+Dropped at r14385 (SF #2316, r14335): 91.999, rc 165, 3 of 3 from fresh directories on an r14385 build under
+`memcap 2G`, `ulimit -v 1048576` and `timeout 20`.
+
     n = 0
     do with index i item v over .sup~new
       n = n + 1
@@ -2088,6 +2109,9 @@ This crate raises `SYNTAX 91.999` naming `AVAILABLE` (`r[instr.do.with]`,
 pins it. Cause not investigated; no upstream ticket.
 
 ## 79. A collection lookup whose argument's `==` answers nothing
+
+Dropped at r14385 (SF #2316, r14335): 91.999, rc 165, 3 of 3 for each program from fresh directories on an
+r14385 build under `memcap 2G`, `ulimit -v 1048576` and `timeout 20`.
 
     o = .noans~new
     say .array~of(1)~hasItem(o)
@@ -2177,3 +2201,20 @@ This crate writes the Array with an anchor and an alias for the inner
 reference, `&id001`, `- a`, `- *id001`, so the program ends with rc 0 and
 `written 20` (Deviation 260, `r[pkg.yaml.deviation.260]`). Cause not
 investigated; no upstream ticket.
+
+## 82. The `NEW` of a built-in class given to a class of another kind
+
+    k = .class~subclass('MB')
+    k~define('MAKE', .list~instanceMethod('NEW'))
+    s = .stem~subclass('S', k)~make
+    say 'built' s~class~id
+    say s~items
+
+Effect: SIGSEGV, rc 139, after `built S`, 3 of 3 from fresh directories on an r14385 build under
+`memcap 2G` and `timeout 20`. The `NEW` of a built-in class works on every class object, so it makes
+an object of its own kind with the methods of the class it was given to. `Stem`'s `NEW` for a
+subclass of `Method` crashes the same way at `source`, and `EventSemaphore`'s for a subclass of
+`Table` before it prints. `Table`'s for a subclass of `Array` answers a number read from memory,
+different on each run, for `items`. SF #2317 (r14337) covers the `NEW` of `Object` alone. This crate
+refuses `ITEMS` on the Stem with `method "ITEMS" of a "S" built without its store is not
+implemented` (rc 120). No upstream ticket.

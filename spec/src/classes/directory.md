@@ -2,7 +2,7 @@
 element: "Directory"
 kind: class
 rexxref: "Builtin Classes > Collection Classes > Directory Class; Builtin Classes > Collection Classes > Directory Class > new (Class Method); Builtin Classes > Collection Classes > Directory Class > []; Builtin Classes > Collection Classes > Directory Class > []=; Builtin Classes > Collection Classes > Directory Class > allIndexes; Builtin Classes > Collection Classes > Directory Class > allItems; Builtin Classes > Collection Classes > Directory Class > at; Builtin Classes > Collection Classes > Directory Class > empty; Builtin Classes > Collection Classes > Directory Class > entry; Builtin Classes > Collection Classes > Directory Class > hasEntry; Builtin Classes > Collection Classes > Directory Class > hasIndex; Builtin Classes > Collection Classes > Directory Class > hasItem; Builtin Classes > Collection Classes > Directory Class > index; Builtin Classes > Collection Classes > Directory Class > isEmpty; Builtin Classes > Collection Classes > Directory Class > items; Builtin Classes > Collection Classes > Directory Class > makeArray; Builtin Classes > Collection Classes > Directory Class > put; Builtin Classes > Collection Classes > Directory Class > remove; Builtin Classes > Collection Classes > Directory Class > removeEntry; Builtin Classes > Collection Classes > Directory Class > removeItem; Builtin Classes > Collection Classes > Directory Class > setEntry; Builtin Classes > Collection Classes > Directory Class > setMethod; Builtin Classes > Collection Classes > Directory Class > supplier; Builtin Classes > Collection Classes > Directory Class > unknown; Builtin Classes > Collection Classes > Directory Class > unsetMethod"
-deviations: [29, 33, 109, 118, 123]
+deviations: [33, 109, 118, 123]
 ---
 
 # Directory
@@ -383,7 +383,8 @@ otherwise, and `index(item)` answers an index of such an item and `.nil` when
 there is none. The stored items are searched first. When none of them is equal,
 the methods are run one after the other, and the answer of each is compared
 before the next one runs, so a method runs only when nothing searched before it
-was equal, and at most once. The `UNKNOWN` method is not searched. When several
+was equal, and at most once. A method that returns nothing is equal to no
+argument, `.nil` included. The `UNKNOWN` method is not searched. When several
 stored items qualify, `index` answers the index of the oldest entry ([the oldest
 rule](r:class.directory.index.deviation.33)). Both take exactly one argument:
 none, or an omitted one, raises `SYNTAX 93.903`, and a second raises `SYNTAX
@@ -396,6 +397,11 @@ d~put(.nil, 'k2')
 d~setMethod('calc', 'return "computed"')
 say d~hasItem('x') d~hasItem('X') d~hasItem(.nil) d~hasItem('computed')
 say d~index('x') d~index('computed') d~index(.nil) (d~index('q') == .nil)
+e = .directory~new
+e~setMethod('none', 'return')
+say e~hasItem(.nil) e~index(.nil) (e~removeItem(.nil) == .nil) e~items
+e~setMethod('nothing', 'return .nil')
+say e~hasItem(.nil) e~index(.nil)
 call try 'd~hasItem'
 call try 'd~index'
 call try 'd~hasItem(1, 1)'
@@ -413,6 +419,8 @@ bad: say arg(1) '=>' condition('o')~code
 ```output
 1 0 1 1
 k1 CALC k2 1
+0 The NIL object 1 1
+1 NOTHING
 d~hasItem => 93.903
 d~index => 93.903
 d~hasItem(1, 1) => 93.902
@@ -759,14 +767,13 @@ does not end in `=`, it answers what `entry` of the name answers, and the
 arguments of the message are ignored; when it ends in `=`, it stores the first
 of the arguments at the name without the `=` with what `setEntry` does and
 answers nothing, so `d~title = 'x'` and `d~name('y')` set and read the entries
-`TITLE` and `NAME`. The message name can be any string, so `d~'two words' = 1`
+`TITLE` and `NAME`. Without a first argument it [removes the
+entry](r:class.directory.unknown.no-value). The message name can be any string, so `d~'two words' = 1`
 sets the entry `TWO WORDS`. Neither `entry` nor `setEntry` is sent to the
 directory by it. Called directly, it takes exactly two arguments: a missing
 name or a missing second argument raises `SYNTAX 93.903`, a third raises
 `SYNTAX 93.902`, a name that cannot be read as a string raises
 `SYNTAX 88.909`, and an arguments value that is `.nil` raises `SYNTAX 98.913`.
-The page says nothing about an assignment that has no value, which [a
-deviation](r:class.directory.deviation.29) covers.
 
 ```rexx
 d = .spy~new
@@ -811,6 +818,37 @@ d~unknown("x") => 93.903
 d~unknown("x", .array~new, 3) => 93.902
 d~unknown(.nil, .array~new) => 88.909
 d~unknown("x", .nil) => 98.913
+```
+
+r[class.directory.unknown.no-value]
+An assignment message without a value, such as `d~"A="()`, removes the entry or
+the method of the name, as [`setEntry`](r:class.directory.entry) without an
+item does, and does nothing where there is none. So does one whose first
+argument is omitted, one sent by `sendWith` with an empty array, and a direct
+call of `unknown` with a name that ends in `=` and an arguments array with no
+first item. `.nil` is a value, and is stored.
+
+```rexx
+d = .directory~new
+do send over 'd~"A="()', 'd~"a="(, 2)', 'd~sendWith("A=", .array~new)', -
+    'd~unknown("A=", .array~new(3))', 'd~"NEW="()', 'd~"A="(.nil)'
+  d['A'] = 'old'
+  interpret send
+  say send '=>' d~items d~hasIndex('A') d~hasIndex('NEW')
+end
+d~setMethod('M', 'return 1')
+d~"M="()
+say d~hasIndex('M')
+```
+
+```output
+d~"A="() => 0 0 0
+d~"a="(, 2) => 0 0 0
+d~sendWith("A=", .array~new) => 0 0 0
+d~unknown("A=", .array~new(3)) => 0 0 0
+d~"NEW="() => 1 1 0
+d~"A="(.nil) => 1 1 0
+0
 ```
 
 ## Lists of the entries
@@ -1106,38 +1144,6 @@ d~unknown('Q', .ans~new) => 98.913
 ```
 
 ## Deviations
-
-r[class.directory.deviation.29]
-An assignment to a name that gives no value, `d~"A="()`, or the same through
-`sendWith`, is refused: correxxt ends the program with exit code 120. ooRexx
-stores an unrelated leftover object at the entry. A direct call of
-[`unknown`](r:class.directory.unknown) with a name that ends in `=` and an
-argument array that holds no item, `d~unknown('A=', .array~new(3))`, is
-refused the same way; ooRexx removes the entry, as `setEntry` with the item
-omitted does. The assignment with a value is [the unknown
-rule](r:class.directory.unknown). See Deviation 29.
-
-```rexx
-say 'before'
-d = .directory~new
-d~"A="()
-say 'after'
-```
-
-```output rc=120
-before
-```
-
-```rexx
-say 'before'
-d = .directory~new
-d~unknown('A=', .array~new(3))
-say 'after'
-```
-
-```output rc=120
-before
-```
 
 r[class.directory.deviation.33]
 `allIndexes`, `allItems`, `makeArray` and `supplier` list the entries in the

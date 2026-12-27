@@ -18,7 +18,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use correxxt_api::callbacks::Surface as _;
 use correxxt_core::{Body, ExtensionFields, ExtensionState, NativeState, ObjRef};
@@ -627,13 +627,13 @@ pub(crate) fn attach(
     let Some(Body::Instance { native, .. }) =
         interp.heap.get_mut(receiver).map(|object| &mut object.body)
     else {
-        return Err(Raised::receiver_kind(&interp.receiver_kind_name("TCPSocket")).into());
+        return Err(Raised::receiver_kind("TCPSocket").into());
     };
     if native
         .as_deref()
         .is_some_and(|held| !matches!(held, NativeState::Extension(_)))
     {
-        return Err(Raised::receiver_kind(&interp.receiver_kind_name("TCPSocket")).into());
+        return Err(Raised::receiver_kind("TCPSocket").into());
     }
     *native = Some(Box::new(NativeState::Extension(ExtensionState::new(
         Box::new(Held(Rc::clone(&shared))),
@@ -781,6 +781,9 @@ struct Pending {
     waited: bool,
     /// A write that ends the output has had the transport say so.
     ended: bool,
+    /// The buffer's size before `bufferOutput = .false` began to send what was
+    /// kept, which a halt puts back.
+    buffered: Option<usize>,
 }
 
 impl Pending {
@@ -795,6 +798,7 @@ impl Pending {
             flushing: false,
             waited: false,
             ended: false,
+            buffered: None,
         }
     }
 
@@ -820,6 +824,34 @@ fn park(
         wait::Wait {
             polls,
             deadline,
+            mark,
+            kept: receiver,
+        },
+        Box::new(pending),
+        resume,
+    )
+}
+
+/// How long a call goes on without a wait before it lets a halt and the other
+/// activities in (`r[oosockets.index.timeouts.halt.long]`).
+const TURN: Duration = Duration::from_millis(20);
+
+/// Whether the turn that `began` is over.
+fn turn_over(interp: &Interp, began: Instant) -> bool {
+    interp.now().saturating_duration_since(began) >= TURN
+}
+
+/// Parks the call on a wait that has ended already, so that a halt is seen and
+/// the other activities run; the call then goes on. It is no wait for the
+/// peer: neither the call's deadline nor `waited` has to do with it.
+fn give_way(interp: &mut Interp, receiver: ObjRef, pending: Pending) -> Answered {
+    let mark = EndMark::unregistered();
+    mark.end();
+    wait::park(
+        interp,
+        wait::Wait {
+            polls: Vec::new(),
+            deadline: None,
             mark,
             kept: receiver,
         },
@@ -868,6 +900,7 @@ fn proceed(
             }
         }
         if halted {
+            rebuffer(&mut connection.borrow_mut(), &pending);
             return Ok(Some(ObjRef::NIL));
         }
         if !handed {
@@ -939,6 +972,21 @@ fn start_held(
     proceed(interp, receiver, connection, pending, None)
 }
 
+/// Keeps writes again where a halt ended the `bufferOutput = .false` that
+/// stopped it.
+fn rebuffer(connection: &mut Connection, pending: &Pending) {
+    if pending.buffered.is_some() {
+        connection.buffer = pending.buffered;
+    }
+}
+
+/// Puts what `pending` has not sent back before what was kept since.
+fn keep_unsent(connection: &mut Connection, pending: &mut Pending) {
+    let rest = pending.sending.split_off(pending.sent);
+    let later = std::mem::replace(&mut connection.kept, rest);
+    connection.kept.extend_from_slice(&later);
+}
+
 /// Leaves the gate `pending` holds, and the write gate a read took to send
 /// what was kept.
 fn leave(connection: &Shared, pending: &mut Pending) {
@@ -951,10 +999,7 @@ fn leave(connection: &Shared, pending: &mut Pending) {
             connection.reads.leave();
             connection.reading = None;
             if std::mem::take(&mut pending.flushing) {
-                // What was not sent goes back before what was kept since.
-                let rest = pending.sending.split_off(pending.sent);
-                let later = std::mem::replace(&mut connection.kept, rest);
-                connection.kept.extend_from_slice(&later);
+                keep_unsent(&mut connection, pending);
                 connection.writes.leave();
             }
         }
@@ -1069,7 +1114,11 @@ fn read_step(
         leave(connection, &mut pending);
         return Ok(Some(ObjRef::NIL));
     }
+    let began = interp.now();
     loop {
+        if turn_over(interp, began) {
+            return give_way(interp, receiver, pending);
+        }
         let mut state = connection.borrow_mut();
         if state.is_closed() {
             // Closed while the read waited (`r[oosockets.tcpsocket.close.others]`,
@@ -1110,10 +1159,12 @@ fn read_step(
             ready(connection);
             return Ok(Some(answer));
         }
-        // Enough for the read to be answered, or one byte more than it has.
+        // Enough for the read to be answered, or one byte more than it has; a
+        // piece at a time, so that a long read's turn ends.
+        let next = state.unread().len() + 1;
         let most = match want {
-            Want::Chars(count) => count,
-            _ => state.unread().len() + 1,
+            Want::Chars(count) => count.min(next),
+            _ => next,
         };
         match state.fill_now(most) {
             Os::Took | Os::Ended => continue,
@@ -1278,14 +1329,36 @@ fn write_step(
     halted: bool,
 ) -> Answered {
     if halted {
+        let unsent = {
+            let mut state = connection.borrow_mut();
+            rebuffer(&mut state, &pending);
+            if state.buffer.is_none() {
+                // Without a buffer the call's own bytes are dropped.
+                let before = pending.sending.len() - pending.own;
+                pending.sending.truncate(before.max(pending.sent));
+            }
+            let unsent = !state.is_closed() && pending.sent < pending.sending.len();
+            if unsent {
+                keep_unsent(&mut state, &mut pending);
+            }
+            unsent
+        };
         leave(connection, &mut pending);
-        if let Written::Close = written {
+        // A close that has not sent what was kept leaves the socket open, for
+        // it to be sent (`r[oosockets.tcpsocket.bufferoutput.halt]`).
+        if let Written::Close = written
+            && !unsent
+        {
             connection.borrow_mut().close_now(false);
             connection.borrow_mut().status = Status::Unknown;
         }
         return Ok(Some(ObjRef::NIL));
     }
+    let began = interp.now();
     loop {
+        if turn_over(interp, began) {
+            return give_way(interp, receiver, pending);
+        }
         let mut state = connection.borrow_mut();
         if state.is_closed() {
             // Closed while the write waited: it fails as cut short, with the
@@ -1801,7 +1874,13 @@ pub(crate) fn char_out(
 }
 
 /// Starts sending what was kept, then `written`'s own step.
-fn begin_flush(interp: &mut Interp, receiver: ObjRef, written: Written) -> Answered {
+/// `buffered` is the buffer's size `bufferOutput = .false` found.
+fn begin_flush(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    written: Written,
+    buffered: Option<usize>,
+) -> Answered {
     let connection = connection(interp, receiver);
     let (closed, busy) = {
         let state = connection.borrow();
@@ -1831,12 +1910,9 @@ fn begin_flush(interp: &mut Interp, receiver: ObjRef, written: Written) -> Answe
         }
     }
     let deadline = connection.borrow().write_timeout.deadline(interp);
-    queue(
-        interp,
-        receiver,
-        &connection,
-        Pending::new(Job::Write(written), deadline),
-    )
+    let mut pending = Pending::new(Job::Write(written), deadline);
+    pending.buffered = buffered;
+    queue(interp, receiver, &connection, pending)
 }
 
 /// `flush` (`r[oosockets.tcpsocket.flush]`).
@@ -1847,7 +1923,7 @@ pub(crate) fn flush(
     args: &[Option<ObjRef>],
 ) -> Answered {
     check_count(args, 0, 0)?;
-    begin_flush(interp, receiver, Written::Flush)
+    begin_flush(interp, receiver, Written::Flush, None)
 }
 
 /// `shutdownOutput` (`r[oosockets.tcpsocket.shutdownoutput]`).
@@ -1858,7 +1934,7 @@ pub(crate) fn shutdown_output(
     args: &[Option<ObjRef>],
 ) -> Answered {
     check_count(args, 0, 0)?;
-    begin_flush(interp, receiver, Written::ShutdownOutput)
+    begin_flush(interp, receiver, Written::ShutdownOutput, None)
 }
 
 /// `close` (`r[oosockets.tcpsocket.close]`).
@@ -1869,7 +1945,7 @@ pub(crate) fn close(
     args: &[Option<ObjRef>],
 ) -> Answered {
     check_count(args, 0, 0)?;
-    begin_flush(interp, receiver, Written::Close)
+    begin_flush(interp, receiver, Written::Close, None)
 }
 
 /// `abort` (`r[oosockets.tcpsocket.abort]`).
@@ -2001,7 +2077,8 @@ pub(crate) fn available(
 }
 
 /// `enterRead`, a private method: holds the read gate as a read under way
-/// does, waiting its turn behind the reads before it, until `leaveRead`
+/// does, waiting its turn behind the reads before it, until `leaveRead`. The
+/// argument, who holds it, is not looked at
 /// (`r[oosockets.tcpsocket.private]`).
 pub(crate) fn enter_read(
     interp: &mut Interp,
@@ -2009,7 +2086,7 @@ pub(crate) fn enter_read(
     _scope: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Answered {
-    check_count(args, 0, 0)?;
+    check_count(args, 0, 1)?;
     let connection = connection(interp, receiver);
     let mut state = connection.borrow_mut();
     if state.is_closed() {
@@ -2074,7 +2151,7 @@ pub(crate) fn leave_read(
     _scope: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Answered {
-    check_count(args, 0, 0)?;
+    check_count(args, 0, 1)?;
     let connection = connection(interp, receiver);
     let mut state = connection.borrow_mut();
     if std::mem::take(&mut state.holding) && !state.is_closed() {
@@ -2359,9 +2436,9 @@ pub(crate) fn set_buffer_output(
         return Err(Raised::syntax(88, 917, vec![b"bufferOutput".to_vec(), found]).into());
     }
     let connection = connection(interp, receiver);
-    connection.borrow_mut().buffer = size;
+    let buffered = std::mem::replace(&mut connection.borrow_mut().buffer, size);
     if size.is_none() && !connection.borrow().kept.is_empty() {
-        begin_flush(interp, receiver, Written::Flush)?;
+        begin_flush(interp, receiver, Written::Flush, buffered)?;
     }
     Ok(None)
 }

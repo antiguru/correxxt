@@ -67,7 +67,7 @@ fn can_hold(interp: &Interp, receiver: ObjRef) -> bool {
 /// 98.907, as for any native method run on a receiver of another kind.
 fn store(interp: &mut Interp, receiver: ObjRef, state: RegExpState) -> Result<(), Failure> {
     if !can_hold(interp, receiver) {
-        return Err(Raised::receiver_kind(&interp.receiver_kind_name(UNUSABLE)).into());
+        return Err(Raised::receiver_kind(UNUSABLE).into());
     }
     let Some(Body::Instance { native, .. }) =
         interp.heap.get_mut(receiver).map(|object| &mut object.body)
@@ -86,10 +86,10 @@ fn store(interp: &mut Interp, receiver: ObjRef, state: RegExpState) -> Result<()
 /// 98.907, as [`store`] does.
 fn not_set_up(interp: &mut Interp, receiver: ObjRef) -> Failure {
     if !can_hold(interp, receiver) {
-        return Raised::receiver_kind(&interp.receiver_kind_name(UNUSABLE)).into();
+        return Raised::receiver_kind(UNUSABLE).into();
     }
     match interp.error_name_text(receiver) {
-        Ok(shown) => Raised::syntax(98, 901, vec![shown]).into(),
+        Ok(shown) => Raised::not_initialized(&shown).into(),
         Err(failure) => failure,
     }
 }
@@ -184,9 +184,6 @@ pub(crate) fn init(
     if let Some(pattern) = &texts[0] {
         match regexp::compile(pattern) {
             Ok((regex, _)) => compiled = Compiled::Pattern(Rc::new(regex)),
-            Err(error) if error.exhausts_resources() => {
-                return Err(Raised::system_resources().into());
-            }
             Err(_) => return Err(Raised::syntax(38, 0, Vec::new()).into()),
         }
     }
@@ -255,10 +252,6 @@ pub(crate) fn parse(
     };
     let (compiled, code, position) = match regexp::compile(pattern) {
         Ok((regex, consumed)) => (Compiled::Pattern(Rc::new(regex)), 0, consumed),
-        // The instance and `!POS` stay as they were.
-        Err(error) if error.exhausts_resources() => {
-            return Err(Raised::system_resources().into());
-        }
         Err(error) => (Compiled::Failed, usize::from(error.code), error.position),
     };
     store(interp, receiver, RegExpState { compiled, minimal })?;
