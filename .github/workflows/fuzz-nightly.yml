@@ -1,0 +1,78 @@
+name: "Fuzz nightly"
+# Every fuzz target for ten minutes, on what the nights before learned (docs/design/testing.md,
+# Fuzzing). libFuzzer and the nightly toolchain are not part of a pull request's checks.
+on:
+  schedule:
+    - cron: "29 4 * * *"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds for each target
+        default: "600"
+  # A change to this workflow, its script or the targets runs each target briefly.
+  pull_request:
+    paths:
+      - .github/workflows/fuzz-nightly.yml
+      - scripts/fuzz.sh
+      - fuzz/**
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
+jobs:
+  fuzz:
+    name: fuzz targets
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: nightly
+          cache-key: fuzz
+          cache-workspaces: fuzz
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install cargo-fuzz
+        run: cargo +nightly install --locked cargo-fuzz
+      - name: Fixed inputs
+        run: |
+          ulimit -v 8388608
+          cargo +nightly test --locked --manifest-path fuzz/Cargo.toml --lib
+      - name: Inputs kept by the last run
+        uses: actions/cache/restore@v6
+        with:
+          path: fuzz/corpus
+          # No entry has this key, so the newest one is restored.
+          key: fuzz-corpus-${{ github.run_id }}
+          restore-keys: fuzz-corpus-
+      - name: Fuzz
+        env:
+          SECONDS_EACH: ${{ github.event_name == 'pull_request' && '30' || inputs.seconds || '600' }}
+        run: |
+          ulimit -v 8388608
+          scripts/fuzz.sh "$SECONDS_EACH"
+      - name: Keep the inputs
+        # After a failure too: the targets that passed have learned something.
+        if: always() && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: fuzz/corpus
+          key: fuzz-corpus-${{ github.run_id }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts/
+          if-no-files-found: ignore
