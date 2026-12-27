@@ -6,68 +6,22 @@ permissions:
   contents: read
 
 jobs:
-  service:
-    name: API service step, ${{ matrix.variant }} ${{ matrix.attempt }}
-    runs-on: windows-2025
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { variant: fixed, attempt: 1 }
-          - { variant: inherit, attempt: 1 }
-          - { variant: inherit, attempt: 2 }
-          - { variant: workdir, attempt: 1 }
-          - { variant: workdir, attempt: 2 }
+  oracle:
+    name: ooRexx at the pin, a message halt during a read of stdin
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          cache: false
-      - name: Take the fix out
-        if: matrix.variant != 'fixed'
-        run: git apply ci/probe/${{ matrix.variant }}.patch
-      - run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bin rexx --bin rxapi
-      - name: Check that the API service keeps neither the output nor the directory of its starter
-        shell: pwsh
-        timeout-minutes: 2
+          submodules: true
+      - run: scripts/apt-install.sh cmake libxml2-dev libncurses-dev
+      - name: Build ooRexx
         run: |
-          $api = Join-Path $env:RUNNER_TEMP 'api-starter-service'
-          $work = Join-Path $env:RUNNER_TEMP 'api-starter-work'
-          New-Item -ItemType Directory -Path $api, $work | Out-Null
-          # A named queue left behind keeps the service running after the program ends.
-          Set-Content -LiteralPath (Join-Path $work 'left.rex') -Value "call RxQueue 'Create', 'LEFTQZ'", "say 'one'"
-          $rxapi = (Resolve-Path target/debug/rxapi.exe).Path
-          $start = [Diagnostics.ProcessStartInfo]::new((Resolve-Path target/debug/rexx.exe).Path, 'left.rex')
-          $start.WorkingDirectory = $work
-          $start.RedirectStandardOutput = $true
-          $start.UseShellExecute = $false
-          $start.Environment['REXX_API_DIR'] = $api
-          try {
-            $program = [Diagnostics.Process]::Start($start)
-            $output = $program.StandardOutput.ReadToEndAsync()
-            if (-not $output.Wait(20000)) { throw 'The output of the program stayed open after it ended' }
-            if ($output.Result.Trim() -ne 'one') { throw "The program wrote '$($output.Result)'" }
-            $program.WaitForExit()
-            # Fails while the service holds the directory.
-            Remove-Item -LiteralPath $work -Recurse
-          } finally {
-            $env:REXX_API_DIR = $api
-            & $rxapi --stop
-            Remove-Item Env:REXX_API_DIR
-          }
-
-  longname:
-    name: Raw errors of a long name and a closed pipe
-    runs-on: windows-2025
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          cache: false
-      - shell: pwsh
+          git -C third_party/ooRexx log -1 --format=%b | grep git-svn-id
+          cmake -S third_party/ooRexx -B oracle -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release
+          cmake --build oracle -j4
+      - name: Run the probe
         run: |
-          rustc --edition=2024 ci/probe/longname.rs -o longname.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./longname.exe
+          cd ci/probe
+          (sleep 6) | timeout 10 env PATH="$GITHUB_WORKSPACE/oracle/bin:$PATH" LD_LIBRARY_PATH="$GITHUB_WORKSPACE/oracle/lib" rexx stdin-halt.rex
+          echo "exit $?"
