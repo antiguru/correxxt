@@ -192,9 +192,10 @@ On Windows the number after `ERROR:` is the C library's number for the
 failure, as on a Unix-like system, and not Windows's own: a name whose file
 or directory does not exist is `ERROR:2`, and a write to a stream that was
 opened for reading only, or an open of a file that another process holds
-without sharing it, is `ERROR:13`. The words after it are the C library's
-text for that number, such as `No such file or directory` and `Permission
-denied`.
+without sharing it, is `ERROR:13`. A name whose full path is longer than
+259 characters fails as a path that does not exist, `ERROR:2`, where it
+can't be opened. The words after the number are the C library's text for it,
+such as `No such file or directory` and `Permission denied`.
 
 r[bif.stream.description.end]
 A read that finds nothing at the end of the data leaves the stream `NOTREADY`
