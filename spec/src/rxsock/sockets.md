@@ -3,7 +3,7 @@ element: "SockSocket"
 kind: chapter
 syntax: "SockSocket(domain, type, protocol); SockClose(socket); SockSoClose(socket); SockShutDown(socket, how); SockBind(socket, address); SockListen(socket, backlog); SockConnect(socket, address); SockAccept(socket [, address]); SockGetSockName(socket, address); SockGetPeerName(socket, address); SockSend(socket, data [, flags]); SockSendTo(socket, data [, flags], address); SockRecv(socket, variable, length [, flags]); SockRecvFrom(socket, variable, length [, flags], address); SockGetSockOpt(socket, level, option, variable); SockSetSockOpt(socket, level, option, value); SockIoctl(socket, command, value); SockSelect(read, write, except [, timeout]); SockGetHostByName(name, host); SockGetHostByAddr(address, host); SockGetHostName(); SockGetHostId()"
 rexxref: "Rexx Socket Functions Library (rxsock) > Functions"
-deviations: [204, 217, 258]
+deviations: [204, 217, 258, 293]
 ---
 
 # Sockets
@@ -692,6 +692,43 @@ say SockClose(conn)
 receive 0 []
 accept -1 9
 0
+```
+
+r[rxsock.sockets.deviation.293]
+A HALT that `halt` sends to the message an activity runs ends that activity's
+wait in a call that waits on a socket, `SockAccept`, `SockConnect`,
+`SockRecv`, `SockRecvFrom`, `SockSend`, `SockSendTo` or `SockSelect`, as a
+HALT that a signal asks for does: the call answers `-1` with the error `4`,
+the number of `EINTR`, a send that sent some answering its count, and the
+activity takes the HALT at the end of the clause that waited. The first such
+wait that the activity begins in the call it was running then, after the HALT
+was asked for and before it takes it, ends at once in the same way. A wait
+begun in a routine or method that the call goes on to call is not ended, as for
+a HALT that a signal asks for. ooRexx goes on waiting until the call answers,
+so the example is not run against it (Deviation 293).
+
+```rexx
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind s, 'a.'; call SockListen s, 1
+m = .w~new~start('accept', s)
+call SysSleep 0.3
+say m~halt
+say m~result
+::requires 'rxsock' library
+::class w
+::method accept
+  use arg s
+  signal on halt
+  r = SockAccept(s)
+  return 'not halted'
+halt:
+  return 'accept answered' r 'errno' errno
+```
+
+```output no-oracle
+1
+accept answered -1 errno 4
 ```
 
 r[rxsock.sockets.deviation.217]

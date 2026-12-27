@@ -1619,3 +1619,6 @@ lang/library_raise_object_ends_send.rex
 lang/builtin_class_names.rex
 lang/builtin_class_object_methods.rex
 lang/builtin_class_own_methods.rex
+lang/borrowed_native_receivers.rex
+lang/borrowed_class_method_receivers.rex
+lang/object_new_own_kind.rex

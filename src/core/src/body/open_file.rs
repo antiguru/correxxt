@@ -31,9 +31,6 @@ struct Rare {
     /// part of a line that a LINEIN had read when a signal ended its wait.
     /// [`OpenFile::keep_unread`] keeps them.
     unread: Vec<u8>,
-    /// The system's number for a write of held bytes that failed where nobody
-    /// was told, which [`OpenFile::flush`] answers.
-    lost_write: Option<i32>,
 }
 
 /// The descriptor an open stream holds, with the logical positions one
@@ -46,8 +43,10 @@ struct Rare {
 /// [`STREAM_BUFFER`] bytes have gathered, when the next write does not follow
 /// on, and before anything reads, measures or positions the descriptor
 /// through [`OpenFile::flushed`], so another stream or process sees them only
-/// from then on. A drop writes what is left, and tells nobody of a write that
-/// fails: a stream a program closes is flushed first.
+/// from then on. Bytes that the file does not take stay held, so a later flush
+/// writes them or fails again (`r[bif.stream.write.failed]`). A drop writes
+/// what is left, and tells nobody of a write that fails: a stream a program
+/// closes goes through [`OpenFile::finish`] first.
 #[derive(Debug)]
 pub struct OpenFile {
     file: std::fs::File,
@@ -194,17 +193,10 @@ impl OpenFile {
     }
 
     /// The descriptor once the held writes are in it, for anything that reads,
-    /// measures or positions it. A write that fails here is not this caller's
-    /// to report: it is kept for the next [`OpenFile::flush`], which is what a
-    /// program's flush or close asks.
+    /// measures or positions it. Where they can't be written they stay held,
+    /// for the next [`OpenFile::flush`] to report, and the file is as it stands.
     pub fn flushed(&mut self) -> &mut std::fs::File {
-        if let Err(error) = self.write_held() {
-            let errno = error.raw_os_error().unwrap_or(0);
-            self.rare
-                .get_or_insert_default()
-                .lost_write
-                .get_or_insert(errno);
-        }
+        let _ = self.flush();
         &mut self.file
     }
 
@@ -228,49 +220,58 @@ impl OpenFile {
         }
     }
 
-    /// Writes the held bytes, and answers the error of the write that fails or
-    /// of an earlier one that [`OpenFile::flushed`] kept, once.
+    /// Writes the held bytes. Those that a write that fails has not written
+    /// stay held.
     pub fn flush(&mut self) -> std::io::Result<()> {
-        let written = self.write_held();
-        match self.rare.as_mut().and_then(|rare| rare.lost_write.take()) {
-            None => written,
-            Some(lost) => Err(std::io::Error::from_raw_os_error(lost)),
-        }
-    }
-
-    fn write_held(&mut self) -> std::io::Result<()> {
         if self.held.is_empty() {
             return Ok(());
         }
-        let held = std::mem::take(&mut self.held);
-        self.write_through(self.held_at, &held)
+        let mut held = std::mem::take(&mut self.held);
+        let (written, result) = self.write_through(self.held_at, &held);
+        self.held_at += u64::cast_from(written);
+        if result.is_err() {
+            held.drain(..written);
+            self.held = held;
+        }
+        result
+    }
+
+    /// Writes the held bytes for the last time: those that can't be written
+    /// are lost.
+    pub fn finish(&mut self) -> std::io::Result<()> {
+        let result = self.flush();
+        self.held.clear();
+        result
     }
 
     /// Writes `bytes` at byte offset `offset` (where the file stands, on a
     /// transient stream): held while they follow
     /// on from the held bytes and fit, written in buffer-sized pieces as the
     /// buffer fills, and written at once, after the held bytes, when they
-    /// are more than a buffer holds.
+    /// are more than a buffer holds. Where that fails none of `bytes` is held,
+    /// so the program can write them again.
     pub fn write(&mut self, offset: u64, bytes: &[u8]) -> std::io::Result<()> {
         if self.buffering == WriteBuffering::None {
-            return self.write_through(offset, bytes);
+            return self.write_through(offset, bytes).1;
         }
         let follows = self.transient || self.held_at + u64::cast_from(self.held.len()) == offset;
         if !follows || bytes.len() > STREAM_BUFFER {
-            self.write_held()?;
+            self.flush()?;
         }
         if bytes.len() > STREAM_BUFFER {
-            return self.write_through(offset, bytes);
+            return self.write_through(offset, bytes).1;
         }
         if self.held.is_empty() {
             self.held_at = offset;
         }
         let mut rest = bytes;
         while !rest.is_empty() {
-            if self.held.len() == STREAM_BUFFER {
-                let at = self.held_at + u64::cast_from(STREAM_BUFFER);
-                self.write_held()?;
-                self.held_at = at;
+            if self.held.len() == STREAM_BUFFER
+                && let Err(error) = self.flush()
+            {
+                let added = bytes.len() - rest.len();
+                self.held.truncate(self.held.len().saturating_sub(added));
+                return Err(error);
             }
             let take = rest.len().min(STREAM_BUFFER - self.held.len());
             self.held.extend_from_slice(&rest[..take]);
@@ -279,12 +280,24 @@ impl OpenFile {
         Ok(())
     }
 
-    fn write_through(&mut self, offset: u64, bytes: &[u8]) -> std::io::Result<()> {
-        use std::io::{Seek, SeekFrom, Write};
-        if !self.transient {
-            self.file.seek(SeekFrom::Start(offset))?;
+    /// Writes `bytes` to the file, and answers how many of them it took.
+    fn write_through(&mut self, offset: u64, bytes: &[u8]) -> (usize, std::io::Result<()>) {
+        use std::io::{Error, ErrorKind, Seek, SeekFrom, Write};
+        if !self.transient
+            && let Err(error) = self.file.seek(SeekFrom::Start(offset))
+        {
+            return (0, Err(error));
         }
-        self.file.write_all(bytes)
+        let mut written = 0;
+        while written < bytes.len() {
+            match self.file.write(&bytes[written..]) {
+                Ok(0) => return (written, Err(Error::from(ErrorKind::WriteZero))),
+                Ok(count) => written += count,
+                Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                Err(error) => return (written, Err(error)),
+            }
+        }
+        (written, Ok(()))
     }
 }
 
@@ -293,7 +306,7 @@ impl OpenFile {
 impl Drop for OpenFile {
     fn drop(&mut self) {
         if !std::thread::panicking() {
-            let _ = self.write_held();
+            let _ = self.flush();
         }
     }
 }

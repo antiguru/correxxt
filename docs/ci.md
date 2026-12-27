@@ -11,6 +11,7 @@ included.
 | `test.yml` | always | on every push to `main`, by hand |
 | `licenses.yml` | always | on every push to `main`, by hand |
 | `gate.yml` | with the label `gate`, or when it changes the pinned ooRexx or `scripts/setup-third-party.sh` | nightly, on such a push to `main`, by hand |
+| `compare-engines.yml` | when it changes this workflow, its script or its lists | nightly, by hand |
 | `macos-nightly.yml` | with the label `macos`, or when it changes this workflow | nightly, by hand |
 | `loom.yml` | when it changes a source of the models, the models or this workflow | nightly, by hand |
 | `windows-check.yml` | when it changes the sources, the headers, the manifests, the toolchain, the pinned ooRexx or the Windows checks | by hand |

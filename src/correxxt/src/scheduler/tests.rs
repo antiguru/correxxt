@@ -1999,7 +1999,7 @@ fn a_refusal_after_main_ended_in_a_nested_round_is_reported() {
              ::method init\n  expose started done\n  started = 0\n  done = 0\n\
              ::method spin unguarded\n  self~started = 1\n  \
              interpret \"do while \\self~done; end\"\n  say 'spin ended'\n  \
-             x = .local~sendWith('ZZZ=', .array~new(1))\n  say 'spin after' x\n"
+             x = 'a'~send('OBJECTNAME=', 'b')\n  say 'spin after' x\n"
         )
     };
     for (end, expected) in [
@@ -2016,8 +2016,7 @@ fn a_refusal_after_main_ended_in_a_nested_round_is_reported() {
             assert_eq!(outcome.exit_code, 120, "{end}: {}", stderr(&outcome));
             assert_eq!(
                 stderr(&outcome),
-                "correxxt: an entry-method assignment to \"ZZZ\" with no value is not \
-                 implemented\n"
+                "correxxt: OBJECTNAME= on a String is refused because a String is value-based (Deviation 36)\n"
             );
             let printed = stdout(&outcome);
             let mut lines: Vec<&str> = printed.lines().collect();
@@ -3262,6 +3261,138 @@ fn timer_post_visits_each_sleeper_once() {
         TIMER_POST_VISITS.with(std::cell::Cell::get),
         2 * usize::try_from(N).unwrap()
     );
+}
+
+/// A started activity that waits in an rxsock call, `$WAIT`, and is sent `Message~halt` 0.3
+/// seconds in: `l` is a listening socket nothing connects to, `c` a socket connected to one
+/// whose connection nobody accepts.
+#[cfg(unix)]
+const MESSAGE_HALTED_SOCKET_WAIT: &str = "\
+call RxFuncAdd 'SockLoadFuncs', 'rxsock', 'SockLoadFuncs'\ncall SockLoadFuncs 'quiet'\n\
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'\n\
+call SockBind s, 'a.'\ncall SockListen s, 1\ncall SockGetSockName s, 'a.'\n\
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)\ncall SockConnect c, 'a.'\n\
+l = SockSocket('AF_INET', 'SOCK_STREAM', 0)\nb.family = 'AF_INET'; b.port = 0\n\
+b.addr = '127.0.0.1'\ncall SockBind l, 'b.'\ncall SockListen l, 1\n\
+m = .w~new~start('run', l, c)\ncall SysSleep 0.3\nm~halt\nm~wait\n\
+say 'halted' m~errorCondition~code\n\
+::class w\n::method run\n  use arg l, c\n  $WAIT\n  say 'answered'\n\
+::method nap unguarded\n  call SysSleep 0.6\n  return 0\n";
+
+/// [`MESSAGE_HALTED_SOCKET_WAIT`] with `wait` as its wait, run by `run`: it ends with the HALT
+/// at once, where it would wait for ever, as ooRexx r14327 does.
+#[cfg(unix)]
+fn message_halt_ends(wait: &str, run: fn(&str, Invocation) -> Outcome) {
+    let source = MESSAGE_HALTED_SOCKET_WAIT.replace("$WAIT", wait);
+    let started = std::time::Instant::now();
+    let outcome = run(
+        &source,
+        Invocation::none().with_deadline(std::time::Duration::from_secs(20)),
+    );
+    assert_eq!(
+        (stdout(&outcome), outcome.exit_code),
+        ("halted 4.1\n".to_owned(), 0),
+        "{wait}\n{}",
+        stderr(&outcome)
+    );
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(5),
+        "{wait} took {:?}",
+        started.elapsed()
+    );
+}
+
+/// A started activity that waits in `$WAIT` and is sent `Message~halt` 0.3 seconds in. `nap`
+/// answers after 0.6 seconds, and `holdmx` holds the mutex semaphore it is given for ten
+/// seconds. The program says whether the HALT came within three seconds of the request.
+#[cfg(unix)]
+const MESSAGE_HALTED_WAIT: &str = "\
+m = .w~new~start('run')\ncall SysSleep 0.3\nt = time('r')\nm~halt\nm~wait\n\
+say 'halted' m~errorCondition~code (time('e') < 3)\n\
+::class w\n::method run\n  $WAIT\n  say 'answered'\n\
+::method nap unguarded\n  call SysSleep 0.6\n  return 0\n\
+::method holdmx unguarded\n  use arg h\n  call SysRequestMutexSem h\n  call SysSleep 10\n";
+
+/// [`MESSAGE_HALTED_WAIT`] with `wait` as its wait: it ends with the HALT at once, where the
+/// wait itself would last ten seconds.
+#[cfg(unix)]
+fn message_halt_ends_wait(wait: &str) {
+    let source = MESSAGE_HALTED_WAIT.replace("$WAIT", wait);
+    let outcome = run_with(
+        &source,
+        Invocation::none().with_deadline(std::time::Duration::from_secs(40)),
+    );
+    assert_eq!(
+        (stdout(&outcome), outcome.exit_code),
+        ("halted 4.1 1\n".to_owned(), 0),
+        "{wait}\n{}",
+        stderr(&outcome)
+    );
+}
+
+/// `Message~halt` ends the waits a signal's halt ends: in `SysSleep`, `SysWaitEventSem` and
+/// `SysRequestMutexSem` with and without a limit, for the post of an `EventSemaphore`, and for
+/// a command; and the first of them that the activity begins after the halt, in the clause it
+/// was asked in, where the halt came during a wait for a message's result, which it does not
+/// end. ooRexx r14327 takes the HALT only once each wait has ended by itself.
+// spec: conc.halt.pending.deviation.10
+#[cfg(unix)]
+#[test]
+fn a_message_halt_ends_the_waits_a_signal_ends() {
+    for wait in [
+        "r = SysSleep(10)",
+        "h = SysCreateEventSem(); r = SysWaitEventSem(h)",
+        "h = SysCreateEventSem(); r = SysWaitEventSem(h, 10000)",
+        "h = SysCreateMutexSem(); self~start('holdmx', h); call SysSleep 0.1; r = SysRequestMutexSem(h)",
+        "h = SysCreateMutexSem(); self~start('holdmx', h); call SysSleep 0.1; r = SysRequestMutexSem(h, 10000)",
+        "e = .EventSemaphore~new; r = e~wait(10)",
+        "address system 'sleep 10'",
+        "r = self~start('nap')~result + SysSleep(10)",
+    ] {
+        message_halt_ends_wait(wait);
+    }
+}
+
+/// `Message~halt` ends an rxsock wait for a connection, for data, for a select and for a
+/// send that the peer does not read, each at once, and HALT is raised at the call.
+// spec: rxsock.sockets.deviation.293
+#[cfg(unix)]
+#[test]
+fn a_message_halt_ends_an_rxsock_wait() {
+    for wait in [
+        "r = SockAccept(l)",
+        "r = SockRecv(c, 'd', 10)",
+        "r.0 = 1; r.1 = c; r = SockSelect('r.', '', '')",
+        "do forever; r = SockSend(c, copies('x', 65536)); end",
+    ] {
+        message_halt_ends(wait, run_with);
+    }
+}
+
+/// [`a_message_halt_ends_an_rxsock_wait`] where the wait polls its sockets on a short sleep,
+/// as where it can have neither the process's reactor nor a pool thread.
+// spec: rxsock.sockets.deviation.293
+#[cfg(unix)]
+#[test]
+fn a_message_halt_ends_an_rxsock_wait_that_polls() {
+    message_halt_ends("r = SockAccept(l)", |source, invocation| {
+        run_switching_to_polling_after(0, source, invocation)
+    });
+}
+
+/// [`a_message_halt_ends_an_rxsock_wait`] for a wait the activity begins after the halt was
+/// asked for, in the clause it was asked in (its wait for a message's result, which the halt
+/// does not end, is part of the same clause), and for a wait pinned beneath an `INTERPRET`.
+// spec: rxsock.sockets.deviation.293
+#[cfg(unix)]
+#[test]
+fn a_message_halt_ends_an_rxsock_wait_begun_after_it_or_pinned() {
+    message_halt_ends(
+        "r = SockRecv(c, 'd', self~start('nap')~result + 10)",
+        run_with,
+    );
+    message_halt_ends("interpret 'r = SockAccept(l)'", run_with);
 }
 
 /// A call's thread that took its vacancy back after posting a recall for a

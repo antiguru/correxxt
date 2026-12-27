@@ -18,6 +18,11 @@ fn answer(execio: &str, before: &str, name: &str) -> String {
         failure: say condition('c') rc line.0\n\
         ::requires 'hostemu' LIBRARY\n"
     );
+    run(&program, before, name)
+}
+
+/// What `program` answers, started by a shell that runs `before` first.
+fn run(program: &str, before: &str, name: &str) -> String {
     let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("hostemu-files-{name}-{}.rex", std::process::id()));
     std::fs::write(&path, program).expect("the program");
@@ -32,18 +37,15 @@ fn answer(execio: &str, before: &str, name: &str) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
-/// A device that is always full takes no line, and the command says so
-/// (`r[hostemu.index.deviation.262]`).
+/// A write that fails answers 100 and the error number, and raises nothing: 28 is a
+/// device that is always full, and 27 a file that may not grow
+/// (`r[hostemu.index.fail.write]`).
 #[test]
-fn lines_that_do_not_fit_on_the_disk_are_reported() {
-    let answer = answer("1 diskw \"/dev/full\"", "", "full");
-    assert_eq!(answer, "FAILURE 113 unset\n");
-}
-
-/// A write that fails for another reason than a full disk has a code of its
-/// own. Here no file may grow (`r[hostemu.index.deviation.262]`).
-#[test]
-fn a_write_that_fails_for_another_reason_is_reported() {
+fn a_write_that_fails_answers_its_error_number() {
+    assert_eq!(
+        answer("1 diskw \"/dev/full\"", "", "full"),
+        "worked 128 unset\n"
+    );
     let file = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("hostemu-files-limit-{}.txt", std::process::id()));
     let answer = answer(
@@ -52,7 +54,21 @@ fn a_write_that_fails_for_another_reason_is_reported() {
         "limit",
     );
     std::fs::remove_file(&file).expect("the file was made");
-    assert_eq!(answer, "FAILURE 103 unset\n");
+    assert_eq!(answer, "worked 127 unset\n");
+}
+
+/// The lines that a failed write has not come to are still on the queue
+/// (`r[hostemu.index.fail.write]`).
+#[test]
+fn a_write_that_fails_leaves_the_lines_behind_it_on_the_queue() {
+    let program = "do n = 1 to 1000; queue n~right(100); end\n\
+        address hostemu\n\
+        'execio * diskw \"/dev/full\" (finis'\n\
+        left = queued()\n\
+        parse pull next\n\
+        say rc (left > 0) (next + left == 1001)\n\
+        ::requires 'hostemu' LIBRARY\n";
+    assert_eq!(run(program, "", "queue"), "128 1 1\n");
 }
 
 /// A read that fails is not the end of the file. The first page of a process
