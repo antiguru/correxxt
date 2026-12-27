@@ -2457,7 +2457,11 @@ fn finish_chunk(
         })
         .max();
     let registers = registers.high_water();
-    let plain = super::drive::plain::plain_clauses(&ops, &openings);
+    let plain = super::drive::plain::plain_clauses(
+        &ops,
+        &openings,
+        clauses.map(|body| &body.instructions[..]),
+    );
     Ok(Chunk {
         trace,
         settled,
