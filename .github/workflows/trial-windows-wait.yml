@@ -17,6 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { system: Windows, os: windows-2025, exe: .exe }
           - { system: macOS, os: macos-15, exe: "" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -57,7 +58,8 @@ jobs:
           -p correxxt-rxapi --lib --bin rexx --bin rxapi
       - name: Probe
         run: |
-          probe=("$(command -v python3 || command -v python)" scripts/trial_tree_case.py target/release/rexx${{ matrix.exe }}
+          probe=("$(command -v python3 || command -v python)" scripts/trial_deviations.py target/release/rexx${{ matrix.exe }}
             third_party/oracle/bin/rexx${{ matrix.exe }})
           if [ "$RUNNER_OS" = macOS ]; then probe=(scripts/rss-cap.sh 8388608 "${probe[@]}"); fi
           "${probe[@]}"
+          if [ "$RUNNER_OS" = macOS ]; then "${probe[@]:0:${#probe[@]}-3}" scripts/trial_tree_case.py "${probe[@]: -2}"; fi
