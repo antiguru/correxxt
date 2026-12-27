@@ -726,7 +726,8 @@ impl Interp {
 
     /// [`Interp::input_line`] for a read that parks instead of waiting: `None`
     /// where a chunk read of standard input is in flight and the line has not
-    /// come, so that the read parks until it is posted ([`Interp::park_stdin_read`]).
+    /// come, so that the read parks until it is posted (`park_stdin_read` in the stream
+    /// builtins).
     pub(crate) fn input_line_unless_waiting(&mut self) -> Result<Option<Option<Vec<u8>>>, Failure> {
         self.hand_over_before_read();
         if !self.fill_stdin_or_start(Need::Line)? {
