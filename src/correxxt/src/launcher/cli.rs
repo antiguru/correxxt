@@ -15,6 +15,11 @@ pub fn run_cli(args: &[Vec<u8>]) -> u8 {
             let _ = std::io::stderr().write_all(super::USAGE);
             return 255;
         }
+        Command::Help => {
+            let _ = std::io::stdout().write_all(super::HELP);
+            let _ = std::io::stdout().flush();
+            return 0;
+        }
         Command::Version => {
             let mut banner = super::version_banner();
             banner.push(b'\n');

@@ -85,6 +85,49 @@ fn a_line_in_pieces_is_read_whole_while_the_others_run() {
     }
 }
 
+/// **A read of a stream of records waits for its record while the others
+/// run**, by LINEIN, CHARIN and ARRAYIN of six-byte records: the main activity
+/// has ticked five times when the record comes 1.5 seconds in, and the read
+/// answers the record whole, ARRAYIN each record up to the end of the input.
+// spec: bif.linein.transient
+// spec: bif.charin.transient
+#[test]
+fn a_record_is_read_while_the_others_run() {
+    for (name, read) in [
+        ("linein", "s~linein"),
+        ("charin", "s~charin(, 6)"),
+        ("arrayin", "s~arrayin~toString('L', ',')"),
+    ] {
+        let dir = fixture(
+            &format!("fifo-read-record-{name}"),
+            &format!(
+                ".environment~ticks = 0\n\
+                 address system '(sleep 1.5; printf \"a line\"; sleep 0.3; printf \"b line\") > f &'\n\
+                 s = .stream~new('f')\n\
+                 s~open('read binary reclength 6')\n\
+                 r = .rd~new~start('go', s)\n\
+                 do 5; call syssleep 0.2; .environment~ticks += 1; end\n\
+                 say 'reader:' r~result\n\
+                 ::class rd\n\
+                 ::method go\n\
+                 \x20 use arg s\n\
+                 \x20 got = {read}\n\
+                 \x20 return got 'after' .ticks 'ticks'\n"
+            ),
+        );
+        let got = if name == "arrayin" {
+            "a line,b line"
+        } else {
+            "a line"
+        };
+        assert_eq!(
+            output(&dir),
+            format!("reader: {got} after 5 ticks\n"),
+            "{name}"
+        );
+    }
+}
+
 /// **Another activity's `CLOSE` of the stream object waits for the read, and
 /// the reader gets its line**, as on ooRexx: the `CLOSE` answers `READY:`
 /// once the line has come and the read has answered.
@@ -116,7 +159,8 @@ fn a_close_from_another_activity_waits_for_the_read() {
 /// of its input as a read that fails** (Deviation 10): NOTREADY with the
 /// state `ERROR:4`, after the HALT's own trap, as a signal does. LINEIN keeps
 /// the part of its line for the next read, and CHARIN what it had read, also
-/// where it came in two pieces. ooRexx goes on waiting.
+/// where it came in two pieces, and a record of a stream of records keeps its
+/// part too. ooRexx goes on waiting.
 // spec: bif.linein.transient
 // spec: bif.charin.transient
 #[test]
@@ -143,6 +187,12 @@ fn a_halt_of_the_message_ends_the_read() {
         (
             "charin-method",
             "s~charin(, 10)",
+            "s~description '['s~charin(, 4)']'",
+            " [a li]",
+        ),
+        (
+            "record",
+            "s~~open('read binary reclength 10')~linein",
             "s~description '['s~charin(, 4)']'",
             " [a li]",
         ),

@@ -970,7 +970,7 @@ fn a_native_activations_local_references_are_roots_only_while_it_lives() {
         caller: None,
         callerless: false,
         id: 0,
-        packaged: false,
+        package: None,
         guard: crate::guards::CallGuard::Free,
         lends: 0,
         base: false,
@@ -981,7 +981,7 @@ fn a_native_activations_local_references_are_roots_only_while_it_lives() {
     interp.activity.native_handles.push(Box::new(frame));
     interp.collect_now();
     assert!(
-        interp.heap.get(object).is_some(),
+        interp.heap.peek(object).is_some(),
         "a live native activation's local reference was collected"
     );
     assert_eq!(
@@ -992,7 +992,7 @@ fn a_native_activations_local_references_are_roots_only_while_it_lives() {
     interp.activity.native_handles.pop();
     interp.collect_now();
     assert!(
-        interp.heap.get(object).is_none(),
+        interp.heap.peek(object).is_none(),
         "the table was popped and nothing else held the object, so a \
          collection that leaves it alive means these are rooted by \
          something other than the destructure this test is about"
@@ -1042,7 +1042,7 @@ fn a_native_activations_call_state_is_rooted_only_while_it_lives() {
             caller: None,
             callerless: false,
             id: 0,
-            packaged: false,
+            package: None,
             guard: crate::guards::CallGuard::Free,
             lends: 0,
             base: false,
@@ -1060,13 +1060,13 @@ fn a_native_activations_call_state_is_rooted_only_while_it_lives() {
     ];
     interp.collect_now();
     for (held, what) in held {
-        assert!(interp.heap.get(held).is_some(), "the {what} was collected");
+        assert!(interp.heap.peek(held).is_some(), "the {what} was collected");
     }
     interp.activity.native_handles.pop();
     interp.collect_now();
     for (held, what) in held {
         assert!(
-            interp.heap.get(held).is_none(),
+            interp.heap.peek(held).is_none(),
             "the {what} outlived its frame, so something else roots it"
         );
     }
@@ -1169,6 +1169,45 @@ fn short_strings_keep_the_slot_cadence() {
         outcome.peak_body_bytes < 1 << 18,
         "{} body bytes held at once",
         outcome.peak_body_bytes
+    );
+}
+
+/// The byte allowance counts what the live objects take in the arena, so that
+/// large garbage beside many small live objects does not have them marked
+/// again every [`crate::COLLECT_BYTES_FLOOR`] bytes.
+#[test]
+fn live_slots_count_towards_the_byte_allowance() {
+    let run = |live: usize| {
+        let program = format!(
+            "do i = 1 to {live}; a.i = 'element-' || i; end\n\
+             do i = 1 to 400; s = copies('x', 1048576) || i; end"
+        );
+        let outcome = run_program(TEST_PATH, program.into_bytes(), crate::Invocation::none());
+        assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
+        outcome.collections
+    };
+    // 400 MiB of garbage, at an allowance of 32 MiB without live objects and
+    // of the slots of a million of them, over 90 MiB.
+    let (few, many) = (run(0), run(1_000_000));
+    assert!(few >= 10, "{few} collections");
+    assert!(many <= few, "{many} collections against {few}");
+}
+
+/// The slots stop counting at the ceiling, so that a large heap holds no more
+/// garbage on their account than a middling one.
+#[test]
+fn live_slots_count_up_to_their_ceiling() {
+    use crate::{COLLECT_BYTES_FLOOR, COLLECT_SLOTS_CEILING, bytes_due_after};
+    let slot = correxxt_core::Heap::SLOT_BYTES;
+    let full = COLLECT_SLOTS_CEILING.div_ceil(slot);
+    assert_eq!(bytes_due_after(0, 0), COLLECT_BYTES_FLOOR);
+    assert_eq!(bytes_due_after(full / 2, 0), full / 2 * slot);
+    assert_eq!(bytes_due_after(full, 0), COLLECT_SLOTS_CEILING);
+    assert_eq!(bytes_due_after(full * 10, 0), COLLECT_SLOTS_CEILING);
+    let bodies = 1 << 30;
+    assert_eq!(
+        bytes_due_after(full * 10, bodies),
+        bodies + COLLECT_SLOTS_CEILING
     );
 }
 
