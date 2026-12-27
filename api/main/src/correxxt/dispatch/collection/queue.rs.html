@@ -55,7 +55,7 @@
 <a href=#55 id=55 data-nosnippet>55</a>                .map_err(|<span class="kw">_</span>| Failure::from(Raised::system_resources()))<span class="question-mark">?</span>;
 <a href=#56 id=56 data-nosnippet>56</a>            slots.capacity() - before
 <a href=#57 id=57 data-nosnippet>57</a>        }
-<a href=#58 id=58 data-nosnippet>58</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="kw-2">&amp;</span>interp.receiver_kind_name(<span class="string">"Array"</span>)).into()),
+<a href=#58 id=58 data-nosnippet>58</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#59 id=59 data-nosnippet>59</a>    };
 <a href=#60 id=60 data-nosnippet>60</a>    interp.charge_growth(grown * correxxt_core::SLOT_BYTES);
 <a href=#61 id=61 data-nosnippet>61</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)
@@ -90,7 +90,7 @@
 <a href=#90 id=90 data-nosnippet>90</a>            slots.pop_front().flatten()
 <a href=#91 id=91 data-nosnippet>91</a>        }
 <a href=#92 id=92 data-nosnippet>92</a>        <span class="prelude-val">Some</span>(Body::Array { .. }) =&gt; <span class="prelude-val">None</span>,
-<a href=#93 id=93 data-nosnippet>93</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="kw-2">&amp;</span>interp.receiver_kind_name(<span class="string">"Array"</span>)).into()),
+<a href=#93 id=93 data-nosnippet>93</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#94 id=94 data-nosnippet>94</a>    };
 <a href=#95 id=95 data-nosnippet>95</a>    <span class="kw">if </span>front.is_some() {
 <a href=#96 id=96 data-nosnippet>96</a>        interp.bump_route_generation();
@@ -142,7 +142,7 @@
 <a href=#142 id=142 data-nosnippet>142</a>            slots.set(position - <span class="number">1</span>, <span class="prelude-val">Some</span>(item));
 <a href=#143 id=143 data-nosnippet>143</a>            <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)
 <a href=#144 id=144 data-nosnippet>144</a>        }
-<a href=#145 id=145 data-nosnippet>145</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="kw-2">&amp;</span>interp.receiver_kind_name(<span class="string">"Array"</span>)).into()),
+<a href=#145 id=145 data-nosnippet>145</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#146 id=146 data-nosnippet>146</a>    }
 <a href=#147 id=147 data-nosnippet>147</a>}
 <a href=#148 id=148 data-nosnippet>148</a>

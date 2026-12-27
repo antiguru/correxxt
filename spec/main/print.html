@@ -5625,6 +5625,36 @@ itembad: return 'hasItem:'condition('o')~code
 [The NIL object] IF:34.1 hasItem:34.901
 [an ONE]         IF:1 hasItem:1
 </code></pre>
+<pre><code class="language-rexx">.local~o = .silent~new('a')
+s.k = 'a'
+r = .relation~new~~put('a', 'k')
+do lookup over ".array~of('a')~index(.o)", ".list~of('a')~hasItem(.o)", -
+    ".table~new~~put('x', 'a')~hasIndex(.o)", ".bag~of('a')~allAt(.o)", -
+    ".directory~new~~put('a', 'k')~index(.o)", "s.~hasItem(.o)", -
+    "r~removeItem(.o, 'k')", ".array~of(.o)~hasItem('a')"
+  call try lookup
+end
+exit
+try: procedure expose s. r
+  signal on syntax name bad
+  interpret 'x =' arg(1)
+  say arg(1) '=&gt;' x
+  return
+bad: say arg(1) '=&gt;' condition('o')~code
+  return
+::class silent subclass string
+::method '=='
+  return
+</code></pre>
+<pre><code class="language-output">.array~of('a')~index(.o) =&gt; 91.999
+.list~of('a')~hasItem(.o) =&gt; 91.999
+.table~new~~put('x', 'a')~hasIndex(.o) =&gt; 91.999
+.bag~of('a')~allAt(.o) =&gt; 91.999
+.directory~new~~put('a', 'k')~index(.o) =&gt; 91.999
+s.~hasItem(.o) =&gt; 91.999
+r~removeItem(.o, 'k') =&gt; 91.999
+.array~of(.o)~hasItem('a') =&gt; 1
+</code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="message-operators"><a class="header" href="#message-operators">Message operators</a></h1>
 <p class="references">rexxref: General Concepts &gt; Terms, Expressions, and Operators &gt; Operators</p>
 <p>ooRexx is object based, and the operators of an expression are part of that.
@@ -5984,7 +6014,7 @@ end =&gt; 10.1
 <pre><code>ADDRESS [name | VALUE expression | (expression)] [command] [WITH redirection]
 </code></pre>
 <p class="references">ANSI: 6.3.2.21, 8.3.1; rexxref: Keyword Instructions &gt; ADDRESS</p>
-<p class="deviations">Deviations: <a href="instructions/../deviations.html#deviation-52">D52</a>, <a href="instructions/../deviations.html#deviation-283">D283</a>, <a href="instructions/../deviations.html#deviation-284">D284</a></p>
+<p class="deviations">Deviations: <a href="instructions/../deviations.html#deviation-52">D52</a>, <a href="instructions/../deviations.html#deviation-283">D283</a></p>
 <p>ADDRESS chooses the environment that receives the commands of a program, and
 it can also send a single command to another environment, and redirect where a
 command reads its input and writes its output. This page specifies the forms
@@ -6731,7 +6761,54 @@ it wrote before: a command that a halt ends while the program waits for it
 (<a href="instructions/../concurrency/halt.html#r-conc.halt.deviation.12">the halt rule</a>), and one that a handler written in
 Rexx runs and that ends with a condition the handler raised or did not trap
 (<a href="instructions/../classes/commandhandler.html#r-class.commandhandler.conditions.redirected">the conditions rule</a>). The
-condition is raised once those lines are written.</p>
+condition is raised once the redirection has ended: those lines are written, a
+last one without a line end included, and the files are closed. A target that is
+also the input is treated as any other: a replace has emptied it, and it holds
+the lines that were written before the condition.</p>
+<pre><code class="language-rexx">x = .commandhandler~register('spec_addr_ended', .halts~new)
+do write over .array~of(0, 1)
+  .local~write = write
+  do target over .array~of('s.', 'o.')
+    s.0 = 2; s.1 = 'a'; s.2 = 'b'
+    o.0 = 2; o.1 = 'c'; o.2 = 'd'
+    call run
+    say target s.0 s.1 '|' o.0 o.1
+  end
+end
+x = .commandhandler~deregister('spec_addr_ended')
+exit
+run:
+  signal on halt
+  interpret "address spec_addr_ended 'x' with input stem s. output stem" target
+halt: return
+::class halts inherit commandhandler
+::method command
+  use arg command, context
+  if .write then context~output~lineOut('line')
+  raise halt return 1
+</code></pre>
+<pre><code class="language-output">s. 0 S.1 | 2 c
+o. 2 a | 0 O.1
+s. 1 line | 2 c
+o. 2 a | 1 line
+</code></pre>
+<div class="rule" id="r-instr.address.with.ended.target"><a href="instructions/address.html#r-instr.address.with.ended.target">[instr.address.with.ended.target]</a></div>
+<p>A condition that a target raises for a line of a command, and that is raised at
+the command, ends the redirection in the same way: the other target has its lines
+first, and the files are closed.</p>
+<pre><code class="language-rexx">signal on user full
+f = 'spec-address-ended.tmp'
+address system 'printf "a\nb"; echo e &gt;&amp;2' with output stream (f) error using (.full~new)
+say 'not reached'
+full: say condition('c') chars(f) linein(f) linein(f)
+call stream f, 'c', 'close'
+call sysfiledelete f
+::class full inherit OutputStream
+::method lineOut
+  raise user full return 0
+</code></pre>
+<pre><code class="language-output">USER FULL 4 a b
+</code></pre>
 <div class="rule" id="r-instr.address.with.set"><a href="instructions/address.html#r-instr.address.with.set">[instr.address.with.set]</a></div>
 <p>A clause with a redirection and no command sets the redirection of the
 environment that it names, and makes that environment current as
@@ -6943,39 +7020,6 @@ call sysfiledelete f
 <pre><code class="language-output">2 61 620D
 2 61 620D
 620D0A
-</code></pre>
-<div class="rule" id="r-instr.address.deviation.284"><a href="instructions/address.html#r-instr.address.deviation.284">[instr.address.deviation.284]</a> <a class="deviation-link" href="instructions/../deviations.html#deviation-284">Deviation 284</a></div>
-<p>When a condition ends a command, a target that is also the input is treated as
-any other: a replace has emptied it, and it holds the lines that were written
-before the condition, as <a href="instructions/address.html#r-instr.address.with.ended">the rule for an ended command</a>
-says. ooRexx leaves such a target as it was and loses the lines, though it
-treats a target that is not the input as correxxt does (<a href="instructions/../deviations.html#deviation-284">Deviation 284</a>).</p>
-<pre><code class="language-rexx">x = .commandhandler~register('spec_addr_dev284', .halts~new)
-do write over .array~of(0, 1)
-  .local~write = write
-  do target over .array~of('s.', 'o.')
-    s.0 = 2; s.1 = 'a'; s.2 = 'b'
-    o.0 = 2; o.1 = 'c'; o.2 = 'd'
-    call run
-    say target s.0 s.1 '|' o.0 o.1
-  end
-end
-x = .commandhandler~deregister('spec_addr_dev284')
-exit
-run:
-  signal on halt
-  interpret "address spec_addr_dev284 'x' with input stem s. output stem" target
-halt: return
-::class halts inherit commandhandler
-::method command
-  use arg command, context
-  if .write then context~output~lineOut('line')
-  raise halt return 1
-</code></pre>
-<pre><code class="language-output">s. 0 S.1 | 2 c
-o. 2 a | 0 O.1
-s. 1 line | 2 c
-o. 2 a | 1 line
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="arg"><a class="header" href="#arg">ARG</a></h1>
 <pre><code>ARG [template_list]
@@ -10336,7 +10380,7 @@ try:
     say 'pass' it
   end
   return
-e: say condition('o')~code condition('o')~message
+e: say condition('o')~code
   return
 ::class sup subclass supplier
 ::method init
@@ -10345,10 +10389,9 @@ e: say condition('o')~code condition('o')~message
   if .local~answer == 'none' then return
   return .local~answer
 </code></pre>
-<pre><code class="language-output no-oracle">34.906 Result of a supplier's AVAILABLE method must be exactly "0" or "1"; found "The NIL object".
-91.999 No result returned from message "AVAILABLE".
+<pre><code class="language-output">34.906
+91.999
 </code></pre>
-<p class="example-status">Not run on the oracle.</p>
 <h2 id="conditions-1"><a class="header" href="#conditions-1">Conditions</a></h2>
 <div class="rule" id="r-instr.do.while"><a href="instructions/do.html#r-instr.do.while">[instr.do.while]</a></div>
 <p>A WHILE phrase ends the loop when its expression is false. It is tested before
@@ -22608,6 +22651,50 @@ cmds: procedure
     16 *-*   'exit 0'
        &gt;&gt;&gt;     "exit 0"
        +++     "RC(30)"
+</code></pre>
+<div class="rule" id="r-instr.trace.setting.commands.object"><a href="instructions/trace.html#r-instr.trace.setting.commands.object">[instr.trace.setting.commands.object]</a></div>
+<p>A shown command has the <code>RC(n)</code> line when its return code is a whole number
+other than 0, whether or not a condition is raised for it. The return code of <a href="instructions/../classes/commandhandler.html#r-class.commandhandler.rc">a
+handler written in Rexx</a> can be any object: one that
+is not a string is asked for its string value, as <a href="instructions/../conventions.html#r-conv.string.object">the conversion
+rule</a> says, to decide whether it is such a number, and the
+line shows the object as a trace line shows a value. The trace raises no
+NOSTRING for an object without a string value, such as <code>.nil</code>, which has no such
+line. Whether a number of more than nine digits has the line is unspecified.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+signal on nostring
+x = .commandhandler~register('spec_trace_rc', .answers~new)
+do code over .array~of(5, 0, ' 7 ', 'text', .nil, .seven~new)
+  .local~code = code
+  trace c
+  address spec_trace_rc 'x'
+  trace off
+end
+x = .commandhandler~deregister('spec_trace_rc')
+exit
+nostring: say 'not reached'
+::class answers inherit CommandHandler
+::method command
+  return .code
+::class seven
+::method makestring
+  return 7
+</code></pre>
+<pre><code class="language-output">     7 *-*   address spec_trace_rc 'x'
+       &gt;&gt;&gt;     "x"
+       +++     "RC(5)"
+     7 *-*   address spec_trace_rc 'x'
+       &gt;&gt;&gt;     "x"
+     7 *-*   address spec_trace_rc 'x'
+       &gt;&gt;&gt;     "x"
+       +++     "RC( 7 )"
+     7 *-*   address spec_trace_rc 'x'
+       &gt;&gt;&gt;     "x"
+     7 *-*   address spec_trace_rc 'x'
+       &gt;&gt;&gt;     "x"
+     7 *-*   address spec_trace_rc 'x'
+       &gt;&gt;&gt;     "x"
+       +++     "RC(a SEVEN)"
 </code></pre>
 <div class="rule" id="r-instr.trace.setting.commands.options"><a href="instructions/trace.html#r-instr.trace.setting.commands.options">[instr.trace.setting.commands.options]</a></div>
 <p>Where <a href="instructions/../directives/options.html#r-dir.options.condition">::OPTIONS</a> makes a SYNTAX error of a
@@ -37464,7 +37551,7 @@ order of <code>Object</code> itself <code>Class</code> comes first, for its inst
 class method <code>new</code> that makes classes belongs to <code>Class</code>. A metaclass that
 inherits a mixin class based on <code>Object</code> has <code>Class</code> last as the metaclass of
 that mixin class, so it finds the <code>new</code> of <code>Object</code> in its place and can't make
-a class: <code>subclass</code>, <code>mixinClass</code> and a directive that name it raise <code>SYNTAX 93.902</code>. In the example, <code>N</code> inherits such a mixin class, and <code>M</code> inherits one
+a class: <code>subclass</code>, <code>mixinClass</code> and a directive that name it raise <a href="classes/object.html#r-class.object.new.own-kind"><code>SYNTAX 93.967</code></a>. In the example, <code>N</code> inherits such a mixin class, and <code>M</code> inherits one
 based on <code>Class</code>.</p>
 <pre><code class="language-rexx">say .object~instanceMethod('subclass')~scope~id .object~instanceMethod('new')~scope~id
 say .k~instanceMethod('new')~scope~id .k~instanceMethod('copy')~scope~id
@@ -37483,7 +37570,7 @@ e: say condition('o')~code
 Object Class
 Class Object
 M
-93.902
+93.967
 </code></pre>
 <h2 id="deviations-28"><a class="header" href="#deviations-28">Deviations</a></h2>
 <div class="rule" id="r-class.methods.deviation.32"><a href="classes/methods.html#r-class.methods.deviation.32">[class.methods.deviation.32]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-32">Deviation 32</a></div>
@@ -37846,6 +37933,51 @@ init 1 1 0 0
 DD Object
 .object~new(1) =&gt; 93.902
 .abs~new =&gt; 98.989
+</code></pre>
+<div class="rule" id="r-class.object.new.own-kind"><a href="classes/object.html#r-class.object.new.own-kind">[class.object.new.own-kind]</a></div>
+<p>The instances of a built-in class other than <code>Object</code> are objects of a kind of
+their own, which only the <code>new</code> of that class makes. The <code>new</code> of <code>Object</code>
+raises <code>SYNTAX 93.967</code> for such a class and for every class made from one, and
+sends no <code>init</code>. A message reaches it past the <code>new</code> of the class where its
+scope is <code>Object</code>, or is <code>Class</code> for a class with the metaclass <code>Class</code>. The
+metaclasses are among these classes, as they are made from <code>Class</code>. The classes
+of the library that are written in Rexx and made from <code>Object</code>, such as <code>File</code>,
+are not.</p>
+<pre><code class="language-rexx">do class over .array, .table, .stem, .string, .message, .circularQueue
+  call try class, .class
+end
+call try .list~subclass('MyList'), .object
+call try .set~mixinClass('SetMixin'), .object
+call try .meta, .object
+call try .plain, .object
+call try .plain, .class
+exit
+try:
+  use arg class, scope
+  signal on syntax name bad
+  o = .Message~new(class, .array~of('NEW', scope))~send
+  say class~id 'made' o
+  return
+bad: say class~id condition('o')~code
+  return
+::class meta subclass class
+::class plain
+::method init
+  say 'init'
+</code></pre>
+<pre><code class="language-output">Array 93.967
+Table 93.967
+Stem 93.967
+String 93.967
+Message 93.967
+CircularQueue 93.967
+MyList 93.967
+SetMixin 93.967
+META 93.967
+init
+PLAIN made a PLAIN
+init
+PLAIN made a PLAIN
 </code></pre>
 <h2 id="methods"><a class="header" href="#methods">Methods</a></h2>
 <h3 id="making-and-copying"><a class="header" href="#making-and-copying">Making and copying</a></h3>
@@ -39658,12 +39790,11 @@ say (n == 12) (n~hashCode == 12~hashCode)
 <div class="rule" id="r-class.object.borrowed-native"><a href="classes/object.html#r-class.object.borrowed-native">[class.object.borrowed-native]</a></div>
 <p>A native method of a built-in class, given to an object of another class by
 <code>define</code>, <code>setMethod</code>, <code>enhanced</code> or <code>run</code>, and run on a receiver of a kind it
-cannot work on, raises <code>SYNTAX 98.907</code>, a condition a program can trap. The
+cannot work on, raises <code>SYNTAX 98.901</code>, a condition a program can trap. The
 rule holds for every native method alike, <code>SORTWITH</code> and <code>ITEMS</code> of an Array,
 the methods of a Directory, a Package, a Supplier, a String and the rest. The
-check happens when the method is run, so <code>define</code> and <code>setMethod</code> themselves
-succeed. ooRexx uses such a receiver as if it were one of the other class and
-answers garbage or crashes.</p>
+check happens when the method is run, before its arguments are looked at, so
+<code>define</code> and <code>setMethod</code> themselves succeed.</p>
 <pre><code class="language-rexx">signal on syntax name bad
 c = .object~subclass('K')
 c~define('SORTWITH', .array~method('SORTWITH'))
@@ -39672,9 +39803,8 @@ say 'no error'
 exit
 bad: say 'SYNTAX' condition('o')~code
 </code></pre>
-<pre><code class="language-output no-oracle">SYNTAX 98.907
+<pre><code class="language-output">SYNTAX 98.901
 </code></pre>
-<p class="example-status">Not run on the oracle.</p>
 <pre><code class="language-rexx">say 'before'
 m = .array~method('ITEMS')
 o = .w~new
@@ -39688,14 +39818,13 @@ bad: say 'SYNTAX' condition('o')~code
 ::method sm
   self~setMethod('ITEMS', arg(1))
 </code></pre>
-<pre><code class="language-output no-oracle">before
+<pre><code class="language-output">before
 after
-SYNTAX 98.907
+SYNTAX 98.901
 </code></pre>
-<p class="example-status">Not run on the oracle.</p>
 <blockquote>
 <p><strong>Note.</strong> A <code>String</code> method is one of these: run on an object that is no
-string, it raises <code>SYNTAX 98.907</code> too, and does not work on the object's
+string, it raises <code>SYNTAX 98.901</code> too, and does not work on the object's
 string value.</p>
 <p>A method of a class that the library writes in Rexx follows <a href="classes/object.html#r-class.object.deviation.206">a rule of its
 own</a>: it is checked by the object it is given
@@ -39713,9 +39842,60 @@ bad: say 'SYNTAX' condition('o')~code
 ::method string
   return 'a W'
 </code></pre>
-<pre><code class="language-output no-oracle">SYNTAX 98.907
+<pre><code class="language-output">SYNTAX 98.901
 </code></pre>
-<p class="example-status">Not run on the oracle.</p>
+<div class="rule" id="r-class.object.borrowed-native.receivers"><a href="classes/object.html#r-class.object.borrowed-native.receivers">[class.object.borrowed-native.receivers]</a></div>
+<p>A method works on the instances of its class and of the subclasses, and beyond
+that only where the classes hold the same state. A method of <code>Array</code> works on a
+<code>Queue</code>, and one of <code>Queue</code> on an <code>Array</code>. A method of <code>IdentityTable</code>,
+<code>Table</code>, <code>Set</code>, <code>Relation</code> or <code>Bag</code> works on an instance of each of these
+classes and on a <code>StringTable</code> or a <code>Directory</code>. A method of <code>StringTable</code>
+works on a <code>Directory</code>, while <code>Directory</code>'s own <code>init</code>, <code>setMethod</code> and
+<code>unsetMethod</code> work on nothing else. A method that one of these classes takes
+over from another, as <code>Directory</code> takes <code>at</code> from <code>IdentityTable</code> and <code>entry</code>
+from <code>StringTable</code>, is a method of that other class here. The methods of <code>Object</code>
+work on every object, and so do <a href="classes/string.html#r-class.string.constants">the constants of
+<code>String</code></a>, which use nothing of their receiver. Any
+other native method of a class object, such as the <code>new</code> of <code>Array</code> or the <code>id</code>
+of <code>Class</code>, works on class objects alone.</p>
+<pre><code class="language-rexx">call try .array, .queue, 'ITEMS'
+call try .queue, .array, 'ITEMS'
+call try .array, .list, 'ITEMS'
+call try .directory, .set, 'ITEMS'
+call try .table, .directory, 'AT', 1
+call try .table, .stringTable, 'ENTRY', 1
+call try .directory, .stringTable, 'ENTRY', 1
+call try .stringTable, .directory, 'SETMETHOD', 1
+call try .method, .routine, 'SOURCE'
+call try .set, .object, 'OBJECTNAME'
+call try .list, .class, 'ID'
+exit
+try: procedure
+  use arg class, from, name
+  b = class~subclass('B')
+  b~define('BORROWED', from~method(name))
+  if class == .method then o = b~new('m', 'return 1')
+  else o = b~new
+  signal on syntax name bad
+  if arg() = 4 then answer = o~borrowed(arg(4))
+  else answer = o~borrowed
+  say class~id from~id name answer
+  return
+bad: say class~id from~id name condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">Array Queue ITEMS 0
+Queue Array ITEMS 0
+Array List ITEMS 98.901
+Directory Set ITEMS 0
+Table Directory AT The NIL object
+Table StringTable ENTRY 98.901
+Directory StringTable ENTRY The NIL object
+StringTable Directory SETMETHOD 98.901
+Method Routine SOURCE 98.901
+Set Object OBJECTNAME a B
+List Class ID 98.901
+</code></pre>
 <div class="rule" id="r-class.object.deviation.206"><a href="classes/object.html#r-class.object.deviation.206">[class.object.deviation.206]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-206">Deviation 206</a></div>
 <p>An instance method of a class that the interpreter's library writes in Rexx,
 and that uses its object's state, raises <code>SYNTAX 98.907</code> before it does
@@ -39899,11 +40079,10 @@ say t~k t~d(2)
 again, with no Rexx code in between, raises <code>SYNTAX 11.1</code> once the
 interpreter's stack is used up. Table's <code>supplier</code>, given to a Directory by
 <code>setMethod</code>, is one: a Directory's <code>supplier</code> runs each method that
-<code>setMethod</code> added, to answer its item, and that method is among them; ooRexx
-crashes on that one, the first example (<code>corpus/oracle-crashes.txt</code> entry 73).
-Object's <code>string</code>, set as an object's <code>objectName</code> method, is another: it
-sends <code>objectName</code> to answer its string, and ooRexx raises <code>SYNTAX 11.1</code> there
-too, as the second example shows.</p>
+<code>setMethod</code> added, to answer its item, and that method is among them, as the
+first example shows. Object's <code>string</code>, set as an object's <code>objectName</code> method,
+is another: it sends <code>objectName</code> to answer its string, as the second example
+shows.</p>
 <pre><code class="language-rexx">d = .directory~new
 d['A'] = 1
 d~setMethod('ALL', .table~method('SUPPLIER'))
@@ -39913,9 +40092,8 @@ say 'no error'
 exit
 bad: say 'SYNTAX' condition('o')~code
 </code></pre>
-<pre><code class="language-output no-oracle">SYNTAX 11.1
+<pre><code class="language-output">SYNTAX 11.1
 </code></pre>
-<p class="example-status">Not run on the oracle.</p>
 <pre><code class="language-rexx">o = .w~new
 o~sm('OBJECTNAME', .object~method('STRING'))
 signal on syntax name bad
@@ -45786,71 +45964,37 @@ makearray
 2 &lt;plain&gt;&lt;array&gt;
 </code></pre>
 <div class="rule" id="r-class.routine.call.method"><a href="classes/routine.html#r-class.routine.call.method">[class.routine.call.method]</a></div>
-<p><code>call</code>, <code>[]</code> and <code>callWith</code>, given to an instance of <code>Method</code> or of a subclass
-by <code>setMethod</code>, by <code>define</code> on the subclass or by <code>enhanced</code>, run that method's
-code as the code of a routine: with the arguments
-of the message, with variables of its own, with no <code>SELF</code>, as a <code>SUBROUTINE</code>
-under the name the method was made with, with the method as
-<code>.context~executable</code>, and answering what the code returns. A method that
-returns no value answers no value, so using the answer as a term raises
-<code>SYNTAX 91.999</code>, and a condition the code raises and does not trap reaches the
-sender.</p>
-<pre><code class="language-rexx">m = .mm~new('mname', 'parse source . how name; x = arg(1) + 1;' -
-  'return how name arg() x symbol("SELF") symbol("Y") (.context~executable == .local~it)')
-.local~it = m
-y = 'caller'
+<p>A <code>Method</code> object is no routine. <code>call</code>, <code>[]</code> and <code>callWith</code>, given to an
+instance of a subclass of <code>Method</code> by <code>setMethod</code>, by <code>define</code> on the subclass
+or by <code>enhanced</code>, raise <code>SYNTAX 98.901</code> and run nothing, as <a href="classes/object.html#r-class.object.borrowed-native">the rule for a
+native method on an object of another
+class</a> says. <a href="classes/object.html#r-class.object.run"><code>run</code></a> runs
+the code of a method object.</p>
+<pre><code class="language-rexx">.mm~define('RUNWITH', .routine~method('CALLWITH'))
+m = .mm~new('mname', 'say "ran"; return arg()')
 m~sm('RUNCALL', .routine~method('CALL'))
-m~sm('RUNWITH', .routine~method('CALLWITH'))
 m~sm('RUNBRACKETS', .routine~method('[]'))
-say m~runCall(4, 'b')
-say m~runWith(.array~of(9))
-say m~runBrackets(1)
-q = .mm~new('quiet', 'nop')
-q~sm('RUNCALL', .routine~method('CALL'))
-e = .mm~new('err', 'return 1/0')
-e~sm('RUNCALL', .routine~method('CALL'))
-signal on syntax name noAnswer
-say q~runCall
-noAnswer: say 'SYNTAX' condition('o')~code
-signal on syntax name raised
-say e~runCall
-raised: say 'SYNTAX' condition('o')~code
+e = .method~enhanced(.directory~of(('RUNCALL', .routine~method('CALL'))), 'e', 'say "ran"')
+call try 'm~runCall(4)'
+call try 'm~runBrackets(4)'
+call try 'm~runWith(.array~of(4))'
+call try 'e~runCall'
+exit
+try:
+  signal on syntax name bad
+  interpret 'r =' arg(1)
+  say arg(1) '=&gt;' r
+  return
+bad: say arg(1) '=&gt;' condition('o')~code
+  return
 ::class mm subclass method
 ::method sm
   self~setMethod(arg(1), arg(2))
 </code></pre>
-<pre><code class="language-output">SUBROUTINE mname 2 5 LIT LIT 1
-SUBROUTINE mname 1 10 LIT LIT 1
-SUBROUTINE mname 1 2 LIT LIT 1
-SYNTAX 91.999
-SYNTAX 42.3
-</code></pre>
-<div class="rule" id="r-class.routine.call.method.trace"><a href="classes/routine.html#r-class.routine.call.method.trace">[class.routine.call.method.trace]</a></div>
-<p>Code run this way that traces from its first clause is entered and left as a
-routine named as the method, with a trace line flagged <code>&gt;I&gt;</code> before its first
-clause and one flagged <code>&lt;I&lt;</code> when it returns, the lines that a routine
-writes (<a href="classes/../instructions/trace.html#r-instr.trace.setting.labels">the note on <code>TRACE</code> settings</a>). The text
-of those lines is not specified.</p>
-<pre><code class="language-rexx">log = .array~new
-.traceobject~collector = log
-.mm~define('RUNCALL', .routine~method('CALL'))
-m = .mm~new('mtrc', 'trace r; x = 1; return x')
-ms = .directory~new
-ms['RUNCALL'] = .routine~method('CALL')
-e = .method~enhanced(ms, 'etrc', 'trace r; return 2')
-say m~runCall e~runCall
-.traceobject~collector = .nil
-do t over log
-  f = t~traceline~word(1)
-  if f = '&gt;I&gt;' | f = '&lt;I&lt;' then say f t~stackframe~type t~stackframe~name
-end
-::class mm subclass method
-</code></pre>
-<pre><code class="language-output">1 2
-&gt;I&gt; ROUTINE mtrc
-&lt;I&lt; ROUTINE mtrc
-&gt;I&gt; ROUTINE etrc
-&lt;I&lt; ROUTINE etrc
+<pre><code class="language-output">m~runCall(4) =&gt; 98.901
+m~runBrackets(4) =&gt; 98.901
+m~runWith(.array~of(4)) =&gt; 98.901
+e~runCall =&gt; 98.901
 </code></pre>
 <h3 id="what-the-routine-is"><a class="header" href="#what-the-routine-is">What the routine is</a></h3>
 <div class="rule" id="r-class.routine.source"><a href="classes/routine.html#r-class.routine.source">[class.routine.source]</a></div>
@@ -62850,7 +62994,7 @@ xor [a+x] 34.901 34.901
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="directory"><a class="header" href="#directory">Directory</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Collection Classes &gt; Directory Class; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; new (Class Method); Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; []; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; []=; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; allIndexes; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; allItems; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; at; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; empty; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; entry; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; hasEntry; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; hasIndex; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; hasItem; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; index; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; isEmpty; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; items; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; makeArray; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; put; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; remove; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; removeEntry; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; removeItem; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; setEntry; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; setMethod; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; supplier; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; unknown; Builtin Classes &gt; Collection Classes &gt; Directory Class &gt; unsetMethod</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-29">D29</a>, <a href="classes/../deviations.html#deviation-33">D33</a>, <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-118">D118</a>, <a href="classes/../deviations.html#deviation-123">D123</a></p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-33">D33</a>, <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-118">D118</a>, <a href="classes/../deviations.html#deviation-123">D123</a></p>
 <p>A <code>Directory</code> maps string indexes to items. An index is a string compared in
 full and by its exact characters, so <code>ab</code> and <code>AB</code> are two indexes, and an
 item is any object. A directory can also hold methods: a method that
@@ -63179,7 +63323,8 @@ otherwise, and <code>index(item)</code> answers an index of such an item and <co
 there is none. The stored items are searched first. When none of them is equal,
 the methods are run one after the other, and the answer of each is compared
 before the next one runs, so a method runs only when nothing searched before it
-was equal, and at most once. The <code>UNKNOWN</code> method is not searched. When several
+was equal, and at most once. A method that returns nothing is equal to no
+argument, <code>.nil</code> included. The <code>UNKNOWN</code> method is not searched. When several
 stored items qualify, <code>index</code> answers the index of the oldest entry (<a href="classes/directory.html#r-class.directory.index.deviation.33">the oldest
 rule</a>). Both take exactly one argument:
 none, or an omitted one, raises <code>SYNTAX 93.903</code>, and a second raises <code>SYNTAX 93.902</code>. <code>.nil</code> is an item like any other.</p>
@@ -63189,6 +63334,11 @@ d~put(.nil, 'k2')
 d~setMethod('calc', 'return "computed"')
 say d~hasItem('x') d~hasItem('X') d~hasItem(.nil) d~hasItem('computed')
 say d~index('x') d~index('computed') d~index(.nil) (d~index('q') == .nil)
+e = .directory~new
+e~setMethod('none', 'return')
+say e~hasItem(.nil) e~index(.nil) (e~removeItem(.nil) == .nil) e~items
+e~setMethod('nothing', 'return .nil')
+say e~hasItem(.nil) e~index(.nil)
 call try 'd~hasItem'
 call try 'd~index'
 call try 'd~hasItem(1, 1)'
@@ -63204,6 +63354,8 @@ bad: say arg(1) '=&gt;' condition('o')~code
 </code></pre>
 <pre><code class="language-output">1 0 1 1
 k1 CALC k2 1
+0 The NIL object 1 1
+1 NOTHING
 d~hasItem =&gt; 93.903
 d~index =&gt; 93.903
 d~hasItem(1, 1) =&gt; 93.902
@@ -63504,14 +63656,13 @@ does not end in <code>=</code>, it answers what <code>entry</code> of the name a
 arguments of the message are ignored; when it ends in <code>=</code>, it stores the first
 of the arguments at the name without the <code>=</code> with what <code>setEntry</code> does and
 answers nothing, so <code>d~title = 'x'</code> and <code>d~name('y')</code> set and read the entries
-<code>TITLE</code> and <code>NAME</code>. The message name can be any string, so <code>d~'two words' = 1</code>
+<code>TITLE</code> and <code>NAME</code>. Without a first argument it <a href="classes/directory.html#r-class.directory.unknown.no-value">removes the
+entry</a>. The message name can be any string, so <code>d~'two words' = 1</code>
 sets the entry <code>TWO WORDS</code>. Neither <code>entry</code> nor <code>setEntry</code> is sent to the
 directory by it. Called directly, it takes exactly two arguments: a missing
 name or a missing second argument raises <code>SYNTAX 93.903</code>, a third raises
 <code>SYNTAX 93.902</code>, a name that cannot be read as a string raises
-<code>SYNTAX 88.909</code>, and an arguments value that is <code>.nil</code> raises <code>SYNTAX 98.913</code>.
-The page says nothing about an assignment that has no value, which <a href="classes/directory.html#r-class.directory.deviation.29">a
-deviation</a> covers.</p>
+<code>SYNTAX 88.909</code>, and an arguments value that is <code>.nil</code> raises <code>SYNTAX 98.913</code>.</p>
 <pre><code class="language-rexx">d = .spy~new
 d~title = 'x'
 say d~title d~at('TITLE') d~at('title')
@@ -63552,6 +63703,32 @@ d~unknown("x") =&gt; 93.903
 d~unknown("x", .array~new, 3) =&gt; 93.902
 d~unknown(.nil, .array~new) =&gt; 88.909
 d~unknown("x", .nil) =&gt; 98.913
+</code></pre>
+<div class="rule" id="r-class.directory.unknown.no-value"><a href="classes/directory.html#r-class.directory.unknown.no-value">[class.directory.unknown.no-value]</a></div>
+<p>An assignment message without a value, such as <code>d~"A="()</code>, removes the entry or
+the method of the name, as <a href="classes/directory.html#r-class.directory.entry"><code>setEntry</code></a> without an
+item does, and does nothing where there is none. So does one whose first
+argument is omitted, one sent by <code>sendWith</code> with an empty array, and a direct
+call of <code>unknown</code> with a name that ends in <code>=</code> and an arguments array with no
+first item. <code>.nil</code> is a value, and is stored.</p>
+<pre><code class="language-rexx">d = .directory~new
+do send over 'd~"A="()', 'd~"a="(, 2)', 'd~sendWith("A=", .array~new)', -
+    'd~unknown("A=", .array~new(3))', 'd~"NEW="()', 'd~"A="(.nil)'
+  d['A'] = 'old'
+  interpret send
+  say send '=&gt;' d~items d~hasIndex('A') d~hasIndex('NEW')
+end
+d~setMethod('M', 'return 1')
+d~"M="()
+say d~hasIndex('M')
+</code></pre>
+<pre><code class="language-output">d~"A="() =&gt; 0 0 0
+d~"a="(, 2) =&gt; 0 0 0
+d~sendWith("A=", .array~new) =&gt; 0 0 0
+d~unknown("A=", .array~new(3)) =&gt; 0 0 0
+d~"NEW="() =&gt; 1 1 0
+d~"A="(.nil) =&gt; 1 1 0
+0
 </code></pre>
 <h2 id="lists-of-the-entries"><a class="header" href="#lists-of-the-entries">Lists of the entries</a></h2>
 <div class="rule" id="r-class.directory.makearray"><a href="classes/directory.html#r-class.directory.makearray">[class.directory.makearray]</a></div>
@@ -63807,31 +63984,6 @@ bad: say arg(1) '=&gt;' condition('o')~code
 d~unknown('Q', .ans~new) =&gt; 98.913
 </code></pre>
 <h2 id="deviations-43"><a class="header" href="#deviations-43">Deviations</a></h2>
-<div class="rule" id="r-class.directory.deviation.29"><a href="classes/directory.html#r-class.directory.deviation.29">[class.directory.deviation.29]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-29">Deviation 29</a></div>
-<p>An assignment to a name that gives no value, <code>d~"A="()</code>, or the same through
-<code>sendWith</code>, is refused: correxxt ends the program with exit code 120. ooRexx
-stores an unrelated leftover object at the entry. A direct call of
-<a href="classes/directory.html#r-class.directory.unknown"><code>unknown</code></a> with a name that ends in <code>=</code> and an
-argument array that holds no item, <code>d~unknown('A=', .array~new(3))</code>, is
-refused the same way; ooRexx removes the entry, as <code>setEntry</code> with the item
-omitted does. The assignment with a value is <a href="classes/directory.html#r-class.directory.unknown">the unknown
-rule</a>. See <a href="classes/../deviations.html#deviation-29">Deviation 29</a>.</p>
-<pre><code class="language-rexx">say 'before'
-d = .directory~new
-d~"A="()
-say 'after'
-</code></pre>
-<pre><code class="language-output rc=120">before
-</code></pre>
-<p class="example-status">Exit code 120.</p>
-<pre><code class="language-rexx">say 'before'
-d = .directory~new
-d~unknown('A=', .array~new(3))
-say 'after'
-</code></pre>
-<pre><code class="language-output rc=120">before
-</code></pre>
-<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-class.directory.deviation.33"><a href="classes/directory.html#r-class.directory.deviation.33">[class.directory.deviation.33]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-33">Deviation 33</a></div>
 <p><code>allIndexes</code>, <code>allItems</code>, <code>makeArray</code> and <code>supplier</code> list the entries in the
 order they were first put, and <code>hasItem</code>, <code>index</code> and <code>removeItem</code> compare the
@@ -63989,7 +64141,7 @@ held
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="stringtable"><a class="header" href="#stringtable">StringTable</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Collection Classes &gt; StringTable Class; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; new (Class Method); Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; []; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; []=; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; allIndexes; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; allItems; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; at; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; empty; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; entry; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; hasEntry; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; hasIndex; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; hasItem; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; index; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; isEmpty; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; items; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; makeArray; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; put; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; remove; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; removeEntry; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; removeItem; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; setEntry; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; supplier; Builtin Classes &gt; Collection Classes &gt; StringTable Class &gt; unknown</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-29">D29</a>, <a href="classes/../deviations.html#deviation-33">D33</a>, <a href="classes/../deviations.html#deviation-84">D84</a>, <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-118">D118</a></p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-33">D33</a>, <a href="classes/../deviations.html#deviation-84">D84</a>, <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-118">D118</a></p>
 <p>A <code>StringTable</code> maps string indexes to items, as a <a href="classes/directory.html"><code>Directory</code></a>
 does, and has the same entry methods, but it holds nothing else: no method can
 be associated with a name, and there is no <code>UNKNOWN</code> method. An index is a
@@ -64237,13 +64389,12 @@ does not end in <code>=</code>, it answers what <code>entry</code> of the name a
 arguments of the message are ignored; when it ends in <code>=</code>, it stores the first
 of the arguments at the name without the <code>=</code> with what <code>setEntry</code> does and
 answers nothing, so <code>t~title = 'x'</code> and <code>t~name('y')</code> set and read the entries
-<code>TITLE</code> and <code>NAME</code>. The message name can be any string. Neither <code>entry</code> nor
+<code>TITLE</code> and <code>NAME</code>. Without a first argument it <a href="classes/stringtable.html#r-class.stringtable.unknown.no-value">removes the
+entry</a>. The message name can be any string. Neither <code>entry</code> nor
 <code>setEntry</code> is sent to the table by it. Called directly, it takes exactly two
 arguments: a missing name or a missing second argument raises <code>SYNTAX 93.903</code>,
 a third raises <code>SYNTAX 93.902</code>, a name that cannot be read as a string raises
-<code>SYNTAX 88.909</code>, and an arguments value that is <code>.nil</code> raises <code>SYNTAX 98.913</code>.
-The page says nothing about an assignment that has no value, which <a href="classes/stringtable.html#r-class.stringtable.deviation.29">a
-deviation</a> covers.</p>
+<code>SYNTAX 88.909</code>, and an arguments value that is <code>.nil</code> raises <code>SYNTAX 98.913</code>.</p>
 <pre><code class="language-rexx">t = .spy~new
 t~title = 'x'
 say t~title t~at('TITLE') t~at('title')
@@ -64284,6 +64435,26 @@ t~unknown("x") =&gt; 93.903
 t~unknown("x", .array~new, 3) =&gt; 93.902
 t~unknown(.nil, .array~new) =&gt; 88.909
 t~unknown("x", .nil) =&gt; 98.913
+</code></pre>
+<div class="rule" id="r-class.stringtable.unknown.no-value"><a href="classes/stringtable.html#r-class.stringtable.unknown.no-value">[class.stringtable.unknown.no-value]</a></div>
+<p>An assignment message without a value, such as <code>t~"A="()</code>, removes the entry of
+the name, as <a href="classes/stringtable.html#r-class.stringtable.entry"><code>setEntry</code></a> without an item does, and
+does nothing where there is none, as <a href="classes/directory.html#r-class.directory.unknown.no-value">for a
+directory</a>.</p>
+<pre><code class="language-rexx">t = .stringtable~new
+do send over 't~"A="()', 't~"a="(, 2)', 't~sendWith("A=", .array~new)', -
+    't~unknown("A=", .array~new(3))', 't~"NEW="()', 't~"A="(.nil)'
+  t['A'] = 'old'
+  interpret send
+  say send '=&gt;' t~items t~hasIndex('A') t~hasIndex('NEW')
+end
+</code></pre>
+<pre><code class="language-output">t~"A="() =&gt; 0 0 0
+t~"a="(, 2) =&gt; 0 0 0
+t~sendWith("A=", .array~new) =&gt; 0 0 0
+t~unknown("A=", .array~new(3)) =&gt; 0 0 0
+t~"NEW="() =&gt; 1 1 0
+t~"A="(.nil) =&gt; 1 1 0
 </code></pre>
 <div class="rule" id="r-class.stringtable.setmethod"><a href="classes/stringtable.html#r-class.stringtable.setmethod">[class.stringtable.setmethod]</a></div>
 <p>A string table has no <code>setMethod</code> and no <code>unsetMethod</code> of its own: the methods
@@ -64733,31 +64904,6 @@ bad: say arg(1) '=&gt;' condition('o')~code
 t~unknown('Q', .ans~new) =&gt; 98.913
 </code></pre>
 <h2 id="deviations-44"><a class="header" href="#deviations-44">Deviations</a></h2>
-<div class="rule" id="r-class.stringtable.deviation.29"><a href="classes/stringtable.html#r-class.stringtable.deviation.29">[class.stringtable.deviation.29]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-29">Deviation 29</a></div>
-<p>An assignment to a name that gives no value, <code>t~"A="()</code>, or the same through
-<code>sendWith</code>, is refused: correxxt ends the program with exit code 120. ooRexx
-stores an unrelated leftover object at the entry. A direct call of
-<a href="classes/stringtable.html#r-class.stringtable.unknown"><code>unknown</code></a> with a name that ends in <code>=</code> and an
-argument array that holds no item, <code>t~unknown('A=', .array~new(3))</code>, is
-refused the same way; ooRexx removes the entry, as <code>setEntry</code> with the item
-omitted does. The assignment with a value is <a href="classes/stringtable.html#r-class.stringtable.unknown">the unknown
-rule</a>. See <a href="classes/../deviations.html#deviation-29">Deviation 29</a>.</p>
-<pre><code class="language-rexx">say 'before'
-t = .stringtable~new
-t~"A="()
-say 'after'
-</code></pre>
-<pre><code class="language-output rc=120">before
-</code></pre>
-<p class="example-status">Exit code 120.</p>
-<pre><code class="language-rexx">say 'before'
-t = .stringtable~new
-t~unknown('A=', .array~new(3))
-say 'after'
-</code></pre>
-<pre><code class="language-output rc=120">before
-</code></pre>
-<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-class.stringtable.deviation.33"><a href="classes/stringtable.html#r-class.stringtable.deviation.33">[class.stringtable.deviation.33]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-33">Deviation 33</a></div>
 <p><code>allIndexes</code>, <code>allItems</code>, <code>makeArray</code> and <code>supplier</code> list the entries in the
 order they were first put, and <code>hasItem</code>, <code>index</code> and <code>removeItem</code> compare the
@@ -64888,7 +65034,7 @@ held
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="properties"><a class="header" href="#properties">Properties</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Collection Classes &gt; Properties Class; Builtin Classes &gt; Collection Classes &gt; Properties Class &gt; load (Class method); Builtin Classes &gt; Collection Classes &gt; Properties Class &gt; new (Class method); Builtin Classes &gt; Collection Classes &gt; Properties Class &gt; []=; Builtin Classes &gt; Collection Classes &gt; Properties Class &gt; getLogical; Builtin Classes &gt; Collection Classes &gt; Properties Class &gt; getProperty; Builtin Classes &gt; Collection Classes &gt; Properties Class &gt; getWhole; Builtin Classes &gt; Collection Classes &gt; Properties Class &gt; load; Builtin Classes &gt; Collection Classes &gt; Properties Class &gt; put; Builtin Classes &gt; Collection Classes &gt; Properties Class &gt; save; Builtin Classes &gt; Collection Classes &gt; Properties Class &gt; setLogical; Builtin Classes &gt; Collection Classes &gt; Properties Class &gt; setProperty; Builtin Classes &gt; Collection Classes &gt; Properties Class &gt; setWhole</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-29">D29</a>, <a href="classes/../deviations.html#deviation-33">D33</a>, <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-123">D123</a>, <a href="classes/../deviations.html#deviation-183">D183</a></p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-33">D33</a>, <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-123">D123</a>, <a href="classes/../deviations.html#deviation-183">D183</a></p>
 <p>A <code>Properties</code> is a <a href="classes/directory.html"><code>Directory</code></a> whose items are strings, with
 methods to read and write them as text, as logical values and as whole
 numbers, and to load and save them as lines of a file. It inherits
@@ -65720,6 +65866,16 @@ x 2 MANY
 1
 </code></pre>
 <h2 id="messages-the-methods-send-6"><a class="header" href="#messages-the-methods-send-6">Messages the methods send</a></h2>
+<div class="rule" id="r-class.properties.unknown.no-value"><a href="classes/properties.html#r-class.properties.unknown.no-value">[class.properties.unknown.no-value]</a></div>
+<p>An assignment message without a value removes the entry of the name, as <a href="classes/directory.html#r-class.directory.unknown.no-value">for a
+directory</a>.</p>
+<pre><code class="language-rexx">p = .properties~new
+p~a = 'v'
+p~"A="()
+say p~items p~hasIndex('A')
+</code></pre>
+<pre><code class="language-output">0 0
+</code></pre>
 <div class="rule" id="r-class.properties.sends"><a href="classes/properties.html#r-class.properties.sends">[class.properties.sends]</a></div>
 <p>The messages that <code>Properties</code> methods send to the receiver, to the values and
 to the source or target, are these. <code>getProperty</code> sends <code>at</code> with the name;
@@ -65973,20 +66129,6 @@ adapter
 k=adapter
 two
 </code></pre>
-<div class="rule" id="r-class.properties.deviation.29"><a href="classes/properties.html#r-class.properties.deviation.29">[class.properties.deviation.29]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-29">Deviation 29</a></div>
-<p>An assignment through <code>unknown</code> that gives no value, by message or by a direct
-call, is refused as it is for a directory (<a href="classes/directory.html#r-class.directory.deviation.29">the Directory
-rule</a>): correxxt ends the program with exit
-code 120, and ooRexx stores an unrelated leftover object for the message and
-removes the entry for the direct call. See <a href="classes/../deviations.html#deviation-29">Deviation 29</a>.</p>
-<pre><code class="language-rexx">say 'before'
-p = .properties~new
-p~"A="()
-say 'after'
-</code></pre>
-<pre><code class="language-output rc=120">before
-</code></pre>
-<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-class.properties.deviation.33"><a href="classes/properties.html#r-class.properties.deviation.33">[class.properties.deviation.33]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-33">Deviation 33</a></div>
 <p><code>save</code> writes the lines in the order the entries were first put, and the lists
 and searches that <code>Properties</code> inherits from <code>Directory</code> follow <a href="classes/directory.html#r-class.directory.deviation.33">the Directory
@@ -73229,8 +73371,8 @@ say s~unknown('SUBSTR', l)
 b
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="datetime"><a class="header" href="#datetime">DateTime</a></h1>
-<p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; DateTime Class; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; init; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromBaseDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromCivilTime (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromEuropeanDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromIsoDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromLongTime (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromNormalDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromNormalTime (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromOrderedDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromOrdinalDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromStandardDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromTicks (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromUsaDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromUtcIsoDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromWeekNumberDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; maxDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; minDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; today (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; Arithmetic Methods; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addDays; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addHours; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addMicroseconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addMinutes; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addSeconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addWeeks; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addYears; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; baseDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; civilTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; date; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; day; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; dayMicroseconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; dayMinutes; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; dayName; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; daySeconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; daysInMonth; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; daysInYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; elapsed; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; europeanDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fullDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; hours; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; isLeapYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; isoDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; languageDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; longTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; microseconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; minutes; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; month; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; monthName; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; normalDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; normalTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; offset; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; orderedDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; ordinalDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; seconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; standardDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; string; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; ticks; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; timeOfDay; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; toLocalTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; toTimezone; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; toUtcTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; usaDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; utcDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; utcIsoDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekDay; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekNumber; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekNumberDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekNumberYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weeksInYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; year; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; yearDay</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-126">D126</a>, <a href="classes/../deviations.html#deviation-127">D127</a>, <a href="classes/../deviations.html#deviation-128">D128</a>, <a href="classes/../deviations.html#deviation-129">D129</a>, <a href="classes/../deviations.html#deviation-130">D130</a>, <a href="classes/../deviations.html#deviation-131">D131</a>, <a href="classes/../deviations.html#deviation-132">D132</a>, <a href="classes/../deviations.html#deviation-163">D163</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a>, <a href="classes/../deviations.html#deviation-210">D210</a>, <a href="classes/../deviations.html#deviation-211">D211</a>, <a href="classes/../deviations.html#deviation-212">D212</a>, <a href="classes/../deviations.html#deviation-239">D239</a>, <a href="classes/../deviations.html#deviation-288">D288</a></p>
+<p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; DateTime Class; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; init; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromBaseDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromCivilTime (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromEuropeanDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromIsoDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromLongTime (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromNormalDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromNormalTime (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromOrderedDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromOrdinalDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromStandardDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromTicks (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromUsaDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromUtcIsoDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromWeekNumberDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; maxDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; minDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; today (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; Arithmetic Methods; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addDays; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addHours; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addMicroseconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addMinutes; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addSeconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addWeeks; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addYears; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; baseDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; civilTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; date; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; day; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; dayMicroseconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; dayMinutes; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; dayName; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; daySeconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; daysInMonth; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; daysInYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; elapsed; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; endOf; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; europeanDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fullDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; hours; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; isLeapYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; isoDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; languageDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; longTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; microseconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; minutes; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; month; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; monthName; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; normalDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; normalTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; offset; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; orderedDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; ordinalDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; seconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; standardDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; startOf; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; string; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; ticks; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; timeOfDay; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; toLocalTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; toTimezone; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; toUtcTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; usaDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; utcDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; utcIsoDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekDay; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekNumber; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekNumberDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekNumberYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weeksInYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; year; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; yearDay</p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-126">D126</a>, <a href="classes/../deviations.html#deviation-127">D127</a>, <a href="classes/../deviations.html#deviation-128">D128</a>, <a href="classes/../deviations.html#deviation-129">D129</a>, <a href="classes/../deviations.html#deviation-130">D130</a>, <a href="classes/../deviations.html#deviation-131">D131</a>, <a href="classes/../deviations.html#deviation-132">D132</a>, <a href="classes/../deviations.html#deviation-163">D163</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a>, <a href="classes/../deviations.html#deviation-210">D210</a>, <a href="classes/../deviations.html#deviation-239">D239</a></p>
 <p>A <code>DateTime</code> is one moment of the Gregorian calendar, from the first
 microsecond of 1 January 0001 to the last of 31 December 9999, that carries
 the offset of the time zone it is read in. Its methods answer the parts of the
@@ -74192,129 +74334,122 @@ d~weekDay(1) =&gt; 93.902
 d~isLeapYear(1) =&gt; 93.902
 </code></pre>
 <div class="rule" id="r-class.datetime.period"><a href="classes/datetime.html#r-class.datetime.period">[class.datetime.period]</a></div>
-<p><code>startOf(period, shift, timeOption, firstWeekday, scope)</code> and <code>endOf(period, shift, timeOption, firstWeekday, scope)</code> return a DateTime at the start or end
-of the selected minute, hour, day, week, month, quarter, year, decade, century
-or millennium. The whole-number shift defaults to zero and counts periods. For
-startOf a day and for either boundary of a week or longer, Start takes
-midnight, End takes the last microsecond of the day, and Respect keeps the
-receiver's time. The default is Start for <code>startOf</code> and End for <code>endOf</code>.
-Minute and hour boundaries ignore the time option, the end of a day is always
-its last microsecond, and where the option applies an empty or invalid option
-raises 40.920.</p>
+<p><code>startOf(period, shift, timeOption, firstWeekday)</code> and <code>endOf(period, shift, timeOption, firstWeekday)</code> return a DateTime at the start or end of the
+selected minute, hour, day, week, month, quarter, year, decade, century or
+millennium. A decade, a century and a millennium start with the year that ends
+in 0, 00 or 000. The whole-number shift defaults to zero and counts periods.
+The time option is read only for a period longer than a day, and for any other
+it is ignored, whatever it holds. <code>Start</code> takes midnight, <code>End</code> the last
+microsecond of the day, and <code>Respect</code> keeps the receiver's time of day; each may
+be abbreviated down to its first letter, in any case. The default is <code>Start</code>
+for <code>startOf</code> and <code>End</code> for <code>endOf</code>. An empty or any other option raises
+<code>SYNTAX 40.920</code>. The end of a minute, an hour or a day is its last microsecond.</p>
 <pre><code class="language-rexx">d = .datetime~new(2026, 12, 8, 13, 47, 26, 123456, 0)
 say d~startOf('hour', 1)
 say d~endOf('quarter', -2)
 say d~startOf('week', , 'Respect', 'Thursday')
 say d~startOf('decade', , 'End') d~endOf('decade')
-</code></pre>
-<pre><code class="language-output">2026-12-08T14:00:00.000000
-2026-06-30T23:59:59.999999
-2026-12-03T13:47:26.123456
-2020-01-01T23:59:59.999999 2029-12-31T23:59:59.999999
-</code></pre>
-<div class="rule" id="r-class.datetime.period.week"><a href="classes/datetime.html#r-class.datetime.period.week">[class.datetime.period.week]</a></div>
-<p>The first weekday and the scope are read for a week only, and for any other
-period they are ignored, whatever they hold. A week starts on the receiver's
-first weekday, which a new instance takes from its class and which is Monday
-until a Class scope changes it. Where the first weekday is given, the call sets
-it on the receiver before it finds the boundary, and the receiver keeps it for
-later calls, also where the call then raises for its time option or because the
-boundary lies outside the range. Where it is omitted, the receiver keeps the
-weekday it has. A DateTime that a call derives takes the class's first weekday,
-not the receiver's.</p>
-<pre><code class="language-rexx">d = .datetime~new(2026,12,9,10,30,15,0,0)
-say d~startOf('day',,'End') d~startOf('day',,'Respect')
-say d~endOf('day',,'bad') d~startOf('hour',,'bad')
-say d~startOf('week', , , 4) d~startOf('week') d~startOf('day')~startOf('week')
-say d~addDays(0)~startOf('week')
-say d~startOf('week', , , 'MONXYZ', 'bogus') d~startOf('week', , , )
-say d~startOf('minute',,'bad','extra') d~endOf('minute',,'bad','extra')
-do x over .array~of("d~startOf('day',,'bad')","d~startOf('day',,'')","d~startOf('week',,,'Mo')","d~setStartOfWeek(4)","say d~weekStart","d~weekStart = 3")
+say d~startOf('century') d~startOf('millennium', -1)
+say d~startOf('day', , 'End') d~endOf('day', , 'bad') d~startOf('hour', , 'bad')
+do option over .array~of('', 'bad')
   do
-    interpret x
+    say d~startOf('month', , option)
   catch syntax
     say condition('o')~code
   end
 end
 </code></pre>
-<pre><code class="language-output">2026-12-09T23:59:59.999999 2026-12-09T10:30:15.000000
-2026-12-09T23:59:59.999999 2026-12-09T10:00:00.000000
-2026-12-03T00:00:00.000000 2026-12-03T00:00:00.000000 2026-12-07T00:00:00.000000
+<pre><code class="language-output">2026-12-08T14:00:00.000000
+2026-06-30T23:59:59.999999
+2026-12-03T13:47:26.123456
+2020-01-01T23:59:59.999999 2029-12-31T23:59:59.999999
+2000-01-01T00:00:00.000000 1000-01-01T00:00:00.000000
+2026-12-08T00:00:00.000000 2026-12-08T23:59:59.999999 2026-12-08T13:00:00.000000
+40.920
+40.920
+</code></pre>
+<div class="rule" id="r-class.datetime.period.arguments"><a href="classes/datetime.html#r-class.datetime.period.arguments">[class.datetime.period.arguments]</a></div>
+<p>Both methods require the period and take at most four arguments. A call with no
+argument raises <code>SYNTAX 93.901</code>, one that omits the period and gives a later
+argument <code>93.903</code>, and one with more than four arguments <code>93.902</code>, whatever the
+period.</p>
+<pre><code class="language-rexx">d = .datetime~new(2026, 12, 9)
+do call over .array~of("d~startOf", "d~endOf(, 1)", "d~startOf('day', , , 1, 2)", -
+    "d~endOf('week', , , 1, 'Class')")
+  do
+    interpret 'say' call
+  catch syntax
+    say call '=&gt;' condition('o')~code
+  end
+end
+</code></pre>
+<pre><code class="language-output">d~startOf =&gt; 93.901
+d~endOf(, 1) =&gt; 93.903
+d~startOf('day', , , 1, 2) =&gt; 93.902
+d~endOf('week', , , 1, 'Class') =&gt; 93.902
+</code></pre>
+<div class="rule" id="r-class.datetime.period.week"><a href="classes/datetime.html#r-class.datetime.period.week">[class.datetime.period.week]</a></div>
+<p>A week starts on the first weekday that the call is given, and on Monday where
+the call omits it. The first weekday holds for that call only: neither the
+receiver nor its class keeps it. It is read for a week only, and for any other
+period it is ignored, whatever it holds.</p>
+<pre><code class="language-rexx">d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
+say d~startOf('week', , , 4) d~startOf('week')
+say d~endOf('week', , , 'Sat') d~endOf('week')
+say .datetime~new(2026, 12, 9, 0, 0, 0, 0, 0)~startOf('week')
+say d~startOf('day', , , 'bogus') d~endOf('month', , , .nil)
+</code></pre>
+<pre><code class="language-output">2026-12-03T00:00:00.000000 2026-12-07T00:00:00.000000
+2026-12-11T23:59:59.999999 2026-12-13T23:59:59.999999
 2026-12-07T00:00:00.000000
-2026-12-07T00:00:00.000000 2026-12-07T00:00:00.000000
-2026-12-09T10:30:00.000000 2026-12-09T10:30:59.999999
-40.920
-40.920
-88.916
-97.2
-97.2
-97.2
+2026-12-09T00:00:00.000000 2026-12-31T23:59:59.999999
 </code></pre>
 <div class="rule" id="r-class.datetime.period.weekday"><a href="classes/datetime.html#r-class.datetime.period.weekday">[class.datetime.period.weekday]</a></div>
-<p>A first weekday is a number from 0 to 7, where Monday is 1, Sunday is 7 and 0
-also names Sunday. It is a word that names a day by its first three
-characters, which must be the first three letters of the day's English name in
-any case, so <code>mon</code>, <code>Monday</code> and <code>MONXYZ</code> each name Monday but <code> mon</code> names no
-day. <code>ISO</code>, in capitals, is Monday, and <code>Locale</code>, in any case, is the host's
-first weekday. A number is a weekday when it is whole at nine digits, and the
-whole number it rounds to is the weekday set. Any other first weekday, a
-negative number and the null string included, raises <code>SYNTAX 88.916</code>
-(<a href="classes/datetime.html#r-class.datetime.deviation.212">Deviation 212</a>). The <code>NIL</code> object, or any
-other object that has no string methods, as first weekday or as scope raises
-<code>SYNTAX 97.1</code>. Where the host does not report a first weekday, <code>Locale</code> is the
-class's first weekday at that time, and the class keeps that answer for every
-later <code>Locale</code>.</p>
-<pre><code class="language-rexx">d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
-say d~startOf('week', , , 0) d~startOf('week', , , 'Fridays')
-</code></pre>
-<pre><code class="language-output">2026-12-06T00:00:00.000000 2026-12-04T00:00:00.000000
-</code></pre>
-<blockquote>
-<p><strong>Note.</strong> The next example gives weekdays close to whole numbers, with the
-instance's scope and with Class.</p>
-</blockquote>
+<p>A first weekday is a number from 1 for Monday to 7 for Sunday, a day's English
+name, <code>ISO</code> or <code>Locale</code>, each word in any case. A name may be abbreviated down
+to its first three letters, so <code>mon</code>, <code>Mond</code> and <code>MONDAY</code> each name Monday, and
+<code>mo</code>, <code>mondays</code>, <code>monkey</code> and <code> mon</code> name no day. <code>ISO</code> is Monday, and <code>Locale</code>
+is the host's first weekday. A number is a weekday when it is whole at nine
+digits, and the whole number it rounds to is the weekday. Any other first
+weekday, zero, a negative number and the null string included, raises <code>SYNTAX 88.916</code>. The <code>NIL</code> object, or
+any other object that has no string methods, raises <code>SYNTAX 97.1</code>.</p>
 <pre><code class="language-rexx">d = .datetime~new(2026, 12, 9)
-do start over .array~of(7.000000001, 7.0000000001, 6.9999999999, 1.000000001, -
-    4.0000000004, 5.00000000000000000001, 4)
+do start over .array~of('fri', 'Frida', 'FRIDAY', 'iso', 7.000000001, -
+    7.0000000001, 6.9999999999, 1.000000001, 4.0000000004, 0.9999999999, 4)
   say start d~startOf('week', , , start)~standardDate d~endOf('week', , , start)~standardDate
 end
-say d~startOf('week', , , 4, 'Class')~standardDate
-say d~startOf('week', , , 1.000000001, 'Class')~standardDate
-e = .datetime~new(2026, 12, 9)
-say e~startOf('week')~standardDate e~endOf('week')~standardDate
-do
-  d~startOf('week', , , -1.5)
-catch syntax
-  say condition('o')~code
+do start over .array~of('Fr', 'Fridays', 'monkey', ' mon', '', 0, 8, -1, -7, -8, -1.5, 1.5, .nil)
+  do
+    say d~startOf('week', , , start)
+  catch syntax
+    say '"'start'"' condition('o')~code
+  end
 end
 </code></pre>
-<pre><code class="language-output">7.000000001 20261206 20261212
+<pre><code class="language-output">fri 20261204 20261210
+Frida 20261204 20261210
+FRIDAY 20261204 20261210
+iso 20261207 20261213
+7.000000001 20261206 20261212
 7.0000000001 20261206 20261212
 6.9999999999 20261206 20261212
 1.000000001 20261207 20261213
 4.0000000004 20261203 20261209
-5.00000000000000000001 20261204 20261210
+0.9999999999 20261207 20261213
 4 20261203 20261209
-20261203
-20261207
-20261207 20261213
-88.916
-</code></pre>
-<blockquote>
-<p><strong>Note.</strong> The next example lets the host command that reports the first
-weekday fail, by taking the search path away. <code>Locale</code> then takes the
-class's first weekday, and keeps it for later calls.</p>
-</blockquote>
-<pre><code class="language-rexx">ignore = .datetime~new~startOf('week', , , 3, 'Class')
-call value 'PATH', '/nonexistent', 'ENVIRONMENT'
-say .datetime~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate
-ignore = .datetime~new~startOf('week', , , 5, 'Class')
-say .datetime~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate
-say .datetime~new(2026, 12, 9)~startOf('week')~standardDate
-</code></pre>
-<pre><code class="language-output">20261209
-20261209
-20261204
+"Fr" 88.916
+"Fridays" 88.916
+"monkey" 88.916
+" mon" 88.916
+"" 88.916
+"0" 88.916
+"8" 88.916
+"-1" 88.916
+"-7" 88.916
+"-8" 88.916
+"-1.5" 88.916
+"1.5" 88.916
+"The NIL object" 97.1
 </code></pre>
 <div class="rule" id="r-class.datetime.period.locale"><a href="classes/datetime.html#r-class.datetime.period.locale">[class.datetime.period.locale]</a></div>
 <p>A Unix host reports its first weekday as the first line of the output of the
@@ -74326,6 +74461,30 @@ is not such a number, and a line after the first changes nothing. A key and a
 value in one line, such as <code>first_weekday=3</code>, is not such a number. The
 program's standard error is the command's standard error, so that what the
 command writes there reaches it.</p>
+<blockquote>
+<p><strong>Note.</strong> The next example lets the command fail, by taking the search path
+away while <code>DateTime</code> asks. The subclass asks with a path on which the
+command answers Wednesday.</p>
+</blockquote>
+<pre><code class="language-rexx">dir = directory() || '/c4zqonce'
+address system 'mkdir' dir
+do name over .array~of('locale', 'osascript')
+  call lineout dir'/'name, 'echo 4'
+  call lineout dir'/'name
+  address system 'chmod +x' dir'/'name
+end
+path = value('PATH', '/nonexistent', 'ENVIRONMENT')
+say .datetime~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate
+call value 'PATH', dir':'path, 'ENVIRONMENT'
+say .datetime~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate
+say .moment~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate
+address system 'rm -r' dir
+::class moment subclass datetime
+</code></pre>
+<pre><code class="language-output">20261207
+20261207
+20261209
+</code></pre>
 <blockquote>
 <p><strong>Note.</strong> The example runs a second program once for each row. Before each
 run it writes a command named <code>locale</code> and one named <code>osascript</code>, which print
@@ -74373,61 +74532,22 @@ try: procedure expose dir
 20261207 1 1
 20261207 1 1
 </code></pre>
-<div class="rule" id="r-class.datetime.period.scope"><a href="classes/datetime.html#r-class.datetime.period.scope">[class.datetime.period.scope]</a></div>
-<p>The scope selects the class where it is the word <code>Class</code>, in any case, and
-otherwise the receiver, so <code>Cl</code> and the null string select the receiver. A
-Class scope also sets the first weekday of the instances that the receiver's
-class creates afterwards, and no instance created before it changes. A class
-that inherits from <code>DateTime</code> has a first weekday of its own. <code>setStartOfWeek</code>,
-and <code>weekStart</code> and <code>weekStart=</code>, which answer and set the receiver's first
-weekday, are private methods of the class, so that a send of any of them from
-outside it raises <code>SYNTAX 97.2</code>. A fourth or fifth argument that follows a period other than a
-week, and any argument after the fifth, is accepted and ignored.</p>
-<blockquote>
-<p><strong>Note.</strong> The next example gives the scope. The first weekday of the
-receiver and of the class are separate, and only the word Class, whole,
-reaches the class.</p>
-</blockquote>
-<pre><code class="language-rexx">d = .datetime~new(2026, 12, 9)
-say d~startOf('week', , , 'Wed', 'Cl')~standardDate .datetime~new(2026, 12, 9)~startOf('week')~standardDate
-say d~endOf('week', , , 'Sat', 'cLASS')~standardDate .datetime~new(2026, 12, 9)~startOf('week')~standardDate
-say d~startOf('week', , , 'ISO')~standardDate d~startOf('week')~standardDate d~addDays(0)~startOf('week')~standardDate
-say d~startOf('day', , , 'bogus', .nil)~standardDate
-do x over .array~of('iso', .nil, ' mon', '')
-  do
-    d~startOf('week', , , x)
-  catch syntax
-    say condition('o')~code
-  end
-end
-do
-  d~startOf('week', , , 'Mon', .nil)
-catch syntax
-  say condition('o')~code
-end
-</code></pre>
-<pre><code class="language-output">20261209 20261207
-20261211 20261205
-20261207 20261207 20261205
-20261209
-88.916
-97.1
-88.916
-88.916
-97.1
-</code></pre>
 <div class="rule" id="r-class.datetime.period.names"><a href="classes/datetime.html#r-class.datetime.period.names">[class.datetime.period.names]</a></div>
 <p>A period is named by its name or an abbreviation that keeps its capitals:
 <code>MINute</code>, <code>Hour</code>, <code>Day</code>, <code>Week</code>, <code>MOnth</code>, <code>Quarter</code>, <code>Year</code>, <code>DEcade</code>,
-<code>Century</code> or <code>MILlennium</code>, in any case, for both methods (<a href="classes/datetime.html#r-class.datetime.deviation.211">Deviation
-211</a>). Any other period raises <code>SYNTAX 88.916</code>,
-and a shift that is not a whole number at nine digits, such as 1000000000 or
-more, raises <code>SYNTAX 88.903</code>. A boundary
+<code>Century</code> or <code>MILlennium</code>, in any case, for both methods. Any other period
+raises <code>SYNTAX 88.916</code>, and one that is an object without a string value
+<code>88.909</code>. A shift that is not a whole number at nine
+digits, such as 1000000000 or more, raises <code>SYNTAX 88.903</code>. A boundary
 outside the range of a <code>DateTime</code> raises <code>SYNTAX 88.917</code>, and only then
 (<a href="classes/datetime.html#r-class.datetime.deviation.210">Deviation 210</a>).</p>
 <pre><code class="language-rexx">d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
-call show 'd~startOf()'
+say d~startOf('d') d~endOf('d')
+say d~startOf('mo') d~endOf('MIL')
+call show 'd~startOf("")'
 call show 'd~startOf("minutes")'
+call show 'd~endOf("m")'
+call show 'd~endOf(.nil)'
 call show 'd~startOf("day", 0.5)'
 exit
 show:
@@ -74437,8 +74557,12 @@ show:
 failed: say '=&gt;' condition('o')~code
   return
 </code></pre>
-<pre><code class="language-output">=&gt; 88.916
+<pre><code class="language-output">2026-12-09T00:00:00.000000 2026-12-09T23:59:59.999999
+2026-12-01T00:00:00.000000 2999-12-31T23:59:59.999999
 =&gt; 88.916
+=&gt; 88.916
+=&gt; 88.916
+=&gt; 88.909
 =&gt; 88.903
 </code></pre>
 <pre><code class="language-rexx">d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
@@ -74450,22 +74574,16 @@ failed: say '=&gt;' condition('o')~code
 <pre><code class="language-output">3928-04-06T21:09:00.000000
 =&gt; 88.903
 </code></pre>
-<div class="rule" id="r-class.datetime.deviation.210"><a href="classes/datetime.html#r-class.datetime.deviation.210">[class.datetime.deviation.210]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-210">Deviation 210</a></div>
-<p><code>startOf</code> and <code>endOf</code> raise <code>SYNTAX 88.917</code> where the boundary they answer
-lies outside the range of a <code>DateTime</code>, whatever the period, and answer every
-boundary inside it, so <code>endOf</code> answers the last microsecond of 9999 for a
-period that ends then (<a href="classes/../deviations.html#deviation-210">Deviation 210</a>). ooRexx raises
-<code>SYNTAX 40.19</code> where the boundary of a minute, hour, day, week, month or
-quarter is outside the range. It also refuses some boundaries inside it. It
-refuses <code>endOf</code> for a period that ends at the last microsecond of 9999, with
-<code>SYNTAX 40.19</code> for a minute to a quarter and <code>88.917</code> for a year or longer. And
-it refuses <code>startOf</code> and <code>endOf</code>, whatever the shift, where the receiver's own
-week, decade, century or millennium starts before year 1, with <code>SYNTAX 40.19</code>
-for the week and <code>88.917</code> for the longer periods.</p>
+<div class="rule" id="r-class.datetime.period.range"><a href="classes/datetime.html#r-class.datetime.period.range">[class.datetime.period.range]</a></div>
+<p>The range that a boundary must lie in is that of <a href="classes/datetime.html#r-class.datetime.limits">a
+<code>DateTime</code></a>, its first and last microsecond included.
+So <code>endOf</code> answers the last microsecond of 9999 for a period that ends then,
+and a shift can bring a boundary back into the range from a receiver's period
+that starts before year 1.</p>
 <pre><code class="language-rexx">hi = .datetime~new(9999, 12, 31, 23, 0, 0, 0, 0)
 lo = .datetime~new(1, 1, 1, 0, 30, 0, 0, 0)
 say hi~endOf('day') hi~endOf('millennium')
-say lo~endOf('decade') lo~endOf('decade', 1)
+say lo~startOf('decade', 1) lo~endOf('decade', 1)
 call show 'hi~startOf("hour", 1)'
 call show 'hi~endOf("week")'
 call show 'lo~startOf("minute", -31)'
@@ -74479,32 +74597,26 @@ failed: say '=&gt;' condition('o')~code
   return
 </code></pre>
 <pre><code class="language-output">9999-12-31T23:59:59.999999 9999-12-31T23:59:59.999999
-0009-12-31T23:59:59.999999 0019-12-31T23:59:59.999999
+0010-01-01T00:00:00.000000 0019-12-31T23:59:59.999999
 =&gt; 88.917
 =&gt; 88.917
 =&gt; 88.917
 =&gt; 88.917
 </code></pre>
-<div class="rule" id="r-class.datetime.deviation.211"><a href="classes/datetime.html#r-class.datetime.deviation.211">[class.datetime.deviation.211]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-211">Deviation 211</a></div>
-<p><code>endOf</code> takes the abbreviations of a period that <code>startOf</code> takes, so <code>D</code> names
-a day for both (<a href="classes/../deviations.html#deviation-211">Deviation 211</a>). ooRexx's <code>endOf</code> raises
-<code>SYNTAX 88.916</code> for <code>D</code> and takes a day from <code>DA</code> on.</p>
-<pre><code class="language-rexx">d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
-say d~startOf('d') d~endOf('d')
-</code></pre>
-<pre><code class="language-output">2026-12-09T00:00:00.000000 2026-12-09T23:59:59.999999
-</code></pre>
-<div class="rule" id="r-class.datetime.deviation.212"><a href="classes/datetime.html#r-class.datetime.deviation.212">[class.datetime.deviation.212]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-212">Deviation 212</a></div>
-<p>A first weekday that <code>startOf</code> or <code>endOf</code> is given raises <code>SYNTAX 88.916</code> for
-a negative number, as for any other number outside 0 to 7
-(<a href="classes/../deviations.html#deviation-212">Deviation 212</a>). ooRexx takes a negative whole number and
-starts the week on the day it names modulo 7, so -1 and -8 name Saturday, while
-it raises <code>SYNTAX 88.916</code> for 8 and over.</p>
-<pre><code class="language-rexx">d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
-call show "d~startOf('week', , , 5)"
-call show "d~startOf('week', , , -1)"
-call show "d~startOf('week', , , 8)"
-say d~startOf('week')
+<div class="rule" id="r-class.datetime.deviation.210"><a href="classes/datetime.html#r-class.datetime.deviation.210">[class.datetime.deviation.210]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-210">Deviation 210</a></div>
+<p><code>startOf</code> and <code>endOf</code> raise <code>SYNTAX 88.917</code> exactly where the boundary they
+answer lies outside the range of a <code>DateTime</code> (<a href="classes/../deviations.html#deviation-210">Deviation 210</a>). ooRexx differs in
+two cases. Its <code>endOf</code> raises <code>SYNTAX 88.917</code> for an end inside the range where
+the period starts before year 1, as a week, a decade, a century or a millennium
+can. And for a shift so large that it stands for a count of months or years with
+more than nine digits, both its methods raise <code>SYNTAX 88.903</code>, the error for a
+shift that is not a whole number. That is from about 333 million quarters, 100
+million decades, 10 million centuries or 1 million millennia on.</p>
+<pre><code class="language-rexx">d = .datetime~new(1, 1, 1, 0, 30, 0, 0, 0)
+call show "d~endOf('week', , , 'Tue')"
+call show "d~endOf('decade')"
+call show "d~endOf('century')"
+call show "d~endOf('millennium')"
 exit
 show:
   signal on syntax name failed
@@ -74513,10 +74625,28 @@ show:
 failed: say '=&gt;' condition('o')~code
   return
 </code></pre>
-<pre><code class="language-output">2026-12-04T00:00:00.000000
-=&gt; 88.916
-=&gt; 88.916
-2026-12-04T00:00:00.000000
+<pre><code class="language-output">0001-01-01T23:59:59.999999
+0009-12-31T23:59:59.999999
+0099-12-31T23:59:59.999999
+0999-12-31T23:59:59.999999
+</code></pre>
+<pre><code class="language-rexx">d = .datetime~new(2026, 12, 9)
+do period over .array~of('quarter 333333334', 'decade 100000001', -
+    'century 10000001', 'millennium 1000001')
+  parse var period name shift
+  say period code('startOf', name, shift) code('startOf', name, -shift) -
+    code('endOf', name, shift) code('endOf', name, -shift)
+end
+exit
+code:
+  signal on syntax name failed
+  return d~sendWith(arg(1), .array~of(arg(2), arg(3)))
+failed: return condition('o')~code
+</code></pre>
+<pre><code class="language-output">quarter 333333334 88.917 88.917 88.917 88.917
+decade 100000001 88.917 88.917 88.917 88.917
+century 10000001 88.917 88.917 88.917 88.917
+millennium 1000001 88.917 88.917 88.917 88.917
 </code></pre>
 <div class="rule" id="r-class.datetime.isoweek"><a href="classes/datetime.html#r-class.datetime.isoweek">[class.datetime.isoweek]</a></div>
 <p>The ISO 8601 week of a day is numbered by the week that holds the Thursday of
@@ -75132,6 +75262,23 @@ c = d~copy
 say c c~offset (c == d) (c = d) (c~identityHash == d~identityHash) c~class~id
 </code></pre>
 <pre><code class="language-output">2016-02-29T09:08:07.012345 05:30:00.000000 1 1 0 DateTime
+</code></pre>
+<div class="rule" id="r-class.datetime.instance-methods"><a href="classes/datetime.html#r-class.datetime.instance-methods">[class.datetime.instance-methods]</a></div>
+<p><code>.DateTime~instanceMethods(.DateTime)</code> lists the methods that the class object has
+from <code>DateTime</code>, such as <code>today</code>. <code>INIT</code> is not among them, as it is not for any
+other built-in class but <code>Object</code>.</p>
+<pre><code class="language-rexx">do class over .array~of(.datetime, .timespan)
+  init = 0
+  s = class~instanceMethods(class)
+  do while s~available
+    if s~index = 'INIT' then init = 1
+    s~next
+  end
+  say class~id init
+end
+</code></pre>
+<pre><code class="language-output">DateTime 0
+TimeSpan 0
 </code></pre>
 <div class="rule" id="r-class.datetime.numeric"><a href="classes/datetime.html#r-class.datetime.numeric">[class.datetime.numeric]</a></div>
 <p>The answers of the methods of <code>DateTime</code> do not depend on the setting of
@@ -75927,6 +76074,7 @@ call show '(d = m) (d == m) (d~compareTo(m)) (d~hashCode == m~hashCode)'
 call show 'd~year d~month d~day d~hours d~minutes d~seconds d~microseconds'
 call show 'd~dayName d~weekDay d~yearDay d~ticks d~baseDate d~timeOfDay'
 call show 'd~addDays(1) d~addYears(1) d~toTimezone(60)'
+call show 'd~startOf("day", 5) d~endOf("year", 3)'
 call show 'd + .timespan~fromHours(1)'
 call show '(d - m) (d - .timespan~new(0))'
 call show 'd~date d~toUtcTime d~copy d~makeString'
@@ -75947,6 +76095,7 @@ failed: say '=&gt;' condition('o')~code
 0001 1 1 0 0 0 0
 Monday 1 1 -62135596800 0 00:00:00.000000
 0001-01-02T00:00:00.000000 0002-01-01T00:00:00.000000 0001-01-01T01:00:00.000000
+0001-01-06T00:00:00.000000 0004-12-31T23:59:59.999999
 0001-01-01T01:00:00.000000
 00:00:00.000000 0001-01-01T00:00:00.000000
 0001-01-01T00:00:00.000000 0001-01-01T00:00:00.000000 0001-01-01T00:00:00.000000 0001-01-01T00:00:00.000000
@@ -76190,24 +76339,6 @@ bad: return condition('o')~code
 <pre><code class="language-output">1
 34.901
 34.901
-</code></pre>
-<div class="rule" id="r-class.datetime.deviation.288"><a href="classes/datetime.html#r-class.datetime.deviation.288">[class.datetime.deviation.288]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-288">Deviation 288</a></div>
-<p><code>instanceMethods(.DateTime)</code> of the class lists the methods that its instances
-have for their users, without <code>INIT</code>, as it does for every other built-in class
-but <code>Object</code>, which has it as a method of its own. ooRexx lists <code>INIT</code> for
-<code>DateTime</code> too (<a href="classes/../deviations.html#deviation-288">Deviation 288</a>).</p>
-<pre><code class="language-rexx">do class over .array~of(.datetime, .timespan)
-  init = 0
-  s = class~instanceMethods(class)
-  do while s~available
-    if s~index = 'INIT' then init = 1
-    s~next
-  end
-  say class~id init
-end
-</code></pre>
-<pre><code class="language-output">DateTime 0
-TimeSpan 0
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="timespan"><a class="header" href="#timespan">TimeSpan</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; TimeSpan Class; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; init; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromCivilTime (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromDays (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromHours (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromLongTime (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromMicroseconds (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromMinutes (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromNormalTime (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromSeconds (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromStringFormat (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; Arithmetic Methods; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addDays; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addHours; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addMicroseconds; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addMinutes; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addSeconds; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addWeeks; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; days; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; duration; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; hours; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; microseconds; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; minutes; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; seconds; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; sign; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; string; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; totalDays; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; totalHours; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; totalMicroseconds; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; totalMinutes; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; totalSeconds</p>
@@ -81677,7 +81808,7 @@ bc
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="file"><a class="header" href="#file">File</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; File Class; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; listRoots (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; searchPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; temporaryPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; absoluteFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; absolutePath; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canRead; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canWrite; Builtin Classes &gt; Utility Classes &gt; File Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; delete; Builtin Classes &gt; Utility Classes &gt; File Class &gt; exists; Builtin Classes &gt; Utility Classes &gt; File Class &gt; extension; Builtin Classes &gt; Utility Classes &gt; File Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; File Class &gt; init; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isDirectory; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isHidden; Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastAccessed (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastModified (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; length; Builtin Classes &gt; Utility Classes &gt; File Class &gt; list; Builtin Classes &gt; Utility Classes &gt; File Class &gt; listFiles; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDir; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDirs; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; File Class &gt; name; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parent; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parentFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; path; Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; renameTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setReadOnly; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setWritable; Builtin Classes &gt; Utility Classes &gt; File Class &gt; string; Builtin Classes &gt; Utility Classes &gt; Orderable Class &gt; Comparison Methods</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-118">D118</a>, <a href="classes/../deviations.html#deviation-126">D126</a>, <a href="classes/../deviations.html#deviation-137">D137</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a>, <a href="classes/../deviations.html#deviation-239">D239</a>, <a href="classes/../deviations.html#deviation-242">D242</a>, <a href="classes/../deviations.html#deviation-244">D244</a>, <a href="classes/../deviations.html#deviation-247">D247</a>, <a href="classes/../deviations.html#deviation-286">D286</a></p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-118">D118</a>, <a href="classes/../deviations.html#deviation-126">D126</a>, <a href="classes/../deviations.html#deviation-137">D137</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a>, <a href="classes/../deviations.html#deviation-239">D239</a>, <a href="classes/../deviations.html#deviation-242">D242</a>, <a href="classes/../deviations.html#deviation-247">D247</a>, <a href="classes/../deviations.html#deviation-286">D286</a></p>
 <p>A <code>File</code> holds a path, and its methods ask about or change the file or
 directory that the path names. The path may name something that does not
 exist: the methods look at the file system when they are called.
@@ -83854,7 +83985,7 @@ value</a>: one that is then neither 0 nor 1 raises <code>SYNTAX 34.901</code> (<
 <code>request</code> is an array is a property of its class, and no message is sent to it
 for that. The collection and its items are read before the file is opened, so
 a <code>writeLines</code> that raises neither creates the file nor changes one that
-exists (<a href="classes/file.html#r-class.file.deviation.244">Deviation 244</a>).</p>
+exists.</p>
 <pre><code class="language-rexx">f = 'spec-file-writelines.tmp'
 .file~writeLines(f, .array~of('one', 'two'))
 .file~writeLines(f, .list~of('three'), 'Append')
@@ -83969,6 +84100,29 @@ bad: return condition('o')~code
 </code></pre>
 <pre><code class="language-output">98.913 98.913
 isA sent 0 times
+</code></pre>
+<pre><code class="language-rexx">f = 'spec-file-writelines-raises.tmp'
+junk = .file~new(f)~delete
+say try(f, 'Append') 'exists' .file~new(f)~exists
+call charOut f, 'old'
+call charOut f
+say try(f, 'Replace') .file~readChars(f)
+junk = .file~new(f)~delete
+exit
+try: procedure
+  use arg f, mode
+  signal on syntax name bad
+  .file~writeLines(f, .giver~new, mode)
+  return 'written'
+bad: return 'SYNTAX' condition('o')~code
+::class giver
+::method isA
+  return 1
+::method request
+  return .nil
+</code></pre>
+<pre><code class="language-output">SYNTAX 98.913 exists 0
+SYNTAX 98.913 old
 </code></pre>
 <h2 id="deviations-58"><a class="header" href="#deviations-58">Deviations</a></h2>
 <div class="rule" id="r-class.file.deviation.109"><a href="classes/file.html#r-class.file.deviation.109">[class.file.deviation.109]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-109">Deviation 109</a></div>
@@ -84547,46 +84701,6 @@ bad: return 'SYNTAX' condition('o')~code
 SYNTAX 34.901
 SYNTAX 34.901
 written
-</code></pre>
-<div class="rule" id="r-class.file.deviation.244"><a href="classes/file.html#r-class.file.deviation.244">[class.file.deviation.244]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-244">Deviation 244</a></div>
-<p>A <code>writeLines</code> that raises leaves the file as it was, as <a href="classes/file.html#r-class.file.writelines">the writeLines
-rule</a> says: in the example the collection's <code>request</code>
-answers <code>.nil</code> and then an <code>Array</code> subclass whose <code>hasIndex</code> answers <code>x</code>, and
-neither call creates the file; a <code>Replace</code> that raises keeps the text of a file
-that exists. ooRexx opens the file before it reads the collection, so both
-calls raise <code>SYNTAX 98.913</code> and leave an empty file behind, and the <code>Replace</code>
-leaves the file empty.</p>
-<pre><code class="language-rexx">f = 'spec-file-dev244.tmp'
-junk = .file~new(f)~delete
-do answer over .array~of(.nil, .badarr~of('a'))
-  .local~answer = answer
-  say try(f, 'Append') 'exists' .file~new(f)~exists
-  junk = .file~new(f)~delete
-end
-call charOut f, 'old'
-call charOut f
-.local~answer = .nil
-say try(f, 'Replace') .file~readChars(f)
-junk = .file~new(f)~delete
-exit
-try: procedure
-  use arg f, mode
-  signal on syntax name bad
-  .file~writeLines(f, .giver~new, mode)
-  return 'written'
-bad: return 'SYNTAX' condition('o')~code
-::class giver
-::method isA
-  return 1
-::method request
-  return .local~answer
-::class badarr subclass array
-::method hasIndex
-  return 'x'
-</code></pre>
-<pre><code class="language-output">SYNTAX 98.913 exists 0
-SYNTAX 34.901 exists 0
-SYNTAX 98.913 old
 </code></pre>
 <div class="rule" id="r-class.file.deviation.247"><a href="classes/file.html#r-class.file.deviation.247">[class.file.deviation.247]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-247">Deviation 247</a></div>
 <p><code>renameTo</code> moves the file to the path that the argument's <code>absolutePath</code>
@@ -92006,16 +92120,16 @@ USER MINE mine 0
 user went through, rc 0
 </code></pre>
 <div class="rule" id="r-class.commandhandler.conditions.redirected"><a href="classes/commandhandler.html#r-class.commandhandler.conditions.redirected">[class.commandhandler.conditions.redirected]</a></div>
-<p>When such a condition ends <code>command</code> after the method wrote lines to the
-<a href="classes/commandcontext.html#r-class.commandcontext.output">output or error</a> of a command sent with <code>WITH OUTPUT</code> or <code>WITH ERROR</code>, those lines are in their targets as they would be if the
-method had returned, and then the condition is raised: a halt that ends a
-command keeps what the command wrote too (<a href="classes/../concurrency/halt.html#r-conc.halt.deviation.12">the halt
-rule</a>). The text that <code>charOut</code> has kept after the
-last line end is not written, since the method did not return (<a href="classes/commandoutput.html#r-class.commandoutput.pending">the pending
-rule</a>). When a target raises a condition of its
-own after the method has ended, as <a href="classes/commandoutput.html#r-class.commandoutput.written">one that gets its lines
-then</a> may, which of the two conditions is raised
-is unspecified.</p>
+<p>When such a condition ends <code>command</code> after the method wrote to the
+<a href="classes/commandcontext.html#r-class.commandcontext.output">output or error</a> of a command sent with <code>WITH OUTPUT</code> or <code>WITH ERROR</code>, the redirection ends first, as it does when the method
+returns: the text that <code>charOut</code> has kept after the last line end is written as
+a line (<a href="classes/commandoutput.html#r-class.commandoutput.pending">the pending rule</a>), a target that is
+also the input gets its lines, and each file that the redirection opened is
+closed. Then the condition is raised, with the objects that it brings. A halt
+that ends a command keeps what the command wrote too (<a href="classes/../concurrency/halt.html#r-conc.halt.deviation.12">the halt
+rule</a>). A condition that a target raises while the
+redirection ends this way is ignored, and no trap takes it; which of the lines
+after the one it was raised for are written is unspecified.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_ch_kept', .writer~new)
 signal on syntax name s
 s.0 = 5; s.1 = 'old'
@@ -92041,8 +92155,33 @@ a: say condition('o')~code o~items o~toString('l', '|')
   x = 1 + 'a'
   return 0
 </code></pre>
-<pre><code class="language-output">40.1 1 one LIT 1 bad
-41.1 2 one|bad
+<pre><code class="language-output">40.1 2 one VAR 1 bad
+41.1 3 one|bad|part
+</code></pre>
+<pre><code class="language-rexx">x = .commandhandler~register('spec_ch_first', .writer~new)
+signal on user first
+signal on user second
+target = .refuses~new
+address spec_ch_first 'x' with output using (target)
+say 'not reached'
+first: say condition('c') condition('d') condition('a') '|' target~got
+  x = .commandhandler~deregister('spec_ch_first')
+  exit
+second: say 'not reached'
+  exit
+::class writer inherit CommandHandler
+::method command
+  use arg command, caller
+  caller~output~charout('part')
+  raise user first description 'of the handler' additional 'kept'
+::class refuses inherit OutputStream
+::attribute got get
+::method lineOut
+  expose got
+  use arg got
+  raise user second description 'of the target'
+</code></pre>
+<pre><code class="language-output">USER FIRST of the handler kept | part
 </code></pre>
 <h2 id="class-methods-9"><a class="header" href="#class-methods-9">Class methods</a></h2>
 <div class="rule" id="r-class.commandhandler.register"><a href="classes/commandhandler.html#r-class.commandhandler.register">[class.commandhandler.register]</a></div>
@@ -93091,7 +93230,7 @@ and then sleeps, so that the signal comes while <code>command</code> waits for i
 </blockquote>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="commandcontext"><a class="header" href="#commandcontext">CommandContext</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; CommandContext Class; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; [ ]; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; [ ]=; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; dropVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; environment; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; error; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; getVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; hasVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; input; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; isRedirected; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; isValid; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; output; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; raise; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; raiseError; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; raiseFailure; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; setVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; variables</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a>, <a href="classes/../deviations.html#deviation-239">D239</a>, <a href="classes/../deviations.html#deviation-264">D264</a>, <a href="classes/../deviations.html#deviation-285">D285</a></p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a>, <a href="classes/../deviations.html#deviation-239">D239</a>, <a href="classes/../deviations.html#deviation-264">D264</a></p>
 <p>When a command reaches a handler written in Rexx, the interpreter makes a
 <code>CommandContext</code> for that one command and passes it to the method <code>command</code> of
 the <a href="classes/commandhandler.html"><code>CommandHandler</code></a> as the second argument. The context
@@ -94332,6 +94471,32 @@ trap: say 'trap' condition('c'); return
 </code></pre>
 <pre><code class="language-output">went on 2
 </code></pre>
+<div class="rule" id="r-class.commandcontext.raise.nil"><a href="classes/commandcontext.html#r-class.commandcontext.raise.nil">[class.commandcontext.raise.nil]</a></div>
+<p>A trap takes the condition whatever object <code>rc</code> is, <code>.nil</code> and any other object
+without a string value included, and whether or not the command is traced: the
+trace of <a href="classes/../instructions/trace.html#r-instr.trace.setting.commands.object">the return code</a> raises no
+NOSTRING in its place.</p>
+<pre><code class="language-rexx">x = .commandhandler~register('spec_cc_nil', .asks~new)
+do name over .array~of('FAILURE', 'ERROR', 'NOTREADY')
+  call run name
+end
+x = .commandhandler~deregister('spec_cc_nil')
+exit
+run: procedure
+  signal on any
+  address spec_cc_nil arg(1)
+  return
+any: say arg(1)':' condition('c') rc
+  return
+::class asks inherit commandhandler
+::method command
+  use arg command, context
+  return context~raise(command, .nil)
+</code></pre>
+<pre><code class="language-output">FAILURE: FAILURE The NIL object
+ERROR: ERROR The NIL object
+NOTREADY: NOTREADY The NIL object
+</code></pre>
 <div class="rule" id="r-class.commandcontext.raise.syntax"><a href="classes/commandcontext.html#r-class.commandcontext.raise.syntax">[class.commandcontext.raise.syntax]</a></div>
 <p><code>raise('SYNTAX', code, additional)</code> makes the command raise a <code>SYNTAX</code> error
 instead of the conditions of <a href="classes/commandcontext.html#r-class.commandcontext.raise">the first form</a>, and
@@ -95021,33 +95186,6 @@ DROPVAR 1
 ISREDIRECTED 1
 ISVALID 1
 VARIABLES 1
-</code></pre>
-<div class="rule" id="r-class.commandcontext.deviation.285"><a href="classes/commandcontext.html#r-class.commandcontext.deviation.285">[class.commandcontext.deviation.285]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-285">Deviation 285</a></div>
-<p>A FAILURE that a handler asks for with the return code <code>.nil</code> is what a trap
-for ANY takes, with <code>.nil</code> in <code>RC</code>, as it is for every other condition with this
-return code, and as a trap for FAILURE takes it. When the command is traced, as
-one that fails is with the default trace setting, ooRexx raises NOSTRING in place
-of the condition (<a href="classes/../deviations.html#deviation-285">Deviation 285</a>).</p>
-<pre><code class="language-rexx">x = .commandhandler~register('spec_cc_dev285', .asks~new)
-do name over .array~of('FAILURE', 'ERROR', 'NOTREADY')
-  call run name
-end
-x = .commandhandler~deregister('spec_cc_dev285')
-exit
-run: procedure
-  signal on any
-  address spec_cc_dev285 arg(1)
-  return
-any: say arg(1)':' condition('c') rc
-  return
-::class asks inherit commandhandler
-::method command
-  use arg command, context
-  return context~raise(command, .nil)
-</code></pre>
-<pre><code class="language-output">FAILURE: FAILURE The NIL object
-ERROR: ERROR The NIL object
-NOTREADY: NOTREADY The NIL object
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="commandinput"><a class="header" href="#commandinput">CommandInput</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; CommandInput Class</p>
@@ -95782,8 +95920,8 @@ o~charout('a', , 3) 93.902
 and it is kept. It is written as a line by the next <code>lineOut</code>, which appends
 to it its own string, by <a href="classes/commandoutput.html#r-class.commandoutput.flush"><code>flush</code></a>, by
 <a href="classes/commandoutput.html#r-class.commandoutput.close"><code>close</code></a> and when the method <code>command</code> of the
-handler returns, so that nothing is lost at the end of a command; a condition
-that ends the method leaves it unwritten (<a href="classes/commandhandler.html#r-class.commandhandler.conditions.redirected">the conditions
+handler ends, so that nothing is lost at the end of a command, also when a
+condition ends the method (<a href="classes/commandhandler.html#r-class.commandhandler.conditions.redirected">the conditions
 rule</a>). The text
 that was kept is written once, and it ends a line each time: after <code>flush</code> or
 <code>close</code> a later <code>charOut</code> begins a new line.</p>
@@ -95828,8 +95966,9 @@ runs as one that <code>lineOut</code> called: a SYNTAX that it raises leaves <co
 goes on to the handler, and any other condition that it raises for its caller
 meets no trap. When a file or an object of the class <code>Stream</code> cannot write a
 line, its NOTREADY is raised in the code that sent the command, once the command
-is over, so that a full disk is not hidden (ooRexx says nothing there,
-<a href="classes/../builtins/stream.html#r-bif.stream.deviation.265">Deviation 265</a>).</p>
+is over, so that a full disk is not hidden, and once for each write that fails
+(<a href="classes/../builtins/stream.html#r-bif.stream.deviation.265">Deviation 265</a>). A condition that ended the
+method is raised in its place.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_co_written', .writer~new)
 address spec_co_written 'stem' with output stem o.
 .local~seen = .array~new
@@ -98722,7 +98861,7 @@ exit
 <div class="rule" id="r-class.regularexpression.parse"><a href="classes/regularexpression.html#r-class.regularexpression.parse">[class.regularexpression.parse]</a></div>
 <p><code>parse(pattern, mode)</code> replaces the pattern of the expression and, when <code>mode</code>
 is given, its mode; without it the mode stays what it was. It answers a code:
-0 when the pattern was read, and otherwise one of 1 to 6 that <a href="classes/regularexpression.html#r-class.regularexpression.parse.codes">the next
+0 when the pattern was read, and otherwise one of 1 to 7 that <a href="classes/regularexpression.html#r-class.regularexpression.parse.codes">the next
 rule</a> lists. The pattern is required.
 The arguments are checked as <a href="classes/regularexpression.html#r-class.regularexpression.args">the argument
 rule</a> says, and a <code>mode</code> that is not <code>MAXIMAL</code>
@@ -98777,17 +98916,19 @@ inside a count: <code>a{</code> and <code>a{3</code>. Code 5 is a count that is 
 below 2, as in <code>a{}</code>, <code>a{x}</code> and <code>a{1}</code>, and a number too large for the
 pattern to be built. Code 6 is a symbolic name in a set that is not one of the
 <a href="classes/regularexpression.html#r-class.regularexpression.grammar.names">defined names</a>, or has no closing
-colon: <code>[:foo:]</code> and <code>[:alpha]</code>. <code>position</code> answers the number of characters
+colon: <code>[:foo:]</code> and <code>[:alpha]</code>. Code 7 is a pattern whose <a href="classes/regularexpression.html#r-class.regularexpression.nesting">groups are nested too
+deep</a>. <code>position</code> answers the number of characters
 before the one at fault, so 0 when the first character is at fault (<code>*</code>), 1
 for <code>()</code> and 2 for <code>a|*</code>, and the length of the pattern when it ends where
-something has to follow (<code>(a</code>, <code>a|</code>, <code>a\</code>, <code>[</code>, <code>[a</code>, <code>[a-c</code>). Two kinds of
+something has to follow (<code>(a</code>, <code>a|</code>, <code>a\</code>, <code>[</code>, <code>[a</code>, <code>[a-c</code>). Three kinds of
 error count differently. An error in a set other than a missing <code>]</code>, which is
 codes 3 and 6 and a <code>\</code> that ends the pattern inside a set, counts the
 characters up to and including the <code>[</code> (<code>[]</code> 1, <code>xy[a-]</code> 3, <code>[a\</code> 1,
 <code>xy[:foo:]</code> 3), and so does a set that the pattern ends before its first
 member (<code>q[^</code> 2). An error in a count, codes 4 and 5, counts those before its
-<code>{</code> (<code>a{</code> 1, <code>xyz{3</code> 3, <code>xyz{x}</code> 3). The example shows it for a pattern of
-each kind.</p>
+<code>{</code> (<code>a{</code> 1, <code>xyz{3</code> 3, <code>xyz{x}</code> 3). Code 7 counts the characters up to and
+including the <code>(</code> of the group that is too deep. The example shows it for a pattern of
+each kind but the last.</p>
 <pre><code class="language-rexx">re = .RegularExpression~new
 patterns = .array~of('', '*', ')', '()', 'a|', '(a|)', '(a', '[', '[a', '[]')
 patterns~appendAll(.array~of('[a-]', 'a\', 'a{', 'a{3', 'a{}', 'a{1}'))
@@ -98952,6 +99093,32 @@ empty 1 3 1 0
 nested 1 7
 empty alt 1 1 1
 then c 1 1 1 1
+</code></pre>
+<div class="rule" id="r-class.regularexpression.nesting"><a href="classes/regularexpression.html#r-class.regularexpression.nesting">[class.regularexpression.nesting]</a></div>
+<p>A pattern may have groups nested up to 1000 deep. The first <code>(</code> that opens a
+group inside 1000 others is error 7, whatever follows it, so <code>new</code> raises
+<code>SYNTAX 38.0</code> for such a pattern. Only the groups that are open count: a
+pattern may have any number of groups side by side, and any number of
+alternatives.</p>
+<pre><code class="language-rexx">re = .RegularExpression~new
+deep = copies('(', 1000) || 'a' || copies(')', 1000)
+say re~parse(deep) re~position re~match('a')
+say re~parse('xy(' || deep || ')') re~position
+say re~parse(copies('(', 1001)) re~position
+say re~parse(copies('(a)', 2000)) re~match(copies('a', 2000))
+say re~parse(copies('ab|', 100000) || 'cd') re~match('cd') re~match('ac')
+signal on syntax
+re = .RegularExpression~new('(' || deep || ')')
+exit
+syntax: say condition('o')~code
+::requires "rxregexp.cls"
+</code></pre>
+<pre><code class="language-output">0 2001 1
+7 1003
+7 1001
+0 1
+0 1 0
+38.0
 </code></pre>
 <div class="rule" id="r-class.regularexpression.grammar.set"><a href="classes/regularexpression.html#r-class.regularexpression.grammar.set">[class.regularexpression.grammar.set]</a></div>
 <p>A set in square brackets matches one character that is one of its members. The
@@ -99250,38 +99417,6 @@ gone~pos('ab') =&gt; 98.901
 gone~parse('ab') =&gt; 98.901
 gone~uninit =&gt; 91.999
 </code></pre>
-<div class="rule" id="r-class.regularexpression.nesting"><a href="classes/regularexpression.html#r-class.regularexpression.nesting">[class.regularexpression.nesting]</a></div>
-<p>A pattern may nest groups and alternatives 99999 levels deep, each <code>(</code> and
-each <code>|</code> being a level. A pattern that nests deeper raises <code>SYNTAX 5</code>, which
-is no compile error of the pattern: <code>parse</code> leaves the expression and <code>!POS</code>
-as they were, and <code>new</code> makes no expression. ooRexx runs out of stack and
-crashes on such a pattern, and already on one of about 50000 groups
-(<a href="classes/../deviations.html#deviation-88">Deviation 88</a>). The limit holds in optimised builds, which releases are: a
-correxxt that a plain <code>cargo build</code> makes also runs out of stack and crashes,
-on a pattern nested somewhat less deep than that.</p>
-<pre><code class="language-rexx">re = .RegularExpression~new('b')
-deep = copies('(', 99999) || 'a' || copies(')', 99999)
-say re~parse(deep) re~position re~match('a')
-say re~parse('a' || copies('|a', 99999))
-x = re~parse(deep)
-signal on syntax name a
-say re~parse('(' || deep || ')')
-a: say condition('o')~code re~position re~match('a')
-signal on syntax name b
-say re~parse('a' || copies('|a', 100000))
-b: say condition('o')~code
-signal on syntax name c
-other = .RegularExpression~new('(' || deep || ')')
-c: say condition('o')~code
-::requires "rxregexp.cls"
-</code></pre>
-<pre><code class="language-output no-oracle">0 199999 1
-0
-5.0 199999 1
-5.0
-5.0
-</code></pre>
-<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.regularexpression.deviation.89"><a href="classes/regularexpression.html#r-class.regularexpression.deviation.89">[class.regularexpression.deviation.89]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-89">Deviation 89</a></div>
 <p><code>rxregexp.cls</code> is written for
 correxxt, so a traceback that runs through it names correxxt's line numbers
@@ -100717,8 +100852,9 @@ NOTREADY spec-stream-open-nodir-zq/x
 <p><code>close</code> closes the stream and answers <code>READY:</code>, and the stream is then
 <code>UNKNOWN</code>; what was written is in the file, and the next use of the stream
 opens it afresh, as <a href="classes/../builtins/stream.html#r-bif.stream.close">CLOSE</a> says. When what was written
-cannot reach the file, <code>close</code> answers <code>ERROR:</code> and the host's number and
-raises NOTREADY (<a href="classes/../builtins/stream.html#r-bif.stream.deviation.265">Deviation 265</a>). A stream that is not
+cannot reach the file, <code>close</code> answers <code>ERROR:</code> and the host's number, raises
+NOTREADY and leaves the state <code>ERROR</code> (<a href="classes/../builtins/stream.html#r-bif.stream.write.failed.close">the rule</a>). A
+stream that is not
 open has nothing to close: <code>close</code> answers the null string and the state is
 <code>UNKNOWN</code>.</p>
 <pre><code class="language-rexx">f = 'spec-stream-close-zq.tmp'
@@ -103473,6 +103609,19 @@ own text.</p>
 say .zqnil~isNil .zqnone .Zq.None .zqnil2
 </code></pre>
 <pre><code class="language-output">1 .ZQNONE .ZQ.NONE .ZQNIL2
+</code></pre>
+<div class="rule" id="r-env.objects.search.no-value"><a href="environment/objects.html#r-env.objects.search.no-value">[env.objects.search.no-value]</a></div>
+<p>A method that <code>setMethod</code> gave a directory answers a name by <a href="environment/../classes/directory.html#r-class.directory.at">the read
+rule</a> here as well. One that returns nothing answers
+nothing, so the search goes on to the places after the directory.</p>
+<pre><code class="language-rexx">.local~setMethod('ZQA', 'return')
+.local~setMethod('ZQB', 'return .nil')
+.local~setMethod('ZQC', 'return')
+.environment~zqa = 'in environment'
+.environment~zqb = 'in environment'
+say .zqa '|' .zqb '|' .zqc
+</code></pre>
+<pre><code class="language-output">in environment | The NIL object | .ZQC
 </code></pre>
 <h2 id="what-a-program-may-change"><a class="header" href="#what-a-program-may-change">What a program may change</a></h2>
 <div class="rule" id="r-env.objects.change.entries"><a href="environment/objects.html#r-env.objects.change.entries">[env.objects.change.entries]</a></div>
@@ -115777,9 +115926,8 @@ above</a> holds for an <code>UNINIT</code> sent during the run.
 Nor does correxxt wait for the other activities when the main program ends
 with a refusal of one of the Deviations, exit code 120: they are cut off. In
 the second example a started message waits for a gate that the program opens
-just before the refusal (<a href="concurrency/../deviations.html#deviation-29">Deviation
-29</a>), and never
-writes its line. A native call that an activity, the main program's included,
+just before the refusal (<a href="concurrency/../deviations.html#deviation-36">Deviation 36</a>), and
+never writes its line. A native call that an activity, the main program's included,
 is in when a refusal ends the program is not ended with it: correxxt cannot
 end the call, which runs on. A host's <code>RexxStart</code> returns meanwhile, and the
 program's interpreter, with a thread that waits for the call, stays in memory
@@ -115806,7 +115954,7 @@ UNINIT ran
 m = g~start('later')
 say 'main: before the refusal'
 g~open
-say .local~sendWith('ZZZ=', .array~new(1))
+say 'a'~send('OBJECTNAME=', 'b')
 ::class gate
 ::method init
   expose up
@@ -130198,7 +130346,8 @@ one
 <div class="rule" id="r-hostemu.index.read"><a href="hostemu/index.html#r-hostemu.index.read">[hostemu.index.read]</a></div>
 <p><code>DISKR</code> reads from the line that is next in the file. A number after the name of
 the file says at which line to begin, where 1 is the next one, so it counts from
-the start only in a file that was not open. A line loses its line end. If fewer
+the start only in a file that was not open. A file that the program may not write
+can be read. A line loses its line end. If fewer
 lines than asked for are left, <code>RC</code> is 2, and with <code>*</code> it is 0. The lines go to
 the end of the queue with <code>FIFO</code>, as without an option, and to its head with
 <code>LIFO</code>. With <code>SKIP</code> they go nowhere, and a stem is left as it is.</p>
@@ -130331,30 +130480,51 @@ say rc .File~new('data.txt')~exists
 2008
 2008 0
 </code></pre>
-<div class="rule" id="r-hostemu.index.deviation.262"><a href="hostemu/index.html#r-hostemu.index.deviation.262">[hostemu.index.deviation.262]</a> <a class="deviation-link" href="hostemu/../deviations.html#deviation-262">Deviation 262</a></div>
-<p><code>EXECIO</code> does its work in the following cases where ooRexx's loses data, refuses the work or
-hides an error. It reads a file that the program may not write. A line keeps what
-comes after a character <code>'00'x</code> when it is read and when it is written. <code>SKIP</code>
-leaves the queue alone also together with <code>LIFO</code>. A number of lines, or of the line to
-begin at, that is above 2,147,483,647 is the number it says. A line of 99,999 or more
-characters is read as one, and ooRexx's reads it as several. <code>DISKW</code> with a count of 0, or with no line in
-the queue or the stem to write, does nothing to a file that is not open, where
-ooRexx makes or empties it. Lines that can't be written raise <code>FAILURE</code> and answer
-<code>113</code> where the disk is full and <code>103</code> for any other reason, where ooRexx answers
-<code>0</code>. A read that fails raises <code>FAILURE</code> and answers <code>103</code>, and ooRexx takes it for
-the end of the file; the lines before it have been read then, and index 0 of a stem
-has their number. The example is not run on ooRexx.</p>
-<pre><code class="language-rexx">line.1 = 'a' || '00'x || 'b'
+<div class="rule" id="r-hostemu.index.fail.write"><a href="hostemu/index.html#r-hostemu.index.fail.write">[hostemu.index.fail.write]</a></div>
+<p>When the file cannot take what <code>DISKW</code> writes, the command ends, <code>RC</code> is 100 and the
+system's error number, such as 128 on a full disk where <code>ENOSPC</code> is 28, and no
+condition is raised. How much has been written then is not specified. The lines that
+the command has not taken from the queue stay there; how many it has taken is not
+specified.</p>
+<pre><code class="language-rexx">line.1 = 'one'
 address hostemu
-'execio 1 diskw data.txt (finis stem line.'
-.File~new('data.txt')~setReadOnly
+'execio 1 diskw "/dev/full" (finis stem line.'
+say rc .rs
+::requires "hostemu" LIBRARY
+</code></pre>
+<pre><code class="language-output">128 0
+</code></pre>
+<div class="rule" id="r-hostemu.index.lines"><a href="hostemu/index.html#r-hostemu.index.lines">[hostemu.index.lines]</a></div>
+<p>A line has any length and any characters but a line end, <code>'00'x</code> among them, when it is
+read and when it is written. The number of lines and that of the line to begin at have
+no limit. <code>SKIP</code> leaves the queue alone also together with <code>LIFO</code>.</p>
+<pre><code class="language-rexx">line.1 = 'a' || '00'x || 'b'
+line.2 = copies('x', 200000)
+address hostemu
+'execio 2 diskw data.txt (finis stem line.'
 'execio 4294967298 diskr data.txt (finis stem got.'
-say rc got.0 got.1~c2x
-'execio 1 diskr data.txt (skip lifo finis'
-say rc queued()
+say rc got.0 got.1~c2x got.2~length
 'execio 1 diskr data.txt 4294967297 (finis stem got.'
 say rc got.0
-.File~new('data.txt')~setWritable
+'execio 1 diskr data.txt (skip lifo finis'
+say rc queued()
+call SysFileDelete 'data.txt'
+::requires "hostemu" LIBRARY
+</code></pre>
+<pre><code class="language-output">2 2 610062 200000
+2 0
+0 0
+</code></pre>
+<div class="rule" id="r-hostemu.index.deviation.262"><a href="hostemu/index.html#r-hostemu.index.deviation.262">[hostemu.index.deviation.262]</a> <a class="deviation-link" href="hostemu/../deviations.html#deviation-262">Deviation 262</a></div>
+<p><code>EXECIO</code> does its work in the following cases where ooRexx's loses data or
+hides an error. <code>DISKW</code> with a count of 0, or with no line in
+the queue or the stem to write, does nothing to a file that is not open, where
+ooRexx makes or empties it. A read that fails raises <code>FAILURE</code> and answers <code>103</code>, and ooRexx takes it for
+the end of the file; the lines before it have been read then, and index 0 of a stem
+has their number. The example is not run on ooRexx.</p>
+<pre><code class="language-rexx">line.1 = 'one'
+address hostemu
+'execio 1 diskw data.txt (finis stem line.'
 'execio 0 diskw data.txt (finis'
 say rc (.File~new('data.txt')~length &gt; 0)
 'execio 0 diskw new.txt'
@@ -130368,22 +130538,14 @@ say rc (.File~new('data.txt')~length &gt; 0)
 drop line.
 'execio 2 diskw data.txt (finis stem line.'
 say rc (.File~new('data.txt')~length &gt; 0)
-line.1 = copies('x', 200000)
-'execio 1 diskw data.txt (stem line. finis'
-'execio * diskr data.txt (stem got. finis'
-say rc got.0 got.1~length
 call SysFileDelete 'data.txt'
 ::requires "hostemu" LIBRARY
 </code></pre>
-<pre><code class="language-output">2 1 610062
-0 0
-2 0
-0 1
+<pre><code class="language-output">0 1
 0 0
 0 1
 0 1
 2008 1
-0 1 200000
 </code></pre>
 <h2 id="halting-and-tracing"><a class="header" href="#halting-and-tracing">Halting and tracing</a></h2>
 <div class="rule" id="r-hostemu.index.immediate"><a href="hostemu/index.html#r-hostemu.index.immediate">[hostemu.index.immediate]</a></div>
@@ -135073,6 +135235,13 @@ wait; the other activities run on, and may call the package meanwhile.</p>
 <p>A halt ends a wait for the network at once, a halt of the activity's message by
 <code>Message~halt</code> as well as a halt of the program, and the <code>HALT</code> condition is
 then raised at the call that waited.</p>
+<div class="rule" id="r-oosockets.index.timeouts.halt.long"><a href="oosockets/index.html#r-oosockets.index.timeouts.halt.long">[oosockets.index.timeouts.halt.long]</a></div>
+<p>A halt ends a read or a write of a stream socket that goes on for long without
+a wait too, as one does whose peer sends, or takes, the bytes as fast as they
+go, and the other activities run while it goes on. How soon the halt is seen
+there is not specified. What a read ended so had taken in is kept for the next
+read; <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.bufferoutput.halt">the buffer's rule</a> says what
+becomes of a write's bytes.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="network-and-networkinterface"><a class="header" href="#network-and-networkinterface">Network and NetworkInterface</a></h1>
 <p>The <code>Network</code> class of <a href="oosockets/index.html">the ooSockets package</a> looks up names and
 addresses and tells what the machine's own names, addresses and interfaces
@@ -136205,7 +136374,8 @@ where none have. It does not wait, and returns 0 while a read waits in another
 activity.</p>
 <div class="rule" id="r-oosockets.tcpsocket.private"><a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.private">[oosockets.tcpsocket.private]</a></div>
 <p><code>TCPSocket</code> has the private methods <code>enterRead</code> and <code>leaveRead</code>, with which a
-subclass holds the socket's reads as a read under way would, and lets them go;
+subclass holds the socket's reads as a read under way would, and lets them go.
+Each takes one argument, the object that holds the reads, the same in both;
 what they do otherwise is unspecified.</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
@@ -136341,6 +136511,55 @@ s~close; c~close; srv~close
 0
 kept 0
 88.917
+</code></pre>
+<div class="rule" id="r-oosockets.tcpsocket.bufferoutput.halt"><a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.bufferoutput.halt">[oosockets.tcpsocket.bufferoutput.halt]</a></div>
+<p>A halt that ends a write, a <code>flush</code>, a <code>shutdownOutput</code> or a <code>close</code> while
+writes are kept loses none of the bytes: those not sent yet, the halted
+write's own among them, are kept as before, and go out later in their order,
+each once. A <code>close</code> halted before what was kept has gone leaves the socket
+open, and <code>bufferOutput</code> halted while it is set to <code>.false</code> stays as it was.
+Without a buffer, the bytes a halted write has not sent are dropped, and how
+many have been sent is not specified.</p>
+<pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~sendBufferSize = 20000
+s~receiveBufferSize = 20000
+c~bufferOutput = 300000
+c~charOut(copies("k", 299900))
+m = .Other~new~start("send", c)
+call sysSleep 0.3
+m~halt
+say m~result c~bufferOutput
+m = .Other~new~start("count", s)
+c~charOut("z")
+say c~close
+say m~result
+srv~close
+::class Other
+::method send
+  use arg c
+  signal on halt
+  c~charOut(copies("w", 1000))
+  return "written"
+halt:
+  return "halted"
+::method count
+  use arg s
+  got = .mutableBuffer~new
+  call on notready
+  do until piece == ""
+    piece = s~charIn(, 65536)
+    got~append(piece)
+  end
+  return got~countStr("k") got~countStr("w") got~string~right(1)
+notready:
+  return
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">halted 1
+READY:
+299900 1000 z
 </code></pre>
 <div class="rule" id="r-oosockets.tcpsocket.flush"><a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.flush">[oosockets.tcpsocket.flush]</a></div>
 <p><code>flush</code> sends what <code>bufferOutput</code> kept and returns <code>READY:</code>, or the
@@ -138946,10 +139165,11 @@ without a limit where it is omitted. <code>options</code> is a
 <a href="oosockets/tlsoptions.html"><code>TLSOptions</code></a>, and where it is omitted or <code>.nil</code> the defaults
 of <code>TLSOptions~new</code> are used, so that the system decides whether the server's
 certificate is trusted. Options that are not a <code>TLSOptions</code> raise
-<code>SYNTAX 88.914</code>, and a host that is a collection raises <code>SYNTAX 88.938</code>, both
-before anything is looked up: the certificate is verified for one host, and a
-list of hosts to try is a <code>TCPSocket</code>'s, which <code>startTLS</code> with the name the
-certificate has secures. Where the handshake fails, the socket is closed and
+<code>SYNTAX 88.914</code>, a host that is a collection raises <code>SYNTAX 88.938</code>, and one
+that is <a href="oosockets/tlssocket.html#r-oosockets.tlssocket.name.refused">no name at all</a> <code>88.908</code> or
+<code>88.917</code>, all before anything is looked up: the certificate is verified for one
+host, and a list of hosts to try is a <code>TCPSocket</code>'s, which <code>startTLS</code> with the
+name the certificate has secures. Where the handshake fails, the socket is closed and
 <code>new</code> raises <a href="oosockets/tlssocket.html#r-oosockets.tlssocket.errors">the errors</a>. A halt during the
 handshake closes the socket too. When a change to the system's trusted
 certificates made while the program runs is seen by a later handshake is not
@@ -139012,6 +139232,49 @@ verifies the server's certificate for it (<a href="oosockets/index.html#r-oosock
 rules</a>): a host name is sent to the server as the
 name the client asks for, and an address is verified as an address and sends
 no name.</p>
+<div class="rule" id="r-oosockets.tlssocket.name.refused"><a href="oosockets/tlssocket.html#r-oosockets.tlssocket.name.refused">[oosockets.tlssocket.name.refused]</a></div>
+<p>The null string is no name to verify a certificate for, and raises <code>SYNTAX 88.908</code>; a name with a NUL (<code>'00'x</code>) anywhere in it raises <code>SYNTAX 88.917</code>.
+<code>TLSSocket~new</code> raises them before it looks anything up, and <code>startTLS</code> before
+it does anything to the connection, which stays open, without TLS, and can be
+used. A socket whose own host is the null string must therefore be given a
+name. An object that is no string is the name it answers <code>STRING</code> with, as
+<a href="oosockets/index.html#r-oosockets.index.arguments.string">any host</a> is.</p>
+<pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+do name over "", "localhost" || "00"x, .Unnamed~new
+  call try c, "startTLS", name
+  call try .TLSSocket, "new", name, srv~localPort
+end
+c~lineOut("still in clear")
+say s~lineIn c~secure
+c~close
+s~close
+srv~close
+exit
+try: procedure
+  use arg receiver, method, name, port
+  signal on syntax
+  if method == "new" then receiver~new(name, port)
+  else receiver~startTLS(name)
+  say "taken"
+  return
+syntax:
+  say method condition("o")~code
+  return
+::class Unnamed
+::method string
+  return ""
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">startTLS 88.908
+new 88.908
+startTLS 88.917
+new 88.917
+startTLS 88.908
+new 88.908
+still in clear 0
+</code></pre>
 <div class="rule" id="r-oosockets.tlssocket.errors"><a href="oosockets/tlssocket.html#r-oosockets.tlssocket.errors">[oosockets.tlssocket.errors]</a></div>
 <p>Every failure of a <code>TLSSocket</code>, of <code>startTLS</code> and <code>startTLSServer</code>, and of a
 socket's options once TLS has started on it raises <code>SYNTAX 48.4</code>
@@ -139368,7 +139631,9 @@ answers TLS's closing message with as the other end's close.</p>
 returns nothing. <code>serverName</code> is the name the client asks for and
 verifies by (<a href="oosockets/tlssocket.html#r-oosockets.tlssocket.name">the name rule</a>); where it is omitted
 or <code>.nil</code>, it is the host the socket was connected to, as <code>string</code> shows it,
-or a <code>UnixSocket</code>'s path. A name that is no host name or address raises
+or a <code>UnixSocket</code>'s path. The null string and a name with a NUL are
+<a href="oosockets/tlssocket.html#r-oosockets.tlssocket.name.refused">refused</a>, the connection as it was. Any
+other name that is no host name or address raises
 <code>SYNTAX 48.4</code> with <code>not a host name or address</code> and closes the socket
 (<a href="oosockets/tlssocket.html#r-oosockets.tlssocket.deviation.251">the deviation rule</a>). <code>options</code> are as
 <code>TLSSocket~new</code>'s. TLS that has already started on
@@ -139440,18 +139705,19 @@ UNKNOWN:
 </code></pre>
 <h2 id="deviations-103"><a class="header" href="#deviations-103">Deviations</a></h2>
 <div class="rule" id="r-oosockets.tlssocket.deviation.251"><a href="oosockets/tlssocket.html#r-oosockets.tlssocket.deviation.251">[oosockets.tlssocket.deviation.251]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-251">Deviation 251</a></div>
-<p>A name that is no host name or address, such as <code>""</code> or <code>127.1</code>, is refused
-before any handshake: <code>startTLS</code> raises <code>SYNTAX 48.4</code> with <code>not a host name or address</code> and the place <code>TLS</code>, and closes the socket, as a failed <code>startTLS</code>
-does, and <code>TLSSocket~new</code> raises the same before it connects. ooRexx starts the
-handshake with such a name. With <code>""</code> it checks no name at all, so that a
-certificate made for any host is accepted; another name, such as <code>127.1</code>, is
-checked as a host name (<a href="oosockets/../deviations.html#deviation-251">Deviation 251</a>).</p>
+<p>A name that is no host name or address, such as <code>127.1</code>, <code>.example</code>, <code>a..b</code> or
+a <code>UnixSocket</code>'s path, is refused before any handshake: <code>startTLS</code> raises
+<code>SYNTAX 48.4</code> with <code>not a host name or address</code> and the place <code>TLS</code>, and closes
+the socket, as a failed <code>startTLS</code> does, and <code>TLSSocket~new</code> raises the same
+before it connects. ooRexx makes the handshake with such a name and checks the
+certificate for it as a host name, so that the <code>SYNTAX 48.4</code> it raises says
+<code>certificate does not match the host name</code> (<a href="oosockets/../deviations.html#deviation-251">Deviation 251</a>).</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 s = srv~accept
 c~readTimeout = 2
 signal on syntax name started
-c~startTLS("")
+c~startTLS("a..b")
 started:
 call show condition("o")
 say c~description
@@ -143137,7 +143403,8 @@ E9
 </code></pre>
 <h2 id="anchors-merge-keys-tags-and-directives"><a class="header" href="#anchors-merge-keys-tags-and-directives">Anchors, merge keys, tags and directives</a></h2>
 <div class="rule" id="r-pkg.yaml.read.anchors"><a href="packages/yaml.html#r-pkg.yaml.read.anchors">[pkg.yaml.read.anchors]</a></div>
-<p>An alias answers the object of the last anchor of its name, so a collection is
+<p>An anchor can be in front of any node but an alias, and a tag before or after it. An
+alias answers the object of the last anchor of its name, so a collection is
 then in two places. The attribute <code>anchorMap</code> is an <code>IdentityTable</code> of the last
 text read, from each object with an anchor to its name. <code>.nil</code> has no entry.</p>
 <pre><code class="language-rexx">parser = .Yaml~new
@@ -143145,9 +143412,17 @@ lines = .Array~of('base: &amp;b', '  size: 1', 'also: *b')
 value = parser~parseString(lines)
 value['also']['size'] = 2
 say value['base']['size'] parser~anchorMap~class~id parser~anchorMap[value['base']]
+do text over '- &amp;a [x, y]', '- &amp;a {k: 1}', '- &amp;a !t [x]', '- !t &amp;a [x]'
+  value = parser~parseString(.Array~of(text, '- *a'))
+  say value[1]~class~id (value[1] == value[2])
+end
 ::requires "yaml.cls"
 </code></pre>
 <pre><code class="language-output">2 IdentityTable b
+Array 1
+Table 1
+Array 1
+Array 1
 </code></pre>
 <div class="rule" id="r-pkg.yaml.read.merge"><a href="packages/yaml.html#r-pkg.yaml.read.merge">[pkg.yaml.read.merge]</a></div>
 <p>The key <code>&lt;&lt;</code> gives a mapping the entries of the mapping that is its value, or of
@@ -143212,21 +143487,19 @@ say parser~resolveTagHandle('!y', directives['tagHandles'])
 <div class="rule" id="r-pkg.yaml.deviation.259"><a href="packages/yaml.html#r-pkg.yaml.deviation.259">[pkg.yaml.deviation.259]</a> <a class="deviation-link" href="packages/../deviations.html#deviation-259">Deviation 259</a></div>
 <p><code>yaml.cls</code> reads a text as the YAML 1.2.2 specification says where ooRexx's class
 reads valid YAML as something else, and keeps every digit of a number. These are the
-kinds of text that differ. A flow collection with an anchor or a tag is a
-collection, not a string. So are a pair in a flow sequence, <code>[a: 1]</code>, and a key
-without a value in a flow mapping, <code>{a, b: 1}</code>. The lines of a folded block are
+kinds of text that differ. A pair in a flow sequence, <code>[a: 1]</code>, is a mapping, and a
+key without a value in a flow mapping, <code>{a, b: 1}</code>, has the value <code>.nil</code>. The lines of a folded block are
 joined as the specification says also at its start and around lines that are
 indented further. <code>!!str</code>, and any tag that is not of the core schema, leaves a
 scalar the string that is written, and the tags of the core schema read a scalar in
 quotes as well. Of several mappings that are merged, the first with a key counts, a
 merge works in a flow mapping, and <code>"&lt;&lt;"</code> in quotes is an ordinary key. A number
 longer than nine digits is not rounded, nor is a <code>0x</code> or <code>0o</code> number too long to
-read. A document that is null is <code>.nil</code>, not an empty <code>Table</code>. The marks <code>---</code> and
-<code>...</code> on the last line are marks and not text. Flow collections that are more than
+read. A document that is null is <code>.nil</code>, not an empty <code>Table</code>. Flow collections that are more than
 255 deep raise <code>SYNTAX 88.941</code>, and ooRexx reads them. A text that is no YAML raises
 <code>SYNTAX 88.941</code> also where ooRexx's class answers an object, such as what comes before
 the fault. A tab
-can be behind the mark of any key, a comment behind a tab is a comment, a collection
+can be behind the question mark of a key, a comment behind a tab is a comment, a collection
 can be a key without a question mark, and a byte order mark in front of a text is no
 part of it. <code>\x</code> stands for the character of its number in UTF-8, and not for a byte.
 A plain scalar in a flow collection can go on at the left edge, which the
@@ -143380,7 +143653,7 @@ class puts it in quotes, which other YAML readers take for a string. It also
 writes a text that is read back as the same object where that of ooRexx's class
 is not: <code>&lt;&lt;</code>, <code>...</code>, a text that ends with a colon, <code>0x1F</code> and <code>.INF</code> are in
 quotes. A text that ends with a line feed is indented also where it is the whole
-document. The anchor of a sequence in a sequence is written, and a mapping whose
+document. The anchor of an object with a tag is written, and a mapping whose
 merged mappings have no anchor has their entries. A collection that is in more
 than one place, or in itself, is written once and an alias stands for it
 elsewhere, in the XML form too. If the anchor map has no name for it, or another
@@ -143414,7 +143687,8 @@ end
 - '0x1F'
 1
 &amp;id001
-- &amp;id002 [a]
+- &amp;id002
+  - a
 - *id002
 - *id001
 2 2
@@ -147394,7 +147668,7 @@ abcXYZ
 <div class="rule" id="r-bif.charout.close"><a href="builtins/charout.html#r-bif.charout.close">[bif.charout.close]</a></div>
 <p>When both <code>string</code> and <code>start</code> are omitted, CHAROUT closes the stream and
 answers 0. The characters written are in the stream afterwards, or
-<a href="builtins/stream.html#r-bif.stream.deviation.265">NOTREADY is raised</a>, and its
+<a href="builtins/stream.html#r-bif.stream.write.failed.close">NOTREADY is raised</a>, and its
 <a href="builtins/index.html#r-bif.index.stream.lifetime">next use</a> opens it afresh. CHAROUT opens a stream
 that is not open in order to close it, so on a file that does not exist
 this creates it; the same is true of every call of CHAROUT, even one that
@@ -152568,7 +152842,7 @@ call sysfiledelete f
 <p>When both <code>string</code> and <code>line</code> are omitted, LINEOUT closes the stream and
 answers 0, as <a href="builtins/charout.html#r-bif.charout.close">CHAROUT given only a name</a> does. A
 file that does not exist is created by it, and the characters written are in
-the file afterwards. When they cannot be written, it <a href="builtins/stream.html#r-bif.stream.deviation.265">answers
+the file afterwards. When they cannot be written, it <a href="builtins/stream.html#r-bif.stream.write.failed.close">answers
 1</a>.
 A standard stream is closed in the same way, and its next use opens it again,
 as <a href="builtins/index.html#r-bif.index.stream.lifetime">the lifetime rule</a> says; on the standard
@@ -155862,7 +156136,7 @@ say (space(s) == s) (space('x  y') == 'x y')
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-49">D49</a>, <a href="builtins/../deviations.html#deviation-55">D55</a>, <a href="builtins/../deviations.html#deviation-56">D56</a>, <a href="builtins/../deviations.html#deviation-57">D57</a>, <a href="builtins/../deviations.html#deviation-59">D59</a>, <a href="builtins/../deviations.html#deviation-79">D79</a>, <a href="builtins/../deviations.html#deviation-80">D80</a>, <a href="builtins/../deviations.html#deviation-100">D100</a>, <a href="builtins/../deviations.html#deviation-167">D167</a>, <a href="builtins/../deviations.html#deviation-168">D168</a>, <a href="builtins/../deviations.html#deviation-171">D171</a>, <a href="builtins/../deviations.html#deviation-255">D255</a>, <a href="builtins/../deviations.html#deviation-265">D265</a>, <a href="builtins/../deviations.html#deviation-272">D272</a>, <a href="builtins/../deviations.html#deviation-275">D275</a>, <a href="builtins/../deviations.html#deviation-280">D280</a>, <a href="builtins/../deviations.html#deviation-287">D287</a>, <a href="builtins/../deviations.html#deviation-290">D290</a></p>
+<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-49">D49</a>, <a href="builtins/../deviations.html#deviation-55">D55</a>, <a href="builtins/../deviations.html#deviation-56">D56</a>, <a href="builtins/../deviations.html#deviation-57">D57</a>, <a href="builtins/../deviations.html#deviation-59">D59</a>, <a href="builtins/../deviations.html#deviation-79">D79</a>, <a href="builtins/../deviations.html#deviation-80">D80</a>, <a href="builtins/../deviations.html#deviation-100">D100</a>, <a href="builtins/../deviations.html#deviation-167">D167</a>, <a href="builtins/../deviations.html#deviation-168">D168</a>, <a href="builtins/../deviations.html#deviation-171">D171</a>, <a href="builtins/../deviations.html#deviation-255">D255</a>, <a href="builtins/../deviations.html#deviation-265">D265</a>, <a href="builtins/../deviations.html#deviation-272">D272</a>, <a href="builtins/../deviations.html#deviation-275">D275</a>, <a href="builtins/../deviations.html#deviation-280">D280</a>, <a href="builtins/../deviations.html#deviation-287">D287</a></p>
 <p>STREAM asks a <a href="builtins/index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -156422,7 +156696,7 @@ halt: return
 <p><code>OPEN</code> of a stream that is open opens it afresh: the positions are those
 of a stream just opened, the read position at the first character and the
 write position after the last, and the state is <code>READY</code>. An <code>OPEN</code> that cannot
-write what the program wrote to the stream before <a href="builtins/stream.html#r-bif.stream.deviation.265">fails</a>.</p>
+write what the program wrote to the stream before <a href="builtins/stream.html#r-bif.stream.write.failed.close">fails</a>.</p>
 <pre><code class="language-rexx">f = 'spec-stream-again.tmp'
 call sysfiledelete f
 call charout f, 'abcdef'
@@ -156589,7 +156863,7 @@ or LINES) or opens it opens it again on the same input or output, so that
 later reads and writes carry on, as <a href="builtins/index.html#r-bif.index.stream.lifetime">the lifetime
 rule</a> says. A <code>QUERY</code> or a <code>FLUSH</code> leaves the
 state as it was. A <code>CLOSE</code> that cannot write what the program wrote before
-<a href="builtins/stream.html#r-bif.stream.deviation.265">says so</a>.</p>
+<a href="builtins/stream.html#r-bif.stream.write.failed.close">says so</a>.</p>
 <pre><code class="language-rexx">f = 'spec-stream-close.tmp'
 call sysfiledelete f
 say '['stream(f, 'c', 'close')']' stream(f)
@@ -156609,6 +156883,37 @@ say '['linein()']' stream('stdin')
 <pre><code class="language-output">READY: UNKNOWN
 [] NOTREADY
 </code></pre>
+<div class="rule" id="r-bif.stream.write.failed"><a href="builtins/stream.html#r-bif.stream.write.failed">[bif.stream.write.failed]</a></div>
+<p>An instance may hold characters that a program writes to a stream and write
+them to the file later. When a write of them fails, as on a full disk or at a
+limit for the size of files, the operation that made the write fails and raises
+<a href="builtins/index.html#r-bif.index.stream.notready">NOTREADY</a>. A LINEOUT or CHAROUT then takes none of
+its string, so the program can write it again: it answers 1, or the number of
+characters in the string, and leaves the state <code>ERROR</code> with the host's number
+for the failure. In a stream of records, blanks that are refused leave the write
+position behind the part of the record that was taken. <code>FLUSH</code> answers <code>ERROR:</code>
+and the host's number. The methods of <a href="builtins/../classes/stream.html#r-class.stream.close">the class
+<code>Stream</code></a> do the same.</p>
+<div class="rule" id="r-bif.stream.write.failed.held"><a href="builtins/stream.html#r-bif.stream.write.failed.held">[bif.stream.write.failed.held]</a></div>
+<p>What a write that fails has not written is still held, so the next operation
+that has to write it writes it, or fails again.</p>
+<div class="rule" id="r-bif.stream.write.failed.read"><a href="builtins/stream.html#r-bif.stream.write.failed.read">[bif.stream.write.failed.read]</a></div>
+<p>A LINEIN or CHARIN, a LINES that counts the lines, a <code>SEEK</code>, and a LINEOUT or
+CHAROUT that names a position need what is held in the file. While it cannot be
+written they read nothing, move nothing and raise NOTREADY, and the state is
+<code>NOTREADY</code>, or <code>ERROR</code> for a transient stream. LINEIN and CHARIN answer the null
+string, LINES and <code>SEEK</code> 0, LINEOUT 1 and CHAROUT the number of characters in
+its string. <code>QUERY POSITION</code> for the line of a write position answers <code>ERROR:</code>,
+the host's number and its text, and raises NOTREADY too. CHARS and <code>QUERY SIZE</code>
+count what is in the file and raise nothing.</p>
+<div class="rule" id="r-bif.stream.write.failed.close"><a href="builtins/stream.html#r-bif.stream.write.failed.close">[bif.stream.write.failed.close]</a></div>
+<p>An operation that closes a stream and cannot write what it holds closes it all
+the same, and what was not written is lost. <code>CLOSE</code> answers <code>ERROR:</code> and the
+host's number, LINEOUT given only a name answers 1, and CHAROUT given only a
+name answers 0, the number of characters that it was given and did not write.
+<code>OPEN</code> of a stream that is open answers <code>ERROR:</code> and the host's number, and does
+not open the stream again. Each raises NOTREADY. The state of an instance is
+<code>ERROR</code> until it is opened or closed again.</p>
 <div class="rule" id="r-bif.stream.close.unasked"><a href="builtins/stream.html#r-bif.stream.close.unasked">[bif.stream.close.unasked]</a></div>
 <p>A close that the program does not ask for raises nothing, whether or not what
 was written reached the file: that of a stream that a method opened when the
@@ -157708,23 +158013,13 @@ depending on what the stream did before. A LINEOUT and a <code>SEEK</code> by li
 refused in the same way for a record that would start at such a position; there
 ooRexx's <code>SEEK</code> answers the line and leaves the state <code>READY</code>.</p>
 <div class="rule" id="r-bif.stream.deviation.265"><a href="builtins/stream.html#r-bif.stream.deviation.265">[bif.stream.deviation.265]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-265">Deviation 265</a></div>
-<p>An instance may keep characters that a program writes to a stream and write
-them to the file later. When a write of them fails, as on a full disk, the
-operation that closes the stream says so, also where a read or a query made
-the write that failed. <code>CLOSE</code> answers <code>ERROR:</code> and the host's number for the
-failure; LINEOUT given only a name answers 1; CHAROUT given only a name
-answers 0, the number of characters it was given and did not write; and <code>OPEN</code>
-of a stream that is open answers <code>ERROR:</code> and the host's number, and does not
-open the stream again. Each raises <a href="builtins/index.html#r-bif.index.stream.notready">NOTREADY</a>,
-and the methods of <a href="builtins/../classes/stream.html#r-class.stream.close">the class <code>Stream</code></a> do the same. The
-stream is closed all the same: its state is <code>UNKNOWN</code> afterwards, but <code>ERROR</code>
-for an instance whose <code>open</code> failed, and what could not be written is lost. A
-failure that <code>FLUSH</code> or a write has answered is not answered again. The stream
-that a <a href="builtins/../instructions/address.html#r-instr.address.with.stream">redirection</a> writes raises NOTREADY for
-such a failure too, once for each write that fails, so one command can raise it
-several times. So does one that a command handler written in Rexx writes: the
-NOTREADY goes to the code that sent the command, not to the handler (<a href="builtins/../classes/commandoutput.html#r-class.commandoutput.written">the
-rule</a>). ooRexx answers <code>READY:</code> or 0 in each case and raises nothing.</p>
+<p>The stream that a <a href="builtins/../instructions/address.html#r-instr.address.with.stream">redirection</a> writes, or that a
+command handler written in Rexx writes, raises
+<a href="builtins/index.html#r-bif.index.stream.notready">NOTREADY</a> in the code that sent the command, once
+for each <a href="builtins/stream.html#r-bif.stream.write.failed">write that fails</a>, so one command can raise
+it several times (<a href="builtins/../classes/commandoutput.html#r-class.commandoutput.written">the rule for handlers</a>). ooRexx
+raises it once for a stream that the instruction names, as it closes the stream,
+and never for an instance of <code>Stream</code>, which it leaves in the state <code>ERROR</code>.</p>
 <div class="rule" id="r-bif.stream.deviation.272"><a href="builtins/stream.html#r-bif.stream.deviation.272">[bif.stream.deviation.272]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-272">Deviation 272</a></div>
 <p>Where two streams write to one open file, one of them a <code>HANDLE:n</code> stream, each
 counts only what was written through itself. A LINEOUT or CHAROUT that names a
@@ -157852,13 +158147,6 @@ syntax: say condition('o')~code
 93.0
 93.0
 </code></pre>
-<div class="rule" id="r-bif.stream.deviation.290"><a href="builtins/stream.html#r-bif.stream.deviation.290">[bif.stream.deviation.290]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-290">Deviation 290</a></div>
-<p>A LINEOUT to a stream of records whose string or blanks the system refuses, as
-on a full disk or at a limit for the size of files, answers 1, leaves the state
-<code>ERROR</code> with the host's number and raises
-<a href="builtins/index.html#r-bif.index.stream.notready">NOTREADY</a>. What was written before that stays in
-the file. When it is the blanks that are refused, LINEOUT does not end in ooRexx
-(<a href="builtins/../deviations.html#deviation-290">Deviation 290</a>).</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="strip"><a class="header" href="#strip">STRIP</a></h1>
 <pre><code>STRIP(string [, option] [, chars])
 </code></pre>
@@ -162145,14 +162433,12 @@ it is called, exit code 120. ooRexx does not check the object and crashes.
 Not covered: a metaclass <code>NEW</code> that answers something other than a class
 raises <code>SYNTAX 99.927</code> (<a href="classes/class.html#r-class.class.metaclass-new">its rule</a>), and a
 native method run on a receiver of the wrong kind raises a trappable
-<code>SYNTAX 98.907</code>, as <a href="classes/object.html#r-class.object.borrowed-native">the rule</a> says.</p>
+<code>SYNTAX 98.901</code>, as <a href="classes/object.html#r-class.object.borrowed-native">the rule</a> says.</p>
 <p class="deviation-uses">Stated in <a href="classes/object.html#r-class.object.deviation.28"><code>class.object.deviation.28</code></a>.</p>
-<h2 id="deviation-29"><a class="header" href="#deviation-29">29. An entry assignment with no value</a></h2>
-<p><code>d~"A="()</code> on a Directory, a StringTable or a Properties, with no argument,
-is refused, exit code 120, and so is <code>d~unknown('A=', args)</code> sent directly
-with an argument array that holds no item. ooRexx stores an unrelated leftover
-value for the first and removes the entry for the second.</p>
-<p class="deviation-uses">Stated in <a href="classes/directory.html#r-class.directory.deviation.29"><code>class.directory.deviation.29</code></a>, <a href="classes/properties.html#r-class.properties.deviation.29"><code>class.properties.deviation.29</code></a>, <a href="classes/stringtable.html#r-class.stringtable.deviation.29"><code>class.stringtable.deviation.29</code></a>. Cited in <a href="concurrency/halt.html">Halt and program end</a>.</p>
+<h2 id="deviation-29"><a class="header" href="#deviation-29">29. Withdrawn</a></h2>
+<p>An entry assignment with no value, such as <code>d~"A="()</code> on a Directory, a
+StringTable or a Properties, removes the entry, as in ooRexx r14385
+(<a href="classes/directory.html#r-class.directory.unknown.no-value">rule</a>). Withdrawn on 2026-12-26.</p>
 <h2 id="deviation-30"><a class="header" href="#deviation-30">30. Withdrawn</a></h2>
 <p>A <code>STRING</code> method that answers an object with no string value: correxxt
 reads the object as its default string value, as ooRexx does since r13624
@@ -162210,7 +162496,7 @@ value-based: whether equal values are one object, whether <code>~copy</code> ans
 new object, and when a WeakReference to one clears are not specified, and
 <code>objectName=</code> on one is refused, exit code 120. ooRexx keeps per-object state
 on strings, so a name set on one value can appear on another.</p>
-<p class="deviation-uses">Stated in <a href="classes/index.html#r-class.index.deviation.36"><code>class.index.deviation.36</code></a>, <a href="classes/object.html#r-class.object.deviation.36"><code>class.object.deviation.36</code></a>, <a href="classes/string.html#r-class.string.deviation.36"><code>class.string.deviation.36</code></a>, <a href="classes/weakreference.html#r-class.weakreference.deviation.36"><code>class.weakreference.deviation.36</code></a>, <a href="instructions/message.html#r-instr.message.deviation.36"><code>instr.message.deviation.36</code></a>. Cited in <a href="introduction.html">Introduction</a>, <a href="deviations.html#deviation-31">Deviation 31</a>.</p>
+<p class="deviation-uses">Stated in <a href="classes/index.html#r-class.index.deviation.36"><code>class.index.deviation.36</code></a>, <a href="classes/object.html#r-class.object.deviation.36"><code>class.object.deviation.36</code></a>, <a href="classes/string.html#r-class.string.deviation.36"><code>class.string.deviation.36</code></a>, <a href="classes/weakreference.html#r-class.weakreference.deviation.36"><code>class.weakreference.deviation.36</code></a>, <a href="instructions/message.html#r-instr.message.deviation.36"><code>instr.message.deviation.36</code></a>. Cited in <a href="introduction.html">Introduction</a>, <a href="concurrency/halt.html">Halt and program end</a>, <a href="deviations.html#deviation-31">Deviation 31</a>.</p>
 <h2 id="deviation-37"><a class="header" href="#deviation-37">37. SysStemSort writes back by tail</a></h2>
 <p>SysStemSort assigns the sorted values to the stem by tail. If a STRING
 method run during the sort empties the stem, ooRexx writes into variables the
@@ -162521,12 +162807,12 @@ it is killed. Narrowed by the owner on 2026-11-24 (ooRexx r13624, upstream
 <p>RegularExpression <code>match</code> or <code>pos</code> with no pattern, and <code>match</code>, <code>pos</code> or
 <code>parse</code> after <code>uninit</code>, and SysWordexp of a word list it rejects raise a
 condition. ooRexx crashes. The RegularExpression cases raise <code>SYNTAX 98.901</code>,
-ruled by the owner on 2026-12-07 (#1396). A RegularExpression pattern that
-nests groups and alternatives more than 99999 levels deep raises <code>SYNTAX 5</code>,
-where ooRexx runs out of stack, ruled by the owner on 2026-12-12 (#1562).
+ruled by the owner on 2026-12-07 (#1396).
 Narrowed for a missing group of SysGetgrnam and SysGetgrgid and for a
 SockSelect entry that is no socket, which answer as ooRexx does (ooRexx
-r14327, upstream bugs #2301 and #2302).</p>
+r14327, upstream bugs #2301 and #2302), and for a RegularExpression pattern
+that nests groups too deep or has many alternatives (ooRexx r14345, upstream
+bug #2321).</p>
 <p class="deviation-uses">Stated in <a href="classes/regularexpression.html#r-class.regularexpression.deviation.88"><code>class.regularexpression.deviation.88</code></a>.</p>
 <h2 id="deviation-89"><a class="header" href="#deviation-89">89. Line numbers of rewritten extension packages</a></h2>
 <p><code>rxregexp.cls</code>, <code>socket.cls</code>, <code>streamsocket.cls</code>, <code>mime.cls</code>, <code>smtp.cls</code> and
@@ -163621,27 +163907,21 @@ On r13934 SIGL names the next clause. The control gives 11 on correxxt and
 <p class="deviation-uses">Stated in <a href="instructions/finally.html#r-instr.finally.deviation.209"><code>instr.finally.deviation.209</code></a>.</p>
 <h2 id="deviation-210"><a class="header" href="#deviation-210">210. A DateTime period boundary outside the range</a></h2>
 <p><code>DateTime</code>'s <code>startOf</code> and <code>endOf</code> raise <code>SYNTAX 88.917</code> exactly where the
-boundary they answer lies outside the range of a <code>DateTime</code>, and answer the
-last microsecond of 9999 as the end of a period that ends then. ooRexx raises
-<code>SYNTAX 40.19</code> from an inner DATE call where the boundary of a minute, hour,
-day, week, month or quarter is outside the range, and refuses <code>endOf</code> for a
-period that ends at the last microsecond of 9999. It also refuses both
-methods, whatever the shift, where the receiver's own week, decade, century or
-millennium starts before year 1 (<a href="classes/datetime.html#r-class.datetime.deviation.210">rule</a>).
+boundary they answer lies outside the range of a <code>DateTime</code>. ooRexx's <code>endOf</code>
+raises it too for an end inside the range where the period, a week, a decade, a
+century or a millennium, starts before year 1. For a shift of quarters, decades,
+centuries or millennia that stands for a count of months or years with more than
+nine digits, ooRexx raises <code>SYNTAX 88.903</code>
+(<a href="classes/datetime.html#r-class.datetime.deviation.210">rule</a>).
 Ruled by the owner on 2026-12-11 (#1456).</p>
 <p class="deviation-uses">Stated in <a href="classes/datetime.html#r-class.datetime.deviation.210"><code>class.datetime.deviation.210</code></a>.</p>
-<h2 id="deviation-211"><a class="header" href="#deviation-211">211. DateTime endOf's day abbreviation</a></h2>
-<p><code>DateTime</code>'s <code>endOf</code> takes the abbreviations of a period that <code>startOf</code>
-takes, so <code>D</code> names a day. ooRexx's <code>endOf</code> raises <code>SYNTAX 88.916</code> for <code>D</code>
-and needs <code>DA</code> (<a href="classes/datetime.html#r-class.datetime.deviation.211">rule</a>). Ruled by the owner
-on 2026-12-11 (#1456).</p>
-<p class="deviation-uses">Stated in <a href="classes/datetime.html#r-class.datetime.deviation.211"><code>class.datetime.deviation.211</code></a>.</p>
-<h2 id="deviation-212"><a class="header" href="#deviation-212">212. DateTime's negative first weekday</a></h2>
-<p>A first weekday given to <code>DateTime</code>'s <code>startOf</code> or <code>endOf</code> raises <code>SYNTAX 88.916</code> for a negative number, as for any other number outside 0 to 7. ooRexx
-takes a negative whole number and starts the week on the day it names modulo 7,
-while it refuses 8 and over (<a href="classes/datetime.html#r-class.datetime.deviation.212">rule</a>). Ruled by
-the owner on 2026-12-11 (#1456).</p>
-<p class="deviation-uses">Stated in <a href="classes/datetime.html#r-class.datetime.deviation.212"><code>class.datetime.deviation.212</code></a>.</p>
+<h2 id="deviation-211"><a class="header" href="#deviation-211">211. Withdrawn</a></h2>
+<p><code>D</code> names a day for <code>DateTime</code>'s <code>endOf</code> as for <code>startOf</code>, as in ooRexx r14385
+(<a href="classes/datetime.html#r-class.datetime.period.names">rule</a>). Withdrawn on 2026-12-26.</p>
+<h2 id="deviation-212"><a class="header" href="#deviation-212">212. Withdrawn</a></h2>
+<p>A negative first weekday given to <code>DateTime</code>'s <code>startOf</code> or <code>endOf</code> raises
+<code>SYNTAX 88.916</code>, as in ooRexx r14385 (<a href="classes/datetime.html#r-class.datetime.period.weekday">rule</a>).
+Withdrawn on 2026-12-26.</p>
 <h2 id="deviation-213"><a class="header" href="#deviation-213">213. An array read from a VariableReference</a></h2>
 <p>Where an array is read from a <code>VariableReference</code>, it is read from the value of
 the variable: <code>DO OVER</code> a reference iterates the items of the array the variable
@@ -163908,15 +164188,10 @@ was for keeps its value (<a href="instructions/do.html#r-instr.do.deviation.243"
 nothing: it drops that variable for the pass and goes on with the loop. Ruled
 by the owner on 2026-12-18 (#1863).</p>
 <p class="deviation-uses">Stated in <a href="instructions/do.html#r-instr.do.deviation.243"><code>instr.do.deviation.243</code></a>.</p>
-<h2 id="deviation-244"><a class="header" href="#deviation-244">244. A writeLines that raises leaves no file</a></h2>
+<h2 id="deviation-244"><a class="header" href="#deviation-244">244. Withdrawn</a></h2>
 <p><code>File~writeLines</code> reads the collection and the strings of its items before it
-opens the file, so a call that raises neither creates the file nor changes one
-that exists (<a href="classes/file.html#r-class.file.deviation.244">rule</a>). ooRexx opens the file after
-it checks the mode and before it reads the collection: when it then raises,
-such as <code>SYNTAX 98.913</code> for a collection whose <code>request</code> answers no array, a
-file that did not exist is left behind empty, and with <code>Replace</code> an existing
-file is left emptied. Ruled by the owner on 2026-12-18 (#1855).</p>
-<p class="deviation-uses">Stated in <a href="classes/file.html#r-class.file.deviation.244"><code>class.file.deviation.244</code></a>.</p>
+opens the file, as in ooRexx r14385 (<a href="classes/file.html#r-class.file.writelines">rule</a>). Withdrawn
+on 2026-12-26.</p>
 <h2 id="deviation-245"><a class="header" href="#deviation-245">245. A HALT pending as a CATCH or FINALLY clause starts</a></h2>
 <p>A HALT that the host asks for while a clause runs, and that is still to be
 taken when the CATCH clause that takes the clause's condition, or the FINALLY
@@ -163968,12 +164243,14 @@ with names are written out in full on correxxt and on ooRexx r14230. See the
 2026-12-21.</p>
 <h2 id="deviation-251"><a class="header" href="#deviation-251">251. A TLS name that is no host name is refused</a></h2>
 <p><code>startTLS</code> of the <code>oosockets.cls</code> package, given a name that is no host name
-or address, such as <code>""</code>, raises <code>SYNTAX 48.4</code> with <code>not a host name or address</code> before any handshake and closes the socket, and <code>TLSSocket~new</code> given
-such a host raises the same before it connects
-(<a href="oosockets/tlssocket.html#r-oosockets.tlssocket.deviation.251">rule</a>). ooRexx r13934 starts the
-handshake with the name: with <code>""</code> it checks no name, so that a certificate
-made for another host is accepted, and another name is checked as a host name. Ruled by
-the owner on 2026-12-19 (#1245).</p>
+or address, such as <code>127.1</code>, <code>.example</code> or <code>a..b</code>, raises <code>SYNTAX 48.4</code> with
+<code>not a host name or address</code> before any handshake and closes the socket, and
+<code>TLSSocket~new</code> given such a host raises the same before it connects
+(<a href="oosockets/tlssocket.html#r-oosockets.tlssocket.deviation.251">rule</a>). ooRexx makes the handshake and
+checks the certificate for the name as a host name, so that its <code>SYNTAX 48.4</code>
+says <code>certificate does not match the host name</code>. The null string and a name
+with a NUL are refused as ooRexx refuses them. Ruled by the owner on
+2026-12-19 (#1245).</p>
 <p class="deviation-uses">Stated in <a href="oosockets/tlssocket.html#r-oosockets.tlssocket.deviation.251"><code>oosockets.tlssocket.deviation.251</code></a>.</p>
 <h2 id="deviation-252"><a class="header" href="#deviation-252">252. Reads after a failed server handshake fail again at once</a></h2>
 <p>After the handshake of a <code>TLSServerSocket</code>'s accepted socket has failed, every
@@ -164041,25 +164318,27 @@ owner ruled on 2026-12-21 that correxxt preserves the reusable socket state
 <h2 id="deviation-259"><a class="header" href="#deviation-259">259. YAML is read as its specification says</a></h2>
 <p>Where ooRexx's <code>yaml.cls</code> reads valid YAML as something else than the YAML 1.2.2
 specification says, correxxt's follows the specification
-(<a href="packages/yaml.html#r-pkg.yaml.deviation.259">rule</a>). The rule lists the kinds of text: flow
-collections with an anchor or a tag, pairs in flow sequences, keys without a
+(<a href="packages/yaml.html#r-pkg.yaml.deviation.259">rule</a>). The rule lists the kinds of text: pairs in flow sequences, keys without a
 value, folded blocks, tags, merge keys, long numbers and documents that are null.
 ooRexx reads such a text without an error and answers another object, often a
 string. Flow collections more than 255 deep are refused, a limit of the parser
 that ooRexx does not have. In double quotes <code>\x</code> stands for a character, and ooRexx
 answers a byte. A text that is no YAML is refused, while ooRexx often answers an
 object, such as what comes before the fault. One kind is read all the same: a plain scalar in a flow
-collection that goes on at the left edge. Ruled by the owner on 2026-12-23 (#2069, #2082).</p>
+collection that goes on at the left edge. Ruled by the owner on 2026-12-23 (#2069, #2082). Narrowed for
+flow collections with an anchor or a tag (ooRexx r14381, upstream bug #2337).</p>
 <p class="deviation-uses">Stated in <a href="packages/yaml.html#r-pkg.yaml.deviation.259"><code>pkg.yaml.deviation.259</code></a>.</p>
 <h2 id="deviation-260"><a class="header" href="#deviation-260">260. YAML that is written reads back as the same object</a></h2>
 <p>correxxt's <code>yaml.cls</code> writes a negative number plain, and quotes each string that
 would be read as something else (<a href="packages/yaml.html#r-pkg.yaml.deviation.260">rule</a>). ooRexx's puts
 a negative number in quotes, which makes it a string for other YAML readers, and
-writes some strings, anchors and merged mappings so that they do not come back.
+writes some strings, the anchors of tagged objects and some merged mappings so that they do
+not come back.
 A collection that is in more than one place gets an anchor also where the program
 gives none, so it is still one object when it is read, and a short text of nested
 aliases does not grow without bound when it is written again. The owner ruled on
-the negative numbers, the strings and the anchors on 2026-12-23 (#2069).</p>
+the negative numbers, the strings and the anchors on 2026-12-23 (#2069). Narrowed for
+the anchors of sequences in sequences (ooRexx r14381, upstream bug #2337).</p>
 <p class="deviation-uses">Stated in <a href="packages/yaml.html#r-pkg.yaml.deviation.260"><code>pkg.yaml.deviation.260</code></a>.</p>
 <h2 id="deviation-261"><a class="header" href="#deviation-261">261. CSV that is written is valid</a></h2>
 <p>correxxt's <code>csvStream.cls</code> writes valid CSV and reads all of it
@@ -164076,27 +164355,15 @@ by the owner on 2026-12-23 (#2070, #2082), and for <code>skipBOM?</code> on 2026
 <p class="deviation-uses">Stated in <a href="packages/csvstream.html#r-pkg.csvstream.deviation.261"><code>pkg.csvstream.deviation.261</code></a>, <a href="packages/csvstream.html#r-pkg.csvstream.read.bom.deviation.261"><code>pkg.csvstream.read.bom.deviation.261</code></a>, <a href="packages/csvstream.html#r-pkg.csvstream.write.deviation.261"><code>pkg.csvstream.write.deviation.261</code></a>.</p>
 <h2 id="deviation-262"><a class="header" href="#deviation-262">262. EXECIO loses no data</a></h2>
 <p>correxxt's <code>EXECIO</code> (<a href="hostemu/index.html#r-hostemu.index.deviation.262">rule</a>) works in the cases below where
-ooRexx's loses data, refuses the work or hides an error. <code>HostEmu</code> stands for the
+ooRexx's loses data or hides an error. <code>HostEmu</code> stands for the
 command of that name in IBM's TSO/E and CMS, so IBM's manuals decide where they say
 something. TSO/E is the z/OS 2.1 TSO/E REXX Reference (SA32-0972-00), chapter 10,
 "EXECIO"; CMS is the z/VM 7.5 CMS Commands and Utilities Reference (SC24-6260-75),
-chapter 2, "EXECIO".</p>
+chapter 2, "EXECIO". Narrowed for a file that may not be written, a line with a
+<code>'00'x</code> or of 99,999 characters or more, <code>SKIP LIFO</code>, a number above 2,147,483,647 and
+lines that can't be written, where correxxt and ooRexx answer the same (ooRexx r14363
+and r14366, upstream bugs #2329 and #2335).</p>
 <ul>
-<li>A file that the program may not write is read. ooRexx's refuses it. In TSO/E,
-<code>DISKR</code> opens for input and only <code>DISKRU</code> for update. CMS opens a file for reading
-when the first thing done to it is a read (z/VM 7.4 CMS Macros and Functions
-Reference, SC24-6262-74, "FSREAD", usage note 16).</li>
-<li>A line keeps what comes after a <code>'00'x</code>. ooRexx's cuts it there. Neither manual
-gives that character a meaning in a line. In CMS a null line is one of length 0, and
-a record can be made of nothing but <code>'00'x</code> ("FSREAD", usage note 7).</li>
-<li><code>SKIP LIFO</code> puts nothing on the queue. ooRexx's queues the lines. In both manuals
-<code>SKIP</code> reads lines and puts them nowhere.</li>
-<li>A number above 2,147,483,647 is taken as it is, for the lines to move and for the line
-to begin at. ooRexx's takes it modulo 4,294,967,296, so that it can read the wrong
-lines. CMS allows every whole number from 0 on and TSO/E every decimal number, and
-neither names a limit. The owner chose this for the line to begin at on 2026-12-23.</li>
-<li>A line is read whole however long it is. ooRexx's reads one of 99,999
-characters or more as several lines. The owner chose this on 2026-12-23.</li>
 <li><code>DISKW</code> without a line to write leaves a file alone that is not open: with a count of
 0, and with <code>*</code> or a higher count where the queue is empty or the stem has no line.
 ooRexx's makes the file, or empties it if it is there, so that a program that closes a
@@ -164107,12 +164374,8 @@ becomes of the file, but CMS always writes behind what a file has, so it is neve
 emptied there. The owner chose IBM's rule on 2026-12-23.</li>
 <li>A read that fails answers 103 and raises <code>FAILURE</code>. ooRexx's takes it for the end of
 the file. In CMS it is 100 and the return code of the read, which is 3 for a failed
-operation ("FSREAD"), and in TSO/E 20.</li>
-<li>Lines that can't be written answer 113 on a full disk and 103 after any other error.
-ooRexx's answers 0. Both manuals have a return code other than 0 for this, but not the
-same one: 20 in TSO/E, and in CMS 100 and the return code of the write, which is 13
-for a full disk and 3 for an input or output error. The owner chose CMS's on
-2026-12-23.</li>
+operation (z/VM 7.4 CMS Macros and Functions Reference, SC24-6262-74, "FSREAD"), and
+in TSO/E 20.</li>
 </ul>
 <p class="deviation-uses">Stated in <a href="hostemu/index.html#r-hostemu.index.deviation.262"><code>hostemu.index.deviation.262</code></a>.</p>
 <h2 id="deviation-263"><a class="header" href="#deviation-263">263. An FTP session that goes wrong does not get stuck or mix up data</a></h2>
@@ -164143,19 +164406,19 @@ unguarded, so <code>isGuarded</code> answers <code>0</code> for them; nothing th
 it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).</p>
 <p class="deviation-uses">Stated in <a href="classes/commandcontext.html#r-class.commandcontext.deviation.264"><code>class.commandcontext.deviation.264</code></a>.</p>
 <h2 id="deviation-265"><a class="header" href="#deviation-265">265. A write that fails is not hidden</a></h2>
-<p>An operation that closes a stream, or opens an open one again, answers the
-failure of a write that the stream held and raises NOTREADY
-(<a href="builtins/stream.html#r-bif.stream.deviation.265">rule</a>). ooRexx answers <code>READY:</code> or 0 and raises
-nothing, so a program that fills a disk loses lines and is told that all went
-well. Only <code>FLUSH</code> reports the failure there. The code that sent a command gets
-NOTREADY too for a line that a command handler wrote and the file cannot take,
-where ooRexx says nothing. A <code>SysFileMove</code> to another file system that cannot write the whole file removes the part it wrote
+<p>The code that sent a command gets NOTREADY for each write to a stream that a
+<a href="builtins/stream.html#r-bif.stream.deviation.265">redirection</a> or a command handler makes and the file
+cannot take. ooRexx raises it once, as it closes a stream that the instruction
+names, and says nothing for an instance of <code>Stream</code>. A <code>SysFileMove</code> to another
+file system that cannot write the whole file removes the part it wrote
 (<a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">rule</a>), where ooRexx leaves it. When the last
 write of a copy is cut short, <code>SysFileMove</code> and <code>SysFileCopy</code> answer the system's
 number (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265">rule</a>). ooRexx answers 0 for both, and
 its <code>SysFileMove</code> has then deleted the source. Ruled by the owner on 2026-12-23
-(#2096), on 2026-12-24 for <code>SysFileCopy</code>, and on 2026-12-25 for command handlers.</p>
-<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265"><code>util.sysfilecopy.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/commandoutput.html">CommandOutput</a>, <a href="classes/stream.html">Stream</a>.</p>
+(#2096), on 2026-12-24 for <code>SysFileCopy</code>, and on 2026-12-25 for command handlers.
+Narrowed for the operations of a stream itself, which fail as ooRexx's do (ooRexx
+r14385, upstream bug #2326).</p>
+<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265"><code>util.sysfilecopy.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/commandoutput.html">CommandOutput</a>.</p>
 <h2 id="deviation-266"><a class="header" href="#deviation-266">266. Withdrawn</a></h2>
 <p>A negative fraction that rounds to -1 as the exponent of <code>**</code> is the exponent
 -1, as in ooRexx since upstream bug #2314 (<a href="numbers/arithmetic.html#r-num.arithmetic.exponent.sign">rule</a>).</p>
@@ -164297,19 +164560,15 @@ abnormally. Ruled by the owner on 2026-12-25 (#423).</p>
 kept, as LINEIN keeps it (<a href="instructions/address.html#r-instr.address.deviation.283">rule</a>). ooRexx drops
 it, which is reported as ooRexx bug 2330. Ruled by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="instructions/address.html#r-instr.address.deviation.283"><code>instr.address.deviation.283</code></a>.</p>
-<h2 id="deviation-284"><a class="header" href="#deviation-284">284. A target that is also the input of a command that a condition ends</a></h2>
-<p>A replace empties such a target and the lines written before the condition stay
-in it, as for a target that is not the input
-(<a href="instructions/address.html#r-instr.address.deviation.284">rule</a>). ooRexx leaves it as it was and loses the
-lines, which is reported as ooRexx bug 2331. Ruled by the owner on 2026-12-25.</p>
-<p class="deviation-uses">Stated in <a href="instructions/address.html#r-instr.address.deviation.284"><code>instr.address.deviation.284</code></a>.</p>
-<h2 id="deviation-285"><a class="header" href="#deviation-285">285. FAILURE with the return code <code>.nil</code> under SIGNAL ON ANY</a></h2>
-<p>A command handler that asks for FAILURE with the return code <code>.nil</code> raises
-FAILURE for a trap for ANY too (<a href="classes/commandcontext.html#r-class.commandcontext.deviation.285">rule</a>).
-ooRexx raises NOSTRING there when the command is traced, as it is with the default
-trace setting, which is reported as ooRexx bug 2332. Ruled by the owner on
-2026-12-25.</p>
-<p class="deviation-uses">Stated in <a href="classes/commandcontext.html#r-class.commandcontext.deviation.285"><code>class.commandcontext.deviation.285</code></a>.</p>
+<h2 id="deviation-284"><a class="header" href="#deviation-284">284. Withdrawn</a></h2>
+<p>A target that is also the input of a command that a condition ends keeps the
+lines written before the condition, as in ooRexx r14385
+(<a href="instructions/address.html#r-instr.address.with.ended">rule</a>). Withdrawn when ooRexx fixed its bug 2331
+(r14373).</p>
+<h2 id="deviation-285"><a class="header" href="#deviation-285">285. Withdrawn</a></h2>
+<p>A FAILURE with the return code <code>.nil</code> is what a trap for ANY takes, as in ooRexx
+r14385 (<a href="classes/commandcontext.html#r-class.commandcontext.raise.nil">rule</a>). Withdrawn when ooRexx fixed
+its bug 2332 (r14383).</p>
 <h2 id="deviation-286"><a class="header" href="#deviation-286">286. The time zone after the program asked for the time</a></h2>
 <p>SysGettzname2 answers the same before and after TIME or DATE
 (<a href="rxunixsys/sysgettzname2.html#r-rxunixsys.sysgettzname2.deviation.286">rule</a>). In a zone that no longer has
@@ -164324,11 +164583,9 @@ word it does not know (<a href="builtins/stream.html#r-bif.stream.deviation.287"
 byte and what follows it. <a href="builtins/date.html#r-bif.date.deviation.165">Deviation 165</a> is the same
 for DATE. Ruled by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.287"><code>bif.stream.deviation.287</code></a>.</p>
-<h2 id="deviation-288"><a class="header" href="#deviation-288">288. INIT among the instance methods of DateTime</a></h2>
-<p><code>instanceMethods</code> does not list <code>INIT</code> for <code>DateTime</code>, as for every other built-in
-class but <code>Object</code> (<a href="classes/datetime.html#r-class.datetime.deviation.288">rule</a>). ooRexx lists it. Ruled by the
-owner on 2026-12-25.</p>
-<p class="deviation-uses">Stated in <a href="classes/datetime.html#r-class.datetime.deviation.288"><code>class.datetime.deviation.288</code></a>.</p>
+<h2 id="deviation-288"><a class="header" href="#deviation-288">288. Withdrawn</a></h2>
+<p><code>instanceMethods</code> does not list <code>INIT</code> for <code>DateTime</code>, as in ooRexx r14385
+(<a href="classes/datetime.html#r-class.datetime.instance-methods">rule</a>). Withdrawn on 2026-12-26.</p>
 <h2 id="deviation-289"><a class="header" href="#deviation-289">289. A RETURN after a REPLY that found no memory</a></h2>
 <p>After a REPLY that raised <code>SYNTAX 48.1</code> because its continuation could not be
 had, a RETURN with an expression hands its value to the caller
@@ -164336,12 +164593,9 @@ had, a RETURN with an expression hands its value to the caller
 a REPLY that replied, though the REPLY gave the caller no value. Ruled by the
 owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="instructions/reply.html#r-instr.reply.deviation.289"><code>instr.reply.deviation.289</code></a>.</p>
-<h2 id="deviation-290"><a class="header" href="#deviation-290">290. A record that the file cannot take</a></h2>
-<p>When the system refuses the blanks that LINEOUT fills a record up with, as on a
-full disk, LINEOUT stops, answers 1 and raises NOTREADY, as for any write that
-fails (<a href="builtins/stream.html#r-bif.stream.deviation.290">rule</a>). In ooRexx the LINEOUT never ends.
-Ruled by the owner on 2026-12-25.</p>
-<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.290"><code>bif.stream.deviation.290</code></a>.</p>
+<h2 id="deviation-290"><a class="header" href="#deviation-290">290. Withdrawn</a></h2>
+<p>A LINEOUT to a stream of records ends when the system refuses the blanks, as in
+ooRexx r14385 (<a href="builtins/stream.html#r-bif.stream.write.failed">rule</a>). Withdrawn on 2026-12-26.</p>
 <h2 id="deviation-291"><a class="header" href="#deviation-291">291. A trace line that its setMakeString method refuses</a></h2>
 <p>A line of an error report that a <code>TraceObject~setMakeString</code> method refuses
 is written to standard output, and the rest of the report after it, and the

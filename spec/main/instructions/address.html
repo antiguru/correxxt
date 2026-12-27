@@ -177,7 +177,7 @@
 <pre><code>ADDRESS [name | VALUE expression | (expression)] [command] [WITH redirection]
 </code></pre>
 <p class="references">ANSI: 6.3.2.21, 8.3.1; rexxref: Keyword Instructions &gt; ADDRESS</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-52">D52</a>, <a href="../deviations.html#deviation-283">D283</a>, <a href="../deviations.html#deviation-284">D284</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-52">D52</a>, <a href="../deviations.html#deviation-283">D283</a></p>
 <p>ADDRESS chooses the environment that receives the commands of a program, and
 it can also send a single command to another environment, and redirect where a
 command reads its input and writes its output. This page specifies the forms
@@ -924,7 +924,54 @@ it wrote before: a command that a halt ends while the program waits for it
 (<a href="../concurrency/halt.html#r-conc.halt.deviation.12">the halt rule</a>), and one that a handler written in
 Rexx runs and that ends with a condition the handler raised or did not trap
 (<a href="../classes/commandhandler.html#r-class.commandhandler.conditions.redirected">the conditions rule</a>). The
-condition is raised once those lines are written.</p>
+condition is raised once the redirection has ended: those lines are written, a
+last one without a line end included, and the files are closed. A target that is
+also the input is treated as any other: a replace has emptied it, and it holds
+the lines that were written before the condition.</p>
+<pre><code class="language-rexx">x = .commandhandler~register('spec_addr_ended', .halts~new)
+do write over .array~of(0, 1)
+  .local~write = write
+  do target over .array~of('s.', 'o.')
+    s.0 = 2; s.1 = 'a'; s.2 = 'b'
+    o.0 = 2; o.1 = 'c'; o.2 = 'd'
+    call run
+    say target s.0 s.1 '|' o.0 o.1
+  end
+end
+x = .commandhandler~deregister('spec_addr_ended')
+exit
+run:
+  signal on halt
+  interpret "address spec_addr_ended 'x' with input stem s. output stem" target
+halt: return
+::class halts inherit commandhandler
+::method command
+  use arg command, context
+  if .write then context~output~lineOut('line')
+  raise halt return 1
+</code></pre>
+<pre><code class="language-output">s. 0 S.1 | 2 c
+o. 2 a | 0 O.1
+s. 1 line | 2 c
+o. 2 a | 1 line
+</code></pre>
+<div class="rule" id="r-instr.address.with.ended.target"><a href="#r-instr.address.with.ended.target">[instr.address.with.ended.target]</a></div>
+<p>A condition that a target raises for a line of a command, and that is raised at
+the command, ends the redirection in the same way: the other target has its lines
+first, and the files are closed.</p>
+<pre><code class="language-rexx">signal on user full
+f = 'spec-address-ended.tmp'
+address system 'printf "a\nb"; echo e &gt;&amp;2' with output stream (f) error using (.full~new)
+say 'not reached'
+full: say condition('c') chars(f) linein(f) linein(f)
+call stream f, 'c', 'close'
+call sysfiledelete f
+::class full inherit OutputStream
+::method lineOut
+  raise user full return 0
+</code></pre>
+<pre><code class="language-output">USER FULL 4 a b
+</code></pre>
 <div class="rule" id="r-instr.address.with.set"><a href="#r-instr.address.with.set">[instr.address.with.set]</a></div>
 <p>A clause with a redirection and no command sets the redirection of the
 environment that it names, and makes that environment current as
@@ -1136,39 +1183,6 @@ call sysfiledelete f
 <pre><code class="language-output">2 61 620D
 2 61 620D
 620D0A
-</code></pre>
-<div class="rule" id="r-instr.address.deviation.284"><a href="#r-instr.address.deviation.284">[instr.address.deviation.284]</a> <a class="deviation-link" href="../deviations.html#deviation-284">Deviation 284</a></div>
-<p>When a condition ends a command, a target that is also the input is treated as
-any other: a replace has emptied it, and it holds the lines that were written
-before the condition, as <a href="#r-instr.address.with.ended">the rule for an ended command</a>
-says. ooRexx leaves such a target as it was and loses the lines, though it
-treats a target that is not the input as correxxt does (<a href="../deviations.html#deviation-284">Deviation 284</a>).</p>
-<pre><code class="language-rexx">x = .commandhandler~register('spec_addr_dev284', .halts~new)
-do write over .array~of(0, 1)
-  .local~write = write
-  do target over .array~of('s.', 'o.')
-    s.0 = 2; s.1 = 'a'; s.2 = 'b'
-    o.0 = 2; o.1 = 'c'; o.2 = 'd'
-    call run
-    say target s.0 s.1 '|' o.0 o.1
-  end
-end
-x = .commandhandler~deregister('spec_addr_dev284')
-exit
-run:
-  signal on halt
-  interpret "address spec_addr_dev284 'x' with input stem s. output stem" target
-halt: return
-::class halts inherit commandhandler
-::method command
-  use arg command, context
-  if .write then context~output~lineOut('line')
-  raise halt return 1
-</code></pre>
-<pre><code class="language-output">s. 0 S.1 | 2 c
-o. 2 a | 0 O.1
-s. 1 line | 2 c
-o. 2 a | 1 line
 </code></pre>
 
                     </main>

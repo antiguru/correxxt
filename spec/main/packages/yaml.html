@@ -365,7 +365,8 @@ E9
 </code></pre>
 <h2 id="anchors-merge-keys-tags-and-directives"><a class="header" href="#anchors-merge-keys-tags-and-directives">Anchors, merge keys, tags and directives</a></h2>
 <div class="rule" id="r-pkg.yaml.read.anchors"><a href="#r-pkg.yaml.read.anchors">[pkg.yaml.read.anchors]</a></div>
-<p>An alias answers the object of the last anchor of its name, so a collection is
+<p>An anchor can be in front of any node but an alias, and a tag before or after it. An
+alias answers the object of the last anchor of its name, so a collection is
 then in two places. The attribute <code>anchorMap</code> is an <code>IdentityTable</code> of the last
 text read, from each object with an anchor to its name. <code>.nil</code> has no entry.</p>
 <pre><code class="language-rexx">parser = .Yaml~new
@@ -373,9 +374,17 @@ lines = .Array~of('base: &amp;b', '  size: 1', 'also: *b')
 value = parser~parseString(lines)
 value['also']['size'] = 2
 say value['base']['size'] parser~anchorMap~class~id parser~anchorMap[value['base']]
+do text over '- &amp;a [x, y]', '- &amp;a {k: 1}', '- &amp;a !t [x]', '- !t &amp;a [x]'
+  value = parser~parseString(.Array~of(text, '- *a'))
+  say value[1]~class~id (value[1] == value[2])
+end
 ::requires "yaml.cls"
 </code></pre>
 <pre><code class="language-output">2 IdentityTable b
+Array 1
+Table 1
+Array 1
+Array 1
 </code></pre>
 <div class="rule" id="r-pkg.yaml.read.merge"><a href="#r-pkg.yaml.read.merge">[pkg.yaml.read.merge]</a></div>
 <p>The key <code>&lt;&lt;</code> gives a mapping the entries of the mapping that is its value, or of
@@ -440,21 +449,19 @@ say parser~resolveTagHandle('!y', directives['tagHandles'])
 <div class="rule" id="r-pkg.yaml.deviation.259"><a href="#r-pkg.yaml.deviation.259">[pkg.yaml.deviation.259]</a> <a class="deviation-link" href="../deviations.html#deviation-259">Deviation 259</a></div>
 <p><code>yaml.cls</code> reads a text as the YAML 1.2.2 specification says where ooRexx's class
 reads valid YAML as something else, and keeps every digit of a number. These are the
-kinds of text that differ. A flow collection with an anchor or a tag is a
-collection, not a string. So are a pair in a flow sequence, <code>[a: 1]</code>, and a key
-without a value in a flow mapping, <code>{a, b: 1}</code>. The lines of a folded block are
+kinds of text that differ. A pair in a flow sequence, <code>[a: 1]</code>, is a mapping, and a
+key without a value in a flow mapping, <code>{a, b: 1}</code>, has the value <code>.nil</code>. The lines of a folded block are
 joined as the specification says also at its start and around lines that are
 indented further. <code>!!str</code>, and any tag that is not of the core schema, leaves a
 scalar the string that is written, and the tags of the core schema read a scalar in
 quotes as well. Of several mappings that are merged, the first with a key counts, a
 merge works in a flow mapping, and <code>"&lt;&lt;"</code> in quotes is an ordinary key. A number
 longer than nine digits is not rounded, nor is a <code>0x</code> or <code>0o</code> number too long to
-read. A document that is null is <code>.nil</code>, not an empty <code>Table</code>. The marks <code>---</code> and
-<code>...</code> on the last line are marks and not text. Flow collections that are more than
+read. A document that is null is <code>.nil</code>, not an empty <code>Table</code>. Flow collections that are more than
 255 deep raise <code>SYNTAX 88.941</code>, and ooRexx reads them. A text that is no YAML raises
 <code>SYNTAX 88.941</code> also where ooRexx's class answers an object, such as what comes before
 the fault. A tab
-can be behind the mark of any key, a comment behind a tab is a comment, a collection
+can be behind the question mark of a key, a comment behind a tab is a comment, a collection
 can be a key without a question mark, and a byte order mark in front of a text is no
 part of it. <code>\x</code> stands for the character of its number in UTF-8, and not for a byte.
 A plain scalar in a flow collection can go on at the left edge, which the
@@ -608,7 +615,7 @@ class puts it in quotes, which other YAML readers take for a string. It also
 writes a text that is read back as the same object where that of ooRexx's class
 is not: <code>&lt;&lt;</code>, <code>...</code>, a text that ends with a colon, <code>0x1F</code> and <code>.INF</code> are in
 quotes. A text that ends with a line feed is indented also where it is the whole
-document. The anchor of a sequence in a sequence is written, and a mapping whose
+document. The anchor of an object with a tag is written, and a mapping whose
 merged mappings have no anchor has their entries. A collection that is in more
 than one place, or in itself, is written once and an alias stands for it
 elsewhere, in the XML form too. If the anchor map has no name for it, or another
@@ -642,7 +649,8 @@ end
 - '0x1F'
 1
 &amp;id001
-- &amp;id002 [a]
+- &amp;id002
+  - a
 - *id002
 - *id001
 2 2

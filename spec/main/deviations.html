@@ -432,14 +432,12 @@ it is called, exit code 120. ooRexx does not check the object and crashes.
 Not covered: a metaclass <code>NEW</code> that answers something other than a class
 raises <code>SYNTAX 99.927</code> (<a href="classes/class.html#r-class.class.metaclass-new">its rule</a>), and a
 native method run on a receiver of the wrong kind raises a trappable
-<code>SYNTAX 98.907</code>, as <a href="classes/object.html#r-class.object.borrowed-native">the rule</a> says.</p>
+<code>SYNTAX 98.901</code>, as <a href="classes/object.html#r-class.object.borrowed-native">the rule</a> says.</p>
 <p class="deviation-uses">Stated in <a href="classes/object.html#r-class.object.deviation.28"><code>class.object.deviation.28</code></a>.</p>
-<h2 id="deviation-29"><a class="header" href="#deviation-29">29. An entry assignment with no value</a></h2>
-<p><code>d~"A="()</code> on a Directory, a StringTable or a Properties, with no argument,
-is refused, exit code 120, and so is <code>d~unknown('A=', args)</code> sent directly
-with an argument array that holds no item. ooRexx stores an unrelated leftover
-value for the first and removes the entry for the second.</p>
-<p class="deviation-uses">Stated in <a href="classes/directory.html#r-class.directory.deviation.29"><code>class.directory.deviation.29</code></a>, <a href="classes/properties.html#r-class.properties.deviation.29"><code>class.properties.deviation.29</code></a>, <a href="classes/stringtable.html#r-class.stringtable.deviation.29"><code>class.stringtable.deviation.29</code></a>. Cited in <a href="concurrency/halt.html">Halt and program end</a>.</p>
+<h2 id="deviation-29"><a class="header" href="#deviation-29">29. Withdrawn</a></h2>
+<p>An entry assignment with no value, such as <code>d~"A="()</code> on a Directory, a
+StringTable or a Properties, removes the entry, as in ooRexx r14385
+(<a href="classes/directory.html#r-class.directory.unknown.no-value">rule</a>). Withdrawn on 2026-12-26.</p>
 <h2 id="deviation-30"><a class="header" href="#deviation-30">30. Withdrawn</a></h2>
 <p>A <code>STRING</code> method that answers an object with no string value: correxxt
 reads the object as its default string value, as ooRexx does since r13624
@@ -497,7 +495,7 @@ value-based: whether equal values are one object, whether <code>~copy</code> ans
 new object, and when a WeakReference to one clears are not specified, and
 <code>objectName=</code> on one is refused, exit code 120. ooRexx keeps per-object state
 on strings, so a name set on one value can appear on another.</p>
-<p class="deviation-uses">Stated in <a href="classes/index.html#r-class.index.deviation.36"><code>class.index.deviation.36</code></a>, <a href="classes/object.html#r-class.object.deviation.36"><code>class.object.deviation.36</code></a>, <a href="classes/string.html#r-class.string.deviation.36"><code>class.string.deviation.36</code></a>, <a href="classes/weakreference.html#r-class.weakreference.deviation.36"><code>class.weakreference.deviation.36</code></a>, <a href="instructions/message.html#r-instr.message.deviation.36"><code>instr.message.deviation.36</code></a>. Cited in <a href="introduction.html">Introduction</a>, <a href="#deviation-31">Deviation 31</a>.</p>
+<p class="deviation-uses">Stated in <a href="classes/index.html#r-class.index.deviation.36"><code>class.index.deviation.36</code></a>, <a href="classes/object.html#r-class.object.deviation.36"><code>class.object.deviation.36</code></a>, <a href="classes/string.html#r-class.string.deviation.36"><code>class.string.deviation.36</code></a>, <a href="classes/weakreference.html#r-class.weakreference.deviation.36"><code>class.weakreference.deviation.36</code></a>, <a href="instructions/message.html#r-instr.message.deviation.36"><code>instr.message.deviation.36</code></a>. Cited in <a href="introduction.html">Introduction</a>, <a href="concurrency/halt.html">Halt and program end</a>, <a href="#deviation-31">Deviation 31</a>.</p>
 <h2 id="deviation-37"><a class="header" href="#deviation-37">37. SysStemSort writes back by tail</a></h2>
 <p>SysStemSort assigns the sorted values to the stem by tail. If a STRING
 method run during the sort empties the stem, ooRexx writes into variables the
@@ -808,12 +806,12 @@ it is killed. Narrowed by the owner on 2026-11-24 (ooRexx r13624, upstream
 <p>RegularExpression <code>match</code> or <code>pos</code> with no pattern, and <code>match</code>, <code>pos</code> or
 <code>parse</code> after <code>uninit</code>, and SysWordexp of a word list it rejects raise a
 condition. ooRexx crashes. The RegularExpression cases raise <code>SYNTAX 98.901</code>,
-ruled by the owner on 2026-12-07 (#1396). A RegularExpression pattern that
-nests groups and alternatives more than 99999 levels deep raises <code>SYNTAX 5</code>,
-where ooRexx runs out of stack, ruled by the owner on 2026-12-12 (#1562).
+ruled by the owner on 2026-12-07 (#1396).
 Narrowed for a missing group of SysGetgrnam and SysGetgrgid and for a
 SockSelect entry that is no socket, which answer as ooRexx does (ooRexx
-r14327, upstream bugs #2301 and #2302).</p>
+r14327, upstream bugs #2301 and #2302), and for a RegularExpression pattern
+that nests groups too deep or has many alternatives (ooRexx r14345, upstream
+bug #2321).</p>
 <p class="deviation-uses">Stated in <a href="classes/regularexpression.html#r-class.regularexpression.deviation.88"><code>class.regularexpression.deviation.88</code></a>.</p>
 <h2 id="deviation-89"><a class="header" href="#deviation-89">89. Line numbers of rewritten extension packages</a></h2>
 <p><code>rxregexp.cls</code>, <code>socket.cls</code>, <code>streamsocket.cls</code>, <code>mime.cls</code>, <code>smtp.cls</code> and
@@ -1908,27 +1906,21 @@ On r13934 SIGL names the next clause. The control gives 11 on correxxt and
 <p class="deviation-uses">Stated in <a href="instructions/finally.html#r-instr.finally.deviation.209"><code>instr.finally.deviation.209</code></a>.</p>
 <h2 id="deviation-210"><a class="header" href="#deviation-210">210. A DateTime period boundary outside the range</a></h2>
 <p><code>DateTime</code>'s <code>startOf</code> and <code>endOf</code> raise <code>SYNTAX 88.917</code> exactly where the
-boundary they answer lies outside the range of a <code>DateTime</code>, and answer the
-last microsecond of 9999 as the end of a period that ends then. ooRexx raises
-<code>SYNTAX 40.19</code> from an inner DATE call where the boundary of a minute, hour,
-day, week, month or quarter is outside the range, and refuses <code>endOf</code> for a
-period that ends at the last microsecond of 9999. It also refuses both
-methods, whatever the shift, where the receiver's own week, decade, century or
-millennium starts before year 1 (<a href="classes/datetime.html#r-class.datetime.deviation.210">rule</a>).
+boundary they answer lies outside the range of a <code>DateTime</code>. ooRexx's <code>endOf</code>
+raises it too for an end inside the range where the period, a week, a decade, a
+century or a millennium, starts before year 1. For a shift of quarters, decades,
+centuries or millennia that stands for a count of months or years with more than
+nine digits, ooRexx raises <code>SYNTAX 88.903</code>
+(<a href="classes/datetime.html#r-class.datetime.deviation.210">rule</a>).
 Ruled by the owner on 2026-12-11 (#1456).</p>
 <p class="deviation-uses">Stated in <a href="classes/datetime.html#r-class.datetime.deviation.210"><code>class.datetime.deviation.210</code></a>.</p>
-<h2 id="deviation-211"><a class="header" href="#deviation-211">211. DateTime endOf's day abbreviation</a></h2>
-<p><code>DateTime</code>'s <code>endOf</code> takes the abbreviations of a period that <code>startOf</code>
-takes, so <code>D</code> names a day. ooRexx's <code>endOf</code> raises <code>SYNTAX 88.916</code> for <code>D</code>
-and needs <code>DA</code> (<a href="classes/datetime.html#r-class.datetime.deviation.211">rule</a>). Ruled by the owner
-on 2026-12-11 (#1456).</p>
-<p class="deviation-uses">Stated in <a href="classes/datetime.html#r-class.datetime.deviation.211"><code>class.datetime.deviation.211</code></a>.</p>
-<h2 id="deviation-212"><a class="header" href="#deviation-212">212. DateTime's negative first weekday</a></h2>
-<p>A first weekday given to <code>DateTime</code>'s <code>startOf</code> or <code>endOf</code> raises <code>SYNTAX 88.916</code> for a negative number, as for any other number outside 0 to 7. ooRexx
-takes a negative whole number and starts the week on the day it names modulo 7,
-while it refuses 8 and over (<a href="classes/datetime.html#r-class.datetime.deviation.212">rule</a>). Ruled by
-the owner on 2026-12-11 (#1456).</p>
-<p class="deviation-uses">Stated in <a href="classes/datetime.html#r-class.datetime.deviation.212"><code>class.datetime.deviation.212</code></a>.</p>
+<h2 id="deviation-211"><a class="header" href="#deviation-211">211. Withdrawn</a></h2>
+<p><code>D</code> names a day for <code>DateTime</code>'s <code>endOf</code> as for <code>startOf</code>, as in ooRexx r14385
+(<a href="classes/datetime.html#r-class.datetime.period.names">rule</a>). Withdrawn on 2026-12-26.</p>
+<h2 id="deviation-212"><a class="header" href="#deviation-212">212. Withdrawn</a></h2>
+<p>A negative first weekday given to <code>DateTime</code>'s <code>startOf</code> or <code>endOf</code> raises
+<code>SYNTAX 88.916</code>, as in ooRexx r14385 (<a href="classes/datetime.html#r-class.datetime.period.weekday">rule</a>).
+Withdrawn on 2026-12-26.</p>
 <h2 id="deviation-213"><a class="header" href="#deviation-213">213. An array read from a VariableReference</a></h2>
 <p>Where an array is read from a <code>VariableReference</code>, it is read from the value of
 the variable: <code>DO OVER</code> a reference iterates the items of the array the variable
@@ -2195,15 +2187,10 @@ was for keeps its value (<a href="instructions/do.html#r-instr.do.deviation.243"
 nothing: it drops that variable for the pass and goes on with the loop. Ruled
 by the owner on 2026-12-18 (#1863).</p>
 <p class="deviation-uses">Stated in <a href="instructions/do.html#r-instr.do.deviation.243"><code>instr.do.deviation.243</code></a>.</p>
-<h2 id="deviation-244"><a class="header" href="#deviation-244">244. A writeLines that raises leaves no file</a></h2>
+<h2 id="deviation-244"><a class="header" href="#deviation-244">244. Withdrawn</a></h2>
 <p><code>File~writeLines</code> reads the collection and the strings of its items before it
-opens the file, so a call that raises neither creates the file nor changes one
-that exists (<a href="classes/file.html#r-class.file.deviation.244">rule</a>). ooRexx opens the file after
-it checks the mode and before it reads the collection: when it then raises,
-such as <code>SYNTAX 98.913</code> for a collection whose <code>request</code> answers no array, a
-file that did not exist is left behind empty, and with <code>Replace</code> an existing
-file is left emptied. Ruled by the owner on 2026-12-18 (#1855).</p>
-<p class="deviation-uses">Stated in <a href="classes/file.html#r-class.file.deviation.244"><code>class.file.deviation.244</code></a>.</p>
+opens the file, as in ooRexx r14385 (<a href="classes/file.html#r-class.file.writelines">rule</a>). Withdrawn
+on 2026-12-26.</p>
 <h2 id="deviation-245"><a class="header" href="#deviation-245">245. A HALT pending as a CATCH or FINALLY clause starts</a></h2>
 <p>A HALT that the host asks for while a clause runs, and that is still to be
 taken when the CATCH clause that takes the clause's condition, or the FINALLY
@@ -2255,12 +2242,14 @@ with names are written out in full on correxxt and on ooRexx r14230. See the
 2026-12-21.</p>
 <h2 id="deviation-251"><a class="header" href="#deviation-251">251. A TLS name that is no host name is refused</a></h2>
 <p><code>startTLS</code> of the <code>oosockets.cls</code> package, given a name that is no host name
-or address, such as <code>""</code>, raises <code>SYNTAX 48.4</code> with <code>not a host name or address</code> before any handshake and closes the socket, and <code>TLSSocket~new</code> given
-such a host raises the same before it connects
-(<a href="oosockets/tlssocket.html#r-oosockets.tlssocket.deviation.251">rule</a>). ooRexx r13934 starts the
-handshake with the name: with <code>""</code> it checks no name, so that a certificate
-made for another host is accepted, and another name is checked as a host name. Ruled by
-the owner on 2026-12-19 (#1245).</p>
+or address, such as <code>127.1</code>, <code>.example</code> or <code>a..b</code>, raises <code>SYNTAX 48.4</code> with
+<code>not a host name or address</code> before any handshake and closes the socket, and
+<code>TLSSocket~new</code> given such a host raises the same before it connects
+(<a href="oosockets/tlssocket.html#r-oosockets.tlssocket.deviation.251">rule</a>). ooRexx makes the handshake and
+checks the certificate for the name as a host name, so that its <code>SYNTAX 48.4</code>
+says <code>certificate does not match the host name</code>. The null string and a name
+with a NUL are refused as ooRexx refuses them. Ruled by the owner on
+2026-12-19 (#1245).</p>
 <p class="deviation-uses">Stated in <a href="oosockets/tlssocket.html#r-oosockets.tlssocket.deviation.251"><code>oosockets.tlssocket.deviation.251</code></a>.</p>
 <h2 id="deviation-252"><a class="header" href="#deviation-252">252. Reads after a failed server handshake fail again at once</a></h2>
 <p>After the handshake of a <code>TLSServerSocket</code>'s accepted socket has failed, every
@@ -2328,25 +2317,27 @@ owner ruled on 2026-12-21 that correxxt preserves the reusable socket state
 <h2 id="deviation-259"><a class="header" href="#deviation-259">259. YAML is read as its specification says</a></h2>
 <p>Where ooRexx's <code>yaml.cls</code> reads valid YAML as something else than the YAML 1.2.2
 specification says, correxxt's follows the specification
-(<a href="packages/yaml.html#r-pkg.yaml.deviation.259">rule</a>). The rule lists the kinds of text: flow
-collections with an anchor or a tag, pairs in flow sequences, keys without a
+(<a href="packages/yaml.html#r-pkg.yaml.deviation.259">rule</a>). The rule lists the kinds of text: pairs in flow sequences, keys without a
 value, folded blocks, tags, merge keys, long numbers and documents that are null.
 ooRexx reads such a text without an error and answers another object, often a
 string. Flow collections more than 255 deep are refused, a limit of the parser
 that ooRexx does not have. In double quotes <code>\x</code> stands for a character, and ooRexx
 answers a byte. A text that is no YAML is refused, while ooRexx often answers an
 object, such as what comes before the fault. One kind is read all the same: a plain scalar in a flow
-collection that goes on at the left edge. Ruled by the owner on 2026-12-23 (#2069, #2082).</p>
+collection that goes on at the left edge. Ruled by the owner on 2026-12-23 (#2069, #2082). Narrowed for
+flow collections with an anchor or a tag (ooRexx r14381, upstream bug #2337).</p>
 <p class="deviation-uses">Stated in <a href="packages/yaml.html#r-pkg.yaml.deviation.259"><code>pkg.yaml.deviation.259</code></a>.</p>
 <h2 id="deviation-260"><a class="header" href="#deviation-260">260. YAML that is written reads back as the same object</a></h2>
 <p>correxxt's <code>yaml.cls</code> writes a negative number plain, and quotes each string that
 would be read as something else (<a href="packages/yaml.html#r-pkg.yaml.deviation.260">rule</a>). ooRexx's puts
 a negative number in quotes, which makes it a string for other YAML readers, and
-writes some strings, anchors and merged mappings so that they do not come back.
+writes some strings, the anchors of tagged objects and some merged mappings so that they do
+not come back.
 A collection that is in more than one place gets an anchor also where the program
 gives none, so it is still one object when it is read, and a short text of nested
 aliases does not grow without bound when it is written again. The owner ruled on
-the negative numbers, the strings and the anchors on 2026-12-23 (#2069).</p>
+the negative numbers, the strings and the anchors on 2026-12-23 (#2069). Narrowed for
+the anchors of sequences in sequences (ooRexx r14381, upstream bug #2337).</p>
 <p class="deviation-uses">Stated in <a href="packages/yaml.html#r-pkg.yaml.deviation.260"><code>pkg.yaml.deviation.260</code></a>.</p>
 <h2 id="deviation-261"><a class="header" href="#deviation-261">261. CSV that is written is valid</a></h2>
 <p>correxxt's <code>csvStream.cls</code> writes valid CSV and reads all of it
@@ -2363,27 +2354,15 @@ by the owner on 2026-12-23 (#2070, #2082), and for <code>skipBOM?</code> on 2026
 <p class="deviation-uses">Stated in <a href="packages/csvstream.html#r-pkg.csvstream.deviation.261"><code>pkg.csvstream.deviation.261</code></a>, <a href="packages/csvstream.html#r-pkg.csvstream.read.bom.deviation.261"><code>pkg.csvstream.read.bom.deviation.261</code></a>, <a href="packages/csvstream.html#r-pkg.csvstream.write.deviation.261"><code>pkg.csvstream.write.deviation.261</code></a>.</p>
 <h2 id="deviation-262"><a class="header" href="#deviation-262">262. EXECIO loses no data</a></h2>
 <p>correxxt's <code>EXECIO</code> (<a href="hostemu/index.html#r-hostemu.index.deviation.262">rule</a>) works in the cases below where
-ooRexx's loses data, refuses the work or hides an error. <code>HostEmu</code> stands for the
+ooRexx's loses data or hides an error. <code>HostEmu</code> stands for the
 command of that name in IBM's TSO/E and CMS, so IBM's manuals decide where they say
 something. TSO/E is the z/OS 2.1 TSO/E REXX Reference (SA32-0972-00), chapter 10,
 "EXECIO"; CMS is the z/VM 7.5 CMS Commands and Utilities Reference (SC24-6260-75),
-chapter 2, "EXECIO".</p>
+chapter 2, "EXECIO". Narrowed for a file that may not be written, a line with a
+<code>'00'x</code> or of 99,999 characters or more, <code>SKIP LIFO</code>, a number above 2,147,483,647 and
+lines that can't be written, where correxxt and ooRexx answer the same (ooRexx r14363
+and r14366, upstream bugs #2329 and #2335).</p>
 <ul>
-<li>A file that the program may not write is read. ooRexx's refuses it. In TSO/E,
-<code>DISKR</code> opens for input and only <code>DISKRU</code> for update. CMS opens a file for reading
-when the first thing done to it is a read (z/VM 7.4 CMS Macros and Functions
-Reference, SC24-6262-74, "FSREAD", usage note 16).</li>
-<li>A line keeps what comes after a <code>'00'x</code>. ooRexx's cuts it there. Neither manual
-gives that character a meaning in a line. In CMS a null line is one of length 0, and
-a record can be made of nothing but <code>'00'x</code> ("FSREAD", usage note 7).</li>
-<li><code>SKIP LIFO</code> puts nothing on the queue. ooRexx's queues the lines. In both manuals
-<code>SKIP</code> reads lines and puts them nowhere.</li>
-<li>A number above 2,147,483,647 is taken as it is, for the lines to move and for the line
-to begin at. ooRexx's takes it modulo 4,294,967,296, so that it can read the wrong
-lines. CMS allows every whole number from 0 on and TSO/E every decimal number, and
-neither names a limit. The owner chose this for the line to begin at on 2026-12-23.</li>
-<li>A line is read whole however long it is. ooRexx's reads one of 99,999
-characters or more as several lines. The owner chose this on 2026-12-23.</li>
 <li><code>DISKW</code> without a line to write leaves a file alone that is not open: with a count of
 0, and with <code>*</code> or a higher count where the queue is empty or the stem has no line.
 ooRexx's makes the file, or empties it if it is there, so that a program that closes a
@@ -2394,12 +2373,8 @@ becomes of the file, but CMS always writes behind what a file has, so it is neve
 emptied there. The owner chose IBM's rule on 2026-12-23.</li>
 <li>A read that fails answers 103 and raises <code>FAILURE</code>. ooRexx's takes it for the end of
 the file. In CMS it is 100 and the return code of the read, which is 3 for a failed
-operation ("FSREAD"), and in TSO/E 20.</li>
-<li>Lines that can't be written answer 113 on a full disk and 103 after any other error.
-ooRexx's answers 0. Both manuals have a return code other than 0 for this, but not the
-same one: 20 in TSO/E, and in CMS 100 and the return code of the write, which is 13
-for a full disk and 3 for an input or output error. The owner chose CMS's on
-2026-12-23.</li>
+operation (z/VM 7.4 CMS Macros and Functions Reference, SC24-6262-74, "FSREAD"), and
+in TSO/E 20.</li>
 </ul>
 <p class="deviation-uses">Stated in <a href="hostemu/index.html#r-hostemu.index.deviation.262"><code>hostemu.index.deviation.262</code></a>.</p>
 <h2 id="deviation-263"><a class="header" href="#deviation-263">263. An FTP session that goes wrong does not get stuck or mix up data</a></h2>
@@ -2430,19 +2405,19 @@ unguarded, so <code>isGuarded</code> answers <code>0</code> for them; nothing th
 it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).</p>
 <p class="deviation-uses">Stated in <a href="classes/commandcontext.html#r-class.commandcontext.deviation.264"><code>class.commandcontext.deviation.264</code></a>.</p>
 <h2 id="deviation-265"><a class="header" href="#deviation-265">265. A write that fails is not hidden</a></h2>
-<p>An operation that closes a stream, or opens an open one again, answers the
-failure of a write that the stream held and raises NOTREADY
-(<a href="builtins/stream.html#r-bif.stream.deviation.265">rule</a>). ooRexx answers <code>READY:</code> or 0 and raises
-nothing, so a program that fills a disk loses lines and is told that all went
-well. Only <code>FLUSH</code> reports the failure there. The code that sent a command gets
-NOTREADY too for a line that a command handler wrote and the file cannot take,
-where ooRexx says nothing. A <code>SysFileMove</code> to another file system that cannot write the whole file removes the part it wrote
+<p>The code that sent a command gets NOTREADY for each write to a stream that a
+<a href="builtins/stream.html#r-bif.stream.deviation.265">redirection</a> or a command handler makes and the file
+cannot take. ooRexx raises it once, as it closes a stream that the instruction
+names, and says nothing for an instance of <code>Stream</code>. A <code>SysFileMove</code> to another
+file system that cannot write the whole file removes the part it wrote
 (<a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">rule</a>), where ooRexx leaves it. When the last
 write of a copy is cut short, <code>SysFileMove</code> and <code>SysFileCopy</code> answer the system's
 number (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265">rule</a>). ooRexx answers 0 for both, and
 its <code>SysFileMove</code> has then deleted the source. Ruled by the owner on 2026-12-23
-(#2096), on 2026-12-24 for <code>SysFileCopy</code>, and on 2026-12-25 for command handlers.</p>
-<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265"><code>util.sysfilecopy.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/commandoutput.html">CommandOutput</a>, <a href="classes/stream.html">Stream</a>.</p>
+(#2096), on 2026-12-24 for <code>SysFileCopy</code>, and on 2026-12-25 for command handlers.
+Narrowed for the operations of a stream itself, which fail as ooRexx's do (ooRexx
+r14385, upstream bug #2326).</p>
+<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.265"><code>util.sysfilecopy.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/commandoutput.html">CommandOutput</a>.</p>
 <h2 id="deviation-266"><a class="header" href="#deviation-266">266. Withdrawn</a></h2>
 <p>A negative fraction that rounds to -1 as the exponent of <code>**</code> is the exponent
 -1, as in ooRexx since upstream bug #2314 (<a href="numbers/arithmetic.html#r-num.arithmetic.exponent.sign">rule</a>).</p>
@@ -2584,19 +2559,15 @@ abnormally. Ruled by the owner on 2026-12-25 (#423).</p>
 kept, as LINEIN keeps it (<a href="instructions/address.html#r-instr.address.deviation.283">rule</a>). ooRexx drops
 it, which is reported as ooRexx bug 2330. Ruled by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="instructions/address.html#r-instr.address.deviation.283"><code>instr.address.deviation.283</code></a>.</p>
-<h2 id="deviation-284"><a class="header" href="#deviation-284">284. A target that is also the input of a command that a condition ends</a></h2>
-<p>A replace empties such a target and the lines written before the condition stay
-in it, as for a target that is not the input
-(<a href="instructions/address.html#r-instr.address.deviation.284">rule</a>). ooRexx leaves it as it was and loses the
-lines, which is reported as ooRexx bug 2331. Ruled by the owner on 2026-12-25.</p>
-<p class="deviation-uses">Stated in <a href="instructions/address.html#r-instr.address.deviation.284"><code>instr.address.deviation.284</code></a>.</p>
-<h2 id="deviation-285"><a class="header" href="#deviation-285">285. FAILURE with the return code <code>.nil</code> under SIGNAL ON ANY</a></h2>
-<p>A command handler that asks for FAILURE with the return code <code>.nil</code> raises
-FAILURE for a trap for ANY too (<a href="classes/commandcontext.html#r-class.commandcontext.deviation.285">rule</a>).
-ooRexx raises NOSTRING there when the command is traced, as it is with the default
-trace setting, which is reported as ooRexx bug 2332. Ruled by the owner on
-2026-12-25.</p>
-<p class="deviation-uses">Stated in <a href="classes/commandcontext.html#r-class.commandcontext.deviation.285"><code>class.commandcontext.deviation.285</code></a>.</p>
+<h2 id="deviation-284"><a class="header" href="#deviation-284">284. Withdrawn</a></h2>
+<p>A target that is also the input of a command that a condition ends keeps the
+lines written before the condition, as in ooRexx r14385
+(<a href="instructions/address.html#r-instr.address.with.ended">rule</a>). Withdrawn when ooRexx fixed its bug 2331
+(r14373).</p>
+<h2 id="deviation-285"><a class="header" href="#deviation-285">285. Withdrawn</a></h2>
+<p>A FAILURE with the return code <code>.nil</code> is what a trap for ANY takes, as in ooRexx
+r14385 (<a href="classes/commandcontext.html#r-class.commandcontext.raise.nil">rule</a>). Withdrawn when ooRexx fixed
+its bug 2332 (r14383).</p>
 <h2 id="deviation-286"><a class="header" href="#deviation-286">286. The time zone after the program asked for the time</a></h2>
 <p>SysGettzname2 answers the same before and after TIME or DATE
 (<a href="rxunixsys/sysgettzname2.html#r-rxunixsys.sysgettzname2.deviation.286">rule</a>). In a zone that no longer has
@@ -2611,11 +2582,9 @@ word it does not know (<a href="builtins/stream.html#r-bif.stream.deviation.287"
 byte and what follows it. <a href="builtins/date.html#r-bif.date.deviation.165">Deviation 165</a> is the same
 for DATE. Ruled by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.287"><code>bif.stream.deviation.287</code></a>.</p>
-<h2 id="deviation-288"><a class="header" href="#deviation-288">288. INIT among the instance methods of DateTime</a></h2>
-<p><code>instanceMethods</code> does not list <code>INIT</code> for <code>DateTime</code>, as for every other built-in
-class but <code>Object</code> (<a href="classes/datetime.html#r-class.datetime.deviation.288">rule</a>). ooRexx lists it. Ruled by the
-owner on 2026-12-25.</p>
-<p class="deviation-uses">Stated in <a href="classes/datetime.html#r-class.datetime.deviation.288"><code>class.datetime.deviation.288</code></a>.</p>
+<h2 id="deviation-288"><a class="header" href="#deviation-288">288. Withdrawn</a></h2>
+<p><code>instanceMethods</code> does not list <code>INIT</code> for <code>DateTime</code>, as in ooRexx r14385
+(<a href="classes/datetime.html#r-class.datetime.instance-methods">rule</a>). Withdrawn on 2026-12-26.</p>
 <h2 id="deviation-289"><a class="header" href="#deviation-289">289. A RETURN after a REPLY that found no memory</a></h2>
 <p>After a REPLY that raised <code>SYNTAX 48.1</code> because its continuation could not be
 had, a RETURN with an expression hands its value to the caller
@@ -2623,12 +2592,9 @@ had, a RETURN with an expression hands its value to the caller
 a REPLY that replied, though the REPLY gave the caller no value. Ruled by the
 owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="instructions/reply.html#r-instr.reply.deviation.289"><code>instr.reply.deviation.289</code></a>.</p>
-<h2 id="deviation-290"><a class="header" href="#deviation-290">290. A record that the file cannot take</a></h2>
-<p>When the system refuses the blanks that LINEOUT fills a record up with, as on a
-full disk, LINEOUT stops, answers 1 and raises NOTREADY, as for any write that
-fails (<a href="builtins/stream.html#r-bif.stream.deviation.290">rule</a>). In ooRexx the LINEOUT never ends.
-Ruled by the owner on 2026-12-25.</p>
-<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.290"><code>bif.stream.deviation.290</code></a>.</p>
+<h2 id="deviation-290"><a class="header" href="#deviation-290">290. Withdrawn</a></h2>
+<p>A LINEOUT to a stream of records ends when the system refuses the blanks, as in
+ooRexx r14385 (<a href="builtins/stream.html#r-bif.stream.write.failed">rule</a>). Withdrawn on 2026-12-26.</p>
 <h2 id="deviation-291"><a class="header" href="#deviation-291">291. A trace line that its setMakeString method refuses</a></h2>
 <p>A line of an error report that a <code>TraceObject~setMakeString</code> method refuses
 is written to standard output, and the rest of the report after it, and the

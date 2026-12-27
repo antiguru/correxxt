@@ -577,6 +577,13 @@ wait; the other activities run on, and may call the package meanwhile.</p>
 <p>A halt ends a wait for the network at once, a halt of the activity's message by
 <code>Message~halt</code> as well as a halt of the program, and the <code>HALT</code> condition is
 then raised at the call that waited.</p>
+<div class="rule" id="r-oosockets.index.timeouts.halt.long"><a href="#r-oosockets.index.timeouts.halt.long">[oosockets.index.timeouts.halt.long]</a></div>
+<p>A halt ends a read or a write of a stream socket that goes on for long without
+a wait too, as one does whose peer sends, or takes, the bytes as fast as they
+go, and the other activities run while it goes on. How soon the halt is seen
+there is not specified. What a read ended so had taken in is kept for the next
+read; <a href="tcpsocket.html#r-oosockets.tcpsocket.bufferoutput.halt">the buffer's rule</a> says what
+becomes of a write's bytes.</p>
 
                     </main>
 

@@ -177,7 +177,7 @@
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-49">D49</a>, <a href="../deviations.html#deviation-55">D55</a>, <a href="../deviations.html#deviation-56">D56</a>, <a href="../deviations.html#deviation-57">D57</a>, <a href="../deviations.html#deviation-59">D59</a>, <a href="../deviations.html#deviation-79">D79</a>, <a href="../deviations.html#deviation-80">D80</a>, <a href="../deviations.html#deviation-100">D100</a>, <a href="../deviations.html#deviation-167">D167</a>, <a href="../deviations.html#deviation-168">D168</a>, <a href="../deviations.html#deviation-171">D171</a>, <a href="../deviations.html#deviation-255">D255</a>, <a href="../deviations.html#deviation-265">D265</a>, <a href="../deviations.html#deviation-272">D272</a>, <a href="../deviations.html#deviation-275">D275</a>, <a href="../deviations.html#deviation-280">D280</a>, <a href="../deviations.html#deviation-287">D287</a>, <a href="../deviations.html#deviation-290">D290</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-49">D49</a>, <a href="../deviations.html#deviation-55">D55</a>, <a href="../deviations.html#deviation-56">D56</a>, <a href="../deviations.html#deviation-57">D57</a>, <a href="../deviations.html#deviation-59">D59</a>, <a href="../deviations.html#deviation-79">D79</a>, <a href="../deviations.html#deviation-80">D80</a>, <a href="../deviations.html#deviation-100">D100</a>, <a href="../deviations.html#deviation-167">D167</a>, <a href="../deviations.html#deviation-168">D168</a>, <a href="../deviations.html#deviation-171">D171</a>, <a href="../deviations.html#deviation-255">D255</a>, <a href="../deviations.html#deviation-265">D265</a>, <a href="../deviations.html#deviation-272">D272</a>, <a href="../deviations.html#deviation-275">D275</a>, <a href="../deviations.html#deviation-280">D280</a>, <a href="../deviations.html#deviation-287">D287</a></p>
 <p>STREAM asks a <a href="index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -737,7 +737,7 @@ halt: return
 <p><code>OPEN</code> of a stream that is open opens it afresh: the positions are those
 of a stream just opened, the read position at the first character and the
 write position after the last, and the state is <code>READY</code>. An <code>OPEN</code> that cannot
-write what the program wrote to the stream before <a href="#r-bif.stream.deviation.265">fails</a>.</p>
+write what the program wrote to the stream before <a href="#r-bif.stream.write.failed.close">fails</a>.</p>
 <pre><code class="language-rexx">f = 'spec-stream-again.tmp'
 call sysfiledelete f
 call charout f, 'abcdef'
@@ -904,7 +904,7 @@ or LINES) or opens it opens it again on the same input or output, so that
 later reads and writes carry on, as <a href="index.html#r-bif.index.stream.lifetime">the lifetime
 rule</a> says. A <code>QUERY</code> or a <code>FLUSH</code> leaves the
 state as it was. A <code>CLOSE</code> that cannot write what the program wrote before
-<a href="#r-bif.stream.deviation.265">says so</a>.</p>
+<a href="#r-bif.stream.write.failed.close">says so</a>.</p>
 <pre><code class="language-rexx">f = 'spec-stream-close.tmp'
 call sysfiledelete f
 say '['stream(f, 'c', 'close')']' stream(f)
@@ -924,6 +924,37 @@ say '['linein()']' stream('stdin')
 <pre><code class="language-output">READY: UNKNOWN
 [] NOTREADY
 </code></pre>
+<div class="rule" id="r-bif.stream.write.failed"><a href="#r-bif.stream.write.failed">[bif.stream.write.failed]</a></div>
+<p>An instance may hold characters that a program writes to a stream and write
+them to the file later. When a write of them fails, as on a full disk or at a
+limit for the size of files, the operation that made the write fails and raises
+<a href="index.html#r-bif.index.stream.notready">NOTREADY</a>. A LINEOUT or CHAROUT then takes none of
+its string, so the program can write it again: it answers 1, or the number of
+characters in the string, and leaves the state <code>ERROR</code> with the host's number
+for the failure. In a stream of records, blanks that are refused leave the write
+position behind the part of the record that was taken. <code>FLUSH</code> answers <code>ERROR:</code>
+and the host's number. The methods of <a href="../classes/stream.html#r-class.stream.close">the class
+<code>Stream</code></a> do the same.</p>
+<div class="rule" id="r-bif.stream.write.failed.held"><a href="#r-bif.stream.write.failed.held">[bif.stream.write.failed.held]</a></div>
+<p>What a write that fails has not written is still held, so the next operation
+that has to write it writes it, or fails again.</p>
+<div class="rule" id="r-bif.stream.write.failed.read"><a href="#r-bif.stream.write.failed.read">[bif.stream.write.failed.read]</a></div>
+<p>A LINEIN or CHARIN, a LINES that counts the lines, a <code>SEEK</code>, and a LINEOUT or
+CHAROUT that names a position need what is held in the file. While it cannot be
+written they read nothing, move nothing and raise NOTREADY, and the state is
+<code>NOTREADY</code>, or <code>ERROR</code> for a transient stream. LINEIN and CHARIN answer the null
+string, LINES and <code>SEEK</code> 0, LINEOUT 1 and CHAROUT the number of characters in
+its string. <code>QUERY POSITION</code> for the line of a write position answers <code>ERROR:</code>,
+the host's number and its text, and raises NOTREADY too. CHARS and <code>QUERY SIZE</code>
+count what is in the file and raise nothing.</p>
+<div class="rule" id="r-bif.stream.write.failed.close"><a href="#r-bif.stream.write.failed.close">[bif.stream.write.failed.close]</a></div>
+<p>An operation that closes a stream and cannot write what it holds closes it all
+the same, and what was not written is lost. <code>CLOSE</code> answers <code>ERROR:</code> and the
+host's number, LINEOUT given only a name answers 1, and CHAROUT given only a
+name answers 0, the number of characters that it was given and did not write.
+<code>OPEN</code> of a stream that is open answers <code>ERROR:</code> and the host's number, and does
+not open the stream again. Each raises NOTREADY. The state of an instance is
+<code>ERROR</code> until it is opened or closed again.</p>
 <div class="rule" id="r-bif.stream.close.unasked"><a href="#r-bif.stream.close.unasked">[bif.stream.close.unasked]</a></div>
 <p>A close that the program does not ask for raises nothing, whether or not what
 was written reached the file: that of a stream that a method opened when the
@@ -2023,23 +2054,13 @@ depending on what the stream did before. A LINEOUT and a <code>SEEK</code> by li
 refused in the same way for a record that would start at such a position; there
 ooRexx's <code>SEEK</code> answers the line and leaves the state <code>READY</code>.</p>
 <div class="rule" id="r-bif.stream.deviation.265"><a href="#r-bif.stream.deviation.265">[bif.stream.deviation.265]</a> <a class="deviation-link" href="../deviations.html#deviation-265">Deviation 265</a></div>
-<p>An instance may keep characters that a program writes to a stream and write
-them to the file later. When a write of them fails, as on a full disk, the
-operation that closes the stream says so, also where a read or a query made
-the write that failed. <code>CLOSE</code> answers <code>ERROR:</code> and the host's number for the
-failure; LINEOUT given only a name answers 1; CHAROUT given only a name
-answers 0, the number of characters it was given and did not write; and <code>OPEN</code>
-of a stream that is open answers <code>ERROR:</code> and the host's number, and does not
-open the stream again. Each raises <a href="index.html#r-bif.index.stream.notready">NOTREADY</a>,
-and the methods of <a href="../classes/stream.html#r-class.stream.close">the class <code>Stream</code></a> do the same. The
-stream is closed all the same: its state is <code>UNKNOWN</code> afterwards, but <code>ERROR</code>
-for an instance whose <code>open</code> failed, and what could not be written is lost. A
-failure that <code>FLUSH</code> or a write has answered is not answered again. The stream
-that a <a href="../instructions/address.html#r-instr.address.with.stream">redirection</a> writes raises NOTREADY for
-such a failure too, once for each write that fails, so one command can raise it
-several times. So does one that a command handler written in Rexx writes: the
-NOTREADY goes to the code that sent the command, not to the handler (<a href="../classes/commandoutput.html#r-class.commandoutput.written">the
-rule</a>). ooRexx answers <code>READY:</code> or 0 in each case and raises nothing.</p>
+<p>The stream that a <a href="../instructions/address.html#r-instr.address.with.stream">redirection</a> writes, or that a
+command handler written in Rexx writes, raises
+<a href="index.html#r-bif.index.stream.notready">NOTREADY</a> in the code that sent the command, once
+for each <a href="#r-bif.stream.write.failed">write that fails</a>, so one command can raise
+it several times (<a href="../classes/commandoutput.html#r-class.commandoutput.written">the rule for handlers</a>). ooRexx
+raises it once for a stream that the instruction names, as it closes the stream,
+and never for an instance of <code>Stream</code>, which it leaves in the state <code>ERROR</code>.</p>
 <div class="rule" id="r-bif.stream.deviation.272"><a href="#r-bif.stream.deviation.272">[bif.stream.deviation.272]</a> <a class="deviation-link" href="../deviations.html#deviation-272">Deviation 272</a></div>
 <p>Where two streams write to one open file, one of them a <code>HANDLE:n</code> stream, each
 counts only what was written through itself. A LINEOUT or CHAROUT that names a
@@ -2167,13 +2188,6 @@ syntax: say condition('o')~code
 93.0
 93.0
 </code></pre>
-<div class="rule" id="r-bif.stream.deviation.290"><a href="#r-bif.stream.deviation.290">[bif.stream.deviation.290]</a> <a class="deviation-link" href="../deviations.html#deviation-290">Deviation 290</a></div>
-<p>A LINEOUT to a stream of records whose string or blanks the system refuses, as
-on a full disk or at a limit for the size of files, answers 1, leaves the state
-<code>ERROR</code> with the host's number and raises
-<a href="index.html#r-bif.index.stream.notready">NOTREADY</a>. What was written before that stays in
-the file. When it is the blanks that are refused, LINEOUT does not end in ooRexx
-(<a href="../deviations.html#deviation-290">Deviation 290</a>).</p>
 
                     </main>
 

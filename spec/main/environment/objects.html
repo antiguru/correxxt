@@ -468,6 +468,19 @@ say .zqnil~isNil .zqnone .Zq.None .zqnil2
 </code></pre>
 <pre><code class="language-output">1 .ZQNONE .ZQ.NONE .ZQNIL2
 </code></pre>
+<div class="rule" id="r-env.objects.search.no-value"><a href="#r-env.objects.search.no-value">[env.objects.search.no-value]</a></div>
+<p>A method that <code>setMethod</code> gave a directory answers a name by <a href="../classes/directory.html#r-class.directory.at">the read
+rule</a> here as well. One that returns nothing answers
+nothing, so the search goes on to the places after the directory.</p>
+<pre><code class="language-rexx">.local~setMethod('ZQA', 'return')
+.local~setMethod('ZQB', 'return .nil')
+.local~setMethod('ZQC', 'return')
+.environment~zqa = 'in environment'
+.environment~zqb = 'in environment'
+say .zqa '|' .zqb '|' .zqc
+</code></pre>
+<pre><code class="language-output">in environment | The NIL object | .ZQC
+</code></pre>
 <h2 id="what-a-program-may-change"><a class="header" href="#what-a-program-may-change">What a program may change</a></h2>
 <div class="rule" id="r-env.objects.change.entries"><a href="#r-env.objects.change.entries">[env.objects.change.entries]</a></div>
 <p>A program may add to <code>.local</code> and <code>.environment</code> an entry of any name and any

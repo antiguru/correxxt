@@ -4,7 +4,7 @@
 <a href=#4 id=4 data-nosnippet>4</a>
 <a href=#5 id=5 data-nosnippet>5</a><span class="kw">use </span><span class="kw">super</span>::opening::mode_for;
 <a href=#6 id=6 data-nosnippet>6</a><span class="kw">use </span><span class="kw">super</span>::options::{Access, Origin, SeekOptions, Side, Unit};
-<a href=#7 id=7 data-nosnippet>7</a><span class="kw">use super</span>::{refused_position, within_append_extent};
+<a href=#7 id=7 data-nosnippet>7</a><span class="kw">use super</span>::{refused_position, settle, within_append_extent};
 <a href=#8 id=8 data-nosnippet>8</a><span class="kw">use </span><span class="kw">crate</span>::lines::{
 <a href=#9 id=9 data-nosnippet>9</a>    as_position, line_count, line_of, offset_of, read_from, record_start, seek_line,
 <a href=#10 id=10 data-nosnippet>10</a>};
@@ -29,10 +29,10 @@
 <a href=#29 id=29 data-nosnippet>29</a><span class="kw">impl </span>Seekable&lt;<span class="lifetime">'_</span>&gt; {
 <a href=#30 id=30 data-nosnippet>30</a>    <span class="doccomment">/// Sets the positions that `options` name to the place `offset` leads to, and answers the new
 <a href=#31 id=31 data-nosnippet>31</a>    /// position, or the line of it. Where that fails nothing moves, and the error is the state
-<a href=#32 id=32 data-nosnippet>32</a>    /// that the stream is left in (`bif.stream.seek`, `bif.stream.seek.line`). Either way the file
-<a href=#33 id=33 data-nosnippet>33</a>    /// has all that was written to the stream before.
+<a href=#32 id=32 data-nosnippet>32</a>    /// that the stream is left in (`bif.stream.seek`, `bif.stream.seek.line`). The file has all that
+<a href=#33 id=33 data-nosnippet>33</a>    /// was written to the stream before, or the SEEK fails (`bif.stream.write.failed.read`).
 <a href=#34 id=34 data-nosnippet>34</a>    </span><span class="kw">pub fn </span>seek(<span class="kw-2">&amp;mut </span><span class="self">self</span>, options: SeekOptions, offset: i64) -&gt; <span class="prelude-ty">Result</span>&lt;i64, StreamStatus&gt; {
-<a href=#35 id=35 data-nosnippet>35</a>        <span class="self">self</span>.open.flushed();
+<a href=#35 id=35 data-nosnippet>35</a>        settle(<span class="self">self</span>.open)<span class="question-mark">?</span>;
 <a href=#36 id=36 data-nosnippet>36</a>        <span class="kw">let </span>sides = <span class="self">self</span>.sides(options.side)<span class="question-mark">?</span>;
 <a href=#37 id=37 data-nosnippet>37</a>        <span class="kw">let </span>from = <span class="kw">if </span>sides.read {
 <a href=#38 id=38 data-nosnippet>38</a>            <span class="self">self</span>.open.read_position

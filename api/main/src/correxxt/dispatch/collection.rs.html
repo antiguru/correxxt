@@ -135,7 +135,7 @@
 <a href=#135 id=135 data-nosnippet>135</a>    // -- both of which this crate refused with `a value that is not an array`
 <a href=#136 id=136 data-nosnippet>136</a>    // when the store was `INIT`'s to make.
 <a href=#137 id=137 data-nosnippet>137</a>    </span><span class="kw">if </span>!holds_array_store(interp, receiver) {
-<a href=#138 id=138 data-nosnippet>138</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="kw-2">&amp;</span>interp.receiver_kind_name(<span class="string">"Array"</span>)).into());
+<a href=#138 id=138 data-nosnippet>138</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="string">"Array"</span>).into());
 <a href=#139 id=139 data-nosnippet>139</a>    }
 <a href=#140 id=140 data-nosnippet>140</a>    <span class="kw">let </span>store = interp.alloc_charged(BehaviourId::ARRAY, Body::array(Vec::new()));
 <a href=#141 id=141 data-nosnippet>141</a>    interp.roots.activity_mut().push_temp(store);
@@ -293,7 +293,7 @@
 <a href=#293 id=293 data-nosnippet>293</a>    <span class="comment">// `Array~append` puts at `lastItem + 1`, which the slots keep.
 <a href=#294 id=294 data-nosnippet>294</a>    </span><span class="kw">let </span>(at, length) = <span class="kw">match </span>interp.heap.get(store).map(|object| <span class="kw-2">&amp;</span>object.body) {
 <a href=#295 id=295 data-nosnippet>295</a>        <span class="prelude-val">Some</span>(Body::Array { slots, .. }) =&gt; (slots.last_item(), slots.len()),
-<a href=#296 id=296 data-nosnippet>296</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="kw-2">&amp;</span>interp.receiver_kind_name(<span class="string">"Array"</span>)).into()),
+<a href=#296 id=296 data-nosnippet>296</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#297 id=297 data-nosnippet>297</a>    };
 <a href=#298 id=298 data-nosnippet>298</a>    append_to_array_body(interp, store, item, at, length)
 <a href=#299 id=299 data-nosnippet>299</a>}
@@ -362,7 +362,7 @@
 <a href=#362 id=362 data-nosnippet>362</a>                }
 <a href=#363 id=363 data-nosnippet>363</a>                <span class="prelude-val">Ok</span>(())
 <a href=#364 id=364 data-nosnippet>364</a>            }
-<a href=#365 id=365 data-nosnippet>365</a>            <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="kw-2">&amp;</span>interp.receiver_kind_name(<span class="string">"Array"</span>)).into()),
+<a href=#365 id=365 data-nosnippet>365</a>            <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#366 id=366 data-nosnippet>366</a>        },
 <a href=#367 id=367 data-nosnippet>367</a>    }
 <a href=#368 id=368 data-nosnippet>368</a>}
@@ -399,7 +399,7 @@
 <a href=#399 id=399 data-nosnippet>399</a>            slots.insert(at, item);
 <a href=#400 id=400 data-nosnippet>400</a>            slots.capacity() - before
 <a href=#401 id=401 data-nosnippet>401</a>        }
-<a href=#402 id=402 data-nosnippet>402</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="kw-2">&amp;</span>interp.receiver_kind_name(<span class="string">"Array"</span>)).into()),
+<a href=#402 id=402 data-nosnippet>402</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#403 id=403 data-nosnippet>403</a>    };
 <a href=#404 id=404 data-nosnippet>404</a>    interp.charge_growth(grown * correxxt_core::SLOT_BYTES);
 <a href=#405 id=405 data-nosnippet>405</a>    <span class="prelude-val">Ok</span>(())
@@ -420,7 +420,7 @@
 <a href=#420 id=420 data-nosnippet>420</a>            slots.set_within(at, item);
 <a href=#421 id=421 data-nosnippet>421</a>            <span class="prelude-val">Ok</span>(())
 <a href=#422 id=422 data-nosnippet>422</a>        }
-<a href=#423 id=423 data-nosnippet>423</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="kw-2">&amp;</span>interp.receiver_kind_name(<span class="string">"Array"</span>)).into()),
+<a href=#423 id=423 data-nosnippet>423</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#424 id=424 data-nosnippet>424</a>    }
 <a href=#425 id=425 data-nosnippet>425</a>}
 <a href=#426 id=426 data-nosnippet>426</a>
@@ -449,7 +449,7 @@
 <a href=#449 id=449 data-nosnippet>449</a>            slots.resize(length);
 <a href=#450 id=450 data-nosnippet>450</a>            slots.capacity().saturating_sub(before)
 <a href=#451 id=451 data-nosnippet>451</a>        }
-<a href=#452 id=452 data-nosnippet>452</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="kw-2">&amp;</span>interp.receiver_kind_name(<span class="string">"Array"</span>)).into()),
+<a href=#452 id=452 data-nosnippet>452</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#453 id=453 data-nosnippet>453</a>    };
 <a href=#454 id=454 data-nosnippet>454</a>    interp.charge_growth(grown * correxxt_core::SLOT_BYTES);
 <a href=#455 id=455 data-nosnippet>455</a>    <span class="prelude-val">Ok</span>(())

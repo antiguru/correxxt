@@ -393,7 +393,7 @@ exit
 <div class="rule" id="r-class.regularexpression.parse"><a href="#r-class.regularexpression.parse">[class.regularexpression.parse]</a></div>
 <p><code>parse(pattern, mode)</code> replaces the pattern of the expression and, when <code>mode</code>
 is given, its mode; without it the mode stays what it was. It answers a code:
-0 when the pattern was read, and otherwise one of 1 to 6 that <a href="#r-class.regularexpression.parse.codes">the next
+0 when the pattern was read, and otherwise one of 1 to 7 that <a href="#r-class.regularexpression.parse.codes">the next
 rule</a> lists. The pattern is required.
 The arguments are checked as <a href="#r-class.regularexpression.args">the argument
 rule</a> says, and a <code>mode</code> that is not <code>MAXIMAL</code>
@@ -448,17 +448,19 @@ inside a count: <code>a{</code> and <code>a{3</code>. Code 5 is a count that is 
 below 2, as in <code>a{}</code>, <code>a{x}</code> and <code>a{1}</code>, and a number too large for the
 pattern to be built. Code 6 is a symbolic name in a set that is not one of the
 <a href="#r-class.regularexpression.grammar.names">defined names</a>, or has no closing
-colon: <code>[:foo:]</code> and <code>[:alpha]</code>. <code>position</code> answers the number of characters
+colon: <code>[:foo:]</code> and <code>[:alpha]</code>. Code 7 is a pattern whose <a href="#r-class.regularexpression.nesting">groups are nested too
+deep</a>. <code>position</code> answers the number of characters
 before the one at fault, so 0 when the first character is at fault (<code>*</code>), 1
 for <code>()</code> and 2 for <code>a|*</code>, and the length of the pattern when it ends where
-something has to follow (<code>(a</code>, <code>a|</code>, <code>a\</code>, <code>[</code>, <code>[a</code>, <code>[a-c</code>). Two kinds of
+something has to follow (<code>(a</code>, <code>a|</code>, <code>a\</code>, <code>[</code>, <code>[a</code>, <code>[a-c</code>). Three kinds of
 error count differently. An error in a set other than a missing <code>]</code>, which is
 codes 3 and 6 and a <code>\</code> that ends the pattern inside a set, counts the
 characters up to and including the <code>[</code> (<code>[]</code> 1, <code>xy[a-]</code> 3, <code>[a\</code> 1,
 <code>xy[:foo:]</code> 3), and so does a set that the pattern ends before its first
 member (<code>q[^</code> 2). An error in a count, codes 4 and 5, counts those before its
-<code>{</code> (<code>a{</code> 1, <code>xyz{3</code> 3, <code>xyz{x}</code> 3). The example shows it for a pattern of
-each kind.</p>
+<code>{</code> (<code>a{</code> 1, <code>xyz{3</code> 3, <code>xyz{x}</code> 3). Code 7 counts the characters up to and
+including the <code>(</code> of the group that is too deep. The example shows it for a pattern of
+each kind but the last.</p>
 <pre><code class="language-rexx">re = .RegularExpression~new
 patterns = .array~of('', '*', ')', '()', 'a|', '(a|)', '(a', '[', '[a', '[]')
 patterns~appendAll(.array~of('[a-]', 'a\', 'a{', 'a{3', 'a{}', 'a{1}'))
@@ -623,6 +625,32 @@ empty 1 3 1 0
 nested 1 7
 empty alt 1 1 1
 then c 1 1 1 1
+</code></pre>
+<div class="rule" id="r-class.regularexpression.nesting"><a href="#r-class.regularexpression.nesting">[class.regularexpression.nesting]</a></div>
+<p>A pattern may have groups nested up to 1000 deep. The first <code>(</code> that opens a
+group inside 1000 others is error 7, whatever follows it, so <code>new</code> raises
+<code>SYNTAX 38.0</code> for such a pattern. Only the groups that are open count: a
+pattern may have any number of groups side by side, and any number of
+alternatives.</p>
+<pre><code class="language-rexx">re = .RegularExpression~new
+deep = copies('(', 1000) || 'a' || copies(')', 1000)
+say re~parse(deep) re~position re~match('a')
+say re~parse('xy(' || deep || ')') re~position
+say re~parse(copies('(', 1001)) re~position
+say re~parse(copies('(a)', 2000)) re~match(copies('a', 2000))
+say re~parse(copies('ab|', 100000) || 'cd') re~match('cd') re~match('ac')
+signal on syntax
+re = .RegularExpression~new('(' || deep || ')')
+exit
+syntax: say condition('o')~code
+::requires "rxregexp.cls"
+</code></pre>
+<pre><code class="language-output">0 2001 1
+7 1003
+7 1001
+0 1
+0 1 0
+38.0
 </code></pre>
 <div class="rule" id="r-class.regularexpression.grammar.set"><a href="#r-class.regularexpression.grammar.set">[class.regularexpression.grammar.set]</a></div>
 <p>A set in square brackets matches one character that is one of its members. The
@@ -921,38 +949,6 @@ gone~pos('ab') =&gt; 98.901
 gone~parse('ab') =&gt; 98.901
 gone~uninit =&gt; 91.999
 </code></pre>
-<div class="rule" id="r-class.regularexpression.nesting"><a href="#r-class.regularexpression.nesting">[class.regularexpression.nesting]</a></div>
-<p>A pattern may nest groups and alternatives 99999 levels deep, each <code>(</code> and
-each <code>|</code> being a level. A pattern that nests deeper raises <code>SYNTAX 5</code>, which
-is no compile error of the pattern: <code>parse</code> leaves the expression and <code>!POS</code>
-as they were, and <code>new</code> makes no expression. ooRexx runs out of stack and
-crashes on such a pattern, and already on one of about 50000 groups
-(<a href="../deviations.html#deviation-88">Deviation 88</a>). The limit holds in optimised builds, which releases are: a
-correxxt that a plain <code>cargo build</code> makes also runs out of stack and crashes,
-on a pattern nested somewhat less deep than that.</p>
-<pre><code class="language-rexx">re = .RegularExpression~new('b')
-deep = copies('(', 99999) || 'a' || copies(')', 99999)
-say re~parse(deep) re~position re~match('a')
-say re~parse('a' || copies('|a', 99999))
-x = re~parse(deep)
-signal on syntax name a
-say re~parse('(' || deep || ')')
-a: say condition('o')~code re~position re~match('a')
-signal on syntax name b
-say re~parse('a' || copies('|a', 100000))
-b: say condition('o')~code
-signal on syntax name c
-other = .RegularExpression~new('(' || deep || ')')
-c: say condition('o')~code
-::requires "rxregexp.cls"
-</code></pre>
-<pre><code class="language-output no-oracle">0 199999 1
-0
-5.0 199999 1
-5.0
-5.0
-</code></pre>
-<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.regularexpression.deviation.89"><a href="#r-class.regularexpression.deviation.89">[class.regularexpression.deviation.89]</a> <a class="deviation-link" href="../deviations.html#deviation-89">Deviation 89</a></div>
 <p><code>rxregexp.cls</code> is written for
 correxxt, so a traceback that runs through it names correxxt's line numbers

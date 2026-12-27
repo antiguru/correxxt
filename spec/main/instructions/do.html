@@ -788,7 +788,7 @@ try:
     say 'pass' it
   end
   return
-e: say condition('o')~code condition('o')~message
+e: say condition('o')~code
   return
 ::class sup subclass supplier
 ::method init
@@ -797,10 +797,9 @@ e: say condition('o')~code condition('o')~message
   if .local~answer == 'none' then return
   return .local~answer
 </code></pre>
-<pre><code class="language-output no-oracle">34.906 Result of a supplier's AVAILABLE method must be exactly "0" or "1"; found "The NIL object".
-91.999 No result returned from message "AVAILABLE".
+<pre><code class="language-output">34.906
+91.999
 </code></pre>
-<p class="example-status">Not run on the oracle.</p>
 <h2 id="conditions"><a class="header" href="#conditions">Conditions</a></h2>
 <div class="rule" id="r-instr.do.while"><a href="#r-instr.do.while">[instr.do.while]</a></div>
 <p>A WHILE phrase ends the loop when its expression is false. It is tested before

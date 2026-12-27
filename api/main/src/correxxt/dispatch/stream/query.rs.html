@@ -394,104 +394,109 @@
 <a href=#394 id=394 data-nosnippet>394</a>                    <span class="kw">let </span>line = <span class="kw">if </span>shares_offset {
 <a href=#395 id=395 data-nosnippet>395</a>                        line_of_unwritten_output(open, position)
 <a href=#396 id=396 data-nosnippet>396</a>                    } <span class="kw">else </span>{
-<a href=#397 id=397 data-nosnippet>397</a>                        line_of(open, position, record_length)
-<a href=#398 id=398 data-nosnippet>398</a>                    };
-<a href=#399 id=399 data-nosnippet>399</a>                    <span class="kw">let </span>line = <span class="kw">match </span>line {
-<a href=#400 id=400 data-nosnippet>400</a>                        <span class="prelude-val">Ok</span>(line) =&gt; line,
-<a href=#401 id=401 data-nosnippet>401</a>                        <span class="prelude-val">Err</span>(error) =&gt; <span class="kw">return </span>uncounted(interp, receiver, <span class="kw-2">&amp;</span>error),
-<a href=#402 id=402 data-nosnippet>402</a>                    };
-<a href=#403 id=403 data-nosnippet>403</a>                    <span class="kw">if </span>shares_offset &amp;&amp; side == <span class="prelude-val">Some</span>(Side::Write) {
-<a href=#404 id=404 data-nosnippet>404</a>                        told = <span class="prelude-val">Some</span>(LineOuts {
-<a href=#405 id=405 data-nosnippet>405</a>                            count: line - <span class="number">1</span>,
-<a href=#406 id=406 data-nosnippet>406</a>                            end: position,
-<a href=#407 id=407 data-nosnippet>407</a>                            told: <span class="bool-val">true</span>,
-<a href=#408 id=408 data-nosnippet>408</a>                        });
-<a href=#409 id=409 data-nosnippet>409</a>                    }
-<a href=#410 id=410 data-nosnippet>410</a>                    line
-<a href=#411 id=411 data-nosnippet>411</a>                }
-<a href=#412 id=412 data-nosnippet>412</a>            }
-<a href=#413 id=413 data-nosnippet>413</a>        }
-<a href=#414 id=414 data-nosnippet>414</a>    };
-<a href=#415 id=415 data-nosnippet>415</a>    <span class="comment">// The program knows the line of this position now, so a LINEOUT for a later one goes there.
-<a href=#416 id=416 data-nosnippet>416</a>    </span><span class="kw">if let </span><span class="prelude-val">Some</span>(lines) = told {
-<a href=#417 id=417 data-nosnippet>417</a>        <span class="kw">let </span>state = require_mut(interp, receiver)<span class="question-mark">?</span>;
-<a href=#418 id=418 data-nosnippet>418</a>        <span class="kw">if </span>lines.end &gt;= state.line_outs().end {
-<a href=#419 id=419 data-nosnippet>419</a>            state.set_line_outs(lines);
-<a href=#420 id=420 data-nosnippet>420</a>        }
-<a href=#421 id=421 data-nosnippet>421</a>    }
-<a href=#422 id=422 data-nosnippet>422</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text_built(at.to_string().into_bytes())))
-<a href=#423 id=423 data-nosnippet>423</a>}
-<a href=#424 id=424 data-nosnippet>424</a>
-<a href=#425 id=425 data-nosnippet>425</a><span class="doccomment">/// The line that `position` of standard output's file is in: one more than the line ends before it
-<a href=#426 id=426 data-nosnippet>426</a>/// (`bif.stream.query.position`). All of the program's output shares the offset of `file`, so the
-<a href=#427 id=427 data-nosnippet>427</a>/// count leaves it as it was.
-<a href=#428 id=428 data-nosnippet>428</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>line_of_output(file: <span class="kw-2">&amp;mut </span>std::fs::File, position: i64) -&gt; std::io::Result&lt;i64&gt; {
-<a href=#429 id=429 data-nosnippet>429</a>    <span class="kw">use </span>std::io::{Seek, SeekFrom};
-<a href=#430 id=430 data-nosnippet>430</a>    <span class="comment">// Standard output is mostly open for writing only, which its file needn't be.
-<a href=#431 id=431 data-nosnippet>431</a>    </span><span class="kw">if let </span><span class="prelude-val">Ok</span>(<span class="kw-2">mut </span>reader) = opening::reopen_for_reading(file) {
-<a href=#432 id=432 data-nosnippet>432</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="number">1 </span>+ line_ends_between(<span class="kw-2">&amp;mut </span>reader, <span class="number">1</span>, position)<span class="question-mark">?</span>);
-<a href=#433 id=433 data-nosnippet>433</a>    }
-<a href=#434 id=434 data-nosnippet>434</a>    <span class="kw">let </span>offset = file.stream_position()<span class="question-mark">?</span>;
-<a href=#435 id=435 data-nosnippet>435</a>    <span class="kw">let </span>line_ends = line_ends_between(file, <span class="number">1</span>, position);
-<a href=#436 id=436 data-nosnippet>436</a>    file.seek(SeekFrom::Start(offset))<span class="question-mark">?</span>;
-<a href=#437 id=437 data-nosnippet>437</a>    <span class="prelude-val">Ok</span>(<span class="number">1 </span>+ line_ends<span class="question-mark">?</span>)
-<a href=#438 id=438 data-nosnippet>438</a>}
-<a href=#439 id=439 data-nosnippet>439</a>
-<a href=#440 id=440 data-nosnippet>440</a><span class="doccomment">/// [`line_of_output`] for a program's own stream, whose last writes may not be in the file yet. They
-<a href=#441 id=441 data-nosnippet>441</a>/// stay out of it, so that the query changes nothing about where any output goes.
-<a href=#442 id=442 data-nosnippet>442</a></span><span class="kw">fn </span>line_of_unwritten_output(
-<a href=#443 id=443 data-nosnippet>443</a>    open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile,
-<a href=#444 id=444 data-nosnippet>444</a>    position: i64,
-<a href=#445 id=445 data-nosnippet>445</a>) -&gt; std::io::Result&lt;i64&gt; {
-<a href=#446 id=446 data-nosnippet>446</a>    <span class="kw">let </span>(file, held_at, held) = open.with_held();
-<a href=#447 id=447 data-nosnippet>447</a>    <span class="kw">if </span>held.is_empty() {
-<a href=#448 id=448 data-nosnippet>448</a>        <span class="kw">return </span>line_of_output(file, position);
-<a href=#449 id=449 data-nosnippet>449</a>    }
-<a href=#450 id=450 data-nosnippet>450</a>    <span class="kw">let </span>line = line_of_output(file, position.min(as_position(held_at) + <span class="number">1</span>))<span class="question-mark">?</span>;
-<a href=#451 id=451 data-nosnippet>451</a>    <span class="kw">let </span>before = usize::try_from(
-<a href=#452 id=452 data-nosnippet>452</a>        offset_of(position)
-<a href=#453 id=453 data-nosnippet>453</a>            .saturating_sub(<span class="number">1</span>)
-<a href=#454 id=454 data-nosnippet>454</a>            .saturating_sub(held_at),
-<a href=#455 id=455 data-nosnippet>455</a>    );
-<a href=#456 id=456 data-nosnippet>456</a>    <span class="kw">let </span>before = before.map_or(held.len(), |before| before.min(held.len()));
-<a href=#457 id=457 data-nosnippet>457</a>    <span class="kw">let </span>line_ends = held[..before].iter().filter(|byte| <span class="kw-2">**</span>byte == <span class="string">b'\n'</span>).count();
-<a href=#458 id=458 data-nosnippet>458</a>    <span class="prelude-val">Ok</span>(line + memory_count(line_ends))
-<a href=#459 id=459 data-nosnippet>459</a>}
-<a href=#460 id=460 data-nosnippet>460</a>
-<a href=#461 id=461 data-nosnippet>461</a><span class="doccomment">/// What `query` asks of standard output or error on a file, for a stream that has no file of its own
-<a href=#462 id=462 data-nosnippet>462</a>/// there. Nothing is read from it, so its read position stays 1.
-<a href=#463 id=463 data-nosnippet>463</a></span><span class="kw">fn </span>output_position(
-<a href=#464 id=464 data-nosnippet>464</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#465 id=465 data-nosnippet>465</a>    which: StandardStream,
-<a href=#466 id=466 data-nosnippet>466</a>    query: PositionQuery,
-<a href=#467 id=467 data-nosnippet>467</a>) -&gt; std::io::Result&lt;<span class="prelude-ty">Option</span>&lt;i64&gt;&gt; {
-<a href=#468 id=468 data-nosnippet>468</a>    <span class="kw">let </span>at = <span class="kw">match </span>query {
-<a href=#469 id=469 data-nosnippet>469</a>        PositionQuery::Host =&gt; standard_output_position(interp, which, <span class="bool-val">true</span>),
-<a href=#470 id=470 data-nosnippet>470</a>        PositionQuery::Own(<span class="prelude-val">Some</span>(Side::Write), Unit::Char) =&gt; {
-<a href=#471 id=471 data-nosnippet>471</a>            standard_output_position(interp, which, <span class="bool-val">false</span>)
-<a href=#472 id=472 data-nosnippet>472</a>        }
-<a href=#473 id=473 data-nosnippet>473</a>        PositionQuery::Own(<span class="prelude-val">Some</span>(Side::Write), Unit::Line) =&gt; {
-<a href=#474 id=474 data-nosnippet>474</a>            hand_over_written(interp, which);
-<a href=#475 id=475 data-nosnippet>475</a>            <span class="kw">let </span><span class="prelude-val">Some</span>(at) = standard_output_position(interp, which, <span class="bool-val">false</span>) <span class="kw">else </span>{
-<a href=#476 id=476 data-nosnippet>476</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
-<a href=#477 id=477 data-nosnippet>477</a>            };
-<a href=#478 id=478 data-nosnippet>478</a>            <span class="kw">return </span>line_of_output(<span class="kw-2">&amp;mut </span>written_descriptor(which)<span class="question-mark">?</span>, as_position(at)).map(<span class="prelude-val">Some</span>);
-<a href=#479 id=479 data-nosnippet>479</a>        }
-<a href=#480 id=480 data-nosnippet>480</a>        PositionQuery::Own(<span class="prelude-val">Some</span>(Side::Read) | <span class="prelude-val">None</span>, <span class="kw">_</span>) =&gt; <span class="prelude-val">Some</span>(<span class="number">1</span>),
-<a href=#481 id=481 data-nosnippet>481</a>    };
-<a href=#482 id=482 data-nosnippet>482</a>    <span class="prelude-val">Ok</span>(at.map(as_position))
-<a href=#483 id=483 data-nosnippet>483</a>}
-<a href=#484 id=484 data-nosnippet>484</a>
-<a href=#485 id=485 data-nosnippet>485</a><span class="doccomment">/// The answer of a query whose count of lines failed: the error, which is the stream's then, with
-<a href=#486 id=486 data-nosnippet>486</a>/// NOTREADY raised.
-<a href=#487 id=487 data-nosnippet>487</a></span><span class="kw">fn </span>uncounted(
-<a href=#488 id=488 data-nosnippet>488</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#489 id=489 data-nosnippet>489</a>    receiver: ObjRef,
-<a href=#490 id=490 data-nosnippet>490</a>    error: <span class="kw-2">&amp;</span>std::io::Error,
-<a href=#491 id=491 data-nosnippet>491</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#492 id=492 data-nosnippet>492</a>    <span class="kw">let </span>number = error.raw_os_error().unwrap_or(<span class="number">0</span>);
-<a href=#493 id=493 data-nosnippet>493</a>    <span class="kw">let </span><span class="kw-2">mut </span>answer = <span class="string">b"ERROR:"</span>.to_vec();
-<a href=#494 id=494 data-nosnippet>494</a>    append_stream_errno(<span class="kw-2">&amp;mut </span>answer, number);
-<a href=#495 id=495 data-nosnippet>495</a>    notready(interp, receiver, StreamStatus::Error(number), answer)
-<a href=#496 id=496 data-nosnippet>496</a>}
+<a href=#397 id=397 data-nosnippet>397</a>                        <span class="comment">// Only the write position can be behind characters that are held.
+<a href=#398 id=398 data-nosnippet>398</a>                        </span><span class="kw">let </span>settled = <span class="kw">match </span>position == open.write_position {
+<a href=#399 id=399 data-nosnippet>399</a>                            <span class="bool-val">true </span>=&gt; open.flush(),
+<a href=#400 id=400 data-nosnippet>400</a>                            <span class="bool-val">false </span>=&gt; <span class="prelude-val">Ok</span>(()),
+<a href=#401 id=401 data-nosnippet>401</a>                        };
+<a href=#402 id=402 data-nosnippet>402</a>                        settled.and_then(|()| line_of(open, position, record_length))
+<a href=#403 id=403 data-nosnippet>403</a>                    };
+<a href=#404 id=404 data-nosnippet>404</a>                    <span class="kw">let </span>line = <span class="kw">match </span>line {
+<a href=#405 id=405 data-nosnippet>405</a>                        <span class="prelude-val">Ok</span>(line) =&gt; line,
+<a href=#406 id=406 data-nosnippet>406</a>                        <span class="prelude-val">Err</span>(error) =&gt; <span class="kw">return </span>uncounted(interp, receiver, <span class="kw-2">&amp;</span>error),
+<a href=#407 id=407 data-nosnippet>407</a>                    };
+<a href=#408 id=408 data-nosnippet>408</a>                    <span class="kw">if </span>shares_offset &amp;&amp; side == <span class="prelude-val">Some</span>(Side::Write) {
+<a href=#409 id=409 data-nosnippet>409</a>                        told = <span class="prelude-val">Some</span>(LineOuts {
+<a href=#410 id=410 data-nosnippet>410</a>                            count: line - <span class="number">1</span>,
+<a href=#411 id=411 data-nosnippet>411</a>                            end: position,
+<a href=#412 id=412 data-nosnippet>412</a>                            told: <span class="bool-val">true</span>,
+<a href=#413 id=413 data-nosnippet>413</a>                        });
+<a href=#414 id=414 data-nosnippet>414</a>                    }
+<a href=#415 id=415 data-nosnippet>415</a>                    line
+<a href=#416 id=416 data-nosnippet>416</a>                }
+<a href=#417 id=417 data-nosnippet>417</a>            }
+<a href=#418 id=418 data-nosnippet>418</a>        }
+<a href=#419 id=419 data-nosnippet>419</a>    };
+<a href=#420 id=420 data-nosnippet>420</a>    <span class="comment">// The program knows the line of this position now, so a LINEOUT for a later one goes there.
+<a href=#421 id=421 data-nosnippet>421</a>    </span><span class="kw">if let </span><span class="prelude-val">Some</span>(lines) = told {
+<a href=#422 id=422 data-nosnippet>422</a>        <span class="kw">let </span>state = require_mut(interp, receiver)<span class="question-mark">?</span>;
+<a href=#423 id=423 data-nosnippet>423</a>        <span class="kw">if </span>lines.end &gt;= state.line_outs().end {
+<a href=#424 id=424 data-nosnippet>424</a>            state.set_line_outs(lines);
+<a href=#425 id=425 data-nosnippet>425</a>        }
+<a href=#426 id=426 data-nosnippet>426</a>    }
+<a href=#427 id=427 data-nosnippet>427</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text_built(at.to_string().into_bytes())))
+<a href=#428 id=428 data-nosnippet>428</a>}
+<a href=#429 id=429 data-nosnippet>429</a>
+<a href=#430 id=430 data-nosnippet>430</a><span class="doccomment">/// The line that `position` of standard output's file is in: one more than the line ends before it
+<a href=#431 id=431 data-nosnippet>431</a>/// (`bif.stream.query.position`). All of the program's output shares the offset of `file`, so the
+<a href=#432 id=432 data-nosnippet>432</a>/// count leaves it as it was.
+<a href=#433 id=433 data-nosnippet>433</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>line_of_output(file: <span class="kw-2">&amp;mut </span>std::fs::File, position: i64) -&gt; std::io::Result&lt;i64&gt; {
+<a href=#434 id=434 data-nosnippet>434</a>    <span class="kw">use </span>std::io::{Seek, SeekFrom};
+<a href=#435 id=435 data-nosnippet>435</a>    <span class="comment">// Standard output is mostly open for writing only, which its file needn't be.
+<a href=#436 id=436 data-nosnippet>436</a>    </span><span class="kw">if let </span><span class="prelude-val">Ok</span>(<span class="kw-2">mut </span>reader) = opening::reopen_for_reading(file) {
+<a href=#437 id=437 data-nosnippet>437</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="number">1 </span>+ line_ends_between(<span class="kw-2">&amp;mut </span>reader, <span class="number">1</span>, position)<span class="question-mark">?</span>);
+<a href=#438 id=438 data-nosnippet>438</a>    }
+<a href=#439 id=439 data-nosnippet>439</a>    <span class="kw">let </span>offset = file.stream_position()<span class="question-mark">?</span>;
+<a href=#440 id=440 data-nosnippet>440</a>    <span class="kw">let </span>line_ends = line_ends_between(file, <span class="number">1</span>, position);
+<a href=#441 id=441 data-nosnippet>441</a>    file.seek(SeekFrom::Start(offset))<span class="question-mark">?</span>;
+<a href=#442 id=442 data-nosnippet>442</a>    <span class="prelude-val">Ok</span>(<span class="number">1 </span>+ line_ends<span class="question-mark">?</span>)
+<a href=#443 id=443 data-nosnippet>443</a>}
+<a href=#444 id=444 data-nosnippet>444</a>
+<a href=#445 id=445 data-nosnippet>445</a><span class="doccomment">/// [`line_of_output`] for a program's own stream, whose last writes may not be in the file yet. They
+<a href=#446 id=446 data-nosnippet>446</a>/// stay out of it, so that the query changes nothing about where any output goes.
+<a href=#447 id=447 data-nosnippet>447</a></span><span class="kw">fn </span>line_of_unwritten_output(
+<a href=#448 id=448 data-nosnippet>448</a>    open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile,
+<a href=#449 id=449 data-nosnippet>449</a>    position: i64,
+<a href=#450 id=450 data-nosnippet>450</a>) -&gt; std::io::Result&lt;i64&gt; {
+<a href=#451 id=451 data-nosnippet>451</a>    <span class="kw">let </span>(file, held_at, held) = open.with_held();
+<a href=#452 id=452 data-nosnippet>452</a>    <span class="kw">if </span>held.is_empty() {
+<a href=#453 id=453 data-nosnippet>453</a>        <span class="kw">return </span>line_of_output(file, position);
+<a href=#454 id=454 data-nosnippet>454</a>    }
+<a href=#455 id=455 data-nosnippet>455</a>    <span class="kw">let </span>line = line_of_output(file, position.min(as_position(held_at) + <span class="number">1</span>))<span class="question-mark">?</span>;
+<a href=#456 id=456 data-nosnippet>456</a>    <span class="kw">let </span>before = usize::try_from(
+<a href=#457 id=457 data-nosnippet>457</a>        offset_of(position)
+<a href=#458 id=458 data-nosnippet>458</a>            .saturating_sub(<span class="number">1</span>)
+<a href=#459 id=459 data-nosnippet>459</a>            .saturating_sub(held_at),
+<a href=#460 id=460 data-nosnippet>460</a>    );
+<a href=#461 id=461 data-nosnippet>461</a>    <span class="kw">let </span>before = before.map_or(held.len(), |before| before.min(held.len()));
+<a href=#462 id=462 data-nosnippet>462</a>    <span class="kw">let </span>line_ends = held[..before].iter().filter(|byte| <span class="kw-2">**</span>byte == <span class="string">b'\n'</span>).count();
+<a href=#463 id=463 data-nosnippet>463</a>    <span class="prelude-val">Ok</span>(line + memory_count(line_ends))
+<a href=#464 id=464 data-nosnippet>464</a>}
+<a href=#465 id=465 data-nosnippet>465</a>
+<a href=#466 id=466 data-nosnippet>466</a><span class="doccomment">/// What `query` asks of standard output or error on a file, for a stream that has no file of its own
+<a href=#467 id=467 data-nosnippet>467</a>/// there. Nothing is read from it, so its read position stays 1.
+<a href=#468 id=468 data-nosnippet>468</a></span><span class="kw">fn </span>output_position(
+<a href=#469 id=469 data-nosnippet>469</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#470 id=470 data-nosnippet>470</a>    which: StandardStream,
+<a href=#471 id=471 data-nosnippet>471</a>    query: PositionQuery,
+<a href=#472 id=472 data-nosnippet>472</a>) -&gt; std::io::Result&lt;<span class="prelude-ty">Option</span>&lt;i64&gt;&gt; {
+<a href=#473 id=473 data-nosnippet>473</a>    <span class="kw">let </span>at = <span class="kw">match </span>query {
+<a href=#474 id=474 data-nosnippet>474</a>        PositionQuery::Host =&gt; standard_output_position(interp, which, <span class="bool-val">true</span>),
+<a href=#475 id=475 data-nosnippet>475</a>        PositionQuery::Own(<span class="prelude-val">Some</span>(Side::Write), Unit::Char) =&gt; {
+<a href=#476 id=476 data-nosnippet>476</a>            standard_output_position(interp, which, <span class="bool-val">false</span>)
+<a href=#477 id=477 data-nosnippet>477</a>        }
+<a href=#478 id=478 data-nosnippet>478</a>        PositionQuery::Own(<span class="prelude-val">Some</span>(Side::Write), Unit::Line) =&gt; {
+<a href=#479 id=479 data-nosnippet>479</a>            hand_over_written(interp, which);
+<a href=#480 id=480 data-nosnippet>480</a>            <span class="kw">let </span><span class="prelude-val">Some</span>(at) = standard_output_position(interp, which, <span class="bool-val">false</span>) <span class="kw">else </span>{
+<a href=#481 id=481 data-nosnippet>481</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
+<a href=#482 id=482 data-nosnippet>482</a>            };
+<a href=#483 id=483 data-nosnippet>483</a>            <span class="kw">return </span>line_of_output(<span class="kw-2">&amp;mut </span>written_descriptor(which)<span class="question-mark">?</span>, as_position(at)).map(<span class="prelude-val">Some</span>);
+<a href=#484 id=484 data-nosnippet>484</a>        }
+<a href=#485 id=485 data-nosnippet>485</a>        PositionQuery::Own(<span class="prelude-val">Some</span>(Side::Read) | <span class="prelude-val">None</span>, <span class="kw">_</span>) =&gt; <span class="prelude-val">Some</span>(<span class="number">1</span>),
+<a href=#486 id=486 data-nosnippet>486</a>    };
+<a href=#487 id=487 data-nosnippet>487</a>    <span class="prelude-val">Ok</span>(at.map(as_position))
+<a href=#488 id=488 data-nosnippet>488</a>}
+<a href=#489 id=489 data-nosnippet>489</a>
+<a href=#490 id=490 data-nosnippet>490</a><span class="doccomment">/// The answer of a query whose count of lines failed: the error, which is the stream's then, with
+<a href=#491 id=491 data-nosnippet>491</a>/// NOTREADY raised.
+<a href=#492 id=492 data-nosnippet>492</a></span><span class="kw">fn </span>uncounted(
+<a href=#493 id=493 data-nosnippet>493</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#494 id=494 data-nosnippet>494</a>    receiver: ObjRef,
+<a href=#495 id=495 data-nosnippet>495</a>    error: <span class="kw-2">&amp;</span>std::io::Error,
+<a href=#496 id=496 data-nosnippet>496</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#497 id=497 data-nosnippet>497</a>    <span class="kw">let </span>number = error.raw_os_error().unwrap_or(<span class="number">0</span>);
+<a href=#498 id=498 data-nosnippet>498</a>    <span class="kw">let </span><span class="kw-2">mut </span>answer = <span class="string">b"ERROR:"</span>.to_vec();
+<a href=#499 id=499 data-nosnippet>499</a>    append_stream_errno(<span class="kw-2">&amp;mut </span>answer, number);
+<a href=#500 id=500 data-nosnippet>500</a>    notready(interp, receiver, StreamStatus::Error(number), answer)
+<a href=#501 id=501 data-nosnippet>501</a>}
 </code></pre></div></section></main></body></html>

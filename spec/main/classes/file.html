@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="file"><a class="header" href="#file">File</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; File Class; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; listRoots (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; searchPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; temporaryPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; absoluteFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; absolutePath; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canRead; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canWrite; Builtin Classes &gt; Utility Classes &gt; File Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; delete; Builtin Classes &gt; Utility Classes &gt; File Class &gt; exists; Builtin Classes &gt; Utility Classes &gt; File Class &gt; extension; Builtin Classes &gt; Utility Classes &gt; File Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; File Class &gt; init; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isDirectory; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isHidden; Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastAccessed (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastModified (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; length; Builtin Classes &gt; Utility Classes &gt; File Class &gt; list; Builtin Classes &gt; Utility Classes &gt; File Class &gt; listFiles; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDir; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDirs; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; File Class &gt; name; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parent; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parentFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; path; Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; renameTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setReadOnly; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setWritable; Builtin Classes &gt; Utility Classes &gt; File Class &gt; string; Builtin Classes &gt; Utility Classes &gt; Orderable Class &gt; Comparison Methods</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-126">D126</a>, <a href="../deviations.html#deviation-137">D137</a>, <a href="../deviations.html#deviation-183">D183</a>, <a href="../deviations.html#deviation-206">D206</a>, <a href="../deviations.html#deviation-239">D239</a>, <a href="../deviations.html#deviation-242">D242</a>, <a href="../deviations.html#deviation-244">D244</a>, <a href="../deviations.html#deviation-247">D247</a>, <a href="../deviations.html#deviation-286">D286</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-109">D109</a>, <a href="../deviations.html#deviation-118">D118</a>, <a href="../deviations.html#deviation-126">D126</a>, <a href="../deviations.html#deviation-137">D137</a>, <a href="../deviations.html#deviation-183">D183</a>, <a href="../deviations.html#deviation-206">D206</a>, <a href="../deviations.html#deviation-239">D239</a>, <a href="../deviations.html#deviation-242">D242</a>, <a href="../deviations.html#deviation-247">D247</a>, <a href="../deviations.html#deviation-286">D286</a></p>
 <p>A <code>File</code> holds a path, and its methods ask about or change the file or
 directory that the path names. The path may name something that does not
 exist: the methods look at the file system when they are called.
@@ -2352,7 +2352,7 @@ value</a>: one that is then neither 0 nor 1 raises <code>SYNTAX 34.901</code> (<
 <code>request</code> is an array is a property of its class, and no message is sent to it
 for that. The collection and its items are read before the file is opened, so
 a <code>writeLines</code> that raises neither creates the file nor changes one that
-exists (<a href="#r-class.file.deviation.244">Deviation 244</a>).</p>
+exists.</p>
 <pre><code class="language-rexx">f = 'spec-file-writelines.tmp'
 .file~writeLines(f, .array~of('one', 'two'))
 .file~writeLines(f, .list~of('three'), 'Append')
@@ -2467,6 +2467,29 @@ bad: return condition('o')~code
 </code></pre>
 <pre><code class="language-output">98.913 98.913
 isA sent 0 times
+</code></pre>
+<pre><code class="language-rexx">f = 'spec-file-writelines-raises.tmp'
+junk = .file~new(f)~delete
+say try(f, 'Append') 'exists' .file~new(f)~exists
+call charOut f, 'old'
+call charOut f
+say try(f, 'Replace') .file~readChars(f)
+junk = .file~new(f)~delete
+exit
+try: procedure
+  use arg f, mode
+  signal on syntax name bad
+  .file~writeLines(f, .giver~new, mode)
+  return 'written'
+bad: return 'SYNTAX' condition('o')~code
+::class giver
+::method isA
+  return 1
+::method request
+  return .nil
+</code></pre>
+<pre><code class="language-output">SYNTAX 98.913 exists 0
+SYNTAX 98.913 old
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-class.file.deviation.109"><a href="#r-class.file.deviation.109">[class.file.deviation.109]</a> <a class="deviation-link" href="../deviations.html#deviation-109">Deviation 109</a></div>
@@ -3045,46 +3068,6 @@ bad: return 'SYNTAX' condition('o')~code
 SYNTAX 34.901
 SYNTAX 34.901
 written
-</code></pre>
-<div class="rule" id="r-class.file.deviation.244"><a href="#r-class.file.deviation.244">[class.file.deviation.244]</a> <a class="deviation-link" href="../deviations.html#deviation-244">Deviation 244</a></div>
-<p>A <code>writeLines</code> that raises leaves the file as it was, as <a href="#r-class.file.writelines">the writeLines
-rule</a> says: in the example the collection's <code>request</code>
-answers <code>.nil</code> and then an <code>Array</code> subclass whose <code>hasIndex</code> answers <code>x</code>, and
-neither call creates the file; a <code>Replace</code> that raises keeps the text of a file
-that exists. ooRexx opens the file before it reads the collection, so both
-calls raise <code>SYNTAX 98.913</code> and leave an empty file behind, and the <code>Replace</code>
-leaves the file empty.</p>
-<pre><code class="language-rexx">f = 'spec-file-dev244.tmp'
-junk = .file~new(f)~delete
-do answer over .array~of(.nil, .badarr~of('a'))
-  .local~answer = answer
-  say try(f, 'Append') 'exists' .file~new(f)~exists
-  junk = .file~new(f)~delete
-end
-call charOut f, 'old'
-call charOut f
-.local~answer = .nil
-say try(f, 'Replace') .file~readChars(f)
-junk = .file~new(f)~delete
-exit
-try: procedure
-  use arg f, mode
-  signal on syntax name bad
-  .file~writeLines(f, .giver~new, mode)
-  return 'written'
-bad: return 'SYNTAX' condition('o')~code
-::class giver
-::method isA
-  return 1
-::method request
-  return .local~answer
-::class badarr subclass array
-::method hasIndex
-  return 'x'
-</code></pre>
-<pre><code class="language-output">SYNTAX 98.913 exists 0
-SYNTAX 34.901 exists 0
-SYNTAX 98.913 old
 </code></pre>
 <div class="rule" id="r-class.file.deviation.247"><a href="#r-class.file.deviation.247">[class.file.deviation.247]</a> <a class="deviation-link" href="../deviations.html#deviation-247">Deviation 247</a></div>
 <p><code>renameTo</code> moves the file to the path that the argument's <code>absolutePath</code>

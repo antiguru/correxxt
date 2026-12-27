@@ -941,6 +941,50 @@ cmds: procedure
        &gt;&gt;&gt;     "exit 0"
        +++     "RC(30)"
 </code></pre>
+<div class="rule" id="r-instr.trace.setting.commands.object"><a href="#r-instr.trace.setting.commands.object">[instr.trace.setting.commands.object]</a></div>
+<p>A shown command has the <code>RC(n)</code> line when its return code is a whole number
+other than 0, whether or not a condition is raised for it. The return code of <a href="../classes/commandhandler.html#r-class.commandhandler.rc">a
+handler written in Rexx</a> can be any object: one that
+is not a string is asked for its string value, as <a href="../conventions.html#r-conv.string.object">the conversion
+rule</a> says, to decide whether it is such a number, and the
+line shows the object as a trace line shows a value. The trace raises no
+NOSTRING for an object without a string value, such as <code>.nil</code>, which has no such
+line. Whether a number of more than nine digits has the line is unspecified.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+signal on nostring
+x = .commandhandler~register('spec_trace_rc', .answers~new)
+do code over .array~of(5, 0, ' 7 ', 'text', .nil, .seven~new)
+  .local~code = code
+  trace c
+  address spec_trace_rc 'x'
+  trace off
+end
+x = .commandhandler~deregister('spec_trace_rc')
+exit
+nostring: say 'not reached'
+::class answers inherit CommandHandler
+::method command
+  return .code
+::class seven
+::method makestring
+  return 7
+</code></pre>
+<pre><code class="language-output">     7 *-*   address spec_trace_rc 'x'
+       &gt;&gt;&gt;     "x"
+       +++     "RC(5)"
+     7 *-*   address spec_trace_rc 'x'
+       &gt;&gt;&gt;     "x"
+     7 *-*   address spec_trace_rc 'x'
+       &gt;&gt;&gt;     "x"
+       +++     "RC( 7 )"
+     7 *-*   address spec_trace_rc 'x'
+       &gt;&gt;&gt;     "x"
+     7 *-*   address spec_trace_rc 'x'
+       &gt;&gt;&gt;     "x"
+     7 *-*   address spec_trace_rc 'x'
+       &gt;&gt;&gt;     "x"
+       +++     "RC(a SEVEN)"
+</code></pre>
 <div class="rule" id="r-instr.trace.setting.commands.options"><a href="#r-instr.trace.setting.commands.options">[instr.trace.setting.commands.options]</a></div>
 <p>Where <a href="../directives/options.html#r-dir.options.condition">::OPTIONS</a> makes a SYNTAX error of a
 command's ERROR or FAILURE, what the command shows depends on when the

@@ -231,6 +231,51 @@ DD Object
 .object~new(1) =&gt; 93.902
 .abs~new =&gt; 98.989
 </code></pre>
+<div class="rule" id="r-class.object.new.own-kind"><a href="#r-class.object.new.own-kind">[class.object.new.own-kind]</a></div>
+<p>The instances of a built-in class other than <code>Object</code> are objects of a kind of
+their own, which only the <code>new</code> of that class makes. The <code>new</code> of <code>Object</code>
+raises <code>SYNTAX 93.967</code> for such a class and for every class made from one, and
+sends no <code>init</code>. A message reaches it past the <code>new</code> of the class where its
+scope is <code>Object</code>, or is <code>Class</code> for a class with the metaclass <code>Class</code>. The
+metaclasses are among these classes, as they are made from <code>Class</code>. The classes
+of the library that are written in Rexx and made from <code>Object</code>, such as <code>File</code>,
+are not.</p>
+<pre><code class="language-rexx">do class over .array, .table, .stem, .string, .message, .circularQueue
+  call try class, .class
+end
+call try .list~subclass('MyList'), .object
+call try .set~mixinClass('SetMixin'), .object
+call try .meta, .object
+call try .plain, .object
+call try .plain, .class
+exit
+try:
+  use arg class, scope
+  signal on syntax name bad
+  o = .Message~new(class, .array~of('NEW', scope))~send
+  say class~id 'made' o
+  return
+bad: say class~id condition('o')~code
+  return
+::class meta subclass class
+::class plain
+::method init
+  say 'init'
+</code></pre>
+<pre><code class="language-output">Array 93.967
+Table 93.967
+Stem 93.967
+String 93.967
+Message 93.967
+CircularQueue 93.967
+MyList 93.967
+SetMixin 93.967
+META 93.967
+init
+PLAIN made a PLAIN
+init
+PLAIN made a PLAIN
+</code></pre>
 <h2 id="methods"><a class="header" href="#methods">Methods</a></h2>
 <h3 id="making-and-copying"><a class="header" href="#making-and-copying">Making and copying</a></h3>
 <div class="rule" id="r-class.object.init"><a href="#r-class.object.init">[class.object.init]</a></div>
@@ -2042,12 +2087,11 @@ say (n == 12) (n~hashCode == 12~hashCode)
 <div class="rule" id="r-class.object.borrowed-native"><a href="#r-class.object.borrowed-native">[class.object.borrowed-native]</a></div>
 <p>A native method of a built-in class, given to an object of another class by
 <code>define</code>, <code>setMethod</code>, <code>enhanced</code> or <code>run</code>, and run on a receiver of a kind it
-cannot work on, raises <code>SYNTAX 98.907</code>, a condition a program can trap. The
+cannot work on, raises <code>SYNTAX 98.901</code>, a condition a program can trap. The
 rule holds for every native method alike, <code>SORTWITH</code> and <code>ITEMS</code> of an Array,
 the methods of a Directory, a Package, a Supplier, a String and the rest. The
-check happens when the method is run, so <code>define</code> and <code>setMethod</code> themselves
-succeed. ooRexx uses such a receiver as if it were one of the other class and
-answers garbage or crashes.</p>
+check happens when the method is run, before its arguments are looked at, so
+<code>define</code> and <code>setMethod</code> themselves succeed.</p>
 <pre><code class="language-rexx">signal on syntax name bad
 c = .object~subclass('K')
 c~define('SORTWITH', .array~method('SORTWITH'))
@@ -2056,9 +2100,8 @@ say 'no error'
 exit
 bad: say 'SYNTAX' condition('o')~code
 </code></pre>
-<pre><code class="language-output no-oracle">SYNTAX 98.907
+<pre><code class="language-output">SYNTAX 98.901
 </code></pre>
-<p class="example-status">Not run on the oracle.</p>
 <pre><code class="language-rexx">say 'before'
 m = .array~method('ITEMS')
 o = .w~new
@@ -2072,14 +2115,13 @@ bad: say 'SYNTAX' condition('o')~code
 ::method sm
   self~setMethod('ITEMS', arg(1))
 </code></pre>
-<pre><code class="language-output no-oracle">before
+<pre><code class="language-output">before
 after
-SYNTAX 98.907
+SYNTAX 98.901
 </code></pre>
-<p class="example-status">Not run on the oracle.</p>
 <blockquote>
 <p><strong>Note.</strong> A <code>String</code> method is one of these: run on an object that is no
-string, it raises <code>SYNTAX 98.907</code> too, and does not work on the object's
+string, it raises <code>SYNTAX 98.901</code> too, and does not work on the object's
 string value.</p>
 <p>A method of a class that the library writes in Rexx follows <a href="#r-class.object.deviation.206">a rule of its
 own</a>: it is checked by the object it is given
@@ -2097,9 +2139,60 @@ bad: say 'SYNTAX' condition('o')~code
 ::method string
   return 'a W'
 </code></pre>
-<pre><code class="language-output no-oracle">SYNTAX 98.907
+<pre><code class="language-output">SYNTAX 98.901
 </code></pre>
-<p class="example-status">Not run on the oracle.</p>
+<div class="rule" id="r-class.object.borrowed-native.receivers"><a href="#r-class.object.borrowed-native.receivers">[class.object.borrowed-native.receivers]</a></div>
+<p>A method works on the instances of its class and of the subclasses, and beyond
+that only where the classes hold the same state. A method of <code>Array</code> works on a
+<code>Queue</code>, and one of <code>Queue</code> on an <code>Array</code>. A method of <code>IdentityTable</code>,
+<code>Table</code>, <code>Set</code>, <code>Relation</code> or <code>Bag</code> works on an instance of each of these
+classes and on a <code>StringTable</code> or a <code>Directory</code>. A method of <code>StringTable</code>
+works on a <code>Directory</code>, while <code>Directory</code>'s own <code>init</code>, <code>setMethod</code> and
+<code>unsetMethod</code> work on nothing else. A method that one of these classes takes
+over from another, as <code>Directory</code> takes <code>at</code> from <code>IdentityTable</code> and <code>entry</code>
+from <code>StringTable</code>, is a method of that other class here. The methods of <code>Object</code>
+work on every object, and so do <a href="string.html#r-class.string.constants">the constants of
+<code>String</code></a>, which use nothing of their receiver. Any
+other native method of a class object, such as the <code>new</code> of <code>Array</code> or the <code>id</code>
+of <code>Class</code>, works on class objects alone.</p>
+<pre><code class="language-rexx">call try .array, .queue, 'ITEMS'
+call try .queue, .array, 'ITEMS'
+call try .array, .list, 'ITEMS'
+call try .directory, .set, 'ITEMS'
+call try .table, .directory, 'AT', 1
+call try .table, .stringTable, 'ENTRY', 1
+call try .directory, .stringTable, 'ENTRY', 1
+call try .stringTable, .directory, 'SETMETHOD', 1
+call try .method, .routine, 'SOURCE'
+call try .set, .object, 'OBJECTNAME'
+call try .list, .class, 'ID'
+exit
+try: procedure
+  use arg class, from, name
+  b = class~subclass('B')
+  b~define('BORROWED', from~method(name))
+  if class == .method then o = b~new('m', 'return 1')
+  else o = b~new
+  signal on syntax name bad
+  if arg() = 4 then answer = o~borrowed(arg(4))
+  else answer = o~borrowed
+  say class~id from~id name answer
+  return
+bad: say class~id from~id name condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">Array Queue ITEMS 0
+Queue Array ITEMS 0
+Array List ITEMS 98.901
+Directory Set ITEMS 0
+Table Directory AT The NIL object
+Table StringTable ENTRY 98.901
+Directory StringTable ENTRY The NIL object
+StringTable Directory SETMETHOD 98.901
+Method Routine SOURCE 98.901
+Set Object OBJECTNAME a B
+List Class ID 98.901
+</code></pre>
 <div class="rule" id="r-class.object.deviation.206"><a href="#r-class.object.deviation.206">[class.object.deviation.206]</a> <a class="deviation-link" href="../deviations.html#deviation-206">Deviation 206</a></div>
 <p>An instance method of a class that the interpreter's library writes in Rexx,
 and that uses its object's state, raises <code>SYNTAX 98.907</code> before it does
@@ -2283,11 +2376,10 @@ say t~k t~d(2)
 again, with no Rexx code in between, raises <code>SYNTAX 11.1</code> once the
 interpreter's stack is used up. Table's <code>supplier</code>, given to a Directory by
 <code>setMethod</code>, is one: a Directory's <code>supplier</code> runs each method that
-<code>setMethod</code> added, to answer its item, and that method is among them; ooRexx
-crashes on that one, the first example (<code>corpus/oracle-crashes.txt</code> entry 73).
-Object's <code>string</code>, set as an object's <code>objectName</code> method, is another: it
-sends <code>objectName</code> to answer its string, and ooRexx raises <code>SYNTAX 11.1</code> there
-too, as the second example shows.</p>
+<code>setMethod</code> added, to answer its item, and that method is among them, as the
+first example shows. Object's <code>string</code>, set as an object's <code>objectName</code> method,
+is another: it sends <code>objectName</code> to answer its string, as the second example
+shows.</p>
 <pre><code class="language-rexx">d = .directory~new
 d['A'] = 1
 d~setMethod('ALL', .table~method('SUPPLIER'))
@@ -2297,9 +2389,8 @@ say 'no error'
 exit
 bad: say 'SYNTAX' condition('o')~code
 </code></pre>
-<pre><code class="language-output no-oracle">SYNTAX 11.1
+<pre><code class="language-output">SYNTAX 11.1
 </code></pre>
-<p class="example-status">Not run on the oracle.</p>
 <pre><code class="language-rexx">o = .w~new
 o~sm('OBJECTNAME', .object~method('STRING'))
 signal on syntax name bad

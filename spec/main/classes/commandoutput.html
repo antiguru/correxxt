@@ -367,8 +367,8 @@ o~charout('a', , 3) 93.902
 and it is kept. It is written as a line by the next <code>lineOut</code>, which appends
 to it its own string, by <a href="#r-class.commandoutput.flush"><code>flush</code></a>, by
 <a href="#r-class.commandoutput.close"><code>close</code></a> and when the method <code>command</code> of the
-handler returns, so that nothing is lost at the end of a command; a condition
-that ends the method leaves it unwritten (<a href="commandhandler.html#r-class.commandhandler.conditions.redirected">the conditions
+handler ends, so that nothing is lost at the end of a command, also when a
+condition ends the method (<a href="commandhandler.html#r-class.commandhandler.conditions.redirected">the conditions
 rule</a>). The text
 that was kept is written once, and it ends a line each time: after <code>flush</code> or
 <code>close</code> a later <code>charOut</code> begins a new line.</p>
@@ -413,8 +413,9 @@ runs as one that <code>lineOut</code> called: a SYNTAX that it raises leaves <co
 goes on to the handler, and any other condition that it raises for its caller
 meets no trap. When a file or an object of the class <code>Stream</code> cannot write a
 line, its NOTREADY is raised in the code that sent the command, once the command
-is over, so that a full disk is not hidden (ooRexx says nothing there,
-<a href="../builtins/stream.html#r-bif.stream.deviation.265">Deviation 265</a>).</p>
+is over, so that a full disk is not hidden, and once for each write that fails
+(<a href="../builtins/stream.html#r-bif.stream.deviation.265">Deviation 265</a>). A condition that ended the
+method is raised in its place.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_co_written', .writer~new)
 address spec_co_written 'stem' with output stem o.
 .local~seen = .array~new

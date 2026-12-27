@@ -117,7 +117,7 @@
 <a href=#117 id=117 data-nosnippet>117</a>        </span><span class="kw">let </span>supplier = interp.class_of_value(receiver);
 <a href=#118 id=118 data-nosnippet>118</a>        <span class="kw">if </span>supplier.is_some_and(|class| interp.classes().is_a(class, scope)) {
 <a href=#119 id=119 data-nosnippet>119</a>            <span class="kw">let </span>shown = interp.error_name_text(receiver)<span class="question-mark">?</span>;
-<a href=#120 id=120 data-nosnippet>120</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::syntax(<span class="number">98</span>, <span class="number">901</span>, <span class="macro">vec!</span>[shown]).into());
+<a href=#120 id=120 data-nosnippet>120</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::not_initialized(<span class="kw-2">&amp;</span>shown).into());
 <a href=#121 id=121 data-nosnippet>121</a>        }
 <a href=#122 id=122 data-nosnippet>122</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Supplier"</span>).into());
 <a href=#123 id=123 data-nosnippet>123</a>    };

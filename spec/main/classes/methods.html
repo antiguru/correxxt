@@ -1821,7 +1821,7 @@ order of <code>Object</code> itself <code>Class</code> comes first, for its inst
 class method <code>new</code> that makes classes belongs to <code>Class</code>. A metaclass that
 inherits a mixin class based on <code>Object</code> has <code>Class</code> last as the metaclass of
 that mixin class, so it finds the <code>new</code> of <code>Object</code> in its place and can't make
-a class: <code>subclass</code>, <code>mixinClass</code> and a directive that name it raise <code>SYNTAX 93.902</code>. In the example, <code>N</code> inherits such a mixin class, and <code>M</code> inherits one
+a class: <code>subclass</code>, <code>mixinClass</code> and a directive that name it raise <a href="object.html#r-class.object.new.own-kind"><code>SYNTAX 93.967</code></a>. In the example, <code>N</code> inherits such a mixin class, and <code>M</code> inherits one
 based on <code>Class</code>.</p>
 <pre><code class="language-rexx">say .object~instanceMethod('subclass')~scope~id .object~instanceMethod('new')~scope~id
 say .k~instanceMethod('new')~scope~id .k~instanceMethod('copy')~scope~id
@@ -1840,7 +1840,7 @@ e: say condition('o')~code
 Object Class
 Class Object
 M
-93.902
+93.967
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-class.methods.deviation.32"><a href="#r-class.methods.deviation.32">[class.methods.deviation.32]</a> <a class="deviation-link" href="../deviations.html#deviation-32">Deviation 32</a></div>
