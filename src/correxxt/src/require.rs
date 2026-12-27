@@ -300,26 +300,28 @@ fn stored_spelling(path: Vec<u8>) -> Vec<u8> {
     // The separator stays with the directory, so that `C:\x.rex` reads `C:\` and not the current
     // directory of the drive.
     let (directory, name) = path.split_at(at + 1);
-    // One lookup of the entry itself, not a listing of the directory, which a call made in a large
-    // one would read through each time: Windows answers the final name of the file it opens in the
-    // spelling its directory stores. This module is also built alone, by the Windows check, so it
-    // reaches the system through the standard library only.
-    let Ok(stored) = std::fs::canonicalize(crate::paths::os_path(&path)) else {
+    let Ok(name) = std::str::from_utf8(name) else {
         return path;
     };
-    let Some(stored) = stored.file_name().and_then(std::ffi::OsStr::to_str) else {
+    let Ok(entries) = std::fs::read_dir(crate::paths::os_path(directory)) else {
         return path;
     };
-    let stored = stored.as_bytes().to_vec();
-    // Only another case of the same name: a short name stays as it was written.
-    let same = match (std::str::from_utf8(&stored), std::str::from_utf8(name)) {
-        (Ok(stored), Ok(name)) => stored != name && stored.to_uppercase() == name.to_uppercase(),
-        _ => false,
-    };
-    if same {
-        [directory, &stored[..]].concat()
-    } else {
-        path
+    let mut stored = None;
+    for entry in entries.flatten() {
+        let entry = entry.file_name();
+        let Some(entry) = entry.to_str() else {
+            continue;
+        };
+        if entry == name {
+            return path;
+        }
+        if stored.is_none() && entry.to_uppercase() == name.to_uppercase() {
+            stored = Some(entry.to_owned());
+        }
+    }
+    match stored {
+        Some(stored) => [directory, stored.as_bytes()].concat(),
+        None => path,
     }
 }
 
