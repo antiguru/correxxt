@@ -13,7 +13,7 @@ pub(super) fn read_at(
 ) -> std::io::Result<Vec<u8>> {
     use std::io::Read;
     if !open.transient {
-        return read_from(open.flushed(), position, len);
+        return read_from(open.flushed_to_seek(), position, len);
     }
     let mut out = open.take_unread(len);
     let kept = out.len();

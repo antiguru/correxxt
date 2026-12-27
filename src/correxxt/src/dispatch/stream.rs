@@ -448,6 +448,9 @@ fn finish_open(
     let shared = shares_offset(descriptor.is_some(), &state.qualified);
     state.open = Some(opened.at(write_position, options.nobuffer, shared));
     state.status = StreamStatus::Ready;
+    if shared {
+        share_open_streams(interp);
+    }
     Ok(Some(interp.text(b"READY:")))
 }
 
@@ -818,7 +821,27 @@ fn ensure_open(
     let shared = shares_offset(descriptor.is_some(), &state.qualified);
     state.open = Some(opened.at(write_position, false, shared));
     state.status = StreamStatus::Ready;
+    if shared {
+        share_open_streams(interp);
+    }
     Ok(true)
+}
+
+/// Puts the descriptor of every open stream where it belongs and keeps it there, as a stream that
+/// has just opened may be on a duplicate of any of them: a program can name a number that it was
+/// told for a stream closed since, or that it was never told. So no stream has to know who may have
+/// its number.
+fn share_open_streams(interp: &mut Interp) {
+    for object in interp.heap.live_objects_mut() {
+        if let Body::Instance {
+            native: Some(state),
+            ..
+        } = &mut object.body
+            && let Some(open) = state.stream_mut().and_then(|state| state.open.as_mut())
+        {
+            open.share();
+        }
+    }
 }
 
 /// The descriptor a `HANDLE:n` stream for some `n` other than 0, 1 and 2
@@ -2308,8 +2331,8 @@ fn position_after(at: i64, len: usize) -> i64 {
 }
 
 /// Writes `bytes` at `at` (1-based) of an open stream, dropping the line
-/// count with its line mark, and any other line mark the write lands at or
-/// before. The marks rest on rexxref's condition for its positioning
+/// count with its line mark, and any other line or walk mark the write lands at
+/// or before. The marks rest on rexxref's condition for its positioning
 /// optimizations, that nothing else writes the file meanwhile
 /// (iostrms.xml:495-500).
 fn write_open(open: &mut correxxt_core::OpenFile, at: i64, bytes: &[u8]) -> std::io::Result<()> {
@@ -2317,6 +2340,9 @@ fn write_open(open: &mut correxxt_core::OpenFile, at: i64, bytes: &[u8]) -> std:
     if open.line_mark().is_some_and(|(mark, _)| at <= mark) {
         open.set_line_mark(None);
         open.line_mark_digest = None;
+    }
+    if open.walk_mark().is_some_and(|(mark, _)| at <= mark) {
+        open.set_walk_mark(None);
     }
     open.write(offset_of(at).saturating_sub(1), bytes)
 }
