@@ -211,7 +211,7 @@ impl Interp {
             return crate::RoutineObject::OfCode;
         }
         debug_assert!(
-            self.heap.get(copy).is_some()
+            self.heap.peek(copy).is_some()
                 && match self.executable_sources.get(&copy) {
                     Some(crate::ExecutableRecord {
                         source: crate::ExecutableSource::Loaded { code: held },

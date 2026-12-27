@@ -557,7 +557,7 @@ fn a_cstring_outlives_a_collection_and_the_object_it_came_from() {
     // the bytes if the pointer went into the heap.
     let swept = host.heap.collect(&RootSet::new());
     assert_eq!(swept.swept, 1, "the argument must actually be reclaimed");
-    assert!(host.heap.get(subject).is_none());
+    assert!(host.heap.peek(subject).is_none());
 
     // Later conversions must not move an already minted pointer either.
     let mut later = CStringPool::new();
@@ -874,7 +874,7 @@ fn the_same_string_is_swept_when_the_table_is_not_a_root() {
         .locals()
         .resolve(handle)
         .expect("the table still holds the handle");
-    assert_eq!(host.string_bytes(built), None, "the object is gone");
+    assert!(host.heap.peek(built).is_none(), "the object is gone");
 }
 
 #[test]

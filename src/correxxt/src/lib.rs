@@ -556,6 +556,23 @@ const COLLECT_FLOOR: usize = 65_536;
 /// (see `Interp::bytes_due`).
 const COLLECT_BYTES_FLOOR: usize = 32 << 20;
 
+/// The most that the live objects' slots add to the byte allowance (see
+/// [`bytes_due_after`]), and so the most memory they cost between two
+/// collections: the slots of about a million objects on a 64-bit host.
+const COLLECT_SLOTS_CEILING: usize = 96 << 20;
+
+/// The body bytes to charge before the next collection falls due, after one
+/// that found `live` objects with `live_bytes` of bodies.
+///
+/// The slots count with the bodies: a collection costs a walk of the live
+/// objects, however small their bodies are, so garbage worth only the bodies'
+/// bytes would not pay for it. They count up to [`COLLECT_SLOTS_CEILING`],
+/// which bounds the garbage that a large heap holds on their account.
+fn bytes_due_after(live: usize, live_bytes: usize) -> usize {
+    let slots = live.saturating_mul(correxxt_core::Heap::SLOT_BYTES);
+    COLLECT_BYTES_FLOOR.max(live_bytes.saturating_add(slots.min(COLLECT_SLOTS_CEILING)))
+}
+
 /// [`Interp::admit_bytes`] for a heap limit read out ahead, for a caller that
 /// holds a borrow of the interpreter.
 pub(crate) fn admit_within(heap_limit: Option<usize>, bytes: usize) -> Result<(), Raised> {
@@ -2102,6 +2119,8 @@ struct Interp {
     out: Vec<u8>,
     /// The lines among what has been written there.
     output_lines: output_lines::OutputLines,
+    /// The streams that have opened a file of their own.
+    opened_streams: dispatch::stream::OpenedStreams,
     /// The trace sink, which becomes `Outcome::stderr`.
     trace: Vec<u8>,
     /// The length past which `out` is handed to the stdout sink after a
@@ -2169,7 +2188,9 @@ struct Interp {
     collect_at: usize,
     /// The body bytes charged since the last collection at which
     /// [`Interp::charge_body_bytes`] makes a collection due: the larger of
-    /// `COLLECT_BYTES_FLOOR` and the bytes the last collection found live.
+    /// `COLLECT_BYTES_FLOOR` and the bytes the last collection found live,
+    /// the live objects' slots among them up to a ceiling
+    /// ([`bytes_due_after`]).
     bytes_due: usize,
     /// The in-process external data queue (I15): every line
     /// `PUSH`/`QUEUE` has written and `PULL`/`PARSE PULL` have not yet
@@ -3058,6 +3079,7 @@ impl Interp {
             special_methods: method_rows::MethodRows::new(),
             out: Vec::new(),
             output_lines: Default::default(),
+            opened_streams: Default::default(),
             trace: Vec::new(),
             say_bound: usize::MAX,
             out_bound: usize::MAX,
@@ -4278,6 +4300,8 @@ impl Interp {
             special_methods: _,
             out: _,
             output_lines: _,
+            // A stream that nothing else holds is collected, and its file closed with it.
+            opened_streams: _,
             trace: _,
             say_bound: _,
             out_bound: _,
@@ -4490,7 +4514,7 @@ impl Interp {
         if !self.stress_collect {
             self.collect_at = COLLECT_FLOOR.max(stats.live.saturating_mul(2));
         }
-        self.bytes_due = COLLECT_BYTES_FLOOR.max(stats.live_bytes);
+        self.bytes_due = bytes_due_after(stats.live, stats.live_bytes);
         if let Some(limit) = self.heap_limit {
             self.bound_by_heap_limit(limit, stats.live_bytes);
         }

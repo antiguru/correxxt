@@ -1,0 +1,99 @@
+name: "Coverage"
+# Which lines no test runs, once a week (docs/design/testing.md, Coverage). The result is on the
+# run's page: a table by part, the change since the last run and the longest new gaps. It is a
+# list to read, not a condition, so no percentage fails the run.
+on:
+  schedule:
+    # Sundays, after the nightly runs.
+    - cron: "23 8 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # The gaps of the last run are read from its artifact.
+  actions: read
+
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
+jobs:
+  coverage:
+    name: lines that no test runs
+    if: github.event_name != 'schedule' || github.repository_owner == 'antiguru'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - id: key
+        # The key of the Test Suite's `third-party` job, so either workflow's build serves the other.
+        run: echo "key=third-party-ubuntu-26.04-$(git rev-parse HEAD:third_party/ooRexx)-${{ hashFiles('scripts/setup-third-party.sh') }}-$(printf %s "$GITHUB_WORKSPACE" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            third_party/oracle
+            build
+            ootest
+            oodocs
+          key: ${{ steps.key.outputs.key }}
+      - name: Install svn and the oracle's build dependencies
+        # The extractor tests ask the oodocs working copy for its revision.
+        run: scripts/apt-install.sh cmake subversion libxml2-dev libncurses-dev
+      - name: Build third-party trees
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: scripts/setup-third-party.sh
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          components: llvm-tools
+          cache-key: coverage
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install nextest
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: nextest@0.9.150
+      - name: Allow unprivileged network namespaces
+        # tests/udp_send_timeout.rs needs one, and fails where it is refused.
+        run: scripts/allow-network-namespaces.sh
+      - name: Build and run the tests
+        # The runner's user has no systemd session of its own, so root makes the scope and the
+        # command in it runs as that user again.
+        run: >
+          sudo --preserve-env systemd-run --quiet --scope -p MemoryMax=12G -p MemorySwapMax=0
+          --uid="$(id -u)" --gid="$(id -g)" env HOME="$HOME" PATH="$PATH" USER="$USER" LOGNAME="$USER"
+          scripts/coverage.sh "$RUNNER_TEMP/coverage"
+      - name: Gaps of the last run on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for run in $(gh run list --workflow coverage.yml --branch main --status success --limit 5 \
+            --json databaseId --jq '.[].databaseId'); do
+            gh run download "$run" --name coverage --dir "$RUNNER_TEMP/previous" && break
+          done
+      - name: Write the page
+        run: |
+          previous=()
+          if [ -f "$RUNNER_TEMP/previous/gaps.txt" ]; then
+            previous=(--previous "$RUNNER_TEMP/previous/gaps.txt")
+          fi
+          python3 scripts/coverage_summary.py "$RUNNER_TEMP/coverage/lines.lcov" "${previous[@]}" \
+            --gaps "$RUNNER_TEMP/coverage/gaps.txt" --failed "$RUNNER_TEMP/coverage/failed.txt" \
+            --source-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA" \
+            > "$RUNNER_TEMP/coverage/summary.md"
+          # In the log too, because GitHub's API gives out logs and not a run's page.
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/coverage/summary.md"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage
+          path: ${{ runner.temp }}/coverage/
+          retention-days: 90
+          if-no-files-found: ignore

@@ -6,6 +6,8 @@
 pub enum Command {
     /// The usage text.
     Usage,
+    /// The help text.
+    Help,
     /// The version banner.
     Version,
     /// To run a program.
@@ -72,6 +74,7 @@ pub enum Refused {
 pub fn read(words: &[Vec<u8>]) -> Command {
     let mut options = None;
     let mut unbuffered = false;
+    let mut help = false;
     let mut at = 0;
     while let Some(word) = words.get(at) {
         // How many words stand before the arguments when this one is the last of them.
@@ -90,6 +93,9 @@ pub fn read(words: &[Vec<u8>]) -> Command {
             Some(b'v') => return Command::Version,
             // `env.invocation.unbuffered`
             Some(b'u') => unbuffered = true,
+            // `env.invocation.help`
+            Some(b'h') => help = true,
+            Some(b'-') if word.as_slice() == b"--help" => help = true,
             // `env.invocation.expression`
             Some(b'e') => {
                 let Some(text) = words.get(at) else {
@@ -120,7 +126,9 @@ pub fn read(words: &[Vec<u8>]) -> Command {
             _ => {}
         }
     }
-    Command::Usage
+    // A help word asks for help only where no program is named, so a program that is
+    // started with one, as ooRexx ignores it, runs as before (`env.invocation.help`).
+    if help { Command::Help } else { Command::Usage }
 }
 
 /// Reads the words after `rexxc` (`env.invocation.rexxc.words`).

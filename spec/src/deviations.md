@@ -201,9 +201,9 @@ call is blocked, every other activity waits. In ooRexx the others run
 ([rule](r:conc.activities.deviation.16)). An `OPEN` for reading of a FIFO that
 waits for a writer is not among them: the others run during it, as in ooRexx
 ([rule](r:bif.stream.open.fifo)), and neither are LINEIN, CHARIN, CHARS, LINES
-and ARRAYIN waiting for input of a named pipe that was not opened as a stream
-of records ([rule](r:bif.linein.transient)). Narrowed by the owner on
-2026-12-25, for `OPEN` and for LINEIN and CHARIN.
+and ARRAYIN waiting for input of a named pipe, also one opened as a stream of
+records ([rule](r:bif.linein.transient)). Narrowed by the owner on 2026-12-25,
+for `OPEN` and for LINEIN and CHARIN, and on 2026-12-26 for streams of records.
 
 ## 17. Withdrawn
 
@@ -2869,6 +2869,14 @@ the halt came, as for a signal. ooRexx goes on waiting until the call answers,
 which for a connection or data that never comes is for ever
 ([rule](r:rxsock.sockets.deviation.293)). Ruled by the owner on 2026-12-26
 (#1690).
+
+## 295. Help for the command
+
+`rexx -h` and `rexx --help` with no program write a help text that lists the
+option words to standard output and end with the status 0
+([rule](r:env.invocation.deviation.295)). ooRexx gives the usage text and the
+status 255 for them, as for any option word that it does not know. A command
+that names a program runs it on both. Ruled by the owner on 2026-12-26.
 
 ## 296. PROGRAM of an error that a native routine returns to its host
 

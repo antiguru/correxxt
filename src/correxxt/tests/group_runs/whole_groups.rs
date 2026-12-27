@@ -77,16 +77,6 @@ const REST_LEFT_OUT: &[(&str, &str, &str)] = &[
         "TEST_UNINIT_CLASS",
         "loops until a weak reference is cleared, which here it is not before memory runs out",
     ),
-    (
-        "base/keyword/RAISE.testGroup",
-        "TEST_SYNTAX_DEFAULT_ADDITIONAL_SURVIVES_A_GARBAGE_COLLECTION",
-        "a single-activity loop with nothing to interleave, too slow in process against the oracle-scaled deadline (#2045); the suite gate runs it",
-    ),
-    (
-        "base/keyword/RAISE.testGroup",
-        "TEST_SYNTAX_NUMBER_SURVIVES_A_GARBAGE_COLLECTION",
-        "a single-activity loop with nothing to interleave, too slow in process against the oracle-scaled deadline (#2045); the suite gate runs it",
-    ),
 ];
 
 /// The runs here, by group, part and mode, that need not be an outcome
