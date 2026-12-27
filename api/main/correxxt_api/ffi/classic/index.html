@@ -6,14 +6,14 @@ running external function, run as an internal function over the
 goes into <code>result</code>’s buffer where it fits, else into a block
 <code>RexxFreeMemory</code> releases, and its <code>atoi</code> into <code>rc</code>. A condition the
 call raises, or an <code>EXIT</code>, ends the external function here: it
-unwinds to the boundary that called it, which re-raises it.</dd><dt><a class="fn" href="fn.halt_calling.html" title="fn correxxt_api::ffi::classic::halt_calling">halt_<wbr>calling</a></dt><dd><code>RexxSetHalt</code> aimed at this thread, which runs a native call of an activity no
-<code>RexxStart</code> started: that call’s activity halted at its next clause: the
-activity running on the thread named is the one found.
-hostemu’s <code>HI</code> command makes this call from its handler. <code>false</code> where this thread runs
-no native call.</dd><dt><a class="fn" href="fn.share_session_queue.html" title="fn correxxt_api::ffi::classic::share_session_queue">share_<wbr>session_<wbr>queue</a></dt><dd>Where this thread runs a native call, has its interpreter move a session queue it still
+unwinds to the boundary that called it, which re-raises it.</dd><dt><a class="fn" href="fn.halt_calling.html" title="fn correxxt_api::ffi::classic::halt_calling">halt_<wbr>calling</a></dt><dd><code>RexxSetHalt</code> aimed at this thread: the activity whose native call the thread runs is
+halted at its next clause. hostemu’s <code>HI</code> command makes this call from its handler.
+<code>false</code> where this thread runs no native call.</dd><dt><a class="fn" href="fn.share_session_queue.html" title="fn correxxt_api::ffi::classic::share_session_queue">share_<wbr>session_<wbr>queue</a></dt><dd>Where this thread runs a native call, has its interpreter move a session queue it still
 holds in process to the service (<a href="../../callbacks/trait.Surface.html#tymethod.share_session_queue" title="method correxxt_api::callbacks::Surface::share_session_queue"><code>crate::callbacks::Surface::share_session_queue</code></a>):
 what a C API operation on the session queue does first, so that it and the program
-see one queue.</dd><dt><a class="fn" href="fn.variable_pool.html" title="fn correxxt_api::ffi::classic::variable_pool">variable_<wbr>pool</a><sup title="unsafe function">⚠</sup></dt><dd><code>RexxVariablePool</code>: each block of the chain <code>blocks</code> served in turn
+see one queue.</dd><dt><a class="fn" href="fn.trace_calling.html" title="fn correxxt_api::ffi::classic::trace_calling">trace_<wbr>calling</a></dt><dd><code>RexxSetTrace</code> (<code>on</code>) and <code>RexxResetTrace</code> aimed at this thread: the external trace of
+the activity whose native call the thread runs, as <code>SetThreadTrace</code> sets it. <code>false</code>
+where this thread runs no native call.</dd><dt><a class="fn" href="fn.variable_pool.html" title="fn correxxt_api::ffi::classic::variable_pool">variable_<wbr>pool</a><sup title="unsafe function">⚠</sup></dt><dd><code>RexxVariablePool</code>: each block of the chain <code>blocks</code> served in turn
 against the activation that called the running routine, classic
 function or exit, answering their return codes OR’ed; <code>RXSHV_NOAVL</code>
 where this thread runs none.</dd></dl></section></div></main></body></html>

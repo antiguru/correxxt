@@ -438,7 +438,8 @@ in ooRexx. The part of the line that had come stays for the next read of the
 standard input, which returns it first (<a href="../deviations.html#deviation-10">Deviation 10</a>). ooRexx loses it, and its
 next LINEIN fails too, answering the null string with NOTREADY and the state
 <code>ERROR:4</code>, so that the rest of that line is lost as well. A HALT that native
-code asks for of every activity, such as one of <code>RexxSetHalt</code>, ends the wait in
+code asks for of every activity, or with
+<a href="../native/threads.html#r-native.threads.named"><code>RexxSetHalt</code></a> of the waiting one, ends the wait in
 the same way (<a href="../deviations.html#deviation-10">Deviation 10</a>).</p>
 <div class="rule" id="r-bif.linein.transient"><a href="#r-bif.linein.transient">[bif.linein.transient]</a></div>
 <p>On a <a href="index.html#r-bif.index.stream.transient">transient stream</a> that is not the standard
@@ -450,8 +451,9 @@ reason for the interrupted read, and raises NOTREADY, and the HALT is taken at
 the end of the clause that waited. The part of the line that had come is kept
 for the next read of the stream, which returns it first, and CHARS and LINES
 count it (<a href="../deviations.html#deviation-10">Deviation 10</a>). A HALT that <code>halt</code> sends to the message the waiting
-activity runs, and one that native code asks for of every activity, such as
-one of <code>RexxSetHalt</code>, end the wait in the same way (<a href="../deviations.html#deviation-10">Deviation 10</a>). The other
+activity runs, and one that native code asks for of every activity, or with
+<a href="../native/threads.html#r-native.threads.named"><code>RexxSetHalt</code></a> of the waiting one, end the wait in the
+same way (<a href="../deviations.html#deviation-10">Deviation 10</a>). The other
 activities run while LINEIN waits, and another activity's <code>CLOSE</code> of the same
 stream waits until the read has answered.</p>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>

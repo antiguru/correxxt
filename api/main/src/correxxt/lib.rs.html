@@ -5424,11 +5424,11 @@
 <a href=#5424 id=5424 data-nosnippet>5424</a>    <span class="kw">let </span>(argument, deadline, switch_mode) = (parts.argument, parts.deadline, parts.switch_mode);
 <a href=#5425 id=5425 data-nosnippet>5425</a>    <span class="kw">let </span>(arguments, start, address) = (parts.arguments, parts.start, parts.address);
 <a href=#5426 id=5426 data-nosnippet>5426</a>    <span class="kw">let </span>exits = parts.exits;
-<a href=#5427 id=5427 data-nosnippet>5427</a>    <span class="comment">// Reachable by `RexxSetHalt` and `RexxSetTrace` through either thread while it runs.
+<a href=#5427 id=5427 data-nosnippet>5427</a>    <span class="comment">// Reachable by `RexxSetHalt` and `RexxSetTrace` through the caller's thread while it runs.
 <a href=#5428 id=5428 data-nosnippet>5428</a>    </span>interp.trace_switchable = parts.classic_thread.is_some();
-<a href=#5429 id=5429 data-nosnippet>5429</a>    <span class="kw">let </span>_classic = parts.classic_thread.map(|caller| {
-<a href=#5430 id=5430 data-nosnippet>5430</a>        embedding::ClassicRun::register([caller, signal::current_thread()], interp.timer.inbox())
-<a href=#5431 id=5431 data-nosnippet>5431</a>    });
+<a href=#5429 id=5429 data-nosnippet>5429</a>    <span class="kw">let </span>_classic = parts
+<a href=#5430 id=5430 data-nosnippet>5430</a>        .classic_thread
+<a href=#5431 id=5431 data-nosnippet>5431</a>        .map(|caller| embedding::ClassicRun::register(caller, interp.timer.inbox()));
 <a href=#5432 id=5432 data-nosnippet>5432</a>    <span class="comment">// The host's native code may end a wait nothing in the program can.
 <a href=#5433 id=5433 data-nosnippet>5433</a>    </span><span class="kw">if </span>parts.hosted {
 <a href=#5434 id=5434 data-nosnippet>5434</a>        interp.note_outside_host();

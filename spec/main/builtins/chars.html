@@ -267,11 +267,11 @@ stream is open, and CHARS waits until a character comes. A HALT that a
 signal asks for (<a href="../concurrency/halt.html#r-conc.halt.signal">the host's request</a>) ends the wait:
 CHARS answers 0, the HALT is taken at the end of the clause that waited, and
 CHARS and LINES answer 0 without waiting until the next read of the stream.
-A HALT that native code asks for of every activity, such as one of
-<code>RexxSetHalt</code>, and one that <a href="../concurrency/halt.html#r-conc.halt.sent"><code>halt</code></a> sends to the message
-the waiting activity runs end the wait in the same way (<a href="../deviations.html#deviation-10">Deviation 10</a>). The
-other activities run while CHARS waits. The examples of this book run with
-an empty standard input.</p>
+A HALT that native code asks for of every activity, or with
+<a href="../native/threads.html#r-native.threads.named"><code>RexxSetHalt</code></a> of the waiting one, and one that
+<a href="../concurrency/halt.html#r-conc.halt.sent"><code>halt</code></a> sends to the message the waiting activity runs end
+the wait in the same way (<a href="../deviations.html#deviation-10">Deviation 10</a>). The other activities run while CHARS
+waits. The examples of this book run with an empty standard input.</p>
 <pre><code class="language-rexx">f = 'spec-chars-transient.tmp'
 address system 'rm -f' f '; mkfifo' f
 address system '(sleep 0.3; printf ab) &gt;' f '&amp;'

@@ -260,10 +260,10 @@ SysRequestMutexSem with no time limit and the wait for a command of the activity
 that the program began on, and can leave the other waits waiting for ever; its
 LINEIN on a named pipe goes on waiting until a line end or the end of the input
 comes. A halted wait for a command sets RC to -4, where ooRexx's RC is
-unpredictable. When native code asks for a halt of every activity, that halt
-wakes the same waits, and ends a LINEIN, CHARIN, CHARS or LINES waiting for
-input of a named pipe and a LINEIN or CHARIN waiting for the standard input, and
-ooRexx ends none of them. A <code>halt</code> sent to the message an activity runs ends
+unpredictable. When native code asks for a halt of every activity, or with
+<code>RexxSetHalt</code> of the one on a thread, that halt wakes the same waits, and ends a
+LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe and a LINEIN or
+CHARIN waiting for the standard input, and ooRexx ends none of them. A <code>halt</code> sent to the message an activity runs ends
 that activity's LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe
 in the same way, with the state <code>ERROR:4</code> for LINEIN and CHARIN, each keeping
 what it had taken for the next read, as on a signal; ooRexx goes on waiting. Such
@@ -405,9 +405,15 @@ from another activity lands.</p>
 <p class="deviation-uses">Cited in <a href="concurrency/activities.html">Activities</a>, <a href="concurrency/locks.html">Locks</a>, <a href="concurrency/halt.html">Halt and program end</a>.</p>
 <h2 id="deviation-23"><a class="header" href="#deviation-23">23. Threads of native calls</a></h2>
 <p>Successive native calls of one activity may run on different threads, so a
-thread-affine extension sees more than one thread. ooRexx keeps each
-activity on one thread. The depth at which recursion through native callbacks
-raises <code>11.1</code> differs too.</p>
+thread-affine extension sees more than one thread, and one thread may run the
+native calls of several activities. <code>RexxSetHalt</code>, <code>RexxSetTrace</code> and
+<code>RexxResetTrace</code> naming the thread of a native call that has returned therefore
+reach every activity whose native code has run on that thread. ooRexx keeps each
+activity on one thread, so that the thread names that activity alone. Once the
+program has ended, <code>RexxSetHalt</code> naming such a thread answers 1, where ooRexx
+answers 0 and halts nothing. The depth at which recursion through native
+callbacks raises <code>11.1</code> differs too.</p>
+<p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.named.deviation.23"><code>native.threads.named.deviation.23</code></a>.</p>
 <h2 id="deviation-24"><a class="header" href="#deviation-24">24. A call context used by another activity</a></h2>
 <p>A native call context kept and used from another activity's call answers its
 digits, fuzz, form and routine, and raises <code>98.983</code> for every other query.

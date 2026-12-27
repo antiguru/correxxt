@@ -406,8 +406,9 @@ those that an earlier LINEIN kept (<a href="linein.html#r-bif.linein.stdin.halt"
 stay for the next read of the stream, which returns them first (<a href="../deviations.html#deviation-10">Deviation 10</a>).
 It leaves the state <code>ERROR</code> with the system's reason for the interrupted read
 and raises NOTREADY, and the HALT is taken at the end of the clause that
-waited. A HALT that native code asks for of every activity, such as one of
-<code>RexxSetHalt</code>, ends the wait in the same way (<a href="../deviations.html#deviation-10">Deviation 10</a>). On a stream other
+waited. A HALT that native code asks for of every activity, or with
+<a href="../native/threads.html#r-native.threads.named"><code>RexxSetHalt</code></a> of the waiting one, ends the wait in
+the same way (<a href="../deviations.html#deviation-10">Deviation 10</a>). On a stream other
 than the standard input, so does a HALT that <code>halt</code> sends to the message the
 waiting activity runs, and the other activities run while CHARIN waits.</p>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>

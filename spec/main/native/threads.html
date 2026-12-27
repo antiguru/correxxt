@@ -174,7 +174,7 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="threads-and-halting"><a class="header" href="#threads-and-halting">Threads and halting</a></h1>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-10">D10</a>, <a href="../deviations.html#deviation-19">D19</a>, <a href="../deviations.html#deviation-166">D166</a>, <a href="../deviations.html#deviation-176">D176</a>, <a href="../deviations.html#deviation-177">D177</a>, <a href="../deviations.html#deviation-178">D178</a>, <a href="../deviations.html#deviation-235">D235</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-10">D10</a>, <a href="../deviations.html#deviation-19">D19</a>, <a href="../deviations.html#deviation-23">D23</a>, <a href="../deviations.html#deviation-166">D166</a>, <a href="../deviations.html#deviation-176">D176</a>, <a href="../deviations.html#deviation-177">D177</a>, <a href="../deviations.html#deviation-178">D178</a>, <a href="../deviations.html#deviation-235">D235</a></p>
 <p>Native code may start threads of its own, and may ask the interpreter to halt
 activities. This page states what a program sees of both. The examples use
 <a href="index.html#the-fixture-libraries">the fixture library <code>specfixture</code></a>. The ones
@@ -554,8 +554,9 @@ h: how = 'halted'
 <pre><code class="language-output">main HALT / worker not halted
 </code></pre>
 <div class="rule" id="r-native.threads.halt.deviation.10"><a href="#r-native.threads.halt.deviation.10">[native.threads.halt.deviation.10]</a> <a class="deviation-link" href="../deviations.html#deviation-10">Deviation 10</a></div>
-<p>When native code asks the interpreter to halt every activity, an activity
-that waits in <code>SysSleep</code>, for a <code>GUARD ... WHEN</code> condition, for the post of an
+<p>When native code asks the interpreter to halt every activity, or with
+<code>RexxSetHalt</code> <a href="#r-native.threads.named">the one on a thread</a>, an activity that is
+asked and waits in <code>SysSleep</code>, for a <code>GUARD ... WHEN</code> condition, for the post of an
 <code>EventSemaphore</code>, for a <code>MutexSemaphore</code>, or in <code>SysWaitEventSem</code> or
 <code>SysRequestMutexSem</code> stops waiting and takes the HALT at once, as for <a href="../concurrency/halt.html#r-conc.halt.deviation.10">a HALT
 that a signal asks for</a> (<a href="../deviations.html#deviation-10">Deviation
@@ -822,6 +823,29 @@ entered after that first request prints every line, as ooRexx does. ooRexx
 prints every line in code that was already running too. The trace lines name
 the program's path, so the tests that witness this rule compare them outside
 this page.</p>
+<h2 id="requests-that-name-a-thread"><a class="header" href="#requests-that-name-a-thread">Requests that name a thread</a></h2>
+<div class="rule" id="r-native.threads.named"><a href="#r-native.threads.named">[native.threads.named]</a></div>
+<p><code>RexxSetHalt</code>, <code>RexxSetTrace</code> and <code>RexxResetTrace</code> name a thread, and ask the
+activity on that thread, and no other, to halt at its next clause, as <a href="#r-native.threads.halt">the halt
+rule</a> says, or to turn its external trace on or off, as
+<a href="#r-native.threads.trace">the trace rule</a> says. The thread that called
+<code>RexxStart</code> names the main activity of the program that call runs. Where native
+code that this activity called has called <code>RexxStart</code> in turn, the thread names
+the main activity of the innermost such program. The thread that runs a native
+call, a command handler or an exit names the activity whose code called it, also
+when that native code names its own thread. The functions answer 0 where they
+reach a thread, and <code>RXARI_NOT_FOUND</code>, which is 1, where the thread runs no such
+code. A request that names the thread that called <code>RexxStart</code> after the program
+has ended answers 1 and does nothing. Rexx code can't call these functions, so
+the tests that witness this rule and the next do so outside this page.</p>
+<div class="rule" id="r-native.threads.named.deviation.23"><a href="#r-native.threads.named.deviation.23">[native.threads.named.deviation.23]</a> <a class="deviation-link" href="../deviations.html#deviation-23">Deviation 23</a></div>
+<p>Once a native call has returned, its thread names every activity whose native
+code has run on it (<a href="../deviations.html#deviation-23">Deviation 23</a>), since one thread may run the native code of
+several activities, one after the other. A request that names it reaches each of
+them that still runs. ooRexx runs each activity on a thread of its own, so that
+the thread goes on naming that activity alone. Once the program has ended, a
+request that names a thread on which an activity it started ran native code
+answers 1. ooRexx answers 0 to <code>RexxSetHalt</code> there, and halts nothing either.</p>
 
                     </main>
 
