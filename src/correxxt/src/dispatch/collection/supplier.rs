@@ -117,7 +117,7 @@ fn supplier_state(
         let supplier = interp.class_of_value(receiver);
         if supplier.is_some_and(|class| interp.classes().is_a(class, scope)) {
             let shown = interp.error_name_text(receiver)?;
-            return Err(crate::Raised::syntax(98, 901, vec![shown]).into());
+            return Err(crate::Raised::not_initialized(&shown).into());
         }
         return Err(crate::Raised::receiver_kind("Supplier").into());
     };

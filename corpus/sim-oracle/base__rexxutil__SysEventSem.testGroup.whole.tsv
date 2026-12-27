@@ -1,3 +1,4 @@
-# The oracle's outcomes of base/rexxutil/SysEventSem.testGroup whole, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of base/rexxutil/SysEventSem.testGroup whole, 10 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
 5	0	1c76eacd2fa05150	pass, assertions 12, rc 0, last started TEST_POST_WAIT_RESET_CLOSE, failing []
+5	0	faa82033c173aadf	pass, assertions 13, rc 0, last started TEST_RESET_WHILE_WAITING, failing []

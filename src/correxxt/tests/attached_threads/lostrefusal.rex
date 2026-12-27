@@ -12,4 +12,4 @@ say 'result' m~result
 ::class refused
 ::method run
   call SysSleep 0.3
-  x = .local~sendWith('ZZZ=', .array~new(1))
+  x = 'a'~send('OBJECTNAME=', 'b')

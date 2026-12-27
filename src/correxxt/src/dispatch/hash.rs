@@ -244,7 +244,7 @@ fn refusal_outside(
     kind: &str,
 ) -> Failure {
     if !class_is_one_of(interp, receiver, classes) {
-        return Raised::receiver_kind(&interp.receiver_kind_name(kind)).into();
+        return Raised::receiver_kind(kind).into();
     }
     match interp.receiver_class_id(receiver) {
         Some(id) => Loud::hash_collection_without_store(method, &id).into(),
@@ -446,14 +446,18 @@ fn is_unknown_name(interp: &mut Interp, name: ObjRef) -> bool {
     interp.to_text(name).as_ref() == b"UNKNOWN"
 }
 
-/// Runs a stored method with the directory as the receiver.
+/// What a stored method answers, `None` where it returns nothing.
+type MethodAnswer = Result<Option<ObjRef>, Failure>;
+
+/// Runs a stored method with the directory as the receiver. `None` for a
+/// method that returns nothing.
 fn run_stored_method(
     interp: &mut Interp,
     receiver: ObjRef,
     name: &[u8],
     stored: ObjRef,
     args: &[Option<ObjRef>],
-) -> Result<ObjRef, Failure> {
+) -> Result<Option<ObjRef>, Failure> {
     // An entry holding an object rather than a method answers that object:
     // `.environment`'s `LOCAL`, which is installed as a method answering the
     // activity's local environment.
@@ -462,14 +466,13 @@ fn run_stored_method(
         .get(&stored)
         .and_then(|record| record.installed)
     else {
-        return Ok(stored);
+        return Ok(Some(stored));
     };
-    Ok(pinned!(
+    pinned!(
         interp,
         crate::pinning::PinKind::native(name),
         super::invoke_executable(interp, method, stored, receiver, name, args)
-    )?
-    .unwrap_or(ObjRef::NIL))
+    )
 }
 
 /// The method stored under `index`, if any.
@@ -488,7 +491,8 @@ fn method_table_entry(
     stored_item(interp, &store, slot)
 }
 
-/// The contents, then the method table, then the unknown method.
+/// The contents, then the method table, then the unknown method. `None` as
+/// well where the method that is run returns nothing.
 fn merged_get(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -512,7 +516,7 @@ fn merged_get_with(
     receiver: ObjRef,
     keys: Keys,
     index: ObjRef,
-    run: impl FnOnce(&mut Interp, &[u8], ObjRef, &[Option<ObjRef>]) -> Result<ObjRef, Failure>,
+    run: impl FnOnce(&mut Interp, &[u8], ObjRef, &[Option<ObjRef>]) -> MethodAnswer,
 ) -> Result<Option<ObjRef>, Failure> {
     let store = store_of(interp, receiver)?;
     let (store, found) = probe_keyed(interp, receiver, CONTENTS, store, index, keys)?;
@@ -521,12 +525,12 @@ fn merged_get_with(
     }
     if let Some(stored) = method_table_entry(interp, receiver, index)? {
         let name = interp.to_text(index).to_vec();
-        return run(interp, &name, stored, &[]).map(Some);
+        return run(interp, &name, stored, &[]);
     }
     let Some(stored) = unknown_method(interp, receiver) else {
         return Ok(None);
     };
-    run(interp, b"UNKNOWN", stored, &[Some(index)]).map(Some)
+    run(interp, b"UNKNOWN", stored, &[Some(index)])
 }
 
 /// `Directory~at` for the native API's `DirectoryAt` and `StringTableAt`,
@@ -585,26 +589,29 @@ fn method_entries(interp: &mut Interp, receiver: ObjRef) -> Result<Vec<(ObjRef, 
     Ok(held)
 }
 
-/// The answer of the method table's entry `stored` under `index`, rooted.
+/// The answer of the method table's entry `stored` under `index`, rooted, or
+/// `None` where the method returns nothing.
 fn method_entry_answer(
     interp: &mut Interp,
     receiver: ObjRef,
     index: ObjRef,
     stored: ObjRef,
-) -> Result<ObjRef, Failure> {
+) -> Result<Option<ObjRef>, Failure> {
     let name = interp.to_text(index).to_vec();
     let item = run_stored_method(interp, receiver, &name, stored, &[])?;
-    interp.roots.activity_mut().push_temp(item);
+    if let Some(item) = item {
+        interp.roots.activity_mut().push_temp(item);
+    }
     Ok(item)
 }
 
 /// Every (index, result) the method table answers, in its own insertion
-/// order.
+/// order, with `.nil` for a method that returns nothing.
 fn method_pairs(interp: &mut Interp, receiver: ObjRef) -> Result<Vec<(ObjRef, ObjRef)>, Failure> {
     let held = method_entries(interp, receiver)?;
     let mut pairs = Vec::with_capacity(held.len());
     for (index, stored) in held {
-        let item = method_entry_answer(interp, receiver, index, stored)?;
+        let item = method_entry_answer(interp, receiver, index, stored)?.unwrap_or(ObjRef::NIL);
         pairs.push((index, item));
     }
     Ok(pairs)
@@ -793,7 +800,8 @@ fn stored_pairs(interp: &mut Interp, receiver: ObjRef) -> Result<Vec<(ObjRef, Ob
 
 /// The first (index, item) whose item `wanted` is equal to, the stored
 /// items visited before the answers of the methods, and a method run only
-/// when no stored item was equal and no earlier method's answer was. The
+/// when no stored item was equal and no earlier method's answer was. A
+/// method that returns nothing matches no item, `.nil` included. The
 /// bool tells whether the match is a method's answer.
 fn search_item(
     interp: &mut Interp,
@@ -807,7 +815,9 @@ fn search_item(
         }
     }
     for (index, stored) in method_entries(interp, receiver)? {
-        let item = method_entry_answer(interp, receiver, index, stored)?;
+        let Some(item) = method_entry_answer(interp, receiver, index, stored)? else {
+            continue;
+        };
         if same_held_item(interp, keys, wanted, item)? {
             return Ok(Some((index, item, true)));
         }
@@ -1198,6 +1208,12 @@ pub(crate) enum DirectoryEntry {
     Absent,
 }
 
+/// What a method that `setMethod` stored finds with `answer`: a method that
+/// returns nothing finds no entry.
+fn answered_entry(answer: Option<ObjRef>) -> DirectoryEntry {
+    answer.map_or(DirectoryEntry::Absent, DirectoryEntry::Found)
+}
+
 /// A reading of one directory's pool entries: both halves and the unknown
 /// method, valid while no store's pool entries have been written since.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1336,7 +1352,7 @@ fn view_read(
         && let Some(stored) = stored_item(interp, &methods, slot)?
     {
         return run_stored_method(interp, directory, name, stored, &[])
-            .map(|found| (DirectoryEntry::Found(found), false));
+            .map(|answer| (answered_entry(answer), false));
     }
     let Some(stored) = view.unknown else {
         return Ok((DirectoryEntry::Absent, false));
@@ -1344,7 +1360,7 @@ fn view_read(
     let index = interp.text(name);
     interp.roots.activity_mut().push_temp(index);
     run_stored_method(interp, directory, b"UNKNOWN", stored, &[Some(index)])
-        .map(|found| (DirectoryEntry::Found(found), false))
+        .map(|answer| (answered_entry(answer), false))
 }
 
 /// The position holding `name` in a string-keyed store, found without
@@ -1628,22 +1644,45 @@ pub(super) fn hash_unknown(
         return entry_read_upper(interp, receiver, name, store);
     }
     let index = name;
-    let Some(Some(item)) = interp
+    let item = interp
         .array_slots(forwarded)
         .and_then(|slots| slots.first().copied())
-    else {
-        return Err(Loud::entry_method_without_a_value(&index).into());
-    };
+        .flatten();
     if store.is_some() {
         // **Rooted**: a long name is an object of its own, and putting it in
         // may build or grow the store, which allocates. The caller's frame
         // pops it.
         let index = interp.text_built(index);
         interp.roots.activity_mut().push_temp(index);
-        return store_entry_write(interp, receiver, index, item);
+        write_or_remove_entry(interp, receiver, index, item)?;
+        return Ok(None);
     }
+    let Some(item) = item else {
+        return Err(not_this_task(interp, receiver, b"UNKNOWN"));
+    };
     interp.hash_entry_write(receiver, &index, item)?;
     Ok(None)
+}
+
+/// What `setEntry` and an assignment through `UNKNOWN` do for the entry
+/// `name`, in upper case: store `value`, or remove the entry where there is
+/// none (r[class.directory.setentry], r[class.directory.unknown]).
+fn write_or_remove_entry(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    name: ObjRef,
+    value: Option<ObjRef>,
+) -> Result<(), Failure> {
+    match value {
+        Some(value) => {
+            store_entry_write(interp, receiver, name, value)?;
+        }
+        None => {
+            note_routines_write(interp, receiver);
+            take_merged(interp, receiver, name, Removal::Discarded)?;
+        }
+    }
+    Ok(())
 }
 
 fn native_hash_entry(
@@ -1684,17 +1723,11 @@ fn native_hash_set_entry(
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    note_routines_write(interp, receiver);
     if !owns(interp, receiver) {
         return Err(not_this_task(interp, receiver, b"SETENTRY"));
     }
     let name = entry_name(interp, args)?;
-    match args.get(1).copied().flatten() {
-        Some(value) => insert(interp, receiver, name, Some(value))?,
-        None => {
-            take_merged(interp, receiver, name, Removal::Discarded)?;
-        }
-    }
+    write_or_remove_entry(interp, receiver, name, args.get(1).copied().flatten())?;
     Ok(None)
 }
 
