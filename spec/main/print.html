@@ -117705,6 +117705,40 @@ say 'still running'
 <pre><code class="language-output">fine / no result / condition 40.900
 still running
 </code></pre>
+<div class="rule" id="r-native.calls.send.scope"><a href="native/calls.html#r-native.calls.send.scope">[native.calls.send.scope]</a></div>
+<p><code>SendMessageScoped</code> starts the method search at a class, as <code>~name:class</code> does.
+A class that is not among the receiver's classes, and an object that is no
+class, raise error 93.957 before the search, so the receiver's <code>UNKNOWN</code> method
+does not run. A class that is among them, but has no such method at or above
+it, gives the message to <code>UNKNOWN</code>, or raises NOMETHOD.</p>
+<pre><code class="language-rexx">o = .n5zqs~new
+say fxsendscoped(o, 'who', .n5zqs) fxsendscoped(o, 'who', .n4zqs)
+say fxsendscoped(o, 'who', .object)
+call refused .string
+call refused 5
+exit
+refused:
+  signal on syntax
+  say fxsendscoped(o, 'who', arg(1))
+  return
+syntax:
+  say condition('o')~code
+  return
+::requires 'specfixture' LIBRARY
+::class n4zqs
+::method who
+  return 'first'
+::class n5zqs subclass n4zqs
+::method who
+  return 'second'
+::method unknown
+  return 'unknown' arg(1)
+</code></pre>
+<pre><code class="language-output">second first
+unknown WHO
+93.957
+93.957
+</code></pre>
 <div class="rule" id="r-native.calls.send.entries"><a href="native/calls.html#r-native.calls.send.entries">[native.calls.send.entries]</a></div>
 <p>The condition a routine reads after a message has the entries a CATCH clause
 around the send would see. A condition that THROW PROPAGATE passed on keeps
