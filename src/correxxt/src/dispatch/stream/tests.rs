@@ -1,5 +1,9 @@
 //! What opening and positioning do where only a program shows it.
 
+use correxxt_core::{Body, Decoded, Heap, NativeState, ObjRef, StreamState};
+
+use super::OpenedStreams;
+use super::opening::shares_offset;
 use crate::{Invocation, run_program, run_program_collect_every_alloc};
 
 /// A path for `test` that no other call answers, also in another run of the tests.
@@ -536,4 +540,253 @@ fn a_halted_fifo_open_leaves_no_reader_behind() {
         "no reader is left"
     );
     assert!(mark.ended(), "a broken-off open wakes the halted activity");
+}
+
+/// What `source` prints, and what [`crate::lines::file_work`] says of its run. In it, `f` is the
+/// name of a file that holds `data`.
+fn file_work(test: &str, data: &[u8], source: &str) -> (String, usize, usize) {
+    let path = own_path(test);
+    std::fs::write(&path, data).expect("the data is written");
+    let text = format!("f = '{}'\n{source}", path.display()).into_bytes();
+    // The counts are those of one thread, so the run gets its own.
+    let (outcome, (bytes, sizes)) = std::thread::Builder::new()
+        .stack_size(crate::INTERPRETER_STACK_BYTES)
+        .spawn(move || {
+            let outcome = crate::execute_on(
+                b"/t.rex",
+                text,
+                false,
+                Invocation::none(),
+                Some(crate::INTERPRETER_STACK_BYTES),
+            );
+            (outcome, crate::lines::file_work())
+        })
+        .expect("the interpreter thread")
+        .join()
+        .expect("the run did not panic");
+    let _ = std::fs::remove_file(&path);
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    assert_eq!(outcome.exit_code, 0, "{stderr}");
+    let printed = String::from_utf8(outcome.stdout).expect("the programs print text");
+    (printed, bytes, sizes)
+}
+
+/// A walk over the lines of a file reads the file once to count them. No later LINES reads a line
+/// again that a LINEIN has just read, and each asks for the size of the file once. The file is too
+/// large for the checks of a debug build, which read more.
+#[test]
+fn a_walk_over_lines_counts_them_once() {
+    const ROWS: usize = 4096;
+    let mut data = b"twenty characters..\n".repeat(ROWS - 1);
+    data.extend_from_slice(b"no line end");
+    let length = data.len() - (ROWS - 1);
+    let summed = format!("{ROWS} {length}\n");
+
+    let (out, bytes, sizes) = file_work(
+        "walk-lines",
+        &data,
+        "s = .stream~new(f); n = 0; m = 0
+do while s~lines > 0; n += 1; m += s~linein~length; end
+say n m
+",
+    );
+    assert_eq!(out, summed);
+    assert_eq!(bytes, data.len(), "bytes read beside the lines themselves");
+    assert_eq!(sizes, 1 + ROWS + 1, "one size for the OPEN and each LINES");
+
+    let (out, bytes, _) = file_work(
+        "walk-array",
+        &data,
+        "s = .stream~new(f); a = s~arrayin
+say a~items a~makestring('line', '')~length s~lines s~query('position read line')
+",
+    );
+    assert_eq!(out, format!("{ROWS} {length} 0 {ROWS}\n"));
+    assert_eq!(bytes, data.len(), "bytes read beside the lines of arrayIn");
+
+    // The seek to each line looks at the character before the mark, and no more.
+    let (out, bytes, _) = file_work(
+        "walk-numbers",
+        &data,
+        "s = .stream~new(f); n = 0; m = 0
+do i = 1 to s~lines; n += 1; m += s~linein(i)~length; end
+say n m
+",
+    );
+    assert_eq!(out, summed);
+    assert_eq!(bytes, data.len() + ROWS - 1, "bytes read to find each line");
+
+    // A write drops the count, and the next LINES makes it again in one read of the file.
+    let (out, bytes, _) = file_work(
+        "walk-append",
+        &data,
+        "s = .stream~new(f); s~open('both'); m = 0
+do 9; m += s~lines; m += s~linein~length; s~lineout('nineteen characters'); end
+say m
+",
+    );
+    let grown: usize = (0..9).map(|lines| data.len() + 20 * lines).sum();
+    // The first line written ends the last one, and each later one makes up for the line just read.
+    assert_eq!(out, format!("{}\n", ROWS + 8 * (ROWS - 1) + 9 * 19));
+    assert_eq!(
+        bytes, grown,
+        "bytes read to count the lines after each write"
+    );
+}
+
+/// Streams that a test opens and closes one by one, all on one file.
+struct Streams {
+    interp: crate::Interp,
+    path: std::path::PathBuf,
+}
+
+impl Streams {
+    fn new(test: &str) -> Streams {
+        let path = own_path(test);
+        std::fs::write(&path, b"0123456789").expect("the file is written");
+        let mut interp = crate::Interp::new();
+        interp
+            .bootstrap_library()
+            .expect("the library bootstrap runs");
+        Streams { interp, path }
+    }
+
+    /// A stream that has the file open.
+    fn opened(&mut self) -> ObjRef {
+        let name = self.path.display().to_string().into_bytes();
+        let stream = self
+            .interp
+            .new_stream_object(&name)
+            .expect("the stream is made");
+        self.interp.roots.activity_mut().push_temp(stream);
+        // A collection takes it at once, as no UNINIT has to run first.
+        self.interp.heap.clear_uninit_all(&[stream]);
+        self.open(stream);
+        stream
+    }
+
+    fn open(&mut self, stream: ObjRef) {
+        let opened = super::ensure_open(&mut self.interp, stream, false, b"");
+        assert!(opened.expect("the open raises nothing"));
+    }
+
+    fn close(&mut self, stream: ObjRef) {
+        super::close_stream(&mut self.interp, stream).expect("the stream closes");
+    }
+
+    /// How many streams are held after `pair` has been opened again a thousand times each, one of
+    /// them open at any time.
+    fn held_after_opens(&mut self, pair: [ObjRef; 2]) -> usize {
+        for _ in 0..1000 {
+            for stream in pair {
+                self.close(stream);
+                self.open(stream);
+            }
+        }
+        self.interp.opened_streams.len()
+    }
+}
+
+/// An open of a descriptor visits the streams that are open, and not each that a program has opened:
+/// one that was opened again is held once, and one that is closed or collected goes.
+#[test]
+fn the_streams_held_are_those_that_are_open() {
+    const MANY: usize = 40;
+    let mut streams = Streams::new("streams-held");
+    let pair = [streams.opened(), streams.opened()];
+    assert!(streams.held_after_opens(pair) <= OpenedStreams::FEW);
+
+    let open: Vec<ObjRef> = (0..MANY).map(|_| streams.opened()).collect();
+    assert!(streams.held_after_opens(pair) >= MANY, "these are open");
+    for stream in open {
+        streams.close(stream);
+    }
+    assert!(streams.held_after_opens(pair) <= OpenedStreams::FEW);
+
+    let temps = streams.interp.roots.activity().temps_len();
+    for _ in 0..MANY {
+        streams.opened();
+    }
+    streams.interp.roots.activity_mut().truncate_temps(temps);
+    streams.interp.collect_now();
+    assert!(streams.held_after_opens(pair) <= OpenedStreams::FEW);
+
+    streams
+        .interp
+        .opened_streams
+        .share(&mut streams.interp.heap);
+    assert_eq!(streams.interp.opened_streams.len(), 0);
+    let _ = std::fs::remove_file(&streams.path);
+}
+
+/// A stream object with a file of its own open, which belongs at byte 4 and is at byte 0.
+fn own_offset(heap: &mut Heap, path: &std::path::Path) -> ObjRef {
+    let file = std::fs::File::open(path).expect("the file opens");
+    let mut open = correxxt_core::OpenFile::new(file, 1, false, true).with_own_offset();
+    open.leave_at(4);
+    let mut state = StreamState::new(Vec::new(), Box::default());
+    state.open = Some(open);
+    heap.alloc(Body::Instance {
+        class: ObjRef::NIL,
+        behaviour: correxxt_core::BehaviourHandle::new(0),
+        name: None,
+        pools: correxxt_core::ScopePools::new(),
+        own: None,
+        native: Some(Box::new(NativeState::Stream(Box::new(state)))),
+    })
+}
+
+/// The byte where the descriptor of a stream is.
+fn descriptor_at(heap: &mut Heap, stream: ObjRef) -> u64 {
+    use std::io::Seek;
+    let open = super::opening::open_file(heap, stream).expect("the stream is open");
+    let mut file = open.file();
+    file.stream_position().expect("the file has a position")
+}
+
+/// Every stream that was added has its descriptor put where it belongs. The one that has taken the
+/// place of a collected stream in the heap is another stream.
+#[test]
+fn a_collected_stream_does_not_stand_for_the_next_in_its_slot() {
+    let path = own_path("stream-slot");
+    std::fs::write(&path, b"0123456789").expect("the file is written");
+    let mut interp = crate::Interp::new();
+    // So that the next slot freed is the first one taken.
+    interp.collect_now();
+
+    let collected = own_offset(&mut interp.heap, &path);
+    interp.opened_streams.add(&mut interp.heap, collected);
+    interp.collect_now();
+    let next = own_offset(&mut interp.heap, &path);
+    let slot = |stream: ObjRef| match stream.decode() {
+        Decoded::Heap { slot, .. } => slot,
+        other => panic!("a heap object, not {other:?}"),
+    };
+    assert_eq!(slot(next), slot(collected));
+    interp.opened_streams.share(&mut interp.heap);
+    assert_eq!(descriptor_at(&mut interp.heap, next), 0);
+
+    let other = own_offset(&mut interp.heap, &path);
+    interp.opened_streams.add(&mut interp.heap, next);
+    interp.opened_streams.add(&mut interp.heap, other);
+    interp.opened_streams.share(&mut interp.heap);
+    assert_eq!(descriptor_at(&mut interp.heap, next), 4);
+    assert_eq!(descriptor_at(&mut interp.heap, other), 4);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// The files that can be on a descriptor that the process has already: a `HANDLE:n` stream's, and
+/// where an open of `/dev/fd/n` can duplicate descriptor `n`, one of such a path.
+#[test]
+fn a_path_can_name_a_descriptor() {
+    let duplicated = cfg!(not(any(target_os = "linux", target_os = "android")));
+    for (path, named) in [
+        ("/dev/fd/5", duplicated),
+        ("/dev/stdin", duplicated),
+        ("/tmp/dev/fd/5", false),
+        ("data.txt", false),
+    ] {
+        assert_eq!(shares_offset(false, path.as_bytes()), named, "{path}");
+    }
+    assert!(shares_offset(true, b"HANDLE:5"));
 }
