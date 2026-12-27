@@ -45,7 +45,9 @@ pub(crate) fn interrupt_command(pid: Pid) {
 struct Process {
     pid: Pid,
     /// Names the process even once it has ended and its id is another's.
-    /// Without one, the id alone names it.
+    /// Without one, as always on macOS, the id alone names it: a process that
+    /// is reaped, and its id given to another, within the microseconds between
+    /// the look at it and the stop would have that other one interrupted.
     #[cfg(any(target_os = "linux", target_os = "android"))]
     held: Option<std::os::fd::OwnedFd>,
 }
