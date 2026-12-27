@@ -127,7 +127,9 @@ def first_difference(ours, theirs, directory):
         if pair[0] != pair[1]:
             shown = [line.decode("utf-8", "backslashreplace")[:200] for line in pair]
             return f"line {at + 1}: correxxt {shown[0]!r}, ooRexx {shown[1]!r}"
-    return "line ends"
+    def ends(text):
+        return [text[i - 12 : i + 2] for i in range(len(text)) if text[i : i + 1] == b"\n"][:6]
+    return f"line ends: correxxt {ends(ours)!r}, ooRexx {ends(theirs)!r}"
 
 
 def compare(program, options, work):
