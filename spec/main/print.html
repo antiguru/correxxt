@@ -114573,22 +114573,212 @@ Each counts itself in before the loop, and the program sends the HALTs when
 all three have.</p>
 </blockquote>
 <div class="rule" id="r-conc.halt.pending"><a href="concurrency/halt.html#r-conc.halt.pending">[conc.halt.pending]</a></div>
-<p>A HALT that <code>halt</code> sends does not end the waits of the activity that runs the
-message. An activity that is waiting for a <code>GUARD ... WHEN</code> condition, for
-the lock of an object that a guarded method or <code>GUARD ON</code> asks for, for the
-post of an <a href="concurrency/../classes/eventsemaphore.html#r-class.eventsemaphore.wait"><code>EventSemaphore</code></a>, for a
-<a href="concurrency/../classes/mutexsemaphore.html#r-class.mutexsemaphore.acquire"><code>MutexSemaphore</code></a> held by another activity,
-for the <a href="concurrency/../classes/message.html#r-class.message.result">result</a> or the <a href="concurrency/../classes/message.html#r-class.message.wait">end</a>
-of a message, in <code>SysSleep</code>, or for a <a href="concurrency/../environment/commands.html#r-env.commands.rc">command</a> to end,
-goes on only when what it waits for has happened, and takes the HALT at the
-first clause boundary after the one that waited. A LINEIN, CHARIN, CHARS or
-LINES waiting for input of a named pipe or another transient stream other than
-the standard input is the exception: the HALT ends it as a signal's HALT does
-(<a href="concurrency/../builtins/linein.html#r-bif.linein.transient">the LINEIN rule</a>, <a href="concurrency/../builtins/charin.html#r-bif.charin.transient">the CHARIN
-rule</a>, <a href="concurrency/../builtins/chars.html#r-bif.chars.transient">the CHARS rule</a>)
-(<a href="concurrency/../deviations.html#deviation-10">Deviation 10</a>). <code>halt</code> answers 1 meanwhile
-and the message is not completed. The clause that waited is finished when the
-HALT is taken: a variable that it assigns has the answer of the wait.</p>
+<p>A HALT that <code>halt</code> sends does not end a wait of the activity that runs the
+message for the lock of an object that a guarded method or <code>GUARD ON</code> asks for,
+or for the <a href="concurrency/../classes/message.html#r-class.message.result">result</a> or the
+<a href="concurrency/../classes/message.html#r-class.message.wait">end</a> of a message. The activity goes on only when what
+it waits for has happened, and takes the HALT at the first clause boundary
+after the one that waited. <code>halt</code> answers 1 meanwhile and the message is not
+completed. The clause that waited is finished when the HALT is taken: a
+variable that it assigns has the answer of the wait. The other waits that a
+signal's HALT ends, it ends in the same way (<a href="concurrency/halt.html#r-conc.halt.pending.deviation.10">the
+rule</a>).</p>
+<pre><code class="language-rexx">box = .box~new
+box~mx~acquire
+m = .array~new
+do name over .array~of('byResult', 'byEnd')
+  m~append(box~start(name))
+end
+box~allWaiting
+say 'all wait:' states(m)
+say 'halts answered:' halts(m)
+call syssleep 0.3
+say 'after the halts:' states(m)
+box~finish
+say m[1]~result
+say m[2]~result
+::routine states
+  use arg m
+  r = ''
+  do x over m
+    r = r x~completed
+  end
+  return r~strip
+::routine halts
+  use arg m
+  r = ''
+  do i = 1 to m~items
+    r = r m[i]~halt(i)
+  end
+  return r~strip
+::class box
+::method init
+  expose up fin ev mx marks helper
+  up = .false
+  fin = .false
+  ev = .EventSemaphore~new
+  mx = .MutexSemaphore~new
+  marks = .array~new
+  helper = .message~new(self, 'slow')
+  helper~start
+::method arm unguarded
+  expose marks
+  use arg name, seconds
+  return seconds + 0 * marks~append(name)
+::method idle unguarded
+  expose marks
+  return marks~append('guard') = 0
+::method peer unguarded
+  expose marks helper
+  use arg name
+  return .array~of(helper, marks~append(name))~at(1)
+::method allWaiting unguarded
+  expose marks
+  do until marks~items = 2
+    call syssleep 0.01
+  end
+::method open unguarded
+  expose up
+  up = .true
+::method finish unguarded
+  expose fin
+  fin = .true
+::method ev unguarded
+  expose ev
+  return ev
+::method mx unguarded
+  expose mx
+  return mx
+::method slow unguarded
+  expose fin
+  guard on when fin
+  return 'slow done'
+::method byGuard unguarded
+  expose up
+  signal on halt
+  guard on when up | self~idle
+  return 'not reached'
+halt:
+  return 'guard wait ended, then' condition('d')
+::method byEvent unguarded
+  expose ev
+  signal on halt
+  got = ev~wait(self~arm('event', 60))
+  return 'not reached'
+halt:
+  return 'event wait answered' got 'then' condition('d')
+::method byMutex unguarded
+  expose mx
+  signal on halt
+  got = mx~acquire(self~arm('mutex', 60))
+  return 'not reached'
+halt:
+  return 'acquire answered' got 'then' condition('d')
+::method byResult unguarded
+  signal on halt
+  got = self~peer('result')~result
+  return 'not reached'
+halt:
+  return 'result answered' got 'then' condition('d')
+::method byEnd unguarded
+  signal on halt
+  self~peer('end')~wait
+  return 'not reached'
+halt:
+  return 'the end wait ended, then' condition('d')
+::method bySleep unguarded
+  signal on halt
+  call syssleep self~arm('sleep', 1)
+  return 'not reached'
+halt:
+  return 'the sleep ended, then' condition('d')
+</code></pre>
+<pre><code class="language-output">all wait: 0 0
+halts answered: 1 1
+after the halts: 0 0
+result answered slow done then 1
+the end wait ended, then 2
+</code></pre>
+<pre><code class="language-rexx">box = .box~new
+m1 = box~start('holder')
+box~holding
+m2 = box~start('byLock')
+box~allWaiting
+say 'halt answers' m2~halt('stop')
+call syssleep 0.3
+say 'while the lock is held: completed' m2~completed
+box~ev~post
+say m1~result
+say m2~result
+::class box
+::method init
+  expose held marks ev
+  held = .false
+  marks = .array~new
+  ev = .EventSemaphore~new
+::method ev unguarded
+  expose ev
+  return ev
+::method arm unguarded
+  expose marks
+  return marks~append('lock')
+::method holding unguarded
+  expose held
+  guard off when held
+::method allWaiting unguarded
+  expose marks
+  do until marks~items = 1
+    call syssleep 0.01
+  end
+::method holder
+  expose held ev
+  held = .true
+  ev~wait
+  return 'the holder ended'
+::method byLock unguarded
+  return self~locked(self~arm)
+::method locked
+  signal on halt
+  return 'not reached'
+halt:
+  return 'the guarded method took' condition('c') 'then' condition('d')
+</code></pre>
+<pre><code class="language-output">halt answers 1
+while the lock is held: completed 0
+the holder ended
+the guarded method took HALT then stop
+</code></pre>
+<blockquote>
+<p><strong>Note.</strong> The first example starts two messages that wait for the result
+and for the end of a message that is itself waiting for the program. The
+clause that waits also marks the message: the receiver of <code>result</code> and <code>wait</code>
+comes from a method whose only clause after <code>expose</code> and <code>use arg</code> is a
+<code>RETURN</code> that appends the mark to an array. No clause boundary is left between
+the mark and the wait, so the program knows that each message is in its
+waiting clause when it sends the HALTs. The 0.3 seconds are a window in which
+a wait that a HALT ended would show. In the second example a guarded method
+holds the lock of the object while it waits for a post. The message asks for
+the same lock by sending a guarded method, whose argument carries the mark, so
+that the HALT is sent while the message waits for the lock. It is taken in the
+guarded method, after its first clause, <code>signal on halt</code>, after the program
+has let the holder go.</p>
+</blockquote>
+<div class="rule" id="r-conc.halt.pending.deviation.10"><a href="concurrency/halt.html#r-conc.halt.pending.deviation.10">[conc.halt.pending.deviation.10]</a> <a class="deviation-link" href="concurrency/../deviations.html#deviation-10">Deviation 10</a></div>
+<p>A HALT that <code>halt</code> sends to the message an activity runs ends that activity's
+wait for a <code>GUARD ... WHEN</code> condition, for the post of an <code>EventSemaphore</code>, for
+a <code>MutexSemaphore</code>, in <code>SysWaitEventSem</code>, <code>SysRequestMutexSem</code> or <code>SysSleep</code>,
+or for a command, as a HALT that a signal asks for does (<a href="concurrency/halt.html#r-conc.halt.deviation.10">the
+rule</a>): the clause that waited finishes with the
+answers that rule gives, RC is <code>-4</code> after the command, and the activity takes
+the HALT at once. It ends a LINEIN, CHARIN, CHARS or LINES waiting for input of
+a named pipe or another transient stream other than the standard input in the
+same way (<a href="concurrency/../builtins/linein.html#r-bif.linein.transient">the LINEIN rule</a>, <a href="concurrency/../builtins/charin.html#r-bif.charin.transient">the CHARIN
+rule</a>, <a href="concurrency/../builtins/chars.html#r-bif.chars.transient">the CHARS rule</a>). The
+first such wait that the activity begins in the call it was running then, after
+the HALT was asked for and before it takes it, ends at once in the same way.
+ooRexx ends none of these waits for a message's HALT: the activity goes on
+waiting until its condition holds, the post or the release comes, the time is
+up or the command ends, and then takes the HALT (<a href="concurrency/../deviations.html#deviation-10">Deviation 10</a>).</p>
 <pre><code class="language-rexx">box = .box~new
 box~mx~acquire
 m = .array~new
@@ -114708,62 +114898,13 @@ halt:
 </code></pre>
 <pre><code class="language-output">all wait: 0 0 0 0 0 0
 halts answered: 1 1 1 1 1 1
-after the halts: 0 0 0 0 0 0
+after the halts: 1 1 1 0 0 1
 guard wait ended, then 1
-event wait answered 1 then 2
-acquire answered 1 then 3
+event wait answered 0 then 2
+acquire answered 0 then 3
 result answered slow done then 4
 the end wait ended, then 5
 the sleep ended, then 6
-</code></pre>
-<pre><code class="language-rexx">box = .box~new
-m1 = box~start('holder')
-box~holding
-m2 = box~start('byLock')
-box~allWaiting
-say 'halt answers' m2~halt('stop')
-call syssleep 0.3
-say 'while the lock is held: completed' m2~completed
-box~ev~post
-say m1~result
-say m2~result
-::class box
-::method init
-  expose held marks ev
-  held = .false
-  marks = .array~new
-  ev = .EventSemaphore~new
-::method ev unguarded
-  expose ev
-  return ev
-::method arm unguarded
-  expose marks
-  return marks~append('lock')
-::method holding unguarded
-  expose held
-  guard off when held
-::method allWaiting unguarded
-  expose marks
-  do until marks~items = 1
-    call syssleep 0.01
-  end
-::method holder
-  expose held ev
-  held = .true
-  ev~wait
-  return 'the holder ended'
-::method byLock unguarded
-  return self~locked(self~arm)
-::method locked
-  signal on halt
-  return 'not reached'
-halt:
-  return 'the guarded method took' condition('c') 'then' condition('d')
-</code></pre>
-<pre><code class="language-output">halt answers 1
-while the lock is held: completed 0
-the holder ended
-the guarded method took HALT then stop
 </code></pre>
 <pre><code class="language-rexx">stem = SysTempFileName('conc-halt-????')
 up = stem'.up'; go = stem'.go'
@@ -114789,31 +114930,19 @@ halt:
   return 'the command ended with rc' rc', then' condition('d')
 </code></pre>
 <pre><code class="language-output">halt answers 1
-while the command runs: completed 0
-the command ended with rc 0, then stop
+while the command runs: completed 1
+the command ended with rc -4, then stop
 </code></pre>
 <blockquote>
 <p><strong>Note.</strong> The first example starts six messages that each wait in a
 different way: for a condition, for the post of an event, for the mutex, for
 the result of a message, for the end of a message and in <code>SysSleep</code> for a
-second. The clause that waits also marks the message: the <code>WHEN</code> condition,
-the argument of <code>wait</code>, <code>acquire</code> and <code>SysSleep</code>, and the receiver of
-<code>result</code> and <code>wait</code> each come from a method whose only clause after <code>expose</code>
-and <code>use arg</code> is a <code>RETURN</code> that appends the mark to an array (a time out of
-60 seconds, which nothing uses up, is only an argument to give). No clause
-boundary is left between the mark and the wait, so the program knows that
-each message is in its waiting clause when it sends the HALTs. The program
-holds the mutex, and the fourth and fifth messages wait for a message that
-is itself waiting for the program. The 0.3 seconds are a window in which a
-wait that a HALT ended would show; it ends before the second of the sleep
-does. In the second example a guarded method holds the lock of the object
-while it waits for a post. The message asks for the same lock by sending a
-guarded method, whose argument carries the mark, so that the HALT is sent
-while the message waits for the lock. It is taken in the guarded method,
-after its first clause, <code>signal on halt</code>, after the program has let the
-holder go. The third example makes the command say that it has started by
-creating a file, so that the HALT is sent while the command runs, and the
-program ends the command by creating a second file.</p>
+second. They are marked as in the first example of the rule before, and the
+program holds the mutex. The 0.3 seconds end before the second of the sleep
+does, so that only a wait that the HALT ended shows as completed. The second
+example makes the command say that it has started by creating a file, so
+that the HALT is sent while the command runs, and the program would end the
+command by creating a second file.</p>
 </blockquote>
 <div class="rule" id="r-conc.halt.pending.interpret"><a href="concurrency/halt.html#r-conc.halt.pending.interpret">[conc.halt.pending.interpret]</a></div>
 <p>Where the clause that waited is an INTERPRET clause and the wait is in its
@@ -115745,9 +115874,8 @@ ooRexx's RC for a forwarded command changes from run to run. SIGINT and
 SIGTERM halt the program with <code>4.1</code> even when SIGHUP is ignored, as under
 <code>nohup</code>; ooRexx installs no handler then and the signal ends it, and no
 example tests that. A wait for the result or the end of a message, or for the lock of an object, is
-not ended. A <code>halt</code> of a message ends no other wait than a LINEIN's, a
-CHARIN's, a CHARS's or a LINES's on a named pipe (<a href="concurrency/halt.html#r-conc.halt.pending">the
-rule</a>). ooRexx ends some of these waits for a
+not ended. A <code>halt</code> sent to a message ends the same waits of the
+activity that runs it (<a href="concurrency/halt.html#r-conc.halt.pending.deviation.10">the rule</a>). ooRexx ends some of these waits for a
 signal, and only on the activity that the <code>rexx</code> command began the program on:
 there the wait in <code>SysSleep</code>, the wait with no limit in <code>SysWaitEventSem</code> or
 <code>SysRequestMutexSem</code>, and the wait for a command end at once; its LINEIN on a
@@ -132807,7 +132935,7 @@ after charin 9
 <pre><code>SockSocket(domain, type, protocol); SockClose(socket); SockSoClose(socket); SockShutDown(socket, how); SockBind(socket, address); SockListen(socket, backlog); SockConnect(socket, address); SockAccept(socket [, address]); SockGetSockName(socket, address); SockGetPeerName(socket, address); SockSend(socket, data [, flags]); SockSendTo(socket, data [, flags], address); SockRecv(socket, variable, length [, flags]); SockRecvFrom(socket, variable, length [, flags], address); SockGetSockOpt(socket, level, option, variable); SockSetSockOpt(socket, level, option, value); SockIoctl(socket, command, value); SockSelect(read, write, except [, timeout]); SockGetHostByName(name, host); SockGetHostByAddr(address, host); SockGetHostName(); SockGetHostId()
 </code></pre>
 <p class="references">rexxref: Rexx Socket Functions Library (rxsock) &gt; Functions</p>
-<p class="deviations">Deviations: <a href="rxsock/../deviations.html#deviation-204">D204</a>, <a href="rxsock/../deviations.html#deviation-217">D217</a>, <a href="rxsock/../deviations.html#deviation-258">D258</a></p>
+<p class="deviations">Deviations: <a href="rxsock/../deviations.html#deviation-204">D204</a>, <a href="rxsock/../deviations.html#deviation-217">D217</a>, <a href="rxsock/../deviations.html#deviation-258">D258</a>, <a href="rxsock/../deviations.html#deviation-293">D293</a></p>
 <p>The functions on this page make a socket, give it an address, connect it,
 send and receive, and ask and set its options. What every function of <a href="rxsock/index.html">the
 rxsock library</a> shares holds here too: <a href="rxsock/index.html#r-rxsock.index.available">the availability
@@ -133415,6 +133543,39 @@ receive 0 []
 accept -1 9
 0
 </code></pre>
+<div class="rule" id="r-rxsock.sockets.deviation.293"><a href="rxsock/sockets.html#r-rxsock.sockets.deviation.293">[rxsock.sockets.deviation.293]</a> <a class="deviation-link" href="rxsock/../deviations.html#deviation-293">Deviation 293</a></div>
+<p>A HALT that <code>halt</code> sends to the message an activity runs ends that activity's
+wait in a call that waits on a socket, <code>SockAccept</code>, <code>SockConnect</code>,
+<code>SockRecv</code>, <code>SockRecvFrom</code>, <code>SockSend</code>, <code>SockSendTo</code> or <code>SockSelect</code>, as a
+HALT that a signal asks for does: the call answers <code>-1</code> with the error <code>4</code>,
+the number of <code>EINTR</code>, a send that sent some answering its count, and the
+activity takes the HALT at the end of the clause that waited. The first such
+wait that the activity begins in the call it was running then, after the HALT
+was asked for and before it takes it, ends at once in the same way. A wait
+begun in a routine or method that the call goes on to call is not ended, as for
+a HALT that a signal asks for. ooRexx goes on waiting until the call answers,
+so the example is not run against it (<a href="rxsock/../deviations.html#deviation-293">Deviation 293</a>).</p>
+<pre><code class="language-rexx">s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind s, 'a.'; call SockListen s, 1
+m = .w~new~start('accept', s)
+call SysSleep 0.3
+say m~halt
+say m~result
+::requires 'rxsock' library
+::class w
+::method accept
+  use arg s
+  signal on halt
+  r = SockAccept(s)
+  return 'not halted'
+halt:
+  return 'accept answered' r 'errno' errno
+</code></pre>
+<pre><code class="language-output no-oracle">1
+accept answered -1 errno 4
+</code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-rxsock.sockets.deviation.217"><a href="rxsock/sockets.html#r-rxsock.sockets.deviation.217">[rxsock.sockets.deviation.217]</a> <a class="deviation-link" href="rxsock/../deviations.html#deviation-217">Deviation 217</a></div>
 <p><code>SockGetHostId</code> examines every entry of the interface list, so it finds an
 address that is outside the loopback range on the last interface alone. ooRexx
@@ -162301,11 +162462,15 @@ input of a named pipe and a LINEIN or CHARIN waiting for the standard input, and
 ooRexx ends none of them. A <code>halt</code> sent to the message an activity runs ends
 that activity's LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe
 in the same way, with the state <code>ERROR:4</code> for LINEIN and CHARIN, each keeping
-what it had taken for the next read, as on a signal; ooRexx goes on waiting. The
-LINEIN wait was added by the owner on 2026-12-21 (#1960), and the <code>halt</code> of a
-waiting read, by a message's <code>halt</code> or by native code, was ruled by the owner on
-2026-12-25; that a halted CHARIN keeps what it had taken, on 2026-12-26.</p>
-<p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.10"><code>conc.halt.deviation.10</code></a>, <a href="native/threads.html#r-native.threads.halt.deviation.10"><code>native.threads.halt.deviation.10</code></a>. Cited in <a href="classes/eventsemaphore.html">EventSemaphore</a>, <a href="classes/mutexsemaphore.html">MutexSemaphore</a>, <a href="environment/commands.html">Command environments</a>, <a href="builtins/charin.html">CHARIN</a>, <a href="builtins/chars.html">CHARS</a>, <a href="builtins/linein.html">LINEIN</a>, <a href="deviations.html#deviation-20">Deviation 20</a>.</p>
+what it had taken for the next read, as on a signal; ooRexx goes on waiting. Such
+a <code>halt</code> ends the activity's wait in SysSleep, for a GUARD WHEN condition, for a
+semaphore or for a command too, as a signal's halt does, and ooRexx takes it
+only once the wait has ended. The LINEIN wait was added by the owner on
+2026-12-21 (#1960), and the <code>halt</code> of a waiting read, by a message's <code>halt</code> or
+by native code, was ruled by the owner on 2026-12-25; that a halted CHARIN keeps
+what it had taken, and that a message's <code>halt</code> ends the other waits, on
+2026-12-26 (#2305).</p>
+<p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.10"><code>conc.halt.deviation.10</code></a>, <a href="concurrency/halt.html#r-conc.halt.pending.deviation.10"><code>conc.halt.pending.deviation.10</code></a>, <a href="native/threads.html#r-native.threads.halt.deviation.10"><code>native.threads.halt.deviation.10</code></a>. Cited in <a href="classes/eventsemaphore.html">EventSemaphore</a>, <a href="classes/mutexsemaphore.html">MutexSemaphore</a>, <a href="environment/commands.html">Command environments</a>, <a href="builtins/charin.html">CHARIN</a>, <a href="builtins/chars.html">CHARS</a>, <a href="builtins/linein.html">LINEIN</a>, <a href="deviations.html#deviation-20">Deviation 20</a>.</p>
 <h2 id="deviation-11"><a class="header" href="#deviation-11">11. SIGPIPE in a command's child</a></h2>
 <p>A command started by ADDRESS starts with SIGPIPE at its default action. Under
 ooRexx the child inherits SIGPIPE ignored, so a pipeline such as
@@ -164649,6 +164814,18 @@ days of the United States at 02:00 local time, on every host
 file <code>posixrules</code> of the host where there is one, so that one <code>TZ</code> can mean
 another time on another host. Ruled by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="builtins/time.html#r-bif.time.deviation.292"><code>bif.time.deviation.292</code></a>.</p>
+<h2 id="deviation-293"><a class="header" href="#deviation-293">293. A message's halt ends a wait on a socket</a></h2>
+<p>A <code>halt</code> sent to the message an activity runs ends that activity's wait in a
+call of the <code>rxsock</code> library that waits on a socket, <code>SockAccept</code>,
+<code>SockConnect</code>, <code>SockRecv</code>, <code>SockRecvFrom</code>, <code>SockSend</code>, <code>SockSendTo</code> or
+<code>SockSelect</code>, as a halt that a signal asks for does: the call answers <code>-1</code> with
+<code>EINTR</code>, and the activity takes the HALT at the end of that clause. Such a wait
+begun after the halt ends at once only in the call that the activity ran when
+the halt came, as for a signal. ooRexx goes on waiting until the call answers,
+which for a connection or data that never comes is for ever
+(<a href="rxsock/sockets.html#r-rxsock.sockets.deviation.293">rule</a>). Ruled by the owner on 2026-12-26
+(#1690).</p>
+<p class="deviation-uses">Stated in <a href="rxsock/sockets.html#r-rxsock.sockets.deviation.293"><code>rxsock.sockets.deviation.293</code></a>.</p>
 
                     </main>
 

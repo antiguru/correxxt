@@ -266,11 +266,15 @@ input of a named pipe and a LINEIN or CHARIN waiting for the standard input, and
 ooRexx ends none of them. A <code>halt</code> sent to the message an activity runs ends
 that activity's LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe
 in the same way, with the state <code>ERROR:4</code> for LINEIN and CHARIN, each keeping
-what it had taken for the next read, as on a signal; ooRexx goes on waiting. The
-LINEIN wait was added by the owner on 2026-12-21 (#1960), and the <code>halt</code> of a
-waiting read, by a message's <code>halt</code> or by native code, was ruled by the owner on
-2026-12-25; that a halted CHARIN keeps what it had taken, on 2026-12-26.</p>
-<p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.10"><code>conc.halt.deviation.10</code></a>, <a href="native/threads.html#r-native.threads.halt.deviation.10"><code>native.threads.halt.deviation.10</code></a>. Cited in <a href="classes/eventsemaphore.html">EventSemaphore</a>, <a href="classes/mutexsemaphore.html">MutexSemaphore</a>, <a href="environment/commands.html">Command environments</a>, <a href="builtins/charin.html">CHARIN</a>, <a href="builtins/chars.html">CHARS</a>, <a href="builtins/linein.html">LINEIN</a>, <a href="#deviation-20">Deviation 20</a>.</p>
+what it had taken for the next read, as on a signal; ooRexx goes on waiting. Such
+a <code>halt</code> ends the activity's wait in SysSleep, for a GUARD WHEN condition, for a
+semaphore or for a command too, as a signal's halt does, and ooRexx takes it
+only once the wait has ended. The LINEIN wait was added by the owner on
+2026-12-21 (#1960), and the <code>halt</code> of a waiting read, by a message's <code>halt</code> or
+by native code, was ruled by the owner on 2026-12-25; that a halted CHARIN keeps
+what it had taken, and that a message's <code>halt</code> ends the other waits, on
+2026-12-26 (#2305).</p>
+<p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.10"><code>conc.halt.deviation.10</code></a>, <a href="concurrency/halt.html#r-conc.halt.pending.deviation.10"><code>conc.halt.pending.deviation.10</code></a>, <a href="native/threads.html#r-native.threads.halt.deviation.10"><code>native.threads.halt.deviation.10</code></a>. Cited in <a href="classes/eventsemaphore.html">EventSemaphore</a>, <a href="classes/mutexsemaphore.html">MutexSemaphore</a>, <a href="environment/commands.html">Command environments</a>, <a href="builtins/charin.html">CHARIN</a>, <a href="builtins/chars.html">CHARS</a>, <a href="builtins/linein.html">LINEIN</a>, <a href="#deviation-20">Deviation 20</a>.</p>
 <h2 id="deviation-11"><a class="header" href="#deviation-11">11. SIGPIPE in a command's child</a></h2>
 <p>A command started by ADDRESS starts with SIGPIPE at its default action. Under
 ooRexx the child inherits SIGPIPE ignored, so a pipeline such as
@@ -2614,6 +2618,18 @@ days of the United States at 02:00 local time, on every host
 file <code>posixrules</code> of the host where there is one, so that one <code>TZ</code> can mean
 another time on another host. Ruled by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="builtins/time.html#r-bif.time.deviation.292"><code>bif.time.deviation.292</code></a>.</p>
+<h2 id="deviation-293"><a class="header" href="#deviation-293">293. A message's halt ends a wait on a socket</a></h2>
+<p>A <code>halt</code> sent to the message an activity runs ends that activity's wait in a
+call of the <code>rxsock</code> library that waits on a socket, <code>SockAccept</code>,
+<code>SockConnect</code>, <code>SockRecv</code>, <code>SockRecvFrom</code>, <code>SockSend</code>, <code>SockSendTo</code> or
+<code>SockSelect</code>, as a halt that a signal asks for does: the call answers <code>-1</code> with
+<code>EINTR</code>, and the activity takes the HALT at the end of that clause. Such a wait
+begun after the halt ends at once only in the call that the activity ran when
+the halt came, as for a signal. ooRexx goes on waiting until the call answers,
+which for a connection or data that never comes is for ever
+(<a href="rxsock/sockets.html#r-rxsock.sockets.deviation.293">rule</a>). Ruled by the owner on 2026-12-26
+(#1690).</p>
+<p class="deviation-uses">Stated in <a href="rxsock/sockets.html#r-rxsock.sockets.deviation.293"><code>rxsock.sockets.deviation.293</code></a>.</p>
 
                     </main>
 
