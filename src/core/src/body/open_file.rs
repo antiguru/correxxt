@@ -31,6 +31,13 @@ struct Rare {
     /// part of a line that a LINEIN had read when a signal ended its wait.
     /// [`OpenFile::keep_unread`] keeps them.
     unread: Vec<u8>,
+    /// See [`OpenFile::walk_mark`].
+    walk_mark: Option<(i64, i64)>,
+    /// The byte offset where the descriptor belongs and has yet to be put
+    /// ([`OpenFile::leave_at`]).
+    pending_offset: Option<u64>,
+    /// See [`OpenFile::share_offset`].
+    shares_offset: bool,
 }
 
 /// The descriptor an open stream holds, with the logical positions one
@@ -47,6 +54,11 @@ struct Rare {
 /// writes them or fails again (`r[bif.stream.write.failed]`). A drop writes
 /// what is left, and tells nobody of a write that fails: a stream a program
 /// closes goes through [`OpenFile::finish`] first.
+///
+/// The descriptor's own offset is what `QUERY POSITION SYS` tells. The line
+/// operations leave it where [`OpenFile::leave_at`] says, which moves it only
+/// once something looks: [`OpenFile::offset`], [`OpenFile::flushed`], or
+/// another descriptor that shares it ([`OpenFile::share_offset`]).
 #[derive(Debug)]
 pub struct OpenFile {
     file: std::fs::File,
@@ -66,7 +78,8 @@ pub struct OpenFile {
     rare: Option<Box<Rare>>,
     /// A character position and the line it lies in, from the last line
     /// operation. Any write landing before the position drops it, so it is
-    /// always what a count from the start would answer. [`OpenFile::NO_MARK`]
+    /// always what a count from the start would answer. It goes with the line
+    /// count too ([`OpenFile::drop_line_total`]). [`OpenFile::NO_MARK`]
     /// in the position marks it as not held; the two numbers share the room
     /// that an `Option` of the pair would take with its tag.
     line_mark_at: i64,
@@ -102,6 +115,23 @@ impl OpenFile {
         (self.line_mark_at, self.line_mark_line) = mark.unwrap_or((Self::NO_MARK, 0));
     }
 
+    /// The position where the last walk over the file's lines ended and the
+    /// line it lies in, if nothing was written at or before it since. The next
+    /// walk counts as one from here, whatever it reads, for the place where it
+    /// leaves the descriptor. Unlike the line mark, no read of a stream moves it,
+    /// though one of a redirected standard input does, and no line number that a
+    /// program sees comes from it.
+    pub fn walk_mark(&self) -> Option<(i64, i64)> {
+        self.rare.as_ref().and_then(|rare| rare.walk_mark)
+    }
+
+    /// Holds `mark` as the walk mark, or drops it for `None`.
+    pub fn set_walk_mark(&mut self, mark: Option<(i64, i64)>) {
+        if mark.is_some() || self.walk_mark().is_some() {
+            self.rare.get_or_insert_default().walk_mark = mark;
+        }
+    }
+
     /// The stream's line count, if one is held.
     pub fn line_total(&self) -> Option<u64> {
         (self.line_total_size != Self::NO_TOTAL).then_some(self.line_total)
@@ -118,9 +148,17 @@ impl OpenFile {
         self.line_total_size = size;
     }
 
-    /// Drops the held line count.
+    /// Drops the held line count, and with it the line mark: reads move the
+    /// mark while a count is held, over lines that no walk looks at again, and
+    /// only the size kept with the count shows that another writer has changed
+    /// them. Where no count is held, the mark stays.
     pub fn drop_line_total(&mut self) {
-        self.line_total_size = Self::NO_TOTAL;
+        if self.line_total().is_some() {
+            self.line_total_size = Self::NO_TOTAL;
+            self.line_total_digest = None;
+            self.set_line_mark(None);
+            self.line_mark_digest = None;
+        }
     }
 
     /// `file` opened, read from position 1 and written at `write_position`.
@@ -157,7 +195,9 @@ impl OpenFile {
     /// independent logical positions. It holds no writes: SAY and trace
     /// output write to the same descriptor.
     pub fn standard_output(file: std::fs::File) -> OpenFile {
-        Self::new(file, 1, false, false)
+        let mut open = Self::new(file, 1, false, false);
+        open.share_offset();
+        open
     }
 
     /// Writes standard output at its shared descriptor offset and updates this
@@ -195,9 +235,62 @@ impl OpenFile {
     /// The descriptor once the held writes are in it, for anything that reads,
     /// measures or positions it. Where they can't be written they stay held,
     /// for the next [`OpenFile::flush`] to report, and the file is as it stands.
+    /// The descriptor is where the stream's last operation left it.
     pub fn flushed(&mut self) -> &mut std::fs::File {
         let _ = self.flush();
+        self.settle_offset();
         &mut self.file
+    }
+
+    /// [`OpenFile::flushed`] for a caller that seeks to an offset of its own
+    /// before anything else, so that the descriptor need not be put where the
+    /// last operation left it.
+    pub fn flushed_to_seek(&mut self) -> &mut std::fs::File {
+        let _ = self.flush();
+        self.forget_pending_offset();
+        &mut self.file
+    }
+
+    /// Leaves the descriptor at byte offset `offset`, once anything looks where
+    /// it is. So a loop that reads after each count of the lines makes no
+    /// system call for a place that nobody asks about.
+    pub fn leave_at(&mut self, offset: u64) {
+        let rare = self.rare.get_or_insert_default();
+        rare.pending_offset = Some(offset);
+        if rare.shares_offset {
+            self.settle_offset();
+        }
+    }
+
+    /// Marks the descriptor's offset as one that others can see: another
+    /// descriptor shares it, or a program knows the descriptor's number and can
+    /// make one. From now on it is always where it belongs.
+    pub fn share_offset(&mut self) {
+        self.rare.get_or_insert_default().shares_offset = true;
+        self.settle_offset();
+    }
+
+    /// Puts the descriptor where [`OpenFile::leave_at`] said, if it isn't there
+    /// yet.
+    fn settle_offset(&mut self) {
+        use std::io::{Seek, SeekFrom};
+        let pending = self
+            .rare
+            .as_mut()
+            .and_then(|rare| rare.pending_offset.take());
+        if let Some(offset) = pending {
+            // Always taken: the offset is in the file or one where the
+            // descriptor was.
+            let _ = self.file.seek(SeekFrom::Start(offset));
+        }
+    }
+
+    /// Forgets what [`OpenFile::leave_at`] said, as the descriptor has moved
+    /// since.
+    fn forget_pending_offset(&mut self) {
+        if let Some(rare) = &mut self.rare {
+            rare.pending_offset = None;
+        }
     }
 
     /// The size the file has once the held writes are in it, without
@@ -214,6 +307,7 @@ impl OpenFile {
     /// writes, which have not moved the descriptor yet.
     pub fn offset(&mut self) -> u64 {
         use std::io::Seek;
+        self.settle_offset();
         match self.held.is_empty() || self.transient {
             true => self.file.stream_position().unwrap_or(0),
             false => self.held_at + u64::cast_from(self.held.len()),
@@ -288,6 +382,7 @@ impl OpenFile {
         {
             return (0, Err(error));
         }
+        self.forget_pending_offset();
         let mut written = 0;
         while written < bytes.len() {
             match self.file.write(&bytes[written..]) {

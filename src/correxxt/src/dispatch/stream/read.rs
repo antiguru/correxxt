@@ -15,7 +15,7 @@ pub(super) fn read_at(
 ) -> std::io::Result<Vec<u8>> {
     use std::io::Read;
     if !open.transient {
-        return read_from(open.flushed(), position, len);
+        return read_from(open.flushed_to_seek(), position, len);
     }
     let mut out = open.take_unread(len);
     let kept = out.len();
@@ -206,6 +206,15 @@ pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
     }
 }
 
+/// One line that a read has taken from a stream.
+pub(super) struct LineRead {
+    pub text: Vec<u8>,
+    /// The position after the line and its line end.
+    pub next: i64,
+    /// Whether a line end was read; a last line can have none.
+    pub ended: bool,
+}
+
 /// One line from `position`, and the position after it. The line drops its
 /// terminating `\n` and the `\r` immediately before that -- a bare `\r` is
 /// data -- and a final unterminated line is still a line.
@@ -214,7 +223,7 @@ pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
 pub(super) fn read_line_from(
     open: &mut correxxt_core::OpenFile,
     position: u64,
-) -> std::io::Result<Option<(Vec<u8>, i64)>> {
+) -> std::io::Result<Option<LineRead>> {
     if open.transient {
         read_line_chunks::<0>(open, position)
     } else {
@@ -228,7 +237,7 @@ pub(super) fn read_line_from(
 fn read_line_chunks<const SCRATCH: usize>(
     open: &mut correxxt_core::OpenFile,
     position: u64,
-) -> std::io::Result<Option<(Vec<u8>, i64)>> {
+) -> std::io::Result<Option<LineRead>> {
     let mut line = Vec::new();
     let mut at = position;
     let mut scratch = [0; SCRATCH];
@@ -251,14 +260,18 @@ fn read_line_chunks<const SCRATCH: usize>(
             };
             transient.as_slice()
         } else {
-            let count = read_into(open.flushed(), at, &mut scratch)?;
+            let count = read_into(open.flushed_to_seek(), at, &mut scratch)?;
             &scratch[..count]
         };
         if chunk.is_empty() {
             return Ok(if line.is_empty() {
                 None
             } else {
-                Some((line, as_position(at)))
+                Some(LineRead {
+                    text: line,
+                    next: as_position(at),
+                    ended: false,
+                })
             });
         }
         match chunk.iter().position(|byte| *byte == b'\n') {
@@ -267,7 +280,11 @@ fn read_line_chunks<const SCRATCH: usize>(
                 if line.last() == Some(&b'\r') {
                     line.pop();
                 }
-                return Ok(Some((line, as_position(at + u64::cast_from(end) + 1))));
+                return Ok(Some(LineRead {
+                    text: line,
+                    next: as_position(at + u64::cast_from(end) + 1),
+                    ended: true,
+                }));
             }
             None => {
                 line.extend_from_slice(chunk);
