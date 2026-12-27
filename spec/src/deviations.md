@@ -2864,3 +2864,17 @@ the halt came, as for a signal. ooRexx goes on waiting until the call answers,
 which for a connection or data that never comes is for ever
 ([rule](r:rxsock.sockets.deviation.293)). Ruled by the owner on 2026-12-26
 (#1690).
+
+## 307. A colon after more than one character in FILESPEC on Windows
+
+On Windows `FILESPEC` takes a drive only as one character and a colon at the
+start of the name, also after `\\?\` or `\\.\`, and a later colon is part of
+the path or the name. ooRexx takes all the text up to and including the first
+colon as the drive, wherever that colon stands: for it `a\b:c` has the drive
+`a\b:` and the name `c`, `ab:\c` the drive `ab:` and the path `\`, `b.txt:s`
+the drive `b.txt:`, the name `s` and no extension, and `\\server\share\f.txt:s`
+the drive `\\server\share\f.txt:`. Here `a\b:c` has the path `a\` and the name
+`b:c`, `ab:\c` the path `ab:\`, `b.txt:s` the name `b.txt:s` and the extension
+`txt:s`, and `\\server\share\f.txt:s` the path `\\server\share\` and the name
+`f.txt:s`, as ooRexx's own `.File` divides such names
+([rule](r:bif.filespec.deviation.307)). Proposed (#2341).

@@ -3,6 +3,7 @@ element: FILESPEC
 kind: builtin
 syntax: "FILESPEC(option, filespec)"
 rexxref: "Functions > Built-in Functions > FILESPEC"
+deviations: [307]
 ---
 
 # FILESPEC
@@ -236,3 +237,13 @@ say filespec('N', 12) filespec('E', 1.5) filespec('N', 'a b.c d')
 [][][][][]
 12 5 a b.c d
 ```
+
+## Deviations
+
+r[bif.filespec.deviation.307]
+On Windows a colon that follows two or more characters is part of the path or
+the name, and the name has no drive: `a\b:c` has the path `a\` and the name
+`b:c`, `ab:\c` the path `ab:\`, `b.txt:s` the name `b.txt:s` and the
+extension `txt:s`, and `\\server\share\f.txt:s` the path `\\server\share\` and
+the name `f.txt:s`. ooRexx takes all the text up to and including the first
+colon as the drive, wherever that colon stands.
