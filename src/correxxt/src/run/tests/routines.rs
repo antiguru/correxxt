@@ -235,7 +235,26 @@ fn a_routine_has_its_own_pool_and_a_called_label_shares_the_callers() {
     );
 }
 
-/// None of the five things [`Inherited`] carries crosses into a
+/// A call's argument list is written into the list its recycled activation
+/// was entered with where nothing else holds that one, and into a list of its
+/// own where something does or the lengths differ.
+#[test]
+fn an_argument_list_written_over_a_spare_one_leaves_a_held_one_alone() {
+    let interp = Interp::new();
+    let two = |a, b| [a, b].map(ObjRef::small_int);
+    let first = interp.shared_arguments(&two(1, 2));
+    let reused = interp.shared_arguments_over(Some(first), &two(3, 4));
+    assert_eq!(&*reused, &two(3, 4));
+
+    let held = Rc::clone(&reused);
+    let fresh = interp.shared_arguments_over(Some(reused), &two(5, 6));
+    assert_eq!((&*held, &*fresh), (&two(3, 4)[..], &two(5, 6)[..]));
+
+    let shorter = interp.shared_arguments_over(Some(fresh), &two(7, 8)[..1]);
+    assert_eq!(&*shorter, &two(7, 8)[..1]);
+}
+
+/// None of the five things an internal call inherits crosses into a
 /// `::ROUTINE`, and the neighbouring `CALL`ed label shows each of them
 /// crossing -- so this pins the difference rather than the defaults.
 #[test]
