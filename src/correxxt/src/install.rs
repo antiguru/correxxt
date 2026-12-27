@@ -433,19 +433,10 @@ impl Interp {
         }
     }
 
-    /// The file of the package `method`'s native code reports: the
+    /// The program whose package `method`'s native code reports: the
     /// `EXTERNAL` directive's, or for a method `~define` installed from a
     /// `loadExternalMethod` answer, the package of the first directive that
     /// bound the same code. `None` where there is neither.
-    pub(crate) fn external_package_path(&self, method: MethodId) -> Option<Vec<u8>> {
-        let program = self.external_package_program(method)?;
-        if self.library_programs.contains(&program) {
-            return Some(LIBRARY_PACKAGE_NAME.to_vec());
-        }
-        Some(self.package_path(program).to_vec())
-    }
-
-    /// The package [`Interp::external_package_path`] names.
     pub(crate) fn external_package_program(&self, method: MethodId) -> Option<ProgramId> {
         if let Some(code) = self.defined_library_codes.get(&method) {
             return self.library_code_program(*code);

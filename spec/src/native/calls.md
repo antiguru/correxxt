@@ -647,6 +647,17 @@ h: say 'handler'; return
 x Array
 ```
 
+r[native.calls.condition-object.place]
+A condition that a native routine or method raises, or that a method or routine
+without Rexx code that it called raises, arose in the native code. While the
+routine or method holds it, the condition object's `PACKAGE` and `PROGRAM` are
+those of the package whose `EXTERNAL` directive declares the native code, and
+it has no `POSITION`, as native code has no line. Once the call returns with a
+`SYNTAX` condition, the condition is the caller's: the three entries are those
+of the clause that made the call. Native code that no directive declares, such
+as a routine that `loadExternalRoutine` answers, has its caller's from the
+start.
+
 r[native.calls.condition-object.shared]
 The object that `GetConditionInfo` gives a routine is the condition object
 itself. What the routine puts into it, replaces or removes stays so when a
