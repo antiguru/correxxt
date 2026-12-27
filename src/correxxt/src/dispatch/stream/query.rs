@@ -251,6 +251,10 @@ pub(in crate::dispatch) fn query_handle(
         Some(StandardStream::Out) => b"1",
         Some(StandardStream::Err) => b"2",
         None => {
+            // The program can make a stream on the number, which then sees where the descriptor is.
+            if let Some(open) = require_mut(interp, receiver)?.open.as_mut() {
+                open.share_offset();
+            }
             #[cfg(unix)]
             let handle = require(interp, receiver)?
                 .open

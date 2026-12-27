@@ -135,9 +135,14 @@ impl Opened {
         as_position(self.size).saturating_add(1)
     }
 
-    /// The file with its positions. NOBUFFER and a terminal leave it without a buffer.
-    pub fn at(self, write_position: i64, nobuffer: bool) -> OpenFile {
+    /// The file with its positions. NOBUFFER and a terminal leave it without a buffer. `duplicate`
+    /// says that it is a duplicate of another descriptor, with which it shares its offset.
+    pub fn at(self, write_position: i64, nobuffer: bool, duplicate: bool) -> OpenFile {
         let buffered = !nobuffer && !(self.transient && self.file.is_terminal());
-        OpenFile::new(self.file, write_position, self.transient, buffered)
+        let mut open = OpenFile::new(self.file, write_position, self.transient, buffered);
+        if duplicate {
+            open.share_offset();
+        }
+        open
     }
 }

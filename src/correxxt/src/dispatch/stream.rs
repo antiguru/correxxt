@@ -445,7 +445,7 @@ fn finish_open(
         ..mode_for(options.access)
     };
     state.set_append_extent(if append { opened.size } else { 0 });
-    state.open = Some(opened.at(write_position, options.nobuffer));
+    state.open = Some(opened.at(write_position, options.nobuffer, descriptor.is_some()));
     state.status = StreamStatus::Ready;
     Ok(Some(interp.text(b"READY:")))
 }
@@ -814,7 +814,7 @@ fn ensure_open(
     }
     state.mode = mode;
     state.set_append_extent(0);
-    state.open = Some(opened.at(write_position, false));
+    state.open = Some(opened.at(write_position, false, descriptor.is_some()));
     state.status = StreamStatus::Ready;
     Ok(true)
 }
@@ -2306,8 +2306,8 @@ fn position_after(at: i64, len: usize) -> i64 {
 }
 
 /// Writes `bytes` at `at` (1-based) of an open stream, dropping the line
-/// count with its line mark, and any other line mark the write lands at or
-/// before. The marks rest on rexxref's condition for its positioning
+/// count with its line mark, and any other line or walk mark the write lands at
+/// or before. The marks rest on rexxref's condition for its positioning
 /// optimizations, that nothing else writes the file meanwhile
 /// (iostrms.xml:495-500).
 fn write_open(open: &mut correxxt_core::OpenFile, at: i64, bytes: &[u8]) -> std::io::Result<()> {
@@ -2315,6 +2315,9 @@ fn write_open(open: &mut correxxt_core::OpenFile, at: i64, bytes: &[u8]) -> std:
     if open.line_mark().is_some_and(|(mark, _)| at <= mark) {
         open.set_line_mark(None);
         open.line_mark_digest = None;
+    }
+    if open.walk_mark().is_some_and(|(mark, _)| at <= mark) {
+        open.set_walk_mark(None);
     }
     open.write(offset_of(at).saturating_sub(1), bytes)
 }
@@ -2440,8 +2443,8 @@ fn lines_now(
         return Ok(Some(interp.text(if waiting { b"1" } else { b"0" })));
     }
     // Measured once, after the held writes: the counts below take this size too.
-    let settled = settle(open);
-    let bytes = size_of(open.flushed());
+    let _ = open.flush();
+    let bytes = size_of(open.file());
     let size = as_position(bytes);
     if open.read_position > size {
         return Ok(Some(interp.text(b"0")));
@@ -2457,7 +2460,7 @@ fn lines_now(
     if quick {
         return Ok(Some(interp.text(b"1")));
     }
-    if let Err(status) = settled {
+    if let Err(status) = settle(open) {
         return notready(interp, receiver, status, b"0".to_vec());
     }
     let answer = lines_after(open, open.read_position, bytes).unwrap_or(0);

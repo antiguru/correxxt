@@ -15,7 +15,7 @@ pub(super) fn read_at(
 ) -> std::io::Result<Vec<u8>> {
     use std::io::Read;
     if !open.transient {
-        return read_from(open.flushed(), position, len);
+        return read_from(open.flushed_to_seek(), position, len);
     }
     let mut out = open.take_unread(len);
     let kept = out.len();
@@ -260,7 +260,7 @@ fn read_line_chunks<const SCRATCH: usize>(
             };
             transient.as_slice()
         } else {
-            let count = read_into(open.flushed(), at, &mut scratch)?;
+            let count = read_into(open.flushed_to_seek(), at, &mut scratch)?;
             &scratch[..count]
         };
         if chunk.is_empty() {
