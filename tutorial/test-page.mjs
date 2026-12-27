@@ -298,6 +298,19 @@ const tests = {
     await point(rowOf("LoopNext"));
     expect("where it comes from", await evaluate(marked("origin")), "Escape");
   },
+  async "a program of 3,000 lines has its IR listed"() {
+    await openPage("main", "playground.html");
+    // In one event, as a paste has it: `program` sends two for each line.
+    await evaluate(`(() => { const editor = document.getElementById("program");
+      editor.value = "if a then say 1; else say 2\\n".repeat(3000);
+      editor.dispatchEvent(new Event("input")); })()`);
+    await click("show-ir");
+    await until("document.querySelectorAll('#listing .op').length > 30000");
+    await picture("ir-long");
+    await evaluate("[...document.querySelectorAll('#listing .clause')].at(-1).click()");
+    expect("the marked line", await evaluate("document.querySelector('#gutter .lit').textContent"),
+      "3000");
+  },
   async "a program stops at breakpoints and shows its registers and variables"() {
     await openIr("total = 0\ndo i = 1 to 3\n  total = total + i * i\nend\nsay 'Total:' total\n");
     // A breakpoint on line 5, and one on the op that adds.

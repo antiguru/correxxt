@@ -434,9 +434,10 @@ on it, in Node.
 ### The IR view
 
 The `ir-view` feature of the `correxxt` crate lets a viewer show the [IR](#the-ir-and-executor) and
-step through it (`src/correxxt/src/ir/view.rs`). Stepping costs the driver a test per op, which made
-small loops up to 5% slower in Node, so only the browser's module has the feature. The playground is the viewer
-([Tutorial and playground](tutorial.md#the-ir)).
+step through it (`src/correxxt/src/ir/view.rs`). Only the browser's module has the feature, since
+stepping puts a test in front of each op. In Node, three small loops took the same time with and
+without it, within the noise from run to run. The playground is the viewer ([Tutorial and
+playground](tutorial.md#the-ir)).
 
 **The listing.** The module writes the IR of a file as JSON when its first word is `rexx-ir` in place
 of `rexx`. The object has `bodies`, or `error` where the program does not parse. A body has a `key`,

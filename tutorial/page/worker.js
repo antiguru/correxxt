@@ -51,7 +51,7 @@ function joined(pieces) {
   });
 }
 
-async function run({ module, args, env, files, input, stepped }) {
+async function run({ module, args, env, files, input, stepped, mostOutput = MOST_OUTPUT }) {
   let pending = [];
   let sent = performance.now();
   let written = 0;
@@ -80,7 +80,7 @@ async function run({ module, args, env, files, input, stepped }) {
     write(number, bytes) {
       written += bytes.length;
       pending.push({ number, bytes });
-      if (written > MOST_OUTPUT) throw new TooMuchOutput();
+      if (written > mostOutput) throw new TooMuchOutput();
       writes += 1;
       if (writes <= SENT_AT_ONCE || performance.now() - sent > OUTPUT_WAIT) flush();
     },

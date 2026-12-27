@@ -24,6 +24,7 @@ const PARTS = `
   </div>`;
 
 const LISTING_FAILED = "This program does not parse, so it has no IR. Run it to see why.";
+const TOO_LONG = "This program is too long to list its IR.";
 const CANNOT_STEP = "This browser cannot pause a program, so it cannot step one.";
 
 /** An op's text as nodes: its name, and its fields with their names set back. */
@@ -122,7 +123,7 @@ export class IrView {
     const asked = this.asked;
     let listing;
     try {
-      listing = await this.bench.runner.listing(this.bench.program);
+      listing = await this.bench.runner.listing(this.bench.program) ?? { failed: TOO_LONG };
     } catch (error) {
       listing = { failed: `The interpreter failed: ${error.message}` };
     }
@@ -228,11 +229,11 @@ export class IrView {
    * construct with it, and where it comes from and goes. With `null`, marks nothing. */
   show(row) {
     if (row === this.shown && row?.isConnected) return;
+    this.shown?.setAttribute("aria-selected", "false");
     this.shown = row;
     for (const name of ["lit", "within", "with", "target", "origin", "active"]) {
       for (const marked of this.list.querySelectorAll(`.${name}`)) marked.classList.remove(name);
     }
-    for (const each of this.rows.values()) each.setAttribute("aria-selected", each === row);
     this.arrows?.replaceChildren();
     if (!row) {
       this.bench.mark("lit", []);
@@ -241,6 +242,7 @@ export class IrView {
     }
     const { body, at, clause } = row;
     row.classList.add("active");
+    row.setAttribute("aria-selected", "true");
     const own = body.key !== "interpret";
     const partners = clause === null ? [] : (body.ops[clause].with ?? []);
     const mark = (from, end, name) => {

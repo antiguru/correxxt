@@ -3,6 +3,9 @@
 import { PROGRAM, invocation } from "./engine.js";
 import { Wasi } from "./wasi.js";
 
+/** How long a listing of the IR may be, in bytes. A page with a longer one would hardly move. */
+const MOST_LISTING = 20_000_000;
+
 export class Runner {
   constructor() {
     this.module = null;
@@ -51,13 +54,17 @@ export class Runner {
     });
   }
 
-  /** The IR of `program` as an object: its `bodies`, or an `error`. */
+  /** The IR of `program` as an object: its `bodies`, or an `error`, or `null` where the listing
+   * would be too long. */
   async listing(program) {
     let text = "";
     const { files } = invocation(program);
-    const command = { args: ["rexx-ir", PROGRAM], env: {}, files };
+    const command = {
+      args: ["rexx-ir", PROGRAM], env: {}, files, mostOutput: MOST_LISTING,
+    };
     const run = this.launch(command, { write: (_, piece) => { text += piece; }, limit: 20000 });
     const ended = await run.ended;
+    if (ended === "too much output") return null;
     if (ended !== "end") throw new Error(`the listing did not end: ${ended}`);
     return JSON.parse(text);
   }
