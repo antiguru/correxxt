@@ -424,10 +424,11 @@ main HALT / worker not halted
 r[native.threads.halt.deviation.10]
 When native code asks the interpreter to halt every activity, an activity
 that waits in `SysSleep`, for a `GUARD ... WHEN` condition, for the post of an
-`EventSemaphore`, for a `MutexSemaphore`, or in `SysWaitEventSem` or
-`SysRequestMutexSem` stops waiting and takes the HALT at once, as for [a HALT
-that a signal asks for](r:conc.halt.deviation.10) (Deviation
-10). A LINEIN, CHARIN, CHARS or LINES that waits for input of a named pipe,
+`EventSemaphore`, for a `MutexSemaphore`, in `SysWaitEventSem` or
+`SysRequestMutexSem`, or for a command stops waiting and takes the HALT at
+once, as for [a HALT that a signal asks for](r:conc.halt.deviation.10)
+(Deviation 10). The command is ended too, as by [a `halt` sent to a
+message](r:conc.halt.pending.deviation.10). A LINEIN, CHARIN, CHARS or LINES that waits for input of a named pipe,
 and a LINEIN or CHARIN that waits for the standard input, end as they end for
 a HALT that a signal asks for ([the LINEIN rule](r:bif.linein.transient), [the
 CHARIN rule](r:bif.charin.transient)).
@@ -444,8 +445,9 @@ does the activity take the HALT. In the examples
 the worker sleeps for three seconds, or waits up to three seconds for a post
 that never comes, waits for a guard condition that never holds, or waits up to
 three seconds for a mutex that the main activity holds, and the last word is 1
-when the halt ended the wait before two seconds had passed. The last two wait
-in `SysWaitEventSem` and `SysRequestMutexSem`, and show their answer too.
+when the halt ended the wait before two seconds had passed. Two more wait
+in `SysWaitEventSem` and `SysRequestMutexSem`, and show their answer too. The
+last waits for a command, which would create a file if it went on.
 
 ```rexx
 w = .n3zqw~new
@@ -676,6 +678,54 @@ h: how = 'halted' r
 
 ```output
 main HALT / worker halted 121 1
+```
+
+```rexx
+stem = SysTempFileName('native-halt-????')
+up = stem'.up'; go = stem'.go'; late = stem'.late'
+w = .n3zqw~new
+w~start('nap', up, go, late)
+do until SysFileExists(up)
+  call syssleep 0.01
+end
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') < 2)
+call lineout go, 'now'
+call lineout go
+call syssleep 0.3
+say 'the command went on:' SysFileExists(late)
+do file over .array~of(up, go, late)
+  call SysFileDelete file
+end
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute done
+::attribute how
+::method init
+  expose done how
+  done = .eventsemaphore~new
+  how = 'running'
+::method nap unguarded
+  expose done how
+  use arg up, go, late
+  signal on halt name h
+  address system 'touch' up '; n=0; while [ ! -e' go '] && [ $n -lt 300 ];',
+    'do n=$((n+1)); sleep 0.01; done; touch' late
+  how = 'not halted' rc
+  done~post
+  return
+h: how = 'halted' rc
+  done~post
+```
+
+```output
+main HALT / worker halted -4 1
+the command went on: 0
 ```
 
 ## Tracing

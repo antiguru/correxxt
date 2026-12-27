@@ -5820,6 +5820,9 @@ impl Interp {
             return true;
         };
         let queued = request_halt(record, description, false, false);
+        if queued == Some(true) {
+            record.halt_ends_command = true;
+        }
         // It ends the waits a signal's halt ends, and the first one the
         // activity begins before it takes the HALT (`r[conc.halt.deviation.10]`,
         // `r[rxsock.sockets.deviation.293]`, `r[oosockets.index.timeouts.halt]`).
@@ -5842,8 +5845,14 @@ impl Interp {
     /// WHEN`, a semaphore wait or a command's wait is woken to take it, in
     /// handle order.
     pub(crate) fn halt_all(&mut self) {
+        self.halt_all_ending(false);
+    }
+
+    /// [`Interp::halt_all`], interrupting the commands whose waits it ends
+    /// with `commands` ([`Activity::halt_ends_command`]).
+    pub(crate) fn halt_all_ending(&mut self, commands: bool) {
         let mark = self.activities.ready.len();
-        self.halt_each();
+        self.halt_each(commands);
         if self.sim.is_some() {
             self.sim_order_event(mark);
         }
@@ -5864,6 +5873,7 @@ impl Interp {
     fn request_running_activity_halt(&mut self, polled: bool) {
         let running = self.activities.running;
         if request_halt(&mut self.activity, None, false, polled) == Some(true) {
+            self.activity.halt_ends_command = true;
             self.halt_wait(running);
         }
     }
@@ -5882,7 +5892,7 @@ impl Interp {
 
     /// [`Interp::halt_all`] before the order of the activities it readies is
     /// settled.
-    fn halt_each(&mut self) {
+    fn halt_each(&mut self, commands: bool) {
         let running = self.activities.running;
         // An activity whose trace line is being delivered is halted once, in
         // the delivery, which runs as part of it
@@ -5904,7 +5914,11 @@ impl Interp {
             };
             // A request already queued, as `Message~halt` queues one, is ended
             // a wait by the signal's all the same.
-            if request_halt(record, None, false, false).is_some() {
+            let queued = request_halt(record, None, false, false);
+            if queued == Some(true) {
+                record.halt_ends_command = commands;
+            }
+            if queued.is_some() {
                 self.halt_wait(activity);
             }
         }
@@ -6022,7 +6036,7 @@ impl Interp {
             self.unpark(activity);
             return true;
         } else if let Some(token) = record.parked_block
-            && record.blocked.abandon(token)
+            && record.blocked.abandon(token, record.halt_ends_command)
         {
             table.in_flight -= 1;
             table.abandoned_blocks.push(token);

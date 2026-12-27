@@ -117,11 +117,17 @@ in the same way, with the state `ERROR:4` for LINEIN and CHARIN, each keeping
 what it had taken for the next read, as on a signal; ooRexx goes on waiting. Such
 a `halt` ends the activity's wait in SysSleep, for a GUARD WHEN condition, for a
 semaphore or for a command too, as a signal's halt does, and ooRexx takes it
-only once the wait has ended. The LINEIN wait was added by the owner on
+only once the wait has ended. A `halt` sent to a message, or one that native
+code asks for, ends the command too: its process and all that descend from it
+are interrupted with SIGINT, so that one that ignores SIGINT, or that a shell
+started with `&`, runs on. On Windows they are terminated, those started with
+`start /b` too, except for those not on the interpreter's console. A signal's
+halt leaves the command alone, as ooRexx does, since Ctrl-C reaches it by
+itself. The LINEIN wait was added by the owner on
 2026-12-21 (#1960), and the `halt` of a waiting read, by a message's `halt` or
 by native code, was ruled by the owner on 2026-12-25; that a halted CHARIN keeps
 what it had taken, and that a message's `halt` ends the other waits, on
-2026-12-26 (#2305).
+2026-12-26 (#2305); that a `halt` ends the command, on 2026-12-27.
 
 ## 11. SIGPIPE in a command's child
 

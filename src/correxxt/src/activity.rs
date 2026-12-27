@@ -564,6 +564,11 @@ pub(crate) struct Activity {
     /// the clause runs again; `None` while it runs or is parked on anything
     /// else.
     pub(crate) parked_block: Option<u64>,
+    /// Whether the halt request queued for this activity interrupts the
+    /// command whose wait it ends: a program or native code asked for it. A
+    /// signal's leaves the command alone, since Ctrl-C at a terminal reaches
+    /// the command by itself.
+    pub(crate) halt_ends_command: bool,
     /// The token of the socket wait it is parked on, until that wait's end
     /// has been posted; `None` while it runs or is parked on
     /// anything else.
@@ -960,6 +965,7 @@ impl Activity {
             scoped_guard: _,
             semaphore_wait: _,
             parked_block: _,
+            halt_ends_command: _,
             parked_socket: _,
             waiting_traced: _,
             #[cfg(feature = "pinning")]
@@ -1154,6 +1160,7 @@ impl Activity {
             scoped_guard: None,
             semaphore_wait: None,
             parked_block: None,
+            halt_ends_command: false,
             parked_socket: None,
             waiting_traced: None,
             trace_cache: crate::trace::TraceCache::of(crate::trace::TraceMode::OFF, false),
@@ -1383,6 +1390,7 @@ impl Activity {
             scoped_guard: _,
             semaphore_wait: _,
             parked_block: _,
+            halt_ends_command: _,
             parked_socket: _,
             waiting_traced: _,
             #[cfg(feature = "pinning")]
