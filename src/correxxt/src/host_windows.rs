@@ -1429,16 +1429,13 @@ pub(crate) fn request_shutdown(
 /// where they fail: a stream reports its errors in the C library's numbers, as on a Unix-like system.
 ///
 /// The entries are the failures for which Microsoft's documentation of `_open`, `_sopen` and `_write`
-/// names a number, and a name too long, for which ooRexx answers as for a missing file in the
-/// comparison on Windows. A number with no entry is `EINVAL`, the C library's number for an argument
-/// that it can't use.
+/// names a number. A number with no entry is `EINVAL`, the C library's number for an argument that it
+/// can't use.
 pub(crate) fn c_errno(number: i32) -> i32 {
     match number {
         0 => 0,
         // ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND: a file or a directory of the path is not there.
-        // ERROR_FILENAME_EXCED_RANGE: a name too long for the path, for which ooRexx answers 2 too
-        // (`stream_open_failure_numbers`).
-        2 | 3 | 206 => libc::ENOENT,
+        2 | 3 => libc::ENOENT,
         // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION: a read-only file opened for writing, a
         // directory, or a file that another holder shares in no way that allows the access.
         5 | 32 => libc::EACCES,
