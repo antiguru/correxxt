@@ -35,6 +35,13 @@ spec = 'C:\a\b.rex'
 if filespec('d', spec) \== 'C:' | filespec('l', spec) \== 'C:\a\' then exit 12
 if filespec('p', spec) \== '\a\' | filespec('n', spec) \== 'b.rex' then exit 13
 if filespec('d', '\\?\C:\a') \== '\\?\C:' | filespec('n', 'C:\a\b.txt:s') \== 'b.txt:s' then exit 24
+if filespec('d', '\\.\C:\a') \== '\\.\C:' | filespec('d', '//./C:/a') \== '//./C:' then exit 32
+/* A name after \\?\ or \\.\ keeps its prefix in QUALIFY and .File, as on ooRexx for \\?\. */
+do prefix over .array~of('\\?\', '\\.\')
+  if qualify(prefix'C:\a\b.txt') \== prefix'C:\a\b.txt' then exit 33
+  f = .File~new(prefix'C:\a\b.txt')
+  if f~absolutePath \== prefix'C:\a\b.txt' | f~parent \== prefix'C:\a' | f~name \== 'b.txt' then exit 34
+end
 /* spec: bif.qualify.windows */
 if qualify('//a/../b') \== '\\a\..\b' then exit 14
 /* spec: class.file.separators */
