@@ -1,16 +1,16 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `8fda4456e6d19d1ff2f791bc3dfd58ad79cd9b2e`
-- ooRexx pin `153481d4493bffcf82470892d33c7f2beea3509a` from `third_party/ooRexx`
-- ooTest pin r14328
+- Correxxt inventory commit `168cdfe4f7766e1f6109fd59172f6607a045950f`
+- ooRexx pin `7947a1041d356a885c83560ab2d565a56e4a236f` from `third_party/ooRexx`
+- ooTest pin r14386
 
 ## Tracked inventories
 
 These counts describe recorded coverage and exclusions.
 
-- 1618 programs are listed in `differential.txt`.
+- 1621 programs are listed in `differential.txt`.
 - 22 programs are outside the differential in `unfiled.txt`.
-- `deviations.tsv` lists 219 active and 73 withdrawn Deviations.
+- `deviations.tsv` lists 211 active and 81 withdrawn Deviations.
 
 | Recorded built-in probe status | Names | Detail |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ the gate excludes on correxxt, each with its reason.
 | Documentation examples | 0 | 0 | 1 | 0 |
 | Keywords | 6 | 34 | 0 | 0 |
 | Native API | 3 | 4 | 0 | 0 |
-| Other extensions | 0 | 16 | 0 | 0 |
+| Other extensions | 0 | 17 | 0 | 0 |
 | Platform extensions | 7 | 0 | 166 | 0 |
 | Regressions | 0 | 0 | 2 | 0 |
 | RexxUtil | 2 | 0 | 180 | 0 |
@@ -49,11 +49,11 @@ Counts describe those shards only. Programs that did not finish are among the no
 
 | Program comparisons reported | Matching | Did not match |
 | --- | --- | --- |
-| 1618 | 1618 | 0 |
+| 1621 | 1621 | 0 |
 
 ### ooTest suite
 
-ooTest r14328, all groups, the run complete over 468 groups. These are per-test outcomes as recorded by the suite gate.
+ooTest r14386, all groups, the run complete over 468 groups. These are per-test outcomes as recorded by the suite gate.
 A test blocked at load never started. A started test can lack a final verdict.
 An excluded test is outside the gate on that engine, for the reason its group's row records.
 
@@ -61,8 +61,8 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Built-in functions | correxxt | 5128 | 5128 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Built-in functions | ooRexx | 5128 | 5128 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Classes | correxxt | 11262 | 11225 | 37 | 0 | 0 | 0 | 0 | 0 |
-| Classes | ooRexx | 11262 | 11262 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Classes | correxxt | 11306 | 11269 | 37 | 0 | 0 | 0 | 0 | 0 |
+| Classes | ooRexx | 11306 | 11306 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Concurrency | correxxt | 236 | 236 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Concurrency | ooRexx | 236 | 236 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Directives | correxxt | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -73,30 +73,30 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Expressions | ooRexx | 2909 | 2909 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Keywords | correxxt | 2539 | 2533 | 6 | 0 | 0 | 0 | 0 | 0 |
 | Keywords | ooRexx | 2539 | 2539 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Native API | correxxt | 905 | 902 | 3 | 0 | 0 | 0 | 0 | 0 |
-| Native API | ooRexx | 905 | 905 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Native API | correxxt | 906 | 903 | 3 | 0 | 0 | 0 | 0 | 0 |
+| Native API | ooRexx | 906 | 906 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other | correxxt | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other | ooRexx | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Other extensions | correxxt | 1683 | 1683 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Other extensions | ooRexx | 1683 | 1683 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Other extensions | correxxt | 1702 | 1702 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Other extensions | ooRexx | 1702 | 1702 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Platform extensions | correxxt | 32 | 25 | 7 | 0 | 0 | 0 | 166 | 0 |
 | Platform extensions | ooRexx | 32 | 32 | 0 | 0 | 0 | 0 | 166 | 0 |
 | Regressions | correxxt | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
 | Regressions | ooRexx | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
 | RexxUtil | correxxt | 263 | 261 | 2 | 0 | 0 | 0 | 180 | 0 |
 | RexxUtil | ooRexx | 263 | 263 | 0 | 0 | 0 | 0 | 180 | 0 |
-| Runtime and source | correxxt | 80 | 76 | 4 | 0 | 0 | 0 | 0 | 0 |
-| Runtime and source | ooRexx | 80 | 80 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Runtime and source | correxxt | 81 | 77 | 4 | 0 | 0 | 0 | 0 | 0 |
+| Runtime and source | ooRexx | 81 | 81 | 0 | 0 | 0 | 0 | 0 | 0 |
 | RxSock | correxxt | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
 | RxSock | ooRexx | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Samples | correxxt | 37 | 37 | 0 | 0 | 0 | 0 | 16 | 0 |
 | Samples | ooRexx | 37 | 37 | 0 | 0 | 0 | 0 | 16 | 0 |
-| Streams | correxxt | 280 | 280 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Streams | ooRexx | 280 | 280 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Streams | correxxt | 284 | 284 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Streams | ooRexx | 284 | 284 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Utilities | correxxt | 78 | 74 | 4 | 0 | 0 | 0 | 0 | 0 |
 | Utilities | ooRexx | 78 | 78 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ooSockets | correxxt | 220 | 220 | 0 | 0 | 0 | 0 | 0 | 635 |
-| ooSockets | ooRexx | 809 | 809 | 0 | 0 | 0 | 0 | 46 | 0 |
+| ooSockets | correxxt | 220 | 220 | 0 | 0 | 0 | 0 | 0 | 651 |
+| ooSockets | ooRexx | 825 | 825 | 0 | 0 | 0 | 0 | 46 | 0 |
 
 ## Recorded exclusions and allowances
 
@@ -169,7 +169,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Native API | Deviation 173 | the second and third assertions expect the oracle's false from IsString for 80+1 and 1+.1, numbers an operator made | 1 |
 | Native API | Deviation 173 | the second assertion expects the oracle's false from IsString for 1, a number written as a literal | 1 |
 | Native API | Deviation 85 | case 6 of detach_root_terminate calls a guarded method on an object of another interpreter instance from an UNINIT method; objects belong to their owning instance | 1 |
-| Native API | Unspecified | assertions 1393; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text] | 1 |
+| Native API | Unspecified | assertions 1405; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text] | 1 |
 | Native API | Unspecified | assertions 3498; the test compares the message text of error 93.984, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 3497 | 1 |
 | Native API | Unspecified | assertions 4002; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]; the nonzero return code stays checked | 1 |
 | Native API | Unspecified | assertions 4025; each compares the message text of an error 93.979 to 93.982, whose wording is unspecified, r[conv.error.text]; the code and that the condition was not thrown stay checked | 1 |
@@ -186,6 +186,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Other extensions | Unspecified | assertions 3384 3386; each compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked | 1 |
 | Other extensions | Unspecified | assertions 3401; the test compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked | 1 |
 | Other extensions | Unspecified | assertions 341; the description holds the message text of error 88.935, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 3432; the call compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the examples of r[pkg.yaml.read.anchors] check what an anchor can be in front of | 1 |
 | Other extensions | Unspecified | assertions 358-361 364; each compares a line the parser builds from the message texts of error 35 and 35.1, whose wording is unspecified, r[conv.error.text] | 1 |
 | Other extensions | Unspecified | assertions 507; the test compares the inserts of error 93.989, whose wording is unspecified, r[conv.error.text]; the code stays checked | 1 |
 | Other extensions | Unspecified | assertions 511; the test compares the inserts of error 93.989, whose wording is unspecified, r[conv.error.text]; the code stays checked | 1 |
