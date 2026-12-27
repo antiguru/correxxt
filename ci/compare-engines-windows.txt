@@ -98,6 +98,7 @@ lang/string_equals_string_value.rex	open: a line ends with a line feed alone
 lang/sys_file_functions.rex	open: a path of the system begins with \\?\
 lang/sys_semaphore_names_rejected.rex	the semaphore functions of RexxUtil on Windows (Deviation 300)
 lang/sys_semaphore_post_waits_for_the_next_poll.rex	the semaphore functions of RexxUtil on Windows (Deviation 300)
+lang/sys_semaphore_posts_and_owner.rex	the semaphore functions of RexxUtil on Windows (Deviation 300)
 lang/throw_description_object_caught.rex	open: a line ends with a line feed alone
 lang/throw_objects_survive_collection.rex	open: a line ends with a line feed alone
 lang/timer_post_reads_the_waiters_cancel.rex	a routine that each interpreter keeps for its own timers
