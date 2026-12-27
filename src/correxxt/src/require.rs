@@ -301,10 +301,16 @@ fn stored_spelling(path: Vec<u8>) -> Vec<u8> {
     // directory of the drive.
     let (directory, name) = path.split_at(at + 1);
     // One lookup of the entry itself, not a listing of the directory, which a call made in a large
-    // one would read through each time.
-    let Some(stored) = crate::host::stored_name(&path) else {
+    // one would read through each time: Windows answers the final name of the file it opens in the
+    // spelling its directory stores. This module is also built alone, by the Windows check, so it
+    // reaches the system through the standard library only.
+    let Ok(stored) = std::fs::canonicalize(crate::paths::os_path(&path)) else {
         return path;
     };
+    let Some(stored) = stored.file_name().and_then(std::ffi::OsStr::to_str) else {
+        return path;
+    };
+    let stored = stored.as_bytes().to_vec();
     // Only another case of the same name: a short name stays as it was written.
     let same = match (std::str::from_utf8(&stored), std::str::from_utf8(name)) {
         (Ok(stored), Ok(name)) => stored != name && stored.to_uppercase() == name.to_uppercase(),
