@@ -13,6 +13,7 @@ pub(super) use query::{
 mod read;
 
 mod opening;
+pub(crate) use opening::OpenedStreams;
 mod options;
 mod seeking;
 
@@ -448,9 +449,7 @@ fn finish_open(
     let shared = shares_offset(descriptor.is_some(), &state.qualified);
     state.open = Some(opened.at(write_position, options.nobuffer, shared));
     state.status = StreamStatus::Ready;
-    if shared {
-        share_open_streams(interp);
-    }
+    note_open(interp, receiver, shared);
     Ok(Some(interp.text(b"READY:")))
 }
 
@@ -821,26 +820,20 @@ fn ensure_open(
     let shared = shares_offset(descriptor.is_some(), &state.qualified);
     state.open = Some(opened.at(write_position, false, shared));
     state.status = StreamStatus::Ready;
-    if shared {
-        share_open_streams(interp);
-    }
+    note_open(interp, receiver, shared);
     Ok(true)
 }
 
-/// Puts the descriptor of every open stream where it belongs and keeps it there, as a stream that
-/// has just opened may be on a duplicate of any of them: a program can name a number that it was
+/// Notes that `receiver` has opened a file, which `shared` says is on a descriptor that someone else
+/// can use ([`shares_offset`]). Then the descriptor of every open stream is put where it belongs and
+/// kept there, as this one may be a duplicate of any of them: a program can name a number that it was
 /// told for a stream closed since, or that it was never told. So no stream has to know who may have
 /// its number.
-fn share_open_streams(interp: &mut Interp) {
-    for object in interp.heap.live_objects_mut() {
-        if let Body::Instance {
-            native: Some(state),
-            ..
-        } = &mut object.body
-            && let Some(open) = state.stream_mut().and_then(|state| state.open.as_mut())
-        {
-            open.share();
-        }
+fn note_open(interp: &mut Interp, receiver: ObjRef, shared: bool) {
+    if shared {
+        interp.opened_streams.share(&mut interp.heap);
+    } else {
+        interp.opened_streams.add(&mut interp.heap, receiver);
     }
 }
 

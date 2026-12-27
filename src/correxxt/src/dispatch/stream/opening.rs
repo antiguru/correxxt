@@ -4,7 +4,8 @@ use std::fs::{File, OpenOptions as HostOptions};
 use std::io::{Error, IsTerminal, Result};
 use std::path::Path;
 
-use correxxt_core::{OpenFile, OpenMode};
+use correxxt_core::{Body, Heap, ObjRef, OpenFile, OpenMode};
+use rustc_hash::FxHashSet;
 
 use super::is_transient;
 use super::options::{Access, Existing};
@@ -155,4 +156,62 @@ impl Opened {
             open.with_own_offset()
         }
     }
+}
+
+/// The streams of this interpreter whose descriptor may be elsewhere than where it belongs
+/// ([`OpenFile::leave_at`]): each that has opened a file since the last [`OpenedStreams::share`]. A
+/// stream of another interpreter in the same process is not found.
+///
+/// It keeps no stream alive, and names some that are closed or collected.
+#[derive(Default)]
+pub(crate) struct OpenedStreams {
+    streams: Vec<ObjRef>,
+    /// How many of them were open when [`OpenedStreams::add`] last looked.
+    kept: usize,
+}
+
+impl OpenedStreams {
+    /// How many streams are held before the first look at which are still open.
+    pub const FEW: usize = 16;
+
+    /// Adds `stream`, which has just opened a file. What is closed or collected goes whenever the
+    /// number of streams has doubled, so an open costs the same however many came before it.
+    pub fn add(&mut self, heap: &mut Heap, stream: ObjRef) {
+        if self.streams.len() >= Self::FEW.max(2 * self.kept) {
+            // A stream that was opened again is there once for each time.
+            let mut seen = FxHashSet::default();
+            self.streams
+                .retain(|&stream| open_file(heap, stream).is_some() && seen.insert(stream));
+            self.kept = self.streams.len();
+        }
+        self.streams.push(stream);
+    }
+
+    /// Puts the descriptor of every open stream where it belongs and keeps it there
+    /// ([`OpenFile::share`]). That lasts until the stream opens a file again, so none stays here.
+    pub fn share(&mut self, heap: &mut Heap) {
+        for stream in self.streams.drain(..) {
+            if let Some(open) = open_file(heap, stream) {
+                open.share();
+            }
+        }
+        self.kept = 0;
+    }
+
+    #[cfg(test)]
+    pub fn len(&self) -> usize {
+        self.streams.len()
+    }
+}
+
+/// The file that `stream` has open, and `None` for one that is closed or collected.
+pub(super) fn open_file(heap: &mut Heap, stream: ObjRef) -> Option<&mut OpenFile> {
+    let Body::Instance {
+        native: Some(state),
+        ..
+    } = &mut heap.peek_mut(stream)?.body
+    else {
+        return None;
+    };
+    state.stream_mut()?.open.as_mut()
 }
