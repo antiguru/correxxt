@@ -4,8 +4,8 @@ mod assignment;
 mod use_args;
 
 use crate::activation::{
-    Activation, AutoExpose, CallType, Entry, ExtraNames, Inherited, InstanceVar, ReplyState,
-    StreamEntry, TraceEntry, Trap, TrappedCondition, body_of,
+    Activation, AutoExpose, CallType, Entry, ExtraNames, InstanceVar, ReplyState, StreamEntry,
+    TraceEntry, Trap, TrappedCondition, body_of,
 };
 use crate::activity::Opening;
 use crate::builtin;
@@ -576,13 +576,7 @@ impl Interp {
     /// }
     /// ```
     pub(crate) fn run_activation(&mut self) -> Result<Ended, Failure> {
-        // A primitive that runs Rexx code, such as a `hashCode` a `PUT`
-        // sends, is not the one running inside that code: a refusal there
-        // names its own class (r[class.object.borrowed-native]).
-        let outer = self.activity.native_method.take();
-        let ended = self.prepare_level().and_then(|level| self.drive(level));
-        self.activity.native_method = outer;
-        ended
+        self.prepare_level().and_then(|level| self.drive(level))
     }
 
     /// Everything [`Interp::run_activation`] does before its body runs: the
@@ -1075,6 +1069,30 @@ impl Interp {
             "a PROCEDURE admitted in an activation that already owns its frame"
         );
 
+        if variables.is_empty() {
+            // A line typed at the label's trace pause can have bound a name.
+            self.hand_names_to_caller();
+            let outer = self.activation().frame;
+            let inner = self
+                .roots
+                .push_slots(self.roots.activity().frame_len(outer));
+            self.isolate_pool(inner, ExtraNames::default(), None);
+        } else {
+            self.expose_from_caller(code, variables)?;
+        }
+        self.serve_posted_halt();
+        Ok(())
+    }
+
+    /// The pool of a `PROCEDURE EXPOSE` that [`Interp::exec_procedure`]
+    /// admitted: a frame of its own, with the names in `variables` bound to
+    /// the caller's.
+    #[inline(never)]
+    fn expose_from_caller(
+        &mut self,
+        code: &Code<'_>,
+        variables: &[VariableRef],
+    ) -> Result<(), Failure> {
         let names = self.expose_names(code, variables)?;
 
         // Resolved against the pool still in force, which is the caller's:
@@ -1114,12 +1132,8 @@ impl Interp {
         }
 
         // Any name that needed a fresh slot just grew the caller's frame and
-        // was recorded in this activation's `extra`. Move those bindings
-        // to the caller before replacing the table with the isolated one.
-        let resolved = std::mem::take(&mut self.activation_mut().extra);
-        if let Some(caller) = self.caller_activation_mut() {
-            caller.extra = resolved;
-        }
+        // was recorded in this activation's `extra`.
+        self.hand_names_to_caller();
 
         // Sized from the caller's *current* frame length rather than from
         // `plan.len()`: an exposed name may sit at an index the caller grew
@@ -1148,6 +1162,38 @@ impl Interp {
             }
         }
 
+        let exposed = (!exposed.is_empty())
+            .then(|| Box::new(crate::activation::Exposures::from_list(exposed)));
+        self.isolate_pool(inner, extra, exposed);
+        for (name, stem_name, key, home, traced) in tails {
+            self.expose_tail(home, &stem_name, &key);
+            if !traced {
+                self.trace_exposed_tail(&name, &stem_name, &key);
+            }
+        }
+        Ok(())
+    }
+
+    /// Moves the running activation's run-time name bindings to its caller,
+    /// whose pool they name, before a `PROCEDURE` replaces the table with an
+    /// isolated one.
+    #[inline(always)]
+    fn hand_names_to_caller(&mut self) {
+        let resolved = std::mem::take(&mut self.activation_mut().extra);
+        if let Some(caller) = self.caller_activation_mut() {
+            caller.extra = resolved;
+        }
+    }
+
+    /// Gives the running activation, whose `PROCEDURE` runs, the pool `inner`
+    /// with the names `extra` binds in it and the object variables `exposed`.
+    #[inline(always)]
+    fn isolate_pool(
+        &mut self,
+        inner: SlotFrame,
+        extra: ExtraNames,
+        exposed: Option<Box<crate::activation::Exposures>>,
+    ) {
         let activation = self.activation_mut();
         activation.frame = inner;
         activation.owns_frame = true;
@@ -1158,19 +1204,10 @@ impl Interp {
         // ordinary local here. Measured -- a class method exposing `v` and
         // calling `inner: procedure` with no list, which assigns `v` -- the
         // object variable is unchanged.
-        activation.exposed = (!exposed.is_empty())
-            .then(|| Box::new(crate::activation::Exposures::from_list(exposed)));
+        activation.exposed = exposed;
         if let Some(cold) = activation.cold.as_deref_mut() {
             cold.auto_expose = None;
         }
-        for (name, stem_name, key, home, traced) in tails {
-            self.expose_tail(home, &stem_name, &key);
-            if !traced {
-                self.trace_exposed_tail(&name, &stem_name, &key);
-            }
-        }
-        self.serve_posted_halt();
-        Ok(())
     }
 
     /// `EXPOSE`: bind every name it lists to the receiving object's variable
@@ -3832,6 +3869,73 @@ impl Interp {
             }
             Err(failure) => Err(failure),
         }
+    }
+
+    /// Runs `end`, a step of the end of a command's redirection, while a
+    /// condition that ended the command is about to be raised. A condition that
+    /// `end` meets is ignored, whatever traps are in force
+    /// (`r[class.commandhandler.conditions.redirected]`). Any other failure is
+    /// answered.
+    pub(crate) fn behind_condition(
+        &mut self,
+        end: impl FnOnce(&mut Interp) -> Result<(), Failure>,
+    ) -> Result<(), Failure> {
+        self.beside_condition(|interp| match interp.dispatching(end).0 {
+            Err(Failure::Raised(_)) => Ok(()),
+            ended => ended,
+        })
+    }
+
+    /// Runs `step` while a condition is about to be raised, which keeps its
+    /// levels and the objects that it brings, such as its `ADDITIONAL`. A
+    /// SYNTAX or thrown condition that `step` meets is dropped, as the one
+    /// about to be raised came later. Any other failure is answered with its
+    /// own levels in place: one that a `SIGNAL ON` trap takes unwinds at once.
+    pub(crate) fn beside_condition(
+        &mut self,
+        step: impl FnOnce(&mut Interp) -> Result<(), Failure>,
+    ) -> Result<(), Failure> {
+        let kept = self.take_failure_levels();
+        let activity = &mut self.activity;
+        let brought = [
+            activity.pending_additional.take(),
+            activity.pending_result.take(),
+            activity.pending_description.take(),
+            activity.pending_rc.take(),
+            activity.pending_entries.take(),
+        ];
+        for object in brought.into_iter().flatten() {
+            self.roots.activity_mut().push_temp(object);
+        }
+        match step(self) {
+            Ok(()) => {}
+            Err(Failure::Raised(raised)) if raised.travels() => {}
+            Err(failure) => return Err(failure),
+        }
+        self.clear_failure_levels();
+        self.restore_failure_levels(kept);
+        let activity = &mut self.activity;
+        [
+            activity.pending_additional,
+            activity.pending_result,
+            activity.pending_description,
+            activity.pending_rc,
+            activity.pending_entries,
+        ] = brought;
+        Ok(())
+    }
+
+    /// Runs `body` with a dispatcher that takes each condition raised straight
+    /// into the running activation, ahead of its traps
+    /// ([`Interp::dispatcher_takes`]), and answers whether it took one.
+    pub(crate) fn dispatching<R>(&mut self, body: impl FnOnce(&mut Interp) -> R) -> (R, bool) {
+        let dispatcher = self.running_activation().map(|activation| activation.id);
+        let outer = std::mem::replace(&mut self.activity.dispatcher, dispatcher);
+        let outer_trapped = std::mem::take(&mut self.activity.dispatcher_trapped);
+        let ran = body(self);
+        self.activity.dispatcher = outer;
+        let trapped = std::mem::replace(&mut self.activity.dispatcher_trapped, outer_trapped);
+        (ran, trapped)
     }
 
     /// The levels a failure has left, taken out with their objects pushed as

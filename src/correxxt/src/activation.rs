@@ -885,8 +885,8 @@ impl Activation {
     }
 
     /// The activation a `CALL` pushes: it starts at `pc`, and it **inherits
-    /// every field [`Inherited`] carries** from the caller rather than
-    /// defaulting them.
+    /// every field [`Activation::reset_nested`] takes** from the caller rather
+    /// than defaulting them.
     /// ```text
     /// numeric digits 7 / fuzz 2 / form engineering    routine: 9 0 SCIENTIFIC
     /// address system                                  routine: address() = sh
@@ -896,59 +896,136 @@ impl Activation {
     /// trace r in the caller                           routine: trace() = N,
     ///                                                 none of its clauses echoed
     /// ```
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "the alternative bundle would wrap the field every instruction loop reads"
-    )]
-    pub(crate) fn nested(
-        id: ActivationId,
-        program: Rc<Program>,
-        program_id: ProgramId,
-        body: Option<usize>,
-        plan: Rc<Plan>,
-        frame: SlotFrame,
-        pc: usize,
-        inherited: Inherited,
-    ) -> Activation {
-        Activation {
+    pub(crate) fn nested(id: ActivationId, caller: &Activation, pc: usize) -> Activation {
+        let mut callee = Activation::routine(
             id,
+            Rc::clone(&caller.program),
+            caller.program_id,
+            0,
+            Rc::clone(&caller.plan),
+            caller.frame,
+            caller.call_type,
+        );
+        callee.reset_nested(id, caller, pc);
+        callee
+    }
+
+    /// [`Activation::nested`] written over a recycled activation, field by
+    /// field, for the reasons [`Activation::reset_method`] gives.
+    #[inline]
+    pub(crate) fn reset_nested(&mut self, id: ActivationId, caller: &Activation, pc: usize) {
+        let Activation {
+            id: id_field,
             program,
             program_id,
             body,
             plan,
-            extra: ExtraNames::default(),
+            extra,
             frame,
-            owns_frame: false,
-            entry: Entry::InternalCall,
-            rs: inherited.rs,
-            call_type: inherited.call_type,
-            method_identity: None,
-            exposed: None,
-            reply: ReplyState::None,
-            replied_a_value: false,
-            replied: None,
-            flags: ActivationFlags::default(),
-            first_instruction_pending: true,
-            trace_entry: TraceEntry::Pending,
-            settled: false,
-            pc,
-            settings: inherited.settings,
-            condition_syntax: inherited.condition_syntax,
-            trace_mode: inherited.trace_mode,
-            debug: inherited.debug,
-            address: inherited.address,
-            io_configs: inherited.io_configs,
-            traps: inherited.traps,
-            cold: inherited.cold,
-            clock: inherited.clock,
-            context_object: None,
-            notify_message: None,
-            clause: ClauseSnapshot::default(),
-            invocation: None,
-            call_name: None,
-            call_arguments: None,
-            streams: None,
-        }
+            owns_frame,
+            entry,
+            rs,
+            call_type,
+            method_identity,
+            exposed,
+            reply,
+            replied_a_value,
+            replied,
+            flags,
+            first_instruction_pending,
+            trace_entry,
+            settled,
+            pc: pc_field,
+            settings,
+            condition_syntax,
+            trace_mode,
+            debug,
+            address,
+            io_configs,
+            traps,
+            cold,
+            clock,
+            context_object,
+            notify_message,
+            clause,
+            invocation,
+            call_name,
+            call_arguments,
+            streams,
+        } = self;
+        *id_field = id;
+        // The caller's own program and body selector, which a label
+        // callee inherits: the same pair `resolve_call` searched.
+        program.clone_from(&caller.program);
+        *program_id = caller.program_id;
+        *body = caller.body;
+        plan.clone_from(&caller.plan);
+        extra.clone_from(&caller.extra);
+        *frame = caller.frame;
+        *owns_frame = false;
+        *entry = Entry::InternalCall;
+        *rs = caller.rs;
+        // An internal label answers `PARSE SOURCE`'s second word from the
+        // activation it was called out of, whichever form called it.
+        // Measured, a `::routine` invoked as a function whose body
+        // `CALL`s a label reads `FUNCTION` inside that label, not
+        // `SUBROUTINE`.
+        *call_type = caller.call_type;
+        *method_identity = None;
+        // Cloned with `extra`, and for the same reason: a label
+        // reached without `PROCEDURE` shares the caller's pool, and an
+        // exposed name is part of that pool. Measured -- a class
+        // method exposing `v`, calling a label that assigns `v`, and a
+        // second class method reading `v` back -- the assignment
+        // reaches the object variable. Without this the label writes
+        // the frame slot the exposure left empty and the write is
+        // lost.
+        exposed.clone_from(&caller.exposed);
+        *reply = ReplyState::None;
+        *replied_a_value = false;
+        *replied = None;
+        *flags = ActivationFlags::default();
+        *first_instruction_pending = true;
+        *trace_entry = TraceEntry::Pending;
+        *settled = false;
+        *pc_field = pc;
+        settings.clone_from(&caller.settings);
+        // Inherited with `settings` and for its reason: a `SIGNAL ON`
+        // in the caller turned the package's escalation off for the
+        // rest of that activation, and an internal call is still
+        // inside it.
+        *condition_syntax = caller.condition_syntax;
+        *trace_mode = caller.trace_mode;
+        // The pauses still to skip included.
+        *debug = caller.debug;
+        // Both halves of the pair, not just the current one:
+        // measured, a callee's own bare `ADDRESS` swaps to the
+        // *caller's* alternate. `Activation::address`' own doc
+        // comment has the transcript.
+        address.clone_from(&caller.address);
+        // The refcount, not the table: a write in the callee
+        // clones first, which is how the inheritance stays
+        // one-way.
+        io_configs.clone_from(&caller.io_configs);
+        // Cloned in and never written back, exactly like `settings`
+        // and `trace_mode` beside it -- `Activation::traps`' own doc
+        // comment has the three probes that measure the inheritance
+        // and its one-way direction.
+        traps.clone_from(&caller.traps);
+        // Same one-way rule again: an internal call sees the caller's
+        // `CONDITION()` answers and a reset inside the callee dies
+        // with it. `TrappedCondition`'s own doc comment has the
+        // four-line transcript. `RAISE PROPAGATE`'s condition and the
+        // elapsed clock are copied the same way.
+        *cold = caller.cold.as_deref().and_then(ActivationCold::inherited);
+        *clock = caller.clock.for_label();
+        *context_object = None;
+        *notify_message = None;
+        *clause = ClauseSnapshot::default();
+        *invocation = None;
+        *call_name = None;
+        *call_arguments = None;
+        *streams = None;
     }
 
     /// The activation a call into a `::ROUTINE` directive pushes: it starts
@@ -1403,27 +1480,6 @@ impl Activation {
     }
 }
 
-/// Everything a callee starts from its caller's copy of, gathered so
-/// [`Activation::nested`] takes one argument for the lot.
-pub(crate) struct Inherited {
-    pub(crate) call_type: CallType,
-    pub(crate) settings: Settings,
-    /// `.RS`, which an internal call starts from its caller's copy of.
-    pub(crate) rs: Option<i32>,
-    pub(crate) condition_syntax: ConditionSyntax,
-    pub(crate) trace_mode: TraceMode,
-    pub(crate) address: AddressState,
-    pub(crate) io_configs: Option<Rc<IoConfigs>>,
-    pub(crate) traps: TrapMap,
-    /// The caller's `CONDITION()` and `RAISE PROPAGATE` conditions
-    /// ([`ActivationCold::inherited`]).
-    pub(crate) cold: Option<Box<ActivationCold>>,
-    /// The caller's clock as a label begins with it ([`ClauseClock::for_label`]).
-    pub(crate) clock: ClauseClock,
-    /// The caller's debug settings, the pauses still to skip included.
-    pub(crate) debug: DebugState,
-}
-
 /// The code body a `(program, selector)` pair denotes: `None` is
 /// `program.main`, `Some(i)` is `program.directives[i]`'s own body.
 pub(crate) fn body_of(program: &Program, selector: Option<usize>) -> Option<&CodeBody> {
@@ -1743,7 +1799,17 @@ impl Interp {
 
     /// Makes `activation` the running one and suspends whatever was.
     pub(crate) fn push_activation(&mut self, activation: Activation) {
-        let boxed = match self.activity.spare_activations.pop() {
+        let spare = self.spare_activation();
+        self.push_activation_in(spare, activation);
+    }
+
+    /// [`Interp::push_activation`] in the box `spare`, where there is one.
+    pub(crate) fn push_activation_in(
+        &mut self,
+        spare: Option<Box<Activation>>,
+        activation: Activation,
+    ) {
+        let boxed = match spare {
             Some(mut spare) => {
                 *spare = activation;
                 spare

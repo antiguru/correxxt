@@ -1,7 +1,7 @@
 ---
 element: "CommandContext"
 kind: class
-deviations: [109, 183, 206, 239, 264, 285]
+deviations: [109, 183, 206, 239, 264]
 rexxref: "Builtin Classes > Utility Classes > CommandContext Class; Builtin Classes > Utility Classes > CommandContext Class > [ ]; Builtin Classes > Utility Classes > CommandContext Class > [ ]=; Builtin Classes > Utility Classes > CommandContext Class > dropVar; Builtin Classes > Utility Classes > CommandContext Class > environment; Builtin Classes > Utility Classes > CommandContext Class > error; Builtin Classes > Utility Classes > CommandContext Class > getVar; Builtin Classes > Utility Classes > CommandContext Class > hasVar; Builtin Classes > Utility Classes > CommandContext Class > input; Builtin Classes > Utility Classes > CommandContext Class > isRedirected; Builtin Classes > Utility Classes > CommandContext Class > isValid; Builtin Classes > Utility Classes > CommandContext Class > output; Builtin Classes > Utility Classes > CommandContext Class > raise; Builtin Classes > Utility Classes > CommandContext Class > raiseError; Builtin Classes > Utility Classes > CommandContext Class > raiseFailure; Builtin Classes > Utility Classes > CommandContext Class > setVar; Builtin Classes > Utility Classes > CommandContext Class > variables"
 ---
 
@@ -1371,6 +1371,37 @@ trap: say 'trap' condition('c'); return
 went on 2
 ```
 
+r[class.commandcontext.raise.nil]
+A trap takes the condition whatever object `rc` is, `.nil` and any other object
+without a string value included, and whether or not the command is traced: the
+trace of [the return code](r:instr.trace.setting.commands.object) raises no
+NOSTRING in its place.
+
+```rexx
+x = .commandhandler~register('spec_cc_nil', .asks~new)
+do name over .array~of('FAILURE', 'ERROR', 'NOTREADY')
+  call run name
+end
+x = .commandhandler~deregister('spec_cc_nil')
+exit
+run: procedure
+  signal on any
+  address spec_cc_nil arg(1)
+  return
+any: say arg(1)':' condition('c') rc
+  return
+::class asks inherit commandhandler
+::method command
+  use arg command, context
+  return context~raise(command, .nil)
+```
+
+```output
+FAILURE: FAILURE The NIL object
+ERROR: ERROR The NIL object
+NOTREADY: NOTREADY The NIL object
+```
+
 r[class.commandcontext.raise.syntax]
 `raise('SYNTAX', code, additional)` makes the command raise a `SYNTAX` error
 instead of the conditions of [the first form](r:class.commandcontext.raise), and
@@ -2140,36 +2171,4 @@ DROPVAR 1
 ISREDIRECTED 1
 ISVALID 1
 VARIABLES 1
-```
-
-r[class.commandcontext.deviation.285]
-A FAILURE that a handler asks for with the return code `.nil` is what a trap
-for ANY takes, with `.nil` in `RC`, as it is for every other condition with this
-return code, and as a trap for FAILURE takes it. When the command is traced, as
-one that fails is with the default trace setting, ooRexx raises NOSTRING in place
-of the condition (Deviation 285).
-
-```rexx
-x = .commandhandler~register('spec_cc_dev285', .asks~new)
-do name over .array~of('FAILURE', 'ERROR', 'NOTREADY')
-  call run name
-end
-x = .commandhandler~deregister('spec_cc_dev285')
-exit
-run: procedure
-  signal on any
-  address spec_cc_dev285 arg(1)
-  return
-any: say arg(1)':' condition('c') rc
-  return
-::class asks inherit commandhandler
-::method command
-  use arg command, context
-  return context~raise(command, .nil)
-```
-
-```output
-FAILURE: FAILURE The NIL object
-ERROR: ERROR The NIL object
-NOTREADY: NOTREADY The NIL object
 ```

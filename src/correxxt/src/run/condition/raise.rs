@@ -563,7 +563,7 @@ impl Interp {
         // caller -- the input reader's dispatcher, where the caller is the one
         // that sent the reader's `LINEIN`.
         let caller = sender.activation;
-        if self.input_dispatcher_takes(caller) {
+        if self.dispatcher_takes(caller) {
             return Ok(finish(result));
         }
         let name: Box<[u8]> = raise.condition.clone();
@@ -643,6 +643,7 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
+                    signals: Vec::new(),
                     // Which `INTERPRET` fragment's queue this joins. The
                     // raising activation is about to be popped and the depth
                     // is not its own -- a fragment does not push an activation
@@ -1062,7 +1063,7 @@ impl Interp {
             false => Flow::Exit(result),
         };
         let caller = sender.activation;
-        if caller.is_some() && self.input_dispatcher_takes(caller) {
+        if caller.is_some() && self.dispatcher_takes(caller) {
             return Ok(finish(result));
         }
         let name = raised.condition.as_bytes();
@@ -1100,6 +1101,7 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
+                    signals: Vec::new(),
                     fragment_depth: self.sender_fragment_depth(&sender),
                     trace_failure: None,
                 });

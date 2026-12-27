@@ -369,6 +369,8 @@ jobs:
     name: Specification examples (x86_64-unknown-linux-gnu)
     needs: unix
     runs-on: ubuntu-24.04
+    # An example that never ends would hold the job for six hours, and the release with it.
+    timeout-minutes: 20
     permissions:
       contents: read
     env:

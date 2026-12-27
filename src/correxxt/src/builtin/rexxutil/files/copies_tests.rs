@@ -143,6 +143,24 @@ fn a_move_to_another_name_of_the_same_entry_is_refused() {
     assert_eq!(kind(&link), FileType::Symlink);
 }
 
+/// A move of a file or a directory to its own name, written the same way or another, changes nothing and
+/// answers 17. macOS lets the system's exclusive rename do it, so this checks the answer there.
+#[test]
+fn a_move_to_the_entry_s_own_name_is_refused() {
+    let scratch = Scratch::new();
+    let file = scratch.file("file", b"text");
+    assert_eq!(called(move_file, &file, &file), libc::EEXIST);
+    assert_eq!(
+        called(move_file, &file, &scratch.0.join(".").join("file")),
+        libc::EEXIST
+    );
+    assert_eq!(text(&file), b"text");
+    let directory = scratch.0.join("directory");
+    fs::create_dir(&directory).expect("a directory");
+    assert_eq!(called(move_file, &directory, &directory), libc::EEXIST);
+    assert_eq!(kind(&directory), FileType::Directory);
+}
+
 /// A move within one file system replaces a fifo; one to another writes into it, and the fifo stays.
 #[test]
 fn a_file_goes_into_a_fifo_of_another_file_system() {

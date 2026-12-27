@@ -1,6 +1,9 @@
 base/class/CommandHandler.testGroup TEST_CONTEXT_REFUSED_ON_ANOTHER_THREAD -- CommandHandler
 base/class/CommandHandler.testGroup TEST_COMMAND_FROM_ANOTHER_THREAD -- CommandHandler
 base/class/CommandHandler.testGroup TEST_CONCURRENT_NESTED_COMMANDS -- CommandHandler
+base/class/CommandHandler.testGroup TEST_OUTPUT_KEPT_AFTER_CONDITION -- CommandHandler
+base/class/CommandHandler.testGroup TEST_CONDITION_WINS_OVER_ERROR_IN_OUTPUT -- CommandHandler
+base/class/CommandHandler.testGroup TEST_CONDITION_GARBAGE_COLLECTION -- CommandHandler
 base/class/RexxQueue.testGroup TEST_DELETE_WHILE_LINEIN -- RexxQueue
 base/class/RexxQueue.testGroup TEST_LINEIN_WAITS_PULL_DOESNT -- RexxQueue
 base/class/Stream.testGroup TEST_STREAM_STDIN_SOCKET_2173 -- rxapi persistent state
@@ -90,6 +93,7 @@ extensions/sockets/DTLSSocket.testGroup TEST_RECEIVE_TIMEOUT -- ooSockets, no si
 extensions/sockets/DTLSSocket.testGroup TEST_OPENSSL_S_CLIENT -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/DTLSSocket.testGroup TEST_OPENSSL_S_SERVER -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/DTLSSocket.testGroup TEST_THE_WRONG_HOST -- ooSockets, no simulation gate rows (#2029)
+extensions/sockets/DTLSSocket.testGroup TEST_NAMES_THAT_OPENSSL_READS_ITS_OWN_WAY -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/DTLSSocket.testGroup TEST_AN_EXPIRED_CERTIFICATE -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/DTLSSocket.testGroup TEST_A_DTLS_1_3_SERVER -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/DTLSSocket.testGroup TEST_DTLS_1_2_AND_1_3_ON_ONE_SERVER -- ooSockets, no simulation gate rows (#2029)
@@ -135,6 +139,10 @@ extensions/sockets/Halt.testGroup TEST_ACCEPT -- ooSockets, no simulation gate r
 extensions/sockets/Halt.testGroup TEST_LINEOUT_TO_A_PEER_THAT_DOES_NOT_READ -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/Halt.testGroup TEST_CLOSE_WITH_LINGER -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/Halt.testGroup TEST_LINEOUT_BUFFERED_TO_A_PEER_THAT_DOES_NOT_READ -- ooSockets, no simulation gate rows (#2029)
+extensions/sockets/Halt.testGroup TEST_LINEOUT_BUFFERED_AFTER_THE_HALT -- ooSockets, no simulation gate rows (#2029)
+extensions/sockets/Halt.testGroup TEST_A_HALT_AT_ANY_MOMENT -- ooSockets, no simulation gate rows (#2029)
+extensions/sockets/Halt.testGroup TEST_CHAROUT_TO_A_PEER_THAT_READS_SLOWLY -- ooSockets, no simulation gate rows (#2029)
+extensions/sockets/Halt.testGroup TEST_TLS_CHAROUT_TO_A_PEER_THAT_READS_SLOWLY -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/Halt.testGroup TEST_TLS_HANDSHAKE_WITH_A_SERVER_THAT_SAYS_NOTHING -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/Halt.testGroup TEST_TLS_LINEIN -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/Halt.testGroup TEST_DTLS_HANDSHAKE_WITH_A_SERVER_THAT_SAYS_NOTHING -- ooSockets, no simulation gate rows (#2029)
@@ -234,6 +242,7 @@ extensions/sockets/Proxies.testGroup TEST_NTLM_REFUSED -- ooSockets, no simulati
 extensions/sockets/Proxies.testGroup TEST_NTLM_A_MESSAGE_THAT_IS_NONE -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/Proxies.testGroup TEST_NTLM_CLOSED_BETWEEN_THE_STEPS -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/Proxies.testGroup TEST_NTLM_NOT_GONE_ON_WITH -- ooSockets, no simulation gate rows (#2029)
+extensions/sockets/Proxies.testGroup TEST_WHY_AN_EARLIER_WAY_WAS_NOT_USED -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/Proxies.testGroup TEST_DIGEST_BEFORE_NTLM -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/Proxies.testGroup TEST_NTLM_BOUND_TO_THE_CHANNEL -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/Proxies.testGroup TEST_PROXY_LOGON -- ooSockets, no simulation gate rows (#2029)
@@ -245,6 +254,9 @@ extensions/sockets/Proxies.testGroup TEST_SOCKS5H -- ooSockets, no simulation ga
 extensions/sockets/Proxies.testGroup TEST_SOCKS5_USER_AND_PASSWORD -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/Proxies.testGroup TEST_SOCKS5_LOOKS_THE_NAME_UP -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/Proxies.testGroup TEST_SOCKS5_REFUSALS -- ooSockets, no simulation gate rows (#2029)
+extensions/sockets/Proxies.testGroup TEST_SOCKS5_PROXY_BASIC_REFUSED -- ooSockets, no simulation gate rows (#2029)
+extensions/sockets/Proxies.testGroup TEST_SOCKS5_KERBEROS_WITHOUT_A_TICKET -- ooSockets, no simulation gate rows (#2029)
+extensions/sockets/Proxies.testGroup TEST_SOCKS5_KERBEROS_NOT_OFFERED -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/Proxies.testGroup TEST_SOCKS4A -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/Proxies.testGroup TEST_SOCKS4_LOOKS_THE_NAME_UP -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/Proxies.testGroup TEST_SOCKS4_REFUSALS -- ooSockets, no simulation gate rows (#2029)
@@ -427,6 +439,8 @@ extensions/sockets/TLSSocket.testGroup TEST_READING_AND_WRITING_FROM_TWO_ACTIVIT
 extensions/sockets/TLSSocket.testGroup TEST_BUFFERED_OUTPUT_IS_SENT_BEFORE_A_READ_WAITS -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/TLSSocket.testGroup TEST_STARTTLS -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/TLSSocket.testGroup TEST_STARTTLS_AFTER_A_COLLECTION_OF_ADDRESSES -- ooSockets, no simulation gate rows (#2029)
+extensions/sockets/TLSSocket.testGroup TEST_STARTTLS_REFUSES_AN_EMPTY_NAME -- ooSockets, no simulation gate rows (#2029)
+extensions/sockets/TLSSocket.testGroup TEST_STARTTLS_NAMES_THAT_OPENSSL_READS_ITS_OWN_WAY -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/TLSSocket.testGroup TEST_STARTTLS_REFUSES_DATA_THAT_CAME_BEFORE -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/TLSSocket.testGroup TEST_STARTTLS_TWICE -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/TLSSocket.testGroup TEST_ONLINE_A_REAL_SERVER -- ooSockets, no simulation gate rows (#2029)
@@ -495,6 +509,8 @@ extensions/sockets/UDPSocket.testGroup TEST_BROADCAST_REACHES_IPV4_ON_EVERY_ADDR
 extensions/sockets/UDPSocket.testGroup TEST_BAD_BROADCAST_VALUE -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/UnixDatagramSocket.testGroup TEST_A_FULL_QUEUE_WAITS -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/UnixSocket.testGroup TEST_STARTTLS_OVER_A_UNIX_SOCKET -- ooSockets, no simulation gate rows (#2029)
+extensions/sockets/UnixSocket.testGroup TEST_STARTTLS_WITHOUT_A_NAME -- ooSockets, no simulation gate rows (#2029)
+extensions/sockets/UnixSocket.testGroup TEST_STARTTLS_WITHOUT_A_PATH_NEEDS_A_NAME -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/UnixSocket.testGroup TEST_A_PEER_THAT_HAS_ENDED -- ooSockets, no simulation gate rows (#2029)
 extensions/sockets/UnixSocket.testGroup TEST_A_PAIR_IS_NOT_TAKEN_BY_ANOTHER_PROCESS -- ooSockets, no simulation gate rows (#2029)
 samples/scclient.testGroup TEST_04_SCCLIENT.REX -- native sample
