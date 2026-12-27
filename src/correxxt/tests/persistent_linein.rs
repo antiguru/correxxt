@@ -592,6 +592,25 @@ fn a_stream_on_the_same_descriptor_sees_where_it_is() {
     );
 }
 
+/// So does one on a number that the program wasn't told for the stream that has it now: here the one
+/// of a stream closed since, which the next open takes again.
+#[cfg(unix)]
+#[test]
+fn a_stream_on_a_number_of_an_earlier_open_sees_where_the_descriptor_is() {
+    check_descriptor(
+        "descriptor-number-again",
+        &short_and_long_lines(3),
+        "s~open('read'); n = s~query('handle'); s~close\n\
+         s~open('read'); say s~linein s~lines s~linein(3, 0)'.'\n\
+         h = .stream~new('HANDLE:'n); h~open('read')\n\
+         say sys(h) s~linein sys(h) s~lines sys(h) (n = s~query('handle'))\n\
+         s~close; h~close\n\
+         s~open('read'); say s~linein(2)\n\
+         h = .stream~new('HANDLE:'n); say h~chars sys(h) (n = s~query('handle'))\n",
+        "a 5 .\n(4098) c (4100) 3 (6) 1\nb\n9006 (4098) 1\n",
+    );
+}
+
 /// The same for the descriptor of a redirected standard input, whose reads move the place where its
 /// lines were last counted.
 #[test]

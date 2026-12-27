@@ -448,6 +448,9 @@ fn finish_open(
     let shared = shares_offset(descriptor.is_some(), &state.qualified);
     state.open = Some(opened.at(write_position, options.nobuffer, shared));
     state.status = StreamStatus::Ready;
+    if shared {
+        share_open_streams(interp);
+    }
     Ok(Some(interp.text(b"READY:")))
 }
 
@@ -818,7 +821,27 @@ fn ensure_open(
     let shared = shares_offset(descriptor.is_some(), &state.qualified);
     state.open = Some(opened.at(write_position, false, shared));
     state.status = StreamStatus::Ready;
+    if shared {
+        share_open_streams(interp);
+    }
     Ok(true)
+}
+
+/// Puts the descriptor of every open stream where it belongs and keeps it there, as a stream that
+/// has just opened may be on a duplicate of any of them: a program can name a number that it was
+/// told for a stream closed since, or that it was never told. So no stream has to know who may have
+/// its number.
+fn share_open_streams(interp: &mut Interp) {
+    for object in interp.heap.live_objects_mut() {
+        if let Body::Instance {
+            native: Some(state),
+            ..
+        } = &mut object.body
+            && let Some(open) = state.stream_mut().and_then(|state| state.open.as_mut())
+        {
+            open.share();
+        }
+    }
 }
 
 /// The descriptor a `HANDLE:n` stream for some `n` other than 0, 1 and 2
