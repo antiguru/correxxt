@@ -110,7 +110,7 @@
 <a href=#110 id=110 data-nosnippet>110</a>        }
 <a href=#111 id=111 data-nosnippet>111</a>        <span class="comment">// The walk takes a read that fails for the end of the data. So a file that can't be read at
 <a href=#112 id=112 data-nosnippet>112</a>        // all is found before it, and a read that failed on the way by a count of the lines.
-<a href=#113 id=113 data-nosnippet>113</a>        </span>read_from(<span class="self">self</span>.open.flushed(), <span class="number">1</span>, <span class="number">1</span>).map_err(unreadable)<span class="question-mark">?</span>;
+<a href=#113 id=113 data-nosnippet>113</a>        </span>read_from(<span class="self">self</span>.open.flushed_to_seek(), <span class="number">1</span>, <span class="number">1</span>).map_err(unreadable)<span class="question-mark">?</span>;
 <a href=#114 id=114 data-nosnippet>114</a>        <span class="kw">let </span>(reached, at) = seek_line(<span class="self">self</span>.open, line);
 <a href=#115 id=115 data-nosnippet>115</a>        <span class="kw">let </span>reached = as_position(reached);
 <a href=#116 id=116 data-nosnippet>116</a>        <span class="kw">if </span>reached &lt; line {
@@ -134,59 +134,60 @@
 <a href=#134 id=134 data-nosnippet>134</a>    <span class="kw">let </span>before = open.flushed().stream_position().map_err(unreadable)<span class="question-mark">?</span>;
 <a href=#135 id=135 data-nosnippet>135</a>    <span class="comment">// Others write to the file too, so nothing counted before holds.
 <a href=#136 id=136 data-nosnippet>136</a>    </span>open.set_line_mark(<span class="prelude-val">None</span>);
-<a href=#137 id=137 data-nosnippet>137</a>    open.drop_line_total();
-<a href=#138 id=138 data-nosnippet>138</a>    <span class="kw">let </span><span class="kw-2">mut </span>output = Seekable {
-<a href=#139 id=139 data-nosnippet>139</a>        open: <span class="kw-2">&amp;mut *</span>open,
-<a href=#140 id=140 data-nosnippet>140</a>        mode: mode_for(Access::Both),
-<a href=#141 id=141 data-nosnippet>141</a>        append_extent: <span class="number">0</span>,
-<a href=#142 id=142 data-nosnippet>142</a>        found,
-<a href=#143 id=143 data-nosnippet>143</a>    };
-<a href=#144 id=144 data-nosnippet>144</a>    <span class="kw">let </span>moved = output.seek(options, offset);
-<a href=#145 id=145 data-nosnippet>145</a>    <span class="kw">if </span>moved.is_ok() &amp;&amp; options.side != <span class="prelude-val">Some</span>(Side::Read) {
-<a href=#146 id=146 data-nosnippet>146</a>        <span class="kw">let </span>next = offset_of(open.write_position).saturating_sub(<span class="number">1</span>);
-<a href=#147 id=147 data-nosnippet>147</a>        open.move_standard_output(next).map_err(unreadable)<span class="question-mark">?</span>;
-<a href=#148 id=148 data-nosnippet>148</a>    } <span class="kw">else </span>{
-<a href=#149 id=149 data-nosnippet>149</a>        <span class="kw">let </span>back = open.flushed().seek(SeekFrom::Start(before));
-<a href=#150 id=150 data-nosnippet>150</a>        back.map_err(unreadable)<span class="question-mark">?</span>;
-<a href=#151 id=151 data-nosnippet>151</a>    }
-<a href=#152 id=152 data-nosnippet>152</a>    moved
-<a href=#153 id=153 data-nosnippet>153</a>}
-<a href=#154 id=154 data-nosnippet>154</a>
-<a href=#155 id=155 data-nosnippet>155</a><span class="doccomment">/// The position where `line` starts: by its number in records of `record_length`, and in text, for
-<a href=#156 id=156 data-nosnippet>156</a>/// 0, the end of the data where there is no such line. A record that starts where 63 bits don't
-<a href=#157 id=157 data-nosnippet>157</a>/// hold it is no place (`bif.stream.deviation.275`).
-<a href=#158 id=158 data-nosnippet>158</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>start_of_line(
-<a href=#159 id=159 data-nosnippet>159</a>    open: <span class="kw-2">&amp;mut </span>OpenFile,
-<a href=#160 id=160 data-nosnippet>160</a>    line: i64,
-<a href=#161 id=161 data-nosnippet>161</a>    record_length: u64,
-<a href=#162 id=162 data-nosnippet>162</a>) -&gt; <span class="prelude-ty">Result</span>&lt;i64, StreamStatus&gt; {
-<a href=#163 id=163 data-nosnippet>163</a>    <span class="kw">if </span>record_length == <span class="number">0 </span>{
-<a href=#164 id=164 data-nosnippet>164</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(seek_line(open, line).<span class="number">1</span>);
-<a href=#165 id=165 data-nosnippet>165</a>    }
-<a href=#166 id=166 data-nosnippet>166</a>    record_start(line, record_length).ok_or(StreamStatus::NotReady)
-<a href=#167 id=167 data-nosnippet>167</a>}
-<a href=#168 id=168 data-nosnippet>168</a>
-<a href=#169 id=169 data-nosnippet>169</a><span class="doccomment">/// The place `offset` leads to: from the first, from `current`, or back from what `end` answers.
-<a href=#170 id=170 data-nosnippet>170</a>/// One below 1, or one that 63 bits don't hold, is none (`bif.stream.deviation.59`).
-<a href=#171 id=171 data-nosnippet>171</a></span><span class="kw">fn </span>reckon(
-<a href=#172 id=172 data-nosnippet>172</a>    origin: Origin,
-<a href=#173 id=173 data-nosnippet>173</a>    offset: i64,
-<a href=#174 id=174 data-nosnippet>174</a>    current: i64,
-<a href=#175 id=175 data-nosnippet>175</a>    end: <span class="kw">impl </span>FnOnce() -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;i64&gt;, StreamStatus&gt;,
-<a href=#176 id=176 data-nosnippet>176</a>) -&gt; <span class="prelude-ty">Result</span>&lt;i64, StreamStatus&gt; {
-<a href=#177 id=177 data-nosnippet>177</a>    <span class="kw">let </span>place = <span class="kw">match </span>origin {
-<a href=#178 id=178 data-nosnippet>178</a>        Origin::Start =&gt; <span class="prelude-val">Some</span>(offset),
-<a href=#179 id=179 data-nosnippet>179</a>        Origin::End =&gt; end()<span class="question-mark">?</span>.and_then(|end| end.checked_sub(offset)),
-<a href=#180 id=180 data-nosnippet>180</a>        Origin::Forward =&gt; current.checked_add(offset),
-<a href=#181 id=181 data-nosnippet>181</a>        Origin::Back =&gt; current.checked_sub(offset),
-<a href=#182 id=182 data-nosnippet>182</a>    };
-<a href=#183 id=183 data-nosnippet>183</a>    place
-<a href=#184 id=184 data-nosnippet>184</a>        .filter(|place| <span class="kw-2">*</span>place &gt;= <span class="number">1</span>)
-<a href=#185 id=185 data-nosnippet>185</a>        .ok_or(StreamStatus::NotReady)
-<a href=#186 id=186 data-nosnippet>186</a>}
-<a href=#187 id=187 data-nosnippet>187</a>
-<a href=#188 id=188 data-nosnippet>188</a><span class="doccomment">/// The state of a stream whose lines can't be counted.
-<a href=#189 id=189 data-nosnippet>189</a></span><span class="kw">fn </span>unreadable(error: std::io::Error) -&gt; StreamStatus {
-<a href=#190 id=190 data-nosnippet>190</a>    StreamStatus::Error(error.raw_os_error().unwrap_or(<span class="number">0</span>))
-<a href=#191 id=191 data-nosnippet>191</a>}
+<a href=#137 id=137 data-nosnippet>137</a>    open.set_walk_mark(<span class="prelude-val">None</span>);
+<a href=#138 id=138 data-nosnippet>138</a>    open.drop_line_total();
+<a href=#139 id=139 data-nosnippet>139</a>    <span class="kw">let </span><span class="kw-2">mut </span>output = Seekable {
+<a href=#140 id=140 data-nosnippet>140</a>        open: <span class="kw-2">&amp;mut *</span>open,
+<a href=#141 id=141 data-nosnippet>141</a>        mode: mode_for(Access::Both),
+<a href=#142 id=142 data-nosnippet>142</a>        append_extent: <span class="number">0</span>,
+<a href=#143 id=143 data-nosnippet>143</a>        found,
+<a href=#144 id=144 data-nosnippet>144</a>    };
+<a href=#145 id=145 data-nosnippet>145</a>    <span class="kw">let </span>moved = output.seek(options, offset);
+<a href=#146 id=146 data-nosnippet>146</a>    <span class="kw">if </span>moved.is_ok() &amp;&amp; options.side != <span class="prelude-val">Some</span>(Side::Read) {
+<a href=#147 id=147 data-nosnippet>147</a>        <span class="kw">let </span>next = offset_of(open.write_position).saturating_sub(<span class="number">1</span>);
+<a href=#148 id=148 data-nosnippet>148</a>        open.move_standard_output(next).map_err(unreadable)<span class="question-mark">?</span>;
+<a href=#149 id=149 data-nosnippet>149</a>    } <span class="kw">else </span>{
+<a href=#150 id=150 data-nosnippet>150</a>        <span class="kw">let </span>back = open.flushed().seek(SeekFrom::Start(before));
+<a href=#151 id=151 data-nosnippet>151</a>        back.map_err(unreadable)<span class="question-mark">?</span>;
+<a href=#152 id=152 data-nosnippet>152</a>    }
+<a href=#153 id=153 data-nosnippet>153</a>    moved
+<a href=#154 id=154 data-nosnippet>154</a>}
+<a href=#155 id=155 data-nosnippet>155</a>
+<a href=#156 id=156 data-nosnippet>156</a><span class="doccomment">/// The position where `line` starts: by its number in records of `record_length`, and in text, for
+<a href=#157 id=157 data-nosnippet>157</a>/// 0, the end of the data where there is no such line. A record that starts where 63 bits don't
+<a href=#158 id=158 data-nosnippet>158</a>/// hold it is no place (`bif.stream.deviation.275`).
+<a href=#159 id=159 data-nosnippet>159</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>start_of_line(
+<a href=#160 id=160 data-nosnippet>160</a>    open: <span class="kw-2">&amp;mut </span>OpenFile,
+<a href=#161 id=161 data-nosnippet>161</a>    line: i64,
+<a href=#162 id=162 data-nosnippet>162</a>    record_length: u64,
+<a href=#163 id=163 data-nosnippet>163</a>) -&gt; <span class="prelude-ty">Result</span>&lt;i64, StreamStatus&gt; {
+<a href=#164 id=164 data-nosnippet>164</a>    <span class="kw">if </span>record_length == <span class="number">0 </span>{
+<a href=#165 id=165 data-nosnippet>165</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(seek_line(open, line).<span class="number">1</span>);
+<a href=#166 id=166 data-nosnippet>166</a>    }
+<a href=#167 id=167 data-nosnippet>167</a>    record_start(line, record_length).ok_or(StreamStatus::NotReady)
+<a href=#168 id=168 data-nosnippet>168</a>}
+<a href=#169 id=169 data-nosnippet>169</a>
+<a href=#170 id=170 data-nosnippet>170</a><span class="doccomment">/// The place `offset` leads to: from the first, from `current`, or back from what `end` answers.
+<a href=#171 id=171 data-nosnippet>171</a>/// One below 1, or one that 63 bits don't hold, is none (`bif.stream.deviation.59`).
+<a href=#172 id=172 data-nosnippet>172</a></span><span class="kw">fn </span>reckon(
+<a href=#173 id=173 data-nosnippet>173</a>    origin: Origin,
+<a href=#174 id=174 data-nosnippet>174</a>    offset: i64,
+<a href=#175 id=175 data-nosnippet>175</a>    current: i64,
+<a href=#176 id=176 data-nosnippet>176</a>    end: <span class="kw">impl </span>FnOnce() -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;i64&gt;, StreamStatus&gt;,
+<a href=#177 id=177 data-nosnippet>177</a>) -&gt; <span class="prelude-ty">Result</span>&lt;i64, StreamStatus&gt; {
+<a href=#178 id=178 data-nosnippet>178</a>    <span class="kw">let </span>place = <span class="kw">match </span>origin {
+<a href=#179 id=179 data-nosnippet>179</a>        Origin::Start =&gt; <span class="prelude-val">Some</span>(offset),
+<a href=#180 id=180 data-nosnippet>180</a>        Origin::End =&gt; end()<span class="question-mark">?</span>.and_then(|end| end.checked_sub(offset)),
+<a href=#181 id=181 data-nosnippet>181</a>        Origin::Forward =&gt; current.checked_add(offset),
+<a href=#182 id=182 data-nosnippet>182</a>        Origin::Back =&gt; current.checked_sub(offset),
+<a href=#183 id=183 data-nosnippet>183</a>    };
+<a href=#184 id=184 data-nosnippet>184</a>    place
+<a href=#185 id=185 data-nosnippet>185</a>        .filter(|place| <span class="kw-2">*</span>place &gt;= <span class="number">1</span>)
+<a href=#186 id=186 data-nosnippet>186</a>        .ok_or(StreamStatus::NotReady)
+<a href=#187 id=187 data-nosnippet>187</a>}
+<a href=#188 id=188 data-nosnippet>188</a>
+<a href=#189 id=189 data-nosnippet>189</a><span class="doccomment">/// The state of a stream whose lines can't be counted.
+<a href=#190 id=190 data-nosnippet>190</a></span><span class="kw">fn </span>unreadable(error: std::io::Error) -&gt; StreamStatus {
+<a href=#191 id=191 data-nosnippet>191</a>    StreamStatus::Error(error.raw_os_error().unwrap_or(<span class="number">0</span>))
+<a href=#192 id=192 data-nosnippet>192</a>}
 </code></pre></div></section></main></body></html>
