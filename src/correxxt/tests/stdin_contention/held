@@ -1,0 +1,38 @@
+# Readers that wait behind a started activity's read of standard input, as
+# ooRexx's do: each case fails where the read does not hold the input.
+
+# a started activity reads the only line; main counts meanwhile and waits for the read
+run write1000=(one)
+o = .r~new; m = o~start('go')
+call SysSleep 0.2
+say 'main counts' lines() chars()
+say 'main end'
+exit
+::class r
+::method go
+  v = linein()
+  say 'r [' || v || ']'
+----
+rc> 0
+out> r [one]
+out> main counts 0 0
+out> main end
+
+# a started activity reads a line that comes in two pieces; main's CHARIN waits for the whole line
+run part1000=(on) write1500=(e,two)
+o = .r~new; m = o~start('go')
+call SysSleep 0.2
+v = charin(,,1)
+say 'main [' || v || ']'
+call SysSleep 1
+say 'main end'
+exit
+::class r
+::method go
+  v = linein()
+  say 'r [' || v || ']'
+----
+rc> 0
+out> r [one]
+out> main [t]
+out> main end
