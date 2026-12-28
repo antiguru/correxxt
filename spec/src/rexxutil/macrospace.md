@@ -1,7 +1,7 @@
 ---
 element: "Macrospace"
 kind: concept
-deviations: [86, 309]
+deviations: [86, 309, 310]
 rexxref: "Rexx Utilities (RexxUtil) > SysAddRexxMacro; Rexx Utilities (RexxUtil) > SysDropRexxMacro; Rexx Utilities (RexxUtil) > SysQueryRexxMacro; Rexx Utilities (RexxUtil) > SysReorderRexxMacro"
 ---
 
@@ -116,12 +116,13 @@ the call answers its code for no service, as when no service program is found
 directory of the running program, and on Windows it ends the program when its
 library has no service program beside it (Deviation 309).
 
-r[util.macrospace.service.raised]
+r[util.macrospace.service.raised.deviation.310]
 On a Unix-like system, a program that runs with rights that whoever started it
 lacks, as a set-user-id or set-group-id program or one with file capabilities
-does, looks for the service program in the installation's `bin` alone, and
-gets the code for no service where there is none there. The directory of the
-running program and `PATH` are its caller's to choose.
+does, uses no service: it starts no service program and connects to no service
+that is running, so each call that needs the service answers its code for no
+service (`1004` for a registration). The service directory, the service that runs in it and
+the program that starts one are all its caller's to choose (Deviation 310).
 
 r[util.macrospace.names]
 The name of a macro is a string, and it is matched without regard to case: a

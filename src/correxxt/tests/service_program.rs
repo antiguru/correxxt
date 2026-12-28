@@ -297,26 +297,32 @@ fn a_program_that_cannot_run_is_passed_over_and_one_that_fails_is_not() {
 /// The user the set-user-id case runs as: `nobody` on most systems.
 const NOBODY: u32 = 65534;
 
-/// A host that runs with the rights of another user, as a set-user-id program does, starts only
-/// the `rxapi` of the installation's `bin`, so with none there the call answers 1004 and the one
-/// on the caller's `PATH` is not started; the same host without the bit starts it. The case needs
-/// root, to give the host to root with the bit and run it as `nobody`, and is passed over
-/// otherwise.
+/// A host that runs with the rights of another user, as a set-user-id program does, reaches no
+/// service. With an `rxapi` in the installation's `bin` and on the caller's `PATH` the call answers
+/// 1004 and starts neither. Where the caller's service runs, and a relay of the caller's passes each
+/// connection to the service directory the host names on to it, the call answers 1004 too, where a
+/// host without the bit registers. The case needs root, to give the host to root with the bit and
+/// run it as `nobody`, and is passed over otherwise.
 #[test]
-// spec: util.macrospace.service.raised
-fn a_set_user_id_host_does_not_start_an_rxapi_from_the_caller_s_path() {
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a real service's and relay's sockets, polled"
+)]
+// spec: util.macrospace.service.raised.deviation.310
+fn a_set_user_id_host_reaches_no_service() {
     if !rustix::process::geteuid().is_root() {
         eprintln!("passed over: the set-user-id case needs root");
         return;
     }
     let layout = Layout::new("raised");
-    // The user runs the host and the scripts, so the layout is open to it, and each run has a
-    // service directory of that user's.
+    // The user runs the host, the scripts, the service and the relay, so the layout is open to it,
+    // and its service directories are that user's.
     std::fs::set_permissions(&layout.root, std::fs::Permissions::from_mode(0o777))
         .expect("a layout every user may write");
     let library = layout.library("lib");
+    layout.rxapi("bin/rxapi");
     layout.rxapi("path/rxapi");
-    for api in ["api-plain", "api-raised"] {
+    for api in ["api-user", "api-relayed"] {
         std::fs::create_dir(layout.path(api)).expect("a service directory");
         std::fs::set_permissions(layout.path(api), std::fs::Permissions::from_mode(0o700))
             .expect("a private service directory");
@@ -331,23 +337,90 @@ fn a_set_user_id_host_does_not_start_an_rxapi_from_the_caller_s_path() {
     )
     .expect("a set-user-id host");
     let path = format!("{}:{SYSTEM}", layout.path("path").display());
+    let run = |host: &Path, api: &str| layout.run_as(host, &library, &path, api, Some(NOBODY));
+    let raised = layout.path("raised/host");
+    assert_eq!(run(&raised, "api-user"), ("1004\n".to_string(), Vec::new()));
+    let socket = |api: &str| {
+        correxxt_rxapi::transport::unix::socket_path(
+            &layout.path(api),
+            correxxt_rxapi::message::wire::PROTOCOL_VERSION,
+        )
+    };
+    let listening = |api: &str| {
+        (0..500).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            socket(api).exists()
+        })
+    };
+    // The user's service, run in the foreground: a service that a host starts under
+    // `bounded-run` ends with that host's run.
+    let mut service = Command::new(real_rxapi());
+    service
+        .env_clear()
+        .env("REXX_API_DIR", layout.path("api-user"))
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    std::os::unix::process::CommandExt::uid(&mut service, NOBODY);
+    let mut service = Running(service.spawn().expect("the user's service runs"));
+    assert!(listening("api-user"), "the user's service listens");
+    let mut relay = Command::new(std::env::current_exe().expect("the test binary"));
+    relay
+        .args(["--exact", "child_relays_the_service", "--ignored"])
+        .env_remove("NEXTEST_RUN_ID")
+        .env("C4ZQ_RELAY_LISTEN", socket("api-relayed"))
+        .env("C4ZQ_RELAY_TARGET", socket("api-user"))
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    std::os::unix::process::CommandExt::uid(&mut relay, NOBODY);
+    let _relay = Running(relay.spawn().expect("the relay runs"));
+    assert!(listening("api-relayed"), "the relay listens");
+    // The raised host is not served through the relay, and the user's own host is. The service
+    // ends once a client that used it leaves it empty, so the raised host goes first.
     assert_eq!(
-        layout.run_as(&layout.host(), &library, &path, "api-plain", Some(NOBODY)),
-        ("0\n".to_string(), vec!["path/rxapi".to_string()])
-    );
-    let mut stop = Command::new(real_rxapi());
-    stop.arg("--stop")
-        .env("REXX_API_DIR", layout.path("api-plain"));
-    std::os::unix::process::CommandExt::uid(&mut stop, NOBODY);
-    let _ = stop.output();
-    assert_eq!(
-        layout.run_as(
-            &layout.path("raised/host"),
-            &library,
-            &path,
-            "api-raised",
-            Some(NOBODY)
-        ),
+        run(&raised, "api-relayed"),
         ("1004\n".to_string(), Vec::new())
     );
+    assert_eq!(
+        run(&layout.host(), "api-relayed"),
+        ("0\n".to_string(), Vec::new())
+    );
+    let _ = service.0.kill();
+}
+
+/// A child process that is killed and waited for on drop.
+struct Running(std::process::Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// The relay of [`a_set_user_id_host_reaches_no_service`], run as a process of its own: it listens
+/// on the socket `C4ZQ_RELAY_LISTEN` names and passes each connection on to the one
+/// `C4ZQ_RELAY_TARGET` names, in both directions.
+#[test]
+#[ignore = "a child of a_set_user_id_host_reaches_no_service"]
+fn child_relays_the_service() {
+    use std::os::unix::net::{UnixListener, UnixStream};
+    let listen = std::env::var_os("C4ZQ_RELAY_LISTEN").expect("a socket to listen on");
+    let target = std::env::var_os("C4ZQ_RELAY_TARGET").expect("a socket to pass on to");
+    let listener = UnixListener::bind(listen).expect("the relay's socket");
+    for client in listener.incoming() {
+        let client = client.expect("a connection");
+        let service = UnixStream::connect(&target).expect("the service");
+        for (mut from, mut to) in [
+            (
+                client.try_clone().expect("a copy"),
+                service.try_clone().expect("a copy"),
+            ),
+            (service, client),
+        ] {
+            std::thread::spawn(move || {
+                let _ = std::io::copy(&mut from, &mut to);
+                let _ = to.shutdown(std::net::Shutdown::Write);
+            });
+        }
+    }
 }

@@ -172,7 +172,6 @@ fn find_daemon() -> Result<PathBuf, TransportError> {
         std::env::current_exe().ok(),
         &std::env::var_os("PATH").unwrap_or_default(),
         &here,
-        raised_rights(),
     )
     .into_iter()
     .find(|candidate| candidate.is_file() && access(candidate, Access::EXEC_OK).is_ok())
@@ -182,26 +181,18 @@ fn find_daemon() -> Result<PathBuf, TransportError> {
 /// Where a client looks for `rxapi`, in order (`r[util.macrospace.service.deviation.309]`): `bin` beside
 /// the directory of `module`, the file this code is loaded from, with the links in its path
 /// resolved, as an installation lays out `lib` and `bin`; the directory of `program`, the running
-/// program (Deviation 309); and each directory of `path`, a relative one taken from `here`. A
-/// process that runs with `raised` rights looks in the installation alone
-/// (`r[util.macrospace.service.raised]`).
+/// program (Deviation 309); and each directory of `path`, a relative one taken from `here`.
 fn daemon_candidates(
     module: Option<PathBuf>,
     program: Option<PathBuf>,
     path: &std::ffi::OsStr,
     here: &Path,
-    raised: bool,
 ) -> Vec<PathBuf> {
     // The directory is resolved and `..` is left to the file system, so that a module directory
     // at the root still has a `bin` beside it.
     let installed = module
         .and_then(|file| fs::canonicalize(file).ok())
         .and_then(|file| Some(file.parent()?.join("..").join("bin").join("rxapi")));
-    // The places below are the caller's to choose, so a program that runs with rights the caller
-    // lacks would start the caller's program with them.
-    if raised {
-        return installed.into_iter().collect();
-    }
     let beside = program.and_then(|exe| Some(exe.parent()?.join("rxapi")));
     installed
         .into_iter()
@@ -313,8 +304,15 @@ pub fn check_fits(dir: &Path) -> Result<(), TransportError> {
     }
 }
 
-/// `dir` made private, as [`prepare_dir`] makes it, or why it is refused.
+/// `dir` made private, as [`prepare_dir`] makes it, or why it is refused. A process with raised
+/// rights is refused every directory (`r[util.macrospace.service.raised.deviation.310]`).
 fn private(dir: &Path) -> Result<PathBuf, TransportError> {
+    // The service directory, the service running in it and the program that starts one are all
+    // the caller's to choose, so a client with rights the caller lacks would run the caller's
+    // macros, exits and queues with those rights.
+    if raised_rights() {
+        return Err(TransportError::Raised);
+    }
     check_fits(dir)?;
     prepare_dir(dir).map_err(|error| {
         // A directory that is there and refused for its owner or mode, as against one that
@@ -626,7 +624,6 @@ mod tests {
                     Some(PathBuf::from("/opt/app/host")),
                     std::ffi::OsStr::new("/usr/bin:tools"),
                     Path::new("/work"),
-                    false,
                 ),
                 [
                     bin.clone(),
@@ -645,7 +642,6 @@ mod tests {
                     Some(PathBuf::from("/opt/app/host")),
                     std::ffi::OsStr::new("/usr/bin"),
                     Path::new("/work"),
-                    false,
                 ),
                 [
                     PathBuf::from("/opt/app/rxapi"),
@@ -653,34 +649,13 @@ mod tests {
                 ]
             );
         }
-        // With raised rights only the installation is looked in, and with no module nothing is.
-        assert_eq!(
-            daemon_candidates(
-                Some(root.join("links/librexx.so")),
-                Some(PathBuf::from("/opt/app/host")),
-                std::ffi::OsStr::new("/usr/bin:tools"),
-                Path::new("/work"),
-                true,
-            ),
-            [bin]
-        );
-        assert_eq!(
-            daemon_candidates(
-                None,
-                Some(PathBuf::from("/opt/app/host")),
-                std::ffi::OsStr::new("/usr/bin"),
-                Path::new("/work"),
-                true,
-            ),
-            Vec::<PathBuf>::new()
-        );
         let _ = fs::remove_dir_all(&root);
     }
 
     /// **`AT_SECURE` is read from the auxiliary vector**: set where its value is not 0, and not
     /// where it is 0, is missing, or follows the pair that ends the vector.
     #[test]
-    // spec: util.macrospace.service.raised
+    // spec: util.macrospace.service.raised.deviation.310
     fn the_secure_flag_is_read_from_the_auxiliary_vector() {
         let vector = |pairs: &[(usize, usize)]| -> Vec<u8> {
             pairs
