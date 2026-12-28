@@ -262,6 +262,13 @@ pub(crate) fn positionless(mut raised: Raised) -> (Vec<u8>, i32) {
     (report, raised.exit_code())
 }
 
+/// The status of a command that an error with the major number `major` ended (`env.invocation.status`):
+/// 256 minus the number, whose low eight bits a Unix-like system keeps, or on Windows, which keeps all
+/// 32 bits of a status, the number negated.
+pub(crate) fn error_status(major: i32) -> i32 {
+    if cfg!(windows) { -major } else { 256 - major }
+}
+
 /// The value of a program that has no file (`env.invocation.status`): one that `-e` runs, or that a
 /// host program starts through the classic interface. A run that an error, a refusal or a deadline
 /// ended keeps its code, where that is a 16-bit integer.
