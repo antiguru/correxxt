@@ -35,7 +35,7 @@ jobs:
         include:
           - { system: Windows, os: windows-2025, exe: .exe, libraries: bin }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash

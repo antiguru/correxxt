@@ -10,10 +10,15 @@ function Dlls($dir) { New-Item -ItemType Directory -Force $dir | Out-Null; Copy-
 function Stop-Rxapi { Get-Process rxapi -ErrorAction SilentlyContinue | ForEach-Object { $_.Path; Stop-Process -Id $_.Id -Force } }
 function Run($label, $dll, $path, $exe = $Host_) {
   Stop-Rxapi | Out-Null
-  $old = $env:PATH; $env:PATH = $path
   $out = Join-Path $root 'out.txt'; $err = Join-Path $root 'err.txt'
-  $p = Start-Process -FilePath $exe -ArgumentList "`"$dll`"" -WorkingDirectory $env:TEMP -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
-  $env:PATH = $old
+  # Through cmd, whose exit code is the host's, and with the output in files: the service the
+  # host starts keeps the handles it inherits, and a wait for the process tree would wait for it.
+  $psi = New-Object System.Diagnostics.ProcessStartInfo 'cmd.exe', "/d /c `"`"$exe`" `"$dll`" > `"$out`" 2> `"$err`"`""
+  $psi.UseShellExecute = $false
+  $psi.WorkingDirectory = $env:TEMP
+  $psi.EnvironmentVariables['PATH'] = $path
+  $p = [System.Diagnostics.Process]::Start($psi)
+  if (-not $p.WaitForExit(30000)) { Write-Output "ooRexx Windows | $label | no end within 30 s"; $p.Kill(); return }
   Start-Sleep 2
   $code = $p.ExitCode; $hex = '0x{0:X8}' -f $code
   $o = (Get-Content $out -Raw) -replace "`r?`n", ' '; $e = (Get-Content $err -Raw) -replace "`r?`n", ' '
@@ -36,8 +41,10 @@ Run "beside the host only, with the DLLs" "$root\D2\rexxapi.dll" $sys "$root\HD\
 Run "PATH with the DLL folder, rxapi.exe alone on PATH" "$root\D2\rexxapi.dll" "$root\P;$root\D2;$sys"
 # The service program on its own, from each place, as the host would start it.
 foreach ($d in 'P', 'PD', 'H') {
-  $env:PATH = $sys
-  $p = Start-Process -FilePath "$root\$d\rxapi.exe" -NoNewWindow -PassThru
+  $psi = New-Object System.Diagnostics.ProcessStartInfo "$root\$d\rxapi.exe"
+  $psi.UseShellExecute = $false
+  $psi.EnvironmentVariables['PATH'] = $sys
+  $p = [System.Diagnostics.Process]::Start($psi)
   Start-Sleep 2
   $alive = -not $p.HasExited; $code = if ($p.HasExited) { '0x{0:X8}' -f $p.ExitCode } else { '-' }
   Stop-Rxapi | Out-Null
