@@ -3,12 +3,9 @@
 lang/address_cd.rex	open: a path of the system begins with \\?\
 lang/builtin_class_names.rex	classes and routines that one of the two has on Windows alone
 lang/command_background_child.rex	at times: a command of the program goes on after its end
-lang/command_dispatch.rex	open: a command whose first word names a program on PATH runs that program in ooRexx, and cmd.exe with its own built-in here
-lang/command_environments.rex	open: a command whose first word names a program on PATH runs that program in ooRexx, and cmd.exe with its own built-in here
 lang/command_internal.rex	open: a path of the system begins with \\?\
 lang/command_redirected_target_raises_part_line.rex	at times: a command waits for a pipe until the time is up
 lang/command_redirected_targets_mid_command.rex	at times: a command waits for a pipe until the time is up
-lang/debug_reexecute_command.rex	open: a command whose first word names a program on PATH runs that program in ooRexx, and cmd.exe with its own built-in here
 lang/environment_directory_surface.rex	classes and routines that one of the two has on Windows alone
 lang/environment_symbol_after_store_changes.rex	classes and routines that one of the two has on Windows alone
 lang/event_semaphore_post_reset_wait.rex	an EventSemaphore after the program's own UNINIT, which the specification leaves open
@@ -35,7 +32,6 @@ lang/routine_introspection.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/scope_internal_depth.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)
 lang/scope_setlocal_method.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)
 lang/scope_setlocal_routine.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)
-lang/security_manager.rex	open: a command whose first word names a program on PATH runs that program in ooRexx, and cmd.exe with its own built-in here
 lang/source_arg.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/stream_append_held.rex	open: a line ends with a line feed alone
 lang/stream_builtins.rex	open: a line ends with a line feed alone
@@ -51,6 +47,5 @@ lang/sys_semaphore_post_waits_for_the_next_poll.rex	the semaphore functions of R
 lang/sys_semaphore_posts_and_owner.rex	the semaphore functions of RexxUtil on Windows (Deviation 300)
 lang/timer_post_reads_the_waiters_cancel.rex	a routine that each interpreter keeps for its own timers
 lang/timer_remainder_modulo_2_32.rex	a routine that each interpreter keeps for its own timers
-lang/trace_commands_address_clause.rex	open: a command whose first word names a program on PATH runs that program in ooRexx, and cmd.exe with its own built-in here
 lang/trace_entry_refused.rex	the text of a trace line
 lang/trace_output_invalid_destination.rex	the text of a trace line

@@ -24,6 +24,8 @@ use crate::{Code, Interp};
 mod collector;
 pub(crate) mod environments;
 mod internal;
+#[cfg(any(windows, test))]
+mod program;
 
 use collector::collect;
 pub(crate) use environments::{COMMAND_ENDED, Environments, NATIVE_AT, NativeKind};
@@ -664,11 +666,27 @@ fn start(
             let builder = {
                 use std::os::windows::process::CommandExt as _;
                 let root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
-                let mut builder = std::process::Command::new(
-                    std::path::PathBuf::from(root).join("System32").join(shell),
-                );
-                builder.args(["/D", "/C"]).raw_arg(text);
-                builder
+                // A command with no pipe, redirection or `&` outside quotes starts the program it
+                // names, where Windows finds one, as ooRexx does (`env.commands.windows.program`);
+                // any other goes to `cmd.exe`.
+                match direct_program(interp, command, &root) {
+                    Some((program, rest)) => {
+                        let mut builder = std::process::Command::new(program);
+                        if let Some(arguments) = program::arguments(rest)
+                            && let Some(arguments) = crate::paths::os_str(arguments)
+                        {
+                            builder.raw_arg(arguments);
+                        }
+                        builder
+                    }
+                    None => {
+                        let mut builder = std::process::Command::new(
+                            std::path::PathBuf::from(root).join("System32").join(shell),
+                        );
+                        builder.args(["/D", "/C"]).raw_arg(text);
+                        builder
+                    }
+                }
             };
             builder
         }
@@ -760,6 +778,43 @@ fn start(
         input,
         merged: merged.map(|(reader, _writer)| reader),
     })
+}
+
+/// The program that `command` names and the rest of the line after its name, where the command
+/// starts that program without `cmd.exe` (`env.commands.windows.program`): it holds no pipe,
+/// redirection or `&` outside quotes, and one of the names Windows tries for its program is a
+/// `.exe` or `.com` file in the places Windows looks.
+#[cfg(windows)]
+fn direct_program<'a>(
+    interp: &Interp,
+    command: &'a [u8],
+    system_root: &std::ffi::OsStr,
+) -> Option<(std::path::PathBuf, &'a [u8])> {
+    if program::needs_shell(command) {
+        return None;
+    }
+    let program_directory = std::env::current_exe().ok().and_then(|exe| {
+        exe.parent()
+            .map(|directory| directory.as_os_str().as_encoded_bytes().to_vec())
+    });
+    let directories = program::search_directories(
+        program_directory.as_deref(),
+        interp.cwd_bytes(),
+        system_root.as_encoded_bytes(),
+        // Windows names variables without regard to case, and its own is often `Path`.
+        interp
+            .env
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(b"PATH"))
+            .map_or(&b""[..], |(_, value)| value.as_slice()),
+    );
+    let is_file = |name: &[u8]| crate::paths::os_path(name).is_file();
+    program::program_names(command)
+        .into_iter()
+        .find_map(|(name, rest)| {
+            let found = program::resolve(name, interp.cwd_bytes(), &directories, is_file)?;
+            Some((crate::paths::os_path(&found).to_path_buf(), rest))
+        })
 }
 
 /// 98.923, worded from the system's own description of the failure.
