@@ -6,14 +6,14 @@
 <a href=#6 id=6 data-nosnippet>6</a>
 <a href=#7 id=7 data-nosnippet>7</a><span class="kw">use </span>correxxt_core::{FrameId, ObjRef, ParkedFrame, RegFrame};
 <a href=#8 id=8 data-nosnippet>8</a><span class="kw">use </span>correxxt_parse::{
-<a href=#9 id=9 data-nosnippet>9</a>    Call, ExprId, ExprView, Handlers, Instruction, InstructionKind, Program, ProgramSource,
-<a href=#10 id=10 data-nosnippet>10</a>    SymbolId,
-<a href=#11 id=11 data-nosnippet>11</a>};
-<a href=#12 id=12 data-nosnippet>12</a>
-<a href=#13 id=13 data-nosnippet>13</a><span class="kw">use super</span>::{Chunk, ConditionKeyword, ConditionOps, Op, SendForm};
-<a href=#14 id=14 data-nosnippet>14</a><span class="kw">use </span><span class="kw">crate</span>::activation::body_of;
-<a href=#15 id=15 data-nosnippet>15</a><span class="kw">use </span><span class="kw">crate</span>::clause::{ClauseOutcome, ClauseValue};
-<a href=#16 id=16 data-nosnippet>16</a><span class="kw">use </span><span class="kw">crate</span>::eval::{SymbolRead, view_target_name};
+<a href=#9 id=9 data-nosnippet>9</a>    Call, ExprId, ExprView, Handlers, Instruction, InstructionKind, ProgramSource, SymbolId,
+<a href=#10 id=10 data-nosnippet>10</a>};
+<a href=#11 id=11 data-nosnippet>11</a>
+<a href=#12 id=12 data-nosnippet>12</a><span class="kw">use super</span>::{Chunk, ConditionKeyword, ConditionOps, Op, SendForm};
+<a href=#13 id=13 data-nosnippet>13</a><span class="kw">use </span><span class="kw">crate</span>::activation::body_of;
+<a href=#14 id=14 data-nosnippet>14</a><span class="kw">use </span><span class="kw">crate</span>::clause::{ClauseOutcome, ClauseValue};
+<a href=#15 id=15 data-nosnippet>15</a><span class="kw">use </span><span class="kw">crate</span>::eval::{SymbolRead, view_target_name};
+<a href=#16 id=16 data-nosnippet>16</a><span class="kw">use </span><span class="kw">crate</span>::loaded::LoadedProgram;
 <a href=#17 id=17 data-nosnippet>17</a><span class="kw">use </span><span class="kw">crate</span>::plan::Plan;
 <a href=#18 id=18 data-nosnippet>18</a><span class="kw">use </span><span class="kw">crate</span>::run::interpret::Pause;
 <a href=#19 id=19 data-nosnippet>19</a><span class="kw">use </span><span class="kw">crate</span>::run::{
@@ -60,7 +60,7 @@
 <a href=#60 id=60 data-nosnippet>60</a><span class="doccomment">/// One activation's compiled body.
 <a href=#61 id=61 data-nosnippet>61</a></span><span class="attr">#[derive(Clone)]
 <a href=#62 id=62 data-nosnippet>62</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>BodyLevel {
-<a href=#63 id=63 data-nosnippet>63</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) program: Rc&lt;Program&gt;,
+<a href=#63 id=63 data-nosnippet>63</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) program: Rc&lt;LoadedProgram&gt;,
 <a href=#64 id=64 data-nosnippet>64</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) plan: Rc&lt;Plan&gt;,
 <a href=#65 id=65 data-nosnippet>65</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) chunk: Rc&lt;Chunk&gt;,
 <a href=#66 id=66 data-nosnippet>66</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) selector: <span class="prelude-ty">Option</span>&lt;usize&gt;,

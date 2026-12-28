@@ -32,7 +32,7 @@
 <a href=#32 id=32 data-nosnippet>32</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>eval_constant_expression(
 <a href=#33 id=33 data-nosnippet>33</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
 <a href=#34 id=34 data-nosnippet>34</a>        id: ProgramId,
-<a href=#35 id=35 data-nosnippet>35</a>        program: <span class="kw-2">&amp;</span>Rc&lt;Program&gt;,
+<a href=#35 id=35 data-nosnippet>35</a>        program: <span class="kw-2">&amp;</span>Rc&lt;LoadedProgram&gt;,
 <a href=#36 id=36 data-nosnippet>36</a>        run: ConstantRun&lt;<span class="lifetime">'_</span>&gt;,
 <a href=#37 id=37 data-nosnippet>37</a>        directive: usize,
 <a href=#38 id=38 data-nosnippet>38</a>        expression: (<span class="kw-2">&amp;</span>Exprs, ExprId),
@@ -58,7 +58,7 @@
 <a href=#58 id=58 data-nosnippet>58</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>open_constant_level(
 <a href=#59 id=59 data-nosnippet>59</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
 <a href=#60 id=60 data-nosnippet>60</a>        id: ProgramId,
-<a href=#61 id=61 data-nosnippet>61</a>        program: <span class="kw-2">&amp;</span>Rc&lt;Program&gt;,
+<a href=#61 id=61 data-nosnippet>61</a>        program: <span class="kw-2">&amp;</span>Rc&lt;LoadedProgram&gt;,
 <a href=#62 id=62 data-nosnippet>62</a>        run: ConstantRun&lt;<span class="lifetime">'_</span>&gt;,
 <a href=#63 id=63 data-nosnippet>63</a>        directive: usize,
 <a href=#64 id=64 data-nosnippet>64</a>        level: <span class="prelude-ty">Option</span>&lt;usize&gt;,
@@ -189,7 +189,7 @@
 <a href=#189 id=189 data-nosnippet>189</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>run_on_constant_level(
 <a href=#190 id=190 data-nosnippet>190</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
 <a href=#191 id=191 data-nosnippet>191</a>        id: ProgramId,
-<a href=#192 id=192 data-nosnippet>192</a>        program: <span class="kw-2">&amp;</span>Rc&lt;Program&gt;,
+<a href=#192 id=192 data-nosnippet>192</a>        program: <span class="kw-2">&amp;</span>Rc&lt;LoadedProgram&gt;,
 <a href=#193 id=193 data-nosnippet>193</a>        opened: <span class="kw-2">&amp;mut </span>ConstantLevel,
 <a href=#194 id=194 data-nosnippet>194</a>        directive: usize,
 <a href=#195 id=195 data-nosnippet>195</a>        (exprs, root): (<span class="kw-2">&amp;</span>Exprs, ExprId),

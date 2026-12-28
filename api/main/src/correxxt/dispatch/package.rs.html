@@ -1294,9 +1294,13 @@
 <a href=#1294 id=1294 data-nosnippet>1294</a>        ))
 <a href=#1295 id=1295 data-nosnippet>1295</a>        .expect(<span class="string">"the compiled source parses"</span>);
 <a href=#1296 id=1296 data-nosnippet>1296</a>        <span class="macro">assert_eq!</span>(program.source.line_count(), <span class="number">1</span>);
-<a href=#1297 id=1297 data-nosnippet>1297</a>        <span class="kw">let </span>id = interp.programs.insert(std::rc::Rc::new(program));
-<a href=#1298 id=1298 data-nosnippet>1298</a>        <span class="macro">assert!</span>(retained_source(<span class="kw-2">&amp;</span>interp, <span class="prelude-val">Some</span>(id)).unwrap().is_none());
-<a href=#1299 id=1299 data-nosnippet>1299</a>        <span class="macro">assert!</span>(source_lines(<span class="kw-2">&amp;</span>interp, <span class="prelude-val">Some</span>(id)).unwrap().is_empty());
-<a href=#1300 id=1300 data-nosnippet>1300</a>    }
-<a href=#1301 id=1301 data-nosnippet>1301</a>}
+<a href=#1297 id=1297 data-nosnippet>1297</a>        <span class="kw">let </span>id = interp
+<a href=#1298 id=1298 data-nosnippet>1298</a>            .programs
+<a href=#1299 id=1299 data-nosnippet>1299</a>            .insert(std::rc::Rc::new(<span class="kw">crate</span>::loaded::LoadedProgram::from(
+<a href=#1300 id=1300 data-nosnippet>1300</a>                program,
+<a href=#1301 id=1301 data-nosnippet>1301</a>            )));
+<a href=#1302 id=1302 data-nosnippet>1302</a>        <span class="macro">assert!</span>(retained_source(<span class="kw-2">&amp;</span>interp, <span class="prelude-val">Some</span>(id)).unwrap().is_none());
+<a href=#1303 id=1303 data-nosnippet>1303</a>        <span class="macro">assert!</span>(source_lines(<span class="kw-2">&amp;</span>interp, <span class="prelude-val">Some</span>(id)).unwrap().is_empty());
+<a href=#1304 id=1304 data-nosnippet>1304</a>    }
+<a href=#1305 id=1305 data-nosnippet>1305</a>}
 </code></pre></div></section></main></body></html>

@@ -930,42 +930,43 @@
 <a href=#930 id=930 data-nosnippet>930</a>    </span><span class="kw">fn </span>activate_empty(interp: <span class="kw-2">&amp;mut </span>Interp) {
 <a href=#931 id=931 data-nosnippet>931</a>        <span class="kw">use </span>std::rc::Rc;
 <a href=#932 id=932 data-nosnippet>932</a>
-<a href=#933 id=933 data-nosnippet>933</a>        <span class="kw">let </span>program =
-<a href=#934 id=934 data-nosnippet>934</a>            Rc::new(correxxt_parse::parse_program(Vec::new()).expect(<span class="string">"the empty program"</span>));
-<a href=#935 id=935 data-nosnippet>935</a>        <span class="kw">let </span>program_id = interp.programs.insert(Rc::clone(<span class="kw-2">&amp;</span>program));
-<a href=#936 id=936 data-nosnippet>936</a>        <span class="kw">let </span>plan = interp.plan_for(
-<a href=#937 id=937 data-nosnippet>937</a>            <span class="kw">crate</span>::plan::BodyKey {
-<a href=#938 id=938 data-nosnippet>938</a>                program: program_id,
-<a href=#939 id=939 data-nosnippet>939</a>                directive: <span class="prelude-val">None</span>,
-<a href=#940 id=940 data-nosnippet>940</a>            },
-<a href=#941 id=941 data-nosnippet>941</a>            <span class="kw-2">&amp;</span>program.main,
-<a href=#942 id=942 data-nosnippet>942</a>            <span class="kw-2">&amp;</span>program.symbols,
-<a href=#943 id=943 data-nosnippet>943</a>            <span class="kw-2">&amp;</span>program.source,
-<a href=#944 id=944 data-nosnippet>944</a>        );
-<a href=#945 id=945 data-nosnippet>945</a>        <span class="kw">let </span>frame = interp.roots.push_slots(plan.len());
-<a href=#946 id=946 data-nosnippet>946</a>        <span class="kw">let </span>id = interp.next_activation_id();
-<a href=#947 id=947 data-nosnippet>947</a>        interp.push_activation(<span class="kw">crate</span>::Activation::new(id, program, program_id, plan, frame));
-<a href=#948 id=948 data-nosnippet>948</a>    }
-<a href=#949 id=949 data-nosnippet>949</a>
-<a href=#950 id=950 data-nosnippet>950</a>    <span class="attr">#[test]
-<a href=#951 id=951 data-nosnippet>951</a>    </span><span class="kw">fn </span>the_three_gates_fire_under_exactly_the_modes_that_should_show_them() {
-<a href=#952 id=952 data-nosnippet>952</a>        <span class="kw">let </span><span class="kw-2">mut </span>interp = Interp::new();
-<a href=#953 id=953 data-nosnippet>953</a>        activate_empty(<span class="kw-2">&amp;mut </span>interp);
-<a href=#954 id=954 data-nosnippet>954</a>        interp.trace_clause(<span class="number">1</span>, <span class="number">0</span>, <span class="string">b"say 1"</span>);
-<a href=#955 id=955 data-nosnippet>955</a>        interp.trace_result(<span class="number">0</span>, <span class="string">b"1"</span>);
-<a href=#956 id=956 data-nosnippet>956</a>        interp.trace_keyword(<span class="number">0</span>, <span class="string">"TO"</span>, <span class="string">b"2"</span>);
-<a href=#957 id=957 data-nosnippet>957</a>        <span class="macro">assert!</span>(interp.trace.is_empty(), <span class="string">"TraceMode::OFF is silent"</span>);
-<a href=#958 id=958 data-nosnippet>958</a>
-<a href=#959 id=959 data-nosnippet>959</a>        <span class="kw">let </span><span class="kw-2">mut </span>interp = Interp::new();
-<a href=#960 id=960 data-nosnippet>960</a>        activate_empty(<span class="kw-2">&amp;mut </span>interp);
-<a href=#961 id=961 data-nosnippet>961</a>        interp.set_trace_mode(TraceMode::RESULTS);
-<a href=#962 id=962 data-nosnippet>962</a>        interp.trace_clause(<span class="number">1</span>, <span class="number">0</span>, <span class="string">b"say 1"</span>);
-<a href=#963 id=963 data-nosnippet>963</a>        interp.trace_result(<span class="number">0</span>, <span class="string">b"1"</span>);
-<a href=#964 id=964 data-nosnippet>964</a>        interp.trace_keyword(<span class="number">0</span>, <span class="string">"TO"</span>, <span class="string">b"2"</span>);
-<a href=#965 id=965 data-nosnippet>965</a>        <span class="macro">assert_eq!</span>(
-<a href=#966 id=966 data-nosnippet>966</a>            interp.trace,
-<a href=#967 id=967 data-nosnippet>967</a>            <span class="string">b"     1 *-* say 1\n       &gt;&gt;&gt;   \"1\"\n       &gt;K&gt;   \"TO\" =&gt; \"2\"\n"
-<a href=#968 id=968 data-nosnippet>968</a>        </span>);
-<a href=#969 id=969 data-nosnippet>969</a>    }
-<a href=#970 id=970 data-nosnippet>970</a>}
+<a href=#933 id=933 data-nosnippet>933</a>        <span class="kw">let </span>program = Rc::new(<span class="kw">crate</span>::loaded::LoadedProgram::from(
+<a href=#934 id=934 data-nosnippet>934</a>            correxxt_parse::parse_program(Vec::new()).expect(<span class="string">"the empty program"</span>),
+<a href=#935 id=935 data-nosnippet>935</a>        ));
+<a href=#936 id=936 data-nosnippet>936</a>        <span class="kw">let </span>program_id = interp.programs.insert(Rc::clone(<span class="kw-2">&amp;</span>program));
+<a href=#937 id=937 data-nosnippet>937</a>        <span class="kw">let </span>plan = interp.plan_for(
+<a href=#938 id=938 data-nosnippet>938</a>            <span class="kw">crate</span>::plan::BodyKey {
+<a href=#939 id=939 data-nosnippet>939</a>                program: program_id,
+<a href=#940 id=940 data-nosnippet>940</a>                directive: <span class="prelude-val">None</span>,
+<a href=#941 id=941 data-nosnippet>941</a>            },
+<a href=#942 id=942 data-nosnippet>942</a>            <span class="kw-2">&amp;</span>program.main,
+<a href=#943 id=943 data-nosnippet>943</a>            <span class="kw-2">&amp;</span>program.symbols,
+<a href=#944 id=944 data-nosnippet>944</a>            <span class="kw-2">&amp;</span>program.source,
+<a href=#945 id=945 data-nosnippet>945</a>        );
+<a href=#946 id=946 data-nosnippet>946</a>        <span class="kw">let </span>frame = interp.roots.push_slots(plan.len());
+<a href=#947 id=947 data-nosnippet>947</a>        <span class="kw">let </span>id = interp.next_activation_id();
+<a href=#948 id=948 data-nosnippet>948</a>        interp.push_activation(<span class="kw">crate</span>::Activation::new(id, program, program_id, plan, frame));
+<a href=#949 id=949 data-nosnippet>949</a>    }
+<a href=#950 id=950 data-nosnippet>950</a>
+<a href=#951 id=951 data-nosnippet>951</a>    <span class="attr">#[test]
+<a href=#952 id=952 data-nosnippet>952</a>    </span><span class="kw">fn </span>the_three_gates_fire_under_exactly_the_modes_that_should_show_them() {
+<a href=#953 id=953 data-nosnippet>953</a>        <span class="kw">let </span><span class="kw-2">mut </span>interp = Interp::new();
+<a href=#954 id=954 data-nosnippet>954</a>        activate_empty(<span class="kw-2">&amp;mut </span>interp);
+<a href=#955 id=955 data-nosnippet>955</a>        interp.trace_clause(<span class="number">1</span>, <span class="number">0</span>, <span class="string">b"say 1"</span>);
+<a href=#956 id=956 data-nosnippet>956</a>        interp.trace_result(<span class="number">0</span>, <span class="string">b"1"</span>);
+<a href=#957 id=957 data-nosnippet>957</a>        interp.trace_keyword(<span class="number">0</span>, <span class="string">"TO"</span>, <span class="string">b"2"</span>);
+<a href=#958 id=958 data-nosnippet>958</a>        <span class="macro">assert!</span>(interp.trace.is_empty(), <span class="string">"TraceMode::OFF is silent"</span>);
+<a href=#959 id=959 data-nosnippet>959</a>
+<a href=#960 id=960 data-nosnippet>960</a>        <span class="kw">let </span><span class="kw-2">mut </span>interp = Interp::new();
+<a href=#961 id=961 data-nosnippet>961</a>        activate_empty(<span class="kw-2">&amp;mut </span>interp);
+<a href=#962 id=962 data-nosnippet>962</a>        interp.set_trace_mode(TraceMode::RESULTS);
+<a href=#963 id=963 data-nosnippet>963</a>        interp.trace_clause(<span class="number">1</span>, <span class="number">0</span>, <span class="string">b"say 1"</span>);
+<a href=#964 id=964 data-nosnippet>964</a>        interp.trace_result(<span class="number">0</span>, <span class="string">b"1"</span>);
+<a href=#965 id=965 data-nosnippet>965</a>        interp.trace_keyword(<span class="number">0</span>, <span class="string">"TO"</span>, <span class="string">b"2"</span>);
+<a href=#966 id=966 data-nosnippet>966</a>        <span class="macro">assert_eq!</span>(
+<a href=#967 id=967 data-nosnippet>967</a>            interp.trace,
+<a href=#968 id=968 data-nosnippet>968</a>            <span class="string">b"     1 *-* say 1\n       &gt;&gt;&gt;   \"1\"\n       &gt;K&gt;   \"TO\" =&gt; \"2\"\n"
+<a href=#969 id=969 data-nosnippet>969</a>        </span>);
+<a href=#970 id=970 data-nosnippet>970</a>    }
+<a href=#971 id=971 data-nosnippet>971</a>}
 </code></pre></div></section></main></body></html>

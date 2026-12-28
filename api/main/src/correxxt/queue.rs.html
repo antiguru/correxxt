@@ -500,119 +500,120 @@
 <a href=#500 id=500 data-nosnippet>500</a><span class="attr">#[cfg(test)]
 <a href=#501 id=501 data-nosnippet>501</a></span><span class="kw">mod </span>tests {
 <a href=#502 id=502 data-nosnippet>502</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
-<a href=#503 id=503 data-nosnippet>503</a>    <span class="kw">use </span><span class="kw">crate</span>::plan::BodyKey;
-<a href=#504 id=504 data-nosnippet>504</a>    <span class="kw">use crate</span>::{Activation, Interp};
-<a href=#505 id=505 data-nosnippet>505</a>    <span class="kw">use </span>correxxt_parse::{Program, parse_program};
-<a href=#506 id=506 data-nosnippet>506</a>    <span class="kw">use </span>std::rc::Rc;
-<a href=#507 id=507 data-nosnippet>507</a>
-<a href=#508 id=508 data-nosnippet>508</a>    <span class="doccomment">/// A line the service refuses while the session queue moves there stops the move: it and
-<a href=#509 id=509 data-nosnippet>509</a>    /// the lines after it stay here, in order, and the status is the error.
-<a href=#510 id=510 data-nosnippet>510</a>    </span><span class="attr">#[test]
-<a href=#511 id=511 data-nosnippet>511</a>    </span><span class="kw">fn </span>a_refused_line_stays_with_the_lines_after_it() {
-<a href=#512 id=512 data-nosnippet>512</a>        <span class="kw">let </span><span class="kw-2">mut </span>lines = VecDeque::from([<span class="string">b"a"</span>.to_vec(), <span class="string">b"b"</span>.to_vec(), <span class="string">b"c"</span>.to_vec()]);
-<a href=#513 id=513 data-nosnippet>513</a>        <span class="kw">let </span><span class="kw-2">mut </span>moved = Vec::new();
-<a href=#514 id=514 data-nosnippet>514</a>        <span class="kw">let </span>refused = move_lines(<span class="kw-2">&amp;mut </span>lines, |line| {
-<a href=#515 id=515 data-nosnippet>515</a>            <span class="kw">if </span>line == <span class="string">b"b" </span>{
-<a href=#516 id=516 data-nosnippet>516</a>                <span class="kw">return </span>QUEUE_BAD_NAME;
-<a href=#517 id=517 data-nosnippet>517</a>            }
-<a href=#518 id=518 data-nosnippet>518</a>            moved.push(line);
-<a href=#519 id=519 data-nosnippet>519</a>            OK
-<a href=#520 id=520 data-nosnippet>520</a>        });
-<a href=#521 id=521 data-nosnippet>521</a>        <span class="macro">assert_eq!</span>(refused, <span class="prelude-val">Err</span>(QUEUE_BAD_NAME));
-<a href=#522 id=522 data-nosnippet>522</a>        <span class="macro">assert_eq!</span>(moved, [<span class="string">b"a"</span>.to_vec()]);
-<a href=#523 id=523 data-nosnippet>523</a>        <span class="macro">assert_eq!</span>(lines, VecDeque::from([<span class="string">b"b"</span>.to_vec(), <span class="string">b"c"</span>.to_vec()]));
-<a href=#524 id=524 data-nosnippet>524</a>        <span class="macro">assert_eq!</span>(move_lines(<span class="kw-2">&amp;mut </span>lines, |<span class="kw">_</span>| OK), <span class="prelude-val">Ok</span>(()));
-<a href=#525 id=525 data-nosnippet>525</a>        <span class="macro">assert!</span>(lines.is_empty());
-<a href=#526 id=526 data-nosnippet>526</a>    }
-<a href=#527 id=527 data-nosnippet>527</a>
-<a href=#528 id=528 data-nosnippet>528</a>    <span class="doccomment">/// The module doc's own probe (`push "a"`, `queue "b"`, `push "c"`),
-<a href=#529 id=529 data-nosnippet>529</a>    /// asserted against the queue type directly rather than through the
-<a href=#530 id=530 data-nosnippet>530</a>    /// instruction loop.
-<a href=#531 id=531 data-nosnippet>531</a>    </span><span class="attr">#[test]
-<a href=#532 id=532 data-nosnippet>532</a>    </span><span class="kw">fn </span>interleaved_push_and_queue_match_the_oracle_order() {
-<a href=#533 id=533 data-nosnippet>533</a>        <span class="kw">let </span><span class="kw-2">mut </span>queue = Queue::new(<span class="bool-val">false</span>);
-<a href=#534 id=534 data-nosnippet>534</a>        queue.push(<span class="string">b"a"</span>.to_vec());
-<a href=#535 id=535 data-nosnippet>535</a>        queue.queue(<span class="string">b"b"</span>.to_vec());
-<a href=#536 id=536 data-nosnippet>536</a>        queue.push(<span class="string">b"c"</span>.to_vec());
-<a href=#537 id=537 data-nosnippet>537</a>        <span class="macro">assert_eq!</span>(
-<a href=#538 id=538 data-nosnippet>538</a>            queue.lines,
-<a href=#539 id=539 data-nosnippet>539</a>            VecDeque::from([<span class="string">b"c"</span>.to_vec(), <span class="string">b"a"</span>.to_vec(), <span class="string">b"b"</span>.to_vec()])
-<a href=#540 id=540 data-nosnippet>540</a>        );
-<a href=#541 id=541 data-nosnippet>541</a>    }
-<a href=#542 id=542 data-nosnippet>542</a>
-<a href=#543 id=543 data-nosnippet>543</a>    <span class="doccomment">/// A queue touched only by `QUEUE`, never `PUSH`, is a plain FIFO with no
-<a href=#544 id=544 data-nosnippet>544</a>    /// head insertion to get right.
-<a href=#545 id=545 data-nosnippet>545</a>    </span><span class="attr">#[test]
-<a href=#546 id=546 data-nosnippet>546</a>    </span><span class="kw">fn </span>queue_alone_is_plain_fifo() {
-<a href=#547 id=547 data-nosnippet>547</a>        <span class="kw">let </span><span class="kw-2">mut </span>queue = Queue::new(<span class="bool-val">false</span>);
-<a href=#548 id=548 data-nosnippet>548</a>        queue.queue(<span class="string">b"a"</span>.to_vec());
-<a href=#549 id=549 data-nosnippet>549</a>        queue.queue(<span class="string">b"b"</span>.to_vec());
-<a href=#550 id=550 data-nosnippet>550</a>        queue.queue(<span class="string">b"c"</span>.to_vec());
-<a href=#551 id=551 data-nosnippet>551</a>        <span class="macro">assert_eq!</span>(
-<a href=#552 id=552 data-nosnippet>552</a>            queue.lines,
-<a href=#553 id=553 data-nosnippet>553</a>            VecDeque::from([<span class="string">b"a"</span>.to_vec(), <span class="string">b"b"</span>.to_vec(), <span class="string">b"c"</span>.to_vec()])
-<a href=#554 id=554 data-nosnippet>554</a>        );
-<a href=#555 id=555 data-nosnippet>555</a>    }
-<a href=#556 id=556 data-nosnippet>556</a>
-<a href=#557 id=557 data-nosnippet>557</a>    <span class="doccomment">/// Which end [`Queue::pop`] takes from, which neither test above can see.
-<a href=#558 id=558 data-nosnippet>558</a>    </span><span class="attr">#[test]
-<a href=#559 id=559 data-nosnippet>559</a>    </span><span class="kw">fn </span>interleaved_push_and_queue_survive_a_round_trip() {
-<a href=#560 id=560 data-nosnippet>560</a>        <span class="kw">let </span><span class="kw-2">mut </span>queue = Queue::new(<span class="bool-val">false</span>);
-<a href=#561 id=561 data-nosnippet>561</a>        queue.push(<span class="string">b"a"</span>.to_vec());
-<a href=#562 id=562 data-nosnippet>562</a>        queue.queue(<span class="string">b"b"</span>.to_vec());
-<a href=#563 id=563 data-nosnippet>563</a>        queue.push(<span class="string">b"c"</span>.to_vec());
-<a href=#564 id=564 data-nosnippet>564</a>        <span class="macro">assert_eq!</span>(queue.pop().as_deref(), <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b"c"</span>[..]));
-<a href=#565 id=565 data-nosnippet>565</a>        <span class="macro">assert_eq!</span>(queue.pop().as_deref(), <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b"a"</span>[..]));
-<a href=#566 id=566 data-nosnippet>566</a>        <span class="macro">assert_eq!</span>(queue.pop().as_deref(), <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b"b"</span>[..]));
-<a href=#567 id=567 data-nosnippet>567</a>        <span class="comment">// Emptiness has to be distinguishable from a queued empty line, since
-<a href=#568 id=568 data-nosnippet>568</a>        // only the first sends `PULL` on to `.input`.
-<a href=#569 id=569 data-nosnippet>569</a>        </span><span class="macro">assert_eq!</span>(queue.pop(), <span class="prelude-val">None</span>);
-<a href=#570 id=570 data-nosnippet>570</a>        queue.queue(Vec::new());
-<a href=#571 id=571 data-nosnippet>571</a>        <span class="macro">assert_eq!</span>(queue.pop().as_deref(), <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b""</span>[..]));
-<a href=#572 id=572 data-nosnippet>572</a>        <span class="macro">assert_eq!</span>(queue.pop(), <span class="prelude-val">None</span>);
-<a href=#573 id=573 data-nosnippet>573</a>    }
-<a href=#574 id=574 data-nosnippet>574</a>
-<a href=#575 id=575 data-nosnippet>575</a>    <span class="doccomment">/// Pushes a fresh top-level activation for `program`, the minimal setup
-<a href=#576 id=576 data-nosnippet>576</a>    /// `Interp::run` does. Copied rather than shared, matching every other
-<a href=#577 id=577 data-nosnippet>577</a>    /// test module in this crate -- `run.rs`'s own copy of this same
-<a href=#578 id=578 data-nosnippet>578</a>    /// function has why: `eval.rs`, `stem.rs` and `plan.rs` each keep their
-<a href=#579 id=579 data-nosnippet>579</a>    /// own rather than exporting one for every caller to share.
-<a href=#580 id=580 data-nosnippet>580</a>    </span><span class="kw">fn </span>activate(interp: <span class="kw-2">&amp;mut </span>Interp, program: Program) -&gt; Rc&lt;Program&gt; {
-<a href=#581 id=581 data-nosnippet>581</a>        <span class="kw">let </span>program = Rc::new(program);
-<a href=#582 id=582 data-nosnippet>582</a>        <span class="kw">let </span>program_id = interp.programs.insert(Rc::clone(<span class="kw-2">&amp;</span>program));
-<a href=#583 id=583 data-nosnippet>583</a>        <span class="kw">let </span>plan = interp.plan_for(
-<a href=#584 id=584 data-nosnippet>584</a>            BodyKey {
-<a href=#585 id=585 data-nosnippet>585</a>                program: program_id,
-<a href=#586 id=586 data-nosnippet>586</a>                directive: <span class="prelude-val">None</span>,
-<a href=#587 id=587 data-nosnippet>587</a>            },
-<a href=#588 id=588 data-nosnippet>588</a>            <span class="kw-2">&amp;</span>program.main,
-<a href=#589 id=589 data-nosnippet>589</a>            <span class="kw-2">&amp;</span>program.symbols,
-<a href=#590 id=590 data-nosnippet>590</a>            <span class="kw-2">&amp;</span>program.source,
-<a href=#591 id=591 data-nosnippet>591</a>        );
-<a href=#592 id=592 data-nosnippet>592</a>        <span class="kw">let </span>frame = interp.roots.push_slots(plan.len());
-<a href=#593 id=593 data-nosnippet>593</a>        <span class="kw">let </span>id = interp.next_activation_id();
-<a href=#594 id=594 data-nosnippet>594</a>        interp.push_activation(Activation::new(
-<a href=#595 id=595 data-nosnippet>595</a>            id,
-<a href=#596 id=596 data-nosnippet>596</a>            Rc::clone(<span class="kw-2">&amp;</span>program),
-<a href=#597 id=597 data-nosnippet>597</a>            program_id,
-<a href=#598 id=598 data-nosnippet>598</a>            plan,
-<a href=#599 id=599 data-nosnippet>599</a>            frame,
-<a href=#600 id=600 data-nosnippet>600</a>        ));
-<a href=#601 id=601 data-nosnippet>601</a>        program
-<a href=#602 id=602 data-nosnippet>602</a>    }
-<a href=#603 id=603 data-nosnippet>603</a>
-<a href=#604 id=604 data-nosnippet>604</a>    <span class="doccomment">/// An interpreter with no `.local` entry `STDQUE`, as `Interp::new` builds
-<a href=#605 id=605 data-nosnippet>605</a>    /// it, runs `PUSH` and `QUEUE` without writing its queue
-<a href=#606 id=606 data-nosnippet>606</a>    /// (`r[env.objects.missing]`): the queue is reached only through that
-<a href=#607 id=607 data-nosnippet>607</a>    /// entry.
-<a href=#608 id=608 data-nosnippet>608</a>    </span><span class="attr">#[test]
-<a href=#609 id=609 data-nosnippet>609</a>    </span><span class="kw">fn </span>push_and_queue_without_the_stdque_entry_write_nothing() {
-<a href=#610 id=610 data-nosnippet>610</a>        <span class="kw">let </span><span class="kw-2">mut </span>interp = Interp::new();
-<a href=#611 id=611 data-nosnippet>611</a>        <span class="kw">let </span>program = parse_program(<span class="string">b"push \"a\"\nqueue \"b\"\npush \"c\"\n"</span>.to_vec())
-<a href=#612 id=612 data-nosnippet>612</a>            .expect(<span class="string">"test program parses"</span>);
-<a href=#613 id=613 data-nosnippet>613</a>        activate(<span class="kw-2">&amp;mut </span>interp, program);
-<a href=#614 id=614 data-nosnippet>614</a>        interp.run_activation().expect(<span class="string">"push/queue never fail"</span>);
-<a href=#615 id=615 data-nosnippet>615</a>        <span class="macro">assert_eq!</span>(interp.queue.lines, VecDeque::&lt;Vec&lt;u8&gt;&gt;::new());
-<a href=#616 id=616 data-nosnippet>616</a>    }
-<a href=#617 id=617 data-nosnippet>617</a>}
+<a href=#503 id=503 data-nosnippet>503</a>    <span class="kw">use </span><span class="kw">crate</span>::loaded::LoadedProgram;
+<a href=#504 id=504 data-nosnippet>504</a>    <span class="kw">use </span><span class="kw">crate</span>::plan::BodyKey;
+<a href=#505 id=505 data-nosnippet>505</a>    <span class="kw">use crate</span>::{Activation, Interp};
+<a href=#506 id=506 data-nosnippet>506</a>    <span class="kw">use </span>correxxt_parse::{Program, parse_program};
+<a href=#507 id=507 data-nosnippet>507</a>    <span class="kw">use </span>std::rc::Rc;
+<a href=#508 id=508 data-nosnippet>508</a>
+<a href=#509 id=509 data-nosnippet>509</a>    <span class="doccomment">/// A line the service refuses while the session queue moves there stops the move: it and
+<a href=#510 id=510 data-nosnippet>510</a>    /// the lines after it stay here, in order, and the status is the error.
+<a href=#511 id=511 data-nosnippet>511</a>    </span><span class="attr">#[test]
+<a href=#512 id=512 data-nosnippet>512</a>    </span><span class="kw">fn </span>a_refused_line_stays_with_the_lines_after_it() {
+<a href=#513 id=513 data-nosnippet>513</a>        <span class="kw">let </span><span class="kw-2">mut </span>lines = VecDeque::from([<span class="string">b"a"</span>.to_vec(), <span class="string">b"b"</span>.to_vec(), <span class="string">b"c"</span>.to_vec()]);
+<a href=#514 id=514 data-nosnippet>514</a>        <span class="kw">let </span><span class="kw-2">mut </span>moved = Vec::new();
+<a href=#515 id=515 data-nosnippet>515</a>        <span class="kw">let </span>refused = move_lines(<span class="kw-2">&amp;mut </span>lines, |line| {
+<a href=#516 id=516 data-nosnippet>516</a>            <span class="kw">if </span>line == <span class="string">b"b" </span>{
+<a href=#517 id=517 data-nosnippet>517</a>                <span class="kw">return </span>QUEUE_BAD_NAME;
+<a href=#518 id=518 data-nosnippet>518</a>            }
+<a href=#519 id=519 data-nosnippet>519</a>            moved.push(line);
+<a href=#520 id=520 data-nosnippet>520</a>            OK
+<a href=#521 id=521 data-nosnippet>521</a>        });
+<a href=#522 id=522 data-nosnippet>522</a>        <span class="macro">assert_eq!</span>(refused, <span class="prelude-val">Err</span>(QUEUE_BAD_NAME));
+<a href=#523 id=523 data-nosnippet>523</a>        <span class="macro">assert_eq!</span>(moved, [<span class="string">b"a"</span>.to_vec()]);
+<a href=#524 id=524 data-nosnippet>524</a>        <span class="macro">assert_eq!</span>(lines, VecDeque::from([<span class="string">b"b"</span>.to_vec(), <span class="string">b"c"</span>.to_vec()]));
+<a href=#525 id=525 data-nosnippet>525</a>        <span class="macro">assert_eq!</span>(move_lines(<span class="kw-2">&amp;mut </span>lines, |<span class="kw">_</span>| OK), <span class="prelude-val">Ok</span>(()));
+<a href=#526 id=526 data-nosnippet>526</a>        <span class="macro">assert!</span>(lines.is_empty());
+<a href=#527 id=527 data-nosnippet>527</a>    }
+<a href=#528 id=528 data-nosnippet>528</a>
+<a href=#529 id=529 data-nosnippet>529</a>    <span class="doccomment">/// The module doc's own probe (`push "a"`, `queue "b"`, `push "c"`),
+<a href=#530 id=530 data-nosnippet>530</a>    /// asserted against the queue type directly rather than through the
+<a href=#531 id=531 data-nosnippet>531</a>    /// instruction loop.
+<a href=#532 id=532 data-nosnippet>532</a>    </span><span class="attr">#[test]
+<a href=#533 id=533 data-nosnippet>533</a>    </span><span class="kw">fn </span>interleaved_push_and_queue_match_the_oracle_order() {
+<a href=#534 id=534 data-nosnippet>534</a>        <span class="kw">let </span><span class="kw-2">mut </span>queue = Queue::new(<span class="bool-val">false</span>);
+<a href=#535 id=535 data-nosnippet>535</a>        queue.push(<span class="string">b"a"</span>.to_vec());
+<a href=#536 id=536 data-nosnippet>536</a>        queue.queue(<span class="string">b"b"</span>.to_vec());
+<a href=#537 id=537 data-nosnippet>537</a>        queue.push(<span class="string">b"c"</span>.to_vec());
+<a href=#538 id=538 data-nosnippet>538</a>        <span class="macro">assert_eq!</span>(
+<a href=#539 id=539 data-nosnippet>539</a>            queue.lines,
+<a href=#540 id=540 data-nosnippet>540</a>            VecDeque::from([<span class="string">b"c"</span>.to_vec(), <span class="string">b"a"</span>.to_vec(), <span class="string">b"b"</span>.to_vec()])
+<a href=#541 id=541 data-nosnippet>541</a>        );
+<a href=#542 id=542 data-nosnippet>542</a>    }
+<a href=#543 id=543 data-nosnippet>543</a>
+<a href=#544 id=544 data-nosnippet>544</a>    <span class="doccomment">/// A queue touched only by `QUEUE`, never `PUSH`, is a plain FIFO with no
+<a href=#545 id=545 data-nosnippet>545</a>    /// head insertion to get right.
+<a href=#546 id=546 data-nosnippet>546</a>    </span><span class="attr">#[test]
+<a href=#547 id=547 data-nosnippet>547</a>    </span><span class="kw">fn </span>queue_alone_is_plain_fifo() {
+<a href=#548 id=548 data-nosnippet>548</a>        <span class="kw">let </span><span class="kw-2">mut </span>queue = Queue::new(<span class="bool-val">false</span>);
+<a href=#549 id=549 data-nosnippet>549</a>        queue.queue(<span class="string">b"a"</span>.to_vec());
+<a href=#550 id=550 data-nosnippet>550</a>        queue.queue(<span class="string">b"b"</span>.to_vec());
+<a href=#551 id=551 data-nosnippet>551</a>        queue.queue(<span class="string">b"c"</span>.to_vec());
+<a href=#552 id=552 data-nosnippet>552</a>        <span class="macro">assert_eq!</span>(
+<a href=#553 id=553 data-nosnippet>553</a>            queue.lines,
+<a href=#554 id=554 data-nosnippet>554</a>            VecDeque::from([<span class="string">b"a"</span>.to_vec(), <span class="string">b"b"</span>.to_vec(), <span class="string">b"c"</span>.to_vec()])
+<a href=#555 id=555 data-nosnippet>555</a>        );
+<a href=#556 id=556 data-nosnippet>556</a>    }
+<a href=#557 id=557 data-nosnippet>557</a>
+<a href=#558 id=558 data-nosnippet>558</a>    <span class="doccomment">/// Which end [`Queue::pop`] takes from, which neither test above can see.
+<a href=#559 id=559 data-nosnippet>559</a>    </span><span class="attr">#[test]
+<a href=#560 id=560 data-nosnippet>560</a>    </span><span class="kw">fn </span>interleaved_push_and_queue_survive_a_round_trip() {
+<a href=#561 id=561 data-nosnippet>561</a>        <span class="kw">let </span><span class="kw-2">mut </span>queue = Queue::new(<span class="bool-val">false</span>);
+<a href=#562 id=562 data-nosnippet>562</a>        queue.push(<span class="string">b"a"</span>.to_vec());
+<a href=#563 id=563 data-nosnippet>563</a>        queue.queue(<span class="string">b"b"</span>.to_vec());
+<a href=#564 id=564 data-nosnippet>564</a>        queue.push(<span class="string">b"c"</span>.to_vec());
+<a href=#565 id=565 data-nosnippet>565</a>        <span class="macro">assert_eq!</span>(queue.pop().as_deref(), <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b"c"</span>[..]));
+<a href=#566 id=566 data-nosnippet>566</a>        <span class="macro">assert_eq!</span>(queue.pop().as_deref(), <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b"a"</span>[..]));
+<a href=#567 id=567 data-nosnippet>567</a>        <span class="macro">assert_eq!</span>(queue.pop().as_deref(), <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b"b"</span>[..]));
+<a href=#568 id=568 data-nosnippet>568</a>        <span class="comment">// Emptiness has to be distinguishable from a queued empty line, since
+<a href=#569 id=569 data-nosnippet>569</a>        // only the first sends `PULL` on to `.input`.
+<a href=#570 id=570 data-nosnippet>570</a>        </span><span class="macro">assert_eq!</span>(queue.pop(), <span class="prelude-val">None</span>);
+<a href=#571 id=571 data-nosnippet>571</a>        queue.queue(Vec::new());
+<a href=#572 id=572 data-nosnippet>572</a>        <span class="macro">assert_eq!</span>(queue.pop().as_deref(), <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b""</span>[..]));
+<a href=#573 id=573 data-nosnippet>573</a>        <span class="macro">assert_eq!</span>(queue.pop(), <span class="prelude-val">None</span>);
+<a href=#574 id=574 data-nosnippet>574</a>    }
+<a href=#575 id=575 data-nosnippet>575</a>
+<a href=#576 id=576 data-nosnippet>576</a>    <span class="doccomment">/// Pushes a fresh top-level activation for `program`, the minimal setup
+<a href=#577 id=577 data-nosnippet>577</a>    /// `Interp::run` does. Copied rather than shared, matching every other
+<a href=#578 id=578 data-nosnippet>578</a>    /// test module in this crate -- `run.rs`'s own copy of this same
+<a href=#579 id=579 data-nosnippet>579</a>    /// function has why: `eval.rs`, `stem.rs` and `plan.rs` each keep their
+<a href=#580 id=580 data-nosnippet>580</a>    /// own rather than exporting one for every caller to share.
+<a href=#581 id=581 data-nosnippet>581</a>    </span><span class="kw">fn </span>activate(interp: <span class="kw-2">&amp;mut </span>Interp, program: Program) -&gt; Rc&lt;LoadedProgram&gt; {
+<a href=#582 id=582 data-nosnippet>582</a>        <span class="kw">let </span>program = Rc::new(LoadedProgram::from(program));
+<a href=#583 id=583 data-nosnippet>583</a>        <span class="kw">let </span>program_id = interp.programs.insert(Rc::clone(<span class="kw-2">&amp;</span>program));
+<a href=#584 id=584 data-nosnippet>584</a>        <span class="kw">let </span>plan = interp.plan_for(
+<a href=#585 id=585 data-nosnippet>585</a>            BodyKey {
+<a href=#586 id=586 data-nosnippet>586</a>                program: program_id,
+<a href=#587 id=587 data-nosnippet>587</a>                directive: <span class="prelude-val">None</span>,
+<a href=#588 id=588 data-nosnippet>588</a>            },
+<a href=#589 id=589 data-nosnippet>589</a>            <span class="kw-2">&amp;</span>program.main,
+<a href=#590 id=590 data-nosnippet>590</a>            <span class="kw-2">&amp;</span>program.symbols,
+<a href=#591 id=591 data-nosnippet>591</a>            <span class="kw-2">&amp;</span>program.source,
+<a href=#592 id=592 data-nosnippet>592</a>        );
+<a href=#593 id=593 data-nosnippet>593</a>        <span class="kw">let </span>frame = interp.roots.push_slots(plan.len());
+<a href=#594 id=594 data-nosnippet>594</a>        <span class="kw">let </span>id = interp.next_activation_id();
+<a href=#595 id=595 data-nosnippet>595</a>        interp.push_activation(Activation::new(
+<a href=#596 id=596 data-nosnippet>596</a>            id,
+<a href=#597 id=597 data-nosnippet>597</a>            Rc::clone(<span class="kw-2">&amp;</span>program),
+<a href=#598 id=598 data-nosnippet>598</a>            program_id,
+<a href=#599 id=599 data-nosnippet>599</a>            plan,
+<a href=#600 id=600 data-nosnippet>600</a>            frame,
+<a href=#601 id=601 data-nosnippet>601</a>        ));
+<a href=#602 id=602 data-nosnippet>602</a>        program
+<a href=#603 id=603 data-nosnippet>603</a>    }
+<a href=#604 id=604 data-nosnippet>604</a>
+<a href=#605 id=605 data-nosnippet>605</a>    <span class="doccomment">/// An interpreter with no `.local` entry `STDQUE`, as `Interp::new` builds
+<a href=#606 id=606 data-nosnippet>606</a>    /// it, runs `PUSH` and `QUEUE` without writing its queue
+<a href=#607 id=607 data-nosnippet>607</a>    /// (`r[env.objects.missing]`): the queue is reached only through that
+<a href=#608 id=608 data-nosnippet>608</a>    /// entry.
+<a href=#609 id=609 data-nosnippet>609</a>    </span><span class="attr">#[test]
+<a href=#610 id=610 data-nosnippet>610</a>    </span><span class="kw">fn </span>push_and_queue_without_the_stdque_entry_write_nothing() {
+<a href=#611 id=611 data-nosnippet>611</a>        <span class="kw">let </span><span class="kw-2">mut </span>interp = Interp::new();
+<a href=#612 id=612 data-nosnippet>612</a>        <span class="kw">let </span>program = parse_program(<span class="string">b"push \"a\"\nqueue \"b\"\npush \"c\"\n"</span>.to_vec())
+<a href=#613 id=613 data-nosnippet>613</a>            .expect(<span class="string">"test program parses"</span>);
+<a href=#614 id=614 data-nosnippet>614</a>        activate(<span class="kw-2">&amp;mut </span>interp, program);
+<a href=#615 id=615 data-nosnippet>615</a>        interp.run_activation().expect(<span class="string">"push/queue never fail"</span>);
+<a href=#616 id=616 data-nosnippet>616</a>        <span class="macro">assert_eq!</span>(interp.queue.lines, VecDeque::&lt;Vec&lt;u8&gt;&gt;::new());
+<a href=#617 id=617 data-nosnippet>617</a>    }
+<a href=#618 id=618 data-nosnippet>618</a>}
 </code></pre></div></section></main></body></html>
