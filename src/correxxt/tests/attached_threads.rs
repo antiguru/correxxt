@@ -2344,6 +2344,21 @@ fn the_root_context_is_refused_while_terminate_ends_the_instance() {
     }
 }
 
+/// A native function that an attached thread runs calls through the creating thread's context
+/// after the root call has ended, while `Terminate` waits for that function: each call is refused.
+// spec: native.threads.end.deviation.176
+#[test]
+fn the_root_context_is_refused_to_another_thread_while_terminate_waits() {
+    assert_eq!(
+        run_driver("hostended", &["1", "attached"]),
+        (
+            "answered an object\nreach refused 10\nterminated\nend\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
 /// Once `Terminate` has returned, the creating thread's own context makes no routine.
 // spec: native.threads.end.deviation.176
 #[test]
