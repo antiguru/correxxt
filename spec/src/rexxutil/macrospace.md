@@ -1,7 +1,7 @@
 ---
 element: "Macrospace"
 kind: concept
-deviations: [86]
+deviations: [86, 309]
 rexxref: "Rexx Utilities (RexxUtil) > SysAddRexxMacro; Rexx Utilities (RexxUtil) > SysDropRexxMacro; Rexx Utilities (RexxUtil) > SysQueryRexxMacro; Rexx Utilities (RexxUtil) > SysReorderRexxMacro"
 ---
 
@@ -98,6 +98,23 @@ call SysRmDir 'c4zqapi'
 ```output
 2 1 [1004] 1004 2
 ```
+
+r[util.macrospace.service.deviation.309]
+A program that needs the service while none is running starts the service
+program, `rxapi` (`rxapi.exe` on Windows), which it looks for in three places
+in turn, and runs it from the first place where it is a file that can be run.
+The first is the directory of the library that the interpreter is loaded from
+on Windows, where an installation keeps its libraries beside its programs, and
+elsewhere the `bin` directory beside the library's directory, with the symbolic
+links in the library's path resolved, as an installation puts `rxapi` in `bin`
+and the libraries in `lib`. The second is the directory of the running program,
+and the third is each directory of `PATH` in order. On a Unix-like system a file
+in one of these places that cannot be run is passed over, but a service program
+that is found and does not start the service is not followed by a later one:
+the call answers its code for no service, as when no service program is found
+(`1004` for a registration). On Linux and macOS ooRexx does not look in the
+directory of the running program, and on Windows it ends the program when the
+service program it started was not beside its library (Deviation 309).
 
 r[util.macrospace.names]
 The name of a macro is a string, and it is matched without regard to case: a

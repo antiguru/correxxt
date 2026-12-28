@@ -286,11 +286,44 @@ impl Windows {
     }
 }
 
+/// The `rxapi.exe` a client starts: the one `REXX_API_DAEMON` names where it is set, else the
+/// first file among [`daemon_candidates`], else the one beside this program, whose start then
+/// fails as no service.
 fn daemon_path() -> io::Result<PathBuf> {
     if let Some(path) = std::env::var_os("REXX_API_DAEMON") {
         return Ok(PathBuf::from(path));
     }
-    Ok(std::env::current_exe()?.with_file_name("rxapi.exe"))
+    let program = std::env::current_exe()?;
+    let here = std::env::current_dir()?;
+    let found = daemon_candidates(
+        crate::module_path::own_file(),
+        Some(program.clone()),
+        &std::env::var_os("PATH").unwrap_or_default(),
+        &here,
+    )
+    .into_iter()
+    .find(|candidate| candidate.is_file());
+    Ok(found.unwrap_or_else(|| program.with_file_name("rxapi.exe")))
+}
+
+/// Where a client looks for `rxapi.exe`, in order (`r[util.macrospace.service.deviation.309]`):
+/// the directory of `module`, the library this code is loaded from, where an installation keeps
+/// its libraries beside its programs; the directory of `program`, the running program; and each
+/// directory of `path`, a relative one taken from `here`. ooRexx looks in the same three places
+/// in the same order on Windows.
+fn daemon_candidates(
+    module: Option<PathBuf>,
+    program: Option<PathBuf>,
+    path: &std::ffi::OsStr,
+    here: &Path,
+) -> Vec<PathBuf> {
+    let beside_module = module.and_then(|file| Some(file.parent()?.join("rxapi.exe")));
+    let beside_program = program.and_then(|exe| Some(exe.parent()?.join("rxapi.exe")));
+    beside_module
+        .into_iter()
+        .chain(beside_program)
+        .chain(std::env::split_paths(path).map(|dir| here.join(dir).join("rxapi.exe")))
+        .collect()
 }
 
 impl Transport for Windows {
@@ -352,6 +385,39 @@ mod tests {
         choose_dir(api.map(Into::into), local.map(Into::into), || {
             PathBuf::from(r"C:\t")
         })
+    }
+
+    /// The library's directory comes first, then the program's, then each directory of `PATH`,
+    /// a relative one taken from the current directory.
+    #[test]
+    // spec: util.macrospace.service.deviation.309
+    fn rxapi_is_looked_for_beside_the_library_then_beside_the_program_then_on_path() {
+        assert_eq!(
+            daemon_candidates(
+                Some(PathBuf::from(r"C:\install\bin\rexx.dll")),
+                Some(PathBuf::from(r"C:\app\host.exe")),
+                std::ffi::OsStr::new(r"C:\tools;sub"),
+                Path::new(r"C:\work"),
+            ),
+            [
+                PathBuf::from(r"C:\install\bin\rxapi.exe"),
+                PathBuf::from(r"C:\app\rxapi.exe"),
+                PathBuf::from(r"C:\tools\rxapi.exe"),
+                PathBuf::from(r"C:\work\sub\rxapi.exe"),
+            ]
+        );
+        assert_eq!(
+            daemon_candidates(
+                None,
+                Some(PathBuf::from(r"C:\app\host.exe")),
+                std::ffi::OsStr::new(r"C:\tools"),
+                Path::new(r"C:\work"),
+            ),
+            [
+                PathBuf::from(r"C:\app\rxapi.exe"),
+                PathBuf::from(r"C:\tools\rxapi.exe"),
+            ]
+        );
     }
 
     /// An empty `REXX_API_DIR` or `LOCALAPPDATA` is unset, as on Unix.

@@ -162,19 +162,43 @@ fn no_sigpipe(stream: &UnixStream) -> io::Result<()> {
     Ok(rustix::net::sockopt::set_socket_nosigpipe(stream, true)?)
 }
 
-/// The first `rxapi` that can run, beside this executable, else on `PATH`. The answer is absolute
-/// because the daemon starts in `/`.
+/// The first `rxapi` that can run among [`daemon_candidates`]. The answer is absolute because
+/// the daemon starts in `/`. A candidate that is there but cannot run is passed over; the one
+/// found is started, and a failure to start it is not answered with a later one.
 fn find_daemon() -> Result<PathBuf, TransportError> {
-    let beside = std::env::current_exe()
-        .ok()
-        .and_then(|exe| Some(exe.parent()?.join("rxapi")));
-    let on_path = std::env::var_os("PATH").unwrap_or_default();
     let here = std::env::current_dir().map_err(|error| unavailable(&error))?;
-    beside
+    daemon_candidates(
+        crate::module_path::own_file(),
+        std::env::current_exe().ok(),
+        &std::env::var_os("PATH").unwrap_or_default(),
+        &here,
+    )
+    .into_iter()
+    .find(|candidate| candidate.is_file() && access(candidate, Access::EXEC_OK).is_ok())
+    .ok_or_else(|| TransportError::Unavailable("no rxapi executable found".to_owned()))
+}
+
+/// Where a client looks for `rxapi`, in order (`r[util.macrospace.service.deviation.309]`): `bin` beside
+/// the directory of `module`, the file this code is loaded from, with the links in its path
+/// resolved, as an installation lays out `lib` and `bin`; the directory of `program`, the running
+/// program (Deviation 309); and each directory of `path`, a relative one taken from `here`.
+fn daemon_candidates(
+    module: Option<PathBuf>,
+    program: Option<PathBuf>,
+    path: &std::ffi::OsStr,
+    here: &Path,
+) -> Vec<PathBuf> {
+    // The directory is resolved and `..` is left to the file system, so that a module directory
+    // at the root still has a `bin` beside it.
+    let installed = module
+        .and_then(|file| fs::canonicalize(file).ok())
+        .and_then(|file| Some(file.parent()?.join("..").join("bin").join("rxapi")));
+    let beside = program.and_then(|exe| Some(exe.parent()?.join("rxapi")));
+    installed
         .into_iter()
-        .chain(std::env::split_paths(&on_path).map(|dir| here.join(dir).join("rxapi")))
-        .find(|candidate| candidate.is_file() && access(candidate, Access::EXEC_OK).is_ok())
-        .ok_or_else(|| TransportError::Unavailable("no rxapi executable found".to_owned()))
+        .chain(beside)
+        .chain(std::env::split_paths(path).map(|dir| here.join(dir).join("rxapi")))
+        .collect()
 }
 
 /// Set in the environment of an `rxapi` a client starts: that process starts the daemon as a
@@ -521,6 +545,65 @@ mod tests {
 
     fn dir(api: Option<&str>, xdg: Option<&str>) -> PathBuf {
         choose_dir(api.map(Into::into), xdg.map(Into::into), Path::new("/t"), 7)
+    }
+
+    /// The installation's `bin` comes first, found from the module's file with the links in its
+    /// path resolved, then the program's directory, then `PATH`, whose relative directory is taken
+    /// from the current one.
+    #[test]
+    // spec: util.macrospace.service.deviation.309
+    fn rxapi_is_looked_for_in_the_installation_then_beside_the_program_then_on_path() {
+        let root = std::env::temp_dir().join(format!("correxxt-candidates-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("install/lib")).expect("a lib directory");
+        fs::write(root.join("install/lib/librexx.so"), b"").expect("a library file");
+        fs::create_dir_all(root.join("links")).expect("a directory for links");
+        std::os::unix::fs::symlink(root.join("install/lib"), root.join("links/lib"))
+            .expect("a linked directory");
+        std::os::unix::fs::symlink(
+            root.join("install/lib/librexx.so"),
+            root.join("links/librexx.so"),
+        )
+        .expect("a linked library");
+        let root = fs::canonicalize(&root).expect("the root resolved");
+        let bin = root.join("install/lib/../bin/rxapi");
+        for module in [
+            "install/lib/librexx.so",
+            "links/lib/librexx.so",
+            "links/librexx.so",
+        ] {
+            assert_eq!(
+                daemon_candidates(
+                    Some(root.join(module)),
+                    Some(PathBuf::from("/opt/app/host")),
+                    std::ffi::OsStr::new("/usr/bin:tools"),
+                    Path::new("/work"),
+                ),
+                [
+                    bin.clone(),
+                    PathBuf::from("/opt/app/rxapi"),
+                    PathBuf::from("/usr/bin/rxapi"),
+                    PathBuf::from("/work/tools/rxapi"),
+                ],
+                "{module}"
+            );
+        }
+        // A module the system does not name, or whose file is gone, leaves the other two.
+        for module in [None, Some(root.join("install/lib/gone.so"))] {
+            assert_eq!(
+                daemon_candidates(
+                    module,
+                    Some(PathBuf::from("/opt/app/host")),
+                    std::ffi::OsStr::new("/usr/bin"),
+                    Path::new("/work"),
+                ),
+                [
+                    PathBuf::from("/opt/app/rxapi"),
+                    PathBuf::from("/usr/bin/rxapi")
+                ]
+            );
+        }
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

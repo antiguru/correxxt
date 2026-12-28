@@ -2996,3 +2996,18 @@ nothing is registered
 a `NULL` entry point and holds the name as registered, though no program can call
 it, and it crashes for a `NULL` library or procedure name (upstream bug #2347).
 Ruled by the owner on 2026-12-28.
+
+## 309. The service program beside the running program
+
+A program that needs the API service and finds no service program in the `bin`
+beside its interpreter's library looks for `rxapi` in the directory of the
+running program before it looks on `PATH`
+([rule](r:util.macrospace.service.deviation.309)). On Linux and macOS ooRexx
+looks only in that `bin` and on `PATH`, so a program run from a directory that
+holds `rxapi` and is not on the path, as Cargo's build directory holds `rexx`
+and `rxapi` together, gets `1004` there. On Windows ooRexx looks beside its own
+library, beside the running program and on `PATH`, in that order, as correxxt
+does, but ooRexx r14385 ended the program with exit code 127 before the call
+returned whenever it had started an `rxapi.exe` from beside the program or from
+`PATH`; correxxt answers the call with the service that program gives. Ruled by
+the owner on 2026-12-28 (#2396).
