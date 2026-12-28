@@ -170,12 +170,12 @@ fn a_literal_return_checks_the_deadline_in_its_own_activation() {
     use std::time::Duration;
 
     let mut interp = Interp::new();
-    let program = Rc::new(
+    let program = Rc::new(crate::loaded::LoadedProgram::from(
         correxxt_parse::parse_program(
             b"return .probe~new\n::class probe\n::method answer\n  return 'okay'\n".to_vec(),
         )
         .expect("the program parses"),
-    );
+    ));
     let program_id = interp.load_program(Rc::clone(&program));
     interp
         .install_directives(program_id, &program)

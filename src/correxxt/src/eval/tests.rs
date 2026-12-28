@@ -15,6 +15,7 @@ fn an_operand_that_spells_an_integer_reads_as_that_integer() {
     }
 }
 use super::*;
+use crate::loaded::LoadedProgram;
 use crate::plan::BodyKey;
 use crate::{Activation, error::Failure};
 use correxxt_inventory::errors::expand;
@@ -27,8 +28,8 @@ use std::rc::Rc;
 /// are about the operators and reads, isolated from the clauses around them,
 /// the same reason `run.rs`'s own test module keeps its own copy of the same
 /// helper rather than sharing one through `run`.
-fn activate(interp: &mut Interp, program: Program) -> Rc<Program> {
-    let program = Rc::new(program);
+fn activate(interp: &mut Interp, program: Program) -> Rc<LoadedProgram> {
+    let program = Rc::new(LoadedProgram::from(program));
     let program_id = interp.programs.insert(Rc::clone(&program));
     let plan = interp.plan_for(
         BodyKey {

@@ -1054,6 +1054,7 @@ impl Interp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::loaded::LoadedProgram;
     use crate::plan::{BodyKind, Plan};
     use crate::{Activation, BodyKey};
     use correxxt_num::{Form, Number};
@@ -1153,8 +1154,8 @@ mod tests {
     /// than through the instruction loop.
     /// Never popped: the whole `Interp` drops at the end of the test, and
     /// nothing here needs the frame released early.
-    fn activate(interp: &mut Interp, program: Program) -> Rc<Program> {
-        let program = Rc::new(program);
+    fn activate(interp: &mut Interp, program: Program) -> Rc<LoadedProgram> {
+        let program = Rc::new(LoadedProgram::from(program));
         let program_id = interp.programs.insert(Rc::clone(&program));
         let plan = interp.plan_for(
             BodyKey {
@@ -1447,7 +1448,7 @@ mod tests {
     /// `parse_compound`, activated: for a test that only ever needs one
     /// compound expression and is happy for its program to also be the
     /// activation's own.
-    fn compound_id(interp: &mut Interp, text: &[u8]) -> (Rc<Program>, SymbolId) {
+    fn compound_id(interp: &mut Interp, text: &[u8]) -> (Rc<LoadedProgram>, SymbolId) {
         let (program, id) = parse_compound(text);
         (activate(interp, program), id)
     }

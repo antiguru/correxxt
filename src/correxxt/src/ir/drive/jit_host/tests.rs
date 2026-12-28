@@ -114,8 +114,9 @@ fn ran(source: &[u8]) -> crate::Interp {
     use crate::plan::BodyKey;
     use std::rc::Rc;
     let mut interp = crate::Interp::new();
-    let program =
-        Rc::new(correxxt_parse::parse_program(source.to_vec()).expect("test program parses"));
+    let program = Rc::new(crate::loaded::LoadedProgram::from(
+        correxxt_parse::parse_program(source.to_vec()).expect("test program parses"),
+    ));
     let program_id = interp.programs.insert(Rc::clone(&program));
     let plan = interp.plan_for(
         BodyKey {

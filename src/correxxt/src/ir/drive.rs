@@ -6,14 +6,14 @@ use std::rc::Rc;
 
 use correxxt_core::{FrameId, ObjRef, ParkedFrame, RegFrame};
 use correxxt_parse::{
-    Call, ExprId, ExprView, Handlers, Instruction, InstructionKind, Program, ProgramSource,
-    SymbolId,
+    Call, ExprId, ExprView, Handlers, Instruction, InstructionKind, ProgramSource, SymbolId,
 };
 
 use super::{Chunk, ConditionKeyword, ConditionOps, Op, SendForm};
 use crate::activation::body_of;
 use crate::clause::{ClauseOutcome, ClauseValue};
 use crate::eval::{SymbolRead, view_target_name};
+use crate::loaded::LoadedProgram;
 use crate::plan::Plan;
 use crate::run::interpret::Pause;
 use crate::run::{
@@ -60,7 +60,7 @@ pub(crate) enum Level {
 /// One activation's compiled body.
 #[derive(Clone)]
 pub(crate) struct BodyLevel {
-    pub(crate) program: Rc<Program>,
+    pub(crate) program: Rc<LoadedProgram>,
     pub(crate) plan: Rc<Plan>,
     pub(crate) chunk: Rc<Chunk>,
     pub(crate) selector: Option<usize>,

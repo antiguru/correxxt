@@ -5,6 +5,7 @@ use correxxt_num::{Form, Settings, SettingsError};
 use correxxt_parse::{ConditionOption, OptionsForm, PackageOption};
 
 use crate::error::{Failure, Raised};
+use crate::loaded::ReadAs;
 use crate::plan::Package;
 use crate::trace::{TraceMode, mode_from_setting};
 use crate::{Interp, ProgramId};
@@ -575,9 +576,9 @@ impl Interp {
             );
         }
         let name = b"PackageSettingsFromOptionsDirectiveString";
-        let parsed = self.parse_file(text.to_vec(), name)?;
+        let parsed = self.parse_file(text.to_vec(), name, ReadAs::executable(name, true))?;
         let mut compiled = None;
-        self.install_executable(parsed, name, true, None, false, |_, id| compiled = Some(id))?;
+        self.install_executable(parsed, true, None, false, |_, id| compiled = Some(id))?;
         Ok(compiled
             .and_then(|id| self.program_data(id)?.options.clone())
             .unwrap_or_default())

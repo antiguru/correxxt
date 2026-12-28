@@ -1294,7 +1294,11 @@ mod tests {
         ))
         .expect("the compiled source parses");
         assert_eq!(program.source.line_count(), 1);
-        let id = interp.programs.insert(std::rc::Rc::new(program));
+        let id = interp
+            .programs
+            .insert(std::rc::Rc::new(crate::loaded::LoadedProgram::from(
+                program,
+            )));
         assert!(retained_source(&interp, Some(id)).unwrap().is_none());
         assert!(source_lines(&interp, Some(id)).unwrap().is_empty());
     }
