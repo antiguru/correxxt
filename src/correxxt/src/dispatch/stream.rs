@@ -1478,12 +1478,22 @@ fn stdin_read_resumed(interp: &mut Interp, kept: ObjRef) -> Result<Option<ObjRef
         let (answer, wait) = run_off_baton(interp, receiver, args, reading)?;
         match wait {
             None => return Ok(answer),
+            #[cfg(any(unix, windows))]
             Some(read::Wait::Stdin) if !pinned => {
                 return interp.park_rust_answer(
                     crate::scheduler::ParkReason::Input,
                     stdin_read_resumed,
                     kept,
                 );
+            }
+            // WebAssembly has no pool thread to read the chunk, so the read is made here and
+            // never waits for it to be posted.
+            #[cfg(not(any(unix, windows)))]
+            Some(read::Wait::Stdin) if !pinned => {
+                return Err(crate::Loud::scheduler_inconsistency(
+                    "a standard input read parked without a pool thread",
+                )
+                .into());
             }
             Some(read::Wait::Stdin) => {
                 if let Some(failure) =
