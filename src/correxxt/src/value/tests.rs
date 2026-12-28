@@ -1231,3 +1231,21 @@ say t~content~c2x
         b"6F6E650D0A\n6F6E650D0A74776F0D0A\noverridden MIME-Version: 1.0|Content-Type: text/plain||three||\nCONTENT\n434F4E54454E546F6E650D0A\n"
     );
 }
+
+/// **A long rendering is kept and counted once**: the first read of a number
+/// whose rendering is longer than [`correxxt_core::UNCOUNTED_RENDERING`] keeps
+/// that rendering in the body and charges its bytes toward the next
+/// collection, and a second read finds it there and charges nothing.
+#[test]
+fn a_long_rendering_is_kept_and_counted_once() {
+    let mut interp = Interp::new();
+    let value = interp.number(n("1E+999"), 1000, Form::Scientific);
+    assert_eq!(interp.try_text(value), None);
+    let before = interp.heap.bytes_since();
+    assert_eq!(interp.to_text(value).len(), 1000);
+    let charged = interp.heap.bytes_since() - before;
+    assert!(charged >= 1000, "charged {charged} bytes for the rendering");
+    assert_eq!(interp.try_text(value).map(<[u8]>::len), Some(1000));
+    assert_eq!(interp.text_len(value), 1000);
+    assert_eq!(interp.heap.bytes_since() - before, charged);
+}

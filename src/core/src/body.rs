@@ -1653,7 +1653,8 @@ impl Body {
 
     /// The bytes this body holds in an allocation of its own: a `Text`'s
     /// bytes when they do not fit inline and the digits of the number its
-    /// parse keeps, a `Num`'s digits, a stem's tails, an
+    /// parse keeps, a `Num`'s digits and a rendering longer than
+    /// [`UNCOUNTED_RENDERING`], a stem's tails, an
     /// `Array`'s slot capacity, a hash store's entries and slots, a
     /// `MutableBuffer`'s capacity, a native `Buffer`'s bytes and what an
     /// extension's state reports. Nothing for every other body.
@@ -1661,10 +1662,7 @@ impl Body {
     pub fn held_bytes(&self) -> usize {
         match self {
             Body::Text { bytes, num } => bytes.heap_len() + parse_held_bytes(num),
-            // The digits alone: the rendering a `Num` keeps is left out,
-            // because it is made where the body is only borrowed, and the
-            // digits already pace the collections that free both.
-            Body::Num { value, .. } => value.heap_bytes(),
+            Body::Num { value, text, .. } => value.heap_bytes() + counted_rendering(text),
             Body::Array { slots, .. } => slots.capacity() * SLOT_BYTES,
             Body::Hash(table) => table.held_bytes(),
             body => body.held_bytes_of_others(),
@@ -1864,6 +1862,20 @@ impl Object {
 
 /// The bytes a string's kept parse holds: only the digits past the number's
 /// inline buffer, which grow with the text. The box around a short parse is a
+/// The longest rendering of a `Num` that [`Body::held_bytes`] leaves out:
+/// one that long is made where the body is only borrowed, and a longer one
+/// is made only once the body is free, so that its bytes can be counted.
+pub const UNCOUNTED_RENDERING: usize = 256;
+
+/// The bytes of `text`, a `Num`'s rendering, that [`Body::held_bytes`]
+/// counts: its capacity where it is longer than [`UNCOUNTED_RENDERING`].
+#[inline]
+fn counted_rendering(text: &Option<Vec<u8>>) -> usize {
+    text.as_ref()
+        .filter(|text| text.len() > UNCOUNTED_RENDERING)
+        .map_or(0, Vec::capacity)
+}
+
 /// fixed few bytes, as the slot's own width is.
 #[inline]
 fn parse_held_bytes(num: &Option<Result<Box<Number>, NotNumeric>>) -> usize {

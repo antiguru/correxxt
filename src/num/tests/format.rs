@@ -744,3 +744,30 @@ fn expp_of_thousands_of_digits() {
     let result = fmt("1e10", 9, Form::Scientific, None, None, Some(20), None).unwrap();
     assert_eq!(result, "1E+00000000000000000010");
 }
+
+/// **`rendering_bound` bounds every rendering**: numbers of one to many
+/// digits, with exponents from far below to far above `NUMERIC DIGITS`,
+/// rendered at several settings in both forms, never pass it, also where
+/// rounding carries into a new digit.
+#[test]
+fn no_rendering_is_longer_than_its_bound() {
+    let mut checked = 0;
+    for mantissa in ["1", "-9", "999999999", "-12345678901234567890", "5"] {
+        for exponent in [
+            -5000, -130, -65, -64, -20, -9, -1, 0, 1, 8, 9, 63, 64, 300, 5000,
+        ] {
+            let number = Number::parse(&format!("{mantissa}E{exponent}")).expect("a number");
+            for digits in [1, 2, 3, 9, 20, 64, 1000] {
+                for form in [Form::Scientific, Form::Engineering] {
+                    let rendered = number.format_form(digits, form);
+                    assert!(
+                        rendered.len() <= number.rendering_bound(),
+                        "{mantissa}E{exponent} at {digits} {form:?}: {rendered:?}"
+                    );
+                    checked += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(checked, 5 * 15 * 7 * 2);
+}

@@ -70,7 +70,10 @@ pub(crate) const TEXT_SCRATCH: usize = 20;
 const _: () = assert!(TEXT_SCRATCH >= correxxt_core::INLINE_TEXT);
 
 /// `value`'s rendering at the digits and form it was made with, made into
-/// `text` the first time and read from there after.
+/// `text` the first time and read from there after. A rendering longer than
+/// [`correxxt_core::UNCOUNTED_RENDERING`] is counted toward the heap limit, so
+/// one that may be is made first by [`Interp::render_long_number`], where the
+/// body is free.
 fn num_rendering<'a>(
     value: &Number,
     created_digits: u32,
@@ -449,6 +452,7 @@ impl Interp {
             Redirect::EnhancedDefault(class) => {
                 return enhanced_object_name(self.classes().id_string(class)).len();
             }
+            Redirect::LongNumber => self.render_long_number(value),
             Redirect::None => {}
         }
 
@@ -995,6 +999,7 @@ impl Interp {
                 let id = enhanced_object_name(self.classes().id_string(class));
                 return Cow::Owned(id);
             }
+            Redirect::LongNumber => self.render_long_number(value),
             Redirect::None => {}
         }
 
@@ -1641,6 +1646,10 @@ enum Redirect {
     EnhancedDefault(ObjRef),
     /// A `Stem` subclass instance answers as the `Body::Stem` it holds.
     StemSubclass(ObjRef),
+    /// A number not yet rendered whose rendering may be longer than
+    /// [`correxxt_core::UNCOUNTED_RENDERING`], made by
+    /// [`Interp::render_long_number`] before the body is read.
+    LongNumber,
     /// The object's own body holds the text.
     None,
 }
@@ -1669,8 +1678,37 @@ impl Interp {
             } if state.renders_its_own_string_value() => Redirect::None,
             Body::Instance { .. } => self.instance_redirect(body),
             Body::VarRef(reference) => self.reference_redirect(reference),
+            Body::Num {
+                value, text: None, ..
+            } if value.rendering_bound() > correxxt_core::UNCOUNTED_RENDERING => {
+                Redirect::LongNumber
+            }
             _ => Redirect::None,
         }
+    }
+
+    /// Renders `value`, a number with no rendering yet, into its body, and
+    /// counts what the rendering holds toward the heap limit
+    /// ([`Body::held_bytes`]), which [`num_rendering`] cannot where the body
+    /// is borrowed for the answer.
+    #[cold]
+    #[inline(never)]
+    fn render_long_number(&mut self, value: ObjRef) {
+        let Some(object) = self.heap.get_mut(value) else {
+            return;
+        };
+        let before = object.body.held_bytes();
+        if let Body::Num {
+            value: number,
+            created_digits,
+            created_form,
+            text,
+        } = &mut object.body
+        {
+            num_rendering(number, *created_digits, *created_form, text);
+        }
+        let after = object.body.held_bytes();
+        self.rehold_charged(before, after);
     }
 
     // The two arms below are out of line so that `redirect_of` itself needs
