@@ -394,8 +394,8 @@
 <a href=#394 id=394 data-nosnippet>394</a>    }
 <a href=#395 id=395 data-nosnippet>395</a>
 <a href=#396 id=396 data-nosnippet>396</a>    <span class="doccomment">/// What a child reads on standard input: every line not read yet, each
-<a href=#397 id=397 data-nosnippet>397</a>    /// with its terminator, the last one included -- measured, `'cat -A' with input using 'x'`
-<a href=#398 id=398 data-nosnippet>398</a>    /// prints `x$`.
+<a href=#397 id=397 data-nosnippet>397</a>    /// with the system's line end, the last one included -- measured, `'cat -A' with input using 'x'`
+<a href=#398 id=398 data-nosnippet>398</a>    /// prints `x$` (`env.objects.line-end.windows`).
 <a href=#399 id=399 data-nosnippet>399</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>input_bytes(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt; {
 <a href=#400 id=400 data-nosnippet>400</a>        <span class="kw">let </span>input = <span class="self">self</span>.input.borrow();
 <a href=#401 id=401 data-nosnippet>401</a>        <span class="kw">let </span>Input::Ready(lines) = <span class="kw-2">&amp;*</span>input <span class="kw">else </span>{
@@ -404,7 +404,7 @@
 <a href=#404 id=404 data-nosnippet>404</a>        <span class="kw">let </span><span class="kw-2">mut </span>buffer = Vec::new();
 <a href=#405 id=405 data-nosnippet>405</a>        <span class="kw">for </span>line <span class="kw">in </span>lines.iter().skip(<span class="self">self</span>.read.get()) {
 <a href=#406 id=406 data-nosnippet>406</a>            buffer.extend_from_slice(line);
-<a href=#407 id=407 data-nosnippet>407</a>            buffer.push(<span class="string">b'\n'</span>);
+<a href=#407 id=407 data-nosnippet>407</a>            buffer.extend_from_slice(<span class="kw">crate</span>::version::LINE_END);
 <a href=#408 id=408 data-nosnippet>408</a>        }
 <a href=#409 id=409 data-nosnippet>409</a>        <span class="prelude-val">Some</span>(buffer)
 <a href=#410 id=410 data-nosnippet>410</a>    }

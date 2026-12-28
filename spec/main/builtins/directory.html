@@ -326,6 +326,9 @@ say sysisfiledirectory(base)
 <pre><code class="language-output">[] 1
 0
 </code></pre>
+<div class="rule" id="r-bif.directory.windows"><a href="#r-bif.directory.windows">[bif.directory.windows]</a></div>
+<p>On Windows the name of a directory that <code>DIRECTORY</code> or the <code>cd</code> command makes
+current is spelled as a program writes it, with no <code>\\?\</code> in front.</p>
 <div class="rule" id="r-bif.directory.home"><a href="#r-bif.directory.home">[bif.directory.home]</a></div>
 <p>An argument that is <code>~</code> alone, or that starts with <code>~/</code>, has that <code>~</code> replaced
 by the value of the environment variable <code>HOME</code>, and the result is taken as

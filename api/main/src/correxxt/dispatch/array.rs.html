@@ -929,7 +929,7 @@
 <a href=#929 id=929 data-nosnippet>929</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::too_many_method_arguments(<span class="number">1</span>).into());
 <a href=#930 id=930 data-nosnippet>930</a>    }
 <a href=#931 id=931 data-nosnippet>931</a>    <span class="kw">let </span>separator = <span class="kw">match </span>separator {
-<a href=#932 id=932 data-nosnippet>932</a>        <span class="prelude-val">None </span><span class="kw">if </span>form == <span class="string">b'L' </span>=&gt; <span class="string">b"\n"</span>.to_vec(),
+<a href=#932 id=932 data-nosnippet>932</a>        <span class="prelude-val">None </span><span class="kw">if </span>form == <span class="string">b'L' </span>=&gt; <span class="kw">crate</span>::version::LINE_END.to_vec(),
 <a href=#933 id=933 data-nosnippet>933</a>        <span class="prelude-val">None </span>=&gt; Vec::new(),
 <a href=#934 id=934 data-nosnippet>934</a>        <span class="prelude-val">Some</span>(argument) =&gt; {
 <a href=#935 id=935 data-nosnippet>935</a>            <span class="kw">let </span>argument = required_string_argument(interp, argument, <span class="number">2</span>)<span class="question-mark">?</span>;

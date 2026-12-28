@@ -470,8 +470,8 @@ or for a command, as a HALT that a signal asks for does (<a href="#r-conc.halt.d
 rule</a>): the clause that waited finishes with the
 answers that rule gives, RC is <code>-4</code> after the command, and the activity takes
 the HALT at once. It ends a LINEIN, CHARIN, CHARS or LINES waiting for input of
-a named pipe or another transient stream other than the standard input in the
-same way (<a href="../builtins/linein.html#r-bif.linein.transient">the LINEIN rule</a>, <a href="../builtins/charin.html#r-bif.charin.transient">the CHARIN
+a named pipe, the standard input or another transient stream in the same way
+(<a href="../builtins/linein.html#r-bif.linein.transient">the LINEIN rule</a>, <a href="../builtins/charin.html#r-bif.charin.transient">the CHARIN
 rule</a>, <a href="../builtins/chars.html#r-bif.chars.transient">the CHARS rule</a>). The
 first such wait that the activity begins in the call it was running then, after
 the HALT was asked for and before it takes it, ends at once in the same way.
@@ -880,10 +880,7 @@ running, as <a href="#r-conc.halt.sent">the rule above</a> says, with no descrip
 On Linux, SIGINT and SIGTERM make this request, and a program can send one to
 itself with a command: <code>kill</code> of the shell's parent, which is the
 interpreter. <a href="../deviations.html#deviation-10">Deviation 10</a> says
-how the waits of the activities are treated. While one activity reads the
-default input stream, correxxt runs no other, so that a request made then
-can miss an activity that has not begun to run
-(<a href="../deviations.html#deviation-13">Deviation 13</a>).</p>
+how the waits of the activities are treated.</p>
 <pre><code class="language-rexx">f = SysTempFileName('conc-halt-????.rex')
 do line over .resources~child
   call lineout f, line

@@ -263,9 +263,11 @@ comes. A halted wait for a command sets RC to -4, where ooRexx's RC is
 unpredictable. When native code asks for a halt of every activity, or with
 <code>RexxSetHalt</code> of the one on a thread, that halt wakes the same waits, and ends a
 LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe and a LINEIN or
-CHARIN waiting for the standard input, and ooRexx ends none of them. A <code>halt</code> sent to the message an activity runs ends
-that activity's LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe
-in the same way, with the state <code>ERROR:4</code> for LINEIN and CHARIN, each keeping
+CHARIN waiting for the standard input, and ooRexx ends none of them. A <code>halt</code>
+sent to the message an activity runs ends that activity's LINEIN, CHARIN, CHARS
+or LINES waiting for input of a named pipe, and its LINEIN or CHARIN waiting for
+the standard input, in the same way, with the state <code>ERROR:4</code> for LINEIN and
+CHARIN, each keeping
 what it had taken for the next read, as on a signal; ooRexx goes on waiting. Such
 a <code>halt</code> ends the activity's wait in SysSleep, for a GUARD WHEN condition, for a
 semaphore or for a command too, as a signal's halt does, and ooRexx takes it
@@ -279,7 +281,8 @@ itself. The LINEIN wait was added by the owner on
 2026-12-21 (#1960), and the <code>halt</code> of a waiting read, by a message's <code>halt</code> or
 by native code, was ruled by the owner on 2026-12-25; that a halted CHARIN keeps
 what it had taken, and that a message's <code>halt</code> ends the other waits, on
-2026-12-26 (#2305); that a <code>halt</code> ends the command, on 2026-12-27.</p>
+2026-12-26 (#2305); that a <code>halt</code> ends the command, and that it ends a wait for
+the standard input (#2358), on 2026-12-27.</p>
 <p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.10"><code>conc.halt.deviation.10</code></a>, <a href="concurrency/halt.html#r-conc.halt.pending.deviation.10"><code>conc.halt.pending.deviation.10</code></a>, <a href="native/threads.html#r-native.threads.halt.deviation.10"><code>native.threads.halt.deviation.10</code></a>. Cited in <a href="classes/eventsemaphore.html">EventSemaphore</a>, <a href="classes/mutexsemaphore.html">MutexSemaphore</a>, <a href="environment/commands.html">Command environments</a>, <a href="builtins/charin.html">CHARIN</a>, <a href="builtins/chars.html">CHARS</a>, <a href="builtins/linein.html">LINEIN</a>, <a href="#deviation-20">Deviation 20</a>.</p>
 <h2 id="deviation-11"><a class="header" href="#deviation-11">11. SIGPIPE in a command's child</a></h2>
 <p>A command started by ADDRESS starts with SIGPIPE at its default action. Under
@@ -293,12 +296,11 @@ returns. For a redirected command interrupted by a signal, ooRexx raises
 <code>98.923</code>, while correxxt keeps what the command wrote to its output and
 error targets so far and raises <code>4.1</code> (<a href="concurrency/halt.html#r-conc.halt.deviation.12">rule</a>).</p>
 <p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.12"><code>conc.halt.deviation.12</code></a>.</p>
-<h2 id="deviation-13"><a class="header" href="#deviation-13">13. Reading the default input stream</a></h2>
-<p>While one activity reads the default input stream, every other activity
-waits; in ooRexx they keep running. A halt during the read therefore misses an
-activity that has not yet started to run
-(<a href="concurrency/activities.html#r-conc.activities.deviation.13">rule</a>).</p>
-<p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.13"><code>conc.activities.deviation.13</code></a>. Cited in <a href="instructions/parse.html">PARSE</a>, <a href="concurrency/halt.html">Halt and program end</a>.</p>
+<h2 id="deviation-13"><a class="header" href="#deviation-13">13. Withdrawn</a></h2>
+<p>While one activity read the default input stream, every other activity waited.
+The others now run during the read, as in ooRexx
+(<a href="concurrency/activities.html#r-conc.activities.stdin">rule</a>). Withdrawn by the owner on 2026-12-27
+(#2358).</p>
 <h2 id="deviation-14"><a class="header" href="#deviation-14">14. A nested wait once no thread is left for the others</a></h2>
 <p>Where an activity waits inside a nested construct, such as the comparator of a
 sort, a method that <code>run</code> runs, a package's prologue or the installation of a
@@ -2741,6 +2743,20 @@ code page 1252 that names a file with <code>ü</code> finds the file in ooRexx a
 correxxt; saved in UTF-8, it is the other way round. Ruled by the owner on
 2026-12-27 (#2362).</p>
 <p class="deviation-uses">Stated in <a href="conventions.html#r-conv.string.deviation.305"><code>conv.string.deviation.305</code></a>.</p>
+<h2 id="deviation-307"><a class="header" href="#deviation-307">307. A colon after more than one character in FILESPEC on Windows</a></h2>
+<p>On Windows <code>FILESPEC</code> takes a drive only as one character and a colon at the
+start of the name, also after <code>\\?\</code> or <code>\\.\</code>, and a later colon is part of
+the path or the name. ooRexx takes all the text up to and including the first
+colon as the drive, wherever that colon stands: for it <code>a\b:c</code> has the drive
+<code>a\b:</code> and the name <code>c</code>, <code>ab:\c</code> the drive <code>ab:</code> and the path <code>\</code>, <code>b.txt:s</code>
+the drive <code>b.txt:</code>, the name <code>s</code> and no extension, and <code>\\server\share\f.txt:s</code>
+the drive <code>\\server\share\f.txt:</code>. Here <code>a\b:c</code> has the path <code>a\</code> and the name
+<code>b:c</code>, <code>ab:\c</code> the path <code>ab:\</code>, <code>b.txt:s</code> the name <code>b.txt:s</code> and the extension
+<code>txt:s</code>, and <code>\\server\share\f.txt:s</code> the path <code>\\server\share\</code> and the name
+<code>f.txt:s</code>, as ooRexx's own <code>.File</code> and the <code>_wsplitpath_s</code> function of the
+Windows C runtime divide these four names
+(<a href="builtins/filespec.html#r-bif.filespec.deviation.307">rule</a>). Ruled by the owner on 2026-12-27.</p>
+<p class="deviation-uses">Stated in <a href="builtins/filespec.html#r-bif.filespec.deviation.307"><code>bif.filespec.deviation.307</code></a>.</p>
 <h2 id="deviation-308"><a class="header" href="#deviation-308">308. A registration that names nothing to call</a></h2>
 <p>A host that registers a function, a subcommand handler or an exit handler with a
 <code>NULL</code> entry point, or with a <code>NULL</code> library or procedure name, gets <code>1001</code>, and

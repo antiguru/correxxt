@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="activities"><a class="header" href="#activities">Activities</a></h1>
 <p class="references">rexxref: Concurrency; Concurrency &gt; Early Reply; Concurrency &gt; Message Objects</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-13">D13</a>, <a href="../deviations.html#deviation-16">D16</a>, <a href="../deviations.html#deviation-20">D20</a>, <a href="../deviations.html#deviation-67">D67</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-16">D16</a>, <a href="../deviations.html#deviation-20">D20</a>, <a href="../deviations.html#deviation-67">D67</a></p>
 <p>A program is run by an activity: a thread of control that runs the clauses of
 the program one after another, keeps the calls it has made, each with the
 variables that the rules of its call give it. A program starts with one
@@ -968,14 +968,14 @@ in an INTERPRET, for the first one's result. In the third a method that <code>ru
 runs keeps the lock of the object and waits for a flag; the method that sets
 the flag then asks, in a method that <code>run</code> runs, for the same lock.</p>
 </blockquote>
+<div class="rule" id="r-conc.activities.stdin"><a href="#r-conc.activities.stdin">[conc.activities.stdin]</a></div>
+<p>While an activity waits to read from the default input stream, as a PARSE PULL
+does when the queue is empty, or a LINEIN, CHARIN or <code>linein</code> of standard input
+does, and a debug pause does for its line, the other activities run. A HALT
+that a signal asks for ends the wait, as <a href="../builtins/linein.html#r-bif.linein.stdin.halt">the LINEIN
+rule</a> says. The examples of this book have no input
+to wait for, so a test shows this.</p>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-conc.activities.deviation.13"><a href="#r-conc.activities.deviation.13">[conc.activities.deviation.13]</a> <a class="deviation-link" href="../deviations.html#deviation-13">Deviation 13</a></div>
-<p>While an activity waits to read a line from the default input stream, as a
-PARSE PULL does when the queue is empty, no other activity runs a clause, even
-one whose wait has ended; they go on once the read returns. In ooRexx the
-other activities run during the read (<a href="../deviations.html#deviation-13">Deviation
-13</a>). The examples of
-this book have no input to wait for, so a test shows this.</p>
 <div class="rule" id="r-conc.activities.deviation.16"><a href="#r-conc.activities.deviation.16">[conc.activities.deviation.16]</a> <a class="deviation-link" href="../deviations.html#deviation-16">Deviation 16</a></div>
 <p>While a stream builtin waits, other than those named below, no other activity
 runs a clause either; they go on once it returns. In ooRexx the other activities run during the wait (<a href="../deviations.html#deviation-16">Deviation

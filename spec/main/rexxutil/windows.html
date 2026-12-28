@@ -259,6 +259,15 @@ omitted they query the drive of the interpreter's current directory.
 volume label separated by spaces. The other two routines answer the filesystem
 name and volume label respectively. They answer the null string if the drive
 cannot be queried.</p>
+<h2 id="functions-of-the-unix-like-systems-on-windows"><a class="header" href="#functions-of-the-unix-like-systems-on-windows">Functions of the Unix-like systems on Windows</a></h2>
+<div class="rule" id="r-util.windows.unix-only"><a href="#r-util.windows.unix-only">[util.windows.unix-only]</a></div>
+<p>SysGetMessage and SysGetMessageX read the message catalogs of a Unix-like
+system, and SysLinVer names a Linux system. None of them is provided on
+Windows: a call raises <code>SYNTAX 43.1</code>, and RXFUNCQUERY answers <code>1</code> for each.</p>
+<div class="rule" id="r-util.windows.error-text"><a href="#r-util.windows.error-text">[util.windows.error-text]</a></div>
+<p>On Windows <code>SysGetErrorText</code> answers the description that Windows gives for
+its own error number, and the null string for a number that Windows has no
+description for, such as <code>-3</code>.</p>
 <h2 id="windows-version"><a class="header" href="#windows-version">Windows version</a></h2>
 <div class="rule" id="r-util.windows.version"><a href="#r-util.windows.version">[util.windows.version]</a></div>
 <p><code>SysWinVer()</code> and <code>SysVersion()</code> take no arguments and answer the same operating

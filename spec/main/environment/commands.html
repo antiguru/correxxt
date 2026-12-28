@@ -542,6 +542,13 @@ what it is for a command whose process was gone before the wait. A command
 that a program sends to an environment that does not exist answers <code>30</code>, as
 <a href="#r-env.commands.names">the first rule</a> says.</p>
 </blockquote>
+<h2 id="the-return-code-on-windows"><a class="header" href="#the-return-code-on-windows">The return code on Windows</a></h2>
+<div class="rule" id="r-env.commands.windows.rc"><a href="#r-env.commands.windows.rc">[env.commands.windows.rc]</a></div>
+<p>On Windows a command that cannot be started, such as an empty command under
+<code>PATH</code> or the name of a program that is not there, answers the return code <code>1</code>
+and raises FAILURE. A command that a program or <code>cmd.exe</code> ran to its end
+answers its exit status and raises ERROR when that is not <code>0</code>, <code>127</code> as any
+other number.</p>
 <h2 id="what-a-command-starts-with"><a class="header" href="#what-a-command-starts-with">What a command starts with</a></h2>
 <div class="rule" id="r-env.commands.start"><a href="#r-env.commands.start">[env.commands.start]</a></div>
 <p>A command starts in the current directory of the program as

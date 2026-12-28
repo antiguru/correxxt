@@ -410,7 +410,8 @@ waited. A HALT that native code asks for of every activity, or with
 <a href="../native/threads.html#r-native.threads.named"><code>RexxSetHalt</code></a> of the waiting one, ends the wait in
 the same way (<a href="../deviations.html#deviation-10">Deviation 10</a>). On a stream other
 than the standard input, so does a HALT that <code>halt</code> sends to the message the
-waiting activity runs, and the other activities run while CHARIN waits.</p>
+waiting activity runs. The other activities run while CHARIN waits, on the
+standard input too (<a href="../concurrency/activities.html#r-conc.activities.stdin">the activities rule</a>).</p>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-bif.charin.deviation.274"><a href="#r-bif.charin.deviation.274">[bif.charin.deviation.274]</a> <a class="deviation-link" href="../deviations.html#deviation-274">Deviation 274</a></div>
 <p>A <code>length</code> larger than the memory the interpreter can take is answered as one

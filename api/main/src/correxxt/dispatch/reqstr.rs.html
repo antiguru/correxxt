@@ -578,7 +578,7 @@
 <a href=#578 id=578 data-nosnippet>578</a>    /// borrow of the heap object above ends before the join runs.
 <a href=#579 id=579 data-nosnippet>579</a>    </span><span class="kw">fn </span>string_conversion_array_text(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, Failure&gt; {
 <a href=#580 id=580 data-nosnippet>580</a>        <span class="kw">let </span>items = <span class="self">self</span>.array_slots_of(value).unwrap_or_default();
-<a href=#581 id=581 data-nosnippet>581</a>        <span class="self">self</span>.array_string(<span class="kw-2">&amp;</span>items, <span class="string">b"\n"</span>)
+<a href=#581 id=581 data-nosnippet>581</a>        <span class="self">self</span>.array_string(<span class="kw-2">&amp;</span>items, <span class="kw">crate</span>::version::LINE_END)
 <a href=#582 id=582 data-nosnippet>582</a>    }
 <a href=#583 id=583 data-nosnippet>583</a>
 <a href=#584 id=584 data-nosnippet>584</a>    <span class="doccomment">/// [`Interp::classify_string_conversion`]'s instance arm, out of line so

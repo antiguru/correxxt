@@ -440,7 +440,8 @@ next LINEIN fails too, answering the null string with NOTREADY and the state
 <code>ERROR:4</code>, so that the rest of that line is lost as well. A HALT that native
 code asks for of every activity, or with
 <a href="../native/threads.html#r-native.threads.named"><code>RexxSetHalt</code></a> of the waiting one, ends the wait in
-the same way (<a href="../deviations.html#deviation-10">Deviation 10</a>).</p>
+the same way, and so does one that <code>halt</code> sends to the message the activity
+runs (<a href="../deviations.html#deviation-10">Deviation 10</a>).</p>
 <div class="rule" id="r-bif.linein.transient"><a href="#r-bif.linein.transient">[bif.linein.transient]</a></div>
 <p>On a <a href="index.html#r-bif.index.stream.transient">transient stream</a> that is not the standard
 input, such as a <a href="index.html#r-bif.index.stream.transient.named">named pipe</a>, LINEIN

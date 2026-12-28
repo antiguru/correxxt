@@ -276,6 +276,10 @@ say (qualify('.') == directory()) (qualify('./') == p) (qualify('x/../y') == p |
 1 1 1
 1 1 1
 </code></pre>
+<div class="rule" id="r-bif.qualify.windows"><a href="#r-bif.qualify.windows">[bif.qualify.windows]</a></div>
+<p>On Windows the answer spells each slash as a backslash, also in the name of a
+server, so that <code>qualify('//a/../b')</code> is <code>\\a\..\b</code>, where <code>\\a\..</code> is
+the server and its share.</p>
 <div class="rule" id="r-bif.qualify.null"><a href="#r-bif.qualify.null">[bif.qualify.null]</a></div>
 <p>A name that is the null string has no full name: QUALIFY answers the null
 string for it. A name of blanks is a name.</p>

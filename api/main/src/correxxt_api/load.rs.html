@@ -39,7 +39,7 @@
 <a href=#39 id=39 data-nosnippet>39</a>
 <a href=#40 id=40 data-nosnippet>40</a><span class="doccomment">/// Runs the private CLI entry in the interpreter shipped with the launcher.
 <a href=#41 id=41 data-nosnippet>41</a></span><span class="attr">#[cfg(not(target_family = <span class="string">"wasm"</span>))]
-<a href=#42 id=42 data-nosnippet>42</a></span><span class="kw">pub fn </span>run_cli(arguments: <span class="kw-2">&amp;</span>[u8], build: u64) -&gt; std::io::Result&lt;u8&gt; {
+<a href=#42 id=42 data-nosnippet>42</a></span><span class="kw">pub fn </span>run_cli(arguments: <span class="kw-2">&amp;</span>[u8], build: u64) -&gt; std::io::Result&lt;i32&gt; {
 <a href=#43 id=43 data-nosnippet>43</a>    <span class="kw">let </span>path = cli_library_path(<span class="kw-2">&amp;</span>std::env::current_exe()<span class="question-mark">?</span>.canonicalize()<span class="question-mark">?</span>, build)<span class="question-mark">?</span>;
 <a href=#44 id=44 data-nosnippet>44</a>    <span class="comment">// SAFETY: the path is absolute and names the interpreter installed with
 <a href=#45 id=45 data-nosnippet>45</a>    // the launcher. Package lookup also needs the library's public C symbols.
@@ -68,7 +68,7 @@
 <a href=#68 id=68 data-nosnippet>68</a>    // and the launcher keeps the argument storage live throughout the call.
 <a href=#69 id=69 data-nosnippet>69</a>    </span><span class="kw">unsafe </span>{
 <a href=#70 id=70 data-nosnippet>70</a>        <span class="kw">let </span>entry = library
-<a href=#71 id=71 data-nosnippet>71</a>            .get::&lt;<span class="kw">unsafe extern </span><span class="string">"C" </span><span class="kw">fn</span>(<span class="kw-2">*const </span>u8, usize) -&gt; u8&gt;(<span class="string">b"correxxt_main_v1\0"</span>)
+<a href=#71 id=71 data-nosnippet>71</a>            .get::&lt;<span class="kw">unsafe extern </span><span class="string">"C" </span><span class="kw">fn</span>(<span class="kw-2">*const </span>u8, usize) -&gt; i32&gt;(<span class="string">b"correxxt_main_v2\0"</span>)
 <a href=#72 id=72 data-nosnippet>72</a>            .map_err(|error| {
 <a href=#73 id=73 data-nosnippet>73</a>                std::io::Error::other(<span class="macro">format!</span>(
 <a href=#74 id=74 data-nosnippet>74</a>                    <span class="string">"finding the launcher entry in {}: {error}"</span>,

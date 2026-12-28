@@ -578,24 +578,25 @@
 <a href=#578 id=578 data-nosnippet>578</a>)]
 <a href=#579 id=579 data-nosnippet>579</a></span><span class="kw">pub static </span>correxxt_cli_build_v1: [u8; <span class="number">8</span>] = correxxt::launcher::CLI_BUILD_ID;
 <a href=#580 id=580 data-nosnippet>580</a>
-<a href=#581 id=581 data-nosnippet>581</a><span class="doccomment">/// Private CLI entry point.
-<a href=#582 id=582 data-nosnippet>582</a>///
-<a href=#583 id=583 data-nosnippet>583</a>/// # Safety
-<a href=#584 id=584 data-nosnippet>584</a>/// `arguments` points to `length` readable bytes from the executable's
-<a href=#585 id=585 data-nosnippet>585</a>/// command line. Each argument ends with a NUL and its bytes use the host's
-<a href=#586 id=586 data-nosnippet>586</a>/// `OsString` encoding. The storage stays live for this call.
-<a href=#587 id=587 data-nosnippet>587</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
-<a href=#588 id=588 data-nosnippet>588</a></span><span class="kw">pub unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>correxxt_main_v1(arguments: <span class="kw-2">*const </span>u8, length: usize) -&gt; u8 {
-<a href=#589 id=589 data-nosnippet>589</a>    <span class="comment">// SAFETY: the executable owns the bytes for the duration of the call.
-<a href=#590 id=590 data-nosnippet>590</a>    </span><span class="kw">let </span>arguments = <span class="kw">unsafe </span>{ std::slice::from_raw_parts(arguments, length) };
-<a href=#591 id=591 data-nosnippet>591</a>    <span class="kw">let </span>args = arguments
-<a href=#592 id=592 data-nosnippet>592</a>        .strip_suffix(<span class="string">b"\0"</span>)
-<a href=#593 id=593 data-nosnippet>593</a>        .map_or_else(Vec::new, |arguments| {
-<a href=#594 id=594 data-nosnippet>594</a>            arguments
-<a href=#595 id=595 data-nosnippet>595</a>                .split(|byte| <span class="kw-2">*</span>byte == <span class="number">0</span>)
-<a href=#596 id=596 data-nosnippet>596</a>                .map(&lt;[u8]&gt;::to_vec)
-<a href=#597 id=597 data-nosnippet>597</a>                .collect()
-<a href=#598 id=598 data-nosnippet>598</a>        });
-<a href=#599 id=599 data-nosnippet>599</a>    std::panic::catch_unwind(|| correxxt::launcher::run_cli(<span class="kw-2">&amp;</span>args)).unwrap_or(<span class="number">101</span>)
-<a href=#600 id=600 data-nosnippet>600</a>}
+<a href=#581 id=581 data-nosnippet>581</a><span class="doccomment">/// Private CLI entry point. It answers the status of the command, all of which Windows keeps and
+<a href=#582 id=582 data-nosnippet>582</a>/// of which a Unix-like system keeps the low eight bits.
+<a href=#583 id=583 data-nosnippet>583</a>///
+<a href=#584 id=584 data-nosnippet>584</a>/// # Safety
+<a href=#585 id=585 data-nosnippet>585</a>/// `arguments` points to `length` readable bytes from the executable's
+<a href=#586 id=586 data-nosnippet>586</a>/// command line. Each argument ends with a NUL and its bytes use the host's
+<a href=#587 id=587 data-nosnippet>587</a>/// `OsString` encoding. The storage stays live for this call.
+<a href=#588 id=588 data-nosnippet>588</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#589 id=589 data-nosnippet>589</a></span><span class="kw">pub unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>correxxt_main_v2(arguments: <span class="kw-2">*const </span>u8, length: usize) -&gt; i32 {
+<a href=#590 id=590 data-nosnippet>590</a>    <span class="comment">// SAFETY: the executable owns the bytes for the duration of the call.
+<a href=#591 id=591 data-nosnippet>591</a>    </span><span class="kw">let </span>arguments = <span class="kw">unsafe </span>{ std::slice::from_raw_parts(arguments, length) };
+<a href=#592 id=592 data-nosnippet>592</a>    <span class="kw">let </span>args = arguments
+<a href=#593 id=593 data-nosnippet>593</a>        .strip_suffix(<span class="string">b"\0"</span>)
+<a href=#594 id=594 data-nosnippet>594</a>        .map_or_else(Vec::new, |arguments| {
+<a href=#595 id=595 data-nosnippet>595</a>            arguments
+<a href=#596 id=596 data-nosnippet>596</a>                .split(|byte| <span class="kw-2">*</span>byte == <span class="number">0</span>)
+<a href=#597 id=597 data-nosnippet>597</a>                .map(&lt;[u8]&gt;::to_vec)
+<a href=#598 id=598 data-nosnippet>598</a>                .collect()
+<a href=#599 id=599 data-nosnippet>599</a>        });
+<a href=#600 id=600 data-nosnippet>600</a>    std::panic::catch_unwind(|| correxxt::launcher::run_cli(<span class="kw-2">&amp;</span>args)).unwrap_or(<span class="number">101</span>)
+<a href=#601 id=601 data-nosnippet>601</a>}
 </code></pre></div></section></main></body></html>

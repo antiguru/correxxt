@@ -429,7 +429,7 @@
 <a href=#429 id=429 data-nosnippet>429</a>    <span class="kw">let </span>message = message
 <a href=#430 id=430 data-nosnippet>430</a>        .rsplit_once(<span class="string">" (os error"</span>)
 <a href=#431 id=431 data-nosnippet>431</a>        .map_or(message.as_str(), |(text, <span class="kw">_</span>)| text);
-<a href=#432 id=432 data-nosnippet>432</a>    interp.write_err(<span class="macro">format!</span>(<span class="string">"*** ERROR: {what}: {message}\n"</span>).as_bytes());
+<a href=#432 id=432 data-nosnippet>432</a>    interp.write_err_line(<span class="macro">format!</span>(<span class="string">"*** ERROR: {what}: {message}"</span>).as_bytes());
 <a href=#433 id=433 data-nosnippet>433</a>    interp.text_built(Vec::new())
 <a href=#434 id=434 data-nosnippet>434</a>}
 <a href=#435 id=435 data-nosnippet>435</a>

@@ -495,7 +495,7 @@
 <a href=#495 id=495 data-nosnippet>495</a>    receiver: ObjRef,
 <a href=#496 id=496 data-nosnippet>496</a>    error: <span class="kw-2">&amp;</span>std::io::Error,
 <a href=#497 id=497 data-nosnippet>497</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#498 id=498 data-nosnippet>498</a>    <span class="kw">let </span>number = error.raw_os_error().unwrap_or(<span class="number">0</span>);
+<a href=#498 id=498 data-nosnippet>498</a>    <span class="kw">let </span>number = <span class="kw">super</span>::stream_errno(error, <span class="number">0</span>);
 <a href=#499 id=499 data-nosnippet>499</a>    <span class="kw">let </span><span class="kw-2">mut </span>answer = <span class="string">b"ERROR:"</span>.to_vec();
 <a href=#500 id=500 data-nosnippet>500</a>    append_stream_errno(<span class="kw-2">&amp;mut </span>answer, number);
 <a href=#501 id=501 data-nosnippet>501</a>    notready(interp, receiver, StreamStatus::Error(number), answer)

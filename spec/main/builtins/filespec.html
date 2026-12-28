@@ -177,6 +177,7 @@
 <pre><code>FILESPEC(option, filespec)
 </code></pre>
 <p class="references">rexxref: Functions &gt; Built-in Functions &gt; FILESPEC</p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-307">D307</a></p>
 <p>FILESPEC takes a file specification apart and answers one piece of it: its
 directory, its file name or the extension of that name. It works on the
 characters of the specification alone. It looks at no file, so the file need
@@ -344,6 +345,14 @@ say filespec('N', 'c:/x.txt') filespec('N', 'C:\win\f.txt')
 [] []
 x.txt C:\win\f.txt
 </code></pre>
+<div class="rule" id="r-bif.filespec.windows"><a href="#r-bif.filespec.windows">[bif.filespec.windows]</a></div>
+<p>On Windows a name can start with a drive: one character and a colon, as in
+<code>C:</code>, also after <code>\\?\</code> or <code>\\.\</code>, or <code>//?/</code> or <code>//./</code>, as in <code>\\?\C:</code>. Both
+<code>\</code> and <code>/</code> divide what follows the drive, and a later colon divides nothing.
+<code>Path</code> is what follows the drive up to and including the last divider,
+<code>Location</code> the drive and the path, and <code>Name</code> the rest. So <code>C:\a\b.rex</code>
+answers <code>C:</code>, <code>\a\</code>, <code>C:\a\</code> and <code>b.rex</code>, <code>C:\a\b.txt:s</code> has the name
+<code>b.txt:s</code>, and a name in the form <code>\\server\share\f</code> has no drive.</p>
 <div class="rule" id="r-bif.filespec.null"><a href="#r-bif.filespec.null">[bif.filespec.null]</a></div>
 <p>The null string has no pieces: every option answers the null string for it.
 A specification that is a number or has blanks in it is a specification like
@@ -358,6 +367,14 @@ say filespec('N', 12) filespec('E', 1.5) filespec('N', 'a b.c d')
 <pre><code class="language-output">[][][][][]
 12 5 a b.c d
 </code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-bif.filespec.deviation.307"><a href="#r-bif.filespec.deviation.307">[bif.filespec.deviation.307]</a> <a class="deviation-link" href="../deviations.html#deviation-307">Deviation 307</a></div>
+<p>On Windows a colon that follows two or more characters is part of the path or
+the name, and the name has no drive: <code>a\b:c</code> has the path <code>a\</code> and the name
+<code>b:c</code>, <code>ab:\c</code> the path <code>ab:\</code>, <code>b.txt:s</code> the name <code>b.txt:s</code> and the
+extension <code>txt:s</code>, and <code>\\server\share\f.txt:s</code> the path <code>\\server\share\</code> and
+the name <code>f.txt:s</code>. ooRexx takes all the text up to and including the first
+colon as the drive, wherever that colon stands.</p>
 
                     </main>
 

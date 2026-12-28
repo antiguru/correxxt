@@ -224,7 +224,8 @@ object; and <code>ArgUtil</code> is (<a href="../classes/index.html#r-class.inde
 entries that are not classes are <code>NIL</code>, <code>TRUE</code>, <code>FALSE</code>, <code>ENDOFLINE</code>,
 <code>REXXINFO</code>, <code>LOCAL</code> and <code>ENVIRONMENT</code>, and there are no others. <code>.true</code> is the
 string <code>1</code>, <code>.false</code> the string <code>0</code>, and <code>.endofline</code> the string of the one
-character <code>'0A'x</code>, the line end of the platform. <code>.nil</code> is the object that
+character <code>'0A'x</code>, the line end of the platform (<a href="#r-env.objects.line-end.windows">the line end on
+Windows</a> is two). <code>.nil</code> is the object that
 stands for the absence of an object (<code>isNil</code> <a href="../classes/object.html#r-class.object.isnil">answers 1 for
 it</a>). <code>.rexxinfo</code> is the one <code>RexxInfo</code> object (<a href="../classes/rexxinfo.html#r-class.rexxinfo.creation">its
 rule</a>). The example prints the class entries in
@@ -267,6 +268,15 @@ ENDOFLINE ENVIRONMENT FALSE LOCAL NIL REXXINFO TRUE
 0
 </code></pre>
 <h2 id="what-local-holds"><a class="header" href="#what-local-holds">What <code>.local</code> holds</a></h2>
+<div class="rule" id="r-env.objects.line-end.windows"><a href="#r-env.objects.line-end.windows">[env.objects.line-end.windows]</a></div>
+<p>On Windows the line end is a carriage return and a line feed, <code>'0D0A'x</code>.
+<code>.endofline</code> and <code>.rexxinfo~endofline</code> are that string, and the line that <code>SAY</code>
+writes, each line that <code>LINEOUT</code> writes, the lines of an array that becomes a
+string, the lines that <code>.File~writeLines</code> writes, each line of a command's
+redirected input, the lines of the trace and of an error report, and the lines
+that the commands <code>rexx</code> and <code>rexxc</code> write themselves end with it. These
+writers use the system's line end also where a program has replaced
+<code>.endofline</code>.</p>
 <div class="rule" id="r-env.objects.local"><a href="#r-env.objects.local">[env.objects.local]</a></div>
 <p><code>.local</code> holds, when a program starts, the five monitors <code>INPUT</code>, <code>OUTPUT</code>,
 <code>ERROR</code>, <code>TRACEOUTPUT</code> and <code>DEBUGINPUT</code>, each a
