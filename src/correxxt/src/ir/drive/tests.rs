@@ -1218,6 +1218,17 @@ fn a_loop_test_region_pauses_where_its_do_clause_did() {
         "@ 0\n@ 1\nbody 1 1\n@ 1\n@ 2\nbody 2 2\n@ 2\n@ 2\nk 2\n@ 2\n"
     );
     assert_eq!(runs(traps, "=\n"), format!("@ 0\n@ 0\ntrap 0\n{}", once));
+    // The test after the `ITERATE` raises, so the first loop ends with that
+    // clause's pause still owed. The next loop doesn't take it over.
+    assert_eq!(
+        runs(
+            "signal on syntax name failed\nk = 0\ntrace ?r\ndo while 3 / (1 - k) > 0\n  \
+             k = k + 1\n  iterate\nend\nfailed:\ndo while k < 3\n  k = k + 1\n  \
+             say 'body' k\nend\ntrace o\nsay 'k' k\n",
+            ""
+        ),
+        "@ 0\n@ 1\n@ 1\n@ 1\n@ 2\nbody 2\n@ 2\n@ 3\nbody 3\n@ 3\n@ 3\nk 3\n@ 3\n"
+    );
 }
 
 /// A `GUARD ... WHEN` runs its condition from its clause's own ops in every

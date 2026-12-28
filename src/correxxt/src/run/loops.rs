@@ -1428,22 +1428,43 @@ impl Interp {
             .clause_line_at(code, index, instruction, source)
             .unwrap_or_else(|| self.activity.clause_state.line());
         let counted = self.count_clause_against_deadline(false)?;
-        boxed.op_body = op_body;
-        boxed.op_next = op_body;
-        boxed.op_test = op_test;
-        boxed.body_start = index + 1;
-        boxed.end_index = end_index;
-        boxed.do_index = index;
-        boxed.resume = end_index + 1;
-        boxed.label = body.label;
-        boxed.do_indent = do_indent;
-        boxed.loop_indent = do_indent + 2;
-        boxed.end_line = end_line;
-        boxed.do_line = do_line;
-        boxed.header_clause = HeaderClause::Do;
-        boxed.test = test;
-        boxed.counter = LoopCounter::of(code, body);
-        boxed.escape_pause = None;
+        // Every field by name: a box used before still holds its last loop's,
+        // and a field added later has to be given its value here.
+        let FlatLoop {
+            op_body: op_body_field,
+            op_next,
+            op_test: op_test_field,
+            body_start,
+            end_index: end_index_field,
+            do_index,
+            resume,
+            label,
+            do_indent: do_indent_field,
+            loop_indent,
+            do_line: do_line_field,
+            end_line: end_line_field,
+            header_clause,
+            test: test_field,
+            counter,
+            state: _,
+            escape_pause,
+        } = &mut *boxed;
+        *op_body_field = op_body;
+        *op_next = op_body;
+        *op_test_field = op_test;
+        *body_start = index + 1;
+        *end_index_field = end_index;
+        *do_index = index;
+        *resume = end_index + 1;
+        *label = body.label;
+        *do_indent_field = do_indent;
+        *loop_indent = do_indent + 2;
+        *do_line_field = do_line;
+        *end_line_field = end_line;
+        *header_clause = HeaderClause::Do;
+        *test_field = test;
+        *counter = LoopCounter::of(code, body);
+        *escape_pause = None;
         if streamed {
             // The test region counts the header clause as it opens it.
             self.uncount_clause(counted);
