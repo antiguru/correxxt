@@ -66,6 +66,17 @@ thread_local! {
     static WINDOW: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
     /// The descriptor a read that parked waits on, until its caller takes it ([`take_wait`]).
     static WAITS_ON: std::cell::Cell<Option<i32>> = const { std::cell::Cell::new(None) };
+    /// Whether a read of standard input parked, until its caller takes it ([`take_wait`]).
+    static WAITS_FOR_STDIN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// What a read that parked waits for ([`take_wait`]).
+#[derive(Clone, Copy)]
+pub(super) enum Wait {
+    /// Data, the end of input or an error on this descriptor of a pipe or FIFO.
+    Descriptor(i32),
+    /// The chunk of standard input that a pool thread reads ([`crate::scheduler::ParkReason::Input`]).
+    Stdin,
 }
 
 /// While this lives, a read of a pipe or FIFO that would wait for data answers
@@ -79,6 +90,7 @@ pub(super) struct OffBaton {
 impl OffBaton {
     pub(super) fn enter() -> OffBaton {
         WAITS_ON.set(None);
+        WAITS_FOR_STDIN.set(false);
         OffBaton {
             before: OFF_BATON.replace(true),
         }
@@ -91,14 +103,30 @@ impl Drop for OffBaton {
     }
 }
 
-/// The descriptor that a read which answered [`std::io::ErrorKind::WouldBlock`] waits on.
-pub(super) fn take_wait() -> Option<i32> {
-    WAITS_ON.take()
+/// What a read that answered [`std::io::ErrorKind::WouldBlock`], or parked for standard input,
+/// waits for.
+pub(super) fn take_wait() -> Option<Wait> {
+    if WAITS_FOR_STDIN.take() {
+        WAITS_ON.set(None);
+        return Some(Wait::Stdin);
+    }
+    WAITS_ON.take().map(Wait::Descriptor)
 }
 
 /// Whether a read has parked since the [`OffBaton`] was entered.
 pub(super) fn waits() -> bool {
-    WAITS_ON.get().is_some()
+    WAITS_ON.get().is_some() || WAITS_FOR_STDIN.get()
+}
+
+/// Whether a read of standard input that would wait parks instead, as one of a pipe does
+/// ([`OffBaton`]).
+pub(super) fn parks() -> bool {
+    OFF_BATON.get()
+}
+
+/// Records that a read of standard input parks until its chunk comes ([`take_wait`]).
+pub(super) fn park_for_stdin() {
+    WAITS_FOR_STDIN.set(true);
 }
 
 /// Whether a read of `file` now would wait, where an [`OffBaton`] lives: no data, no end of input

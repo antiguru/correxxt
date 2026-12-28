@@ -319,7 +319,8 @@ next LINEIN fails too, answering the null string with NOTREADY and the state
 `ERROR:4`, so that the rest of that line is lost as well. A HALT that native
 code asks for of every activity, or with
 [`RexxSetHalt`](r:native.threads.named) of the waiting one, ends the wait in
-the same way (Deviation 10).
+the same way, and so does one that `halt` sends to the message the activity
+runs (Deviation 10).
 
 r[bif.linein.transient]
 On a [transient stream](r:bif.index.stream.transient) that is not the standard

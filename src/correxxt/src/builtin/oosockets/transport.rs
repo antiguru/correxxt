@@ -53,6 +53,12 @@ pub(crate) const EIO: i32 = windows_sys::Win32::Networking::WinSock::WSAEINVAL;
 /// The most a read takes from the transport at once.
 pub(crate) const READ_PIECE: usize = 256 * 1024;
 
+/// The most a write hands the transport at once, so that a write that never has to wait looks at
+/// its turn between pieces (`r[oosockets.index.timeouts.halt.long]`). One send of a whole long
+/// string can run far past the turn: over loopback the kernel delivers to a reader that frees
+/// room while the same send goes on, and a send of 600 MB took 0.75 s.
+pub(crate) const WRITE_PIECE: usize = 256 * 1024;
+
 /// What a call on a transport failed with.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Fault {
@@ -144,9 +150,11 @@ impl Transport {
         }
     }
 
-    /// Sends what of `bytes` there is room for without waiting: the count
-    /// sent, or the error ([`WOULD_BLOCK`] where there is no room).
+    /// Sends what of `bytes` there is room for without waiting, at most
+    /// [`WRITE_PIECE`]: the count sent, or the error ([`WOULD_BLOCK`] where
+    /// there is no room).
     pub(crate) fn send(&mut self, bytes: &[u8]) -> Moved<usize> {
+        let bytes = &bytes[..bytes.len().min(WRITE_PIECE)];
         match self {
             Transport::Plain(plain) => {
                 let flags = rxsock_sys::no_sigpipe_flags(plain.socket.as_fd());
@@ -303,3 +311,6 @@ pub(crate) fn close(socket: OwnedFd) {
     let id = raw(&socket);
     crate::builtin::rxsock::end_waits_on(id, move || drop(socket));
 }
+
+#[cfg(test)]
+mod tests;

@@ -138,8 +138,8 @@ notready STDIN
 [][] 1
 ```
 
-> **Note.** Reading the default input stream from several activities at once
-> is the subject of Deviation 13.
+> **Note.** Other activities run while one reads the default input stream, as
+> [the activities rule](r:conc.activities.stdin) says.
 
 r[instr.parse.pull]
 PARSE PULL takes its line from the current external data queue, and from the

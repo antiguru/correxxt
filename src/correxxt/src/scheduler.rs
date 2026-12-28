@@ -209,6 +209,10 @@ pub(crate) enum ParkReason {
     /// service holds (`service`), until the service's reply has been posted
     /// ([`Posted::QueueLined`]).
     QueueLine { service: bool },
+    /// A read of standard input, until the chunk read in flight off the baton
+    /// has been posted ([`Posted::Input`]) or a halt ends the wait
+    /// (`r[bif.linein.stdin.halt]`).
+    Input,
     /// `SysSleep`, until `deadline`.
     Sleep { deadline: Instant },
     /// A timer's wait, until `deadline` or a post to `cancel`.
@@ -236,6 +240,7 @@ impl ParkReason {
             ParkReason::MessageResult(_) | ParkReason::MessageWait(_) => "a message's completion",
             ParkReason::Prologue(_) => "a package's prologue",
             ParkReason::QueueLine { .. } => "a queue's line",
+            ParkReason::Input => "standard input",
             ParkReason::Sleep { .. } => "a sleep's end",
             ParkReason::Timer { .. } => "a timer's end",
             ParkReason::Semaphore(_) => "a semaphore",
@@ -252,7 +257,10 @@ impl ParkReason {
     /// never refused as one nothing can end, and goes on inside a nested
     /// construct (`r[conc.locks.deviation.14]`).
     fn ended_from_outside(self) -> bool {
-        matches!(self, ParkReason::QueueLine { service: true }) || self.runs_off_the_baton()
+        matches!(
+            self,
+            ParkReason::QueueLine { service: true } | ParkReason::Input
+        ) || self.runs_off_the_baton()
     }
 
     /// Whether a wait for this reason is itself an operation in flight
@@ -535,6 +543,14 @@ pub(crate) struct Activities {
     /// The parked activities waiting for a line of the session queue held in
     /// process, in the order they parked.
     queue_waiters: Vec<ActivityId>,
+    /// The parked activities waiting for standard input's chunk in flight, in
+    /// the order they parked.
+    input_waiters: Vec<ActivityId>,
+    /// The activity whose read of standard input waits for more of it: a read
+    /// or count of standard input by any other activity waits until that read
+    /// has answered, as on ooRexx, where the read holds the stream
+    /// ([`Interp::input_held_by_other`]).
+    input_owner: Option<ActivityId>,
     /// The parked activities waiting for a line of a queue the service holds,
     /// each with the token its reply is posted under. Not counted in flight:
     /// only another process may end such a wait, so a loop with nothing else
@@ -861,6 +877,8 @@ impl Activities {
             prologues: FxHashMap::default(),
             prologue_waiters: FxHashMap::default(),
             queue_waiters: Vec::new(),
+            input_waiters: Vec::new(),
+            input_owner: None,
             service_waiters: Vec::new(),
             delivery_owners: FxHashMap::default(),
             handoff: None,
@@ -1323,6 +1341,10 @@ impl Scheduler for Interp {
             ParkReason::QueueLine { service: false } => {
                 self.activity.asleep = None;
                 table.queue_waiters.push(running);
+            }
+            ParkReason::Input => {
+                self.activity.asleep = None;
+                table.input_waiters.push(running);
             }
             ParkReason::QueueLine { service: true } => {
                 self.activity.asleep = None;
@@ -2161,6 +2183,47 @@ impl Interp {
         (token, Box::new(post))
     }
 
+    /// Whether another activity's read of standard input waits for more of it,
+    /// so that the running activity's read or count waits behind it.
+    pub(crate) fn input_held_by_other(&self) -> bool {
+        self.activities
+            .input_owner
+            .is_some_and(|owner| owner != self.activities.running)
+    }
+
+    /// The running activity's read of standard input waits for more of it,
+    /// where no other's does.
+    pub(crate) fn hold_input(&mut self) {
+        if self.activities.input_owner.is_none() {
+            self.activities.input_owner = Some(self.activities.running);
+        }
+    }
+
+    /// The running activity's read of standard input has answered, or a halt
+    /// ended it: the reads that wait behind it go on
+    /// ([`Interp::input_held_by_other`]).
+    pub(crate) fn release_input(&mut self) {
+        if self.activities.input_owner == Some(self.activities.running) {
+            self.activities.input_owner = None;
+            self.input_arrived();
+        }
+    }
+
+    /// Wakes every activity waiting for standard input: the chunk in flight
+    /// has been filed ([`ParkReason::Input`]).
+    pub(crate) fn input_arrived(&mut self) {
+        if self.activities.input_waiters.is_empty() {
+            return;
+        }
+        let mark = self.activities.ready.len();
+        for waiter in std::mem::take(&mut self.activities.input_waiters) {
+            self.unpark(waiter);
+        }
+        if self.sim.is_some() {
+            self.sim_order_event(mark);
+        }
+    }
+
     /// Wakes every activity waiting for a line of the session queue held in
     /// process: a line was added to it, or it moved to the service.
     pub(crate) fn queue_line_added(&mut self) {
@@ -2274,6 +2337,7 @@ impl Interp {
         let waiters = (table.waiters.values().flatten().copied())
             .chain(table.prologue_waiters.values().flatten().copied())
             .chain(table.queue_waiters.iter().copied())
+            .chain(table.input_waiters.iter().copied())
             .chain(table.service_waiters.iter().map(|&(waiter, _)| waiter));
         for activity in sleepers.chain(waiters).chain(table.guards.waiters()) {
             if let Some(mark) = parked.get_mut(activity.index()) {
@@ -2560,6 +2624,7 @@ impl Interp {
             waiters.retain(|waiter| *waiter != running);
         }
         (self.activities.queue_waiters).retain(|waiter| *waiter != running);
+        (self.activities.input_waiters).retain(|waiter| *waiter != running);
         (self.activities.service_waiters).retain(|&(waiter, _)| waiter != running);
         self.activities.semaphores.withdraw(running);
         self.activities.timers.retain(|_, timer| {
@@ -3451,7 +3516,10 @@ impl Interp {
                 }
                 Posted::TraceNamed(named, on) => self.set_external_trace_named(named, on),
                 Posted::TraceAll(on) => self.set_external_trace_all(on),
-                Posted::Input(chunk) => self.input.receive(chunk),
+                Posted::Input(chunk) => {
+                    self.input.receive(chunk);
+                    self.input_arrived();
+                }
                 Posted::Returned { activity, frame } => self.vacancy_returned(activity, frame),
                 Posted::Unblocked {
                     activity,
@@ -4577,6 +4645,7 @@ impl Interp {
             if table.ready.is_empty()
                 && table.sleepers.is_empty()
                 && table.held.is_empty()
+                && table.input_waiters.is_empty()
                 && table.in_flight == table.runs_below()
             {
                 if self.sim.is_some() {
@@ -4958,12 +5027,14 @@ impl Interp {
                 // recall arrives, as its place in a guard lock's queue may
                 // be the turn the other waits wait for.
                 // Nor is a wait refused while an activity waits for a line
-                // of a queue in the service, which another process may add.
+                // of a queue in the service, which another process may add,
+                // or for standard input, whose chunk a pool thread reads.
                 if sleeper.is_none()
                     && self.activities.nothing_held_or_in_flight()
                     && (self.waits_on_a_message_it_runs(me)
                         || (self.activities.callbacks_lent == 0
                             && self.activities.service_waiters.is_empty()
+                            && self.activities.input_waiters.is_empty()
                             && !self.waits_for_attaching_threads(level)))
                 {
                     return Ok(None);
@@ -6159,10 +6230,16 @@ impl Interp {
                 _ => return false,
             }
         };
-        let queued = table.queue_waiters.len() + table.service_waiters.len();
+        let queued =
+            table.queue_waiters.len() + table.service_waiters.len() + table.input_waiters.len();
         table.queue_waiters.retain(|waiter| *waiter != activity);
         (table.service_waiters).retain(|&(waiter, _)| waiter != activity);
-        if table.queue_waiters.len() + table.service_waiters.len() < queued {
+        // A wait for standard input ends on a halt that reaches it here, and the chunk in
+        // flight is filed when it comes, for the next read (`r[bif.linein.stdin.halt]`).
+        table.input_waiters.retain(|waiter| *waiter != activity);
+        if table.queue_waiters.len() + table.service_waiters.len() + table.input_waiters.len()
+            < queued
+        {
             record.woken_by_halt = true;
             self.unpark(activity);
             return true;
