@@ -1,7 +1,7 @@
 ---
 element: "smtp"
 kind: class
-deviations: [216, 219, 220]
+deviations: [216, 219, 220, 314]
 ---
 
 # smtpmsg and smtp
@@ -285,6 +285,100 @@ server|QUIT
 EHLO name / AUTH LOGIN / bWU= / cHc= / QUIT
 0 0
 EHLO name / QUIT
+0
+```
+
+r[rxsock.smtp.lines.deviation.314]
+`send` answers `-1` and sends nothing where the `from`, a recipient or the
+subject of the message has a carriage return or a line feed in it, which would
+end its command or header line early. It sends the `content` as lines: each
+carriage return, line feed or pair of them ends one, and a line that starts
+with `.` is sent with a second `.` in front, as SMTP's `DATA` needs, so that no
+line of the content ends the message. ooRexx sends all three as they are, and
+the content as it is, so that a line end in them ends a command or a header,
+and a line `.` in the content ends the message, after which the rest of it is
+read as commands (Deviation 314).
+
+```rexx
+srv = .Socket~new
+say srv~bind(.InetAddress~new('127.0.0.1', 0)) srv~listen(2)
+port = srv~getSockName~port
+fake = .fake~new(srv, .array~of('220 ready', '250 hi', '250 ok', '250 ok', -
+  '354 go', '250 queued'))
+fake~serve
+m = .smtp~new
+say m~connect('127.0.0.1:'port)
+msg = .smtpmsg~new
+msg~from = '<me@example.com>'
+msg~subject = 'Hello' || '0d0a'x || 'Bcc: <x@example.com>'
+msg~addRecipient('<a@example.com>')
+say m~send(msg)
+msg~subject = 'Hello'
+msg~content = 'one' || '0d0a'x || '.' || '0a'x || '.x' || '0d'x || 'MAIL FROM:<x@example.com>'
+say m~send(msg)
+say m~logoff
+do line over fake~seen
+  say 'server|'line
+end
+say srv~close
+::requires "smtp.cls"
+::class fake
+::method init
+  expose srv replies seen done
+  use arg srv, replies
+  seen = .array~new
+  done = .false
+::method serve
+  expose srv replies seen done
+  reply
+  conn = .StreamSocket~new(srv~accept)
+  call answer conn, replies[1]
+  i = 1
+  indata = .false
+  do while replies~items > 1
+    line = conn~lineIn
+    if line == '' & conn~state \== 'READY' then leave
+    if line~word(1) == 'EHLO' then line = 'EHLO name'
+    seen~append(line)
+    if indata & line \== '.' then iterate
+    if line == 'QUIT' | i = replies~items then leave
+    i = i + 1
+    call answer conn, replies[i]
+    indata = replies[i]~left(3) == '354'
+  end
+  conn~close
+  done = .true
+::method seen
+  expose seen done
+  guard on when done
+  return seen
+::routine answer
+  use arg conn, text
+  do while text \== ''
+    parse var text line '|' text
+    conn~lineOut(line)
+  end
+```
+
+```output
+0 0
+0
+-1
+0
+0
+server|EHLO name
+server|MAIL FROM:<me@example.com>
+server|RCPT TO: <a@example.com>
+server|DATA
+server|From: <me@example.com>
+server|To: <a@example.com>
+server|Subject: Hello
+server|one
+server|..
+server|..x
+server|MAIL FROM:<x@example.com>
+server|.
+server|QUIT
 0
 ```
 

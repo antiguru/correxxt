@@ -12,14 +12,29 @@
   crlf = '0d0a'x
   text = ''
   if part~encoding \== '' then
-    text = text || 'Content-Transfer-Encoding:' part~encoding || crlf
+    text = text || 'Content-Transfer-Encoding:' oneLine(part~encoding) || crlf
   if part~id \== '' then
-    text = text || 'Content-ID:' part~id || crlf
+    text = text || 'Content-ID:' oneLine(part~id) || crlf
   if part~description \== '' then
-    text = text || 'Content-Description:' part~description || crlf
+    text = text || 'Content-Description:' oneLine(part~description) || crlf
   if part~disposition \== '' then
-    text = text || 'Content-Disposition:' part~disposition || crlf
+    text = text || 'Content-Disposition:' oneLine(part~disposition) || crlf
   return text
+
+/* A header's value with each run of carriage returns and line feeds made     */
+/* one blank, so that it starts no header of its own                          */
+/* (r[rxsock.mime.headers.deviation.314]).                                    */
+::routine oneLine
+  use arg value
+  value = '' || value
+  if value~verify('0d0a'x, 'M') = 0 then return value
+  /* Each run of carriage returns and line feeds becomes one blank, so that the
+     value stays on its header's line and leaves no line of white space. */
+  value = value~translate('0a'x, '0d'x)
+  do while value~pos('0a0a'x) > 0
+    value = value~changeStr('0a0a'x, '0a'x)
+  end
+  return value~changeStr('0a'x, ' ')
 
 
 ::class mimepart public
@@ -65,11 +80,11 @@
   content = ''
   pending = .nil
 
-/* A line that is exactly a period is stored doubled, as SMTP's DATA needs.  */
+/* The line is stored as it is given: the SMTP client doubles a period that  */
+/* starts a line as it sends the message (r[rxsock.smtp.lines.deviation.314]). */
 ::method addContent
   expose content pending
   use strict arg line
-  if line == '.' then line = '..'
   /* The previous content is read before line's string coercion and CRLF.
      Those sends may run code, so keep the snapshot the old join used. */
   oldContent = content
@@ -83,7 +98,7 @@
   expose type
   text = 'MIME-Version: 1.0' || self~crlf
   if type \== '' then
-    text = text || 'Content-Type:' type || self~crlf
+    text = text || 'Content-Type:' oneLine(type) || self~crlf
   return text || headers(self) || self~crlf || self~content:.mimepart || self~crlf
 
 
@@ -121,7 +136,7 @@
   expose type parts
   boundary = '===ooRexx=Mime=Part===' || c2x(date('B') || time('L')) || '=='
   text = 'MIME-Version: 1.0' || self~crlf
-  text = text || 'Content-Type:' type || '; boundary="' || boundary || '"' || self~crlf
+  text = text || 'Content-Type:' oneLine(type) || '; boundary="' || boundary || '"' || self~crlf
   text = text || headers(self) || self~crlf
   if parts~items = 0 then return text
   /* Append each part once rather than repeatedly joining the growing prefix.

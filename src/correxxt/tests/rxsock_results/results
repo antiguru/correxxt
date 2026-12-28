@@ -683,7 +683,7 @@ rxregexp.cls REGULAREXPRESSION RegularExpression
 [stderr]
 
 # mime.cls: a part's string byte for byte, its headers only where set, a
-# lone period doubled, and a multipart's boundary and part layout.
+# content line as it is given, and a multipart's boundary and part layout.
 program
 p = .mimepart~new
 say c2x(p~string)
@@ -715,12 +715,12 @@ rc 0
 [stdout]
 4D494D452D56657273696F6E3A20312E300D0A436F6E74656E742D547970653A20746578742F706C61696E0D0A0D0A0D0A
 0D0A 0D0A
-MIME-Version: 1.0|Content-Type: text/plain|Content-Transfer-Encoding: 7bit|Content-ID: <id>|Content-Description: desc|Content-Disposition: inline||one|..|..||
+MIME-Version: 1.0|Content-Type: text/plain|Content-Transfer-Encoding: 7bit|Content-ID: <id>|Content-Description: desc|Content-Disposition: inline||one|.|..||
 MIME-Version: 1.0|||
 multipart/mixed  []
 MIME-Version: 1.0|Content-Type: multipart/mixed; boundary="B"||
 ===ooRexx=Mime=Part=== == 1
-MIME-Version: 1.0|Content-Type: multipart/mixed; boundary="B"||--B|MIME-Version: 1.0|Content-Type: text/plain|Content-Transfer-Encoding: 7bit|Content-ID: <id>|Content-Description: desc|Content-Disposition: inline||one|..|..|||--B|MIME-Version: 1.0|Content-Type: text/html||||--B--|
+MIME-Version: 1.0|Content-Type: multipart/mixed; boundary="B"||--B|MIME-Version: 1.0|Content-Type: text/plain|Content-Transfer-Encoding: 7bit|Content-ID: <id>|Content-Description: desc|Content-Disposition: inline||one|.|..|||--B|MIME-Version: 1.0|Content-Type: text/html||||--B--|
 93.948
 [stderr]
 
