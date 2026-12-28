@@ -184,7 +184,7 @@ corpus/lang/reply_continuation_parks_holding_the_guard.rex	program	1	70	14	25	35
 corpus/lang/reply_at_nesting_two_reserves_again.rex	program	2	70	14	25	30	-	-
 corpus/lang/guarded_getter_waits_for_reply.rex	program	1	70	14	25	30	-	-
 corpus/lang/guard_on_waits_in_an_unguarded_method.rex	program	6	70	14	25	36	-	-
-corpus/lang/guard_deadlock_two_activities.rex	program	2	70	14	25	30	-	-
+corpus/lang/guard_deadlock_two_activities.rex	program	10	70	14	25	30	-	-
 corpus/lang/message_wait_deadlock.rex	program	2	70	14	25	30	-	-
 corpus/lang/trace_object_guard_fields.rex	program	0	70	0	30	35	-	-
 corpus/lang/method_set_unguarded_is_not_reserved.rex	program	2	70	14	25	30	-	-

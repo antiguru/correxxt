@@ -1,6 +1,6 @@
-count 21
+count 29
 -- Main ends inside the pinned yield of a started activity spinning inside
--- INTERPRET; the program ends once that activity does, with main's status.
+-- a comparator; the program ends once that activity does, with main's status.
 g = .flag~new
 g~start('spin')
 do while g~started == 0
@@ -18,5 +18,13 @@ exit 3
   done = 0
 ::method spin unguarded
   self~started = 1
-  interpret "do while \self~done; end"
+  .array~of(1, 2)~sortWith(.spinning~new(self))
   say 'spin ended'
+::class spinning
+::method init
+  expose on
+  use arg on
+::method compare
+  expose on
+  do while \on~done; end
+  return -1

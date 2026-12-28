@@ -781,8 +781,8 @@ activities wait for the same thing, which of them gets it first, such as a
 line of a queue or a mutex, is not specified. Some blocking operations of the
 library hold every activity; they are the case of Deviation
 16. An activity that waits
-inside a nested construct, such as INTERPRET, the prologue of a package or the
-installation of a `::REQUIRES`, lets the others go on too, and goes on itself
+inside a nested construct, such as a method that `run` runs, the prologue of a
+package or the installation of a `::REQUIRES`, lets the others go on too, and goes on itself
 once its wait has ended, whatever they do then. Where more of them wait so than
 the interpreter has threads for, a wait that only an activity suspended beneath
 it can end is refused, as [Deviation 14](r:conc.locks.deviation.14) says.

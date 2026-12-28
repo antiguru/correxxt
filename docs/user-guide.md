@@ -50,7 +50,7 @@ Cranelift. It is off by default and unstable: like anything a non-default
 feature adds, it can change or go in any release. It changes only speed: a
 program does and prints the same with it as without it.
 Loops are compiled only after thousands of passes, so most programs run at
-about the same speed. The feature needs Rust 1.97 or later.
+about the same speed. The feature needs Rust 1.98 or later.
 
 ```sh
 cargo build --release --locked --features correxxt/jit
@@ -294,8 +294,9 @@ counts as a major one, as Cargo reads it.
 
 ## Known limits
 
-- Deeply nested calls raise `SYNTAX 11.1`. The implementation caps live call
-  activations at a hundred thousand, and available control-stack space can
+- Deeply nested calls and `INTERPRET`s raise `SYNTAX 11.1`. The implementation
+  caps live call activations and `INTERPRET` texts together at a hundred
+  thousand, and available control-stack space can
   cause the condition earlier.
   [Nesting](../spec/src/expressions/index.md#nesting)
 - The supported platforms are the ones CI tests: Linux on x86-64 and 32-bit
