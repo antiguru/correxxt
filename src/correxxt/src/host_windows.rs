@@ -881,6 +881,10 @@ pub(crate) type ConsoleKey = (Option<u8>, Vec<u8>);
 
 #[path = "host_windows/console_input.rs"]
 mod console_input;
+#[path = "host_windows/processes.rs"]
+mod processes;
+
+pub(crate) use processes::interrupt_command;
 
 pub(crate) fn console_key(stopped: &std::sync::atomic::AtomicBool) -> ConsoleKey {
     use console_input::ConsoleInput;

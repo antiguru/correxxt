@@ -6182,7 +6182,8 @@ impl Interp {
             self.unpark(activity);
             return true;
         } else if let Some(token) = record.parked_block
-            && record.blocked.abandon(token)
+            && let interrupts = record.halt_ends_command()
+            && record.blocked.abandon(token, interrupts)
         {
             table.in_flight -= 1;
             table.abandoned_blocks.push(token);

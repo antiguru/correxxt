@@ -309,6 +309,22 @@ jobs:
           & ./target/debug/rexx.exe src/correxxt/tests/windows-deviations.rex $env:RUNNER_TEMP $env:REXX_TEST_NAME
           if ($LASTEXITCODE -ne 0) { throw "$LASTEXITCODE Windows Deviation checks failed" }
 
+      # `r[conc.halt.pending.deviation.10]`: the assignment reads the output until every process that
+      # holds it has ended, so a process of the command that is left makes it take a minute.
+      - name: End the command that a halt interrupts
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'halted-command'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          $output = @(& ./target/debug/rexx.exe src/correxxt/tests/windows-halted-command.rex $dir) -join '|'
+          $seconds = [int]$clock.Elapsed.TotalSeconds
+          $expected = 'plain 1 -4|with start 1 -4|the program with its own console went on: 1'
+          if ($LASTEXITCODE -ne 0 -or $output -cne $expected -or $seconds -ge 40) {
+            throw "Expected '$expected', got '$output' after $seconds s (exit $LASTEXITCODE)"
+          }
+
       - name: Exercise RexxUtil with a Windows print queue
         shell: pwsh
         timeout-minutes: 2
