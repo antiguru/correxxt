@@ -5588,10 +5588,7 @@ impl Interp {
     fn empty_rest_level(&mut self) -> Option<Result<crate::ir::Level, Failure>> {
         let activation = self.activation();
         let table = activation.streams.as_deref()?;
-        if !table
-            .values()
-            .any(|entry| matches!(entry, crate::activation::StreamEntry::Replacement(_)))
-        {
+        if !table.has_replacements() {
             return None;
         }
         let len = crate::activation::body_of(&activation.program, activation.body)?

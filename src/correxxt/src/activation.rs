@@ -4,6 +4,7 @@ use crate::Interp;
 use crate::clause_clock::ClauseClock;
 use crate::options::ConditionSyntax;
 use crate::plan::{BodyKey, Plan, ProgramId};
+use crate::stream_table::StreamTable;
 use crate::trace::TraceMode;
 use correxxt_core::{HashSeed, KeyedHasher, KeyedNameMap, NameMap, ObjRef, SlotFrame};
 use correxxt_num::Settings;
@@ -422,24 +423,6 @@ pub(crate) struct Activation {
     /// when the owning activation first remembers a named stream.
     pub(crate) streams: Option<Box<StreamTable>>,
 }
-
-/// A named stream owned by an activation. A replacement may have its own
-/// `CLOSE`, so the owner sends it before leaving (spec: env.security.stream.close).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum StreamEntry {
-    Opened(ObjRef),
-    Replacement(ObjRef),
-}
-
-impl StreamEntry {
-    pub(crate) fn object(self) -> ObjRef {
-        match self {
-            Self::Opened(object) | Self::Replacement(object) => object,
-        }
-    }
-}
-
-pub(crate) type StreamTable = NameMap<Box<[u8]>, StreamEntry>;
 
 /// How control arrived at an activation.
 /// ```text
@@ -1452,7 +1435,7 @@ impl Activation {
         // The table's streams. An activation is a root, and a stream only
         // the table holds is reachable through nothing else.
         if let Some(table) = streams {
-            out.extend(table.values().map(|entry| entry.object()));
+            out.extend(table.objects());
         }
         // The convention's own values, which a moved `REPLY` continuation
         // also roots from its `CallContext`: this activation holds a
@@ -2276,10 +2259,11 @@ mod address_tests {
 mod method_tests {
     use super::{
         Activation, CallType, Entry, InstanceVar, IoConfigs, MethodIdentity, Replied, ReplyState,
-        StreamEntry, TraceEntry,
+        TraceEntry,
     };
     use crate::Interp;
     use crate::plan::Plan;
+    use crate::stream_table::StreamEntry;
     use crate::trace::TraceMode;
     use correxxt_core::ObjRef;
     use correxxt_parse::parse_program;
