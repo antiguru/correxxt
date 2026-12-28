@@ -1428,3 +1428,38 @@ pub(crate) fn request_shutdown(
         status
     }
 }
+
+/// The C library's number for the Windows error `number`, as the C library's own functions put it
+/// where they fail: a stream reports its errors in the C library's numbers, as on a Unix-like system.
+///
+/// The entries are the failures for which Microsoft's documentation of `_open`, `_sopen` and `_write`
+/// names a number. A number with no entry is `EINVAL`, the C library's number for an argument that it
+/// can't use.
+pub(crate) fn c_errno(number: i32) -> i32 {
+    match number {
+        0 => 0,
+        // ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND: a file or a directory of the path is not there.
+        2 | 3 => libc::ENOENT,
+        // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION: a read-only file opened for writing, a
+        // directory, or a file that another holder shares in no way that allows the access.
+        5 | 32 => libc::EACCES,
+        // ERROR_FILE_EXISTS, ERROR_ALREADY_EXISTS: the file that an exclusive create names is there.
+        80 | 183 => libc::EEXIST,
+        // ERROR_DISK_FULL: no space is left on the device.
+        112 => libc::ENOSPC,
+        _ => libc::EINVAL,
+    }
+}
+
+/// The C library's text for its error number `errno`.
+pub(crate) fn c_error_text(errno: i32) -> Vec<u8> {
+    // SAFETY: `strerror` answers a NUL-terminated string in a buffer of the calling thread, which is
+    // copied before the thread calls it again.
+    unsafe {
+        let text = libc::strerror(errno);
+        if text.is_null() {
+            return Vec::new();
+        }
+        std::ffi::CStr::from_ptr(text).to_bytes().to_vec()
+    }
+}

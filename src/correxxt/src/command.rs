@@ -40,9 +40,11 @@ pub(crate) fn whole_value(text: &[u8]) -> Option<i32> {
 #[cfg(not(windows))]
 const SHELL_DIRECTORY: &str = "/bin";
 
-/// What a shell answers for a command it could not find,
-/// and the one non-zero code raising `FAILURE` rather than `ERROR`.
-const UNKNOWN_COMMAND: i32 = 127;
+/// The return code of a command that could not be started. On a Unix-like system it is what a shell
+/// answers for a command it could not find, and the one return code of a child that raises `FAILURE`
+/// rather than `ERROR`. On Windows a child may end with 127 as with any other number, and a command
+/// that could not be started answers 1 and raises `FAILURE`.
+const UNKNOWN_COMMAND: i32 = if cfg!(windows) { 1 } else { 127 };
 
 /// `RXSUBCOM_NOTREG`: the return code for an environment no handler is
 /// registered for.
@@ -157,7 +159,7 @@ impl CommandOutcome {
     fn of(rc: i32) -> CommandOutcome {
         let status = match rc {
             0 => ReturnStatus::Normal,
-            UNKNOWN_COMMAND => ReturnStatus::Failure,
+            UNKNOWN_COMMAND if cfg!(unix) => ReturnStatus::Failure,
             _ => ReturnStatus::Error,
         };
         CommandOutcome {
@@ -302,6 +304,19 @@ pub(crate) struct Waited {
     rc: i32,
     out: Vec<u8>,
     err: Vec<u8>,
+    /// Whether the command was started and its end is known.
+    started: bool,
+}
+
+impl Waited {
+    /// What the command did: one that was not started raises `FAILURE` on every system.
+    fn outcome(&self) -> CommandOutcome {
+        let mut outcome = CommandOutcome::of(self.rc);
+        if !self.started {
+            outcome.status = ReturnStatus::Failure;
+        }
+        outcome
+    }
 }
 
 /// A command's child, whose wait runs off the baton
@@ -472,6 +487,7 @@ impl Blocks {
                     rc: INTERRUPTED,
                     out: Vec::new(),
                     err: std::mem::take(&mut blocked.captured_error),
+                    started: true,
                 });
                 blocked.halted = true;
                 if interrupts {
@@ -629,6 +645,7 @@ fn start(
             rc,
             out: Vec::new(),
             err: Vec::new(),
+            started: false,
         })
     };
     interp.sync_input_offset();
@@ -895,6 +912,7 @@ impl Interp {
             rc: INTERRUPTED,
             out: Vec::new(),
             err: Vec::new(),
+            started: true,
         })
     }
 
@@ -1000,6 +1018,7 @@ impl Interp {
                     rc: INTERRUPTED,
                     out: captured.out,
                     err: captured.err,
+                    started: true,
                 });
             }
             match receiver.recv_timeout(HALT_POLL) {
@@ -1102,7 +1121,7 @@ impl Interp {
         if io.is_none_or(|context| !context.redirects_error()) {
             self.write_err(&ended.err);
         }
-        finished.map(|()| CommandOutcome::of(ended.rc))
+        finished.map(|()| ended.outcome())
     }
 
     /// The call of a handler an extension registered: a direct one refuses

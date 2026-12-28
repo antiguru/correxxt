@@ -309,14 +309,27 @@ fn append_stream_errno(out: &mut Vec<u8>, errno: i32) {
     if errno == 0 {
         return;
     }
-    let text = std::io::Error::from_raw_os_error(errno).to_string();
-    // Strip the suffix Rust adds to the system's error text.
-    let text = text
-        .split_once(" (os error")
-        .map_or(text.as_str(), |(text, _)| text);
+    // The C library's text for its number, which is the system's on a Unix-like system.
+    #[cfg(windows)]
+    let text = crate::host::c_error_text(errno);
+    #[cfg(not(windows))]
+    let text = crate::builtin::rexxutil::messages::strerror(errno);
     if !text.is_empty() {
         out.push(b' ');
-        out.extend_from_slice(text.as_bytes());
+        out.extend_from_slice(&text);
+    }
+}
+
+/// The number that a stream reports for `error`, as the C library numbers errors, and `missing` for
+/// an error that has no number of the system's. On Windows the system's own number is put in the C
+/// library's terms.
+pub(super) fn stream_errno(error: &std::io::Error, missing: i32) -> i32 {
+    match error.raw_os_error() {
+        #[cfg(windows)]
+        Some(number) => crate::host::c_errno(number),
+        #[cfg(not(windows))]
+        Some(number) => number,
+        None => missing,
     }
 }
 
@@ -373,8 +386,8 @@ pub(super) fn open(
     state.mode = correxxt_core::OpenMode::default();
     state.set_append_extent(0);
     let (standard, handle) = (state.standard.is_some(), state.handle.is_some());
-    if let Some(error) = lost {
-        return ran(open_failed(interp, receiver, &error)?);
+    if let Some(number) = lost {
+        return ran(refused(interp, receiver, number)?);
     }
     if standard {
         if handle {
@@ -754,7 +767,11 @@ fn open_failed(
     receiver: ObjRef,
     error: &std::io::Error,
 ) -> Result<Option<ObjRef>, Failure> {
-    let number = host_number(error);
+    refused(interp, receiver, host_number(error))
+}
+
+/// [`open_failed`] for the error `number`, in the C library's terms.
+fn refused(interp: &mut Interp, receiver: ObjRef, number: i32) -> Result<Option<ObjRef>, Failure> {
     notready(
         interp,
         receiver,
@@ -988,18 +1005,17 @@ fn ensure_owned_stdout_file(
 /// Closes what an open stream holds before it is opened again, and answers the error of a write
 /// that it held and that failed (`bif.stream.write.failed.close`). A program's own stream on standard
 /// output keeps its file, with its positions.
-fn close_before_open(
-    interp: &mut Interp,
-    receiver: ObjRef,
-) -> Result<Option<std::io::Error>, Failure> {
+fn close_before_open(interp: &mut Interp, receiver: ObjRef) -> Result<Option<i32>, Failure> {
     let owned = owned_stdout_alias(interp, receiver)?;
     release_held(interp, receiver)?;
     let state = require_mut(interp, receiver)?;
     if owned {
         let flushed = state.open.as_mut().map(correxxt_core::OpenFile::flush);
-        return Ok(flushed.and_then(Result::err));
+        return Ok(flushed
+            .and_then(Result::err)
+            .map(|error| host_number(&error)));
     }
-    Ok(close_file(state).map(std::io::Error::from_raw_os_error))
+    Ok(close_file(state))
 }
 
 /// A write of `bytes` to a standard stream: 0, or `residual` with NOTREADY raised. `.STDIN` refuses
@@ -1036,7 +1052,7 @@ fn standard_write(
             return notready(
                 interp,
                 receiver,
-                StreamStatus::Error(error.raw_os_error().unwrap_or(0)),
+                StreamStatus::Error(stream_errno(&error, 0)),
                 residual.to_vec(),
             );
         }
@@ -1247,7 +1263,7 @@ fn charin_now(
             if transient && error.kind() == std::io::ErrorKind::Interrupted {
                 interp.serve_signal_now();
             }
-            let errno = error.raw_os_error().unwrap_or(0);
+            let errno = stream_errno(&error, 0);
             return notready(interp, receiver, StreamStatus::Error(errno), Vec::new());
         }
     };
@@ -1673,7 +1689,7 @@ fn read_record(
     let wanted = record_remainder(from, record_length);
     let (bytes, errno) = match read_at(open, offset_of(from), wanted) {
         Ok(bytes) => (bytes, 0),
-        Err(error) => (Vec::new(), error.raw_os_error().unwrap_or(0)),
+        Err(error) => (Vec::new(), stream_errno(&error, 0)),
     };
     open.read_position = position_after(from, bytes.len());
     Ok(RecordRead { from, bytes, errno })
@@ -1729,7 +1745,7 @@ fn next_line(interp: &mut Interp, receiver: ObjRef) -> Result<Option<Vec<u8>>, F
         // line read so far waits for the next read (`r[bif.linein.transient]`).
         Err(error) if transient && error.kind() == std::io::ErrorKind::Interrupted => {
             interp.serve_signal_now();
-            let errno = error.raw_os_error().unwrap_or(0);
+            let errno = stream_errno(&error, 0);
             notready(interp, receiver, StreamStatus::Error(errno), Vec::new())?;
             Ok(None)
         }
@@ -1895,7 +1911,7 @@ pub(super) fn charout(
             Ok(Some(interp.text(b"0")))
         }
         Err(error) => {
-            let errno = error.raw_os_error().unwrap_or(0);
+            let errno = stream_errno(&error, 0);
             notready(interp, receiver, StreamStatus::Error(errno), residual)
         }
     }
@@ -2046,7 +2062,7 @@ pub(super) fn lineout(
             Ok(Some(interp.text(b"0")))
         }
         Err(error) => {
-            let errno = error.raw_os_error().unwrap_or(0);
+            let errno = stream_errno(&error, 0);
             notready(interp, receiver, StreamStatus::Error(errno), b"1".to_vec())
         }
     }
@@ -2259,7 +2275,7 @@ fn complete_record(interp: &mut Interp, receiver: ObjRef) -> Result<Option<i32>,
     }
     match write_with_blanks(open, at, &[], room) {
         Ok(()) => Ok(None),
-        Err(error) => Ok(Some(error.raw_os_error().unwrap_or(0))),
+        Err(error) => Ok(Some(stream_errno(&error, 0))),
     }
 }
 
@@ -2307,7 +2323,7 @@ fn write_record(
     match write_with_blanks(open, at, &data, room) {
         Ok(()) => Ok(Some(interp.text(b"0"))),
         Err(error) => {
-            let errno = error.raw_os_error().unwrap_or(0);
+            let errno = stream_errno(&error, 0);
             notready(interp, receiver, StreamStatus::Error(errno), b"1".to_vec())
         }
     }
@@ -2600,9 +2616,9 @@ const EACCES: i32 = libc::EACCES;
 /// The host's number for a read of a file that is open for writing only.
 #[cfg(not(windows))]
 const NOT_FOR_READING: i32 = libc::EBADF;
-/// `ERROR_ACCESS_DENIED`.
+/// `ERROR_ACCESS_DENIED`, in the C library's terms.
 #[cfg(windows)]
-const NOT_FOR_READING: i32 = 5;
+const NOT_FOR_READING: i32 = libc::EACCES;
 
 /// `seek(options)`, `position(options)` and their commands (`bif.stream.seek`,
 /// `bif.stream.seek.line`, `class.stream.seek`): moves a position and answers the new one.
@@ -2742,7 +2758,7 @@ fn refused_position(open: &mut correxxt_core::OpenFile, at: i64) -> Option<i32> 
             let _ = file.seek(SeekFrom::Start(back));
             None
         }
-        Err(error) => Some(error.raw_os_error().unwrap_or(0)),
+        Err(error) => Some(stream_errno(&error, 0)),
     }
 }
 
@@ -2826,7 +2842,7 @@ fn close_file(state: &mut correxxt_core::StreamState) -> Option<i32> {
 }
 
 fn errno_of(written: std::io::Result<()>) -> Option<i32> {
-    Some(written.err()?.raw_os_error().unwrap_or(0))
+    Some(stream_errno(&written.err()?, 0))
 }
 
 /// A standard output or error stream hands the interpreter's buffer for its
@@ -2841,7 +2857,7 @@ pub(super) fn flush(
     hand_over_standard(interp, receiver)?;
     let state = require_mut(interp, receiver)?;
     if let Some(Err(error)) = state.open.as_mut().map(correxxt_core::OpenFile::flush) {
-        let errno = error.raw_os_error().unwrap_or(0);
+        let errno = stream_errno(&error, 0);
         let answer = format!("ERROR:{errno}").into_bytes();
         return notready(interp, receiver, StreamStatus::Error(errno), answer);
     }

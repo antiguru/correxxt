@@ -251,6 +251,21 @@ jobs:
           }
           if ($smoke.ExitCode -ne 0) { throw "RxSock smoke failed at check $($smoke.ExitCode)" }
 
+      - name: Check what commands and streams answer on Windows
+        shell: pwsh
+        run: |
+          # A file that another process holds and shares in no way, for a sharing violation.
+          $held = Join-Path $env:RUNNER_TEMP 'host-smoke-held.txt'
+          $holder = [IO.File]::Open($held, 'Create', 'ReadWrite', 'None')
+          try {
+            $env:REXX_TEST_HELD_FILE = $held
+            & ./target/debug/rexx.exe src/correxxt/tests/windows-host-smoke.rex
+            if ($LASTEXITCODE -ne 0) { throw "Host smoke failed at check $LASTEXITCODE" }
+          } finally {
+            $holder.Dispose()
+            Remove-Item -LiteralPath $held
+          }
+
       - name: Exercise Windows RexxUtil filesystem routines
         shell: pwsh
         run: |
