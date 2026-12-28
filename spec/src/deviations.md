@@ -2932,7 +2932,7 @@ ooRexx on Windows doesn't look there when `new` or `newFile` of `Routine` was
 given a name whose last separator is `/`, and `findProgram` answers `.nil`. It
 does after `rexx C:/dir/called.rex` and `call 'C:/dir/called.rex'`. Its manual
 names the caller's directory as the first place of the search, so this is a bug
-of ooRexx. Ruled by the owner on 2026-12-27 (#2362).
+of ooRexx, upstream bug #2346. Ruled by the owner on 2026-12-27 (#2362).
 
 ## 304. A temporary name that Windows does not allow
 
