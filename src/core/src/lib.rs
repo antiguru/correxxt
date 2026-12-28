@@ -43,7 +43,7 @@ pub use hash_table::{HashEntry, HashTable, NO_ENTRY, SLOT_DELETED, SLOT_EMPTY};
 pub use heap::SharingCount;
 pub use heap::{CollectStats, Heap};
 pub use roots::{
-    ActivityRoots, FrameAliases, FrameId, Parked, RootSet, SlotFrame, SlotRef, VarSlot,
+    ActivityRoots, FrameAliases, FrameId, IdleRoots, Parked, RootSet, SlotFrame, SlotRef, VarSlot,
 };
 pub use slots::ArraySlots;
 pub use tails::Tails;

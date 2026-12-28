@@ -12,6 +12,7 @@ const SLOT_FITS: &str = "the heap admits only slot indices that fit a u32";
 
 /// A slot carries its generation whether occupied or not, so that a handle
 /// minted before a sweep cannot read the slot's next occupant.
+#[derive(Clone)]
 enum Slot {
     Free { generation: u32 },
     Live { object: Object, generation: u32 },
@@ -81,6 +82,7 @@ pub struct CollectStats {
     pub live_bytes: usize,
 }
 
+#[derive(Clone)]
 pub struct Heap {
     slots: Vec<Slot>,
     /// Each slot's [`Kind`].

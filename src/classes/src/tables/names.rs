@@ -9,13 +9,14 @@ use std::rc::Rc;
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub(super) struct NameId(u32);
 
+#[derive(Clone)]
 struct Entry {
     text: Rc<[u8]>,
     holders: usize,
 }
 
 /// See the module.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(super) struct Names {
     ids: NameMap<Rc<[u8]>, NameId>,
     /// By the number of the name. A number in `free` has a stale entry.

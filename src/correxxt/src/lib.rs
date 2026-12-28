@@ -279,6 +279,8 @@ mod version;
 // and the classification a `TRACE`/`TRACE VALUE` setting goes through to
 // become one. The `Op::Clause` region, its loop drivers and the trace ops own
 // *when* to call into this module; this module owns only the bytes.
+mod template;
+mod threads;
 mod trace;
 use trace::ChunkTrace;
 
@@ -2317,6 +2319,12 @@ struct Interp {
     /// The threads native calls and blocking operations run on; last, so
     /// that every island value is dropped before its threads end.
     pool: crate::scheduler::Pool,
+    /// Whether the environment or a simulation gave [`Interp::hash_seed`], which such a run keeps:
+    /// it neither starts from a copy nor leaves one.
+    hash_seed_named: bool,
+    /// Keeps the thread's copy that this was made from out of use. Last, so that it drops after
+    /// every `Rc` the two share.
+    template: Option<template::Lease>,
 }
 
 /// Where one installed `::ROUTINE` lives: which loaded program, and which of
@@ -2511,7 +2519,7 @@ struct InstalledMethodBody {
 /// [`Interp::method_bodies`]' map, read through `Deref` and written only
 /// through the methods here, each of which takes a new
 /// [`MethodBodies::version`]: what a send site's memo of a body checks.
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct MethodBodies {
     map: NameMap<MethodId, InstalledMethodBody>,
     version: u64,
@@ -2931,6 +2939,7 @@ impl Interp {
         };
         with_session_variable(&mut env);
         let hash_seed = hash_seed_of(&env, None);
+        let hash_seed_named = names_hash_seed(&env);
         // The creating thread holds the baton until a driver exit releases it.
         let baton = crate::sync::Arc::new(crate::island::InterpBaton::new());
         baton.acquire();
@@ -2997,6 +3006,7 @@ impl Interp {
             switch: None,
             sim: None,
             hash_seed,
+            hash_seed_named,
             slice_deferred: false,
             chunks: NameMap::default(),
             retired_chunks: Vec::new(),
@@ -3089,6 +3099,7 @@ impl Interp {
             global_references: correxxt_api::handles::Counted::new(&handle_space),
             handle_space,
             sim_key: None,
+            template: None,
             borrowed_native_handles: FxHashMap::default(),
             command_handlers: FxHashMap::default(),
             environments: command::Environments::default(),
@@ -3218,13 +3229,23 @@ impl Interp {
     }
 
     /// Runs the interpreter's own Rexx-written library, which runs at startup
-    /// with the REXX package as its one argument.
+    /// with the REXX package as its one argument, or takes over a copy of an
+    /// interpreter where it has run ([`template`]).
     pub(crate) fn bootstrap_library(&mut self) -> Result<(), Failure> {
         debug_assert!(
             self.object_model.is_none(),
             "the library bootstrap must build the object model, so nothing may have forced \
              the shipped one before it runs"
         );
+        if template::adopt(self) {
+            #[cfg(test)]
+            ir::drive::suspend_counters();
+            self.mint_local_directory();
+            self.collections_before_program = self.heap.collections_performed();
+            #[cfg(test)]
+            ir::drive::resume_counters();
+            return Ok(());
+        }
         let model = dispatch::ObjectModel::bootstrap(&mut || self.heap.mint_class());
         self.install_object_model(model);
         self.library_bootstrap = true;
@@ -3240,6 +3261,7 @@ impl Interp {
         self.executable_objects.seal();
         self.classes().forget_dropped_methods();
         if outcome.is_ok() {
+            template::offer(self);
             self.mint_local_directory();
         }
         // **Every per-run instrument reads from here, not from process
@@ -4417,6 +4439,8 @@ impl Interp {
             standard_transient: _,
             sink_errors: _,
             command_words: _,
+            template: _,
+            hash_seed_named: _,
             command_words_base: _,
         } = self;
         activity.object_roots(out);
@@ -4919,6 +4943,11 @@ fn named_hash_seed(environment: &[(Vec<u8>, Vec<u8>)]) -> Result<Option<u64>, St
         .map_or(Ok(None), |(_, value)| parse_hash_seed(value))
 }
 
+/// Whether `environment` has a [`HASH_SEED_ENV`] value, refused or not.
+fn names_hash_seed(environment: &[(Vec<u8>, Vec<u8>)]) -> bool {
+    !matches!(named_hash_seed(environment), Ok(None))
+}
+
 /// The hash seed of a run: the one [`HASH_SEED_ENV`] in `environment` names,
 /// else the simulation seed's, else a random one. A value
 /// [`parse_hash_seed`] refuses counts as unset, and
@@ -5351,27 +5380,30 @@ fn on_thread_of<T: Send + 'static>(
     let (deliver, delivered) = std::sync::mpsc::channel();
     #[cfg(test)]
     let family = libraries::round_gate::family();
-    let interpreter = std::thread::Builder::new()
-        .name("rexx-interp".to_string())
-        .stack_size(stack)
-        .spawn(move || {
-            #[cfg(test)]
-            libraries::round_gate::started_by(family);
-            signal::receive();
-            let (outcome, kept) = body();
-            let _ = deliver.send(outcome);
-            free_ended();
-            if let Some(interp) = kept {
-                interp.wind_down();
+    threads::run(stack, move || {
+        #[cfg(test)]
+        libraries::round_gate::started_by(family);
+        signal::receive();
+        let (outcome, kept) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)) {
+            Ok(ran) => ran,
+            Err(panic) => {
+                let _ = deliver.send(Err(panic));
+                // Ends this thread, so that no other interpreter runs on it. The hook has
+                // reported the panic.
+                std::panic::resume_unwind(Box::new(()));
             }
-        })
-        .expect("spawning the interpreter thread");
+        };
+        let _ = deliver.send(Ok(outcome));
+        free_ended();
+        if let Some(interp) = kept {
+            interp.wind_down();
+        }
+    })
+    .expect("spawning the interpreter thread");
     match delivered.recv() {
-        Ok(outcome) => outcome,
-        Err(_) => match interpreter.join() {
-            Err(panic) => std::panic::resume_unwind(panic),
-            Ok(()) => unreachable!("the interpreter thread ended without an outcome"),
-        },
+        Ok(Ok(outcome)) => outcome,
+        Ok(Err(panic)) => std::panic::resume_unwind(panic),
+        Err(_) => unreachable!("the interpreter thread ended without an outcome"),
     }
 }
 
@@ -5605,6 +5637,7 @@ fn execute_kept(
     // hashes made under the seed of its time, so the seed never changes once
     // one is made.
     interp.hash_seed = hash_seed_of(&interp.env, sim_config);
+    interp.hash_seed_named = sim_config.is_some() || names_hash_seed(&interp.env);
     interp.warn_of_refused_hash_seed();
     // Before the bootstrap too, which mints the first handles: a simulated
     // run's handles follow its seed.

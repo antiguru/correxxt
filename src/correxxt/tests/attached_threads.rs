@@ -2307,6 +2307,41 @@ fn an_embedding_hosts_next_instance_reads_a_changed_package() {
     );
 }
 
+/// An instance finds nothing of what a program left in an earlier one, also where it starts from
+/// the copy that its thread keeps of the installed library: twelve instances, some of them live at
+/// once, answer the same. With the same driver, the oracle's find the changed class and what is in
+/// `.environment`.
+// spec: env.objects.deviation.85
+#[test]
+fn an_embedding_hosts_instances_find_nothing_of_earlier_ones() {
+    let answer = "The Array class 0 0 57 0 1 left: a changed class left left";
+    let expected: String = (1..=12).map(|run| format!("{run} {answer}\n")).collect();
+    assert_eq!(
+        run_driver("hostcopies", &[&fixture("left.rex").display().to_string()]),
+        (expected, String::new(), 0)
+    );
+}
+
+/// A host that blocks SIGTERM to wait for it gets the signal, also while the thread its instance
+/// ran on waits for the next one.
+#[test]
+fn a_host_that_waits_for_a_signal_gets_it_after_an_instance() {
+    assert_eq!(
+        run_driver("hostsigwait", &[]),
+        ("SIGTERM\n".to_string(), String::new(), 0)
+    );
+}
+
+/// A host forks 200 children, each right after an interpreter of its own ended: programs run in
+/// every child. The oracle, with the same driver, does the same.
+#[test]
+fn a_forked_child_of_a_host_runs_programs() {
+    assert_eq!(
+        run_driver("hostfork", &[]),
+        ("200 of 200\n".to_owned(), String::new(), 0)
+    );
+}
+
 /// An embedding host lowers the limit on its stack after its first call: a call that recurses
 /// without end is refused with 11.1 within the new limit. The oracle, with the same driver,
 /// overflows the stack and dies.

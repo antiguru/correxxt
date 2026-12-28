@@ -267,6 +267,9 @@ Expected output: `Hello, Ada`. Windows finds `rexx.dll` in the host's own
 directory or on `PATH`, so either copy the DLLs from `bin\` beside
 `host.exe` or put `bin\` on `PATH` as above.
 
+A host that forks can run programs in the child too, but should fork only
+while none of its threads runs a program: the child can hang otherwise.
+
 ## Output, memory and the shared service
 
 - Standard output going to a file or pipe is normally buffered. When you merge

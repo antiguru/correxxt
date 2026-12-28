@@ -44,6 +44,7 @@ pub(super) struct Place {
 }
 
 /// The classes of an order, first to last, each once.
+#[derive(Clone)]
 pub(super) struct Order {
     pub(super) places: Box<[Place]>,
     /// The same classes by their objects.

@@ -66,13 +66,14 @@ pub(crate) struct ProgramHold(#[allow(dead_code)] Rc<ProgramId>);
 
 /// One slot of [`Programs`]: the id it answers to and that id's program.
 /// A freed slot holds an id not yet issued.
+#[derive(Clone)]
 struct ProgramSlot {
     id: ProgramId,
     program: Option<Rc<LoadedProgram>>,
 }
 
 /// What stands for one slot's package.
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct PackageSlot {
     /// The object standing for the program's package, once built.
     package: Option<ObjRef>,
@@ -83,7 +84,7 @@ struct PackageSlot {
 
 /// Every program the loader has issued an id for, and what stands for each
 /// one's package. A freed slot is reused under the next generation.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct Programs {
     slots: Vec<ProgramSlot>,
     packages: Vec<PackageSlot>,

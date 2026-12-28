@@ -86,7 +86,7 @@ impl HashKind {
 /// is `stamp`. Every answer is a function of the superclass lists and the
 /// registered names alone, and the stamp moves with either, so a class that
 /// `inherit`s, `uninherit`s or is defined at run time is classified afresh.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct HashKinds {
     stamp: u64,
     kinds: NameMap<ObjRef, HashKind>,

@@ -41,6 +41,23 @@ pub(crate) fn unblocked<R>(wait: impl FnOnce() -> R) -> R {
 pub(crate) fn block() {}
 pub(crate) fn receive() {}
 
+/// The signals that a thread blocks, of which there are none.
+#[derive(Clone, Copy)]
+pub(crate) struct Mask;
+
+impl Mask {
+    pub(crate) fn here() -> Self {
+        Mask
+    }
+
+    pub(crate) fn every() -> Self {
+        Mask
+    }
+
+    #[expect(clippy::unused_self, reason = "the other hosts set it")]
+    pub(crate) fn set(&self) {}
+}
+
 /// A thread whose system call a halt breaks off, of which there is none.
 pub(crate) struct Interrupter;
 

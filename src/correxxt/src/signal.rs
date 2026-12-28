@@ -329,12 +329,17 @@ fn errno_location() -> *mut libc::c_int {
 
 /// The halting signals as a set.
 fn halting() -> libc::sigset_t {
+    signals(HALTING.map(|(signal, _)| signal))
+}
+
+/// `members` as a set.
+fn signals<const COUNT: usize>(members: [libc::c_int; COUNT]) -> libc::sigset_t {
     // SAFETY: the set is initialised by `sigemptyset` before it is added to,
     // through a pointer to a live local.
     unsafe {
         let mut set: libc::sigset_t = std::mem::zeroed();
         libc::sigemptyset(&raw mut set);
-        for (signal, _) in HALTING {
+        for signal in members {
             libc::sigaddset(&raw mut set, signal);
         }
         set
@@ -349,6 +354,32 @@ fn mask(how: libc::c_int, set: &libc::sigset_t) -> libc::sigset_t {
         let mut before: libc::sigset_t = std::mem::zeroed();
         libc::pthread_sigmask(how, set, &raw mut before);
         before
+    }
+}
+
+/// The signals that a thread blocks.
+#[derive(Clone, Copy)]
+pub(crate) struct Mask(libc::sigset_t);
+
+impl Mask {
+    /// This thread's.
+    pub(crate) fn here() -> Mask {
+        Mask(mask(libc::SIG_BLOCK, &signals([])))
+    }
+
+    /// One that blocks every signal.
+    pub(crate) fn every() -> Mask {
+        // SAFETY: `sigfillset` initialises the live local that its pointer is to.
+        unsafe {
+            let mut set: libc::sigset_t = std::mem::zeroed();
+            libc::sigfillset(&raw mut set);
+            Mask(set)
+        }
+    }
+
+    /// Makes it this thread's.
+    pub(crate) fn set(&self) {
+        mask(libc::SIG_SETMASK, &self.0);
     }
 }
 

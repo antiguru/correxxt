@@ -14,7 +14,7 @@ mod tests;
 
 /// The classes of an interpreter. Everything about their methods and their
 /// places among each other is asked of the [`ClassTables`] it derefs to.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct ClassRegistry {
     tables: ClassTables,
     next_method: u32,

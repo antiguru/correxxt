@@ -4,6 +4,7 @@
 
 use rustc_hash::FxHashMap;
 use std::cell::Cell;
+use std::rc::Rc;
 
 use correxxt_core::{BehaviourId, Body, NativeObject, ObjRef};
 
@@ -227,8 +228,10 @@ static LOCAL_SEQUENCE: &[&str] = &[
 
 /// `.environment` and `.local`, and the classes the other reflection names are
 /// built from.
+#[derive(Clone)]
 pub(crate) struct EnvironmentModel {
-    directories: env_seam::Directories,
+    /// Never changed, and shared with the copies of this model: what the module holds has no `Clone`.
+    directories: Rc<env_seam::Directories>,
     /// The item standing in for an entry the directory holds and this crate
     /// does not build: one the library bootstrap fills, which no program reads
     /// unfilled. A write replaces one in place, which keeps the order.
@@ -441,7 +444,7 @@ impl Interp {
         self.roots.activity_mut().pop_frame(frame);
 
         EnvironmentModel {
-            directories: env_seam::hold(environment, local),
+            directories: Rc::new(env_seam::hold(environment, local)),
             owed,
             views: [None, None],
             context,

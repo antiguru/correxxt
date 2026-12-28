@@ -720,35 +720,31 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
     // This thread waits for the instance to start, so the instance must not
     // wait for a library hook this thread is running.
     let lineage = crate::libraries::lineage();
-    let spawned = std::thread::Builder::new()
-        .name("rexx-interp".to_string())
-        .stack_size(crate::INTERPRETER_STACK_BYTES)
-        .spawn(move || {
-            crate::libraries::adopt(lineage);
-            crate::signal::receive();
-            let (outcome, kept) = crate::run_instance(
-                options,
-                Box::new(move |context, instance, inbox| {
-                    let _ = starting.inbox.set(inbox);
-                    let _ = starting.instance.set(instance);
-                    STARTING
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .push((context, starting));
-                }),
-            );
-            *ending
-                .0
-                .outcome
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(outcome);
-            drop(ending);
-            if let Some(interp) = kept {
-                interp.wind_down();
-            }
-        })
-        .ok()?;
-    drop(spawned);
+    crate::threads::run(crate::INTERPRETER_STACK_BYTES, move || {
+        crate::libraries::adopt(lineage);
+        crate::signal::receive();
+        let (outcome, kept) = crate::run_instance(
+            options,
+            Box::new(move |context, instance, inbox| {
+                let _ = starting.inbox.set(inbox);
+                let _ = starting.instance.set(instance);
+                STARTING
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push((context, starting));
+            }),
+        );
+        *ending
+            .0
+            .outcome
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(outcome);
+        drop(ending);
+        if let Some(interp) = kept {
+            interp.wind_down();
+        }
+    })
+    .ok()?;
     let mut state = shared.state();
     while state.context.is_none() && !state.ended {
         state = shared.wait(state);
