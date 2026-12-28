@@ -563,7 +563,7 @@ impl Interp {
         // caller -- the input reader's dispatcher, where the caller is the one
         // that sent the reader's `LINEIN`.
         let caller = sender.activation;
-        if self.input_dispatcher_takes(caller) {
+        if self.dispatcher_takes(caller) {
             return Ok(finish(result));
         }
         let name: Box<[u8]> = raise.condition.clone();
@@ -643,6 +643,7 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
+                    signals: Vec::new(),
                     // Which `INTERPRET` fragment's queue this joins. The
                     // raising activation is about to be popped and the depth
                     // is not its own -- a fragment does not push an activation
@@ -877,9 +878,12 @@ impl Interp {
         // add no line, the trapping one's callers among them: the object's
         // traceback has theirs, and the report names the clause it is raised
         // again in (`r[instr.raise.propagate]`).
-        let absorbed = match self.frame_at(sender.depth) {
-            Some(_) => trapper.max(sender.depth.saturating_sub(1)),
-            None => trapper,
+        // The root of an embedding's instance is no such level.
+        let received = (self.frame_at(sender.depth))
+            .is_some_and(|frame| !self.is_instance_root(frame.program_id));
+        let absorbed = match received {
+            true => trapper.max(sender.depth.saturating_sub(1)),
+            false => trapper,
         };
         self.activity.propagate_absorb = absorbed + self.fragments_within(absorbed);
         // A `REPLY` since the trap left the levels above the trapping one on
@@ -892,7 +896,7 @@ impl Interp {
         {
             self.propagate_after_reply(object)?;
         }
-        if self.frame_at(sender.depth).is_some() {
+        if received {
             raised.delivery.search = sender.search();
             raised.delivery.positionless = false;
             raised.position = 0;
@@ -1062,7 +1066,7 @@ impl Interp {
             false => Flow::Exit(result),
         };
         let caller = sender.activation;
-        if caller.is_some() && self.input_dispatcher_takes(caller) {
+        if caller.is_some() && self.dispatcher_takes(caller) {
             return Ok(finish(result));
         }
         let name = raised.condition.as_bytes();
@@ -1100,6 +1104,7 @@ impl Interp {
                     request: false,
                     polled: false,
                     wakes: false,
+                    signals: Vec::new(),
                     fragment_depth: self.sender_fragment_depth(&sender),
                     trace_failure: None,
                 });

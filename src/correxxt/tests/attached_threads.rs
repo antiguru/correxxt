@@ -944,11 +944,11 @@ fn a_callback_served_during_a_call_waits_for_a_guard_the_caller_holds() {
     );
 }
 
-/// Two activities call the extension from inside an `INTERPRET` at the same time, and each call then
+/// Two activities call the extension from inside a comparator at the same time, and each call then
 /// calls a routine that sleeps. Each routine goes on once its sleep is over, above the call that
 /// made it, and both calls return.
 #[test]
-fn a_callback_of_a_call_made_inside_an_interpret_ends_its_wait() {
+fn a_callback_of_a_call_made_inside_a_comparator_ends_its_wait() {
     assert_eq!(
         run("attach-pausewait", "pausewait.rex"),
         ("slept slept\ndone\n".to_owned(), String::new(), 0)
@@ -1092,7 +1092,7 @@ fn a_refusal_beside_a_blocked_callback_ends_the_program() {
         run_ours("attach-lostrefusal", "lostrefusal.rex"),
         (
             String::new(),
-            "correxxt: an entry-method assignment to \"ZZZ\" with no value is not implemented\n"
+            "correxxt: OBJECTNAME= on a String is refused because a String is value-based (Deviation 36)\n"
                 .to_owned(),
             120
         )
@@ -1135,7 +1135,7 @@ fn a_library_method_waits_for_its_lock_where_it_uses_a_variable() {
     );
 }
 
-/// Three activities use one object's guarded library method from inside an `INTERPRET`, where the
+/// Three activities use one object's guarded library method from inside a comparator, where the
 /// holder's messages sleep while the others wait: the holds take turns.
 // spec: native.calls.guard
 #[test]
@@ -1546,7 +1546,7 @@ fn a_callback_waiting_for_a_flag_a_sleeping_main_program_sets_is_reported() {
 }
 
 /// [`a_callback_waiting_for_a_flag_a_sleeping_main_program_sets_is_reported`] with a started
-/// activity that, half a second into the message's wait, waits in an INTERPRET on an event
+/// activity that, half a second into the message's wait, waits in a comparator on an event
 /// semaphore nothing posts. The message stops the main program where it is parked, and that
 /// pinned wait, no callback's, leaves the message's watch in place, so stderr still names the
 /// callback's wait for the flag after five seconds.
@@ -2135,34 +2135,6 @@ fn a_callback_after_terminate_is_refused() {
     );
 }
 
-/// An embedding host's program waits on an event semaphore that only a thread of the host posts,
-/// after it attaches: the host holds the instance, so the wait is not refused, and the routine
-/// answers once the thread has posted.
-// spec: conc.activities.deviation.20
-#[test]
-fn a_wait_an_embedding_hosts_thread_ends_is_not_refused() {
-    assert_eq!(
-        run_driver("hostwait", &["instance"]),
-        ("routine posted\n".to_owned(), String::new(), 0)
-    );
-}
-
-/// An embedding host's routine starts an activity that waits on an event semaphore nothing posts,
-/// and the host calls `Terminate`: the end of the run is not refused, and it waits for the
-/// activity for ever, as the oracle's does. The run is killed.
-// spec: conc.activities.deviation.20
-#[test]
-fn an_embedding_hosts_terminate_waits_for_a_wait_nothing_ends() {
-    // The host may still end the wait, so the end does not refuse it.
-    let (stdout, stderr, status) = run_driver_for("hostwait", &["terminate"], "3");
-    assert_eq!(
-        (stdout.as_str(), status),
-        ("routine started\n", KILLED),
-        "{stderr}"
-    );
-    assert!(!stderr.contains(UNENDING_WAIT), "{stderr}");
-}
-
 /// A host ends 1,600 instances one after the other: its memory stays level, and a thread attached
 /// to the first of them still finds it ended and detaches. The oracle, with the same driver,
 /// stays level too and answers a string to the attached thread.
@@ -2197,6 +2169,110 @@ fn an_ended_instance_is_refused_however_many_ended_since() {
             ),
             "{more} more"
         );
+    }
+}
+
+/// A condition that an embedding host's own call leaves with no Rexx code running names no program,
+/// package or line, and the host is no level of a stack: on the thread that created the instance
+/// as on one that attached. One that a native routine holds names the routine's package, and the
+/// message that ran the routine is a level of it. One with which a native routine returns to the
+/// host names nothing either.
+// spec: cond.information.object.unpositioned
+// spec: native.calls.condition-object.place
+#[test]
+fn an_embedding_host_is_no_level_of_a_condition() {
+    let calls = "\
+CallProgram: 3.901 PROGRAM [] POSITION none PACKAGE none, frames 0
+LoadPackage: 43.901 PROGRAM [] POSITION none PACKAGE none, frames 0
+SendMessage: 97.1 PROGRAM [] POSITION none PACKAGE none, frames 0
+RaiseException: 88.0 PROGRAM [] POSITION none PACKAGE none, frames 0
+CallRoutine: 42.3 PROGRAM [fails] POSITION 2 PACKAGE given, frames 1
+RAISE PROPAGATE: 42.3 PROGRAM [none] POSITION none PACKAGE none, frames 1
+in Rexx message 2 1
+in Rexx message 3 2
+in Rexx 2
+message below a native routine: 97.1 PROGRAM [inner] POSITION 3 PACKAGE given, frames 3
+  held: 97.1 PROGRAM [natives] POSITION none PACKAGE given, frames 1
+CallRoutine of a native routine: 97.1 PROGRAM [] POSITION none PACKAGE none, frames 1
+  held: 97.1 PROGRAM [natives] POSITION none PACKAGE given, frames 2
+CALL of a native routine: 97.1 PROGRAM [] POSITION none PACKAGE none, frames 2
+  held: 97.1 PROGRAM [natives] POSITION none PACKAGE given, frames 3
+SENDS: 97.1 PROGRAM [caller] POSITION 3 PACKAGE given, frames 3
+  held: 97.1 PROGRAM [natives] POSITION none PACKAGE given, frames 5
+  nested: 97.1 PROGRAM [caller] POSITION 3 PACKAGE given, frames 5
+RAISES: 88.0 PROGRAM [caller] POSITION 3 PACKAGE given, frames 3
+  nested: 88.0 PROGRAM [caller] POSITION 3 PACKAGE given, frames 5
+";
+    let expected = (format!("{calls}attached\n{calls}"), String::new(), 0);
+    assert_eq!(run_driver("hostcondition", &[]), expected);
+    if gate_mode() {
+        assert_eq!(run_oracle_driver("hostcondition", &[], SECONDS), expected);
+    }
+}
+
+/// An embedding host's program waits on an event semaphore that only a thread of the host posts,
+/// after it attaches: the host holds the instance, so the wait is not refused, and the routine
+/// answers once the thread has posted.
+// spec: conc.activities.deviation.20
+#[test]
+fn a_wait_an_embedding_hosts_thread_ends_is_not_refused() {
+    assert_eq!(
+        run_driver("hostwait", &["instance"]),
+        ("routine posted\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// An embedding host's routine starts an activity that waits on an event semaphore nothing posts,
+/// and the host calls `Terminate`: the end of the run is not refused, and it waits for the
+/// activity for ever, as the oracle's does. The run is killed.
+// spec: conc.activities.deviation.20
+#[test]
+fn an_embedding_hosts_terminate_waits_for_a_wait_nothing_ends() {
+    // The host may still end the wait, so the end does not refuse it.
+    let (stdout, stderr, status) = run_driver_for("hostwait", &["terminate"], "3");
+    assert_eq!(
+        (stdout.as_str(), status),
+        ("routine started\n", KILLED),
+        "{stderr}"
+    );
+    assert!(!stderr.contains(UNENDING_WAIT), "{stderr}");
+}
+
+/// A host registers a native library of its own, whose routines and methods a program calls. They
+/// reach the members of the interface that no other test does.
+// spec: native.calls.send.scope
+#[test]
+fn a_program_calls_the_library_its_host_registers() {
+    let expected = "\
+registered 1
+again 0
+types 1 1 1 0 0
+pointer 1
+40.1 for refuse()
+displayed 0 93 40
+scoped second first
+93.957 for sendScoped(a, \"who\", .second)
+93.957 for sendScoped(b, \"who\", .string)
+no method WHO for sendScoped(b, \"who\", .object)
+93.957 for sendScoped(b, \"who\", 5)
+93.957 for sendScoped(.third~new, \"who\", .string)
+text one one none
+text two one none
+";
+    let check = |(stdout, stderr, status): Answer| {
+        assert_eq!(stdout, expected, "{stderr}");
+        assert_eq!(status, 0, "{stderr}");
+        // What `DisplayCondition` wrote, but for the wording and the traceback.
+        let codes: Vec<&str> = stderr
+            .lines()
+            .filter_map(|line| line.strip_prefix("Error "))
+            .filter_map(|line| line.split([' ', ':']).next())
+            .collect();
+        assert_eq!(codes, ["93", "93.900", "40", "40.1"], "{stderr}");
+    };
+    check(run_driver("hostlibrary", &[]));
+    if gate_mode() {
+        check(run_oracle_driver("hostlibrary", &[], SECONDS));
     }
 }
 

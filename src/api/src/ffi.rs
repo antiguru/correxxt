@@ -6367,12 +6367,23 @@ pub mod classic {
         }
     }
 
-    /// `RexxSetHalt` aimed at this thread, which runs a native call of an activity no
-    /// `RexxStart` started: that call's activity halted at its next clause: the
-    /// activity running on the thread named is the one found.
-    /// hostemu's `HI` command makes this call from its handler. `false` where this thread runs
-    /// no native call.
+    /// `RexxSetHalt` aimed at this thread: the activity whose native call the thread runs is
+    /// halted at its next clause. hostemu's `HI` command makes this call from its handler.
+    /// `false` where this thread runs no native call.
     pub fn halt_calling() -> bool {
+        ask_calling(|reached| reached.halt(false))
+    }
+
+    /// `RexxSetTrace` (`on`) and `RexxResetTrace` aimed at this thread: the external trace of
+    /// the activity whose native call the thread runs, as `SetThreadTrace` sets it. `false`
+    /// where this thread runs no native call.
+    pub fn trace_calling(on: bool) -> bool {
+        ask_calling(|reached| reached.set_trace(false, on))
+    }
+
+    /// `ask` of the activity whose native call this thread runs; `false` where it runs none, or
+    /// one whose call was abandoned.
+    fn ask_calling(ask: impl FnOnce(&Reached<'_>)) -> bool {
         // SAFETY: as in `calling`.
         let Some(calling) = (unsafe { CALLING.get().cast::<Entered<'_>>().as_ref() }) else {
             return false;
@@ -6384,7 +6395,7 @@ pub mod classic {
         if reached.abandoned {
             return false;
         }
-        reached.halt(false);
+        ask(&reached);
         true
     }
 

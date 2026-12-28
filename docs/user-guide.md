@@ -50,7 +50,7 @@ Cranelift. It is off by default and unstable: like anything a non-default
 feature adds, it can change or go in any release. It changes only speed: a
 program does and prints the same with it as without it.
 Loops are compiled only after thousands of passes, so most programs run at
-about the same speed. The feature needs Rust 1.97 or later.
+about the same speed. The feature needs Rust 1.98 or later.
 
 ```sh
 cargo build --release --locked --features correxxt/jit
@@ -83,6 +83,50 @@ rexx hello.rex Ada
 
 Expected output: `Hello, Ada`. Correxxt provides no sandbox; do not run
 untrusted programs without operating-system isolation (see [Security](../SECURITY.md)).
+
+`rexx -h` lists the option words and the environment variables that the
+command reads.
+[Invocation](../spec/src/environment/invocation.md#the-forms-and-the-option-words)
+
+### A program in two files
+
+A program can load routines and classes from another file with `::REQUIRES`.
+Make two directories, `app` and `lib`, and save the following as
+`app/main.rex`. The main program's clauses come first, and the directives
+after them.
+
+```rexx
+say greeting('Ada')
+
+::requires 'greet.rex'
+```
+
+Save the following as `lib/greet.rex`.
+
+```rexx
+::routine greeting public
+  use arg name
+  return 'Hello,' name
+```
+
+Run it with `lib` in `REXX_PATH`:
+
+```sh
+REXX_PATH=$PWD/lib rexx app/main.rex
+```
+
+Expected output: `Hello, Ada`. A required file is looked for in the
+directory of the file that requires it, then in the current directory, then
+in each directory of `REXX_PATH` and then of `PATH`, separated by colons.
+Without `REXX_PATH` the run ends with error 43.901, `::REQUIRES file
+"greet.rex" not found`. If you see that error, check that the name in the
+directive matches the file's name, case included, and that its directory is
+in one of those places. A name without a period in its last part is tried
+with `.cls`, then the extension of the requiring file, then `.REX`, then
+`.rex`, and last as written. Each ending is looked for in all of the places
+before the next ending, so `greet.cls` in `REXX_PATH` is found before a file
+`greet` beside the program.
+[Search](../spec/src/environment/search.md#the-places)
 
 If your installation includes `rexxc` (not the Windows ZIP), check that it
 translates or compile it to an image and run that image:
@@ -250,8 +294,9 @@ counts as a major one, as Cargo reads it.
 
 ## Known limits
 
-- Deeply nested calls raise `SYNTAX 11.1`. The implementation caps live call
-  activations at a hundred thousand, and available control-stack space can
+- Deeply nested calls and `INTERPRET`s raise `SYNTAX 11.1`. The implementation
+  caps live call activations and `INTERPRET` texts together at a hundred
+  thousand, and available control-stack space can
   cause the condition earlier.
   [Nesting](../spec/src/expressions/index.md#nesting)
 - The supported platforms are the ones CI tests: Linux on x86-64 and 32-bit
@@ -260,9 +305,11 @@ counts as a major one, as Cargo reads it.
   request, 32-bit x86 runs part of it there and all of it on `main`, macOS
   runs it nightly, and Windows runs the API libraries' tests and smoke runs of
   the interpreter. The comparison with ooRexx itself, which runs the ooTest
-  suite and the corpus under both interpreters, runs nightly on Linux x86-64
-  only, and its results are in the
-  [conformance summary](https://antiguru.github.io/correxxt/conformance/). correxxt may build elsewhere, but nothing checks it there.
+  suite and the corpus under both interpreters, runs nightly on Linux x86-64,
+  and its results are in the
+  [conformance summary](https://antiguru.github.io/correxxt/conformance/). On
+  Windows and macOS the corpus alone runs under both, and the lists in `ci/`
+  name the programs that still differ there. correxxt may build elsewhere, but nothing checks it there.
   Host-specific routines vary by platform. The Linux release archives and the
   Debian package are built on Ubuntu 24.04 and checked to need glibc 2.39 at
   most, so they run on Ubuntu 24.04 and newer and on Debian 13. Older systems,
@@ -270,6 +317,7 @@ counts as a major one, as Cargo reads it.
   [Test workflow](../.github/workflows/test.yml),
   [macOS tests](../.github/workflows/macos-nightly.yml),
   [Windows checks](../.github/workflows/windows-check.yml),
+  [comparison on Windows and macOS](../.github/workflows/compare-engines.yml),
   [Release builds](../.github/workflows/release.yml)
 - Some packages that ooRexx installs are not included, so `::requires` finds one
   of them only when a copy is on the search path: `parser.cls` and

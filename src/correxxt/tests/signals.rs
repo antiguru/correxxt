@@ -630,50 +630,65 @@ fn sigint_ends_a_program_waiting_on_a_guard_when_and_a_sleep() {
 /// guard lock and for a message's result. The halt does not end such a wait
 /// by itself, but elsewhere the activity beneath takes its own halt and so
 /// ends what the wait waits for; beneath the wait it cannot run until the wait
-/// has ended. Each wait is in an INTERPRET while the activity beneath sleeps
-/// in one, and main takes the halt in the clause that waits. The activity
-/// lies beneath once no thread is left for it ([`with_no_thread_left`]). The
-/// oracle runs each activity on a thread of its own, so its waits end without
-/// a signal: these bytes are this crate's.
+/// has ended. Each wait is in the comparator of a sort while the activity
+/// beneath sleeps in one, and main takes the halt in the clause that waits.
+/// The class of the comparator that waits comes last. The activity lies
+/// beneath once no thread is left for it ([`with_no_thread_left`]). The oracle
+/// runs each activity on a thread of its own, so its waits end without a
+/// signal: these bytes are this crate's.
 const PINNED_WAITS: [(&str, &str); 3] = [
     (
         "call lineout 'fp.rex', 'signal on halt; call SysSleep 1; halt: return'\n\
          call lineout 'fp.rex'\nt = .loader~new~start('go')\ncall SysSleep 0.3\n\
-         say 'main waits'\ninterpret \"p = .Package~new('fp.rex')\"\nsay 'main got' p\n\
+         say 'main waits'\n.array~of(1, 2)~sortWith(.comparing~new)\n\
          ::requires 'orxmethod' LIBRARY\n\
-         ::class loader\n::method go\n  return .Package~new('fp.rex')\n",
+         ::class loader\n::method go\n  return .Package~new('fp.rex')\n\
+         ::class comparing\n::method compare\n\
+         \x20 p = .Package~new('fp.rex')\n  say 'main got' p\n  return -1\n",
         "       *-* ⟨101.20¦NEW¦Package⟩\n\
-         \x20    6 *-* p = .Package~new('fp.rex')\n\
-         \x20    6 *-* interpret \"p = .Package~new('fp.rex')\"\n\
-         Error 4 running PROGRAM line 6:  ⟨4⟩\n\
+         \x20   13 *-* p = .Package~new('fp.rex')\n\
+         \x20      *-* ⟨101.20¦SORTWITH¦Array⟩\n\
+         \x20    6 *-* .array~of(1, 2)~sortWith(.comparing~new)\n\
+         Error 4 running PROGRAM line 13:  ⟨4⟩\n\
          Error 4.1:  ⟨4.1¦HALT⟩\n",
     ),
     (
         "o = .holder~new\nt = o~start('hold')\ncall SysSleep 0.3\nsay 'main waits'\n\
-         interpret \"x = o~get\"\nsay 'main got' x\n::requires 'orxmethod' LIBRARY\n\
-         ::class holder\n::method hold\n  interpret 'call SysSleep 1'\n\
-         ::method get\n  return 'got'\n",
-        "    10 *-* call SysSleep 1\n\
-         \x20   10 *-* interpret 'call SysSleep 1'\n\
-         Error 4 running PROGRAM line 10:  ⟨4⟩\n\
+         .array~of(1, 2)~sortWith(.comparing~new(o))\n::requires 'orxmethod' LIBRARY\n\
+         ::class holder\n::method hold\n  .array~of(1, 2)~sortWith(.sleeping~new)\n\
+         ::method get\n  return 'got'\n\
+         ::class sleeping\n::method compare\n  call SysSleep 1\n  return -1\n\
+         ::class comparing\n::method init\n  expose on\n  use arg on\n\
+         ::method compare\n  expose on\n  x = on~get\n  say 'main got' x\n  return -1\n",
+        "    14 *-* call SysSleep 1\n\
+         \x20      *-* ⟨101.20¦SORTWITH¦Array⟩\n\
+         \x20    9 *-* .array~of(1, 2)~sortWith(.sleeping~new)\n\
+         Error 4 running PROGRAM line 14:  ⟨4⟩\n\
          Error 4.1:  ⟨4.1¦HALT⟩\n\
-         \x20    5 *-* x = o~get\n\
-         \x20    5 *-* interpret \"x = o~get\"\n\
-         Error 4 running PROGRAM line 5:  ⟨4⟩\n\
+         \x20   22 *-* x = on~get\n\
+         \x20      *-* ⟨101.20¦SORTWITH¦Array⟩\n\
+         \x20    5 *-* .array~of(1, 2)~sortWith(.comparing~new(o))\n\
+         Error 4 running PROGRAM line 22:  ⟨4⟩\n\
          Error 4.1:  ⟨4.1¦HALT⟩\n",
     ),
     (
         "t = .sleeper~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
-         interpret \"x = t~result\"\nsay 'main got' x\n::requires 'orxmethod' LIBRARY\n\
-         ::class sleeper\n::method go\n  interpret 'call SysSleep 1'\n  return 'slept'\n",
-        "     9 *-* call SysSleep 1\n\
-         \x20    9 *-* interpret 'call SysSleep 1'\n\
-         Error 4 running PROGRAM line 9:  ⟨4⟩\n\
+         .array~of(1, 2)~sortWith(.comparing~new(t))\n::requires 'orxmethod' LIBRARY\n\
+         ::class sleeper\n::method go\n  .array~of(1, 2)~sortWith(.sleeping~new)\n\
+         \x20 return 'slept'\n\
+         ::class sleeping\n::method compare\n  call SysSleep 1\n  return -1\n\
+         ::class comparing\n::method init\n  expose on\n  use arg on\n\
+         ::method compare\n  expose on\n  x = on~result\n  say 'main got' x\n  return -1\n",
+        "    12 *-* call SysSleep 1\n\
+         \x20      *-* ⟨101.20¦SORTWITH¦Array⟩\n\
+         \x20    8 *-* .array~of(1, 2)~sortWith(.sleeping~new)\n\
+         Error 4 running PROGRAM line 12:  ⟨4⟩\n\
          Error 4.1:  ⟨4.1¦HALT⟩\n\
          \x20      *-* ⟨101.20¦RESULT¦Message⟩\n\
-         \x20    4 *-* x = t~result\n\
-         \x20    4 *-* interpret \"x = t~result\"\n\
-         Error 4 running PROGRAM line 4:  ⟨4⟩\n\
+         \x20   20 *-* x = on~result\n\
+         \x20      *-* ⟨101.20¦SORTWITH¦Array⟩\n\
+         \x20    4 *-* .array~of(1, 2)~sortWith(.comparing~new(t))\n\
+         Error 4 running PROGRAM line 20:  ⟨4⟩\n\
          Error 4.1:  ⟨4.1¦HALT⟩\n",
     ),
 ];
@@ -690,9 +705,10 @@ fn with_no_thread_left(source: &str) -> String {
     format!(
         ".environment~waiting = 0; do 300; .occupier~new~start('go'); end; \
          do until .waiting = 300; call SysSleep 0.05; end; {source}\
-         ::class occupier\n::method go\n  signal on halt\n\
-         \x20 .environment~waiting = .waiting + 1\n\
-         \x20 interpret '.eventsemaphore~new~wait'\n  halt: return\n"
+         ::class occupier\n::method go\n  .environment~waiting = .waiting + 1\n\
+         \x20 .array~of(1, 2)~sortWith(.occupying~new)\n\
+         ::class occupying\n::method compare\n  signal on halt\n\
+         \x20 .eventsemaphore~new~wait\n  halt: return -1\n"
     )
 }
 
@@ -734,28 +750,32 @@ fn sigterm_ends_pinned_waits_only_a_buried_activity_can_end() {
 // spec: conc.activities.waiting, conc.halt.signal
 #[test]
 fn sigint_ends_nested_waits_as_the_activity_beneath_takes_its_halt() {
-    let sleeper = "     9 *-* call SysSleep 1\n\
-                   \x20    9 *-* interpret 'call SysSleep 1'\n";
+    let sleeper = "    12 *-* call SysSleep 1\n\
+                   \x20      *-* ⟨101.20¦SORTWITH¦Array⟩\n\
+                   \x20    8 *-* .array~of(1, 2)~sortWith(.sleeping~new)\n";
     let expected = [
-        "     6 *-* p = .Package~new('fp.rex')\n\
-         \x20    6 *-* interpret \"p = .Package~new('fp.rex')\"\n\
-         Error 4 running PROGRAM line 6:  ⟨4⟩\n\
+        "    13 *-* p = .Package~new('fp.rex')\n\
+         \x20      *-* ⟨101.20¦SORTWITH¦Array⟩\n\
+         \x20    6 *-* .array~of(1, 2)~sortWith(.comparing~new)\n\
+         Error 4 running PROGRAM line 13:  ⟨4⟩\n\
          Error 4.1:  ⟨4.1¦HALT⟩\n"
             .to_string(),
-        "    10 *-* call SysSleep 1\n\
-         \x20   10 *-* interpret 'call SysSleep 1'\n\
-         Error 4 running PROGRAM line 10:  ⟨4⟩\n\
+        "    14 *-* call SysSleep 1\n\
+         \x20      *-* ⟨101.20¦SORTWITH¦Array⟩\n\
+         \x20    9 *-* .array~of(1, 2)~sortWith(.sleeping~new)\n\
+         Error 4 running PROGRAM line 14:  ⟨4⟩\n\
          Error 4.1:  ⟨4.1¦HALT⟩\n\
-         \x20   12 *-* return 'got'\n\
-         \x20    5 *-* x = o~get\n\
-         \x20    5 *-* interpret \"x = o~get\"\n\
-         Error 4 running PROGRAM line 12:  ⟨4⟩\n\
+         \x20   11 *-* return 'got'\n\
+         \x20   22 *-* x = on~get\n\
+         \x20      *-* ⟨101.20¦SORTWITH¦Array⟩\n\
+         \x20    5 *-* .array~of(1, 2)~sortWith(.comparing~new(o))\n\
+         Error 4 running PROGRAM line 11:  ⟨4⟩\n\
          Error 4.1:  ⟨4.1¦HALT⟩\n"
             .to_string(),
         format!(
-            "{sleeper}Error 4 running PROGRAM line 9:  ⟨4⟩\n\
+            "{sleeper}Error 4 running PROGRAM line 12:  ⟨4⟩\n\
              Error 4.1:  ⟨4.1¦HALT⟩\n\
-             {sleeper}Error 4 running PROGRAM line 4:  ⟨4⟩\n\
+             {sleeper}Error 4 running PROGRAM line 20:  ⟨4⟩\n\
              Error 4.1:  ⟨4.1¦HALT⟩\n"
         ),
     ];
@@ -800,7 +820,7 @@ fn sigint_ends_a_pinned_prologue_wait_after_its_stall_line() {
 }
 
 /// A pinned wait that is not inverted, as the activity it waits on is not
-/// beneath it, is not ended by the halt: main waits in an INTERPRET for the
+/// beneath it, is not ended by the halt: main waits in a comparator for the
 /// result of a started activity that waits, not pinned, for the result of a
 /// message never sent. Neither wait is one a halt ends (Deviation 10), and as
 /// an external native library has loaded neither is refused (Deviation 20),
@@ -818,8 +838,10 @@ fn sigint_leaves_a_pinned_wait_that_is_not_inverted() {
     let (ended, _) = run_steps(
         "pinnedon",
         "t = .waiter~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
-         interpret \"x = t~result\"\nsay 'main got' x\n::requires 'orxmethod' LIBRARY\n\
-         ::class waiter\n::method go\n  return .message~new('abc', 'length')~result\n",
+         .array~of(1, 2)~sortWith(.comparing~new(t))\n::requires 'orxmethod' LIBRARY\n\
+         ::class waiter\n::method go\n  return .message~new('abc', 'length')~result\n\
+         ::class comparing\n::method init\n  expose on\n  use arg on\n\
+         ::method compare\n  expose on\n  x = on~result\n  say 'main got' x\n  return -1\n",
         "main waits\n",
         &steps,
         Launch::Library,
@@ -834,47 +856,58 @@ fn sigint_leaves_a_pinned_wait_that_is_not_inverted() {
     );
 }
 
-/// [`PINNED_WAITS`] with a `CALL ON HALT` trap set in main, on the line its
-/// first clause is on, and its label after main's last clause, so that each
-/// line keeps its number.
-fn under_call_on_halt(source: &str) -> String {
-    let (main, directives) = source
-        .split_once("\n::requires")
-        .expect("each pinned wait requires a library");
-    format!("call on halt; {main}; exit; halt: say 'halt trap ran'; return\n::requires{directives}")
+/// [`PINNED_WAITS`] with a `CALL ON HALT` trap set in the comparator that
+/// waits, on the line its wait is on, and its label after the comparator's
+/// last clause, so that each line keeps its number.
+fn under_call_on_halt(source: &str, wait: &str) -> String {
+    let (before, after) = source
+        .rsplit_once(wait)
+        .expect("the comparator holds the wait");
+    format!("{before}call on halt; {wait}{after}  halt: say 'halt trap ran'; return\n")
 }
 
 /// The halt ends a pinned wait under a `CALL ON HALT` trap as it does
 /// untrapped (Deviation 14): the trap would run its call at the end of the
 /// clause that waits, which comes only once the wait has ended, so the trap
 /// never runs and the program ends with exit code 252. The waits are the
-/// prologue's and the result's of [`PINNED_WAITS`], whose trap main sets, and
-/// a `GUARD ON` in a method that sets the trap itself: the guard wait of
-/// [`PINNED_WAITS`] is made before its method's first clause, where no trap
-/// is set.
+/// prologue's and the result's of [`PINNED_WAITS`], whose trap the comparator
+/// sets, and a `GUARD ON` in a method that sets the trap itself: the guard
+/// wait of [`PINNED_WAITS`] is made before its method's first clause, where no
+/// trap is set.
 // spec: conc.locks.deviation.14
 #[test]
 fn sigint_ends_pinned_waits_under_call_on_halt() {
     let cases = [
-        (under_call_on_halt(PINNED_WAITS[0].0), PINNED_WAITS[0].1),
+        (
+            under_call_on_halt(PINNED_WAITS[0].0, "p = .Package~new('fp.rex')"),
+            PINNED_WAITS[0].1,
+        ),
         (
             "o = .holder~new\nt = o~start('hold')\ncall SysSleep 0.3\nsay 'main waits'\n\
-             interpret \"x = o~get\"\nsay 'main got' x\n::requires 'orxmethod' LIBRARY\n\
-             ::class holder\n::method hold\n  interpret 'call SysSleep 1'\n\
+             .array~of(1, 2)~sortWith(.comparing~new(o))\n::requires 'orxmethod' LIBRARY\n\
+             ::class holder\n::method hold\n  .array~of(1, 2)~sortWith(.sleeping~new)\n\
              ::method get unguarded\n  call on halt; guard on\n  return 'got'\n\
-             \x20 halt: say 'halt trap ran'; return\n"
+             \x20 halt: say 'halt trap ran'; return\n\
+             ::class sleeping\n::method compare\n  call SysSleep 1\n  return -1\n\
+             ::class comparing\n::method init\n  expose on\n  use arg on\n\
+             ::method compare\n  expose on\n  x = on~get\n  say 'main got' x\n  return -1\n"
                 .to_string(),
-            "    10 *-* call SysSleep 1\n\
-             \x20   10 *-* interpret 'call SysSleep 1'\n\
-             Error 4 running PROGRAM line 10:  ⟨4⟩\n\
+            "    16 *-* call SysSleep 1\n\
+             \x20      *-* ⟨101.20¦SORTWITH¦Array⟩\n\
+             \x20    9 *-* .array~of(1, 2)~sortWith(.sleeping~new)\n\
+             Error 4 running PROGRAM line 16:  ⟨4⟩\n\
              Error 4.1:  ⟨4.1¦HALT⟩\n\
-             \x20   12 *-* guard on\n\
-             \x20    5 *-* x = o~get\n\
-             \x20    5 *-* interpret \"x = o~get\"\n\
-             Error 4 running PROGRAM line 12:  ⟨4⟩\n\
+             \x20   11 *-* guard on\n\
+             \x20   24 *-* x = on~get\n\
+             \x20      *-* ⟨101.20¦SORTWITH¦Array⟩\n\
+             \x20    5 *-* .array~of(1, 2)~sortWith(.comparing~new(o))\n\
+             Error 4 running PROGRAM line 11:  ⟨4⟩\n\
              Error 4.1:  ⟨4.1¦HALT⟩\n",
         ),
-        (under_call_on_halt(PINNED_WAITS[2].0), PINNED_WAITS[2].1),
+        (
+            under_call_on_halt(PINNED_WAITS[2].0, "x = on~result"),
+            PINNED_WAITS[2].1,
+        ),
     ];
     for (index, (source, stderr)) in cases.iter().enumerate() {
         halts_after(
@@ -892,6 +925,32 @@ fn sigint_ends_pinned_waits_under_call_on_halt() {
     }
 }
 
+/// A program whose main waits, in the comparator `body` of a sort, for the
+/// result `on` of a started activity that sleeps in one, and then exits 3.
+fn result_wait(body: &str) -> String {
+    format!(
+        "t = .sleeper~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         .array~of(1, 2)~sortWith(.comparing~new(t))\nexit 3\n\
+         ::requires 'orxmethod' LIBRARY\n::class sleeper\n::method go\n\
+         \x20 .array~of(1, 2)~sortWith(.sleeping~new)\n  return 'slept'\n\
+         ::class sleeping\n::method compare\n  call SysSleep 1\n  return -1\n\
+         ::class comparing\n::method init\n  expose on\n  use arg on\n\
+         ::method compare\n  expose on\n  {body}\n"
+    )
+}
+
+/// The clauses at which a halt ends the started activity of [`result_wait`].
+const SLEEPER_AT: &str = "    13 *-* call SysSleep 1\n\
+                          \x20      *-* ⟨101.20¦SORTWITH¦Array⟩\n\
+                          \x20    9 *-* .array~of(1, 2)~sortWith(.sleeping~new)\n";
+
+/// What the started activity of [`result_wait`] writes as a halt ends it.
+const SLEEPER_HALTED: &str = "    13 *-* call SysSleep 1\n\
+                              \x20      *-* ⟨101.20¦SORTWITH¦Array⟩\n\
+                              \x20    9 *-* .array~of(1, 2)~sortWith(.sleeping~new)\n\
+                              Error 4 running PROGRAM line 13:  ⟨4⟩\n\
+                              Error 4.1:  ⟨4.1¦HALT⟩\n";
+
 /// The halt request that ends a pinned wait under a `CALL ON HALT` trap stays
 /// queued, as it does where the activity beneath ends the wait: a `SIGNAL ON
 /// SYNTAX` handler takes the error, and the trap's call runs at the end of the
@@ -902,69 +961,47 @@ fn sigint_ends_pinned_waits_under_call_on_halt() {
 fn sigint_leaves_the_halt_queued_once_it_ends_a_pinned_wait_under_call_on_halt() {
     halts_after(
         "pinnedqueued",
-        &with_no_thread_left(
-            "call on halt; signal on syntax\nt = .sleeper~new~start('go')\ncall SysSleep 0.3\n\
-         say 'main waits'\ninterpret \"x = t~result\"\nsay 'main got' x\nexit\n\
-         halt: say 'halt trap ran'; return\nsyntax: say 'syntax' rc; exit 3\n\
-         ::requires 'orxmethod' LIBRARY\n::class sleeper\n::method go\n\
-         \x20 interpret 'call SysSleep 1'\n  return 'slept'\n",
-        ),
+        &with_no_thread_left(&result_wait(
+            "call on halt; signal on syntax\n  x = on~result\n  say 'main got' x\n\
+                 \x20 return -1\n  halt: say 'halt trap ran'; return\n\
+                 \x20 syntax: say 'syntax' rc; return -1",
+        )),
         "main waits\n",
         &[Step::Pause(SETTLE), Step::Signal("INT")],
         Launch::Library,
         &Ended {
             code: Some(3),
             stdout: "main waits\nsyntax 4\nhalt trap ran\n".to_string(),
-            stderr: expand(
-                "    13 *-* call SysSleep 1\n\
-                 \x20   13 *-* interpret 'call SysSleep 1'\n\
-                 Error 4 running PROGRAM line 13:  ⟨4⟩\n\
-                 Error 4.1:  ⟨4.1¦HALT⟩\n",
-            )
-            .to_string(),
+            stderr: expand(SLEEPER_HALTED).to_string(),
         },
     );
 }
 
+/// The body of [`result_wait`]'s comparator under a `SIGNAL ON HALT` trap,
+/// whose handler says that it ran.
+const UNDER_SIGNAL_ON_HALT: &str = "signal on halt\n  x = on~result\n  say 'main got' x\n\
+                                    \x20 return -1\n  halt: say 'halt signalled'; return -1";
+
 /// A `SIGNAL ON HALT` trap takes the halt that ends a pinned wait in the
-/// clause that waits (Deviation 14): main's handler ends the program with its
-/// exit code, and the activity beneath takes its own HALT. Not pinned, the
-/// same wait ends first in the error the activity beneath ends in
+/// clause that waits (Deviation 14): the handler runs, and the activity
+/// beneath takes its own HALT. Not pinned, the same wait ends first in the
+/// error the activity beneath ends in
 /// ([`sigint_ends_a_result_wait_before_signal_on_halt`]).
 // spec: conc.locks.deviation.14
 #[test]
 fn sigint_ends_a_pinned_wait_through_signal_on_halt() {
     halts_after(
         "pinnedsignal",
-        &with_no_thread_left(&under_signal_on_halt("interpret \"x = t~result\"")),
+        &with_no_thread_left(&result_wait(UNDER_SIGNAL_ON_HALT)),
         "main waits\n",
         &[Step::Pause(SETTLE), Step::Signal("INT")],
         Launch::Library,
         &Ended {
-            code: Some(5),
-            stdout: "main waits\nhalt signalled 5\n".to_string(),
-            stderr: expand(
-                "    12 *-* call SysSleep 1\n\
-                 \x20   12 *-* interpret 'call SysSleep 1'\n\
-                 Error 4 running PROGRAM line 12:  ⟨4⟩\n\
-                 Error 4.1:  ⟨4.1¦HALT⟩\n",
-            )
-            .to_string(),
+            code: Some(3),
+            stdout: "main waits\nhalt signalled\n".to_string(),
+            stderr: expand(SLEEPER_HALTED).to_string(),
         },
     );
-}
-
-/// A program whose main waits, in `wait`, on line 5, for the result of a
-/// started activity that sleeps in an INTERPRET, under a `SIGNAL ON HALT`
-/// trap whose handler says `SIGL` and exits 5.
-fn under_signal_on_halt(wait: &str) -> String {
-    format!(
-        "signal on halt\nt = .sleeper~new~start('go')\ncall SysSleep 0.3\n\
-         say 'main waits'\n{wait}\nsay 'main got' x\nexit\n\
-         halt: say 'halt signalled' sigl; exit 5\n\
-         ::requires 'orxmethod' LIBRARY\n::class sleeper\n::method go\n\
-         \x20 interpret 'call SysSleep 1'\n  return 'slept'\n"
-    )
 }
 
 /// The wait of [`sigint_ends_a_pinned_wait_through_signal_on_halt`], not
@@ -976,15 +1013,20 @@ fn under_signal_on_halt(wait: &str) -> String {
 // spec: conc.locks.deviation.14
 #[test]
 fn sigint_ends_a_result_wait_before_signal_on_halt() {
-    let block = "    12 *-* call SysSleep 1\n\
-                 \x20   12 *-* interpret 'call SysSleep 1'\n";
-    for (name, wait) in [
-        ("unpinnedsignal", "x = t~result"),
-        ("nestedsignal", "interpret \"x = t~result\""),
+    let nested = result_wait(UNDER_SIGNAL_ON_HALT);
+    let sorts = ".array~of(1, 2)~sortWith(.comparing~new(t))";
+    let unpinned = nested.replacen("t = ", "signal on halt; t = ", 1).replacen(
+        sorts,
+        "x = t~result; say 'main got' x; halt: say 'halt signalled'",
+        1,
+    );
+    for (name, source, line) in [
+        ("unpinnedsignal", &unpinned, 4),
+        ("nestedsignal", &nested, 22),
     ] {
         halts_after(
             name,
-            &under_signal_on_halt(wait),
+            source,
             "main waits\n",
             &[Step::Pause(SETTLE), Step::Signal("INT")],
             Launch::Library,
@@ -992,10 +1034,8 @@ fn sigint_ends_a_result_wait_before_signal_on_halt() {
                 code: Some(252),
                 stdout: "main waits\n".to_string(),
                 stderr: expand(&format!(
-                    "{block}Error 4 running PROGRAM line 12:  ⟨4⟩\n\
-                 Error 4.1:  ⟨4.1¦HALT⟩\n\
-                 {block}Error 4 running PROGRAM line 5:  ⟨4⟩\n\
-                 Error 4.1:  ⟨4.1¦HALT⟩\n"
+                    "{SLEEPER_HALTED}{SLEEPER_AT}Error 4 running PROGRAM line {line}:  ⟨4⟩\n\
+                     Error 4.1:  ⟨4.1¦HALT⟩\n"
                 ))
                 .to_string(),
             },
@@ -1016,7 +1056,7 @@ fn sigint_ends_a_result_wait_before_signal_on_halt() {
 fn sigint_leaves_a_later_wait_to_its_end_once_the_halt_ends_a_pinned_wait() {
     let cases = [
         (
-            "interpret \"y = .sleeper~new~start('go')~result\"",
+            "y = .sleeper~new~start('go')~result",
             "second got slept rc 4 1",
         ),
         ("call SysSleep 1.5; y = result", "second got 0 rc 4 1"),
@@ -1024,28 +1064,18 @@ fn sigint_leaves_a_later_wait_to_its_end_once_the_halt_ends_a_pinned_wait() {
     for (index, (wait, said)) in cases.iter().enumerate() {
         halts_after(
             &format!("pinnedlater{index}"),
-            &with_no_thread_left(&format!(
-                "call on halt; signal on syntax\nt = .sleeper~new~start('go')\n\
-                 call SysSleep 0.3\ncall time 'R'; say 'main waits'\n\
-                 interpret \"x = t~result\"\n\
-                 say 'main got' x\nexit\nhalt: say 'halt trap ran'; return\n\
-                 syntax: {wait}; say 'second got' y 'rc' rc (time('E') >= 1); exit 3\n\
-                 ::requires 'orxmethod' LIBRARY\n::class sleeper\n::method go\n\
-                 \x20 interpret 'call SysSleep 1'\n  return 'slept'\n"
-            )),
+            &with_no_thread_left(&result_wait(&format!(
+                "call on halt; signal on syntax; call time 'R'\n  x = on~result\n\
+                 \x20 say 'main got' x\n  return -1\n  halt: say 'halt trap ran'; return\n\
+                 \x20 syntax: {wait}; say 'second got' y 'rc' rc (time('E') >= 1); return -1"
+            ))),
             "main waits\n",
             &[Step::Pause(SETTLE), Step::Signal("INT")],
             Launch::Library,
             &Ended {
                 code: Some(3),
                 stdout: format!("main waits\nhalt trap ran\n{said}\n"),
-                stderr: expand(
-                    "    13 *-* call SysSleep 1\n\
-                     \x20   13 *-* interpret 'call SysSleep 1'\n\
-                     Error 4 running PROGRAM line 13:  ⟨4⟩\n\
-                     Error 4.1:  ⟨4.1¦HALT⟩\n",
-                )
-                .to_string(),
+                stderr: expand(SLEEPER_HALTED).to_string(),
             },
         );
     }
@@ -1339,13 +1369,117 @@ fn sigint_during_a_long_tail_halts_at_the_end_of_its_instruction() {
     halts("exposed_by_method", "o~m", "nop", "    17 *-* expose c s.c");
 }
 
-/// The conversion of a long number that bounds a loop.
+/// SIGINT while a clause frees the long strings or numbers it worked through,
+/// after it looked for a halt for the last time in its work: the halt is
+/// taken at the end of that clause, and not at the call after it, which looks
+/// for one. A library preloaded into `rexx` sends the signal from the first
+/// free of a block of 8 MiB or more and frees the block 0.3 seconds later, so
+/// the halt is posted while the clause frees, whatever the host's speed.
+// spec: conc.halt.signal.work
+#[cfg(target_os = "linux")]
+#[test]
+fn sigint_while_a_clause_frees_its_long_data_halts_at_the_end_of_its_clause() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("signals-freeing-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the probe directory");
+    let library = dir.join("signal_on_free.so");
+    let built = Command::new("cc")
+        .args(["-shared", "-fPIC", "-O2"])
+        .arg(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/signals/signal_on_free.c"))
+        .arg("-o")
+        .arg(&library)
+        .status()
+        .expect("cc runs");
+    assert!(built.success(), "the preloaded library builds");
+    let run = |name: &str, source: &str| {
+        let file = dir.join(format!("{name}.rex"));
+        std::fs::write(&file, source).expect("the probe");
+        // Set by `env` for `rexx` alone, so `env` itself loads no library
+        // built for another word size.
+        let output = host_process::with_default_halting_signals()
+            .arg(format!("LD_PRELOAD={}", library.display()))
+            .arg("REXX_TEST_SIGNAL_ON_FREE=8388608")
+            .arg(env!("CARGO_BIN_EXE_rexx"))
+            .arg(&file)
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .output()
+            .expect("rexx runs");
+        Ended {
+            code: output.status.code(),
+            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&output.stderr)
+                .replace(&*file.to_string_lossy(), "PROGRAM"),
+        }
+    };
+    let halted = |traceback: &str, line: &str| Ended {
+        code: Some(252),
+        stdout: String::new(),
+        stderr: expand(&format!(
+            "{traceback}Error 4 running PROGRAM line {line}:  ⟨4⟩\n\
+             Error 4.1:  ⟨4.1¦HALT⟩\n",
+        ))
+        .to_string(),
+    };
+    let long = "a = copies('7', 10000000); b = copies('3', 10000000)";
+    // The sum is rounded to a thousand digits, so that the long operand is
+    // the only long number its clause frees, after the sum is made.
+    for (name, digits, clause) in [
+        ("comparison", 10000000, "x = (a = b)"),
+        ("addition", 1000, "x = a + 1"),
+    ] {
+        let source = format!(
+            "numeric digits {digits}; {long}\ndo i = 1 to 3\n  {clause}\n  y = abs(1)\nend\n\
+             say 'b'\n"
+        );
+        assert_eq!(
+            run(name, &source),
+            halted(&format!("     3 *-*   {clause}\n"), "3"),
+            "{name}"
+        );
+    }
+    let tails = |call: &str| {
+        format!(
+            "c = copies('a', 10000000); o = .k~new(c)\ndo i = 1 to 3\n  {call}\nend\n\
+             say 'b'\nexit\nr:\n  use arg s.c\n  y = abs(1)\n  return\n::class k\n\
+             ::method init\n  expose c\n  use arg c\n::method m\n  expose c s.c\n  y = abs(1)\n"
+        )
+    };
+    let used = "     8 *-*     use arg s.c\n";
+    for (name, call, traceback) in [
+        ("use_set", "call r 5", used),
+        ("use_drop", "call r", used),
+        ("exposed_by_method", "o~m", "    16 *-* expose c s.c\n"),
+    ] {
+        let at = traceback.trim_start().split(' ').next().unwrap_or_default();
+        assert_eq!(
+            run(name, &tails(call)),
+            halted(&format!("{traceback}     3 *-*   {call}\n"), at),
+            "{name}"
+        );
+    }
+    std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
+}
+
+/// The conversion of a long number that bounds a loop. The program first grows the number until
+/// its conversion takes a fifth of a second, more than the signal's delay on any machine, or to
+/// about a gigabyte of blanks, and then makes it afresh, since a string keeps its number once
+/// converted: a fixed length was converted before the signal came on a fast machine.
 // spec: conc.halt.signal.work
 #[test]
 fn sigint_during_a_long_loop_header_halts_at_the_end_of_its_clause() {
     halts_after(
         "header",
-        "a = copies(' ', 200000000)'1'\nsay 'a'; call SysSleep 0.01\n\
+        "n = 1000000\n\
+         do forever\n\
+         \x20 a = copies(' ', n)'1'\n\
+         \x20 call time 'R'\n\
+         \x20 do j = 1 to a; leave; end\n\
+         \x20 if time('E') > 0.2 | n > 1000000000 then leave\n\
+         \x20 n = n * 4\n\
+         end\n\
+         a = copies(' ', n)'1'\n\
+         say 'a'; call SysSleep 0.01\n\
          do j = 1 to a\n  say 'pass' j\nend\nsay 'b'\n",
         "a\n",
         &[Step::Pause(Duration::from_millis(40)), Step::Signal("INT")],
@@ -1354,8 +1488,8 @@ fn sigint_during_a_long_loop_header_halts_at_the_end_of_its_clause() {
             code: Some(252),
             stdout: "a\n".to_string(),
             stderr: expand(
-                "     3 *-* do j = 1 to a\n\
-                 Error 4 running PROGRAM line 3:  ⟨4⟩\n\
+                "    11 *-* do j = 1 to a\n\
+                 Error 4 running PROGRAM line 11:  ⟨4⟩\n\
                  Error 4.1:  ⟨4.1¦HALT⟩\n",
             )
             .to_string(),
@@ -1989,22 +2123,26 @@ fn sigint_ends_a_semaphore_wait() {
 }
 
 /// The halt ends main's wait for a line of the session queue, made at its root
-/// or pinned inside INTERPRET, while a started activity sleeps; the activity is
-/// woken from its sleep and takes its own.
+/// or pinned inside a comparator, while a started activity sleeps; the activity
+/// is woken from its sleep and takes its own.
 #[test]
 fn sigint_ends_a_queue_wait() {
-    for (wait, traceback) in [
-        ("x = .rexxqueue~new~lineIn", ""),
+    for (wait, traceback, line) in [
+        ("x = .rexxqueue~new~lineIn", "", 4),
         (
-            "interpret 'x = .rexxqueue~new~lineIn'",
-            "     4 *-* x = .rexxqueue~new~lineIn\n",
+            ".array~of(1, 2)~sortWith(.comparing~new)",
+            "    13 *-* x = .rexxqueue~new~lineIn\n\
+             \x20      *-* ⟨101.20¦SORTWITH¦Array⟩\n",
+            13,
         ),
     ] {
         halts(
             "queue",
             &format!(
                 "o = .w~new\no~start('w')\nsay 'ready'\n{wait}\nsay 'after'\nexit\n\
-                 ::class w\n::method w\n  call SysSleep 10\n  say 'w after'\n"
+                 ::class w\n::method w\n  call SysSleep 10\n  say 'w after'\n\
+                 ::class comparing\n::method compare\n  x = .rexxqueue~new~lineIn\n\
+                 \x20 return -1\n"
             ),
             "ready\n",
             "INT",
@@ -2014,7 +2152,7 @@ fn sigint_ends_a_queue_wait() {
                 stdout: "ready\n".to_string(),
                 stderr: expand(&format!(
                     "{traceback}     4 *-* {wait}\n\
-                     Error 4 running PROGRAM line 4:  ⟨4⟩\n\
+                     Error 4 running PROGRAM line {line}:  ⟨4⟩\n\
                      Error 4.1:  ⟨4.1¦HALT⟩\n\
                      \x20    9 *-* call SysSleep 10\n\
                      Error 4 running PROGRAM line 9:  ⟨4⟩\n\
@@ -2693,4 +2831,29 @@ fn only_the_interpreter_and_its_waits_take_the_halting_signals() {
             vec![run, api, interp, waiting, timer],
         ]
     );
+}
+
+/// A signal ends a `SysSleep` of an activity that `Message~halt` has already asked to halt:
+/// the request that message queued, which ended the clause's first sleep and so ends no
+/// second one, does not keep the signal's from ending it (`r[conc.halt.deviation.10]`).
+/// Before, the second sleep went on for its five seconds.
+// spec: conc.halt.deviation.10
+#[test]
+fn a_signal_ends_a_sleep_that_a_message_halt_left_waiting() {
+    let source = "m = .w~new~start('run')\ncall SysSleep 0.3\nm~halt\nsay 'asked'\n\
+                  signal on halt\ncall SysSleep 5\nhalt: m~wait\nsay 'ended' m~hasError\n\
+                  ::class w\n::method run\n  rc = SysSleep(5) + SysSleep(5)\n";
+    let (ended, took) = run_steps(
+        "message_halt_then_signal",
+        source,
+        "asked\n",
+        &[Step::Signal("INT")],
+        Launch::Plain,
+    );
+    assert_eq!(
+        (ended.code, ended.stdout.as_str()),
+        (Some(0), "asked\nended 1\n"),
+        "{ended:?}"
+    );
+    assert!(took < PROMPT, "the sleep took {took:?} to end");
 }

@@ -175,7 +175,7 @@ impl Interp {
             }
         }
         if let Some(found) = built {
-            let live = self.heap.get(found).is_some();
+            let live = self.heap.peek(found).is_some();
             debug_assert!(
                 live,
                 "{package:?}'s package was asked for after it was collected"
@@ -364,7 +364,7 @@ impl Interp {
         self.executable_objects
             .get(method)
             .copied()
-            .filter(|object| self.heap.get(*object).is_some())
+            .filter(|object| self.heap.peek(*object).is_some())
     }
 
     /// What `RexxContext~executable` answers from a method activation running
@@ -411,7 +411,7 @@ impl Interp {
             && resolution.scope == scope
             && runs(self, resolution.method)
             && let Some(object) = self.executable_objects.get(resolution.method).copied()
-            && self.heap.get(object).is_some()
+            && self.heap.peek(object).is_some()
         {
             return Ok(object);
         }
@@ -422,7 +422,7 @@ impl Interp {
         let standing = self
             .executable_objects
             .entries()
-            .filter(|(method, object)| runs(self, *method) && self.heap.get(**object).is_some())
+            .filter(|(method, object)| runs(self, *method) && self.heap.peek(**object).is_some())
             .min_by_key(|(method, _)| method.0)
             .map(|(_, object)| *object);
         if let Some(object) = standing {
@@ -750,20 +750,12 @@ impl Interp {
         scope: ObjRef,
     ) -> Option<(ObjRef, correxxt_classes::MethodId)> {
         let template = self.executable_sources.get(&method)?.installed?;
-        let home = match self.heap.get(method).map(|held| &held.body) {
-            Some(Body::Native(native)) => native.scope(),
-            _ => None,
-        };
         let object = self.method_new_scope(method, scope)?;
         if object == method {
             return Some((object, template));
         }
         let copy = self.copy_method_identity(template);
-        // The class a primitive borrowed this way was answered by, which
-        // the copy's resolution under `scope` no longer names.
-        if let Some(home) = home.filter(|home| self.heap.is_class(*home)) {
-            self.set_native_home(copy, home);
-        }
+        self.mark_native_borrowed(copy);
         if let Some(record) = self.executable_sources.get_mut(&object) {
             record.installed = Some(copy);
             record.owns_installed = true;
@@ -962,9 +954,7 @@ impl Interp {
             Some(Body::Instance { pools, .. }) => self.subclass_annotations(pools),
             _ => None,
         }
-        // Only a borrowed `ANNOTATIONS` gets here, so the class it came from
-        // is the one named.
-        .ok_or_else(|| crate::Raised::receiver_kind(&self.receiver_kind_name("Method")).into())
+        .ok_or_else(|| crate::Raised::receiver_kind("Method").into())
     }
 
     /// `Method~scope`: the class the method object was defined at, and `.nil`

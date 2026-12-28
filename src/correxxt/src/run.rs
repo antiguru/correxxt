@@ -4,14 +4,13 @@ mod assignment;
 mod use_args;
 
 use crate::activation::{
-    Activation, AutoExpose, CallType, Entry, ExtraNames, Inherited, InstanceVar, ReplyState,
-    StreamEntry, TraceEntry, Trap, TrappedCondition, body_of,
+    Activation, AutoExpose, CallType, Entry, ExtraNames, InstanceVar, ReplyState, StreamEntry,
+    TraceEntry, Trap, TrappedCondition, body_of,
 };
 use crate::activity::Opening;
 use crate::builtin;
 use crate::clause::{ClauseEntry, ClauseOutcome, ClauseValue, HandlerExit};
 use crate::error::{FailureSite, FailureSites, Raised, Search};
-use crate::ir::BodyEngine;
 use crate::plan::{BodyKey, CompoundName, Package, TailPiece};
 use crate::scheduler::ExecOutcome;
 use crate::trace::{
@@ -62,6 +61,7 @@ pub(crate) use select::{
 
 // `INTERPRET` fragments, `DROP`, and the interactive debug pause.
 pub(crate) mod interpret;
+pub(crate) use interpret::Text;
 
 // `ADDRESS`, `NUMERIC` and `TRACE`, and the `>I>`/`<I<` invocation lines.
 mod settings;
@@ -148,7 +148,7 @@ pub(crate) enum Flow {
     Next,
     /// `If`/`Select` each resolve to one `Goto` that
     /// skips straight to their construct's true resume point, and
-    /// `run_bounded`'s own internal loop applies one whenever a nested
+    /// the driver's own loop applies one whenever a nested
     /// construct's target lands inside its range.
     Goto(usize),
     Exit(Option<ObjRef>),
@@ -156,13 +156,13 @@ pub(crate) enum Flow {
     Return(Option<ObjRef>),
     /// `LEAVE`, bare (`None`) or by name, with where the instruction itself
     /// sits (see `LeaveOrigin`).
-    Leave(Option<SymbolId>, Box<LeaveOrigin>),
+    Leave(Option<SymbolId>, LeaveOrigin),
     /// `ITERATE`, bare or by name. See `Leave`'s own doc comment; the two
     /// variants are handled by nearly identical logic in `Do`/`Select`'s own
     /// arms, differing only in which of the asymmetries applies (`Select` never
     /// consumes a bare `Iterate` at all, and a named one that matches its own
     /// label but is not a loop is 28.5, not simply "not mine, keep looking").
-    Iterate(Option<SymbolId>, Box<LeaveOrigin>),
+    Iterate(Option<SymbolId>, LeaveOrigin),
     /// `SIGNAL label` and `SIGNAL VALUE`, once the target resolves to an
     /// instruction index.
     Signal(usize),
@@ -355,28 +355,27 @@ impl Repin {
     }
 }
 
-/// Where a `LEAVE`/`ITERATE` instruction itself sits, captured the instant
-/// it steps rather than reconstructed later. A search that ends in 28.1 to
-/// 28.5 reports this clause, at this indent, only after control has unwound
-/// past every construct the search walked out through, so neither can be
-/// read back by then.
+/// Where a `LEAVE`/`ITERATE` instruction itself sits. A search that ends in
+/// 28.1 to 28.5 reports this clause, at this indent, only after control has
+/// unwound past every construct the search walked out through. The search
+/// never leaves the instruction's own body or fragment, so the clause's line
+/// and text are read there by `index` when a report needs them.
+#[derive(Clone, Copy)]
 pub(crate) struct LeaveOrigin {
-    /// `None` only when `source` was `None` at the moment this instruction
-    /// stepped, which **no caller produces**: `run_fragment` passes its own
-    /// fragment source, so a `LEAVE`/`ITERATE` inside fragment text resolves a
-    /// real site and becomes the report's innermost echo. See
-    /// `Interp::clause_site`.
-    site: Option<(usize, Vec<u8>)>,
-    /// The clause's own indent, as `failure_indent` gives it where the
-    /// instruction steps. The constructs the search is forwarded past leave
-    /// it unchanged.
-    indent: usize,
-    /// This `LEAVE`/`ITERATE` clause's own line, captured the same way and at
-    /// the same moment as `site` and `indent`, and for the same reason.
-    clause_line: usize,
     /// The instruction's own index, which `=` at the pause after an
     /// `ITERATE` runs again.
-    pub(crate) index: usize,
+    index: u32,
+    /// The clause's own indent, as `failure_indent` gives it where the
+    /// instruction steps, captured there because no later point can read it
+    /// back. The constructs the search is forwarded past leave it unchanged.
+    indent: u32,
+}
+
+impl LeaveOrigin {
+    /// The instruction's own index.
+    pub(crate) fn index(self) -> usize {
+        usize::cast_from(self.index)
+    }
 }
 
 /// What [`Interp::condition_value`] should do with the value a condition
@@ -576,13 +575,7 @@ impl Interp {
     /// }
     /// ```
     pub(crate) fn run_activation(&mut self) -> Result<Ended, Failure> {
-        // A primitive that runs Rexx code, such as a `hashCode` a `PUT`
-        // sends, is not the one running inside that code: a refusal there
-        // names its own class (r[class.object.borrowed-native]).
-        let outer = self.activity.native_method.take();
-        let ended = self.prepare_level().and_then(|level| self.drive(level));
-        self.activity.native_method = outer;
-        ended
+        self.prepare_level().and_then(|level| self.drive(level))
     }
 
     /// Everything [`Interp::run_activation`] does before its body runs: the
@@ -665,12 +658,12 @@ impl Interp {
                 }
             }
         };
-        Ok(crate::ir::Level {
+        Ok(crate::ir::Level::Body(crate::ir::BodyLevel {
             program,
             plan,
             chunk,
             selector,
-        })
+        }))
     }
 
     /// Transfers "is this the first instruction executed in this activation"
@@ -687,6 +680,7 @@ impl Interp {
     pub(crate) fn apply_flow(
         &mut self,
         code: &Code<'_>,
+        source: Option<&ProgramSource>,
         flow: Flow,
     ) -> Result<Option<Ended>, Failure> {
         match flow {
@@ -742,7 +736,7 @@ impl Interp {
             // is a different family, raised where the match was found, in
             // `Select`/`Do`'s own arms, and never reaches here.
             Flow::Leave(name, origin) => {
-                self.record_leave_failure(&origin);
+                self.record_leave_failure(code.body, source, origin);
                 let raised = match name {
                     None => raised_leave_no_loop(),
                     Some(n) => raised_leave_no_match(code.symbols.name(n).as_bytes()),
@@ -750,7 +744,7 @@ impl Interp {
                 return Err(raised.into());
             }
             Flow::Iterate(name, origin) => {
-                self.record_leave_failure(&origin);
+                self.record_leave_failure(code.body, source, origin);
                 let raised = match name {
                     None => raised_iterate_no_loop(),
                     Some(n) => raised_iterate_no_match(code.symbols.name(n).as_bytes()),
@@ -883,7 +877,7 @@ impl Interp {
 
             // `IF`/`THEN`/`ELSE`. This arm resolves the whole construct
             // itself rather than leaving the outer loop to fall through the
-            // flat list -- see `run_bounded`'s doc comment for why that is
+            // flat list -- see `Interp::ops_loop`'s doc comment for why that is
             // not optional. `false_target`'s own doc comment: "the ELSE if
             // there is one, otherwise the instruction after the THEN
             // branch". It is the
@@ -952,14 +946,12 @@ impl Interp {
             // this instruction's own name matches anything is answered by
             // whichever `Do`/`Select` (or `run_activation`'s own top level,
             // if none does) inspects the `Flow` this returns, never here.
-            InstructionKind::Leave { name } => Ok(Flow::Leave(
-                *name,
-                Box::new(self.leave_origin(code, index, source, instruction)),
-            )),
-            InstructionKind::Iterate { name } => Ok(Flow::Iterate(
-                *name,
-                Box::new(self.leave_origin(code, index, source, instruction)),
-            )),
+            InstructionKind::Leave { name } => {
+                Ok(Flow::Leave(*name, self.leave_origin(code, index)))
+            }
+            InstructionKind::Iterate { name } => {
+                Ok(Flow::Iterate(*name, self.leave_origin(code, index)))
+            }
 
             // The END of a SELECT without an OTHERWISE is reached only when no
             // WHEN was true, which is error 7.3 (r[instr.select.none]). Every
@@ -1075,6 +1067,30 @@ impl Interp {
             "a PROCEDURE admitted in an activation that already owns its frame"
         );
 
+        if variables.is_empty() {
+            // A line typed at the label's trace pause can have bound a name.
+            self.hand_names_to_caller();
+            let outer = self.activation().frame;
+            let inner = self
+                .roots
+                .push_slots(self.roots.activity().frame_len(outer));
+            self.isolate_pool(inner, ExtraNames::default(), None);
+        } else {
+            self.expose_from_caller(code, variables)?;
+        }
+        self.serve_posted_halt();
+        Ok(())
+    }
+
+    /// The pool of a `PROCEDURE EXPOSE` that [`Interp::exec_procedure`]
+    /// admitted: a frame of its own, with the names in `variables` bound to
+    /// the caller's.
+    #[inline(never)]
+    fn expose_from_caller(
+        &mut self,
+        code: &Code<'_>,
+        variables: &[VariableRef],
+    ) -> Result<(), Failure> {
         let names = self.expose_names(code, variables)?;
 
         // Resolved against the pool still in force, which is the caller's:
@@ -1114,12 +1130,8 @@ impl Interp {
         }
 
         // Any name that needed a fresh slot just grew the caller's frame and
-        // was recorded in this activation's `extra`. Move those bindings
-        // to the caller before replacing the table with the isolated one.
-        let resolved = std::mem::take(&mut self.activation_mut().extra);
-        if let Some(caller) = self.caller_activation_mut() {
-            caller.extra = resolved;
-        }
+        // was recorded in this activation's `extra`.
+        self.hand_names_to_caller();
 
         // Sized from the caller's *current* frame length rather than from
         // `plan.len()`: an exposed name may sit at an index the caller grew
@@ -1148,6 +1160,38 @@ impl Interp {
             }
         }
 
+        let exposed = (!exposed.is_empty())
+            .then(|| Box::new(crate::activation::Exposures::from_list(exposed)));
+        self.isolate_pool(inner, extra, exposed);
+        for (name, stem_name, key, home, traced) in tails {
+            self.expose_tail(home, &stem_name, &key);
+            if !traced {
+                self.trace_exposed_tail(&name, &stem_name, &key);
+            }
+        }
+        Ok(())
+    }
+
+    /// Moves the running activation's run-time name bindings to its caller,
+    /// whose pool they name, before a `PROCEDURE` replaces the table with an
+    /// isolated one.
+    #[inline(always)]
+    fn hand_names_to_caller(&mut self) {
+        let resolved = std::mem::take(&mut self.activation_mut().extra);
+        if let Some(caller) = self.caller_activation_mut() {
+            caller.extra = resolved;
+        }
+    }
+
+    /// Gives the running activation, whose `PROCEDURE` runs, the pool `inner`
+    /// with the names `extra` binds in it and the object variables `exposed`.
+    #[inline(always)]
+    fn isolate_pool(
+        &mut self,
+        inner: SlotFrame,
+        extra: ExtraNames,
+        exposed: Option<Box<crate::activation::Exposures>>,
+    ) {
         let activation = self.activation_mut();
         activation.frame = inner;
         activation.owns_frame = true;
@@ -1158,19 +1202,10 @@ impl Interp {
         // ordinary local here. Measured -- a class method exposing `v` and
         // calling `inner: procedure` with no list, which assigns `v` -- the
         // object variable is unchanged.
-        activation.exposed = (!exposed.is_empty())
-            .then(|| Box::new(crate::activation::Exposures::from_list(exposed)));
+        activation.exposed = exposed;
         if let Some(cold) = activation.cold.as_deref_mut() {
             cold.auto_expose = None;
         }
-        for (name, stem_name, key, home, traced) in tails {
-            self.expose_tail(home, &stem_name, &key);
-            if !traced {
-                self.trace_exposed_tail(&name, &stem_name, &key);
-            }
-        }
-        self.serve_posted_halt();
-        Ok(())
     }
 
     /// `EXPOSE`: bind every name it lists to the receiving object's variable
@@ -1302,8 +1337,12 @@ impl Interp {
             }
         };
         self.expose_tail(home, &stem_name, &key);
-        self.serve_posted_halt();
         self.trace_exposed_tail(name, &stem_name, &key);
+        // A long key takes as long to free as it took to build, so a halt
+        // posted meanwhile is served once it is freed and not at the next
+        // clause's first check (`r[conc.halt.signal.work]`).
+        drop(key);
+        self.serve_posted_halt();
         Ok(())
     }
 
@@ -2370,7 +2409,7 @@ impl Interp {
             activation.settle()
         };
         // `TRACE`'s own `*-*` clause echo, and the single insertion point for
-        // it, since this is the one place `run_bounded`'s loop (this function's
+        // it, since this is the one place the driver's loop (this function's
         // only non-test caller) visits every flat instruction position it
         // steps, markers (`Then`/`Else`/ `Otherwise`/`When`/`WhenCase`/`Label`)
         // included, so every one of those is traced from its own execution.
@@ -2480,16 +2519,17 @@ impl Interp {
         (line, indent)
     }
 
-    /// `INTERPRET`'s work after its expression, from its value: the string
-    /// request, the `>>>` line, the debug pause and the fragment's run, which
-    /// `Op::ExecWith` runs.
+    /// `INTERPRET`'s work after its expression, from its value, which
+    /// `Op::ExecWith` runs: the string request, the `>>>` line, the debug
+    /// pause and the text's translation. The driver runs the text it answers,
+    /// and [`Interp::finish_interpret`] ends the clause.
     pub(crate) fn exec_interpret_value(
         &mut self,
         index: usize,
         instruction: &Instruction,
         source: Option<&ProgramSource>,
         value: ObjRef,
-    ) -> Result<Flow, Failure> {
+    ) -> Result<ExecOutcome, Failure> {
         self.roots.activity_mut().push_temp(value);
         // The string request every instruction that evaluates a
         // single string expression shares -- so the `>>>` below traces the
@@ -2517,25 +2557,28 @@ impl Interp {
         // (`r[env.debugging.input.transfer.interpret]`).
         let typed = match self.debug_pause_instruction()? {
             interpret::Pause::Go => None,
-            interpret::Pause::Again => return Ok(Flow::Goto(index)),
+            interpret::Pause::Again => return Ok(ExecOutcome::Done(Flow::Goto(index))),
             interpret::Pause::Transfer(flow @ Flow::Exit(_))
                 if self.exit_typed_leaves_at_once() =>
             {
-                return Ok(flow);
+                return Ok(ExecOutcome::Done(flow));
             }
-            interpret::Pause::Transfer(flow) => Some(flow),
+            interpret::Pause::Transfer(flow) => {
+                // Kept for as long as the text runs.
+                if let Flow::Exit(Some(value)) | Flow::Return(Some(value)) = flow {
+                    self.roots.activity_mut().push_temp(value);
+                }
+                Some(flow)
+            }
         };
-        // **Nested fragments are bounded by the stack, as calls are.** A
-        // fragment runs on this activation, so no activation count grows, and
-        // `Op::ExecWith` hands over a value read from a register, so no
-        // expression level checked the stack on the way here either. Without
-        // this, `zs = 'interpret zs'; interpret zs` overflows the interpreter
-        // thread's stack and aborts the process instead of raising 11.1.
+        // **Nested fragments are bounded as calls are.** Without this,
+        // `zs = 'interpret zs'; interpret zs` nests until the memory is gone
+        // instead of raising 11.1.
         // After the `>>>` line and the pause, as on the oracle: under `trace
         // r` the deepest `INTERPRET` still traces its value before the 11.1.
         // Before anything below is saved, so the raise leaves nothing to undo.
         let probe = 0u8;
-        if self.stack_exhausted(&raw const probe) {
+        if self.nesting_depth() >= MAX_ACTIVATION_DEPTH || self.stack_exhausted(&raw const probe) {
             return Err(Raised::insufficient_stack().into());
         }
         // **The fragment's level, with delta 0.** Measured: a
@@ -2555,8 +2598,8 @@ impl Interp {
         // `TRACE` there may; read before the override below marks a fragment
         // as running.
         self.allow_entry_after_own_exposes();
-        let saved_base = std::mem::replace(&mut self.activity.activation_indent, base_indent);
-        let saved_line = self.activity.replace_clause_line_override(base_line);
+        let indent = std::mem::replace(&mut self.activity.activation_indent, base_indent);
+        let line_override = self.activity.replace_clause_line_override(base_line);
         // **The fragment's own condition queue**, which the depth is the
         // key to rather than a second collection --
         // `Activity::fragment_depth` has why a fragment has one.
@@ -2566,18 +2609,52 @@ impl Interp {
         self.activity.fragment_depth += 1;
         let line = base_line.unwrap_or_else(|| self.activity.clause_state.line());
         self.enter_fragment_level(line, base_indent);
-        // `saved_line` read before the replace above is also the
+        // `line_override` read before the replace above is also the
         // answer to "is a fragment already running", which is the one
         // extra thing `enter_fragment` needs and the only place it is
         // in hand. Nothing new is tracked for it.
-        let saved_entry = self.enter_fragment(saved_line.is_some());
-        // The string's clauses are code of their own for settling a failed
-        // send, as an internal routine's are (`r[class.message.send.settled]`).
-        let flow = pinned!(
-            self,
-            crate::pinning::PinKind::Interpret,
-            self.run_fragment(text)
-        );
+        let entry = self.enter_fragment(line_override.is_some());
+        let clause = interpret::TextClause {
+            base_indent,
+            indent,
+            line_override,
+            entry,
+            typed,
+        };
+        #[cfg(any(test, feature = "pinning"))]
+        let pinned = text.starts_with(interpret::PINNED_TEXT);
+        match self.prepare_text(text) {
+            #[cfg(any(test, feature = "pinning"))]
+            Ok(text) if pinned => {
+                let ran = pinned!(
+                    self,
+                    crate::pinning::PinKind::Interpret,
+                    self.drive_text(Box::new(text))
+                );
+                self.finish_interpret(clause, ran).map(ExecOutcome::Done)
+            }
+            Ok(text) => Ok(ExecOutcome::Interpret(Box::new(text.of_clause(clause)))),
+            Err(failure) => self
+                .finish_interpret(clause, Err(failure))
+                .map(ExecOutcome::Done),
+        }
+    }
+
+    /// The rest of the `INTERPRET` clause that `clause` was kept for, whose
+    /// text answered `flow`: the conditions the text leaves queued, and the
+    /// clause's own state put back.
+    pub(crate) fn finish_interpret(
+        &mut self,
+        clause: interpret::TextClause,
+        flow: Result<Flow, Failure>,
+    ) -> Result<Flow, Failure> {
+        let interpret::TextClause {
+            base_indent,
+            indent,
+            line_override,
+            entry,
+            typed,
+        } = clause;
         // A condition still queued at this depth when the fragment runs to
         // its end is owed by the `INTERPRET` clause, whose own boundary
         // delivers it: the fragment's last boundary has run, so only a
@@ -2633,7 +2710,7 @@ impl Interp {
         );
         self.activity.fragment_depth -= 1;
         self.leave_fragment_level();
-        self.leave_fragment(saved_entry);
+        self.leave_fragment(entry);
         // A `RAISE`'s `EXIT` leaves the frame where its `RETURN` would. One
         // that ended an internal call made in the fragment has already marked
         // this activation, when that call returned.
@@ -2648,8 +2725,10 @@ impl Interp {
         }
         // The `INTERPRET` clause is the one stopped on again.
         self.activity.clause_state.current_value_indent = base_indent;
-        self.activity.activation_indent = saved_base;
-        self.activity.replace_clause_line_override(saved_line);
+        self.activity.activation_indent = indent;
+        self.activity.replace_clause_line_override(line_override);
+        // The string's clauses are code of their own for settling a failed
+        // send, as an internal routine's are (`r[class.message.send.settled]`).
         match (self.settle_text_sends(flow), typed) {
             (Ok(Flow::Next), Some(typed)) => Ok(typed),
             // An error in the text that no trap takes is reported as an error
@@ -2830,26 +2909,8 @@ impl Interp {
             return Ok(parked);
         }
         if let InstructionKind::Interpret { .. } = &instruction.kind {
-            return self
-                .exec_interpret_value(index, instruction, source, registers.get(src))
-                .map(ExecOutcome::Done);
+            return self.exec_interpret_value(index, instruction, source, registers.get(src));
         }
-        self.exec_with_others(code, registers, index, instruction, source, src)
-    }
-
-    /// [`Interp::exec_with`] for every instruction but an `INTERPRET`. Its own
-    /// function, so that a nested `INTERPRET` does not keep room on the stack
-    /// for what the other instructions need.
-    #[inline(never)]
-    fn exec_with_others(
-        &mut self,
-        code: &Code<'_>,
-        registers: RegFrame<'_>,
-        index: usize,
-        instruction: &Instruction,
-        source: Option<&ProgramSource>,
-        src: u16,
-    ) -> Result<ExecOutcome, Failure> {
         if let InstructionKind::Raise(_) | InstructionKind::Throw(_) = &instruction.kind {
             return self
                 .raise_from_registers(instruction, registers, src)
@@ -3367,51 +3428,30 @@ impl Interp {
         }
     }
 
-    /// Captures a `LEAVE`/`ITERATE` instruction's own clause site and static
-    /// indent the instant it steps, before any propagation -- see
-    /// `LeaveOrigin` for why then. `clause_site` is the free function `record_failure_site`
-    /// itself resolves through, shared rather than duplicated: this needs
-    /// the same (line, text) pair, just held onto instead of assigned to
-    /// `self.failure_site` immediately, since a `LEAVE`/`ITERATE` might
-    /// still be consumed by an enclosing `Do`/`Select` rather than ever
-    /// becoming a failure at all.
-    pub(crate) fn leave_origin(
-        &self,
-        code: &Code<'_>,
-        index: usize,
-        source: Option<&ProgramSource>,
-        instruction: &Instruction,
-    ) -> LeaveOrigin {
+    /// Captures where the `LEAVE`/`ITERATE` at `index` sits, the instant it
+    /// steps and before any propagation: see `LeaveOrigin`.
+    #[inline]
+    pub(crate) fn leave_origin(&self, code: &Code<'_>, index: usize) -> LeaveOrigin {
+        let indent = self.failure_indent(code, index);
         LeaveOrigin {
-            site: self.clause_site(source, instruction),
-            indent: self.failure_indent(code, index),
-            // Already this instruction's own line: `Op::Clause`'s region's
-            // `in_clause` set it before dispatching this `step`, through the
-            // same `clause_line` call `SIGL` reads.
-            clause_line: self.activity.clause_state.line(),
-            index,
+            index: u32::try_from(index).expect("a compiled body's indexes fit its ops"),
+            // An indent past the range is one no line can be printed at.
+            indent: u32::try_from(indent).unwrap_or(u32::MAX),
         }
     }
 
-    /// Assigns `origin`'s own captured site to `self.failure_site`, first
+    /// Records the `LEAVE`/`ITERATE` at `origin` as the failing clause, first
     /// call wins, at `origin`'s own captured indent.
-    pub(crate) fn record_leave_failure(&mut self, origin: &LeaveOrigin) {
-        self.record_failure_site_at(origin.site.clone(), origin.indent);
-    }
-
-    /// The same first-wins record from an already-resolved `(line, text)`
-    /// pair rather than from an `&Instruction`, for the one caller that has
-    /// no instruction left to resolve: a loop re-test blamed on the
-    /// `ITERATE` that transferred control back to it, whose site was
-    /// captured a pass earlier (`HeaderClause::Iterate`). `indent` is the
-    /// caller's, because that blame prints at the loop body's indent rather
-    /// than at the `ITERATE`'s own -- see that variant's doc comment.
-    fn record_failure_site_at(&mut self, site: Option<(usize, Vec<u8>)>, indent: usize) {
-        if self.activity.failure_site.is_some() {
-            return;
-        }
-        if let Some((line, text)) = site {
-            self.activity.failure_site = Some(FailureSite::Clause { line, text, indent });
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn record_leave_failure(
+        &mut self,
+        body: &CodeBody,
+        source: Option<&ProgramSource>,
+        origin: LeaveOrigin,
+    ) {
+        if let Some(instruction) = body.instructions.get(origin.index()) {
+            self.record_failure_at(source, instruction, usize::cast_from(origin.indent));
         }
     }
 
@@ -3830,6 +3870,73 @@ impl Interp {
         }
     }
 
+    /// Runs `end`, a step of the end of a command's redirection, while a
+    /// condition that ended the command is about to be raised. A condition that
+    /// `end` meets is ignored, whatever traps are in force
+    /// (`r[class.commandhandler.conditions.redirected]`). Any other failure is
+    /// answered.
+    pub(crate) fn behind_condition(
+        &mut self,
+        end: impl FnOnce(&mut Interp) -> Result<(), Failure>,
+    ) -> Result<(), Failure> {
+        self.beside_condition(|interp| match interp.dispatching(end).0 {
+            Err(Failure::Raised(_)) => Ok(()),
+            ended => ended,
+        })
+    }
+
+    /// Runs `step` while a condition is about to be raised, which keeps its
+    /// levels and the objects that it brings, such as its `ADDITIONAL`. A
+    /// SYNTAX or thrown condition that `step` meets is dropped, as the one
+    /// about to be raised came later. Any other failure is answered with its
+    /// own levels in place: one that a `SIGNAL ON` trap takes unwinds at once.
+    pub(crate) fn beside_condition(
+        &mut self,
+        step: impl FnOnce(&mut Interp) -> Result<(), Failure>,
+    ) -> Result<(), Failure> {
+        let kept = self.take_failure_levels();
+        let activity = &mut self.activity;
+        let brought = [
+            activity.pending_additional.take(),
+            activity.pending_result.take(),
+            activity.pending_description.take(),
+            activity.pending_rc.take(),
+            activity.pending_entries.take(),
+        ];
+        for object in brought.into_iter().flatten() {
+            self.roots.activity_mut().push_temp(object);
+        }
+        match step(self) {
+            Ok(()) => {}
+            Err(Failure::Raised(raised)) if raised.travels() => {}
+            Err(failure) => return Err(failure),
+        }
+        self.clear_failure_levels();
+        self.restore_failure_levels(kept);
+        let activity = &mut self.activity;
+        [
+            activity.pending_additional,
+            activity.pending_result,
+            activity.pending_description,
+            activity.pending_rc,
+            activity.pending_entries,
+        ] = brought;
+        Ok(())
+    }
+
+    /// Runs `body` with a dispatcher that takes each condition raised straight
+    /// into the running activation, ahead of its traps
+    /// ([`Interp::dispatcher_takes`]), and answers whether it took one.
+    pub(crate) fn dispatching<R>(&mut self, body: impl FnOnce(&mut Interp) -> R) -> (R, bool) {
+        let dispatcher = self.running_activation().map(|activation| activation.id);
+        let outer = std::mem::replace(&mut self.activity.dispatcher, dispatcher);
+        let outer_trapped = std::mem::take(&mut self.activity.dispatcher_trapped);
+        let ran = body(self);
+        self.activity.dispatcher = outer;
+        let trapped = std::mem::replace(&mut self.activity.dispatcher_trapped, outer_trapped);
+        (ran, trapped)
+    }
+
     /// The levels a failure has left, taken out with their objects pushed as
     /// temps of the frame in force, which must outlive the matching
     /// [`Interp::restore_failure_levels`].
@@ -3950,20 +4057,6 @@ impl Interp {
             ClauseOutcome::Ran(ran) => ran,
             ClauseOutcome::Ended(exit) => Ok(Flow::Exit(exit.value())),
         }
-    }
-
-    /// Runs `code.body.instructions[start..end]` in place, one instruction at
-    /// a time through `Op::Clause`'s region, and answers what happened.
-    fn run_bounded(
-        &mut self,
-        code: &Code<'_>,
-        start: usize,
-        end: usize,
-        source: Option<&ProgramSource>,
-        engine: BodyEngine<'_>,
-    ) -> Result<Flow, Failure> {
-        let BodyEngine::Chunk { chunk, registers } = engine;
-        self.run_bounded_from_chunk(code, chunk, registers, start, end, source)
     }
 
     /// Whether the `WHILE`/`UNTIL` condition of the loop at `do_index` holds,

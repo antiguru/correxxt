@@ -165,7 +165,6 @@ struct Driven<'a, 'c> {
     chunk: &'a Chunk,
     registers: RegFrame<'a>,
     source: Option<&'a ProgramSource>,
-    top: bool,
     /// The `Op::LoopNext` this loop's passes end at.
     loop_pc: u32,
     do_index: usize,
@@ -219,7 +218,6 @@ impl Interp {
         source: Option<&ProgramSource>,
         pc: u32,
         do_index: u32,
-        top: bool,
         range: (usize, usize, usize),
     ) -> Option<JitAction> {
         let state = chunk.jit.state.get(usize::cast_from(do_index))?;
@@ -275,7 +273,6 @@ impl Interp {
             registers,
             source,
             (pc, do_index, first),
-            top,
             range,
             compiled,
             None,
@@ -333,7 +330,6 @@ impl Interp {
             registers,
             source,
             (pc, do_index, first),
-            true,
             range,
             compiled,
             Some((open, call.at, resume)),
@@ -352,7 +348,6 @@ impl Interp {
         registers: RegFrame<'_>,
         source: Option<&ProgramSource>,
         (pc, do_index, first): (u32, u32, u32),
-        top: bool,
         range: (usize, usize, usize),
         (compiled, budget, loops, tests): Compiling,
         resume: Option<(Open, u32, JitResume)>,
@@ -369,7 +364,6 @@ impl Interp {
             chunk,
             registers,
             source,
-            top,
             loop_pc: pc,
             do_index: usize::cast_from(do_index),
             first,
@@ -1376,7 +1370,7 @@ impl Host for Driven<'_, '_> {
             return self.retired(self.loop_pc);
         }
         self.loop_state[0].ask = true;
-        let counted = match self.interp.count_clause_against_deadline(self.top) {
+        let counted = match self.interp.count_clause_against_deadline(true) {
             Ok(counted) => counted,
             Err(Failure::Slice) => return self.stop(JitExit::Slice(self.loop_pc)),
             Err(failure) => return self.stop(JitExit::Fail(failure)),
@@ -1414,7 +1408,7 @@ impl Host for Driven<'_, '_> {
         if self.chunk.trace().clause_echoes() != sink.clause_echoes() || sink.debugging() {
             return self.stop(JitExit::At(pc));
         }
-        let counted = match self.interp.count_clause_against_deadline(self.top) {
+        let counted = match self.interp.count_clause_against_deadline(true) {
             Ok(counted) => counted,
             Err(Failure::Slice) => return self.stop(JitExit::Slice(pc)),
             Err(failure) => return self.stop(JitExit::Fail(failure)),
@@ -1427,7 +1421,7 @@ impl Host for Driven<'_, '_> {
             index,
             self.source,
             (opening.tabled, opening.position),
-            self.top,
+            true,
             counted,
         );
         self.open = Some(Open {
@@ -1592,12 +1586,11 @@ impl Host for Driven<'_, '_> {
                 site,
                 argc,
                 dst,
-            }) if self.top
-                && matches!(
-                    self.chunk
-                        .resolved_call(site, self.interp.routine_generation),
-                    Some(Resolved::Builtin(_))
-                ) =>
+            }) if matches!(
+                self.chunk
+                    .resolved_call(site, self.interp.routine_generation),
+                Some(Resolved::Builtin(_))
+            ) =>
             {
                 return match self
                     .interp
@@ -1655,9 +1648,6 @@ impl Host for Driven<'_, '_> {
         else {
             return false;
         };
-        if !self.top {
-            return false;
-        }
         let interp = &mut *self.interp;
         let Some(Resolved::Builtin(target)) =
             self.chunk.resolved_call(site, interp.routine_generation)
@@ -2109,7 +2099,7 @@ impl Driven<'_, '_> {
                 self.loop_state[k].ask = true;
             }
         }
-        let counted = match self.interp.count_clause_against_deadline(self.top) {
+        let counted = match self.interp.count_clause_against_deadline(true) {
             Ok(counted) => counted,
             Err(Failure::Slice) => return self.stop(JitExit::Slice(pc)),
             Err(failure) => return self.stop(JitExit::Fail(failure)),
@@ -2179,7 +2169,7 @@ impl Driven<'_, '_> {
         }
         match self
             .interp
-            .loop_test_entry(self.code, self.chunk, self.source, pc, self.top)
+            .loop_test_entry(self.code, self.chunk, self.source, pc)
         {
             Ok(TestEntry::Region(parked)) => {
                 self.open = Some(Open {
@@ -2226,7 +2216,6 @@ impl Driven<'_, '_> {
         let chunk = self.chunk;
         let registers = self.registers;
         let source = self.source;
-        let top = self.top;
         let stale = false;
         let Some(ops) = chunk.ops_in(pc, to) else {
             return self.stop(JitExit::Fail(Loud::chunk_map_too_short().into()));
@@ -2246,7 +2235,7 @@ impl Driven<'_, '_> {
                         &mut header,
                         end,
                         ops,
-                        top,
+                        true,
                     ) {
                         RegionExit::Done => return CONTINUE,
                         RegionExit::Next(next) => break 'region next,

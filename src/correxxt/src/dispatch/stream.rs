@@ -13,11 +13,12 @@ pub(super) use query::{
 mod read;
 
 mod opening;
+pub(crate) use opening::OpenedStreams;
 mod options;
 mod seeking;
 
 use correxxt_cast::CastFrom;
-use opening::{Opened, host_number, mode_for, open_as_asked, open_unasked};
+use opening::{Opened, host_number, mode_for, open_as_asked, open_unasked, shares_offset};
 use options::{Access, OpenOptions, Records, SeekOptions, Unit};
 use read::{read_at, read_line_from, transient_has_data};
 use seeking::{Seekable, seek_standard_output, start_of_line};
@@ -30,7 +31,7 @@ use correxxt_num::{DIGITS64, Number};
 use super::{Cleared, new_instance};
 use crate::error::Raised;
 use crate::lines::{
-    CHUNK, as_position, line_of, lines_after, memory_count, offset_of, read_from,
+    CHUNK, as_position, line_of, lines_after, memory_count, offset_of, pass_line, read_from,
     seek_forward_lines, size_of,
 };
 use crate::output_lines::TakenOutput;
@@ -65,7 +66,7 @@ fn no_state(interp: &Interp, receiver: ObjRef) -> Failure {
     if set_up {
         Raised::syntax(48, 1, vec![b"Stream not initialized".to_vec()]).into()
     } else {
-        Raised::syntax(98, 901, vec![b"a Stream".to_vec()]).into()
+        Raised::not_initialized(b"a Stream").into()
     }
 }
 
@@ -445,8 +446,10 @@ fn finish_open(
         ..mode_for(options.access)
     };
     state.set_append_extent(if append { opened.size } else { 0 });
-    state.open = Some(opened.at(write_position, options.nobuffer));
+    let shared = shares_offset(descriptor.is_some(), &state.qualified);
+    state.open = Some(opened.at(write_position, options.nobuffer, shared));
     state.status = StreamStatus::Ready;
+    note_open(interp, receiver, shared);
     Ok(Some(interp.text(b"READY:")))
 }
 
@@ -814,9 +817,24 @@ fn ensure_open(
     }
     state.mode = mode;
     state.set_append_extent(0);
-    state.open = Some(opened.at(write_position, false));
+    let shared = shares_offset(descriptor.is_some(), &state.qualified);
+    state.open = Some(opened.at(write_position, false, shared));
     state.status = StreamStatus::Ready;
+    note_open(interp, receiver, shared);
     Ok(true)
+}
+
+/// Notes that `receiver` has opened a file, which `shared` says is on a descriptor that someone else
+/// can use ([`shares_offset`]). Then the descriptor of every open stream is put where it belongs and
+/// kept there, as this one may be a duplicate of any of them: a program can name a number that it was
+/// told for a stream closed since, or that it was never told. So no stream has to know who may have
+/// its number.
+fn note_open(interp: &mut Interp, receiver: ObjRef, shared: bool) {
+    if shared {
+        interp.opened_streams.share(&mut interp.heap);
+    } else {
+        interp.opened_streams.add(&mut interp.heap, receiver);
+    }
 }
 
 /// The descriptor a `HANDLE:n` stream for some `n` other than 0, 1 and 2
@@ -870,6 +888,17 @@ fn begin_read(interp: &mut Interp, receiver: ObjRef, answer: &[u8]) -> Result<bo
         require_mut(interp, receiver)?.status = StreamStatus::Ready;
     }
     Ok(ready)
+}
+
+/// Writes what the stream holds before it is read or positioned, and answers the state that a
+/// write that fails leaves the stream in. Then nothing is read or moved
+/// (`bif.stream.write.failed.read`).
+fn settle(open: &mut correxxt_core::OpenFile) -> Result<(), StreamStatus> {
+    let transient = open.transient;
+    open.flush().map_err(|error| match transient {
+        true => StreamStatus::Error(error.raw_os_error().unwrap_or(0)),
+        false => StreamStatus::NotReady,
+    })
 }
 
 /// Gets the stream ready for a write, as [`begin_read`] does for a read. A stream open for reading
@@ -957,7 +986,7 @@ fn ensure_owned_stdout_file(
 }
 
 /// Closes what an open stream holds before it is opened again, and answers the error of a write
-/// that it held and that failed (`bif.stream.deviation.265`). A program's own stream on standard
+/// that it held and that failed (`bif.stream.write.failed.close`). A program's own stream on standard
 /// output keeps its file, with its positions.
 fn close_before_open(
     interp: &mut Interp,
@@ -1180,12 +1209,18 @@ fn charin_now(
     let Some(open) = state.open.as_mut() else {
         return Ok(Some(interp.text(b"")));
     };
+    let start = match start {
+        Some(_) if open.transient => return Err(Raised::transient_positioning().into()),
+        Some(start) => Some(as_position(positive(start)?)),
+        None => None,
+    };
+    if (length > 0 || !open.transient)
+        && let Err(status) = settle(open)
+    {
+        return notready(interp, receiver, status, Vec::new());
+    }
     if let Some(start) = start {
-        if open.transient {
-            return Err(Raised::transient_positioning().into());
-        }
-        let start = as_position(positive(start)?);
-        if start > as_position(size_of(open.flushed())) {
+        if start > as_position(size_of(open.written())) {
             return notready(interp, receiver, StreamStatus::NotReady, Vec::new());
         }
         open.read_position = start;
@@ -1284,8 +1319,8 @@ impl Reading {
 
 /// Runs `reading` with a read of a pipe or FIFO that would wait for data parking the activity
 /// instead, until the data or the end of input comes or a halt ends the wait, and then running
-/// the read again; the other activities run meanwhile (`bif.linein.transient`). A stream of
-/// records reads as before.
+/// the read again; the other activities run meanwhile (`bif.linein.transient`), also for a
+/// stream of records.
 #[inline(always)]
 fn read_off_baton(
     interp: &mut Interp,
@@ -1356,8 +1391,7 @@ fn run_off_baton(
     let state = require(interp, receiver)?;
     // A stream open on a file that is not transient never waits, so its read skips the
     // bookkeeping of one that might: an ordinary file reads as fast as before.
-    let may_wait =
-        !state.mode.record_based && state.open.as_ref().is_none_or(|open| open.transient);
+    let may_wait = state.open.as_ref().is_none_or(|open| open.transient);
     if !may_wait {
         return Ok((reading.run(interp, receiver, args)?, None));
     }
@@ -1496,6 +1530,12 @@ fn linein_now(
         if !begin_read(interp, receiver, b"")? {
             return Ok(Some(interp.text(b"")));
         }
+        if let Some(open) = require_mut(interp, receiver)?.open.as_mut()
+            && (!open.transient || line.is_none() && count > 0)
+            && let Err(status) = settle(open)
+        {
+            return notready(interp, receiver, status, Vec::new());
+        }
         if let Some(line) = line
             && !write_only(interp, receiver)?
             && let Err(status) = seek_to_line(interp, receiver, line)?
@@ -1514,6 +1554,10 @@ fn linein_now(
         // `NOTREADY:EOF` answering what it got.
         let read = read_record(interp, receiver, record_length)?;
         let wanted = record_remainder(read.from, record_length);
+        // A record of a pipe whose data has yet to come waits off the baton, keeping what came.
+        if read.bytes.is_empty() && read::waits() {
+            return Ok(None);
+        }
         if read.bytes.is_empty() {
             return notready(interp, receiver, past_the_end(read.errno), Vec::new());
         }
@@ -1564,28 +1608,32 @@ fn record_remainder(position: i64, record_length: u64) -> usize {
     usize::try_from(rest_of_record(position, record_length)).unwrap_or(usize::MAX)
 }
 
-/// Writes `data` at `at` and blanks behind it, `room` characters in all. A record can be longer than
+/// Writes `data` at `at` and blanks behind it, `room` characters in all, and moves the write position
+/// behind each part that is written. So where the system refuses the blanks, the position is behind
+/// the part of the record that was taken (`bif.stream.write.failed`). A record can be longer than
 /// memory (`bif.stream.open.binary`), so no more than a part of the blanks is built at a time.
 fn write_with_blanks(
     open: &mut correxxt_core::OpenFile,
     at: i64,
-    mut data: Vec<u8>,
+    data: &[u8],
     room: u64,
 ) -> std::io::Result<()> {
-    const BLANKS: [u8; CHUNK] = [b' '; CHUNK];
-    let mut left = room - u64::cast_from(data.len());
-    let part = |left: &mut u64| {
-        let part = usize::try_from(*left).map_or(CHUNK, |left| left.min(CHUNK));
-        *left -= u64::cast_from(part);
-        &BLANKS[..part]
+    const BLANKS: [u8; 256] = [b' '; 256];
+    let mut at = at;
+    let mut put = |bytes: &[u8]| {
+        write_open(open, at, bytes)?;
+        at = position_after(at, bytes.len());
+        open.write_position = at;
+        std::io::Result::Ok(())
     };
-    data.extend_from_slice(part(&mut left));
-    write_open(open, at, &data)?;
-    let mut at = position_after(at, data.len());
+    if !data.is_empty() {
+        put(data)?;
+    }
+    let mut left = room - u64::cast_from(data.len());
     while left > 0 {
-        let blanks = part(&mut left);
-        write_open(open, at, blanks)?;
-        at = position_after(at, blanks.len());
+        let part = usize::try_from(left).map_or(BLANKS.len(), |left| left.min(BLANKS.len()));
+        put(&BLANKS[..part])?;
+        left -= u64::cast_from(part);
     }
     Ok(())
 }
@@ -1661,9 +1709,10 @@ fn next_line(interp: &mut Interp, receiver: ObjRef) -> Result<Option<Vec<u8>>, F
     let at = open.read_position;
     let transient = open.transient;
     match read_line_from(open, offset_of(at)) {
-        Ok(Some((text, next))) => {
-            open.read_position = next;
-            Ok(Some(text))
+        Ok(Some(line)) => {
+            open.read_position = line.next;
+            pass_line(open, at, line.next, line.ended);
+            Ok(Some(line.text))
         }
         // The rest of the line has yet to come: the activity waits off the baton, and the read
         // runs again with what it read kept.
@@ -1710,8 +1759,16 @@ fn arrayin_now(
     let Some(array) = args.first().copied().flatten() else {
         return Err(Raised::missing_method_argument(1).into());
     };
-    if standard_opened(interp, receiver)?.is_none() && !begin_read(interp, receiver, b"")? {
-        return Ok(None);
+    if standard_opened(interp, receiver)?.is_none() {
+        if !begin_read(interp, receiver, b"")? {
+            return Ok(None);
+        }
+        if let Some(open) = require_mut(interp, receiver)?.open.as_mut()
+            && let Err(status) = settle(open)
+        {
+            notready(interp, receiver, status, Vec::new())?;
+            return Ok(None);
+        }
     }
     if write_only(interp, receiver)? {
         unreadable(interp, receiver)?;
@@ -1722,6 +1779,9 @@ fn arrayin_now(
     if let Some(record_length) = record_length(interp, receiver)? {
         loop {
             let read = read_record(interp, receiver, record_length)?;
+            if read.bytes.is_empty() && read::waits() {
+                return Ok(None);
+            }
             if read.bytes.is_empty() {
                 notready(interp, receiver, past_the_end(read.errno), Vec::new())?;
                 return Ok(None);
@@ -1804,6 +1864,9 @@ pub(super) fn charout(
             return Err(Raised::transient_positioning().into());
         }
         let start = as_position(positive(start)?);
+        if let Err(status) = settle(open) {
+            return notready(interp, receiver, status, residual);
+        }
         if within_append_extent(extent, start) {
             return notready(interp, receiver, StreamStatus::NotReady, residual);
         }
@@ -1943,6 +2006,9 @@ pub(super) fn lineout(
             return Err(Raised::transient_positioning().into());
         }
         let line = as_position(positive(line)?);
+        if let Err(status) = settle(open) {
+            return notready(interp, receiver, status, b"1".to_vec());
+        }
         let at = match start_of_line(open, line, record_length) {
             Ok(at) if !within_append_extent(extent, at) => at,
             _ => return notready(interp, receiver, StreamStatus::NotReady, b"1".to_vec()),
@@ -2184,11 +2250,8 @@ fn complete_record(interp: &mut Interp, receiver: ObjRef) -> Result<Option<i32>,
     if room >= record_length {
         return Ok(None);
     }
-    match write_with_blanks(open, at, Vec::new(), room) {
-        Ok(()) => {
-            open.write_position = at.saturating_add(as_position(room));
-            Ok(None)
-        }
+    match write_with_blanks(open, at, &[], room) {
+        Ok(()) => Ok(None),
         Err(error) => Ok(Some(error.raw_os_error().unwrap_or(0))),
     }
 }
@@ -2207,8 +2270,13 @@ fn close_for_write(
             return Ok(Some(interp.text_built(answer.to_vec())));
         }
     }
-    if let (_, Some(_)) = close_stream(interp, receiver)? {
-        return notready(interp, receiver, StreamStatus::Unknown, answer.to_vec());
+    if let (_, Some(errno)) = close_stream(interp, receiver)? {
+        return notready(
+            interp,
+            receiver,
+            StreamStatus::Error(errno),
+            answer.to_vec(),
+        );
     }
     Ok(Some(interp.text(b"0")))
 }
@@ -2229,11 +2297,8 @@ fn write_record(
     if u64::cast_from(data.len()) > room {
         return Err(Raised::syntax(93, 0, Vec::new()).into());
     }
-    match write_with_blanks(open, at, data, room) {
-        Ok(()) => {
-            open.write_position = at.saturating_add(as_position(room));
-            Ok(Some(interp.text(b"0")))
-        }
+    match write_with_blanks(open, at, &data, room) {
+        Ok(()) => Ok(Some(interp.text(b"0"))),
         Err(error) => {
             let errno = error.raw_os_error().unwrap_or(0);
             notready(interp, receiver, StreamStatus::Error(errno), b"1".to_vec())
@@ -2265,15 +2330,18 @@ fn position_after(at: i64, len: usize) -> i64 {
 }
 
 /// Writes `bytes` at `at` (1-based) of an open stream, dropping the line
-/// count and any line mark the write lands at or before. The marks rest on
-/// rexxref's condition for its positioning optimizations, that nothing else
-/// writes the file meanwhile (iostrms.xml:495-500).
+/// count with its line mark, and any other line or walk mark the write lands at
+/// or before. The marks rest on rexxref's condition for its positioning
+/// optimizations, that nothing else writes the file meanwhile
+/// (iostrms.xml:495-500).
 fn write_open(open: &mut correxxt_core::OpenFile, at: i64, bytes: &[u8]) -> std::io::Result<()> {
     open.drop_line_total();
-    open.line_total_digest = None;
     if open.line_mark().is_some_and(|(mark, _)| at <= mark) {
         open.set_line_mark(None);
         open.line_mark_digest = None;
+    }
+    if open.walk_mark().is_some_and(|(mark, _)| at <= mark) {
+        open.set_walk_mark(None);
     }
     open.write(offset_of(at).saturating_sub(1), bytes)
 }
@@ -2330,7 +2398,7 @@ fn chars_now(
         }
         return Ok(Some(interp.text(if waiting { b"1" } else { b"0" })));
     }
-    let left = (as_position(size_of(open.flushed())) - (open.read_position - 1)).max(0);
+    let left = (as_position(size_of(open.written())) - (open.read_position - 1)).max(0);
     Ok(Some(interp.text_built(left.to_string().into_bytes())))
 }
 
@@ -2398,7 +2466,10 @@ fn lines_now(
         }
         return Ok(Some(interp.text(if waiting { b"1" } else { b"0" })));
     }
-    let size = as_position(size_of(open.flushed()));
+    // Measured once, after the held writes: the counts below take this size too.
+    let settled = settle(open);
+    let bytes = size_of(open.written());
+    let size = as_position(bytes);
     if open.read_position > size {
         return Ok(Some(interp.text(b"0")));
     }
@@ -2413,7 +2484,10 @@ fn lines_now(
     if quick {
         return Ok(Some(interp.text(b"1")));
     }
-    let answer = lines_after(open, open.read_position).unwrap_or(0);
+    if let Err(status) = settled {
+        return notready(interp, receiver, status, b"0".to_vec());
+    }
+    let answer = lines_after(open, open.read_position, bytes).unwrap_or(0);
     state.status = StreamStatus::Ready;
     Ok(Some(interp.text_built(answer.to_string().into_bytes())))
 }
@@ -2686,7 +2760,7 @@ pub(super) fn close(
     let (was_open, failed) = close_stream(interp, receiver)?;
     if let Some(errno) = failed {
         let answer = format!("ERROR:{errno}").into_bytes();
-        return notready(interp, receiver, StreamStatus::Unknown, answer);
+        return notready(interp, receiver, StreamStatus::Error(errno), answer);
     }
     let answer: &[u8] = if was_open { b"READY:" } else { b"" };
     Ok(Some(interp.text(answer)))
@@ -2694,12 +2768,12 @@ pub(super) fn close(
 
 /// Closes a stream that has its state, and leaves the state `UNKNOWN`: whether
 /// it was open, and the error of a write it held that failed, which closes it
-/// all the same.
+/// all the same. The caller that reports the error leaves the state `ERROR`.
 fn close_stream(interp: &mut Interp, receiver: ObjRef) -> Result<(bool, Option<i32>), Failure> {
     release_held(interp, receiver)?;
     let state = require_mut(interp, receiver)?;
     let (was_open, failed) = if state.standard.is_some() {
-        let flushed = state.open.as_mut().map(correxxt_core::OpenFile::flush);
+        let flushed = state.open.as_mut().map(correxxt_core::OpenFile::finish);
         (
             state.status != StreamStatus::Unknown,
             flushed.and_then(errno_of),
@@ -2734,14 +2808,14 @@ pub(crate) fn release_unreported(interp: &mut Interp, stream: ObjRef) {
     if let Ok(state) = require_mut(interp, stream)
         && let Some(open) = state.open.as_mut()
     {
-        let _ = open.flush();
+        let _ = open.finish();
     }
 }
 
 /// Closes the file `state` has open, and answers the error of a write it held
 /// that failed.
 fn close_file(state: &mut correxxt_core::StreamState) -> Option<i32> {
-    errno_of(state.open.take()?.flush())
+    errno_of(state.open.take()?.finish())
 }
 
 fn errno_of(written: std::io::Result<()>) -> Option<i32> {

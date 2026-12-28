@@ -496,3 +496,11 @@ r[oosockets.index.timeouts.halt]
 A halt ends a wait for the network at once, a halt of the activity's message by
 `Message~halt` as well as a halt of the program, and the `HALT` condition is
 then raised at the call that waited.
+
+r[oosockets.index.timeouts.halt.long]
+A halt ends a read or a write of a stream socket that goes on for long without
+a wait too, as one does whose peer sends, or takes, the bytes as fast as they
+go, and the other activities run while it goes on. How soon the halt is seen
+there is not specified. What a read ended so had taken in is kept for the next
+read; [the buffer's rule](r:oosockets.tcpsocket.bufferoutput.halt) says what
+becomes of a write's bytes.

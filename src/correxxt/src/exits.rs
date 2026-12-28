@@ -412,6 +412,9 @@ impl Interp {
 
     /// The initialization exit, before a program or routine's first clause.
     pub(crate) fn initialization_exit(&mut self) -> Result<(), Failure> {
+        // The exit reads the arguments and the name through the variable pool,
+        // before the body starts and records them itself.
+        self.record_call_convention();
         self.exit_call(ExitRequest::Initialization).map(drop)
     }
 

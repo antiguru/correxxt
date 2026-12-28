@@ -11,11 +11,11 @@
 # The tree is a prefix as the Debian package lays one out under /usr: the commands in bin/, the
 # two shared libraries in lib/ with the versioned names a launcher, `librexxapi` and a native
 # extension look for (librexx.so.4 on Linux, librexx.4.dylib on macOS), the API headers in
-# include/, the schema files of the class packages in share/correxxt/, and the README, NOTICE,
-# licences and third-party notices (scripts/third_party_notices.py) at the top. A launcher in
-# bin/ finds its library in ../lib, so the tree works wherever it is unpacked. Before packing,
-# `bin/rexx` runs one clause from the staged tree, so an archive whose launcher cannot find its
-# library is not made.
+# include/, the platform's own beside the others, the schema files of the class packages in
+# share/correxxt/, and the README, NOTICE, licences and third-party notices
+# (scripts/third_party_notices.py) at the top. A launcher in bin/ finds its library in ../lib,
+# so the tree works wherever it is unpacked. Before packing, `bin/rexx` runs one clause from the
+# staged tree, so an archive whose launcher cannot find its library is not made.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -46,7 +46,7 @@ out=$(cd "$out" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 tree=$work/$name
-mkdir -p "$tree/bin" "$tree/lib"
+mkdir -p "$tree/bin" "$tree/lib" "$tree/include"
 
 for command in rexx rexxc rexx-ir rxapi rxqueue rxsubcom; do
     cp "$build/$command" "$tree/bin/"
@@ -55,7 +55,9 @@ for library in rexx rexxapi; do
     cp "$build/lib$library.$suffix" "$tree/lib/"
     ln -s "lib$library.$suffix" "$tree/lib/$(versioned "$library")"
 done
-cp -R "$root/include" "$tree/include"
+# One directory, as ooRexx installs them, so a compiler needs one `-I`: the headers include the
+# platform's by their bare names.
+cp "$root"/include/*.h "$root"/include/platform/unix/*.h "$tree/include/"
 mkdir -p "$tree/share"
 cp -R "$root/src/correxxt/share" "$tree/share/correxxt"
 cp "$root/README.md" "$root/NOTICE" "$root/LICENSE-MIT" "$root/LICENSE-APACHE" "$tree/"

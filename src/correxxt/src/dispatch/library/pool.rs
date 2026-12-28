@@ -45,7 +45,7 @@ impl Interp {
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let mut strings = CStringPool::new();
         let thread = self.thread_context();
-        let inbox = self.timer.inbox();
+        let reachable = self.enter_native();
         let frame = self.native_token();
         // A classic handler is external code, which runs with the baton
         // vacated (`r[native.threads.attach]`), except in a deterministic
@@ -59,7 +59,6 @@ impl Interp {
                 });
                 activation.set_frame(frame);
                 activation.open_variable_pool();
-                let _reachable = crate::embedding::OtherRun::enter(&inbox);
                 let answered = thread.enter(&activation, |_| vacated.around(call));
                 (answered, activation.pending())
             };
@@ -73,10 +72,10 @@ impl Interp {
             });
             activation.set_frame(frame);
             activation.open_variable_pool();
-            let _reachable = crate::embedding::OtherRun::enter(&inbox);
             let answered = thread.enter(&activation, |_| call());
             (answered, activation.pending())
         };
+        drop(reachable);
         let mut popped = self.pop_native_frame();
         pin_leave!(self);
         self.serve_signal_now();
@@ -111,7 +110,7 @@ impl Interp {
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let mut strings = CStringPool::new();
         let thread = self.thread_context();
-        let inbox = self.timer.inbox();
+        let reachable = self.enter_native();
         let (answered, pending) = {
             let frame = self.native_token();
             let activation = Activation::new(Conversion {
@@ -120,12 +119,12 @@ impl Interp {
             });
             activation.set_frame(frame);
             activation.open_variable_pool();
-            let _reachable = crate::embedding::OtherRun::enter(&inbox);
             let answered = thread.enter(&activation, |contexts| {
                 correxxt_api::invoke::exit(handler, contexts, &activation, request)
             });
             (answered, activation.pending())
         };
+        drop(reachable);
         let mut popped = self.pop_native_frame();
         pin_leave!(self);
         if let Some(number) = pending {
