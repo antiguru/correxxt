@@ -3,6 +3,7 @@ element: "SysTempFileName"
 kind: function
 syntax: "SysTempFileName(template [, filler])"
 rexxref: "Rexx Utilities (RexxUtil) > SysTempFileName"
+deviations: [304]
 ---
 
 # SysTempFileName
@@ -190,3 +191,13 @@ call SysRmDir 'c1zqtfd'
 1 1 0
 []
 ```
+
+## Deviations
+
+r[util.systempfilename.deviation.304]
+On Windows, a `template` that keeps a character that no name of a file has
+there, once the digits are in place, has no answer: the call answers the null
+string (Deviation 304). Such characters are `"`, `*`, `<`, `>`, `?` and `|`, as
+the `?` in `SysTempFileName('x?', 'x')`. Below a directory that does not exist,
+the answer is not specified. ooRexx answers a name with that character in it,
+and a program that then opens the name for writing fails.

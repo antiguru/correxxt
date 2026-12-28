@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [49, 55, 56, 57, 59, 79, 80, 100, 167, 168, 171, 255, 265, 272, 275, 280, 287]
+deviations: [49, 55, 56, 57, 59, 79, 80, 100, 167, 168, 171, 255, 265, 272, 275, 280, 287, 302]
 ---
 
 # STREAM
@@ -331,7 +331,8 @@ nothing and opens whatever is there by the name but a directory, a named pipe
 (a FIFO) and a character device among them. What follows `OPEN` is a list of
 options, [the next rules](r:bif.stream.open.mode) give them. The words
 `SHARED`, `SHAREREAD`, `SHAREWRITE` and `NOBUFFER` are accepted, and what they
-do is not specified; so are their shortenings as far as `SHARER`, `SHAREW` and
+do is not specified, but that they keep no other stream from the file
+([Deviation 302](r:bif.stream.deviation.302)); so are their shortenings as far as `SHARER`, `SHAREW` and
 `NOB`. Any other word in the list raises `SYNTAX 93.0`, a shortening of
 `SHARED` among them. So do two of `SHARED`, `SHAREREAD` and `SHAREWRITE`, and
 `NOBUFFER` given twice.
@@ -2348,3 +2349,13 @@ syntax: say condition('o')~code
 93.0
 93.0
 ```
+
+r[bif.stream.deviation.302]
+On Windows as on every other system, a file that one stream has open can be
+opened, read and written by another stream, and moved and deleted, whatever
+options the two streams are opened with (Deviation 302). ooRexx on Windows
+shares a file as the two opens allow: an OPEN without `SHARED`, `SHAREREAD` or
+`SHAREWRITE` shares nothing, and a stream that a read or a write opens by
+itself shares reading only. An OPEN that the other stream doesn't allow answers
+`ERROR:13`, a LINEIN the null string, and SysFileMove and SysFileDelete of an
+open file answer `32`.

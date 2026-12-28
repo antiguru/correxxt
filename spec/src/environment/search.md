@@ -1,7 +1,7 @@
 ---
 element: "Search"
 kind: concept
-deviations: [236, 238]
+deviations: [236, 238, 303]
 rexxref: "Functions > Search Order; Functions > Search Order > Locating External Rexx Files; Directives > ::REQUIRES"
 ---
 
@@ -976,3 +976,12 @@ package's prologue answers the package at once, before the prologue has ended
 ooRexx waits until the prologue has ended, as [the required
 rule](r:env.search.required) says of `new` and `loadPackage`. The tests of this
 rule need a native library that loads a package, so they run outside this page.
+
+r[env.search.caller.deviation.303]
+On Windows, both `\` and `/` separate the directory of a caller from its file
+name, for [the caller rule](r:env.search.caller) and for `findProgram`, however
+the caller was loaded (Deviation 303). ooRexx on Windows takes only `\` there
+when the name of the caller comes from `new` or `newFile` of `Routine`: a call
+in a routine that `.routine~newFile('C:/dir/called.rex')` made doesn't find
+`C:\dir\beside.rex` and raises `SYNTAX 43.1`, and a `::REQUIRES` in its source
+raises `SYNTAX 43.901`. For `C:/dir\called.rex` it finds the file.

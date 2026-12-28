@@ -2917,3 +2917,66 @@ handler that the host has set itself is never replaced
 with the first program or instance, a handler of the host's own included, and
 leaves its own in place, so that from then on the signals halt the program that
 runs, and do nothing where none does. Ruled by the owner on 2026-12-27.
+
+## 299. The RexxUtil semaphore functions on macOS
+
+SysCreateEventSem and the other semaphore functions of RexxUtil are provided on
+macOS as on every other system
+([rule](r:util.syseventsem.deviation.299)). ooRexx has none of them there, and
+a call raises 43.1. Ruled by the owner on 2026-12-27 (#2362).
+
+## 300. The RexxUtil semaphore functions on Windows
+
+The semaphore functions of RexxUtil follow the same rules on Windows as on Linux
+and macOS ([rule](r:util.syseventsem.deviation.300)). On Windows, those of
+ooRexx keep one post at the most, give a lock an owner that can take it again,
+answer `288` for a release by anyone else and `258` where the time of a wait ran
+out, and wait without a limit for a time below 0. SysCreateEventSem makes a
+semaphore for the null string there, and SysPulseEventSem exists. ooRexx
+deprecates these functions. Ruled by the owner on 2026-12-27 (#2362).
+
+## 301. SETLOCAL and ENDLOCAL on Windows
+
+SETLOCAL saves the directory and the environment variables on Windows too and
+answers `1`, and ENDLOCAL puts them back, as does the end of a routine or a
+method ([rule](r:bif.setlocal.deviation.301)). ooRexx documents both functions
+for Linux only: on Windows they answer `0` and do nothing. Ruled by the owner
+on 2026-12-27 (#2362).
+
+## 302. A file that another stream has open, on Windows
+
+On Windows, a file that a stream of the program has open can be opened, read,
+written, moved and deleted, as on other systems
+([rule](r:bif.stream.deviation.302)). ooRexx opens a file for itself alone there,
+unless the options `SHARED`, `SHAREREAD` or `SHAREWRITE` say otherwise, so that
+a second stream gets `ERROR:13` or reads nothing, also in one program. Ruled by
+the owner on 2026-12-27 (#2362).
+
+## 303. A slash before the file name of a caller on Windows
+
+On Windows, a program loaded by a name such as `C:/dir/called.rex` finds the
+programs in its own directory ([rule](r:env.search.caller.deviation.303)).
+ooRexx on Windows doesn't look there when `new` or `newFile` of `Routine` was
+given a name whose last separator is `/`, and `findProgram` answers `.nil`. It
+does after `rexx C:/dir/called.rex` and `call 'C:/dir/called.rex'`. Its manual
+names the caller's directory as the first place of the search, so this is a bug
+of ooRexx, upstream bug #2346. Ruled by the owner on 2026-12-27 (#2362).
+
+## 304. A temporary name that Windows does not allow
+
+On Windows, SysTempFileName answers the null string where every name that the
+template can make has a character that Windows allows in no name, such as a `?`
+that the call did not make the filler
+([rule](r:util.systempfilename.deviation.304)). ooRexx answers such a name,
+which no file can have. Ruled by the owner on 2026-12-27 (#2362).
+
+## 305. Names, arguments and the environment are UTF-8 on Windows
+
+On Windows, the names of files, the arguments of the program and the
+environment variables are strings in UTF-8
+([rule](r:conv.string.deviation.305)). ooRexx uses the ANSI code page of the
+system. Every file can be named and every argument read in correxxt, where
+ooRexx gives a `?` for a character outside the code page. A program saved in
+code page 1252 that names a file with `ü` finds the file in ooRexx and not in
+correxxt; saved in UTF-8, it is the other way round. Ruled by the owner on
+2026-12-27 (#2362).
