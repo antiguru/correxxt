@@ -1,7 +1,7 @@
 ---
 element: "Native routines and methods"
 kind: concept
-deviations: [95, 173]
+deviations: [95, 173, 297]
 ---
 
 # Native routines and methods
@@ -395,6 +395,24 @@ INTERNALCALL 13
 PROGRAM 3
 ```
 
+r[native.calls.condition.native-caller]
+Where native code calls the routine through the interface, with `CallRoutine`,
+no trap of the Rexx code that called that native code takes such a condition.
+The native code that made the call holds a `HALT` or a `NOMETHOD` as the error
+that an untrapped one is, a `SYNTAX` of error 4 or 97. Any other condition is
+dropped, and the call answers the result that the condition was raised with,
+or else the routine's own. A host that calls a routine with no Rexx code
+running is such native code. The tests that witness this rule and the next do
+so outside this page.
+
+r[native.calls.condition.deviation.297]
+A host that raises a condition by name itself, with no Rexx code and no native
+routine running, holds the condition until it clears it (Deviation
+297), as a routine
+holds one that it raises: `CheckCondition` answers 1, and `GetConditionInfo` a
+condition object with its name and description. ooRexx drops such a condition
+unless it is a `SYNTAX`, a `HALT` included, and `CheckCondition` answers 0.
+
 r[native.calls.condition-object]
 A routine may also raise a condition from a condition object, a Directory
 whose `CONDITION` entry names it and whose other entries, such as
@@ -646,6 +664,17 @@ h: say 'handler'; return
 ```output
 x Array
 ```
+
+r[native.calls.condition-object.place]
+A condition that a native routine or method raises, or that a method or routine
+without Rexx code that it called raises, arose in the native code. While the
+routine or method holds it, the condition object's `PACKAGE` and `PROGRAM` are
+those of the package whose `EXTERNAL` directive declares the native code, and
+it has no `POSITION`, as native code has no line. Once the call returns with a
+`SYNTAX` condition, the condition is the caller's: the three entries are those
+of the clause that made the call. Native code that no directive declares, such
+as a routine that `loadExternalRoutine` answers, has its caller's from the
+start.
 
 r[native.calls.condition-object.shared]
 The object that `GetConditionInfo` gives a routine is the condition object

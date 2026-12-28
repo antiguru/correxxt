@@ -17,6 +17,18 @@ pub(super) fn fnmatch(pattern: &CStr, name: &CStr, flags: c_int) -> c_int {
     unsafe { libc::fnmatch(pattern.as_ptr(), name.as_ptr(), flags) }
 }
 
+/// Whether the file system that holds the existing file `path` tells names apart by their case, as
+/// `pathconf` answers it, or `None` where it answers nothing.
+#[cfg(target_vendor = "apple")]
+pub(super) fn case_sensitive(path: &std::path::Path) -> Option<bool> {
+    use std::os::unix::ffi::OsStrExt as _;
+    let name = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
+    // SAFETY: `name` is a live string with a NUL at its end, which is all that `pathconf` asks of
+    // its pointer. It reads the string up to the NUL and keeps no pointer.
+    let answer = unsafe { libc::pathconf(name.as_ptr(), libc::_PC_CASE_SENSITIVE) };
+    (answer >= 0).then_some(answer != 0)
+}
+
 /// The calling thread's `errno`, as the last failed call left it.
 #[cfg(target_vendor = "apple")]
 fn errno() -> nix::errno::Errno {

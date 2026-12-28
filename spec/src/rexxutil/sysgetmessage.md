@@ -209,6 +209,28 @@ first
 1
 ```
 
+r[util.sysgetmessage.macos]
+On macOS a Unix catalog is in the format that `gencat` makes there, and a file
+in the format of [the damaged-catalog rule](r:util.sysgetmessage.damaged) is
+a catalog that is not found. The file starts with the eight characters
+`*nazgul*`, then 32-bit numbers with the most significant byte first: the
+major version, which is 1, the minor version, flags and the number of sets,
+then the 64-bit offset of the first set. Each set gives its number, the offset
+of the next set, the offset of its table of messages, the offset and the
+length of its texts, the number of its messages and whether it is invalid;
+each entry of a table gives a message's number, the offset of its text within
+the set's texts and whether it is invalid. Invalid sets and messages are passed
+over. The damaged-catalog rule doesn't hold on macOS: a file shorter than the
+header, one that starts with other characters, one of another version or with
+no sets, and one whose chain of sets runs past the end of the file is a catalog
+that is not found, also through `NLSPATH`. Where the table or the texts of the
+set that a call asks for lie past the end of the file, or the text of the
+message asked for has no `'00'x` within the set's texts, the message is not
+found, and so is a message whose text is empty. A name with no slash that no
+pattern of `NLSPATH` names a file for is looked for at `/usr/share/nls/%L/%N.cat`,
+`/usr/share/nls/%N/%L`, `/usr/local/share/nls/%L/%N.cat` and
+`/usr/local/share/nls/%N/%L`.
+
 ## The answer
 
 r[util.sysgetmessage.answer]

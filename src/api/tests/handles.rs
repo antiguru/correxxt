@@ -86,7 +86,7 @@ fn a_handle_that_outlived_its_activation_misses_the_slots_next_occupant() {
     // The collection the handle outlives.
     let stats = heap.collect(&roots);
     assert_eq!(stats.swept, 1);
-    assert!(heap.get(first).is_none());
+    assert!(heap.peek(first).is_none());
 
     // The next allocation takes the freed slot back off the free list. Both
     // halves are asserted: a test that could not tell "the slot was reused by

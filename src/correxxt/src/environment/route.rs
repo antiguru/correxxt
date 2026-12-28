@@ -224,11 +224,36 @@ impl Interp {
         let outer = self.copy_failure_levels();
         let (values, mark) = self.take_value_buffer();
         let mut rendering_refused = false;
-        let delivered = pinned!(
-            self,
-            crate::pinning::PinKind::TraceWrapper,
-            self.deliver_trace_line(class, &line, entry, variable, &mut rendering_refused)
-        );
+        // A delivery to standard error or standard output runs only the
+        // library's own code, written in Rexx, and a failure there leaves the
+        // line on that stream, so a halt taken there would be lost: a halt asked
+        // for meanwhile is the traced clause's (`r[conc.halt.deviation.294]`).
+        // One asked for while a destination of the program's runs is that
+        // destination's (`r[instr.trace.delivery.owner]`).
+        let owner = self
+            .running_activation()
+            .map(|running| (running.id, self.activity.fragment_depth))
+            .filter(|_| self.routes_to_standard_error() || self.routes_to_standard_output());
+        let delivered = match owner {
+            Some(owner) => self.halts_owned_by(owner, |interp| {
+                pinned!(
+                    interp,
+                    crate::pinning::PinKind::TraceWrapper,
+                    interp.deliver_trace_line(
+                        class,
+                        &line,
+                        entry,
+                        variable,
+                        &mut rendering_refused
+                    )
+                )
+            }),
+            None => pinned!(
+                self,
+                crate::pinning::PinKind::TraceWrapper,
+                self.deliver_trace_line(class, &line, entry, variable, &mut rendering_refused)
+            ),
+        };
         self.give_value_buffer(values, mark);
         self.activity.permit_procedure(permitted.0);
         self.activity.permit_region_procedure(permitted.1);

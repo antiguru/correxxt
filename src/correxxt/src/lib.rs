@@ -145,6 +145,10 @@ mod value;
 // and the "replace the object, mutate a tail in place" split.
 mod stem;
 
+// The streams the builtins opened by name, one table for each activation
+// that owns some.
+mod stream_table;
+
 // The search for a short pattern that `PARSE`, `POS` and their like share.
 mod short_search;
 
@@ -555,6 +559,23 @@ const COLLECT_FLOOR: usize = 65_536;
 /// collects on bytes, and the floor every later byte allowance is raised to
 /// (see `Interp::bytes_due`).
 const COLLECT_BYTES_FLOOR: usize = 32 << 20;
+
+/// The most that the live objects' slots add to the byte allowance (see
+/// [`bytes_due_after`]), and so the most memory they cost between two
+/// collections: the slots of about a million objects on a 64-bit host.
+const COLLECT_SLOTS_CEILING: usize = 96 << 20;
+
+/// The body bytes to charge before the next collection falls due, after one
+/// that found `live` objects with `live_bytes` of bodies.
+///
+/// The slots count with the bodies: a collection costs a walk of the live
+/// objects, however small their bodies are, so garbage worth only the bodies'
+/// bytes would not pay for it. They count up to [`COLLECT_SLOTS_CEILING`],
+/// which bounds the garbage that a large heap holds on their account.
+fn bytes_due_after(live: usize, live_bytes: usize) -> usize {
+    let slots = live.saturating_mul(correxxt_core::Heap::SLOT_BYTES);
+    COLLECT_BYTES_FLOOR.max(live_bytes.saturating_add(slots.min(COLLECT_SLOTS_CEILING)))
+}
 
 /// [`Interp::admit_bytes`] for a heap limit read out ahead, for a caller that
 /// holds a borrow of the interpreter.
@@ -1184,6 +1205,14 @@ impl Loud {
     fn op_not_driven(what: &'static str) -> Loud {
         Loud {
             message: format!("a compiled {what} op has no driver arm"),
+        }
+    }
+
+    /// The driver holds the text of an `INTERPRET` or of an interactive pause
+    /// where no clause waits for it, or lacks it where one does.
+    fn text_off_its_clause() -> Loud {
+        Loud {
+            message: "a text ran in the driver apart from its clause".to_string(),
         }
     }
 
@@ -2102,6 +2131,8 @@ struct Interp {
     out: Vec<u8>,
     /// The lines among what has been written there.
     output_lines: output_lines::OutputLines,
+    /// The streams that have opened a file of their own.
+    opened_streams: dispatch::stream::OpenedStreams,
     /// The trace sink, which becomes `Outcome::stderr`.
     trace: Vec<u8>,
     /// The length past which `out` is handed to the stdout sink after a
@@ -2169,7 +2200,9 @@ struct Interp {
     collect_at: usize,
     /// The body bytes charged since the last collection at which
     /// [`Interp::charge_body_bytes`] makes a collection due: the larger of
-    /// `COLLECT_BYTES_FLOOR` and the bytes the last collection found live.
+    /// `COLLECT_BYTES_FLOOR` and the bytes the last collection found live,
+    /// the live objects' slots among them up to a ceiling
+    /// ([`bytes_due_after`]).
     bytes_due: usize,
     /// The in-process external data queue (I15): every line
     /// `PUSH`/`QUEUE` has written and `PULL`/`PARSE PULL` have not yet
@@ -2683,13 +2716,18 @@ struct NativeFrame {
     /// This native activation's number among its activity's, which is what
     /// correxxt-api names the frame by.
     id: u32,
-    /// Whether the code reports a package, which then leads a condition it
-    /// raises with no line, so the condition has no `POSITION`.
-    packaged: bool,
+    /// The program whose package the code reports, if any: a condition held
+    /// for the call names it, with no `POSITION`, as native code has no line
+    /// (`r[cond.information.object.native]`).
+    package: Option<ProgramId>,
     /// What a method's call has of its guard lock.
     guard: crate::guards::CallGuard,
     /// How many lends for callbacks were made before the call.
     lends: u64,
+    /// Whether it is the frame a host's calls run in, an instance root's or an
+    /// attached activity's: it is no level of the program's, so no traceback
+    /// lists it.
+    base: bool,
     /// Whether the frame is a registered command handler's, whose condition
     /// meets its `::OPTIONS ... SYNTAX` only once the command raises it, after
     /// the CATCH clauses (`r[instr.catch.options]`).
@@ -2705,9 +2743,29 @@ pub(crate) enum RoutineObject {
     /// The one `Routine` object standing for the frame's library code, which
     /// `.routines`, `findRoutine` and `loadExternalRoutine` answer.
     OfCode,
-    /// This `Routine` object: the one `~call` was sent to, or the copy a call
-    /// by name found.
+    /// This `Routine` object: the one run directly, or the copy a call by name
+    /// found.
     Given(ObjRef),
+    /// The `Routine` object that `message`, `CALL`, `[]` or `CALLWITH`, was
+    /// sent to. That message has a level of its own, with the routine's
+    /// arguments, or `array` for the one `CALLWITH` was given.
+    Sent {
+        routine: ObjRef,
+        message: &'static [u8],
+        array: Option<ObjRef>,
+    },
+}
+
+impl RoutineObject {
+    /// Every object this names.
+    fn objects(self) -> impl Iterator<Item = ObjRef> {
+        let (routine, array) = match self {
+            RoutineObject::OfCode => (None, None),
+            RoutineObject::Given(routine) => (Some(routine), None),
+            RoutineObject::Sent { routine, array, .. } => (Some(routine), array),
+        };
+        routine.into_iter().chain(array)
+    }
 }
 
 impl NativeFrame {
@@ -2716,9 +2774,7 @@ impl NativeFrame {
         out.extend([self.owner, self.scope, self.receiver]);
         out.extend(self.arguments.iter().copied().flatten());
         out.extend(self.argument_list);
-        if let RoutineObject::Given(object) = self.executable {
-            out.push(object);
-        }
+        out.extend(self.executable.objects());
         out.extend(self.lent.iter().copied());
         out.extend(
             [
@@ -2777,6 +2833,24 @@ impl Interp {
             return Rc::clone(&self.empty_arguments);
         }
         Rc::from(values)
+    }
+
+    /// [`Interp::shared_arguments`] written into `spare` where that has the
+    /// same length and no other holder.
+    #[inline]
+    pub(crate) fn shared_arguments_over(
+        &self,
+        spare: Option<Rc<[Option<ObjRef>]>>,
+        values: &[Option<ObjRef>],
+    ) -> Rc<[Option<ObjRef>]> {
+        if let Some(mut spare) = spare
+            && spare.len() == values.len()
+            && let Some(slots) = Rc::get_mut(&mut spare)
+        {
+            slots.copy_from_slice(values);
+            return spare;
+        }
+        self.shared_arguments(values)
     }
 }
 
@@ -3017,12 +3091,13 @@ impl Interp {
             special_methods: method_rows::MethodRows::new(),
             out: Vec::new(),
             output_lines: Default::default(),
+            opened_streams: Default::default(),
             trace: Vec::new(),
             say_bound: usize::MAX,
             out_bound: usize::MAX,
             err_bound: OUTPUT_BOUND,
             out_lines: false,
-            next_activation_id: 0,
+            next_activation_id: ActivationId::HOST.0 + 1,
             next_invocation: 0,
             stress_collect: false,
             collect_due: false,
@@ -4237,6 +4312,8 @@ impl Interp {
             special_methods: _,
             out: _,
             output_lines: _,
+            // A stream that nothing else holds is collected, and its file closed with it.
+            opened_streams: _,
             trace: _,
             say_bound: _,
             out_bound: _,
@@ -4449,7 +4526,7 @@ impl Interp {
         if !self.stress_collect {
             self.collect_at = COLLECT_FLOOR.max(stats.live.saturating_mul(2));
         }
-        self.bytes_due = COLLECT_BYTES_FLOOR.max(stats.live_bytes);
+        self.bytes_due = bytes_due_after(stats.live, stats.live_bytes);
         if let Some(limit) = self.heap_limit {
             self.bound_by_heap_limit(limit, stats.live_bytes);
         }
@@ -4603,11 +4680,7 @@ impl Interp {
             "a dead program's chunks hold more than are counted"
         );
         self.site_hold_count -= holds;
-        if !interned.is_empty() {
-            let interned: rustc_hash::FxHashSet<ObjRef> = interned.into_iter().collect();
-            self.heap
-                .release_immortal(0, |handle| interned.contains(&handle));
-        }
+        self.heap.release_immortal(interned);
         self.compiled_method_names
             .retain(|program, _| !dead(program));
         self.required_paths.retain(|program, _| !dead(program));

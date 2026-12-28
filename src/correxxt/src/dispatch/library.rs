@@ -159,15 +159,15 @@ impl Interp {
         let exits = self.leaves_driver();
         self.push_native_frame(owner, resolution.scope, Some(receiver), name, args, None);
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
-        let packaged = self.external_package_path(resolution.method).is_some();
-        self.native_frame_mut().packaged = packaged;
+        let package = self.external_package_program(resolution.method);
+        self.native_frame_mut().package = package;
         self.native_frame_mut().guard = guard;
         let Some((answered, pending)) =
             self.native_call(held, args, exits, receiver, resume_library_method)
         else {
             return Ok(Started::Entered);
         };
-        self.end_library_method(answered, pending, packaged)
+        self.end_library_method(answered, pending, package.is_some())
             .map(Started::Ran)
     }
 
@@ -211,7 +211,7 @@ impl Interp {
             return crate::RoutineObject::OfCode;
         }
         debug_assert!(
-            self.heap.get(copy).is_some()
+            self.heap.peek(copy).is_some()
                 && match self.executable_sources.get(&copy) {
                     Some(crate::ExecutableRecord {
                         source: crate::ExecutableSource::Loaded { code: held },
@@ -343,7 +343,10 @@ impl Interp {
     ) -> Option<ObjRef> {
         match ran {
             crate::RoutineObject::OfCode => code.map(|code| self.library_routine_object(code)),
-            crate::RoutineObject::Given(object) => Some(object),
+            crate::RoutineObject::Given(object)
+            | crate::RoutineObject::Sent {
+                routine: object, ..
+            } => Some(object),
         }
     }
 
@@ -408,9 +411,11 @@ impl Interp {
         let root = std::mem::take(&mut self.leave_next_native);
         self.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, name, args, Some(code));
         self.native_frame_mut().executable = executable;
+        self.native_frame_mut().base = root;
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let program = self.library_code_program(code);
-        self.native_frame_mut().packaged = program.is_some();
+        // An instance's root stands for its host, whose calls have no package.
+        self.native_frame_mut().package = program.filter(|_| !root);
         let Some((answered, pending)) =
             self.native_call(held, args, exits, ObjRef::NIL, resume_library_routine)
         else {
@@ -447,8 +452,8 @@ impl Interp {
     ) -> Result<Started<Option<ObjRef>>, Failure> {
         self.push_native_frame(owner, resolution.scope, Some(receiver), name, args, None);
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
-        let packaged = self.external_package_path(resolution.method).is_some();
-        self.native_frame_mut().packaged = packaged;
+        let package = self.external_package_program(resolution.method);
+        self.native_frame_mut().package = package;
         self.native_frame_mut().guard = guard;
         // A failure is held on the frame as a callback's condition is, which
         // settles the sends it ended where the call returns.
@@ -510,7 +515,7 @@ impl Interp {
         self.native_frame_mut().executable = executable;
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let program = self.library_code_program(code);
-        self.native_frame_mut().packaged = program.is_some();
+        self.native_frame_mut().package = program;
         let answered = match body(self, args) {
             Ok(value) => {
                 self.roots.activity_mut().push_temp(value);
@@ -1199,9 +1204,15 @@ impl Interp {
             .into_iter()
             .flatten()
             .collect();
-        let trap = self.resolve_catch(code, &keep, |interp| {
-            interp.trap_or_catch_for(condition.as_bytes(), code)
-        })?;
+        // Where native code made the call through the interface, the traps
+        // are of the code that called that native code.
+        let trap = if self.called_by_native_code() {
+            None
+        } else {
+            self.resolve_catch(code, &keep, |interp| {
+                interp.trap_or_catch_for(condition.as_bytes(), code)
+            })?
+        };
         match trap {
             Some(trap) if trap.call => {
                 let object = match trapped {
@@ -1272,6 +1283,17 @@ impl Interp {
             }
             None => Ok(answer),
         }
+    }
+
+    /// Whether native code is what called the code whose frame has just come
+    /// off: a native call is in progress that no Rexx code was called in since,
+    /// the host's own on an instance's root included.
+    fn called_by_native_code(&self) -> bool {
+        let running = self.running_activation().map(|running| running.id);
+        self.activity
+            .native_handles
+            .last()
+            .is_some_and(|frame| frame.caller == running)
     }
 
     /// The object a `CALL ON` trap takes for the condition other than `SYNTAX`
@@ -1358,9 +1380,10 @@ impl Interp {
                 lent: Vec::new(),
                 caller: None,
                 id: 0,
-                packaged: false,
+                package: None,
                 guard: CallGuard::Free,
                 lends: 0,
+                base: false,
                 handler: false,
                 temps_floor: 0,
             })
@@ -1376,9 +1399,10 @@ impl Interp {
         // activation, though it runs above the one the call was made from.
         frame.callerless = frame.caller.is_none_or(|id| self.below_api_base(id));
         frame.id = self.next_native_id();
-        frame.packaged = false;
+        frame.package = None;
         frame.guard = CallGuard::Free;
         frame.lends = self.activities.lends_made();
+        frame.base = false;
         frame.handler = false;
         frame.temps_floor = self.roots.activity().temps_len();
         frame.name.extend_from_slice(name);
@@ -1426,6 +1450,7 @@ impl Interp {
     /// one leaves (`r[native.threads.attach]`).
     pub(crate) fn push_attached_frame(&mut self) {
         self.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
+        self.native_frame_mut().base = true;
     }
 
     /// Pops [`Interp::push_attached_frame`]'s frame off the running activity,
@@ -1881,7 +1906,7 @@ fn resume_library_method(interp: &mut Interp, receiver: ObjRef) -> Result<Option
         frame.scope,
         frame.name.clone(),
         frame.arguments.clone(),
-        frame.packaged,
+        frame.package.is_some(),
     );
     let (answered, pending) = interp.finish_native_call(&call, completion);
     let Some(HeldCall::Method(_, method)) = call.call.take().map(|call| call.held) else {

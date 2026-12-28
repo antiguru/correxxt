@@ -3,6 +3,7 @@ element: SETLOCAL
 kind: builtin
 syntax: "SETLOCAL()"
 rexxref: "Functions > Built-in Functions > SETLOCAL (Linux only)"
+deviations: [301]
 ---
 
 # SETLOCAL
@@ -193,3 +194,12 @@ say value('SPEC_SETLOCAL_C',, 'ENVIRONMENT') directory()
 c2 /
 c0 1
 ```
+
+## Deviations
+
+r[bif.setlocal.deviation.301]
+SETLOCAL and [ENDLOCAL](endlocal.md) work on Windows as on every other system:
+SETLOCAL saves and answers `1`, and an ENDLOCAL, or the end of a `::routine` or
+a method, puts the directory and the environment variables back
+(Deviation 301). On Windows, both functions of ooRexx answer `0`, save nothing and put
+nothing back.

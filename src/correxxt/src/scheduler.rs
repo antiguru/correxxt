@@ -37,6 +37,9 @@ pub(crate) enum ExecOutcome {
     /// A `GUARD`'s `WHEN` is to be tested: the condition's ops behind the
     /// instruction's op run next, in the same clause.
     Proceed,
+    /// An `INTERPRET` whose text the driver runs next, as a level of its own.
+    /// Boxed as `Forward`'s send is.
+    Interpret(Box<crate::run::Text>),
 }
 
 // Every `Op::Exec` instruction (`CALL`, `NUMERIC`, `GUARD` and the rest)
@@ -5202,6 +5205,7 @@ impl Interp {
                 None
             }
             Ok(Driven::Ended(ended)) => Some(self.finish_send(Ok(ended))),
+            Ok(Driven::Text(_)) => Some(Err(Loud::text_off_its_clause().into())),
             Err(failure) => Some(self.finish_send(Err(failure))),
         }
     }
@@ -5386,6 +5390,9 @@ impl Interp {
                 }
             }
             Ok(Driven::Ended(ended)) => self.activity.root_end = Some(Ok(ended)),
+            Ok(Driven::Text(_)) => {
+                self.activity.root_end = Some(Err(Loud::text_off_its_clause().into()));
+            }
             Err(failure) => self.activity.root_end = Some(Err(failure)),
         }
     }
@@ -5581,10 +5588,7 @@ impl Interp {
     fn empty_rest_level(&mut self) -> Option<Result<crate::ir::Level, Failure>> {
         let activation = self.activation();
         let table = activation.streams.as_deref()?;
-        if !table
-            .values()
-            .any(|entry| matches!(entry, crate::activation::StreamEntry::Replacement(_)))
-        {
+        if !table.has_replacements() {
             return None;
         }
         let len = crate::activation::body_of(&activation.program, activation.body)?

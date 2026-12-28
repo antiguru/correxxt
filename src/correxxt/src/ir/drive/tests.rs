@@ -653,14 +653,53 @@ fn a_call_op_runs_its_callee_on_the_drivers_own_frame() {
     );
 }
 
-/// The adjacent refusal: a call inside an `INTERPRET` fragment is driven by
-/// the fragment's own ops, which a nested Rust frame runs, and stays there.
+/// An `INTERPRET`'s text runs on the driver's own frame, as a call in it does.
 #[test]
-fn a_call_inside_a_fragment_runs_on_the_rust_stack() {
+fn an_interprets_text_runs_on_the_drivers_own_frame() {
     let (outcome, entered) = stackless(b"interpret 'call sub'\nexit\nsub:\n  say 'in'\n  return\n");
     assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
     assert_eq!(String::from_utf8_lossy(&outcome.stdout), "in\n");
-    assert_eq!(entered, 0);
+    assert_eq!(entered, 2);
+}
+
+/// A block in an `INTERPRET`'s text catches what the text raises and goes on
+/// there, and the `EXIT` of a handler that runs as its CATCH starts leaves
+/// through its FINALLY.
+#[test]
+fn an_interprets_text_catches_in_its_own_blocks() {
+    let run = |program: &str| {
+        let outcome = crate::run_program(
+            TEST_PATH,
+            program.as_bytes().to_vec(),
+            Invocation::none().with_deadline(RUN_DEADLINE),
+        );
+        (
+            outcome.exit_code,
+            String::from_utf8_lossy(&outcome.stdout).into_owned(),
+            String::from_utf8_lossy(&outcome.stderr).into_owned(),
+        )
+    };
+    assert_eq!(
+        run(
+            "interpret \"do; say 1/0; catch syntax; say 'caught' rc; finally; say 'last'; end; \
+             say 'on'\"\nsay 'after'\n"
+        ),
+        (0, "caught 42\nlast\non\nafter\n".to_owned(), String::new())
+    );
+    assert_eq!(
+        run("call on user z name h\n\
+             interpret \"do; say f() + 1/0; catch syntax; say 'caught'; finally; say 'last'; \
+             end; say 'on'\"\nsay 'after'\nexit\n\
+             f: raise user z return 1\nh: say 'handler'; exit 5\n"),
+        (5, "handler\nlast\n".to_owned(), String::new())
+    );
+    // The blocks a failure leaves open in the text end with it.
+    assert_eq!(
+        run("do i = 1 to 2\ndo\n\
+             interpret 'do j = 1 to 2; do; x = 1/0; end; end'\n\
+             catch syntax\nsay 'caught' i\nend\nend\nsay 'after'\n"),
+        (0, "caught 1\ncaught 2\nafter\n".to_owned(), String::new())
+    );
 }
 
 /// Recursion by function call adds one call level per call and no native
@@ -689,6 +728,45 @@ fn recursion_by_function_call_keeps_the_native_stack_flat() {
     assert!(
         deep <= shallow + 1024,
         "2000 levels took {deep} stack bytes against {shallow} for 50"
+    );
+}
+
+/// Nested `INTERPRET`s take no native stack per level, whether the text itself
+/// holds the next one or a routine it calls does, and one past the nesting
+/// limit raises 11.1, which a trap outside them all takes.
+#[test]
+fn nested_interprets_keep_the_native_stack_flat() {
+    // Eight mebibytes beyond the margin the interpreter keeps free.
+    let run = |program: &str| {
+        let outcome = crate::run_program_on_stack(
+            TEST_PATH,
+            program.as_bytes().to_vec(),
+            Invocation::none().with_deadline(RUN_DEADLINE),
+            40 * 1024 * 1024,
+        );
+        (
+            outcome.exit_code,
+            String::from_utf8_lossy(&outcome.stdout).into_owned(),
+            String::from_utf8_lossy(&outcome.stderr).into_owned(),
+        )
+    };
+    let clean = |stdout: &str| (0, stdout.to_owned(), String::new());
+    assert_eq!(
+        run("n = 0\nz = 'n = n + 1; if n < 40000 then interpret z'\ninterpret z\nsay n\n"),
+        clean("40000\n")
+    );
+    assert_eq!(
+        run("n = 0\ncall r\nsay n\nexit\n\
+             r: n = n + 1; if n < 20000 then interpret 'call r'; return\n"),
+        clean("20000\n")
+    );
+    let limit = crate::run::MAX_ACTIVATION_DEPTH - 1;
+    assert_eq!(
+        run(
+            "n = 0\nsignal on syntax\nz = 'n = n + 1; interpret z'\ninterpret z\n\
+             syntax: say n condition('o')~code sigl\n"
+        ),
+        clean(&format!("{limit} 11.1 4\n"))
     );
 }
 
@@ -1140,6 +1218,17 @@ fn a_loop_test_region_pauses_where_its_do_clause_did() {
         "@ 0\n@ 1\nbody 1 1\n@ 1\n@ 2\nbody 2 2\n@ 2\n@ 2\nk 2\n@ 2\n"
     );
     assert_eq!(runs(traps, "=\n"), format!("@ 0\n@ 0\ntrap 0\n{}", once));
+    // The test after the `ITERATE` raises, so the first loop ends with that
+    // clause's pause still owed. The next loop doesn't take it over.
+    assert_eq!(
+        runs(
+            "signal on syntax name failed\nk = 0\ntrace ?r\ndo while 3 / (1 - k) > 0\n  \
+             k = k + 1\n  iterate\nend\nfailed:\ndo while k < 3\n  k = k + 1\n  \
+             say 'body' k\nend\ntrace o\nsay 'k' k\n",
+            ""
+        ),
+        "@ 0\n@ 1\n@ 1\n@ 1\n@ 2\nbody 2\n@ 2\n@ 3\nbody 3\n@ 3\n@ 3\nk 3\n@ 3\n"
+    );
 }
 
 /// A `GUARD ... WHEN` runs its condition from its clause's own ops in every
@@ -1448,6 +1537,57 @@ fn the_compiled_walk_folds_its_source() {
         String::from_utf8_lossy(&outcome.stdout),
         "AB | CD | EF\nab | cd ef\nGH | -IJ | Gh-Ij\nKL | MN | OP | QR\nST | 12\n"
     );
+}
+
+/// The setter of a message-term target gets the assigned value ahead of the
+/// term's arguments, leaves `RESULT` alone whatever it answers, and fails in
+/// the clause of its `PARSE`, after the targets before it. A `USE ARG` with
+/// no argument for the target sends none.
+#[test]
+fn a_message_target_sends_its_setter_and_keeps_result() {
+    let outcome = execute(
+        TEST_PATH,
+        br"o = .c~new; result = 'kept'
+parse value 'p q' with o~a[1] o~m(3,,5)
+say o~log result
+call r o, 1
+o~log = ''
+call r o
+say o~log
+signal on syntax name failed
+parse value 'p q r' with x o~bad y
+say 'not reached'
+failed: say sigl condition('o')~code x symbol('Y')
+exit
+r: use arg o, o~m(7); say o~log symbol('RESULT'); result = 0; return
+::class c
+::attribute log
+::method init
+  expose log a; log = ''; a = self
+::method a
+  expose a; return a
+::method '[]='
+  expose log; log = log '[]='arg(1)'|'arg(2); return 'answer'
+::method 'M='
+  expose log; log = log 'm='arg(1)'|'arg(2)'|'arg(3, 'o')'|'arg(4)'|'arg(); return 'answer'
+::method 'BAD='
+  return 1/0
+"
+        .to_vec(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        concat!(
+            " []=p|1 m=q|3|1|5|4 kept\n",
+            " []=p|1 m=q|3|1|5|4 m=1|7|1||2 VAR\n",
+            " LIT\n",
+            "\n",
+            "9 42.3 p LIT\n"
+        )
+    );
+    assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
 }
 
 /// A message-term target's parts are evaluated into registers apart from the

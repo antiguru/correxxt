@@ -189,7 +189,7 @@ impl ChunkTrace {
     #[inline(always)]
     pub(crate) fn of(mode: TraceMode) -> ChunkTrace {
         // **One byte and not three `bool` fields, which is a measurement.**
-        // `Interp::run_ops`'s staleness check compares a whole `ChunkTrace`
+        // `Interp::ops_loop`'s staleness check compares a whole `ChunkTrace`
         // once per promoted clause, so the type's width is on that path: as
         // three fields the comparison cost `bench/programs/emptyloop.rex`
         // 0.723% and the pinned `rexxcps` 0.372% against two, where packed it
@@ -226,7 +226,7 @@ impl ChunkTrace {
     }
 
     /// This setting with [`ChunkTrace::INTERMEDIATES`] and
-    /// [`ChunkTrace::RESULTS`] masked off, which is what `Interp::run_ops`
+    /// [`ChunkTrace::RESULTS`] masked off, which is what `Interp::ops_loop`
     /// compares its chunk against per promoted clause.
     #[inline(always)]
     pub(crate) fn clause_echoes(self) -> ChunkTrace {
