@@ -277,54 +277,6 @@ fn diag_poll_probe() {
     panic!("{}", report.join("\n"));
 }
 
-/// Probe: a poll on a kqueue that watches the FIFO (throwaway).
-#[cfg(target_vendor = "apple")]
-#[test]
-fn diag_kqueue_probe() {
-    use rustix::event::kqueue::{Event, EventFilter, EventFlags, kevent, kqueue};
-    use rustix::event::{PollFd, PollFlags, Timespec, poll};
-    use std::io::Read as _;
-    use std::os::fd::AsRawFd as _;
-    let dir = fixture("fifo-kqueue-probe", "");
-    let mut writer = Command::new("sh")
-        .arg("-c")
-        .arg("(printf ab; sleep 0.6) > f")
-        .current_dir(&dir)
-        .spawn()
-        .expect("writer");
-    let mut file = std::fs::File::open(dir.join("f")).expect("open");
-    let kq = kqueue().expect("kqueue");
-    let change = [Event::new(EventFilter::Read(file.as_raw_fd()), EventFlags::ADD, std::ptr::null_mut())];
-    let mut none: Vec<Event> = Vec::new();
-    // SAFETY: the event names a descriptor that `file` keeps open, and carries no user data.
-    unsafe { kevent(&kq, &change, &mut none, Some(Duration::ZERO)) }.expect("register");
-    let mut report = Vec::new();
-    let probe = |report: &mut Vec<String>, label: &str, ms: i64| {
-        let mut fds = [PollFd::new(&kq, PollFlags::IN)];
-        let t = Timespec { tv_sec: ms / 1000, tv_nsec: (ms % 1000) * 1_000_000 };
-        let r = poll(&mut fds, Some(&t));
-        let mut events: Vec<Event> = Vec::with_capacity(1);
-        // SAFETY: no change is made, and the events are only read.
-        let got = unsafe { kevent(&kq, &[], &mut events, Some(Duration::ZERO)) };
-        let shown: Vec<String> = events.iter().map(|e| format!("data={} flags={:?}", e.data(), e.flags())).collect();
-        report.push(format!("{label}: poll {r:?} {:?}; kevent {got:?} {shown:?}", fds[0].revents()));
-    };
-    std::thread::sleep(Duration::from_millis(200));
-    probe(&mut report, "data waiting", 0);
-    let mut buf = [0u8; 2];
-    let n = file.read(&mut buf).expect("read");
-    report.push(format!("read {n}"));
-    probe(&mut report, "writer open, no data", 0);
-    let start = std::time::Instant::now();
-    probe(&mut report, "poll up to 3s while the writer goes", 3000);
-    report.push(format!("that poll took {:?}", start.elapsed()));
-    let _ = writer.wait();
-    probe(&mut report, "after writer exited", 0);
-    let n = file.read(&mut buf).expect("read");
-    report.push(format!("read {n}"));
-    panic!("{}", report.join("\n"));
-}
-
 /// Probe: a line read without records that waits for the end of input (throwaway).
 #[test]
 fn diag_line_reads_to_the_end() {
