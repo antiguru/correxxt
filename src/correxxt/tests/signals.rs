@@ -1474,8 +1474,9 @@ fn sigint_while_a_clause_frees_its_long_data_halts_at_the_end_of_its_clause() {
 
 /// The conversion of a long number that bounds a loop. The program first grows the number until
 /// its conversion takes a fifth of a second, more than the signal's delay on any machine, or to
-/// about a gigabyte of blanks, and then makes it afresh, since a string keeps its number once
-/// converted: a fixed length was converted before the signal came on a fast machine.
+/// about 256 MB of blanks, and then makes it afresh, since a string keeps its number once
+/// converted: a fixed length was converted before the signal came on a fast machine. A text of a
+/// gigabyte, which a fast machine reached, ends with Error 5 in a 32-bit process.
 // spec: conc.halt.signal.work
 #[test]
 fn sigint_during_a_long_loop_header_halts_at_the_end_of_its_clause() {
@@ -1486,7 +1487,7 @@ fn sigint_during_a_long_loop_header_halts_at_the_end_of_its_clause() {
          \x20 a = copies(' ', n)'1'\n\
          \x20 call time 'R'\n\
          \x20 do j = 1 to a; leave; end\n\
-         \x20 if time('E') > 0.2 | n > 1000000000 then leave\n\
+         \x20 if time('E') > 0.2 | n > 100000000 then leave\n\
          \x20 n = n * 4\n\
          end\n\
          a = copies(' ', n)'1'\n\
@@ -2546,11 +2547,11 @@ fn a_second_signal_in_a_call_on_any_handler_runs_it_again() {
     );
 }
 
-/// A halt during a read of standard input misses a started activity that
-/// has not yet run: DEVIATIONS entry 13. The oracle's is `w 3` / `wh 3` /
-/// `mh` / `main []` / `end`.
+/// A halt during a read of standard input reaches a started activity, which
+/// has run during the read, as on the oracle (`conc.activities.stdin`).
+// spec: conc.activities.stdin
 #[test]
-fn a_halt_during_a_read_misses_an_activity_that_has_not_run() {
+fn a_halt_during_a_read_reaches_an_activity_that_runs_meanwhile() {
     halts_after(
         "readhalt",
         "call on halt name mh\no = .w~new; m = o~start('go')\nparse pull v\n\
@@ -2567,7 +2568,7 @@ fn a_halt_during_a_read_misses_an_activity_that_has_not_run() {
         Launch::Reading,
         &Ended {
             code: Some(0),
-            stdout: "mh\nmain []\nw 3\nend\n".to_string(),
+            stdout: "w 3\nwh 3\nmh\nmain []\nend\n".to_string(),
             stderr: String::new(),
         },
     );
@@ -2709,10 +2710,11 @@ fn a_stdin_read_waits_without_spinning() {
     );
 }
 
-/// No other activity runs while main waits on a read of standard input:
-/// DEVIATIONS entry 13. The oracle prints `w 1` to `w 8` before `main hi`.
+/// The other activities run while main waits on a read of standard input, as
+/// on the oracle, which prints `w 1` to `w 8` before `main hi`.
+// spec: conc.activities.stdin
 #[test]
-fn no_activity_runs_while_main_reads() {
+fn other_activities_run_while_main_reads() {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("signals-readruns-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("the probe directory");
@@ -2741,7 +2743,7 @@ fn no_activity_runs_while_main_reads() {
     std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        "main hi\nw 1\nw 2\nw 3\nw 4\nw 5\nw 6\nw 7\nw 8\n"
+        "w 1\nw 2\nw 3\nw 4\nw 5\nw 6\nw 7\nw 8\nmain hi\n"
     );
     assert_eq!(String::from_utf8_lossy(&output.stderr), "");
 }

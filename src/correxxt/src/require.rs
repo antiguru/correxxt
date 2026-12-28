@@ -281,7 +281,46 @@ pub(crate) fn search_with(
             Err(_) => Found::Missing,
         }
     })?;
-    Some(located(&hit))
+    let found = located(&hit);
+    #[cfg(windows)]
+    let found = stored_spelling(found);
+    Some(found)
+}
+
+/// `path` with its last component spelled as its directory stores it. Windows finds a file under a name
+/// in any case, and the name of the program is that of its file.
+#[cfg(windows)]
+fn stored_spelling(path: Vec<u8>) -> Vec<u8> {
+    let Some(at) = path
+        .iter()
+        .rposition(|byte| SEPARATORS.contains(&char::from(*byte)))
+    else {
+        return path;
+    };
+    // The separator stays with the directory, so that `C:\x.rex` reads `C:\` and not the current
+    // directory of the drive.
+    let (directory, name) = path.split_at(at + 1);
+    // One lookup of the entry itself, not a listing of the directory, which a call made in a large
+    // one would read through each time: Windows answers the final name of the file it opens in the
+    // spelling its directory stores. This module is also built alone, by the Windows check, so it
+    // reaches the system through the standard library only.
+    let Ok(stored) = std::fs::canonicalize(crate::paths::os_path(&path)) else {
+        return path;
+    };
+    let Some(stored) = stored.file_name().and_then(std::ffi::OsStr::to_str) else {
+        return path;
+    };
+    let stored = stored.as_bytes().to_vec();
+    // Only another case of the same name: a short name stays as it was written.
+    let same = match (std::str::from_utf8(&stored), std::str::from_utf8(name)) {
+        (Ok(stored), Ok(name)) => stored != name && stored.to_uppercase() == name.to_uppercase(),
+        _ => false,
+    };
+    if same {
+        [directory, &stored[..]].concat()
+    } else {
+        path
+    }
 }
 
 /// `bytes` with each byte as the `char` of the same value.

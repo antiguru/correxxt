@@ -70,8 +70,10 @@ fn translate(compile: &Compile) -> Result<(), (Vec<u8>, i32)> {
     launcher::write_compiled_file(output, &image).map_err(|_| launcher::output_unwritable(output))
 }
 
-/// Writes `bytes` to `stream` before anything else is written. The command goes on when the stream
-/// refuses them.
+/// Writes `bytes`, whose lines end with a line feed, to `stream` with the system's line ends, before
+/// anything else is written. The command goes on when the stream refuses them.
 fn write(mut stream: impl Write, bytes: &[u8]) {
-    let _ = stream.write_all(bytes).and_then(|()| stream.flush());
+    let _ = stream
+        .write_all(&launcher::with_line_ends(bytes))
+        .and_then(|()| stream.flush());
 }

@@ -40,9 +40,11 @@ pub(crate) fn whole_value(text: &[u8]) -> Option<i32> {
 #[cfg(not(windows))]
 const SHELL_DIRECTORY: &str = "/bin";
 
-/// What a shell answers for a command it could not find,
-/// and the one non-zero code raising `FAILURE` rather than `ERROR`.
-const UNKNOWN_COMMAND: i32 = 127;
+/// The return code of a command that could not be started. On a Unix-like system it is what a shell
+/// answers for a command it could not find, and the one return code of a child that raises `FAILURE`
+/// rather than `ERROR`. On Windows a child may end with 127 as with any other number, and a command
+/// that could not be started answers 1 and raises `FAILURE`.
+const UNKNOWN_COMMAND: i32 = if cfg!(windows) { 1 } else { 127 };
 
 /// `RXSUBCOM_NOTREG`: the return code for an environment no handler is
 /// registered for.
@@ -157,7 +159,7 @@ impl CommandOutcome {
     fn of(rc: i32) -> CommandOutcome {
         let status = match rc {
             0 => ReturnStatus::Normal,
-            UNKNOWN_COMMAND => ReturnStatus::Failure,
+            UNKNOWN_COMMAND if cfg!(unix) => ReturnStatus::Failure,
             _ => ReturnStatus::Error,
         };
         CommandOutcome {
@@ -250,7 +252,7 @@ fn physical_directory(interp: &Interp, target: &[u8]) -> Result<std::path::PathB
     if cfg!(target_vendor = "apple") {
         rustix::fs::stat(crate::paths::os_path(&joined)).map_err(|errno| errno.raw_os_error())?;
     }
-    let directory = std::fs::canonicalize(crate::paths::os_path(&joined))
+    let directory = crate::paths::physical(crate::paths::os_path(&joined))
         .map_err(|error| error.raw_os_error().unwrap_or(ENOENT))?;
     if !directory.is_dir() {
         return Err(ENOTDIR);
@@ -294,7 +296,7 @@ pub(crate) fn escalated(condition: &[u8], description: &[u8], rc: &[u8]) -> Rais
 /// the baton under the token its end is posted with.
 pub(crate) enum Commanded {
     Done(CommandOutcome),
-    Left(u64),
+    Left(u64, ChildEnd),
 }
 
 /// What one child left behind: its return code and each stream it wrote.
@@ -302,6 +304,19 @@ pub(crate) struct Waited {
     rc: i32,
     out: Vec<u8>,
     err: Vec<u8>,
+    /// Whether the command was started and its end is known.
+    started: bool,
+}
+
+impl Waited {
+    /// What the command did: one that was not started raises `FAILURE` on every system.
+    fn outcome(&self) -> CommandOutcome {
+        let mut outcome = CommandOutcome::of(self.rc);
+        if !self.started {
+            outcome.status = ReturnStatus::Failure;
+        }
+        outcome
+    }
 }
 
 /// A command's child, whose wait runs off the baton
@@ -396,6 +411,8 @@ pub(crate) struct Blocked {
     /// Whether a halt ended the wait.
     halted: bool,
     ended: Option<Waited>,
+    /// What a halt that ends the wait ends the command with.
+    child: ChildEnd,
 }
 
 /// The command clauses of one activity whose children run off the baton:
@@ -460,16 +477,22 @@ impl Blocks {
     /// Ends the wait `token` names for a child still running, as a halt does;
     /// answers whether it did. A `waitpid` that is interrupted leaves the
     /// status unset, and this answers [`INTERRUPTED`]; the error target keeps
-    /// what arrived for it before (`r[conc.halt.deviation.12]`).
-    pub(crate) fn abandon(&mut self, token: u64) -> bool {
+    /// what arrived for it before (`r[conc.halt.deviation.12]`). With
+    /// `interrupts` the command is ended too, and otherwise it runs on
+    /// unwaited for ([`crate::activity::Activity::halt_ends_command`]).
+    pub(crate) fn abandon(&mut self, token: u64, interrupts: bool) -> bool {
         match self.find(token) {
             Some(blocked) if blocked.ended.is_none() => {
                 blocked.ended = Some(Waited {
                     rc: INTERRUPTED,
                     out: Vec::new(),
                     err: std::mem::take(&mut blocked.captured_error),
+                    started: true,
                 });
                 blocked.halted = true;
+                if interrupts {
+                    blocked.child.interrupt();
+                }
                 true
             }
             _ => false,
@@ -518,9 +541,8 @@ enum Arrived {
 /// ends the wait at most this much after it arrives.
 pub(crate) const HALT_POLL: std::time::Duration = std::time::Duration::from_millis(10);
 
-/// What kills a simulation-mode command child's process group, which the
-/// child leads, once the child itself has been handed to a thread.
-struct ChildEnd {
+/// What ends a command once its child has been handed to a thread.
+pub(crate) struct ChildEnd {
     #[cfg(unix)]
     group: Option<rustix::process::Pid>,
     #[cfg(windows)]
@@ -546,6 +568,20 @@ impl ChildEnd {
         }
     }
 
+    /// Ends the command as a program's `halt` does.
+    fn interrupt(&self) {
+        #[cfg(unix)]
+        if let Some(pid) = self.group {
+            crate::host::interrupt_command(pid);
+        }
+        #[cfg(windows)]
+        if let Some(process) = &self.process {
+            crate::host::interrupt_command(process);
+        }
+    }
+
+    /// Kills a simulation-mode command: its process group, which the child
+    /// leads.
     fn kill(&self) {
         #[cfg(unix)]
         if let Some(group) = self.group {
@@ -609,6 +645,7 @@ fn start(
             rc,
             out: Vec::new(),
             err: Vec::new(),
+            started: false,
         })
     };
     interp.sync_input_offset();
@@ -831,9 +868,10 @@ impl Interp {
                 input,
                 merged,
             } => {
+                let child = ChildEnd::of(&running);
                 let block = Block::new(running, input, merged, io);
                 let token = self.exit_for_block(block, worker);
-                return Ok(Commanded::Left(token));
+                return Ok(Commanded::Left(token, child));
             }
             Child::Running {
                 worker: None,
@@ -874,6 +912,7 @@ impl Interp {
             rc: INTERRUPTED,
             out: Vec::new(),
             err: Vec::new(),
+            started: true,
         })
     }
 
@@ -892,8 +931,8 @@ impl Interp {
     /// when it begins ([`Interp::halt_owes_a_wait`]), or one posted while it
     /// lasts, which this thread serves as the drive loop would. The command
     /// answers [`INTERRUPTED`], the target keeps the pieces that arrived
-    /// before (`r[conc.halt.deviation.12]`), and its child runs on unwaited
-    /// for, as a parked command's does: what it writes to this interpreter's
+    /// before (`r[conc.halt.deviation.12]`), and its child, unless the halt
+    /// ends it too, runs on unwaited for: what it writes to this interpreter's
     /// output or error from then on is posted to the inbox, which the drive
     /// loop writes ([`crate::scheduler::Posted::Output`]).
     fn collect_on_baton(
@@ -966,6 +1005,9 @@ impl Interp {
         loop {
             if self.halt_owes_a_wait() {
                 self.halt_ended_a_wait();
+                if self.activity.halt_ends_command() {
+                    end.interrupt();
+                }
                 *crate::sync::lock(&abandoned) = true;
                 for arrived in receiver.try_iter() {
                     if let Arrived::Piece(piece, bytes) = arrived {
@@ -976,6 +1018,7 @@ impl Interp {
                     rc: INTERRUPTED,
                     out: captured.out,
                     err: captured.err,
+                    started: true,
                 });
             }
             match receiver.recv_timeout(HALT_POLL) {
@@ -1014,6 +1057,7 @@ impl Interp {
         worker: ReservedWorker,
         io: Option<Rc<IoContext>>,
     ) -> Result<Waited, Failure> {
+        let child = ChildEnd::of(&block.running);
         let token = self.exit_for_block(block, worker);
         self.activity.blocked.0.push(Blocked {
             command: Vec::new(),
@@ -1026,6 +1070,7 @@ impl Interp {
             raised: None,
             halted: false,
             ended: None,
+            child,
         });
         let failure = self.pinned_wait(crate::scheduler::ParkReason::Block);
         let blocked = self.activity.blocked.take(token);
@@ -1076,7 +1121,7 @@ impl Interp {
         if io.is_none_or(|context| !context.redirects_error()) {
             self.write_err(&ended.err);
         }
-        finished.map(|()| CommandOutcome::of(ended.rc))
+        finished.map(|()| ended.outcome())
     }
 
     /// The call of a handler an extension registered: a direct one refuses
@@ -1367,7 +1412,7 @@ impl Interp {
         };
         self.roots.activity_mut().pop_frame(frame);
         let outcome = match outcome {
-            Ok(Commanded::Left(token)) => {
+            Ok(Commanded::Left(token, child)) => {
                 let at = Some((self.activation().id, index));
                 self.activity.blocked.0.push(Blocked {
                     command,
@@ -1380,6 +1425,7 @@ impl Interp {
                     raised: None,
                     halted: false,
                     ended: None,
+                    child,
                 });
                 return Ok(ExecOutcome::Park(crate::scheduler::ParkReason::Block));
             }

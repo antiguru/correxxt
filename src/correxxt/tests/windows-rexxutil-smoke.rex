@@ -14,6 +14,28 @@ do routine over windowsRoutines~makeArray(' ')
     exit 145
   end
 end
+/* spec: util.windows.unix-only */
+do routine over .array~of('SysGetMessage', 'SysGetMessageX', 'SysLinVer')
+  if RxFuncQuery(routine) <> 1 then exit 178
+end
+signal on syntax name unixOnly
+call SysLinVer
+exit 179
+unixOnly:
+if condition('O')~code <> 43.1 then exit 180
+signal off syntax
+/* spec: util.windows.error-text */
+if SysGetErrorText(-3) \== '' then exit 181
+if SysGetErrorText(2) == '' then exit 182
+/* A program called by a name in capitals is named as its file is. */
+here = directory()
+call directory root
+call lineout 'smokecallee.rex', 'parse source . . name; return name'
+call lineout 'smokecallee.rex'
+call smokecallee
+if right(result, 15) \== 'smokecallee.rex' then exit 183
+call SysFileDelete 'smokecallee.rex'
+call directory here
 /* spec: util.windows.version */
 windowsVersion = value('REXX_TEST_WINDOWS_VERSION', , 'ENVIRONMENT')
 if SysVersion() \== windowsVersion | SysWinVer() \== windowsVersion then exit 47

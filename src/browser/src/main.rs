@@ -12,7 +12,10 @@ fn main() -> std::process::ExitCode {
     let arguments: Vec<Vec<u8>> = arguments
         .map(std::ffi::OsString::into_encoded_bytes)
         .collect();
-    std::process::ExitCode::from(correxxt::launcher::run_cli(&arguments))
+    let status = correxxt::launcher::run_cli(&arguments);
+    // The module's exit code is one byte, which keeps the status's low eight bits, as a Unix-like
+    // system does (`env.invocation.status`).
+    std::process::ExitCode::from(status.to_le_bytes()[0])
 }
 
 #[cfg(target_family = "wasm")]

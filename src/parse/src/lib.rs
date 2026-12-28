@@ -49,8 +49,8 @@ pub use convert::syntax_code;
 pub use error::ParseError;
 pub use expression::{ExprParser, MAX_EXPR_DEPTH};
 pub use exprs::{
-    Args, Bounds, Branches, BytesRange, CallTarget, EdgeRange, ExprId, ExprRef, ExprView, Exprs,
-    Inconsistent, Node, NodeKind, Target,
+    Bounds, BytesRange, CallTarget, EdgeRange, ExprId, ExprRef, Exprs, Inconsistent, MessageParts,
+    Node, NodeKind,
 };
 pub use feature::{Feature, Features, NIGHTLY};
 pub use image::{

@@ -1,6 +1,5 @@
 //! Run the CLI inside the interpreter that owns the process's native API.
 
-use correxxt_cast::CastTruncate;
 use std::io::{IsTerminal, Write};
 
 use super::{Command, Program, Run};
@@ -8,21 +7,21 @@ use crate::{Invocation, Outcome};
 
 /// Runs the interpreter with the launcher-supplied arguments and the
 /// process's standard streams.
-pub fn run_cli(args: &[Vec<u8>]) -> u8 {
+pub fn run_cli(args: &[Vec<u8>]) -> i32 {
     crate::install_signal_handlers();
     let run = match super::read(args) {
         Command::Usage => {
-            let _ = std::io::stderr().write_all(super::USAGE);
+            let _ = std::io::stderr().write_all(&super::with_line_ends(super::USAGE));
             return 255;
         }
         Command::Help => {
-            let _ = std::io::stdout().write_all(super::HELP);
+            let _ = std::io::stdout().write_all(&super::with_line_ends(super::HELP));
             let _ = std::io::stdout().flush();
             return 0;
         }
         Command::Version => {
-            let mut banner = super::version_banner();
-            banner.push(b'\n');
+            let mut banner = super::with_line_ends(&super::version_banner()).into_owned();
+            banner.extend_from_slice(crate::version::LINE_END);
             let _ = std::io::stdout().write_all(&banner);
             let _ = std::io::stdout().flush();
             return 0;
@@ -38,7 +37,7 @@ pub fn run_cli(args: &[Vec<u8>]) -> u8 {
     if let Some(value) = std::env::var_os(crate::HASH_SEED_ENV)
         && let Err(message) = crate::parse_hash_seed(value.as_encoded_bytes())
     {
-        eprintln!("rexx: {message}");
+        refuse(&format!("rexx: {message}"));
         return 2;
     }
 
@@ -48,7 +47,7 @@ pub fn run_cli(args: &[Vec<u8>]) -> u8 {
     if let Some(value) = std::env::var_os(crate::HEAP_LIMIT_ENV)
         && let Err(message) = crate::parse_heap_limit(value.as_encoded_bytes())
     {
-        eprintln!("rexx: {message}");
+        refuse(&format!("rexx: {message}"));
         return 2;
     }
 
@@ -68,7 +67,7 @@ pub fn run_cli(args: &[Vec<u8>]) -> u8 {
                     invocation.with_switch_mode(crate::SwitchMode::Sim(config))
                 }
                 Err(error) => {
-                    eprintln!("rexx: REXX_SWITCH_MODE: {error}");
+                    refuse(&format!("rexx: REXX_SWITCH_MODE: {error}"));
                     return 2;
                 }
             }
@@ -76,9 +75,9 @@ pub fn run_cli(args: &[Vec<u8>]) -> u8 {
         Ok(mode) => match mode.strip_prefix("at:").map(str::parse) {
             Some(Ok(clause)) => invocation.with_switch_mode(crate::SwitchMode::AtClause(clause)),
             _ => {
-                eprintln!(
+                refuse(&format!(
                     "rexx: REXX_SWITCH_MODE is `every`, `at:K` or `sim[:SEED,...]`, not `{mode}`"
-                );
+                ));
                 return 2;
             }
         },
@@ -142,8 +141,7 @@ pub fn run_cli(args: &[Vec<u8>]) -> u8 {
         );
     }
 
-    // A process exit status is one byte.
-    u8::cast_truncate(status.cast_unsigned())
+    status
 }
 
 /// `invocation` with the standard streams of the process.
@@ -167,15 +165,15 @@ fn with_streams(invocation: Invocation, unbuffered: bool) -> Invocation {
         })
 }
 
-/// Runs the program of `run` and answers its outcome with the number whose low eight bits are the
-/// status of the command (`env.invocation.status`). `invocation` holds the program's argument and
+/// Runs the program of `run` and answers its outcome with the status of the command, of which a
+/// Unix-like system keeps the low eight bits (`env.invocation.status`). `invocation` holds the program's argument and
 /// its streams. `Err` is a report for standard error with the status, where no program ran
 /// (`env.invocation.notfound`).
 fn start(run: Run, invocation: Invocation) -> Result<(Outcome, i32), (Vec<u8>, i32)> {
     let name = match run.program {
         Program::Text(text) => {
             let outcome = crate::run_program_named(b"INSTORE", text, invocation.without_syscargs());
-            let status = i32::from(super::short_code(&outcome));
+            let status = status_of(&outcome, i32::from(super::short_code(&outcome)));
             return Ok((outcome, status));
         }
         Program::File(name) => name,
@@ -196,10 +194,14 @@ fn start(run: Run, invocation: Invocation) -> Result<(Outcome, i32), (Vec<u8>, i
     let alone = alone
         .zip(options)
         .map(|(alone, (directive, count))| alone.with_default_options(directive, count));
-    let ran = super::load(&name).and_then(|(path, text)| {
+    // A program that can't be found or read is an error too, whose status `load` gives as 256 minus
+    // its major number.
+    let loaded =
+        super::load(&name).map_err(|(text, status)| (text, super::error_status(256 - status)));
+    let ran = loaded.and_then(|(path, text)| {
         let path = path.as_os_str().as_encoded_bytes();
         let outcome = crate::run_program_named(path, text, invocation);
-        let status = outcome.exit_code;
+        let status = status_of(&outcome, outcome.exit_code);
         // A text that does not parse and an image that cannot be restored are refused before the
         // interpreter starts, which itself makes calls. Nothing has read the options then.
         if outcome.stack.max_depth == 0 {
@@ -220,18 +222,38 @@ fn start(run: Run, invocation: Invocation) -> Result<(Outcome, i32), (Vec<u8>, i
 fn after_options(name: &[u8], alone: Invocation, report: (Vec<u8>, i32)) -> (Outcome, i32) {
     let mut outcome = crate::run_program_named(name, Vec::new(), alone);
     if outcome.exit_code != 0 {
-        let status = outcome.exit_code;
+        let status = status_of(&outcome, outcome.exit_code);
         return (outcome, status);
     }
     let (text, status) = report;
-    outcome.stderr.extend_from_slice(&text);
+    outcome
+        .stderr
+        .extend_from_slice(&super::with_line_ends(&text));
     (outcome, status)
 }
 
 /// Writes a report the launcher makes itself and exits with its status.
-fn report((text, status): (Vec<u8>, i32)) -> u8 {
-    let _ = std::io::stderr().write_all(&text);
-    u8::cast_truncate(status.cast_unsigned())
+fn report((text, status): (Vec<u8>, i32)) -> i32 {
+    let _ = std::io::stderr().write_all(&super::with_line_ends(&text));
+    status
+}
+
+/// Writes the line `message` to standard error, for a run the command refuses.
+fn refuse(message: &str) {
+    let _ = std::io::stderr().write_all(&super::with_line_ends(format!("{message}\n").as_bytes()));
+}
+
+/// The status of the command for a run that ended with `outcome` and the status `status`: that of
+/// its error where an error ended it, and 0 for the one value that is not from -2147483647 to
+/// 2147483647 (`env.invocation.status`).
+pub(super) fn status_of(outcome: &Outcome, status: i32) -> i32 {
+    // ooRexx on Windows ends `exit -2147483648` with 0, which Linux's eight bits can't show.
+    let status = if status == i32::MIN { 0 } else { status };
+    // A run that a refusal or a deadline ended after an error keeps that status.
+    match outcome.error {
+        Some(major) if outcome.status_from_error => super::error_status(major),
+        _ => status,
+    }
 }
 
 /// Whether standard input, output and error are each a terminal or a pipe, from

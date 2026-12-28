@@ -6,7 +6,7 @@ use correxxt_cast::CastFrom;
 use rustc_hash::FxHashMap;
 
 use correxxt_parse::{
-    Args, Call, CodeBody, ExprId, ExprRef, ExprView, Exprs, Instruction, InstructionKind, LoopKind,
+    Call, CodeBody, ExprId, ExprRef, Exprs, Instruction, InstructionKind, LoopKind, MessageParts,
     NodeKind, ParseSource, SymbolId, SymbolTable, Use,
 };
 
@@ -1080,7 +1080,7 @@ fn compile_attempt(
                             };
                             let src = registers.alloc()?;
                             let mut matched = Vec::new();
-                            for value in body.items(values).iter().flatten() {
+                            for &value in values {
                                 let scratch = registers.mark();
                                 compile_slot(
                                     &mut ops,
@@ -1092,7 +1092,7 @@ fn compile_attempt(
                                     &mut stack,
                                     plan,
                                     &body.exprs,
-                                    value.id(),
+                                    value,
                                     src,
                                 )?;
                                 registers.release(scratch);
@@ -1461,7 +1461,7 @@ fn compile_attempt(
                     });
                     push_echo(&mut ops, echo, instruction_index(index)?);
                     // **The arguments are ops of their own**, exactly as
-                    // `ExprView::Call`'s arm does it.
+                    // `NodeKind::Call`'s arm does it.
                     let argc = push_arguments(
                         &mut ops,
                         echoes_values,
@@ -1472,7 +1472,7 @@ fn compile_attempt(
                         &mut stack,
                         plan,
                         &body.exprs,
-                        body.args(args),
+                        args.iter().copied(),
                         true,
                     )?;
                     ops.push(Op::CallNamed {
@@ -1524,7 +1524,7 @@ fn compile_attempt(
                         &mut stack,
                         plan,
                         &body.exprs,
-                        body.args(args),
+                        args.iter().copied(),
                         true,
                     )?;
                     ops.push(Op::CallDynamic {
@@ -1541,13 +1541,13 @@ fn compile_attempt(
                 InstructionKind::Message { term, value } => {
                     // `correxxt-parse` builds this instruction only from a message
                     // term, and its image check refuses any other.
-                    let ExprView::Message {
-                        target,
+                    let Some(MessageParts {
+                        receiver: target,
                         name,
-                        super_class,
+                        scope: super_class,
                         args,
                         cascade,
-                    } = body.expr(*term).kind()
+                    }) = body.exprs.message(*term)
                     else {
                         return Err(Emit::Operand);
                     };
@@ -1570,7 +1570,7 @@ fn compile_attempt(
                         &mut stack,
                         plan,
                         &body.exprs,
-                        target.id(),
+                        target,
                         recv,
                     )?;
                     let scope = push_scope(
@@ -1620,7 +1620,7 @@ fn compile_attempt(
                         &mut stack,
                         plan,
                         &body.exprs,
-                        args,
+                        body.exprs.present(args),
                         true,
                     )?
                     .checked_add(assigned)
@@ -2670,7 +2670,7 @@ fn compile_value_region<'a>(
 /// Whether `target` is a message term, whose parts the stream evaluates
 /// when it is assigned.
 fn message_target(exprs: &Exprs, target: ExprId) -> bool {
-    matches!(exprs.get(target).kind(), ExprView::Message { .. })
+    matches!(exprs.node(target).kind(), NodeKind::Message { .. })
 }
 
 /// The ops that assign the value in register `value` through the
@@ -2699,13 +2699,13 @@ fn push_target_assignment<'a>(
     target: ExprId,
     value: u16,
 ) -> Result<(), Emit> {
-    let ExprView::Message {
-        target: receiver,
+    let Some(MessageParts {
+        receiver,
         name,
-        super_class,
+        scope: super_class,
         args,
         ..
-    } = exprs.get(target).kind()
+    }) = exprs.message(target)
     else {
         unreachable!("push_target_assignment is given a message term");
     };
@@ -2727,7 +2727,7 @@ fn push_target_assignment<'a>(
             stack,
             plan,
             exprs,
-            receiver.id(),
+            receiver,
             recv,
         )?;
         ops.push(Op::PushArg { src: value });
@@ -2741,7 +2741,7 @@ fn push_target_assignment<'a>(
             stack,
             plan,
             exprs,
-            args,
+            exprs.present(args),
             true,
         )?
         .checked_add(1)
@@ -2764,9 +2764,9 @@ fn push_target_assignment<'a>(
     for _ in 1..count {
         registers.alloc()?;
     }
-    let roots = std::iter::once(Some(receiver.id()))
-        .chain(super_class.map(|scope| Some(scope.id())))
-        .chain(args.iter().map(|arg| arg.map(|arg| arg.id())));
+    let roots = std::iter::once(Some(receiver))
+        .chain(super_class.map(Some))
+        .chain(exprs.present(args));
     for (at, root) in roots.enumerate() {
         let dst = parts + u16::try_from(at).expect("the parts fit u16");
         match root {
@@ -2846,9 +2846,8 @@ fn push_condition<'a>(
     keyword: ConditionKeyword,
     patch: &mut impl FnMut(u32),
 ) -> Result<(), Emit> {
-    let condition = exprs.get(condition);
-    let list = match condition.kind() {
-        ExprView::Logical(items) => Some(items),
+    let list = match *exprs.node(condition).kind() {
+        NodeKind::Logical(items) => Some(items),
         _ => None,
     };
     let comma_list = list.is_some();
@@ -2856,8 +2855,8 @@ fn push_condition<'a>(
     // arena as they are compiled.
     let mut items = list
         .into_iter()
-        .flat_map(|items| items.iter().flatten().map(|item| item.id()))
-        .chain((!comma_list).then(|| condition.id()))
+        .flat_map(|items| exprs.items(items).flatten())
+        .chain((!comma_list).then_some(condition))
         .peekable();
     while let Some(item) = items.next() {
         compile_slot(
@@ -2912,8 +2911,8 @@ fn push_list_value<'a>(
     condition: ExprId,
     dst: u16,
 ) -> Result<bool, Emit> {
-    let items: Vec<ExprId> = match exprs.get(condition).kind() {
-        ExprView::Logical(items) => items.iter().flatten().map(|item| item.id()).collect(),
+    let items: Vec<ExprId> = match *exprs.node(condition).kind() {
+        NodeKind::Logical(items) => exprs.items(items).flatten().collect(),
         _ => {
             compile_slot(
                 ops,
@@ -3061,8 +3060,8 @@ fn push_template<'a>(
             .map(|operand| body.expr(operand))
             .filter(|operand| {
                 !matches!(
-                    operand.kind(),
-                    ExprView::Literal(_) | ExprView::Constant(_) | ExprView::Variable(_)
+                    body.exprs.node(operand.id()).kind(),
+                    NodeKind::Literal(_) | NodeKind::Constant(_) | NodeKind::Variable(_)
                 )
             })
     }
@@ -3204,11 +3203,11 @@ fn push_arguments<'a>(
     stack: &mut Vec<Pending>,
     plan: &Plan,
     exprs: &'a Exprs,
-    args: Args<'a>,
+    args: impl ExactSizeIterator<Item = Option<ExprId>>,
     trace_omitted: bool,
 ) -> Result<u16, Emit> {
     let argc = u16::try_from(args.len()).map_err(|_| Width::CallArguments)?;
-    for arg in args.iter() {
+    for arg in args {
         let src = match arg {
             None => Op::ARG_OMITTED,
             Some(expr) => {
@@ -3223,7 +3222,7 @@ fn push_arguments<'a>(
                     stack,
                     plan,
                     exprs,
-                    expr.id(),
+                    expr,
                     src,
                 )?;
                 src
@@ -3256,7 +3255,7 @@ fn push_scope<'a>(
     stack: &mut Vec<Pending>,
     plan: &Plan,
     exprs: &'a Exprs,
-    scope: Option<ExprRef<'a>>,
+    scope: Option<ExprId>,
     recv: u16,
 ) -> Result<u16, Emit> {
     let Some(scope) = scope else {
@@ -3273,7 +3272,7 @@ fn push_scope<'a>(
         stack,
         plan,
         exprs,
-        scope.id(),
+        scope,
         reg,
     )?;
     ops.push(Op::SendScope { recv, scope: reg });

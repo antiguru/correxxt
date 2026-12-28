@@ -120,6 +120,7 @@ fn only_the_granted_module_may_say_unsafe() {
             "src/correxxt/src/builtin/rxsock/windows.rs".to_string(),
             "src/correxxt/src/builtin/rxsock_sys.rs".to_string(),
             "src/correxxt/src/host/sys.rs".to_string(),
+            "src/correxxt/src/host_windows/processes.rs".to_string(),
             "src/correxxt/src/host_windows.rs".to_string(),
             "src/correxxt/src/island.rs".to_string(),
             "src/correxxt/src/jit.rs".to_string(),

@@ -1,0 +1,88 @@
+/* SPDX-License-Identifier: MIT OR Apache-2.0 */
+/* What a command and a stream answer on Windows. Each failed check ends the program with its
+   number. */
+/* spec: env.commands.windows.rc */
+address cmd 'exit 127'
+if rc <> 127 | .rs <> 1 then exit 1
+address cmd 'exit 3'
+if rc <> 3 | .rs <> 1 then exit 2
+address path ''
+if rc <> 1 | .rs <> -1 then exit 3
+signal on failure name notStarted
+address path 'correxxt-no-such-program-4711'
+exit 4
+notStarted:
+if rc <> 1 | .rs <> -1 then exit 5
+signal off failure
+/* spec: bif.stream.windows.errors */
+missing = 'correxxt-no-such-dir-4711\x.txt'
+if stream(missing, 'c', 'open read') \== 'ERROR:2' then exit 6
+call linein missing
+if stream(missing, 'd') \== 'ERROR:2 No such file or directory' then exit 7
+file = 'correxxt-host-smoke.txt'
+call lineout file, 'x'
+call lineout file
+if stream(file, 'c', 'open read') \== 'READY:' then exit 8
+call lineout file, 'y'
+if stream(file, 'd') \== 'ERROR:13 Permission denied' then exit 9
+call stream file, 'c', 'close'
+call SysFileDelete file
+held = value('REXX_TEST_HELD_FILE', , 'ENVIRONMENT')
+if held == '' then exit 10
+if stream(held, 'c', 'open read') \== 'ERROR:13' then exit 11
+/* spec: bif.filespec.windows */
+spec = 'C:\a\b.rex'
+if filespec('d', spec) \== 'C:' | filespec('l', spec) \== 'C:\a\' then exit 12
+if filespec('p', spec) \== '\a\' | filespec('n', spec) \== 'b.rex' then exit 13
+if filespec('d', '\\?\C:\a') \== '\\?\C:' | filespec('n', 'C:\a\b.txt:s') \== 'b.txt:s' then exit 24
+if filespec('d', '\\.\C:\a') \== '\\.\C:' | filespec('d', '//./C:/a') \== '//./C:' then exit 32
+/* A name after \\?\ or \\.\ keeps its prefix in QUALIFY and .File, as on ooRexx for \\?\. */
+do prefix over .array~of('\\?\', '\\.\')
+  if qualify(prefix'C:\a\b.txt') \== prefix'C:\a\b.txt' then exit 33
+  f = .File~new(prefix'C:\a\b.txt')
+  if f~absolutePath \== prefix'C:\a\b.txt' | f~parent \== prefix'C:\a' | f~name \== 'b.txt' then exit 34
+end
+/* spec: bif.qualify.windows */
+if qualify('//a/../b') \== '\\a\..\b' then exit 14
+/* spec: class.file.separators */
+if .File~separator \== '\' | .File~pathSeparator \== ';' then exit 15
+/* spec: bif.directory.windows */
+here = directory()
+call SysMkDir 'correxxt-host-dir'
+call lineout 'correxxt-host-dir\one.txt', 'x'
+call lineout 'correxxt-host-dir\one.txt'
+'cd correxxt-host-dir'
+if left(directory(), 4) == '\\?\' then exit 16
+call directory here
+if left(directory('correxxt-host-dir'), 4) == '\\?\' then exit 17
+call directory here
+if \.File~new('correxxt-host-dir/one.txt')~exists then exit 18
+call SysFileDelete 'correxxt-host-dir\one.txt'
+call SysRmDir 'correxxt-host-dir'
+/* spec: env.objects.line-end.windows */
+if c2x(.endOfLine) \== '0D0A' | .RexxInfo~endOfLine \== '0d0a'x then exit 19
+if .array~of('a', 'b')~makeString \== 'a' || '0d0a'x || 'b' then exit 20
+file = 'correxxt-host-lines.txt'
+call lineout file, 'ab'
+call lineout file
+if charin(file, 1, 4) \== 'ab' || '0d0a'x then exit 21
+call stream file, 'c', 'close'
+call SysFileDelete file
+saved = .endOfLine
+.environment~endOfLine = 'EOL'
+.File~writeLines(file, .array~of('a', 'b'), 'R')
+.environment~endOfLine = saved
+if charin(file, 1, 10) \== 'a' || '0d0a'x || 'b' || '0d0a'x then exit 22
+call stream file, 'c', 'close'
+call SysFileDelete file
+lines.0 = 2
+lines.1 = 'a'
+lines.2 = 'b'
+/* A program file, since cmd takes the outer quotes off a command with two quoted parts. */
+reader = 'correxxt-host-reader.rex'
+call lineout reader, 'say c2x(charin(, , 6))'
+call lineout reader
+address system '"'.RexxInfo~executable'"' reader with input stem lines. output stem got.
+call SysFileDelete reader
+if got.1 \== '610D0A620D0A' then exit 23
+exit 0

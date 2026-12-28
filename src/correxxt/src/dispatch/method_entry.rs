@@ -1,9 +1,12 @@
 use super::*;
+use correxxt_parse::NodeKind;
 
 impl Interp {
-    /// Classifies only fall-through and a literal that the IR would intern
-    /// without allocating. The send memo's epoch and method rows guard the
-    /// body this answer was read from.
+    /// Classifies only fall-through and a constant that the IR would answer
+    /// without allocating: a literal, a constant symbol, whose value is its
+    /// name whatever `NUMERIC` says, and `.true`, `.false` and `.nil`. The
+    /// send memo's epoch and method rows guard the body this answer was read
+    /// from.
     pub(super) fn leaf_return(&self, installed: crate::InstalledMethodBody) -> Option<LeafReturn> {
         let program = self.programs.get(installed.program)?;
         let body = body_of(program, Some(installed.directive))?;
@@ -16,13 +19,21 @@ impl Interp {
                 else {
                     return None;
                 };
-                let correxxt_parse::ExprView::Literal(bytes) = body.expr(expression).kind() else {
-                    return None;
+                let bytes = match *body.exprs.node(expression).kind() {
+                    NodeKind::Literal(bytes) => body.exprs.bytes(bytes),
+                    NodeKind::Constant(symbol) => program.symbols.name(symbol).as_bytes(),
+                    NodeKind::DotVariable(symbol) => {
+                        return crate::eval::constant_environment_symbol(
+                            program.symbols.name(symbol),
+                        )
+                        .map(LeafReturn::Constant);
+                    }
+                    _ => return None,
                 };
                 crate::value::canonical_small_int(bytes)
                     .and_then(ObjRef::small_int)
                     .or_else(|| ObjRef::inline_text(bytes))
-                    .map(LeafReturn::Literal)
+                    .map(LeafReturn::Constant)
             }
             _ => None,
         }
@@ -119,7 +130,7 @@ impl Interp {
             self.shared_key_for = None;
             let value = match leaf {
                 LeafReturn::Empty => None,
-                LeafReturn::Literal(value) => {
+                LeafReturn::Constant(value) => {
                     self.count_clause_against_deadline(false)?;
                     Some(value)
                 }

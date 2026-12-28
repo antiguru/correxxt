@@ -19,13 +19,11 @@ on:
 permissions:
   contents: read
 
-# One group per ref. Each run has its own runner and its own artifacts, and `cache: false` leaves no
-# shared cache, so nothing needs runs of different pull requests to queue behind each other. A
-# single global group let one pull request's pending run replace another's. Within a ref, a newer
-# pending run replaces an older pending one and a run in progress finishes.
+# See test.yml. No run waits for one of another pull request: each has its own runner and its own
+# artifacts, and `cache: false` leaves no shared cache.
 concurrency:
-  group: windows-cargo-check-${{ github.ref }}
-  cancel-in-progress: false
+  group: windows-cargo-check-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 env:
   # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
@@ -253,6 +251,100 @@ jobs:
           }
           if ($smoke.ExitCode -ne 0) { throw "RxSock smoke failed at check $($smoke.ExitCode)" }
 
+      - name: Check that the command's own lines end as on Windows
+        shell: pwsh
+        run: |
+          # Each line feed that the trace, an error report, the usage text, the help, the banner and
+          # a refused program write follows a carriage return.
+          function Test-LineEnds($label, $arguments) {
+            $out = Join-Path $env:RUNNER_TEMP 'line-ends.out'
+            $err = Join-Path $env:RUNNER_TEMP 'line-ends.err'
+            $started = @{ FilePath = './target/debug/rexx.exe'; RedirectStandardOutput = $out; RedirectStandardError = $err; NoNewWindow = $true; Wait = $true }
+            if ($arguments) { $started.ArgumentList = $arguments }
+            Start-Process @started
+            $bytes = [IO.File]::ReadAllBytes($out) + [IO.File]::ReadAllBytes($err)
+            $lines = 0
+            for ($i = 0; $i -lt $bytes.Length; $i++) {
+              if ($bytes[$i] -ne 10) { continue }
+              $lines++
+              if ($i -eq 0 -or $bytes[$i - 1] -ne 13) { throw "$label has a bare line feed at byte $i" }
+            }
+            if ($lines -lt 1) { throw "$label wrote no line" }
+          }
+          $traced = Join-Path $env:RUNNER_TEMP 'line-ends-trace.rex'
+          Set-Content -LiteralPath $traced -Value "trace r`nx = 1`nsay 1/0"
+          Test-LineEnds 'A trace and an error report' "`"$traced`""
+          Test-LineEnds 'The usage text' $null
+          Test-LineEnds 'The help' '-h'
+          Test-LineEnds 'The banner' '-v'
+          Test-LineEnds 'A missing program' 'correxxt-no-such-program.rex'
+
+      - name: Check what commands and streams answer on Windows
+        shell: pwsh
+        run: |
+          # A file that another process holds and shares in no way, for a sharing violation.
+          $held = Join-Path $env:RUNNER_TEMP 'host-smoke-held.txt'
+          $holder = [IO.File]::Open($held, 'Create', 'ReadWrite', 'None')
+          try {
+            $env:REXX_TEST_HELD_FILE = $held
+            & ./target/debug/rexx.exe src/correxxt/tests/windows-host-smoke.rex
+            if ($LASTEXITCODE -ne 0) { throw "Host smoke failed at check $LASTEXITCODE" }
+            # Windows keeps all 32 bits of the status, and an error ends with its number negated.
+            & ./target/debug/rexx.exe -e 'exit 300'
+            if ($LASTEXITCODE -ne 300) { throw "exit 300 ended with $LASTEXITCODE" }
+            & ./target/debug/rexx.exe -e 'call correxxt_no_such_routine' 2>$null
+            if ($LASTEXITCODE -ne -43) { throw "Error 43 ended with $LASTEXITCODE" }
+            $ends = Join-Path $env:RUNNER_TEMP 'correxxt-status.rex'
+            foreach ($case in @(@('2147483647', 2147483647), @('-2147483648', 0), @('-32769', -32769), @('2147483648', 0))) {
+              Set-Content -LiteralPath $ends -Value "exit $($case[0])"
+              & ./target/debug/rexx.exe $ends
+              if ($LASTEXITCODE -ne $case[1]) { throw "exit $($case[0]) ended with $LASTEXITCODE" }
+            }
+            & ./target/debug/rexx.exe (Join-Path $env:RUNNER_TEMP 'correxxt-no-such-program.rex') 2>$null
+            if ($LASTEXITCODE -ne -3) { throw "A missing program ended with $LASTEXITCODE" }
+            # A line that SAY writes ends with a carriage return and a line feed.
+            $say = Join-Path $env:RUNNER_TEMP 'host-smoke-say.rex'
+            $said = Join-Path $env:RUNNER_TEMP 'host-smoke-say.out'
+            Set-Content -LiteralPath $say -Value "say 'x'"
+            Start-Process ./target/debug/rexx.exe -ArgumentList "`"$say`"" -RedirectStandardOutput $said -NoNewWindow -Wait
+            $bytes = [IO.File]::ReadAllBytes($said)
+            if (($bytes -join ',') -ne '120,13,10') { throw "SAY wrote $($bytes -join ',')" }
+          } finally {
+            $holder.Dispose()
+            Remove-Item -LiteralPath $held
+          }
+          # The last status checked is not 0, and the step would end with it.
+          exit 0
+
+      - name: Check that the API service keeps neither the output nor the directory of its starter
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          $api = Join-Path $env:RUNNER_TEMP 'api-starter-service'
+          $work = Join-Path $env:RUNNER_TEMP 'api-starter-work'
+          New-Item -ItemType Directory -Path $api, $work | Out-Null
+          # A named queue left behind keeps the service running after the program ends.
+          Set-Content -LiteralPath (Join-Path $work 'left.rex') -Value "call RxQueue 'Create', 'LEFTQZ'", "say 'one'"
+          $rxapi = (Resolve-Path target/debug/rxapi.exe).Path
+          $start = [Diagnostics.ProcessStartInfo]::new((Resolve-Path target/debug/rexx.exe).Path, 'left.rex')
+          $start.WorkingDirectory = $work
+          $start.RedirectStandardOutput = $true
+          $start.UseShellExecute = $false
+          $start.Environment['REXX_API_DIR'] = $api
+          try {
+            $program = [Diagnostics.Process]::Start($start)
+            $output = $program.StandardOutput.ReadToEndAsync()
+            if (-not $output.Wait(20000)) { throw 'The output of the program stayed open after it ended' }
+            if ($output.Result.Trim() -ne 'one') { throw "The program wrote '$($output.Result)'" }
+            $program.WaitForExit()
+            # Fails while the service holds the directory.
+            Remove-Item -LiteralPath $work -Recurse
+          } finally {
+            $env:REXX_API_DIR = $api
+            & $rxapi --stop
+            Remove-Item Env:REXX_API_DIR
+          }
+
       - name: Exercise Windows RexxUtil filesystem routines
         shell: pwsh
         run: |
@@ -308,6 +400,22 @@ jobs:
           $env:REXX_TEST_NAME = [string][char]0xFC + [char]0x4E2D
           & ./target/debug/rexx.exe src/correxxt/tests/windows-deviations.rex $env:RUNNER_TEMP $env:REXX_TEST_NAME
           if ($LASTEXITCODE -ne 0) { throw "$LASTEXITCODE Windows Deviation checks failed" }
+
+      # `r[conc.halt.pending.deviation.10]`: the assignment reads the output until every process that
+      # holds it has ended, so a process of the command that is left makes it take a minute.
+      - name: End the command that a halt interrupts
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'halted-command'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          $output = @(& ./target/debug/rexx.exe src/correxxt/tests/windows-halted-command.rex $dir) -join '|'
+          $seconds = [int]$clock.Elapsed.TotalSeconds
+          $expected = 'plain 1 -4|with start 1 -4|the program with its own console went on: 1'
+          if ($LASTEXITCODE -ne 0 -or $output -cne $expected -or $seconds -ge 40) {
+            throw "Expected '$expected', got '$output' after $seconds s (exit $LASTEXITCODE)"
+          }
 
       - name: Exercise RexxUtil with a Windows print queue
         shell: pwsh

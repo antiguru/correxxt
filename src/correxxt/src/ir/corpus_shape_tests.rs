@@ -7,8 +7,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use correxxt_parse::{
-    Call, CodeBody, DirectiveKind, ExprId, ExprRef, ExprView, Exprs, InstructionKind, NodeKind,
-    Operator, parse_program,
+    Call, CodeBody, DirectiveKind, ExprId, ExprRef, Exprs, InstructionKind, NodeKind, Operator,
+    parse_program,
 };
 
 use super::golden::render;
@@ -162,19 +162,19 @@ fn promoted_as(kind: &InstructionKind, index: usize, listed: &[usize]) -> Option
 /// The op the expression [`check_body`] hands this must end in. A comma list
 /// is a whole condition, which ends in no value op; its callers take it apart.
 fn root_of(expr: ExprRef<'_>) -> Root {
-    match expr.kind() {
-        ExprView::Call { .. } | ExprView::QualifiedCall { .. } => Root::Call,
-        ExprView::Literal(_) => Root::Const,
-        ExprView::Constant(_) => Root::LoadConstant,
-        ExprView::Variable(_)
-        | ExprView::Stem(_)
-        | ExprView::Compound(_)
-        | ExprView::DotVariable(_) => Root::Load,
-        ExprView::Message { .. } => Root::Send,
-        ExprView::List(_) => Root::List,
-        ExprView::VariableReference { .. } => Root::Reference,
-        ExprView::ClassResolver { .. } => Root::ClassAt,
-        ExprView::Binary { op, .. } => {
+    match *expr.exprs().node(expr.id()).kind() {
+        NodeKind::Call { .. } | NodeKind::QualifiedCall { .. } => Root::Call,
+        NodeKind::Literal(_) => Root::Const,
+        NodeKind::Constant(_) => Root::LoadConstant,
+        NodeKind::Variable(_)
+        | NodeKind::Stem(_)
+        | NodeKind::Compound(_)
+        | NodeKind::DotVariable(_) => Root::Load,
+        NodeKind::Message { .. } => Root::Send,
+        NodeKind::List(_) => Root::List,
+        NodeKind::VariableReference { .. } => Root::Reference,
+        NodeKind::ClassResolver { .. } => Root::ClassAt,
+        NodeKind::Binary { op, .. } => {
             if arithmetic(op) {
                 Root::Arith
             } else {
@@ -182,10 +182,11 @@ fn root_of(expr: ExprRef<'_>) -> Root {
                 Root::Binary
             }
         }
-        ExprView::Prefix { .. } => Root::Prefix,
-        ExprView::Logical(_) => {
+        NodeKind::Prefix { .. } => Root::Prefix,
+        NodeKind::Logical(_) => {
             panic!("a comma list is a condition, not a value")
         }
+        NodeKind::Omitted => panic!("an omitted argument is no value"),
     }
 }
 
@@ -426,7 +427,7 @@ fn check_body(
                 let condition = body.expr(conditional.condition);
                 let test = chunk.loop_test_at(index);
                 let side = chunk.condition_at(index);
-                let list = matches!(condition.kind(), ExprView::Logical(_));
+                let list = matches!(body.exprs.node(condition.id()).kind(), NodeKind::Logical(_));
                 if !list && !outside_side_table(&body.exprs, condition.id()) && side.is_some() {
                     assert!(
                         test.is_none(),
@@ -457,8 +458,8 @@ fn check_body(
                         .iter()
                         .filter(|op| matches!(op, Op::ListDecide { .. }))
                         .count();
-                    if let ExprView::Logical(items) = condition.kind() {
-                        let items = items.iter().flatten().count();
+                    if let NodeKind::Logical(items) = *body.exprs.node(condition.id()).kind() {
+                        let items = body.exprs.items(items).flatten().count();
                         assert_eq!(
                             decides,
                             items,
@@ -524,9 +525,9 @@ fn check_body(
                 .iter()
                 .filter(|op| matches!(op, Op::ListDecide { .. }))
                 .count();
-            match condition.kind() {
-                ExprView::Logical(items) => {
-                    let items = items.iter().flatten().count();
+            match *body.exprs.node(condition.id()).kind() {
+                NodeKind::Logical(items) => {
+                    let items = body.exprs.items(items).flatten().count();
                     assert!(
                         decides == items
                             && matches!(ops.last(), Some(Op::GuardTest { list: true, .. })),
@@ -822,7 +823,7 @@ fn check_body(
             // tested by the `Op::CaseTest` behind it, so the region's last
             // root is its last value's.
             InstructionKind::WhenCase { values, .. } => {
-                body.items(values).iter().flatten().last().map(root_of)
+                values.last().map(|value| root_of(body.expr(*value)))
             }
             // A message instruction ends in its send, whichever form it was
             // written in.
@@ -846,10 +847,11 @@ fn check_body(
 /// The op a condition's last value ends in: its last item's, for a comma
 /// list.
 fn condition_root(condition: ExprRef<'_>) -> Root {
-    if let ExprView::Logical(items) = condition.kind()
-        && let Some(last) = items.iter().flatten().last()
+    let exprs = condition.exprs();
+    if let NodeKind::Logical(items) = *exprs.node(condition.id()).kind()
+        && let Some(last) = exprs.items(items).flatten().last()
     {
-        return root_of(last);
+        return root_of(exprs.get(last));
     }
     root_of(condition)
 }

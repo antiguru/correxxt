@@ -1,7 +1,7 @@
 use super::*;
 use crate::loaded::LoadedProgram;
 use crate::{Novalue, planned_code};
-use correxxt_parse::{ExprView, Program, parse_interpret, parse_program};
+use correxxt_parse::{NodeKind, Program, parse_interpret, parse_program};
 
 /// `indent_of` answers what `static_indent` answers, for every index.
 #[test]
@@ -436,7 +436,7 @@ fn build_records_a_compounds_split_under_the_compounds_own_id() {
             InstructionKind::Say {
                 expression: Some(expr),
             } => {
-                let ExprView::Compound(id) = program.main.expr(*expr).kind() else {
+                let NodeKind::Compound(id) = *program.main.exprs.node(*expr).kind() else {
                     panic!(
                         "expected a compound expression, got {:?}",
                         program.main.expr(*expr)
@@ -529,7 +529,7 @@ fn a_control_variable_does_not_take_the_slots_off_a_compound_already_seen() {
             program.main.instructions[0].kind
         );
     };
-    let ExprView::Compound(id) = program.main.expr(*expr).kind() else {
+    let NodeKind::Compound(id) = *program.main.exprs.node(*expr).kind() else {
         panic!(
             "expected a compound expression, got {:?}",
             program.main.expr(*expr)
@@ -594,7 +594,7 @@ fn a_compound_seen_after_the_control_variable_still_gets_its_slots() {
     else {
         panic!("expected a SAY last, got {:?}", last.kind);
     };
-    let ExprView::Compound(say_id) = program.main.expr(*expr).kind() else {
+    let NodeKind::Compound(say_id) = *program.main.exprs.node(*expr).kind() else {
         panic!(
             "expected a compound expression, got {:?}",
             program.main.expr(*expr)
@@ -761,10 +761,12 @@ fn bind_keeps_a_stem_shaped_names_own_slot_as_its_stems() {
     let mut found: Vec<(&str, Option<usize>)> = Vec::new();
     for instruction in &program.main.instructions {
         let id = match &instruction.kind {
-            InstructionKind::Assignment { target, .. } => match program.main.expr(*target).kind() {
-                ExprView::Stem(id) => id,
-                other => panic!("expected a stem target, got {other:?}"),
-            },
+            InstructionKind::Assignment { target, .. } => {
+                match *program.main.exprs.node(*target).kind() {
+                    NodeKind::Stem(id) => id,
+                    ref other => panic!("expected a stem target, got {other:?}"),
+                }
+            }
             InstructionKind::Do(loop_) | InstructionKind::Loop(loop_) => {
                 let LoopKind::Controlled(controlled) = &loop_.kind else {
                     panic!("expected a controlled loop, got {:?}", loop_.kind);
@@ -791,9 +793,9 @@ fn a_tail_piece_and_a_plain_variable_share_one_slot() {
     let id = match &program.main.instructions[0].kind {
         InstructionKind::Say {
             expression: Some(expr),
-        } => match program.main.expr(*expr).kind() {
-            ExprView::Compound(id) => id,
-            other => panic!("expected a compound expression, got {other:?}"),
+        } => match *program.main.exprs.node(*expr).kind() {
+            NodeKind::Compound(id) => id,
+            ref other => panic!("expected a compound expression, got {other:?}"),
         },
         other => panic!("expected a SAY with an expression, got {other:?}"),
     };
@@ -892,9 +894,9 @@ fn names_are_keyed_upcased_but_tail_values_are_not() {
     let id = match &program.main.instructions[0].kind {
         InstructionKind::Say {
             expression: Some(expr),
-        } => match program.main.expr(*expr).kind() {
-            ExprView::Compound(id) => id,
-            other => panic!("expected a compound expression, got {other:?}"),
+        } => match *program.main.exprs.node(*expr).kind() {
+            NodeKind::Compound(id) => id,
+            ref other => panic!("expected a compound expression, got {other:?}"),
         },
         other => panic!("expected a SAY with an expression, got {other:?}"),
     };
@@ -1023,10 +1025,12 @@ fn a_keyword_spelling_used_as_a_variable_moves_the_tables_first_id_down() {
         .instructions
         .iter()
         .map(|instruction| match &instruction.kind {
-            InstructionKind::Assignment { target, .. } => match program.main.expr(*target).kind() {
-                ExprView::Variable(id) | ExprView::Compound(id) => id,
-                other => panic!("unexpected target {other:?}"),
-            },
+            InstructionKind::Assignment { target, .. } => {
+                match *program.main.exprs.node(*target).kind() {
+                    NodeKind::Variable(id) | NodeKind::Compound(id) => id,
+                    ref other => panic!("unexpected target {other:?}"),
+                }
+            }
             other => panic!("not an assignment: {other:?}"),
         })
         .collect();

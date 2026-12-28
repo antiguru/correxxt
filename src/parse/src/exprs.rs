@@ -92,6 +92,19 @@ pub struct BytesRange {
     pub(crate) end: u32,
 }
 
+/// A message node's parts, as [`Exprs::message`] reads them.
+#[derive(Copy, Clone, Debug)]
+pub struct MessageParts<'a> {
+    pub receiver: ExprId,
+    pub name: &'a Selector,
+    /// The `:scope` override's expression, where there is one.
+    pub scope: Option<ExprId>,
+    /// The arguments, an `Omitted` node where one is omitted.
+    pub args: &'a [ExprId],
+    /// Whether the message was sent with `~~`.
+    pub cascade: bool,
+}
+
 /// What a `Call` node calls.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum CallTarget {
@@ -397,6 +410,47 @@ impl Exprs {
         (self.node(root).first.index()..root.index() + 1).map(ExprId::after)
     }
 
+    /// Whether `id` is an `Omitted` node, the place of an omitted argument or item, which a list
+    /// holds and nothing reads.
+    pub fn is_omitted(&self, id: ExprId) -> bool {
+        matches!(self.node(id).kind, NodeKind::Omitted)
+    }
+
+    /// The items of a list's edges, `None` where one is omitted.
+    pub fn items(&self, range: EdgeRange) -> impl ExactSizeIterator<Item = Option<ExprId>> + '_ {
+        self.present(self.edges(range))
+    }
+
+    /// `ids`, children of one node, `None` where one is omitted.
+    pub fn present<'a>(
+        &'a self,
+        ids: &'a [ExprId],
+    ) -> impl ExactSizeIterator<Item = Option<ExprId>> + 'a {
+        ids.iter().map(|&id| (!self.is_omitted(id)).then_some(id))
+    }
+
+    /// The parts of the message node `id`, or `None` where it is no message.
+    pub fn message(&self, id: ExprId) -> Option<MessageParts<'_>> {
+        let NodeKind::Message {
+            name,
+            cascade,
+            scoped,
+            children,
+        } = &self.node(id).kind
+        else {
+            return None;
+        };
+        // The receiver, then the scope where scoped, then the arguments.
+        let children = self.edges(*children);
+        Some(MessageParts {
+            receiver: children[0],
+            name,
+            scope: scoped.then(|| children[1]),
+            args: &children[1 + usize::from(*scoped)..],
+            cascade: *cascade,
+        })
+    }
+
     pub fn edges(&self, range: EdgeRange) -> &[ExprId] {
         &self.edges[usize::cast_from(range.start)..usize::cast_from(range.end)]
     }
@@ -688,6 +742,6 @@ impl Exprs {
 mod shape;
 mod view;
 
-pub use view::{Args, Branches, ExprRef, ExprView, Target};
+pub use view::ExprRef;
 #[cfg(test)]
 mod tests;

@@ -316,14 +316,22 @@ or for a command, as a HALT that a signal asks for does ([the
 rule](r:conc.halt.deviation.10)): the clause that waited finishes with the
 answers that rule gives, RC is `-4` after the command, and the activity takes
 the HALT at once. It ends a LINEIN, CHARIN, CHARS or LINES waiting for input of
-a named pipe or another transient stream other than the standard input in the
-same way ([the LINEIN rule](r:bif.linein.transient), [the CHARIN
+a named pipe, the standard input or another transient stream in the same way
+([the LINEIN rule](r:bif.linein.transient), [the CHARIN
 rule](r:bif.charin.transient), [the CHARS rule](r:bif.chars.transient)). The
 first such wait that the activity begins in the call it was running then, after
 the HALT was asked for and before it takes it, ends at once in the same way.
-ooRexx ends none of these waits for a message's HALT: the activity goes on
-waiting until its condition holds, the post or the release comes, the time is
-up or the command ends, and then takes the HALT (Deviation 10).
+Unlike a signal's, this HALT ends the command too: the process that ADDRESS
+started and every process that descends from it are interrupted with SIGINT, as
+Ctrl-C at a terminal interrupts them. A command that ignores or handles SIGINT
+runs on, and so does one that a shell started with `&`, since the shell has it
+ignore SIGINT; the activity waits for none of them. On Windows the process and
+its descendants that share the interpreter's console are terminated, those
+started with `start /b` among them, but not a program that `start` gave a
+console of its own. ooRexx ends none of these waits for a message's HALT: the
+activity goes on waiting until its condition holds, the post or the release
+comes, the time is up or the command ends, and then takes the HALT (Deviation
+10).
 
 ```rexx
 box = .box~new
@@ -458,8 +466,8 @@ the sleep ended, then 6
 
 ```rexx
 stem = SysTempFileName('conc-halt-????')
-up = stem'.up'; go = stem'.go'
-m = .runner~new~start('work', up, go)
+up = stem'.up'; go = stem'.go'; late = stem'.late'
+m = .runner~new~start('work', up, go, late)
 do until SysFileExists(up)
   call syssleep 0.01
 end
@@ -469,15 +477,17 @@ say 'while the command runs: completed' m~completed
 call lineout go, 'now'
 call lineout go
 say m~result
-do while SysFileExists(up)
-  call syssleep 0.01
+call syssleep 0.3
+say 'the command went on:' SysFileExists(late)
+do file over .array~of(up, go, late)
+  call SysFileDelete file
 end
-call SysFileDelete go
 ::class runner
 ::method work unguarded
-  use arg up, go
+  use arg up, go, late
   signal on halt
-  address system 'touch' up '; while [ ! -e' go ']; do sleep 0.01; done; rm' up
+  script = 'touch' up '; while [ ! -e' go ']; do sleep 0.01; done; touch' late
+  address system "sh -c '"script"'; touch" late
   return 'not reached'
 halt:
   return 'the command ended with rc' rc', then' condition('d')
@@ -487,6 +497,51 @@ halt:
 halt answers 1
 while the command runs: completed 1
 the command ended with rc -4, then stop
+the command went on: 0
+```
+
+```rexx
+stem = SysTempFileName('conc-halt-????')
+up = stem'.up'; go = stem'.go'; late = stem'.late'
+script = 'touch' up '; while [ ! -e' go ']; do sleep 0.01; done; touch' late
+wait = 'while [ ! -e' go ']; do sleep 0.01; done'
+call try 'ignores SIGINT', "trap '' INT;" script
+call try 'in the background', '(' script ') &' wait
+exit
+try:
+  parse arg name, command
+  m = .runner~new~start('work', command)
+  do until SysFileExists(up)
+    call syssleep 0.01
+  end
+  answer = m~halt
+  call syssleep 0.3
+  say name': completed' m~completed
+  call lineout go, 'now'
+  call lineout go
+  do 1000 until SysFileExists(late)
+    call syssleep 0.01
+  end
+  say m~result', the command went on:' SysFileExists(late)
+  do file over .array~of(up, go, late)
+    call SysFileDelete file
+  end
+  return
+::class runner
+::method work unguarded
+  use arg command
+  signal on halt
+  address system command
+  return 'not reached'
+halt:
+  return 'rc' rc
+```
+
+```output
+ignores SIGINT: completed 1
+rc -4, the command went on: 1
+in the background: completed 1
+rc -4, the command went on: 1
 ```
 
 > **Note.** The first example starts six messages that each wait in a
@@ -496,10 +551,10 @@ the command ended with rc -4, then stop
 > program holds the mutex. The 0.3 seconds end before the second of the sleep
 > does, so that only a wait that the HALT ended shows as completed. The second
 > example makes the command say that it has started by creating a file, so
-> that the HALT is sent while the command runs, and the program ends the
-> command by creating a second file. The command deletes the first file as it
-> ends, and the program deletes the second only then, since a command that never
-> saw it would run for ever.
+> that the HALT is sent while the command runs. The program then creates the
+> file that the command waits for, and a command that had gone on would create
+> the third. The commands of the last example do, the first since it ignores
+> SIGINT, the second since it runs in the background of the shell.
 
 r[conc.halt.pending.interpret]
 Where the clause that waited is an INTERPRET clause and the wait is in its
@@ -703,10 +758,7 @@ running, as [the rule above](r:conc.halt.sent) says, with no description.
 On Linux, SIGINT and SIGTERM make this request, and a program can send one to
 itself with a command: `kill` of the shell's parent, which is the
 interpreter. Deviation 10 says
-how the waits of the activities are treated. While one activity reads the
-default input stream, correxxt runs no other, so that a request made then
-can miss an activity that has not begun to run
-(Deviation 13).
+how the waits of the activities are treated.
 
 ```rexx
 f = SysTempFileName('conc-halt-????.rex')
@@ -1508,7 +1560,10 @@ the part of the line that had come for the next read ([the
 rule](r:bif.linein.transient)). The first such
 wait that the activity begins after the HALT was asked for and before it takes
 it, in the call it was running then, ends at once in the same way. The HALT
-ends the wait for a command too, and RC is then `-4`; for a command that a
+ends the wait for a command too, and RC is then `-4`. The command itself runs
+on unless the signal reached it too, as Ctrl-C at a terminal does, and so it
+does in ooRexx; a HALT that `halt` sends to a message ends the command ([the
+rule](r:conc.halt.pending.deviation.10)). For a command that a
 handler written in Rexx forwards, `-4` is also what the method `command` of
 `NativeCommandHandler` answers the handler, and the code that issued the
 command takes the HALT ([the rule](r:class.nativecommandhandler.command.halt)).
@@ -1649,6 +1704,42 @@ the result wait answered the message ended after the HALT and ended with HALT
 the sleep ended with HALT
 ```
 
+```rexx
+f = SysTempFileName('conc-halt-????.rex')
+do line over .resources~child
+  call lineout f, line
+end
+call lineout f
+address system 'rexx' f with output stem out.
+do i = 1 to out.0
+  say out.i
+end
+call SysFileDelete f
+::resource child
+stem = SysTempFileName('conc-halt-????')
+go = stem'.go'; late = stem'.late'
+signal on halt
+address system 'kill -INT $PPID; while [ ! -e' go ']; do sleep 0.01; done; touch' late
+say 'not reached'
+exit
+halt:
+say 'rc' rc', then' condition('c')
+call lineout go, 'now'
+call lineout go
+do 1000 until SysFileExists(late)
+  call syssleep 0.01
+end
+say 'the command went on:' SysFileExists(late)
+call SysFileDelete go
+call SysFileDelete late
+::END
+```
+
+```output
+rc -4, then HALT
+the command went on: 1
+```
+
 > **Note.** As in the examples of [the signal rule](r:conc.halt.signal), a
 > second interpreter runs the program that sends the signal; its text is the
 > `::RESOURCE`. The handler of the main program does not post, release or open
@@ -1656,7 +1747,9 @@ the sleep ended with HALT
 > which traps HALT as well, since the signal reaches it too, and waits on for
 > its flag: the wait for its result is not one that the signal ended. In
 > ooRexx that program writes its first line and then waits for ever for the
-> result of the first message.
+> result of the first message. The second example's command sends the signal
+> to the interpreter alone, and creates a file after the program has taken the
+> HALT.
 
 r[conc.halt.deviation.237]
 Some methods of the interpreter's own classes are written in Rexx in correxxt,

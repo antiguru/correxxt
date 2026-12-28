@@ -81,7 +81,7 @@ fn missing_standard_stream(interp: &mut Interp, args: Args<'_>, message: &[u8]) 
     if let Some(value) = arg(args, 2) {
         let mut bytes = interp.to_text(value).into_owned();
         if line {
-            bytes.push(b'\n');
+            bytes.extend_from_slice(crate::version::LINE_END);
         }
         let error = arg(args, 1).is_some_and(|name| {
             let name = interp.to_text(name);

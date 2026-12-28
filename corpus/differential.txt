@@ -126,6 +126,7 @@ lang/interpret_error_echo.rex
 lang/call_return.rex
 lang/call_expression.rex
 lang/call_procedure_expose.rex
+lang/call_name_spelling.rex
 lang/use_arg_forms.rex
 lang/signal_forms.rex
 lang/condition_traps.rex
@@ -927,6 +928,8 @@ lang/platform_internal_routines.rex
 lang/stream_unopened_queries.rex
 lang/stream_open_modes.rex
 lang/stream_open_errors.rex
+lang/stream_open_failure_numbers.rex
+lang/write_lines_ignores_replaced_line_end.rex
 lang/stream_chars_lines.rex
 lang/stream_line_ends.rex
 lang/stream_write_positions.rex

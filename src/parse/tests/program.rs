@@ -288,8 +288,8 @@ fn assigned_symbol(
     instruction: &correxxt_parse::Instruction,
 ) -> correxxt_parse::SymbolId {
     match &instruction.kind {
-        InstructionKind::Assignment { target, .. } => match body.expr(*target).kind() {
-            correxxt_parse::ExprView::Variable(id) => id,
+        InstructionKind::Assignment { target, .. } => match body.exprs.node(*target).kind() {
+            correxxt_parse::NodeKind::Variable(id) => *id,
             other => panic!("assignment target is not a plain variable: {other:?}"),
         },
         other => panic!("not an assignment: {other:?}"),

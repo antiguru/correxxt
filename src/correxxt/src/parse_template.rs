@@ -21,7 +21,7 @@ use crate::trace::TraceMode;
 use crate::version::{PLATFORM, VERSION};
 use crate::{Code, Interp, Loud};
 use correxxt_core::{Bytes, Decoded, InlineText, ObjRef};
-use correxxt_parse::{ExprView, Parse, ParseSource, ParseTrigger, TriggerPlace};
+use correxxt_parse::{NodeKind, Parse, ParseSource, ParseTrigger, TriggerPlace};
 
 /// `bytes` under `PARSE UPPER`'s or `PARSE LOWER`'s fold, in place: the
 /// ASCII letters alone change case, every other byte stays. The fold runs a
@@ -820,7 +820,12 @@ impl Interp {
                         self.raise_refused_trace()?;
                         continue;
                     }
-                    if bound.is_none() && matches!(target.kind(), ExprView::Message { .. }) {
+                    if bound.is_none()
+                        && matches!(
+                            target.exprs().node(target.id()).kind(),
+                            NodeKind::Message { .. }
+                        )
+                    {
                         return Ok(Some((index, value)));
                     }
                     // One copy of the piece for whichever of the two lines

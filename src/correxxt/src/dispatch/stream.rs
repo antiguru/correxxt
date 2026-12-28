@@ -309,14 +309,27 @@ fn append_stream_errno(out: &mut Vec<u8>, errno: i32) {
     if errno == 0 {
         return;
     }
-    let text = std::io::Error::from_raw_os_error(errno).to_string();
-    // Strip the suffix Rust adds to the system's error text.
-    let text = text
-        .split_once(" (os error")
-        .map_or(text.as_str(), |(text, _)| text);
+    // The C library's text for its number, which is the system's on a Unix-like system.
+    #[cfg(windows)]
+    let text = crate::host::c_error_text(errno);
+    #[cfg(not(windows))]
+    let text = crate::builtin::rexxutil::messages::strerror(errno);
     if !text.is_empty() {
         out.push(b' ');
-        out.extend_from_slice(text.as_bytes());
+        out.extend_from_slice(&text);
+    }
+}
+
+/// The number that a stream reports for `error`, as the C library numbers errors, and `missing` for
+/// an error that has no number of the system's. On Windows the system's own number is put in the C
+/// library's terms.
+pub(super) fn stream_errno(error: &std::io::Error, missing: i32) -> i32 {
+    match error.raw_os_error() {
+        #[cfg(windows)]
+        Some(number) => crate::host::c_errno(number),
+        #[cfg(not(windows))]
+        Some(number) => number,
+        None => missing,
     }
 }
 
@@ -373,8 +386,8 @@ pub(super) fn open(
     state.mode = correxxt_core::OpenMode::default();
     state.set_append_extent(0);
     let (standard, handle) = (state.standard.is_some(), state.handle.is_some());
-    if let Some(error) = lost {
-        return ran(open_failed(interp, receiver, &error)?);
+    if let Some(number) = lost {
+        return ran(refused(interp, receiver, number)?);
     }
     if standard {
         if handle {
@@ -754,7 +767,11 @@ fn open_failed(
     receiver: ObjRef,
     error: &std::io::Error,
 ) -> Result<Option<ObjRef>, Failure> {
-    let number = host_number(error);
+    refused(interp, receiver, host_number(error))
+}
+
+/// [`open_failed`] for the error `number`, in the C library's terms.
+fn refused(interp: &mut Interp, receiver: ObjRef, number: i32) -> Result<Option<ObjRef>, Failure> {
     notready(
         interp,
         receiver,
@@ -988,18 +1005,17 @@ fn ensure_owned_stdout_file(
 /// Closes what an open stream holds before it is opened again, and answers the error of a write
 /// that it held and that failed (`bif.stream.write.failed.close`). A program's own stream on standard
 /// output keeps its file, with its positions.
-fn close_before_open(
-    interp: &mut Interp,
-    receiver: ObjRef,
-) -> Result<Option<std::io::Error>, Failure> {
+fn close_before_open(interp: &mut Interp, receiver: ObjRef) -> Result<Option<i32>, Failure> {
     let owned = owned_stdout_alias(interp, receiver)?;
     release_held(interp, receiver)?;
     let state = require_mut(interp, receiver)?;
     if owned {
         let flushed = state.open.as_mut().map(correxxt_core::OpenFile::flush);
-        return Ok(flushed.and_then(Result::err));
+        return Ok(flushed
+            .and_then(Result::err)
+            .map(|error| host_number(&error)));
     }
-    Ok(close_file(state).map(std::io::Error::from_raw_os_error))
+    Ok(close_file(state))
 }
 
 /// A write of `bytes` to a standard stream: 0, or `residual` with NOTREADY raised. `.STDIN` refuses
@@ -1036,7 +1052,7 @@ fn standard_write(
             return notready(
                 interp,
                 receiver,
-                StreamStatus::Error(error.raw_os_error().unwrap_or(0)),
+                StreamStatus::Error(stream_errno(&error, 0)),
                 residual.to_vec(),
             );
         }
@@ -1176,7 +1192,19 @@ fn charin_now(
         if wanted == 0 {
             return Ok(Some(interp.text(b"")));
         }
-        let Some(read) = interp.input_bytes(wanted)? else {
+        let read = if read::parks() {
+            match interp.input_bytes_unless_waiting(wanted)? {
+                Some(read) => Some(read),
+                // The chunk is on its way: the activity parks, and the read runs again.
+                None => {
+                    read::park_for_stdin();
+                    return Ok(None);
+                }
+            }
+        } else {
+            interp.input_bytes(wanted)?
+        };
+        let Some(read) = read else {
             // A HALT that a signal asks for ended the wait as a read that
             // fails (`r[bif.charin.transient]`).
             return notready(
@@ -1247,7 +1275,7 @@ fn charin_now(
             if transient && error.kind() == std::io::ErrorKind::Interrupted {
                 interp.serve_signal_now();
             }
-            let errno = error.raw_os_error().unwrap_or(0);
+            let errno = stream_errno(&error, 0);
             return notready(interp, receiver, StreamStatus::Error(errno), Vec::new());
         }
     };
@@ -1331,7 +1359,10 @@ fn read_off_baton(
     let (answer, wait) = run_off_baton(interp, receiver, args, reading)?;
     match wait {
         None => Ok(super::NativeStarted::Ran(answer)),
-        Some(waiting) => park_read(interp, receiver, args, reading, waiting),
+        Some(read::Wait::Descriptor(waiting)) => {
+            park_read(interp, receiver, args, reading, waiting)
+        }
+        Some(read::Wait::Stdin) => park_stdin_read(interp, receiver, args, reading),
     }
 }
 
@@ -1381,6 +1412,154 @@ fn park_read(
     )
 }
 
+/// [`read_off_baton`]'s park, once its read of standard input would have waited for the chunk
+/// a pool thread reads: the activity parks until that chunk is posted or a halt ends the wait,
+/// and the other activities run meanwhile (`conc.activities.read`). The stream's guard lock is
+/// given up for the wait, as a queue's `lineIn` gives it up, so that another activity's read of
+/// standard input parks behind this one ([`Interp::input_held_by_other`]).
+#[cold]
+#[inline(never)]
+fn park_stdin_read(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    args: &[Option<ObjRef>],
+    reading: Reading,
+) -> Result<super::NativeStarted, Failure> {
+    let kept = stdin_read_kept(interp, receiver, args, reading);
+    if let Some(key) = interp.activity.scoped_guard.take() {
+        interp.release_guard(key);
+    }
+    interp.park_native(
+        crate::scheduler::ParkReason::Input,
+        stdin_read_resumed,
+        kept,
+    )
+}
+
+/// The receiver, the arguments and the kind of a read of standard input that parks, in one
+/// array that the wait keeps: the kind last, as its number.
+fn stdin_read_kept(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    args: &[Option<ObjRef>],
+    reading: Reading,
+) -> ObjRef {
+    let mut slots = Vec::with_capacity(args.len() + 2);
+    slots.push(Some(receiver));
+    slots.extend_from_slice(args);
+    // The digit that `stdin_read_resumed` reads back.
+    let digit = match reading {
+        Reading::CharIn => b'0',
+        Reading::LineIn => b'1',
+        Reading::ArrayIn => b'2',
+        Reading::Chars => b'3',
+        Reading::Lines => b'4',
+    };
+    let kind = interp.text(&[digit]);
+    slots.push(Some(kind));
+    let kept = interp.alloc_charged(correxxt_core::BehaviourId::ARRAY, Body::array(slots));
+    interp.roots.activity_mut().push_temp(kept);
+    kept
+}
+
+/// [`park_stdin_read`]'s continuation: the read again, which parks once more where the line or
+/// the count has still not come, or the answer of a read a halt ended
+/// (`r[bif.linein.stdin.halt]`, `r[bif.charin.transient]`).
+fn stdin_read_resumed(interp: &mut Interp, kept: ObjRef) -> Result<Option<ObjRef>, Failure> {
+    let slots = interp.array_slots_of(kept).unwrap_or_default();
+    let (Some(Some(receiver)), Some(Some(kind))) = (slots.first().copied(), slots.last().copied())
+    else {
+        return Err(
+            crate::Loud::scheduler_inconsistency("a standard input read lost its stream").into(),
+        );
+    };
+    let reading = match interp.to_text(kind).first() {
+        Some(b'0') => Reading::CharIn,
+        Some(b'1') => Reading::LineIn,
+        Some(b'2') => Reading::ArrayIn,
+        Some(b'3') => Reading::Chars,
+        Some(b'4') => Reading::Lines,
+        _ => {
+            return Err(crate::Loud::scheduler_inconsistency(
+                "a standard input read lost its kind",
+            )
+            .into());
+        }
+    };
+    let args = &slots[1..slots.len() - 1];
+    // Run by the pinned wait of `park_native`, not by the root driver, a read that has to wait
+    // again waits here, as the first wait did; a park recorded now would answer `kept`.
+    let pinned = !interp.activity.resuming;
+    loop {
+        if std::mem::take(&mut interp.activity.woken_by_halt) {
+            interp.input_interrupted();
+            return stdin_read_halted(interp, receiver, reading);
+        }
+        let (answer, wait) = run_off_baton(interp, receiver, args, reading)?;
+        match wait {
+            None => return Ok(answer),
+            #[cfg(any(unix, windows))]
+            Some(read::Wait::Stdin) if !pinned => {
+                return interp.park_rust_answer(
+                    crate::scheduler::ParkReason::Input,
+                    stdin_read_resumed,
+                    kept,
+                );
+            }
+            // WebAssembly has no pool thread to read the chunk, so the read is made here and
+            // never waits for it to be posted.
+            #[cfg(not(any(unix, windows)))]
+            Some(read::Wait::Stdin) if !pinned => {
+                return Err(crate::Loud::scheduler_inconsistency(
+                    "a standard input read parked without a pool thread",
+                )
+                .into());
+            }
+            Some(read::Wait::Stdin) => {
+                if let Some(failure) =
+                    interp.pinned_wait_retested(crate::scheduler::ParkReason::Input)
+                {
+                    return Err(failure);
+                }
+            }
+            Some(read::Wait::Descriptor(_)) => {
+                return Err(crate::Loud::scheduler_inconsistency(
+                    "a standard input read parked for a pipe",
+                )
+                .into());
+            }
+        }
+    }
+}
+
+/// What a read of standard input answers when a halt has ended its wait: LINEIN the null string
+/// with NOTREADY, CHARIN the null string with the state of a read the halt interrupted
+/// (`r[bif.linein.stdin.halt]`, `r[bif.charin.transient]`), as when a halt ends the wait of one
+/// that holds the baton.
+fn stdin_read_halted(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    reading: Reading,
+) -> Result<Option<ObjRef>, Failure> {
+    match reading {
+        Reading::LineIn => {
+            notready(interp, receiver, StreamStatus::NotReady, Vec::new())?;
+            Ok(Some(interp.text(b"")))
+        }
+        Reading::ArrayIn => {
+            notready(interp, receiver, StreamStatus::NotReady, Vec::new())?;
+            Ok(None)
+        }
+        Reading::CharIn => notready(
+            interp,
+            receiver,
+            StreamStatus::Error(libc::EINTR),
+            Vec::new(),
+        ),
+        Reading::Chars | Reading::Lines => Ok(Some(interp.text(b"0"))),
+    }
+}
+
 /// What a read that waits for a pipe or FIFO's data holds while it waits.
 #[cfg(unix)]
 struct ReadWait {
@@ -1401,7 +1580,7 @@ fn run_off_baton(
     receiver: ObjRef,
     args: &[Option<ObjRef>],
     reading: Reading,
-) -> Result<(Option<ObjRef>, Option<read::Waiting>), Failure> {
+) -> Result<(Option<ObjRef>, Option<read::Wait>), Failure> {
     let state = require(interp, receiver)?;
     // A stream open on a file that is not transient never waits, so its read skips the
     // bookkeeping of one that might: an ordinary file reads as fast as before.
@@ -1453,8 +1632,16 @@ fn read_resumed(interp: &mut Interp, kept: ObjRef) -> Result<Option<ObjRef>, Fai
             Ok(ran) => ran,
             Err(failure) => break Err(failure),
         };
-        let Some(waiting) = descriptor else {
-            break Ok(answer);
+        let waiting = match descriptor {
+            None => break Ok(answer),
+            Some(read::Wait::Descriptor(waiting)) => waiting,
+            // A pipe's read reads no standard input.
+            Some(read::Wait::Stdin) => {
+                break Err(crate::Loud::scheduler_inconsistency(
+                    "a pipe's read parked for standard input",
+                )
+                .into());
+            }
         };
         let descriptor = waiting.descriptor;
         wait.watch = waiting.watch;
@@ -1682,7 +1869,7 @@ fn read_record(
     let wanted = record_remainder(from, record_length);
     let (bytes, errno) = match read_at(open, offset_of(from), wanted) {
         Ok(bytes) => (bytes, 0),
-        Err(error) => (Vec::new(), error.raw_os_error().unwrap_or(0)),
+        Err(error) => (Vec::new(), stream_errno(&error, 0)),
     };
     open.read_position = position_after(from, bytes.len());
     Ok(RecordRead { from, bytes, errno })
@@ -1701,7 +1888,19 @@ fn next_line(interp: &mut Interp, receiver: ObjRef) -> Result<Option<Vec<u8>>, F
         let StandardStream::In = which else {
             return Ok(None);
         };
-        return match interp.input_line()? {
+        let line = if read::parks() {
+            match interp.input_line_unless_waiting()? {
+                Some(line) => line,
+                // The chunk is on its way: the activity parks, and the read runs again.
+                None => {
+                    read::park_for_stdin();
+                    return Ok(None);
+                }
+            }
+        } else {
+            interp.input_line()?
+        };
+        return match line {
             Some(text) => {
                 // A read that succeeds clears whatever a refused write left:
                 // `.stdin~lineout` leaves `ERROR:13` and the next
@@ -1738,7 +1937,7 @@ fn next_line(interp: &mut Interp, receiver: ObjRef) -> Result<Option<Vec<u8>>, F
         // line read so far waits for the next read (`r[bif.linein.transient]`).
         Err(error) if transient && error.kind() == std::io::ErrorKind::Interrupted => {
             interp.serve_signal_now();
-            let errno = error.raw_os_error().unwrap_or(0);
+            let errno = stream_errno(&error, 0);
             notready(interp, receiver, StreamStatus::Error(errno), Vec::new())?;
             Ok(None)
         }
@@ -1904,7 +2103,7 @@ pub(super) fn charout(
             Ok(Some(interp.text(b"0")))
         }
         Err(error) => {
-            let errno = error.raw_os_error().unwrap_or(0);
+            let errno = stream_errno(&error, 0);
             notready(interp, receiver, StreamStatus::Error(errno), residual)
         }
     }
@@ -2048,14 +2247,14 @@ pub(super) fn lineout(
     // end-of-file character in text files (rexxref intro.xml:3322-3330).
     let at = landing(open, mode.append, open.write_position);
     let mut bytes = data;
-    bytes.push(b'\n');
+    bytes.extend_from_slice(crate::version::LINE_END);
     match write_open(open, at, &bytes) {
         Ok(()) => {
             open.write_position = position_after(at, bytes.len());
             Ok(Some(interp.text(b"0")))
         }
         Err(error) => {
-            let errno = error.raw_os_error().unwrap_or(0);
+            let errno = stream_errno(&error, 0);
             notready(interp, receiver, StreamStatus::Error(errno), b"1".to_vec())
         }
     }
@@ -2129,7 +2328,7 @@ fn write_output_line(
     which: StandardStream,
     mut line: Vec<u8>,
 ) -> Result<Option<ObjRef>, Failure> {
-    line.push(b'\n');
+    line.extend_from_slice(crate::version::LINE_END);
     let to_file = query::written_file(interp, receiver)?.is_some();
     let local = is_own_output(interp, receiver)?;
     if to_file && local && interp.sink_errors[0].is_none() {
@@ -2268,7 +2467,7 @@ fn complete_record(interp: &mut Interp, receiver: ObjRef) -> Result<Option<i32>,
     }
     match write_with_blanks(open, at, &[], room) {
         Ok(()) => Ok(None),
-        Err(error) => Ok(Some(error.raw_os_error().unwrap_or(0))),
+        Err(error) => Ok(Some(stream_errno(&error, 0))),
     }
 }
 
@@ -2316,7 +2515,7 @@ fn write_record(
     match write_with_blanks(open, at, &data, room) {
         Ok(()) => Ok(Some(interp.text(b"0"))),
         Err(error) => {
-            let errno = error.raw_os_error().unwrap_or(0);
+            let errno = stream_errno(&error, 0);
             notready(interp, receiver, StreamStatus::Error(errno), b"1".to_vec())
         }
     }
@@ -2386,6 +2585,11 @@ fn chars_now(
         let StandardStream::In = which else {
             return Ok(Some(interp.text(b"0")));
         };
+        // Another activity's read that waits for standard input holds it.
+        if read::parks() && interp.input_held_by_other() {
+            read::park_for_stdin();
+            return Ok(None);
+        }
         // An unmeasurable source answers `1` while it is live: a pipe on
         // standard input answers `1` where a redirected regular file answers
         // the true byte count.
@@ -2455,6 +2659,11 @@ fn lines_now(
         let StandardStream::In = which else {
             return Ok(Some(interp.text(b"0")));
         };
+        // Another activity's read that waits for standard input holds it.
+        if read::parks() && interp.input_held_by_other() {
+            read::park_for_stdin();
+            return Ok(None);
+        }
         let left = interp.input_remaining_lines(!quick).unwrap_or(1);
         let answer = if quick { u64::from(left > 0) } else { left };
         return Ok(Some(interp.text_built(answer.to_string().into_bytes())));
@@ -2609,9 +2818,9 @@ const EACCES: i32 = libc::EACCES;
 /// The host's number for a read of a file that is open for writing only.
 #[cfg(not(windows))]
 const NOT_FOR_READING: i32 = libc::EBADF;
-/// `ERROR_ACCESS_DENIED`.
+/// `ERROR_ACCESS_DENIED`, in the C library's terms.
 #[cfg(windows)]
-const NOT_FOR_READING: i32 = 5;
+const NOT_FOR_READING: i32 = libc::EACCES;
 
 /// `seek(options)`, `position(options)` and their commands (`bif.stream.seek`,
 /// `bif.stream.seek.line`, `class.stream.seek`): moves a position and answers the new one.
@@ -2751,7 +2960,7 @@ fn refused_position(open: &mut correxxt_core::OpenFile, at: i64) -> Option<i32> 
             let _ = file.seek(SeekFrom::Start(back));
             None
         }
-        Err(error) => Some(error.raw_os_error().unwrap_or(0)),
+        Err(error) => Some(stream_errno(&error, 0)),
     }
 }
 
@@ -2835,7 +3044,7 @@ fn close_file(state: &mut correxxt_core::StreamState) -> Option<i32> {
 }
 
 fn errno_of(written: std::io::Result<()>) -> Option<i32> {
-    Some(written.err()?.raw_os_error().unwrap_or(0))
+    Some(stream_errno(&written.err()?, 0))
 }
 
 /// A standard output or error stream hands the interpreter's buffer for its
@@ -2850,7 +3059,7 @@ pub(super) fn flush(
     hand_over_standard(interp, receiver)?;
     let state = require_mut(interp, receiver)?;
     if let Some(Err(error)) = state.open.as_mut().map(correxxt_core::OpenFile::flush) {
-        let errno = error.raw_os_error().unwrap_or(0);
+        let errno = stream_errno(&error, 0);
         let answer = format!("ERROR:{errno}").into_bytes();
         return notready(interp, receiver, StreamStatus::Error(errno), answer);
     }

@@ -19,7 +19,10 @@ use std::process::Child;
 
 use rustix::net::SendFlags;
 
+mod processes;
 mod sys;
+
+pub(crate) use processes::interrupt_command;
 
 /// The flags of a send on `socket` that keep it from raising `SIGPIPE`: on
 /// Linux the send says so itself.

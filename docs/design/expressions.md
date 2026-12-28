@@ -248,8 +248,9 @@ An `ExprId` can still be passed to a function that calls itself on the children;
 forbids it. What the arena changes is that nothing invites it:
 
 * There is no owned tree to pattern-match into. A node's children are ids, and `Exprs` offers
-  `range`, `ids` and per-node operand ids. The borrowed view `ExprRef::kind()`, whose `ExprView`
-  hands out children as views, still offers the tree shape; step 5 removes it.
+  `range`, `ids`, per-node operand ids, the slots of an argument list (`items`) and the parts of a
+  message send (`message`). `ExprRef` names a node and its arena, and hands out no view of its
+  children.
 * Every derived trait and the image codec are over flat vectors, so no derive generates
   recursion.
 * Small-thread tests run long chains through the parser, the compiler, the driver, the renderer
@@ -538,6 +539,9 @@ names moves.
   `a_long_flat_chain_traces_every_term_under_trace_i`, `a_long_flat_chain_guards_a_method`,
   `a_long_chain_whose_leftmost_term_is_a_call_prints` and `a_long_prefix_chain_compiles_and_prints`.
   `calls_nothing_scans_a_deep_chain_on_a_small_stack` (`ir/compile/tests.rs`) covers the scan alone.
+  `a_long_flat_chain_passes_through_every_pass_and_the_image_on_a_small_thread` takes one chain
+  through the parser, the validator, the program image written and read back, the plan, the
+  compiler, the renderer, the driver and the trace, on a thread of the same size.
 * **The parser and the traits on a default thread** (`src/parse/tests/deep.rs`):
   `a_long_chains_body_clones_compares_formats_and_drops_on_a_default_thread`,
   `a_long_prefix_chain_parses_on_a_default_stack_thread` and
@@ -584,15 +588,6 @@ Performance is checked by instruction counts against the pinned binary (`perform
 
 Each step is a pull request that builds and passes on its own.
 
-5. **Remove the view.** `ExprRef::kind()` and `ExprView`, with the child views `Args`, `Branches`
-   and `Target` (`src/parse/src/exprs/view.rs`), go, so that the only way into the arena is the
-   range and per-node operand ids. The compiler (`ir/compile.rs`), the driver (`ir/drive.rs`), the
-   JIT host, the trace echoes in `eval.rs`, the step functions in `run.rs` and `run/`,
-   `parse_template/`, `dispatch/method_entry.rs`, the loud errors in `lib.rs`, and
-   `assign_expr_target` (`run/assignment.rs`, which needs only the target's kind and symbol) still
-   read nodes through it. Until it goes, the tree shape it offers makes a recursive walker easy to
-   write. The end-to-end test lands here: a flat chain run through every pass on a small thread, the
-   image round trip among them, which no test does yet.
 6. **No nesting limit.** `MAX_EXPR_DEPTH` goes (public in `correxxt-parse`, so this breaks its API,
    and `tests/deep.rs` uses it). An arena past its `u32` widths
    raises Error 5 instead of panicking. The step changes `r[expr.index.nesting]` so that

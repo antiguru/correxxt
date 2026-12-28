@@ -13,7 +13,7 @@ use crate::lines::{as_position, size_of};
 
 /// The number of an error that has none of the host's: that of a missing file.
 pub(super) fn host_number(error: &Error) -> i32 {
-    error.raw_os_error().unwrap_or(libc::ENOENT)
+    super::stream_errno(error, libc::ENOENT)
 }
 
 /// The mode of a stream that is opened for `access`, and nothing else of a mode.
@@ -26,10 +26,34 @@ pub(super) fn mode_for(access: Access) -> OpenMode {
     }
 }
 
+/// Opens `path` with `options`. On Windows a name longer than the system's short paths fails as a
+/// missing path (`bif.stream.windows.errors`): the standard library opens such a name with the
+/// long-path prefix, and the system then refuses a part of it that is too long as an invalid name,
+/// where a program that opens it without the prefix finds no such path.
+fn host_open(options: &HostOptions, path: &Path) -> Result<File> {
+    let opened = options.open(path);
+    #[cfg(windows)]
+    if let Err(error) = &opened {
+        // ERROR_INVALID_NAME, answered as ERROR_PATH_NOT_FOUND.
+        if error.raw_os_error() == Some(123) && longer_than_short_paths(path) {
+            return Err(Error::from_raw_os_error(3));
+        }
+    }
+    opened
+}
+
+/// Whether the full name of `path` is longer than a path without the long-path prefix can be.
+#[cfg(windows)]
+fn longer_than_short_paths(path: &Path) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    // MAX_PATH, which counts the terminating NUL.
+    std::path::absolute(path).is_ok_and(|full| full.as_os_str().encode_wide().count() >= 260)
+}
+
 /// Opens `path` for reading alone. A directory is refused as a missing file is
 /// (`bif.stream.open.result`), also where the host opens one, or refuses it in its own way.
 fn open_for_reading(path: &Path) -> Result<File> {
-    let opened = HostOptions::new().read(true).open(path);
+    let opened = host_open(HostOptions::new().read(true), path);
     let directory = match &opened {
         Ok(file) => file.metadata().is_ok_and(|meta| meta.is_dir()),
         Err(_) => path.is_dir(),
@@ -58,8 +82,8 @@ pub(super) fn open_as_asked(
         .create(true)
         .append(existing == Some(Existing::Append))
         .truncate(existing == Some(Existing::Replace));
-    match host.open(path) {
-        Err(_) if access == Access::Write => host.read(false).open(path),
+    match host_open(&host, path) {
+        Err(_) if access == Access::Write => host_open(host.read(false), path),
         opened => opened,
     }
 }
@@ -67,18 +91,20 @@ pub(super) fn open_as_asked(
 /// Opens `path` as the first use of a stream does, for as much as the file allows, and answers what
 /// that is (`bif.index.stream.open`). A use that writes creates a file that is missing.
 pub(super) fn open_unasked(path: &Path, for_write: bool) -> Result<(File, OpenMode)> {
-    let both = HostOptions::new()
-        .read(true)
-        .write(true)
-        .create(for_write)
-        .truncate(false)
-        .open(path);
+    let both = host_open(
+        HostOptions::new()
+            .read(true)
+            .write(true)
+            .create(for_write)
+            .truncate(false),
+        path,
+    );
     if let Ok(file) = both {
         return Ok((file, mode_for(Access::Both)));
     }
     if for_write {
         // The first try created the file if that can be done at all.
-        let file = HostOptions::new().write(true).open(path)?;
+        let file = host_open(HostOptions::new().write(true), path)?;
         return Ok((file, mode_for(Access::Write)));
     }
     Ok((open_for_reading(path)?, mode_for(Access::Read)))

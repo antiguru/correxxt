@@ -721,6 +721,15 @@ pub(crate) enum Spawner {
 }
 
 impl Activity {
+    /// Whether the halt request queued for this activity ends the command
+    /// whose wait it ends: a program or native code asked for it, and no
+    /// signal. Ctrl-C at a terminal reaches the command by itself, which a
+    /// signal's request would interrupt a second time
+    /// (`r[conc.halt.pending.deviation.10]`).
+    pub(crate) fn halt_ends_command(&self) -> bool {
+        (self.pending_traps.iter()).any(|pending| pending.request && pending.signals.is_empty())
+    }
+
     /// The objects the raise of a condition supplied for its condition object:
     /// `ADDITIONAL`, `RESULT`, `DESCRIPTION`, `RC`, and the object it was
     /// raised from.

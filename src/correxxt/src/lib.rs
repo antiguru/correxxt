@@ -114,9 +114,7 @@ use correxxt_cast::CastLossy;
 use correxxt_classes::MethodId;
 use correxxt_core::{Heap, NameMap, ObjRef, RootSet, SlotRef};
 use correxxt_num::Settings;
-use correxxt_parse::{
-    CodeBody, ExprView, InstructionKind, Operator, SymbolId, SymbolTable, compound_parts,
-};
+use correxxt_parse::{CodeBody, InstructionKind, Operator, SymbolId, SymbolTable, compound_parts};
 use rustc_hash::FxHashMap;
 use std::rc::Rc;
 
@@ -658,6 +656,9 @@ pub struct Outcome {
     /// The error number of the condition the program ended on untrapped, or
     /// `None` where it ended otherwise.
     pub error: Option<i32>,
+    /// Whether `exit_code` is the status of that error, and not one that a refusal or a deadline
+    /// set after it.
+    pub(crate) status_from_error: bool,
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
     /// What the run cost in stack; see `StackSpan`.
@@ -722,6 +723,7 @@ impl Outcome {
             result: None,
             number: None,
             error: None,
+            status_from_error: false,
             stdout,
             stderr,
             stack: StackSpan::default(),
@@ -838,7 +840,7 @@ impl Loud {
 
     /// An expression form handed to a site its caller routes elsewhere -- an
     /// internal inconsistency, never a program error: every form evaluates.
-    fn expression(expr: ExprView<'_>) -> Loud {
+    fn expression(expr: &correxxt_parse::NodeKind) -> Loud {
         Loud {
             message: owned_message(&form_name(expr)),
         }
@@ -1349,32 +1351,34 @@ impl Loud {
 }
 
 /// Names an expression form in **bounded** text, for a loud failure to quote.
-fn form_name(expr: ExprView<'_>) -> String {
+fn form_name(expr: &correxxt_parse::NodeKind) -> String {
+    use correxxt_parse::NodeKind;
     let name = match expr {
-        ExprView::Literal(_) => "a literal",
-        ExprView::Constant(_) => "a constant symbol",
-        ExprView::Variable(_) => "a simple variable",
-        ExprView::Stem(_) => "a stem",
-        ExprView::Compound(_) => "a compound variable",
-        ExprView::DotVariable(_) => "an environment symbol",
+        NodeKind::Literal(_) => "a literal",
+        NodeKind::Constant(_) => "a constant symbol",
+        NodeKind::Variable(_) => "a simple variable",
+        NodeKind::Stem(_) => "a stem",
+        NodeKind::Compound(_) => "a compound variable",
+        NodeKind::DotVariable(_) => "an environment symbol",
         // The two operator forms name the operator, because "a dyadic
         // operator is not implemented" does not tell a reader which one to
         // go and implement. Each asks its own operator type for the spelling,
         // which is where the canonical bytes live and what the trace line for
         // that operator carries.
-        ExprView::Prefix { op, .. } => {
+        NodeKind::Prefix { op, .. } => {
             return format!("the prefix operator `{}`", op.spelling());
         }
-        ExprView::Binary { op, .. } => {
+        NodeKind::Binary { op, .. } => {
             return format!("the operator `{}`", op.spelling());
         }
-        ExprView::Call { .. } => "a function call",
-        ExprView::QualifiedCall { .. } => "a namespace-qualified call",
-        ExprView::ClassResolver { .. } => "a namespace-qualified class lookup",
-        ExprView::Message { .. } => "a message send",
-        ExprView::List(_) => "a parenthesised list",
-        ExprView::Logical(_) => "a comma list in a condition",
-        ExprView::VariableReference { .. } => "a variable reference",
+        NodeKind::Call { .. } => "a function call",
+        NodeKind::QualifiedCall { .. } => "a namespace-qualified call",
+        NodeKind::ClassResolver { .. } => "a namespace-qualified class lookup",
+        NodeKind::Message { .. } => "a message send",
+        NodeKind::List(_) => "a parenthesised list",
+        NodeKind::Logical(_) => "a comma list in a condition",
+        NodeKind::VariableReference { .. } => "a variable reference",
+        NodeKind::Omitted => "an omitted argument",
     };
     name.to_string()
 }
@@ -3906,11 +3910,11 @@ impl Interp {
     /// What `SAY` writes: `line` and its newline.
     #[inline(always)]
     pub(crate) fn write_out_line(&mut self, line: &[u8]) {
-        // The line and its newline in one growth, so a long line is never
-        // moved to make room for the newline.
-        self.out.reserve(line.len() + 1);
+        // The line and its line end in one growth, so a long line is never
+        // moved to make room for the line end.
+        self.out.reserve(line.len() + version::LINE_END.len());
         self.out.extend_from_slice(line);
-        self.out.push(b'\n');
+        self.out.extend_from_slice(version::LINE_END);
         self.output_lines.wrote(self.out.len());
         if self.out.len() > self.say_bound {
             self.hand_over_stdout();
@@ -3925,6 +3929,12 @@ impl Interp {
         if ends_a_line(bytes) || self.trace.len() > self.err_bound {
             self.hand_over_stderr();
         }
+    }
+
+    /// [`Interp::write_err`] of `line` and the system's line end (`env.objects.line-end.windows`),
+    /// for a message of the interpreter's own.
+    pub(crate) fn write_err_line(&mut self, line: &[u8]) {
+        self.write_err(&[line, version::LINE_END].concat());
     }
 
     /// `SETLOCAL`: saves the directory and the whole environment on the
@@ -4974,8 +4984,8 @@ impl Interp {
     /// one.
     fn warn_of_refused_hash_seed(&mut self) {
         if let Err(message) = named_hash_seed(&self.env) {
-            self.write_err(
-                format!("correxxt: {message}; the seed is drawn as if unset\n").as_bytes(),
+            self.write_err_line(
+                format!("correxxt: {message}; the seed is drawn as if unset").as_bytes(),
             );
         }
     }
@@ -4992,8 +5002,8 @@ impl Interp {
             None => match named_heap_limit(&self.env) {
                 Ok(limit) => limit,
                 Err(message) => {
-                    self.write_err(
-                        format!("correxxt: {message}; the heap is left unbounded\n").as_bytes(),
+                    self.write_err_line(
+                        format!("correxxt: {message}; the heap is left unbounded").as_bytes(),
                     );
                     None
                 }
@@ -5284,13 +5294,14 @@ fn ir_bodies(
 
 /// Reports what a body run after the main one failed with: a refusal on its
 /// own line and in the exit status, a condition as its traceback; the status
-/// stays the main body's otherwise.
+/// stays the main body's otherwise. Answers whether a refusal set the status.
 fn report_late_failures(
     interp: &mut Interp,
     failures: Vec<(Failure, Vec<FailureSite>)>,
     path: &[u8],
     exit_code: &mut i32,
-) {
+) -> bool {
+    let mut refused = false;
     for (failure, sites) in failures {
         match failure {
             // A started activity answers `Ok` for this variant, exactly as a
@@ -5305,6 +5316,7 @@ fn report_late_failures(
                     .trace
                     .extend_from_slice(format!("correxxt: {}\n", loud.message).as_bytes());
                 *exit_code = NOT_IMPLEMENTED_EXIT;
+                refused = true;
             }
             Failure::Slice => {
                 let loud = Loud::scheduler_inconsistency("a slice outside a root driver");
@@ -5312,6 +5324,7 @@ fn report_late_failures(
                     .trace
                     .extend_from_slice(format!("correxxt: {}\n", loud.message).as_bytes());
                 *exit_code = NOT_IMPLEMENTED_EXIT;
+                refused = true;
             }
             Failure::Raised(raised) => {
                 // An empty stack names no program or line, as for the main
@@ -5330,6 +5343,7 @@ fn report_late_failures(
             }
         }
     }
+    refused
 }
 
 /// Runs `body` on a thread with `INTERPRETER_STACK_BYTES` of stack.
@@ -5415,6 +5429,7 @@ fn parse_failure_outcome(path: &[u8], rejected: &correxxt_parse::Rejected) -> Ou
     });
     Outcome {
         error: Some(i32::from(raised.number)),
+        status_from_error: true,
         ..Outcome::new(raised.exit_code(), Vec::new(), stderr)
     }
 }
@@ -5438,6 +5453,7 @@ fn unrestorable_outcome(raised: Raised) -> Outcome {
     let (stderr, exit_code) = launcher::positionless(raised);
     Outcome {
         error: Some(number),
+        status_from_error: true,
         ..Outcome::new(exit_code, Vec::new(), stderr)
     }
 }
@@ -5687,6 +5703,8 @@ fn execute_kept(
     // as a whole value, and every other call above this one only reads or
     // takes a single field, never the whole struct.
     let refused_main = matches!(result, Err(Failure::Loud(_) | Failure::Slice));
+    // Cleared below where a refusal or a deadline sets the status after the error.
+    let mut status_from_error = matches!(result, Err(Failure::Raised(_)));
     let error = match &result {
         Err(Failure::Raised(raised)) => Some(i32::from(raised.uncaught().number)),
         _ => None,
@@ -5752,7 +5770,9 @@ fn execute_kept(
     } else {
         interp.run_started_to_end()
     };
-    report_late_failures(&mut interp, started, path, &mut exit_code);
+    if report_late_failures(&mut interp, started, path, &mut exit_code) {
+        status_from_error = false;
+    }
 
     // The last-chance uninit pass, reached from interpreter termination --
     // after everything the program and its activities do, and reached whatever
@@ -5767,6 +5787,7 @@ fn execute_kept(
             .trace
             .extend_from_slice(format!("correxxt: {}\n", loud.message).as_bytes());
         exit_code = NOT_IMPLEMENTED_EXIT;
+        status_from_error = false;
     }
 
     // **The one place a deadline becomes an answer**, below everything that
@@ -5781,6 +5802,7 @@ fn execute_kept(
     if interp.deadline_expired() {
         interp.trace.extend_from_slice(DEADLINE_REPORT);
         exit_code = DEADLINE_EXIT;
+        status_from_error = false;
     }
 
     // Read after the activities above, so a collection or a refused chunk
@@ -5801,6 +5823,7 @@ fn execute_kept(
         result: returned,
         number,
         error,
+        status_from_error,
         stdout: std::mem::take(&mut interp.out),
         stderr: std::mem::take(&mut interp.trace),
         stack,
@@ -5960,7 +5983,7 @@ pub(crate) fn run_instance(
     }
     let mut refused = interp.run_ready_uninits();
     let late = interp.run_started_to_end();
-    report_late_failures(&mut interp, late, b"RexxCreateInterpreter", &mut 0);
+    let _ = report_late_failures(&mut interp, late, b"RexxCreateInterpreter", &mut 0);
     refused.extend(interp.terminate());
     for loud in refused {
         stderr.extend_from_slice(format!("correxxt: {}\n", loud.message).as_bytes());
@@ -5972,6 +5995,7 @@ pub(crate) fn run_instance(
         result: None,
         number: None,
         error: None,
+        status_from_error: false,
         stdout: std::mem::take(&mut interp.out),
         stderr: trace,
         stack: interp.stack_span(),
