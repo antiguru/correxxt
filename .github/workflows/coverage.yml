@@ -1,7 +1,8 @@
 name: "Coverage"
 # Which lines no test runs, once a week (docs/design/testing.md, Coverage). The result is on the
-# run's page: a table by part, the change since the last run and the longest new gaps. It is a
-# list to read, not a condition, so no percentage fails the run.
+# run's page: a table by part, the change since the last run, the files with the most lines not
+# run and the longest new gaps. It is a list to read, not a condition, so no percentage fails the
+# run.
 on:
   schedule:
     # Sundays, after the nightly runs.
