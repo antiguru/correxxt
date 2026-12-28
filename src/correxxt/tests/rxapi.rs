@@ -530,54 +530,63 @@ fn a_guarded_delivery_whose_service_request_blocks_runs_no_other_activity() {
 }
 
 /// Review Focus 3: a halt ends a wait on an empty external queue, at the program's root or
-/// pinned inside INTERPRET, and the queue still works.
+/// pinned inside a comparator, and the queue still works.
 #[test]
 fn a_halt_ends_a_queue_wait_and_leaves_the_queue_usable() {
-    for wait in [
-        "line = linein('QUEUE:')",
-        "interpret \"line = linein('QUEUE:')\"",
+    let program = "q = .RexxQueue~create('HALTQ')\n\
+                   call rxqueue 'set', q\n\
+                   '(sleep 1; kill -INT $PPID) &'\n\
+                   signal on halt\n\
+                   line = linein('QUEUE:')\n\
+                   say 'not halted' line\n\
+                   exit\n\
+                   halt: say 'halted' condition('c')\n\
+                   queue 'after'\n\
+                   say queued() linein('QUEUE:')\n\
+                   say .RexxQueue~delete(q)\n";
+    for source in [
+        program.to_owned(),
+        format!(".nested~go\n{}", comparator("nested", program)),
     ] {
         let service = Service::new();
-        let output = service.run(&format!(
-            "q = .RexxQueue~create('HALTQ')\n\
-             call rxqueue 'set', q\n\
-             '(sleep 1; kill -INT $PPID) &'\n\
-             signal on halt\n\
-             {wait}\n\
-             say 'not halted' line\n\
-             exit\n\
-             halt: say 'halted' condition('c')\n\
-             queue 'after'\n\
-             say queued() linein('QUEUE:')\n\
-             say .RexxQueue~delete(q)\n",
-        ));
+        let output = service.run(&source);
         assert_eq!(
             stdout(&output),
             "halted HALT\n1 after\n0\n",
-            "{wait}: {}",
+            "{source}: {}",
             stderr(&output)
         );
-        assert_eq!(output.status.code(), Some(0), "{wait}");
+        assert_eq!(output.status.code(), Some(0), "{source}");
     }
 }
 
+/// A class `name` whose `go` runs `body` in the comparator of a sort, so that a wait in it is a
+/// pinned one, and answers what `body` leaves in the attribute `got`.
+fn comparator(name: &str, body: &str) -> String {
+    format!(
+        "::class {name}\n::attribute got\n::method go class unguarded\n  sorts = self~new\n\
+         \x20 .array~of(1, 2)~sortWith(sorts)\n  return sorts~got\n\
+         ::method init\n  self~got = ''\n\
+         ::method compare\n{body}\n  return -1\n"
+    )
+}
+
 /// The waits for a line of a queue the service holds: of a named queue, and of the session
-/// queue once a command has started, at the program's root and pinned inside INTERPRET. Each
-/// is `(setup, wait, the rxqueue argument that reaches the queue)`.
-const SERVICE_QUEUE_WAITS: [(&str, &str, &str); 4] = [
+/// queue once a command has started. Each is `(setup, wait, the rxqueue argument that reaches
+/// the queue)`.
+const SERVICE_QUEUE_WAITS: [(&str, &str, &str); 2] = [
     (
         "call rxqueue 'create', 'WAITQ'",
-        "x = .RexxQueue~new('WAITQ')~lineIn",
+        ".RexxQueue~new('WAITQ')~lineIn",
         "WAITQ",
     ),
-    (
-        "call rxqueue 'create', 'WAITQ'",
-        "interpret \"x = .RexxQueue~new('WAITQ')~lineIn\"",
-        "WAITQ",
-    ),
-    ("'true'", "x = linein('QUEUE:')", ""),
-    ("'true'", "interpret \"x = linein('QUEUE:')\"", ""),
+    ("'true'", "linein('QUEUE:')", ""),
 ];
+
+/// The class `nested` whose `go` answers what `wait` does, waited for pinned.
+fn nested_wait(wait: &str) -> String {
+    comparator("nested", &format!("  self~got = {wait}"))
+}
 
 /// A wait for a line of a queue the service holds, with no other activity alive, is not
 /// refused as one nothing can end, as another process may add the line
@@ -585,16 +594,18 @@ const SERVICE_QUEUE_WAITS: [(&str, &str, &str); 4] = [
 #[test]
 fn a_service_queue_wait_another_process_ends_is_not_refused() {
     for (setup, wait, queue) in SERVICE_QUEUE_WAITS {
-        let service = Service::new();
-        let output = service.run(&format!(
-            "{setup}\n'(sleep 1; echo outside | rxqueue {queue}) >/dev/null 2>&1 &'\n\
-             {wait}\nsay 'got' x\n"
-        ));
-        assert_eq!(
-            (stdout(&output), stderr(&output), output.status.code()),
-            ("got outside\n".to_owned(), String::new(), Some(0)),
-            "{wait}"
-        );
+        for (wait, class) in [(wait, String::new()), (".nested~go", nested_wait(wait))] {
+            let service = Service::new();
+            let output = service.run(&format!(
+                "{setup}\n'(sleep 1; echo outside | rxqueue {queue}) >/dev/null 2>&1 &'\n\
+                 x = {wait}\nsay 'got' x\n{class}"
+            ));
+            assert_eq!(
+                (stdout(&output), stderr(&output), output.status.code()),
+                ("got outside\n".to_owned(), String::new(), Some(0)),
+                "{wait} {class}"
+            );
+        }
     }
 }
 
@@ -603,15 +614,18 @@ fn a_service_queue_wait_another_process_ends_is_not_refused() {
 // spec: conc.activities.waiting
 #[test]
 fn a_pinned_service_queue_wait_gets_the_line_of_an_activity_beneath_it() {
-    for (setup, wait, queue) in [SERVICE_QUEUE_WAITS[1], SERVICE_QUEUE_WAITS[3]] {
+    for (setup, wait, queue) in SERVICE_QUEUE_WAITS {
         let name = if queue.is_empty() { "SESSION" } else { queue };
+        let nested = nested_wait(wait);
+        let feeding = comparator(
+            "feeding",
+            &format!("  call SysSleep 1; .RexxQueue~new('{name}')~queue('fed')"),
+        );
         let service = Service::new();
         let output = service.run(&format!(
             "{setup}\nt = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
-             {wait}\nsay 'main got' x\nsay t~result\n\
-             ::class feeder\n::method go\n\
-             \x20 interpret 'call SysSleep 1; .RexxQueue~new(\"{name}\")~queue(\"fed\")'\n\
-             \x20 return 'ended'\n"
+             x = .nested~go\nsay 'main got' x\nsay t~result\n\
+             ::class feeder\n::method go\n  .feeding~go\n  return 'ended'\n{nested}{feeding}"
         ));
         assert_eq!(
             (stdout(&output), stderr(&output), output.status.code()),
@@ -635,21 +649,25 @@ fn a_pinned_service_queue_wait_gets_the_line_of_an_activity_beneath_it() {
 // spec: conc.locks.deviation.14
 #[test]
 fn a_pinned_service_queue_wait_only_a_buried_activity_would_end_is_reported_and_goes_on() {
-    for (setup, wait, queue) in [SERVICE_QUEUE_WAITS[1], SERVICE_QUEUE_WAITS[3]] {
+    for (setup, wait, queue) in SERVICE_QUEUE_WAITS {
         let name = if queue.is_empty() { "SESSION" } else { queue };
+        let nested = nested_wait(wait);
+        let feeding = comparator(
+            "feeding",
+            &format!("  call SysSleep 1; .RexxQueue~new('{name}')~queue('fed')"),
+        );
+        let holding = comparator("holding", "  self~got = .gate~result");
         let service = Service::new();
         let output = service.run(&format!(
             "{setup}\n'(sleep 7; echo outside | rxqueue {queue}) >/dev/null 2>&1 &'\n\
              .environment~waiting = 0\n.environment~gate = .message~new('gate', 'length')\n\
              do 300; .holder~new~start('go'); end\n\
              do until .waiting = 300; call SysSleep 0.05; end\n\
-             t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n{wait}\n\
+             t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\nx = .nested~go\n\
              say 'main got' x\nsay t~result\n.gate~send\n\
              ::class holder\n::method go\n  .environment~waiting = .waiting + 1\n\
-             \x20 interpret 'length = .gate~result'\n\
-             ::class feeder\n::method go\n\
-             \x20 interpret 'call SysSleep 1; .RexxQueue~new(\"{name}\")~queue(\"fed\")'\n\
-             \x20 return 'fed'\n"
+             \x20 .holding~go\n\
+             ::class feeder\n::method go\n  .feeding~go\n  return 'fed'\n{nested}{feeding}{holding}"
         ));
         assert_eq!(
             (stdout(&output), output.status.code()),
@@ -693,20 +711,21 @@ fn a_session_wait_survives_the_queue_moving_to_the_service() {
     }
 }
 
-/// A `lineIn` waiting on the session queue held in process, at its root or pinned inside
-/// INTERPRET, gets the line a command adds that another activity starts during the wait: the
+/// A `lineIn` waiting on the session queue held in process, at its root or pinned inside a
+/// comparator, gets the line a command adds that another activity starts during the wait: the
 /// command's start moves the queue to the service, and the wait goes on there.
 #[test]
 fn a_session_wait_gets_a_line_a_command_started_during_it_adds() {
+    let nested = nested_wait(".RexxQueue~new('SESSION')~lineIn");
     for wait in [
-        "l = linein('QUEUE:')",
-        "l = .RexxQueue~new('SESSION')~lineIn",
-        "interpret \"l = .RexxQueue~new('SESSION')~lineIn\"",
+        "linein('QUEUE:')",
+        ".RexxQueue~new('SESSION')~lineIn",
+        ".nested~go",
     ] {
         let service = Service::new();
         let output = service.run(&format!(
-            ".adder~new~start('go')\n{wait}\nsay '['l']'\n\
-             ::class adder\n::method go\n  call SysSleep 0.5\n  'echo late | rxqueue'\n"
+            ".adder~new~start('go')\nl = {wait}\nsay '['l']'\n\
+             ::class adder\n::method go\n  call SysSleep 0.5\n  'echo late | rxqueue'\n{nested}"
         ));
         assert_eq!(stdout(&output), "[late]\n", "{wait}: {}", stderr(&output));
         assert_eq!(output.status.code(), Some(0), "{wait}");
@@ -1315,17 +1334,18 @@ fn a_failing_notifier_is_reported_without_the_replaced_conditions_traceback() {
 
 /// A waiting `lineIn` gives up its guard, as the oracle's `SetGuardOff` does, so another
 /// activity's guarded `lineOut` on the same queue object delivers its line: run directly and
-/// from inside an `INTERPRET`, where the wait does not return to the scheduler.
+/// from inside a comparator, where the wait does not return to the scheduler.
 #[test]
 fn a_waiting_line_in_lets_a_line_out_through_its_guard() {
     let service = Service::new();
-    for wait in ["say q~lineIn", "interpret 'say q~lineIn'"] {
+    for wait in ["say q~lineIn", ".environment~q = q; .nested~go"] {
+        let nested = comparator("nested", "  say .q~lineIn");
         let output = service.run(&format!(
             "t = .t~new\nt~go\n::class t\n::method go\n  .RexxQueue~delete('WAITQ')\n  \
              q = .RexxQueue~new('WAITQ')\n  self~delayedWrite(q, 'written')\n  \
              say q~queued\n  {wait}\n  say q~delete\n\
              ::method delayedWrite unguarded\n  use strict arg q, line\n  reply\n  \
-             call SysSleep 0.1\n  q~lineOut(line)\n"
+             call SysSleep 0.1\n  q~lineOut(line)\n{nested}"
         ));
         assert_eq!(
             stdout(&output),

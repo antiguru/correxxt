@@ -127,7 +127,7 @@ fn executable_registry_stays_bounded_and_weak_across_programs() {
         let original = run(&mut interp, b"return .object~method('STRING')\n");
         run(&mut interp, b"return 0\n");
         interp.collect_now();
-        assert!(interp.heap.get(original).is_some());
+        assert!(interp.heap.peek(original).is_some());
         let retained = interp.executable_objects.extent().1;
         let mut issued = Vec::new();
         for _ in 0..4 {
@@ -144,7 +144,7 @@ fn executable_registry_stays_bounded_and_weak_across_programs() {
             run(&mut interp, b"return 0\n");
             interp.collect_now();
             assert!(
-                interp.heap.get(object).is_none(),
+                interp.heap.peek(object).is_none(),
                 "weak index retained the copy"
             );
             assert!(interp.executable_objects.get(method).is_none());

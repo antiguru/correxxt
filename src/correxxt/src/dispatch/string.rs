@@ -2285,6 +2285,8 @@ impl Interp {
             .classes()
             .lookup("String")
             .expect("String is a native class");
+        // They use nothing of the receiver, so they run on any object.
+        let object = self.object_model().held.object;
         for (name, body) in CHARACTER_CLASSES {
             let method = self.classes().mint_method_id();
             self.classes().define_class_method(string, name, method);
@@ -2293,9 +2295,9 @@ impl Interp {
                 super::NativeEntry {
                     arity: Arity::Fixed(0),
                     body: super::NativeBody::Run(body),
-                    string_only: false,
+                    receiver: object,
+                    borrowed: false,
                     unguarded: false,
-                    home: ObjRef::NIL,
                 },
             );
             self.method_objects

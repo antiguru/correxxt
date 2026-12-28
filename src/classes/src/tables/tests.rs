@@ -920,3 +920,20 @@ fn every_view_follows_every_change() {
         "every kind of change happens: {done:?}"
     );
 }
+
+#[test]
+fn a_class_has_the_kind_of_what_it_was_made_from() {
+    let mut w = World::new();
+    let own = w.sub(w.object);
+    let before = w.sub(own);
+    w.tables.mark_own_kind(own);
+    let mixin = w.mixin(own);
+    let below = w.sub(mixin);
+    assert!(w.tables.has_own_kind(below));
+    assert!(!w.tables.has_own_kind(before));
+    // A mixin class adds methods and does not change the kind.
+    let of_object = w.mixin(w.object);
+    w.tables.inherit(below, of_object, NONE).unwrap();
+    assert!(w.tables.has_own_kind(below));
+    assert!(!w.tables.has_own_kind(of_object));
+}

@@ -9,7 +9,7 @@ say 'result' m~result 'after' (time('E') >= 2.5)
 exit
 sleeper: procedure
   signal on syntax name caught
-  interpret 'call SysSleep 1'
+  .array~of(2, 1)~sortWith(.napper~new)
   say 'slept'
   return
 caught:
@@ -19,3 +19,7 @@ caught:
 ::method slow
   call SysSleep 3
   return 'slow done'
+::class napper
+::method compare
+  call SysSleep 1
+  return 0

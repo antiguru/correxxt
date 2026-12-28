@@ -2,7 +2,7 @@
 element: "StringTable"
 kind: class
 rexxref: "Builtin Classes > Collection Classes > StringTable Class; Builtin Classes > Collection Classes > StringTable Class > new (Class Method); Builtin Classes > Collection Classes > StringTable Class > []; Builtin Classes > Collection Classes > StringTable Class > []=; Builtin Classes > Collection Classes > StringTable Class > allIndexes; Builtin Classes > Collection Classes > StringTable Class > allItems; Builtin Classes > Collection Classes > StringTable Class > at; Builtin Classes > Collection Classes > StringTable Class > empty; Builtin Classes > Collection Classes > StringTable Class > entry; Builtin Classes > Collection Classes > StringTable Class > hasEntry; Builtin Classes > Collection Classes > StringTable Class > hasIndex; Builtin Classes > Collection Classes > StringTable Class > hasItem; Builtin Classes > Collection Classes > StringTable Class > index; Builtin Classes > Collection Classes > StringTable Class > isEmpty; Builtin Classes > Collection Classes > StringTable Class > items; Builtin Classes > Collection Classes > StringTable Class > makeArray; Builtin Classes > Collection Classes > StringTable Class > put; Builtin Classes > Collection Classes > StringTable Class > remove; Builtin Classes > Collection Classes > StringTable Class > removeEntry; Builtin Classes > Collection Classes > StringTable Class > removeItem; Builtin Classes > Collection Classes > StringTable Class > setEntry; Builtin Classes > Collection Classes > StringTable Class > supplier; Builtin Classes > Collection Classes > StringTable Class > unknown"
-deviations: [29, 33, 84, 109, 118]
+deviations: [33, 84, 109, 118]
 ---
 
 # StringTable
@@ -291,13 +291,12 @@ does not end in `=`, it answers what `entry` of the name answers, and the
 arguments of the message are ignored; when it ends in `=`, it stores the first
 of the arguments at the name without the `=` with what `setEntry` does and
 answers nothing, so `t~title = 'x'` and `t~name('y')` set and read the entries
-`TITLE` and `NAME`. The message name can be any string. Neither `entry` nor
+`TITLE` and `NAME`. Without a first argument it [removes the
+entry](r:class.stringtable.unknown.no-value). The message name can be any string. Neither `entry` nor
 `setEntry` is sent to the table by it. Called directly, it takes exactly two
 arguments: a missing name or a missing second argument raises `SYNTAX 93.903`,
 a third raises `SYNTAX 93.902`, a name that cannot be read as a string raises
 `SYNTAX 88.909`, and an arguments value that is `.nil` raises `SYNTAX 98.913`.
-The page says nothing about an assignment that has no value, which [a
-deviation](r:class.stringtable.deviation.29) covers.
 
 ```rexx
 t = .spy~new
@@ -342,6 +341,31 @@ t~unknown("x") => 93.903
 t~unknown("x", .array~new, 3) => 93.902
 t~unknown(.nil, .array~new) => 88.909
 t~unknown("x", .nil) => 98.913
+```
+
+r[class.stringtable.unknown.no-value]
+An assignment message without a value, such as `t~"A="()`, removes the entry of
+the name, as [`setEntry`](r:class.stringtable.entry) without an item does, and
+does nothing where there is none, as [for a
+directory](r:class.directory.unknown.no-value).
+
+```rexx
+t = .stringtable~new
+do send over 't~"A="()', 't~"a="(, 2)', 't~sendWith("A=", .array~new)', -
+    't~unknown("A=", .array~new(3))', 't~"NEW="()', 't~"A="(.nil)'
+  t['A'] = 'old'
+  interpret send
+  say send '=>' t~items t~hasIndex('A') t~hasIndex('NEW')
+end
+```
+
+```output
+t~"A="() => 0 0 0
+t~"a="(, 2) => 0 0 0
+t~sendWith("A=", .array~new) => 0 0 0
+t~unknown("A=", .array~new(3)) => 0 0 0
+t~"NEW="() => 1 1 0
+t~"A="(.nil) => 1 1 0
 ```
 
 r[class.stringtable.setmethod]
@@ -873,38 +897,6 @@ t~unknown('Q', .ans~new) => 98.913
 ```
 
 ## Deviations
-
-r[class.stringtable.deviation.29]
-An assignment to a name that gives no value, `t~"A="()`, or the same through
-`sendWith`, is refused: correxxt ends the program with exit code 120. ooRexx
-stores an unrelated leftover object at the entry. A direct call of
-[`unknown`](r:class.stringtable.unknown) with a name that ends in `=` and an
-argument array that holds no item, `t~unknown('A=', .array~new(3))`, is
-refused the same way; ooRexx removes the entry, as `setEntry` with the item
-omitted does. The assignment with a value is [the unknown
-rule](r:class.stringtable.unknown). See Deviation 29.
-
-```rexx
-say 'before'
-t = .stringtable~new
-t~"A="()
-say 'after'
-```
-
-```output rc=120
-before
-```
-
-```rexx
-say 'before'
-t = .stringtable~new
-t~unknown('A=', .array~new(3))
-say 'after'
-```
-
-```output rc=120
-before
-```
 
 r[class.stringtable.deviation.33]
 `allIndexes`, `allItems`, `makeArray` and `supplier` list the entries in the

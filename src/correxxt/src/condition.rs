@@ -212,13 +212,26 @@ impl Interp {
 
     /// The re-raise over `object`: `POSITION`, `PROGRAM` and `PACKAGE` become
     /// those of the level it was re-raised in, `origin` when that level has
-    /// since been left, and it is `PROPAGATED`.
+    /// since been left, and it is `PROPAGATED`. Where no Rexx code runs, as in
+    /// a host's own calls, it has an empty `PROGRAM` and neither of the others
+    /// (`r[cond.information.object.unpositioned]`).
     pub(crate) fn reraise_condition_object(
         &mut self,
         object: ObjRef,
         origin: Option<(Package, Option<usize>)>,
     ) -> Result<ObjRef, Failure> {
         self.roots.activity_mut().push_temp(object);
+        if origin.is_none() && self.running_code().is_none() {
+            let program = self.text(b"");
+            self.condition_put(object, Key::Program.name(), program)?;
+            for key in [Key::Position, Key::Package] {
+                let index = self.text(key.name());
+                self.roots.activity_mut().push_temp(index);
+                crate::dispatch::hash::store_remove(self, object, index)?;
+            }
+            self.condition_put(object, Key::Propagated.name(), crate::eval::LOGICAL_TRUE)?;
+            return Ok(object);
+        }
         let (package, line) = match origin {
             Some(origin) => origin,
             None => (
@@ -786,7 +799,7 @@ impl Interp {
     ) -> Result<ObjRef, Failure> {
         let (running, line) = match stack {
             Some(stack) => (stack.program, stack.line),
-            None => (self.running_program(), self.activity.clause_state.line()),
+            None => (self.running_code(), self.activity.clause_state.line()),
         };
         let frame = self.roots.activity_mut().push_frame();
         let supplied = self.activity.pending_entries.take();
@@ -827,16 +840,31 @@ impl Interp {
             entries.set(Key::Instruction, instruction);
         }
         let unwound_origin = unwound.and_then(|unwound| unwound.origin);
+        // A condition held for a native call stands in the call, whose code has
+        // a package but no line, unless it left a level of Rexx code or was
+        // raised again as another native call returned.
+        let reraised = unwound.is_some_and(|unwound| unwound.reraised);
+        let native_package = match native && unwound_origin.is_none() && !reraised {
+            true => (self.activity.native_handles.last()).and_then(|frame| frame.package),
+            false => None,
+        };
         let origin = unwound_origin
             .map(|(package, _)| package)
-            .or_else(|| running.map(Package::Program))
+            .or_else(|| native_package.or(running).map(Package::Program))
             .map_or(Package::Rexx, |package| self.reported_package(package));
         // A failure that never had a Rexx level (no level left a line or a
         // package, and none is running) has no Rexx frame to describe, so the
-        // object has no `PACKAGE` or `POSITION` and an empty `PROGRAM`.
-        let frameless = unwound.is_some_and(|unwound| {
-            unwound.origin.is_none() && unwound.sites.inward().all(|site| site.line().is_none())
-        }) && running.is_none();
+        // object has no `PACKAGE` or `POSITION` and an empty `PROGRAM`. A
+        // callback that raises in the frame of its host's calls leaves none.
+        let frameless = running.is_none()
+            && native_package.is_none()
+            && match unwound {
+                Some(unwound) => {
+                    unwound.origin.is_none()
+                        && unwound.sites.inward().all(|site| site.line().is_none())
+                }
+                None => native && self.native_frame().base,
+            };
         // A failure that no level positions, with no level running, as for
         // a `RAISE PROPAGATE` out of the last level of an activity or a body
         // refused before its first clause, has no `POSITION`, `PROGRAM` or
@@ -845,6 +873,7 @@ impl Interp {
         // `Raised::report_lines`'s positionless frame.
         let unpositioned = !frameless
             && running.is_none()
+            && native_package.is_none()
             && unwound.is_some_and(|unwound| {
                 raised.delivery.positionless || !unwound.sites.inward().any(FailureSite::positions)
             });
@@ -856,17 +885,7 @@ impl Interp {
         }
         // There is no `POSITION` where the frame the package comes from is
         // native, which has no line.
-        let reraised = unwound.is_some_and(|unwound| unwound.reraised);
-        // A level the condition left with a package of its own was where it
-        // was raised, and names the line.
-        let packaged_native = native
-            && unwound_origin.is_none()
-            && self
-                .activity
-                .native_handles
-                .last()
-                .is_some_and(|frame| frame.packaged);
-        let position = if packaged_native || frameless || !placed {
+        let position = if native_package.is_some() || frameless || !placed {
             None
         } else if raised.position != 0 && !reraised {
             // Captured at the raise, which is the only correct source when
@@ -1105,6 +1124,7 @@ impl Interp {
         // activation called it.
         if native
             && let Some(row) = self.activity.native_handles.len().checked_sub(1)
+            && !self.activity.native_handles[row].base
             && !levels.contains(&LiveLevel::Native(row))
         {
             levels.insert(0, LiveLevel::Native(row));

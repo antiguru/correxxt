@@ -69,7 +69,10 @@ shape the parser never builds and the image decoder refuses.
   never removes a precondition check; the fast path re-validates and falls through.
 * **Calls are stackless.** A Rexx-to-Rexx call or send pushes the callee's frame and continues in
   the same driver loop; `RETURN` delivers into the caller's register. A depth cap raises Error 11.
-* **INTERPRET** compiles its fragment to a chunk of its own, resolved against the enclosing frame.
+* **INTERPRET** compiles its fragment to a chunk of its own, resolved against the enclosing frame,
+  and runs it as a level of the driver loop on the activation of its clause, so nested ones take no
+  native stack; they count against the depth cap. Only a line typed at an interactive trace stop
+  runs on a driver of its own.
 * **PARSE templates compile to a walk.** Every `PARSE`, `ARG` and `PULL` opens with
   `ParseBegin`, which carries what the compiler knows about how to take it: the template
   engine whole (`PARSE VAR` into words alone, none a message term), or the walk over a
@@ -87,15 +90,21 @@ shape the parser never builds and the image decoder refuses.
   filed for a `ParseRun` makes a line a string of its own, and files the others as the
   value they came from, which each op renders or folds again. The walk also stops at each
   message-term target and files the piece it holds; the target's parts are ops of the clause,
-  `AssignTarget` sends its setter, and a `ParseRun` goes on from the target after it, so a
-  call in a target runs in the driver loop like any other. `USE ARG` holds the argument (or
+  a `Send` of the form `Target` sends its setter, and a `ParseRun` goes on from the target after
+  it, so a call in a target and a setter written in Rexx run in the driver loop like any other.
+  `AssignTarget` sends the setter instead, on the Rust stack, where results are traced or the term
+  has a `:scope`. `USE ARG` holds the argument (or
   computes its default) and assigns a message-term target with the same ops.
 
 ## Values and the object model
 
 A handle (`ObjRef`) is 64 bits with a 2-bit tag: a heap slot with a 30-bit generation, a small
 integer, `.nil`, or a string of up to 7 bytes held inline. The heap is a vector of slots; a freed
-slot's generation moves on, so a stale handle misses instead of naming a new object. Collection is
+slot's generation moves on, so a stale handle misses instead of naming a new object. A byte beside
+each slot says whether its object can reach others and whether it owns memory of its own, so that a
+collection marks and sweeps most strings without reading them; the slot of a string swept this way
+keeps its generation until it is used again, and `Heap::peek` is the lookup that a handle nothing
+kept alive goes through. Collection is
 mark-and-sweep, triggered at allocation by slot count and by bytes allocated; every allocation is a
 potential collection point, and values in flight are held in rooted registers or temps. A Rust local
 or a Rust collection is not a root: an object held only there is swept by the next allocation, so a
@@ -167,7 +176,7 @@ table, not guessed.
   its `&mut` claims no exclusive access, and a wait takes `&mut Interp`, so no other borrow into the
   interpreter outlives one (`src/correxxt/src/island.rs`).
 * **Pinning.** An activity with Rust frames between the scheduler and its driver (a native re-entry,
-  a sort comparator, a trap handler, `INTERPRET`) is pinned: only its own stack can go on with it.
+  a sort comparator, a trap handler) is pinned: only its own stack can go on with it.
 
   Its wait runs a nested scheduler loop there. Where another activity is ready, that loop has a pool
   thread begin a strand of the baton for the others (`Interp::start_strand`) and waits for its turn,
@@ -299,7 +308,9 @@ table, not guessed.
 * **Signals.** SIGINT and SIGTERM handlers are installed where the action is the default or ignored,
   as ooRexx does, and SIGHUP's only where it is the default; none replaces a handler that is set. A
   handler sets an atomic and writes a byte to a self-pipe; the timer thread turns that into HALT in
-  every live interpreter.
+  every live interpreter. The command installs them for good. A host has its own actions back once
+  its last `RexxStart` or instance has ended, and so has a child it forks, since the timer thread
+  doesn't live there. A signal that no program takes as a HALT is left to them.
 * **Rexx semantics.** Guard locks per object and scope, FIFO, with deadlock detection raising
   98.905; `GUARD WHEN` re-evaluates on a set or drop of a variable it names; `REPLY` splits the
   continuation into a new activity, moving its frames; `.context~thread` numbers reuse freed ones

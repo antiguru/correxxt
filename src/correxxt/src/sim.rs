@@ -1526,7 +1526,11 @@ impl Interp {
         };
         for post in posted {
             let what = match post {
-                Posted::Completed(_) | Posted::Halt | Posted::Trace(_) | Posted::TraceAll(_) => {
+                Posted::Completed(_)
+                | Posted::Halt(_)
+                | Posted::HaltNamed(_)
+                | Posted::TraceNamed(..)
+                | Posted::TraceAll(_) => {
                     continue;
                 }
                 Posted::Recall(_) => "a recall of the baton",

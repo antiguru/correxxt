@@ -9,9 +9,9 @@
 # assertions are gated. An assertion can be an expectSyntax with inserts, which
 # then expects the code alone. LINES are line numbers and FIRST-LAST ranges,
 # separated by spaces.
-# ootest revision 14328
+# ootest revision 14386
 API/oo/CONVERSION	TESTISSTRING	Deviation 173	the second and third assertions expect the oracle's false from IsString for 80+1 and 1+.1, numbers an operator made
-API/oo/FUNCTION	TEST_ADDCOMMANDENVIRONMENT_THROW_UNCAUGHT	Unspecified	assertions 1393; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]
+API/oo/FUNCTION	TEST_ADDCOMMANDENVIRONMENT_THROW_UNCAUGHT	Unspecified	assertions 1405; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]
 API/oo/METHOD	TESTISSTRING01	Deviation 173	the second assertion expects the oracle's false from IsString for 1, a number written as a literal
 API/oo/METHOD	TESTRAISECONDITIONSYNTAX	Unspecified	assertions 3498; the test compares the message text of error 93.984, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 3497
 API/oo/METHOD	TESTTHROW06	Unspecified	assertions 4025; each compares the message text of an error 93.979 to 93.982, whose wording is unspecified, r[conv.error.text]; the code and that the condition was not thrown stay checked
@@ -147,6 +147,7 @@ extensions/yaml/yaml	TEST51_ERRORLINENUMBERS	Unspecified	assertions 3337; the ca
 extensions/yaml/yaml	TEST52_RESERVEDINDICATORS	Unspecified	assertions 3365; the call compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the examples of that rule check that such texts are faults
 extensions/yaml/yaml	TEST53_COMPACTNESTEDMAPPING	Unspecified	assertions 3384 3386; each compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked
 extensions/yaml/yaml	TEST54_UNDECLAREDTAGHANDLE	Unspecified	assertions 3401; the test compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked
+extensions/yaml/yaml	TEST55_NODESAFTERANCHOR	Unspecified	assertions 3432; the call compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the examples of r[pkg.yaml.read.anchors] check what an anchor can be in front of
 utilities/rexx/rexx_command	TEST_PASSINGARGS7	Deviation 40	a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over
 utilities/rexxc/rexxc	TEST_TRUNCATED	Deviation 153	line 229 expects a compiled image with two bytes after its end to run, which is refused with 3.903; the other assertions pass
 utilities/rxapi	TEST_RXAPI_IS_NOT_A_CHILD	Deviation 86	the test expects the program, whose only call is SysWait, to start an rxapi of its own, and the daemon starts only when a program first needs it; its other assertion, that SysWait answers -1 with no child, is checked with a daemon the program started by sys_wait_after_the_api_daemon_started_answers_minus_one in src/correxxt/tests/rexxutil_process.rs

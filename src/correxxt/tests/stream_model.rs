@@ -1131,7 +1131,8 @@ fn every_licensing_deviation_names_this_test() {
 /// new lines (Deviation 139); one that finds the size unchanged may still be
 /// stale (rexxref iostrms.xml:495-500), and a debug build's checks of the line
 /// cache must stand aside rather than abort a legal program. Run unoptimised, this is
-/// the test that sees them.
+/// the test that sees them. The line queries of B and D answer from the mark of the
+/// last one; each LINES after them is the first count, which reads the file as it is.
 const SECOND_WRITER: &str = r#"
 f = DIR || '/c.txt'
 call charout f, 'a' || '0a'x || 'b' || '0a'x; call charout f
@@ -1182,6 +1183,6 @@ fn a_second_writer_leaves_the_line_cache_checks_quiet() {
     );
     assert_eq!(
         String::from_utf8_lossy(&outcome.stdout),
-        "before 2\nafter  4 fresh 4\nA aaaa bbbb 3 11\nB 3 3\nC aaaa 2\nD 2 4 bbbb 3\n"
+        "before 2\nafter  4 fresh 4\nA aaaa bbbb 3 11\nB 3 1\nC aaaa 2\nD 2 2 bbbb 5\n"
     );
 }
