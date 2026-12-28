@@ -103,7 +103,7 @@ pub(super) fn write(
     finish(interp, receiver, (open, result), at, len, failed).map(NativeStarted::Ran)
 }
 
-/// [`write`] on `worker`.
+/// [`write()`] on `worker`.
 #[cfg(any(unix, windows))]
 fn run_apart(
     interp: &mut Interp,
@@ -142,7 +142,7 @@ fn run_apart(
     park_external_native(interp, mark, Box::new(apart), receiver, written)
 }
 
-/// [`write`]'s continuation, once its activity has woken: the answer once the pool thread has
+/// [`write()`]'s continuation, once its activity has woken: the answer once the pool thread has
 /// written, after which the stream's guard lock is released. Nothing ends the write before that:
 /// a halt that wakes the activity first is raised once the write has answered.
 #[cfg(any(unix, windows))]
