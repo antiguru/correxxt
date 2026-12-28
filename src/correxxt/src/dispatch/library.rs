@@ -1204,9 +1204,15 @@ impl Interp {
             .into_iter()
             .flatten()
             .collect();
-        let trap = self.resolve_catch(code, &keep, |interp| {
-            interp.trap_or_catch_for(condition.as_bytes(), code)
-        })?;
+        // Where native code made the call through the interface, the traps
+        // are of the code that called that native code.
+        let trap = if self.called_by_native_code() {
+            None
+        } else {
+            self.resolve_catch(code, &keep, |interp| {
+                interp.trap_or_catch_for(condition.as_bytes(), code)
+            })?
+        };
         match trap {
             Some(trap) if trap.call => {
                 let object = match trapped {
@@ -1277,6 +1283,17 @@ impl Interp {
             }
             None => Ok(answer),
         }
+    }
+
+    /// Whether native code is what called the code whose frame has just come
+    /// off: a native call is in progress that no Rexx code was called in since,
+    /// the host's own on an instance's root included.
+    fn called_by_native_code(&self) -> bool {
+        let running = self.running_activation().map(|running| running.id);
+        self.activity
+            .native_handles
+            .last()
+            .is_some_and(|frame| frame.caller == running)
     }
 
     /// The object a `CALL ON` trap takes for the condition other than `SYNTAX`
