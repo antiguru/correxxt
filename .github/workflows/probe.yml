@@ -1,0 +1,41 @@
+name: Probe of cancelled runs
+on:
+  push:
+    branches: [claude/project-thread-h6a09z-ci-probe]
+permissions: {}
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  root:
+    runs-on: ubuntu-26.04
+    steps:
+      - run: echo root
+  dependent:
+    needs: [root]
+    runs-on: ubuntu-26.04
+    steps:
+      - run: sleep 60
+  slow:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 1
+    steps:
+      - run: sleep 200
+  summary-always:
+    if: always()
+    needs: [root, dependent]
+    runs-on: ubuntu-26.04
+    steps:
+      - run: test "${{ needs.root.result }} ${{ needs.dependent.result }}" = "success success"
+  summary-not-cancelled:
+    if: ${{ !cancelled() }}
+    needs: [root, dependent]
+    runs-on: ubuntu-26.04
+    steps:
+      - run: test "${{ needs.root.result }} ${{ needs.dependent.result }}" = "success success"
+  summary-timeout:
+    if: ${{ !cancelled() }}
+    needs: [slow]
+    runs-on: ubuntu-26.04
+    steps:
+      - run: test "${{ needs.slow.result }}" = success
