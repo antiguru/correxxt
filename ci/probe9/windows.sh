@@ -2,7 +2,7 @@
 # windows.sh BIN HOST: layouts for ooRexx's rexxapi.dll on Windows. BIN holds its DLLs and
 # rxapi.exe, HOST is the probe host.
 set -u
-bin=$1; host=$2
+bin=$1; host=$(realpath "$2")
 root=$(cygpath -u "$RUNNER_TEMP")/rxp; rm -rf "$root"; mkdir -p "$root"
 sys=/c/Windows/System32:/c/Windows
 dlls() { mkdir -p "$1"; cp "$bin"/*.dll "$1/"; }
