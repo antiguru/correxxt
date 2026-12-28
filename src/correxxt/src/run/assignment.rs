@@ -33,7 +33,7 @@ impl Interp {
         {
             self.trace_result_before_effect(indent, &rendered)?;
         }
-        if shared_key && let ExprView::Compound(id) = target.kind() {
+        if shared_key && let NodeKind::Compound(id) = *code.body.exprs.node(target.id()).kind() {
             return self.assign_compound(code, id, value, indent, true);
         }
         self.assign_expr_target(code, target, value, indent, at)
@@ -171,17 +171,17 @@ impl Interp {
         indent: usize,
         at: Option<usize>,
     ) -> Result<(), Failure> {
-        match target.kind() {
-            ExprView::Variable(id) => {
+        match *target.exprs().node(target.id()).kind() {
+            NodeKind::Variable(id) => {
                 self.assign_name_target(code, NameShape::Simple, id, value, indent, at)
             }
-            ExprView::Stem(id) => {
+            NodeKind::Stem(id) => {
                 self.assign_name_target(code, NameShape::Stem, id, value, indent, at)
             }
-            ExprView::Compound(id) => {
+            NodeKind::Compound(id) => {
                 self.assign_name_target(code, NameShape::Compound, id, value, indent, at)
             }
-            other => Err(Loud::expression(other).into()),
+            ref other => Err(Loud::expression(other).into()),
         }
     }
 
@@ -202,33 +202,36 @@ impl Interp {
         parts: u16,
         count: u16,
     ) -> Result<(), Failure> {
-        let target = code.body.expr(node);
-        let ExprView::Message {
+        let exprs = &code.body.exprs;
+        let kind = exprs.node(node).kind();
+        let NodeKind::Message {
             name,
-            super_class,
-            args,
+            scoped,
+            children,
             ..
-        } = target.kind()
+        } = kind
         else {
-            return Err(Loud::expression(target.kind()).into());
+            return Err(Loud::expression(kind).into());
         };
+        // The receiver, then the scope where scoped, then the arguments.
+        let args = &exprs.edges(*children)[1 + usize::from(*scoped)..];
         // The op's own `count` bounds every read: the registers past it are
         // not the ones the chunk's validation checked.
         let part = |at: usize| match u16::try_from(at) {
             Ok(at) if at < count => Ok(registers.get(parts + at)),
-            _ => Err(Failure::from(Loud::expression(target.kind()))),
+            _ => Err(Failure::from(Loud::expression(kind))),
         };
         let receiver = part(0)?;
-        let scope = match super_class {
-            Some(_) => Some(part(1)?),
-            None => None,
+        let scope = match scoped {
+            true => Some(part(1)?),
+            false => None,
         };
         let first = 1 + usize::from(scope.is_some());
         let mut values = vec![Some(registers.get(value))];
-        for (at, arg) in args.iter().enumerate() {
-            values.push(match arg {
-                Some(_) => Some(part(first + at)?),
-                None => None,
+        for (at, &arg) in args.iter().enumerate() {
+            values.push(match exprs.is_omitted(arg) {
+                false => Some(part(first + at)?),
+                true => None,
             });
         }
         let indent = self.activity.clause_state.current_value_indent;

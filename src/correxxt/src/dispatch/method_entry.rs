@@ -16,9 +16,11 @@ impl Interp {
                 else {
                     return None;
                 };
-                let correxxt_parse::ExprView::Literal(bytes) = body.expr(expression).kind() else {
+                let correxxt_parse::NodeKind::Literal(bytes) = *body.exprs.node(expression).kind()
+                else {
                     return None;
                 };
+                let bytes = body.exprs.bytes(bytes);
                 crate::value::canonical_small_int(bytes)
                     .and_then(ObjRef::small_int)
                     .or_else(|| ObjRef::inline_text(bytes))

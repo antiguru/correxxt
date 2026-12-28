@@ -12,7 +12,7 @@ pub(super) fn numeric_step(place: TriggerPlace, number: usize) -> Option<Step> {
         TriggerPlace::LengthBackward(_) => Step::LengthBackward(number),
     })
 }
-use correxxt_parse::{ExprRef, ExprView};
+use correxxt_parse::{ExprRef, NodeKind};
 
 impl Interp {
     /// Evaluates one trigger's operand, if it has one, and moves the cursor.
@@ -39,12 +39,13 @@ impl Interp {
         // no line will show it: its value would be a string holding exactly
         // those bytes, which is its own string value, so building it changes
         // nothing a search can see.
-        if let (TriggerPlace::Text(_), ExprView::Literal(needle)) = (trigger.place, operand.kind())
+        if let TriggerPlace::Text(_) = trigger.place
+            && let NodeKind::Literal(needle) = *operand.exprs().node(operand.id()).kind()
             && !results
             && !self.tracing_intermediates()
         {
             let string = source.bytes(self);
-            cursor.find(string, needle, caseless);
+            cursor.find(string, operand.exprs().bytes(needle), caseless);
             return Ok(());
         }
         let value = self.trigger_operand(code, operand)?;
@@ -122,12 +123,12 @@ impl Interp {
         operand: ExprRef<'_>,
     ) -> Result<ObjRef, Failure> {
         if !self.tracing_intermediates() {
-            match operand.kind() {
-                ExprView::Literal(bytes) => return Ok(self.literal(bytes)),
-                ExprView::Constant(id) => {
+            match *operand.exprs().node(operand.id()).kind() {
+                NodeKind::Literal(bytes) => return Ok(self.literal(operand.exprs().bytes(bytes))),
+                NodeKind::Constant(id) => {
                     return Ok(self.literal(code.symbols.name(id).as_bytes()));
                 }
-                ExprView::Variable(id) => {
+                NodeKind::Variable(id) => {
                     return self.read_symbol(code, None, crate::eval::SymbolRead::Simple, id, None);
                 }
                 _ => {}
@@ -143,10 +144,10 @@ impl Interp {
     #[cold]
     #[inline(never)]
     fn traced_operand(&mut self, code: &Code<'_>, operand: ExprRef<'_>) -> Result<ObjRef, Failure> {
-        let value = match operand.kind() {
-            ExprView::Literal(bytes) => self.literal(bytes),
-            ExprView::Constant(id) => self.literal(code.symbols.name(id).as_bytes()),
-            ExprView::Variable(id) => {
+        let value = match *operand.exprs().node(operand.id()).kind() {
+            NodeKind::Literal(bytes) => self.literal(operand.exprs().bytes(bytes)),
+            NodeKind::Constant(id) => self.literal(code.symbols.name(id).as_bytes()),
+            NodeKind::Variable(id) => {
                 let value =
                     self.read_symbol(code, None, crate::eval::SymbolRead::Simple, id, None)?;
                 self.roots.activity_mut().push_temp(value);

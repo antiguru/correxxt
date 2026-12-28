@@ -10,7 +10,7 @@ use std::io::{BufRead, Write};
 use correxxt_cast::CastFrom;
 use correxxt_core::{ObjRef, RegFrame};
 use correxxt_parse::{
-    CodeBody, DirectiveKind, ExprView, Instruction, InstructionKind, Program, ProgramSource,
+    CodeBody, DirectiveKind, Instruction, InstructionKind, NodeKind, Program, ProgramSource,
     SourceKind, SymbolTable,
 };
 use json_event_parser::{JsonEvent, LowLevelJsonSerializer};
@@ -222,10 +222,10 @@ fn named(chunk: &Chunk, body: &CodeBody, symbols: &SymbolTable, op: &Op) -> Opti
             let InstructionKind::Assignment { target, .. } = &clause.kind else {
                 return None;
             };
-            match body.expr(*target).kind() {
-                ExprView::Variable(symbol)
-                | ExprView::Stem(symbol)
-                | ExprView::Compound(symbol) => Some(symbols.name(symbol).to_string()),
+            match *body.exprs.node(*target).kind() {
+                NodeKind::Variable(symbol)
+                | NodeKind::Stem(symbol)
+                | NodeKind::Compound(symbol) => Some(symbols.name(symbol).to_string()),
                 _ => None,
             }
         }

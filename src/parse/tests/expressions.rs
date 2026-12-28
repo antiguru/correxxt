@@ -5,7 +5,7 @@ use std::thread;
 
 use correxxt_inventory::errors;
 use correxxt_parse::{
-    Bounds, ExprId, ExprParser, ExprView, Exprs, LanguageLevel, MAX_EXPR_DEPTH, ParseError,
+    Bounds, ExprId, ExprParser, Exprs, LanguageLevel, MAX_EXPR_DEPTH, NodeKind, ParseError,
     ProgramSource, Reader, SourceKind, SymbolTable, TokenKind, Tokens, keywords,
 };
 
@@ -181,7 +181,7 @@ fn a_node_covers_what_it_was_read_from() {
     check(&exprs, text.len(), &symbols, [root]);
     let texts: Vec<&str> = exprs
         .subtree(root)
-        .filter(|node| !matches!(node.kind(), ExprView::Constant(_)))
+        .filter(|node| !matches!(exprs.node(node.id()).kind(), NodeKind::Constant(_)))
         .map(|node| &text[node.span()])
         .collect();
     assert_eq!(
@@ -467,8 +467,8 @@ fn one_message_name_has_one_selector_in_all_bodies_of_a_program() {
         .collect();
     let names: Vec<_> = bodies
         .iter()
-        .map(|(exprs, root)| match exprs.get(*root).kind() {
-            ExprView::Message { name, .. } => name,
+        .map(|(exprs, root)| match exprs.node(*root).kind() {
+            NodeKind::Message { name, .. } => name,
             _ => panic!("a message"),
         })
         .collect();
