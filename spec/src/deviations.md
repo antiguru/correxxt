@@ -3050,3 +3050,15 @@ the service again on macOS and the BSDs, whose manual pages describe
 routines, required files and commands through its caller's `PATH`, `REXX_PATH`
 and current directory, as in ooRexx, and closing that search is the host's.
 Ruled by the owner on 2026-12-29.
+
+## 311. Write permission for the owner alone
+
+On a Unix-like system, `setWritable` of a `File` sets the write permission for
+the owner alone, and `setReadOnly` and `setWritable` change what a symbolic
+link names ([rule](r:class.file.permissions.owner.deviation.311)). ooRexx
+r14436 sets it for the owner, the group and everybody else: a file of mode
+`0600` became `0622`. A program that changes the permissions of a file in a
+directory that another user may write would then make a file of its own
+user's, which that user named by a link, writable for everybody. ooRexx r14451
+does the same as correxxt (upstream bug #2350), so this entry is withdrawn when
+the pinned revision reaches it. Ruled by the owner on 2026-12-29.

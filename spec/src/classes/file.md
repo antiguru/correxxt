@@ -2,7 +2,7 @@
 element: "File"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > File Class; Builtin Classes > Utility Classes > File Class > isCaseSensitive (Class Method); Builtin Classes > Utility Classes > File Class > listRoots (Class Method); Builtin Classes > Utility Classes > File Class > pathSeparator (Class Method); Builtin Classes > Utility Classes > File Class > readChars (Class Method); Builtin Classes > Utility Classes > File Class > readLines (Class Method); Builtin Classes > Utility Classes > File Class > searchPath (Class Method); Builtin Classes > Utility Classes > File Class > separator (Class Method); Builtin Classes > Utility Classes > File Class > temporaryPath (Class Method); Builtin Classes > Utility Classes > File Class > writeChars (Class Method); Builtin Classes > Utility Classes > File Class > writeLines (Class Method); Builtin Classes > Utility Classes > File Class > absoluteFile; Builtin Classes > Utility Classes > File Class > absolutePath; Builtin Classes > Utility Classes > File Class > canRead; Builtin Classes > Utility Classes > File Class > canWrite; Builtin Classes > Utility Classes > File Class > compareTo; Builtin Classes > Utility Classes > File Class > delete; Builtin Classes > Utility Classes > File Class > exists; Builtin Classes > Utility Classes > File Class > extension; Builtin Classes > Utility Classes > File Class > hashCode; Builtin Classes > Utility Classes > File Class > init; Builtin Classes > Utility Classes > File Class > isCaseSensitive; Builtin Classes > Utility Classes > File Class > isDirectory; Builtin Classes > Utility Classes > File Class > isFile; Builtin Classes > Utility Classes > File Class > isHidden; Builtin Classes > Utility Classes > File Class > lastAccessed (Attribute); Builtin Classes > Utility Classes > File Class > lastModified (Attribute); Builtin Classes > Utility Classes > File Class > length; Builtin Classes > Utility Classes > File Class > list; Builtin Classes > Utility Classes > File Class > listFiles; Builtin Classes > Utility Classes > File Class > makeDir; Builtin Classes > Utility Classes > File Class > makeDirs; Builtin Classes > Utility Classes > File Class > makeString; Builtin Classes > Utility Classes > File Class > name; Builtin Classes > Utility Classes > File Class > parent; Builtin Classes > Utility Classes > File Class > parentFile; Builtin Classes > Utility Classes > File Class > path; Builtin Classes > Utility Classes > File Class > pathSeparator; Builtin Classes > Utility Classes > File Class > renameTo; Builtin Classes > Utility Classes > File Class > separator; Builtin Classes > Utility Classes > File Class > setReadOnly; Builtin Classes > Utility Classes > File Class > setWritable; Builtin Classes > Utility Classes > File Class > string; Builtin Classes > Utility Classes > Orderable Class > Comparison Methods"
-deviations: [109, 118, 126, 137, 183, 206, 239, 242, 247, 286]
+deviations: [109, 118, 126, 137, 183, 206, 239, 242, 247, 286, 311]
 ---
 
 # File
@@ -1292,8 +1292,9 @@ junk = .file~new(d)~delete
 r[class.file.permissions]
 `setReadOnly` clears the write permission of the file or directory at the
 absolute path for its owner, its group and everybody else, and `setWritable`
-sets it for all three; neither changes the other permissions, and neither
-does anything where nothing is. Neither answers anything, so a program that
+sets it ([the deviation rule](r:class.file.permissions.owner.deviation.311)
+says for whom); neither changes the other permissions, and neither does
+anything where nothing is. Neither answers anything, so a program that
 uses what one answers raises `SYNTAX 91.999`, and neither takes an argument;
 one raises `SYNTAX 93.902`. For a user other than the superuser, `canWrite`
 answers 0 after `setReadOnly` and 1 after `setWritable`.
@@ -1307,12 +1308,14 @@ call mode 'start'
 f~setReadOnly
 call mode 'read only'
 say f~canRead f~canWrite
+address system 'chmod 422' f~path
 f~setWritable
 call mode 'writable'
 say f~canRead f~canWrite
 address system 'chmod 644' f~path
 f~setReadOnly
 call mode 'from 644'
+address system 'chmod 466' f~path
 f~setWritable
 call mode 'again'
 .file~new('spec-file-perm-none.tmp')~setReadOnly
@@ -1348,6 +1351,55 @@ again: -rw-rw-rw-
 91.999
 93.902
 93.902
+```
+
+r[class.file.permissions.owner.deviation.311]
+On a Unix-like system `setWritable` sets the write permission for the owner
+alone, and both methods change the file or directory that a symbolic link
+names. No change through a link that another user put in a directory gives
+anybody but the owner write permission. Where the system refuses the change,
+the mode stays as it is and neither method raises a condition. ooRexx r14436
+sets the write permission for the owner, the group and everybody else
+(Deviation 311).
+
+```rexx
+f = .file~new('spec-file-perm-owner.tmp')
+call lineout f~path, 'x'
+call lineout f~path
+address system 'chmod 600' f~path
+f~setWritable
+call mode 'from 600'
+address system 'chmod 444' f~path
+f~setWritable
+call mode 'from 444'
+address system 'chmod 000' f~path
+f~setWritable
+call mode 'from 000'
+address system 'chmod 444' f~path
+address system 'ln -s' f~path 'spec-file-perm-owner.lnk'
+l = .file~new('spec-file-perm-owner.lnk')
+l~setWritable
+call mode 'through a link'
+l~setReadOnly
+call mode 'read only through a link'
+address system 'test -L' l~path
+say 'still a link:' (rc = 0)
+junk = l~delete
+junk = f~delete
+exit
+mode:
+  address system 'ls -ld' f~path with output stem o.
+  say arg(1)':' o.1~left(10)
+  return
+```
+
+```output
+from 600: -rw-------
+from 444: -rw-r--r--
+from 000: --w-------
+through a link: -rw-r--r--
+read only through a link: -r--r--r--
+still a link: 1
 ```
 
 ## Times

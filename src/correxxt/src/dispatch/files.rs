@@ -515,9 +515,11 @@ pub(super) fn rename(
     flag(interp, moved)
 }
 
-/// Rewrites `path`'s three write bits, for `file_set_read_only` and
-/// `file_set_writable`. Answers **nothing**: measured, `say f~setReadOnly` is
-/// 91.999 and the side effect happens anyway.
+/// Rewrites `path`'s write bits, for `file_set_read_only` and
+/// `file_set_writable`: the owner's write bit is set where `writable`, and all
+/// three write bits are cleared otherwise; a symbolic link is followed
+/// (`r[class.file.permissions.owner.deviation.311]`). Answers **nothing**:
+/// measured, `say f~setReadOnly` is 91.999 and the side effect happens anyway.
 fn write_bits(
     interp: &mut Interp,
     args: &[Option<ObjRef>],
@@ -529,10 +531,11 @@ fn write_bits(
         {
             use std::os::unix::fs::PermissionsExt as _;
             let mode = meta.permissions().mode();
-            // All three, not the owner's alone -- measured, `644` becomes `444`
-            // and then `666`, so the setter ignores the umask.
+            // The owner's write bit alone, so that no change through a link
+            // that another user put in a directory gives anyone else write;
+            // clearing takes all three, whatever the umask.
             let rewritten = if writable {
-                mode | 0o222
+                mode | 0o200
             } else {
                 mode & !0o222
             };
