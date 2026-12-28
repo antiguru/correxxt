@@ -93,11 +93,22 @@ fn a_line_in_pieces_is_read_whole_while_the_others_run() {
 // spec: bif.charin.transient
 #[test]
 fn a_record_is_read_while_the_others_run() {
-    for (name, read) in [
-        ("linein", "s~linein"),
-        ("charin", "s~charin(, 6)"),
-        ("arrayin", "s~arrayin~toString('L', ',')"),
-    ] {
+    record_variant(&[]);
+}
+#[test]
+fn diag_record_charin() {
+    for _ in 0..4 { record_variant(&[("charin", "s~charin(, 6)")]); }
+}
+#[test]
+fn diag_record_arrayin() {
+    for _ in 0..4 { record_variant(&[("arrayin", "s~arrayin~toString('L', ',')")]); }
+}
+#[test]
+fn diag_record_linein() {
+    for _ in 0..4 { record_variant(&[("linein", "s~linein")]); }
+}
+fn record_variant(variants: &[(&str, &str)]) {
+    for &(name, read) in variants {
         let dir = fixture(
             &format!("fifo-read-record-{name}"),
             &format!(
