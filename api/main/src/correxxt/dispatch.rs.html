@@ -4391,7 +4391,7 @@
 <a href=#4391 id=4391 data-nosnippet>4391</a>            </span><span class="kw">let </span>opened = std::mem::take(<span class="kw-2">&amp;mut </span>callee.streams);
 <a href=#4392 id=4392 data-nosnippet>4392</a>            <span class="self">self</span>.recycle_activation(callee);
 <a href=#4393 id=4393 data-nosnippet>4393</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(opened) = opened.filter(|table| !table.is_empty()) {
-<a href=#4394 id=4394 data-nosnippet>4394</a>                <span class="self">self</span>.close_opened_streams(opened.into_values().map(|entry| entry.object()));
+<a href=#4394 id=4394 data-nosnippet>4394</a>                <span class="self">self</span>.close_opened_streams(opened.objects());
 <a href=#4395 id=4395 data-nosnippet>4395</a>            }
 <a href=#4396 id=4396 data-nosnippet>4396</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
 <a href=#4397 id=4397 data-nosnippet>4397</a>        };

@@ -114,7 +114,7 @@
 <a href=#114 id=114 data-nosnippet>114</a>    /// An outermost run clears it as it starts and where its install fails,
 <a href=#115 id=115 data-nosnippet>115</a>    /// so nothing passes from one top-level program or loaded package to the
 <a href=#116 id=116 data-nosnippet>116</a>    /// next.
-<a href=#117 id=117 data-nosnippet>117</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) outer_streams: <span class="prelude-ty">Option</span>&lt;Box&lt;<span class="kw">crate</span>::activation::StreamTable&gt;&gt;,
+<a href=#117 id=117 data-nosnippet>117</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) outer_streams: <span class="prelude-ty">Option</span>&lt;Box&lt;<span class="kw">crate</span>::stream_table::StreamTable&gt;&gt;,
 <a href=#118 id=118 data-nosnippet>118</a>    <span class="doccomment">/// The native activations on the stack, innermost last. Each carries the
 <a href=#119 id=119 data-nosnippet>119</a>    /// objects an extension's handles name (D5), rooted by
 <a href=#120 id=120 data-nosnippet>120</a>    /// [`Activity::object_roots`] for exactly as long as the frame is on this
@@ -1543,7 +1543,7 @@
 <a href=#1543 id=1543 data-nosnippet>1543</a>        <span class="comment">// The streams a `::REQUIRES` prologue left for the program after it,
 <a href=#1544 id=1544 data-nosnippet>1544</a>        // which only this table holds until that program takes it.
 <a href=#1545 id=1545 data-nosnippet>1545</a>        </span><span class="kw">if let </span><span class="prelude-val">Some</span>(table) = outer_streams {
-<a href=#1546 id=1546 data-nosnippet>1546</a>            out.extend(table.values().map(|entry| entry.object()));
+<a href=#1546 id=1546 data-nosnippet>1546</a>            out.extend(table.objects());
 <a href=#1547 id=1547 data-nosnippet>1547</a>        }
 <a href=#1548 id=1548 data-nosnippet>1548</a>    }
 <a href=#1549 id=1549 data-nosnippet>1549</a>}
