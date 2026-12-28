@@ -803,7 +803,7 @@ fn pass_of(
                     if matches!(
                         kind_at(code, index),
                         Some(InstructionKind::Assignment { target, .. })
-                            if matches!(code.body.expr(*target).kind(), ExprView::Compound(_))
+                            if matches!(code.body.exprs.node(*target).kind(), NodeKind::Compound(_))
                     ) =>
                 {
                     Step::Compound { pc: at }
@@ -1742,7 +1742,7 @@ impl Host for Driven<'_, '_> {
                 else {
                     return false;
                 };
-                let ExprView::Compound(id) = self.code.body.expr(*target).kind() else {
+                let NodeKind::Compound(id) = *self.code.body.exprs.node(*target).kind() else {
                     return false;
                 };
                 // The key the write takes: the one the read before it holds,

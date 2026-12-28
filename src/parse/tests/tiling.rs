@@ -4,7 +4,7 @@ mod gate_walk;
 
 use std::ops::Range;
 
-use correxxt_parse::{DirectiveKind, ExprRef, ExprView, Operator, Program, parse_program};
+use correxxt_parse::{DirectiveKind, ExprRef, NodeKind, Operator, Program, parse_program};
 use gate_walk::{
     DECLARATION_ERRORS, body_of_directive, children_of, corpus_dir, each_expr, rex_files_under,
 };
@@ -143,8 +143,10 @@ fn is_operator_byte(b: u8) -> bool {
 /// Property 2: a binary node's operands are ordered and the gap between them
 /// holds the operator and nothing else.
 fn binary_tightness_errors(text: &[u8], e: ExprRef<'_>, errors: &mut Vec<String>) {
-    if let ExprView::Binary { op, left, right } = e.kind() {
-        operand_tightness_errors(text, op, left.span(), right.span(), errors);
+    let exprs = e.exprs();
+    if let NodeKind::Binary { op, left, right } = *exprs.node(e.id()).kind() {
+        let (left, right) = (exprs.get(left).span(), exprs.get(right).span());
+        operand_tightness_errors(text, op, left, right, errors);
     }
 }
 
@@ -202,8 +204,8 @@ fn operand_tightness_errors(
 /// A prefix node's span starts before its operand's, because the operator
 /// token sits in front. Falsifiable the same way property 2 is.
 fn prefix_order_errors(e: ExprRef<'_>, errors: &mut Vec<String>) {
-    if let ExprView::Prefix { operand, .. } = e.kind() {
-        prefix_span_errors(e.span(), operand.span(), errors);
+    if let NodeKind::Prefix { operand, .. } = *e.exprs().node(e.id()).kind() {
+        prefix_span_errors(e.span(), e.exprs().get(operand).span(), errors);
     }
 }
 

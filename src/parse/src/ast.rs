@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use crate::exprs::{Args, Bounds, ExprId, ExprRef, Exprs, Inconsistent, NodeKind};
+use crate::exprs::{Bounds, ExprId, ExprRef, Exprs, Inconsistent, NodeKind};
 use crate::symbols::SymbolId;
 
 /// The prefix operators.
@@ -77,18 +77,6 @@ impl CodeBody {
     /// instructions.
     pub fn expr(&self, expr: ExprId) -> ExprRef<'_> {
         self.exprs.get(expr)
-    }
-
-    /// The view of `list`, an argument or item list of one of this body's
-    /// instructions, where `None` is omitted.
-    pub fn args<'a>(&'a self, list: &'a [Option<ExprId>]) -> Args<'a> {
-        Args::slots(&self.exprs, list)
-    }
-
-    /// The view of `list`, a list of one of this body's instructions whose
-    /// items are all present.
-    pub fn items<'a>(&'a self, list: &'a [ExprId]) -> Args<'a> {
-        Args::edges(&self.exprs, list)
     }
 
     /// Checks the arena's invariants against the roots of every

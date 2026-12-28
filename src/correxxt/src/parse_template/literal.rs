@@ -1,7 +1,7 @@
 use super::trigger::numeric_step;
 use super::*;
 use crate::plan::Plan;
-use correxxt_parse::{CodeBody, ExprView, SymbolTable};
+use correxxt_parse::{CodeBody, NodeKind, SymbolTable};
 
 /// The slot writes for a literal source and a template whose positions and
 /// target values are known independently of the running activation.
@@ -14,9 +14,10 @@ pub(crate) fn literal_writes(
     let ParseSource::Value(Some(expression)) = &parse.source else {
         return None;
     };
-    let ExprView::Literal(bytes) = body.expr(*expression).kind() else {
+    let NodeKind::Literal(bytes) = *body.exprs.node(*expression).kind() else {
         return None;
     };
+    let bytes = body.exprs.bytes(bytes);
     if parse.upper || parse.lower || crate::value::canonical_small_int(bytes).is_some() {
         return None;
     }
@@ -25,9 +26,9 @@ pub(crate) fn literal_writes(
     for trigger in &parse.template {
         let trigger = trigger.as_ref()?;
         if let Some(operand) = trigger.place.expression() {
-            let operand = match body.expr(operand).kind() {
-                ExprView::Literal(operand) => operand,
-                ExprView::Constant(id) => symbols.name(id).as_bytes(),
+            let operand = match *body.exprs.node(operand).kind() {
+                NodeKind::Literal(operand) => body.exprs.bytes(operand),
+                NodeKind::Constant(id) => symbols.name(id).as_bytes(),
                 _ => return None,
             };
             match trigger.place {

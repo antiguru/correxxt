@@ -2,7 +2,8 @@
 //! offers through no safe crate. `fnmatch` is one on every host. On Apple's
 //! systems the others are `setgroups`, which `nix` leaves out there, and
 //! `select` and `fcntl` on a descriptor number that may name no open
-//! descriptor, which no safe wrapper takes.
+//! descriptor, which no safe wrapper takes, and `proc_listpids` and
+//! `proc_pidinfo`, which none offers.
 
 #![allow(unsafe_code)]
 
@@ -92,4 +93,65 @@ pub(super) fn select_rejects(fd: i32) -> bool {
         )
     };
     answer == -1 && errno() == nix::errno::Errno::EBADF
+}
+
+/// The ids of the processes whose parent is `parent`.
+#[cfg(target_vendor = "apple")]
+pub(super) fn children_of(parent: i32) -> Vec<i32> {
+    /// `proc_listpids`' question for a parent's children, `PROC_PPID_ONLY` of
+    /// `sys/proc_info.h`, which `libc` leaves out.
+    const PROC_PPID_ONLY: u32 = 6;
+    let Ok(question) = u32::try_from(parent) else {
+        return Vec::new();
+    };
+    let mut ids = vec![0i32; 64];
+    loop {
+        let Ok(size) = i32::try_from(std::mem::size_of_val(ids.as_slice())) else {
+            return Vec::new();
+        };
+        // SAFETY: `ids` is a live, writable buffer of `size` bytes, aligned for
+        // the `int`s that the call writes, and it writes no more than `size`
+        // bytes. It keeps no pointer.
+        let written =
+            unsafe { libc::proc_listpids(PROC_PPID_ONLY, question, ids.as_mut_ptr().cast(), size) };
+        let Ok(written) = usize::try_from(written) else {
+            return Vec::new();
+        };
+        let count = written / std::mem::size_of::<i32>();
+        // A full buffer may have cut the answer short.
+        if count < ids.len() {
+            ids.truncate(count);
+            ids.retain(|&id| id > 0);
+            return ids;
+        }
+        ids = vec![0; ids.len() * 2];
+    }
+}
+
+/// Whether the process `pid` has neither stopped nor ended.
+#[cfg(target_vendor = "apple")]
+pub(super) fn runs(pid: i32) -> bool {
+    let mut info = std::mem::MaybeUninit::<libc::proc_bsdshortinfo>::uninit();
+    let size = std::mem::size_of_val(&info);
+    let Ok(room) = i32::try_from(size) else {
+        return false;
+    };
+    // SAFETY: `info` is a live, writable buffer of `room` bytes, aligned for
+    // the structure that this question answers with, and the call writes no
+    // more than `room` bytes. It keeps no pointer.
+    let written = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDT_SHORTBSDINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            room,
+        )
+    };
+    if usize::try_from(written) != Ok(size) {
+        return false;
+    }
+    // SAFETY: the call wrote all of the structure, which is plain data.
+    let info = unsafe { info.assume_init() };
+    !matches!(info.pbsi_status, libc::SSTOP | libc::SZOMB)
 }

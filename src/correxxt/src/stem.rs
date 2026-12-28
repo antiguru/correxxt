@@ -1058,7 +1058,7 @@ mod tests {
     use crate::plan::{BodyKind, Plan};
     use crate::{Activation, BodyKey};
     use correxxt_num::{Form, Number};
-    use correxxt_parse::{ExprView, InstructionKind, Program, parse_program};
+    use correxxt_parse::{InstructionKind, NodeKind, Program, parse_program};
     use std::rc::Rc;
 
     #[test]
@@ -1436,8 +1436,8 @@ mod tests {
         let id = match &program.main.instructions[0].kind {
             InstructionKind::Say {
                 expression: Some(expr),
-            } => match program.main.expr(*expr).kind() {
-                ExprView::Compound(id) => id,
+            } => match program.main.exprs.node(*expr).kind() {
+                NodeKind::Compound(id) => *id,
                 other => panic!("expected a compound expression, got {other:?}"),
             },
             other => panic!("expected a SAY with an expression, got {other:?}"),

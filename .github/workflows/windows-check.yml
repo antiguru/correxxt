@@ -19,13 +19,11 @@ on:
 permissions:
   contents: read
 
-# One group per ref. Each run has its own runner and its own artifacts, and `cache: false` leaves no
-# shared cache, so nothing needs runs of different pull requests to queue behind each other. A
-# single global group let one pull request's pending run replace another's. Within a ref, a newer
-# pending run replaces an older pending one and a run in progress finishes.
+# See test.yml. No run waits for one of another pull request: each has its own runner and its own
+# artifacts, and `cache: false` leaves no shared cache.
 concurrency:
-  group: windows-cargo-check-${{ github.ref }}
-  cancel-in-progress: false
+  group: windows-cargo-check-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 env:
   # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
@@ -308,6 +306,22 @@ jobs:
           $env:REXX_TEST_NAME = [string][char]0xFC + [char]0x4E2D
           & ./target/debug/rexx.exe src/correxxt/tests/windows-deviations.rex $env:RUNNER_TEMP $env:REXX_TEST_NAME
           if ($LASTEXITCODE -ne 0) { throw "$LASTEXITCODE Windows Deviation checks failed" }
+
+      # `r[conc.halt.pending.deviation.10]`: the assignment reads the output until every process that
+      # holds it has ended, so a process of the command that is left makes it take a minute.
+      - name: End the command that a halt interrupts
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'halted-command'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          $output = @(& ./target/debug/rexx.exe src/correxxt/tests/windows-halted-command.rex $dir) -join '|'
+          $seconds = [int]$clock.Elapsed.TotalSeconds
+          $expected = 'plain 1 -4|with start 1 -4|the program with its own console went on: 1'
+          if ($LASTEXITCODE -ne 0 -or $output -cne $expected -or $seconds -ge 40) {
+            throw "Expected '$expected', got '$output' after $seconds s (exit $LASTEXITCODE)"
+          }
 
       - name: Exercise RexxUtil with a Windows print queue
         shell: pwsh

@@ -1,5 +1,5 @@
 use super::*;
-use correxxt_parse::ExprView;
+use correxxt_parse::NodeKind;
 
 impl Interp {
     /// Classifies only fall-through and a constant that the IR would answer
@@ -19,10 +19,10 @@ impl Interp {
                 else {
                     return None;
                 };
-                let bytes = match body.expr(expression).kind() {
-                    ExprView::Literal(bytes) => bytes,
-                    ExprView::Constant(symbol) => program.symbols.name(symbol).as_bytes(),
-                    ExprView::DotVariable(symbol) => {
+                let bytes = match *body.exprs.node(expression).kind() {
+                    NodeKind::Literal(bytes) => body.exprs.bytes(bytes),
+                    NodeKind::Constant(symbol) => program.symbols.name(symbol).as_bytes(),
+                    NodeKind::DotVariable(symbol) => {
                         return crate::eval::constant_environment_symbol(
                             program.symbols.name(symbol),
                         )

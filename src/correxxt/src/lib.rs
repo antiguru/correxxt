@@ -114,9 +114,7 @@ use correxxt_cast::CastLossy;
 use correxxt_classes::MethodId;
 use correxxt_core::{Heap, NameMap, ObjRef, RootSet, SlotRef};
 use correxxt_num::Settings;
-use correxxt_parse::{
-    CodeBody, ExprView, InstructionKind, Operator, SymbolId, SymbolTable, compound_parts,
-};
+use correxxt_parse::{CodeBody, InstructionKind, Operator, SymbolId, SymbolTable, compound_parts};
 use rustc_hash::FxHashMap;
 use std::rc::Rc;
 
@@ -838,7 +836,7 @@ impl Loud {
 
     /// An expression form handed to a site its caller routes elsewhere -- an
     /// internal inconsistency, never a program error: every form evaluates.
-    fn expression(expr: ExprView<'_>) -> Loud {
+    fn expression(expr: &correxxt_parse::NodeKind) -> Loud {
         Loud {
             message: owned_message(&form_name(expr)),
         }
@@ -1349,32 +1347,34 @@ impl Loud {
 }
 
 /// Names an expression form in **bounded** text, for a loud failure to quote.
-fn form_name(expr: ExprView<'_>) -> String {
+fn form_name(expr: &correxxt_parse::NodeKind) -> String {
+    use correxxt_parse::NodeKind;
     let name = match expr {
-        ExprView::Literal(_) => "a literal",
-        ExprView::Constant(_) => "a constant symbol",
-        ExprView::Variable(_) => "a simple variable",
-        ExprView::Stem(_) => "a stem",
-        ExprView::Compound(_) => "a compound variable",
-        ExprView::DotVariable(_) => "an environment symbol",
+        NodeKind::Literal(_) => "a literal",
+        NodeKind::Constant(_) => "a constant symbol",
+        NodeKind::Variable(_) => "a simple variable",
+        NodeKind::Stem(_) => "a stem",
+        NodeKind::Compound(_) => "a compound variable",
+        NodeKind::DotVariable(_) => "an environment symbol",
         // The two operator forms name the operator, because "a dyadic
         // operator is not implemented" does not tell a reader which one to
         // go and implement. Each asks its own operator type for the spelling,
         // which is where the canonical bytes live and what the trace line for
         // that operator carries.
-        ExprView::Prefix { op, .. } => {
+        NodeKind::Prefix { op, .. } => {
             return format!("the prefix operator `{}`", op.spelling());
         }
-        ExprView::Binary { op, .. } => {
+        NodeKind::Binary { op, .. } => {
             return format!("the operator `{}`", op.spelling());
         }
-        ExprView::Call { .. } => "a function call",
-        ExprView::QualifiedCall { .. } => "a namespace-qualified call",
-        ExprView::ClassResolver { .. } => "a namespace-qualified class lookup",
-        ExprView::Message { .. } => "a message send",
-        ExprView::List(_) => "a parenthesised list",
-        ExprView::Logical(_) => "a comma list in a condition",
-        ExprView::VariableReference { .. } => "a variable reference",
+        NodeKind::Call { .. } => "a function call",
+        NodeKind::QualifiedCall { .. } => "a namespace-qualified call",
+        NodeKind::ClassResolver { .. } => "a namespace-qualified class lookup",
+        NodeKind::Message { .. } => "a message send",
+        NodeKind::List(_) => "a parenthesised list",
+        NodeKind::Logical(_) => "a comma list in a condition",
+        NodeKind::VariableReference { .. } => "a variable reference",
+        NodeKind::Omitted => "an omitted argument",
     };
     name.to_string()
 }
