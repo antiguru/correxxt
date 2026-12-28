@@ -2,7 +2,7 @@
 element: "Activities"
 kind: concept
 rexxref: "Concurrency; Concurrency > Early Reply; Concurrency > Message Objects"
-deviations: [13, 16, 20, 67]
+deviations: [16, 20, 67]
 ---
 
 # Activities
@@ -878,15 +878,15 @@ H ended
 > runs keeps the lock of the object and waits for a flag; the method that sets
 > the flag then asks, in a method that `run` runs, for the same lock.
 
-## Deviations
+r[conc.activities.stdin]
+While an activity waits to read from the default input stream, as a PARSE PULL
+does when the queue is empty, or a LINEIN, CHARIN or `linein` of standard input
+does, and a debug pause does for its line, the other activities run. A HALT
+that a signal asks for ends the wait, as [the LINEIN
+rule](r:bif.linein.stdin.halt) says. The examples of this book have no input
+to wait for, so a test shows this.
 
-r[conc.activities.deviation.13]
-While an activity waits to read a line from the default input stream, as a
-PARSE PULL does when the queue is empty, no other activity runs a clause, even
-one whose wait has ended; they go on once the read returns. In ooRexx the
-other activities run during the read (Deviation
-13). The examples of
-this book have no input to wait for, so a test shows this.
+## Deviations
 
 r[conc.activities.deviation.16]
 While a stream builtin waits, other than those named below, no other activity

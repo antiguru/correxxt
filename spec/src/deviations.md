@@ -111,9 +111,11 @@ comes. A halted wait for a command sets RC to -4, where ooRexx's RC is
 unpredictable. When native code asks for a halt of every activity, or with
 `RexxSetHalt` of the one on a thread, that halt wakes the same waits, and ends a
 LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe and a LINEIN or
-CHARIN waiting for the standard input, and ooRexx ends none of them. A `halt` sent to the message an activity runs ends
-that activity's LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe
-in the same way, with the state `ERROR:4` for LINEIN and CHARIN, each keeping
+CHARIN waiting for the standard input, and ooRexx ends none of them. A `halt`
+sent to the message an activity runs ends that activity's LINEIN, CHARIN, CHARS
+or LINES waiting for input of a named pipe, and its LINEIN or CHARIN waiting for
+the standard input, in the same way, with the state `ERROR:4` for LINEIN and
+CHARIN, each keeping
 what it had taken for the next read, as on a signal; ooRexx goes on waiting. Such
 a `halt` ends the activity's wait in SysSleep, for a GUARD WHEN condition, for a
 semaphore or for a command too, as a signal's halt does, and ooRexx takes it
@@ -127,7 +129,8 @@ itself. The LINEIN wait was added by the owner on
 2026-12-21 (#1960), and the `halt` of a waiting read, by a message's `halt` or
 by native code, was ruled by the owner on 2026-12-25; that a halted CHARIN keeps
 what it had taken, and that a message's `halt` ends the other waits, on
-2026-12-26 (#2305); that a `halt` ends the command, on 2026-12-27.
+2026-12-26 (#2305); that a `halt` ends the command, and that it ends a wait for
+the standard input (#2358), on 2026-12-27.
 
 ## 11. SIGPIPE in a command's child
 
@@ -143,12 +146,12 @@ returns. For a redirected command interrupted by a signal, ooRexx raises
 `98.923`, while correxxt keeps what the command wrote to its output and
 error targets so far and raises `4.1` ([rule](r:conc.halt.deviation.12)).
 
-## 13. Reading the default input stream
+## 13. Withdrawn
 
-While one activity reads the default input stream, every other activity
-waits; in ooRexx they keep running. A halt during the read therefore misses an
-activity that has not yet started to run
-([rule](r:conc.activities.deviation.13)).
+While one activity read the default input stream, every other activity waited.
+The others now run during the read, as in ooRexx
+([rule](r:conc.activities.stdin)). Withdrawn by the owner on 2026-12-27
+(#2358).
 
 ## 14. A nested wait once no thread is left for the others
 

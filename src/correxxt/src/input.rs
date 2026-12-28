@@ -736,6 +736,39 @@ impl Interp {
         Ok(self.input.read_line())
     }
 
+    /// [`Interp::input_line`] for a read that parks instead of waiting: `None`
+    /// where a chunk read of standard input is in flight and the line has not
+    /// come, so that the read parks until it is posted (`park_stdin_read` in the stream
+    /// builtins).
+    pub(crate) fn input_line_unless_waiting(&mut self) -> Result<Option<Option<Vec<u8>>>, Failure> {
+        self.hand_over_before_read();
+        if !self.fill_stdin_or_start(Need::Line)? {
+            return Ok(None);
+        }
+        Ok(Some(self.input.read_line()))
+    }
+
+    /// [`Interp::input_bytes`] for a read that parks instead of waiting, as
+    /// [`Interp::input_line_unless_waiting`] is for a line.
+    pub(crate) fn input_bytes_unless_waiting(
+        &mut self,
+        wanted: usize,
+    ) -> Result<Option<Vec<u8>>, Failure> {
+        self.hand_over_before_read();
+        if !self.fill_stdin_or_start(Need::Bytes(wanted))? {
+            return Ok(None);
+        }
+        Ok(Some(self.input.read_bytes(wanted)))
+    }
+
+    /// A halt ended a parked read of standard input: the counts answer `0`
+    /// until the next read, as after a read the halt abandoned in
+    /// [`Interp::fill_stdin`].
+    pub(crate) fn input_interrupted(&mut self) {
+        self.input.interrupted();
+        self.release_input();
+    }
+
     /// Whether `.input` is the process's own standard input.
     #[cfg(any(unix, windows))]
     pub(crate) fn input_is_process_stdin(&self) -> bool {
@@ -770,43 +803,77 @@ impl Interp {
         filled
     }
 
+    /// [`Interp::fill_stdin`] without the wait: `true` where standard input
+    /// holds what `need` asks for or has ended, and `false` where a chunk read
+    /// off the baton is in flight, started here or before, whose post wakes the
+    /// activities that park for it ([`crate::scheduler::ParkReason::Input`]).
+    fn fill_stdin_or_start(&mut self, need: Need) -> Result<bool, Failure> {
+        if self.input_held_by_other() {
+            return Ok(false);
+        }
+        while self.input.stdin_wants(need) {
+            if !self.input.start_stdin_read() {
+                self.hold_input();
+                return Ok(false);
+            }
+            if !self.start_stdin_chunk()? {
+                self.input.receive(read_stdin_chunk());
+                continue;
+            }
+            self.hold_input();
+            return Ok(false);
+        }
+        self.input.reading_stdin();
+        self.release_input();
+        Ok(true)
+    }
+
+    /// Starts the chunk read [`Input::start_stdin_read`] marked on a pool
+    /// thread, which posts it: `false` where no thread is to be had, so that
+    /// the caller reads it here.
+    fn start_stdin_chunk(&mut self) -> Result<bool, Failure> {
+        let worker = match self.pool.reserve() {
+            Ok(Some(worker)) => worker,
+            Ok(None) => return Ok(false),
+            Err(failure) => {
+                // Only this unstarted read's marker changes. Partial
+                // input, EOF and descriptor ownership remain intact.
+                if let Source::Stdin(stdin) = &mut self.input.source {
+                    stdin.reading = false;
+                }
+                return Err(failure);
+            }
+        };
+        let inbox = self.timer.inbox();
+        let baton = crate::sync::Arc::clone(&self.baton);
+        worker.run(Box::new(move || {
+            crate::scheduler::posting_panics(&inbox, &baton, || {
+                let chunk = crate::signal::unblocked(read_stdin_chunk);
+                inbox.post(crate::scheduler::Posted::Input(chunk));
+            });
+        }));
+        Ok(true)
+    }
+
     fn fill_stdin_keeping(
         &mut self,
         need: Need,
         kept: &mut std::collections::VecDeque<crate::scheduler::Posted>,
     ) -> Result<bool, Failure> {
         while self.input.stdin_wants(need) {
-            if self.input.start_stdin_read() {
-                let worker = match self.pool.reserve() {
-                    Ok(Some(worker)) => worker,
-                    Ok(None) => {
-                        self.input.receive(read_stdin_chunk());
-                        continue;
-                    }
-                    Err(failure) => {
-                        // Only this unstarted read's marker changes. Partial
-                        // input, EOF and descriptor ownership remain intact.
-                        if let Source::Stdin(stdin) = &mut self.input.source {
-                            stdin.reading = false;
-                        }
-                        return Err(failure);
-                    }
-                };
-                let inbox = self.timer.inbox();
-                let baton = crate::sync::Arc::clone(&self.baton);
-                worker.run(Box::new(move || {
-                    crate::scheduler::posting_panics(&inbox, &baton, || {
-                        let chunk = crate::signal::unblocked(read_stdin_chunk);
-                        inbox.post(crate::scheduler::Posted::Input(chunk));
-                    });
-                }));
+            if self.input.start_stdin_read() && !self.start_stdin_chunk()? {
+                self.input.receive(read_stdin_chunk());
+                continue;
             }
             // A named halt that reaches another activity leaves this read waiting.
             let mut halted = false;
             let mut all = Vec::new();
             for post in self.timer.idle() {
                 match post {
-                    crate::scheduler::Posted::Input(chunk) => self.input.receive(chunk),
+                    crate::scheduler::Posted::Input(chunk) => {
+                        self.input.receive(chunk);
+                        self.input_arrived();
+                    }
                     crate::scheduler::Posted::Halt(arrived) => all.push(arrived),
                     crate::scheduler::Posted::HaltNamed(named) => {
                         halted |= self.halt_named(named);
