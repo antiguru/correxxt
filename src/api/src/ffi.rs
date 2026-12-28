@@ -1312,6 +1312,12 @@ impl Reaching {
         Some(Reach(self))
     }
 
+    /// Whether [`Reaching::close`] has been called: the call takes no more
+    /// callbacks, and may already have ended.
+    fn closed(&self) -> bool {
+        self.lock().1
+    }
+
     /// Takes no more callbacks, and answers once those in flight have ended.
     fn close(&self) {
         let mut state = self.lock();
@@ -2495,6 +2501,12 @@ unsafe fn reached<'a, 'c: 'a>(
     if innermost.is_null() && (calling.is_some() && cell.retired.get() || cell.attached.get()) {
         return Addressed::Refused;
     }
+    // A root call that `Terminate` has closed may have ended while the
+    // interpreter still runs: a callback then finds no call, and is refused as
+    // one after `Terminate` is.
+    if innermost.is_null() && cell.reaching.closed() {
+        return Addressed::Refused;
+    }
     assert!(
         !innermost.is_null(),
         "RexxThreadInterface.{slot} was called with no native call in flight"
@@ -2573,6 +2585,10 @@ fn attached_call<'a, 'c: 'a>(
             }
             _ => Addressed::Refused,
         };
+    }
+    // As in `reached`: the root call `Terminate` closed may have ended.
+    if innermost.is_null() && cell.reaching.closed() {
+        return Addressed::Refused;
     }
     assert!(
         !innermost.is_null(),

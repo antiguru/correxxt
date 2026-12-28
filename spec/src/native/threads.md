@@ -233,7 +233,8 @@ A call that the thread which created the instance makes through the
 instance's own thread context, such as a `CallRoutine` that runs Rexx code,
 and that is running when another thread calls `Terminate`, runs to its end:
 `Terminate` answers once that call has answered, on each thread that calls
-it, and the call answers what its routine returned. The example needs an embedding that calls `Terminate`,
+it, and the call answers what its routine returned. ooRexx's `Terminate`
+returns at once, and the call goes on to its end (Deviation 176). The example needs an embedding that calls `Terminate`,
 which the `rexx` command does not, so the tests of this rule run one instead.
 
 r[native.threads.end.deviation.176]

@@ -2324,6 +2324,26 @@ fn a_second_terminate_waits_for_a_call_through_the_root_context_too() {
     );
 }
 
+/// Calls through the creating thread's context from the moment its call through the root context
+/// has answered until `Terminate` returns are refused, also while the interpreter is still ending,
+/// with one thread calling `Terminate` and with two.
+// spec: native.threads.end.deviation.176
+#[test]
+fn the_root_context_is_refused_while_terminate_ends_the_instance() {
+    for enders in ["1", "2"] {
+        let terminated = "terminated\n".repeat(enders.parse().expect("a count"));
+        assert_eq!(
+            run_driver("hostended", &[enders, "check"]),
+            (
+                format!("answered an object\n{terminated}end\nrefused\n"),
+                String::new(),
+                0
+            ),
+            "{enders} ending threads"
+        );
+    }
+}
+
 /// Once `Terminate` has returned, the creating thread's own context makes no routine.
 // spec: native.threads.end.deviation.176
 #[test]
