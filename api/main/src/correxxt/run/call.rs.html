@@ -180,14 +180,14 @@
 <a href=#180 id=180 data-nosnippet>180</a>    }
 <a href=#181 id=181 data-nosnippet>181</a>}
 <a href=#182 id=182 data-nosnippet>182</a>
-<a href=#183 id=183 data-nosnippet>183</a><span class="doccomment">/// How many activations may be live at once before a call raises 11.1
-<a href=#184 id=184 data-nosnippet>184</a>/// (`Raised::insufficient_stack`).
+<a href=#183 id=183 data-nosnippet>183</a><span class="doccomment">/// How many activations and `INTERPRET` texts may be live at once before a
+<a href=#184 id=184 data-nosnippet>184</a>/// call or an `INTERPRET` raises 11.1 (`Raised::insufficient_stack`).
 <a href=#185 id=185 data-nosnippet>185</a>///
-<a href=#186 id=186 data-nosnippet>186</a>/// A call within one driver keeps its caller's level on the heap, not on the
+<a href=#186 id=186 data-nosnippet>186</a>/// A call or an `INTERPRET` within one driver keeps its caller's level on the heap, not on the
 <a href=#187 id=187 data-nosnippet>187</a>/// Rust stack, so [`Interp::stack_exhausted`] does not see that recursion
 <a href=#188 id=188 data-nosnippet>188</a>/// grow, and only this count bounds it. Every entry of a Rexx body (a `CALL`, a
-<a href=#189 id=189 data-nosnippet>189</a>/// function call, a method send or a `::CONSTANT` expression) checks the
-<a href=#190 id=190 data-nosnippet>190</a>/// activation count against it, beside the stack check that may stop it first.
+<a href=#189 id=189 data-nosnippet>189</a>/// function call, a method send, an `INTERPRET` or a `::CONSTANT` expression)
+<a href=#190 id=190 data-nosnippet>190</a>/// checks the count against it, beside the stack check that may stop it first.
 <a href=#191 id=191 data-nosnippet>191</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>MAX_ACTIVATION_DEPTH: usize = <span class="number">100_000</span>;
 <a href=#192 id=192 data-nosnippet>192</a>
 <a href=#193 id=193 data-nosnippet>193</a><span class="kw">impl </span>Interp {
@@ -1287,7 +1287,7 @@
 <a href=#1287 id=1287 data-nosnippet>1287</a>            <span class="prelude-val">Ok</span>(ended) =&gt; <span class="prelude-val">Ok</span>(ended),
 <a href=#1288 id=1288 data-nosnippet>1288</a>            <span class="prelude-val">Err</span>(failure) =&gt; {
 <a href=#1289 id=1289 data-nosnippet>1289</a>                <span class="comment">// Seal before the failure leaves the callee, never after --
-<a href=#1290 id=1290 data-nosnippet>1290</a>                // `seal_site_level`'s own rule, and the same one `run_fragment`
+<a href=#1290 id=1290 data-nosnippet>1290</a>                // `seal_site_level`'s own rule, and the same one `end_text`
 <a href=#1291 id=1291 data-nosnippet>1291</a>                // follows. Without it the callee's clause would win
 <a href=#1292 id=1292 data-nosnippet>1292</a>                // `record_failure_at`'s first-wins race outright and the call
 <a href=#1293 id=1293 data-nosnippet>1293</a>                // would never be echoed. One echo is printed per level,

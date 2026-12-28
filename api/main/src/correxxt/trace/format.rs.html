@@ -189,7 +189,7 @@
 <a href=#189 id=189 data-nosnippet>189</a>    </span><span class="attr">#[inline(always)]
 <a href=#190 id=190 data-nosnippet>190</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>of(mode: TraceMode) -&gt; ChunkTrace {
 <a href=#191 id=191 data-nosnippet>191</a>        <span class="comment">// **One byte and not three `bool` fields, which is a measurement.**
-<a href=#192 id=192 data-nosnippet>192</a>        // `Interp::run_ops`'s staleness check compares a whole `ChunkTrace`
+<a href=#192 id=192 data-nosnippet>192</a>        // `Interp::ops_loop`'s staleness check compares a whole `ChunkTrace`
 <a href=#193 id=193 data-nosnippet>193</a>        // once per promoted clause, so the type's width is on that path: as
 <a href=#194 id=194 data-nosnippet>194</a>        // three fields the comparison cost `bench/programs/emptyloop.rex`
 <a href=#195 id=195 data-nosnippet>195</a>        // 0.723% and the pinned `rexxcps` 0.372% against two, where packed it
@@ -226,7 +226,7 @@
 <a href=#226 id=226 data-nosnippet>226</a>    </span>}
 <a href=#227 id=227 data-nosnippet>227</a>
 <a href=#228 id=228 data-nosnippet>228</a>    <span class="doccomment">/// This setting with [`ChunkTrace::INTERMEDIATES`] and
-<a href=#229 id=229 data-nosnippet>229</a>    /// [`ChunkTrace::RESULTS`] masked off, which is what `Interp::run_ops`
+<a href=#229 id=229 data-nosnippet>229</a>    /// [`ChunkTrace::RESULTS`] masked off, which is what `Interp::ops_loop`
 <a href=#230 id=230 data-nosnippet>230</a>    /// compares its chunk against per promoted clause.
 <a href=#231 id=231 data-nosnippet>231</a>    </span><span class="attr">#[inline(always)]
 <a href=#232 id=232 data-nosnippet>232</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>clause_echoes(<span class="self">self</span>) -&gt; ChunkTrace {

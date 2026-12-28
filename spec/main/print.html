@@ -4304,9 +4304,9 @@ n: say 'term' arg(1); return arg(1)
 <div class="rule" id="r-expr.index.nesting"><a href="expressions/index.html#r-expr.index.nesting">[expr.index.nesting]</a></div>
 <p>Nesting has a limit that this book does not fix, and a program that goes past
 it raises <code>SYNTAX 11.1</code>. The limit applies to parentheses nested inside one
-another, which raise the error when the text is read, and to routine calls
-nested inside one another, which raise it when the call that goes too deep is
-made. Many terms side by side at one level are not nesting and have no such
+another, which raise the error when the text is read, and to routine calls and
+INTERPRET instructions nested inside one another, which raise it when the one
+that goes too deep starts. Many terms side by side at one level are not nesting and have no such
 limit. Parentheses nested 100,000 deep and calls nested 1,000,000 deep both
 raise the error. A trap takes it as it takes any other <code>SYNTAX</code> condition, also
 a trap of the routine that went too deep, as the second example shows.</p>
@@ -113146,8 +113146,8 @@ activities wait for the same thing, which of them gets it first, such as a
 line of a queue or a mutex, is not specified. Some blocking operations of the
 library hold every activity; they are the case of <a href="concurrency/../deviations.html#deviation-16">Deviation
 16</a>. An activity that waits
-inside a nested construct, such as INTERPRET, the prologue of a package or the
-installation of a <code>::REQUIRES</code>, lets the others go on too, and goes on itself
+inside a nested construct, such as a method that <code>run</code> runs, the prologue of a
+package or the installation of a <code>::REQUIRES</code>, lets the others go on too, and goes on itself
 once its wait has ended, whatever they do then. Where more of them wait so than
 the interpreter has threads for, a wait that only an activity suspended beneath
 it can end is refused, as <a href="concurrency/locks.html#r-conc.locks.deviation.14">Deviation 14</a> says.
@@ -114209,9 +114209,9 @@ does with a wait that nothing can end.</p>
 </blockquote>
 <h2 id="deviations-82"><a class="header" href="#deviations-82">Deviations</a></h2>
 <div class="rule" id="r-conc.locks.deviation.14"><a href="concurrency/locks.html#r-conc.locks.deviation.14">[conc.locks.deviation.14]</a> <a class="deviation-link" href="concurrency/../deviations.html#deviation-14">Deviation 14</a></div>
-<p>While an activity waits inside a nested construct, such as the code of an
-INTERPRET, a method that <a href="concurrency/../classes/object.html#r-class.object.run"><code>run</code></a> runs, a package's prologue
-or the installation of a <code>::REQUIRES</code>, the other activities go on
+<p>While an activity waits inside a nested construct, such as the comparator of a
+sort, a method that <a href="concurrency/../classes/object.html#r-class.object.run"><code>run</code></a> runs, a package's prologue or
+the installation of a <code>::REQUIRES</code>, the other activities go on
 (<a href="concurrency/activities.html#r-conc.activities.waiting">the waits</a>), on a thread that the interpreter
 gives them. At most 256 such waits get a thread at a time, 4 on a 32-bit
 platform and fewer where the process may use little address space. At a wait
@@ -114261,11 +114261,11 @@ A HALT sent to an activity suspended so is taken only once the wait has ended,
 where ooRexx takes it at the activity's next clause. Two activities that
 busy-wait on each other so, each for a variable that only the other sets, never
 end, where ooRexx preempts both and they complete.
-In the example 300 methods wait in an INTERPRET for a message that the program
-sends at its end, more than get a thread. Of the two messages started after
-them the first waits in an INTERPRET until a flag is set; the second sets the
-flag and then waits, in an INTERPRET, for the first one's result. With 3 in
-place of 300 the program ends normally.</p>
+In the example 300 methods wait, each in the comparator of a sort, for a message
+that the program sends at its end, more than get a thread. Of the two messages
+started after them the first waits so until a flag is set; the second sets the
+flag and then waits so for the first one's result. With 3 in place of 300 the
+program ends normally.</p>
 <pre><code class="language-rexx">say 'start'
 m = .message~new('abc', 'length')
 do 300
@@ -114279,20 +114279,38 @@ m~send
 ::class w
 ::method waitFor
   use arg m
-  interpret "length = m~result"
+  .array~of(1, 2)~sortWith(.resultOf~new(m))
 ::class flag
 ::attribute done unguarded
 ::method init
   expose done
   done = 0
 ::method waitForFlag unguarded
-  interpret "do while \self~done; end"
+  .array~of(1, 2)~sortWith(.setOf~new(self))
   return 'A ended'
 ::method setAndWait unguarded
   use arg a
   self~done = 1
-  interpret "r = a~result"
-  return 'S saw' r
+  waiting = .resultOf~new(a)
+  .array~of(1, 2)~sortWith(waiting)
+  return 'S saw' waiting~answer
+::class resultOf
+::attribute answer get
+::method init
+  expose m
+  use arg m
+::method compare
+  expose m answer
+  answer = m~result
+  return -1
+::class setOf
+::method init
+  expose f
+  use arg f
+::method compare
+  expose f
+  do while \f~done; end
+  return -1
 </code></pre>
 <pre><code class="language-output rc=120">start
 </code></pre>
@@ -118639,8 +118657,8 @@ posted
 <p>While a routine or method of a native library that is not built in runs, the
 program's other activities run, at the latest once it has run for a scheduling
 slice (<a href="native/threads.html#r-native.threads.blocking.deviation.235">the rule of Deviation 235</a>),
-also where the call is made inside a nested construct, such as <code>INTERPRET</code> or a
-program that a <code>CALL</code> runs. They run as well while the interpreter waits for an
+also where the call is made inside a nested construct, such as a method that
+<code>run</code> runs or a program that a <code>CALL</code> runs. They run as well while the interpreter waits for an
 answer from the API service: to an operation on an external data queue, a
 registration, a macrospace routine, or the search for and the call of a macro.
 This holds too for a call made while no other activity is alive, once a callback
@@ -162593,13 +162611,13 @@ activity that has not yet started to run
 (<a href="concurrency/activities.html#r-conc.activities.deviation.13">rule</a>).</p>
 <p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.13"><code>conc.activities.deviation.13</code></a>. Cited in <a href="instructions/parse.html">PARSE</a>, <a href="concurrency/halt.html">Halt and program end</a>.</p>
 <h2 id="deviation-14"><a class="header" href="#deviation-14">14. A nested wait once no thread is left for the others</a></h2>
-<p>Where an activity waits inside a nested construct, such as INTERPRET, a method
-that <code>run</code> runs, a package's prologue or the installation of a <code>::REQUIRES</code>,
-the other activities go on, as in ooRexx, on a thread that the interpreter
-gives them. At most 256 such waits get one at a time, 4 on a 32-bit platform
-and fewer where the process may use little address space. At a wait beyond
-these, where the system gives no further thread, and at a wait
-in a callback (<a href="native/threads.html#r-native.threads.attach.deviation.178">Deviation 178</a>), the
+<p>Where an activity waits inside a nested construct, such as the comparator of a
+sort, a method that <code>run</code> runs, a package's prologue or the installation of a
+<code>::REQUIRES</code>, the other activities go on, as in ooRexx, on a thread that the
+interpreter gives them. At most 256 such waits get one at a time, 4 on a 32-bit
+platform and fewer where the process may use little address space. At a wait
+beyond these, where the system gives no further thread, and at a wait in a
+callback (<a href="native/threads.html#r-native.threads.attach.deviation.178">Deviation 178</a>), the
 activities suspended beneath the wait go on only once it has ended. A wait for
 something, such as a lock, a result, the change of a variable, a line of a
 queue or the end of a package's prologue, that only such an activity can
@@ -162609,24 +162627,23 @@ where the wait provably never ends: while no native code from outside the
 interpreter can run, as <a href="concurrency/activities.html#r-conc.activities.deviation.20">the rule of Deviation
 20</a> defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. One
-wait is refused at once even then: where no thread is left, a wait in a callback
-of a library's call that only the activity which the callback stopped can end
-(<a href="native/threads.html#r-native.threads.blocking">rule</a>). A
-wait another process may end always goes on: for a line of a queue the API
-service holds, for a command's end, or for sockets without a timeout. Once it
-has waited five seconds with nothing else left to run, a line on stderr says
-so, and the program otherwise runs as it would without the line. A HALT the
-host asks for ends such a wait where it ends the same wait elsewhere. Under a
-<code>SIGNAL ON HALT</code> trap that HALT runs the trap's handler, while in ooRexx a wait
-for a result ends first in the error the activity beneath ends in, and the
-program ends with exit code 252. A HALT sent to an activity that is suspended
-so is taken only once the wait above it has ended, where ooRexx takes it at the
-activity's next clause, and two activities that then busy-wait on each other
-never end. A trace line's delivery that holds a guard and spins inside a nested
-construct until another activity acts (<a href="concurrency/locks.html#r-conc.locks.trace.deviation.14">the locks page's
-rule</a>) keeps the others from running whether
-or not a thread is left, and follows the same switch: it is refused only while
-no such code is present.</p>
+wait is refused at once even then: where no thread is left, a wait in a
+callback of a library's call that only the activity which the callback stopped
+can end (<a href="native/threads.html#r-native.threads.blocking">rule</a>). A wait another process may end
+always goes on: for a line of a queue the API service holds, for a command's
+end, or for sockets without a timeout. Once it has waited five seconds with
+nothing else left to run, a line on stderr says so, and the program otherwise
+runs as it would without the line. A HALT the host asks for ends such a wait
+where it ends the same wait elsewhere. Under a <code>SIGNAL ON HALT</code> trap that HALT
+runs the trap's handler, while in ooRexx a wait for a result ends first in the
+error the activity beneath ends in, and the program ends with exit code 252. A
+HALT sent to an activity that is suspended so is taken only once the wait above
+it has ended, where ooRexx takes it at the activity's next clause, and two
+activities that then busy-wait on each other never end. A trace line's delivery
+that holds a guard and spins inside a nested construct until another activity
+acts (<a href="concurrency/locks.html#r-conc.locks.trace.deviation.14">the locks page's rule</a>) keeps the
+others from running whether or not a thread is left, and follows the same
+switch: it is refused only while no such code is present.</p>
 <p>On a 32-bit platform the stack of each thread that such a wait gets takes the
 address space of about 255 activities. There about 3,770 activities can be
 alive at once while no wait has a thread, about 3,000 beside three that do and
@@ -164352,8 +164369,8 @@ slice (<a href="native/threads.html#r-native.threads.blocking.deviation.235">rul
 within the slice runs no other activity. ooRexx runs each activity on its own
 thread, so the others run throughout the call. Once the call has returned, its
 activity goes on as a ready activity does, also where the thread running the
-others is inside a nested construct, such as INTERPRET, a method that <code>run</code> runs
-or an <code>UNINIT</code> method that a collection runs; ooRexx lets it go on at once. At
+others is inside a nested construct, such as a method that <code>run</code> runs or an
+<code>UNINIT</code> method that a collection runs; ooRexx lets it go on at once. At
 most 128 callbacks of such calls are under way at a time, 2 on a 32-bit
 platform, and no more than one for each 1.5 GiB of address space that the
 process may use. One more begins once another has returned, or after a second in
