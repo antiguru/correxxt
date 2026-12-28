@@ -2292,6 +2292,23 @@ fn an_embedding_hosts_terminate_waits_for_a_wait_nothing_ends() {
     assert!(!stderr.contains(UNENDING_WAIT), "{stderr}");
 }
 
+/// A host ends its instance from another thread while the thread that created it runs Rexx code
+/// through the instance's own context: `Terminate` answers once that call has answered, which
+/// gets its routine's answer. The call's activation lived on the interpreter's thread, and ended
+/// under the running call before.
+// spec: native.threads.end.root
+#[test]
+fn terminate_from_another_thread_waits_for_a_call_through_the_root_context() {
+    assert_eq!(
+        run_driver("hostended", &[]),
+        (
+            "answered an object\nterminated\nend\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
 /// Four instances of one host run a program that requires a package, whose file has other text of
 /// the same length by the fourth: that one runs the new text, and the class each finds is its own.
 // spec: dir.requires.create

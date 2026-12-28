@@ -228,6 +228,14 @@ rc 0 waited 0
 main ends
 ```
 
+r[native.threads.end.root]
+A call that the thread which created the instance makes through the
+instance's own thread context, such as a `CallRoutine` that runs Rexx code,
+and that is running when another thread calls `Terminate`, runs to its end:
+`Terminate` answers once that call has answered, and the call answers what
+its routine returned. The example needs an embedding that calls `Terminate`,
+which the `rexx` command does not, so the tests of this rule run one instead.
+
 r[native.threads.end.deviation.176]
 A thread that is still attached when the embedding calls `Terminate` can send
 no message afterwards: each send through its context is refused, answers the
