@@ -1,0 +1,42 @@
+name: Probe of macOS tests
+on:
+  push:
+    branches: [claude/project-thread-h6a09z-macos-probe]
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - run: python3 ci/tcp-probe.py
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache-key: macos-no-submodule
+          cache-save-if: false
+      - run: cargo test --locked -p correxxt --features nightly --no-run --lib --test signals --test rxunixsys_results
+      - name: The TLS programs as on main, then as changed
+        run: |
+          for how in old new; do
+            if [ $how = old ]; then git show origin/main:src/correxxt/tests/oosockets_tls_cases/sockets > old || { git fetch -q --depth 1 origin main; git show FETCH_HEAD:src/correxxt/tests/oosockets_tls_cases/sockets > old; }; cp src/correxxt/tests/oosockets_tls_cases/sockets new; fi
+            cp $how src/correxxt/tests/oosockets_tls_cases/sockets
+            ok=0; bad=0
+            for i in $(seq 25); do
+              if cargo test --locked -q -p correxxt --features nightly --lib -- --exact builtin::oosockets::stream::tests::tls_programs > out 2>&1; then ok=$((ok+1)); else bad=$((bad+1)); grep -A6 'actual:' out | head -8; fi
+            done
+            echo "tls_programs $how: $ok passed, $bad failed"
+          done
+      - name: The other two
+        if: always()
+        run: |
+          cargo test --locked -q -p correxxt --features nightly --test rxunixsys_results
+          for i in $(seq 30); do cargo test --locked -q -p correxxt --features nightly --test signals -- a_halt_during_a_read_reaches | grep 'test result'; done | sort | uniq -c
+      - name: stream_programs
+        if: always()
+        run: for i in $(seq 8); do cargo test --locked -q -p correxxt --features nightly --lib -- --exact builtin::oosockets::stream::tests::stream_programs | grep 'test result'; done | cut -c1-40 | sort | uniq -c
