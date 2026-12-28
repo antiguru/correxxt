@@ -28,8 +28,8 @@ enum Action {
 }
 
 /// The case's actions in time order: `writeMS=(LINE,...)` writes the lines,
-/// each with a newline, in one write at `MS` milliseconds, and `sigint=MS`
-/// sends SIGINT.
+/// each with a newline, in one write at `MS` milliseconds, `partMS=(TEXT)`
+/// writes the text with no newline, and `sigint=MS` sends SIGINT.
 fn actions(case: &datadriven::TestCase) -> Vec<(Duration, Action)> {
     let mut actions = Vec::new();
     for (key, values) in &case.args {
@@ -42,11 +42,18 @@ fn actions(case: &datadriven::TestCase) -> Vec<(Duration, Action)> {
             actions.push((Duration::from_millis(at), Action::Interrupt));
             continue;
         }
-        let at = key
-            .strip_prefix("write")
-            .and_then(|at| at.parse().ok())
-            .unwrap_or_else(|| panic!("unknown argument {key}"));
-        let text: String = values.iter().map(|line| format!("{line}\n")).collect();
+        // `partMS=(TEXT)` writes the text with no newline, for a line that comes in pieces.
+        let (at, ending) = match key.strip_prefix("part") {
+            Some(at) => (at, ""),
+            None => (key.strip_prefix("write").unwrap_or(key), "\n"),
+        };
+        let at = at
+            .parse()
+            .unwrap_or_else(|_| panic!("unknown argument {key}"));
+        let text: String = values
+            .iter()
+            .map(|line| format!("{line}{ending}"))
+            .collect();
         actions.push((Duration::from_millis(at), Action::Write(text)));
     }
     actions.sort_by_key(|(at, _)| *at);
