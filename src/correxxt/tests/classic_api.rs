@@ -19,6 +19,8 @@ mod api_socket;
 mod bounded;
 #[path = "../../capi-rxapi/tests/support/cdylibs.rs"]
 mod cdylibs;
+#[path = "../../capi-rxapi/tests/support/names.rs"]
+mod names;
 
 const REXX: &str = env!("CARGO_BIN_EXE_rexx");
 
@@ -1309,6 +1311,92 @@ fn a_registration_reaches_rexx_start_in_every_link_order() {
         );
     }
 }
+
+/// Every function `librexxapi` exports, from a driver that links it alone, so each call goes
+/// through the library's own entry point. The other drivers link `librexx` too, which defines
+/// the same names. Standard output is the oracle's, measured with the same driver linked with
+/// its `librexxapi` alone and its `librexx` on the loader's path, without which the oracle
+/// translates no macro. In the second run `rxapi` is not found, which is where creating the
+/// session queue and deleting it answer differently.
+#[test]
+fn every_function_of_librexxapi_answers_where_a_program_links_it_alone() {
+    let source = include_str!("classic_api/rexxapi_alone.cpp");
+    for name in names::LIBREXXAPI {
+        assert!(source.contains(name), "the driver does not call {name}");
+    }
+    let binary = driver_linked("rexxapi_alone", "rexxapi_alone", &["-lrexxapi"]);
+    // The API service is found on the path.
+    let path = std::env::join_paths([bin_dir(), "/usr/bin".into(), "/bin".into()])
+        .expect("a PATH")
+        .into_string()
+        .expect("a UTF-8 PATH");
+    let output = run_binary_with(
+        &binary,
+        "rexxapi_alone",
+        &[("macro.rex", "return 1\n")],
+        &[],
+        &[("PATH", path.as_str())],
+        |_| {},
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        REXXAPI_ALONE_STDOUT,
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let output = run_binary_with(
+        &binary,
+        "rexxapi_alone-unserved",
+        &[],
+        &["unserved"],
+        &[("PATH", "/nonexistent")],
+        |_| {},
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "session create 1004 delete 0\n",
+        "{output:?}"
+    );
+}
+
+const REXXAPI_ALONE_STDOUT: &str = "\
+memory 1 free 0 null 0\n\
+function exe 0 again 10 query 0 drop 0 query 30\n\
+function dll 0 again 10 query 0 library's name 30 drop 0 drop 0 drop 30\n\
+subcom exe 0\n\
+\x20 query 0 flag 1 user 0123456789abcdef\n\
+\x20 load 0 drop 0 drop 30\n\
+\x20 query 30 flag 0 user ................\n\
+subcom dll 0\n\
+\x20 query 0 flag 1 user fedcba9876543210\n\
+\x20 other library 30 flag 0 user ................\n\
+\x20 load 30 load none 30 drop other library 30 drop 0\n\
+exit exe 0\n\
+\x20 query 0 flag 1 user ghijklmnopqrstuv\n\
+\x20 as a subcom 30 flag 0 user ................\n\
+\x20 drop 0 drop 30\n\
+exit dll 0\n\
+\x20 query 0 flag 1 user vutsrqponmlkjihg\n\
+\x20 other library 30 flag 0 user ................\n\
+\x20 drop other library 30 drop 0\n\
+macro clear 0 add 0 0 no file 7\n\
+\x20 ONE 0 at 1 two 0 at 2 three 2 at 0\n\
+\x20 reorder 0 none 2 one 0 at 2\n\
+\x20 save all 0 save two 0 drop 0 drop 2\n\
+\x20 one 2 at 0 two 0 at 2\n\
+\x20 clear 0 load two 0\n\
+\x20 one 2 at 0 two 0 at 2\n\
+\x20 clear 0 load one of all 0\n\
+\x20 one 0 at 2 two 2 at 0\n\
+\x20 load no file 5 clear 0 one 2 at 0\n\
+queue create 0 name apiqueue flag 0 open 0 existed 1 open other 0 existed 0\n\
+\x20 exists 0 none 9 add 0 add 0 front 0 bad order 6 query 0 lines 3 query 0 lines 0\n\
+\x20 pull 0 first recent 1 old pull 0 second recent 1 valid 1 longer 0 third line new block 1 free 0 empty 8 old empty 8 bad wait 7\n\
+\x20 add 0 clear 0 query 0 lines 0 delete 0 delete 9 other 0 query 9 lines 0\n\
+session create 0 add 0 query 0 lines 1 delete 0 query 0 lines 1\n\
+shut down 1\n";
 
 /// `RexxCreateInterpreter`'s `REGISTER_LIBRARY` option: the embedder's package table serves a
 /// program's `::requires 'mylib' LIBRARY`, and then a program without the directive. An unknown
