@@ -446,6 +446,29 @@ and raises FAILURE. A command that a program or `cmd.exe` ran to its end
 answers its exit status and raises ERROR when that is not `0`, `127` as any
 other number.
 
+## Running a command on Windows
+
+r[env.commands.windows.program]
+On Windows the environments `CMD`, `COMMAND`, `SYSTEM` and the null string
+start the program that a command names without `cmd.exe`, where Windows finds
+one, and give it the rest of the command string as it stands. The program is
+the part in double quotes at the start of the string, or else the string up
+to its first blank, then up to its second, and so on to the whole string, the
+first of these that names a file. A name without an extension gets `.exe`, a
+name with a path is taken against the current directory, and any other is
+looked for in the directory of the interpreter's program, the current
+directory, the system directories and the directories of the environment
+variable `PATH`, in that order. Only a file whose extension is `.exe` or
+`.com` counts, so a batch file and a name that only `cmd.exe` knows, such as
+`dir` or `ver`, go to `cmd.exe`.
+
+A string that holds `|`, `<`, `>` or `&` outside double quotes goes to
+`cmd.exe`, which reads it with `/D /C`. A program started without `cmd.exe`
+sees `%`, `^` and the other characters that `cmd.exe` treats as they stand.
+`cmd /c` at the start of a command is the way to have the shell read them,
+since it names `cmd.exe` as the program. The environment `PATH` runs no shell
+for any command, as [its rule](r:env.commands.path) says.
+
 ## What a command starts with
 
 r[env.commands.start]
