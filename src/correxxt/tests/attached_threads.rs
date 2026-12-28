@@ -2309,6 +2309,35 @@ fn terminate_from_another_thread_waits_for_a_call_through_the_root_context() {
     );
 }
 
+/// Two threads call `Terminate` while the creating thread's call through the root context runs:
+/// neither returns before the call has answered.
+// spec: native.threads.end.root
+#[test]
+fn a_second_terminate_waits_for_a_call_through_the_root_context_too() {
+    assert_eq!(
+        run_driver("hostended", &["2"]),
+        (
+            "answered an object\nterminated\nterminated\nend\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// Once `Terminate` has returned, the creating thread's own context makes no routine.
+// spec: native.threads.end.deviation.176
+#[test]
+fn the_root_context_is_refused_after_terminate() {
+    assert_eq!(
+        run_driver("hostended", &["1", "again"]),
+        (
+            "answered an object\nterminated\nend\nagain nothing\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
 /// Four instances of one host run a program that requires a package, whose file has other text of
 /// the same length by the fourth: that one runs the new text, and the class each finds is its own.
 // spec: dir.requires.create

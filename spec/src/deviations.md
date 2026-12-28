@@ -1587,6 +1587,14 @@ failure value of the member, runs nothing, and does not wait. The interpreter
 no longer exists once `Terminate` returns. ooRexx runs such a callback and
 answers its result.
 
+The thread context that `RexxCreateInterpreter` gave the creating thread is
+refused in the same way once `Terminate` has been called, also while a call
+that the creating thread made through it earlier is still running. ooRexx runs
+a call through that context while the earlier call is still running, and ends
+the process with an uncaught exception where no call was running when
+`Terminate` returned. This paragraph is a proposal of 2026-12-28 (#2413) and
+not yet ruled by the owner.
+
 ## 177. An attached thread's context used from another thread
 
 `DetachThread`, `HaltThread` and `SetThreadTrace` called through an attached

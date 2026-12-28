@@ -1,13 +1,16 @@
-// An embedding host whose instance is ended from another thread while the thread that created it
+// An embedding host whose instance is ended from other threads while the thread that created it
 // runs Rexx code through the instance's own thread context.
 //
-// Usage: hostended
+// Usage: hostended [enders [again]]
 //
-// The host creates an instance and starts a thread that waits 300 ms and calls `Terminate`. The
-// creating thread meanwhile calls, through the root context, a routine that sleeps a second and
-// returns 7; once the call has answered it prints whether it answered an object. The thread prints
-// when `Terminate` has returned, and the creating thread prints `end` once that thread has ended.
+// The host creates an instance and starts `enders` threads, one by default, that each wait 300 ms
+// and call `Terminate`. The creating thread meanwhile calls, through the root context, a routine
+// that sleeps a second and returns 7; once the call has answered it prints whether it answered an
+// object. Each thread prints when its `Terminate` has returned, and the creating thread prints
+// `end` once they have ended. With `again`, the creating thread then asks the root context for a
+// routine once more and prints whether it got one.
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <pthread.h>
 #include <unistd.h>
@@ -23,7 +26,13 @@ static void *ender(void *) {
     return nullptr;
 }
 
-int main() {
+int main(int argc, char **argv) {
+    int enders = argc > 1 ? std::atoi(argv[1]) : 1;
+    bool again = argc > 2 && std::strcmp(argv[2], "again") == 0;
+    if (enders < 1 || enders > 4) {
+        std::puts("usage: hostended [enders [again]]");
+        return 2;
+    }
     RexxThreadContext *root;
     if (!RexxCreateInterpreter(&instance, &root, nullptr)) {
         std::puts("no instance");
@@ -35,12 +44,20 @@ int main() {
         std::puts("no routine");
         return 1;
     }
-    pthread_t thread;
-    pthread_create(&thread, nullptr, ender, nullptr);
+    pthread_t threads[4];
+    for (int at = 0; at < enders; at++) {
+        pthread_create(&threads[at], nullptr, ender, nullptr);
+    }
     RexxObjectPtr answer = root->CallRoutine(routine, NULLOBJECT);
     std::printf("answered %s\n", answer != nullptr ? "an object" : "nothing");
     std::fflush(stdout);
-    pthread_join(thread, nullptr);
+    for (int at = 0; at < enders; at++) {
+        pthread_join(threads[at], nullptr);
+    }
     std::puts("end");
+    if (again) {
+        RexxRoutineObject later = root->NewRoutine("s", source, std::strlen(source));
+        std::printf("again %s\n", later != nullptr ? "a routine" : "nothing");
+    }
     return 0;
 }

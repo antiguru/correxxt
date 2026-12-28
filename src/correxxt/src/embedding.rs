@@ -840,6 +840,12 @@ impl correxxt_api::ffi::Embedder for Embedder {
         {
             let mut state = shared.state();
             if state.terminating {
+                // A later `Terminate` from another thread waits, as the first
+                // does, for the root call and the callbacks it lets finish.
+                // A thread running a call of the instance never gets here, so
+                // this cannot wait for itself.
+                drop(state);
+                end(&shared);
                 return false;
             }
             state.terminating = true;
