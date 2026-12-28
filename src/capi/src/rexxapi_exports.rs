@@ -185,7 +185,8 @@ unsafe fn query(
     code(status)
 }
 
-/// A library registration.
+/// A library registration. A null library or procedure name registers nothing
+/// (`r[native.header.classic-functions.deviation.308]`).
 ///
 /// # Safety
 /// Each pointer as [`text`] or [`user_area`] asks.
@@ -197,6 +198,9 @@ unsafe fn register_library(
     user: *const c_char,
     drop_authority: usize,
 ) -> RexxReturnCode {
+    if library.is_null() || procedure.is_null() {
+        return code(capi::BAD_ENTRY);
+    }
     // SAFETY: the caller's guarantee, for each pointer.
     let status = unsafe {
         capi::register_library(

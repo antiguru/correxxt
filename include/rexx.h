@@ -1105,8 +1105,9 @@ char *REXXENTRY RexxGetVersionInformation(void);
  * Registers a subcommand handler with the API service: the environment name, the
  * library, the procedure in it, a 16-byte user area or `NULL`, and `RXSUBCOM_NONDROP`
  * where only the registering process may drop it. Answers `RXSUBCOM_OK`, `RXSUBCOM_DUP`
- * where the name is already registered for that library, and `RXSUBCOM_NOTINIT` where
- * the service is unreachable.
+ * where the name is already registered for that library, `RXSUBCOM_BADENTRY` where the
+ * library or the procedure is `NULL`, and `RXSUBCOM_NOTINIT` where the service is
+ * unreachable.
  */
 RexxReturnCode REXXENTRY RexxRegisterSubcomDll(CSTRING, CSTRING, CSTRING, CSTRING, size_t);
 /**
@@ -1153,9 +1154,10 @@ RexxReturnCode REXXENTRY RexxCallBack(CSTRING, size_t, CONSTRXSTRING *, short *,
  * Registers an external function with the API service: the function name, the library and the
  * procedure in it, looked up when the function is called. Only the registering process may
  * drop it. Answers `RXFUNC_OK`, `RXFUNC_DEFINED` where the name is already registered for that
- * library, and `RXFUNC_NOTINIT` where the service is unreachable. The same name registered
- * with another library answers `RXFUNC_OK` and keeps both registrations; a call then uses the
- * one most recently registered or looked up. See r[native.loading.classic-package].
+ * library, 1001 (`RXSUBCOM_BADENTRY`) where the library or the procedure is `NULL`, and
+ * `RXFUNC_NOTINIT` where the service is unreachable. The same name registered with another
+ * library answers `RXFUNC_OK` and keeps both registrations; a call then uses the one most
+ * recently registered or looked up. See r[native.loading.classic-package].
  */
 RexxReturnCode REXXENTRY RexxRegisterFunctionDll(CSTRING, CSTRING, CSTRING);
 /**
@@ -1185,8 +1187,9 @@ RexxReturnCode REXXENTRY RexxQueryFunction(CSTRING);
  * Registers an exit handler with the API service, for a `RexxStart` exit list to name:
  * the handler name, the library, the procedure in it, a 16-byte user area or `NULL`, and
  * `RXEXIT_NONDROP` where only the registering process may drop it. Answers `RXEXIT_OK`,
- * `RXEXIT_DUP` where the name is already registered for that library, and
- * `RXEXIT_NOTINIT` where the service is unreachable.
+ * `RXEXIT_DUP` where the name is already registered for that library, `RXEXIT_BADENTRY`
+ * where the library or the procedure is `NULL`, and `RXEXIT_NOTINIT` where the service is
+ * unreachable.
  */
 RexxReturnCode REXXENTRY RexxRegisterExitDll(CSTRING, CSTRING, CSTRING, CSTRING, size_t);
 /**
