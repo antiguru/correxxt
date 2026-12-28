@@ -1,4 +1,4 @@
-/* Three activities call one object's guarded method, each time from an INTERPRET, and each call
+/* Three activities call one object's guarded method, each time from a comparator, and each call
    sends messages that sleep while it holds the lock. */
 o = .o~new
 running = .array~new
@@ -27,5 +27,13 @@ say 'done' o~most
 ::method run
   use arg o
   do 2
-    interpret "answer = o~steps('bvsbs', o)"
+    .array~of(2, 1)~sortWith(.calling~new(o))
   end
+::class calling
+::method init
+  expose o
+  use arg o
+::method compare
+  expose o
+  answer = o~steps('bvsbs', o)
+  return 0

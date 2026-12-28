@@ -65,7 +65,7 @@ pub(crate) struct ClauseState {
     /// *enclosing* `INTERPRET` clause's own line, as an interpret-created activation
     /// delegates a `SIGNAL` to its parent rather than setting `SIGL` itself, so what ends
     /// up in `SIGL` is the parent's own currently-executing instruction -- the `INTERPRET`
-    /// clause -- and this field reproduces that observable answer (`run_fragment` runs
+    /// clause -- and this field reproduces that observable answer (the text runs
     /// inside the creating activation, not a nested one of its own).
     current_clause_line: usize,
     /// The index, in the running activation's own body, of the clause being

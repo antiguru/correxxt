@@ -47,9 +47,19 @@ const END_OF_BODY: Ended = Ended::Exited(None);
 /// first-instruction permission to.
 const NO_GRANT: u32 = u32::MAX;
 
-/// One activation's compiled body, owned so that a parked level keeps it.
+/// The code one level of [`Interp::drive`] runs, owned so that a parked level
+/// keeps it.
+pub(crate) enum Level {
+    /// The body of an activation.
+    Body(BodyLevel),
+    /// The text of an `INTERPRET`, or a line typed at an interactive pause,
+    /// on the activation of the clause it belongs to.
+    Text(Box<crate::run::Text>),
+}
+
+/// One activation's compiled body.
 #[derive(Clone)]
-pub(crate) struct Level {
+pub(crate) struct BodyLevel {
     pub(crate) program: Rc<Program>,
     pub(crate) plan: Rc<Plan>,
     pub(crate) chunk: Rc<Chunk>,
@@ -72,6 +82,8 @@ pub(crate) enum DriveStart {
 /// How [`Interp::drive_from`] stopped.
 pub(crate) enum Driven {
     Ended(Ended),
+    /// The text it started from ended with this `Flow`.
+    Text(Flow),
     /// A primitive method parked the activity, whose levels down to this floor
     /// are parked on it.
     Parked(usize),
@@ -98,7 +110,7 @@ pub(crate) struct ParkedLevel {
 /// as parked values until the continuation first runs: a pending
 /// continuation opens no arena block.
 pub(crate) struct RepliedLevel {
-    level: Level,
+    level: BodyLevel,
     registers: correxxt_core::Parked,
     temps: FrameId,
 }
@@ -140,6 +152,8 @@ enum Deliver {
     /// A `FORWARD CONTINUE`'s answer, as `RESULT`, its `>>>` line traced at
     /// the clause's value indent, which resuming the clause restores.
     ForwardContinue,
+    /// An `INTERPRET`'s text, whose `Flow` ends its clause.
+    Text,
 }
 
 /// What [`Interp::loop_test_entry`] made of a loop's header test region.
@@ -165,6 +179,9 @@ enum Suspended {
     /// The region parks at the op and resumes through
     /// [`Deliver::ForwardContinue`].
     ForwardContinue,
+    /// The region parks at the op for its `INTERPRET`'s text and resumes
+    /// through [`Deliver::Text`].
+    Text,
     /// A `GUARD`'s `WHEN` is to be tested: the region goes on to the
     /// condition's ops behind the op.
     Proceed,
@@ -195,6 +212,17 @@ enum Left {
     Parked,
     /// The activity's slice ended before the clause at this op.
     Sliced(u32),
+    /// The text it runs ended.
+    Text(Result<Flow, Failure>),
+}
+
+/// Where the level of a text goes on after a pass of [`Interp::ops_loop`]
+/// ended.
+enum TextStep {
+    /// At this op, a CATCH or FINALLY clause's.
+    At(u32),
+    /// Nowhere: this is what the text answers.
+    Ended(Result<Flow, Failure>),
 }
 
 /// How a pass of [`Interp::ops_loop`] ended.
@@ -1608,6 +1636,7 @@ impl Interp {
                                             Suspended::ForwardContinue => {
                                                 break 'entered Deliver::ForwardContinue;
                                             }
+                                            Suspended::Text => break 'entered Deliver::Text,
                                             Suspended::Proceed => {}
                                         },
                                         Err(failure) => break 'cold Err(failure),
@@ -1626,8 +1655,7 @@ impl Interp {
                                 Op::Escape { index: at } => {
                                     let clause = region_clause!();
                                     debug_assert_names_the_clause!(*at, "Escape");
-                                    let origin =
-                                        Box::new(self.leave_origin(code, index, source, clause));
+                                    let origin = self.leave_origin(code, index);
                                     let flow = match clause.kind {
                                         InstructionKind::Leave { name } => {
                                             Flow::Leave(name, origin)
@@ -2930,9 +2958,8 @@ impl Interp {
         chunk: &Chunk,
         source: Option<&ProgramSource>,
         pc: u32,
-        top: bool,
     ) -> Result<TestEntry, Failure> {
-        let counted = match self.count_clause_against_deadline(top) {
+        let counted = match self.count_clause_against_deadline(true) {
             Ok(counted) => counted,
             Err(Failure::Slice) => return Ok(TestEntry::Slice),
             Err(failure) => return Err(failure),
@@ -3275,13 +3302,10 @@ impl Interp {
         index: usize,
         source: Option<&ProgramSource>,
     ) -> Result<ObjRef, Failure> {
-        // The literals this chunk interns are interned after this count.
-        let interned_from = self.heap.immortal_count();
         let ran = self.run_kept_value_chunk(code, chunk, index, source);
         // Released on both paths, as `INTERPRET` releases its chunk's.
-        self.heap.release_immortal(interned_from, |handle| {
-            chunk.interned_values().any(|value| value == handle)
-        });
+        self.heap
+            .release_immortal(chunk.interned_values().collect());
         if !self.pinned_copies.is_empty() || self.site_hold_count != 0 {
             self.unpin_chunk_copies(chunk);
         }
@@ -3596,7 +3620,7 @@ impl Interp {
         arrival: Flow,
     ) -> Result<crate::run::FlatStep, Failure> {
         let iterated = match &arrival {
-            Flow::Iterate(_, origin) | Flow::Leave(_, origin) => Some(origin.index),
+            Flow::Iterate(_, origin) | Flow::Leave(_, origin) => Some(origin.index()),
             _ => None,
         };
         // The one boundary of a `LEAVE` or an `ITERATE` clause has run by now
@@ -3799,6 +3823,11 @@ impl Interp {
             ExecOutcome::Done(flow) => Ok(RegionEnd::Flowed(flow)),
             ExecOutcome::Proceed => return Suspended::Proceed,
             ExecOutcome::Forward(send) => return self.begin_forward(*send, top),
+            ExecOutcome::Interpret(text) => {
+                debug_assert!(top, "an INTERPRET ran in a value region");
+                self.activity.entering_text = Some(text);
+                return Suspended::Text;
+            }
             ExecOutcome::Park(_) => unreachable!("the loop above runs every park"),
             ExecOutcome::Split(value, prepared) => {
                 #[cfg(test)]
@@ -3928,13 +3957,23 @@ impl Interp {
                 return Err(Loud::op_not_driven("a guard frame ran off its own end").into());
             }
         };
-        let flow = self.leave_branch(code, &frame, Flow::Next)?;
+        let flow = self.leave_branch(code, source, &frame, Flow::Next)?;
         Ok(
             match self.settle(code, chunk, registers, base, flow, pc, start, end, source)? {
                 Settled::At(target) => BranchEnd::At(target),
                 Settled::Escaped(other) => BranchEnd::Escaped(other),
             },
         )
+    }
+}
+
+impl Level {
+    /// What it runs from.
+    fn chunk(&self) -> &Chunk {
+        match self {
+            Level::Body(level) => &level.chunk,
+            Level::Text(text) => &text.chunk,
+        }
     }
 }
 
@@ -3956,6 +3995,23 @@ impl Interp {
         self.activity.value_buffer = lent;
         match driven? {
             Driven::Ended(ended) => Ok(ended),
+            Driven::Text(_) => Err(Loud::text_off_its_clause().into()),
+            Driven::Parked(_) | Driven::Sliced { .. } => Err(Loud::scheduler_inconsistency(
+                "a wait outside every root driver and pinned frame",
+            )
+            .into()),
+        }
+    }
+
+    /// [`Interp::drive`] for `text`, a line typed at an interactive pause: the
+    /// pause waits for its `Flow` on this Rust stack.
+    pub(crate) fn drive_text(&mut self, text: Box<crate::run::Text>) -> Result<Flow, Failure> {
+        let lent = std::mem::take(&mut self.activity.value_buffer);
+        let driven = self.drive_from(DriveStart::Level(Level::Text(text)), false);
+        self.activity.value_buffer = lent;
+        match driven? {
+            Driven::Text(flow) => Ok(flow),
+            Driven::Ended(_) => Err(Loud::text_off_its_clause().into()),
             Driven::Parked(_) | Driven::Sliced { .. } => Err(Loud::scheduler_inconsistency(
                 "a wait outside every root driver and pinned frame",
             )
@@ -3988,7 +4044,7 @@ impl Interp {
                     // Truncated on the way out of each level, so a temp its
                     // chunk leaks does not outlive it.
                     let temps = self.roots.activity_mut().push_frame();
-                    let registers = arena.reserve(root.chunk.registers);
+                    let registers = arena.reserve(root.chunk().registers);
                     (
                         self.activity.parked_levels.len(),
                         root,
@@ -4040,15 +4096,31 @@ impl Interp {
                     )
                 }
             };
+        // What a text answered, for the `INTERPRET` clause that resumes.
+        let mut answered: Result<Flow, Failure> = Ok(Flow::Next);
         loop {
             let left = 'level: {
-                let code = body_of(&level.program, level.selector).map(|body| Code {
-                    body,
-                    symbols: &level.program.symbols,
-                    plan: Some(&level.plan),
-                });
-                let chunk: &Chunk = &level.chunk;
-                let source = Some(&level.program.source);
+                let chunk = level.chunk();
+                let (code, source, is_text) = match &level {
+                    Level::Body(level) => (
+                        body_of(&level.program, level.selector).map(|body| Code {
+                            body,
+                            symbols: &level.program.symbols,
+                            plan: Some(&level.plan),
+                        }),
+                        Some(&level.program.source),
+                        false,
+                    ),
+                    Level::Text(text) => (
+                        Some(Code {
+                            body: &text.fragment.body,
+                            symbols: &text.fragment.symbols,
+                            plan: Some(&text.plan),
+                        }),
+                        Some(&text.fragment.source),
+                        true,
+                    ),
+                };
                 loop {
                     // Whether the body ended by running off its end rather
                     // than at an `EXIT`, `RETURN` or error.
@@ -4060,6 +4132,24 @@ impl Interp {
                         let len = code.body.instructions.len();
                         loop {
                             let ran = match next {
+                                // A text runs on the activation of the clause
+                                // it belongs to, which is stopped there, so it
+                                // starts at its own first op. The frames below
+                                // `base` belong to the levels under it, and
+                                // every check stops there, so an escaping
+                                // `Flow` meets exactly the constructs the text
+                                // opened, in the order it opened them.
+                                Next::Body if is_text => {
+                                    let Some(at) = chunk.op_at(0) else {
+                                        break 'ended Err(Loud::chunk_map_too_short().into());
+                                    };
+                                    #[cfg(test)]
+                                    record_frame_floor(base);
+                                    self.ops_loop_steady(
+                                        code, chunk, registers, at, 0, len, source, base, NO_GRANT,
+                                        None,
+                                    )
+                                }
                                 // The activation's own `pc` is where a body is entered at -- `0`
                                 // for a program, a label's index for a `CALL`, a handler's for a
                                 // trap -- and `apply_flow` is what moves it afterwards.
@@ -4121,7 +4211,12 @@ impl Interp {
                                     // The clause was counted when the slice
                                     // ended at it.
                                     self.clause_countdown += 1;
-                                    match self.grant_for(code, chunk, at) {
+                                    let grant = if is_text {
+                                        Some(NO_GRANT)
+                                    } else {
+                                        self.grant_for(code, chunk, at)
+                                    };
+                                    match grant {
                                         Some(grant) => self.ops_loop_steady(
                                             code, chunk, registers, at, 0, len, source, base,
                                             grant, None,
@@ -4154,6 +4249,17 @@ impl Interp {
                                                 code, chunk, registers, source, base, len, parked,
                                                 ended,
                                             ),
+                                            Deliver::Text => {
+                                                let ran = std::mem::replace(
+                                                    &mut answered,
+                                                    Ok(Flow::Next),
+                                                )
+                                                .map(RegionEnd::Flowed);
+                                                self.leave_interpret(
+                                                    code, chunk, registers, source, base, len,
+                                                    parked, ran,
+                                                )
+                                            }
                                         },
                                         None => Err(Loud::op_not_driven("a parked call").into()),
                                     }
@@ -4170,6 +4276,19 @@ impl Interp {
                                 }
                             };
                             let flow = match ran {
+                                // A text answers its clause, whose activation
+                                // owns the traps.
+                                ran @ (Ok(Exit::Flow(_)) | Err(_)) if is_text => {
+                                    match self
+                                        .leave_text(code, chunk, registers, source, base, len, ran)
+                                    {
+                                        TextStep::At(at) => {
+                                            next = Next::At(at);
+                                            continue;
+                                        }
+                                        TextStep::Ended(ended) => break 'level Left::Text(ended),
+                                    }
+                                }
                                 Ok(Exit::Flow(flow)) => flow,
                                 Ok(Exit::At(at)) => {
                                     next = Next::At(at);
@@ -4177,8 +4296,11 @@ impl Interp {
                                 }
                                 Ok(Exit::Slice(at)) => {
                                     if self.split_due() {
+                                        let Level::Body(level) = &level else {
+                                            break 'ended Err(Loud::text_off_its_clause().into());
+                                        };
                                         break 'ended self
-                                            .split_level(&level, registers, base, at)
+                                            .split_level(level, registers, base, at)
                                             .map(|()| END_OF_BODY);
                                     }
                                     debug_assert!(
@@ -4309,7 +4431,7 @@ impl Interp {
                                 flow
                             };
                             loop {
-                                match self.apply_flow(code, flow) {
+                                match self.apply_flow(code, source, flow) {
                                     Ok(Some(ended)) => break 'ended Ok(ended),
                                     Ok(None) => break,
                                     // A `LEAVE` or `ITERATE` that matched nothing raises
@@ -4400,7 +4522,7 @@ impl Interp {
                             self.record_failure_at(source, instruction, indent);
                         }
                         match self.offer_to_trap(failure) {
-                            Ok(flow) => match self.apply_flow(code, flow) {
+                            Ok(flow) => match self.apply_flow(code, source, flow) {
                                 Ok(Some(ended)) => Ok(ended),
                                 Ok(None) => {
                                     next = Next::Body;
@@ -4444,7 +4566,7 @@ impl Interp {
                         base,
                     });
                     temps = self.roots.activity_mut().push_frame();
-                    registers = arena.reserve(level.chunk.registers);
+                    registers = arena.reserve(level.chunk().registers);
                     base = self.activity.frames.len();
                     next = Next::Body;
                     #[cfg(test)]
@@ -4453,6 +4575,47 @@ impl Interp {
                     count_stackless_entry();
                 }
                 Left::Resumed(caller) => level = caller,
+                Left::Text(mut ran) => {
+                    // Released on both paths, as a body's are above.
+                    arena.release(registers);
+                    self.roots.activity_mut().pop_frame(temps);
+                    let Level::Text(text) = &level else {
+                        return Err(Loud::text_off_its_clause().into());
+                    };
+                    pinned!(
+                        self,
+                        crate::pinning::PinKind::Interpret,
+                        self.end_text(text, &mut ran)
+                    );
+                    if self.activity.parked_levels.len() == floor {
+                        return ran.map(Driven::Text);
+                    }
+                    let Some(ParkedLevel {
+                        level: Some(caller),
+                        registers: caller_registers,
+                        temps: caller_temps,
+                        base: caller_base,
+                    }) = self.activity.parked_levels.pop()
+                    else {
+                        return Err(Loud::op_not_driven("a parked level").into());
+                    };
+                    registers = arena.unpark(caller_registers);
+                    temps = caller_temps;
+                    base = caller_base;
+                    let clause = match std::mem::replace(&mut level, caller) {
+                        Level::Text(text) => text.clause,
+                        Level::Body(_) => None,
+                    };
+                    let Some(clause) = clause else {
+                        return Err(Loud::text_off_its_clause().into());
+                    };
+                    answered = pinned!(
+                        self,
+                        crate::pinning::PinKind::Interpret,
+                        self.finish_interpret(clause, ran)
+                    );
+                    next = Next::Resume;
+                }
                 Left::Parked => {
                     if let Some(park) = self.activity.native_park.as_ref() {
                         let reason = park.reason();
@@ -4488,7 +4651,7 @@ impl Interp {
     #[inline(never)]
     fn split_level(
         &mut self,
-        level: &Level,
+        level: &BodyLevel,
         registers: RegFrame<'_>,
         base: usize,
         at: u32,
@@ -4606,7 +4769,7 @@ impl Interp {
             moved.set(index, value);
         }
         self.activity.parked_levels.push(ParkedLevel {
-            level: Some(level),
+            level: Some(Level::Body(level)),
             registers: arena.park(moved),
             temps,
             base: 0,
@@ -4614,9 +4777,16 @@ impl Interp {
     }
 
     /// The body the callee a call op of `caller` entered runs: [`Interp::
-    /// prepare_level`]'s, or `None` where that is `caller`'s own.
+    /// prepare_level`]'s, or `None` where that is `caller`'s own. An
+    /// `INTERPRET` of `caller` runs its text.
     fn callee_level(&mut self, caller: &Level) -> Result<Option<Level>, Failure> {
+        if let Some(text) = self.activity.entering_text.take() {
+            return Ok(Some(Level::Text(text)));
+        }
         self.record_call_convention();
+        let Level::Body(caller) = caller else {
+            return self.running_level().map(Some);
+        };
         let running = self.activation();
         // An internal routine entered after the first `SetTrace` or
         // `SetThreadTrace` prints every line (`r[native.threads.trace]`), so it
@@ -4694,6 +4864,7 @@ impl Interp {
             Deliver::Send => self.finish_send_op(chunk, registers, parked.at, ended),
             Deliver::Flow(_) => Err(Loud::op_not_driven("a parked CALL resumed mid-region").into()),
             Deliver::Exec => Err(Loud::op_not_driven("a parked instruction with a callee").into()),
+            Deliver::Text => Err(Loud::text_off_its_clause().into()),
             Deliver::ForwardReturn | Deliver::ForwardContinue => {
                 return self
                     .resume_forward(code, chunk, registers, source, base, len, parked, ended);
@@ -4788,6 +4959,7 @@ impl Interp {
                     .map(RegionEnd::Flowed);
                 return self.leave_parked(code, chunk, registers, source, base, len, parked, ran);
             }
+            Deliver::Text => Err(Loud::text_off_its_clause().into()),
             Deliver::ForwardReturn | Deliver::ForwardContinue => {
                 let ran = self.settle_parked_forward(parked.deliver, sent);
                 return self.leave_parked(code, chunk, registers, source, base, len, parked, ran);
@@ -4913,126 +5085,84 @@ impl Interp {
         )
     }
 
-    /// `run_bounded`'s chunk arm: the instructions of `[start, end)`, run from
-    /// `chunk`'s ops.
-    #[inline]
-    pub(crate) fn run_bounded_from_chunk(
-        &mut self,
-        code: &Code<'_>,
-        chunk: &Chunk,
-        registers: RegFrame<'_>,
-        start: usize,
-        end: usize,
-        source: Option<&ProgramSource>,
-    ) -> Result<Flow, Failure> {
-        let Some(at) = chunk.op_at(start) else {
-            return Err(Loud::chunk_map_too_short().into());
-        };
-        self.run_ops(code, chunk, registers, at, start, end, source)
-    }
-
-    /// Runs `chunk`'s ops from op `at` until one of them produces a `Flow`
-    /// that `[start, end]` does not absorb, and answers that `Flow`.
+    /// [`Interp::leave_parked`] for an `INTERPRET` clause whose text has ended,
+    /// out of line, so that the loop of [`Interp::drive_levels`] holds no
+    /// second copy of it.
     #[expect(
         clippy::too_many_arguments,
         reason = "one caller, and every argument is a value it already holds"
     )]
-    // Bundling the range-invariant arguments into a struct was tried and
-    // rejected (58fa69950). It does what it promises to `instructions:u` -- 6
-    // fewer per range entry, 1 fewer per `Op::Generic` clause -- and on
-    // `cycles:u` it moved `bench/programs/emptyloop.rex` the wrong way: the
-    // compiled arm from 8.63 to 9.12 billion cycles, while the tree-walking arm
-    // then beside it, which never entered this function, went from 8.61 to 7.96.
-    // Reproduced across two sittings and two builds, with branch misses at
-    // 70,000 out of 6.3 billion branches either way, so it is not prediction.
-    // No mechanism below "the layout changed" was found, and a change with that
-    // profile is not worth 7 instructions.
-    fn run_ops(
+    #[inline(never)]
+    fn leave_interpret(
         &mut self,
         code: &Code<'_>,
         chunk: &Chunk,
         registers: RegFrame<'_>,
-        at: u32,
-        start: usize,
-        end: usize,
         source: Option<&ProgramSource>,
-    ) -> Result<Flow, Failure> {
-        // The frames below this length belong to the levels that entered
-        // before this one, and every check here stops at it. **This is the
-        // whole of what makes one stack safe to share**: `settle` walks down
-        // to it and no further, so an escaping `Flow` meets exactly the
-        // constructs this level opened, in the order it opened them.
-        let base = self.activity.frames.len();
-        #[cfg(test)]
-        record_frame_floor(base);
-        let mut at = at;
-        let mut failed = None;
-        let flow = loop {
-            let ran = match failed.take() {
-                Some(failure) => Err(failure),
-                None => self.run_ops_from(code, chunk, registers, at, start, end, source, base),
-            };
-            match ran {
-                // A CATCH clause of a block this range has open
-                // (`r[instr.catch.covers]`).
-                Err(failure) => match self.catch_failure(code, source, base, failure) {
-                    Ok(Caught::At(entry)) => at = entry,
-                    // A handler's EXIT leaves through the FINALLY clauses of
-                    // the blocks still open, as any EXIT does
-                    // (`r[instr.finally.runs]`).
-                    Ok(Caught::Exit(value)) => match self.settle(
-                        code,
-                        chunk,
-                        registers,
-                        base,
-                        Flow::Exit(value),
-                        at,
-                        start,
-                        end,
-                        source,
-                    ) {
-                        Ok(Settled::At(entry)) => at = entry,
-                        Ok(Settled::Escaped(flow)) => break Ok(flow),
-                        Err(failure) => failed = Some(failure),
-                    },
-                    Err(failure) => break Err(failure),
+        base: usize,
+        len: usize,
+        parked: ParkedCall,
+        ran: Result<RegionEnd, Failure>,
+    ) -> Result<Exit, Failure> {
+        self.leave_parked(code, chunk, registers, source, base, len, parked, ran)
+    }
+
+    /// Where the level of a text goes on after a pass over its ops answered
+    /// `ran`: at a CATCH or FINALLY clause of a block the text has open, or
+    /// nowhere, its blocks closed.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one caller, and every argument is a value it already holds"
+    )]
+    #[inline(never)]
+    fn leave_text(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
+        source: Option<&ProgramSource>,
+        base: usize,
+        len: usize,
+        ran: Result<Exit, Failure>,
+    ) -> TextStep {
+        let mut failure = match ran {
+            Ok(Exit::Flow(flow)) => return TextStep::Ended(Ok(flow)),
+            Ok(_) => Loud::text_off_its_clause().into(),
+            Err(failure) => failure,
+        };
+        let ended = loop {
+            // A CATCH clause of a block this text has open
+            // (`r[instr.catch.covers]`).
+            match self.catch_failure(code, source, base, failure) {
+                Ok(Caught::At(at)) => return TextStep::At(at),
+                // A handler's EXIT leaves through the FINALLY clauses of
+                // the blocks still open, as any EXIT does
+                // (`r[instr.finally.runs]`).
+                Ok(Caught::Exit(value)) => match self.settle(
+                    code,
+                    chunk,
+                    registers,
+                    base,
+                    Flow::Exit(value),
+                    0,
+                    0,
+                    len,
+                    source,
+                ) {
+                    Ok(Settled::At(at)) => return TextStep::At(at),
+                    Ok(Settled::Escaped(flow)) => break Ok(flow),
+                    Err(next) => failure = next,
                 },
-                flow => break flow,
+                Err(failure) => break Err(failure),
             }
         };
         // A `Flow` that left through `settle` has already popped every frame
         // this level opened, so this fires only where a `Failure` unwound past
-        // them -- the point the `Vec` local to this call used to be dropped at.
+        // them.
         if self.activity.frames.len() > base {
             self.unwind_frames(base);
         }
-        flow
-    }
-
-    /// [`Interp::run_ops`]' body, with the frame stack's floor already taken.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "one caller, and every argument is a value it already holds"
-    )]
-    fn run_ops_from(
-        &mut self,
-        code: &Code<'_>,
-        chunk: &Chunk,
-        registers: RegFrame<'_>,
-        at: u32,
-        start: usize,
-        end: usize,
-        source: Option<&ProgramSource>,
-        base: usize,
-    ) -> Result<Flow, Failure> {
-        match self.ops_loop::<false, false>(
-            code, chunk, registers, at, start, end, source, base, NO_GRANT, None,
-        )? {
-            Exit::Flow(flow) => Ok(flow),
-            Exit::At(_) | Exit::Parked | Exit::Slice(_) => {
-                Err(Loud::op_not_driven("a handoff or a park outside a driven body").into())
-            }
-        }
+        TextStep::Ended(ended)
     }
 
     /// [`Interp::ops_loop`]'s instance for a body [`Interp::drive`] runs.
@@ -5056,7 +5186,7 @@ impl Interp {
         grant: u32,
         resume: Option<ParkedCall>,
     ) -> Result<Exit, Failure> {
-        self.ops_loop::<false, true>(
+        self.ops_loop::<false>(
             code, chunk, registers, at, start, end, source, base, grant, resume,
         )
     }
@@ -5080,7 +5210,7 @@ impl Interp {
         source: Option<&ProgramSource>,
         base: usize,
     ) -> Result<Exit, Failure> {
-        self.ops_loop::<true, true>(
+        self.ops_loop::<true>(
             code, chunk, registers, at, start, end, source, base, NO_GRANT, None,
         )
     }
@@ -5111,17 +5241,26 @@ impl Interp {
     }
 
     /// Runs `chunk`'s ops from op `at` until one of them produces a `Flow`
-    /// that `[start, end]` does not absorb. Under `TOP` the range is a body
-    /// [`Interp::drive`] runs, and a call op parks its clause region for its
-    /// callee; `grant` is the op of the clause the first-instruction
+    /// that `[start, end]` does not absorb, or a call op parks its clause
+    /// region for its callee; `grant` is the op of the clause the first-instruction
     /// permission goes to, and `resume` a parked region whose callee has
     /// ended and whose answer is delivered, run on first.
     #[expect(
         clippy::too_many_arguments,
         reason = "every argument is a value each caller already holds"
     )]
+    // Bundling the range-invariant arguments into a struct was tried and
+    // rejected (58fa69950). It does what it promises to `instructions:u` -- 6
+    // fewer per range entry, 1 fewer per `Op::Generic` clause -- and on
+    // `cycles:u` it moved `bench/programs/emptyloop.rex` the wrong way: the
+    // compiled arm from 8.63 to 9.12 billion cycles, while the tree-walking arm
+    // then beside it, which never entered this function, went from 8.61 to 7.96.
+    // Reproduced across two sittings and two builds, with branch misses at
+    // 70,000 out of 6.3 billion branches either way, so it is not prediction.
+    // No mechanism below "the layout changed" was found, and a change with that
+    // profile is not worth 7 instructions.
     #[inline(always)]
-    fn ops_loop<const GRANTING: bool, const TOP: bool>(
+    fn ops_loop<const GRANTING: bool>(
         &mut self,
         code: &Code<'_>,
         chunk: &Chunk,
@@ -5261,7 +5400,7 @@ impl Interp {
                             }
                             // Counted ahead of everything the clause's opening does, so a slice
                             // that ends here leaves it to be opened afresh from `pc`.
-                            let counted = match self.count_clause_against_deadline(TOP) {
+                            let counted = match self.count_clause_against_deadline(true) {
                                 Ok(counted) => counted,
                                 Err(Failure::Slice) => return Ok(Exit::Slice(pc)),
                                 Err(failure) => return Err(failure),
@@ -5275,7 +5414,7 @@ impl Interp {
                                 *op_index,
                                 *op_end,
                                 &mut granting,
-                                TOP,
+                                true,
                                 counted,
                             )?;
                             // Where this region starts, which is where `=` at an
@@ -5301,7 +5440,7 @@ impl Interp {
                                 end,
                                 from,
                                 &mut header,
-                                TOP,
+                                true,
                             )? {
                                 ClauseExit::At(next) => {
                                     pc = next;
@@ -5320,7 +5459,7 @@ impl Interp {
                             }
                             // Counted ahead of everything the clause's opening does, so a slice
                             // that ends here leaves it to be opened afresh from `pc`.
-                            let counted = match self.count_clause_against_deadline(TOP) {
+                            let counted = match self.count_clause_against_deadline(true) {
                                 Ok(counted) => counted,
                                 Err(Failure::Slice) => return Ok(Exit::Slice(pc)),
                                 Err(failure) => return Err(failure),
@@ -5334,7 +5473,7 @@ impl Interp {
                                 *op_index,
                                 *op_end,
                                 &mut granting,
-                                TOP,
+                                true,
                                 counted,
                             )?;
                             // Where this region starts, which is where `=` at an
@@ -5419,7 +5558,7 @@ impl Interp {
                         // boundary's. The condition's ops and `LoopTested`
                         // run as the region's ops.
                         Op::LoopTest { .. } => {
-                            match self.loop_test_entry(code, chunk, source, pc, TOP)? {
+                            match self.loop_test_entry(code, chunk, source, pc)? {
                                 TestEntry::Region(parked) => {
                                     resume = Some(parked);
                                     pc = u32::MAX;
@@ -5462,7 +5601,6 @@ impl Interp {
                                     source,
                                     pc,
                                     *index,
-                                    TOP,
                                     (base, start, end),
                                 )
                             {
@@ -5477,7 +5615,7 @@ impl Interp {
                             // The pass's header clause, counted here so a
                             // slice that ends at it leaves this op to run
                             // afresh.
-                            let counted = match self.count_clause_against_deadline(TOP) {
+                            let counted = match self.count_clause_against_deadline(true) {
                                 Ok(counted) => counted,
                                 Err(Failure::Slice) => return Ok(Exit::Slice(pc)),
                                 Err(failure) => return Err(failure),
@@ -5526,7 +5664,7 @@ impl Interp {
                     end,
                     from,
                     &mut header,
-                    TOP,
+                    true,
                 )? {
                     ClauseExit::At(next) => {
                         pc = next;
@@ -5825,14 +5963,14 @@ impl Interp {
                         .kind
                     {
                         FrameKind::Select(frame) => {
-                            flow = self.leave_branch(code, &frame, other)?;
+                            flow = self.leave_branch(code, source, &frame, other)?;
                         }
                         FrameKind::Block(frame) => {
                             let resume = SelectResume {
                                 done: frame.resume,
                                 left: frame.resume,
                             };
-                            flow = self.leave_select(code, frame.label, resume, other)?;
+                            flow = self.leave_select(code, source, frame.label, resume, other)?;
                         }
                         FrameKind::Guard(guard) => match self.settle_guard(
                             code,
@@ -5880,6 +6018,7 @@ impl Interp {
     fn leave_branch(
         &mut self,
         code: &Code<'_>,
+        source: Option<&ProgramSource>,
         frame: &SelectFrame,
         flow: Flow,
     ) -> Result<Flow, Failure> {
@@ -5903,6 +6042,7 @@ impl Interp {
             Branch::Otherwise => {
                 return self.leave_otherwise(
                     code,
+                    source,
                     frame.select,
                     frame.label,
                     frame.end,
@@ -5911,7 +6051,7 @@ impl Interp {
                 );
             }
         };
-        let flow = self.leave_select(code, frame.label, frame.resume, flow)?;
+        let flow = self.leave_select(code, source, frame.label, frame.resume, flow)?;
         // A `LEAVE` or `ITERATE` that nothing around this `SELECT` can select
         // fails as it runs, so its branch never finishes and owes no boundary
         // (`r[instr.leave.error.trap]`).
@@ -6019,7 +6159,7 @@ impl Interp {
 
 /// Asserts, in debug, that the op naming instruction `named` from inside the
 /// region of clause `index` names that region's own clause. Out of line, so
-/// that what the message needs isn't on the stack of a nested `INTERPRET`.
+/// that what the message needs isn't in the frame of the driver's loop.
 #[cfg_attr(debug_assertions, inline(never))]
 fn debug_assert_names_the_clause(named: u32, index: usize, op: &str) {
     debug_assert_eq!(
