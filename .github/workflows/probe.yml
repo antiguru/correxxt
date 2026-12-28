@@ -19,16 +19,15 @@ jobs:
         with:
           cache-key: macos-intel-probe
           cache-save-if: false
-      - run: cargo test --locked -p correxxt --features nightly --no-run --lib --test signals --test rxunixsys_results
-      - name: The halt during a read, thirty times
-        if: always()
-        run: for i in $(seq 30); do cargo test --locked -q -p correxxt --features nightly --test signals -- a_halt_during_a_read_reaches 2>&1 | grep -E 'test result|the write|panicked' | cut -c1-60; done | sort | uniq -c
-      - name: The user lookups
-        if: always()
-        run: cargo test --locked -p correxxt --features nightly --test rxunixsys_results -- rxunixsys_answers
-      - name: The stream programs, thirty times
-        if: always()
+      - run: cargo test --locked -p correxxt --features nightly --no-run --lib
+      - name: The held read alone, as on main and as changed
         run: |
-          for i in $(seq 30); do
-            if cargo test --locked -q -p correxxt --features nightly --lib -- --exact builtin::oosockets::stream::tests::stream_programs > out 2>&1; then echo ok $i; else echo FAILED $i; grep -a -A90 'failure:' out | cut -c1-160; fi
+          cd src/correxxt/tests/oosockets_stream_cases
+          cp held ../new; grep -v '^s~available$' held > ../old; diff ../old ../new || true; rm *; cd -
+          for how in old new; do
+            cp src/correxxt/tests/$how src/correxxt/tests/oosockets_stream_cases/held; ok=0; bad=0
+            for i in $(seq 300); do
+              if cargo test --locked -q -p correxxt --features nightly --lib -- --exact builtin::oosockets::stream::tests::stream_programs > out 2>&1; then ok=$((ok+1)); else bad=$((bad+1)); grep -a -A3 'actual:' out; fi
+            done
+            echo "held $how: $ok passed, $bad failed"
           done

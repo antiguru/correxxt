@@ -25,13 +25,16 @@ rc> 0
 out> 97.2
 
 # while a read is under way, chars counts what came before it; once closed,
-# nothing until the read ends; then what came before the close is read
+# nothing until the read ends; then what came before the close is read. The
+# bytes can come while available runs, which then counts them and leaves them
+# with the system: the second available takes them in before the hold
 program
 srv = oo:TCPServerSocket~new(0, "127.0.0.1")
 s = .HeldSocket~new("127.0.0.1", srv~localPort)
 c = srv~accept
 c~charOut("abc")
 loop 100 while s~available == 0; call SysSleep 0.05; end
+s~available
 s~hold
 say s~chars s~available s~lines s~readable(0)
 s~close
