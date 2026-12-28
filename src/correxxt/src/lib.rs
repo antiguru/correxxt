@@ -3910,11 +3910,11 @@ impl Interp {
     /// What `SAY` writes: `line` and its newline.
     #[inline(always)]
     pub(crate) fn write_out_line(&mut self, line: &[u8]) {
-        // The line and its newline in one growth, so a long line is never
-        // moved to make room for the newline.
-        self.out.reserve(line.len() + 1);
+        // The line and its line end in one growth, so a long line is never
+        // moved to make room for the line end.
+        self.out.reserve(line.len() + version::LINE_END.len());
         self.out.extend_from_slice(line);
-        self.out.push(b'\n');
+        self.out.extend_from_slice(version::LINE_END);
         self.output_lines.wrote(self.out.len());
         if self.out.len() > self.say_bound {
             self.hand_over_stdout();

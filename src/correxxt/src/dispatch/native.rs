@@ -437,6 +437,13 @@ static LIBRARY_REXX_METHODS: &[NativeExternal] = &[
         Receiver::Unread,
     ),
     implemented(
+        "correxxt_file_line_end",
+        Family::File,
+        Arity::Fixed(0),
+        super::files::line_end,
+        Receiver::Unread,
+    ),
+    implemented(
         "file_case_sensitive",
         Family::File,
         Arity::Fixed(0),

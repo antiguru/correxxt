@@ -874,7 +874,7 @@ impl Interp {
         // go through `Redirect` at all -- has just matched `Body::Array`. An
         // array of no items renders empty, which is what that answers.
         let items = self.array_slots_of(value).unwrap_or_default();
-        self.unsent_array_string(&items, b"\n")
+        self.unsent_array_string(&items, crate::version::LINE_END)
     }
 
     #[allow(

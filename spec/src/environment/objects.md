@@ -63,7 +63,8 @@ object; and `ArgUtil` is ([the rule on it](r:class.index.argutil)). The
 entries that are not classes are `NIL`, `TRUE`, `FALSE`, `ENDOFLINE`,
 `REXXINFO`, `LOCAL` and `ENVIRONMENT`, and there are no others. `.true` is the
 string `1`, `.false` the string `0`, and `.endofline` the string of the one
-character `'0A'x`, the line end of the platform. `.nil` is the object that
+character `'0A'x`, the line end of the platform ([the line end on
+Windows](r:env.objects.line-end.windows) is two). `.nil` is the object that
 stands for the absence of an object (`isNil` [answers 1 for
 it](r:class.object.isnil)). `.rexxinfo` is the one `RexxInfo` object ([its
 rule](r:class.rexxinfo.creation)). The example prints the class entries in
@@ -111,6 +112,13 @@ ENDOFLINE ENVIRONMENT FALSE LOCAL NIL REXXINFO TRUE
 ```
 
 ## What `.local` holds
+
+r[env.objects.line-end.windows]
+On Windows the line end is a carriage return and a line feed, `'0D0A'x`.
+`.endofline` and `.rexxinfo~endofline` are that string, and the line that `SAY`
+writes, each line that `LINEOUT` writes, the lines of an array that becomes a
+string and the lines that `.File~writeLines` writes end with it. `writeLines`
+writes the system's line end also where a program has replaced `.endofline`.
 
 r[env.objects.local]
 `.local` holds, when a program starts, the five monitors `INPUT`, `OUTPUT`,

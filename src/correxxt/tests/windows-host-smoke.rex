@@ -59,4 +59,30 @@ call directory here
 if \.File~new('correxxt-host-dir/one.txt')~exists then exit 18
 call SysFileDelete 'correxxt-host-dir\one.txt'
 call SysRmDir 'correxxt-host-dir'
+/* spec: env.objects.line-end.windows */
+if c2x(.endOfLine) \== '0D0A' | .RexxInfo~endOfLine \== '0d0a'x then exit 19
+if .array~of('a', 'b')~makeString \== 'a' || '0d0a'x || 'b' then exit 20
+file = 'correxxt-host-lines.txt'
+call lineout file, 'ab'
+call lineout file
+if charin(file, 1, 4) \== 'ab' || '0d0a'x then exit 21
+call stream file, 'c', 'close'
+call SysFileDelete file
+saved = .endOfLine
+.environment~endOfLine = 'EOL'
+.File~writeLines(file, .array~of('a', 'b'), 'R')
+.environment~endOfLine = saved
+if charin(file, 1, 10) \== 'a' || '0d0a'x || 'b' || '0d0a'x then exit 22
+call stream file, 'c', 'close'
+call SysFileDelete file
+lines.0 = 2
+lines.1 = 'a'
+lines.2 = 'b'
+/* A program file, since cmd takes the outer quotes off a command with two quoted parts. */
+reader = 'correxxt-host-reader.rex'
+call lineout reader, 'say c2x(charin(, , 6))'
+call lineout reader
+address system '"'.RexxInfo~executable'"' reader with input stem lines. output stem got.
+call SysFileDelete reader
+if got.1 \== '610D0A620D0A' then exit 23
 exit 0

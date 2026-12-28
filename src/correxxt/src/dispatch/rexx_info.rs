@@ -229,7 +229,7 @@ fn end_of_line(
     _receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    Ok(Some(interp.text(b"\n")))
+    Ok(Some(interp.text(crate::version::LINE_END)))
 }
 
 /// Always `SCIENTIFIC`.

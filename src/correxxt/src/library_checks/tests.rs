@@ -284,6 +284,7 @@ const CLASS_ONLY_RECEIVERS: &[&str] = &[
     "cmdhandler_handlers",
     "cmdhandler_register",
     "cmdhandler_deregister",
+    "correxxt_file_line_end",
     "file_case_sensitive",
     "file_list_roots",
     "file_search_path_impl",
