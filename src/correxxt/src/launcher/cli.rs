@@ -15,7 +15,7 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
             return 255;
         }
         Command::Help => {
-            let _ = std::io::stdout().write_all(super::HELP);
+            let _ = std::io::stdout().write_all(&super::with_line_ends(super::HELP));
             let _ = std::io::stdout().flush();
             return 0;
         }
