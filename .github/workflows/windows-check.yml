@@ -251,6 +251,34 @@ jobs:
           }
           if ($smoke.ExitCode -ne 0) { throw "RxSock smoke failed at check $($smoke.ExitCode)" }
 
+      - name: Check that the command's own lines end as on Windows
+        shell: pwsh
+        run: |
+          # Each line feed that the trace, an error report, the usage text, the help, the banner and
+          # a refused program write follows a carriage return.
+          function Test-LineEnds($label, $arguments) {
+            $out = Join-Path $env:RUNNER_TEMP 'line-ends.out'
+            $err = Join-Path $env:RUNNER_TEMP 'line-ends.err'
+            $started = @{ FilePath = './target/debug/rexx.exe'; RedirectStandardOutput = $out; RedirectStandardError = $err; NoNewWindow = $true; Wait = $true }
+            if ($arguments) { $started.ArgumentList = $arguments }
+            Start-Process @started
+            $bytes = [IO.File]::ReadAllBytes($out) + [IO.File]::ReadAllBytes($err)
+            $lines = 0
+            for ($i = 0; $i -lt $bytes.Length; $i++) {
+              if ($bytes[$i] -ne 10) { continue }
+              $lines++
+              if ($i -eq 0 -or $bytes[$i - 1] -ne 13) { throw "$label has a bare line feed at byte $i" }
+            }
+            if ($lines -lt 1) { throw "$label wrote no line" }
+          }
+          $traced = Join-Path $env:RUNNER_TEMP 'line-ends-trace.rex'
+          Set-Content -LiteralPath $traced -Value "trace r`nx = 1`nsay 1/0"
+          Test-LineEnds 'A trace and an error report' "`"$traced`""
+          Test-LineEnds 'The usage text' $null
+          Test-LineEnds 'The help' '-h'
+          Test-LineEnds 'The banner' '-v'
+          Test-LineEnds 'A missing program' 'correxxt-no-such-program.rex'
+
       - name: Check what commands and streams answer on Windows
         shell: pwsh
         run: |

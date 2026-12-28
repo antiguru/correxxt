@@ -11,17 +11,17 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
     crate::install_signal_handlers();
     let run = match super::read(args) {
         Command::Usage => {
-            let _ = std::io::stderr().write_all(super::USAGE);
+            let _ = std::io::stderr().write_all(&super::with_line_ends(super::USAGE));
             return 255;
         }
         Command::Help => {
-            let _ = std::io::stdout().write_all(super::HELP);
+            let _ = std::io::stdout().write_all(&super::with_line_ends(super::HELP));
             let _ = std::io::stdout().flush();
             return 0;
         }
         Command::Version => {
-            let mut banner = super::version_banner();
-            banner.push(b'\n');
+            let mut banner = super::with_line_ends(&super::version_banner()).into_owned();
+            banner.extend_from_slice(crate::version::LINE_END);
             let _ = std::io::stdout().write_all(&banner);
             let _ = std::io::stdout().flush();
             return 0;
@@ -37,7 +37,7 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
     if let Some(value) = std::env::var_os(crate::HASH_SEED_ENV)
         && let Err(message) = crate::parse_hash_seed(value.as_encoded_bytes())
     {
-        eprintln!("rexx: {message}");
+        refuse(&format!("rexx: {message}"));
         return 2;
     }
 
@@ -47,7 +47,7 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
     if let Some(value) = std::env::var_os(crate::HEAP_LIMIT_ENV)
         && let Err(message) = crate::parse_heap_limit(value.as_encoded_bytes())
     {
-        eprintln!("rexx: {message}");
+        refuse(&format!("rexx: {message}"));
         return 2;
     }
 
@@ -67,7 +67,7 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
                     invocation.with_switch_mode(crate::SwitchMode::Sim(config))
                 }
                 Err(error) => {
-                    eprintln!("rexx: REXX_SWITCH_MODE: {error}");
+                    refuse(&format!("rexx: REXX_SWITCH_MODE: {error}"));
                     return 2;
                 }
             }
@@ -75,9 +75,9 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
         Ok(mode) => match mode.strip_prefix("at:").map(str::parse) {
             Some(Ok(clause)) => invocation.with_switch_mode(crate::SwitchMode::AtClause(clause)),
             _ => {
-                eprintln!(
+                refuse(&format!(
                     "rexx: REXX_SWITCH_MODE is `every`, `at:K` or `sim[:SEED,...]`, not `{mode}`"
-                );
+                ));
                 return 2;
             }
         },
@@ -226,14 +226,21 @@ fn after_options(name: &[u8], alone: Invocation, report: (Vec<u8>, i32)) -> (Out
         return (outcome, status);
     }
     let (text, status) = report;
-    outcome.stderr.extend_from_slice(&text);
+    outcome
+        .stderr
+        .extend_from_slice(&super::with_line_ends(&text));
     (outcome, status)
 }
 
 /// Writes a report the launcher makes itself and exits with its status.
 fn report((text, status): (Vec<u8>, i32)) -> i32 {
-    let _ = std::io::stderr().write_all(&text);
+    let _ = std::io::stderr().write_all(&super::with_line_ends(&text));
     status
+}
+
+/// Writes the line `message` to standard error, for a run the command refuses.
+fn refuse(message: &str) {
+    let _ = std::io::stderr().write_all(&super::with_line_ends(format!("{message}\n").as_bytes()));
 }
 
 /// The status of the command for a run that ended with `outcome` and the status `status`: that of

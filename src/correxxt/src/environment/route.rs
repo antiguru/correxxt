@@ -195,7 +195,8 @@ impl Interp {
             return false;
         };
         // Only the line end the formatter appended: a traced clause
-        // ending in `'0a'x` is delivered with it.
+        // ending in `'0a'x` is delivered with it. A line kept on standard
+        // error gets the system's line end back (`env.objects.line-end.windows`).
         let mut line = self.trace.split_off(start);
         let ended = line.last() == Some(&b'\n');
         if ended {
@@ -283,13 +284,13 @@ impl Interp {
             Ok(Delivered::ToStandardError) => {
                 self.trace.extend_from_slice(&line);
                 if ended {
-                    self.trace.push(b'\n');
+                    self.trace.extend_from_slice(crate::version::LINE_END);
                 }
             }
             Ok(Delivered::ToStandardErrorAs(shown)) => {
                 self.trace.extend_from_slice(&shown);
                 if ended {
-                    self.trace.push(b'\n');
+                    self.trace.extend_from_slice(crate::version::LINE_END);
                 }
             }
             // A failure before the line reached a destination of the
@@ -298,7 +299,7 @@ impl Interp {
             Err(_) if to_standard_error => {
                 self.trace.extend_from_slice(&line);
                 if ended {
-                    self.trace.push(b'\n');
+                    self.trace.extend_from_slice(crate::version::LINE_END);
                 }
             }
             Err(_) if to_standard_output => self.write_out_line(&line),
