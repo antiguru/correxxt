@@ -2158,7 +2158,7 @@ char *&#160;</td><td class="memItemRight" valign="bottom"><b>RexxGetVersionInfor
 </div><div class="memdoc">
 
 <p>Registers an exit handler with the API service, for a <span class="tt">RexxStart</span> exit list to name: the handler name, the library, the procedure in it, a 16-byte user area or <span class="tt">NULL</span>, and <span class="tt">RXEXIT_NONDROP</span> where only the registering process may drop it. </p>
-<p>Answers <span class="tt">RXEXIT_OK</span>, <span class="tt">RXEXIT_DUP</span> where the name is already registered for that library, and <span class="tt">RXEXIT_NOTINIT</span> where the service is unreachable. </p>
+<p>Answers <span class="tt">RXEXIT_OK</span>, <span class="tt">RXEXIT_DUP</span> where the name is already registered for that library, <span class="tt">RXEXIT_BADENTRY</span> where the library or the procedure is <span class="tt">NULL</span>, and <span class="tt">RXEXIT_NOTINIT</span> where the service is unreachable. </p>
 
 </div>
 </div>
@@ -2216,7 +2216,7 @@ char *&#160;</td><td class="memItemRight" valign="bottom"><b>RexxGetVersionInfor
 </div><div class="memdoc">
 
 <p>Registers an external function with the API service: the function name, the library and the procedure in it, looked up when the function is called. </p>
-<p>Only the registering process may drop it. Answers <span class="tt">RXFUNC_OK</span>, <span class="tt">RXFUNC_DEFINED</span> where the name is already registered for that library, and <span class="tt">RXFUNC_NOTINIT</span> where the service is unreachable. The same name registered with another library answers <span class="tt">RXFUNC_OK</span> and keeps both registrations; a call then uses the one most recently registered or looked up. See <a href="../../spec/main/native/loading.html#r-native.loading.classic-package">native.loading.classic-package</a>. </p>
+<p>Only the registering process may drop it. Answers <span class="tt">RXFUNC_OK</span>, <span class="tt">RXFUNC_DEFINED</span> where the name is already registered for that library, 1001 (<span class="tt">RXSUBCOM_BADENTRY</span>) where the library or the procedure is <span class="tt">NULL</span>, and <span class="tt">RXFUNC_NOTINIT</span> where the service is unreachable. The same name registered with another library answers <span class="tt">RXFUNC_OK</span> and keeps both registrations; a call then uses the one most recently registered or looked up. See <a href="../../spec/main/native/loading.html#r-native.loading.classic-package">native.loading.classic-package</a>. </p>
 
 </div>
 </div>
@@ -2279,7 +2279,7 @@ char *&#160;</td><td class="memItemRight" valign="bottom"><b>RexxGetVersionInfor
 </div><div class="memdoc">
 
 <p>Registers a subcommand handler with the API service: the environment name, the library, the procedure in it, a 16-byte user area or <span class="tt">NULL</span>, and <span class="tt">RXSUBCOM_NONDROP</span> where only the registering process may drop it. </p>
-<p>Answers <span class="tt">RXSUBCOM_OK</span>, <span class="tt">RXSUBCOM_DUP</span> where the name is already registered for that library, and <span class="tt">RXSUBCOM_NOTINIT</span> where the service is unreachable. </p>
+<p>Answers <span class="tt">RXSUBCOM_OK</span>, <span class="tt">RXSUBCOM_DUP</span> where the name is already registered for that library, <span class="tt">RXSUBCOM_BADENTRY</span> where the library or the procedure is <span class="tt">NULL</span>, and <span class="tt">RXSUBCOM_NOTINIT</span> where the service is unreachable. </p>
 
 </div>
 </div>

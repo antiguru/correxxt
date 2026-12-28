@@ -2735,6 +2735,15 @@ code page 1252 that names a file with <code>ü</code> finds the file in ooRexx a
 correxxt; saved in UTF-8, it is the other way round. Ruled by the owner on
 2026-12-27 (#2362).</p>
 <p class="deviation-uses">Stated in <a href="conventions.html#r-conv.string.deviation.305"><code>conv.string.deviation.305</code></a>.</p>
+<h2 id="deviation-308"><a class="header" href="#deviation-308">308. A registration that names nothing to call</a></h2>
+<p>A host that registers a function, a subcommand handler or an exit handler with a
+<code>NULL</code> entry point, or with a <code>NULL</code> library or procedure name, gets <code>1001</code>, and
+nothing is registered
+(<a href="native/header.html#r-native.header.classic-functions.deviation.308">rule</a>). ooRexx answers <code>0</code> for
+a <code>NULL</code> entry point and holds the name as registered, though no program can call
+it, and it crashes for a <code>NULL</code> library or procedure name (upstream bug #2347).
+Ruled by the owner on 2026-12-28.</p>
+<p class="deviation-uses">Stated in <a href="native/header.html#r-native.header.classic-functions.deviation.308"><code>native.header.classic-functions.deviation.308</code></a>.</p>
 
                     </main>
 

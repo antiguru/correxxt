@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="the-header-files"><a class="header" href="#the-header-files">The header files</a></h1>
 <p class="references">rexxref: Rexx C++ Application Programming Interfaces</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-185">D185</a>, <a href="../deviations.html#deviation-257">D257</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-185">D185</a>, <a href="../deviations.html#deviation-257">D257</a>, <a href="../deviations.html#deviation-308">D308</a></p>
 <p>A native library, and a program that embeds the interpreter, is compiled
 against the header files that come with the interpreter, in the directory
 <code>include/</code> of this repository. This page states what those files declare
@@ -500,6 +500,14 @@ permission to remove that registration.</li>
 <li><code>RXFUNC_NOEMEM</code>: <code>1002</code>, memory allocation failed.</li>
 <li><code>RXFUNC_NOTINIT</code>: <code>1004</code>, the API service is unavailable.</li>
 </ul>
+<div class="rule" id="r-native.header.classic-functions.deviation.308"><a href="#r-native.header.classic-functions.deviation.308">[native.header.classic-functions.deviation.308]</a> <a class="deviation-link" href="../deviations.html#deviation-308">Deviation 308</a></div>
+<p>A registration of a function, a subcommand handler or an exit handler that names
+nothing to call answers <code>1001</code>, the value of <code>RXSUBCOM_BADENTRY</code> and
+<code>RXEXIT_BADENTRY</code>, and registers nothing. That is one by entry point
+(<code>RexxRegisterFunctionExe</code>, <code>RexxRegisterSubcomExe</code>, <code>RexxRegisterExitExe</code>) with
+a <code>NULL</code> entry point, and one by library (<code>RexxRegisterFunctionDll</code>,
+<code>RexxRegisterSubcomDll</code>, <code>RexxRegisterExitDll</code>) with a <code>NULL</code> library or a <code>NULL</code>
+procedure name.</p>
 <h3 id="classic-api-service-codes"><a class="header" href="#classic-api-service-codes">Classic API service codes</a></h3>
 <div class="rule" id="r-native.header.classic-service"><a href="#r-native.header.classic-service">[native.header.classic-service]</a></div>
 <p>These codes describe the outcome of an operation using the API service:</p>
