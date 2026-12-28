@@ -2308,7 +2308,7 @@ fn an_embedding_hosts_next_instance_reads_a_changed_package() {
 }
 
 /// An instance finds nothing of what a program left in an earlier one, also where it starts from
-/// the copy that its thread keeps of the installed library: twelve instances, some of them live at
+/// the copy that the process keeps of the installed library: twelve instances, some of them live at
 /// once, answer the same. With the same driver, the oracle's find the changed class and what is in
 /// `.environment`.
 // spec: env.objects.deviation.85
@@ -2322,14 +2322,17 @@ fn an_embedding_hosts_instances_find_nothing_of_earlier_ones() {
     );
 }
 
-/// A host that blocks SIGTERM to wait for it gets the signal, also while the thread its instance
-/// ran on waits for the next one.
+/// A program runs with the rights of the thread that calls `RexxStart`, not with those of a thread
+/// that ran one before: a thread that may not gain rights, and as root one that gave its user up.
 #[test]
-fn a_host_that_waits_for_a_signal_gets_it_after_an_instance() {
-    assert_eq!(
-        run_driver("hostsigwait", &[]),
-        ("SIGTERM\n".to_string(), String::new(), 0)
-    );
+fn a_program_has_the_rights_of_the_hosts_thread_that_starts_it() {
+    let output = Command::new("id").arg("-u").output().expect("`id` runs");
+    let user = String::from_utf8(output.stdout).expect("a number");
+    let user = user.trim_end();
+    let given_up = if user == "0" { "65534" } else { user };
+    let first = format!("NoNewPrivs:\t0\n{user}\n");
+    let expected = format!("{}NoNewPrivs:\t1\n{given_up}\n{first}", first.repeat(3));
+    assert_eq!(run_driver("hostrights", &[]), (expected, String::new(), 0));
 }
 
 /// A host forks 200 children, each right after an interpreter of its own ended: programs run in

@@ -41,6 +41,7 @@ suite](design/testing.md#the-bsf4oorexx-suite) the `bsf4oorexx` job.
 | `upstream-tier` | the complement, `--ignore-default-filter -E 'not default()'`, with the submodule and the oracle build |
 | `upstream-interface` | the [generated tables](generated-files.md) and `include/` against the pinned sources |
 | `doctest` | the doc tests, and the Rust and C API documentation |
+| `clippy` | clippy on every target, and the build with `--cfg sendable_refs`, which fails where [the copy that interpreters start from](design/architecture.md#concurrency) holds an `Rc` |
 | `msrv-standalone` | every target's build, the `standalone` profile's unit tests (`--lib`) and the doc tests, on the toolchain that `rust-version` declares |
 | `i686-check` | `cargo check` of every target for 32-bit x86 |
 | `i686` | the `standalone` profile with Rust's i686 Linux toolchain as the host: on a pull request the unit tests and the native API and integration binaries its filter names, on `main` and by hand the whole profile |

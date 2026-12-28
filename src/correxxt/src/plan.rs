@@ -16,6 +16,7 @@ use correxxt_parse::{
     Signal, SymbolId, SymbolTable, Tail, Trace, Use, VariableRef, compound_parts,
 };
 use std::rc::Rc;
+use std::sync::{self, Arc};
 
 /// A loaded program's identity: a slot of [`Programs`] in the low half and
 /// the generation it was issued under in the high half. Never reused, so an
@@ -62,7 +63,7 @@ impl ProgramId {
 /// A package object's hold on its program. The program is freed at the first
 /// collection after the last hold is dropped.
 #[derive(Clone, Debug)]
-pub(crate) struct ProgramHold(#[allow(dead_code)] Rc<ProgramId>);
+pub(crate) struct ProgramHold(#[allow(dead_code)] Arc<ProgramId>);
 
 /// One slot of [`Programs`]: the id it answers to and that id's program.
 /// A freed slot holds an id not yet issued.
@@ -79,7 +80,7 @@ struct PackageSlot {
     package: Option<ObjRef>,
     /// The holds of every package object over this program, once one is
     /// built. A program no package object was built for is never freed.
-    holds: Option<std::rc::Weak<ProgramId>>,
+    holds: Option<sync::Weak<ProgramId>>,
 }
 
 /// Every program the loader has issued an id for, and what stands for each
@@ -99,6 +100,21 @@ pub(crate) struct Programs {
 }
 
 impl Programs {
+    /// A copy that shares no `Rc` with these.
+    pub(crate) fn detached(&self) -> Programs {
+        #[cfg(sendable_refs)]
+        const {
+            // What the two rows hold but for the `Rc` made anew below.
+            const fn sendable<T: Send>() {}
+            sendable::<(ProgramId, LoadedProgram, PackageSlot)>();
+        }
+        let mut copy = self.clone();
+        for ProgramSlot { id: _, program } in &mut copy.slots {
+            *program = (program.as_deref()).map(|program| Rc::new(program.clone()));
+        }
+        copy
+    }
+
     /// Files `program` under a fresh id.
     pub(crate) fn insert(&mut self, program: Rc<LoadedProgram>) -> ProgramId {
         self.live += 1;
@@ -160,9 +176,9 @@ impl Programs {
     pub(crate) fn set_package(&mut self, id: ProgramId, package: ObjRef) -> Option<ProgramHold> {
         self.get(id)?;
         let held = &mut self.packages[usize::cast_from(id.slot())];
-        let hold = Rc::new(id);
+        let hold = Arc::new(id);
         held.package = Some(package);
-        held.holds = Some(Rc::downgrade(&hold));
+        held.holds = Some(Arc::downgrade(&hold));
         Some(ProgramHold(hold))
     }
 

@@ -137,6 +137,24 @@ const _: () = {
     require_static::<Body>();
 };
 
+/// What [`Body::detach`] leaves alone holds no `Rc`, nor anything else that only one thread may
+/// use, but for an `ObjRef`, which this build lets change threads. The fields behind a
+/// [`PackageState`] are checked where their type is.
+#[cfg(sendable_refs)]
+const _: () = {
+    const fn sendable<T: Send>() {}
+    sendable::<(crate::Bytes, Option<Result<Box<Number>, NotNumeric>>)>();
+    sendable::<(Number, u32, Form, Option<Vec<u8>>)>();
+    sendable::<(crate::Tails, crate::KeyedNameMap<Vec<u8>, ObjRef>)>();
+    sendable::<(ArraySlots, Option<Box<[usize]>>)>();
+    sendable::<(BehaviourHandle, ObjectMethods, VarRef, crate::HashTable)>();
+    sendable::<(
+        BufferState,
+        AlignedBytes,
+        FxHashMap<Cow<'static, [u8]>, ObjRef>,
+    )>();
+};
+
 /// The variable one [`Body::VarRef`] names.
 #[derive(Clone, Debug)]
 pub struct VarRef {
@@ -1613,6 +1631,83 @@ impl NativeObject {
 const _: () = assert!(size_of::<Body>() <= 80);
 
 impl Body {
+    /// Gives this body, a clone of another one, `Rc`s of its own, and answers whether it then
+    /// shares nothing with the other and holds nothing that only one thread may use.
+    pub(crate) fn detach(&mut self) -> bool {
+        // Each field is named, so that a new one is decided on here. The types of those left alone
+        // are checked above, in a build with `--cfg sendable_refs`.
+        match self {
+            Body::Text { bytes: _, num: _ }
+            | Body::Num {
+                value: _,
+                created_digits: _,
+                created_form: _,
+                text: _,
+            }
+            | Body::Stem {
+                name: _,
+                default: _,
+                tails: _,
+                exposed: _,
+            }
+            | Body::Array {
+                slots: _,
+                dimensions: _,
+            }
+            | Body::WeakRef(_)
+            | Body::Class { owned: _ }
+            | Body::VarRef(_)
+            | Body::Hash(_)
+            | Body::Cell(..) => true,
+            Body::Instance {
+                class: _,
+                behaviour: _,
+                name: _,
+                pools: ScopePools { entries },
+                own: _,
+                native,
+            } => {
+                for PoolEntry {
+                    scope: _,
+                    name,
+                    value: _,
+                } in entries
+                {
+                    *name = Rc::from(&**name);
+                }
+                match native.as_deref() {
+                    None
+                    | Some(
+                        NativeState::Buffer(_)
+                        | NativeState::Data(_)
+                        | NativeState::Text(_)
+                        | NativeState::Package(_)
+                        | NativeState::Executable(_),
+                    ) => true,
+                    Some(
+                        NativeState::Stream(_)
+                        | NativeState::Pointer(_)
+                        | NativeState::Extension(_),
+                    ) => false,
+                }
+            }
+            Body::Native(object) => {
+                let NativeObject {
+                    class: _,
+                    rendered: _,
+                    string_value,
+                    entries: _,
+                    annotations: _,
+                    bound: _,
+                } = &mut **object;
+                if let Some(text) = string_value {
+                    *text = Rc::from(&**text);
+                }
+                true
+            }
+        }
+    }
+
     /// A single-dimensional array over `slots`.
     pub fn array(slots: Vec<Option<ObjRef>>) -> Body {
         Body::Array {

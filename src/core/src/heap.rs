@@ -168,6 +168,21 @@ fn next_generation(generation: u32) -> Option<u32> {
 }
 
 impl Heap {
+    /// A copy that shares no `Rc` with this heap, or `None` where an object holds what a copy
+    /// would share or what only one thread may use: an open stream, an address, or an
+    /// extension's state.
+    pub fn detached(&self) -> Option<Heap> {
+        let mut copy = self.clone();
+        for slot in &mut copy.slots {
+            if let Slot::Live { object, .. } = slot
+                && !object.body.detach()
+            {
+                return None;
+            }
+        }
+        Some(copy)
+    }
+
     pub fn new() -> Self {
         Heap {
             slots: Vec::new(),
@@ -984,6 +999,59 @@ impl Heap {
 impl Default for Heap {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod detached_tests {
+    use std::rc::Rc;
+
+    use super::*;
+    use crate::{BehaviourHandle, NativeObject, NativeState, ScopePools};
+
+    fn instance(pools: ScopePools, native: Option<NativeState>) -> Body {
+        Body::Instance {
+            class: ObjRef::NIL,
+            behaviour: BehaviourHandle::new(0),
+            name: None,
+            pools,
+            own: None,
+            native: native.map(Box::new),
+        }
+    }
+
+    /// The two `Rc`s a heap object can hold are made anew, so that no thread counts another's.
+    #[test]
+    fn a_detached_heap_shares_no_rc() {
+        let text: Rc<[u8]> = Rc::from(&b"a long string value"[..]);
+        let mut pools = ScopePools::new();
+        pools.set(ObjRef::NIL, b"NAME", ObjRef::NIL);
+        let name = Rc::clone(&pools.entries(ObjRef::NIL)[0].name);
+        let mut native = NativeObject::new(ObjRef::NIL, &b"native"[..]);
+        native.set_shared_string_value(Rc::clone(&text));
+        let mut heap = Heap::new();
+        let holder = heap.alloc(instance(pools, None));
+        let shown = heap.alloc(Body::Native(Box::new(native)));
+        let before = (Rc::strong_count(&name), Rc::strong_count(&text));
+
+        let copy = heap.detached().expect("nothing that stays on a thread");
+        assert_eq!((Rc::strong_count(&name), Rc::strong_count(&text)), before);
+        let Some(Body::Instance { pools, .. }) = copy.get(holder).map(|object| &object.body) else {
+            panic!("the instance is gone");
+        };
+        assert_eq!(&*pools.entries(ObjRef::NIL)[0].name, b"NAME");
+        let Some(Body::Native(native)) = copy.get(shown).map(|object| &object.body) else {
+            panic!("the native object is gone");
+        };
+        assert_eq!(native.string_value(), &*text);
+    }
+
+    #[test]
+    fn a_heap_with_an_address_is_not_detached() {
+        let mut heap = Heap::new();
+        let address = NativeState::Pointer(std::ptr::null_mut());
+        heap.alloc(instance(ScopePools::new(), Some(address)));
+        assert!(heap.detached().is_none());
     }
 }
 

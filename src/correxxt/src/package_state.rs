@@ -71,6 +71,13 @@ pub(crate) struct PackageData {
     pub(crate) site_held: FxHashMap<ObjRef, u32>,
 }
 
+// See the `template` module.
+#[cfg(sendable_refs)]
+const _: () = {
+    const fn sendable<T: Send>() {}
+    sendable::<PackageData>();
+};
+
 impl PackageFields for PackageData {
     fn trace(&self, out: &mut Vec<ObjRef>) {
         let PackageData {

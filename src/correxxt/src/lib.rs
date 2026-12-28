@@ -280,7 +280,6 @@ mod version;
 // become one. The `Op::Clause` region, its loop drivers and the trace ops own
 // *when* to call into this module; this module owns only the bytes.
 mod template;
-mod threads;
 mod trace;
 use trace::ChunkTrace;
 
@@ -2322,9 +2321,6 @@ struct Interp {
     /// Whether the environment or a simulation gave [`Interp::hash_seed`], which such a run keeps:
     /// it neither starts from a copy nor leaves one.
     hash_seed_named: bool,
-    /// Keeps the thread's copy that this was made from out of use. Last, so that it drops after
-    /// every `Rc` the two share.
-    template: Option<template::Lease>,
 }
 
 /// Where one installed `::ROUTINE` lives: which loaded program, and which of
@@ -3099,7 +3095,6 @@ impl Interp {
             global_references: correxxt_api::handles::Counted::new(&handle_space),
             handle_space,
             sim_key: None,
-            template: None,
             borrowed_native_handles: FxHashMap::default(),
             command_handlers: FxHashMap::default(),
             environments: command::Environments::default(),
@@ -4439,7 +4434,6 @@ impl Interp {
             standard_transient: _,
             sink_errors: _,
             command_words: _,
-            template: _,
             hash_seed_named: _,
             command_words_base: _,
         } = self;
@@ -5380,30 +5374,27 @@ fn on_thread_of<T: Send + 'static>(
     let (deliver, delivered) = std::sync::mpsc::channel();
     #[cfg(test)]
     let family = libraries::round_gate::family();
-    threads::run(stack, move || {
-        #[cfg(test)]
-        libraries::round_gate::started_by(family);
-        signal::receive();
-        let (outcome, kept) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)) {
-            Ok(ran) => ran,
-            Err(panic) => {
-                let _ = deliver.send(Err(panic));
-                // Ends this thread, so that no other interpreter runs on it. The hook has
-                // reported the panic.
-                std::panic::resume_unwind(Box::new(()));
+    let interpreter = std::thread::Builder::new()
+        .name("rexx-interp".to_string())
+        .stack_size(stack)
+        .spawn(move || {
+            #[cfg(test)]
+            libraries::round_gate::started_by(family);
+            signal::receive();
+            let (outcome, kept) = body();
+            let _ = deliver.send(outcome);
+            free_ended();
+            if let Some(interp) = kept {
+                interp.wind_down();
             }
-        };
-        let _ = deliver.send(Ok(outcome));
-        free_ended();
-        if let Some(interp) = kept {
-            interp.wind_down();
-        }
-    })
-    .expect("spawning the interpreter thread");
+        })
+        .expect("spawning the interpreter thread");
     match delivered.recv() {
-        Ok(Ok(outcome)) => outcome,
-        Ok(Err(panic)) => std::panic::resume_unwind(panic),
-        Err(_) => unreachable!("the interpreter thread ended without an outcome"),
+        Ok(outcome) => outcome,
+        Err(_) => match interpreter.join() {
+            Err(panic) => std::panic::resume_unwind(panic),
+            Ok(()) => unreachable!("the interpreter thread ended without an outcome"),
+        },
     }
 }
 

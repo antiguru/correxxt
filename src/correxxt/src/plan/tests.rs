@@ -1057,3 +1057,17 @@ fn a_keyword_spelling_used_as_a_variable_moves_the_tables_first_id_down() {
     assert_eq!(&*compound.stem, b"TO.");
     assert_eq!(compound.stem_at, plan.names.get(b"TO.".as_slice()).copied());
 }
+
+/// A copy of the programs holds each parse by an `Rc` of its own.
+#[test]
+fn detached_programs_share_no_rc() {
+    let program = parse_program(b"nop\n".to_vec()).expect("test program parses");
+    let program = Rc::new(LoadedProgram::from(program));
+    let mut programs = Programs::default();
+    programs.insert(Rc::clone(&program));
+    let copy = programs.detached();
+    assert_eq!(Rc::strong_count(&program), 2, "ours and the first one's");
+    let held = copy.slots[0].program.as_ref().expect("the program");
+    assert_eq!(Rc::strong_count(held), 1);
+    assert_eq!(held.source, program.source);
+}

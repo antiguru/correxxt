@@ -2,7 +2,7 @@
 
 use correxxt_core::NameMap;
 use std::borrow::Cow;
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// A method name that some table holds. Two names that are the same in upper
 /// case have the same number for as long as a table holds one of them.
@@ -11,14 +11,14 @@ pub(super) struct NameId(u32);
 
 #[derive(Clone)]
 struct Entry {
-    text: Rc<[u8]>,
+    text: Arc<[u8]>,
     holders: usize,
 }
 
 /// See the module.
 #[derive(Default, Clone)]
 pub(super) struct Names {
-    ids: NameMap<Rc<[u8]>, NameId>,
+    ids: NameMap<Arc<[u8]>, NameId>,
     /// By the number of the name. A number in `free` has a stale entry.
     entries: Vec<Entry>,
     free: Vec<NameId>,
@@ -39,9 +39,9 @@ impl Names {
         if let Some(&id) = self.ids.get(&*name) {
             return id;
         }
-        let text: Rc<[u8]> = Rc::from(&*name);
+        let text: Arc<[u8]> = Arc::from(&*name);
         let entry = Entry {
-            text: Rc::clone(&text),
+            text: Arc::clone(&text),
             holders: 0,
         };
         let id = match self.free.pop() {
