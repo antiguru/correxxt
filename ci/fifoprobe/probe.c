@@ -33,7 +33,7 @@ static void look(const char *label, int fd, int kq, int doread) {
     int kr = kevent(kq, NULL, 0, &ev, 1, &z);
     printf("%s %.2f poll(fifo)=%d rev=%#x poll(kq)=%d rev=%#x kevent=%d", label, now(), pr, p.revents, qr, q.revents, kr);
     if (kr > 0) printf(" flags=%#x(eof=%d) data=%ld fflags=%#x", ev.flags, !!(ev.flags & EV_EOF), (long)ev.data, ev.fflags);
-    if (doread && ((pr > 0 && p.revents) || (kr > 0))) {
+    if (doread) {
         char buf[64]; ssize_t n = read(fd, buf, sizeof buf);
         printf(" read=%zd errno=%d", n, n < 0 ? errno : 0);
     }
