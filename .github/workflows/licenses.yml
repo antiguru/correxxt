@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# See test.yml.
+concurrency:
+  group: licenses-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 env:
   # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
   # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
