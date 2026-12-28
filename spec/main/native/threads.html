@@ -563,10 +563,11 @@ h: how = 'halted'
 <p>When native code asks the interpreter to halt every activity, or with
 <code>RexxSetHalt</code> <a href="#r-native.threads.named">the one on a thread</a>, an activity that is
 asked and waits in <code>SysSleep</code>, for a <code>GUARD ... WHEN</code> condition, for the post of an
-<code>EventSemaphore</code>, for a <code>MutexSemaphore</code>, or in <code>SysWaitEventSem</code> or
-<code>SysRequestMutexSem</code> stops waiting and takes the HALT at once, as for <a href="../concurrency/halt.html#r-conc.halt.deviation.10">a HALT
+<code>EventSemaphore</code>, for a <code>MutexSemaphore</code>, in <code>SysWaitEventSem</code> or
+<code>SysRequestMutexSem</code>, or for a command stops waiting and takes the HALT at once, as for <a href="../concurrency/halt.html#r-conc.halt.deviation.10">a HALT
 that a signal asks for</a> (<a href="../deviations.html#deviation-10">Deviation
-10</a>). A LINEIN, CHARIN, CHARS or LINES that waits for input of a named pipe,
+10</a>). The command is ended too, as by <a href="../concurrency/halt.html#r-conc.halt.pending.deviation.10">a <code>halt</code> sent to a
+message</a>. A LINEIN, CHARIN, CHARS or LINES that waits for input of a named pipe,
 and a LINEIN or CHARIN that waits for the standard input, end as they end for
 a HALT that a signal asks for (<a href="../builtins/linein.html#r-bif.linein.transient">the LINEIN rule</a>, <a href="../builtins/charin.html#r-bif.charin.transient">the
 CHARIN rule</a>).
@@ -583,8 +584,9 @@ does the activity take the HALT. In the examples
 the worker sleeps for three seconds, or waits up to three seconds for a post
 that never comes, waits for a guard condition that never holds, or waits up to
 three seconds for a mutex that the main activity holds, and the last word is 1
-when the halt ended the wait before two seconds had passed. The last two wait
-in <code>SysWaitEventSem</code> and <code>SysRequestMutexSem</code>, and show their answer too.</p>
+when the halt ended the wait before two seconds had passed. Two more wait
+in <code>SysWaitEventSem</code> and <code>SysRequestMutexSem</code>, and show their answer too. The
+last waits for a command, which would create a file if it went on.</p>
 <pre><code class="language-rexx">w = .n3zqw~new
 w~start('nap')
 w~ready~wait
@@ -791,6 +793,50 @@ h: how = 'halted' r
   done~post
 </code></pre>
 <pre><code class="language-output">main HALT / worker halted 121 1
+</code></pre>
+<pre><code class="language-rexx">stem = SysTempFileName('native-halt-????')
+up = stem'.up'; go = stem'.go'; late = stem'.late'
+w = .n3zqw~new
+w~start('nap', up, go, late)
+do until SysFileExists(up)
+  call syssleep 0.01
+end
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') &lt; 2)
+call lineout go, 'now'
+call lineout go
+call syssleep 0.3
+say 'the command went on:' SysFileExists(late)
+do file over .array~of(up, go, late)
+  call SysFileDelete file
+end
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute done
+::attribute how
+::method init
+  expose done how
+  done = .eventsemaphore~new
+  how = 'running'
+::method nap unguarded
+  expose done how
+  use arg up, go, late
+  signal on halt name h
+  address system 'touch' up '; n=0; while [ ! -e' go '] &amp;&amp; [ $n -lt 300 ];',
+    'do n=$((n+1)); sleep 0.01; done; touch' late
+  how = 'not halted' rc
+  done~post
+  return
+h: how = 'halted' rc
+  done~post
+</code></pre>
+<pre><code class="language-output">main HALT / worker halted -4 1
+the command went on: 0
 </code></pre>
 <h2 id="signals-of-the-host"><a class="header" href="#signals-of-the-host">Signals of the host</a></h2>
 <div class="rule" id="r-native.threads.signals"><a href="#r-native.threads.signals">[native.threads.signals]</a></div>

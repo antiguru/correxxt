@@ -269,11 +269,17 @@ in the same way, with the state <code>ERROR:4</code> for LINEIN and CHARIN, each
 what it had taken for the next read, as on a signal; ooRexx goes on waiting. Such
 a <code>halt</code> ends the activity's wait in SysSleep, for a GUARD WHEN condition, for a
 semaphore or for a command too, as a signal's halt does, and ooRexx takes it
-only once the wait has ended. The LINEIN wait was added by the owner on
+only once the wait has ended. A <code>halt</code> sent to a message, or one that native
+code asks for, ends the command too: its process and all that descend from it
+are interrupted with SIGINT, so that one that ignores SIGINT, or that a shell
+started with <code>&amp;</code>, runs on. On Windows they are terminated, those started with
+<code>start /b</code> too, except for those not on the interpreter's console. A signal's
+halt leaves the command alone, as ooRexx does, since Ctrl-C reaches it by
+itself. The LINEIN wait was added by the owner on
 2026-12-21 (#1960), and the <code>halt</code> of a waiting read, by a message's <code>halt</code> or
 by native code, was ruled by the owner on 2026-12-25; that a halted CHARIN keeps
 what it had taken, and that a message's <code>halt</code> ends the other waits, on
-2026-12-26 (#2305).</p>
+2026-12-26 (#2305); that a <code>halt</code> ends the command, on 2026-12-27.</p>
 <p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.10"><code>conc.halt.deviation.10</code></a>, <a href="concurrency/halt.html#r-conc.halt.pending.deviation.10"><code>conc.halt.pending.deviation.10</code></a>, <a href="native/threads.html#r-native.threads.halt.deviation.10"><code>native.threads.halt.deviation.10</code></a>. Cited in <a href="classes/eventsemaphore.html">EventSemaphore</a>, <a href="classes/mutexsemaphore.html">MutexSemaphore</a>, <a href="environment/commands.html">Command environments</a>, <a href="builtins/charin.html">CHARIN</a>, <a href="builtins/chars.html">CHARS</a>, <a href="builtins/linein.html">LINEIN</a>, <a href="#deviation-20">Deviation 20</a>.</p>
 <h2 id="deviation-11"><a class="header" href="#deviation-11">11. SIGPIPE in a command's child</a></h2>
 <p>A command started by ADDRESS starts with SIGPIPE at its default action. Under
