@@ -301,7 +301,7 @@
 <a href=#301 id=301 data-nosnippet>301</a><span class="doccomment">/// Whether data waits on a transient stream, from the count the host
 <a href=#302 id=302 data-nosnippet>302</a>/// reports, without waiting: `r[bif.chars.transient]` specifies the wait of
 <a href=#303 id=303 data-nosnippet>303</a>/// a pipe for a Unix-like system only.
-<a href=#304 id=304 data-nosnippet>304</a></span><span class="attr">#[cfg(windows)]
+<a href=#304 id=304 data-nosnippet>304</a></span><span class="attr">#[cfg(not(unix))]
 <a href=#305 id=305 data-nosnippet>305</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>transient_has_data(open: <span class="kw-2">&amp;</span>correxxt_core::OpenFile) -&gt; bool {
 <a href=#306 id=306 data-nosnippet>306</a>    open.has_unread()
 <a href=#307 id=307 data-nosnippet>307</a>        || <span class="macro">matches!</span>(open.lookahead, correxxt_core::Lookahead::Byte(<span class="kw">_</span>))

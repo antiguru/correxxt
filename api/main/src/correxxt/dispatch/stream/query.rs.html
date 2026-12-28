@@ -241,7 +241,7 @@
 <a href=#241 id=241 data-nosnippet>241</a>    receiver: ObjRef,
 <a href=#242 id=242 data-nosnippet>242</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
 <a href=#243 id=243 data-nosnippet>243</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#244 id=244 data-nosnippet>244</a>    <span class="attr">#[cfg(unix)]
+<a href=#244 id=244 data-nosnippet>244</a>    <span class="attr">#[cfg(not(windows))]
 <a href=#245 id=245 data-nosnippet>245</a>    </span><span class="kw">use </span>std::os::fd::AsRawFd;
 <a href=#246 id=246 data-nosnippet>246</a>    <span class="kw">if </span>unopened_standard(interp, receiver)<span class="question-mark">? </span>{
 <a href=#247 id=247 data-nosnippet>247</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(<span class="string">b""</span>)));
@@ -252,7 +252,7 @@
 <a href=#252 id=252 data-nosnippet>252</a>        <span class="prelude-val">Some</span>(StandardStream::Err) =&gt; <span class="string">b"2"</span>,
 <a href=#253 id=253 data-nosnippet>253</a>        <span class="prelude-val">None </span>=&gt; {
 <a href=#254 id=254 data-nosnippet>254</a>            <span class="comment">// The program can hand the descriptor on, to a `HANDLE:n` stream or to native code.
-<a href=#255 id=255 data-nosnippet>255</a>            </span><span class="attr">#[cfg(unix)]
+<a href=#255 id=255 data-nosnippet>255</a>            </span><span class="attr">#[cfg(not(windows))]
 <a href=#256 id=256 data-nosnippet>256</a>            </span><span class="kw">let </span>handle = require_mut(interp, receiver)<span class="question-mark">?
 <a href=#257 id=257 data-nosnippet>257</a>                </span>.open
 <a href=#258 id=258 data-nosnippet>258</a>                .as_mut()

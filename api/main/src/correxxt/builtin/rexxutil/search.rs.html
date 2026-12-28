@@ -215,7 +215,7 @@
 <a href=#215 id=215 data-nosnippet>215</a><span class="doccomment">/// The full name of the file that `SysSearchPath` answers for `file`: looked for in the current
 <a href=#216 id=216 data-nosnippet>216</a>/// directory first where `current_first`, and then in the directories of `path`, the value of the
 <a href=#217 id=217 data-nosnippet>217</a>/// variable. An empty name where there is none (`util.syssearchpath.*`).
-<a href=#218 id=218 data-nosnippet>218</a></span><span class="attr">#[cfg(unix)]
+<a href=#218 id=218 data-nosnippet>218</a></span><span class="attr">#[cfg(not(windows))]
 <a href=#219 id=219 data-nosnippet>219</a></span><span class="kw">fn </span>search_path_for_file(interp: <span class="kw-2">&amp;</span>Interp, file: <span class="kw-2">&amp;</span>[u8], path: <span class="kw-2">&amp;</span>[u8], current_first: bool) -&gt; Vec&lt;u8&gt; {
 <a href=#220 id=220 data-nosnippet>220</a>    <span class="comment">// `util.syssearchpath.found`: the null string has no answer.
 <a href=#221 id=221 data-nosnippet>221</a>    </span><span class="kw">if </span>file.is_empty() {
@@ -245,7 +245,7 @@
 <a href=#245 id=245 data-nosnippet>245</a><span class="doccomment">/// What the entry with the full name `name` makes the answer, with links followed: `name` where it is a
 <a href=#246 id=246 data-nosnippet>246</a>/// regular file, and an empty name where it is anything else. `None` where the system can't look it up,
 <a href=#247 id=247 data-nosnippet>247</a>/// so that the search goes on (`util.syssearchpath.found`).
-<a href=#248 id=248 data-nosnippet>248</a></span><span class="attr">#[cfg(unix)]
+<a href=#248 id=248 data-nosnippet>248</a></span><span class="attr">#[cfg(not(windows))]
 <a href=#249 id=249 data-nosnippet>249</a></span><span class="kw">fn </span>decided_by(name: Vec&lt;u8&gt;) -&gt; <span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt; {
 <a href=#250 id=250 data-nosnippet>250</a>    <span class="kw">let </span>entry = std::fs::metadata(os_path(<span class="kw-2">&amp;</span>name)).ok()<span class="question-mark">?</span>;
 <a href=#251 id=251 data-nosnippet>251</a>    <span class="prelude-val">Some</span>(<span class="kw">if </span>entry.is_file() { name } <span class="kw">else </span>{ Vec::new() })
@@ -388,7 +388,7 @@
 <a href=#388 id=388 data-nosnippet>388</a>}
 <a href=#389 id=389 data-nosnippet>389</a>
 <a href=#390 id=390 data-nosnippet>390</a><span class="doccomment">/// Whether the system has something of this name, a link included, `None` when it can't say.
-<a href=#391 id=391 data-nosnippet>391</a></span><span class="attr">#[cfg(windows)]
+<a href=#391 id=391 data-nosnippet>391</a></span><span class="attr">#[cfg(not(unix))]
 <a href=#392 id=392 data-nosnippet>392</a></span><span class="kw">fn </span>is_taken(name: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;bool&gt; {
 <a href=#393 id=393 data-nosnippet>393</a>    <span class="kw">match </span>std::fs::symlink_metadata(os_path(name)) {
 <a href=#394 id=394 data-nosnippet>394</a>        <span class="prelude-val">Ok</span>(<span class="kw">_</span>) =&gt; <span class="prelude-val">Some</span>(<span class="bool-val">true</span>),

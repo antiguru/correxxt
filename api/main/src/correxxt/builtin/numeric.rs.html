@@ -641,7 +641,7 @@
 <a href=#641 id=641 data-nosnippet>641</a>        .wall_now()
 <a href=#642 id=642 data-nosnippet>642</a>        .duration_since(std::time::UNIX_EPOCH)
 <a href=#643 id=643 data-nosnippet>643</a>        .map_or(<span class="number">0</span>, |elapsed| elapsed.subsec_nanos());
-<a href=#644 id=644 data-nosnippet>644</a>    u64::from(nanos) &lt;&lt; <span class="number">32 </span>^ u64::from(std::process::id())
+<a href=#644 id=644 data-nosnippet>644</a>    u64::from(nanos) &lt;&lt; <span class="number">32 </span>^ u64::from(correxxt_rxapi::client::process_id())
 <a href=#645 id=645 data-nosnippet>645</a>}
 <a href=#646 id=646 data-nosnippet>646</a>
 <a href=#647 id=647 data-nosnippet>647</a><span class="doccomment">/// The `DIGITS` in force, narrowed the way every other value-producing site

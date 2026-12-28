@@ -535,12 +535,12 @@
 <a href=#535 id=535 data-nosnippet>535</a>    }
 <a href=#536 id=536 data-nosnippet>536</a>}
 <a href=#537 id=537 data-nosnippet>537</a>
-<a href=#538 id=538 data-nosnippet>538</a><span class="attr">#[cfg(windows)]
+<a href=#538 id=538 data-nosnippet>538</a><span class="attr">#[cfg(not(unix))]
 <a href=#539 id=539 data-nosnippet>539</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>passwd_home(_user: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt; {
 <a href=#540 id=540 data-nosnippet>540</a>    <span class="prelude-val">None
 <a href=#541 id=541 data-nosnippet>541</a></span>}
 <a href=#542 id=542 data-nosnippet>542</a>
-<a href=#543 id=543 data-nosnippet>543</a><span class="attr">#[cfg(windows)]
+<a href=#543 id=543 data-nosnippet>543</a><span class="attr">#[cfg(not(unix))]
 <a href=#544 id=544 data-nosnippet>544</a></span><span class="kw">fn </span>can_enter(directory: <span class="kw-2">&amp;</span>std::path::Path) -&gt; bool {
 <a href=#545 id=545 data-nosnippet>545</a>    std::fs::read_dir(directory).is_ok()
 <a href=#546 id=546 data-nosnippet>546</a>}
