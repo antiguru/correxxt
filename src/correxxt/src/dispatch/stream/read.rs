@@ -169,45 +169,42 @@ fn would_wait(file: &std::fs::File, taken: &mut Option<u8>) -> bool {
         tv_sec: 0,
         tv_nsec: 0,
     };
-    // A FIFO is watched through a descriptor of its own on Apple's systems, whose `poll` of the
-    // FIFO never reports that its writers have gone ([`crate::host::fifo_watch`]); the wait polls
-    // that descriptor in the FIFO's place, and wakes there when data comes or its timer fires.
-    #[cfg(target_vendor = "apple")]
-    let watch = crate::host::is_fifo(std::os::fd::AsFd::as_fd(file))
-        .then(|| crate::host::fifo_watch(std::os::fd::AsFd::as_fd(file)))
-        .flatten();
-    #[cfg(not(target_vendor = "apple"))]
-    let watch: Option<std::os::fd::OwnedFd> = None;
-    let polled_fd = match &watch {
-        Some(watch) => std::os::fd::AsFd::as_fd(watch),
-        None => std::os::fd::AsFd::as_fd(file),
-    };
-    let mut polled = [PollFd::new(&polled_fd, PollFlags::IN)];
+    let mut polled = [PollFd::new(file, PollFlags::IN)];
     let ready = match poll(&mut polled, Some(&zero)) {
         Ok(_) => !polled[0].revents().is_empty(),
         Err(_) => true,
     };
-    // Neither a poll of the FIFO nor its kqueue reports there that the writers have gone, where a
-    // read that does not wait answers the end of input, so that read decides.
+    if ready {
+        return false;
+    }
+    // A FIFO is watched through a descriptor of its own on Apple's systems, whose `poll` of the
+    // FIFO never reports that its writers have gone ([`crate::host::fifo_watch`]); the wait polls
+    // that descriptor in the FIFO's place, and wakes there when data comes or its timer fires.
+    // Neither reports the end of input itself, where a read that does not wait answers it, so
+    // that read decides first.
     #[cfg(target_vendor = "apple")]
-    let ready = ready
-        || watch.is_some() && {
-            match crate::host::read_without_waiting(file) {
-                crate::host::Unwaited::Byte(byte) => {
-                    *taken = Some(byte);
-                    true
-                }
-                crate::host::Unwaited::End => true,
-                crate::host::Unwaited::Nothing => false,
+    let watch = if crate::host::is_fifo(std::os::fd::AsFd::as_fd(file)) {
+        match crate::host::read_without_waiting(file) {
+            crate::host::Unwaited::Byte(byte) => {
+                *taken = Some(byte);
+                return false;
             }
-        };
+            crate::host::Unwaited::End => return false,
+            crate::host::Unwaited::Nothing => {}
+        }
+        crate::host::fifo_watch(std::os::fd::AsFd::as_fd(file))
+    } else {
+        None
+    };
+    #[cfg(not(target_vendor = "apple"))]
+    let watch: Option<std::os::fd::OwnedFd> = None;
     #[cfg(not(target_vendor = "apple"))]
     let _ = &taken;
-    if !ready {
-        let descriptor = polled_fd.as_raw_fd();
-        WAITS_ON.set(Some(Waiting { descriptor, watch }));
-    }
-    !ready
+    let descriptor = watch
+        .as_ref()
+        .map_or_else(|| file.as_raw_fd(), std::os::fd::AsRawFd::as_raw_fd);
+    WAITS_ON.set(Some(Waiting { descriptor, watch }));
+    true
 }
 
 #[cfg(not(unix))]
