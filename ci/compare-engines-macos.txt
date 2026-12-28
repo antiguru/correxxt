@@ -6,7 +6,6 @@ lang/parse_sources.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/rexx_info_readers.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/rexxutil_file_date_time.rex	open: a file time before 1677
 lang/rexxutil_library_requires.rex	a RexxUtil function that ooRexx leaves out on macOS
-lang/rexxutil_messages.rex	open: SysGetMessage finds a catalog that ooRexx does not
 lang/routine_introspection.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/source_arg.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/sys_semaphore_names_rejected.rex	a RexxUtil function that ooRexx leaves out on macOS

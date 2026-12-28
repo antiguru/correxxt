@@ -1,7 +1,7 @@
 use std::fs::File;
 use std::io::Write as _;
 
-use super::{Locale, MAGIC, Refusal, message};
+use super::{Locale, MAGIC, Refusal, linux_message as message};
 
 /// A catalog. Each entry is a set as the table counts it, a number and an offset.
 struct Made {

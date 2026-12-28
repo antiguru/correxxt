@@ -1,5 +1,6 @@
 //! Message catalogs of the system, as `gencat` makes them: where a name is looked for
-//! (`util.sysgetmessage.catalog`) and what is in the file (`util.sysgetmessage.damaged`).
+//! (`util.sysgetmessage.catalog`) and what is in the file (`util.sysgetmessage.damaged`, and on
+//! macOS `util.sysgetmessage.macos`).
 
 use std::fs::{File, OpenOptions};
 use std::io;
@@ -8,12 +9,25 @@ use correxxt_cast::CastFrom;
 
 use crate::paths::os_path;
 
+#[cfg(any(target_vendor = "apple", test))]
+mod bsd;
+
 /// Where a name without a slash is looked for after `NLSPATH`.
+#[cfg(not(target_vendor = "apple"))]
 const SYSTEM_PATTERNS: [&[u8]; 4] = [
     b"/usr/share/locale/%L/%N",
     b"/usr/share/locale/%L/LC_MESSAGES/%N",
     b"/usr/share/locale/%l/%N",
     b"/usr/share/locale/%l/LC_MESSAGES/%N",
+];
+
+/// Where a name without a slash is looked for after `NLSPATH` on macOS.
+#[cfg(target_vendor = "apple")]
+const SYSTEM_PATTERNS: [&[u8]; 4] = [
+    b"/usr/share/nls/%L/%N.cat",
+    b"/usr/share/nls/%N/%L",
+    b"/usr/local/share/nls/%L/%N.cat",
+    b"/usr/local/share/nls/%N/%L",
 ];
 
 /// The first word of a catalog.
@@ -143,11 +157,24 @@ pub(super) enum Refusal {
     NoMessage,
 }
 
-/// The message `number` of the set `set` in the catalog `file`.
+/// The message `number` of the set `set` in the catalog `file`, in the format of this system's
+/// `gencat`.
+pub(super) fn message(file: &File, set: i32, number: i32) -> Result<Vec<u8>, Refusal> {
+    #[cfg(target_vendor = "apple")]
+    return bsd::message(file, set, number);
+    #[cfg(not(target_vendor = "apple"))]
+    linux_message(file, set, number)
+}
+
+/// The message `number` of the set `set` in the catalog `file`, in the format of `gencat` on Linux.
 ///
 /// The sizes in the file may be anything, so nothing is reserved for them: the table is read in pieces, and
 /// only once it is known to fit in the file.
-pub(super) fn message(file: &File, set: i32, number: i32) -> Result<Vec<u8>, Refusal> {
+#[cfg_attr(
+    all(target_vendor = "apple", not(test)),
+    expect(dead_code, reason = "the format of Linux, tested on every system")
+)]
+fn linux_message(file: &File, set: i32, number: i32) -> Result<Vec<u8>, Refusal> {
     let metadata = file.metadata().map_err(|_| Refusal::NoCatalog)?;
     if !metadata.is_file() {
         return Err(Refusal::NoCatalog);
