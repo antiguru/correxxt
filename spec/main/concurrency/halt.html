@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="halt-and-program-end"><a class="header" href="#halt-and-program-end">Halt and program end</a></h1>
 <p class="references">rexxref: Concurrency; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; halt; Objects and Classes &gt; Object Destruction and Uninitialization</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-10">D10</a>, <a href="../deviations.html#deviation-12">D12</a>, <a href="../deviations.html#deviation-21">D21</a>, <a href="../deviations.html#deviation-162">D162</a>, <a href="../deviations.html#deviation-237">D237</a>, <a href="../deviations.html#deviation-245">D245</a>, <a href="../deviations.html#deviation-246">D246</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-10">D10</a>, <a href="../deviations.html#deviation-12">D12</a>, <a href="../deviations.html#deviation-21">D21</a>, <a href="../deviations.html#deviation-162">D162</a>, <a href="../deviations.html#deviation-237">D237</a>, <a href="../deviations.html#deviation-245">D245</a>, <a href="../deviations.html#deviation-246">D246</a>, <a href="../deviations.html#deviation-294">D294</a></p>
 <p>This page specifies three things that reach an activity from outside its own
 clauses: a HALT that another activity or the host asks for, the end of the
 main program while other activities still run, and the message <code>UNINIT</code> that
@@ -1730,6 +1730,19 @@ of a forwarded command, or while the interpreter makes the <code>CommandContext<
 a command, is the HALT of the code that issued the command in both (<a href="../classes/nativecommandhandler.html#r-class.nativecommandhandler.command.halt">the
 rule</a>). No example tests this rule,
 since where the signal comes depends on timing.</p>
+<div class="rule" id="r-conc.halt.deviation.294"><a href="#r-conc.halt.deviation.294">[conc.halt.deviation.294]</a> <a class="deviation-link" href="../deviations.html#deviation-294">Deviation 294</a></div>
+<p>A HALT asked for while the interpreter writes a trace line to the standard error
+or the standard output, or reads the line typed at an interactive trace pause,
+belongs to the traced clause: it is taken at the end of that clause, as one
+asked for while the clause runs, so that <code>SIGNAL ON HALT</code> or <code>CALL ON HALT</code>
+traps it, and one that nothing traps ends the program with <code>4.1</code> reported at
+that clause. Both the writing and the reading run code of the interpreter's
+own, written in Rexx, which traps nothing (<a href="../deviations.html#deviation-294">Deviation 294</a>). ooRexx takes the
+HALT in that code: with Ctrl-C after 0.4 seconds of a loop run under <code>TRACE ?R</code>
+with the standard input at its end, ooRexx r14327 ran the program's HALT trap in
+1 run of 10 and ended the other 9 with <code>4.1</code> reported at a line of its built-in
+code, and under <code>TRACE R</code> in none of 5. No example tests this rule, since where
+the signal comes depends on timing.</p>
 <div class="rule" id="r-conc.halt.deviation.12"><a href="#r-conc.halt.deviation.12">[conc.halt.deviation.12]</a> <a class="deviation-link" href="../deviations.html#deviation-12">Deviation 12</a></div>
 <p>A HALT that a signal asks for while the program waits for a command whose
 output or error is redirected ends that wait as it ends the wait for any

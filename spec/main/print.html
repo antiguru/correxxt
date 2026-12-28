@@ -114526,7 +114526,7 @@ rarely or not at all.</p>
 </blockquote>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="halt-and-program-end"><a class="header" href="#halt-and-program-end">Halt and program end</a></h1>
 <p class="references">rexxref: Concurrency; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; halt; Objects and Classes &gt; Object Destruction and Uninitialization</p>
-<p class="deviations">Deviations: <a href="concurrency/../deviations.html#deviation-10">D10</a>, <a href="concurrency/../deviations.html#deviation-12">D12</a>, <a href="concurrency/../deviations.html#deviation-21">D21</a>, <a href="concurrency/../deviations.html#deviation-162">D162</a>, <a href="concurrency/../deviations.html#deviation-237">D237</a>, <a href="concurrency/../deviations.html#deviation-245">D245</a>, <a href="concurrency/../deviations.html#deviation-246">D246</a></p>
+<p class="deviations">Deviations: <a href="concurrency/../deviations.html#deviation-10">D10</a>, <a href="concurrency/../deviations.html#deviation-12">D12</a>, <a href="concurrency/../deviations.html#deviation-21">D21</a>, <a href="concurrency/../deviations.html#deviation-162">D162</a>, <a href="concurrency/../deviations.html#deviation-237">D237</a>, <a href="concurrency/../deviations.html#deviation-245">D245</a>, <a href="concurrency/../deviations.html#deviation-246">D246</a>, <a href="concurrency/../deviations.html#deviation-294">D294</a></p>
 <p>This page specifies three things that reach an activity from outside its own
 clauses: a HALT that another activity or the host asks for, the end of the
 main program while other activities still run, and the message <code>UNINIT</code> that
@@ -116081,6 +116081,19 @@ of a forwarded command, or while the interpreter makes the <code>CommandContext<
 a command, is the HALT of the code that issued the command in both (<a href="concurrency/../classes/nativecommandhandler.html#r-class.nativecommandhandler.command.halt">the
 rule</a>). No example tests this rule,
 since where the signal comes depends on timing.</p>
+<div class="rule" id="r-conc.halt.deviation.294"><a href="concurrency/halt.html#r-conc.halt.deviation.294">[conc.halt.deviation.294]</a> <a class="deviation-link" href="concurrency/../deviations.html#deviation-294">Deviation 294</a></div>
+<p>A HALT asked for while the interpreter writes a trace line to the standard error
+or the standard output, or reads the line typed at an interactive trace pause,
+belongs to the traced clause: it is taken at the end of that clause, as one
+asked for while the clause runs, so that <code>SIGNAL ON HALT</code> or <code>CALL ON HALT</code>
+traps it, and one that nothing traps ends the program with <code>4.1</code> reported at
+that clause. Both the writing and the reading run code of the interpreter's
+own, written in Rexx, which traps nothing (<a href="concurrency/../deviations.html#deviation-294">Deviation 294</a>). ooRexx takes the
+HALT in that code: with Ctrl-C after 0.4 seconds of a loop run under <code>TRACE ?R</code>
+with the standard input at its end, ooRexx r14327 ran the program's HALT trap in
+1 run of 10 and ended the other 9 with <code>4.1</code> reported at a line of its built-in
+code, and under <code>TRACE R</code> in none of 5. No example tests this rule, since where
+the signal comes depends on timing.</p>
 <div class="rule" id="r-conc.halt.deviation.12"><a href="concurrency/halt.html#r-conc.halt.deviation.12">[conc.halt.deviation.12]</a> <a class="deviation-link" href="concurrency/../deviations.html#deviation-12">Deviation 12</a></div>
 <p>A HALT that a signal asks for while the program waits for a command whose
 output or error is redirected ends that wait as it ends the wait for any
@@ -164997,6 +165010,16 @@ which for a connection or data that never comes is for ever
 (<a href="rxsock/sockets.html#r-rxsock.sockets.deviation.293">rule</a>). Ruled by the owner on 2026-12-26
 (#1690).</p>
 <p class="deviation-uses">Stated in <a href="rxsock/sockets.html#r-rxsock.sockets.deviation.293"><code>rxsock.sockets.deviation.293</code></a>.</p>
+<h2 id="deviation-294"><a class="header" href="#deviation-294">294. A HALT while a trace line is written or a pause reads its line</a></h2>
+<p>A HALT asked for while the interpreter writes a trace line to the standard
+error or the standard output, or reads the line typed at an interactive trace
+pause, belongs to the traced clause, so that the program's <code>SIGNAL ON HALT</code> or
+<code>CALL ON HALT</code> traps it (<a href="concurrency/halt.html#r-conc.halt.deviation.294">rule</a>). ooRexx takes it in
+its own code that writes the line or reads the input, where the program's trap
+does not apply: under <code>TRACE ?R</code> or <code>TRACE R</code>, a Ctrl-C usually ends the program
+with <code>4.1</code> reported at a line of ooRexx's built-in code, though the program
+traps HALT. Ruled by the owner on 2026-12-26.</p>
+<p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.294"><code>conc.halt.deviation.294</code></a>.</p>
 <h2 id="deviation-295"><a class="header" href="#deviation-295">295. Help for the command</a></h2>
 <p><code>rexx -h</code> and <code>rexx --help</code> with no program write a help text that lists the
 option words to standard output and end with the status 0
