@@ -1292,7 +1292,8 @@ fn a_registration_reaches_rexx_start_in_every_link_order() {
 /// through the library's own entry point. The other drivers link `librexx` too, which defines
 /// the same names. Standard output is the oracle's, measured with the same driver linked with
 /// its `librexxapi` alone and its `librexx` on the loader's path, without which the oracle
-/// translates no macro.
+/// translates no macro. In the second run `rxapi` is not found, which is where creating the
+/// session queue and deleting it answer differently.
 #[test]
 fn every_function_of_librexxapi_answers_where_a_program_links_it_alone() {
     let source = include_str!("classic_api/rexxapi_alone.cpp");
@@ -1319,6 +1320,20 @@ fn every_function_of_librexxapi_answers_where_a_program_links_it_alone() {
         REXXAPI_ALONE_STDOUT,
         "{}",
         String::from_utf8_lossy(&output.stderr)
+    );
+
+    let output = run_binary_with(
+        &binary,
+        "rexxapi_alone-unserved",
+        &[],
+        &["unserved"],
+        &[("PATH", "/nonexistent")],
+        |_| {},
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "session create 1004 delete 0\n",
+        "{output:?}"
     );
 }
 

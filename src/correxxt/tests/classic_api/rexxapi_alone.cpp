@@ -204,9 +204,17 @@ static void session()
     printf("\n");
 }
 
-int main()
+// With an argument, only the session queue's two functions, for a run in which no service can be
+// started: they answer alike where there is one.
+int main(int argc, char **)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
+    if (argc > 1)
+    {
+        printf("session create %d", RexxCreateSessionQueue());
+        printf(" delete %d\n", RexxDeleteSessionQueue());
+        return 0;
+    }
     char *block = (char *)RexxAllocateMemory(5000);
     memset(block, 'x', 5000);
     printf("memory %d", block != NULL);
