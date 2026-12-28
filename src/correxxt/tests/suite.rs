@@ -1315,8 +1315,8 @@ mod judging {
 
     use super::suite_rows::{Owner, Row, WHOLE_GROUP};
     use super::{
-        CapKind, GroupRun, group_verdict, groups_line, judge, oracle_denominator,
-        per_test, renamed_out_by_rows,
+        CapKind, GroupRun, group_verdict, groups_line, judge, oracle_denominator, per_test,
+        renamed_out_by_rows,
     };
 
     fn set(names: &[&str]) -> BTreeSet<String> {
@@ -1622,7 +1622,7 @@ mod row_checks {
         "doc/rexxref/chapter7/Section4",
         "samples/sfserver",
         "base/rexxutil/SysEventSem",
-        "extensions/sockets/TCPSocket",
+        "extensions/rxftp/rxftp",
     ];
 
     const PASSING: &[(&str, &str)] = &[
@@ -1670,7 +1670,7 @@ mod row_checks {
         ),
         (
             NOT_RUN,
-            "extensions/sockets/TCPSocket\t*\tExcluded\tnot shipped (#1245)",
+            "extensions/rxftp/rxftp\t*\tExcluded\tnot shipped (#1245)",
         ),
     ];
 
@@ -1838,27 +1838,24 @@ mod row_checks {
         // issue, or in the licence file; and a whole-group row of another owner.
         (
             NOT_RUN,
-            "extensions/sockets/NoSuchGroup\t*\tExcluded\tnot shipped (#1245)",
+            "extensions/rxftp/NoSuchGroup\t*\tExcluded\tnot shipped (#1245)",
         ),
         (
             NOT_RUN,
-            "extensions/sockets/TCPSocket\tTEST_A_READ_TIMEOUT_OF_0_HAS_ITS_DESCRIPTION\tExcluded\tnot shipped (#1245)",
+            "extensions/rxftp/rxftp\tTEST_LINE_BREAKS\tExcluded\tnot shipped (#1245)",
         ),
+        (NOT_RUN, "extensions/rxftp/rxftp\t*\tExcluded\tnot shipped"),
         (
             NOT_RUN,
-            "extensions/sockets/TCPSocket\t*\tExcluded\tnot shipped",
-        ),
-        (
-            NOT_RUN,
-            "extensions/sockets/TCPSocket\t*\tExcluded\tnot shipped (#)",
+            "extensions/rxftp/rxftp\t*\tExcluded\tnot shipped (#)",
         ),
         (
             LICENCES,
-            "extensions/sockets/TCPSocket\t*\tExcluded\tnot shipped (#1245)",
+            "extensions/rxftp/rxftp\t*\tExcluded\tnot shipped (#1245)",
         ),
         (
             NOT_RUN,
-            "extensions/sockets/TCPSocket\t*\tNotRun\tplatform windows",
+            "extensions/rxftp/rxftp\t*\tNotRun\tplatform windows",
         ),
     ];
 
@@ -1909,9 +1906,10 @@ mod row_checks {
 
     #[test]
     fn an_excluded_group_with_another_row_is_a_problem() {
-        let context = context(&["extensions/sockets/TCPSocket"]);
-        let exclusion = "extensions/sockets/TCPSocket\t*\tExcluded\tnot shipped (#1245)";
-        let test = "extensions/sockets/TCPSocket\tTEST_A_READ_TIMEOUT_OF_0_HAS_ITS_DESCRIPTION\tNotRun\ttest type DOC_EXAMPLE_NOISE_TEST";
+        let context = context(&["extensions/rxftp/rxftp"]);
+        let exclusion = "extensions/rxftp/rxftp\t*\tExcluded\tnot shipped (#1245)";
+        let test =
+            "extensions/rxftp/rxftp\tTEST_LINE_BREAKS\tNotRun\ttest type DOC_EXAMPLE_NOISE_TEST";
         let (_, rows, malformed) = parse_rows(
             NOT_RUN,
             &format!("# ootest revision 13178\n{exclusion}\n{test}\n"),
