@@ -177,6 +177,7 @@
 <pre><code>SysTempFileName(template [, filler])
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysTempFileName</p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-304">D304</a></p>
 <p>SysTempFileName invents the name of a file that does not exist, from a
 template in which some characters stand for digits. It makes nothing: it only
 finds a name. The template is read as <a href="index.html">the chapter page</a> says for
@@ -334,6 +335,14 @@ call SysRmDir 'c1zqtfd'
 <pre><code class="language-output">1 1 0
 []
 </code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-util.systempfilename.deviation.304"><a href="#r-util.systempfilename.deviation.304">[util.systempfilename.deviation.304]</a> <a class="deviation-link" href="../deviations.html#deviation-304">Deviation 304</a></div>
+<p>On Windows, a <code>template</code> that keeps a character that no name of a file has
+there, once the digits are in place, has no answer: the call answers the null
+string (<a href="../deviations.html#deviation-304">Deviation 304</a>). Such characters are <code>"</code>, <code>*</code>, <code>&lt;</code>, <code>&gt;</code>, <code>?</code> and <code>|</code>, as
+the <code>?</code> in <code>SysTempFileName('x?', 'x')</code>. Below a directory that does not exist,
+the answer is not specified. ooRexx answers a name with that character in it,
+and a program that then opens the name for writing fails.</p>
 
                     </main>
 

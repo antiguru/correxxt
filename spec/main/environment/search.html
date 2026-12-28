@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="search"><a class="header" href="#search">Search</a></h1>
 <p class="references">rexxref: Functions &gt; Search Order; Functions &gt; Search Order &gt; Locating External Rexx Files; Directives &gt; ::REQUIRES</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-236">D236</a>, <a href="../deviations.html#deviation-238">D238</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-236">D236</a>, <a href="../deviations.html#deviation-238">D238</a>, <a href="../deviations.html#deviation-303">D303</a></p>
 <p>A program names code that lives outside it in four ways: a call of a routine
 that the program does not define, a <code>::REQUIRES</code> directive, a program name on
 the command line, and a library name. This page specifies how each is found:
@@ -1051,6 +1051,14 @@ package's prologue answers the package at once, before the prologue has ended
 ooRexx waits until the prologue has ended, as <a href="#r-env.search.required">the required
 rule</a> says of <code>new</code> and <code>loadPackage</code>. The tests of this
 rule need a native library that loads a package, so they run outside this page.</p>
+<div class="rule" id="r-env.search.caller.deviation.303"><a href="#r-env.search.caller.deviation.303">[env.search.caller.deviation.303]</a> <a class="deviation-link" href="../deviations.html#deviation-303">Deviation 303</a></div>
+<p>On Windows, both <code>\</code> and <code>/</code> separate the directory of a caller from its file
+name, for <a href="#r-env.search.caller">the caller rule</a> and for <code>findProgram</code>, however
+the caller was loaded (<a href="../deviations.html#deviation-303">Deviation 303</a>). ooRexx on Windows takes only <code>\</code> there
+when the name of the caller comes from <code>new</code> or <code>newFile</code> of <code>Routine</code>: a call
+in a routine that <code>.routine~newFile('C:/dir/called.rex')</code> made doesn't find
+<code>C:\dir\beside.rex</code> and raises <code>SYNTAX 43.1</code>, and a <code>::REQUIRES</code> in its source
+raises <code>SYNTAX 43.901</code>. For <code>C:/dir\called.rex</code> it finds the file.</p>
 
                     </main>
 

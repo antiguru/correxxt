@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="conventions"><a class="header" href="#conventions">Conventions</a></h1>
 <p class="references">ANSI: 9.2.1; rexxref: Functions &gt; Built-in Functions</p>
-<p class="deviations">Deviations: <a href="deviations.html#deviation-109">D109</a></p>
+<p class="deviations">Deviations: <a href="deviations.html#deviation-109">D109</a>, <a href="deviations.html#deviation-305">D305</a></p>
 <p>The rules on this page hold on every page that links to them. A builtin
 page states what its arguments are (a string, a position, a length, a pad)
 and links here for what that means, instead of restating it.</p>
@@ -921,6 +921,16 @@ say 'sends' .local~sent
 <pre><code class="language-output">2 AB
 sends 0
 </code></pre>
+<div class="rule" id="r-conv.string.deviation.305"><a href="#r-conv.string.deviation.305">[conv.string.deviation.305]</a> <a class="deviation-link" href="deviations.html#deviation-305">Deviation 305</a></div>
+<p>On Windows, a name of a file, a word of a command line and the name or value of
+an environment variable are UTF-8 strings, whichever way they pass between the
+program and the system (<a href="deviations.html#deviation-305">Deviation 305</a>). So <code>SysFileTree</code> lists the file <code>ü.txt</code>
+under the name <code>'C3BC'x || '.txt'</code>, and <code>LINEIN</code> reads that file by the same
+name. The rest of <a href="#r-conv.string.chars">the first rule</a> holds: <code>ü</code> is two
+characters. ooRexx on Windows uses the ANSI code page of the system, in which
+<code>ü</code> is the one byte <code>'FC'x</code> where that is code page 1252. It lists a character
+outside the code page as <code>?</code>, a name that no file has, and passes it as <code>?</code> to
+the program in an argument or a variable.</p>
 
                     </main>
 

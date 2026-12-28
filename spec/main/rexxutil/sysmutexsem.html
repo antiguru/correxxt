@@ -177,7 +177,7 @@
 <pre><code>SysCreateMutexSem(name); SysOpenMutexSem(name); SysRequestMutexSem(handle, [timeout]); SysReleaseMutexSem(handle); SysCloseMutexSem(handle)
 </code></pre>
 <p class="references">rexxref: Deprecated Rexx features &gt; RexxUtil Semaphore functions</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-20">D20</a>, <a href="../deviations.html#deviation-43">D43</a>, <a href="../deviations.html#deviation-158">D158</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-20">D20</a>, <a href="../deviations.html#deviation-43">D43</a>, <a href="../deviations.html#deviation-158">D158</a>, <a href="../deviations.html#deviation-300">D300</a></p>
 <p>The functions SysCreateMutexSem, SysOpenMutexSem, SysRequestMutexSem,
 SysReleaseMutexSem and SysCloseMutexSem make and use a mutex semaphore, a lock
 that one activity at a time can hold. They are deprecated; <a href="../classes/mutexsemaphore.html">the MutexSemaphore
@@ -576,6 +576,12 @@ say SysCloseMutexSem(' ' || h || ' ')
 6 0
 6
 </code></pre>
+<div class="rule" id="r-util.sysmutexsem.deviation.300"><a href="#r-util.sysmutexsem.deviation.300">[util.sysmutexsem.deviation.300]</a> <a class="deviation-link" href="../deviations.html#deviation-300">Deviation 300</a></div>
+<p>The rules of this page hold on Windows too (<a href="../deviations.html#deviation-300">Deviation 300</a>). There, a lock of
+ooRexx belongs to the activity that took it. That activity can take it again
+without a wait, and a release by another activity, or of a lock that nobody
+holds, answers <code>288</code> and frees nothing. A request whose time ran out answers
+<code>258</code> and not <code>121</code>, and a <code>timeout</code> below <code>0</code> sets no limit.</p>
 
                     </main>
 

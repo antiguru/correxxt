@@ -177,7 +177,7 @@
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-49">D49</a>, <a href="../deviations.html#deviation-55">D55</a>, <a href="../deviations.html#deviation-56">D56</a>, <a href="../deviations.html#deviation-57">D57</a>, <a href="../deviations.html#deviation-59">D59</a>, <a href="../deviations.html#deviation-79">D79</a>, <a href="../deviations.html#deviation-80">D80</a>, <a href="../deviations.html#deviation-100">D100</a>, <a href="../deviations.html#deviation-167">D167</a>, <a href="../deviations.html#deviation-168">D168</a>, <a href="../deviations.html#deviation-171">D171</a>, <a href="../deviations.html#deviation-255">D255</a>, <a href="../deviations.html#deviation-265">D265</a>, <a href="../deviations.html#deviation-272">D272</a>, <a href="../deviations.html#deviation-275">D275</a>, <a href="../deviations.html#deviation-280">D280</a>, <a href="../deviations.html#deviation-287">D287</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-49">D49</a>, <a href="../deviations.html#deviation-55">D55</a>, <a href="../deviations.html#deviation-56">D56</a>, <a href="../deviations.html#deviation-57">D57</a>, <a href="../deviations.html#deviation-59">D59</a>, <a href="../deviations.html#deviation-79">D79</a>, <a href="../deviations.html#deviation-80">D80</a>, <a href="../deviations.html#deviation-100">D100</a>, <a href="../deviations.html#deviation-167">D167</a>, <a href="../deviations.html#deviation-168">D168</a>, <a href="../deviations.html#deviation-171">D171</a>, <a href="../deviations.html#deviation-255">D255</a>, <a href="../deviations.html#deviation-265">D265</a>, <a href="../deviations.html#deviation-272">D272</a>, <a href="../deviations.html#deviation-275">D275</a>, <a href="../deviations.html#deviation-280">D280</a>, <a href="../deviations.html#deviation-287">D287</a>, <a href="../deviations.html#deviation-302">D302</a></p>
 <p>STREAM asks a <a href="index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -453,7 +453,8 @@ nothing and opens whatever is there by the name but a directory, a named pipe
 (a FIFO) and a character device among them. What follows <code>OPEN</code> is a list of
 options, <a href="#r-bif.stream.open.mode">the next rules</a> give them. The words
 <code>SHARED</code>, <code>SHAREREAD</code>, <code>SHAREWRITE</code> and <code>NOBUFFER</code> are accepted, and what they
-do is not specified; so are their shortenings as far as <code>SHARER</code>, <code>SHAREW</code> and
+do is not specified, but that they keep no other stream from the file
+(<a href="#r-bif.stream.deviation.302">Deviation 302</a>); so are their shortenings as far as <code>SHARER</code>, <code>SHAREW</code> and
 <code>NOB</code>. Any other word in the list raises <code>SYNTAX 93.0</code>, a shortening of
 <code>SHARED</code> among them. So do two of <code>SHARED</code>, <code>SHAREREAD</code> and <code>SHAREWRITE</code>, and
 <code>NOBUFFER</code> given twice.</p>
@@ -2188,6 +2189,15 @@ syntax: say condition('o')~code
 93.0
 93.0
 </code></pre>
+<div class="rule" id="r-bif.stream.deviation.302"><a href="#r-bif.stream.deviation.302">[bif.stream.deviation.302]</a> <a class="deviation-link" href="../deviations.html#deviation-302">Deviation 302</a></div>
+<p>On Windows as on every other system, a file that one stream has open can be
+opened, read and written by another stream, and moved and deleted, whatever
+options the two streams are opened with (<a href="../deviations.html#deviation-302">Deviation 302</a>). ooRexx on Windows
+shares a file as the two opens allow: an OPEN without <code>SHARED</code>, <code>SHAREREAD</code> or
+<code>SHAREWRITE</code> shares nothing, and a stream that a read or a write opens by
+itself shares reading only. An OPEN that the other stream doesn't allow answers
+<code>ERROR:13</code>, a LINEIN the null string, and SysFileMove and SysFileDelete of an
+open file answer <code>32</code>.</p>
 
                     </main>
 

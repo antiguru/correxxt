@@ -177,7 +177,7 @@
 <pre><code>SysCreateEventSem([name], [reserved]); SysOpenEventSem(name); SysPostEventSem(handle); SysResetEventSem(handle); SysWaitEventSem(handle, [timeout]); SysCloseEventSem(handle); SysPulseEventSem(handle)
 </code></pre>
 <p class="references">rexxref: Deprecated Rexx features &gt; RexxUtil Semaphore functions</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-20">D20</a>, <a href="../deviations.html#deviation-43">D43</a>, <a href="../deviations.html#deviation-158">D158</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-20">D20</a>, <a href="../deviations.html#deviation-43">D43</a>, <a href="../deviations.html#deviation-158">D158</a>, <a href="../deviations.html#deviation-299">D299</a>, <a href="../deviations.html#deviation-300">D300</a></p>
 <p>The functions SysCreateEventSem, SysOpenEventSem, SysPostEventSem,
 SysResetEventSem, SysWaitEventSem and SysCloseEventSem make and use an event
 semaphore, a counter of posts that an activity can wait on. They are
@@ -671,6 +671,29 @@ say SysPostEventSem(h) SysCloseEventSem(h) SysPostEventSem(n)
 6
 6 6 0
 </code></pre>
+<div class="rule" id="r-util.syseventsem.deviation.299"><a href="#r-util.syseventsem.deviation.299">[util.syseventsem.deviation.299]</a> <a class="deviation-link" href="../deviations.html#deviation-299">Deviation 299</a></div>
+<p>The functions of this page and of <a href="sysmutexsem.html">the mutex semaphore
+functions</a> are provided on macOS too, and answer there as the
+rules of the two pages say (<a href="../deviations.html#deviation-299">Deviation 299</a>). ooRexx has none of them on macOS: a
+call raises <code>SYNTAX 43.1</code>, and RXFUNCQUERY answers <code>1</code>.</p>
+<pre><code class="language-rexx">names = 'SysCreateEventSem SysOpenEventSem SysPostEventSem SysResetEventSem',
+        'SysWaitEventSem SysCloseEventSem SysCreateMutexSem SysOpenMutexSem',
+        'SysRequestMutexSem SysReleaseMutexSem SysCloseMutexSem'
+missing = 0
+do name over names~makeArray(' ')
+  missing += rxfuncquery(name)
+end
+say missing
+</code></pre>
+<pre><code class="language-output alike">0
+</code></pre>
+<p class="example-status">The oracle answers this example as shown.</p>
+<div class="rule" id="r-util.syseventsem.deviation.300"><a href="#r-util.syseventsem.deviation.300">[util.syseventsem.deviation.300]</a> <a class="deviation-link" href="../deviations.html#deviation-300">Deviation 300</a></div>
+<p>The rules of this page hold on Windows too (<a href="../deviations.html#deviation-300">Deviation 300</a>). There, an event
+semaphore of ooRexx keeps one post at the most, so that a second post before a
+wait is lost. A wait whose time ran out answers <code>258</code> and not <code>121</code>, and a
+<code>timeout</code> below <code>0</code> sets no limit. <code>SysCreateEventSem('')</code> makes a semaphore and
+answers its handle, and SysPulseEventSem is provided.</p>
 
                     </main>
 

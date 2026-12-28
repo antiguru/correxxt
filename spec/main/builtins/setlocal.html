@@ -177,6 +177,7 @@
 <pre><code>SETLOCAL()
 </code></pre>
 <p class="references">rexxref: Functions &gt; Built-in Functions &gt; SETLOCAL (Linux only)</p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-301">D301</a></p>
 <p>SETLOCAL records where the program is and what every environment variable
 holds, so that <a href="endlocal.html">ENDLOCAL</a> can put both back later. It answers
 <code>1</code>. The save itself changes nothing the program can see; what the program does
@@ -328,6 +329,13 @@ say value('SPEC_SETLOCAL_C',, 'ENVIRONMENT') directory()
 <pre><code class="language-output">c2 /
 c0 1
 </code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-bif.setlocal.deviation.301"><a href="#r-bif.setlocal.deviation.301">[bif.setlocal.deviation.301]</a> <a class="deviation-link" href="../deviations.html#deviation-301">Deviation 301</a></div>
+<p>SETLOCAL and <a href="endlocal.html">ENDLOCAL</a> work on Windows as on every other system:
+SETLOCAL saves and answers <code>1</code>, and an ENDLOCAL, or the end of a <code>::routine</code> or
+a method, puts the directory and the environment variables back
+(<a href="../deviations.html#deviation-301">Deviation 301</a>). On Windows, both functions of ooRexx answer <code>0</code>, save nothing and put
+nothing back.</p>
 
                     </main>
 
