@@ -1256,6 +1256,30 @@ fn run_binary_with(
     output
 }
 
+/// A registration with a null entry point, library or procedure name answers 1001, and a query
+/// then finds nothing. The oracle answers 0 for the entry point and registers the name, and
+/// crashes for the other two.
+// spec: native.header.classic-functions.deviation.308
+#[test]
+fn a_registration_that_names_nothing_to_call_is_refused() {
+    // No instance exists here, so the service starts from `rxapi` on `PATH`.
+    let path = std::env::join_paths([bin_dir(), "/usr/bin".into(), "/bin".into()])
+        .expect("a PATH")
+        .into_string()
+        .expect("a PATH in UTF-8");
+    let env = [("PATH", path.as_str())];
+    let output = run_binary_with(&driver("nullentry"), "nullentry", &[], &[], &env, |_| {});
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "function: entry point 1001 30 library 1001 30 procedure 1001 30 none 0 0\n\
+         subcommand: entry point 1001 30 library 1001 30 procedure 1001 30 none 0 0\n\
+         exit: entry point 1001 30 library 1001 30 procedure 1001 30 none 0 0\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 /// A program linked against `librexxapi.so.4` before `librexx.so.4`, after it, against
 /// `librexx.so.4` alone, or against `librexxapi.so.4` alone (finding `RexxStart` in the
 /// `librexx.so.4` loaded as its dependency) registers a function with `RexxRegisterFunctionExe`

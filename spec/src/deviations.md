@@ -2980,3 +2980,13 @@ ooRexx gives a `?` for a character outside the code page. A program saved in
 code page 1252 that names a file with `ü` finds the file in ooRexx and not in
 correxxt; saved in UTF-8, it is the other way round. Ruled by the owner on
 2026-12-27 (#2362).
+
+## 308. A registration that names nothing to call
+
+A host that registers a function, a subcommand handler or an exit handler with a
+`NULL` entry point, or with a `NULL` library or procedure name, gets `1001`, and
+nothing is registered
+([rule](r:native.header.classic-functions.deviation.308)). ooRexx answers `0` for
+a `NULL` entry point and holds the name as registered, though no program can call
+it, and it crashes for a `NULL` library or procedure name (upstream bug #2347).
+Ruled by the owner on 2026-12-28.
