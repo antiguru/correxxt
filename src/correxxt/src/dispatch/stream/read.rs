@@ -95,7 +95,13 @@ pub(super) struct OffBaton {
 /// The descriptor that a read which would have waited waits on instead, and the descriptor that
 /// it is, where the read made one for the wait, which must stay open while the wait polls it.
 pub(super) struct Waiting {
+    #[cfg_attr(
+        not(unix),
+        expect(dead_code, reason = "only a Unix read waits off the baton")
+    )]
     pub descriptor: i32,
+    // Only a Unix read waits off the baton ([`would_wait`]).
+    #[cfg(unix)]
     pub watch: Option<std::os::fd::OwnedFd>,
 }
 
@@ -146,6 +152,13 @@ pub(super) fn park_for_stdin() {
 /// cannot be learned. A byte that learning it took is put in `taken`, for the caller to read
 /// first.
 #[cfg(unix)]
+#[cfg_attr(
+    not(target_vendor = "apple"),
+    expect(
+        clippy::needless_pass_by_ref_mut,
+        reason = "only Apple's systems take a byte to learn it"
+    )
+)]
 fn would_wait(file: &std::fs::File, taken: &mut Option<u8>) -> bool {
     use rustix::event::{PollFd, PollFlags, Timespec, poll};
     use std::os::fd::AsRawFd as _;
