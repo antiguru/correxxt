@@ -2869,6 +2869,17 @@ which for a connection or data that never comes is for ever
 ([rule](r:rxsock.sockets.deviation.293)). Ruled by the owner on 2026-12-26
 (#1690).
 
+## 294. A HALT while a trace line is written or a pause reads its line
+
+A HALT asked for while the interpreter writes a trace line to the standard
+error or the standard output, or reads the line typed at an interactive trace
+pause, belongs to the traced clause, so that the program's `SIGNAL ON HALT` or
+`CALL ON HALT` traps it ([rule](r:conc.halt.deviation.294)). ooRexx takes it in
+its own code that writes the line or reads the input, where the program's trap
+does not apply: under `TRACE ?R` or `TRACE R`, a Ctrl-C usually ends the program
+with `4.1` reported at a line of ooRexx's built-in code, though the program
+traps HALT. Ruled by the owner on 2026-12-26.
+
 ## 295. Help for the command
 
 `rexx -h` and `rexx --help` with no program write a help text that lists the
