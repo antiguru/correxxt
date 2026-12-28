@@ -239,3 +239,40 @@ fn a_halt_of_the_message_ends_the_read() {
         );
     }
 }
+
+/// Probe of what poll answers for a FIFO on this host (throwaway).
+#[test]
+fn diag_poll_probe() {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    use std::io::Read as _;
+    let dir = fixture("fifo-poll-probe", "");
+    let fifo = dir.join("f");
+    let mut writer = Command::new("sh")
+        .arg("-c")
+        .arg("(printf ab; sleep 0.6) > f")
+        .current_dir(&dir)
+        .spawn()
+        .expect("writer");
+    let mut file = std::fs::File::open(&fifo).expect("open");
+    let mut report = Vec::new();
+    let probe = |file: &std::fs::File, report: &mut Vec<String>, label: &str, ms: i64| {
+        let mut fds = [PollFd::new(file, PollFlags::IN)];
+        let t = Timespec { tv_sec: ms / 1000, tv_nsec: (ms % 1000) * 1_000_000 };
+        let r = poll(&mut fds, Some(&t));
+        report.push(format!("{label}: {r:?} revents={:?}", fds[0].revents()));
+    };
+    std::thread::sleep(Duration::from_millis(200));
+    probe(&file, &mut report, "after writer wrote", 0);
+    let mut buf = [0u8; 2];
+    let n = file.read(&mut buf).expect("read");
+    report.push(format!("read {n}"));
+    probe(&file, &mut report, "writer open, no data, zero timeout", 0);
+    probe(&file, &mut report, "writer open, no data, waits up to 2s", 2000);
+    let _ = writer.wait();
+    probe(&file, &mut report, "after writer exited, zero timeout", 0);
+    probe(&file, &mut report, "after writer exited, 1s timeout", 1000);
+    let n = file.read(&mut buf).expect("read");
+    report.push(format!("read {n}"));
+    probe(&file, &mut report, "after the end was read", 1000);
+    panic!("{}", report.join("\n"));
+}
