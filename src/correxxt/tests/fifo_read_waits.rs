@@ -97,7 +97,7 @@ fn a_record_is_read_while_the_others_run() {
 }
 #[test]
 fn diag_record_charin() {
-    for _ in 0..4 { record_variant(&[("charin", "s~charin(, 6)")]); }
+    for _ in 0..8 { record_variant(&[("charin", "s~charin(, 6)")]); }
 }
 #[test]
 fn diag_record_arrayin() {
@@ -115,14 +115,18 @@ fn record_variant(variants: &[(&str, &str)]) {
                 ".environment~ticks = 0\n\
                  address system '(sleep 1.5; printf \"a line\"; sleep 0.3; printf \"b line\") > f &'\n\
                  s = .stream~new('f')\n\
-                 s~open('read binary reclength 6')\n\
+                 .error~lineout('open' time('l') s~open('read binary reclength 6'))\n\
                  r = .rd~new~start('go', s)\n\
-                 do 5; call syssleep 0.2; .environment~ticks += 1; end\n\
+                 do 5; call syssleep 0.2; .environment~ticks += 1; .error~lineout('tick' time('l')); end\n\
+                 .error~lineout('waiting' time('l'))\n\
                  say 'reader:' r~result\n\
+                 .error~lineout('ended' time('l'))\n\
                  ::class rd\n\
                  ::method go\n\
                  \x20 use arg s\n\
+                 \x20 .error~lineout('reading' time('l') s~description)\n\
                  \x20 got = {read}\n\
+                 \x20 .error~lineout('read' time('l') s~description length(got))\n\
                  \x20 return got 'after' .ticks 'ticks'\n"
             ),
         );
