@@ -333,11 +333,16 @@ pub(crate) fn exit_watch(child: &Child) -> Option<OwnedFd> {
     }
 }
 
-/// A descriptor that is readable while the FIFO `fifo` has data or no writer, which a wait polls
-/// in its place: a `kqueue` holding the FIFO's read event, which reports the end of input as well
-/// as data. A `poll` of the FIFO itself never reports that its writers have gone on Apple's
-/// systems, so a read that waits there for the end of input would wait for ever. The FIFO must
-/// stay open while the descriptor is in use: closing it drops the event.
+/// How often a wait for a FIFO on Apple's systems looks again whether its writers have gone.
+#[cfg(target_vendor = "apple")]
+const FIFO_LOOK_MILLISECONDS: isize = 100;
+
+/// A descriptor that becomes readable once the FIFO `fifo` has data, or once
+/// [`FIFO_LOOK_MILLISECONDS`] have passed, which a wait polls in its place: a `kqueue` holding the
+/// FIFO's read event and a timer. Neither a `poll` of the FIFO nor its read event reports on
+/// Apple's systems that the writers have gone, so the timer wakes the wait for a read that learns
+/// it ([`read_without_waiting`]). The FIFO must stay open while the descriptor is in use: closing
+/// it drops the event.
 #[cfg(target_vendor = "apple")]
 pub(crate) fn fifo_watch(fifo: std::os::fd::BorrowedFd<'_>) -> Option<OwnedFd> {
     use nix::sys::event::{EvFlags, EventFilter, FilterFlag, KEvent, Kqueue};
@@ -355,8 +360,50 @@ pub(crate) fn fifo_watch(fifo: std::os::fd::BorrowedFd<'_>) -> Option<OwnedFd> {
         0,
         0,
     );
-    queue.kevent(&[read], &mut [], None).ok()?;
+    // The read event never fires when the writers go, so a timer wakes the wait for the read
+    // that learns it ([`read_without_waiting`]).
+    let tick = KEvent::new(
+        0,
+        EventFilter::EVFILT_TIMER,
+        EvFlags::EV_ADD,
+        FilterFlag::empty(),
+        FIFO_LOOK_MILLISECONDS,
+        0,
+    );
+    queue.kevent(&[read, tick], &mut [], None).ok()?;
     Some(queue.into())
+}
+
+/// What [`read_without_waiting`] found.
+#[cfg(target_vendor = "apple")]
+pub(crate) enum Unwaited {
+    /// A byte, now taken from the file.
+    Byte(u8),
+    /// The end of input, or an error, which the next read answers.
+    End,
+    /// Nothing yet: a read would wait.
+    Nothing,
+}
+
+/// Reads one byte of `file` without waiting for it, setting the file's description
+/// non-blocking for that read alone.
+#[cfg(target_vendor = "apple")]
+pub(crate) fn read_without_waiting(file: &std::fs::File) -> Unwaited {
+    use rustix::fs::OFlags;
+    let Ok(flags) = rustix::fs::fcntl_getfl(file) else {
+        return Unwaited::End;
+    };
+    if rustix::fs::fcntl_setfl(file, flags | OFlags::NONBLOCK).is_err() {
+        return Unwaited::End;
+    }
+    let mut byte = [0u8];
+    let read = rustix::io::read(file, &mut byte);
+    let _ = rustix::fs::fcntl_setfl(file, flags);
+    match read {
+        Ok(1) => Unwaited::Byte(byte[0]),
+        Err(rustix::io::Errno::AGAIN | rustix::io::Errno::INTR) => Unwaited::Nothing,
+        Ok(_) | Err(_) => Unwaited::End,
+    }
 }
 
 /// Whether `file` is a FIFO.

@@ -29,9 +29,15 @@ pub(super) fn read_at(
     let file = open.flushed();
     let mut waits = false;
     while len > 0 {
-        if would_wait(file) {
+        let mut taken = None;
+        if would_wait(file, &mut taken) {
             waits = true;
             break;
+        }
+        if let Some(byte) = taken {
+            out.push(byte);
+            len -= 1;
+            continue;
         }
         let wanted = len.min(chunk.len());
         let read = match file.read(&mut chunk[..wanted]) {
@@ -110,9 +116,10 @@ pub(super) fn waits() -> bool {
 
 /// Whether a read of `file` now would wait, where an [`OffBaton`] lives: no data, no end of input
 /// and no error is ready on it. A terminal is read as before, and so is a file whose readiness
-/// cannot be learned.
+/// cannot be learned. A byte that learning it took is put in `taken`, for the caller to read
+/// first.
 #[cfg(unix)]
-fn would_wait(file: &std::fs::File) -> bool {
+fn would_wait(file: &std::fs::File, taken: &mut Option<u8>) -> bool {
     use rustix::event::{PollFd, PollFlags, Timespec, poll};
     use std::os::fd::AsRawFd as _;
     if !OFF_BATON.get() || std::io::IsTerminal::is_terminal(file) {
@@ -124,7 +131,7 @@ fn would_wait(file: &std::fs::File) -> bool {
     };
     // A FIFO is watched through a descriptor of its own on Apple's systems, whose `poll` of the
     // FIFO never reports that its writers have gone ([`crate::host::fifo_watch`]); the wait polls
-    // that descriptor in the FIFO's place, and blocks there until data or the end comes.
+    // that descriptor in the FIFO's place, and wakes there when data comes or its timer fires.
     #[cfg(target_vendor = "apple")]
     let watch = crate::host::is_fifo(std::os::fd::AsFd::as_fd(file))
         .then(|| crate::host::fifo_watch(std::os::fd::AsFd::as_fd(file)))
@@ -140,6 +147,22 @@ fn would_wait(file: &std::fs::File) -> bool {
         Ok(_) => !polled[0].revents().is_empty(),
         Err(_) => true,
     };
+    // Neither a poll of the FIFO nor its kqueue reports there that the writers have gone, where a
+    // read that does not wait answers the end of input, so that read decides.
+    #[cfg(target_vendor = "apple")]
+    let ready = ready
+        || watch.is_some() && {
+            match crate::host::read_without_waiting(file) {
+                crate::host::Unwaited::Byte(byte) => {
+                    *taken = Some(byte);
+                    true
+                }
+                crate::host::Unwaited::End => true,
+                crate::host::Unwaited::Nothing => false,
+            }
+        };
+    #[cfg(not(target_vendor = "apple"))]
+    let _ = &taken;
     if !ready {
         let descriptor = polled_fd.as_raw_fd();
         WAITS_ON.set(Some(Waiting { descriptor, watch }));
@@ -148,7 +171,7 @@ fn would_wait(file: &std::fs::File) -> bool {
 }
 
 #[cfg(not(unix))]
-fn would_wait(_file: &std::fs::File) -> bool {
+fn would_wait(_file: &std::fs::File, _taken: &mut Option<u8>) -> bool {
     false
 }
 
@@ -191,8 +214,13 @@ pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
     }
     let mut byte = [0u8];
     if waits {
-        if would_wait(open.flushed()) {
+        let mut taken = None;
+        if would_wait(open.flushed(), &mut taken) {
             return false;
+        }
+        if let Some(byte) = taken {
+            open.lookahead = Lookahead::Byte(byte);
+            return true;
         }
         return match open.flushed().read(&mut byte) {
             Ok(0) => false,
