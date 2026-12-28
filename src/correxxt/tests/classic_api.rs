@@ -1343,7 +1343,7 @@ function exe 0 again 10 query 0 drop 0 query 30\n\
 function dll 0 again 10 query 0 library's name 30 drop 0 drop 0 drop 30\n\
 subcom exe 0\n\
 \x20 query 0 flag 1 user 0123456789abcdef\n\
-\x20 drop 0 drop 30\n\
+\x20 load 0 drop 0 drop 30\n\
 \x20 query 30 flag 0 user ................\n\
 subcom dll 0\n\
 \x20 query 0 flag 1 user fedcba9876543210\n\
@@ -1369,7 +1369,7 @@ macro clear 0 add 0 0 no file 7\n\
 \x20 load no file 5 clear 0 one 2 at 0\n\
 queue create 0 name apiqueue flag 0 open 0 existed 1 open other 0 existed 0\n\
 \x20 exists 0 none 9 add 0 add 0 front 0 bad order 6 query 0 lines 3 query 0 lines 0\n\
-\x20 pull 0 first recent 1 old pull 0 second recent 1 longer 0 third line new block 1 free 0 empty 8 old empty 8 bad wait 7\n\
+\x20 pull 0 first recent 1 old pull 0 second recent 1 valid 1 longer 0 third line new block 1 free 0 empty 8 old empty 8 bad wait 7\n\
 \x20 add 0 clear 0 query 0 lines 0 delete 0 delete 9 other 0 query 9 lines 0\n\
 session create 0 add 0 query 0 lines 1 delete 0 query 0 lines 1\n\
 shut down 1\n";

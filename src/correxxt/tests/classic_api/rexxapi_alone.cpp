@@ -45,7 +45,8 @@ static void subcoms()
 {
     printf("subcom exe %d\n", RexxRegisterSubcomExe("apisub", (REXXPFN)subcom, "0123456789abcdef"));
     query("query", RexxQuerySubcom, "APISUB", NULL);
-    printf("  drop %d", RexxDeregisterSubcom("apisub", NULL));
+    printf("  load %d", RexxLoadSubcom("apisub", NULL));
+    printf(" drop %d", RexxDeregisterSubcom("apisub", NULL));
     printf(" drop %d\n", RexxDeregisterSubcom("apisub", NULL));
     query("query", RexxQuerySubcom, "apisub", NULL);
     printf("subcom dll %d\n", RexxRegisterSubcomDll("apisub", "apilib", "apiproc",
@@ -172,7 +173,8 @@ static void queues()
     REXXDATETIME old;
     memset(&old, 0, sizeof old);
     rc = RexxPullQueue("apiqueue", &line, &old, RXQUEUE_NOWAIT);
-    printf(" old pull %d %.*s recent %d", rc, (int)line.strlength, line.strptr, recent(old));
+    printf(" old pull %d %.*s recent %d valid %d", rc, (int)line.strlength, line.strptr, recent(old),
+        (int)old.valid);
     line.strptr = buffer;
     line.strlength = sizeof buffer;
     rc = RexxPullFromQueue("apiqueue", &line, &at, RXQUEUE_NOWAIT);
