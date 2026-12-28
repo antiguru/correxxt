@@ -214,15 +214,15 @@ fn a_stems_tails_and_default_are_traced() {
     tails.set(seed, b"1", Some(tail));
     // A tombstone: present, and reaching nothing.
     tails.set(seed, b"2", None);
-    let stem = heap.alloc_with_uncollected(
-        BehaviourId::STEM,
-        Body::Stem {
-            name: b"A.".to_vec().into_boxed_slice(),
-            default: Some(default),
-            tails,
-            exposed: None,
-        },
-    );
+    let body = Body::Stem {
+        name: b"A.".to_vec().into_boxed_slice(),
+        default: Some(default),
+        tails,
+        exposed: None,
+    };
+    // The caller of `alloc_with_uncollected` holds what the tails hold.
+    heap.hold_body_bytes(body.held_bytes());
+    let stem = heap.alloc_with_uncollected(BehaviourId::STEM, body);
     roots.add_global("a.", stem);
     heap.collect(&roots);
     assert!(heap.peek(tail).is_some(), "a live tail was swept");

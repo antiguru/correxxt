@@ -49,6 +49,12 @@ struct Store {
     live: usize,
     /// Changed whenever ordinals are renumbered or dropped wholesale.
     epoch: u64,
+    /// The bytes of every key `ordinals` holds, each allocated at its length
+    /// when it is filed.
+    key_bytes: usize,
+    /// What [`Tails::held_bytes`] answers, counted again by [`Store::recount`]
+    /// after each write that can change it.
+    held: usize,
 }
 
 /// The map's hasher: a keyed hash of a tail's bytes, keyed from the
@@ -185,7 +191,27 @@ impl Store {
             holes: 0,
             live: 0,
             epoch: 0,
+            key_bytes: 0,
+            held: 0,
         }
+        .recounted()
+    }
+
+    /// The store with [`Store::held`] counted.
+    fn recounted(mut self) -> Store {
+        self.recount();
+        self
+    }
+
+    /// Counts what the store holds in allocations of its own: itself, its
+    /// map's buckets, the keys and the ordinals past the inline few. The map's
+    /// figure is its capacity at an entry and a control byte each, which the
+    /// map's own layout rounds and pads a little beyond.
+    fn recount(&mut self) {
+        self.held = size_of::<Store>()
+            + self.ordinals.capacity() * (size_of::<(Vec<u8>, usize)>() + 1)
+            + self.key_bytes
+            + self.values.spill.capacity() * size_of::<Slot>();
     }
 
     /// Rebuilds the slab without its holes where they make up more than half
@@ -220,6 +246,15 @@ impl Tails {
     /// No tails.
     pub fn new() -> Tails {
         Tails(None)
+    }
+
+    /// The bytes the tails hold in allocations of their own: the store, its
+    /// map's buckets at an entry and a control byte each, the keys and the
+    /// ordinals past the inline few, as counted at the last write that could
+    /// change them. None before the first tail.
+    #[inline]
+    pub fn held_bytes(&self) -> usize {
+        self.0.as_deref().map_or(0, |store| store.held)
     }
 
     /// How many tails there are, tombstones included and holes not.
@@ -325,17 +360,21 @@ impl Tails {
                 store.holes += 1;
                 store.live += 1;
                 let moved = *ordinal;
-                if store.compact_if_sparse() {
+                let at = if store.compact_if_sparse() {
                     store.ordinals[key]
                 } else {
                     moved
-                }
+                };
+                store.recount();
+                at
             }
             EntryRef::Vacant(entry) => {
                 let ordinal = store.values.len();
                 entry.insert(ordinal);
+                store.key_bytes += key.len();
                 store.values.push(Slot::of(value));
                 store.live += usize::from(value.is_some());
+                store.recount();
                 ordinal
             }
         }
@@ -349,8 +388,10 @@ impl Tails {
             .get_or_insert_with(|| Box::new(Store::new(TailHasher::of(seed))));
         if let EntryRef::Vacant(entry) = store.ordinals.entry_ref(key) {
             entry.insert(store.values.len());
+            store.key_bytes += key.len();
             store.values.push(Slot::of(value));
             store.live += usize::from(value.is_some());
+            store.recount();
         }
     }
 
@@ -361,6 +402,7 @@ impl Tails {
             return;
         };
         if let Some(ordinal) = store.ordinals.remove(key) {
+            store.key_bytes -= key.len();
             let slot = store.values.get_mut(ordinal).expect("a mapped ordinal");
             store.live -= usize::from(slot.value().is_some());
             *slot = Slot::Hole;
@@ -368,6 +410,7 @@ impl Tails {
             if store.compact_if_sparse() {
                 store.ordinals.shrink_to_fit();
             }
+            store.recount();
         }
     }
 
@@ -448,6 +491,12 @@ impl Tails {
     /// How many entries the map holds.
     pub fn map_len(&self) -> usize {
         self.0.as_ref().map_or(0, |store| store.ordinals.len())
+    }
+
+    /// The bytes of the keys the map holds, as the store counts them.
+    #[cfg(test)]
+    fn key_bytes(&self) -> usize {
+        self.0.as_ref().map_or(0, |store| store.key_bytes)
     }
 }
 

@@ -92,6 +92,16 @@ impl Digits {
         Digits::Inline { len: 1, buf }
     }
 
+    /// The bytes held outside the value itself: the heap buffer's capacity,
+    /// or zero for digits held inline.
+    #[inline(always)]
+    pub(crate) fn heap_bytes(&self) -> usize {
+        match self {
+            Digits::Inline { .. } => 0,
+            Digits::Heap(v) => v.capacity(),
+        }
+    }
+
     /// The first digit, which every stored [`Number`](crate::Number) has.
     #[inline(always)]
     pub(crate) fn first_digit(&self) -> u8 {

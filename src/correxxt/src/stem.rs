@@ -689,12 +689,16 @@ impl Interp {
                     self.set_tail(home, key, Some(value));
                     return;
                 }
+                let before = tails.held_bytes();
                 tails.set(self.hash_seed, key, Some(value));
+                let after = tails.held_bytes();
+                self.rehold_charged(before, after);
                 self.stem_changed(stem_value);
             }
             None => {
                 let mut tails = correxxt_core::Tails::new();
                 tails.set(self.hash_seed, key, Some(value));
+                let held = tails.held_bytes();
                 let stem = self.alloc_with(
                     BehaviourId::STEM,
                     Body::Stem {
@@ -704,6 +708,7 @@ impl Interp {
                         exposed: None,
                     },
                 );
+                self.charge_body_bytes(held);
                 self.set_variable(frame, slot, stem);
             }
         }
@@ -804,7 +809,10 @@ impl Interp {
             ..
         }) = self.heap.get_mut(home).map(|object| &mut object.body)
         {
+            let before = tails.held_bytes();
             tails.insert_if_absent(self.hash_seed, key, Some(*default));
+            let after = tails.held_bytes();
+            self.rehold_charged(before, after);
         }
         let local = self.read_stem(stem_name);
         // `expose a. a.1`: the local stem is the object's own.
@@ -816,7 +824,9 @@ impl Interp {
         {
             // Held as a tail with no value of its own, which keeps its place
             // among the stem's tails and leaves it out of `items`.
+            let before = tails.held_bytes();
             tails.insert_if_absent(self.hash_seed, key, None);
+            let after = tails.held_bytes();
             let seed = self.hash_seed;
             exposed
                 .get_or_insert_with(|| {
@@ -825,6 +835,7 @@ impl Interp {
                     ))
                 })
                 .insert(key.to_vec(), home);
+            self.rehold_charged(before, after);
         }
         self.record_exposer(home, local);
     }
@@ -900,7 +911,7 @@ impl Interp {
         };
         // The cells go back in before the allocation, which can collect.
         self.stem_exposers.insert(home, cells);
-        let orphan = self.alloc_with(BehaviourId::STEM, body);
+        let orphan = self.alloc_charged(BehaviourId::STEM, body);
         self.roots.activity_mut().push_temp(orphan);
         for local in exposers {
             if let Some(Body::Stem {
@@ -950,15 +961,19 @@ impl Interp {
 
     /// Writes `key` of `stem`, keeping a dropped tail only if it must
     /// shadow the default.
+    #[inline(always)]
     pub(crate) fn set_tail(&mut self, stem: ObjRef, key: &[u8], value: Option<ObjRef>) {
         if let Some(Body::Stem { default, tails, .. }) =
             self.heap.get_mut(stem).map(|object| &mut object.body)
         {
+            let before = tails.held_bytes();
             if value.is_none() && default.is_none() {
                 tails.remove(key);
             } else {
                 tails.set(self.hash_seed, key, value);
             }
+            let after = tails.held_bytes();
+            self.rehold_charged(before, after);
             self.stem_changed(stem);
         }
     }

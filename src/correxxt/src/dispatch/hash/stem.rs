@@ -98,8 +98,11 @@ fn native_stem_put(
         }) = interp.heap.get_mut(receiver).map(|held| &mut held.body)
         {
             *default = Some(value);
+            let before = tails.held_bytes();
             tails.clear();
             *exposed = None;
+            let after = tails.held_bytes();
+            interp.heap.release_body_bytes(before - after);
         }
         return Ok(None);
     }
@@ -644,8 +647,11 @@ fn native_stem_empty(
     if let Some(Body::Stem { tails, exposed, .. }) =
         interp.heap.get_mut(store).map(|held| &mut held.body)
     {
+        let before = tails.held_bytes();
         tails.clear();
         *exposed = None;
+        let after = tails.held_bytes();
+        interp.heap.release_body_bytes(before - after);
     }
     let _ = default;
     // Answers the receiver, as `Array~empty` and `List~empty` do -- measured,

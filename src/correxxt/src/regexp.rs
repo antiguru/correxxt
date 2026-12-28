@@ -385,6 +385,13 @@ pub(crate) struct Regex {
     start: u32,
 }
 
+impl Regex {
+    /// The bytes the automaton holds in allocations of its own.
+    pub(crate) fn held_bytes(&self) -> usize {
+        self.states.capacity() * size_of::<State>() + self.sets.capacity() * size_of::<ByteSet>()
+    }
+}
+
 /// What compiling a pattern answers: the automaton and the number of
 /// pattern bytes the parse consumed, or the error.
 pub(crate) fn compile(pattern: &[u8]) -> Result<(Regex, usize), CompileError> {

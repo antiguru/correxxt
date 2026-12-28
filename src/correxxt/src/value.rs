@@ -84,6 +84,21 @@ fn num_rendering<'a>(
     })
 }
 
+/// Fills a string's `num` cache with the parse of its `bytes` where it holds
+/// none, and answers the bytes the parse newly holds past the number's inline
+/// buffer: what [`Body::held_bytes`] now reports beyond the text, which the
+/// caller charges once the body is no longer borrowed.
+#[inline]
+fn keep_parse(bytes: &[u8], num: &mut Option<Result<Box<Number>, NotNumeric>>) -> usize {
+    if num.is_some() {
+        return 0;
+    }
+    let parsed = Number::parse_bytes(bytes).map(Box::new).ok_or(NotNumeric);
+    let held = parsed.as_ref().map_or(0, |number| number.heap_bytes());
+    *num = Some(parsed);
+    held
+}
+
 /// A tagged integer's rendering as handle-held text, when it is short
 /// enough to be one.
 pub(crate) fn small_int_inline_text(value: i64) -> Option<InlineText> {
@@ -290,7 +305,7 @@ impl Interp {
     }
 
     /// Creates a number value, applying the `SmallInt` admissibility rule.
-    #[inline]
+    #[inline(always)]
     pub(crate) fn number(
         &mut self,
         value: Number,
@@ -312,6 +327,9 @@ impl Interp {
         {
             return handle;
         }
+        if value.heap_bytes() > 0 {
+            return self.wide_number(value, created_digits, created_form);
+        }
         self.alloc_with(
             BehaviourId::STRING,
             Body::Num {
@@ -321,6 +339,27 @@ impl Interp {
                 text: None,
             },
         )
+    }
+
+    /// [`Interp::number`] for digits past the inline buffer, which are held
+    /// as `Body::held_bytes` reports them, so that a run of wide results falls
+    /// due for a collection as a run of long strings does. Out of the way of
+    /// the narrow results that make up nearly all arithmetic.
+    #[cold]
+    #[inline(never)]
+    fn wide_number(&mut self, value: Number, created_digits: u32, created_form: Form) -> ObjRef {
+        let held = value.heap_bytes();
+        let number = self.alloc_with(
+            BehaviourId::STRING,
+            Body::Num {
+                value,
+                created_digits,
+                created_form,
+                text: None,
+            },
+        );
+        self.charge_body_bytes(held);
+        number
     }
 
     /// Converts any value to text.
@@ -1316,11 +1355,14 @@ impl Interp {
         match &mut self.heap.get_mut(value)?.body {
             Body::Num { value, .. } => value.scaled(),
             Body::Text { bytes, num } => {
-                let bytes = bytes.as_slice();
-                let cached = num.get_or_insert_with(|| {
-                    Number::parse_bytes(bytes).map(Box::new).ok_or(NotNumeric)
-                });
-                cached.as_ref().ok()?.scaled()
+                let held = keep_parse(bytes.as_slice(), num);
+                let scaled = num
+                    .as_ref()
+                    .and_then(|cached| cached.as_ref().ok()?.scaled());
+                if held > 0 {
+                    self.charge_body_bytes(held);
+                }
+                scaled
             }
             _ => None,
         }
@@ -1357,14 +1399,16 @@ impl Interp {
                 self.number_of(default, receiver)
             }
             Body::Text { bytes, num } => {
-                let bytes = bytes.as_slice();
-                let cached = num.get_or_insert_with(|| {
-                    Number::parse_bytes(bytes).map(Box::new).ok_or(NotNumeric)
-                });
-                match cached {
-                    Ok(number) => Ok((**number).clone()),
-                    Err(marker) => Err(*marker),
+                let held = keep_parse(bytes.as_slice(), num);
+                let number = match num {
+                    Some(Ok(number)) => Ok((**number).clone()),
+                    Some(Err(marker)) => Err(*marker),
+                    None => unreachable!("keep_parse fills the cache"),
+                };
+                if held > 0 {
+                    self.charge_body_bytes(held);
                 }
+                number
             }
             // A variable reference's number value is the referenced value's,
             // which is why `>vr + 1` is `6` and not 41.1. Read before the

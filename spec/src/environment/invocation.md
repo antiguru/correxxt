@@ -98,9 +98,11 @@ value is the same as none, and none leaves the memory unbounded. `rexx`
 refuses any other value, writing why to standard error and ending with the
 status 2 without running the program; an embedded run writes the same to its
 standard error and runs unbounded. An embedding can set the bound itself, in
-place of the variable's. The bound counts the bytes of strings, buffers and
-the slots of collections; the interpreter's own structures, such as its
-frames and translated programs, are not counted.
+place of the variable's. The bound counts the bytes of strings, buffers, the
+slots of collections, the digits of numbers too wide to fit an object of their
+own, the tails of stems and the patterns that `RegularExpression` objects have
+compiled; the interpreter's own structures, such as its frames and translated
+programs, are not counted.
 
 r[env.invocation.heap-limit.raise]
 Under a bound, a single request for more than the bound, for an array, a

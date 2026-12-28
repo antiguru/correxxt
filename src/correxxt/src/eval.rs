@@ -973,8 +973,12 @@ impl Interp {
         };
         let before = bytes.heap_len();
         let grown = bytes.try_extend_from_slice(joined);
-        *num = None;
+        // The parse a wide numeric string kept goes with its old text.
+        let parsed = num
+            .take()
+            .map_or(0, |parse| parse.map_or(0, |number| number.heap_bytes()));
         let after = bytes.heap_len();
+        self.heap.release_body_bytes(parsed);
         self.heap.written(left);
         if let Some(buffer) = piece {
             self.give_result_buffer(buffer);

@@ -337,6 +337,14 @@ impl Number {
         self.digits.len()
     }
 
+    /// The bytes this number holds outside its own value: none while its
+    /// digits fit the inline buffer, else the capacity of the buffer that
+    /// holds them.
+    #[inline(always)]
+    pub fn heap_bytes(&self) -> usize {
+        self.digits.heap_bytes()
+    }
+
     #[inline(always)]
     pub fn is_zero(&self) -> bool {
         // Only zero starts with a zero.
