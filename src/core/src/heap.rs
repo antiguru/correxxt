@@ -126,7 +126,7 @@ pub struct Heap {
 /// object is tagged with the last activity that resolved it through
 /// [`Heap::get`], [`Heap::get_mut`] or [`Heap::body_text`], or else made it.
 #[cfg(feature = "sharing")]
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Sharing {
     tags: Vec<std::cell::Cell<Tag>>,
     current: std::cell::Cell<u32>,
@@ -167,11 +167,66 @@ fn next_generation(generation: u32) -> Option<u32> {
         .filter(|&next| next <= crate::GENERATION_MAX)
 }
 
+/// What [`Heap::detached`] copies as it is, beside the bodies, which [`Body::detach`]'s module
+/// checks.
+#[cfg(sendable_refs)]
+const _: fn(&Heap, &Object) = |heap, object| {
+    fn sendable<T: Send>(_: &T) {}
+    let Heap {
+        // Each its generation, and its object below.
+        slots: _,
+        kinds,
+        cursor,
+        free,
+        live,
+        marks,
+        immortal,
+        uninit,
+        collections,
+        bytes_since,
+        live_bytes,
+        held_bytes,
+        peak_bytes,
+        names,
+        #[cfg(feature = "sharing")]
+        sharing,
+    } = heap;
+    sendable(kinds);
+    sendable(cursor);
+    sendable(free);
+    sendable(live);
+    sendable(marks);
+    sendable(immortal);
+    sendable(uninit);
+    sendable(collections);
+    sendable(bytes_since);
+    sendable(live_bytes);
+    sendable(held_bytes);
+    sendable(peak_bytes);
+    sendable(names);
+    #[cfg(feature = "sharing")]
+    sendable(sharing);
+    let Object {
+        behaviour,
+        body: _,
+        has_uninit,
+        ready_for_uninit,
+        watched,
+        lent,
+    } = object;
+    sendable(behaviour);
+    sendable(has_uninit);
+    sendable(ready_for_uninit);
+    sendable(watched);
+    sendable(lent);
+};
+
 impl Heap {
     /// A copy that shares no `Rc` with this heap, or `None` where an object holds what a copy
     /// would share or what only one thread may use: an open stream, an address, or an
     /// extension's state.
     pub fn detached(&self) -> Option<Heap> {
+        // Its other fields are checked above, in a build with `--cfg sendable_refs`.
         let mut copy = self.clone();
         for slot in &mut copy.slots {
             if let Slot::Live { object, .. } = slot

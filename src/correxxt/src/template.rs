@@ -11,7 +11,11 @@
 //! type, and the two that hold `Rc`s, the heap and the programs, part by part where they make
 //! their `Rc`s anew ([`Heap::detached`], [`plan::Programs::detached`]).
 
-use std::sync::{Mutex, PoisonError};
+#[cfg(unix)]
+use std::sync::TryLockError;
+#[cfg(unix)]
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::island::Islanded;
 
@@ -61,13 +65,42 @@ enum State {
 
 static STATE: Mutex<State> = Mutex::new(State::Unseen);
 
+/// The process that last had [`STATE`]'s lock, 0 before any did.
+#[cfg(unix)]
+static HOLDER: AtomicU32 = AtomicU32::new(0);
+
+/// [`STATE`] under its lock, which another interpreter that starts holds only while it copies.
+/// `None` in a forked child whose parent had a thread there: that thread is not in the child, so
+/// nothing gives the lock back.
+fn state() -> Option<MutexGuard<'static, State>> {
+    #[cfg(unix)]
+    {
+        let process = std::process::id();
+        let state = match STATE.try_lock() {
+            Ok(state) => state,
+            Err(TryLockError::Poisoned(state)) => state.into_inner(),
+            // Also where the first thread of this process to have the lock hasn't noted it yet.
+            Err(TryLockError::WouldBlock) if HOLDER.load(Ordering::Relaxed) != process => {
+                return None;
+            }
+            Err(TryLockError::WouldBlock) => STATE.lock().unwrap_or_else(PoisonError::into_inner),
+        };
+        HOLDER.store(process, Ordering::Relaxed);
+        Some(state)
+    }
+    #[cfg(not(unix))]
+    Some(STATE.lock().unwrap_or_else(PoisonError::into_inner))
+}
+
 /// Makes `interp`, a new one, what the copy holds, where there is one. One that starts meanwhile
 /// waits.
 pub(crate) fn adopt(interp: &mut Interp) -> bool {
     if interp.sim.is_some() || interp.stress_collect || interp.hash_seed_named {
         return false;
     }
-    let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
+    let Some(mut state) = state() else {
+        return false;
+    };
     let kept = match std::mem::replace(&mut *state, State::Once) {
         State::Made(kept) => kept.take(&interp.baton),
         other => {
@@ -371,7 +404,9 @@ pub(crate) fn offer(interp: &Interp) {
     if sim.is_some() || *stress_collect || *hash_seed_named {
         return;
     }
-    let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
+    let Some(mut state) = state() else {
+        return;
+    };
     match &mut *state {
         State::Unseen => *state = State::Once,
         State::Made(_) => {}
@@ -453,7 +488,7 @@ const _: fn(&Template) = |template| {
         executable_objects,
         special_methods,
         hash_kinds,
-        // Checked beside `Body::detach`.
+        // Checked in `Heap::detached`'s module and `Body::detach`'s.
         heap: _,
     } = template;
     sendable(roots);
@@ -521,5 +556,16 @@ mod tests {
             assert!(started().1, "one on another thread");
             ((), None)
         });
+        // What a forked child sees where a thread of its parent was copying.
+        #[cfg(unix)]
+        {
+            let copying = STATE.lock().unwrap_or_else(PoisonError::into_inner);
+            HOLDER.store(0, Ordering::Relaxed);
+            crate::on_interpreter_thread(|| {
+                assert!(!started().1, "one that can't have the copy");
+                ((), None)
+            });
+            drop(copying);
+        }
     }
 }

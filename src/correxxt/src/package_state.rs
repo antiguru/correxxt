@@ -1,6 +1,6 @@
 //! The state a `Package` object holds in its own body.
 
-use correxxt_core::{ObjRef, PackageFields, PackageState};
+use correxxt_core::{ObjRef, PackageFields, PackageState, SomePackageFields};
 
 use correxxt_core::NameMap;
 use rustc_hash::FxHashMap;
@@ -71,13 +71,6 @@ pub(crate) struct PackageData {
     pub(crate) site_held: FxHashMap<ObjRef, u32>,
 }
 
-// See the `template` module.
-#[cfg(sendable_refs)]
-const _: () = {
-    const fn sendable<T: Send>() {}
-    sendable::<PackageData>();
-};
-
 impl PackageFields for PackageData {
     fn trace(&self, out: &mut Vec<ObjRef>) {
         let PackageData {
@@ -131,7 +124,7 @@ impl PackageFields for PackageData {
         out.extend(site_held.keys().copied());
     }
 
-    fn clone_fields(&self) -> Box<dyn PackageFields> {
+    fn clone_fields(&self) -> Box<SomePackageFields> {
         Box::new(self.clone())
     }
 }

@@ -99,15 +99,35 @@ pub(crate) struct Programs {
     pub(crate) freed: Vec<ProgramId>,
 }
 
+/// What [`Programs::detached`] copies as it is, and the programs it puts in `Rc`s of its own.
+#[cfg(sendable_refs)]
+const _: fn(&Programs, &ProgramSlot) = |programs, slot| {
+    fn sendable<T: Send>(_: &T) {}
+    let Programs {
+        // Each a `ProgramSlot`, below.
+        slots: _,
+        packages,
+        free,
+        live,
+        #[cfg(test)]
+            issued: _,
+        #[cfg(test)]
+            freed: _,
+    } = programs;
+    sendable(packages);
+    sendable(free);
+    sendable(live);
+    let ProgramSlot { id, program } = slot;
+    sendable(id);
+    if let Some(program) = program {
+        sendable::<LoadedProgram>(program);
+    }
+};
+
 impl Programs {
     /// A copy that shares no `Rc` with these.
     pub(crate) fn detached(&self) -> Programs {
-        #[cfg(sendable_refs)]
-        const {
-            // What the two rows hold but for the `Rc` made anew below.
-            const fn sendable<T: Send>() {}
-            sendable::<(ProgramId, LoadedProgram, PackageSlot)>();
-        }
+        // Its other fields are checked above, in a build with `--cfg sendable_refs`.
         let mut copy = self.clone();
         for ProgramSlot { id: _, program } in &mut copy.slots {
             *program = (program.as_deref()).map(|program| Rc::new(program.clone()));

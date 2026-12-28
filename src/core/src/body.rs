@@ -138,21 +138,101 @@ const _: () = {
 };
 
 /// What [`Body::detach`] leaves alone holds no `Rc`, nor anything else that only one thread may
-/// use, but for an `ObjRef`, which this build lets change threads. The fields behind a
-/// [`PackageState`] are checked where their type is.
+/// use, but for an `ObjRef`, which this build lets change threads.
 #[cfg(sendable_refs)]
-const _: () = {
-    const fn sendable<T: Send>() {}
-    sendable::<(crate::Bytes, Option<Result<Box<Number>, NotNumeric>>)>();
-    sendable::<(Number, u32, Form, Option<Vec<u8>>)>();
-    sendable::<(crate::Tails, crate::KeyedNameMap<Vec<u8>, ObjRef>)>();
-    sendable::<(ArraySlots, Option<Box<[usize]>>)>();
-    sendable::<(BehaviourHandle, ObjectMethods, VarRef, crate::HashTable)>();
-    sendable::<(
-        BufferState,
-        AlignedBytes,
-        FxHashMap<Cow<'static, [u8]>, ObjRef>,
-    )>();
+const _: fn(&Body) = |body| {
+    fn sendable<T: Send>(_: &T) {}
+    match body {
+        Body::Text { bytes, num } => {
+            sendable(bytes);
+            sendable(num);
+        }
+        Body::Num {
+            value,
+            created_digits,
+            created_form,
+            text,
+        } => {
+            sendable(value);
+            sendable(created_digits);
+            sendable(created_form);
+            sendable(text);
+        }
+        Body::Stem {
+            name,
+            default,
+            tails,
+            exposed,
+        } => {
+            sendable(name);
+            sendable(default);
+            sendable(tails);
+            sendable(exposed);
+        }
+        Body::Array { slots, dimensions } => {
+            sendable(slots);
+            sendable(dimensions);
+        }
+        Body::Instance {
+            class,
+            behaviour,
+            name,
+            pools: ScopePools { entries },
+            own,
+            native,
+        } => {
+            sendable(class);
+            sendable(behaviour);
+            sendable(name);
+            for PoolEntry {
+                scope,
+                // Made anew.
+                name: _,
+                value,
+            } in entries
+            {
+                sendable(scope);
+                sendable(value);
+            }
+            sendable(own);
+            match native.as_deref() {
+                None => {}
+                Some(NativeState::Buffer(state)) => sendable(state),
+                Some(NativeState::Data(bytes)) => sendable(bytes),
+                Some(NativeState::Text(bytes)) => sendable(bytes),
+                Some(NativeState::Package(state)) => sendable(state),
+                Some(NativeState::Executable(package)) => sendable(package),
+                // Refused.
+                Some(
+                    NativeState::Stream(_) | NativeState::Pointer(_) | NativeState::Extension(_),
+                ) => {}
+            }
+        }
+        Body::Native(object) => {
+            let NativeObject {
+                class,
+                rendered,
+                // Made anew.
+                string_value: _,
+                entries,
+                annotations,
+                bound,
+            } = &**object;
+            sendable(class);
+            sendable(rendered);
+            sendable(entries);
+            sendable(annotations);
+            sendable(bound);
+        }
+        Body::WeakRef(target) => sendable(target),
+        Body::Class { owned } => sendable(owned),
+        Body::VarRef(variable) => sendable(variable),
+        Body::Hash(table) => sendable(table),
+        Body::Cell(cell, name) => {
+            sendable(cell);
+            sendable(name);
+        }
+    }
 };
 
 /// The variable one [`Body::VarRef`] names.
@@ -248,12 +328,19 @@ pub trait PackageFields: std::any::Any + std::fmt::Debug {
     /// Appends every object these fields hold.
     fn trace(&self, out: &mut Vec<ObjRef>);
     /// A copy of these fields, holding the same objects.
-    fn clone_fields(&self) -> Box<dyn PackageFields>;
+    fn clone_fields(&self) -> Box<SomePackageFields>;
 }
+
+/// The fields a [`PackageState`] holds.
+#[cfg(not(sendable_refs))]
+pub type SomePackageFields = dyn PackageFields;
+/// The fields a [`PackageState`] holds, which the check of [`Body::detach`] can't look into.
+#[cfg(sendable_refs)]
+pub type SomePackageFields = dyn PackageFields + Send;
 
 /// A `Package` object's [`PackageFields`]. Cloning it clones the fields.
 #[derive(Debug)]
-pub struct PackageState(Box<dyn PackageFields>);
+pub struct PackageState(Box<SomePackageFields>);
 
 impl Clone for PackageState {
     fn clone(&self) -> PackageState {
@@ -262,7 +349,7 @@ impl Clone for PackageState {
 }
 
 impl PackageState {
-    pub fn new(fields: Box<dyn PackageFields>) -> PackageState {
+    pub fn new(fields: Box<SomePackageFields>) -> PackageState {
         PackageState(fields)
     }
 
@@ -1634,8 +1721,8 @@ impl Body {
     /// Gives this body, a clone of another one, `Rc`s of its own, and answers whether it then
     /// shares nothing with the other and holds nothing that only one thread may use.
     pub(crate) fn detach(&mut self) -> bool {
-        // Each field is named, so that a new one is decided on here. The types of those left alone
-        // are checked above, in a build with `--cfg sendable_refs`.
+        // Each field is named, so that a new one is decided on here. Those left alone are checked
+        // above, in a build with `--cfg sendable_refs`.
         match self {
             Body::Text { bytes: _, num: _ }
             | Body::Num {
