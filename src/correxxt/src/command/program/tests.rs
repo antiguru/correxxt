@@ -64,12 +64,13 @@ fn the_names_tried_are_the_quoted_part_or_each_prefix_up_to_a_blank() {
 /// `.com` files count, so that `tb1.bat` and `ver` go to `cmd.exe`.
 #[test]
 fn a_program_resolves_to_an_exe_or_com_file_alone() {
-    let files: [&[u8]; 5] = [
+    let files: [&[u8]; 6] = [
         br"C:\Git\usr\bin\echo.exe",
         br"C:\work\myecho.exe",
         br"C:\work\sub\myecho2.exe",
         br"C:\work\tb1.bat",
         br"C:\Windows\System32\cmd.exe",
+        br"C:\Windows\System32\more.com",
     ];
     let is_file = |name: &[u8]| files.iter().any(|file| file.eq_ignore_ascii_case(name));
     let directories = [
@@ -95,6 +96,14 @@ fn a_program_resolves_to_an_exe_or_com_file_alone() {
     assert_eq!(
         found(br"C:\Git\usr\bin\echo.exe"),
         Some(br"C:\Git\usr\bin\echo.exe".to_vec())
+    );
+    assert_eq!(
+        found(b"more.com"),
+        Some(br"C:\Windows\System32\more.com".to_vec())
+    );
+    assert_eq!(
+        found(b"MORE.COM"),
+        Some(br"C:\Windows\System32\MORE.COM".to_vec())
     );
     assert_eq!(found(b"tb1"), None);
     assert_eq!(found(b"tb1.bat"), None);
