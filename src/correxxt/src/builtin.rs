@@ -29,6 +29,9 @@ pub(crate) mod numeric;
 pub(crate) mod queues;
 pub(crate) mod registrations;
 
+/// The copies and moves of files, the only routines that run their work apart, are Unix's.
+#[cfg(unix)]
+pub(crate) mod apart;
 /// The native of the shipped `checksum.cls`, run in Rust.
 pub(crate) mod checksum;
 /// The native of the shipped `json.cls`, run in Rust.

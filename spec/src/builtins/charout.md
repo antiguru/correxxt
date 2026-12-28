@@ -205,6 +205,18 @@ return
 3
 ```
 
+## A long write
+
+r[bif.charout.apart]
+A write of a megabyte or more to a stream that is not a standard stream, and a
+write to a pipe or FIFO that has no room for it, lets the other activities run
+until it has ended, as LINEOUT's does. The characters of one write stay
+together: another activity's write, read or close of the same stream object
+waits for it, and the write is made as one call of the system, so that what the
+system writes in one piece, such as an append or a short write to a pipe, stays
+in one piece. A halt that comes during the write is raised once the write has
+ended. A test shows this, since the wait needs a reader outside the program.
+
 ## The standard streams
 
 r[bif.charout.std]

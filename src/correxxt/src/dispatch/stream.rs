@@ -10,6 +10,7 @@ pub(super) use query::{
     supplier_mid_line,
 };
 
+mod long_io;
 mod read;
 
 mod opening;
@@ -649,7 +650,7 @@ fn open_fifo_on_helper(
 }
 
 /// The handle whose bits are `bits`, as [`ObjRef::bits`] gave them.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn handle_from_bits(bits: u64) -> Option<ObjRef> {
     ObjRef::heap_bits(bits).or_else(|| ObjRef::carried(bits))
 }
@@ -2041,7 +2042,58 @@ pub(super) fn charout(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
+    _scope: ObjRef,
     args: &[Option<ObjRef>],
+) -> Result<super::NativeStarted, Failure> {
+    let mut apart = None;
+    let answer = charout_now(interp, receiver, args, &mut apart)?;
+    write_apart(interp, receiver, answer, apart)
+}
+
+/// A write that runs on a pool thread ([`long_io`]): where, what and the answer should it fail.
+struct WriteApart {
+    at: i64,
+    bytes: Vec<u8>,
+    failed: Vec<u8>,
+}
+
+/// The answer of a CHAROUT or LINEOUT that answered `answer`, or that left `apart` to run on a
+/// pool thread.
+#[inline(always)]
+fn write_apart(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    answer: Option<ObjRef>,
+    apart: Option<WriteApart>,
+) -> Result<super::NativeStarted, Failure> {
+    match apart {
+        None => Ok(super::NativeStarted::Ran(answer)),
+        Some(apart) => start_apart(interp, receiver, apart),
+    }
+}
+
+/// [`write_apart`] for a write that runs on a pool thread.
+#[cold]
+#[inline(never)]
+fn start_apart(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    apart: WriteApart,
+) -> Result<super::NativeStarted, Failure> {
+    let WriteApart { at, bytes, failed } = apart;
+    let Some(open) = require_mut(interp, receiver)?.open.take() else {
+        return Err(crate::Loud::scheduler_inconsistency("a write lost its open file").into());
+    };
+    long_io::write(interp, receiver, open, at, bytes, failed)
+}
+
+/// The work of [`charout`], which leaves a write that runs on a pool thread in `apart`.
+#[inline(always)]
+fn charout_now(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    args: &[Option<ObjRef>],
+    apart: &mut Option<WriteApart>,
 ) -> Result<Option<ObjRef>, Failure> {
     let data = match args.first().copied().flatten() {
         Some(value) => Some(write_text(interp, value)?),
@@ -2088,6 +2140,14 @@ pub(super) fn charout(
         return Ok(Some(interp.text(b"0")));
     };
     let at = landing(open, append, open.write_position);
+    if long_io::runs_apart(open, data.len()) {
+        *apart = Some(WriteApart {
+            at,
+            bytes: data,
+            failed: residual,
+        });
+        return Ok(None);
+    }
     match write_open(open, at, &data) {
         Ok(()) => {
             open.write_position = position_after(at, data.len());
@@ -2150,7 +2210,21 @@ pub(super) fn lineout(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
+    _scope: ObjRef,
     args: &[Option<ObjRef>],
+) -> Result<super::NativeStarted, Failure> {
+    let mut apart = None;
+    let answer = lineout_now(interp, receiver, args, &mut apart)?;
+    write_apart(interp, receiver, answer, apart)
+}
+
+/// The work of [`lineout`], which leaves a write that runs on a pool thread in `apart`.
+#[inline(always)]
+fn lineout_now(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    args: &[Option<ObjRef>],
+    apart: &mut Option<WriteApart>,
 ) -> Result<Option<ObjRef>, Failure> {
     let data = match args.first().copied().flatten() {
         Some(value) => Some(write_text(interp, value)?),
@@ -2239,6 +2313,14 @@ pub(super) fn lineout(
     let at = landing(open, mode.append, open.write_position);
     let mut bytes = data;
     bytes.extend_from_slice(crate::version::LINE_END);
+    if long_io::runs_apart(open, bytes.len()) {
+        *apart = Some(WriteApart {
+            at,
+            bytes,
+            failed: b"1".to_vec(),
+        });
+        return Ok(None);
+    }
     match write_open(open, at, &bytes) {
         Ok(()) => {
             open.write_position = position_after(at, bytes.len());

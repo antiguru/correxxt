@@ -210,8 +210,12 @@ call is blocked, every other activity waits. In ooRexx the others run
 waits for a writer is not among them: the others run during it, as in ooRexx
 ([rule](r:bif.stream.open.fifo)), and neither are LINEIN, CHARIN, CHARS, LINES
 and ARRAYIN waiting for input of a named pipe, also one opened as a stream of
-records ([rule](r:bif.linein.transient)). Narrowed by the owner on 2026-12-25,
-for `OPEN` and for LINEIN and CHARIN, and on 2026-12-26 for streams of records.
+records ([rule](r:bif.linein.transient)), nor CHAROUT and LINEOUT of a
+megabyte or more or to a pipe or FIFO that has no room
+([rule](r:bif.charout.apart)), nor SysFileCopy and SysFileMove of a file that
+holds a megabyte or more ([rule](r:util.sysfilecopy.apart)). Narrowed by the
+owner on 2026-12-25, for `OPEN` and for LINEIN and CHARIN, and on 2026-12-26 for
+streams of records; narrowed on 2026-12-28 for long writes and copies.
 
 ## 17. Withdrawn
 
