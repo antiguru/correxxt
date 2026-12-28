@@ -1474,8 +1474,9 @@ fn sigint_while_a_clause_frees_its_long_data_halts_at_the_end_of_its_clause() {
 
 /// The conversion of a long number that bounds a loop. The program first grows the number until
 /// its conversion takes a fifth of a second, more than the signal's delay on any machine, or to
-/// about a gigabyte of blanks, and then makes it afresh, since a string keeps its number once
-/// converted: a fixed length was converted before the signal came on a fast machine.
+/// about 256 MB of blanks, and then makes it afresh, since a string keeps its number once
+/// converted: a fixed length was converted before the signal came on a fast machine. A text of a
+/// gigabyte, which a fast machine reached, ends with Error 5 in a 32-bit process.
 // spec: conc.halt.signal.work
 #[test]
 fn sigint_during_a_long_loop_header_halts_at_the_end_of_its_clause() {
@@ -1486,7 +1487,7 @@ fn sigint_during_a_long_loop_header_halts_at_the_end_of_its_clause() {
          \x20 a = copies(' ', n)'1'\n\
          \x20 call time 'R'\n\
          \x20 do j = 1 to a; leave; end\n\
-         \x20 if time('E') > 0.2 | n > 1000000000 then leave\n\
+         \x20 if time('E') > 0.2 | n > 100000000 then leave\n\
          \x20 n = n * 4\n\
          end\n\
          a = copies(' ', n)'1'\n\
