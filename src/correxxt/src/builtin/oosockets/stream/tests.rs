@@ -49,7 +49,10 @@ fn stream_programs() {
 /// (spec: oosockets.index.timeouts.halt.long). The peer is a thread of the
 /// test, off the interpreter's baton, that sends or takes the bytes as fast as they go;
 /// it stops after [`MOST`], so that a call the halt does not end runs to its
-/// own end and answers `ended`.
+/// own end and answers `ended`. The program halts the message only once its
+/// method has begun, which it tells through a queue: a halt that comes before the
+/// started message runs is lost, in ooRexx too, and the message then ends as
+/// `ended`.
 #[test]
 fn a_halt_ends_a_long_read_and_a_long_write() {
     use std::io::{Read as _, Write as _};
@@ -82,27 +85,32 @@ fn a_halt_ends_a_long_read_and_a_long_write() {
             "c = .TCPSocket~new(\"127.0.0.1\", {port})\n\
              data = \"\"\n\
              if \"{what}\" == \"write\" then data = copies(\"x\", {MOST})\n\
-             m = .Other~new~start(\"{what}\", c, data)\n\
+             q = .Queue~new\n\
+             m = .Other~new~start(\"{what}\", c, data, q)\n\
+             do while q~items = 0; call sysSleep 0.001; end\n\
              call sysSleep 0.01\n\
              m~halt\n\
              say m~result\n\
              c~abort\n\
              ::class Other\n\
              ::method line\n\
-             \x20 use arg c\n\
+             \x20 use arg c, , q\n\
              \x20 signal on halt\n\
+             \x20 q~queue(\"begun\")\n\
              \x20 line = c~lineIn\n\
              \x20 return \"ended\"\n\
              halt: return \"halted\"\n\
              ::method read\n\
-             \x20 use arg c\n\
+             \x20 use arg c, , q\n\
              \x20 signal on halt\n\
+             \x20 q~queue(\"begun\")\n\
              \x20 text = c~charIn(, {MOST})\n\
              \x20 return \"ended\"\n\
              halt: return \"halted\"\n\
              ::method write\n\
-             \x20 use arg c, data\n\
+             \x20 use arg c, data, q\n\
              \x20 signal on halt\n\
+             \x20 q~queue(\"begun\")\n\
              \x20 c~charOut(data)\n\
              \x20 return \"ended\"\n\
              halt: return \"halted\"\n\
