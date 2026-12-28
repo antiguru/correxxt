@@ -312,7 +312,7 @@ fn append_stream_errno(out: &mut Vec<u8>, errno: i32) {
     // The C library's text for its number, which is the system's on a Unix-like system.
     #[cfg(windows)]
     let text = crate::host::c_error_text(errno);
-    #[cfg(unix)]
+    #[cfg(not(windows))]
     let text = crate::builtin::rexxutil::messages::strerror(errno);
     if !text.is_empty() {
         out.push(b' ');
@@ -327,7 +327,7 @@ pub(super) fn stream_errno(error: &std::io::Error, missing: i32) -> i32 {
     match error.raw_os_error() {
         #[cfg(windows)]
         Some(number) => crate::host::c_errno(number),
-        #[cfg(unix)]
+        #[cfg(not(windows))]
         Some(number) => number,
         None => missing,
     }
