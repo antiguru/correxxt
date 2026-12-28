@@ -31866,6 +31866,7 @@ end
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="condition-information"><a class="header" href="#condition-information">Condition information</a></h1>
 <p class="references">ANSI: 8.4.1, 9.5.3; rexxref: Conditions and Condition Traps &gt; Condition Information; Conditions and Condition Traps &gt; Condition Information &gt; Condition Object</p>
+<p class="deviations">Deviations: <a href="conditions/../deviations.html#deviation-296">D296</a></p>
 <p>When a trap answers a condition, the interpreter records what it knows about
 the condition, and the code that the trap reaches can read it. The record
 holds the name of the condition, the kind of the trap, its state, a
@@ -32176,6 +32177,13 @@ say c~code c~hasindex('POSITION') c~hasindex('PACKAGE') '['c~program']'
 </code></pre>
 <pre><code class="language-output">93.901 0 0 []
 </code></pre>
+<div class="rule" id="r-cond.information.object.unpositioned.deviation.296"><a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.296">[cond.information.object.unpositioned.deviation.296]</a> <a class="deviation-link" href="conditions/../deviations.html#deviation-296">Deviation 296</a></div>
+<p>The <code>PROGRAM</code> is the null string also for a SYNTAX with which a native routine
+or method returns to a host that called it with no Rexx code running (<a href="conditions/../deviations.html#deviation-296">Deviation
+296</a>). ooRexx's
+object has no <code>PROGRAM</code> entry then, though it has the null string for the other
+calls of such a host. Rexx code can't be such a host, so the test that witnesses
+this rule does so outside this page.</p>
 <div class="rule" id="r-cond.information.object.thrown"><a href="conditions/information.html#r-cond.information.object.thrown">[cond.information.object.thrown]</a></div>
 <p><code>THROWN</code> is <code>1</code> in the object of a condition that <a href="conditions/../instructions/throw.html">THROW</a>
 threw, or that THROW PROPAGATE threw again, and <code>0</code> in that of every other
@@ -117024,7 +117032,7 @@ say rxfuncquery('n1zqqq') rxfuncdrop('n1zqqq') rxfuncquery('n1zqqq')
 1 1 1
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="native-routines-and-methods"><a class="header" href="#native-routines-and-methods">Native routines and methods</a></h1>
-<p class="deviations">Deviations: <a href="native/../deviations.html#deviation-95">D95</a>, <a href="native/../deviations.html#deviation-173">D173</a></p>
+<p class="deviations">Deviations: <a href="native/../deviations.html#deviation-95">D95</a>, <a href="native/../deviations.html#deviation-173">D173</a>, <a href="native/../deviations.html#deviation-297">D297</a></p>
 <p>A routine or method of a library with a package entry declares the types of
 its arguments and of its result. The interpreter converts each argument to its
 type before the code runs, and converts the result back to a Rexx object after
@@ -117341,6 +117349,22 @@ ROUTINE FXCONDITION
 INTERNALCALL 13
 PROGRAM 3
 </code></pre>
+<div class="rule" id="r-native.calls.condition.native-caller"><a href="native/calls.html#r-native.calls.condition.native-caller">[native.calls.condition.native-caller]</a></div>
+<p>Where native code calls the routine through the interface, with <code>CallRoutine</code>,
+no trap of the Rexx code that called that native code takes such a condition.
+The native code that made the call holds a <code>HALT</code> or a <code>NOMETHOD</code> as the error
+that an untrapped one is, a <code>SYNTAX</code> of error 4 or 97. Any other condition is
+dropped, and the call answers the result that the condition was raised with,
+or else the routine's own. A host that calls a routine with no Rexx code
+running is such native code. The tests that witness this rule and the next do
+so outside this page.</p>
+<div class="rule" id="r-native.calls.condition.deviation.297"><a href="native/calls.html#r-native.calls.condition.deviation.297">[native.calls.condition.deviation.297]</a> <a class="deviation-link" href="native/../deviations.html#deviation-297">Deviation 297</a></div>
+<p>A host that raises a condition by name itself, with no Rexx code and no native
+routine running, holds the condition until it clears it (<a href="native/../deviations.html#deviation-297">Deviation
+297</a>), as a routine
+holds one that it raises: <code>CheckCondition</code> answers 1, and <code>GetConditionInfo</code> a
+condition object with its name and description. ooRexx drops such a condition
+unless it is a <code>SYNTAX</code>, a <code>HALT</code> included, and <code>CheckCondition</code> answers 0.</p>
 <div class="rule" id="r-native.calls.condition-object"><a href="native/calls.html#r-native.calls.condition-object">[native.calls.condition-object]</a></div>
 <p>A routine may also raise a condition from a condition object, a Directory
 whose <code>CONDITION</code> entry names it and whose other entries, such as
@@ -164959,6 +164983,21 @@ option words to standard output and end with the status 0
 status 255 for them, as for any option word that it does not know. A command
 that names a program runs it on both. Ruled by the owner on 2026-12-26.</p>
 <p class="deviation-uses">Stated in <a href="environment/invocation.html#r-env.invocation.deviation.295"><code>env.invocation.deviation.295</code></a>.</p>
+<h2 id="deviation-296"><a class="header" href="#deviation-296">296. PROGRAM of an error that a native routine returns to its host</a></h2>
+<p>The condition object of a SYNTAX with which a native routine or method returns
+to a host that called it, with no Rexx code running, has a <code>PROGRAM</code> that is
+the null string, as that of any other error of such a host's calls has
+(<a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.296">rule</a>). ooRexx's object
+has no <code>PROGRAM</code> entry there, and the null string for the others, such as a
+<code>CallProgram</code> that finds no program. Ruled by the owner on 2026-12-27.</p>
+<p class="deviation-uses">Stated in <a href="conditions/information.html#r-cond.information.object.unpositioned.deviation.296"><code>cond.information.object.unpositioned.deviation.296</code></a>.</p>
+<h2 id="deviation-297"><a class="header" href="#deviation-297">297. A condition that a host raises itself</a></h2>
+<p>A condition that a host raises by name with <code>RaiseCondition</code>, with no Rexx code
+and no native routine running, is held until the host clears it, so that
+<code>CheckCondition</code> and <code>GetConditionInfo</code> answer it
+(<a href="native/calls.html#r-native.calls.condition.deviation.297">rule</a>). ooRexx holds a <code>SYNTAX</code> only,
+and drops any other, a <code>HALT</code> included. Ruled by the owner on 2026-12-27.</p>
+<p class="deviation-uses">Stated in <a href="native/calls.html#r-native.calls.condition.deviation.297"><code>native.calls.condition.deviation.297</code></a>.</p>
 <h2 id="deviation-298"><a class="header" href="#deviation-298">298. A host's signals once its programs have ended</a></h2>
 <p>A host's SIGINT, SIGTERM, SIGHUP and SIGPIPE have the actions the host gave them
 again once the last program that it ran with <code>RexxStart</code> and the last instance
