@@ -1801,8 +1801,8 @@ method starts, and the rest of a method that replies after `UNINIT` called it,
 are not waited for, and the lines of the example that they would write are not
 written. The first example relies on correxxt sending `UNINIT` at that end,
 which the invocation rule does not promise. ooRexx does not cut them off, and
-often runs them, in an order that varies (Deviation
-21). The case is that of the
+often runs them, in an order that varies, so the first example is not run on it
+(Deviation 21). The case is that of the
 interpreter's own end of the program, for which `UNINIT` is not specified
 ([the invocation rule](r:env.invocation.end)); [the rule
 above](r:conc.halt.uninit.started) holds for an `UNINIT` sent during the run.
@@ -1833,7 +1833,7 @@ say 'the main program ends'
   say 'the rest of the method after REPLY ran'
 ```
 
-```output
+```output no-oracle
 the main program ends
 UNINIT ran
 ```
