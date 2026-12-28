@@ -15,6 +15,11 @@ pub(crate) fn os_str(bytes: &[u8]) -> Option<&OsStr> {
         use std::os::unix::ffi::OsStrExt as _;
         Some(OsStr::from_bytes(bytes))
     }
+    #[cfg(target_family = "wasm")]
+    {
+        use std::os::wasi::ffi::OsStrExt as _;
+        Some(OsStr::from_bytes(bytes))
+    }
     #[cfg(windows)]
     {
         std::str::from_utf8(bytes).ok().map(OsStr::new)
@@ -34,7 +39,7 @@ pub(crate) fn os_path(path: &[u8]) -> &Path {
 /// with `.` as well. A name that ends with a
 /// slash keeps it, since `file/` names a directory and not the file `file`
 /// (`r[bif.qualify.normal]`). A name that is not UTF-8 keeps its bytes.
-#[cfg(unix)]
+#[cfg(not(windows))]
 pub(crate) fn normalize_bytes(path: &[u8], cwd: &[u8]) -> Vec<u8> {
     let base = if path.first() == Some(&b'/') {
         &[]

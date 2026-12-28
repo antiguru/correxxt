@@ -237,7 +237,7 @@ fn transient_standard_streams() -> [bool; 3] {
     ]
 }
 
-#[cfg(windows)]
+#[cfg(not(unix))]
 fn transient_standard_streams() -> [bool; 3] {
     super::transient_standard_streams()
 }

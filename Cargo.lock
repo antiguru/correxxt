@@ -315,6 +315,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "correxxt-browser"
+version = "0.1.0"
+dependencies = [
+ "correxxt",
+]
+
+[[package]]
 name = "correxxt-capi"
 version = "0.1.0"
 dependencies = [

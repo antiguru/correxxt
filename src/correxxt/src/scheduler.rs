@@ -775,8 +775,14 @@ pub(crate) const NOBODY: ActivityId = ActivityId(u32::MAX);
 
 /// The Rust stack kept free below the deepest point
 /// [`Interp::stack_exhausted`] admits, for the work between two of its
-/// checks and the raise of 11.1.
-const STACK_MARGIN: usize = 32 * 1024 * 1024;
+/// checks and the raise of 11.1. A JavaScript engine keeps the module's calls
+/// on a stack of its own, of about 1 MiB, which a recursion can fill three
+/// times as fast as the one measured here, so WebAssembly admits 256 KiB.
+const STACK_MARGIN: usize = if cfg!(target_family = "wasm") {
+    crate::INTERPRETER_STACK_BYTES - 256 * 1024
+} else {
+    32 * 1024 * 1024
+};
 
 /// How long a call's callback waits for another to return where as many are
 /// under way as strands may be set aside ([`Interp::holds_back`]).
@@ -2410,6 +2416,10 @@ impl Interp {
     /// `reason` is the sleep on which it polls its sockets, answering the
     /// watch it replaced as that does. The wait began at `began`. A wait with
     /// a deadline is not watched.
+    #[cfg_attr(
+        target_family = "wasm",
+        expect(clippy::needless_pass_by_ref_mut, reason = "this host has no sockets")
+    )]
     fn watch_polled_socket_wait(
         &mut self,
         reason: ParkReason,

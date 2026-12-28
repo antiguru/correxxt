@@ -3,6 +3,13 @@
     clippy::disallowed_methods,
     reason = "the test natives here sleep and bound their waits on real time"
 )]
+#![cfg_attr(
+    target_family = "wasm",
+    expect(
+        unused_unsafe,
+        reason = "`no_libraries` loads nothing, so its calls are safe"
+    )
+)]
 
 //! The outbound FFI boundary: loading a library and resolving symbols.
 
@@ -18,6 +25,8 @@ use crate::layout::{
     RexxCallContext_, RexxExitContext_, RexxMethodContext_, RexxMethodEntry, RexxObjectPtr,
     RexxPackageEntry, RexxRoutineEntry, RexxStringObject, ValueDescriptor, ValueUnion,
 };
+#[cfg(target_family = "wasm")]
+use crate::no_libraries as libloading;
 use crate::values::{ARGUMENT_TERMINATOR, ResultRead, Written};
 #[cfg(unix)]
 use libloading::os::unix::Library as PlatformLibrary;
@@ -29,6 +38,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// Runs the private CLI entry in the interpreter shipped with the launcher.
+#[cfg(not(target_family = "wasm"))]
 pub fn run_cli(arguments: &[u8], build: u64) -> std::io::Result<u8> {
     let path = cli_library_path(&std::env::current_exe()?.canonicalize()?, build)?;
     // SAFETY: the path is absolute and names the interpreter installed with
@@ -73,6 +83,7 @@ pub fn run_cli(arguments: &[u8], build: u64) -> std::io::Result<u8> {
 }
 
 /// Resolves the installed interpreter or the matching Cargo companion.
+#[cfg(not(target_family = "wasm"))]
 #[doc(hidden)]
 pub fn cli_library_path(executable: &Path, build: u64) -> std::io::Result<PathBuf> {
     let name = crate::library_names::host_api_libraries().librexx;
@@ -141,6 +152,7 @@ pub fn cli_library_path(executable: &Path, build: u64) -> std::io::Result<PathBu
     ))
 }
 
+#[cfg(not(target_family = "wasm"))]
 fn companion_build(path: &Path) -> Option<u64> {
     use object::{Object, ObjectSection, read::ReadCache};
     use std::io::BufReader;
@@ -262,6 +274,9 @@ impl Mapping {
     /// A mapping whose identity is `key` where it is given, and its handle's
     /// otherwise.
     fn keyed(handle: Option<libloading::Library>, key: Option<usize>) -> Arc<Mapping> {
+        #[cfg(target_family = "wasm")]
+        let (handle, identity) = (handle, 0);
+        #[cfg(not(target_family = "wasm"))]
         let (handle, identity) = match handle {
             Some(handle) => {
                 let raw = PlatformLibrary::from(handle).into_raw();
@@ -508,7 +523,7 @@ pub fn routines_only(routines: &[(&str, TypedRoutine)]) -> Library {
     #[cfg(unix)]
     let mapping = Mapping::new(Some(PlatformLibrary::this().into()));
     // These stubs are linked into the running image.
-    #[cfg(windows)]
+    #[cfg(not(unix))]
     let mapping = Mapping::new(None);
     Library {
         name: None,
@@ -3476,8 +3491,9 @@ pub unsafe fn registered(
     #[cfg(unix)]
     let handle = Some(PlatformLibrary::this().into());
     // The caller already guarantees the registered package stays mapped.
-    // A Windows handle to the executable would not cover an entry in a DLL.
-    #[cfg(windows)]
+    // A Windows handle to the executable would not cover an entry in a DLL,
+    // and WebAssembly has none.
+    #[cfg(not(unix))]
     let handle = None;
     // SAFETY: the caller guarantees the entry, its tables and its strings
     // are valid and stay mapped for the lifetime of the process.

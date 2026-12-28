@@ -101,6 +101,14 @@
 // Under `--cfg loom` only `tests/loom.rs` runs: the unit tests would meet
 // `loom`'s primitives outside a model (`sync.rs`).
 #![cfg(not(all(loom, test)))]
+#![cfg_attr(
+    target_family = "wasm",
+    expect(
+        dead_code,
+        reason = "one thread, no processes and no sockets leave parts of the scheduler, the \
+                  baton, the commands and the libraries unreached"
+    )
+)]
 
 use correxxt_cast::CastLossy;
 use correxxt_classes::MethodId;
@@ -249,6 +257,7 @@ pub mod sim;
 
 // The signal handlers (D-U3).
 #[cfg_attr(windows, path = "signal_windows.rs")]
+#[cfg_attr(target_family = "wasm", path = "signal_wasm.rs")]
 mod signal;
 
 // The baton, and the synchronisation shim it, the inbox and the timer use.
@@ -318,6 +327,7 @@ mod command;
 // What differs from one host system to the next, behind one interface per
 // concern, with an implementation for each host.
 #[cfg_attr(windows, path = "host_windows.rs")]
+#[cfg_attr(target_family = "wasm", path = "host_wasm.rs")]
 mod host;
 
 // The condition object `CONDITION('O')` answers: the Directory a
@@ -381,7 +391,12 @@ const _: () =
 /// to go deeper than on ooRexx with the usual 8 MiB main stack, with room for
 /// larger frames, and small enough for several interpreter and pool threads in
 /// a 32-bit address space.
+#[cfg(not(target_family = "wasm"))]
 pub const INTERPRETER_STACK_BYTES: usize = 192 * 1024 * 1024;
+
+/// The interpreter's stack, in bytes, in the module's memory.
+#[cfg(target_family = "wasm")]
+pub const INTERPRETER_STACK_BYTES: usize = 1024 * 1024;
 
 /// A new interpreter's pool.
 #[cfg(not(test))]
@@ -5307,6 +5322,7 @@ fn on_interpreter_thread<T: Send + 'static>(
 /// outcome as soon as it has one. An interpreter `body` hands back still has
 /// calls in flight: it stays on that thread, serving them, and is dropped
 /// once they have ended ([`Interp::wind_down`]), while the caller goes on.
+#[cfg(not(target_family = "wasm"))]
 fn on_thread_of<T: Send + 'static>(
     stack: usize,
     body: impl FnOnce() -> (T, Option<Interp>) + Send + 'static,
@@ -5336,6 +5352,19 @@ fn on_thread_of<T: Send + 'static>(
             Ok(()) => unreachable!("the interpreter thread ended without an outcome"),
         },
     }
+}
+
+/// Runs `body` on this thread, the only one: its stack has the size that the
+/// module is linked with (`src/browser/build.rs`). No call is ever in flight
+/// once `body` ends, so an interpreter it hands back is dropped.
+#[cfg(target_family = "wasm")]
+fn on_thread_of<T: Send + 'static>(
+    _stack: usize,
+    body: impl FnOnce() -> (T, Option<Interp>) + Send + 'static,
+) -> T {
+    let (outcome, _) = body();
+    free_ended();
+    outcome
 }
 
 /// [`execute_on`] on a thread whose stack size is not known.

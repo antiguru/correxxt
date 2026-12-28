@@ -43,7 +43,7 @@ pub(crate) fn search_entries_with(
     }
     push(CURRENT_DIRECTORY);
     for path in [call_path, rexx_path, sys_path].into_iter().flatten() {
-        #[cfg(unix)]
+        #[cfg(not(windows))]
         for entry in path.split(':') {
             push(entry);
         }
@@ -60,7 +60,7 @@ pub(crate) fn search_entries_with(
     entries
 }
 
-#[cfg(unix)]
+#[cfg(not(windows))]
 const SEPARATORS: &[char] = &['/'];
 #[cfg(windows)]
 const SEPARATORS: &[char] = &['/', '\\'];
