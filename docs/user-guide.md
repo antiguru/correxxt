@@ -50,7 +50,7 @@ Cranelift. It is off by default and unstable: like anything a non-default
 feature adds, it can change or go in any release. It changes only speed: a
 program does and prints the same with it as without it.
 Loops are compiled only after thousands of passes, so most programs run at
-about the same speed. The feature needs Rust 1.97 or later.
+about the same speed. The feature needs Rust 1.98 or later.
 
 ```sh
 cargo build --release --locked --features correxxt/jit
