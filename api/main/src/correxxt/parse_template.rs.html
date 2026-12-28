@@ -21,7 +21,7 @@
 <a href=#21 id=21 data-nosnippet>21</a><span class="kw">use </span><span class="kw">crate</span>::version::{PLATFORM, VERSION};
 <a href=#22 id=22 data-nosnippet>22</a><span class="kw">use crate</span>::{Code, Interp, Loud};
 <a href=#23 id=23 data-nosnippet>23</a><span class="kw">use </span>correxxt_core::{Bytes, Decoded, InlineText, ObjRef};
-<a href=#24 id=24 data-nosnippet>24</a><span class="kw">use </span>correxxt_parse::{ExprView, Parse, ParseSource, ParseTrigger, TriggerPlace};
+<a href=#24 id=24 data-nosnippet>24</a><span class="kw">use </span>correxxt_parse::{NodeKind, Parse, ParseSource, ParseTrigger, TriggerPlace};
 <a href=#25 id=25 data-nosnippet>25</a>
 <a href=#26 id=26 data-nosnippet>26</a><span class="doccomment">/// `bytes` under `PARSE UPPER`'s or `PARSE LOWER`'s fold, in place: the
 <a href=#27 id=27 data-nosnippet>27</a>/// ASCII letters alone change case, every other byte stays. The fold runs a
@@ -820,65 +820,70 @@
 <a href=#820 id=820 data-nosnippet>820</a>                        <span class="self">self</span>.raise_refused_trace()<span class="question-mark">?</span>;
 <a href=#821 id=821 data-nosnippet>821</a>                        <span class="kw">continue</span>;
 <a href=#822 id=822 data-nosnippet>822</a>                    }
-<a href=#823 id=823 data-nosnippet>823</a>                    <span class="kw">if </span>bound.is_none() &amp;&amp; <span class="macro">matches!</span>(target.kind(), ExprView::Message { .. }) {
-<a href=#824 id=824 data-nosnippet>824</a>                        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>((index, value)));
-<a href=#825 id=825 data-nosnippet>825</a>                    }
-<a href=#826 id=826 data-nosnippet>826</a>                    <span class="comment">// One copy of the piece for whichever of the two lines
-<a href=#827 id=827 data-nosnippet>827</a>                    // below will print it, taken only where one of them will
-<a href=#828 id=828 data-nosnippet>828</a>                    // -- the parse string itself may not be borrowed across
-<a href=#829 id=829 data-nosnippet>829</a>                    // the assignment, which is a `&amp;mut self` call.
-<a href=#830 id=830 data-nosnippet>830</a>                    </span><span class="kw">let </span>shown = (traced.intermediates || traced.results)
-<a href=#831 id=831 data-nosnippet>831</a>                        .then(|| <span class="self">self</span>.copied_piece(source, piece));
-<a href=#832 id=832 data-nosnippet>832</a>                    <span class="kw">let </span>rendered = <span class="kw">if </span>traced.intermediates {
-<a href=#833 id=833 data-nosnippet>833</a>                        shown.as_deref()
-<a href=#834 id=834 data-nosnippet>834</a>                    } <span class="kw">else </span>{
-<a href=#835 id=835 data-nosnippet>835</a>                        <span class="prelude-val">None
-<a href=#836 id=836 data-nosnippet>836</a>                    </span>};
-<a href=#837 id=837 data-nosnippet>837</a>                    <span class="kw">if let </span><span class="prelude-val">Some</span>((id, slot)) = bound {
-<a href=#838 id=838 data-nosnippet>838</a>                        <span class="self">self</span>.assign_bound_variable(code, id, slot, value, rendered, indent);
+<a href=#823 id=823 data-nosnippet>823</a>                    <span class="kw">if </span>bound.is_none()
+<a href=#824 id=824 data-nosnippet>824</a>                        &amp;&amp; <span class="macro">matches!</span>(
+<a href=#825 id=825 data-nosnippet>825</a>                            target.exprs().node(target.id()).kind(),
+<a href=#826 id=826 data-nosnippet>826</a>                            NodeKind::Message { .. }
+<a href=#827 id=827 data-nosnippet>827</a>                        )
+<a href=#828 id=828 data-nosnippet>828</a>                    {
+<a href=#829 id=829 data-nosnippet>829</a>                        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>((index, value)));
+<a href=#830 id=830 data-nosnippet>830</a>                    }
+<a href=#831 id=831 data-nosnippet>831</a>                    <span class="comment">// One copy of the piece for whichever of the two lines
+<a href=#832 id=832 data-nosnippet>832</a>                    // below will print it, taken only where one of them will
+<a href=#833 id=833 data-nosnippet>833</a>                    // -- the parse string itself may not be borrowed across
+<a href=#834 id=834 data-nosnippet>834</a>                    // the assignment, which is a `&amp;mut self` call.
+<a href=#835 id=835 data-nosnippet>835</a>                    </span><span class="kw">let </span>shown = (traced.intermediates || traced.results)
+<a href=#836 id=836 data-nosnippet>836</a>                        .then(|| <span class="self">self</span>.copied_piece(source, piece));
+<a href=#837 id=837 data-nosnippet>837</a>                    <span class="kw">let </span>rendered = <span class="kw">if </span>traced.intermediates {
+<a href=#838 id=838 data-nosnippet>838</a>                        shown.as_deref()
 <a href=#839 id=839 data-nosnippet>839</a>                    } <span class="kw">else </span>{
-<a href=#840 id=840 data-nosnippet>840</a>                        <span class="self">self</span>.assign_expr_target(code, target, value, indent, <span class="prelude-val">None</span>)<span class="question-mark">?</span>;
-<a href=#841 id=841 data-nosnippet>841</a>                    }
-<a href=#842 id=842 data-nosnippet>842</a>                    <span class="comment">// The `TRACE R` half of the pair -- see this module's own
-<a href=#843 id=843 data-nosnippet>843</a>                    // `exec_parse` doc for why it is a choice of prefix and
-<a href=#844 id=844 data-nosnippet>844</a>                    // not a second, independent line.
-<a href=#845 id=845 data-nosnippet>845</a>                    </span><span class="kw">if </span>traced.results &amp;&amp; !traced.intermediates {
-<a href=#846 id=846 data-nosnippet>846</a>                        <span class="kw">let </span>shown = shown
-<a href=#847 id=847 data-nosnippet>847</a>                            .as_deref()
-<a href=#848 id=848 data-nosnippet>848</a>                            .expect(<span class="string">"a results line is one of the two the copy above is for"</span>);
-<a href=#849 id=849 data-nosnippet>849</a>                        <span class="self">self</span>.trace_result(indent, shown);
-<a href=#850 id=850 data-nosnippet>850</a>                    }
-<a href=#851 id=851 data-nosnippet>851</a>                    <span class="kw">if let </span><span class="prelude-val">Some</span>(buffer) = shown {
-<a href=#852 id=852 data-nosnippet>852</a>                        <span class="self">self</span>.give_parse_buffer(buffer);
-<a href=#853 id=853 data-nosnippet>853</a>                    }
-<a href=#854 id=854 data-nosnippet>854</a>                    <span class="comment">// A refused line of this target, its `&gt;=&gt;` or its
-<a href=#855 id=855 data-nosnippet>855</a>                    // `&gt;&gt;&gt;`, keeps this assignment and stops before the
-<a href=#856 id=856 data-nosnippet>856</a>                    // next target.
-<a href=#857 id=857 data-nosnippet>857</a>                    </span><span class="self">self</span>.raise_refused_trace()<span class="question-mark">?</span>;
-<a href=#858 id=858 data-nosnippet>858</a>                }
-<a href=#859 id=859 data-nosnippet>859</a>                <span class="comment">// The `.` placeholder consumes a field and assigns nothing,
-<a href=#860 id=860 data-nosnippet>860</a>                // and its own line is emitted **even when it consumed
-<a href=#861 id=861 data-nosnippet>861</a>                // nothing**: `parse value 'one two' with p . q`
-<a href=#862 id=862 data-nosnippet>862</a>                // traces `&gt;.&gt;   ""` between `&gt;=&gt; P` and `&gt;=&gt; Q`.
-<a href=#863 id=863 data-nosnippet>863</a>                </span><span class="prelude-val">None </span>=&gt; {
-<a href=#864 id=864 data-nosnippet>864</a>                    <span class="kw">let </span>piece = <span class="kw">if </span>index == last {
-<a href=#865 id=865 data-nosnippet>865</a>                        cursor.rest()
-<a href=#866 id=866 data-nosnippet>866</a>                    } <span class="kw">else </span>{
-<a href=#867 id=867 data-nosnippet>867</a>                        cursor.word(source.bytes(<span class="self">self</span>))
-<a href=#868 id=868 data-nosnippet>868</a>                    };
-<a href=#869 id=869 data-nosnippet>869</a>                    <span class="kw">if </span>traced.intermediates {
-<a href=#870 id=870 data-nosnippet>870</a>                        <span class="kw">let </span>shown = <span class="self">self</span>.copied_piece(source, piece);
-<a href=#871 id=871 data-nosnippet>871</a>                        <span class="self">self</span>.trace_dummy(indent, <span class="kw-2">&amp;</span>shown);
-<a href=#872 id=872 data-nosnippet>872</a>                        <span class="self">self</span>.give_parse_buffer(shown);
-<a href=#873 id=873 data-nosnippet>873</a>                        <span class="self">self</span>.raise_refused_trace()<span class="question-mark">?</span>;
-<a href=#874 id=874 data-nosnippet>874</a>                    }
-<a href=#875 id=875 data-nosnippet>875</a>                }
-<a href=#876 id=876 data-nosnippet>876</a>            }
-<a href=#877 id=877 data-nosnippet>877</a>        }
-<a href=#878 id=878 data-nosnippet>878</a>        <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)
-<a href=#879 id=879 data-nosnippet>879</a>    }
-<a href=#880 id=880 data-nosnippet>880</a>}
-<a href=#881 id=881 data-nosnippet>881</a>
-<a href=#882 id=882 data-nosnippet>882</a><span class="attr">#[cfg(test)]
-<a href=#883 id=883 data-nosnippet>883</a></span><span class="kw">mod </span>tests;
+<a href=#840 id=840 data-nosnippet>840</a>                        <span class="prelude-val">None
+<a href=#841 id=841 data-nosnippet>841</a>                    </span>};
+<a href=#842 id=842 data-nosnippet>842</a>                    <span class="kw">if let </span><span class="prelude-val">Some</span>((id, slot)) = bound {
+<a href=#843 id=843 data-nosnippet>843</a>                        <span class="self">self</span>.assign_bound_variable(code, id, slot, value, rendered, indent);
+<a href=#844 id=844 data-nosnippet>844</a>                    } <span class="kw">else </span>{
+<a href=#845 id=845 data-nosnippet>845</a>                        <span class="self">self</span>.assign_expr_target(code, target, value, indent, <span class="prelude-val">None</span>)<span class="question-mark">?</span>;
+<a href=#846 id=846 data-nosnippet>846</a>                    }
+<a href=#847 id=847 data-nosnippet>847</a>                    <span class="comment">// The `TRACE R` half of the pair -- see this module's own
+<a href=#848 id=848 data-nosnippet>848</a>                    // `exec_parse` doc for why it is a choice of prefix and
+<a href=#849 id=849 data-nosnippet>849</a>                    // not a second, independent line.
+<a href=#850 id=850 data-nosnippet>850</a>                    </span><span class="kw">if </span>traced.results &amp;&amp; !traced.intermediates {
+<a href=#851 id=851 data-nosnippet>851</a>                        <span class="kw">let </span>shown = shown
+<a href=#852 id=852 data-nosnippet>852</a>                            .as_deref()
+<a href=#853 id=853 data-nosnippet>853</a>                            .expect(<span class="string">"a results line is one of the two the copy above is for"</span>);
+<a href=#854 id=854 data-nosnippet>854</a>                        <span class="self">self</span>.trace_result(indent, shown);
+<a href=#855 id=855 data-nosnippet>855</a>                    }
+<a href=#856 id=856 data-nosnippet>856</a>                    <span class="kw">if let </span><span class="prelude-val">Some</span>(buffer) = shown {
+<a href=#857 id=857 data-nosnippet>857</a>                        <span class="self">self</span>.give_parse_buffer(buffer);
+<a href=#858 id=858 data-nosnippet>858</a>                    }
+<a href=#859 id=859 data-nosnippet>859</a>                    <span class="comment">// A refused line of this target, its `&gt;=&gt;` or its
+<a href=#860 id=860 data-nosnippet>860</a>                    // `&gt;&gt;&gt;`, keeps this assignment and stops before the
+<a href=#861 id=861 data-nosnippet>861</a>                    // next target.
+<a href=#862 id=862 data-nosnippet>862</a>                    </span><span class="self">self</span>.raise_refused_trace()<span class="question-mark">?</span>;
+<a href=#863 id=863 data-nosnippet>863</a>                }
+<a href=#864 id=864 data-nosnippet>864</a>                <span class="comment">// The `.` placeholder consumes a field and assigns nothing,
+<a href=#865 id=865 data-nosnippet>865</a>                // and its own line is emitted **even when it consumed
+<a href=#866 id=866 data-nosnippet>866</a>                // nothing**: `parse value 'one two' with p . q`
+<a href=#867 id=867 data-nosnippet>867</a>                // traces `&gt;.&gt;   ""` between `&gt;=&gt; P` and `&gt;=&gt; Q`.
+<a href=#868 id=868 data-nosnippet>868</a>                </span><span class="prelude-val">None </span>=&gt; {
+<a href=#869 id=869 data-nosnippet>869</a>                    <span class="kw">let </span>piece = <span class="kw">if </span>index == last {
+<a href=#870 id=870 data-nosnippet>870</a>                        cursor.rest()
+<a href=#871 id=871 data-nosnippet>871</a>                    } <span class="kw">else </span>{
+<a href=#872 id=872 data-nosnippet>872</a>                        cursor.word(source.bytes(<span class="self">self</span>))
+<a href=#873 id=873 data-nosnippet>873</a>                    };
+<a href=#874 id=874 data-nosnippet>874</a>                    <span class="kw">if </span>traced.intermediates {
+<a href=#875 id=875 data-nosnippet>875</a>                        <span class="kw">let </span>shown = <span class="self">self</span>.copied_piece(source, piece);
+<a href=#876 id=876 data-nosnippet>876</a>                        <span class="self">self</span>.trace_dummy(indent, <span class="kw-2">&amp;</span>shown);
+<a href=#877 id=877 data-nosnippet>877</a>                        <span class="self">self</span>.give_parse_buffer(shown);
+<a href=#878 id=878 data-nosnippet>878</a>                        <span class="self">self</span>.raise_refused_trace()<span class="question-mark">?</span>;
+<a href=#879 id=879 data-nosnippet>879</a>                    }
+<a href=#880 id=880 data-nosnippet>880</a>                }
+<a href=#881 id=881 data-nosnippet>881</a>            }
+<a href=#882 id=882 data-nosnippet>882</a>        }
+<a href=#883 id=883 data-nosnippet>883</a>        <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)
+<a href=#884 id=884 data-nosnippet>884</a>    }
+<a href=#885 id=885 data-nosnippet>885</a>}
+<a href=#886 id=886 data-nosnippet>886</a>
+<a href=#887 id=887 data-nosnippet>887</a><span class="attr">#[cfg(test)]
+<a href=#888 id=888 data-nosnippet>888</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

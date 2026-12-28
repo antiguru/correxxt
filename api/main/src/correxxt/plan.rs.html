@@ -11,7 +11,7 @@
 <a href=#11 id=11 data-nosnippet>11</a><span class="kw">use </span>correxxt_cast::{CastFrom, CastTruncate};
 <a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span>correxxt_core::ObjRef;
 <a href=#13 id=13 data-nosnippet>13</a><span class="kw">use </span>correxxt_parse::{
-<a href=#14 id=14 data-nosnippet>14</a>    Args, Call, CallTarget, CodeBody, DirectiveKind, ExprId, Exprs, Fragment, Instruction,
+<a href=#14 id=14 data-nosnippet>14</a>    Call, CallTarget, CodeBody, DirectiveKind, ExprId, Exprs, Fragment, Instruction,
 <a href=#15 id=15 data-nosnippet>15</a>    InstructionKind, Loop, LoopKind, NodeKind, Parse, ParseSource, ProgramSource, Redirection,
 <a href=#16 id=16 data-nosnippet>16</a>    Signal, SymbolId, SymbolTable, Tail, Trace, Use, VariableRef, compound_parts,
 <a href=#17 id=17 data-nosnippet>17</a>};
@@ -697,7 +697,7 @@
 <a href=#697 id=697 data-nosnippet>697</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, forward.class.as_ref().copied(), symbols);
 <a href=#698 id=698 data-nosnippet>698</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, forward.arguments.as_ref().copied(), symbols);
 <a href=#699 id=699 data-nosnippet>699</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(items) = <span class="kw-2">&amp;</span>forward.array {
-<a href=#700 id=700 data-nosnippet>700</a>                    <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, body.args(items), symbols);
+<a href=#700 id=700 data-nosnippet>700</a>                    <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, items, symbols);
 <a href=#701 id=701 data-nosnippet>701</a>                }
 <a href=#702 id=702 data-nosnippet>702</a>            }
 <a href=#703 id=703 data-nosnippet>703</a>            InstructionKind::Raise(raise) | InstructionKind::Throw(raise) =&gt; {
@@ -705,7 +705,7 @@
 <a href=#705 id=705 data-nosnippet>705</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, raise.description.as_ref().copied(), symbols);
 <a href=#706 id=706 data-nosnippet>706</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, raise.additional.as_ref().copied(), symbols);
 <a href=#707 id=707 data-nosnippet>707</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(items) = <span class="kw-2">&amp;</span>raise.array {
-<a href=#708 id=708 data-nosnippet>708</a>                    <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, body.args(items), symbols);
+<a href=#708 id=708 data-nosnippet>708</a>                    <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, items, symbols);
 <a href=#709 id=709 data-nosnippet>709</a>                }
 <a href=#710 id=710 data-nosnippet>710</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(result) = <span class="kw-2">&amp;</span>raise.result {
 <a href=#711 id=711 data-nosnippet>711</a>                    <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, result.value.as_ref().copied(), symbols);
@@ -731,7 +731,7 @@
 <a href=#731 id=731 data-nosnippet>731</a>                    <span class="kw">for </span>redirection <span class="kw">in </span>[<span class="kw-2">&amp;</span>io.input, <span class="kw-2">&amp;</span>io.output, <span class="kw-2">&amp;</span>io.error] {
 <a href=#732 id=732 data-nosnippet>732</a>                        <span class="kw">match </span>redirection {
 <a href=#733 id=733 data-nosnippet>733</a>                            <span class="comment">// `STEM name.`: the same single, complete,
-<a href=#734 id=734 data-nosnippet>734</a>                            // interned symbol a bare `ExprView::Stem` read
+<a href=#734 id=734 data-nosnippet>734</a>                            // interned symbol a bare `NodeKind::Stem` read
 <a href=#735 id=735 data-nosnippet>735</a>                            // is, so it gets the same treatment `note`
 <a href=#736 id=736 data-nosnippet>736</a>                            // gives one, id and all.
 <a href=#737 id=737 data-nosnippet>737</a>                            </span>Redirection::Stem(id) =&gt; <span class="self">self</span>.bind(<span class="kw-2">*</span>id, symbols.name(<span class="kw-2">*</span>id)),
@@ -818,7 +818,7 @@
 <a href=#818 id=818 data-nosnippet>818</a>        }
 <a href=#819 id=819 data-nosnippet>819</a>        <span class="kw">for </span>trigger <span class="kw">in </span>parse.template.iter().flatten() {
 <a href=#820 id=820 data-nosnippet>820</a>            <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, trigger.place.expression(), symbols);
-<a href=#821 id=821 data-nosnippet>821</a>            <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, body.args(<span class="kw-2">&amp;</span>trigger.targets), symbols);
+<a href=#821 id=821 data-nosnippet>821</a>            <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, <span class="kw-2">&amp;</span>trigger.targets, symbols);
 <a href=#822 id=822 data-nosnippet>822</a>        }
 <a href=#823 id=823 data-nosnippet>823</a>    }
 <a href=#824 id=824 data-nosnippet>824</a>
@@ -832,19 +832,19 @@
 <a href=#832 id=832 data-nosnippet>832</a>                <span class="kw">if </span>names_trace(name) {
 <a href=#833 id=833 data-nosnippet>833</a>                    <span class="self">self</span>.keeps_the_trace_setting = <span class="bool-val">false</span>;
 <a href=#834 id=834 data-nosnippet>834</a>                }
-<a href=#835 id=835 data-nosnippet>835</a>                <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, body.args(args), symbols);
+<a href=#835 id=835 data-nosnippet>835</a>                <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, args, symbols);
 <a href=#836 id=836 data-nosnippet>836</a>            }
 <a href=#837 id=837 data-nosnippet>837</a>            Call::Qualified { name, args, .. } =&gt; {
 <a href=#838 id=838 data-nosnippet>838</a>                <span class="kw">if </span>names_trace(symbols.name(<span class="kw-2">*</span>name).as_bytes()) {
 <a href=#839 id=839 data-nosnippet>839</a>                    <span class="self">self</span>.keeps_the_trace_setting = <span class="bool-val">false</span>;
 <a href=#840 id=840 data-nosnippet>840</a>                }
-<a href=#841 id=841 data-nosnippet>841</a>                <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, body.args(args), symbols);
+<a href=#841 id=841 data-nosnippet>841</a>                <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, args, symbols);
 <a href=#842 id=842 data-nosnippet>842</a>            }
 <a href=#843 id=843 data-nosnippet>843</a>            Call::Dynamic { target, args } =&gt; {
 <a href=#844 id=844 data-nosnippet>844</a>                <span class="comment">// The target is a run-time value, so this cannot be read here.
 <a href=#845 id=845 data-nosnippet>845</a>                </span><span class="self">self</span>.keeps_the_trace_setting = <span class="bool-val">false</span>;
 <a href=#846 id=846 data-nosnippet>846</a>                <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, <span class="kw-2">*</span>target, symbols);
-<a href=#847 id=847 data-nosnippet>847</a>                <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, body.args(args), symbols);
+<a href=#847 id=847 data-nosnippet>847</a>                <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, args, symbols);
 <a href=#848 id=848 data-nosnippet>848</a>            }
 <a href=#849 id=849 data-nosnippet>849</a>            Call::Trap(<span class="kw">_</span>) =&gt; {}
 <a href=#850 id=850 data-nosnippet>850</a>        }
@@ -952,11 +952,11 @@
 <a href=#952 id=952 data-nosnippet>952</a>    }
 <a href=#953 id=953 data-nosnippet>953</a>
 <a href=#954 id=954 data-nosnippet>954</a>    <span class="doccomment">/// `note` for an argument list, an omitted position skipped -- the
-<a href=#955 id=955 data-nosnippet>955</a>    /// `Args` shape a call's arguments, a list's elements and a
+<a href=#955 id=955 data-nosnippet>955</a>    /// list shape a call's arguments, a list's elements and a
 <a href=#956 id=956 data-nosnippet>956</a>    /// `PARSE` template's targets all share.
-<a href=#957 id=957 data-nosnippet>957</a>    </span><span class="kw">fn </span>note_args(<span class="kw-2">&amp;mut </span><span class="self">self</span>, exprs: <span class="kw-2">&amp;</span>Exprs, args: Args&lt;<span class="lifetime">'_</span>&gt;, symbols: <span class="kw-2">&amp;</span>SymbolTable) {
-<a href=#958 id=958 data-nosnippet>958</a>        <span class="kw">for </span>arg <span class="kw">in </span>args.iter().flatten() {
-<a href=#959 id=959 data-nosnippet>959</a>            <span class="self">self</span>.note(exprs, arg.id(), symbols);
+<a href=#957 id=957 data-nosnippet>957</a>    </span><span class="kw">fn </span>note_args(<span class="kw-2">&amp;mut </span><span class="self">self</span>, exprs: <span class="kw-2">&amp;</span>Exprs, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ExprId&gt;], symbols: <span class="kw-2">&amp;</span>SymbolTable) {
+<a href=#958 id=958 data-nosnippet>958</a>        <span class="kw">for </span><span class="kw-2">&amp;</span>arg <span class="kw">in </span>args.iter().flatten() {
+<a href=#959 id=959 data-nosnippet>959</a>            <span class="self">self</span>.note(exprs, arg, symbols);
 <a href=#960 id=960 data-nosnippet>960</a>        }
 <a href=#961 id=961 data-nosnippet>961</a>    }
 <a href=#962 id=962 data-nosnippet>962</a>

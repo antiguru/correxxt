@@ -1058,7 +1058,7 @@
 <a href=#1058 id=1058 data-nosnippet>1058</a>    <span class="kw">use </span><span class="kw">crate</span>::plan::{BodyKind, Plan};
 <a href=#1059 id=1059 data-nosnippet>1059</a>    <span class="kw">use crate</span>::{Activation, BodyKey};
 <a href=#1060 id=1060 data-nosnippet>1060</a>    <span class="kw">use </span>correxxt_num::{Form, Number};
-<a href=#1061 id=1061 data-nosnippet>1061</a>    <span class="kw">use </span>correxxt_parse::{ExprView, InstructionKind, Program, parse_program};
+<a href=#1061 id=1061 data-nosnippet>1061</a>    <span class="kw">use </span>correxxt_parse::{InstructionKind, NodeKind, Program, parse_program};
 <a href=#1062 id=1062 data-nosnippet>1062</a>    <span class="kw">use </span>std::rc::Rc;
 <a href=#1063 id=1063 data-nosnippet>1063</a>
 <a href=#1064 id=1064 data-nosnippet>1064</a>    <span class="attr">#[test]
@@ -1436,8 +1436,8 @@
 <a href=#1436 id=1436 data-nosnippet>1436</a>        <span class="kw">let </span>id = <span class="kw">match </span><span class="kw-2">&amp;</span>program.main.instructions[<span class="number">0</span>].kind {
 <a href=#1437 id=1437 data-nosnippet>1437</a>            InstructionKind::Say {
 <a href=#1438 id=1438 data-nosnippet>1438</a>                expression: <span class="prelude-val">Some</span>(expr),
-<a href=#1439 id=1439 data-nosnippet>1439</a>            } =&gt; <span class="kw">match </span>program.main.expr(<span class="kw-2">*</span>expr).kind() {
-<a href=#1440 id=1440 data-nosnippet>1440</a>                ExprView::Compound(id) =&gt; id,
+<a href=#1439 id=1439 data-nosnippet>1439</a>            } =&gt; <span class="kw">match </span>program.main.exprs.node(<span class="kw-2">*</span>expr).kind() {
+<a href=#1440 id=1440 data-nosnippet>1440</a>                NodeKind::Compound(id) =&gt; <span class="kw-2">*</span>id,
 <a href=#1441 id=1441 data-nosnippet>1441</a>                other =&gt; <span class="macro">panic!</span>(<span class="string">"expected a compound expression, got {other:?}"</span>),
 <a href=#1442 id=1442 data-nosnippet>1442</a>            },
 <a href=#1443 id=1443 data-nosnippet>1443</a>            other =&gt; <span class="macro">panic!</span>(<span class="string">"expected a SAY with an expression, got {other:?}"</span>),
