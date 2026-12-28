@@ -1331,7 +1331,7 @@ fn read_off_baton(
     let (answer, wait) = run_off_baton(interp, receiver, args, reading)?;
     match wait {
         None => Ok(super::NativeStarted::Ran(answer)),
-        Some(descriptor) => park_read(interp, receiver, args, reading, descriptor),
+        Some(waiting) => park_read(interp, receiver, args, reading, waiting),
     }
 }
 
@@ -1350,11 +1350,11 @@ fn park_read(
     receiver: ObjRef,
     args: &[Option<ObjRef>],
     reading: Reading,
-    descriptor: i32,
+    waiting: read::Waiting,
 ) -> Result<super::NativeStarted, Failure> {
     #[cfg(not(unix))]
     {
-        let _ = (&interp, receiver, args, reading, descriptor);
+        let _ = (&interp, receiver, args, reading, waiting);
         Err(crate::Loud::scheduler_inconsistency("a read parked off Unix").into())
     }
     #[cfg(unix)]
@@ -1370,8 +1370,12 @@ fn park_read(
     #[cfg(unix)]
     crate::builtin::rxsock::park_descriptor_native(
         interp,
-        descriptor,
-        Box::new(ReadWait { reading, guard }),
+        waiting.descriptor,
+        Box::new(ReadWait {
+            reading,
+            guard,
+            watch: waiting.watch,
+        }),
         kept,
         read_resumed,
     )
@@ -1384,6 +1388,9 @@ struct ReadWait {
     /// The stream's guard lock, held for the wait, so that another activity's CLOSE of the stream
     /// waits for the read: the bits of its object and its scope, as [`FifoOpening`]'s.
     guard: Option<(u64, u64)>,
+    /// The descriptor the wait polls in the FIFO's place, where the read made one
+    /// ([`read::Waiting`]), kept open for as long as the wait polls it.
+    watch: Option<std::os::fd::OwnedFd>,
 }
 
 /// `reading` run once, with a wait for data parking it where the stream is not one of records:
@@ -1394,7 +1401,7 @@ fn run_off_baton(
     receiver: ObjRef,
     args: &[Option<ObjRef>],
     reading: Reading,
-) -> Result<(Option<ObjRef>, Option<i32>), Failure> {
+) -> Result<(Option<ObjRef>, Option<read::Waiting>), Failure> {
     let state = require(interp, receiver)?;
     // A stream open on a file that is not transient never waits, so its read skips the
     // bookkeeping of one that might: an ordinary file reads as fast as before.
@@ -1446,9 +1453,11 @@ fn read_resumed(interp: &mut Interp, kept: ObjRef) -> Result<Option<ObjRef>, Fai
             Ok(ran) => ran,
             Err(failure) => break Err(failure),
         };
-        let Some(descriptor) = descriptor else {
+        let Some(waiting) = descriptor else {
             break Ok(answer);
         };
+        let descriptor = waiting.descriptor;
+        wait.watch = waiting.watch;
         if !pinned {
             return crate::builtin::rxsock::park_descriptor(
                 interp,

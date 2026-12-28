@@ -333,6 +333,40 @@ pub(crate) fn exit_watch(child: &Child) -> Option<OwnedFd> {
     }
 }
 
+/// A descriptor that is readable while the FIFO `fifo` has data or no writer, which a wait polls
+/// in its place: a `kqueue` holding the FIFO's read event, which reports the end of input as well
+/// as data. A `poll` of the FIFO itself never reports that its writers have gone on Apple's
+/// systems, so a read that waits there for the end of input would wait for ever. The FIFO must
+/// stay open while the descriptor is in use: closing it drops the event.
+#[cfg(target_vendor = "apple")]
+pub(crate) fn fifo_watch(fifo: std::os::fd::BorrowedFd<'_>) -> Option<OwnedFd> {
+    use nix::sys::event::{EvFlags, EventFilter, FilterFlag, KEvent, Kqueue};
+    use std::os::fd::AsRawFd as _;
+    let queue = creating(|| {
+        let queue = Kqueue::new().ok()?;
+        rustix::io::fcntl_setfd(&queue, rustix::io::FdFlags::CLOEXEC).ok()?;
+        Some(queue)
+    })?;
+    let read = KEvent::new(
+        usize::try_from(fifo.as_raw_fd()).ok()?,
+        EventFilter::EVFILT_READ,
+        EvFlags::EV_ADD,
+        FilterFlag::empty(),
+        0,
+        0,
+    );
+    queue.kevent(&[read], &mut [], None).ok()?;
+    Some(queue.into())
+}
+
+/// Whether `file` is a FIFO.
+#[cfg(target_vendor = "apple")]
+pub(crate) fn is_fifo(file: std::os::fd::BorrowedFd<'_>) -> bool {
+    rustix::fs::fstat(file).is_ok_and(|stat| {
+        rustix::fs::FileType::from_raw_mode(stat.st_mode) == rustix::fs::FileType::Fifo
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::ffi::CStr;
