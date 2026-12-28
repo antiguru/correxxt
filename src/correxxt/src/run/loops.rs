@@ -785,20 +785,29 @@ impl Interp {
                     Decoded::SmallInt(small) if within_digits(small, digits) => {
                         ControlValue::Small(small)
                     }
-                    _ => match self.header_number(value)? {
-                        Some(number) => ControlValue::Wide(number),
-                        None => return self.accept_object_header(role, value, values),
-                    },
+                    _ => {
+                        let mut number = None;
+                        self.header_number(value, &mut number)?;
+                        match number {
+                            Some(number) => ControlValue::Wide(number),
+                            None => return self.accept_object_header(role, value, values),
+                        }
+                    }
                 });
             }
             // An object goes by message; the other values stay numbers, which
             // [`Interp::object_control_state`] turns into the objects their
             // `+` would answer.
-            HeaderRole::To | HeaderRole::By => match self.header_number(value)? {
-                Some(number) if role == HeaderRole::To => values.to = Some(number),
-                Some(number) => values.by = Some(number),
-                None => self.accept_object_header(role, value, values)?,
-            },
+            HeaderRole::To | HeaderRole::By => {
+                let place = if role == HeaderRole::To {
+                    &mut values.to
+                } else {
+                    &mut values.by
+                };
+                if !self.header_number(value, place)? {
+                    self.accept_object_header(role, value, values)?;
+                }
+            }
             // **The rendering is built inside the failing arm**, because a
             // count is nearly always whole and the copy only ever reaches the
             // message: hoisting it renders and frees a string per loop header
@@ -994,9 +1003,14 @@ impl Interp {
     }
 
     /// One controlled-loop header value as the `Number` the loop runs on:
-    /// numeric (41.1 if not) and rounded at the digits in force.
-    /// `None` for an operator receiver, which the header sends `+` instead.
-    fn header_number(&mut self, value: ObjRef) -> Result<Option<Number>, Failure> {
+    /// numeric (41.1 if not) and rounded at the digits in force, filed in
+    /// `place`. `false`, with nothing filed, for an operator receiver, which
+    /// the header sends `+` instead.
+    fn header_number(
+        &mut self,
+        value: ObjRef,
+        place: &mut Option<Number>,
+    ) -> Result<bool, Failure> {
         let entry_digits = self.activation().settings.digits();
         // **A tagged integer no wider than `DIGITS` is its own rounding**, so
         // the unary `+` below has nothing to do to it and the general path
@@ -1018,7 +1032,8 @@ impl Interp {
                 round_via_unary_plus(Number::from_i64(small), entry_digits).as_ref(),
                 "a tagged integer within DIGITS {entry_digits} is not its own unary +"
             );
-            return Ok(Some(shortcut));
+            *place = Some(shortcut);
+            return Ok(true);
         }
         // **A short number spelled in the handle is its own rounding too**:
         // no longer than DIGITS, so LOSTDIGITS has nothing to say and the
@@ -1034,7 +1049,8 @@ impl Interp {
                 round_via_unary_plus(number.clone(), entry_digits).as_ref(),
                 "a short number within DIGITS {entry_digits} is not its own unary +"
             );
-            return Ok(Some(number));
+            *place = Some(number);
+            return Ok(true);
         }
         let result = self.header_number_body(value, entry_digits);
         // Blamed on any failure past the object-position check above, not
@@ -1049,7 +1065,8 @@ impl Interp {
             self.blame_forwarded_operator(b"+", value);
         }
         self.serve_posted_halt();
-        result
+        *place = result?;
+        Ok(place.is_some())
     }
 
     /// A controlled header value once the header holds an object:
@@ -1286,7 +1303,7 @@ impl Interp {
         instruction: &Instruction,
         body: &Loop,
         source: Option<&ProgramSource>,
-        values: LoopHeaderValues,
+        values: &mut LoopHeaderValues,
         op_body: u32,
         chunk: &Chunk,
         registers: RegFrame<'_>,
@@ -1302,61 +1319,78 @@ impl Interp {
             );
         }
         let over_register = values.over_register;
-        let state = match &body.kind {
-            LoopKind::Forever => LoopState::Forever,
-            LoopKind::Count(_) => LoopState::Count {
-                remaining: values.count.unwrap_or(1),
-            },
+        // **Filled in where it lives, field by field.** A `FlatLoop` or a
+        // `LoopState` made as a value first is written on the stack and then
+        // copied, and the copy waits for the writes right before it: without
+        // the copies, a program that enters a loop of two passes a million
+        // times takes 15% less time for 1.7% fewer instructions.
+        let mut boxed = match self.activity.flat_spares.pop() {
+            Some(spare) => spare,
+            None => Box::new(FlatLoop::vacant()),
+        };
+        // Drops what the box's last loop held, so that the new state is
+        // written over nothing.
+        boxed.state = LoopState::Forever;
+        match &body.kind {
+            LoopKind::Forever => {}
+            LoopKind::Count(_) => {
+                boxed.state = LoopState::Count {
+                    remaining: values.count.unwrap_or(1),
+                }
+            }
             LoopKind::Controlled(ctrl) if values.objects.is_some() => {
                 let objects = values.objects.as_deref().expect("tested by the guard");
-                self.object_control_state(code, ctrl.control, &values, objects)
+                boxed.state = self.object_control_state(code, ctrl.control, values, objects);
             }
-            LoopKind::Controlled(ctrl) => LoopState::Controlled {
-                to_scaled: values.to.as_ref().and_then(Number::scaled),
-                by_scaled: match &values.by {
-                    Some(by) => by.scaled(),
-                    None => Number::one().scaled(),
-                },
-                control: ctrl.control,
-                at: control_slot(code, ctrl.control),
-                current: values
-                    .initial
-                    .expect("a controlled loop's plan always names its initial value"),
-                to: values.to,
-                by: match values.by {
-                    Some(by) => by,
-                    None => Number::one(),
-                },
-                for_remaining: values.for_remaining,
-                cached_digits: u64::MAX,
-                to_int: None,
-                by_int: None,
-                shape: shape_of(code.symbols.name(ctrl.control).as_bytes()),
-                stepped: false,
-            },
+            LoopKind::Controlled(ctrl) => {
+                boxed.state = LoopState::Controlled {
+                    to_scaled: values.to.as_ref().and_then(Number::scaled),
+                    by_scaled: match &values.by {
+                        Some(by) => by.scaled(),
+                        None => Number::one().scaled(),
+                    },
+                    control: ctrl.control,
+                    at: control_slot(code, ctrl.control),
+                    current: values
+                        .initial
+                        .take()
+                        .expect("a controlled loop's plan always names its initial value"),
+                    to: values.to.take(),
+                    by: match values.by.take() {
+                        Some(by) => by,
+                        None => Number::one(),
+                    },
+                    for_remaining: values.for_remaining,
+                    cached_digits: u64::MAX,
+                    to_int: None,
+                    by_int: None,
+                    shape: shape_of(code.symbols.name(ctrl.control).as_bytes()),
+                    stepped: false,
+                }
+            }
             LoopKind::Over { control, .. } => {
                 let (snapshot, items) = self.over_snapshot(
                     values
                         .over
                         .expect("a DO OVER's plan always names its target"),
                 )?;
-                LoopState::OverItems {
+                boxed.state = LoopState::OverItems {
                     control: *control,
                     at: control_slot(code, *control),
                     snapshot,
                     items,
                     next: 0,
                     remaining: values.for_remaining,
-                }
+                };
             }
             LoopKind::With {
                 index: with_index,
                 item,
                 ..
-            } => self.with_state(*with_index, *item, &values),
+            } => boxed.state = self.with_state(*with_index, *item, values),
             // A block, which returned above.
             LoopKind::Simple => unreachable!("a block returned above"),
-        };
+        }
         // **The snapshot's only root once this answers `Flat`**: the driver
         // then closes this clause and pops the temps frame `over_snapshot`
         // pushed into, while the loop runs on. A loop header's registers are
@@ -1364,7 +1398,7 @@ impl Interp {
         // (`ir/compile.rs`), and nothing reads the target again, so its
         // register holds the snapshot instead.
         if let Some(register) = over_register {
-            match &state {
+            match &boxed.state {
                 LoopState::OverItems { snapshot, .. } => registers.set(register, *snapshot),
                 LoopState::With(with) => registers.set(register, with.supplier),
                 _ => {}
@@ -1393,38 +1427,23 @@ impl Interp {
         let do_line = self
             .clause_line_at(code, index, instruction, source)
             .unwrap_or_else(|| self.activity.clause_state.line());
-        // **Built where it will live, not on the stack and then moved
-        // there.** A `FlatLoop` holds the `LoopState` a controlled loop's
-        // three `Number`s live in, and the version that built one here and assigned it into the box afterwards wrote those
-        // bytes twice per loop entry -- which for a nested loop is twice per
-        // iteration of the loop above it. Measured on `do n = 1 to N ; do j =
-        // 1 to 1 ; end ; end`: -5.871% retired instructions, with
-        // `__memmove_avx_unaligned_erms` falling from 8.41% of the program's
-        // cycles to 2.52%.
         let counted = self.count_clause_against_deadline(false)?;
-        let mut boxed = match self.activity.flat_spares.pop() {
-            Some(spare) => spare,
-            None => Box::new(FlatLoop::vacant()),
-        };
-        *boxed = FlatLoop {
-            op_body,
-            op_next: op_body,
-            op_test,
-            body_start: index + 1,
-            end_index,
-            do_index: index,
-            resume: end_index + 1,
-            label: body.label,
-            do_indent,
-            loop_indent: do_indent + 2,
-            end_line,
-            do_line,
-            header_clause: HeaderClause::Do,
-            test,
-            counter: LoopCounter::of(code, body),
-            state,
-            escape_pause: None,
-        };
+        boxed.op_body = op_body;
+        boxed.op_next = op_body;
+        boxed.op_test = op_test;
+        boxed.body_start = index + 1;
+        boxed.end_index = end_index;
+        boxed.do_index = index;
+        boxed.resume = end_index + 1;
+        boxed.label = body.label;
+        boxed.do_indent = do_indent;
+        boxed.loop_indent = do_indent + 2;
+        boxed.end_line = end_line;
+        boxed.do_line = do_line;
+        boxed.header_clause = HeaderClause::Do;
+        boxed.test = test;
+        boxed.counter = LoopCounter::of(code, body);
+        boxed.escape_pause = None;
         if streamed {
             // The test region counts the header clause as it opens it.
             self.uncount_clause(counted);

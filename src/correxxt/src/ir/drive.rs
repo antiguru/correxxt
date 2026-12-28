@@ -1831,16 +1831,20 @@ impl Interp {
                                     else {
                                         break 'cold Err(Loud::loop_op_off_its_node().into());
                                     };
-                                    let values = header.take().unwrap_or_default();
+                                    let values =
+                                        header.get_or_insert_with(LoopHeaderValues::default);
                                     // Flattened when this is a
                                     // shape the flat path drives: the frame goes
                                     // on the stack, the region ends, and the
                                     // counter falls into the body's first op,
                                     // which is the op after this region.
-                                    match self.flat_loop_start(
+                                    let started = self.flat_loop_start(
                                         code, index, clause, body, source, values, end, chunk,
                                         registers,
-                                    ) {
+                                    );
+                                    // The region's next loop files values of its own.
+                                    *header = None;
+                                    match started {
                                         Ok(crate::run::FlatStart::Flat {
                                             body_start,
                                             end_index,
