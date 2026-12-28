@@ -9,8 +9,8 @@ env:
   RUSTDOCFLAGS: -D warnings
 jobs:
   probe:
-    runs-on: macos-15
-    timeout-minutes: 40
+    runs-on: macos-15-intel
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:
@@ -18,7 +18,7 @@ jobs:
       - run: python3 ci/tcp-probe.py
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          cache-key: macos-no-submodule
+          cache-key: macos-intel-probe
           cache-save-if: false
       - run: cargo test --locked -p correxxt --features nightly --no-run --lib --test signals --test rxunixsys_results
       - name: The TLS programs as on main, then as changed
