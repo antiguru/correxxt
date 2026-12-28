@@ -26,6 +26,12 @@ included.
 The nightly runs are on `main`. The gate, macOS and loom workflows skip a night when their last
 successful nightly tested the same commit.
 
+A push to a pull request cancels the older runs of `test.yml`, `licenses.yml` and
+`windows-check.yml` for that pull request. Runs on `main` and runs started by hand never cancel each
+other in these workflows. A cancelled run leaves the required check `cargo test` cancelled on its
+own commit, which does not satisfy the branch protection. A stack's pull requests each keep their
+own runs.
+
 ## The test suite
 
 `test.yml` compiles one archive of the tests, from the [nightly

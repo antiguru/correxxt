@@ -6,6 +6,14 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A push to a pull request cancels the pull request's older run, whose result nothing waits for. The
+# group is the pull request's own ref (`refs/pull/N/merge`), which no other pull request shares, one
+# stacked on it included. Every other run is in a group of its own: runs that share one cancel each
+# other while they wait, even without `cancel-in-progress`.
+concurrency:
+  group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 env:
   # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
   # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
@@ -771,10 +779,12 @@ jobs:
         # (`docs/user-guide.md`). The JIT's other tests expect loops to compile.
         run: cargo test --locked -p correxxt --features jit --lib -- a_32_bit_host_compiles_nothing
 
-  # The check branch protection requires; it passes when every job above did.
+  # The check branch protection requires; it passes when every job above did. In a cancelled run the
+  # condition ends it as cancelled, which does not satisfy the requirement. With `always()` it would
+  # wait for a runner there, and the newer run of the pull request would wait for it.
   test:
     name: cargo test # the name branch protection requires; keep it
-    if: always()
+    if: ${{ !cancelled() }}
     needs: [shard, upstream-tier, msrv-standalone, spec-oracle, attached-stress, bsf4oorexx, doctest, pinning, packaging, upstream-interface, clippy, fmt, jit, jit-eager, wasm, i686-check, i686]
     runs-on: ubuntu-26.04
     steps:
