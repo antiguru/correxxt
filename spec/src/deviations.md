@@ -3078,3 +3078,16 @@ set-user-id program would make a program that runs with the first user's
 rights for anyone who may run it. ooRexx r14451 does the same as correxxt
 (upstream bug #2350), so this entry is withdrawn when the pinned revision
 reaches it. Ruled by the owner on 2026-12-29.
+
+## 313. Sockets closed in commands
+
+On a Unix-like system, a socket that `SockSocket` makes or `SockAccept` answers
+is closed in the commands that the program runs
+([rule](r:rxsock.sockets.inherit.deviation.313)). In ooRexx r14436 a command
+started after `SockSocket` had the socket open. A command that the program runs
+as another user, or that runs longer than the program, could then accept on a
+listening socket of the program's, or read what a peer sends. correxxt's
+ooSockets sockets and its own descriptors were closed in commands already.
+ooRexx r14451 does the same as correxxt (upstream bug #2350), so this entry is
+withdrawn when the pinned revision reaches it. Ruled by the owner on
+2026-12-29.

@@ -3,7 +3,7 @@ element: "SockSocket"
 kind: chapter
 syntax: "SockSocket(domain, type, protocol); SockClose(socket); SockSoClose(socket); SockShutDown(socket, how); SockBind(socket, address); SockListen(socket, backlog); SockConnect(socket, address); SockAccept(socket [, address]); SockGetSockName(socket, address); SockGetPeerName(socket, address); SockSend(socket, data [, flags]); SockSendTo(socket, data [, flags], address); SockRecv(socket, variable, length [, flags]); SockRecvFrom(socket, variable, length [, flags], address); SockGetSockOpt(socket, level, option, variable); SockSetSockOpt(socket, level, option, value); SockIoctl(socket, command, value); SockSelect(read, write, except [, timeout]); SockGetHostByName(name, host); SockGetHostByAddr(address, host); SockGetHostName(); SockGetHostId()"
 rexxref: "Rexx Socket Functions Library (rxsock) > Functions"
-deviations: [204, 217, 258, 293]
+deviations: [204, 217, 258, 293, 313]
 ---
 
 # Sockets
@@ -63,6 +63,36 @@ SockSocket('AF_INET', 'SOCK_X', 0) -> 40.1
 SockSocket('AF_INET', 'SOCK_STREAM', 'x') -> 40.1
 SockSocket('AF_INET', 'SOCK_STREAM', 6) -> 40.1
 SockSocket('', 'SOCK_STREAM', 0) -> 40.1
+```
+
+r[rxsock.sockets.inherit.deviation.313]
+On a Unix-like system, a socket that `SockSocket` makes or `SockAccept`
+answers is closed in every command that the program runs, so that no command
+can read from it, write to it or accept on it. ooRexx r14436 leaves both open
+in the command (Deviation 313).
+
+```rexx
+srv = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind srv, 'a.'
+call SockListen srv, 5
+call SockGetSockName srv, 'name.'
+cli = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect cli, 'name.'
+conn = SockAccept(srv)
+do s over .array~of(srv, cli, conn)
+  address system 'if [ -e /dev/fd/'s' ]; then echo open; else echo closed; fi'
+end
+call SockClose conn
+call SockClose cli
+call SockClose srv
+::requires 'rxsock' library
+```
+
+```output
+closed
+closed
+closed
 ```
 
 r[rxsock.sockets.close]

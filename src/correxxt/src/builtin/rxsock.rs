@@ -1410,7 +1410,11 @@ pub(crate) fn socket_new(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result
     if let Err(error) = rxsock_sys::ensure_started() {
         return Ok(answer(interp, Err(error)));
     }
-    let made = rustix::net::socket(rustix::net::AddressFamily::INET, kind, protocol)
+    #[cfg(unix)]
+    let made = crate::host::socket(rustix::net::AddressFamily::INET, kind, protocol);
+    #[cfg(windows)]
+    let made = rustix::net::socket(rustix::net::AddressFamily::INET, kind, protocol);
+    let made = made
         .and_then(|socket| {
             rxsock_sys::prepare_socket(socket.as_fd())?;
             let fd = socket.into_raw_fd();
@@ -1621,7 +1625,7 @@ fn try_accept(fd: SocketId) -> Os<Accepted> {
         if toggled {
             rustix::fs::fcntl_setfl(socket, flags | rustix::fs::OFlags::NONBLOCK).map_err(os)?;
         }
-        let accepted = rustix::net::acceptfrom(socket).map_err(os);
+        let accepted = crate::host::accept(socket).map_err(os);
         if toggled {
             let _ = rustix::fs::fcntl_setfl(socket, flags);
         }
