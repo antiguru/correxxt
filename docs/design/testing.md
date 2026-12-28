@@ -359,10 +359,10 @@ python3 scripts/coverage_summary.py /tmp/coverage/lines.lcov --gaps /tmp/coverag
 ```
 
 The counts include the processes that a test starts, also one that it kills. The counters stay in a
-mapped file for that, and `coverage.sh` says how. The build is slower than an ordinary one, so a test
-with a time limit can fail in it, and `tests/signals.rs` allows more time there. The page names the
-tests that failed, because what only they reach is then missing. Code for Windows and macOS is not in
-the figures, and neither is what only the nightly ooTest gate reaches.
+mapped file for that, and `coverage.sh` says how. The build is slower than an ordinary one, so a
+test with a time limit can fail in it, and three tests of `tests/signals.rs` allow more time there.
+The page names the tests that failed, because what only they reach is then missing. Code for Windows
+and macOS is not in the figures, and neither is what only the nightly ooTest gate reaches.
 
 ## Shrinking a failing simulation trace
 

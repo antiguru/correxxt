@@ -41,9 +41,9 @@ const UNREADY_WAIT: Duration = Duration::from_secs(1);
 /// witnesses' five-second sleeps.
 const PROMPT: Duration = Duration::from_secs(3);
 
-/// [`PROMPT`], or longer in the build of `scripts/coverage.sh`, where one
-/// clause of a witness takes about five seconds.
-fn prompt() -> Duration {
+/// [`PROMPT`] for a witness whose one clause takes about five seconds in the
+/// build of `scripts/coverage.sh`: longer in that build.
+fn prompt_after_a_long_clause() -> Duration {
     if std::env::var_os("LLVM_PROFILE_FILE").is_some() {
         PROMPT * 4
     } else {
@@ -327,7 +327,7 @@ fn halts_after(
     launch: Launch,
     expected: &Ended,
 ) {
-    halts_within(prompt(), name, source, ready, steps, launch, expected);
+    halts_within(PROMPT, name, source, ready, steps, launch, expected);
 }
 
 /// [`halts_after`] with `limit` in place of [`PROMPT`].
@@ -367,7 +367,7 @@ fn halts_at_once(
     let (ended, took) = run_steps(name, source, ready, &[Step::Signal(signal)], launch);
     assert_eq!(ended, *expected, "{name} under SIG{signal}");
     assert!(
-        took < prompt(),
+        took < PROMPT,
         "{name} under SIG{signal} took {took:?} to end"
     );
 }
@@ -1210,7 +1210,8 @@ fn sigint_during_a_long_sys_function_halts_at_the_end_of_its_clause() {
 #[test]
 fn sigint_during_a_long_library_method_halts_at_the_end_of_its_clause() {
     let matches = "r~match(t) ".repeat(16);
-    halts_after(
+    halts_within(
+        prompt_after_a_long_clause(),
         "match",
         &format!(
             "signal on halt name stopped\nr = .RegularExpression~new('(a|b)*c')\n\
@@ -1927,11 +1928,12 @@ fn sigint_pending_at_a_syntax_trap_is_raised_at_the_label() {
 /// returns, not at the clause count's next check.
 #[test]
 fn sigint_halts_after_a_long_builtin() {
-    halts(
+    halts_within(
+        prompt_after_a_long_clause(),
         "builtin",
         "do i = 1 to 30\n  n = countstr('ab', copies('ab', 30000000))\nend\nsay 'done'\n",
         "",
-        "INT",
+        &[Step::Signal("INT")],
         Launch::Plain,
         &Ended {
             code: Some(252),
@@ -2437,11 +2439,12 @@ fn a_halt_leaves_a_deadline_woken_wait_ready_once_for_a_wait() {
 /// returns.
 #[test]
 fn sigint_halts_after_a_long_method() {
-    halts(
+    halts_within(
+        prompt_after_a_long_clause(),
         "method",
         "do i = 1 to 30\n  n = 'ab'~copies(30000000)~countStr('ab')\nend\nsay 'done'\n",
         "",
-        "INT",
+        &[Step::Signal("INT")],
         Launch::Plain,
         &Ended {
             code: Some(252),
@@ -2831,5 +2834,5 @@ fn a_signal_ends_a_sleep_that_a_message_halt_left_waiting() {
         (Some(0), "asked\nended 1\n"),
         "{ended:?}"
     );
-    assert!(took < prompt(), "the sleep took {took:?} to end");
+    assert!(took < PROMPT, "the sleep took {took:?} to end");
 }
