@@ -129506,6 +129506,27 @@ write: call SysFileDelete 'c6zqdmg.cat'
 first
 1
 </code></pre>
+<div class="rule" id="r-util.sysgetmessage.macos"><a href="rexxutil/sysgetmessage.html#r-util.sysgetmessage.macos">[util.sysgetmessage.macos]</a></div>
+<p>On macOS a Unix catalog is in the format that <code>gencat</code> makes there, and a file
+in the format of <a href="rexxutil/sysgetmessage.html#r-util.sysgetmessage.damaged">the damaged-catalog rule</a> is
+a catalog that is not found. The file starts with the eight characters
+<code>*nazgul*</code>, then 32-bit numbers with the most significant byte first: the
+major version, which is 1, the minor version, flags and the number of sets,
+then the 64-bit offset of the first set. Each set gives its number, the offset
+of the next set, the offset of its table of messages, the offset and the
+length of its texts, the number of its messages and whether it is invalid;
+each entry of a table gives a message's number, the offset of its text within
+the set's texts and whether it is invalid. Invalid sets and messages are passed
+over. The damaged-catalog rule doesn't hold on macOS: a file shorter than the
+header, one that starts with other characters, one of another version or with
+no sets, and one whose chain of sets runs past the end of the file is a catalog
+that is not found, also through <code>NLSPATH</code>. Where the table or the texts of the
+set that a call asks for lie past the end of the file, or the text of the
+message asked for has no <code>'00'x</code> within the set's texts, the message is not
+found, and so is a message whose text is empty. A name with no slash that no
+pattern of <code>NLSPATH</code> names a file for is looked for at <code>/usr/share/nls/%L/%N.cat</code>,
+<code>/usr/share/nls/%N/%L</code>, <code>/usr/local/share/nls/%L/%N.cat</code> and
+<code>/usr/local/share/nls/%N/%L</code>.</p>
 <h2 id="the-answer-9"><a class="header" href="#the-answer-9">The answer</a></h2>
 <div class="rule" id="r-util.sysgetmessage.answer"><a href="rexxutil/sysgetmessage.html#r-util.sysgetmessage.answer">[util.sysgetmessage.answer]</a></div>
 <p>The answer is the text of message <code>num</code> of the first set of the catalog, with
