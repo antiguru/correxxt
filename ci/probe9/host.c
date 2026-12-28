@@ -23,6 +23,7 @@ int main(int argc, char **argv) {
     Deregister dereg = (Deregister)dlsym(lib, "RexxDeregisterFunction");
 #endif
     if (!reg) { printf("no symbol\n"); return 4; }
+    printf("calling\n"); fflush(stdout);
     printf("%d\n", reg("PROBEF", "probelib", "probeproc"));
     if (dereg) dereg("PROBEF");
     fflush(stdout);

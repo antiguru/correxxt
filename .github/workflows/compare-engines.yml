@@ -72,7 +72,7 @@ jobs:
           call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
           cl /nologo /Fe:probe-host.exe ci\probe9\host.c || exit /b 1
           dir third_party\oracle\bin\*.dll
-          "C:\Program Files\Git\bin\bash.exe" ci/probe9/windows.sh third_party/oracle/bin ./probe-host.exe
+          powershell -NoProfile -ExecutionPolicy Bypass -File ci\probe9\windows.ps1 third_party\oracle\bin probe-host.exe
       - name: Probe on macOS
         if: runner.os == 'macOS'
         run: |
