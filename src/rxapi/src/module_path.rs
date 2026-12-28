@@ -53,7 +53,9 @@ pub(crate) fn own_file() -> Option<PathBuf> {
     // NUL-terminated name of the module, which the loader keeps while the module is loaded, and
     // this module is loaded while its own code runs. The bytes are copied before returning.
     let name = unsafe { CStr::from_ptr(info.dli_fname) };
-    Some(PathBuf::from(OsStr::from_bytes(name.to_bytes())))
+    // A module loaded by a relative path keeps that path, which names another file once the host
+    // has changed its directory: such a name is no answer.
+    Some(PathBuf::from(OsStr::from_bytes(name.to_bytes()))).filter(|name| name.is_absolute())
 }
 
 /// The file of the module that holds this code, as the loader names it, or `None` where the

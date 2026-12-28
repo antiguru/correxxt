@@ -3007,7 +3007,9 @@ looks only in that `bin` and on `PATH`, so a program run from a directory that
 holds `rxapi` and is not on the path, as Cargo's build directory holds `rexx`
 and `rxapi` together, gets `1004` there. On Windows ooRexx looks beside its own
 library, beside the running program and on `PATH`, in that order, as correxxt
-does, but ooRexx r14385 ended the program with exit code 127 before the call
-returned whenever it had started an `rxapi.exe` from beside the program or from
-`PATH`; correxxt answers the call with the service that program gives. Ruled by
-the owner on 2026-12-28 (#2396).
+does, but where its library has no `rxapi.exe` beside it, ooRexx r14385 ended
+the program with status `0xC0000374` (heap corruption) before the call
+returned, also where it had started an `rxapi.exe` from beside the program or
+from `PATH`, or found none; correxxt answers the call with the service that
+program gives, or `1004` where there is none. Ruled by the owner on 2026-12-28
+(#2396) for the look beside the running program.

@@ -113,8 +113,15 @@ in one of these places that cannot be run is passed over, but a service program
 that is found and does not start the service is not followed by a later one:
 the call answers its code for no service, as when no service program is found
 (`1004` for a registration). On Linux and macOS ooRexx does not look in the
-directory of the running program, and on Windows it ends the program when the
-service program it started was not beside its library (Deviation 309).
+directory of the running program, and on Windows it ends the program when its
+library has no service program beside it (Deviation 309).
+
+r[util.macrospace.service.raised]
+On a Unix-like system, a program that runs with rights that whoever started it
+lacks, as a set-user-id or set-group-id program or one with file capabilities
+does, looks for the service program in the installation's `bin` alone, and
+gets the code for no service where there is none there. The directory of the
+running program and `PATH` are its caller's to choose.
 
 r[util.macrospace.names]
 The name of a macro is a string, and it is matched without regard to case: a
