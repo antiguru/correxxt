@@ -2,13 +2,13 @@
 o = .k~new; .local~shared = o
 c = .caller~new~start('run')
 h = o~start('hold')
-interpret 'call AtPause 500'
+.array~of(2, 1)~sortWith(.pausing~new(500))
 say h~result c~result
 ::requires 'attach' LIBRARY
 ::class k
 ::method hold
   call SysSleep 0.08
-  interpret 'call AtPause 300'
+  .array~of(2, 1)~sortWith(.pausing~new(300))
   return 'held'
 ::method quick
   return 'quick'
@@ -17,3 +17,11 @@ say h~result c~result
   return AtPauseCall(200, .routines~asks)
 ::routine asks
   return .shared~quick
+::class pausing
+::method init
+  expose time
+  use arg time
+::method compare
+  expose time
+  call AtPause time
+  return 0

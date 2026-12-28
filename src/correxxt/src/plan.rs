@@ -1162,7 +1162,7 @@ impl Interp {
     }
 
     /// Resolves a fragment's own `SymbolId`s to slots in the **enclosing**
-    /// frame. Out of line: inlined into `Interp::run_fragment`, the register
+    /// frame. Out of line: inlined into `Interp::prepare_text`, the register
     /// allocation of its loops moves with unrelated changes to the interpreter.
     #[inline(never)]
     pub(crate) fn fragment_plan(&mut self, fragment: &Fragment) -> Plan {

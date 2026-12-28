@@ -1,5 +1,5 @@
 /* As handoffturn.rex, with a third activity that keeps calling a routine that pauses for longer
-   than a scheduling slice, inside INTERPRET, so that another thread runs the two that take turns
+   than a scheduling slice, inside a comparator, so that another thread runs the two that take turns
    with the guard. POKE still gets its turn.
    spec: native.threads.attach.deviation.178, native.threads.blocking */
 o = .contended~new
@@ -26,7 +26,7 @@ say p~result
 ::method pause unguarded
   expose poked
   do 100 until poked
-    interpret 'call AtPause 50'
+    .array~of(2, 1)~sortWith(.pausing~new)
   end
   if poked then return 'paused until poke'
   return 'not poked'
@@ -36,3 +36,7 @@ say p~result
   expose poked
   poked = 1
   say 'poke'
+::class pausing
+::method compare
+  call AtPause 50
+  return 0

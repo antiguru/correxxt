@@ -13,7 +13,7 @@ use super::finally::Pending;
 use super::{Frame, FrameKind};
 use crate::activation::{Activation, ActivationId, Entry, Trap};
 use crate::error::Search;
-use crate::run::{Flow, LeaveOrigin, TrapInForce, trap_in_force};
+use crate::run::{Flow, TrapInForce, trap_in_force};
 use crate::{Code, Failure, Interp, Loud, Raised};
 
 /// One block with CATCH clauses, as the chunk it compiled into records it.
@@ -1123,13 +1123,12 @@ impl Interp {
                 None => guard.info.repeats,
             };
             let refused = match &flow {
-                Flow::Leave(name, origin) if selects(*name) => Some((6, origin)),
-                Flow::Iterate(name, origin) if selects(*name) => Some((7, origin)),
+                Flow::Leave(name, origin) if selects(*name) => Some((6, *origin)),
+                Flow::Iterate(name, origin) if selects(*name) => Some((7, *origin)),
                 _ => None,
             };
             if let Some((sub, origin)) = refused {
-                let origin: &LeaveOrigin = origin;
-                self.record_leave_failure(origin);
+                self.record_leave_failure(code.body, source, origin);
                 let owner = guard.info.owner;
                 let line = code
                     .body
