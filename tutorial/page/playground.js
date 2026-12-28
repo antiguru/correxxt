@@ -1,6 +1,7 @@
 // The playground: runs any program, its own or one that a link brings.
 
 import { linkTo, programIn } from "./address.js";
+import { IrView } from "./ir.js";
 import { Workbench, byId, make } from "./workbench.js";
 
 const START = `/* Write a program, and press Run or Ctrl+Enter. */
@@ -13,12 +14,25 @@ const BROKEN = "The link's program cannot be read, since its encoding is broken.
 
 const bench = new Workbench(byId("work"), keep);
 bench.addButton("copy-link", "Copy link", copyLink, { aside: true });
+const pane = make("div", "");
+pane.id = "ir";
+pane.hidden = true;
+document.querySelector(".panes").append(pane);
+const ir = new IrView(pane, bench);
+const showIr = bench.addButton("show-ir", "IR", () => {
+  ir.toggleOpen();
+  showIr.setAttribute("aria-expanded", ir.open);
+}, { aside: true });
+showIr.title = "The ops that the program compiles to";
+showIr.setAttribute("aria-controls", "ir");
+showIr.setAttribute("aria-expanded", "false");
 
 let addressing = null;
 
 /** Keeps what is typed in the address, so that a reload or a bookmark brings it back. */
 function keep(program) {
   byId("message").hidden = true;
+  ir.edited();
   // A browser refuses an address that changes with every key.
   clearTimeout(addressing);
   addressing = setTimeout(() => {
@@ -43,6 +57,7 @@ function open() {
     message = BROKEN;
   }
   bench.open(program ?? START, program ?? START);
+  ir.edited();
   say(message);
 }
 

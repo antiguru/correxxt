@@ -521,6 +521,16 @@ pub(crate) fn render_annotated(
     out
 }
 
+/// Each op of `chunk` as [`render`] writes it, without its index.
+#[cfg(feature = "ir-view")]
+pub(super) fn op_texts(chunk: &Chunk) -> Vec<String> {
+    render(chunk)
+        .lines()
+        .filter(|line| !line.starts_with(REGION_HEADER))
+        .map(|line| line.split_once(": ").map_or(line, |(_, op)| op).to_string())
+        .collect()
+}
+
 /// What [`render_annotated`] appends for the instruction at `index`: its line
 /// number in the program and the clause text `TRACE` would echo for it.
 fn annotation(
@@ -528,9 +538,19 @@ fn annotation(
     body: &correxxt_parse::CodeBody,
     source: &correxxt_parse::ProgramSource,
 ) -> String {
-    let Some(instruction) = body.instructions.get(usize::cast_from(index)) else {
-        return "   ; <index outside this body>".to_string();
-    };
+    match annotated_source(index, body, source) {
+        Some((line, text)) => format!("   ; {line}: {text}"),
+        None => "   ; <index outside this body>".to_string(),
+    }
+}
+
+/// The line in the program and the clause text of the instruction at `index`.
+pub(super) fn annotated_source(
+    index: u32,
+    body: &correxxt_parse::CodeBody,
+    source: &correxxt_parse::ProgramSource,
+) -> Option<(usize, String)> {
+    let instruction = body.instructions.get(usize::cast_from(index))?;
     let line = source.line_of(instruction.clause_span.start);
     let text = source
         .join_span(instruction.clause_span.clone())
@@ -538,7 +558,7 @@ fn annotation(
             || "<clause span outside the retained source>".to_string(),
             |bytes| String::from_utf8_lossy(&bytes).into_owned(),
         );
-    format!("   ; {line}: {text}")
+    Some((line, text))
 }
 
 /// A binary operator, as the spelling it is written with -- except for the two

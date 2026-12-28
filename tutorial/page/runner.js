@@ -1,7 +1,10 @@
 // Runs programs for the page, each in a worker of its own.
 
-import { invocation } from "./engine.js";
+import { PROGRAM, invocation } from "./engine.js";
 import { Wasi } from "./wasi.js";
+
+/** How long a listing of the IR may be, in bytes. A page with a longer one would hardly move. */
+const MOST_LISTING = 20_000_000;
 
 export class Runner {
   constructor() {
@@ -39,8 +42,35 @@ export class Runner {
    * waits for input. With `input`, the program reads that instead and `ask` is not called. `ended`
    * is `"end"`, `"stopped"`, `"late"` for a run longer than `limit` milliseconds, or `"too much
    * output"`, and fails where the interpreter did not run.
+   *
+   * With `stopped`, the program is stepped: `step(command)` takes the first command and then one
+   * for each `stopped(stop)` (`docs/design/architecture.md`, "The IR view").
    */
-  start(program, { write, ask, input, limit }) {
+  start(program, { write, ask, input, limit, stopped }) {
+    const command = invocation(program);
+    if (stopped) command.env.REXX_STEP = "/dev/step";
+    return this.launch({ ...command, stepped: stopped !== undefined }, {
+      write, ask, input, limit, stopped,
+    });
+  }
+
+  /** The IR of `program` as an object: its `bodies`, or an `error`, or `null` where the listing
+   * would be too long. */
+  async listing(program) {
+    let text = "";
+    const { files } = invocation(program);
+    const command = {
+      args: ["rexx-ir", PROGRAM], env: {}, files, mostOutput: MOST_LISTING,
+    };
+    const run = this.launch(command, { write: (_, piece) => { text += piece; }, limit: 20000 });
+    const ended = await run.ended;
+    if (ended === "too much output") return null;
+    if (ended !== "end") throw new Error(`the listing did not end: ${ended}`);
+    return JSON.parse(text);
+  }
+
+  /** Starts the interpreter as `command` says. The rest is as `start` has it. */
+  launch(command, { write, ask, input, limit, stopped }) {
     const worker = this.spare ?? this.worker();
     // The next run then has a worker that has loaded its scripts.
     this.spare = this.worker();
@@ -67,12 +97,13 @@ export class Runner {
             write(number, texts[number - 1].decode(bytes, { stream: true }));
           }
         } else if (data.type === "wants-input") ask();
+        else if (data.type === "stopped") stopped(data.stop);
         else if (data.type === "too-much-output") finish("too much output");
         else if (data.type === "ended") finish("end");
         else fail(data.message);
       };
       this.load().then(
-        (module) => worker.postMessage({ type: "run", module, input, ...invocation(program) }),
+        (module) => worker.postMessage({ type: "run", module, input, ...command }),
         (error) => fail(error.message),
       );
     });
@@ -80,6 +111,7 @@ export class Runner {
       ended,
       stop: () => finish("stopped"),
       answer: (text) => worker.postMessage({ type: "input", text }),
+      step: (command) => worker.postMessage({ type: "step", command }),
     };
   }
 

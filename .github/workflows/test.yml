@@ -465,7 +465,8 @@ jobs:
 
   # The `pinning` feature's reports, which the archive above is not built with: the
   # PinReport witnesses (which Rust frames keep an activity pinned where it parks), the
-  # scheduler's unit tests under the feature, and the pinning report over the corpus.
+  # scheduler's unit tests under the feature, and the pinning report over the corpus. The
+  # browser module's `ir-view` feature has its unit tests here too, which saves it a build.
   pinning:
     name: pinning reports
     needs: [third-party]
@@ -493,10 +494,10 @@ jobs:
       - name: Install svn
         run: scripts/apt-install.sh subversion
       - name: Cargo clippy with pinning
-        run: cargo clippy --locked -p correxxt --all-targets --features pinning -- -D warnings
+        run: cargo clippy --locked -p correxxt --all-targets --features pinning,ir-view -- -D warnings
       - name: Pinning tests
         run: >
-          cargo nextest run --locked -p correxxt --features pinning --profile ci
+          cargo nextest run --locked -p correxxt --features pinning,ir-view --profile ci
           --lib --test concurrency_tests --test corpus
           -E 'kind(lib) | (binary(concurrency_tests) & test(/^measured::/)) | (binary(corpus) & test(=pinning_report_over_the_corpus))'
 

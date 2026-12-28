@@ -1,5 +1,6 @@
 // Runs one program in correxxt.wasm, away from the page, so that a program that never ends can be
-// stopped by ending the worker. The page sends one `run` message and then the input it is asked for.
+// stopped by ending the worker. The page sends one `run` message and then the input it is asked for,
+// and a command for each stop of a program that is stepped.
 
 import { Wasi } from "./wasi.js";
 
@@ -14,6 +15,9 @@ const OUTPUT_WAIT = 30;
 class TooMuchOutput extends Error {}
 
 let answerInput = null;
+/** Commands for the stepper that it has not asked for, or what takes the one that it waits for. */
+let commands = [];
+let takeCommand = null;
 
 onmessage = ({ data }) => {
   if (data.type === "run") {
@@ -21,6 +25,11 @@ onmessage = ({ data }) => {
   } else if (data.type === "input") {
     answerInput?.(data.text === null ? null : new TextEncoder().encode(data.text));
     answerInput = null;
+  } else if (data.type === "step") {
+    const command = new TextEncoder().encode(`${data.command}\n`);
+    if (takeCommand) takeCommand(command);
+    else commands.push(command);
+    takeCommand = null;
   }
 };
 
@@ -42,7 +51,7 @@ function joined(pieces) {
   });
 }
 
-async function run({ module, args, env, files, input }) {
+async function run({ module, args, env, files, input, stepped, mostOutput = MOST_OUTPUT }) {
   let pending = [];
   let sent = performance.now();
   let written = 0;
@@ -53,14 +62,25 @@ async function run({ module, args, env, files, input }) {
     sent = performance.now();
   };
   const queued = input === undefined ? null : [new TextEncoder().encode(input)];
+  const step = {
+    write(bytes) {
+      flush();
+      postMessage({ type: "stopped", stop: JSON.parse(new TextDecoder().decode(bytes)) });
+    },
+    read() {
+      if (commands.length > 0) return commands.shift();
+      return new Promise((resolve) => { takeCommand = resolve; });
+    },
+  };
   const wasi = new Wasi({
     args,
     env,
     files,
+    devices: stepped ? { step } : {},
     write(number, bytes) {
       written += bytes.length;
       pending.push({ number, bytes });
-      if (written > MOST_OUTPUT) throw new TooMuchOutput();
+      if (written > mostOutput) throw new TooMuchOutput();
       writes += 1;
       if (writes <= SENT_AT_ONCE || performance.now() - sent > OUTPUT_WAIT) flush();
     },

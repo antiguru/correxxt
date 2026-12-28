@@ -289,7 +289,8 @@ tests compile or run. The oracle tier runs or loads the built ooRexx, `third_par
 * The `upstream-tier` CI job runs the rest of the archive, the upstream tier, with the same
   profile and `--ignore-default-filter -E 'not default()'`, on a checkout with the submodule and
   the oracle build. The `ci` profile still runs every test in one go. The `spec-oracle` job runs
-  the specification's examples on the oracle, and the `pinning` job runs the pinning reports. The `jit` job builds the `jit` feature, runs
+  the specification's examples on the oracle, and the `pinning` job runs the pinning reports and
+  the unit tests of the [IR view](architecture.md#the-ir-view). The `jit` job builds the `jit` feature, runs
   clippy with it, and runs the JIT's own tests in debug, where the Cranelift verifier checks every
   loop compiled. The `jit-eager` job builds it with `--cfg jit_eager`, which compiles every loop
   at its first pass and skips the cost gate and retirement, and runs the specification's examples

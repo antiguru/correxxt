@@ -10,6 +10,7 @@
   --good: #1e6b3a;
   --bad: #a3261f;
   --mark: #fbe3dc;
+  --stop: #fdeeb5;
   --keyword: #8a2f6b;
   --string: #2c6a36;
   --number: #1f5f8b;
@@ -33,6 +34,7 @@
     --good: #7fcf97;
     --bad: #f2938b;
     --mark: #4b2620;
+    --stop: #4d4216;
     --keyword: #e59acb;
     --string: #98cf9f;
     --number: #8cc4ea;
@@ -228,11 +230,75 @@ main.alone { display: flex; flex-direction: column; min-width: 0; }
   .alone #editor, .alone .answers { flex: 1 1 0; }
 }
 
+/* The IR, beside the editor and the console. */
+#gutter span, .code pre > span { border-radius: 0.15rem; }
+#ir { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column;
+  gap: 0.75rem; }
+#show-ir[aria-expanded="true"] { color: var(--accent); font-weight: 600; }
+#ir .bar button { padding-inline: 0.6rem; }
+#ir h2 { margin: 0; font: 600 0.85rem/1.6 var(--sans); color: var(--muted); }
+#ir-help { margin: 0; color: var(--muted); font-size: 0.85rem; }
+#listing {
+  position: relative;
+  flex: 3 1 12rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--panel);
+  font: 0.82rem/1.6 var(--mono);
+}
+#listing > p, #listing section > p { margin: 0.6rem 0.8rem; font-family: var(--sans); }
+#listing section { min-width: max-content; }
+#listing h2 { position: sticky; top: 0; z-index: 1; padding: 0.2rem 0.8rem; background: var(--sunken);
+  font-family: var(--mono); }
+#listing svg { position: absolute; top: 0; left: 0; width: 28px; height: 100%; overflow: visible;
+  pointer-events: none; }
+#listing path { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+#listing path.origin { stroke: var(--number); stroke-dasharray: 3 2; }
+.op { display: flex; padding-left: 28px; white-space: pre; border-left: 3px solid transparent; }
+.op .at { flex: none; width: 3.2rem; padding: 0 0.7rem 0 0; border: 0; background: none;
+  color: var(--muted); text-align: right; }
+.op .text { padding-right: 0.8rem; }
+.op b { font-weight: 500; }
+.op i { font-style: normal; color: var(--muted); }
+.op.clause { margin-top: 0.15rem; }
+.op.clause b, .op.clause .text { color: var(--muted); }
+.op .line { display: inline-block; min-width: 1.6rem; color: var(--accent); }
+.op .source { margin-right: 1rem; color: var(--ink); font-weight: 600; }
+.op .names { margin-left: 1rem; color: var(--number); }
+.op.within { border-left-color: var(--line); }
+.op.lit, #gutter .lit, #shown .lit { background: var(--sunken); }
+.op.with { border-left-color: var(--accent); }
+#gutter .with, #shown .with { box-shadow: inset 0 -2px var(--accent); }
+.op.target .at { color: var(--accent); font-weight: 600; }
+.op.origin .at { color: var(--number); font-weight: 600; }
+.op.active { outline: 1px solid var(--line); outline-offset: -1px; }
+.op.here, #gutter .here, #shown .here { background: var(--stop); }
+.op.breakpoint .at, #gutter .breakpoint { color: var(--bad); font-weight: 600; }
+.op.breakpoint .at::before, #gutter .breakpoint::before { content: "\25CF "; }
+.stepped #gutter { cursor: pointer; }
+#values { flex: 1 1 8rem; min-height: 6rem; display: grid; gap: 0 1.5rem; overflow: auto;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); align-content: start; }
+#values dl { display: grid; grid-template-columns: max-content 1fr; gap: 0 0.9rem; margin: 0;
+  font: 0.82rem/1.6 var(--mono); }
+#values dt { color: var(--muted); }
+#values dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#values .changed { color: var(--accent); font-weight: 600; }
+@media (min-width: 56.01rem) {
+  .alone .panes.stepped { display: grid; grid-template: 3fr 2fr / 1fr 1fr; }
+  .stepped #ir { grid-area: 1 / 2 / 3 / 3; }
+}
+
 @media (max-width: 56rem) {
   main { grid-template-columns: minmax(0, 1fr); }
   #lesson { justify-self: stretch; max-width: none; }
   #work { position: static; height: auto; border-left: 0; border-top: 1px solid var(--line); }
   #editor { max-height: 60dvh; }
+  .stepped #editor { flex: none; max-height: 28dvh; }
+  .stepped #ir, .stepped .answers { flex: none; }
+  .stepped .answers { order: 1; }
+  #listing { flex: none; height: 42dvh; }
+  #values { flex: none; grid-template-columns: 1fr 1fr; }
   #console { max-height: 50dvh; }
   /* Below 16 pixels, a phone zooms in on a field that is typed in. */
   #editor, #answer, #given { font-size: 1rem; }

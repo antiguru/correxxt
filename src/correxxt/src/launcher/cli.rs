@@ -85,6 +85,25 @@ pub fn run_cli(args: &[Vec<u8>]) -> u8 {
         Err(_) => invocation,
     };
 
+    // `REXX_STEP` names a file that takes the program's stops and gives the commands to go on.
+    #[cfg(feature = "ir-view")]
+    if let Some(path) = std::env::var_os("REXX_STEP") {
+        let opened =
+            std::fs::File::create(&path).and_then(|stops| Ok((stops, std::fs::File::open(&path)?)));
+        match opened {
+            Ok((stops, commands)) => {
+                invocation = invocation.with_stepper(crate::Stepper::new(
+                    Box::new(stops),
+                    Box::new(std::io::BufReader::new(commands)),
+                ));
+            }
+            Err(error) => {
+                eprintln!("rexx: REXX_STEP: {error}");
+                return 2;
+            }
+        }
+    }
+
     let (outcome, status) = match start(run, invocation) {
         Ok(started) => started,
         Err(refused) => return report(refused),

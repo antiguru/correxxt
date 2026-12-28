@@ -62,11 +62,14 @@ class Directory {
   }
 }
 
-/** Standard input, output or error: `number` is its descriptor. */
+/** Standard input, output or error, or another end of the page's: `write(bytes)` takes what is
+ * written to it, and `read()` answers its next input, or `null` at the end. */
 class Device {
-  constructor(number) {
+  constructor({ write, read }) {
     this.type = CHARACTER_DEVICE;
-    this.number = number;
+    this.write = write;
+    this.read = read;
+    this.unread = new Uint8Array();
     this.size = 0;
     this.modified = this.accessed = 0;
   }
@@ -82,21 +85,27 @@ export class Wasi {
    * @param {() => Uint8Array|null|Promise<Uint8Array|null>} host.readInput answers the next
    *   input, or `null` at its end
    * @param {(milliseconds: number) => void|Promise<void>} [host.sleep]
+   * @param {Object<string, {write: Function, read: Function}>} [host.devices] more devices, each
+   *   by its name in `/dev`, with functions as `write` without its number and `readInput`
    */
-  constructor({ args, env = {}, files = {}, write, readInput, sleep = () => {} }) {
+  constructor({ args, env = {}, files = {}, write, readInput, sleep = () => {}, devices = {} }) {
     this.args = args.map((arg) => utf8.encode(`${arg}\0`));
     this.env = Object.entries(env).map(([name, value]) => utf8.encode(`${name}=${value}\0`));
-    this.write = write;
-    this.readInput = readInput;
     this.sleep = sleep;
-    this.unread = new Uint8Array();
-    const devices = [0, 1, 2].map((number) => new Device(number));
+    const standard = {
+      stdin: { write() {}, read: readInput },
+      stdout: { write: (bytes) => write(1, bytes), read: readInput },
+      stderr: { write: (bytes) => write(2, bytes), read: readInput },
+    };
     this.root = new Directory();
-    this.open = devices.map((node) => ({ node, at: 0, append: false }));
+    const dev = new Directory();
+    for (const [name, ends] of Object.entries({ ...standard, ...devices })) {
+      dev.entries.set(name, new Device(ends));
+    }
+    this.open = Object.keys(standard)
+      .map((name) => ({ node: dev.entries.get(name), at: 0, append: false }));
     this.open.push({ node: this.root, at: 0, append: false, preopened: true });
     this.root.entries.set("tmp", new Directory());
-    const dev = new Directory();
-    ["stdin", "stdout", "stderr"].forEach((name, at) => dev.entries.set(name, devices[at]));
     this.root.entries.set("dev", dev);
     for (const [path, content] of Object.entries(files)) {
       const bytes = typeof content === "string" ? utf8.encode(content) : content.slice();
@@ -234,9 +243,9 @@ export class Wasi {
     return taken;
   }
 
-  takeInput(at, count, done) {
-    const taken = this.scatter(this.unread, at, count);
-    this.unread = this.unread.subarray(taken);
+  takeInput(device, at, count, done) {
+    const taken = this.scatter(device.unread, at, count);
+    device.unread = device.unread.subarray(taken);
     this.view().setUint32(done, taken, true);
     return OK;
   }
@@ -245,7 +254,7 @@ export class Wasi {
     let written = 0;
     for (const buffer of this.buffers(at, count)) {
       if (entry.node.type === CHARACTER_DEVICE) {
-        if (buffer.length > 0) this.write(entry.node.number, buffer.slice());
+        if (buffer.length > 0) entry.node.write(buffer.slice());
       } else {
         entry.node.write(buffer, position + written);
       }
@@ -392,12 +401,13 @@ export class Wasi {
           entry.at += this.readFrom(entry.node, entry.at, buffers, count, done);
           return OK;
         }
-        if (this.unread.length > 0) return this.takeInput(buffers, count, done);
+        const device = entry.node;
+        if (device.unread.length > 0) return this.takeInput(device, buffers, count, done);
         const take = (input) => {
-          this.unread = input ?? this.unread;
-          return this.takeInput(buffers, count, done);
+          device.unread = input ?? device.unread;
+          return this.takeInput(device, buffers, count, done);
         };
-        const input = this.readInput();
+        const input = device.read();
         return input instanceof Promise ? input.then(take) : take(input);
       }),
       fd_pread: (fd, buffers, count, position, done) => withFile(fd, ({ node }) => {

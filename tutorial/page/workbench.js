@@ -71,6 +71,8 @@ export class Workbench {
     this.original = "";
     this.running = null;
     this.wrongLine = null;
+    this.rows = { code: [], gutter: [] };
+    this.marks = new Map();
     /** What waits to be drawn. Drawing each write would keep the page from doing anything else while
      * a program writes without end. */
     this.undrawn = [];
@@ -79,6 +81,8 @@ export class Workbench {
     this.tabLeaves = false;
     /** The buttons that wait until a run is over. */
     this.waiting = [];
+    /** Called when a run is over. */
+    this.runEnded = () => {};
 
     byId("given-label").hidden = Runner.canAsk();
     byId("run").addEventListener("click", () => (this.running ? this.running.stop() : this.run()));
@@ -142,10 +146,8 @@ export class Workbench {
 
   showProgram() {
     const text = this.program;
-    byId("gutter").replaceChildren(...text.split("\n").flatMap((_, index) => {
-      const number = String(index + 1);
-      return [index + 1 === this.wrongLine ? make("span", "wrong", number) : number, "\n"];
-    }));
+    const numbers = text.split("\n").map((_, index) => make("span", "", String(index + 1)));
+    byId("gutter").replaceChildren(...numbers.flatMap((number) => [number, "\n"]));
     // One element for each line, so that one can be marked.
     const rows = [make("span", "")];
     for (const { text: piece, name } of highlight(text)) {
@@ -157,10 +159,26 @@ export class Workbench {
         if (segment) rows.at(-1).append(name ? make("span", name, segment) : segment);
       });
     }
-    if (this.wrongLine !== null) rows[this.wrongLine - 1]?.classList.add("wrong");
+    this.rows = { code: rows, gutter: numbers };
+    for (const [name, lines] of this.marks) this.mark(name, lines);
+    this.mark("wrong", this.wrongLine === null ? [] : [this.wrongLine]);
     // The last line has a height only with something in it.
     byId("shown").replaceChildren(...rows, "\n");
     this.reset.disabled = text === this.original;
+  }
+
+  /** Gives the lines of these numbers, and no others, the class `name` until another call. */
+  mark(name, lines) {
+    this.marks.set(name, lines);
+    const wanted = new Set(lines);
+    for (const rows of Object.values(this.rows)) {
+      rows.forEach((row, index) => row.classList.toggle(name, wanted.has(index + 1)));
+    }
+  }
+
+  /** The number of the line the cursor is on. */
+  get line() {
+    return this.program.slice(0, this.editor.selectionStart).split("\n").length;
   }
 
   insert(text) {
@@ -254,7 +272,8 @@ export class Workbench {
     byId("state").textContent = state;
   }
 
-  async run() {
+  /** Runs the program. `stopped` steps it, as `Runner.start` says. */
+  async run({ stopped } = {}) {
     this.clear();
     this.markError("");
     let errors = "";
@@ -272,6 +291,7 @@ export class Workbench {
         byId("answer").focus();
       },
       input: Runner.canAsk() ? undefined : byId("given").value,
+      stopped,
     });
     this.setRunning(current, "Running");
     let ended;
@@ -282,6 +302,7 @@ export class Workbench {
     }
     if (this.running !== current) return;
     this.setRunning(null, "");
+    this.runEnded();
     byId("asking").hidden = true;
     if (ENDINGS[ended]) this.note(ENDINGS[ended]);
     else if (ended === "end" && !wrote) this.note("The program ended and wrote nothing.");
