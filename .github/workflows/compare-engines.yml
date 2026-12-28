@@ -34,7 +34,6 @@ jobs:
       matrix:
         include:
           - { system: Windows, os: windows-2025, exe: .exe, libraries: bin }
-          - { system: macOS, os: macos-15, exe: "", libraries: lib }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
