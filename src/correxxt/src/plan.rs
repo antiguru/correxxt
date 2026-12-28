@@ -11,7 +11,7 @@ use crate::trace::{ChunkTrace, TraceEvent};
 use correxxt_cast::{CastFrom, CastTruncate};
 use correxxt_core::ObjRef;
 use correxxt_parse::{
-    Args, Call, CallTarget, CodeBody, DirectiveKind, ExprId, Exprs, Fragment, Instruction,
+    Call, CallTarget, CodeBody, DirectiveKind, ExprId, Exprs, Fragment, Instruction,
     InstructionKind, Loop, LoopKind, NodeKind, Parse, ParseSource, ProgramSource, Redirection,
     Signal, SymbolId, SymbolTable, Tail, Trace, Use, VariableRef, compound_parts,
 };
@@ -697,7 +697,7 @@ impl Plan {
                 self.note_opt(&body.exprs, forward.class.as_ref().copied(), symbols);
                 self.note_opt(&body.exprs, forward.arguments.as_ref().copied(), symbols);
                 if let Some(items) = &forward.array {
-                    self.note_args(&body.exprs, body.args(items), symbols);
+                    self.note_args(&body.exprs, items, symbols);
                 }
             }
             InstructionKind::Raise(raise) | InstructionKind::Throw(raise) => {
@@ -705,7 +705,7 @@ impl Plan {
                 self.note_opt(&body.exprs, raise.description.as_ref().copied(), symbols);
                 self.note_opt(&body.exprs, raise.additional.as_ref().copied(), symbols);
                 if let Some(items) = &raise.array {
-                    self.note_args(&body.exprs, body.args(items), symbols);
+                    self.note_args(&body.exprs, items, symbols);
                 }
                 if let Some(result) = &raise.result {
                     self.note_opt(&body.exprs, result.value.as_ref().copied(), symbols);
@@ -731,7 +731,7 @@ impl Plan {
                     for redirection in [&io.input, &io.output, &io.error] {
                         match redirection {
                             // `STEM name.`: the same single, complete,
-                            // interned symbol a bare `ExprView::Stem` read
+                            // interned symbol a bare `NodeKind::Stem` read
                             // is, so it gets the same treatment `note`
                             // gives one, id and all.
                             Redirection::Stem(id) => self.bind(*id, symbols.name(*id)),
@@ -818,7 +818,7 @@ impl Plan {
         }
         for trigger in parse.template.iter().flatten() {
             self.note_opt(&body.exprs, trigger.place.expression(), symbols);
-            self.note_args(&body.exprs, body.args(&trigger.targets), symbols);
+            self.note_args(&body.exprs, &trigger.targets, symbols);
         }
     }
 
@@ -832,19 +832,19 @@ impl Plan {
                 if names_trace(name) {
                     self.keeps_the_trace_setting = false;
                 }
-                self.note_args(&body.exprs, body.args(args), symbols);
+                self.note_args(&body.exprs, args, symbols);
             }
             Call::Qualified { name, args, .. } => {
                 if names_trace(symbols.name(*name).as_bytes()) {
                     self.keeps_the_trace_setting = false;
                 }
-                self.note_args(&body.exprs, body.args(args), symbols);
+                self.note_args(&body.exprs, args, symbols);
             }
             Call::Dynamic { target, args } => {
                 // The target is a run-time value, so this cannot be read here.
                 self.keeps_the_trace_setting = false;
                 self.note(&body.exprs, *target, symbols);
-                self.note_args(&body.exprs, body.args(args), symbols);
+                self.note_args(&body.exprs, args, symbols);
             }
             Call::Trap(_) => {}
         }
@@ -952,11 +952,11 @@ impl Plan {
     }
 
     /// `note` for an argument list, an omitted position skipped -- the
-    /// `Args` shape a call's arguments, a list's elements and a
+    /// list shape a call's arguments, a list's elements and a
     /// `PARSE` template's targets all share.
-    fn note_args(&mut self, exprs: &Exprs, args: Args<'_>, symbols: &SymbolTable) {
-        for arg in args.iter().flatten() {
-            self.note(exprs, arg.id(), symbols);
+    fn note_args(&mut self, exprs: &Exprs, args: &[Option<ExprId>], symbols: &SymbolTable) {
+        for &arg in args.iter().flatten() {
+            self.note(exprs, arg, symbols);
         }
     }
 

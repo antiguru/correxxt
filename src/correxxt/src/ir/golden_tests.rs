@@ -6,7 +6,7 @@
 
 use std::rc::Rc;
 
-use correxxt_parse::{ExprView, InstructionKind, Target, parse_program};
+use correxxt_parse::{CallTarget, InstructionKind, NodeKind, parse_program};
 
 use super::Op;
 use super::golden::render;
@@ -79,13 +79,15 @@ fn call_node(source: &[u8], name: &str) -> usize {
     for instruction in &program.main.instructions {
         instruction.kind.for_each_root(&mut |root| {
             for node in program.main.exprs.subtree(root) {
-                let callee = match node.kind() {
-                    ExprView::Call { .. } => match node.call_target() {
-                        Some(Target::Symbol(id)) => program.symbols.name(id).to_string(),
-                        Some(Target::Literal(bytes)) => String::from_utf8_lossy(bytes).into_owned(),
-                        None => continue,
+                let exprs = &program.main.exprs;
+                let callee = match *exprs.node(node.id()).kind() {
+                    NodeKind::Call { target, .. } => match target {
+                        CallTarget::Symbol(id) => program.symbols.name(id).to_string(),
+                        CallTarget::Literal(bytes) => {
+                            String::from_utf8_lossy(exprs.bytes(bytes)).into_owned()
+                        }
                     },
-                    ExprView::QualifiedCall { name, .. } => program.symbols.name(name).to_string(),
+                    NodeKind::QualifiedCall { name, .. } => program.symbols.name(name).to_string(),
                     _ => continue,
                 };
                 if callee.eq_ignore_ascii_case(name) {
@@ -200,7 +202,7 @@ fn a_compiled_read_names_the_symbol_its_expression_does() {
     let InstructionKind::Assignment { value, .. } = &program.main.instructions[0].kind else {
         panic!("the program's one instruction is an assignment");
     };
-    let ExprView::Compound(id) = program.main.expr(*value).kind() else {
+    let NodeKind::Compound(id) = *program.main.exprs.node(*value).kind() else {
         panic!("its value is a compound");
     };
     assert_eq!(

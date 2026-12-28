@@ -1,5 +1,5 @@
 use correxxt_cast::CastFrom;
-use correxxt_parse::{ExprView, InstructionKind, SymbolId, SymbolTable, parse_program};
+use correxxt_parse::{InstructionKind, NodeKind, SymbolId, SymbolTable, parse_program};
 
 use super::{
     Op, PlanSlot, Registers, SymbolRead, assert_exec_regions_hold_nothing_else,
@@ -413,9 +413,11 @@ fn a_call_op_naming_a_node_outside_its_clause_is_refused() {
         else {
             panic!("instruction {index} is an assignment");
         };
-        let call = program.main.expr(*value);
-        assert!(matches!(call.kind(), ExprView::Call { .. }));
-        call.id()
+        assert!(matches!(
+            program.main.exprs.node(*value).kind(),
+            NodeKind::Call { .. }
+        ));
+        *value
     };
     let region = |index: u32, node| {
         [

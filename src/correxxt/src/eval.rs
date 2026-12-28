@@ -10,9 +10,7 @@ use crate::value::{
 use crate::{Code, Failure, Interp, Loud, StackSpan};
 use correxxt_core::{Body, Bytes, Decoded, INLINE_BYTES, INLINE_TEXT, NotNumeric, ObjRef};
 use correxxt_num::{ArithError, CompareOp, DivOp, Number, Scaled};
-use correxxt_parse::{
-    ExprId, ExprRef, ExprView, Exprs, NodeKind, Operator, PrefixOp, SymbolId, Target,
-};
+use correxxt_parse::{CallTarget, ExprId, ExprRef, Exprs, NodeKind, Operator, PrefixOp, SymbolId};
 
 /// Which of the three bare-symbol reads an expression is, carried where the
 /// `NodeKind` itself is not.
@@ -130,7 +128,7 @@ impl Interp {
         value: ObjRef,
     ) -> Result<(), Failure> {
         let indent = self.activity.clause_state.current_value_indent;
-        match expr.kind() {
+        match *expr.exprs().node(expr.id()).kind() {
             // `Constant`'s own shape is reasoned from `Literal`'s measured
             // one, not independently probed (this crate's own report says
             // so) -- both are `>L>` with no tag.
@@ -138,7 +136,7 @@ impl Interp {
             // `trace_literal`, because the compiled stream's own
             // `Op::TraceLiteral` emits the identical line from a register and
             // the two must not be able to disagree about it.
-            ExprView::Literal(_) | ExprView::Constant(_) => self.echo_literal(value),
+            NodeKind::Literal(_) | NodeKind::Constant(_) => self.echo_literal(value),
             // The three bare-symbol reads, all through the one function
             // `crate::ir::Op::TraceRead` enters from a register -- for the
             // reason `echo_literal` above is one function: a compiled read
@@ -146,13 +144,13 @@ impl Interp {
             // and the two emissions must not be able to disagree.
             // `echo_symbol_read`'s own doc comment has what a compound owes
             // that this does not emit.
-            ExprView::Variable(id) | ExprView::Stem(id) | ExprView::Compound(id) => {
+            NodeKind::Variable(id) | NodeKind::Stem(id) | NodeKind::Compound(id) => {
                 self.echo_symbol_read(code, id, value)?;
             }
             // `.NIL`/`.TRUE`/`.FALSE` -- `>E>`. The other `DotVariable` names all fail loudly
             // before reaching here (`environment_symbol`), so this is
             // exhaustive over what can arrive.
-            ExprView::DotVariable(id) => self.echo_environment_symbol(code, id, value)?,
+            NodeKind::DotVariable(id) => self.echo_environment_symbol(code, id, value)?,
             // `>P>`, not `>O>` -- a prefix operator's line is its own, which
             // is why this is not the arm below with a different operator type.
             // `echo_prefix_op` rather than an open-coded render plus
@@ -160,7 +158,7 @@ impl Interp {
             // `crate::ir::Op::TracePrefix` emits the identical line from a
             // register and the two must not be able to disagree -- the reason
             // `echo_literal` above is one function.
-            ExprView::Prefix { op, .. } => self.echo_prefix_op(op, value),
+            NodeKind::Prefix { op, .. } => self.echo_prefix_op(op, value),
             // Every binary operator, arithmetic, comparison, logical and
             // concatenation alike, traces as `>O>` -- one `match` arm is shared
             // by every family. `echo_operator` rather than an open-coded render
@@ -168,7 +166,7 @@ impl Interp {
             // `crate::ir::Op::TraceOperator` emits the identical line from a
             // register and the two must not be able to disagree -- the reason
             // `echo_literal` above is one function.
-            ExprView::Binary { op, .. } => self.echo_operator(op, value),
+            NodeKind::Binary { op, .. } => self.echo_operator(op, value),
             // `>name`/`<name` traces as an **operator**, not as the read of the
             // variable it names: `>O> ">" => "PQ"`, the referenced variable's
             // own *name* as the operator's value (the reference operator never
@@ -177,7 +175,7 @@ impl Interp {
             // >pq`, `say <pq`, `call sub >pq` and `call sub <pq` -- all trace
             // `>O> ">" => "PQ"`, the `<` form included: the literal `">"` is
             // passed regardless of which byte was written.
-            ExprView::VariableReference { symbol, .. } => {
+            NodeKind::VariableReference { symbol, .. } => {
                 // The reference's own name: an alias
                 // made by `USE ARG >x` names the variable it refers to.
                 let name = match self.as_variable_reference(value) {
@@ -192,10 +190,10 @@ impl Interp {
             // symbol target arrives already upcased and a literal one
             // verbatim (`correxxt-parse`'s own `CallTarget`), which is the same
             // pair of spellings `Op::CallArgs` resolves against.
-            ExprView::Call { target, .. } => {
+            NodeKind::Call { target, .. } => {
                 let name = match target {
-                    Target::Symbol(id) => code.symbols.name(id).as_bytes().to_vec(),
-                    Target::Literal(bytes) => bytes.to_vec(),
+                    CallTarget::Symbol(id) => code.symbols.name(id).as_bytes().to_vec(),
+                    CallTarget::Literal(bytes) => expr.exprs().bytes(bytes).to_vec(),
                 };
                 let text = self.traced_string_value_text(value)?;
                 self.trace_function(indent, &name, &text);
@@ -205,14 +203,14 @@ impl Interp {
             // `>F>   WROUTINE => "wroutine ran"`, with no qualifier on the
             // tag, which is why this shares the arm above's emitter rather
             // than `>N>`'s.
-            ExprView::QualifiedCall { name, .. } => {
+            NodeKind::QualifiedCall { name, .. } => {
                 let name = code.symbols.name(name).as_bytes().to_vec();
                 let text = self.traced_string_value_text(value)?;
                 self.trace_function(indent, &name, &text);
             }
             // `>N>`, tagged `namespace:class`:
             // the tag is the two symbols joined by a colon.
-            ExprView::ClassResolver { namespace, name } => {
+            NodeKind::ClassResolver { namespace, name } => {
                 let mut tag = code.symbols.name(namespace).as_bytes().to_vec();
                 tag.push(b':');
                 tag.extend_from_slice(code.symbols.name(name).as_bytes());
@@ -225,7 +223,7 @@ impl Interp {
             // a hook arm would print the line for one of the two forms only.
             // The send ops emit it instead (`Interp::trace_sent`), at the same
             // point in the sequence this hook would have.
-            ExprView::Message { .. } => {}
+            NodeKind::Message { .. } => {}
             // A comma list (`NodeKind::Logical`) has no value line of its
             // own -- each element is an expression of its own, whose `>>>`
             // line `Op::ListDecide` or `Op::ConditionJump` traces. No other
@@ -1885,10 +1883,10 @@ pub(crate) fn is_native_binary(op: Operator) -> bool {
 }
 
 /// The bytes a call target names, and whether an internal label may answer it.
-pub(crate) fn view_target_name<'a>(code: &Code<'a>, target: Target<'a>) -> (&'a [u8], bool) {
+pub(crate) fn call_target_name<'a>(code: &Code<'a>, target: CallTarget) -> (&'a [u8], bool) {
     match target {
-        Target::Symbol(id) => (code.symbols.name(id).as_bytes(), true),
-        Target::Literal(bytes) => (bytes, false),
+        CallTarget::Symbol(id) => (code.symbols.name(id).as_bytes(), true),
+        CallTarget::Literal(bytes) => (code.body.exprs.bytes(bytes), false),
     }
 }
 

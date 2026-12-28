@@ -28,8 +28,8 @@ use correxxt_core::{
 };
 use correxxt_num::{ArithError, CompareOp, Form, Number, SettingsError, compare_decoded};
 use correxxt_parse::{
-    CodeBody, ConditionTrap, DirectiveKind, ExprRef, ExprView, Forward, Fragment, Guard,
-    Instruction, InstructionKind, Loop, LoopConditional, LoopKind, NumericSetting, ProgramSource,
+    CodeBody, ConditionTrap, DirectiveKind, ExprRef, Forward, Fragment, Guard, Instruction,
+    InstructionKind, Loop, LoopConditional, LoopKind, NodeKind, NumericSetting, ProgramSource,
     Raise, SymbolId, Trace, Use, UseTarget, VariableRef,
 };
 use std::borrow::Cow;

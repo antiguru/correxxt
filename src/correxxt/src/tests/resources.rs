@@ -257,6 +257,77 @@ fn a_long_flat_chain_traces_every_term_under_trace_i() {
     );
 }
 
+/// **A long flat chain goes through every pass on a small thread, the program image among them**:
+/// the parser and the arena's validator, the image written and read back, the plan, the compiler
+/// and the IR's renderer over the program read back, and then the driver and the trace in a run of
+/// that program. The image read back writes the same image again, the rendering has one line for
+/// each addition, and the run prints the sum and traces every term. Like the tests above, a pass
+/// that recurses over the chain aborts this binary instead of failing the test.
+#[test]
+fn a_long_flat_chain_passes_through_every_pass_and_the_image_on_a_small_thread() {
+    let text = format!("trace i\nx = {}\nsay x\n", vec!["1"; TERMS].join(" + ")).into_bytes();
+    let (rendered, out, trace) = std::thread::Builder::new()
+        .name("rexx-chain".to_string())
+        .stack_size(CHAIN_STACK)
+        .spawn(move || {
+            let probe = 0u8;
+            let base = (&raw const probe).addr();
+            let parsed = correxxt_parse::parse_program(text.clone()).expect("the chain parses");
+            let image = correxxt_parse::checked_program_image(&parsed)
+                .expect("the chain's arena is consistent");
+            drop(parsed);
+            let read = correxxt_parse::program_from_image(&image, &text)
+                .expect("the chain's image reads back");
+            assert!(
+                correxxt_parse::program_image(&read) == image,
+                "the program read back writes another image"
+            );
+            let trace = crate::trace::ChunkTrace::of(
+                crate::trace::mode_from_setting(b"I").expect("I is a trace setting"),
+            );
+            let mut rendered = String::new();
+            for (body, _, kind) in crate::ir_bodies(&read) {
+                let plan = crate::plan::Plan::build(body, &read.symbols, Some(&read.source), kind);
+                let chunk = crate::ir::compile(body, &read.symbols, &plan, trace)
+                    .unwrap_or_else(|_| panic!("the chain's body compiles"));
+                rendered.push_str(&crate::ir::render_annotated(&chunk, body, &read.source));
+            }
+            let mut interp = crate::Interp::new();
+            interp.measure_stack(base, CHAIN_STACK);
+            let ran = interp.run(read);
+            assert!(
+                ran.is_ok(),
+                "the chain fails: {}",
+                String::from_utf8_lossy(&interp.trace)
+            );
+            (
+                rendered,
+                std::mem::take(&mut interp.out),
+                std::mem::take(&mut interp.trace),
+            )
+        })
+        .expect("the chain's thread starts")
+        .join()
+        .expect("the chain's thread ends without a panic");
+    assert_eq!(String::from_utf8_lossy(&out), format!("{TERMS}\n"));
+    let trace = String::from_utf8_lossy(&trace);
+    assert_eq!(
+        trace.lines().filter(|line| line.contains(">L>")).count(),
+        TERMS
+    );
+    assert_eq!(
+        trace.lines().filter(|line| line.contains(">O>")).count(),
+        TERMS - 1
+    );
+    assert_eq!(
+        rendered
+            .lines()
+            .filter(|line| line.contains(": Arith op=+ "))
+            .count(),
+        TERMS - 1
+    );
+}
+
 /// A `GUARD WHEN` condition that only reads and compares compiles to the
 /// side table of conditions, by the same loop as a clause's slot.
 #[test]

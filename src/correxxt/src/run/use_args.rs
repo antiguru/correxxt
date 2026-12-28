@@ -381,8 +381,8 @@ impl Interp {
         // the register its setter's op reads: its `>>>` line, ahead of
         // the parts' ops (`Interp::hold_use_target`).
         if matches!(
-            code.body.expr(target.target).kind(),
-            ExprView::Message { .. }
+            *code.body.exprs.node(target.target).kind(),
+            NodeKind::Message { .. }
         ) {
             if let Some(value) = value {
                 self.trace_held_argument(value)?;
@@ -392,7 +392,7 @@ impl Interp {
         // A simple variable the plan bound a slot to is assigned through the
         // slot, which is the one `assign_by_name` finds by the name's shape
         // and hash.
-        if let ExprView::Variable(id) = code.body.expr(target.target).kind()
+        if let NodeKind::Variable(id) = *code.body.exprs.node(target.target).kind()
             && let Some(slot) = code.slot_for(id)
             && let Some(value) = value
         {
@@ -404,8 +404,8 @@ impl Interp {
         // Its trace lines name it as an assignment's do: `>C>` with the
         // source spelling and the resolved name, then `>=>` with the
         // spelling (`r[instr.use.trace.compound]`).
-        let compound = match code.body.expr(target.target).kind() {
-            ExprView::Compound(id) => {
+        let compound = match *code.body.exprs.node(target.target).kind() {
+            NodeKind::Compound(id) => {
                 let (stem_name, stem_at) = code.stem(id);
                 let key = self.tail_key(code, id)?;
                 let resolved = [stem_name, key.as_slice()].concat();
@@ -538,11 +538,11 @@ impl Interp {
 
     /// One `USE ARG` target's variable name.
     fn use_target_name(&self, code: &Code<'_>, target: &UseTarget) -> Result<Vec<u8>, Failure> {
-        match code.body.expr(target.target).kind() {
-            ExprView::Variable(id) | ExprView::Stem(id) | ExprView::Compound(id) => {
+        match *code.body.exprs.node(target.target).kind() {
+            NodeKind::Variable(id) | NodeKind::Stem(id) | NodeKind::Compound(id) => {
                 Ok(code.symbols.name(id).as_bytes().to_vec())
             }
-            other => Err(Loud::expression(other).into()),
+            ref other => Err(Loud::expression(other).into()),
         }
     }
 }

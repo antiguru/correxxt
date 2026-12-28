@@ -19,46 +19,42 @@ mod rex_files;
 pub use rex_files::rex_files_under;
 
 use correxxt_parse::{
-    Args, CodeBody, ConstantValue, Directive, DirectiveKind, ExprRef, ExprView, Instruction, Node,
-    Program,
+    CodeBody, ConstantValue, Directive, DirectiveKind, ExprId, ExprRef, Instruction, Node,
+    NodeKind, Program,
 };
 
 /// Calls `f` on each direct child expression of `expr`, in source order. A
 /// variable reference is a leaf: the variable it names is not a child.
 pub fn children_of<'a>(expr: ExprRef<'a>, f: &mut impl FnMut(ExprRef<'a>)) {
-    let each = |args: Args<'a>, f: &mut dyn FnMut(ExprRef<'a>)| {
-        for arg in args.iter().flatten() {
-            f(arg);
+    let exprs = expr.exprs();
+    let each = |ids: &[ExprId], f: &mut dyn FnMut(ExprRef<'a>)| {
+        for &id in ids.iter().filter(|&&id| !exprs.is_omitted(id)) {
+            f(exprs.get(id));
         }
     };
-    match expr.kind() {
-        ExprView::Literal(_)
-        | ExprView::Constant(_)
-        | ExprView::Variable(_)
-        | ExprView::Stem(_)
-        | ExprView::Compound(_)
-        | ExprView::DotVariable(_)
-        | ExprView::ClassResolver { .. }
-        | ExprView::VariableReference { .. } => {}
-        ExprView::Prefix { operand, .. } => f(operand),
-        ExprView::Binary { left, right, .. } => {
-            f(left);
-            f(right);
+    match exprs.node(expr.id()).kind() {
+        NodeKind::Literal(_)
+        | NodeKind::Constant(_)
+        | NodeKind::Variable(_)
+        | NodeKind::Stem(_)
+        | NodeKind::Compound(_)
+        | NodeKind::DotVariable(_)
+        | NodeKind::ClassResolver { .. }
+        | NodeKind::VariableReference { .. }
+        | NodeKind::Omitted => {}
+        NodeKind::Prefix { operand, .. } => f(exprs.get(*operand)),
+        NodeKind::Binary { left, right, .. } => {
+            f(exprs.get(*left));
+            f(exprs.get(*right));
         }
-        ExprView::Call { args, .. } | ExprView::QualifiedCall { args, .. } => each(args, f),
-        ExprView::Message {
-            target,
-            super_class,
-            args,
-            ..
-        } => {
-            f(target);
-            if let Some(super_class) = super_class {
-                f(super_class);
-            }
-            each(args, f);
+        // A message's children are its receiver, its scope where it has one, then its arguments.
+        NodeKind::Call { args: edges, .. }
+        | NodeKind::QualifiedCall { args: edges, .. }
+        | NodeKind::Message {
+            children: edges, ..
         }
-        ExprView::List(items) | ExprView::Logical(items) => each(items, f),
+        | NodeKind::List(edges)
+        | NodeKind::Logical(edges) => each(exprs.edges(*edges), f),
     }
 }
 

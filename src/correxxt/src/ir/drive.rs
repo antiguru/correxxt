@@ -6,13 +6,13 @@ use std::rc::Rc;
 
 use correxxt_core::{FrameId, ObjRef, ParkedFrame, RegFrame};
 use correxxt_parse::{
-    Call, ExprId, ExprView, Handlers, Instruction, InstructionKind, ProgramSource, SymbolId,
+    Call, ExprId, Handlers, Instruction, InstructionKind, NodeKind, ProgramSource, SymbolId,
 };
 
 use super::{Chunk, ConditionKeyword, ConditionOps, Op, SendForm};
 use crate::activation::body_of;
 use crate::clause::{ClauseOutcome, ClauseValue};
-use crate::eval::{SymbolRead, view_target_name};
+use crate::eval::{SymbolRead, call_target_name};
 use crate::loaded::LoadedProgram;
 use crate::plan::Plan;
 use crate::run::interpret::Pause;
@@ -1255,8 +1255,8 @@ impl Interp {
                                             match region_kind!() {
                                                 InstructionKind::Assignment { target, .. } => {
                                                     matches!(
-                                                        code.body.expr(*target).kind(),
-                                                        ExprView::Variable(id)
+                                                        *code.body.exprs.node(*target).kind(),
+                                                        NodeKind::Variable(id)
                                                             if code.slot_for(id) == at
                                                     )
                                                 }
@@ -2428,7 +2428,8 @@ impl Interp {
     #[cold]
     #[inline(never)]
     fn reference_op(&mut self, code: &Code<'_>, node: ExprId) -> Result<ObjRef, Failure> {
-        let ExprView::VariableReference { symbol, stem } = code.body.expr(node).kind() else {
+        let NodeKind::VariableReference { symbol, stem } = *code.body.exprs.node(node).kind()
+        else {
             return Err(Loud::call_op_off_its_node().into());
         };
         self.variable_reference(code, symbol, stem)
@@ -2438,7 +2439,7 @@ impl Interp {
     #[cold]
     #[inline(never)]
     fn class_at_op(&mut self, code: &Code<'_>, node: ExprId) -> Result<ObjRef, Failure> {
-        let ExprView::ClassResolver { namespace, name } = code.body.expr(node).kind() else {
+        let NodeKind::ClassResolver { namespace, name } = *code.body.exprs.node(node).kind() else {
             return Err(Loud::call_op_off_its_node().into());
         };
         self.resolve_class_at(code, namespace, name)
@@ -2523,23 +2524,23 @@ impl Interp {
         // spelling**: it dispatches through the row the site holds. Every
         // other resolution passes the name on, to a traceback line or the
         // security manager.
-        let node = code.body.expr(node);
+        let node = code.body.exprs.node(node).kind();
         let mut spelling: &[u8] = b"";
         let (resolved, keep) = match chunk.resolved_call(site, self.routine_generation) {
             Some(resolved) => {
                 #[cfg(test)]
                 count_call_site_hit();
                 if !matches!(resolved, Resolved::Builtin(_)) {
-                    let Some(target) = node.call_target() else {
+                    let NodeKind::Call { target, .. } = *node else {
                         return Err(Loud::call_op_off_its_node().into());
                     };
-                    spelling = view_target_name(code, target).0;
+                    spelling = call_target_name(code, target).0;
                 }
                 (resolved, None)
             }
-            None => match node.kind() {
-                ExprView::Call { target, .. } => {
-                    let (name, search_labels) = view_target_name(code, target);
+            None => match *node {
+                NodeKind::Call { target, .. } => {
+                    let (name, search_labels) = call_target_name(code, target);
                     spelling = name;
                     // Read before resolving, which may give up the baton
                     // while it asks the API service: a routine table another
@@ -2551,7 +2552,7 @@ impl Interp {
                         self.missed_site(chunk, site, resolved, generation),
                     )
                 }
-                ExprView::QualifiedCall {
+                NodeKind::QualifiedCall {
                     namespace, name, ..
                 } => {
                     let namespace = code.symbols.name(namespace).as_bytes();
@@ -4920,11 +4921,11 @@ impl Interp {
         let Some(Op::CallArgs { node, .. }) = op else {
             return Loud::call_op_off_its_node().into();
         };
-        match code.body.expr(*node).kind() {
-            ExprView::Call { target, .. } => {
-                Raised::no_data_returned(view_target_name(code, target).0).into()
+        match *code.body.exprs.node(*node).kind() {
+            NodeKind::Call { target, .. } => {
+                Raised::no_data_returned(call_target_name(code, target).0).into()
             }
-            ExprView::QualifiedCall { name, .. } => {
+            NodeKind::QualifiedCall { name, .. } => {
                 Raised::no_data_returned(code.symbols.name(name).as_bytes()).into()
             }
             _ => Loud::call_op_off_its_node().into(),
