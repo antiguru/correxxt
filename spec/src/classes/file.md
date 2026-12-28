@@ -519,7 +519,7 @@ File 1 1
 r[class.file.separators]
 `separator` answers the string that separates the components of a path, and
 `pathSeparator` the string that separates the directories of a search path. On
-a Unix-like system they are `/` and `:`. Each is an instance method and a
+a Unix-like system they are `/` and `:`, and on Windows `\` and `;`. Each is an instance method and a
 class method, and answers the same on both sides, a string. They take no
 argument; one raises `SYNTAX 88.922`. The class methods are the ones of [the
 class-side rule](r:class.file.separators.class-side).

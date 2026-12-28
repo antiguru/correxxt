@@ -30,4 +30,33 @@ call SysFileDelete file
 held = value('REXX_TEST_HELD_FILE', , 'ENVIRONMENT')
 if held == '' then exit 10
 if stream(held, 'c', 'open read') \== 'ERROR:13' then exit 11
+/* spec: bif.filespec.windows */
+spec = 'C:\a\b.rex'
+if filespec('d', spec) \== 'C:' | filespec('l', spec) \== 'C:\a\' then exit 12
+if filespec('p', spec) \== '\a\' | filespec('n', spec) \== 'b.rex' then exit 13
+if filespec('d', '\\?\C:\a') \== '\\?\C:' | filespec('n', 'C:\a\b.txt:s') \== 'b.txt:s' then exit 24
+if filespec('d', '\\.\C:\a') \== '\\.\C:' | filespec('d', '//./C:/a') \== '//./C:' then exit 32
+/* A name after \\?\ or \\.\ keeps its prefix in QUALIFY and .File, as on ooRexx for \\?\. */
+do prefix over .array~of('\\?\', '\\.\')
+  if qualify(prefix'C:\a\b.txt') \== prefix'C:\a\b.txt' then exit 33
+  f = .File~new(prefix'C:\a\b.txt')
+  if f~absolutePath \== prefix'C:\a\b.txt' | f~parent \== prefix'C:\a' | f~name \== 'b.txt' then exit 34
+end
+/* spec: bif.qualify.windows */
+if qualify('//a/../b') \== '\\a\..\b' then exit 14
+/* spec: class.file.separators */
+if .File~separator \== '\' | .File~pathSeparator \== ';' then exit 15
+/* spec: bif.directory.windows */
+here = directory()
+call SysMkDir 'correxxt-host-dir'
+call lineout 'correxxt-host-dir\one.txt', 'x'
+call lineout 'correxxt-host-dir\one.txt'
+'cd correxxt-host-dir'
+if left(directory(), 4) == '\\?\' then exit 16
+call directory here
+if left(directory('correxxt-host-dir'), 4) == '\\?\' then exit 17
+call directory here
+if \.File~new('correxxt-host-dir/one.txt')~exists then exit 18
+call SysFileDelete 'correxxt-host-dir\one.txt'
+call SysRmDir 'correxxt-host-dir'
 exit 0
