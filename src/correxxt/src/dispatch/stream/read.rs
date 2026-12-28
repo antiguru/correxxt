@@ -64,8 +64,8 @@ thread_local! {
     /// The room that [`read_line_from`] reads persistent streams into, empty before the first
     /// read. What a read leaves there is no part of any later read.
     static WINDOW: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
-    /// The descriptor a read that parked waits on, until its caller takes it ([`take_wait`]).
-    static WAITS_ON: std::cell::Cell<Option<i32>> = const { std::cell::Cell::new(None) };
+    /// What a read that parked waits on, until its caller takes it ([`take_wait`]).
+    static WAITS_ON: std::cell::RefCell<Option<Waiting>> = const { std::cell::RefCell::new(None) };
 }
 
 /// While this lives, a read of a pipe or FIFO that would wait for data answers
@@ -74,6 +74,13 @@ thread_local! {
 /// (`bif.linein.transient`).
 pub(super) struct OffBaton {
     before: bool,
+}
+
+/// The descriptor that a read which would have waited waits on instead, and the descriptor that
+/// it is, where the read made one for the wait, which must stay open while the wait polls it.
+pub(super) struct Waiting {
+    pub descriptor: i32,
+    pub watch: Option<std::os::fd::OwnedFd>,
 }
 
 impl OffBaton {
@@ -91,14 +98,14 @@ impl Drop for OffBaton {
     }
 }
 
-/// The descriptor that a read which answered [`std::io::ErrorKind::WouldBlock`] waits on.
-pub(super) fn take_wait() -> Option<i32> {
+/// What a read which answered [`std::io::ErrorKind::WouldBlock`] waits on.
+pub(super) fn take_wait() -> Option<Waiting> {
     WAITS_ON.take()
 }
 
 /// Whether a read has parked since the [`OffBaton`] was entered.
 pub(super) fn waits() -> bool {
-    WAITS_ON.get().is_some()
+    WAITS_ON.with_borrow(Option::is_some)
 }
 
 /// Whether a read of `file` now would wait, where an [`OffBaton`] lives: no data, no end of input
@@ -115,13 +122,27 @@ fn would_wait(file: &std::fs::File) -> bool {
         tv_sec: 0,
         tv_nsec: 0,
     };
-    let mut polled = [PollFd::new(file, PollFlags::IN)];
+    // A FIFO is watched through a descriptor of its own on Apple's systems, whose `poll` of the
+    // FIFO never reports that its writers have gone ([`crate::host::fifo_watch`]); the wait polls
+    // that descriptor in the FIFO's place, and blocks there until data or the end comes.
+    #[cfg(target_vendor = "apple")]
+    let watch = crate::host::is_fifo(std::os::fd::AsFd::as_fd(file))
+        .then(|| crate::host::fifo_watch(std::os::fd::AsFd::as_fd(file)))
+        .flatten();
+    #[cfg(not(target_vendor = "apple"))]
+    let watch: Option<std::os::fd::OwnedFd> = None;
+    let polled_fd = match &watch {
+        Some(watch) => std::os::fd::AsFd::as_fd(watch),
+        None => std::os::fd::AsFd::as_fd(file),
+    };
+    let mut polled = [PollFd::new(&polled_fd, PollFlags::IN)];
     let ready = match poll(&mut polled, Some(&zero)) {
         Ok(_) => !polled[0].revents().is_empty(),
         Err(_) => true,
     };
     if !ready {
-        WAITS_ON.set(Some(file.as_raw_fd()));
+        let descriptor = polled_fd.as_raw_fd();
+        WAITS_ON.set(Some(Waiting { descriptor, watch }));
     }
     !ready
 }
