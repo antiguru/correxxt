@@ -3155,7 +3155,9 @@ fn a_send_memo_keeps_a_primitive_until_its_class_answers_another_method() {
     );
     assert_eq!(size_through_memo(&mut interp, &memo), b"3");
     let name = interp.text(b"SIZE");
-    let source = interp.text(b"return 99");
+    // Not a constant: whether a method that only returns one needs an
+    // activation is a question about the running program, and none runs here.
+    let source = interp.text(b"return 98 + 1");
     send(&mut interp, class, b"DEFINE", &[Some(name), Some(source)]);
     assert_eq!(size_through_memo(&mut interp, &memo), b"99");
     assert!(
