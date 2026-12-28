@@ -830,9 +830,10 @@ jobs:
   # pins, with the module's and its script glue's sizes in the job's summary; the glue and the
   # module are then loaded in Node and asked for two programs' spans, and the book's script
   # (`spec/assets/rexx-highlight.js`) highlights a page of blocks with them. Then the interpreter
-  # (`src/browser`), for `wasm32-wasip1`, whose module runs a few programs in Node.
+  # (`src/browser`), for `wasm32-wasip1`, whose module runs a few programs in Node, and the tutorial
+  # (`tutorial/`) with both: its lessons in Node and its pages in Chrome.
   wasm:
-    name: wasm highlighter and interpreter
+    name: wasm highlighter, interpreter and tutorial
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -892,6 +893,14 @@ jobs:
           echo "$(basename "$f"): $(wc -c < "$f") bytes, $(gzip -9c "$f" | wc -c) gzipped" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: The module runs programs
         run: node scripts/check-wasm-module.mjs target/wasm32-wasip1/wasm/correxxt-browser.wasm
+      - name: Build the tutorial's page
+        run: |
+          tutorial/build.sh
+          test -f tutorial/page/rexx-highlight.wasm
+      - name: The tutorial's lessons do what they say
+        run: node tutorial/test.mjs
+      - name: The tutorial and the playground work in Chrome
+        run: node tutorial/test-page.mjs
 
   # Every loop compiled at its first pass (`--cfg jit_eager`), so that the specification's
   # examples and the differential corpus, whose loops seldom reach the JIT's threshold, check that
