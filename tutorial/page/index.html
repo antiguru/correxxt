@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Learn Rexx in 27 short lessons, with correxxt running your programs in the page.">
+<title>correxxt tutorial</title>
+<link rel="stylesheet" href="style.css">
+<script src="rexx-highlight-glue.js" defer></script>
+<script type="module" src="tutorial.js"></script>
+</head>
+<body>
+<header>
+  <a class="home" href="#">correxxt tutorial</a>
+  <button id="contents-button" aria-expanded="false" aria-controls="contents">Lessons</button>
+  <span id="progress"></span>
+  <nav class="around" aria-label="Lessons in order">
+    <a id="previous" rel="prev">Previous</a>
+    <a id="next" rel="next">Next</a>
+  </nav>
+</header>
+<nav id="contents" aria-label="Lessons" hidden></nav>
+<main>
+  <article id="lesson" aria-live="off">
+    <noscript>The lessons run Rexx in this page, which needs JavaScript.</noscript>
+  </article>
+  <section id="work" aria-label="Program"></section>
+</main>
+</body>
+</html>

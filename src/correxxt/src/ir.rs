@@ -27,6 +27,9 @@ pub(crate) use drive::{BodyLevel, DriveStart, Driven, Level};
 pub(crate) use golden::render_annotated;
 pub(crate) use widths::{Width, Widths};
 
+#[cfg(feature = "ir-view")]
+pub(crate) mod view;
+
 // `render` serialises an op stream back to text. Nothing the interpreter does
 // at run time reads a chunk that way; its callers are the golden tests and
 // `crate::render_ir`, which the `rexx-ir` binary prints.

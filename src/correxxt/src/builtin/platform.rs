@@ -535,12 +535,12 @@ mod tests {
     }
 }
 
-#[cfg(windows)]
+#[cfg(not(unix))]
 pub(crate) fn passwd_home(_user: &[u8]) -> Option<Vec<u8>> {
     None
 }
 
-#[cfg(windows)]
+#[cfg(not(unix))]
 fn can_enter(directory: &std::path::Path) -> bool {
     std::fs::read_dir(directory).is_ok()
 }

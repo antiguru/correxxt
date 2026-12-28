@@ -10,7 +10,10 @@ pub(crate) mod process;
 pub(crate) mod search;
 pub(crate) mod stems;
 pub(crate) mod timezone;
+#[cfg(any(unix, windows))]
 pub(crate) mod tree;
+#[cfg(target_family = "wasm")]
+pub(crate) mod wasm_files;
 #[cfg(windows)]
 pub(crate) mod windows_console;
 #[cfg(windows)]
@@ -706,6 +709,8 @@ pub(crate) fn version(
         text.extend_from_slice(info.release().to_bytes());
         text
     };
+    #[cfg(target_family = "wasm")]
+    let text = b"WebAssembly".to_vec();
     #[cfg(windows)]
     let text = crate::host::windows_version()
         .unwrap_or_else(|| "Windows".into())

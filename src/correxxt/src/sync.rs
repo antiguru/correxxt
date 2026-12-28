@@ -175,13 +175,13 @@ impl Wake {
     }
 }
 
-#[cfg(all(windows, not(all(loom, test))))]
+#[cfg(all(not(unix), not(all(loom, test))))]
 pub(crate) struct Wake {
     pending: Mutex<bool>,
     arrived: Condvar,
 }
 
-#[cfg(all(windows, not(all(loom, test))))]
+#[cfg(all(not(unix), not(all(loom, test))))]
 impl Wake {
     pub(crate) fn new() -> Self {
         Self {

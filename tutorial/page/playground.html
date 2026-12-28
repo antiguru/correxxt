@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Run Rexx programs in the browser with correxxt.">
+<title>correxxt playground</title>
+<link rel="stylesheet" href="style.css">
+<script src="rexx-highlight-glue.js" defer></script>
+<script type="module" src="playground.js"></script>
+</head>
+<body>
+<header>
+  <a class="home" href="playground.html">correxxt playground</a>
+  <nav class="around" aria-label="correxxt">
+    <a href="./">Tutorial</a>
+    <a href="https://github.com/antiguru/correxxt">GitHub</a>
+    <a href="THIRD-PARTY-NOTICES.txt">Third-party notices</a>
+  </nav>
+</header>
+<main class="alone">
+  <noscript>The playground runs Rexx in this page, which needs JavaScript.</noscript>
+  <p id="message" role="status" hidden></p>
+  <section id="work" aria-label="Program"></section>
+</main>
+</body>
+</html>

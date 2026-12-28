@@ -389,7 +389,7 @@ mod tests {
 }
 
 /// Identifies the Windows console devices and pipes used as standard streams.
-#[cfg(windows)]
+#[cfg(not(unix))]
 #[doc(hidden)]
 pub fn transient_standard_streams() -> [bool; 3] {
     [0, 1, 2]

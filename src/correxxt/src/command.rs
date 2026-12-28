@@ -37,7 +37,7 @@ pub(crate) fn whole_value(text: &[u8]) -> Option<i32> {
 }
 
 /// The shell directory for every unix but AIX.
-#[cfg(unix)]
+#[cfg(not(windows))]
 const SHELL_DIRECTORY: &str = "/bin";
 
 /// What a shell answers for a command it could not find,
@@ -236,7 +236,7 @@ fn physical_directory(interp: &Interp, target: &[u8]) -> Result<std::path::PathB
     if target.is_empty() {
         return Err(ENOENT);
     }
-    #[cfg(unix)]
+    #[cfg(not(windows))]
     let joined = if target[0] == b'/' {
         target.to_vec()
     } else {
@@ -272,7 +272,7 @@ fn exit_code(status: std::process::ExitStatus) -> i32 {
     }
 }
 
-#[cfg(windows)]
+#[cfg(not(unix))]
 fn exit_code(status: std::process::ExitStatus) -> i32 {
     status.code().unwrap_or(UNKNOWN_COMMAND)
 }
@@ -534,6 +534,10 @@ pub(crate) struct ChildEnd {
 }
 
 impl ChildEnd {
+    #[cfg_attr(
+        target_family = "wasm",
+        expect(unused_variables, reason = "no child starts on this host")
+    )]
     fn of(running: &std::process::Child) -> Self {
         Self {
             #[cfg(unix)]
@@ -633,7 +637,7 @@ fn start(
             let Some(text) = crate::paths::os_str(command) else {
                 return Ok(nothing(UNKNOWN_COMMAND));
             };
-            #[cfg(unix)]
+            #[cfg(not(windows))]
             let builder = {
                 let mut builder = std::process::Command::new(format!("{SHELL_DIRECTORY}/{shell}"));
                 builder.arg("-c").arg(text);

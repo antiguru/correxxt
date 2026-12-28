@@ -22,6 +22,7 @@ All under `src/`, each in a directory named for the crate without its
 | `correxxt-rxapi` | the API service: queues, registries, macrospace; the `rxapi`, `rxqueue` and `rxsubcom` binaries |
 | `correxxt-capi` | `librexx.so.4` (`librexx.4.dylib` on macOS): the C entry points, and owner of the API's client state |
 | `correxxt-capi-rxapi` | `librexxapi.so.4` (`librexxapi.4.dylib` on macOS): the classic API names, forwarding to `librexx` |
+| `correxxt-browser` | the `rexx` command as a WebAssembly module, for a page that runs programs ([WebAssembly](#webassembly)) |
 | `correxxt-oracle` | runs a program under an interpreter and captures stdout, stderr and exit status separately |
 | `correxxt-extract` | lifts ooTest test methods into standalone programs |
 | `correxxt-bench` | the benchmark harness and suite tools |
@@ -369,7 +370,8 @@ under a seed are reported, never gating.
 
 correxxt builds for Linux, macOS and Windows; Linux is the reference host, and the specification
 states its behaviour. The BSDs are not supported: `host.rs` refuses to compile for any target but
-Linux and Apple's systems, and on Windows `lib.rs` builds `host_windows.rs` in its place.
+Linux and Apple's systems. On Windows `lib.rs` builds `host_windows.rs` in its place, and for
+[WebAssembly](#webassembly) `host_wasm.rs`.
 
 * Code that differs by host sits behind one function per concern, with an implementation per host
   chosen by `cfg`, so a new host adds implementations and no caller changes. The interpreter's are
@@ -401,6 +403,70 @@ Linux and Apple's systems, and on Windows `lib.rs` builds `host_windows.rs` in i
   when it changes the workflow; neither is part of the required checks. So a compile error in code
   only macOS builds can reach `main` from a pull request without the label, and the next nightly
   shows it.
+
+### WebAssembly
+
+`src/browser` builds the interpreter for `wasm32-wasip1`, so that a page can run Rexx programs in the
+browser. The target has the standard library's files, clock and streams, and no threads, processes,
+signals, sockets or shared libraries. A program that uses none of them behaves as on Linux, within
+the limits of the [32-bit targets](#32-bit-targets). It is no release target, and the C API's
+libraries are not built for it. What differs is the following:
+
+* The pool has no threads, so its jobs run on the baton. No thread runs the timer either: the
+  clause countdown and the idle waits read the clock and act on what is due (`timer.rs`), so an
+  activity still gives way after its slice. A wait inside a nested construct, such as a sort's
+  comparator, that only an activity below it on the stack can end stops the program, as wherever the
+  pool gives no thread.
+* The queues, the macrospace and the registries are in the process
+  (`src/rxapi/src/transport/in_process.rs`), and end with it.
+* A command returns 30, the code of one that the system does not find. A library that a directive
+  names raises 98.903, since `src/api/src/no_libraries.rs` stands in for the loader. The RexxUtil
+  functions that call Unix directly, such as `SysFileTree` and `SysGetKey`, raise 43.1.
+* LINES and CHARS of the standard input wait for a character or the end of the input, where they
+  answer 0 at once on Linux while none is there. A loop over the input thus asks a page's reader for
+  the next line, and stops at the end of the input.
+* `STREAM` and the RexxUtil functions answer the error numbers of WASI, which differ from Linux's.
+* `correxxt-browser` links the stack that the interpreter runs on, 1 MiB instead of 192 MiB. A
+  JavaScript engine keeps the module's calls on a stack of its own, of about the same size, which some
+  recursions fill three times as fast. Error 11 therefore comes once a quarter of the module's stack
+  is used, before the engine ends the program.
+
+The `wasm` job of `test.yml` lints and builds the module and runs `scripts/check-wasm-module.mjs`
+on it, in Node.
+
+### The IR view
+
+The `ir-view` feature of the `correxxt` crate lets a viewer show the [IR](#the-ir-and-executor) and
+step through it (`src/correxxt/src/ir/view.rs`). Only the browser's module has the feature, since
+stepping puts a test in front of each op. In Node, three small loops took the same time with and
+without it, within the noise from run to run. The playground is the viewer ([Tutorial and
+playground](tutorial.md#the-ir)).
+
+**The listing.** The module writes the IR of a file as JSON when its first word is `rexx-ir` in place
+of `rexx`. The object has `bodies`, or `error` where the program does not parse. A body has a `key`,
+the place in the source where its first clause starts, a `name`, and `ops`. An op has its `text`, as
+the `rexx-ir` command prints it, `names`, the variable or constant that a load or a store is of, and
+`to`, the ops it can go to besides the next. One that starts a
+clause also has the clause's `line` and `source`, the `end` of its ops, and `with`: the clauses that
+make one construct with it, such as a `DO` and its `END`.
+
+**Stepping.** `REXX_STEP` names a file that takes a line of JSON for each stop and gives a line for
+each command. The first command comes before the program starts. It is a word, and after it every
+breakpoint there is: `L12` for the clauses on line 12, or `0:4` for op 4 of the body with key 0.
+
+| Word | Runs to |
+|---|---|
+| `op` | the next op |
+| `clause` | the next clause |
+| `over` | the next clause that is not in a deeper activation |
+| `go` | the next breakpoint |
+
+A stop comes in front of an op. It has the body's `key` and the op's place as `at`, the `depth` of
+the activation, its `registers` and `variables`, and the `body` where it is not that of the last stop.
+A value shows as the text it has without a message sent to it, so that a look runs no Rexx code. A
+program that is stepped runs no [plain clauses](#the-ir-and-executor) together, and otherwise runs as
+it does alone. Code of another package runs without a stop, and a string that `INTERPRET` runs has the
+key `interpret`.
 
 ### 32-bit targets
 

@@ -641,7 +641,7 @@ fn initial_seed(interp: &mut Interp) -> u64 {
         .wall_now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.subsec_nanos());
-    u64::from(nanos) << 32 ^ u64::from(std::process::id())
+    u64::from(nanos) << 32 ^ u64::from(correxxt_rxapi::client::process_id())
 }
 
 /// The `DIGITS` in force, narrowed the way every other value-producing site

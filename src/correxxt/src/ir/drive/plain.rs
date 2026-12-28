@@ -137,6 +137,10 @@ impl Interp {
     pub(super) fn steady(&self, chunk: &Chunk, source: Option<&ProgramSource>) -> bool {
         let activity = &self.activity;
         let activation = self.activation();
+        #[cfg(feature = "ir-view")]
+        if self.stepping() {
+            return false;
+        }
         let sink = self.chunk_trace();
         source.is_some()
             && chunk.trace().clause_echoes() == sink.clause_echoes()

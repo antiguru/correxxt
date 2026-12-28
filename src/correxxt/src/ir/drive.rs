@@ -630,6 +630,18 @@ impl Interp {
                 let park: Park = 'park: {
                     let mut remaining = ops.iter();
                     'region_loop: while let Some(region_op) = remaining.next() {
+                        #[cfg(feature = "ir-view")]
+                        if self.stepping() {
+                            self.step(
+                                code,
+                                chunk,
+                                registers,
+                                source,
+                                end - u32::try_from(remaining.len())
+                                    .expect("a part of a stream that u32 indexes")
+                                    - 1,
+                            );
+                        }
                         let deliver: Deliver = 'entered: {
                             match region_op {
                                 // **No gate**: this op exists only in a chunk
@@ -5383,6 +5395,20 @@ impl Interp {
                         );
                     }
                     let op = &stream[usize::cast_from(pc)];
+                    // The ops left out can hand the activity over in front of themselves and
+                    // then run again, so they stop past that point.
+                    #[cfg(feature = "ir-view")]
+                    if self.stepping()
+                        && !matches!(
+                            op,
+                            Op::Clause { .. }
+                                | Op::CallingClause { .. }
+                                | Op::LoopNext { .. }
+                                | Op::LoopTest { .. }
+                        )
+                    {
+                        self.step(code, chunk, registers, source, pc);
+                    }
                     match op {
                         Op::Clause {
                             index: op_index,
@@ -5409,6 +5435,10 @@ impl Interp {
                                 Err(Failure::Slice) => return Ok(Exit::Slice(pc)),
                                 Err(failure) => return Err(failure),
                             };
+                            #[cfg(feature = "ir-view")]
+                            if self.stepping() {
+                                self.step(code, chunk, registers, source, pc);
+                            }
                             let opened = self.open_clause(
                                 code,
                                 chunk,
@@ -5468,6 +5498,10 @@ impl Interp {
                                 Err(Failure::Slice) => return Ok(Exit::Slice(pc)),
                                 Err(failure) => return Err(failure),
                             };
+                            #[cfg(feature = "ir-view")]
+                            if self.stepping() {
+                                self.step(code, chunk, registers, source, pc);
+                            }
                             let opened = self.open_clause(
                                 code,
                                 chunk,
@@ -5564,6 +5598,10 @@ impl Interp {
                         Op::LoopTest { .. } => {
                             match self.loop_test_entry(code, chunk, source, pc)? {
                                 TestEntry::Region(parked) => {
+                                    #[cfg(feature = "ir-view")]
+                                    if self.stepping() {
+                                        self.step(code, chunk, registers, source, pc);
+                                    }
                                     resume = Some(parked);
                                     pc = u32::MAX;
                                     continue 'ops;
@@ -5624,6 +5662,10 @@ impl Interp {
                                 Err(Failure::Slice) => return Ok(Exit::Slice(pc)),
                                 Err(failure) => return Err(failure),
                             };
+                            #[cfg(feature = "ir-view")]
+                            if self.stepping() {
+                                self.step(code, chunk, registers, source, pc);
+                            }
                             match self.flat_loop_step_top(
                                 code,
                                 source,

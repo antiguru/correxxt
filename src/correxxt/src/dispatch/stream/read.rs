@@ -301,7 +301,7 @@ fn read_line_chunks(
 /// Whether data waits on a transient stream, from the count the host
 /// reports, without waiting: `r[bif.chars.transient]` specifies the wait of
 /// a pipe for a Unix-like system only.
-#[cfg(windows)]
+#[cfg(not(unix))]
 pub(super) fn transient_has_data(open: &correxxt_core::OpenFile) -> bool {
     open.has_unread()
         || matches!(open.lookahead, correxxt_core::Lookahead::Byte(_))

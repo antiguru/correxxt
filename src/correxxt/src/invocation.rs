@@ -68,6 +68,9 @@ pub struct Invocation {
     /// live standard input, or `None` for a caller that reads the whole of it
     /// out of [`Outcome`](crate::Outcome) at the end.
     sinks: Option<Sinks>,
+    /// What stops the program between two ops.
+    #[cfg(feature = "ir-view")]
+    stepper: Option<crate::Stepper>,
     /// The command-line words as separate strings, which `.SYSCARGS` answers.
     ///
     /// **Kept beside `argument` rather than derived from it**, because the
@@ -200,6 +203,8 @@ impl Invocation {
             environment: None,
             standard_transient: [true; 3],
             sinks: None,
+            #[cfg(feature = "ir-view")]
+            stepper: None,
             words: Vec::new(),
             words_base: Some(1),
             default_options: None,
@@ -358,6 +363,16 @@ impl Invocation {
         }
     }
 
+    /// The same invocation, stopped between two ops where `stepper` says so.
+    #[cfg(feature = "ir-view")]
+    #[doc(hidden)]
+    pub fn with_stepper(self, stepper: crate::Stepper) -> Invocation {
+        Invocation {
+            stepper: Some(stepper),
+            ..self
+        }
+    }
+
     /// The same invocation, switching activities as `switch_mode` says rather
     /// than when the timer says.
     #[doc(hidden)]
@@ -410,6 +425,8 @@ impl Invocation {
             environment: self.environment,
             standard_transient: self.standard_transient,
             sinks: self.sinks,
+            #[cfg(feature = "ir-view")]
+            stepper: self.stepper,
             words: self.words,
             words_base: self.words_base,
             default_options: self.default_options,
@@ -437,6 +454,8 @@ pub(crate) struct InvocationParts {
     pub(crate) environment: Option<Vec<(Vec<u8>, Vec<u8>)>>,
     pub(crate) standard_transient: [bool; 3],
     pub(crate) sinks: Option<Sinks>,
+    #[cfg(feature = "ir-view")]
+    pub(crate) stepper: Option<crate::Stepper>,
     pub(crate) words: Vec<Vec<u8>>,
     pub(crate) words_base: Option<usize>,
     pub(crate) default_options: Option<(Vec<u8>, i64)>,
