@@ -1231,3 +1231,75 @@ say t~content~c2x
         b"6F6E650D0A\n6F6E650D0A74776F0D0A\noverridden MIME-Version: 1.0|Content-Type: text/plain||three||\nCONTENT\n434F4E54454E546F6E650D0A\n"
     );
 }
+
+/// Programs in which a long string is extended while something else holds it.
+/// Each answers what it would if every concatenation copied, with a collection
+/// at every allocation too.
+#[test]
+fn a_string_that_is_extended_keeps_its_value_for_those_who_hold_it() {
+    let source = br#"
+s = copies('0123456789', 60) || '-start'; s = s || '+'
+old = s; k.old = 'old'; k.1 = s; h = .holder~new(s)
+s = s || 'first'; t = old || 'second'; k.1 = k.1 || 'third'; h~add('fourth')
+start = copies('0123456789', 60)
+say (old == start'-start+') (s == start'-start+first') (t == start'-start+second')
+say (k.1 == start'-start+third') (h~text == start'-start+fourth') k.old symbol('K.T')
+u = old || old; say (u == copies(start'-start+', 2)) length(old)
+n = copies('0', 600) || 1; n = n || 2; m = n + 1; n = n || 3; say m n + 1
+line = copies('word ', 200) || 'end'; line = line || ' more'
+say word(line, 201) word(line, 202) words(line); longer = line || 'x yy'
+say word(longer, 202) word(line, 202) word(longer, 203)
+parse value old || 'tail' with 1 head 5 '-' rest; say head rest
+a = h~start('grow', 'a'); b = h~start('grow', 'b')
+say (a~result == h~text || copies('a', 300)) (b~result == h~text || copies('b', 300))
+::class holder
+::attribute text get
+::method init; expose text; use arg text
+::method add; expose text; use arg more; text = text || more
+::method grow unguarded; expose text; use arg c; t = text; do 300; t = t || c; end; return t
+"#;
+    let expected =
+        "1 1 1\n1 1 old LIT\n1 607\n13 124\nend more 202\nmorex more yy\n0123 start+tail\n1 1\n";
+    let plain = crate::run_program("/t.rex", source.to_vec(), crate::Invocation::none());
+    let stressed = crate::run_program_collect_every_alloc(
+        "/t.rex",
+        source.to_vec(),
+        crate::Invocation::none(),
+    );
+    assert!(stressed.collections > plain.collections);
+    for outcome in [plain, stressed] {
+        assert_eq!(String::from_utf8_lossy(&outcome.stderr), "");
+        assert_eq!(String::from_utf8_lossy(&outcome.stdout), expected);
+    }
+}
+
+/// The charges of a string that grows step by step sum to a few times its
+/// final length, where a copy at each step would charge a thousand times it.
+#[test]
+fn growing_a_string_step_by_step_charges_text_linearly() {
+    const STEPS: usize = 2000;
+    const LENGTH: usize = 600 + 10 * STEPS;
+    for step in [
+        "s = s || 'abcdefghij'",
+        "s = s 'abcdefghi'",
+        "s = s || 'abcde' || 'fghij'",
+        "s = s || 1234567.5 + 0.25",
+        "t.i = t.i || 'abcdefghij'",
+        "old = s; s = s || 'abcdefghij'",
+    ] {
+        let source = format!(
+            "s = copies('x', 600); i = 1; t.1 = s\ndo {STEPS}; {step}; end\n\
+             say max(length(s), length(t.1))\n"
+        );
+        let (outcome, charged) = crate::run_program_inspected(source.into_bytes(), |_| {
+            CHARGED_TEXT_BYTES.with(std::cell::Cell::get)
+        });
+        assert_eq!(outcome.exit_code, 0, "{step}");
+        assert_eq!(outcome.stdout, format!("{LENGTH}\n").as_bytes(), "{step}");
+        let charged = charged.expect("the interpreter ran");
+        assert!(
+            charged <= 8 * LENGTH,
+            "{step} charged {charged} text body bytes for a string of {LENGTH}"
+        );
+    }
+}

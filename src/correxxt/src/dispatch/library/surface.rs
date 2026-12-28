@@ -976,7 +976,7 @@ impl Surface for Interp {
                 description,
                 rare: code.map(|code| {
                     Box::new(crate::error::RaisedRare {
-                        original_code: Some(Bytes::from_vec(code)),
+                        original_code: Some(code.into_boxed_slice()),
                         rc_object: None,
                     })
                 }),

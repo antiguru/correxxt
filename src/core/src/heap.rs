@@ -503,10 +503,19 @@ impl Heap {
         // here.
         #[cfg(debug_assertions)]
         {
+            let mut shared = std::collections::BTreeMap::new();
             let survivors: usize = self
                 .live_objects()
-                .map(|object| object.body.held_bytes())
-                .sum();
+                .map(|object| match &object.body {
+                    // Storage that several strings share is held once.
+                    Body::Text { bytes, .. } if let Some((at, len)) = bytes.shared_storage() => {
+                        shared.insert(at, len);
+                        0
+                    }
+                    body => body.held_bytes(),
+                })
+                .sum::<usize>()
+                + shared.into_values().sum::<usize>();
             assert_eq!(
                 survivors, self.held_bytes,
                 "the survivors hold {survivors} body bytes, the running figure says {}",

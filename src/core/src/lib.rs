@@ -9,7 +9,8 @@ mod body;
 // **An `unsafe` exception.** The workspace lint is `deny` rather than `forbid` so that this
 // line can exist at all -- the root `Cargo.toml` has why.
 // `bytes.rs`'s own `Bytes` doc states the invariant, names the only writer and
-// the only reader, and gives the measurement that bought it;
+// the only reader, and gives the measurement that bought it, and its `Buffer`
+// does the same for the storage strings share;
 // `tests/unsafe_sites.rs` is what stops a second site appearing quietly.
 #[allow(unsafe_code)]
 mod bytes;
@@ -32,7 +33,7 @@ pub use body::{
     PoolHint, SLOT_BYTES, STREAM_BUFFER, ScopePools, StandardStream, StreamState, StreamStatus,
     VarRef, VarRefHome, pointer_to_string,
 };
-pub use bytes::{Bytes, INLINE_BYTES};
+pub use bytes::{Bytes, INLINE_BYTES, SHARED_MIN};
 pub use frame::{FrameArena, FrameBlock, ParkedFrame, RegFrame};
 pub use handle::{
     Decoded, GENERATION_MAX, INLINE_TEXT, InlineText, ObjRef, SMALL_INT_MAX, SMALL_INT_MIN,
