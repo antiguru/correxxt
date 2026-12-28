@@ -38,13 +38,13 @@ The pins live in several places, and a bump moves all of them in one commit:
 
 `corpus/suite-groups.txt` is what checks that an ooTest checkout is complete, so do not generate it
 from your checkout. Regenerate it from the **remote pinned ooTest revision**. It holds the canonical
-paths beneath `test/trunk/ooRexx`, without the `.testGroup` suffix:
+paths beneath `test/branches/5.3.0/trunk/ooRexx`, without the `.testGroup` suffix:
 
 ```sh
 revision=$(cat corpus/suite-revision.txt)
 {
     printf '# ootest revision %s\n' "$revision"
-    svn list -R -r "$revision" "https://svn.code.sf.net/p/oorexx/code-0/test/trunk/ooRexx" \
+    svn list -R -r "$revision" "https://svn.code.sf.net/p/oorexx/code-0/test/branches/5.3.0/trunk/ooRexx" \
         | sed -n 's/\.testGroup$//p' | LC_ALL=C sort
 } > corpus/suite-groups.txt
 ```

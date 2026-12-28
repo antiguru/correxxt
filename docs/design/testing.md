@@ -99,18 +99,16 @@ fresh copy with its own API service.
   `excluded: REASON`. The group is red only when correxxt passes it, so the row goes once its
   cause is gone; the row check fails a row of a group that does not exist, one that names no
   issue, and any other row of an excluded group.
-* The `extensions/sockets` groups run on a nightly build only: the stable build does not ship
-  ooSockets (`r[oosockets.index.nightly]`), so the suite gate leaves them out there and names each
-  on standard error. The suite gate's CI job builds nightly. The crate side's `bin` gets every
-  class file of ooRexx's `bin` but the ones `WITHHELD_CLASS_FILES` names, such as
-  `oosockets.cls`, so the crate side runs its own copies of those packages, not ooRexx's. A group that tests parts correxxt does not implement yet is an Excluded
-  row naming the issue: #1970 for DTLS and #1954 for the features of the r14152 pin. The row
-  covers the whole group, so a group with one such test is out of the gate with its other tests,
-  and a Deviation or Unspecified row for a test of it waits until the row goes, since the row check
-  refuses one in an excluded group; the row's reason then names the Deviation or the rule that the
-  test fails against, as TLSSocket's does for `TEST_THE_OPENSSL_VERSION`. A group with no such test gates like any other.
-* The concurrency list holds no ooSockets test: `corpus/sim-gate.tsv` has no rows for the
-  `extensions/sockets` groups, and its table check requires rows for every group the list names (#2029).
+* The pinned suite has no ooSockets groups: ooRexx's 5.3.0 release leaves the package out, so
+  correxxt's copy is checked by the specification's examples and correxxt's own tests alone.
+* The crate side's `bin` gets every class file of ooRexx's `bin` but the ones
+  `WITHHELD_CLASS_FILES` names, such as `yaml.cls`, so the crate side runs its own copies of those
+  packages, not ooRexx's.
+* A group that tests parts correxxt does not implement yet is an Excluded row naming the issue. The
+  row covers the whole group, so a group with one such test is out of the gate with its other
+  tests, and a Deviation or Unspecified row for a test of it waits until the row goes, since the row
+  check refuses one in an excluded group; the row's reason then names the Deviation or the rule
+  that the test fails against. A group with no such test gates like any other.
 * An unspecified row in `suite-licences.txt` leaves its test in the expected set and names, by
   line in the group file, the assertions that check what a cited rule leaves unspecified, such as
   a message's wording. In each side's copy a guard in front of each named line keeps that

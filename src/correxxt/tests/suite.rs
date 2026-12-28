@@ -384,11 +384,7 @@ pub fn crate_bin(run: &Path) -> PathBuf {
 
 /// The oracle's class files the crate side does not get, because it ships a
 /// copy of its own. Lent, one would be found ahead of the shipped copy.
-/// `oosockets.cls`, the package of the ooSockets extension, would besides run
-/// ooRexx's native library under this crate's C API; a nightly build ships it
-/// and the stable build does not (`r[oosockets.index.nightly]`).
 pub const WITHHELD_CLASS_FILES: &[&str] = &[
-    "oosockets.cls",
     "logicalwrapper.cls",
     "json.cls",
     "checksum.cls",
@@ -837,37 +833,11 @@ fn selected(groups: Vec<(String, String)>) -> Vec<(String, String)> {
     selection::selected(groups, std::env::var(GROUPS_ENV).ok().as_deref())
 }
 
-/// The directory of the ooSockets groups, each of which requires
-/// `oosockets.cls`.
-const OOSOCKETS_DIR: &str = "extensions/sockets";
-
-/// The groups of `groups` this build runs: all on a nightly build, and on the
-/// stable build all but the ooSockets groups, since that build does not ship
-/// the package (`r[oosockets.index.nightly]`). Each group left out is named on
-/// standard error.
-fn on_this_build(groups: Vec<(String, String)>, nightly: bool) -> Vec<(String, String)> {
-    let (kept, left): (Vec<_>, Vec<_>) = groups
-        .into_iter()
-        .partition(|(dir, _)| nightly || Path::new(dir) != Path::new(OOSOCKETS_DIR));
-    for (dir, group) in &left {
-        eprintln!(
-            "suite: {} is left out, as the stable build does not ship ooSockets",
-            group_path(dir, group)
-        );
-    }
-    kept
-}
-
-/// The per-test record's groups line for a run with `names` in [`GROUPS_ENV`]
-/// on a build that is `nightly` or not. Only a run that left no group out
-/// writes [`suite_rows::ALL_GROUPS_LINE`], so that the stable build's record,
-/// which lacks the ooSockets groups ([`on_this_build`]), is not taken for a
-/// full run ([`suite_rows::full_run_record`]).
-fn groups_line(names: Option<&str>, nightly: bool) -> String {
+/// The per-test record's groups line for a run with `names` in [`GROUPS_ENV`].
+fn groups_line(names: Option<&str>) -> String {
     match names {
         Some(names) => format!("# groups {names}"),
-        None if nightly => suite_rows::ALL_GROUPS_LINE.to_string(),
-        None => format!("# groups all but {OOSOCKETS_DIR}"),
+        None => suite_rows::ALL_GROUPS_LINE.to_string(),
     }
 }
 
@@ -1066,7 +1036,7 @@ fn l3_core_suite() {
         .map(|(dir, group)| group_path(dir, group))
         .collect();
     suite_rows::check_group_census(&expected, &actual).expect("the pinned ooTest checkout");
-    let groups = on_this_build(selected(discovered), correxxt::NIGHTLY);
+    let groups = selected(discovered);
     let settings = CrateSettings::from_env();
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(GROUPS_AT_ONCE)
@@ -1117,7 +1087,7 @@ fn l3_core_suite() {
         beside(suite_rows::TESTS_FILE),
         per_test(
             &revision,
-            &groups_line(std::env::var(GROUPS_ENV).ok().as_deref(), correxxt::NIGHTLY),
+            &groups_line(std::env::var(GROUPS_ENV).ok().as_deref()),
             &results,
             &rows,
         ),
@@ -1345,7 +1315,7 @@ mod judging {
 
     use super::suite_rows::{Owner, Row, WHOLE_GROUP};
     use super::{
-        CapKind, GroupRun, group_verdict, groups_line, judge, on_this_build, oracle_denominator,
+        CapKind, GroupRun, group_verdict, groups_line, judge, oracle_denominator,
         per_test, renamed_out_by_rows,
     };
 
@@ -1376,28 +1346,8 @@ mod judging {
         }
     }
 
-    /// The stable build leaves out the ooSockets groups and keeps every other
-    /// group; a nightly build keeps them all (spec: oosockets.index.nightly).
     #[test]
-    fn the_stable_build_leaves_out_the_oosockets_groups() {
-        let groups = || {
-            vec![
-                ("base/bif".to_string(), "ABS".to_string()),
-                (
-                    "extensions/sockets".to_string(),
-                    "TCPServerSocket".to_string(),
-                ),
-                ("extensions/rxsock".to_string(), "rxsock".to_string()),
-            ]
-        };
-        assert_eq!(on_this_build(groups(), true), groups());
-        let mut stable = groups();
-        stable.remove(1);
-        assert_eq!(on_this_build(groups(), false), stable);
-    }
-
-    #[test]
-    fn the_stable_builds_record_is_not_a_full_run() {
+    fn only_a_record_of_all_groups_is_a_full_run() {
         use super::suite_rows::{ALL_GROUPS_LINE, full_run_record};
         use std::fmt::Write as _;
         let revision = include_str!("../../../corpus/suite-revision.txt").trim();
@@ -1411,10 +1361,10 @@ mod judging {
             let _ = writeln!(text, "# complete {}", expected.len());
             text
         };
-        assert_eq!(groups_line(None, true), ALL_GROUPS_LINE);
-        assert!(full_run_record(&record(groups_line(None, true)), revision).is_ok());
-        assert!(full_run_record(&record(groups_line(None, false)), revision).is_err());
-        assert_eq!(groups_line(Some("a/b"), true), "# groups a/b");
+        assert_eq!(groups_line(None), ALL_GROUPS_LINE);
+        assert!(full_run_record(&record(groups_line(None)), revision).is_ok());
+        assert_eq!(groups_line(Some("a/b")), "# groups a/b");
+        assert!(full_run_record(&record(groups_line(Some("a/b"))), revision).is_err());
     }
 
     #[test]

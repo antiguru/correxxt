@@ -6,8 +6,8 @@ if [ "$#" -ne 0 ] && { [ "$#" -ne 1 ] || [ "$1" != --standalone ]; }; then
     exit 2
 fi
 cd "$(dirname "$0")/.."
-OOTEST_REVISION=14386
-OODOCS_REVISION=14377
+OOTEST_REVISION=14433
+OODOCS_REVISION=14435
 SVN=https://svn.code.sf.net/p/oorexx/code-0
 
 books=(rexxref)
@@ -26,7 +26,7 @@ if [ "$#" -eq 0 ]; then
     # The other books the spec is read against.
     books+=(rexxpg rexxapi rexxextensions rxmath rxsock unixextensions orxncurses)
 fi
-[ -d ootest ] || svn checkout -q -r "$OOTEST_REVISION" "$SVN/test/trunk" ootest
+[ -d ootest ] || svn checkout -q -r "$OOTEST_REVISION" "$SVN/test/branches/5.3.0/trunk" ootest
 for book in "${books[@]}"; do
-    [ -d "oodocs/$book" ] || svn checkout -q -r "$OODOCS_REVISION" "$SVN/docs/trunk/$book" "oodocs/$book"
+    [ -d "oodocs/$book" ] || svn checkout -q -r "$OODOCS_REVISION" "$SVN/docs/branches/5.3.0/trunk/$book" "oodocs/$book"
 done

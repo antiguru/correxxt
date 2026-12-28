@@ -4,10 +4,10 @@
 #
 # Pinned because the
 # extractor's absolute row/drop literals are only meaningful against a known
-# input set. Measured at ooTest **r14386** (`svn info ootest`). `ootest/` is
+# input set. Measured at ooTest **r14433** (`svn info ootest`). `ootest/` is
 # NOT checked-in test data -- it is git-ignored (`.gitignore:6`), has zero
 # tracked files, and exists only as an SVN working copy of
-# `svn.code.sf.net/p/oorexx/code-0/test/trunk`. So a red count here is
+# `svn.code.sf.net/p/oorexx/code-0/test/branches/5.3.0/trunk`. So a red count here is
 # diagnosable: if this list disagrees with the checkout, the checkout moved
 # (`svn up`), and the fix is to re-measure and re-commit, not to relax a test.
 ADDRESS.testGroup

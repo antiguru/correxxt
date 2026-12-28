@@ -198,8 +198,8 @@ jobs:
         env:
           SVN: https://svn.code.sf.net/p/oorexx/code-0
         run: |
-          svn checkout -q -r "${{ steps.revisions.outputs.ootest }}" "$SVN/test/trunk" ootest
-          svn checkout -q -r "${{ steps.revisions.outputs.oodocs }}" "$SVN/docs/trunk/rexxref" oodocs/rexxref
+          svn checkout -q -r "${{ steps.revisions.outputs.ootest }}" "$SVN/test/branches/5.3.0/trunk" ootest
+          svn checkout -q -r "${{ steps.revisions.outputs.oodocs }}" "$SVN/docs/branches/5.3.0/trunk/rexxref" oodocs/rexxref
       - name: Save the checkouts
         # Saved here rather than at the job's end, which a failing test run never reaches.
         if: steps.checkouts.outputs.cache-hit != 'true'

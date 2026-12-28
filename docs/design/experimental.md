@@ -210,14 +210,13 @@ the stable build ships neither. The first is ooSockets, `oosockets.cls` and the 
   EXPERIMENTAL`, and a program that does not require it means the same on both builds.
 * **Tests.** A test that runs the package reads the channel constant and passes on the stable
   build without running, as a feature's tests do. The package's chapter of the spec runs its
-  examples on a nightly build only; unlike the experimental chapter's, they are still compared
-  with the oracle, which has the package. The ooTest suite gate leaves out the package's groups
-  on the stable build and names each it leaves out. A unit test and a step of the BSF4ooRexx job,
+  examples on a nightly build only and, like the experimental chapter's, does not compare them
+  with the oracle, which does not have the package. The pinned ooTest suite has no groups for it. A unit test and a step of the BSF4ooRexx job,
   which runs the stable release build, check the stable build's answer.
 * **CI.** The archive of `test.yml` is nightly, so the package's tests run on every pull request.
-  The suite gate and the macOS standalone tests build nightly, since no other job runs the
-  package's suite groups or its tests on macOS, so macOS runs the nightly build only: the stable
-  path differs in the gate alone, and Linux and Windows cover the stable build. The i686 check
+  The macOS standalone tests build nightly, since no other job runs the package's tests on macOS,
+  so macOS runs the nightly build only: the stable path differs in the gate alone, and Linux and
+  Windows cover the stable build. The i686 check
   and the i686 test run build nightly, so the package's tests compile and run on 32-bit, where
   size, descriptor and length conversions break, and `jit-eager` builds nightly, so the chapter's
   examples run with every loop compiled. The other default-build jobs skip the package's tests;

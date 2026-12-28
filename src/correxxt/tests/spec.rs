@@ -1468,22 +1468,29 @@ fn in_oosockets_chapter(page: &correxxt_spec::Page) -> bool {
         .is_some_and(|dir| dir.file_name().is_some_and(|name| name == "oosockets"))
 }
 
+/// Whether `page` is in a chapter about what the oracle does not have: the
+/// experimental features, and ooSockets, which ooRexx's 5.3.0 release leaves
+/// out.
+fn in_chapter_the_oracle_lacks(page: &correxxt_spec::Page) -> bool {
+    in_experimental_chapter(page) || in_oosockets_chapter(page)
+}
+
 /// Whether the examples of `page` run on this build: those of the experimental
 /// chapter run on a nightly build only, since the stable build refuses the
 /// features, and so do those of the ooSockets chapter, since the stable build
 /// does not ship the package (`docs/design/experimental.md`,
 /// `r[oosockets.index.nightly]`).
 fn runs_on_this_build(page: &correxxt_spec::Page) -> bool {
-    correxxt::NIGHTLY || !(in_experimental_chapter(page) || in_oosockets_chapter(page))
+    correxxt::NIGHTLY || !in_chapter_the_oracle_lacks(page)
 }
 
 /// Whether `example` is marked `no-oracle`, is on a page of the experimental
-/// chapter, whose features the oracle does not have, or is under a
-/// deviation rule its page lists: the rule's ID ends `.deviation.N` and `N` is
-/// in the page's `deviations`.
+/// or the ooSockets chapter, whose features the oracle does not have, or is
+/// under a deviation rule its page lists: the rule's ID ends `.deviation.N` and
+/// `N` is in the page's `deviations`.
 fn exempt_from_the_oracle(page: &correxxt_spec::Page, example: &correxxt_spec::Example) -> bool {
     example.no_oracle
-        || in_experimental_chapter(page)
+        || in_chapter_the_oracle_lacks(page)
         || correxxt_spec::deviation_number(&example.rule)
             .is_some_and(|n| page.front.deviations.contains(&n))
 }
@@ -1540,7 +1547,7 @@ fn oracle_disagreements(spec_root: &Path, oracle: &Oracle, only: Option<&OsStr>)
             if deviation.is_none() && exempt_from_the_oracle(page, example) {
                 continue;
             }
-            if example.no_oracle || in_experimental_chapter(page) {
+            if example.no_oracle || in_chapter_the_oracle_lacks(page) {
                 continue;
             }
             n += 1;
@@ -1843,17 +1850,19 @@ fn only_a_listed_deviation_rule_is_exempt_from_the_oracle() {
 }
 
 #[test]
-fn an_experimental_page_is_exempt_from_the_oracle() {
+fn a_page_about_what_the_oracle_lacks_is_exempt_from_it() {
     let page = |path: &str| {
         let text = "---\nelement: T\nkind: builtin\n---\n\n\
                     r[bif.t.one]\nA rule.\n\n```rexx\nnop\n```\n\n```output\n```\n";
         correxxt_spec::parse_page(Path::new(path), text).expect("the page parses")
     };
-    let experimental = page("spec/src/experimental/t.md");
-    assert!(exempt_from_the_oracle(
-        &experimental,
-        &experimental.examples[0]
-    ));
+    for chapter in ["experimental", "oosockets"] {
+        let page = page(&format!("spec/src/{chapter}/t.md"));
+        assert!(
+            exempt_from_the_oracle(&page, &page.examples[0]),
+            "{chapter}"
+        );
+    }
     let plain = page("spec/src/builtins/t.md");
     assert!(!exempt_from_the_oracle(&plain, &plain.examples[0]));
 }
