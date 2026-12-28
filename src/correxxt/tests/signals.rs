@@ -41,6 +41,16 @@ const UNREADY_WAIT: Duration = Duration::from_secs(1);
 /// witnesses' five-second sleeps.
 const PROMPT: Duration = Duration::from_secs(3);
 
+/// [`PROMPT`], or longer in the build of `scripts/coverage.sh`, where one
+/// clause of a witness takes about five seconds.
+fn prompt() -> Duration {
+    if std::env::var_os("LLVM_PROFILE_FILE").is_some() {
+        PROMPT * 4
+    } else {
+        PROMPT
+    }
+}
+
 /// How long a process is given to end before it is killed.
 const END_WAIT: Duration = Duration::from_secs(20);
 
@@ -317,7 +327,7 @@ fn halts_after(
     launch: Launch,
     expected: &Ended,
 ) {
-    halts_within(PROMPT, name, source, ready, steps, launch, expected);
+    halts_within(prompt(), name, source, ready, steps, launch, expected);
 }
 
 /// [`halts_after`] with `limit` in place of [`PROMPT`].
@@ -357,7 +367,7 @@ fn halts_at_once(
     let (ended, took) = run_steps(name, source, ready, &[Step::Signal(signal)], launch);
     assert_eq!(ended, *expected, "{name} under SIG{signal}");
     assert!(
-        took < PROMPT,
+        took < prompt(),
         "{name} under SIG{signal} took {took:?} to end"
     );
 }
@@ -2821,5 +2831,5 @@ fn a_signal_ends_a_sleep_that_a_message_halt_left_waiting() {
         (Some(0), "asked\nended 1\n"),
         "{ended:?}"
     );
-    assert!(took < PROMPT, "the sleep took {took:?} to end");
+    assert!(took < prompt(), "the sleep took {took:?} to end");
 }

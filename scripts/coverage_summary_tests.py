@@ -94,6 +94,10 @@ class Summary(unittest.TestCase):
         page = self.run_on(twice, ["let a"], *self.again())
         self.assertIn("1 since the last run:", page)
 
+    def test_a_file_names_its_lines_not_run(self):
+        page = self.run_on(SOURCE, ["let a", "let b", "refuse()"], "--source-url", "https://host/tree")
+        self.assertIn("* [`src/num/src/lib.rs`](https://host/tree/src/num/src/lib.rs): 3 of 12\n", page)
+
     def test_failed_tests_are_named(self):
         failed = self.root / "failed.txt"
         failed.write_text("correxxt::signals one\n")

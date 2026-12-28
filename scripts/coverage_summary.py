@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Write what scripts/coverage.sh measured as a Markdown page: the parts, the change, the new gaps.
+"""Write what scripts/coverage.sh measured as a Markdown page: the parts, the change, the files with the
+most lines that no test runs, the new gaps.
 
 usage: coverage_summary.py LCOV --gaps FILE [--previous FILE] [--failed FILE] [--longest N]
                            [--source-url URL]
@@ -167,7 +168,7 @@ def share(lines, missed):
     return f"{100 * (lines - missed) / lines:.1f}%" if lines else "-"
 
 
-def page(totals, found, previous, failed, longest, source_url):
+def page(totals, lines_of, found, previous, failed, longest, source_url):
     lines, missed = (sum(column) for column in zip(*totals.values()))
     yield "## Lines that no test runs\n"
     text = f"The tests run {share(lines, missed)} of {lines:,} lines. {missed:,} are run by no test"
@@ -186,6 +187,14 @@ def page(totals, found, previous, failed, longest, source_url):
         if previous and name in previous[0]:
             change = f"{gone - previous[0][name][1]:+,}" if gone != previous[0][name][1] else "0"
         yield f"| {name} | {of:,} | {gone:,} | {change} | {share(of, gone)} |"
+    missed_in = Counter()
+    for path, _, _, size, _, _ in found:
+        missed_in[path] += size
+    if missed_in:
+        yield f"\n## Files with the most lines not run\n\nOf {len(missed_in):,} files:\n"
+        for path, size in sorted(missed_in.items(), key=lambda one: (-one[1], one[0]))[:longest]:
+            place = f"[`{path}`]({source_url}/{path})" if source_url else f"`{path}`"
+            yield f"* {place}: {size:,} of {lines_of[path]:,}"
     if previous:
         fresh = new_gaps(found, previous[1])
         yield f"\n## New gaps\n\n{len(fresh):,} since the last run" + (
@@ -225,7 +234,8 @@ def main(arguments):
     failed = Path(options.failed).read_text().splitlines() if options.failed else []
     with open(options.gaps, "w", encoding="utf-8") as file:
         write_gaps(file, totals, found)
-    print("\n".join(page(totals, found, previous, failed, options.longest, options.source_url)))
+    lines_of = {path: len(lines) for path, (lines, _) in files.items()}
+    print("\n".join(page(totals, lines_of, found, previous, failed, options.longest, options.source_url)))
 
 
 if __name__ == "__main__":

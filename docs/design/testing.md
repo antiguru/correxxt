@@ -345,9 +345,10 @@ binary, or that it is alone.
 
 The `Coverage` workflow measures once a week which lines the tests of a pull request run, on Linux
 with ooRexx beside them. The run's page shows the result: a table by part of the code, the change
-since the last run and the longest new gaps. Its artifact has every gap with its function
-(`gaps.txt`) and the counts of all lines (`lines.lcov`). It fails when it cannot measure, and never
-on a percentage, because many of these lines pass an error on or refuse a state that cannot occur.
+since the last run, the files with the most lines not run and the longest new gaps. Its artifact has
+every gap with its function (`gaps.txt`) and the counts of all lines (`lines.lcov`). It fails when it
+cannot measure, and never on a percentage, because many of these lines pass an error on or refuse a
+state that cannot occur.
 
 `scripts/coverage.sh` makes the build and runs the tests, and `scripts/coverage_summary.py` writes
 the page. Run both under the memory cap:
@@ -358,10 +359,10 @@ python3 scripts/coverage_summary.py /tmp/coverage/lines.lcov --gaps /tmp/coverag
 ```
 
 The counts include the processes that a test starts, also one that it kills. The counters stay in a
-mapped file for that, and `coverage.sh` says how. The build is slower than an ordinary one, so tests
-with a time limit can fail in it, seven of `tests/signals.rs` for example. The page names the tests
-that failed, because what only they reach is then missing. Code for Windows and macOS is not in the
-figures, and neither is what only the nightly ooTest gate reaches.
+mapped file for that, and `coverage.sh` says how. The build is slower than an ordinary one, so a test
+with a time limit can fail in it, and `tests/signals.rs` allows more time there. The page names the
+tests that failed, because what only they reach is then missing. Code for Windows and macOS is not in
+the figures, and neither is what only the nightly ooTest gate reaches.
 
 ## Shrinking a failing simulation trace
 
