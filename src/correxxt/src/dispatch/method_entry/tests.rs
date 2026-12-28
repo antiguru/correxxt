@@ -120,6 +120,68 @@ say o~answer
     assert_eq!(trace.matches("<I< Method \"ANSWER\"").count(), 2, "{trace}");
 }
 
+/// `answer(o)` 2000 times from one send site: what it answers at the end, and
+/// how many of the sends needed no activation.
+fn repeated_answer(body: &str) -> (String, usize) {
+    let before = INLINED_METHODS.with(std::cell::Cell::get);
+    let outcome = crate::execute(
+        "/leaf-constant.rex",
+        format!(
+            "o = .probe~new\n\
+             do 2000\n\
+               answer = o~answer\n\
+             end\n\
+             if .nil == answer then answer = 'nil object'\n\
+             say answer answer~class~id\n\
+             ::class probe\n\
+             ::method answer\n\
+             {body}\n\
+             ::class true\n"
+        )
+        .into_bytes(),
+        false,
+        crate::Invocation::none(),
+    );
+    assert_eq!(outcome.exit_code, 0, "{body}: {outcome:?}");
+    (
+        String::from_utf8(outcome.stdout).expect("the answer is text"),
+        INLINED_METHODS.with(std::cell::Cell::get) - before,
+    )
+}
+
+#[test]
+fn a_method_that_returns_a_constant_needs_no_activation() {
+    for (body, answer) in [
+        ("return 1", "1 String\n"),
+        ("return 007", "007 String\n"),
+        ("return 1.0", "1.0 String\n"),
+        ("return 1e5", "1E5 String\n"),
+        ("return 1234567890123", "1234567890123 String\n"),
+        ("return .true", "1 String\n"),
+        ("return .false", "0 String\n"),
+        ("return .nil", "nil object String\n"),
+    ] {
+        let (said, inlined) = repeated_answer(body);
+        assert_eq!(said, answer, "{body}");
+        assert!(inlined > 1900, "{body}: inlined {inlined} of 2000 sends");
+    }
+}
+
+#[test]
+fn a_method_whose_answer_is_not_constant_is_entered() {
+    for (body, answer) in [
+        // A variable without a value, and an environment symbol that the
+        // program can give another value.
+        ("return one", "ONE String\n"),
+        ("return .one", ".ONE String\n"),
+        // Too long for a value that needs no allocation.
+        ("return 1.23456789", "1.23456789 String\n"),
+        ("return -1", "-1 String\n"),
+    ] {
+        assert_eq!(repeated_answer(body), (answer.to_owned(), 0), "{body}");
+    }
+}
+
 fn leaf_countdown_visits(body: &str, options: &str) -> (usize, usize) {
     let before = crate::clause::countdown_visits();
     let inlined_before = INLINED_METHODS.with(std::cell::Cell::get);
@@ -149,10 +211,13 @@ fn leaf_countdown_visits(body: &str, options: &str) -> (usize, usize) {
 }
 
 #[test]
-fn an_inlined_literal_return_counts_as_one_clause() {
-    let (inlined, _) = leaf_countdown_visits("return 'okay'", "");
-    let (ordinary, _) = leaf_countdown_visits("return 'okay'", "::options digits 9");
-    assert_eq!(inlined, ordinary);
+fn an_inlined_constant_return_counts_as_one_clause() {
+    for body in ["return 'okay'", "return 1", "return .true"] {
+        let (inlined, fast_sends) = leaf_countdown_visits(body, "");
+        let (ordinary, ordinary_sends) = leaf_countdown_visits(body, "::options digits 9");
+        assert!(fast_sends > ordinary_sends + 4900, "{body}: {fast_sends}");
+        assert_eq!(inlined, ordinary, "{body}");
+    }
 }
 
 #[test]

@@ -1907,7 +1907,7 @@ struct MemoBody {
 #[derive(Copy, Clone)]
 enum LeafReturn {
     Empty,
-    Literal(ObjRef),
+    Constant(ObjRef),
 }
 
 /// Where [`Interp::begin_method`] takes the method's super scope from.

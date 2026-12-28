@@ -23,6 +23,28 @@ pub(crate) const fn logical(holds: bool) -> ObjRef {
     if holds { LOGICAL_TRUE } else { LOGICAL_FALSE }
 }
 
+/// The value of the environment symbol `name` where the name alone decides it.
+///
+/// **The parser's own names never reach resolution and every other one
+/// does.** The parser reads three names itself: `.NIL`,
+/// `.TRUE` and `.FALSE`. They are parse-time constants. With
+/// `::class True` in the file, `say .TRUE` still prints `1` where `say
+/// value('.TRUE')` prints `The TRUE class`, because only the second goes
+/// through variable resolution.
+#[inline]
+pub(crate) fn constant_environment_symbol(name: &str) -> Option<ObjRef> {
+    match name {
+        ".NIL" => Some(ObjRef::NIL),
+        // `.true`/`.false` need no representation of their own (D15):
+        // they are the shared one-byte strings "1" and "0", the
+        // `LOGICAL_TRUE`/`LOGICAL_FALSE` constants every built-in boolean
+        // answers as well.
+        ".TRUE" => Some(LOGICAL_TRUE),
+        ".FALSE" => Some(LOGICAL_FALSE),
+        _ => None,
+    }
+}
+
 /// What an arithmetic operator's left operand turned out to be.
 enum ArithOperand {
     Number(Number),
@@ -340,23 +362,11 @@ impl Interp {
     }
 
     /// An environment symbol's value.
-    ///
-    /// **The parser's own names never reach resolution and every other one
-    /// does.** The parser reads three names itself: `.NIL`,
-    /// `.TRUE` and `.FALSE`. They are parse-time constants. With
-    /// `::class True` in the file, `say .TRUE` still prints `1` where `say
-    /// value('.TRUE')` prints `The TRUE class`, because only the second goes
-    /// through variable resolution.
     fn environment_symbol(&mut self, code: &Code<'_>, id: SymbolId) -> Result<ObjRef, Failure> {
-        match code.symbols.name(id) {
-            ".NIL" => Ok(ObjRef::NIL),
-            // `.true`/`.false` need no representation of their own (D15):
-            // they are the shared one-byte strings "1" and "0", the
-            // `LOGICAL_TRUE`/`LOGICAL_FALSE` constants every built-in boolean
-            // answers as well.
-            ".TRUE" => Ok(LOGICAL_TRUE),
-            ".FALSE" => Ok(LOGICAL_FALSE),
-            other => self.dot_variable(other.as_bytes()),
+        let name = code.symbols.name(id);
+        match constant_environment_symbol(name) {
+            Some(value) => Ok(value),
+            None => self.dot_variable(name.as_bytes()),
         }
     }
 
@@ -375,11 +385,10 @@ impl Interp {
         let Some(memo) = at.and_then(|site| chunk.environment_site(site)) else {
             return self.environment_symbol(code, id);
         };
-        match code.symbols.name(id) {
-            ".NIL" => Ok(ObjRef::NIL),
-            ".TRUE" => Ok(LOGICAL_TRUE),
-            ".FALSE" => Ok(LOGICAL_FALSE),
-            other => self.dot_variable_memoized(other.as_bytes(), memo),
+        let name = code.symbols.name(id);
+        match constant_environment_symbol(name) {
+            Some(value) => Ok(value),
+            None => self.dot_variable_memoized(name.as_bytes(), memo),
         }
     }
 
