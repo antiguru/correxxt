@@ -211,13 +211,14 @@ mod epoll {
     use crate::builtin::rxsock::answers;
     use crate::builtin::rxsock_sys::PollFlags;
     use crate::builtin::rxsock_sys::with_socket;
+    use crate::forks::PerProcess;
     use correxxt_rxapi::reserved::{Reserved, reserve};
     use rustc_hash::FxHashMap;
     use rustix::event::epoll::{self, EventData, EventFlags};
     use std::collections::BTreeSet;
     use std::os::fd::OwnedFd;
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-    use std::sync::{Arc, Mutex, OnceLock};
+    use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
     /// How long a muted descriptor stays out of the interest list.
@@ -231,7 +232,7 @@ mod epoll {
     const EVENTS: usize = 256;
 
     /// The process's reactor, or `None` where it could not be started.
-    static REACTOR: OnceLock<Option<Reactor>> = OnceLock::new();
+    static REACTOR: PerProcess<Option<Reactor>> = PerProcess::new(start);
 
     /// What the registering side holds of the reactor.
     struct Reactor {
@@ -306,7 +307,7 @@ mod epoll {
 
     /// The reactor, started on first use.
     fn reactor() -> Option<&'static Reactor> {
-        REACTOR.get_or_init(start).as_ref()
+        REACTOR.get().as_ref()
     }
 
     fn start() -> Option<Reactor> {
@@ -421,7 +422,7 @@ mod epoll {
     /// Ends every wait after an error the thread cannot go on from, and
     /// refuses registrations from then on.
     fn stop(state: &mut State) {
-        if let Some(Some(reactor)) = REACTOR.get() {
+        if let Some(reactor) = REACTOR.get() {
             reactor.stopped.store(true, Ordering::Release);
             for command in std::mem::take(&mut *lock(&reactor.commands)) {
                 if let Command::Register { on_end, .. } = command {
@@ -435,7 +436,7 @@ mod epoll {
     }
 
     fn take_commands(epoll: &OwnedFd, state: &mut State) {
-        let Some(Some(reactor)) = REACTOR.get() else {
+        let Some(reactor) = REACTOR.get() else {
             return;
         };
         let commands = std::mem::take(&mut *lock(&reactor.commands));

@@ -30,6 +30,7 @@ use rustc_hash::FxHashMap;
 use super::address::Address;
 use super::error::NetError;
 use super::wait::{self, EndMark, Ended};
+use crate::forks::PerProcess;
 use crate::{Failure, Interp};
 use correxxt_core::ObjRef;
 
@@ -123,13 +124,14 @@ struct Table {
     busy: usize,
 }
 
-static TABLE: Mutex<Option<Table>> = Mutex::new(None);
+static TABLE: PerProcess<Mutex<Option<Table>>> = PerProcess::new(|| Mutex::new(None));
 
 /// Tells the resolver threads the queue changed.
 static QUEUED: Condvar = Condvar::new();
 
 fn table() -> MutexGuard<'static, Option<Table>> {
     TABLE
+        .get()
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }

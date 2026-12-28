@@ -100,18 +100,25 @@ pub(crate) fn flush_c_streams() {
 #[must_use]
 pub(crate) struct Installed(u32);
 
-/// Installs the handlers where they are not, with `wake` as the socket they
-/// write to.
-pub(crate) fn install(wake: RawFd) -> Installed {
+/// Has each fork from now on run [`before_fork`], [`in_parent`] and
+/// [`in_child`].
+pub(crate) fn watch_forks() {
     static FORKS: Once = Once::new();
     FORKS.call_once(|| {
         // SAFETY: the three functions take no argument, live as long as the
         // library, and do only what a fork's handlers may (their own notes).
-        // Where the registration fails, a child keeps the handlers.
+        // Where the registration fails, a child keeps the signal handlers and
+        // what its parent's threads held.
         unsafe {
             libc::pthread_atfork(Some(before_fork), Some(in_parent), Some(in_child));
         }
     });
+}
+
+/// Installs the handlers where they are not, with `wake` as the socket they
+/// write to.
+pub(crate) fn install(wake: RawFd) -> Installed {
+    watch_forks();
     let mut installation = installation();
     installation.users += 1;
     if !INSTALLED.load(Ordering::Acquire) {
@@ -126,25 +133,36 @@ pub(crate) fn install(wake: RawFd) -> Installed {
 }
 
 thread_local! {
-    /// The installation, held by the thread that forks from before the fork
-    /// until after it, so that the child finds it whole and unlocked.
-    static FORKING: RefCell<Option<MutexGuard<'static, Installation>>> =
-        const { RefCell::new(None) };
+    /// The installation and the other locks a child needs whole and
+    /// unlocked, held by the thread that forks from before the fork until
+    /// after it.
+    static FORKING: RefCell<Option<Forking>> = const { RefCell::new(None) };
     /// Whether [`block`] blocked the halting signals in this thread.
     static BLOCKED: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Locks the installation for the fork. Nothing forks while it holds the
-/// lock, so this waits only for another thread to be done with it.
+struct Forking {
+    installation: MutexGuard<'static, Installation>,
+    held: crate::forks::Held,
+}
+
+/// Locks the installation and [`crate::forks::hold`]'s for the fork. Nothing
+/// forks while it holds one of them, so this waits only for other threads to
+/// be done with them. The installation comes last: an instance's end drops an
+/// [`Installed`].
 extern "C" fn before_fork() {
     let _ = FORKING.try_with(|forking| {
         if let Ok(mut forking) = forking.try_borrow_mut() {
-            *forking = Some(installation());
+            let held = crate::forks::hold();
+            *forking = Some(Forking {
+                installation: installation(),
+                held,
+            });
         }
     });
 }
 
-/// Unlocks the installation, in the process that forked.
+/// Unlocks them, in the process that forked.
 extern "C" fn in_parent() {
     let _ = FORKING.try_with(|forking| {
         if let Ok(mut forking) = forking.try_borrow_mut() {
@@ -156,21 +174,23 @@ extern "C" fn in_parent() {
 /// Gives a host's forked child the host's own actions, since no timer thread
 /// serves a signal there and [`WAKE`] is the parent's
 /// (`r[native.threads.signals.deviation.298]`). Only the thread that forked
-/// lives in the child, and what this does is async-signal-safe: `sigaction`,
-/// `pthread_sigmask`, atomics, and a lock and a cell of this thread's own.
+/// lives in the child. What this does is async-signal-safe, `sigaction`,
+/// `pthread_sigmask`, atomics, and locks and a cell of this thread's own, but
+/// for memory it frees, which the C library lets a forked child do.
 extern "C" fn in_child() {
     let _ = FORKING.try_with(|forking| {
         let Ok(mut forking) = forking.try_borrow_mut() else {
             return;
         };
-        if let Some(installation) = forking.as_deref_mut()
-            && !installation.kept
-        {
-            INSTALLED.store(false, Ordering::Release);
-            installation.put_back();
-            installation.users = 0;
-            installation.forks = installation.forks.wrapping_add(1);
-            PENDING.store(0, Ordering::Release);
+        if let Some(Forking { installation, held }) = forking.as_mut() {
+            held.in_child();
+            if !installation.kept {
+                INSTALLED.store(false, Ordering::Release);
+                installation.put_back();
+                installation.users = 0;
+                installation.forks = installation.forks.wrapping_add(1);
+                PENDING.store(0, Ordering::Release);
+            }
         }
         *forking = None;
     });

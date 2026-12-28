@@ -14,7 +14,7 @@
 
 use std::ops::Deref;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd, RawFd};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// The highest floor; see the module documentation.
 pub const FLOOR: RawFd = 1000;
@@ -27,7 +27,7 @@ impl Registry {
         Registry(Mutex::new(Vec::new()))
     }
 
-    fn numbers(&self) -> std::sync::MutexGuard<'_, Vec<RawFd>> {
+    fn numbers(&self) -> MutexGuard<'_, Vec<RawFd>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -38,6 +38,16 @@ impl Registry {
 
 /// The interpreter's numbers.
 static RESERVED: Registry = Registry::new();
+
+/// The record's lock, held over a fork so that the child finds it free.
+pub struct Held(
+    #[expect(dead_code, reason = "held until dropped")] MutexGuard<'static, Vec<RawFd>>,
+);
+
+/// Locks the record.
+pub fn hold() -> Held {
+    Held(RESERVED.numbers())
+}
 
 /// The number the interpreter's descriptors are moved to or above.
 pub fn floor() -> RawFd {

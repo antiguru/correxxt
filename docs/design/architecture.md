@@ -319,6 +319,10 @@ table, not guessed.
   every live interpreter. The command installs them for good. A host has its own actions back once
   its last `RexxStart` or instance has ended, and so has a child it forks, since the timer thread
   doesn't live there. A signal that no program takes as a HALT is left to them.
+* **Forks.** A host may fork while other threads of it run programs, and run programs in the child
+  (`src/correxxt/src/forks.rs`). What a thread of the process serves (the timer, the connection to
+  the service, the socket reactor, the pools for lookups and TLS) each process makes for itself.
+  The locks on what the child has from its parent are held over the fork.
 * **Rexx semantics.** Guard locks per object and scope, FIFO, with deadlock detection raising
   98.905; `GUARD WHEN` re-evaluates on a set or drop of a variable it names; `REPLY` splits the
   continuation into a new activity, moving its frames; `.context~thread` numbers reuse freed ones

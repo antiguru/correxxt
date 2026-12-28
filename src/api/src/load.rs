@@ -2570,6 +2570,14 @@ fn short_length(terminated: &[u8]) -> u16 {
 /// resolved from one is never invalidated.
 static CLASSIC_LIBRARIES: Mutex<Vec<libloading::Library>> = Mutex::new(Vec::new());
 
+pub(crate) type ClassicLibraries = std::sync::MutexGuard<'static, Vec<libloading::Library>>;
+
+pub(crate) fn classic_libraries() -> ClassicLibraries {
+    CLASSIC_LIBRARIES
+        .lock()
+        .expect("the libraries' critical section cannot panic")
+}
+
 /// The entry point `procedure` names in the library `library` names, searched as [`open`]
 /// searches, first as spelled and then uppercased, as `RexxResolve*` find a registration's
 /// handler.
@@ -2638,10 +2646,7 @@ fn classic_entry(
         release(handle);
         return None;
     };
-    CLASSIC_LIBRARIES
-        .lock()
-        .expect("the libraries' critical section cannot panic")
-        .push(handle);
+    classic_libraries().push(handle);
     Some(entry)
 }
 

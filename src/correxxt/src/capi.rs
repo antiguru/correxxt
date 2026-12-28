@@ -45,7 +45,7 @@ fn changed(status: u64) -> u64 {
 }
 
 /// An entry-point registration.
-struct Registered {
+pub(crate) struct Registered {
     registry: Registry,
     name: Vec<u8>,
     entry: ClassicEntry,
@@ -55,7 +55,7 @@ struct Registered {
 /// This process's entry-point registrations, in registration order.
 static ENTRY_POINTS: Mutex<Vec<Registered>> = Mutex::new(Vec::new());
 
-fn entry_points() -> MutexGuard<'static, Vec<Registered>> {
+pub(crate) fn entry_points() -> MutexGuard<'static, Vec<Registered>> {
     ENTRY_POINTS
         .lock()
         .expect("the registrations' critical sections cannot panic")

@@ -40,6 +40,7 @@ use rustix::net::{RecvFlags, SendFlags};
 use super::native_args::{c_string, failed, int, number};
 use super::rxmath::{check_arity, double_argument, required};
 use super::rxsock_sys::{self, Os, PollFlags, PollRequest, SocketId, with_socket};
+use crate::forks::PerProcess;
 use crate::scheduler::ParkReason;
 use crate::{Failure, Interp};
 
@@ -608,10 +609,11 @@ impl EndMark {
 }
 
 /// The parked socket waits of the process, each while its wait lives.
-static PARKED: Mutex<Vec<Weak<EndMark>>> = Mutex::new(Vec::new());
+static PARKED: PerProcess<Mutex<Vec<Weak<EndMark>>>> = PerProcess::new(Mutex::default);
 
 fn parked() -> MutexGuard<'static, Vec<Weak<EndMark>>> {
     PARKED
+        .get()
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }

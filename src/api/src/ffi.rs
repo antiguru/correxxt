@@ -760,6 +760,23 @@ static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Kept {
     instances: std::collections::VecDeque::new(),
 });
 
+/// The locks of the crate's process-wide records, which [`hold`] takes.
+pub struct Held {
+    _kept: std::sync::MutexGuard<'static, Kept>,
+    _attachments: std::sync::MutexGuard<'static, std::collections::BTreeMap<usize, usize>>,
+    _libraries: crate::load::ClassicLibraries,
+}
+
+/// Locks the crate's process-wide records, for a thread that forks to hold until the fork is
+/// over, so that the child finds them whole and unlocked.
+pub fn hold() -> Held {
+    Held {
+        _kept: lock(&KEPT),
+        _attachments: lock(&ATTACHMENTS),
+        _libraries: crate::load::classic_libraries(),
+    }
+}
+
 impl Kept {
     /// How many contexts' and how many instances' states are kept, besides
     /// the contexts a thread is attached to. An interpreter that ran native

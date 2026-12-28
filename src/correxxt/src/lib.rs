@@ -257,6 +257,9 @@ pub mod sim;
 #[cfg_attr(target_family = "wasm", path = "signal_wasm.rs")]
 mod signal;
 
+// What a forked child has of its own, and the locks held over a fork.
+mod forks;
+
 // The baton, and the synchronisation shim it, the inbox and the timer use.
 mod baton;
 mod sync;

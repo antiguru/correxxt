@@ -442,10 +442,16 @@ fn run_driver_with(name: &str, arguments: &[&str], seconds: &str, extension: boo
         .expect("g++ runs, which this test needs to build its fixture");
         assert!(built.success(), "the fixture did not build");
     }
+    // Where the driver finds `rxapi`.
+    let path = std::env::join_paths(rxapi().parent().map(Path::to_path_buf).into_iter().chain(
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+    ))
+    .expect("a PATH with the service's binary");
     let output = capped(seconds)
         .arg(&binary)
         .args(arguments)
         .current_dir(&dir)
+        .env("PATH", path)
         .env("LD_LIBRARY_PATH", &dir)
         .env("REXX_API_DIR", support::api_socket::api_dir(&dir))
         .stdin(Stdio::null())
@@ -2395,6 +2401,17 @@ fn a_forked_child_of_a_host_runs_programs() {
     assert_eq!(
         run_driver("hostfork", &[]),
         ("200 of 200\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// A host forks while another thread of it runs programs: each child has a timer, a connection to
+/// the service and the locks it needs, and keeps the function that the host registered.
+#[test]
+fn a_child_forked_beside_a_running_program_runs_programs() {
+    assert_rxapi();
+    assert_eq!(
+        run_driver("hostforks", &[]),
+        ("100 of 100\n".to_owned(), String::new(), 0)
     );
 }
 

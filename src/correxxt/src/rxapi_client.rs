@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use crate::forks::PerProcess;
 use correxxt_rxapi::client::{Session, connect};
 use correxxt_rxapi::message::code::NO_SERVICE;
 use correxxt_rxapi::message::wire::PROTOCOL_VERSION;
@@ -22,7 +23,7 @@ pub(crate) struct ApiClient {
 }
 
 /// The connection, or the failure every later call answers.
-static CLIENT: OnceLock<Result<ApiClient, u64>> = OnceLock::new();
+static CLIENT: PerProcess<OnceLock<Result<ApiClient, u64>>> = PerProcess::new(OnceLock::new);
 
 /// The service directory and the daemon to start in it, where the process named them.
 static SERVICE: OnceLock<(PathBuf, PathBuf)> = OnceLock::new();
@@ -31,7 +32,7 @@ static SERVICE: OnceLock<(PathBuf, PathBuf)> = OnceLock::new();
 /// the one `REXX_API_DIR` or the defaults name: for an embedding, such as a test harness, whose
 /// programs must not reach the user's service. `false` where the process already chose one.
 pub fn use_api_service(dir: &Path, daemon: &Path) -> bool {
-    CLIENT.get().is_none()
+    CLIENT.get().get().is_none()
         && SERVICE
             .set((dir.to_path_buf(), daemon.to_path_buf()))
             .is_ok()
@@ -64,6 +65,7 @@ pub(crate) fn session_handle() -> u64 {
 /// API code, and stays the answer for the process's life.
 pub(crate) fn client() -> Result<&'static ApiClient, u64> {
     CLIENT
+        .get()
         .get_or_init(|| connect_on_host(connect_client))
         .as_ref()
         .map_err(|status| *status)
@@ -107,7 +109,7 @@ fn connect_client() -> Result<ApiClient, u64> {
 /// The process's client where it is connected or a service is running to connect to, starting
 /// none. An absent service is not remembered as a failure.
 pub(crate) fn running_client() -> Option<&'static ApiClient> {
-    if let Some(client) = CLIENT.get() {
+    if let Some(client) = CLIENT.get().get() {
         return client.as_ref().ok();
     }
     if !connections_allowed() {
@@ -129,14 +131,14 @@ pub(crate) fn running_client() -> Option<&'static ApiClient> {
             session: client.session,
         })
         .ok()?;
-    let _ = CLIENT.set(Ok(client));
-    CLIENT.get()?.as_ref().ok()
+    let _ = CLIENT.get().set(Ok(client));
+    CLIENT.get().get()?.as_ref().ok()
 }
 
 /// Whether [`running_client`] could answer a client: the process is connected, or a service's
 /// socket is there to connect to. It asks the service nothing.
 pub(crate) fn service_present() -> bool {
-    match CLIENT.get() {
+    match CLIENT.get().get() {
         Some(client) => client.is_ok(),
         None => {
             #[cfg(unix)]

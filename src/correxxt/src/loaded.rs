@@ -7,7 +7,7 @@
 
 use std::hash::BuildHasher;
 use std::ops::Deref;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use correxxt_parse::{
     Access, Body, Directive, DirectiveKind, GuardOption, MethodDirective, ParseError, Program,
@@ -118,6 +118,12 @@ impl ReadAs {
     }
 }
 
+/// The process's [`Parses`].
+pub(crate) fn parses() -> MutexGuard<'static, Parses> {
+    static PARSES: Mutex<Parses> = Mutex::new(Parses::new());
+    PARSES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// The program in `source`, parsed, or as an earlier call for an equal source
 /// and form parsed it.
 ///
@@ -125,8 +131,6 @@ impl ReadAs {
 ///
 /// The first error in it, together with the source.
 pub(crate) fn read(source: ProgramSource, form: ReadAs) -> Result<LoadedProgram, Rejected> {
-    static PARSES: Mutex<Parses> = Mutex::new(Parses::new());
-    let parses = || PARSES.lock().unwrap_or_else(PoisonError::into_inner);
     let hash = rustc_hash::FxBuildHasher.hash_one(&source);
     let found = parses().find(hash, &form);
     if let Found::Program(program) = &found
@@ -154,7 +158,7 @@ enum Found {
 /// The parses kept for later calls of [`read`]. One is kept when its source is
 /// read for the second time, so that a process that reads each program once
 /// keeps none past its interpreter.
-struct Parses {
+pub(crate) struct Parses {
     /// The least recently used first.
     entries: Vec<Entry>,
 }

@@ -446,7 +446,7 @@ impl Registry {
     fn new() -> Registry {
         Registry {
             state: Mutex::new(State {
-                next_id: 0,
+                next_id: first_id(),
                 live: Vec::new(),
                 timer_running: false,
                 #[cfg(all(loom, test))]
@@ -457,10 +457,24 @@ impl Registry {
     }
 }
 
+/// The id before the first interpreter's: a forked child's are not those of the interpreters its
+/// parent ran.
+#[cfg(not(all(loom, test)))]
+fn first_id() -> u64 {
+    u64::from(crate::forks::forks()) << 32
+}
+
+/// The id before the first interpreter's.
+#[cfg(all(loom, test))]
+fn first_id() -> u64 {
+    0
+}
+
 #[cfg(not(all(loom, test)))]
 fn registry() -> &'static Registry {
-    static REGISTRY: std::sync::LazyLock<Registry> = std::sync::LazyLock::new(Registry::new);
-    &REGISTRY
+    static REGISTRY: crate::forks::PerProcess<Registry> =
+        crate::forks::PerProcess::new(Registry::new);
+    REGISTRY.get()
 }
 
 /// One registry per model execution.

@@ -686,6 +686,32 @@ fn instance(address: usize) -> Option<std::sync::Arc<Shared>> {
 static STARTING: std::sync::Mutex<Vec<(usize, std::sync::Arc<Shared>)>> =
     std::sync::Mutex::new(Vec::new());
 
+fn starting() -> std::sync::MutexGuard<'static, Vec<(usize, std::sync::Arc<Shared>)>> {
+    STARTING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// The locks of this module's records, held over a fork ([`crate::forks::hold`]).
+#[cfg(unix)]
+pub(crate) struct Held {
+    _instances: std::sync::MutexGuard<'static, Vec<(usize, std::sync::Arc<Shared>)>>,
+    _starting: std::sync::MutexGuard<'static, Vec<(usize, std::sync::Arc<Shared>)>>,
+    _runs: std::sync::MutexGuard<'static, Vec<(usize, ClassicInbox)>>,
+    _threads: std::sync::MutexGuard<'static, Vec<Arc<OtherThread>>>,
+}
+
+/// Locks this module's records.
+#[cfg(unix)]
+pub(crate) fn hold() -> Held {
+    Held {
+        _instances: instances(),
+        _starting: starting(),
+        _runs: classic_runs(),
+        _threads: other_threads(),
+    }
+}
+
 /// Holds an instance's [`State::ended`] to be set when it drops, as the
 /// interpreter thread leaves its body, normally or by unwinding.
 struct Ending(std::sync::Arc<Shared>);
@@ -731,10 +757,7 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
                 Box::new(move |context, instance, inbox| {
                     let _ = starting.inbox.set(inbox);
                     let _ = starting.instance.set(instance);
-                    STARTING
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .push((context, starting));
+                    self::starting().push((context, starting));
                 }),
             );
             *ending
@@ -773,9 +796,7 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
 /// call's end needs, so the instance ends after it.
 pub(crate) fn wait_in_root(context: usize) {
     let shared = {
-        let mut starting = STARTING
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut starting = starting();
         let Some(at) = starting.iter().position(|(at, _)| *at == context) else {
             return;
         };
