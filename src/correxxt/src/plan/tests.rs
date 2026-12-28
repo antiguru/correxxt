@@ -1,4 +1,5 @@
 use super::*;
+use crate::loaded::LoadedProgram;
 use crate::{Novalue, planned_code};
 use correxxt_parse::{ExprView, Program, parse_interpret, parse_program};
 
@@ -204,8 +205,8 @@ fn build_fills_what_line_of_computes_for_every_corpus_program() {
 /// Pushes a fresh top-level activation for `program`, the same setup
 /// `Interp::run` does, so these tests can drive `slot_of`/`Plan` through
 /// a live activation without running the whole instruction loop.
-fn activate(interp: &mut Interp, program: Program) -> Rc<Program> {
-    let program = Rc::new(program);
+fn activate(interp: &mut Interp, program: Program) -> Rc<LoadedProgram> {
+    let program = Rc::new(LoadedProgram::from(program));
     let program_id = interp.programs.insert(Rc::clone(&program));
     let plan = interp.plan_for(
         BodyKey {
@@ -341,7 +342,9 @@ fn build_registers_exactly_the_expected_set_not_merely_a_superset() {
 #[test]
 fn only_a_method_body_holds_self_and_super() {
     let source = b"nop\n::routine r\n  nop\n::class k\n::method m\n  x = 1\n";
-    let program = Rc::new(parse_program(source.to_vec()).expect("test program parses"));
+    let program = Rc::new(LoadedProgram::from(
+        parse_program(source.to_vec()).expect("test program parses"),
+    ));
     let mut interp = Interp::new();
     let program_id = interp.programs.insert(Rc::clone(&program));
 

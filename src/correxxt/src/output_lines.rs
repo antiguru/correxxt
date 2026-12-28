@@ -126,7 +126,7 @@ impl OutputLines {
 pub(crate) fn output_offset() -> Option<u64> {
     #[cfg(unix)]
     return offset_of(std::io::stdout());
-    #[cfg(windows)]
+    #[cfg(not(unix))]
     {
         use std::io::Seek as _;
         crate::host::standard_file(1).ok()?.stream_position().ok()
@@ -137,7 +137,7 @@ pub(crate) fn output_offset() -> Option<u64> {
 pub(crate) fn error_offset() -> Option<u64> {
     #[cfg(unix)]
     return offset_of(std::io::stderr());
-    #[cfg(windows)]
+    #[cfg(not(unix))]
     {
         use std::io::Seek as _;
         crate::host::standard_file(2).ok()?.stream_position().ok()
@@ -166,7 +166,7 @@ pub(crate) fn end_to_append(which: StandardStream) -> Option<u64> {
             _ => end_of(std::io::stdout()),
         }
     }
-    #[cfg(windows)]
+    #[cfg(not(unix))]
     {
         let _ = which;
         None
@@ -183,7 +183,7 @@ fn is_overwritten_unread() -> bool {
             flags & (OFlags::WRONLY | OFlags::RDWR | OFlags::APPEND) == OFlags::WRONLY
         })
     }
-    #[cfg(windows)]
+    #[cfg(not(unix))]
     true
 }
 

@@ -565,7 +565,9 @@ fn clock_seed() -> u64 {
     let since = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .unwrap_or_default();
-    since.as_secs() ^ u64::from(since.subsec_nanos()) << 32 ^ u64::from(std::process::id())
+    since.as_secs()
+        ^ u64::from(since.subsec_nanos()) << 32
+        ^ u64::from(correxxt_rxapi::client::process_id())
 }
 
 /// splitmix64's step: advances `state` and answers its next output.
@@ -1526,7 +1528,11 @@ impl Interp {
         };
         for post in posted {
             let what = match post {
-                Posted::Completed(_) | Posted::Halt | Posted::Trace(_) | Posted::TraceAll(_) => {
+                Posted::Completed(_)
+                | Posted::Halt(_)
+                | Posted::HaltNamed(_)
+                | Posted::TraceNamed(..)
+                | Posted::TraceAll(_) => {
                     continue;
                 }
                 Posted::Recall(_) => "a recall of the baton",

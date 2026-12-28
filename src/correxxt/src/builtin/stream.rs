@@ -16,6 +16,24 @@ pub(crate) const LINES_OPTIONS: &str = "CN";
 /// The letters `STREAM`'s operation may begin with.
 pub(crate) const STREAM_OPTIONS: &str = "SDC";
 
+/// The stream `args`' first argument names, as [`Interp::resolve_stream`]
+/// answers it.
+fn named_stream(
+    interp: &mut Interp,
+    args: Args<'_>,
+    input: bool,
+    added: bool,
+) -> Result<Option<ObjRef>, Failure> {
+    let Some(value) = arg(args, 1) else {
+        return interp.resolve_stream(b"", input, added);
+    };
+    if let Some(stream) = interp.remembered_stream(value) {
+        return Ok(Some(stream));
+    }
+    let name = interp.to_text(value).into_owned();
+    interp.resolve_stream(&name, input, added)
+}
+
 /// Resolves `args`' first argument and sends `message` the rest of them.
 /// `added` says whether a miss may leave the stream in the table.
 fn send_to_stream(
@@ -25,12 +43,8 @@ fn send_to_stream(
     input: bool,
     added: bool,
 ) -> Result<ObjRef, Failure> {
-    let name = match arg(args, 1) {
-        Some(value) => interp.to_text(value).into_owned(),
-        None => Vec::new(),
-    };
-    let Some(stream) = interp.resolve_stream(&name, input, added)? else {
-        return Ok(missing_standard_stream(interp, args, &name, message));
+    let Some(stream) = named_stream(interp, args, input, added)? else {
+        return Ok(missing_standard_stream(interp, args, message));
     };
     interp.roots.activity_mut().push_temp(stream);
     // **Guarded**: `values_from` slices from its argument, so asking for the
@@ -57,12 +71,7 @@ fn send_to_stream(
 /// hold (r[env.objects.missing]): a read finds nothing, and a write goes
 /// to the standard output, or to the standard error for `STDERR`, as `SAY`
 /// does without its entry.
-fn missing_standard_stream(
-    interp: &mut Interp,
-    args: Args<'_>,
-    name: &[u8],
-    message: &[u8],
-) -> ObjRef {
+fn missing_standard_stream(interp: &mut Interp, args: Args<'_>, message: &[u8]) -> ObjRef {
     let line = match message {
         b"LINEOUT" => true,
         b"CHAROUT" => false,
@@ -74,8 +83,12 @@ fn missing_standard_stream(
         if line {
             bytes.push(b'\n');
         }
-        let bare = name.strip_suffix(b":").unwrap_or(name);
-        if bare.eq_ignore_ascii_case(b"STDERR") {
+        let error = arg(args, 1).is_some_and(|name| {
+            let name = interp.to_text(name);
+            let bare = name.strip_suffix(b":").unwrap_or(&name);
+            bare.eq_ignore_ascii_case(b"STDERR")
+        });
+        if error {
             interp.write_err(&bytes);
         } else {
             interp.write_out(&bytes);
@@ -331,11 +344,7 @@ pub(crate) fn lines(
         let present = !answer_is_zero(interp, answer)?;
         return Ok(interp.text(if present { b"1" } else { b"0" }));
     }
-    let stream_name = match arg(args, 1) {
-        Some(value) => interp.to_text(value).into_owned(),
-        None => Vec::new(),
-    };
-    let Some(stream) = interp.resolve_stream(&stream_name, true, true)? else {
+    let Some(stream) = named_stream(interp, args, true, true)? else {
         return Ok(interp.counted(0));
     };
     interp.roots.activity_mut().push_temp(stream);
@@ -416,7 +425,7 @@ pub(crate) fn stream(
     // this far and no default stream is ever chosen for `STREAM`.
     // A standard stream that `.local` does not hold is asked through a new
     // `Stream` of that name, which no table keeps (r[env.objects.missing]).
-    let stream = match interp.resolve_stream(&stream_name, true, touches)? {
+    let stream = match named_stream(interp, args, true, touches)? {
         Some(stream) => stream,
         None => interp.new_stream_object(&stream_name)?,
     };

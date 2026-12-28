@@ -1,17 +1,21 @@
 name: "Deploy documentation"
 # Builds the language specification (spec/, an mdBook), the API
-# documentation of the workspace's published libraries (rustdoc) and the C and
-# C++ API reference of the headers in include/ (Doxygen) and publishes them to
-# the gh-pages branch under `spec/`, `api/` and `capi/`, one directory per
+# documentation of the workspace's published libraries (rustdoc), the C and
+# C++ API reference of the headers in include/ (Doxygen) and the interactive
+# tutorial with the playground (tutorial/), and publishes them to the gh-pages
+# branch under `spec/`, `api/`, `capi/` and `tutorial/`, one directory per
 # version: `<doc>/main/` for every push to main, `<doc>/<tag>/` for every `v*`
 # tag. The deploy starts from the published branch, deletes the directories of
 # its own version and writes them afresh, so a page for an item that is gone
-# goes too, while the other versions stay as they are. Each document's
+# goes too, while the other versions stay as they are. The tutorial's directory
+# is written afresh only when the tutorial has changed. Each document's
 # `versions.json` lists the version directories it has, which is not the same
 # list for all, since tags deployed before a document was added have no
 # directory of it; the book's version picker reads `spec/versions.json`.
-# `spec/index.html`, `api/index.html` and `capi/index.html` redirect to that
-# document's newest tag, or to `main/` while it has none. Other documents get
+# `spec/index.html`, `api/index.html`, `capi/index.html` and
+# `tutorial/index.html` redirect to that document's newest tag, or to `main/`
+# while it has none, and `playground/index.html` to the tutorial's playground
+# with the program that its address names. Other documents get
 # their own top-level directory beside these: the gate workflow publishes the
 # conformance summary to `conformance/` (`gate.yml`), and the site root links it
 # once it is there.
@@ -47,8 +51,8 @@ jobs:
           fetch-depth: 0
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          # For the book's Rexx highlighter.
-          target: wasm32-unknown-unknown
+          # For the book's Rexx highlighter and the tutorial's interpreter.
+          target: wasm32-unknown-unknown,wasm32-wasip1
       - name: Install mdBook
         run: |
           mkdir -p "$HOME/.local/bin"
@@ -86,7 +90,7 @@ jobs:
           echo "version=$(cargo tree --locked -p correxxt-highlight --target wasm32-unknown-unknown
           -e normal --depth 1 --prefix none | awk '$1 == "wasm-bindgen" { print substr($2, 2) }')"
           | tee -a "$GITHUB_OUTPUT"
-      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: wasm-bindgen-cli@${{ steps.bindgen.outputs.version }}
       - name: Build the book's Rexx highlighter
@@ -100,6 +104,26 @@ jobs:
           book="$RUNNER_TEMP/site/spec/${{ steps.version.outputs.name }}"
           cp "$RUNNER_TEMP/highlight/correxxt_highlight_bg.wasm" "$book/rexx-highlight.wasm"
           cp "$RUNNER_TEMP/highlight/correxxt_highlight.js" "$book/rexx-highlight-glue.js"
+      - name: Build the tutorial
+        # The interpreter's module is 5 MB and differs after nearly every change, and the branch
+        # keeps each one that is published. So a push to main keeps the published tutorial unless
+        # the tutorial has changed since; a tag and a run by hand always build it.
+        # `build.sh` finds the `wasm-bindgen` that the book's highlighter was built with.
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          page="$RUNNER_TEMP/site/tutorial/$VERSION"
+          if [ "$GITHUB_EVENT_NAME$GITHUB_REF_TYPE" = pushbranch ] && [ -f "$page/built-from.txt" ] \
+            && git diff --quiet "$(cat "$page/built-from.txt")" HEAD -- tutorial src/browser; then
+            echo "the tutorial has not changed since $(cat "$page/built-from.txt")"
+            exit 0
+          fi
+          tutorial/build.sh
+          test -f tutorial/page/rexx-highlight.wasm
+          rm -rf "$page"
+          mkdir -p "$(dirname "$page")"
+          cp -r tutorial/page "$page"
+          echo "$GITHUB_SHA" > "$page/built-from.txt"
       - name: Build the API documentation
         # Libraries only, and only of the crates that are published: the binaries' pages and
         # the `publish = false` tool crates (bench, oracle, extract, spec, upstream) add nothing
@@ -139,7 +163,7 @@ jobs:
           site="$RUNNER_TEMP/site"
           # Each document's versions are the directories it has: main first, then tags newest
           # first by version order.
-          for doc in spec api capi; do
+          for doc in spec api capi tutorial; do
             all=$(find "$site/$doc" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -u)
             { printf '%s\n' "$all" | grep -x main || true
               printf '%s\n' "$all" | grep -vx main | sort -rV || true
@@ -159,6 +183,18 @@ jobs:
           redirect "$site/spec/index.html" "The correxxt Language Specification" "$(latest spec)"
           redirect "$site/api/index.html" "correxxt API documentation" "$(latest api)"
           redirect "$site/capi/index.html" "correxxt C and C++ API reference" "$(latest capi)"
+          redirect "$site/tutorial/index.html" "correxxt tutorial" "$(latest tutorial)"
+          # A script leads to the playground, since a refresh would drop the program after `#`.
+          mkdir -p "$site/playground"
+          cat > "$site/playground/index.html" <<EOF
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>correxxt playground</title>
+          <script>
+          location.replace("../tutorial/$(latest tutorial)/playground.html" + location.hash);
+          </script>
+          <p><a href="../tutorial/$(latest tutorial)/playground.html">correxxt playground</a></p>
+          EOF
           # The site root lists the documents.
           conformance=
           if [ -f "$site/conformance/index.html" ]; then
@@ -169,6 +205,8 @@ jobs:
           <meta charset="utf-8">
           <title>correxxt documentation</title>
           <ul>
+          <li><a href="tutorial/">correxxt tutorial, in the browser</a></li>
+          <li><a href="playground/">correxxt playground, for programs of your own</a></li>
           <li><a href="spec/">The correxxt Language Specification</a></li>
           <li><a href="api/">correxxt API documentation</a></li>
           <li><a href="capi/">correxxt C and C++ API reference</a></li>
@@ -176,7 +214,8 @@ jobs:
           </ul>
           EOF
           touch "$site/.nojekyll"
-          cat "$site/spec/versions.json" "$site/api/versions.json" "$site/capi/versions.json"
+          cat "$site/spec/versions.json" "$site/api/versions.json" "$site/capi/versions.json" \
+            "$site/tutorial/versions.json"
       - uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}

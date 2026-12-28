@@ -19,6 +19,8 @@ mod api_socket;
 mod bounded;
 #[path = "../../capi-rxapi/tests/support/cdylibs.rs"]
 mod cdylibs;
+#[path = "../../capi-rxapi/tests/support/names.rs"]
+mod names;
 
 const REXX: &str = env!("CARGO_BIN_EXE_rexx");
 
@@ -1256,6 +1258,30 @@ fn run_binary_with(
     output
 }
 
+/// A registration with a null entry point, library or procedure name answers 1001, and a query
+/// then finds nothing. The oracle answers 0 for the entry point and registers the name, and
+/// crashes for the other two.
+// spec: native.header.classic-functions.deviation.308
+#[test]
+fn a_registration_that_names_nothing_to_call_is_refused() {
+    // No instance exists here, so the service starts from `rxapi` on `PATH`.
+    let path = std::env::join_paths([bin_dir(), "/usr/bin".into(), "/bin".into()])
+        .expect("a PATH")
+        .into_string()
+        .expect("a PATH in UTF-8");
+    let env = [("PATH", path.as_str())];
+    let output = run_binary_with(&driver("nullentry"), "nullentry", &[], &[], &env, |_| {});
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "function: entry point 1001 30 library 1001 30 procedure 1001 30 none 0 0\n\
+         subcommand: entry point 1001 30 library 1001 30 procedure 1001 30 none 0 0\n\
+         exit: entry point 1001 30 library 1001 30 procedure 1001 30 none 0 0\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 /// A program linked against `librexxapi.so.4` before `librexx.so.4`, after it, against
 /// `librexx.so.4` alone, or against `librexxapi.so.4` alone (finding `RexxStart` in the
 /// `librexx.so.4` loaded as its dependency) registers a function with `RexxRegisterFunctionExe`
@@ -1285,6 +1311,92 @@ fn a_registration_reaches_rexx_start_in_every_link_order() {
         );
     }
 }
+
+/// Every function `librexxapi` exports, from a driver that links it alone, so each call goes
+/// through the library's own entry point. The other drivers link `librexx` too, which defines
+/// the same names. Standard output is the oracle's, measured with the same driver linked with
+/// its `librexxapi` alone and its `librexx` on the loader's path, without which the oracle
+/// translates no macro. In the second run `rxapi` is not found, which is where creating the
+/// session queue and deleting it answer differently.
+#[test]
+fn every_function_of_librexxapi_answers_where_a_program_links_it_alone() {
+    let source = include_str!("classic_api/rexxapi_alone.cpp");
+    for name in names::LIBREXXAPI {
+        assert!(source.contains(name), "the driver does not call {name}");
+    }
+    let binary = driver_linked("rexxapi_alone", "rexxapi_alone", &["-lrexxapi"]);
+    // The API service is found on the path.
+    let path = std::env::join_paths([bin_dir(), "/usr/bin".into(), "/bin".into()])
+        .expect("a PATH")
+        .into_string()
+        .expect("a UTF-8 PATH");
+    let output = run_binary_with(
+        &binary,
+        "rexxapi_alone",
+        &[("macro.rex", "return 1\n")],
+        &[],
+        &[("PATH", path.as_str())],
+        |_| {},
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        REXXAPI_ALONE_STDOUT,
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let output = run_binary_with(
+        &binary,
+        "rexxapi_alone-unserved",
+        &[],
+        &["unserved"],
+        &[("PATH", "/nonexistent")],
+        |_| {},
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "session create 1004 delete 0\n",
+        "{output:?}"
+    );
+}
+
+const REXXAPI_ALONE_STDOUT: &str = "\
+memory 1 free 0 null 0\n\
+function exe 0 again 10 query 0 drop 0 query 30\n\
+function dll 0 again 10 query 0 library's name 30 drop 0 drop 0 drop 30\n\
+subcom exe 0\n\
+\x20 query 0 flag 1 user 0123456789abcdef\n\
+\x20 load 0 drop 0 drop 30\n\
+\x20 query 30 flag 0 user ................\n\
+subcom dll 0\n\
+\x20 query 0 flag 1 user fedcba9876543210\n\
+\x20 other library 30 flag 0 user ................\n\
+\x20 load 30 load none 30 drop other library 30 drop 0\n\
+exit exe 0\n\
+\x20 query 0 flag 1 user ghijklmnopqrstuv\n\
+\x20 as a subcom 30 flag 0 user ................\n\
+\x20 drop 0 drop 30\n\
+exit dll 0\n\
+\x20 query 0 flag 1 user vutsrqponmlkjihg\n\
+\x20 other library 30 flag 0 user ................\n\
+\x20 drop other library 30 drop 0\n\
+macro clear 0 add 0 0 no file 7\n\
+\x20 ONE 0 at 1 two 0 at 2 three 2 at 0\n\
+\x20 reorder 0 none 2 one 0 at 2\n\
+\x20 save all 0 save two 0 drop 0 drop 2\n\
+\x20 one 2 at 0 two 0 at 2\n\
+\x20 clear 0 load two 0\n\
+\x20 one 2 at 0 two 0 at 2\n\
+\x20 clear 0 load one of all 0\n\
+\x20 one 0 at 2 two 2 at 0\n\
+\x20 load no file 5 clear 0 one 2 at 0\n\
+queue create 0 name apiqueue flag 0 open 0 existed 1 open other 0 existed 0\n\
+\x20 exists 0 none 9 add 0 add 0 front 0 bad order 6 query 0 lines 3 query 0 lines 0\n\
+\x20 pull 0 first recent 1 old pull 0 second recent 1 valid 1 longer 0 third line new block 1 free 0 empty 8 old empty 8 bad wait 7\n\
+\x20 add 0 clear 0 query 0 lines 0 delete 0 delete 9 other 0 query 9 lines 0\n\
+session create 0 add 0 query 0 lines 1 delete 0 query 0 lines 1\n\
+shut down 1\n";
 
 /// `RexxCreateInterpreter`'s `REGISTER_LIBRARY` option: the embedder's package table serves a
 /// program's `::requires 'mylib' LIBRARY`, and then a program without the directive. An unknown
@@ -1454,6 +1566,38 @@ fn a_failure_reported_in_flags_is_traced_before_options_syntax() {
          \x20      >>>     \"fail\"\n\
          \x20      +++     \"RC(6)\"\n\
          98.971 98 -1\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// The initialization exit reads the arguments of the program or routine that begins, through the
+/// variable pool's private `PARM` and `PARM.n`, as the termination exit does: of a program started
+/// as a subroutine or as a command, and of a `::ROUTINE`. Measured on the oracle with the same
+/// driver and program.
+#[test]
+fn the_initialization_exit_reads_the_arguments() {
+    let output = run_driver(
+        "iniparm",
+        &[(
+            "calls.rex",
+            "call sub 'a', , 'c'\ncall sub\nreturn\n::routine sub\nreturn\n",
+        )],
+        &["calls.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    let run = "\
+begins PARM 2 'one' 'two'
+begins PARM 3 'a' '' 'c'
+ends PARM 3 'a' '' 'c'
+begins PARM 0
+ends PARM 0
+ends PARM 2 'one' 'two'
+RexxStart 0
+";
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        [run, run].concat(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
@@ -1857,8 +2001,12 @@ fn a_program_callprogram_runs_announces_no_entry() {
         &["p.rex", "q.rex"],
     );
     assert!(output.status.success(), "{output:?}");
-    assert_eq!(String::from_utf8_lossy(&output.stdout), "x\nin r\n");
     let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "x\nin r\n",
+        "{stderr}"
+    );
     let lines: Vec<&str> = stderr.lines().map(str::trim_start).collect();
     assert_eq!(
         lines[..4],
@@ -2117,6 +2265,201 @@ fn a_halt_from_another_thread_reaches_a_native_calls_activity() {
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
         "halt from another thread=0\nresult halted back\n"
+    );
+}
+
+/// The class of [`a_request_names_the_activity_on_a_thread`]'s activities: `loops` until the
+/// activity in `holds` is past its native call, and each reports whether it was halted and its
+/// trace setting then.
+const NAMED_HALT_WORKER: &str = "\
+::class worker
+::method init
+  expose asked
+  use strict arg asked
+::method loops unguarded
+  expose asked
+  signal on halt
+  if arg(1, 'e') then call here arg(1)
+  do until asked~isposted
+    call syssleep .01
+  end
+  call syssleep .05
+  return 'ran on' trace()
+halt: return 'halted' trace()
+::method holds unguarded
+  expose asked
+  signal on halt
+  call hold arg(1)
+  asked~post
+  return 'ran on' trace()
+halt: asked~post
+  return 'halted' trace()
+::method names unguarded
+  expose asked
+  signal on halt
+  rc = askhere()
+  asked~post
+  return rc 'ran on' trace()
+halt: asked~post
+  return rc 'halted' trace()
+";
+
+/// `RexxSetHalt` and `RexxSetTrace` reach the activity on the thread they name and no other: the
+/// main one by the thread that called `RexxStart`, one in a native call by the thread the call
+/// runs on, from another thread and from the call itself, one whose native code ran on a thread
+/// that ran no other's, and the innermost where a native call has called `RexxStart` in turn. A
+/// LINEIN of the standard input goes on waiting where another activity is halted.
+/// Standard output is the oracle's, measured with the same driver built against it.
+// spec: native.threads.named
+#[test]
+fn a_request_names_the_activity_on_a_thread() {
+    let started = "w = .worker~new(.eventsemaphore~new)\nh = w~start('holds', 1)\n\
+                   m = w~loops\nreturn 'main' m '/ held' h~result\n";
+    let held = "w = .worker~new(.eventsemaphore~new)\nl = w~start('loops')\n\
+                m = w~holds(1)\nreturn 'main' m '/ other' l~result\n";
+    let third = "w = .worker~new(.eventsemaphore~new)\nh = w~start('holds', 1)\n\
+                 call syssleep .2\nl = w~start('loops', 2)\n\
+                 m = w~loops\nreturn 'main' m '/ held' h~result '/ third' l~result\n";
+    let itself = "w = .worker~new(.eventsemaphore~new)\nh = w~start('names')\n\
+                  m = w~loops\nreturn 'main' m '/ itself' h~result\n";
+    let reader = "signal on halt\nw = .worker~new(.eventsemaphore~new)\n\
+                  h = w~start('holds', 1)\n\
+                  do until noted() > 0; call syssleep .01; end\nl = linein()\n\
+                  return 'main read' l '/ held' h~result\n\
+                  halt: return 'main halted / held' h~result\n";
+    let nested = "signal on halt\nn = nested('signal on halt; call hold 1; return ' ||,\n\
+                  '\"ran on\"; halt: return \"halted\"')\ndo 3; nop; end\n\
+                  return 'main ran on' trace() '/ nested' n\n\
+                  halt: return 'main halted / nested' n\n";
+    for (name, program, which, what, expected) in [
+        (
+            "started",
+            started,
+            "0",
+            "halt",
+            "asked=0\nmain halted N / held ran on N\n",
+        ),
+        (
+            "started",
+            started,
+            "1",
+            "halt",
+            "asked=0\nmain ran on N / held halted N\n",
+        ),
+        (
+            "held",
+            held,
+            "0",
+            "halt",
+            "asked=0\nmain halted N / other ran on N\n",
+        ),
+        (
+            "held",
+            held,
+            "1",
+            "halt",
+            "asked=0\nmain halted N / other ran on N\n",
+        ),
+        (
+            "third",
+            third,
+            "2",
+            "halt",
+            "asked=0\nmain ran on N / held ran on N / third halted N\n",
+        ),
+        (
+            "itself",
+            itself,
+            "-1",
+            "halt",
+            "main ran on N / itself 0 halted N\n",
+        ),
+        (
+            "reader",
+            reader,
+            "1",
+            "read",
+            "asked=0\nmain read a line / held halted N\n",
+        ),
+        (
+            "nested",
+            nested,
+            "0",
+            "halt",
+            "asked=0\nmain ran on N / nested halted\n",
+        ),
+        (
+            "started",
+            started,
+            "0",
+            "trace",
+            "asked=0\nmain ran on ?R / held ran on N\n",
+        ),
+        (
+            "started",
+            started,
+            "1",
+            "trace",
+            "asked=0\nmain ran on N / held ran on ?R\n",
+        ),
+        (
+            "held",
+            held,
+            "1",
+            "trace",
+            "asked=0\nmain ran on ?R / other ran on N\n",
+        ),
+        (
+            "itself",
+            itself,
+            "-1",
+            "trace",
+            "main ran on N / itself 0 ran on ?R\n",
+        ),
+    ] {
+        let source = format!("{program}{NAMED_HALT_WORKER}");
+        let output = run_driver(
+            "namedhalt",
+            &[("named.rex", &source)],
+            &[
+                "named.rex",
+                which,
+                what,
+                if name == "third" { "2" } else { "1" },
+            ],
+        );
+        assert!(output.status.success(), "{name} {which} {what}: {output:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            expected,
+            "{name} {which} {what}"
+        );
+    }
+}
+
+/// The thread of native calls that have returned names each activity that made one there: here
+/// two activities note their thread, which is one thread, and both are halted, while the main
+/// activity, which made none, runs on. The oracle halts the one that noted the thread last
+/// (Deviation 23).
+// spec: native.threads.named.deviation.23
+#[test]
+fn a_thread_that_ran_native_calls_names_each_activity_that_made_one() {
+    let program = "w = .worker~new(.eventsemaphore~new)\nh = w~start('holds', 1)\n\
+                   call syssleep .2\nf = w~start('loops', 2)\ns = w~start('loops', 2)\n\
+                   m = w~loops\nreturn 'main' m '/ held' h~result ||,\n\
+                   ' / first' f~result '/ second' s~result\n";
+    let source = format!("{program}{NAMED_HALT_WORKER}");
+    // A directory of its own, since the test above runs the driver at the same time.
+    let output = run_binary(
+        &driver("namedhalt"),
+        "namedhalt-shared",
+        &[("named.rex", &source)],
+        &["named.rex", "2", "halt", "3"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "asked=0\nmain ran on N / held ran on N / first halted N / second halted N\n"
     );
 }
 
@@ -2627,7 +2970,7 @@ fn a_sigint_during_rexx_start_halts_the_program_not_the_process() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        "before\nsleeping\nafter rc=-4 short=-4 result=(null)\nhandler afterwards: installed\n"
+        "before\nsleeping\nafter rc=-4 short=-4 result=(null)\nhandler afterwards: default\n"
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
@@ -2638,8 +2981,99 @@ fn a_sigint_during_rexx_start_halts_the_program_not_the_process() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        "before\nsleeping\nafter rc=0 short=0 result=halted\nhandler afterwards: installed\n"
+        "before\nsleeping\nafter rc=0 short=0 result=halted\nhandler afterwards: default\n"
     );
+}
+
+/// The signals of a host whose programs have ended do what the host has them do: its SIGTERM and
+/// SIGPIPE end it, the SIGINT it ignores stays ignored, a handler of its own is called, and an
+/// action it changed while a program ran stays. A SIGTERM that a program takes as a HALT, trapped
+/// or not, spares it. While an instance lives, a signal halts the program it runs, also once a
+/// `RexxStart` beside it has ended or a signal has come while it ran none, and SIGTERM ends a host
+/// whose instance runs none, one whose program ends before it takes the HALT, and a child forked
+/// while a program runs or an instance lives. The oracle keeps its own handlers and an ignored
+/// SIGPIPE in every case, the one that replaced the host's handler included, and swallows each
+/// signal but the one whose action the host changed while a program ran.
+// spec: native.threads.halt, native.threads.signals
+// spec: native.threads.signals.deviation.298
+#[test]
+fn a_hosts_signals_are_its_own_once_its_programs_have_ended() {
+    const HANGUP: i32 = 1;
+    const INTERRUPT: i32 = 2;
+    const PIPE: i32 = 13;
+    const TERMINATE: i32 = 15;
+    let live = "while the instance lives: installed installed installed ignored\n\
+                called: halted\ncalled: halted\n";
+    let before = "ignored default default default\n";
+    for (case, signal, ends, expected) in [
+        ("ended", TERMINATE, true, format!("at the end: {before}")),
+        ("ended", HANGUP, true, format!("at the end: {before}")),
+        ("ended", PIPE, true, format!("at the end: {before}")),
+        (
+            "ended",
+            INTERRUPT,
+            false,
+            format!("at the end: {before}alive\n"),
+        ),
+        (
+            "handler",
+            TERMINATE,
+            false,
+            "at the end: ignored own default default\nown handler\nalive\n".to_owned(),
+        ),
+        (
+            "changed",
+            TERMINATE,
+            false,
+            "at the end: ignored own default ignored\nown handler\nalive\n".to_owned(),
+        ),
+        (
+            "idle",
+            TERMINATE,
+            true,
+            format!("{live}at the end: installed installed installed ignored\n"),
+        ),
+        (
+            "idle",
+            INTERRUPT,
+            false,
+            format!("{live}at the end: installed installed installed ignored\nalive\n"),
+        ),
+        (
+            "terminated",
+            TERMINATE,
+            true,
+            format!("{live}at the end: {before}"),
+        ),
+        (
+            "forks",
+            TERMINATE,
+            true,
+            "a child of a native function: ended\na child beside an idle instance: ended\n\
+             called: halted\nat the end: installed installed installed ignored\n"
+                .to_owned(),
+        ),
+        ("fails", TERMINATE, true, String::new()),
+        (
+            "takes",
+            INTERRUPT,
+            false,
+            format!("trapped: halted\nuntrapped: -4\nat the end: {before}alive\n"),
+        ),
+    ] {
+        let output = run_driver("hostsignals", &[], &[case, &signal.to_string()]);
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            expected,
+            "{case} {signal}: {output:?}"
+        );
+        // The runner answers for a program that a signal ended as a shell does.
+        assert_eq!(
+            output.status.code(),
+            Some(if ends { 128 + signal } else { 0 }),
+            "{case} {signal}"
+        );
+    }
 }
 
 /// The family driver's standard output. The version line is the first line of correxxt's own banner (Deviation 96).
@@ -2675,6 +3109,11 @@ instore ran b
 instore image: rc=0 short=0 result=is b len=4
 macrospace missing: rc=-3 short=-3 result=preset len=16
 instore bad: rc=-35 short=-35 result=preset len=16
+text as image: rc=-3 short=-3 result=preset len=16
+image kept: yes
+instore ran d
+text as image, with source: rc=0 short=0 result=is d len=4
+image replaced: yes
 translate instore rc=0 image=yes
 instore ran c
 translated image: rc=0 short=0 result=is c len=4
@@ -2710,6 +3149,8 @@ Error 3.1:  ⟨3.1¦nores.rex⟩
      1 *-* if then
 Error 35 running ibad line 1:  ⟨35⟩
 Error 35.929:  ⟨35.929⟩
+Error 3:  ⟨3⟩
+Error 3.1:  ⟨3.1¦itext⟩
      2 *-* if then
 Error 35 running {dir}/bad.rex line 2:  ⟨35⟩
 Error 35.929:  ⟨35.929⟩

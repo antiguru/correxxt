@@ -108,22 +108,29 @@ SysRequestMutexSem with no time limit and the wait for a command of the activity
 that the program began on, and can leave the other waits waiting for ever; its
 LINEIN on a named pipe goes on waiting until a line end or the end of the input
 comes. A halted wait for a command sets RC to -4, where ooRexx's RC is
-unpredictable. When native code asks for a halt of every activity, that halt
-wakes the same waits, and ends a LINEIN, CHARIN, CHARS or LINES waiting for
-input of a named pipe and a LINEIN or CHARIN waiting for the standard input, and
-ooRexx ends none of them. A `halt` sent to the message an activity runs ends
-that activity's LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe,
-and its LINEIN or CHARIN waiting for the standard input, in the same way, with
-the state `ERROR:4` for LINEIN and CHARIN, each keeping
+unpredictable. When native code asks for a halt of every activity, or with
+`RexxSetHalt` of the one on a thread, that halt wakes the same waits, and ends a
+LINEIN, CHARIN, CHARS or LINES waiting for input of a named pipe and a LINEIN or
+CHARIN waiting for the standard input, and ooRexx ends none of them. A `halt`
+sent to the message an activity runs ends that activity's LINEIN, CHARIN, CHARS
+or LINES waiting for input of a named pipe, and its LINEIN or CHARIN waiting for
+the standard input, in the same way, with the state `ERROR:4` for LINEIN and
+CHARIN, each keeping
 what it had taken for the next read, as on a signal; ooRexx goes on waiting. Such
 a `halt` ends the activity's wait in SysSleep, for a GUARD WHEN condition, for a
 semaphore or for a command too, as a signal's halt does, and ooRexx takes it
-only once the wait has ended. The LINEIN wait was added by the owner on
+only once the wait has ended. A `halt` sent to a message, or one that native
+code asks for, ends the command too: its process and all that descend from it
+are interrupted with SIGINT, so that one that ignores SIGINT, or that a shell
+started with `&`, runs on. On Windows they are terminated, those started with
+`start /b` too, except for those not on the interpreter's console. A signal's
+halt leaves the command alone, as ooRexx does, since Ctrl-C reaches it by
+itself. The LINEIN wait was added by the owner on
 2026-12-21 (#1960), and the `halt` of a waiting read, by a message's `halt` or
 by native code, was ruled by the owner on 2026-12-25; that a halted CHARIN keeps
 what it had taken, and that a message's `halt` ends the other waits, on
-2026-12-26 (#2305); that it ends a wait for the standard input, on 2026-12-27
-(#2358).
+2026-12-26 (#2305); that a `halt` ends the command, and that it ends a wait for
+the standard input (#2358), on 2026-12-27.
 
 ## 11. SIGPIPE in a command's child
 
@@ -148,13 +155,13 @@ The others now run during the read, as in ooRexx
 
 ## 14. A nested wait once no thread is left for the others
 
-Where an activity waits inside a nested construct, such as INTERPRET, a method
-that `run` runs, a package's prologue or the installation of a `::REQUIRES`,
-the other activities go on, as in ooRexx, on a thread that the interpreter
-gives them. At most 256 such waits get one at a time, 4 on a 32-bit platform
-and fewer where the process may use little address space. At a wait beyond
-these, where the system gives no further thread, and at a wait
-in a callback ([Deviation 178](r:native.threads.attach.deviation.178)), the
+Where an activity waits inside a nested construct, such as the comparator of a
+sort, a method that `run` runs, a package's prologue or the installation of a
+`::REQUIRES`, the other activities go on, as in ooRexx, on a thread that the
+interpreter gives them. At most 256 such waits get one at a time, 4 on a 32-bit
+platform and fewer where the process may use little address space. At a wait
+beyond these, where the system gives no further thread, and at a wait in a
+callback ([Deviation 178](r:native.threads.attach.deviation.178)), the
 activities suspended beneath the wait go on only once it has ended. A wait for
 something, such as a lock, a result, the change of a variable, a line of a
 queue or the end of a package's prologue, that only such an activity can
@@ -164,24 +171,23 @@ where the wait provably never ends: while no native code from outside the
 interpreter can run, as [the rule of Deviation
 20](r:conc.activities.deviation.20) defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. One
-wait is refused at once even then: where no thread is left, a wait in a callback
-of a library's call that only the activity which the callback stopped can end
-([rule](r:native.threads.blocking)). A
-wait another process may end always goes on: for a line of a queue the API
-service holds, for a command's end, or for sockets without a timeout. Once it
-has waited five seconds with nothing else left to run, a line on stderr says
-so, and the program otherwise runs as it would without the line. A HALT the
-host asks for ends such a wait where it ends the same wait elsewhere. Under a
-`SIGNAL ON HALT` trap that HALT runs the trap's handler, while in ooRexx a wait
-for a result ends first in the error the activity beneath ends in, and the
-program ends with exit code 252. A HALT sent to an activity that is suspended
-so is taken only once the wait above it has ended, where ooRexx takes it at the
-activity's next clause, and two activities that then busy-wait on each other
-never end. A trace line's delivery that holds a guard and spins inside a nested
-construct until another activity acts ([the locks page's
-rule](r:conc.locks.trace.deviation.14)) keeps the others from running whether
-or not a thread is left, and follows the same switch: it is refused only while
-no such code is present.
+wait is refused at once even then: where no thread is left, a wait in a
+callback of a library's call that only the activity which the callback stopped
+can end ([rule](r:native.threads.blocking)). A wait another process may end
+always goes on: for a line of a queue the API service holds, for a command's
+end, or for sockets without a timeout. Once it has waited five seconds with
+nothing else left to run, a line on stderr says so, and the program otherwise
+runs as it would without the line. A HALT the host asks for ends such a wait
+where it ends the same wait elsewhere. Under a `SIGNAL ON HALT` trap that HALT
+runs the trap's handler, while in ooRexx a wait for a result ends first in the
+error the activity beneath ends in, and the program ends with exit code 252. A
+HALT sent to an activity that is suspended so is taken only once the wait above
+it has ended, where ooRexx takes it at the activity's next clause, and two
+activities that then busy-wait on each other never end. A trace line's delivery
+that holds a guard and spins inside a nested construct until another activity
+acts ([the locks page's rule](r:conc.locks.trace.deviation.14)) keeps the
+others from running whether or not a thread is left, and follows the same
+switch: it is refused only while no such code is present.
 
 On a 32-bit platform the stack of each thread that such a wait gets takes the
 address space of about 255 activities. There about 3,770 activities can be
@@ -203,9 +209,9 @@ call is blocked, every other activity waits. In ooRexx the others run
 ([rule](r:conc.activities.deviation.16)). An `OPEN` for reading of a FIFO that
 waits for a writer is not among them: the others run during it, as in ooRexx
 ([rule](r:bif.stream.open.fifo)), and neither are LINEIN, CHARIN, CHARS, LINES
-and ARRAYIN waiting for input of a named pipe that was not opened as a stream
-of records ([rule](r:bif.linein.transient)). Narrowed by the owner on
-2026-12-25, for `OPEN` and for LINEIN and CHARIN.
+and ARRAYIN waiting for input of a named pipe, also one opened as a stream of
+records ([rule](r:bif.linein.transient)). Narrowed by the owner on 2026-12-25,
+for `OPEN` and for LINEIN and CHARIN, and on 2026-12-26 for streams of records.
 
 ## 17. Withdrawn
 
@@ -272,9 +278,14 @@ from another activity lands.
 ## 23. Threads of native calls
 
 Successive native calls of one activity may run on different threads, so a
-thread-affine extension sees more than one thread. ooRexx keeps each
-activity on one thread. The depth at which recursion through native callbacks
-raises `11.1` differs too.
+thread-affine extension sees more than one thread, and one thread may run the
+native calls of several activities. `RexxSetHalt`, `RexxSetTrace` and
+`RexxResetTrace` naming the thread of a native call that has returned therefore
+reach every activity whose native code has run on that thread. ooRexx keeps each
+activity on one thread, so that the thread names that activity alone. Once the
+program has ended, `RexxSetHalt` naming such a thread answers 1, where ooRexx
+answers 0 and halts nothing. The depth at which recursion through native
+callbacks raises `11.1` differs too.
 
 ## 24. A call context used by another activity
 
@@ -2215,8 +2226,8 @@ slice ([rule](r:native.threads.blocking.deviation.235)); a call that returns
 within the slice runs no other activity. ooRexx runs each activity on its own
 thread, so the others run throughout the call. Once the call has returned, its
 activity goes on as a ready activity does, also where the thread running the
-others is inside a nested construct, such as INTERPRET, a method that `run` runs
-or an `UNINIT` method that a collection runs; ooRexx lets it go on at once. At
+others is inside a nested construct, such as a method that `run` runs or an
+`UNINIT` method that a collection runs; ooRexx lets it go on at once. At
 most 128 callbacks of such calls are under way at a time, 2 on a 32-bit
 platform, and no more than one for each 1.5 GiB of address space that the
 process may use. One more begins once another has returned, or after a second in
@@ -2866,3 +2877,125 @@ the halt came, as for a signal. ooRexx goes on waiting until the call answers,
 which for a connection or data that never comes is for ever
 ([rule](r:rxsock.sockets.deviation.293)). Ruled by the owner on 2026-12-26
 (#1690).
+
+## 294. A HALT while a trace line is written or a pause reads its line
+
+A HALT asked for while the interpreter writes a trace line to the standard
+error or the standard output, or reads the line typed at an interactive trace
+pause, belongs to the traced clause, so that the program's `SIGNAL ON HALT` or
+`CALL ON HALT` traps it ([rule](r:conc.halt.deviation.294)). ooRexx takes it in
+its own code that writes the line or reads the input, where the program's trap
+does not apply: under `TRACE ?R` or `TRACE R`, a Ctrl-C usually ends the program
+with `4.1` reported at a line of ooRexx's built-in code, though the program
+traps HALT. Ruled by the owner on 2026-12-26.
+
+## 295. Help for the command
+
+`rexx -h` and `rexx --help` with no program write a help text that lists the
+option words to standard output and end with the status 0
+([rule](r:env.invocation.deviation.295)). ooRexx gives the usage text and the
+status 255 for them, as for any option word that it does not know. A command
+that names a program runs it on both. Ruled by the owner on 2026-12-26.
+
+## 296. PROGRAM of an error that a native routine returns to its host
+
+The condition object of a SYNTAX with which a native routine or method returns
+to a host that called it, with no Rexx code running, has a `PROGRAM` that is
+the null string, as that of any other error of such a host's calls has
+([rule](r:cond.information.object.unpositioned.deviation.296)). ooRexx's object
+has no `PROGRAM` entry there, and the null string for the others, such as a
+`CallProgram` that finds no program. Ruled by the owner on 2026-12-27.
+
+## 297. A condition that a host raises itself
+
+A condition that a host raises by name with `RaiseCondition`, with no Rexx code
+and no native routine running, is held until the host clears it, so that
+`CheckCondition` and `GetConditionInfo` answer it
+([rule](r:native.calls.condition.deviation.297)). ooRexx holds a `SYNTAX` only,
+and drops any other, a `HALT` included. Ruled by the owner on 2026-12-27.
+
+## 298. A host's signals once its programs have ended
+
+A host's SIGINT, SIGTERM, SIGHUP and SIGPIPE have the actions the host gave them
+again once the last program that it ran with `RexxStart` and the last instance
+it created have ended, so that a SIGTERM ends a server that has run a program,
+and so does one that comes while an instance lives and runs no program, or that
+the program ends without taking. A child that the host forks has them too. A
+handler that the host has set itself is never replaced
+([rule](r:native.threads.signals.deviation.298)). ooRexx replaces the actions
+with the first program or instance, a handler of the host's own included, and
+leaves its own in place, so that from then on the signals halt the program that
+runs, and do nothing where none does. Ruled by the owner on 2026-12-27.
+
+## 299. The RexxUtil semaphore functions on macOS
+
+SysCreateEventSem and the other semaphore functions of RexxUtil are provided on
+macOS as on every other system
+([rule](r:util.syseventsem.deviation.299)). ooRexx has none of them there, and
+a call raises 43.1. Ruled by the owner on 2026-12-27 (#2362).
+
+## 300. The RexxUtil semaphore functions on Windows
+
+The semaphore functions of RexxUtil follow the same rules on Windows as on Linux
+and macOS ([rule](r:util.syseventsem.deviation.300)). On Windows, those of
+ooRexx keep one post at the most, give a lock an owner that can take it again,
+answer `288` for a release by anyone else and `258` where the time of a wait ran
+out, and wait without a limit for a time below 0. SysCreateEventSem makes a
+semaphore for the null string there, and SysPulseEventSem exists. ooRexx
+deprecates these functions. Ruled by the owner on 2026-12-27 (#2362).
+
+## 301. SETLOCAL and ENDLOCAL on Windows
+
+SETLOCAL saves the directory and the environment variables on Windows too and
+answers `1`, and ENDLOCAL puts them back, as does the end of a routine or a
+method ([rule](r:bif.setlocal.deviation.301)). ooRexx documents both functions
+for Linux only: on Windows they answer `0` and do nothing. Ruled by the owner
+on 2026-12-27 (#2362).
+
+## 302. A file that another stream has open, on Windows
+
+On Windows, a file that a stream of the program has open can be opened, read,
+written, moved and deleted, as on other systems
+([rule](r:bif.stream.deviation.302)). ooRexx opens a file for itself alone there,
+unless the options `SHARED`, `SHAREREAD` or `SHAREWRITE` say otherwise, so that
+a second stream gets `ERROR:13` or reads nothing, also in one program. Ruled by
+the owner on 2026-12-27 (#2362).
+
+## 303. A slash before the file name of a caller on Windows
+
+On Windows, a program loaded by a name such as `C:/dir/called.rex` finds the
+programs in its own directory ([rule](r:env.search.caller.deviation.303)).
+ooRexx on Windows doesn't look there when `new` or `newFile` of `Routine` was
+given a name whose last separator is `/`, and `findProgram` answers `.nil`. It
+does after `rexx C:/dir/called.rex` and `call 'C:/dir/called.rex'`. Its manual
+names the caller's directory as the first place of the search, so this is a bug
+of ooRexx, upstream bug #2346. Ruled by the owner on 2026-12-27 (#2362).
+
+## 304. A temporary name that Windows does not allow
+
+On Windows, SysTempFileName answers the null string where every name that the
+template can make has a character that Windows allows in no name, such as a `?`
+that the call did not make the filler
+([rule](r:util.systempfilename.deviation.304)). ooRexx answers such a name,
+which no file can have. Ruled by the owner on 2026-12-27 (#2362).
+
+## 305. Names, arguments and the environment are UTF-8 on Windows
+
+On Windows, the names of files, the arguments of the program and the
+environment variables are strings in UTF-8
+([rule](r:conv.string.deviation.305)). ooRexx uses the ANSI code page of the
+system. Every file can be named and every argument read in correxxt, where
+ooRexx gives a `?` for a character outside the code page. A program saved in
+code page 1252 that names a file with `ü` finds the file in ooRexx and not in
+correxxt; saved in UTF-8, it is the other way round. Ruled by the owner on
+2026-12-27 (#2362).
+
+## 308. A registration that names nothing to call
+
+A host that registers a function, a subcommand handler or an exit handler with a
+`NULL` entry point, or with a `NULL` library or procedure name, gets `1001`, and
+nothing is registered
+([rule](r:native.header.classic-functions.deviation.308)). ooRexx answers `0` for
+a `NULL` entry point and holds the name as registered, though no program can call
+it, and it crashes for a `NULL` library or procedure name (upstream bug #2347).
+Ruled by the owner on 2026-12-28.

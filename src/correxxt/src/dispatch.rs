@@ -4391,7 +4391,7 @@ impl Interp {
             let opened = std::mem::take(&mut callee.streams);
             self.recycle_activation(callee);
             if let Some(opened) = opened.filter(|table| !table.is_empty()) {
-                self.close_opened_streams(opened.into_values().map(|entry| entry.object()));
+                self.close_opened_streams(opened.objects());
             }
             return None;
         };
@@ -4867,18 +4867,24 @@ impl Interp {
         begun: bool,
     ) -> Result<Option<Option<ObjRef>>, Failure> {
         let frameless = self.frameless_unknown(resolution, receiver, behaviour);
-        // A read of an entry a `Directory` or `StringTable` of the base class
-        // answers through its primitive `UNKNOWN` uses neither the forwarded
-        // arguments nor the message name as an object, so neither is built.
-        if frameless == Some(Frameless::Hash) && !name.ends_with(b"=") {
+        // An entry of a `Directory` or `StringTable` of the base class, read
+        // or written through its primitive `UNKNOWN`, uses neither the
+        // forwarded arguments' array nor the message name as an object, so
+        // neither is built.
+        if frameless == Some(Frameless::Hash) {
             let frame = self.roots.activity_mut().push_frame();
-            let read = pinned!(
+            let entry = pinned!(
                 self,
                 crate::pinning::PinKind::Unknown,
-                hash::unknown_entry_read(self, receiver, name)
+                if name.ends_with(b"=") {
+                    let item = args.first().copied().flatten();
+                    hash::unknown_entry_write(self, receiver, name, item)
+                } else {
+                    hash::unknown_entry_read(self, receiver, name)
+                }
             );
             self.roots.activity_mut().pop_frame(frame);
-            return read.map(Some);
+            return entry.map(Some);
         }
         // **Each of the forward's arguments is rooted, and only the array's
         // root has a witness.** `alloc_with` collects *before* it allocates,

@@ -70,7 +70,7 @@ jobs:
           test ! -e third_party
           test ! -e build && test ! -L build
       - name: Install nextest
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: nextest@0.9.150
       - name: Archive the test binaries
@@ -101,6 +101,9 @@ jobs:
         # `test_preflight.py` runs before any rexx is built, so it stays Python; its own
         # controls run here with the other script tests.
         run: python3 scripts/test_preflight_tests.py
+      - name: Check the coverage summary
+        # `coverage.yml` never runs on a pull request, so the controls of its script run here.
+        run: python3 scripts/coverage_summary_tests.py
       - name: Check the standalone filter names
         # Every test the `standalone` profile filters out must still exist in the archive, so a
         # renamed test cannot silently leave the upstream set. A step here, not a test, because
@@ -177,7 +180,7 @@ jobs:
           name: nextest-archive
           path: .
       - name: Install nextest
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: nextest@0.9.150
       - name: Install svn
@@ -217,7 +220,7 @@ jobs:
           name: nextest-archive
           path: .
       - name: Install nextest
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: nextest@0.9.150
       - name: Spec examples against the oracle
@@ -255,7 +258,7 @@ jobs:
           name: nextest-archive
           path: .
       - name: Install nextest
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: nextest@0.9.150
       - name: Ignored attached-thread tests
@@ -462,7 +465,8 @@ jobs:
 
   # The `pinning` feature's reports, which the archive above is not built with: the
   # PinReport witnesses (which Rust frames keep an activity pinned where it parks), the
-  # scheduler's unit tests under the feature, and the pinning report over the corpus.
+  # scheduler's unit tests under the feature, and the pinning report over the corpus. The
+  # browser module's `ir-view` feature has its unit tests here too, which saves it a build.
   pinning:
     name: pinning reports
     needs: [third-party]
@@ -484,16 +488,16 @@ jobs:
           key: ${{ needs.third-party.outputs.key }}
           fail-on-cache-miss: true
       - name: Install nextest
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: nextest@0.9.150
       - name: Install svn
         run: scripts/apt-install.sh subversion
       - name: Cargo clippy with pinning
-        run: cargo clippy --locked -p correxxt --all-targets --features pinning -- -D warnings
+        run: cargo clippy --locked -p correxxt --all-targets --features pinning,ir-view -- -D warnings
       - name: Pinning tests
         run: >
-          cargo nextest run --locked -p correxxt --features pinning --profile ci
+          cargo nextest run --locked -p correxxt --features pinning,ir-view --profile ci
           --lib --test concurrency_tests --test corpus
           -E 'kind(lib) | (binary(concurrency_tests) & test(/^measured::/)) | (binary(corpus) & test(=pinning_report_over_the_corpus))'
 
@@ -508,7 +512,7 @@ jobs:
           submodules: true
       - uses: actions-rust-lang/setup-rust-toolchain@v2
       - name: Install nextest
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: nextest@0.9.150
       - name: Check the generated tables
@@ -566,7 +570,7 @@ jobs:
           name: nextest-archive
           path: .
       - name: Install nextest
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: nextest@0.9.150
       - name: Install svn
@@ -637,7 +641,7 @@ jobs:
           test -d ootest
           test -d oodocs
       - name: Install nextest
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: nextest@0.9.150
       - name: Install svn
@@ -739,7 +743,7 @@ jobs:
           # See the build job.
           key: no-submodule-i686
       - name: Install nextest
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: nextest@0.9.150
       - name: Put the 32-bit compiler wrappers first
@@ -826,9 +830,11 @@ jobs:
   # loads it, for `wasm32-unknown-unknown`, through `wasm-bindgen` at the version `Cargo.lock`
   # pins, with the module's and its script glue's sizes in the job's summary; the glue and the
   # module are then loaded in Node and asked for two programs' spans, and the book's script
-  # (`spec/assets/rexx-highlight.js`) highlights a page of blocks with them.
+  # (`spec/assets/rexx-highlight.js`) highlights a page of blocks with them. Then the interpreter
+  # (`src/browser`), for `wasm32-wasip1`, whose module runs a few programs in Node, and the tutorial
+  # (`tutorial/`) with both: its lessons in Node and its pages in Chrome.
   wasm:
-    name: wasm highlighter
+    name: wasm highlighter, interpreter and tutorial
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -836,7 +842,7 @@ jobs:
           submodules: false
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          target: wasm32-unknown-unknown
+          target: wasm32-unknown-unknown,wasm32-wasip1
           components: clippy
           cache-key: wasm
       - name: Clippy for wasm32
@@ -857,7 +863,7 @@ jobs:
           echo "version=$(cargo tree --locked -p correxxt-highlight --target wasm32-unknown-unknown
           -e normal --depth 1 --prefix none | awk '$1 == "wasm-bindgen" { print substr($2, 2) }')"
           | tee -a "$GITHUB_OUTPUT"
-      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: wasm-bindgen-cli@${{ steps.bindgen.outputs.version }}
       - name: Generate the script glue
@@ -878,6 +884,24 @@ jobs:
           cp "$RUNNER_TEMP/highlight/correxxt_highlight_bg.wasm" "$RUNNER_TEMP/book/rexx-highlight.wasm"
           cp "$RUNNER_TEMP/highlight/correxxt_highlight.js" "$RUNNER_TEMP/book/rexx-highlight-glue.js"
           node scripts/check-highlight-page.cjs "$RUNNER_TEMP/book"
+      - name: Clippy of the interpreter's module
+        # The `cfg` arms of this target are compiled in no other job.
+        run: cargo clippy --locked -p correxxt-browser --target wasm32-wasip1 -- -D warnings
+      - name: Build the interpreter's module
+        run: |
+          cargo build --locked --profile wasm -p correxxt-browser --target wasm32-wasip1
+          f=target/wasm32-wasip1/wasm/correxxt-browser.wasm
+          echo "$(basename "$f"): $(wc -c < "$f") bytes, $(gzip -9c "$f" | wc -c) gzipped" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The module runs programs
+        run: node scripts/check-wasm-module.mjs target/wasm32-wasip1/wasm/correxxt-browser.wasm
+      - name: Build the tutorial's page
+        run: |
+          tutorial/build.sh
+          test -f tutorial/page/rexx-highlight.wasm
+      - name: The tutorial's lessons do what they say
+        run: node tutorial/test.mjs
+      - name: The tutorial and the playground work in Chrome
+        run: node tutorial/test-page.mjs
 
   # Every loop compiled at its first pass (`--cfg jit_eager`), so that the specification's
   # examples and the differential corpus, whose loops seldom reach the JIT's threshold, check that

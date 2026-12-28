@@ -1,5 +1,6 @@
 use super::*;
 use crate::Activation;
+use crate::loaded::LoadedProgram;
 use crate::plan::{BodyKey, ProgramId};
 use correxxt_parse::{Program, parse_program};
 
@@ -8,8 +9,8 @@ use correxxt_parse::{Program, parse_program};
 /// activation without the full instruction loop. Copied rather than
 /// shared, matching every other test module in this crate (`eval.rs`,
 /// `plan.rs`, `stem.rs` each keep their own).
-fn activate(interp: &mut Interp, program: Program) -> Rc<Program> {
-    let program = Rc::new(program);
+fn activate(interp: &mut Interp, program: Program) -> Rc<LoadedProgram> {
+    let program = Rc::new(LoadedProgram::from(program));
     let program_id = interp.programs.insert(Rc::clone(&program));
     let plan = interp.plan_for(
         BodyKey {
@@ -46,7 +47,7 @@ fn run_source_with_directives(
     source: &[u8],
 ) -> Result<Option<ObjRef>, Failure> {
     let program = parse_program(source.to_vec()).expect("test program parses");
-    let program = Rc::new(program);
+    let program = Rc::new(LoadedProgram::from(program));
     let program_id = interp.programs.insert(Rc::clone(&program));
     interp.install_directives(program_id, &program)?;
     let plan = interp.plan_for(
@@ -158,9 +159,10 @@ fn a_stale_native_frame_token_is_refused() {
             caller: Some(caller),
             callerless: false,
             id,
-            packaged: false,
+            package: None,
             guard: crate::guards::CallGuard::Free,
             lends: 0,
+            base: false,
             handler: false,
             temps_floor: 0,
         })
@@ -485,6 +487,30 @@ fn an_interpreted_literal_is_released_with_its_chunk() {
     assert_eq!(passes(3), passes(1));
 }
 
+/// The literals of `INTERPRET`s that two activities run by turns, each waiting
+/// inside its text while the other's begins or ends, are released with their
+/// chunks: ten passes leave no more immortal than one does.
+#[test]
+fn interpreted_literals_of_interleaved_texts_are_released() {
+    let passes = |n: u32| {
+        let source = format!(
+            "a = .w~new~start('go', 'a')\nb = .w~new~start('go', 'b')\n\
+             a~wait\nb~wait\nsay 'ran'\n\
+             ::class w\n::method go\n  use arg tag\n  do i = 1 to {n}\n    \
+             text = copies(tag, 50)i\n    \
+             interpret 'x = \"p'text'\"; call SysSleep 0.001; y = \"q'text'\"; call SysSleep 0'\n  \
+             end\n"
+        );
+        let (outcome, held) = crate::run_program_inspected(source.into_bytes(), |interp| {
+            interp.collect_now();
+            interp.heap.immortal_count()
+        });
+        assert_eq!(String::from_utf8_lossy(&outcome.stdout), "ran\n");
+        held.expect("the program ended")
+    };
+    assert_eq!(passes(10), passes(1));
+}
+
 /// What a program that issues `n` commands under a stored `ADDRESS ... WITH`
 /// configuration leaves held once it ended: the copies call sites pin, the
 /// site holds, and (after a collection) the immortal objects. The stored
@@ -748,7 +774,7 @@ fn building_a_programs_package_charges_it() {
     let mut interp = Interp::new();
     interp.bootstrap_library().expect("library");
     let program = parse_program(b"nop\n".to_vec()).expect("parses");
-    let id = interp.load_program(Rc::new(program));
+    let id = interp.load_program(Rc::new(LoadedProgram::from(program)));
     let before = interp.heap.charge_body_bytes(0);
     interp
         .package_object(crate::plan::Package::Program(id))

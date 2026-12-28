@@ -77,16 +77,6 @@ const REST_LEFT_OUT: &[(&str, &str, &str)] = &[
         "TEST_UNINIT_CLASS",
         "loops until a weak reference is cleared, which here it is not before memory runs out",
     ),
-    (
-        "base/keyword/RAISE.testGroup",
-        "TEST_SYNTAX_DEFAULT_ADDITIONAL_SURVIVES_A_GARBAGE_COLLECTION",
-        "a single-activity loop with nothing to interleave, too slow in process against the oracle-scaled deadline (#2045); the suite gate runs it",
-    ),
-    (
-        "base/keyword/RAISE.testGroup",
-        "TEST_SYNTAX_NUMBER_SURVIVES_A_GARBAGE_COLLECTION",
-        "a single-activity loop with nothing to interleave, too slow in process against the oracle-scaled deadline (#2045); the suite gate runs it",
-    ),
 ];
 
 /// The runs here, by group, part and mode, that need not be an outcome
@@ -1501,6 +1491,16 @@ mod sim_gate {
         (path, cwd, side, overrides)
     }
 
+    /// `run` of a program row with its run directory below `scratch` and the
+    /// repository's path replaced as [`relative`] replaces them, so a recorded
+    /// outcome holds in every checkout.
+    fn without_paths(run: Run, scratch: &Path) -> Run {
+        let root = repo_root()
+            .canonicalize()
+            .expect("the repository's own path");
+        relative(relative(run, &scratch.join("p")), &root)
+    }
+
     /// One run here of `row` under `mode`, its copy below `scratch`.
     fn run_here(
         row: &Row,
@@ -1524,7 +1524,7 @@ mod sim_gate {
                 .map(|(name, value)| (name.into_bytes(), value.into_bytes()))
                 .collect();
             environment.sort();
-            return run_crate_process(
+            let mut ran = run_crate_process(
                 &[path.to_string_lossy().into_owned()],
                 &cwd,
                 Some(environment),
@@ -1532,6 +1532,8 @@ mod sim_gate {
                 side.stdin.as_deref(),
                 deadline,
             );
+            ran.run = without_paths(ran.run, scratch);
+            return ran;
         }
         let (dir, group) = split(&row.group);
         let (at, path) = copy(scratch, "s00", dir, group, &left_out(row, derived));
@@ -1557,11 +1559,12 @@ mod sim_gate {
                 .collect();
             let theirs = oracle.run_in_with(&path, &cwd, &borrowed, side.stdin.as_deref());
             let (stdout, stderr, status) = theirs.into_parts();
-            return Run {
+            let run = Run {
                 stdout,
                 stderr,
                 status,
             };
+            return without_paths(run, scratch);
         }
         let (dir, group) = split(&row.group);
         let (at, path) = copy(scratch, "o00", dir, group, &left_out(row, derived));
@@ -2571,6 +2574,25 @@ mod sim_gate {
         assert_eq!(
             compared(&group, &run("Error 93 running x line 2:  One.\n")).stdout,
             compared(&group, &run("Error 93 running x line 2:  Two.\n")).stdout,
+        );
+    }
+
+    /// A program row's outcome names no path of the checkout, so the committed
+    /// digests hold in every one.
+    #[test]
+    fn a_program_rows_outcome_has_no_path_of_the_checkout() {
+        let row = Row {
+            part: "program".to_string(),
+            ..group_row("corpus/lang/guard_deadlock_two_activities.rex")
+        };
+        let dir = scratch("sim-paths", 0);
+        let mode = row.mode(1, "fifo");
+        let ran = run_here(&row, &BTreeMap::new(), &dir, &mode, CALIBRATION_DEADLINE);
+        remove(&dir);
+        let stderr = String::from_utf8_lossy(&ran.run.stderr);
+        assert!(
+            stderr.contains(&format!(" running RUN/{} line ", row.group)),
+            "{stderr}"
         );
     }
 

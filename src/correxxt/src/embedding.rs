@@ -4,9 +4,11 @@
 
 use std::io::{IsTerminal, Write};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
+use crate::compiled::{Restore, restore};
 use crate::invocation::{ProgramInput, Sinks, StartType};
+use crate::scheduler::{ActivityId, MAIN, Named};
 use crate::{Invocation, launcher, run_program_named};
 
 /// What `RexxStart` runs: the program `name`, or the in-store pair `instore`.
@@ -88,7 +90,9 @@ struct Loaded {
 
 /// Reads the program `name` and `instore` give: a file, an image from an earlier call (its
 /// source, where given too, is not read again), an in-store source, or, with neither, the
-/// macro `name`. A refusal is the report written and the negated error.
+/// macro `name`. An image without an image's tag is never run: the source runs in its place,
+/// and with no source the program is unreadable. A refusal is the report written and the
+/// negated error.
 fn load(name: &[u8], instore: Option<Instore>) -> Result<Loaded, (Vec<u8>, i32)> {
     let Some(instore) = instore else {
         return match launcher::load(name) {
@@ -104,19 +108,24 @@ fn load(name: &[u8], instore: Option<Instore>) -> Result<Loaded, (Vec<u8>, i32)>
     match instore {
         Instore {
             image: Some(image), ..
-        } => Ok(Loaded {
+        } if restore(&image) != Restore::Source => Ok(Loaded {
             path: name.to_vec(),
             text: image,
             image_wanted: false,
         }),
         Instore {
             source: Some(source),
-            image: None,
+            ..
         } => Ok(Loaded {
             path: name.to_vec(),
             text: source,
             image_wanted: true,
         }),
+        // The host named an image, so no macro is looked for either.
+        Instore {
+            source: None,
+            image: Some(_),
+        } => Err(unreadable()),
         // Asked before the run's interpreter exists, so no activity of it waits
         // on the request. A native call of another interpreter that starts this
         // run has left that interpreter's baton wherever another of its
@@ -151,10 +160,9 @@ fn write_outcome(outcome: &crate::Outcome) {
 /// argument `//T` translates the program without running it, leaving the `short` alone.
 pub fn rexx_start(start: Start) -> Started {
     // The interpreter takes the halting signals, so a SIGINT during the run halts the program
-    // rather than ending the process, and the handlers stay installed once it returns:
-    // `RexxStart` of `call SysSleep 5` answers -4 with Error 4.1 reported, or the trapped
-    // halt's result.
-    crate::timer::install_signals();
+    // rather than ending the process: `RexxStart` of `call SysSleep 5` answers -4 with Error 4.1
+    // reported, or the trapped halt's result. The host has its own actions back once it returns.
+    let _signals = crate::timer::install_signals();
     let Start {
         name,
         instore,
@@ -295,10 +303,10 @@ pub fn translate_instore(name: &[u8], source: Vec<u8>) -> Result<Vec<u8>, i32> {
     }
 }
 
-/// The `RexxStart` runs in flight, each reachable through the threads it runs on.
-fn classic_runs() -> std::sync::MutexGuard<'static, Vec<([usize; 2], ClassicInbox)>> {
-    static RUNS: std::sync::Mutex<Vec<([usize; 2], ClassicInbox)>> =
-        std::sync::Mutex::new(Vec::new());
+/// The `RexxStart` runs in flight, each with the thread that called it, in the order they
+/// began.
+fn classic_runs() -> std::sync::MutexGuard<'static, Vec<(usize, ClassicInbox)>> {
+    static RUNS: std::sync::Mutex<Vec<(usize, ClassicInbox)>> = std::sync::Mutex::new(Vec::new());
     RUNS.lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
@@ -307,33 +315,34 @@ type ClassicInbox = std::sync::Arc<crate::timer::Inbox<crate::timer::Posted>>;
 
 /// A `RexxStart` run registered as reachable by `RexxSetHalt` and `RexxSetTrace`, until this
 /// is dropped.
-pub(crate) struct ClassicRun([usize; 2]);
+pub(crate) struct ClassicRun(ClassicInbox);
 
 impl ClassicRun {
-    /// Registers the run whose inbox is `inbox` under `threads`: the thread `RexxStart` was
-    /// called on, and the one the interpreter runs on, which is where its handlers run.
-    pub(crate) fn register(threads: [usize; 2], inbox: ClassicInbox) -> ClassicRun {
-        classic_runs().push((threads, inbox));
-        ClassicRun(threads)
+    /// Registers the run whose inbox is `inbox` under the thread `RexxStart` was called on. Its
+    /// handlers run on others, which [`OtherRun`] registers.
+    pub(crate) fn register(caller: usize, inbox: ClassicInbox) -> ClassicRun {
+        classic_runs().push((caller, Arc::clone(&inbox)));
+        ClassicRun(inbox)
     }
 }
 
 impl Drop for ClassicRun {
     fn drop(&mut self) {
-        classic_runs().retain(|(threads, _)| *threads != self.0);
+        classic_runs().retain(|(_, inbox)| !Arc::ptr_eq(inbox, &self.0));
     }
 }
 
-/// The inbox of the `RexxStart` run on `thread`, if one is in flight.
+/// The inbox of the last `RexxStart` run called on `thread`, if one is in flight. A run called
+/// from a native call of another is innermost on the thread, which waits in it.
 fn classic_inbox(thread: usize) -> Option<ClassicInbox> {
     classic_runs()
         .iter()
-        .find(|(threads, _)| threads.contains(&thread))
-        .map(|(_, inbox)| std::sync::Arc::clone(inbox))
+        .rfind(|(caller, _)| *caller == thread)
+        .map(|(_, inbox)| Arc::clone(inbox))
 }
 
-/// One interpreter's native calls on one thread: whether any is in flight, and when the
-/// innermost of them was entered.
+/// One interpreter's native calls on one thread: whether any is in flight, whose the innermost
+/// of them is and when it was entered.
 ///
 /// Only the thread the entry is for writes it, so entering and leaving a call costs no
 /// read-modify-write and takes no lock; another thread reads it only to halt the call, which
@@ -346,6 +355,15 @@ struct OtherEntry {
     /// entered, which orders this interpreter's calls against the other interpreters' on the
     /// thread.
     entered: AtomicU64,
+    /// The [`ActivityId`] whose call the innermost in flight is.
+    activity: AtomicU32,
+}
+
+impl OtherEntry {
+    /// Whether the interpreter is gone, whose inbox only the entries of threads then hold.
+    fn gone(&self) -> bool {
+        self.in_flight.load(Ordering::Relaxed) == 0 && Arc::strong_count(&self.inbox) == 1
+    }
 }
 
 /// The [`OtherEntry`]s of one thread, reachable by `RexxSetHalt` from any thread while the
@@ -397,22 +415,20 @@ impl OtherLocal {
         {
             return at;
         }
-        let gone = |entry: &Arc<OtherEntry>| {
-            entry.in_flight.load(Ordering::Relaxed) == 0 && Arc::strong_count(&entry.inbox) == 1
-        };
         let entry = Arc::new(OtherEntry {
             inbox: Arc::clone(inbox),
             in_flight: AtomicUsize::new(0),
             entered: AtomicU64::new(0),
+            activity: AtomicU32::new(0),
         });
         let mut shared = self
             .shared
             .entries
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        shared.retain(|entry| !gone(entry));
+        shared.retain(|entry| !entry.gone());
         shared.push(Arc::clone(&entry));
-        match entries.iter().position(gone) {
+        match entries.iter().position(|entry| entry.gone()) {
             Some(at) => {
                 entries[at] = entry;
                 at
@@ -441,23 +457,27 @@ pub(crate) struct OtherRun {
     /// The place of this thread's entry for the call's interpreter, which keeps it while a
     /// call is in flight; `None` where the thread is ending and has no list.
     entry: Option<usize>,
-    /// The entry's `entered` before this call, which its end puts back.
-    outer: u64,
+    /// The entry's `entered` and `activity` before this call, which its end puts back.
+    outer: (u64, u32),
     /// Dropped on the thread that made it, whose list `entry` indexes.
     _thread: std::marker::PhantomData<*const ()>,
 }
 
 impl OtherRun {
-    /// Registers the native call this thread is entering, of the interpreter whose inbox is
-    /// `inbox`.
-    pub(crate) fn enter(inbox: &ClassicInbox) -> OtherRun {
+    /// Registers the native call of `activity` this thread is entering, of the interpreter
+    /// whose inbox is `inbox`.
+    pub(crate) fn enter(inbox: &ClassicInbox, activity: ActivityId) -> OtherRun {
         let entered = OTHER_LOCAL.try_with(|local| {
             let at = local.entry(inbox);
             let entered = local.entered.get() + 1;
             local.entered.set(entered);
             let entries = local.entries.borrow();
             let held = &entries[at];
-            let outer = held.entered.load(Ordering::Relaxed);
+            let outer = (
+                held.entered.load(Ordering::Relaxed),
+                held.activity.load(Ordering::Relaxed),
+            );
+            held.activity.store(activity.0, Ordering::Relaxed);
             held.entered.store(entered, Ordering::Relaxed);
             let in_flight = held.in_flight.load(Ordering::Relaxed);
             held.in_flight.store(in_flight + 1, Ordering::Release);
@@ -465,7 +485,7 @@ impl OtherRun {
         });
         OtherRun {
             entry: entered.as_ref().ok().map(|(at, _)| *at),
-            outer: entered.map_or(0, |(_, outer)| outer),
+            outer: entered.map_or((0, 0), |(_, outer)| outer),
             _thread: std::marker::PhantomData,
         }
     }
@@ -479,55 +499,97 @@ impl Drop for OtherRun {
         let _ = OTHER_LOCAL.try_with(|local| {
             let entries = local.entries.borrow();
             let held = &entries[at];
-            held.entered.store(self.outer, Ordering::Relaxed);
+            held.activity.store(self.outer.1, Ordering::Relaxed);
+            held.entered.store(self.outer.0, Ordering::Relaxed);
             let in_flight = held.in_flight.load(Ordering::Relaxed);
             held.in_flight.store(in_flight - 1, Ordering::Release);
         });
     }
 }
 
-/// The inbox of the interpreter whose native call is innermost on `thread`, if one is in
-/// flight there.
-fn other_inbox(thread: usize) -> Option<ClassicInbox> {
+/// The interpreters whose native code `thread` runs or has run, each by its inbox and the
+/// activities the thread stands for there: the one whose call is innermost on it, or where
+/// none is in flight, every one that is live.
+fn other_named(thread: usize) -> Vec<(ClassicInbox, Named)> {
     let threads = other_threads();
-    let on = threads.iter().find(|on| on.thread == thread)?;
+    let Some(on) = threads.iter().find(|on| on.thread == thread) else {
+        return Vec::new();
+    };
     let entries = on
         .entries
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    entries
+    let innermost = entries
         .iter()
         .filter(|entry| entry.in_flight.load(Ordering::Acquire) != 0)
-        .max_by_key(|entry| entry.entered.load(Ordering::Relaxed))
-        .map(|entry| Arc::clone(&entry.inbox))
+        .max_by_key(|entry| entry.entered.load(Ordering::Relaxed));
+    if let Some(entry) = innermost {
+        let activity = ActivityId(entry.activity.load(Ordering::Relaxed));
+        return vec![(
+            Arc::clone(&entry.inbox),
+            Named::Running { activity, thread },
+        )];
+    }
+    entries
+        .iter()
+        .filter(|entry| !entry.inbox.is_closed())
+        .map(|entry| (Arc::clone(&entry.inbox), Named::Ran { thread }))
+        .collect()
 }
 
-/// `RexxSetHalt`: the run on `thread` halted at its next clause; `false` where no run is in
-/// flight there. A `thread` no `RexxStart` run is on that is this thread halts the activity
-/// whose native call this thread runs, as a command handler that names its own thread reaches
-/// it (hostemu's `HI`); a native call on another thread has its interpreter halted as a
-/// `RexxStart` run is (the halt reaches a native function's activity from a thread the
-/// function started).
+/// The interpreters `thread` names and the activities it stands for in each
+/// (`r[native.threads.named]`), empty where no interpreter's code runs there.
+fn named(thread: usize) -> Vec<(ClassicInbox, Named)> {
+    let Some(mut innermost) = classic_inbox(thread) else {
+        return other_named(thread);
+    };
+    // A run whose main activity waits in a native call that called `RexxStart` in turn has that
+    // run innermost, though its caller is a thread of the interpreter's own.
+    while let Some(nested) = nested_run(&innermost) {
+        innermost = nested;
+    }
+    vec![(innermost, Named::Main)]
+}
+
+/// The inbox of the `RexxStart` run called from the native call that the main activity of the
+/// interpreter with `inbox` is in, if one is in flight.
+fn nested_run(inbox: &ClassicInbox) -> Option<ClassicInbox> {
+    let callers: Vec<usize> = classic_runs().iter().map(|(caller, _)| *caller).collect();
+    callers.into_iter().rev().find_map(|caller| {
+        let calls = other_named(caller);
+        let from_main = calls.iter().any(|(calling, named)| {
+            Arc::ptr_eq(calling, inbox)
+                && matches!(named, Named::Running { activity, .. } if *activity == MAIN)
+        });
+        from_main.then(|| classic_inbox(caller)).flatten()
+    })
+}
+
+/// `RexxSetHalt`: the activity on `thread` halted at its next clause (`r[native.threads.named]`);
+/// `false` where the thread runs none. The calling thread names the activity whose native call
+/// it runs, as a command handler does (hostemu's `HI`).
 pub fn classic_halt(thread: usize) -> bool {
-    let current = crate::signal::current_thread();
-    let inbox = classic_inbox(thread)
-        .or_else(|| (thread != current).then(|| other_inbox(thread)).flatten());
-    let Some(inbox) = inbox else {
-        return thread == current && correxxt_api::ffi::classic::halt_calling();
-    };
-    inbox.post_halt();
-    true
+    if thread == crate::signal::current_thread() && correxxt_api::ffi::classic::halt_calling() {
+        return true;
+    }
+    let named = named(thread);
+    for (inbox, activities) in &named {
+        inbox.post_halt_named(*activities);
+    }
+    !named.is_empty()
 }
 
-/// `RexxSetTrace` and `RexxResetTrace`: the external trace of the run on `thread`, on or
-/// off; `false` where no run is in flight there.
+/// `RexxSetTrace` and `RexxResetTrace`: the external trace of the activity on `thread`, on or
+/// off, found as [`classic_halt`] finds it; `false` where the thread runs none.
 pub fn classic_trace(thread: usize, on: bool) -> bool {
-    let Some(inbox) = classic_inbox(thread) else {
-        return false;
-    };
-    inbox.post(crate::timer::Posted::Trace(on));
-    inbox.requests().set(crate::timer::BOUNDARY);
-    true
+    if thread == crate::signal::current_thread() && correxxt_api::ffi::classic::trace_calling(on) {
+        return true;
+    }
+    let named = named(thread);
+    for (inbox, activities) in &named {
+        inbox.post_trace_named(*activities, on);
+    }
+    !named.is_empty()
 }
 
 /// What `RexxCreateInterpreter`'s options set up, read from the caller's
@@ -581,6 +643,8 @@ struct Shared {
     instance: std::sync::OnceLock<usize>,
     /// What the interpreter thread left unwritten, once it has ended.
     outcome: std::sync::Mutex<Option<crate::Outcome>>,
+    /// The signal handlers, until the instance has ended.
+    signals: std::sync::Mutex<Option<crate::signal::Installed>>,
 }
 
 impl Shared {
@@ -643,10 +707,12 @@ static PANIC_IN_ROOT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 /// `None` where the interpreter did not start.
 pub fn create_instance(options: InstanceOptions) -> Option<usize> {
     correxxt_api::ffi::set_embedder(&EMBEDDER);
-    // The instance takes the halting signals, which reach every live
-    // interpreter; the caller's mask is its own.
-    crate::timer::install_signals();
-    let shared = std::sync::Arc::new(Shared::default());
+    // The instance takes the halting signals until it ends, which reach every
+    // live interpreter; the caller's mask is its own.
+    let shared = std::sync::Arc::new(Shared {
+        signals: std::sync::Mutex::new(Some(crate::timer::install_signals())),
+        ..Shared::default()
+    });
     let starting = std::sync::Arc::clone(&shared);
     // Marks the instance ended however the thread leaves, a panic included:
     // the panic is reported by the hook, and `Terminate` returns.
@@ -752,6 +818,11 @@ fn end(shared: &Shared) {
         let _ = std::io::stdout().flush();
         let _ = std::io::stderr().write_all(&outcome.stderr);
     }
+    shared
+        .signals
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take();
 }
 
 /// The [`correxxt_api::ffi::Embedder`] the instance members reach.

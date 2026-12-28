@@ -1,7 +1,7 @@
 ---
 element: "The header files"
 kind: concept
-deviations: [185, 257]
+deviations: [185, 257, 308]
 rexxref: "Rexx C++ Application Programming Interfaces"
 ---
 
@@ -31,9 +31,10 @@ directory `platform/<platform>/`. A library includes `oorexxapi.h`, which
 includes all the others; a program that uses only the classic interface may
 include `rexx.h` alone, which includes the other classic and platform files.
 The files include a platform file by its bare name, so both `include/` and
-its platform directory belong on the compiler's search path. Every file may
-be included more than once, and compiles as C99 or later and as C++11 or
-later.
+its platform directory belong on the compiler's search path. A release
+archive and the `correxxt-dev` package hold a platform's three files beside
+the others, so there one directory is enough. Every file may be included more
+than once, and compiles as C99 or later and as C++11 or later.
 
 r[native.header.platform]
 The names whose definition is a platform's are the types `REXXPFN`,
@@ -336,6 +337,15 @@ Classic external function registrations use these kinds and status values:
 * `RXFUNC_BADTYPE`: `70`, the function registration kind is invalid.
 * `RXFUNC_NOEMEM`: `1002`, memory allocation failed.
 * `RXFUNC_NOTINIT`: `1004`, the API service is unavailable.
+
+r[native.header.classic-functions.deviation.308]
+A registration of a function, a subcommand handler or an exit handler that names
+nothing to call answers `1001`, the value of `RXSUBCOM_BADENTRY` and
+`RXEXIT_BADENTRY`, and registers nothing. That is one by entry point
+(`RexxRegisterFunctionExe`, `RexxRegisterSubcomExe`, `RexxRegisterExitExe`) with
+a `NULL` entry point, and one by library (`RexxRegisterFunctionDll`,
+`RexxRegisterSubcomDll`, `RexxRegisterExitDll`) with a `NULL` library or a `NULL`
+procedure name.
 
 ### Classic API service codes
 

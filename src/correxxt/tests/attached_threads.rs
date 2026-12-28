@@ -13,6 +13,7 @@ mod support;
 #[path = "../../capi-rxapi/tests/support/cdylibs.rs"]
 mod cdylibs;
 
+use std::fmt::Write as _;
 use std::fs;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
@@ -944,11 +945,11 @@ fn a_callback_served_during_a_call_waits_for_a_guard_the_caller_holds() {
     );
 }
 
-/// Two activities call the extension from inside an `INTERPRET` at the same time, and each call then
+/// Two activities call the extension from inside a comparator at the same time, and each call then
 /// calls a routine that sleeps. Each routine goes on once its sleep is over, above the call that
 /// made it, and both calls return.
 #[test]
-fn a_callback_of_a_call_made_inside_an_interpret_ends_its_wait() {
+fn a_callback_of_a_call_made_inside_a_comparator_ends_its_wait() {
     assert_eq!(
         run("attach-pausewait", "pausewait.rex"),
         ("slept slept\ndone\n".to_owned(), String::new(), 0)
@@ -1135,7 +1136,7 @@ fn a_library_method_waits_for_its_lock_where_it_uses_a_variable() {
     );
 }
 
-/// Three activities use one object's guarded library method from inside an `INTERPRET`, where the
+/// Three activities use one object's guarded library method from inside a comparator, where the
 /// holder's messages sleep while the others wait: the holds take turns.
 // spec: native.calls.guard
 #[test]
@@ -1546,7 +1547,7 @@ fn a_callback_waiting_for_a_flag_a_sleeping_main_program_sets_is_reported() {
 }
 
 /// [`a_callback_waiting_for_a_flag_a_sleeping_main_program_sets_is_reported`] with a started
-/// activity that, half a second into the message's wait, waits in an INTERPRET on an event
+/// activity that, half a second into the message's wait, waits in a comparator on an event
 /// semaphore nothing posts. The message stops the main program where it is parked, and that
 /// pinned wait, no callback's, leaves the message's watch in place, so stderr still names the
 /// callback's wait for the flag after five seconds.
@@ -2135,6 +2136,134 @@ fn a_callback_after_terminate_is_refused() {
     );
 }
 
+/// A host ends 1,600 instances one after the other: its memory stays level, and a thread attached
+/// to the first of them still finds it ended and detaches. The oracle, with the same driver,
+/// stays level too and answers a string to the attached thread.
+// spec: native.threads.end.deviation.176
+#[test]
+fn an_embedding_host_that_ends_many_instances_stays_level() {
+    assert_eq!(
+        run_driver("hostmany", &[]),
+        (
+            "attached 1\nsent nothing\nlevel\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// A host that goes on using a terminated instance and its thread contexts, the creating thread's
+/// and that of a thread that ended without detaching, is refused at each call: right away, and
+/// after 600 more instances have ended, when what the contexts led to is freed.
+// spec: native.threads.end, native.threads.end.deviation.176
+#[test]
+fn an_ended_instance_is_refused_however_many_ended_since() {
+    for more in ["0", "600"] {
+        assert_eq!(
+            run_driver("hoststale", &[more]),
+            (
+                "before made\ncreated string none\ncreated condition 0\ncreated detached\n\
+                 left string none\nleft condition 0\nleft detached\nattached 0\nversion 1\n"
+                    .to_owned(),
+                String::new(),
+                0
+            ),
+            "{more} more"
+        );
+    }
+}
+
+/// A condition that an embedding host's own call leaves with no Rexx code running names no program,
+/// package or line, and the host is no level of a stack: on the thread that created the instance
+/// as on one that attached. One that a native routine holds names the routine's package, and the
+/// message that ran the routine is a level of it. One with which a native routine returns to the
+/// host names nothing either.
+// spec: cond.information.object.unpositioned
+// spec: native.calls.condition-object.place
+#[test]
+fn an_embedding_host_is_no_level_of_a_condition() {
+    let calls = "\
+CallProgram: 3.901 PROGRAM [] POSITION none PACKAGE none, frames 0
+LoadPackage: 43.901 PROGRAM [] POSITION none PACKAGE none, frames 0
+SendMessage: 97.1 PROGRAM [] POSITION none PACKAGE none, frames 0
+RaiseException: 88.0 PROGRAM [] POSITION none PACKAGE none, frames 0
+CallRoutine: 42.3 PROGRAM [fails] POSITION 2 PACKAGE given, frames 1
+RAISE PROPAGATE: 42.3 PROGRAM [none] POSITION none PACKAGE none, frames 1
+in Rexx message 2 1
+in Rexx message 3 2
+in Rexx 2
+message below a native routine: 97.1 PROGRAM [inner] POSITION 3 PACKAGE given, frames 3
+  held: 97.1 PROGRAM [natives] POSITION none PACKAGE given, frames 1
+CallRoutine of a native routine: 97.1 PROGRAM [] POSITION none PACKAGE none, frames 1
+  held: 97.1 PROGRAM [natives] POSITION none PACKAGE given, frames 2
+CALL of a native routine: 97.1 PROGRAM [] POSITION none PACKAGE none, frames 2
+  held: 97.1 PROGRAM [natives] POSITION none PACKAGE given, frames 3
+SENDS: 97.1 PROGRAM [caller] POSITION 3 PACKAGE given, frames 3
+  held: 97.1 PROGRAM [natives] POSITION none PACKAGE given, frames 5
+  nested: 97.1 PROGRAM [caller] POSITION 3 PACKAGE given, frames 5
+RAISES: 88.0 PROGRAM [caller] POSITION 3 PACKAGE given, frames 3
+  nested: 88.0 PROGRAM [caller] POSITION 3 PACKAGE given, frames 5
+";
+    let expected = (format!("{calls}attached\n{calls}"), String::new(), 0);
+    assert_eq!(run_driver("hostcondition", &[]), expected);
+    if gate_mode() {
+        assert_eq!(run_oracle_driver("hostcondition", &[], SECONDS), expected);
+    }
+}
+
+/// What native code holds of a condition raised by name where no Rexx code is its caller. A host
+/// that raises one itself holds it until it clears it, where ooRexx drops all but the SYNTAX
+/// (Deviation 297). A native routine that the host calls, or native code that Rexx code called,
+/// leaves the caller a HALT and a NOMETHOD as the errors they are untrapped, and of the others the
+/// answer: no trap of the Rexx code takes them. The object of a SYNTAX that such a routine returns
+/// to the host with has a `PROGRAM`, the null string, where ooRexx's has none (Deviation 296).
+// spec: native.calls.condition.native-caller, native.calls.condition.deviation.297
+// spec: cond.information.object.unpositioned.deviation.296
+#[test]
+fn a_condition_raised_for_native_code_is_held_by_it() {
+    let expected = |host: [&str; 4], program: &str| {
+        let [halt, nomethod, user, novalue] = host;
+        let mut text = format!(
+            "\
+host HALT holds {halt}
+host NOMETHOD holds {nomethod}
+host USER MINE holds {user}
+host NOVALUE holds {novalue}
+host SYNTAX holds SYNTAX 88.0 [] PROGRAM []
+routine HALT holds SYNTAX 4.1 [] PROGRAM [natives]
+routine NOMETHOD holds SYNTAX 97.5 [] PROGRAM [natives]
+routine USER MINE answers its holds nothing
+routine NOVALUE answers its holds nothing
+routine SYNTAX holds SYNTAX 88.0 [] PROGRAM [{program}]
+"
+        );
+        for trap in ["signal", "call"] {
+            for (name, held) in [
+                ("HALT", "holds SYNTAX 4.1 []"),
+                ("NOMETHOD", "holds SYNTAX 97.5 []"),
+                ("USER MINE", "answers its holds nothing"),
+                ("NOVALUE", "answers its holds nothing"),
+                ("SYNTAX", "holds SYNTAX 88.0 []"),
+            ] {
+                let _ = writeln!(text, "{trap} on, routine {name} {held}\n  untrapped");
+            }
+        }
+        (text, String::new(), 0)
+    };
+    let held = |name: &str| format!("{name} none [text] PROGRAM []");
+    let names = ["HALT", "NOMETHOD", "USER MINE", "NOVALUE"].map(held);
+    assert_eq!(
+        run_driver("hostraise", &[]),
+        expected(names.each_ref().map(String::as_str), "")
+    );
+    if gate_mode() {
+        assert_eq!(
+            run_oracle_driver("hostraise", &[], SECONDS),
+            expected(["nothing"; 4], "none")
+        );
+    }
+}
+
 /// An embedding host's program waits on an event semaphore that only a thread of the host posts,
 /// after it attaches: the host holds the instance, so the wait is not refused, and the routine
 /// answers once the thread has posted.
@@ -2161,6 +2290,33 @@ fn an_embedding_hosts_terminate_waits_for_a_wait_nothing_ends() {
         "{stderr}"
     );
     assert!(!stderr.contains(UNENDING_WAIT), "{stderr}");
+}
+
+/// Four instances of one host run a program that requires a package, whose file has other text of
+/// the same length by the fourth: that one runs the new text, and the class each finds is its own.
+// spec: dir.requires.create
+#[test]
+fn an_embedding_hosts_next_instance_reads_a_changed_package() {
+    assert_eq!(
+        run_driver("hostagain", &["package"]),
+        (
+            "1 first 2\n2 first 2\n3 first 2\n4 other 2\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// An embedding host lowers the limit on its stack after its first call: a call that recurses
+/// without end is refused with 11.1 within the new limit. The oracle, with the same driver,
+/// overflows the stack and dies.
+// spec: native.threads.attach
+#[test]
+fn an_embedding_host_that_lowers_its_stack_limit_is_held_to_it() {
+    assert_eq!(
+        run_driver("hostagain", &["limit"]),
+        ("called\ncode 11001\n".to_owned(), String::new(), 0)
+    );
 }
 
 /// A host registers a native library of its own, whose routines and methods a program calls. They

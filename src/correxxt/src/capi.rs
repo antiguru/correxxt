@@ -19,7 +19,7 @@ pub use correxxt_rxapi::message::{Registry, Timestamp};
 pub const NOT_REGISTERED: u64 = correxxt_rxapi::message::code::NOT_REGISTERED;
 /// `RXAPI_MEMFAIL`.
 pub const MEMORY_FAILURE: u64 = 1002;
-/// `RXSUBCOM_BADENTRY`: a null entry point.
+/// `RXSUBCOM_BADENTRY`: a null entry point, library or procedure name.
 pub const BAD_ENTRY: u64 = 1001;
 
 use crate::builtin::rexxutil::macros;

@@ -24,7 +24,7 @@ use crate::scheduler::ActivityId;
 use crate::{Interp, Loud};
 
 /// The names of the built-in handler, each an environment of its own.
-#[cfg(unix)]
+#[cfg(not(windows))]
 const SYSTEM_NAMES: &[&[u8]] = &[
     b"SH", b"", b"COMMAND", b"SYSTEM", b"KSH", b"CSH", b"BSH", b"BASH", b"TCSH", b"ZSH", b"PATH",
 ];

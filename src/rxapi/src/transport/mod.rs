@@ -1,7 +1,9 @@
 //! How requests reach a `Core`.
 
-#[cfg(any(test, feature = "test-direct"))]
+#[cfg(any(test, feature = "test-direct", target_family = "wasm"))]
 pub mod direct;
+#[cfg(target_family = "wasm")]
+pub mod in_process;
 #[cfg(unix)]
 pub mod unix;
 #[cfg(windows)]
@@ -9,13 +11,17 @@ pub mod windows;
 #[cfg(windows)]
 mod windows_handles;
 
+#[cfg(target_family = "wasm")]
+pub use in_process::{InProcess as PlatformClient, service_dir};
 #[cfg(unix)]
 pub use unix::{Unix as PlatformClient, service_dir};
 #[cfg(windows)]
 pub use windows::{Windows as PlatformClient, service_dir};
 
+#[cfg(not(target_family = "wasm"))]
 use std::ffi::OsString;
 use std::fmt;
+#[cfg(not(target_family = "wasm"))]
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -122,6 +128,7 @@ impl std::error::Error for TransportError {}
 
 /// A directory named by an environment variable: none where the variable is unset or empty, so an
 /// empty value is never taken as the current directory.
+#[cfg(not(target_family = "wasm"))]
 pub(crate) fn named_dir(value: Option<OsString>) -> Option<PathBuf> {
     value.filter(|value| !value.is_empty()).map(PathBuf::from)
 }
@@ -129,6 +136,7 @@ pub(crate) fn named_dir(value: Option<OsString>) -> Option<PathBuf> {
 /// The service directory for `REXX_API_DIR`'s value `api`: that directory where it is set and not
 /// empty, else `fallback`'s. Every platform chooses through this, so an empty value means unset
 /// on all of them.
+#[cfg(not(target_family = "wasm"))]
 pub(crate) fn choose_service_dir(
     api: Option<OsString>,
     fallback: impl FnOnce() -> PathBuf,

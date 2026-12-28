@@ -14,8 +14,10 @@ pub(crate) const POOL_STACK_BYTES: usize = crate::INTERPRETER_STACK_BYTES;
 
 /// The most threads an interpreter's pool keeps. A job that finds every
 /// thread busy gets a thread beyond the bound, which ends once the pool is
-/// back within it, so a blocking call never waits for a busy thread.
-pub(crate) const POOL_BOUND: usize = 64;
+/// back within it, so a blocking call never waits for a busy thread. With no
+/// bound at all, as on WebAssembly, there is no thread and each job runs on the
+/// baton.
+pub(crate) const POOL_BOUND: usize = if cfg!(target_family = "wasm") { 0 } else { 64 };
 
 /// The most strands that may be set aside where a wait inside a nested
 /// construct begins one more for the other activities

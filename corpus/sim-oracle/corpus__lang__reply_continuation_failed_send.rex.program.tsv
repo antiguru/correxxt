@@ -1,4 +1,3 @@
-# The oracle's outcomes of corpus/lang/reply_continuation_failed_send.rex program, 10 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of corpus/lang/reply_continuation_failed_send.rex program, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-5	0	e967e639ad2a80cb	rc 0, stdout 3 lines, stderr 4 lines
-5	0	da023f3b484172ba	rc 0, stdout 3 lines, stderr 4 lines
+5	0	04ed64c571ec62fc	rc 0, stdout 3 lines, stderr 4 lines

@@ -114,7 +114,7 @@ pub(crate) struct Activity {
     /// An outermost run clears it as it starts and where its install fails,
     /// so nothing passes from one top-level program or loaded package to the
     /// next.
-    pub(crate) outer_streams: Option<Box<crate::activation::StreamTable>>,
+    pub(crate) outer_streams: Option<Box<crate::stream_table::StreamTable>>,
     /// The native activations on the stack, innermost last. Each carries the
     /// objects an extension's handles name (D5), rooted by
     /// [`Activity::object_roots`] for exactly as long as the frame is on this
@@ -196,6 +196,9 @@ pub(crate) struct Activity {
     pub(crate) parked_keeps: Vec<(usize, crate::run::SiteKeep)>,
     /// The levels `Interp::drive` left for a callee, innermost last.
     pub(crate) parked_levels: Vec<crate::ir::drive::ParkedLevel>,
+    /// The text an `INTERPRET` parked its clause for, until the driver takes
+    /// it as its next level.
+    pub(crate) entering_text: Option<Box<crate::run::Text>>,
     /// A `REPLY` continuation's level, until its first run parks it
     /// ([`crate::Interp::open_replied_level`]).
     pub(crate) replied_level: Option<Box<crate::ir::drive::RepliedLevel>>,
@@ -330,6 +333,10 @@ pub(crate) struct Activity {
     /// re-raises in the caller, rather than one its arguments' conversion
     /// raised on the way in.
     pub(crate) native_reraise: bool,
+    /// The threads the activity's native code has run on, as
+    /// [`crate::signal::current_thread`] names them, each once: what
+    /// `RexxSetHalt` finds the activity by ([`crate::scheduler::Named`]).
+    pub(crate) native_threads: Vec<usize>,
     /// Whether the failure an extension's method or routine call is answering
     /// is the error the native boundary reports for an untrapped `HALT` or
     /// `NOMETHOD` the call raised. It is reported from the native level, which
@@ -714,6 +721,15 @@ pub(crate) enum Spawner {
 }
 
 impl Activity {
+    /// Whether the halt request queued for this activity ends the command
+    /// whose wait it ends: a program or native code asked for it, and no
+    /// signal. Ctrl-C at a terminal reaches the command by itself, which a
+    /// signal's request would interrupt a second time
+    /// (`r[conc.halt.pending.deviation.10]`).
+    pub(crate) fn halt_ends_command(&self) -> bool {
+        (self.pending_traps.iter()).any(|pending| pending.request && pending.signals.is_empty())
+    }
+
     /// The objects the raise of a condition supplied for its condition object:
     /// `ADDITIONAL`, `RESULT`, `DESCRIPTION`, `RC`, and the object it was
     /// raised from.
@@ -860,6 +876,8 @@ impl Activity {
             parked_calls: _,
             parked_keeps: _,
             parked_levels: _,
+            // Set and taken between an `INTERPRET`'s op and its level.
+            entering_text: _,
             replied_level: _,
             native_tails: _,
             flat_spares: _,
@@ -892,6 +910,7 @@ impl Activity {
             failure_frame: _,
             failure_frames: _,
             native_reraise: _,
+            native_threads: _,
             native_reported_on_return: _,
             dispatcher: _,
             target_write: _,
@@ -1049,6 +1068,7 @@ impl Activity {
             parked_calls: Vec::new(),
             parked_keeps: Vec::new(),
             parked_levels: Vec::new(),
+            entering_text: None,
             replied_level: None,
             native_tails: Vec::new(),
             pending_traps: VecDeque::new(),
@@ -1085,6 +1105,7 @@ impl Activity {
             failure_propagated: Propagated::default(),
             failure_reraised: false,
             native_reraise: false,
+            native_threads: Vec::new(),
             native_reported_on_return: false,
             dispatcher: None,
             target_write: None,
@@ -1268,6 +1289,8 @@ impl Activity {
             // A kept copy is pinned while its call runs.
             parked_keeps: _,
             parked_levels: _,
+            // Taken before anything else runs, and its transfer's value is a temp.
+            entering_text: _,
             // Its registers are the record's parked values.
             replied_level: _,
             native_tails,
@@ -1306,6 +1329,8 @@ impl Activity {
             failure_origin: _,
             failure_propagated: _,
             failure_reraised: _,
+            // Thread names.
+            native_threads: _,
             // Flags and an activation identity.
             native_reraise: _,
             native_reported_on_return: _,
@@ -1494,6 +1519,7 @@ impl Activity {
             request: _,
             polled: _,
             wakes: _,
+            signals: _,
             fragment_depth: _,
             trace_failure: _,
         } in pending_traps
@@ -1526,7 +1552,7 @@ impl Activity {
         // The streams a `::REQUIRES` prologue left for the program after it,
         // which only this table holds until that program takes it.
         if let Some(table) = outer_streams {
-            out.extend(table.values().map(|entry| entry.object()));
+            out.extend(table.objects());
         }
     }
 }

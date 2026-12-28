@@ -199,6 +199,7 @@ REXX_CORPUS_GATE=1 cargo test --workspace --no-fail-fast
 | `spec/` | [run the specification's examples on ooRexx](#the-specifications-examples) |
 | an experimental feature or ooSockets | [test the nightly build](#the-nightly-build) |
 | code that depends on the pointer width | [test on 32-bit x86](#32-bit-x86) |
+| code that names an operating system or a `cfg` for one | [build the WebAssembly module](#webassembly) |
 | code under a macOS `cfg` | add the label `macos` to the pull request ([CI](ci.md#macos)) |
 | `baton.rs`, `island.rs`, `sync.rs` or `timer.rs` in `src/correxxt/src/` | [run the thread models](#threads) |
 | a program in `corpus/lang/` | [record its source lines again](generated-files.md#recorded-source-lines) |
@@ -256,6 +257,19 @@ To check only the 32-bit `cfg` arms, a 64-bit toolchain is enough:
 cargo clippy --workspace --all-targets --target i686-unknown-linux-gnu -- -D warnings
 ```
 
+### WebAssembly
+
+The interpreter also builds as a [WebAssembly module](design/architecture.md#webassembly). It has no
+Unix and no Windows underneath, so a `cfg(unix)` item without its counterpart breaks that build. Add
+the target once, then lint, build and check the module:
+
+```sh
+rustup target add wasm32-wasip1
+cargo clippy -p correxxt-browser --target wasm32-wasip1 -- -D warnings
+cargo build --profile wasm -p correxxt-browser --target wasm32-wasip1
+node scripts/check-wasm-module.mjs target/wasm32-wasip1/wasm/correxxt-browser.wasm
+```
+
 ### Threads
 
 Three tools check how correxxt uses threads. The `loom` models
@@ -283,8 +297,8 @@ ThreadSanitizer runs take `TSAN_OPTIONS=suppressions=ci/tsan.supp`. That hides t
 ### Mutation runs and fuzzing
 
 Mutation runs build with `--profile mutation`, so a mutant never overwrites the release binary. Fuzz
-targets live in `fuzz/` and run on a nightly toolchain; [Fuzzing](design/testing.md#fuzzing) says
-how.
+targets live in `fuzz/`, and `scripts/fuzz.sh` runs them on a nightly toolchain;
+[Fuzzing](design/testing.md#fuzzing) says how.
 
 ### What some tests need
 

@@ -3,7 +3,7 @@ element: "Conventions"
 kind: concept
 ansi: "9.2.1"
 rexxref: "Functions > Built-in Functions"
-deviations: [109]
+deviations: [109, 305]
 ---
 
 # Conventions
@@ -892,3 +892,14 @@ say 'sends' .local~sent
 2 AB
 sends 0
 ```
+
+r[conv.string.deviation.305]
+On Windows, a name of a file, a word of a command line and the name or value of
+an environment variable are UTF-8 strings, whichever way they pass between the
+program and the system (Deviation 305). So `SysFileTree` lists the file `ü.txt`
+under the name `'C3BC'x || '.txt'`, and `LINEIN` reads that file by the same
+name. The rest of [the first rule](r:conv.string.chars) holds: `ü` is two
+characters. ooRexx on Windows uses the ANSI code page of the system, in which
+`ü` is the one byte `'FC'x` where that is code page 1252. It lists a character
+outside the code page as `?`, a name that no file has, and passes it as `?` to
+the program in an argument or a variable.

@@ -1,6 +1,7 @@
 ---
 element: "Condition information"
 kind: concept
+deviations: [296]
 ansi: "8.4.1, 9.5.3"
 rexxref: "Conditions and Condition Traps > Condition Information; Conditions and Condition Traps > Condition Information > Condition Object"
 ---
@@ -313,12 +314,17 @@ A condition that no level of Rexx code positions has no `POSITION` or
 `PACKAGE` entry. It has no `PROGRAM` entry either, so its object answers `.nil`
 for `POSITION` and `PROGRAM`, unless none of the levels it left was Rexx code:
 a built-in method that [`start`](r:class.message.start) began, with no Rexx
-code in its activity, gives a `PROGRAM` that is the null string. The second
-example shows this for a build in which `put` has no level of its own, which
-[the built-in method rule](r:class.stackframe.builtin) leaves open. No level
-positions a SYNTAX that RAISE PROPAGATE passes on out of the last level of an
-activity that `start` began, from the method or from an internal routine of it,
-as there is no caller to raise it again in, nor a SYNTAX that such a method
+code in its activity, gives a `PROGRAM` that is the null string, and so does a
+call that a host makes through the native interface with no Rexx code running,
+such as a `CallProgram` of a program that is not found. Such a host is no level
+itself: no `STACKFRAMES` or `TRACEBACK` has an entry for it, and neither has
+[`stackFrames`](r:class.rexxcontext.stackframes) of code that it calls. The
+second example shows the null string for a build in which `put` has no level of
+its own, which [the built-in method rule](r:class.stackframe.builtin) leaves
+open. No level positions a SYNTAX that RAISE PROPAGATE passes on out of the last
+level of an activity that `start` began, from the method or from an internal
+routine of it, or out of the last level of code that such a host calls, as there
+is no caller to raise it again in, nor a SYNTAX that a method that `start` began
 raises before its first clause runs, as a `SYNTAX 5` raised for want of
 resources to run its body is. The first example shows a message's
 [`errorCondition`](r:class.message.errorcondition) for the first case.
@@ -354,6 +360,14 @@ say c~code c~hasindex('POSITION') c~hasindex('PACKAGE') '['c~program']'
 ```output
 93.901 0 0 []
 ```
+
+r[cond.information.object.unpositioned.deviation.296]
+The `PROGRAM` is the null string also for a SYNTAX with which a native routine
+or method returns to a host that called it with no Rexx code running (Deviation
+296). ooRexx's
+object has no `PROGRAM` entry then, though it has the null string for the other
+calls of such a host. Rexx code can't be such a host, so the test that witnesses
+this rule does so outside this page.
 
 r[cond.information.object.thrown]
 `THROWN` is `1` in the object of a condition that [THROW](../instructions/throw.md)

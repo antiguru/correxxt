@@ -706,19 +706,24 @@ pub(crate) fn space_bytes(
     pad: u8,
 ) -> Result<(), Raised> {
     // The same scan the word builtins use, so `SPACE`'s idea of a word
-    // boundary is not a second statement of the rule free to disagree.
-    let words = super::word::word_slices(string);
-    if words.is_empty() {
+    // boundary is not a second statement of the rule free to disagree. It
+    // runs twice, once to size the result and once to write it, rather than
+    // keep a table of the words, which for a string of many short words
+    // would take more memory than the result (#2068).
+    let words = || super::word::word_slice_iter(string);
+    let (count, content) = words().fold((0usize, 0usize), |(count, content), word| {
+        (count + 1, content + word.len())
+    });
+    if count == 0 {
         return Ok(());
     }
-    let content: usize = words.iter().map(|word| word.len()).sum();
     let total = gap
-        .checked_mul(words.len() - 1)
+        .checked_mul(count - 1)
         .and_then(|padding| padding.checked_add(content))
         .ok_or_else(Raised::system_resources)?;
     crate::admit_within(heap_limit, total)?;
     reserve(out, total)?;
-    for (index, word) in words.iter().enumerate() {
+    for (index, word) in words().enumerate() {
         if index > 0 {
             push_pad(out, pad, gap);
         }

@@ -22,6 +22,7 @@ All under `src/`, each in a directory named for the crate without its
 | `correxxt-rxapi` | the API service: queues, registries, macrospace; the `rxapi`, `rxqueue` and `rxsubcom` binaries |
 | `correxxt-capi` | `librexx.so.4` (`librexx.4.dylib` on macOS): the C entry points, and owner of the API's client state |
 | `correxxt-capi-rxapi` | `librexxapi.so.4` (`librexxapi.4.dylib` on macOS): the classic API names, forwarding to `librexx` |
+| `correxxt-browser` | the `rexx` command as a WebAssembly module, for a page that runs programs ([WebAssembly](#webassembly)) |
 | `correxxt-oracle` | runs a program under an interpreter and captures stdout, stderr and exit status separately |
 | `correxxt-extract` | lifts ooTest test methods into standalone programs |
 | `correxxt-bench` | the benchmark harness and suite tools |
@@ -69,7 +70,10 @@ shape the parser never builds and the image decoder refuses.
   never removes a precondition check; the fast path re-validates and falls through.
 * **Calls are stackless.** A Rexx-to-Rexx call or send pushes the callee's frame and continues in
   the same driver loop; `RETURN` delivers into the caller's register. A depth cap raises Error 11.
-* **INTERPRET** compiles its fragment to a chunk of its own, resolved against the enclosing frame.
+* **INTERPRET** compiles its fragment to a chunk of its own, resolved against the enclosing frame,
+  and runs it as a level of the driver loop on the activation of its clause, so nested ones take no
+  native stack; they count against the depth cap. Only a line typed at an interactive trace stop
+  runs on a driver of its own.
 * **PARSE templates compile to a walk.** Every `PARSE`, `ARG` and `PULL` opens with
   `ParseBegin`, which carries what the compiler knows about how to take it: the template
   engine whole (`PARSE VAR` into words alone, none a message term), or the walk over a
@@ -87,15 +91,21 @@ shape the parser never builds and the image decoder refuses.
   filed for a `ParseRun` makes a line a string of its own, and files the others as the
   value they came from, which each op renders or folds again. The walk also stops at each
   message-term target and files the piece it holds; the target's parts are ops of the clause,
-  `AssignTarget` sends its setter, and a `ParseRun` goes on from the target after it, so a
-  call in a target runs in the driver loop like any other. `USE ARG` holds the argument (or
+  a `Send` of the form `Target` sends its setter, and a `ParseRun` goes on from the target after
+  it, so a call in a target and a setter written in Rexx run in the driver loop like any other.
+  `AssignTarget` sends the setter instead, on the Rust stack, where results are traced or the term
+  has a `:scope`. `USE ARG` holds the argument (or
   computes its default) and assigns a message-term target with the same ops.
 
 ## Values and the object model
 
 A handle (`ObjRef`) is 64 bits with a 2-bit tag: a heap slot with a 30-bit generation, a small
 integer, `.nil`, or a string of up to 7 bytes held inline. The heap is a vector of slots; a freed
-slot's generation moves on, so a stale handle misses instead of naming a new object. Collection is
+slot's generation moves on, so a stale handle misses instead of naming a new object. A byte beside
+each slot says whether its object can reach others and whether it owns memory of its own, so that a
+collection marks and sweeps most strings without reading them; the slot of a string swept this way
+keeps its generation until it is used again, and `Heap::peek` is the lookup that a handle nothing
+kept alive goes through. Collection is
 mark-and-sweep, triggered at allocation by slot count and by bytes allocated; every allocation is a
 potential collection point, and values in flight are held in rooted registers or temps. A Rust local
 or a Rust collection is not a root: an object held only there is swept by the next allocation, so a
@@ -167,7 +177,7 @@ table, not guessed.
   its `&mut` claims no exclusive access, and a wait takes `&mut Interp`, so no other borrow into the
   interpreter outlives one (`src/correxxt/src/island.rs`).
 * **Pinning.** An activity with Rust frames between the scheduler and its driver (a native re-entry,
-  a sort comparator, a trap handler, `INTERPRET`) is pinned: only its own stack can go on with it.
+  a sort comparator, a trap handler) is pinned: only its own stack can go on with it.
 
   Its wait runs a nested scheduler loop there. Where another activity is ready, that loop has a pool
   thread begin a strand of the baton for the others (`Interp::start_strand`) and waits for its turn,
@@ -299,7 +309,9 @@ table, not guessed.
 * **Signals.** SIGINT and SIGTERM handlers are installed where the action is the default or ignored,
   as ooRexx does, and SIGHUP's only where it is the default; none replaces a handler that is set. A
   handler sets an atomic and writes a byte to a self-pipe; the timer thread turns that into HALT in
-  every live interpreter.
+  every live interpreter. The command installs them for good. A host has its own actions back once
+  its last `RexxStart` or instance has ended, and so has a child it forks, since the timer thread
+  doesn't live there. A signal that no program takes as a HALT is left to them.
 * **Rexx semantics.** Guard locks per object and scope, FIFO, with deadlock detection raising
   98.905; `GUARD WHEN` re-evaluates on a set or drop of a variable it names; `REPLY` splits the
   continuation into a new activity, moving its frames; `.context~thread` numbers reuse freed ones
@@ -358,7 +370,8 @@ under a seed are reported, never gating.
 
 correxxt builds for Linux, macOS and Windows; Linux is the reference host, and the specification
 states its behaviour. The BSDs are not supported: `host.rs` refuses to compile for any target but
-Linux and Apple's systems, and on Windows `lib.rs` builds `host_windows.rs` in its place.
+Linux and Apple's systems. On Windows `lib.rs` builds `host_windows.rs` in its place, and for
+[WebAssembly](#webassembly) `host_wasm.rs`.
 
 * Code that differs by host sits behind one function per concern, with an implementation per host
   chosen by `cfg`, so a new host adds implementations and no caller changes. The interpreter's are
@@ -390,6 +403,70 @@ Linux and Apple's systems, and on Windows `lib.rs` builds `host_windows.rs` in i
   when it changes the workflow; neither is part of the required checks. So a compile error in code
   only macOS builds can reach `main` from a pull request without the label, and the next nightly
   shows it.
+
+### WebAssembly
+
+`src/browser` builds the interpreter for `wasm32-wasip1`, so that a page can run Rexx programs in the
+browser. The target has the standard library's files, clock and streams, and no threads, processes,
+signals, sockets or shared libraries. A program that uses none of them behaves as on Linux, within
+the limits of the [32-bit targets](#32-bit-targets). It is no release target, and the C API's
+libraries are not built for it. What differs is the following:
+
+* The pool has no threads, so its jobs run on the baton. No thread runs the timer either: the
+  clause countdown and the idle waits read the clock and act on what is due (`timer.rs`), so an
+  activity still gives way after its slice. A wait inside a nested construct, such as a sort's
+  comparator, that only an activity below it on the stack can end stops the program, as wherever the
+  pool gives no thread.
+* The queues, the macrospace and the registries are in the process
+  (`src/rxapi/src/transport/in_process.rs`), and end with it.
+* A command returns 30, the code of one that the system does not find. A library that a directive
+  names raises 98.903, since `src/api/src/no_libraries.rs` stands in for the loader. The RexxUtil
+  functions that call Unix directly, such as `SysFileTree` and `SysGetKey`, raise 43.1.
+* LINES and CHARS of the standard input wait for a character or the end of the input, where they
+  answer 0 at once on Linux while none is there. A loop over the input thus asks a page's reader for
+  the next line, and stops at the end of the input.
+* `STREAM` and the RexxUtil functions answer the error numbers of WASI, which differ from Linux's.
+* `correxxt-browser` links the stack that the interpreter runs on, 1 MiB instead of 192 MiB. A
+  JavaScript engine keeps the module's calls on a stack of its own, of about the same size, which some
+  recursions fill three times as fast. Error 11 therefore comes once a quarter of the module's stack
+  is used, before the engine ends the program.
+
+The `wasm` job of `test.yml` lints and builds the module and runs `scripts/check-wasm-module.mjs`
+on it, in Node.
+
+### The IR view
+
+The `ir-view` feature of the `correxxt` crate lets a viewer show the [IR](#the-ir-and-executor) and
+step through it (`src/correxxt/src/ir/view.rs`). Only the browser's module has the feature, since
+stepping puts a test in front of each op. In Node, three small loops took the same time with and
+without it, within the noise from run to run. The playground is the viewer ([Tutorial and
+playground](tutorial.md#the-ir)).
+
+**The listing.** The module writes the IR of a file as JSON when its first word is `rexx-ir` in place
+of `rexx`. The object has `bodies`, or `error` where the program does not parse. A body has a `key`,
+the place in the source where its first clause starts, a `name`, and `ops`. An op has its `text`, as
+the `rexx-ir` command prints it, `names`, the variable or constant that a load or a store is of, and
+`to`, the ops it can go to besides the next. One that starts a
+clause also has the clause's `line` and `source`, the `end` of its ops, and `with`: the clauses that
+make one construct with it, such as a `DO` and its `END`.
+
+**Stepping.** `REXX_STEP` names a file that takes a line of JSON for each stop and gives a line for
+each command. The first command comes before the program starts. It is a word, and after it every
+breakpoint there is: `L12` for the clauses on line 12, or `0:4` for op 4 of the body with key 0.
+
+| Word | Runs to |
+|---|---|
+| `op` | the next op |
+| `clause` | the next clause |
+| `over` | the next clause that is not in a deeper activation |
+| `go` | the next breakpoint |
+
+A stop comes in front of an op. It has the body's `key` and the op's place as `at`, the `depth` of
+the activation, its `registers` and `variables`, and the `body` where it is not that of the last stop.
+A value shows as the text it has without a message sent to it, so that a look runs no Rexx code. A
+program that is stepped runs no [plain clauses](#the-ir-and-executor) together, and otherwise runs as
+it does alone. Code of another package runs without a stop, and a string that `INTERPRET` runs has the
+key `interpret`.
 
 ### 32-bit targets
 

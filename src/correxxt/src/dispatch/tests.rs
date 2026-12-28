@@ -1,4 +1,5 @@
 use super::*;
+use crate::loaded::LoadedProgram;
 use correxxt_inventory::errors::expand;
 
 /// The caller a resolution asked for outside any send is asking as: neither a
@@ -26,7 +27,7 @@ fn the_object_model_is_built_on_first_use() {
 fn a_program_with_no_send_and_no_class_never_builds_the_object_model() {
     let mut interp = Interp::new();
     let program = correxxt_parse::parse_program(b"say 1 + 1\n".to_vec()).expect("it parses");
-    let program = std::rc::Rc::new(program);
+    let program = std::rc::Rc::new(LoadedProgram::from(program));
     let id = interp.programs.insert(std::rc::Rc::clone(&program));
     interp
         .install_directives(id, &program)
@@ -160,7 +161,7 @@ fn a_class_identity_used_as_a_receiver_answers_from_the_class_side() {
     ] {
         last = interp.text(text);
         assert!(
-            interp.heap.get(last).is_some(),
+            interp.heap.peek(last).is_some(),
             "the occupant went inline instead of into a slot"
         );
     }
@@ -2585,10 +2586,10 @@ fn a_reqstr_command_writes_to_a_rexxqueue_target() {
 /// `UNINIT`, which is what a directive install leaves behind.
 fn interp_awaiting_a_class_uninit() -> Interp {
     let mut interp = Interp::new();
-    let program = Rc::new(
+    let program = Rc::new(LoadedProgram::from(
         correxxt_parse::parse_program(b"nop\n::class k\n::method uninit class\n  nop\n".to_vec())
             .expect("it parses"),
-    );
+    ));
     // The id `install_directives` is given has to name a program in
     // `Interp::programs`, which is what `Interp::run` pushes before it
     // installs anything; without it a finalizer's body cannot be reached.
@@ -2713,13 +2714,13 @@ fn a_native_tails_objects_are_rooted_only_while_it_is_parked() {
     ];
     interp.collect_now();
     for (held, what) in held {
-        assert!(interp.heap.get(held).is_some(), "the {what} was collected");
+        assert!(interp.heap.peek(held).is_some(), "the {what} was collected");
     }
     interp.activity.native_tails.pop();
     interp.collect_now();
     for (held, what) in held {
         assert!(
-            interp.heap.get(held).is_none(),
+            interp.heap.peek(held).is_none(),
             "the {what} outlived its tail, so something else roots it"
         );
     }

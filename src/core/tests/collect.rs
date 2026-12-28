@@ -31,7 +31,7 @@ fn objects_reachable_from_a_root_survive() {
     let stats = heap.collect(&roots);
     assert_eq!(stats.swept, 1);
     assert_eq!(stats.live, 1);
-    assert!(heap.get(kept).is_some());
+    assert!(heap.peek(kept).is_some());
 }
 
 #[test]
@@ -45,7 +45,7 @@ fn transitively_reachable_objects_survive() {
     let holder = heap.alloc(Body::array(vec![Some(leaf)]));
     roots.add_global(".HOLDER", holder);
     heap.collect(&roots);
-    assert!(heap.get(leaf).is_some());
+    assert!(heap.peek(leaf).is_some());
 }
 
 #[test]
@@ -86,7 +86,92 @@ fn swept_slots_are_reused_by_the_next_allocation() {
         1,
         "the freed slot was reused, not appended"
     );
-    assert!(heap.get(reused).is_some());
+    assert!(heap.peek(reused).is_some());
+}
+
+/// The name given to a string goes with the string.
+#[test]
+fn a_swept_strings_name_is_dropped() {
+    let mut heap = Heap::new();
+    let roots = RootSet::new();
+    let named = heap.alloc(Body::Text {
+        bytes: Bytes::from_slice(b"named"),
+        num: None,
+    });
+    heap.set_object_name(named, b"name");
+    assert_eq!(heap.object_name(named), Some(&b"name"[..]));
+    heap.collect(&roots);
+    assert_eq!(heap.object_name(named), None);
+}
+
+/// A string's body can be written over, and what it then reaches is kept.
+#[test]
+fn a_string_written_over_with_an_array_keeps_the_arrays_items() {
+    for peek in [false, true] {
+        let mut heap = Heap::new();
+        let mut roots = RootSet::new();
+        let text = |bytes: &[u8]| Body::Text {
+            bytes: Bytes::from_slice(bytes),
+            num: None,
+        };
+        let holder = heap.alloc(text(b"holder"));
+        roots.add_global(".HOLDER", holder);
+        heap.collect(&roots);
+        let item = heap.alloc(text(b"item"));
+        let body = Body::array(vec![Some(item)]);
+        heap.hold_body_bytes(body.held_bytes());
+        let object = if peek {
+            heap.peek_mut(holder)
+        } else {
+            heap.get_mut(holder)
+        };
+        object.expect("rooted").body = body;
+        assert_eq!(heap.collect(&roots).swept, 0);
+        assert!(heap.peek(item).is_some());
+    }
+}
+
+/// Every slot a sweep freed is used again before the heap grows, whatever
+/// was swept from it and wherever it lies, also after a second collection.
+#[test]
+fn every_freed_slot_is_used_before_the_heap_grows() {
+    let mut heap = Heap::new();
+    let mut roots = RootSet::new();
+    let long = [b'x'; 100];
+    let body = |at: usize| match at % 3 {
+        0 => Body::array(vec![None]),
+        1 => Body::Text {
+            bytes: Bytes::from_slice(b"short"),
+            num: None,
+        },
+        _ => Body::Text {
+            bytes: Bytes::from_slice(&long),
+            num: None,
+        },
+    };
+    let mut kept = Vec::new();
+    let mut dropped = Vec::new();
+    for at in 0..60 {
+        let object = heap.alloc(body(at));
+        if at % 7 == 0 || (20..30).contains(&at) {
+            roots.add_global(&format!(".K{at}"), object);
+            kept.push(object);
+        } else {
+            dropped.push(object);
+        }
+    }
+    assert_eq!(heap.collect(&roots).swept, dropped.len());
+    assert_eq!(heap.live_objects().count(), kept.len());
+    heap.alloc(body(1));
+    assert_eq!(heap.collect(&roots).swept, 1);
+    for at in 0..dropped.len() {
+        assert!(!heap.will_grow(), "{at} of {} used", dropped.len());
+        heap.alloc(body(at));
+    }
+    assert_eq!(heap.slot_capacity(), 60);
+    assert!(heap.will_grow());
+    assert!(dropped.iter().all(|&object| heap.peek(object).is_none()));
+    assert!(kept.iter().all(|&object| heap.peek(object).is_some()));
 }
 
 #[test]
@@ -104,7 +189,7 @@ fn a_handle_to_a_swept_object_does_not_alias_the_slots_next_occupant() {
     });
     assert_ne!(stale, reused, "reuse must bump the generation");
     assert!(
-        heap.get(stale).is_none(),
+        heap.peek(stale).is_none(),
         "the stale handle reads as a miss"
     );
     assert!(
@@ -140,8 +225,8 @@ fn a_stems_tails_and_default_are_traced() {
     );
     roots.add_global("a.", stem);
     heap.collect(&roots);
-    assert!(heap.get(tail).is_some(), "a live tail was swept");
-    assert!(heap.get(default).is_some(), "the stem default was swept");
+    assert!(heap.peek(tail).is_some(), "a live tail was swept");
+    assert!(heap.peek(default).is_some(), "the stem default was swept");
 }
 
 #[test]
@@ -155,7 +240,7 @@ fn slot_frames_keep_locals_alive_and_release_them_on_pop() {
     });
     roots.set_frame_slot(frame, 0, v);
     heap.collect(&roots);
-    assert!(heap.get(v).is_some(), "a live local was swept");
+    assert!(heap.peek(v).is_some(), "a live local was swept");
     roots.activity_mut().pop_slots(frame);
     let stats = heap.collect(&roots);
     assert_eq!(stats.swept, 1, "the local outlived its frame");
@@ -283,14 +368,14 @@ fn a_cleared_slot_stops_being_a_root() {
 
     let stats = heap.collect(&roots);
     assert_eq!(stats.swept, 0, "a slot still holding the value is a root");
-    assert!(heap.get(v).is_some());
+    assert!(heap.peek(v).is_some());
 
     roots.clear_frame_slot(frame, 0);
 
     let stats = heap.collect(&roots);
     assert_eq!(stats.swept, 1, "a cleared slot must stop rooting its value");
     assert!(
-        heap.get(v).is_none(),
+        heap.peek(v).is_none(),
         "the dropped value should be gone, not merely unreachable through slot()"
     );
 }
@@ -355,12 +440,12 @@ fn a_cells_value_lives_as_long_as_its_object() {
     let (slot, cell) = referenced_cell(&mut heap, &mut roots, value);
     let stats = heap.collect(&roots);
     assert!(stats.freed_cells.is_empty());
-    assert!(heap.get(value).is_some());
+    assert!(heap.peek(value).is_some());
     assert_eq!(roots.slot_value(slot), Some(value));
     roots.activity_mut().pop_frame(temps);
     let stats = heap.collect(&roots);
     assert_eq!(stats.freed_cells, vec![cell]);
-    assert!(heap.get(value).is_none());
+    assert!(heap.peek(value).is_none());
     roots.release_cells(&stats.freed_cells);
     assert_eq!(roots.new_cell(), cell);
 }

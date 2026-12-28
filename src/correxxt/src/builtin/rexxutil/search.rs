@@ -215,7 +215,7 @@ pub(crate) fn search_path(
 /// The full name of the file that `SysSearchPath` answers for `file`: looked for in the current
 /// directory first where `current_first`, and then in the directories of `path`, the value of the
 /// variable. An empty name where there is none (`util.syssearchpath.*`).
-#[cfg(unix)]
+#[cfg(not(windows))]
 fn search_path_for_file(interp: &Interp, file: &[u8], path: &[u8], current_first: bool) -> Vec<u8> {
     // `util.syssearchpath.found`: the null string has no answer.
     if file.is_empty() {
@@ -245,7 +245,7 @@ fn search_path_for_file(interp: &Interp, file: &[u8], path: &[u8], current_first
 /// What the entry with the full name `name` makes the answer, with links followed: `name` where it is a
 /// regular file, and an empty name where it is anything else. `None` where the system can't look it up,
 /// so that the search goes on (`util.syssearchpath.found`).
-#[cfg(unix)]
+#[cfg(not(windows))]
 fn decided_by(name: Vec<u8>) -> Option<Vec<u8>> {
     let entry = std::fs::metadata(os_path(&name)).ok()?;
     Some(if entry.is_file() { name } else { Vec::new() })
@@ -388,7 +388,7 @@ fn is_taken(name: &[u8]) -> Option<bool> {
 }
 
 /// Whether the system has something of this name, a link included, `None` when it can't say.
-#[cfg(windows)]
+#[cfg(not(unix))]
 fn is_taken(name: &[u8]) -> Option<bool> {
     match std::fs::symlink_metadata(os_path(name)) {
         Ok(_) => Some(true),

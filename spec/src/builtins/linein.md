@@ -317,7 +317,8 @@ in ooRexx. The part of the line that had come stays for the next read of the
 standard input, which returns it first (Deviation 10). ooRexx loses it, and its
 next LINEIN fails too, answering the null string with NOTREADY and the state
 `ERROR:4`, so that the rest of that line is lost as well. A HALT that native
-code asks for of every activity, such as one of `RexxSetHalt`, ends the wait in
+code asks for of every activity, or with
+[`RexxSetHalt`](r:native.threads.named) of the waiting one, ends the wait in
 the same way, and so does one that `halt` sends to the message the activity
 runs (Deviation 10).
 
@@ -331,8 +332,9 @@ reason for the interrupted read, and raises NOTREADY, and the HALT is taken at
 the end of the clause that waited. The part of the line that had come is kept
 for the next read of the stream, which returns it first, and CHARS and LINES
 count it (Deviation 10). A HALT that `halt` sends to the message the waiting
-activity runs, and one that native code asks for of every activity, such as
-one of `RexxSetHalt`, end the wait in the same way (Deviation 10). The other
+activity runs, and one that native code asks for of every activity, or with
+[`RexxSetHalt`](r:native.threads.named) of the waiting one, end the wait in the
+same way (Deviation 10). The other
 activities run while LINEIN waits, and another activity's `CLOSE` of the same
 stream waits until the read has answered.
 

@@ -648,7 +648,7 @@ fn copy_object(interp: &mut Interp, receiver: ObjRef) -> Result<ObjRef, Failure>
         Ok(Primitive::Stem) => correxxt_core::BehaviourId::STEM,
         // A value carried in its handle is its own copy (D15).
         Ok(Primitive::SmallInt) => return Ok(receiver),
-        Ok(Primitive::String) if interp.heap.get(receiver).is_none() => return Ok(receiver),
+        Ok(Primitive::String) if interp.heap.peek(receiver).is_none() => return Ok(receiver),
         Ok(Primitive::String) => correxxt_core::BehaviourId::STRING,
         Ok(Primitive::StackFrame) => correxxt_core::BehaviourId::OBJECT,
         // For example, a copy reads and writes the variable the original names.

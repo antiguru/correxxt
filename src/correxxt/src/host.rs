@@ -19,7 +19,10 @@ use std::process::Child;
 
 use rustix::net::SendFlags;
 
+mod processes;
 mod sys;
+
+pub(crate) use processes::interrupt_command;
 
 /// The flags of a send on `socket` that keep it from raising `SIGPIPE`: on
 /// Linux the send says so itself.
@@ -186,6 +189,19 @@ pub(crate) use correxxt_rxapi::inheritance::spawning;
 // Makes descriptors with `create`, which sets them close-on-exec, so that no
 // child `spawning` starts meanwhile inherits them.
 use correxxt_rxapi::inheritance::creating;
+
+/// Whether the file system that holds the existing file `path` tells names apart by their case
+/// (`class.file.iscasesensitive`). Apple's systems ask the file system, and the file systems of the
+/// other Unix-like systems do.
+pub(crate) fn case_sensitive(path: &std::path::Path) -> bool {
+    #[cfg(target_vendor = "apple")]
+    return sys::case_sensitive(path).unwrap_or(true);
+    #[cfg(not(target_vendor = "apple"))]
+    {
+        let _ = path;
+        true
+    }
+}
 
 /// A pipe of the interpreter's own, its two ends close-on-exec, as `(read,
 /// write)`; no child process inherits either. Where there is no `pipe2`,

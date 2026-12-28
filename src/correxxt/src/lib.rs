@@ -101,14 +101,21 @@
 // Under `--cfg loom` only `tests/loom.rs` runs: the unit tests would meet
 // `loom`'s primitives outside a model (`sync.rs`).
 #![cfg(not(all(loom, test)))]
+#![cfg_attr(
+    target_family = "wasm",
+    expect(
+        dead_code,
+        reason = "one thread, no processes and no sockets leave parts of the scheduler, the \
+                  baton, the commands and the libraries unreached"
+    )
+)]
 
 use correxxt_cast::CastLossy;
 use correxxt_classes::MethodId;
 use correxxt_core::{Heap, NameMap, ObjRef, RootSet, SlotRef};
 use correxxt_num::Settings;
 use correxxt_parse::{
-    CodeBody, ExprView, InstructionKind, Operator, Program, SymbolId, SymbolTable, compound_parts,
-    parse_known_program,
+    CodeBody, ExprView, InstructionKind, Operator, SymbolId, SymbolTable, compound_parts,
 };
 use rustc_hash::FxHashMap;
 use std::rc::Rc;
@@ -144,6 +151,10 @@ mod value;
 // Stems and compound variables: tail resolution, the tombstone rule,
 // and the "replace the object, mutate a tail in place" split.
 mod stem;
+
+// The streams the builtins opened by name, one table for each activation
+// that owns some.
+mod stream_table;
 
 // The search for a short pattern that `PARSE`, `POS` and their like share.
 mod short_search;
@@ -245,6 +256,7 @@ pub mod sim;
 
 // The signal handlers (D-U3).
 #[cfg_attr(windows, path = "signal_windows.rs")]
+#[cfg_attr(target_family = "wasm", path = "signal_wasm.rs")]
 mod signal;
 
 // The baton, and the synchronisation shim it, the inbox and the timer use.
@@ -314,6 +326,7 @@ mod command;
 // What differs from one host system to the next, behind one interface per
 // concern, with an implementation for each host.
 #[cfg_attr(windows, path = "host_windows.rs")]
+#[cfg_attr(target_family = "wasm", path = "host_wasm.rs")]
 mod host;
 
 // The condition object `CONDITION('O')` answers: the Directory a
@@ -355,6 +368,10 @@ mod package_state;
 // object's state, and the scope check on entering one.
 mod library_checks;
 
+// A parsed program and what of it instances share.
+mod loaded;
+use loaded::{LoadedProgram, ReadAs};
+
 /// The exit code for a construct this crate does not implement.
 pub const NOT_IMPLEMENTED_EXIT: i32 = 120;
 
@@ -377,7 +394,12 @@ const _: () =
 /// to go deeper than on ooRexx with the usual 8 MiB main stack, with room for
 /// larger frames, and small enough for several interpreter and pool threads in
 /// a 32-bit address space.
+#[cfg(not(target_family = "wasm"))]
 pub const INTERPRETER_STACK_BYTES: usize = 192 * 1024 * 1024;
+
+/// The interpreter's stack, in bytes, in the module's memory.
+#[cfg(target_family = "wasm")]
+pub const INTERPRETER_STACK_BYTES: usize = 1024 * 1024;
 
 /// A new interpreter's pool.
 #[cfg(not(test))]
@@ -555,6 +577,23 @@ const COLLECT_FLOOR: usize = 65_536;
 /// collects on bytes, and the floor every later byte allowance is raised to
 /// (see `Interp::bytes_due`).
 const COLLECT_BYTES_FLOOR: usize = 32 << 20;
+
+/// The most that the live objects' slots add to the byte allowance (see
+/// [`bytes_due_after`]), and so the most memory they cost between two
+/// collections: the slots of about a million objects on a 64-bit host.
+const COLLECT_SLOTS_CEILING: usize = 96 << 20;
+
+/// The body bytes to charge before the next collection falls due, after one
+/// that found `live` objects with `live_bytes` of bodies.
+///
+/// The slots count with the bodies: a collection costs a walk of the live
+/// objects, however small their bodies are, so garbage worth only the bodies'
+/// bytes would not pay for it. They count up to [`COLLECT_SLOTS_CEILING`],
+/// which bounds the garbage that a large heap holds on their account.
+fn bytes_due_after(live: usize, live_bytes: usize) -> usize {
+    let slots = live.saturating_mul(correxxt_core::Heap::SLOT_BYTES);
+    COLLECT_BYTES_FLOOR.max(live_bytes.saturating_add(slots.min(COLLECT_SLOTS_CEILING)))
+}
 
 /// [`Interp::admit_bytes`] for a heap limit read out ahead, for a caller that
 /// holds a borrow of the interpreter.
@@ -1187,6 +1226,14 @@ impl Loud {
         }
     }
 
+    /// The driver holds the text of an `INTERPRET` or of an interactive pause
+    /// where no clause waits for it, or lacks it where one does.
+    fn text_off_its_clause() -> Loud {
+        Loud {
+            message: "a text ran in the driver apart from its clause".to_string(),
+        }
+    }
+
     /// A compiled jump names an op past the end of the range it is running in
     /// -- an internal inconsistency, never a program error.
     fn jump_out_of_range() -> Loud {
@@ -1427,7 +1474,7 @@ impl<'a> Code<'a> {
 /// A program's main body as a `Code`, carrying the plan the upfront pass
 /// builds for it -- which is what `run.rs` hands every step.
 #[cfg(test)]
-fn planned_code<'a>(program: &'a Program, plan: &'a Plan) -> Code<'a> {
+fn planned_code<'a>(program: &'a correxxt_parse::Program, plan: &'a Plan) -> Code<'a> {
     Code {
         body: &program.main,
         symbols: &program.symbols,
@@ -1507,6 +1554,10 @@ struct PendingTrap {
     /// taking it ends at once (`r[native.threads.halt.deviation.10]`,
     /// `r[conc.halt.deviation.10]`).
     wakes: bool,
+    /// For a halt request, the signals it was asked for: taken once the HALT
+    /// is raised, and left to a host's own actions where it never is
+    /// (`r[native.threads.signals.deviation.298]`).
+    signals: Vec<crate::sync::Arc<crate::signal::Arrived>>,
     /// [`Activity::fragment_depth`] as it stood when this was queued: which
     /// `INTERPRET` fragment, if any, was running.
     fragment_depth: usize,
@@ -1955,6 +2006,9 @@ struct Interp {
     /// Whether the halt or the trace exit is installed and so runs at each clause
     /// boundary.
     pub(crate) clause_exits: bool,
+    /// What stops the program between two ops, where a viewer asked for it.
+    #[cfg(feature = "ir-view")]
+    pub(crate) stepper: Option<ir::view::Stepper>,
     /// Whether another thread can switch the trace of this run at a clause boundary
     /// (`RexxSetTrace`, or `SetTrace` through the instance once it has been served), so that
     /// no chunk compiled from then on settles a clause's trace setting at compile time.
@@ -2098,6 +2152,8 @@ struct Interp {
     out: Vec<u8>,
     /// The lines among what has been written there.
     output_lines: output_lines::OutputLines,
+    /// The streams that have opened a file of their own.
+    opened_streams: dispatch::stream::OpenedStreams,
     /// The trace sink, which becomes `Outcome::stderr`.
     trace: Vec<u8>,
     /// The length past which `out` is handed to the stdout sink after a
@@ -2165,7 +2221,9 @@ struct Interp {
     collect_at: usize,
     /// The body bytes charged since the last collection at which
     /// [`Interp::charge_body_bytes`] makes a collection due: the larger of
-    /// `COLLECT_BYTES_FLOOR` and the bytes the last collection found live.
+    /// `COLLECT_BYTES_FLOOR` and the bytes the last collection found live,
+    /// the live objects' slots among them up to a ceiling
+    /// ([`bytes_due_after`]).
     bytes_due: usize,
     /// The in-process external data queue (I15): every line
     /// `PUSH`/`QUEUE` has written and `PULL`/`PARSE PULL` have not yet
@@ -2679,13 +2737,18 @@ struct NativeFrame {
     /// This native activation's number among its activity's, which is what
     /// correxxt-api names the frame by.
     id: u32,
-    /// Whether the code reports a package, which then leads a condition it
-    /// raises with no line, so the condition has no `POSITION`.
-    packaged: bool,
+    /// The program whose package the code reports, if any: a condition held
+    /// for the call names it, with no `POSITION`, as native code has no line
+    /// (`r[cond.information.object.native]`).
+    package: Option<ProgramId>,
     /// What a method's call has of its guard lock.
     guard: crate::guards::CallGuard,
     /// How many lends for callbacks were made before the call.
     lends: u64,
+    /// Whether it is the frame a host's calls run in, an instance root's or an
+    /// attached activity's: it is no level of the program's, so no traceback
+    /// lists it.
+    base: bool,
     /// Whether the frame is a registered command handler's, whose condition
     /// meets its `::OPTIONS ... SYNTAX` only once the command raises it, after
     /// the CATCH clauses (`r[instr.catch.options]`).
@@ -2701,9 +2764,29 @@ pub(crate) enum RoutineObject {
     /// The one `Routine` object standing for the frame's library code, which
     /// `.routines`, `findRoutine` and `loadExternalRoutine` answer.
     OfCode,
-    /// This `Routine` object: the one `~call` was sent to, or the copy a call
-    /// by name found.
+    /// This `Routine` object: the one run directly, or the copy a call by name
+    /// found.
     Given(ObjRef),
+    /// The `Routine` object that `message`, `CALL`, `[]` or `CALLWITH`, was
+    /// sent to. That message has a level of its own, with the routine's
+    /// arguments, or `array` for the one `CALLWITH` was given.
+    Sent {
+        routine: ObjRef,
+        message: &'static [u8],
+        array: Option<ObjRef>,
+    },
+}
+
+impl RoutineObject {
+    /// Every object this names.
+    fn objects(self) -> impl Iterator<Item = ObjRef> {
+        let (routine, array) = match self {
+            RoutineObject::OfCode => (None, None),
+            RoutineObject::Given(routine) => (Some(routine), None),
+            RoutineObject::Sent { routine, array, .. } => (Some(routine), array),
+        };
+        routine.into_iter().chain(array)
+    }
 }
 
 impl NativeFrame {
@@ -2712,9 +2795,7 @@ impl NativeFrame {
         out.extend([self.owner, self.scope, self.receiver]);
         out.extend(self.arguments.iter().copied().flatten());
         out.extend(self.argument_list);
-        if let RoutineObject::Given(object) = self.executable {
-            out.push(object);
-        }
+        out.extend(self.executable.objects());
         out.extend(self.lent.iter().copied());
         out.extend(
             [
@@ -2773,6 +2854,24 @@ impl Interp {
             return Rc::clone(&self.empty_arguments);
         }
         Rc::from(values)
+    }
+
+    /// [`Interp::shared_arguments`] written into `spare` where that has the
+    /// same length and no other holder.
+    #[inline]
+    pub(crate) fn shared_arguments_over(
+        &self,
+        spare: Option<Rc<[Option<ObjRef>]>>,
+        values: &[Option<ObjRef>],
+    ) -> Rc<[Option<ObjRef>]> {
+        if let Some(mut spare) = spare
+            && spare.len() == values.len()
+            && let Some(slots) = Rc::get_mut(&mut spare)
+        {
+            slots.copy_from_slice(values);
+            return spare;
+        }
+        self.shared_arguments(values)
     }
 }
 
@@ -2928,7 +3027,7 @@ impl Interp {
             collections_before_program: 0,
             #[cfg(feature = "pinning")]
             pinning: pinning::Pinning::default(),
-            activities: scheduler::Activities::new(thread_table),
+            activities: scheduler::Activities::new(thread_table.into()),
             library_programs: Vec::new(),
             library_checks: None,
             library_external_directives: FxHashMap::default(),
@@ -2999,6 +3098,8 @@ impl Interp {
             subcom_aliases: FxHashMap::default(),
             exits: None,
             clause_exits: false,
+            #[cfg(feature = "ir-view")]
+            stepper: None,
             trace_switchable: false,
             boundary_posts: None,
             heap_limit: None,
@@ -3013,12 +3114,13 @@ impl Interp {
             special_methods: method_rows::MethodRows::new(),
             out: Vec::new(),
             output_lines: Default::default(),
+            opened_streams: Default::default(),
             trace: Vec::new(),
             say_bound: usize::MAX,
             out_bound: usize::MAX,
             err_bound: OUTPUT_BOUND,
             out_lines: false,
-            next_activation_id: 0,
+            next_activation_id: ActivationId::HOST.0 + 1,
             next_invocation: 0,
             stress_collect: false,
             collect_due: false,
@@ -3074,19 +3176,21 @@ impl Interp {
     /// Loads `program`, runs its main body in a fresh activation, and tears
     /// the activation down again.
     #[cfg(test)]
-    fn run(&mut self, program: Program) -> Result<Option<ObjRef>, Failure> {
-        self.run_as_started(program, StartType::Command, None)
+    fn run(&mut self, program: correxxt_parse::Program) -> Result<Option<ObjRef>, Failure> {
+        self.run_as_started(program.into(), StartType::Command, None)
     }
 
     /// `Interp::run` as an embedding starts it: called as `start` says,
     /// with `address` the initial environment.
     fn run_as_started(
         &mut self,
-        program: Program,
+        program: LoadedProgram,
         start: StartType,
         address: Option<Vec<u8>>,
     ) -> Result<Option<ObjRef>, Failure> {
         let program = Rc::new(program);
+        #[cfg(feature = "ir-view")]
+        self.start_stepping(&program.source);
         let program_id = self.load_program(Rc::clone(&program));
         let call_type = match start {
             StartType::Command => CallType::Command,
@@ -3105,7 +3209,7 @@ impl Interp {
 
     /// Loads `program` and translates its directives, running none of its
     /// code.
-    fn translate(&mut self, program: Program) -> Result<Option<ObjRef>, Failure> {
+    fn translate(&mut self, program: LoadedProgram) -> Result<Option<ObjRef>, Failure> {
         let program = Rc::new(program);
         let program_id = self.load_program(Rc::clone(&program));
         self.translate_only = true;
@@ -3126,7 +3230,7 @@ impl Interp {
         self.library_bootstrap = true;
         #[cfg(test)]
         ir::drive::suspend_counters();
-        let outcome = self.enter_library_program(&correxxt_lib::LIBRARY);
+        let outcome = self.enter_library_program();
         if outcome.is_ok() {
             self.share_library_methods();
             self.reclaim_string_constants();
@@ -3169,8 +3273,9 @@ impl Interp {
     ///
     /// **Registered afresh every time, and never in the requires cache.**
     /// Measured: a file rewritten between two calls runs both versions, so
-    /// nothing here may serve the first parse to the second call, and a later
-    /// `::REQUIRES` of the same file must still run its prologue.
+    /// it is read again each time, and only the same text finds the parse of an
+    /// earlier call ([`loaded::read`]). A later `::REQUIRES` of the same file
+    /// must still run its prologue.
     fn enter_external_program(
         &mut self,
         name: &[u8],
@@ -3216,7 +3321,7 @@ impl Interp {
         arguments: Vec<Option<ObjRef>>,
         call_type: CallType,
     ) -> Result<Option<ObjRef>, Failure> {
-        let parsed = Rc::new(self.parse_file(text, resolved)?);
+        let parsed = Rc::new(self.parse_file(text, resolved, ReadAs::Program)?);
         let caller = self
             .running_activation()
             .map(|activation| activation.program_id);
@@ -3259,15 +3364,11 @@ impl Interp {
         Ok(value)
     }
 
-    /// Reads the library program from the image its build parsed it into, or
-    /// parses it where that image is refused, registers it, and runs its body
-    /// with its package as the one argument.
-    fn enter_library_program(
-        &mut self,
-        program: &'static correxxt_lib::Program,
-    ) -> Result<Option<ObjRef>, Failure> {
-        let read = correxxt_parse::program_from_static_image(program.image, program.source);
-        let parsed = match read.map_or_else(|| parse_known_program(program.source.to_vec()), Ok) {
+    /// Registers the library program, which [`loaded::library`] reads, and
+    /// runs its body with its package as the one argument.
+    fn enter_library_program(&mut self) -> Result<Option<ObjRef>, Failure> {
+        let program = &correxxt_lib::LIBRARY;
+        let parsed = match loaded::library() {
             Ok(parsed) => parsed,
             // A parse failure here is the library's own source, not a
             // program's, and `the_library_program_passes_the_declaration_checks`
@@ -3370,7 +3471,7 @@ impl Interp {
     /// `None` where there is no call site above the body.
     fn run_loaded(
         &mut self,
-        program: Rc<Program>,
+        program: Rc<LoadedProgram>,
         program_id: ProgramId,
         call_type: CallType,
         address: Option<crate::activation::AddressState>,
@@ -3472,7 +3573,7 @@ impl Interp {
     #[inline(never)]
     fn run_prologue(
         &mut self,
-        program: Rc<Program>,
+        program: Rc<LoadedProgram>,
         program_id: ProgramId,
         caller_settings: Option<Settings>,
         kept: Option<Option<ObjRef>>,
@@ -3543,7 +3644,7 @@ impl Interp {
     /// empty main body: one activation over that body.
     pub(crate) fn run_install_stub(
         &mut self,
-        program: Rc<Program>,
+        program: Rc<LoadedProgram>,
         program_id: ProgramId,
         caller_settings: Option<Settings>,
     ) -> Result<(), Failure> {
@@ -3564,7 +3665,7 @@ impl Interp {
     /// activation keeps where one was set on its package during the install.
     fn run_main(
         &mut self,
-        program: Rc<Program>,
+        program: Rc<LoadedProgram>,
         program_id: ProgramId,
         call_type: CallType,
         address: Option<crate::activation::AddressState>,
@@ -3967,7 +4068,7 @@ impl Interp {
 
     /// Files `program` under a fresh id, charging its weight toward the
     /// next collection.
-    pub(crate) fn load_program(&mut self, program: Rc<Program>) -> ProgramId {
+    pub(crate) fn load_program(&mut self, program: Rc<LoadedProgram>) -> ProgramId {
         let source = &program.source;
         let bytes = source
             .line_span(source.line_count())
@@ -4218,6 +4319,8 @@ impl Interp {
             // Entry points, not objects.
             exits: _,
             clause_exits: _,
+            #[cfg(feature = "ir-view")]
+                stepper: _,
             trace_switchable: _,
             boundary_posts: _,
             heap_limit: _,
@@ -4233,6 +4336,8 @@ impl Interp {
             special_methods: _,
             out: _,
             output_lines: _,
+            // A stream that nothing else holds is collected, and its file closed with it.
+            opened_streams: _,
             trace: _,
             say_bound: _,
             out_bound: _,
@@ -4445,7 +4550,7 @@ impl Interp {
         if !self.stress_collect {
             self.collect_at = COLLECT_FLOOR.max(stats.live.saturating_mul(2));
         }
-        self.bytes_due = COLLECT_BYTES_FLOOR.max(stats.live_bytes);
+        self.bytes_due = bytes_due_after(stats.live, stats.live_bytes);
         if let Some(limit) = self.heap_limit {
             self.bound_by_heap_limit(limit, stats.live_bytes);
         }
@@ -4599,11 +4704,7 @@ impl Interp {
             "a dead program's chunks hold more than are counted"
         );
         self.site_hold_count -= holds;
-        if !interned.is_empty() {
-            let interned: rustc_hash::FxHashSet<ObjRef> = interned.into_iter().collect();
-            self.heap
-                .release_immortal(0, |handle| interned.contains(&handle));
-        }
+        self.heap.release_immortal(interned);
         self.compiled_method_names
             .retain(|program, _| !dead(program));
         self.required_paths.retain(|program, _| !dead(program));
@@ -4921,12 +5022,12 @@ pub fn unbuffered_requested() -> bool {
 }
 
 /// Installs the SIGINT, SIGTERM and SIGHUP handlers that halt every live
-/// interpreter, once per process: for
+/// interpreter, for as long as the process lives: for
 /// a process entry point that starts Rexx for a user. An embedding that does
 /// not call it keeps its own dispositions. Blocks them in the calling thread:
 /// the interpreter's thread and its blocking waits take them.
 pub fn install_signal_handlers() {
-    timer::install_signals();
+    timer::install_signals().keep();
     signal::block();
 }
 
@@ -5083,6 +5184,18 @@ pub fn run_program_collect_every_alloc(
     })
 }
 
+#[cfg(feature = "ir-view")]
+#[doc(hidden)]
+pub use ir::view::Stepper;
+
+/// Every body of `text` compiled as [`render_ir`] does, as a JSON object for a viewer:
+/// `docs/design/architecture.md`, "The IR view".
+#[cfg(feature = "ir-view")]
+#[doc(hidden)]
+pub fn ir_listing(text: Vec<u8>) -> Vec<u8> {
+    ir::view::listing(text)
+}
+
 /// Every body of `text`, compiled to a chunk and rendered as text: what the
 /// `rexx-ir` binary prints.
 #[doc(hidden)]
@@ -5230,6 +5343,7 @@ fn on_interpreter_thread<T: Send + 'static>(
 /// outcome as soon as it has one. An interpreter `body` hands back still has
 /// calls in flight: it stays on that thread, serving them, and is dropped
 /// once they have ended ([`Interp::wind_down`]), while the caller goes on.
+#[cfg(not(target_family = "wasm"))]
 fn on_thread_of<T: Send + 'static>(
     stack: usize,
     body: impl FnOnce() -> (T, Option<Interp>) + Send + 'static,
@@ -5259,6 +5373,19 @@ fn on_thread_of<T: Send + 'static>(
             Ok(()) => unreachable!("the interpreter thread ended without an outcome"),
         },
     }
+}
+
+/// Runs `body` on this thread, the only one: its stack has the size that the
+/// module is linked with (`src/browser/build.rs`). No call is ever in flight
+/// once `body` ends, so an interpreter it hands back is dropped.
+#[cfg(target_family = "wasm")]
+fn on_thread_of<T: Send + 'static>(
+    _stack: usize,
+    body: impl FnOnce() -> (T, Option<Interp>) + Send + 'static,
+) -> T {
+    let (outcome, _) = body();
+    free_ended();
+    outcome
 }
 
 /// [`execute_on`] on a thread whose stack size is not known.
@@ -5390,10 +5517,10 @@ fn execute_kept(
     let parsed = if let Entry::Translate(Some(required_level)) = entry {
         correxxt_parse::program_from_with_language_level(source).map(|(program, level)| {
             required_level.set(level);
-            program
+            LoadedProgram::from(program)
         })
     } else {
-        correxxt_parse::program_from(source)
+        loaded::read(source, ReadAs::Program)
     };
     let program = match parsed {
         Ok(program) => Ok(program),
@@ -5424,11 +5551,11 @@ fn execute_kept(
     let (argument, deadline, switch_mode) = (parts.argument, parts.deadline, parts.switch_mode);
     let (arguments, start, address) = (parts.arguments, parts.start, parts.address);
     let exits = parts.exits;
-    // Reachable by `RexxSetHalt` and `RexxSetTrace` through either thread while it runs.
+    // Reachable by `RexxSetHalt` and `RexxSetTrace` through the caller's thread while it runs.
     interp.trace_switchable = parts.classic_thread.is_some();
-    let _classic = parts.classic_thread.map(|caller| {
-        embedding::ClassicRun::register([caller, signal::current_thread()], interp.timer.inbox())
-    });
+    let _classic = parts
+        .classic_thread
+        .map(|caller| embedding::ClassicRun::register(caller, interp.timer.inbox()));
     // The host's native code may end a wait nothing in the program can.
     if parts.hosted {
         interp.note_outside_host();
@@ -5439,6 +5566,10 @@ fn execute_kept(
         interp.set_buffering(sinks.stdout_terminal, sinks.unbuffered);
     }
     interp.sinks = parts.sinks;
+    #[cfg(feature = "ir-view")]
+    {
+        interp.stepper = parts.stepper;
+    }
     interp.command_words = parts.words;
     interp.command_words_base = parts.words_base;
     let default_options = parts.default_options;
@@ -5818,7 +5949,7 @@ pub(crate) fn run_instance(
             interp.timer.inbox(),
         );
         interp.leave_next_native = true;
-        let program = Rc::new(program);
+        let program = Rc::new(LoadedProgram::from(program));
         let program_id = interp.load_program(Rc::clone(&program));
         interp.instance_root = Some(program_id);
         interp.run_loaded(program, program_id, CallType::Command, None, None)

@@ -362,9 +362,9 @@ fn every_raw_argument_row_names_a_builtin_and_a_position_it_can_take() {
 fn interp_with_activation() -> Interp {
     use crate::plan::BodyKey;
     let mut interp = Interp::new();
-    let program = std::rc::Rc::new(
+    let program = std::rc::Rc::new(crate::loaded::LoadedProgram::from(
         correxxt_parse::parse_program(b"nop".to_vec()).expect("a NOP program parses"),
-    );
+    ));
     let program_id = interp.programs.insert(std::rc::Rc::clone(&program));
     let plan = interp.plan_for(
         BodyKey {

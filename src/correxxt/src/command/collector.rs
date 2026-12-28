@@ -130,6 +130,16 @@ fn read_all<R: Read + std::os::windows::io::AsRawHandle + Send + 'static>(
     }
 }
 
+/// No child starts on this host, so none has output to read.
+#[cfg(target_family = "wasm")]
+fn read_all<R: Read>(
+    _reader: R,
+    _ended: Option<&std::convert::Infallible>,
+    _kept: &mut Vec<u8>,
+    _written: Option<(&(dyn Fn(Piece, Vec<u8>) + Sync), Piece)>,
+) {
+}
+
 /// Collects what `running` writes and its return code, writing `input` to
 /// it first where there is one.
 ///
@@ -157,6 +167,8 @@ pub(super) fn collect(
     let ended = crate::host::exit_watch(&running).map(correxxt_rxapi::reserved::reserve);
     #[cfg(unix)]
     let ended_reader = ended.as_deref();
+    #[cfg(target_family = "wasm")]
+    let ended_reader = None;
     #[cfg(windows)]
     let ended = {
         use std::os::windows::io::AsHandle as _;

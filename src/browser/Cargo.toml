@@ -1,0 +1,20 @@
+[package]
+name = "correxxt-browser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The rexx command as a WebAssembly module, for a page that runs Rexx programs in the browser"
+publish = false
+
+[[bin]]
+name = "correxxt-browser"
+test = false
+
+# Only the module holds the interpreter, so a build of the workspace does not link it once more.
+[target.'cfg(target_family = "wasm")'.dependencies]
+correxxt = { workspace = true, features = ["ir-view"] }
+
+[lints]
+workspace = true

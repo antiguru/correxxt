@@ -4,7 +4,7 @@
 use correxxt_cast::CastFrom;
 use std::cell::Cell;
 
-use correxxt_core::{ObjRef, RegFrame};
+use correxxt_core::ObjRef;
 use correxxt_parse::{ExprId, Operator, PrefixOp, SymbolId};
 
 use crate::error::Raised;
@@ -23,9 +23,12 @@ pub(crate) mod trace_flow;
 mod valid;
 mod widths;
 pub(crate) use compile::{compile, compile_unsettled, compile_value};
-pub(crate) use drive::{DriveStart, Driven, Level};
+pub(crate) use drive::{BodyLevel, DriveStart, Driven, Level};
 pub(crate) use golden::render_annotated;
 pub(crate) use widths::{Width, Widths};
+
+#[cfg(feature = "ir-view")]
+pub(crate) mod view;
 
 // `render` serialises an op stream back to text. Nothing the interpreter does
 // at run time reads a chunk that way; its callers are the golden tests and
@@ -169,7 +172,9 @@ pub(crate) enum Op {
     TargetArgument { src: u16 },
     /// Assigns the value in register `value` through the message-term target
     /// at `node` of a `PARSE` or `USE ARG` (`r[parse.templates.targets]`,
-    /// `r[instr.use.message]`): sends its setter to the receiver in register
+    /// `r[instr.use.message]`), where the term has a `:scope` or its clause
+    /// may trace results; any other setter is an [`Op::Send`]'s, of the form
+    /// [`SendForm::Target`]. It sends the setter to the receiver in register
     /// `parts`, scoped to the class in the register after it where the term
     /// names one, with the value ahead of the term's arguments in the
     /// registers after those, `count` registers from `parts` in all. An
@@ -367,7 +372,7 @@ pub(crate) enum Op {
     /// register `operand`, and the entries after it, whose operands are read
     /// off the template. Where `operand` is [`Op::ARG_OMITTED`] the walk
     /// stopped at a message-term target of entry `from`, which an
-    /// [`Op::AssignTarget`] then assigned, and goes on from the target after
+    /// [`Op::Send`] or [`Op::AssignTarget`] then assigned, and goes on from the target after
     /// it. A walk stops at each message-term target it reaches: it files the
     /// target's piece and its own place, and the ops after it evaluate the
     /// target's parts and assign it.
@@ -500,6 +505,9 @@ pub(crate) enum SendForm {
     /// Into `RESULT`, for the message-assignment form, whose message name is
     /// the term's own with `=` appended.
     Assign,
+    /// Nowhere, for a message-term target of `PARSE` or `USE ARG`, whose
+    /// message name is the term's own with `=` appended.
+    Target,
 }
 
 /// Which keyword's condition an [`Op::ConditionJump`] is validating.
@@ -547,19 +555,6 @@ pub(crate) enum ParseOpening {
     Line,
 }
 
-/// Which driver steps the member clauses of a construct that resolves the
-/// whole of itself inside one clause step -- a `DO`/`LOOP`'s body today.
-#[derive(Clone, Copy)]
-pub(crate) enum BodyEngine<'a> {
-    /// The clauses are stepped from `chunk`, whose `op_of` indexes exactly the
-    /// body `Code::body` names, with `registers` naming the frame
-    /// `Interp::drive` reserved for it.
-    Chunk {
-        chunk: &'a Chunk,
-        registers: RegFrame<'a>,
-    },
-}
-
 /// A `USE ARG` clause checks its argument count before binding targets
 /// in order. Only an absent argument runs its default's ops.
 #[derive(Clone, Copy, Debug)]
@@ -574,7 +569,7 @@ pub(crate) enum UseArgOp {
         src: u16,
     },
     /// A message-term target's argument, held in register `held` for the
-    /// [`Op::AssignTarget`] after its parts' ops. Skips `skip` ops: its
+    /// [`Op::Send`] or [`Op::AssignTarget`] after its parts' ops. Skips `skip` ops: its
     /// default's where the argument is there, or, for a target with no
     /// default, its parts' and the assignment's where it is not.
     Hold {
@@ -952,16 +947,16 @@ pub(crate) struct Chunk {
     ops: valid::ValidOps,
     /// Instruction index -> **the op control resumes at** when it arrives at
     /// that instruction. One entry per instruction, in order, plus one final
-    /// entry at `ops.len()`: `run_bounded`'s absorption guard is inclusive,
+    /// entry at `ops.len()`: the driver's absorption guard is inclusive,
     /// so a construct's resume point can be one past its last instruction,
     /// and a map that stopped at `len - 1` would panic there instead of
     /// failing loudly at compile.
     op_of: Vec<u32>,
     /// The register allocator's high-water mark (the plan's Decisions
     /// section: "the chunk records its high-water mark").
-    /// `Interp::drive` reserves this many registers before running a
-    /// chunk and truncates them away on the way out, and `Interp::run_fragment`
-    /// does the same for the chunk an `INTERPRET` compiles.
+    /// The driver reserves this many registers before running a
+    /// chunk and truncates them away on the way out, for the chunk an
+    /// `INTERPRET` compiles too.
     pub(crate) registers: u16,
     /// Instruction index -> what the driver reads as that clause opens, one
     /// entry per instruction in instruction order. One table rather than one

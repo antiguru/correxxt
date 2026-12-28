@@ -7,6 +7,7 @@ use std::ffi::CStr;
 use std::marker::PhantomData;
 use std::ptr::NonNull;
 use std::rc::Rc;
+use std::sync::atomic::AtomicPtr;
 
 use crate::layout::{
     CSTRING, CallContextInterface, ExitContextInterface, IORedirectorInterface,
@@ -585,8 +586,8 @@ impl<'a> RedirectorContext<'a> {
 /// Its callbacks reach the innermost native call in flight, which is what
 /// a thread context's callbacks do. A clone addresses the same
 /// context; the allocation lives until the last clone is dropped, unless it
-/// is kept ([`ThreadContext::keep`], `AttachThread`), when it lives for the
-/// rest of the process.
+/// is kept ([`ThreadContext::keep`], `AttachThread`): a callback through a kept
+/// one is refused once the interpreter has ended, whenever it comes.
 #[derive(Clone)]
 pub struct ThreadContext {
     home: Rc<Home>,
@@ -597,7 +598,7 @@ pub struct ThreadContext {
 /// one instance, which every context linking the table links too
 /// (`r[native.threads.instance]`). A clone addresses the same table; the
 /// table's allocation lives until the last clone, or the last context linking
-/// it, is dropped, and the instance's is never freed. A thread other than the
+/// it, is dropped, and the instance's outlasts them (`Kept`). A thread other than the
 /// interpreter's reaches the table through the instance while a clone lives
 /// (`AttachThread`), so clones are shared between threads.
 #[derive(Clone)]
@@ -612,9 +613,14 @@ pub struct ThreadTable {
 pub type Requester = std::sync::Arc<dyn crate::values::Baton + Send + Sync>;
 
 /// Owns a [`ThreadTable`]'s allocation, which extensions read through the
-/// contexts linking it, and addresses its instance block, which it does not
-/// own.
-struct TableHome(NonNull<RexxThreadInterface>, NonNull<InstanceBlock>);
+/// contexts linking it, and its instance, which outlasts it ([`Kept`]).
+struct TableHome {
+    table: NonNull<RexxThreadInterface>,
+    instance: NonNull<InstanceHead>,
+    /// The instance's owner, which the instance itself leads to only until the
+    /// interpreter ends ([`end_head`]).
+    owner: NonNull<InstanceOwner>,
+}
 
 // SAFETY: the table a `TableHome` owns is written only while its data members
 // are still null. An interpreter's table gets its constants in
@@ -623,22 +629,42 @@ struct TableHome(NonNull<RexxThreadInterface>, NonNull<InstanceBlock>);
 // interpreter made (`ThreadTable::new`) gets them at its first
 // `ThreadContext::enter`, on the thread that will hand its first context out.
 // Afterwards it is only read, so threads share it as they share any value
-// written before it was published. The instance block it addresses is never
-// freed, and its owner is reached only through shared references to fields
-// that synchronise themselves (an atomic, the mutexes of the pending and free
-// lists, a `Weak` of a `Send + Sync` baton, and a `Weak` of this table, whose
-// `Arc` this impl makes `Send + Sync`). Freeing the table on whichever thread
+// written before it was published. The instance it addresses is never freed,
+// and its owner is only after the table. The owner is reached only through
+// shared references to fields that synchronise themselves (an atomic, the
+// mutexes of the pending and free lists, a `Weak` of a `Send + Sync` baton, and
+// a `Weak` of this table, whose `Arc` this impl makes `Send + Sync`). Freeing the table on whichever thread
 // drops the last clone is what a `Box` does on any thread.
 unsafe impl Send for TableHome {}
 // SAFETY: as for `Send`, nothing writes through a shared `TableHome`.
 unsafe impl Sync for TableHome {}
 
-/// One interpreter's instance and its owner, in one allocation that is never
-/// freed: an extension may keep the instance pointer and call
-/// `InterpreterVersion` through it after the interpreter has ended.
-struct InstanceBlock {
-    instance: Owned<RexxInstance_, InstanceOwner>,
-    owner: InstanceOwner,
+/// What a host holds the address of as a thread context: the public struct
+/// and where its state is. A kept context's is never freed, since a host may
+/// call through the address at any time. Once the interpreter has ended and
+/// gives the context up ([`Kept::leave_context`]), `owner` is null, which every
+/// member refuses ([`innermost_of`]), and then the table is [`ENDED`].
+type ContextHead = Owned<RexxThreadContext_, Innermost>;
+
+/// What a host holds the address of as an interpreter's instance, never freed
+/// either ([`ContextHead`]). `owner` is null once the interpreter has ended
+/// ([`owner_of_instance`]).
+type InstanceHead = Owned<RexxInstance_, InstanceOwner>;
+
+/// The table of a context whose interpreter has ended. The interpreter's own
+/// holds its constants, and goes with it.
+const ENDED: &RexxThreadInterface = &THREAD;
+
+/// Makes `head` lead nowhere, so that no call that begins from here on reaches
+/// what `owner` addresses, which is freed later ([`Kept`]).
+///
+/// # Safety
+/// `head` is a [`ContextHead`] or [`InstanceHead`] that is not freed.
+unsafe fn end_head<C, T>(head: *mut Owned<C, T>) {
+    // SAFETY: the caller's guarantee; the members read the field through an
+    // atomic too ([`owner_in`]).
+    unsafe { AtomicPtr::from_ptr(&raw mut (*head).owner) }
+        .store(std::ptr::null_mut(), std::sync::atomic::Ordering::Release);
 }
 
 /// What the instance members act through, reached from the instance pointer
@@ -647,15 +673,16 @@ struct InstanceOwner {
     /// The baton of the interpreter: a thread running no native call of the
     /// interpreter takes it, and `Halt` and `SetTrace` post their requests
     /// through it until it has ended ([`live_requester`]). The kept root
-    /// context holds the requester, so once there is a root this upgrades for
-    /// the rest of the process, and the end is read from the requester.
+    /// context holds the requester, so while there is a root this upgrades,
+    /// and the end is read from the requester. Once it no longer upgrades,
+    /// the interpreter has ended.
     requester: Option<std::sync::Weak<dyn crate::values::Baton + Send + Sync>>,
     /// The address of the root activity's thread context
     /// ([`ThreadContext::make_root`]), null while there is none: the key an
     /// embedding knows its interpreter by, and the context a thread running no
-    /// native call of the interpreter attaches to. Once set it is never
-    /// cleared, and the context it addresses is kept, so it is never freed.
-    root: std::sync::atomic::AtomicPtr<RexxThreadContext_>,
+    /// native call of the interpreter attaches to. The context it addresses
+    /// is kept.
+    root: AtomicPtr<RexxThreadContext_>,
     /// The table, while a clone of it lives: a thread attaching to the
     /// interpreter builds its context from it without the baton.
     table: std::sync::Weak<TableHome>,
@@ -666,15 +693,139 @@ struct InstanceOwner {
     /// ([`detach_thread`]), which the next `AttachThread` takes before it
     /// builds one, so attaching and detaching over and over does not grow
     /// memory.
-    free: std::sync::Mutex<Vec<Pending>>,
+    free: std::sync::Mutex<Free>,
+}
+
+/// The ended attached activities' contexts of one interpreter.
+#[derive(Default)]
+struct Free {
+    contexts: Vec<Pending>,
+    /// Whether the interpreter has ended, so that no attach takes a context
+    /// and one that comes free is left to [`Kept`].
+    ended: bool,
+}
+
+/// What ended interpreters leave behind and is still to be freed: the state
+/// of their kept contexts, and of the instances no context links any more. A
+/// call on another thread may still run on either as the interpreter ends, so
+/// each stays until [`Kept::MOST`] more of its kind were left behind, and a
+/// context's at least until no thread is attached to it. A call that begins
+/// later reaches neither, as their heads lead nowhere ([`ContextHead`],
+/// [`InstanceHead`]), which stay for good.
+struct Kept {
+    contexts: std::collections::VecDeque<EndedContext>,
+    instances: std::collections::VecDeque<EndedInstance>,
+}
+
+/// A context whose head leads nowhere, whose state only [`Kept`] frees.
+struct EndedContext {
+    context: Pending,
+    /// Whether the head's table is [`ENDED`] too. A host's call reads that
+    /// link with no atomic, so it changes only once no thread is attached to
+    /// the context, whose call may come at any time.
+    table_ended: bool,
+}
+
+impl EndedContext {
+    /// Whether a thread is attached to the context.
+    fn is_attached(&self) -> bool {
+        attached_anywhere(context_of(self.context.0).addr())
+    }
+
+    /// Makes the head's table [`ENDED`] where no thread is attached.
+    fn end_table(&mut self) {
+        let context = context_of(self.context.0);
+        if !self.table_ended && !self.is_attached() {
+            self.table_ended = true;
+            // SAFETY: a kept context's head is never freed. A thread that is
+            // not attached and calls through it meanwhile finds one table or
+            // the other.
+            unsafe { AtomicPtr::from_ptr(&raw mut (*context).functions) }.store(
+                std::ptr::from_ref(ENDED).cast_mut(),
+                std::sync::atomic::Ordering::Release,
+            );
+        }
+    }
+}
+
+/// The owner of an instance whose head leads nowhere, which only [`Kept`]
+/// frees.
+struct EndedInstance(NonNull<InstanceOwner>);
+
+// SAFETY: as for `TableHome`, which held it.
+unsafe impl Send for EndedInstance {}
+
+static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Kept {
+    contexts: std::collections::VecDeque::new(),
+    instances: std::collections::VecDeque::new(),
+});
+
+impl Kept {
+    /// How many contexts' and how many instances' states are kept, besides
+    /// the contexts a thread is attached to. An interpreter that ran native
+    /// code leaves about 2 KiB.
+    const MOST: usize = 256;
+
+    /// Leaves `context`, a kept one that no [`Home`] holds and that is on no
+    /// list of its instance's. No call reaches its state from here on.
+    fn leave_context(context: Pending) {
+        // SAFETY: a kept context's head is never freed.
+        unsafe { end_head(context_of(context.0).cast::<ContextHead>()) };
+        let mut left = EndedContext {
+            context,
+            table_ended: false,
+        };
+        left.end_table();
+        let mut kept = lock(&KEPT);
+        kept.contexts.push_back(left);
+        // One in and up to three out, so that contexts passed over while a
+        // thread was attached to them go later.
+        let mut freed = [None, None, None];
+        for free in &mut freed {
+            if kept.contexts.len() <= Kept::MOST {
+                break;
+            }
+            *free = kept.contexts.pop_front();
+            // One a thread was attached to until now stays as long again, as
+            // a call may be reading the table as it changes.
+            if let Some(mut left) = free.take_if(|left| !left.table_ended || left.is_attached()) {
+                left.end_table();
+                kept.contexts.push_back(left);
+            }
+        }
+        // A context's drop may leave an instance.
+        drop(kept);
+        for EndedContext { context, .. } in freed.into_iter().flatten() {
+            // SAFETY: the pointer came from `Box::into_raw` in
+            // `Thread::allocate`. The caller gave it up and it left the list,
+            // so nothing here holds it, no thread is attached to it, and no
+            // call that began before the context was left still runs on it.
+            drop(unsafe { Box::from_raw(context.0.as_ptr()) });
+        }
+    }
+
+    /// Leaves `instance`, whose table is gone.
+    fn leave_instance(instance: EndedInstance) {
+        let mut kept = lock(&KEPT);
+        kept.instances.push_back(instance);
+        if kept.instances.len() > Kept::MOST
+            && let Some(EndedInstance(owner)) = kept.instances.pop_front()
+        {
+            // SAFETY: the pointer came from `Box::into_raw` in
+            // `ThreadTable::with`. The table that held it is gone, so no
+            // context's state does, its head leads nowhere, and as for a
+            // context's no call still runs on it.
+            drop(unsafe { Box::from_raw(owner.as_ptr()) });
+        }
+    }
 }
 
 /// A context `AttachThread` built, which the interpreter has not filed yet,
 /// or one whose attached activity has ended, free for the next attach.
 struct Pending(NonNull<Thread>);
 
-// SAFETY: the allocation is kept, so it lives for the rest of the process,
-// and the address stays valid for any thread that still holds it. A thread
+// SAFETY: the allocation is kept, so the address stays valid for any thread
+// that may still use it ([`Kept`]). A thread
 // that detached holds the address of a context the free list may have handed
 // to another attach, so exclusive access after reuse does not hold. What
 // does hold is that such a stale caller reads only `attached`, which
@@ -691,8 +842,55 @@ impl Drop for TableHome {
         // SAFETY: the pointer came from `Box::into_raw` in
         // `ThreadTable::new`, and only this `TableHome`, which is not
         // `Clone`, frees it.
-        drop(unsafe { Box::from_raw(self.0.as_ptr()) });
+        drop(unsafe { Box::from_raw(self.table.as_ptr()) });
+        // SAFETY: the instance's head is never freed.
+        unsafe { end_head(self.instance.as_ptr()) };
+        Kept::leave_instance(EndedInstance(self.owner));
     }
+}
+
+/// An interpreter's own hold of its table. When it drops, the interpreter
+/// has ended.
+pub struct InterpreterTable(ThreadTable);
+
+impl std::ops::Deref for InterpreterTable {
+    type Target = ThreadTable;
+
+    fn deref(&self) -> &ThreadTable {
+        &self.0
+    }
+}
+
+impl From<ThreadTable> for InterpreterTable {
+    fn from(table: ThreadTable) -> Self {
+        InterpreterTable(table)
+    }
+}
+
+impl Drop for InterpreterTable {
+    fn drop(&mut self) {
+        // SAFETY: the instance's head is never freed.
+        unsafe { end_head(self.home.instance.as_ptr()) };
+        let owner = self.owner();
+        let left = {
+            let mut free = lock(&owner.free);
+            free.ended = true;
+            std::mem::take(&mut free.contexts)
+        };
+        // A context still pending is attached, or was built by a thread that
+        // called nothing through it and ended.
+        let pending = std::mem::take(&mut *lock(&owner.pending));
+        for context in left.into_iter().chain(pending) {
+            Kept::leave_context(context);
+        }
+    }
+}
+
+/// `mutex` locked, also after a panic of a thread that held it.
+fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 impl ThreadTable {
@@ -726,50 +924,48 @@ impl ThreadTable {
 
     fn with(requester: Option<Requester>) -> ThreadTable {
         let raw = Box::into_raw(Box::new(THREAD));
-        let block = Box::into_raw(Box::new(InstanceBlock {
-            instance: Owned {
-                context: RexxInstance_ {
-                    functions: std::ptr::from_ref(&INSTANCE).cast_mut(),
-                    applicationData: std::ptr::null_mut(),
-                },
-                owner: std::ptr::null_mut(),
-            },
-            owner: InstanceOwner {
-                requester: requester.as_ref().map(std::sync::Arc::downgrade),
-                root: std::sync::atomic::AtomicPtr::new(std::ptr::null_mut()),
-                table: std::sync::Weak::new(),
-                pending: std::sync::Mutex::new(Vec::new()),
-                free: std::sync::Mutex::new(Vec::new()),
-            },
+        let owner = Box::into_raw(Box::new(InstanceOwner {
+            requester: requester.as_ref().map(std::sync::Arc::downgrade),
+            root: AtomicPtr::new(std::ptr::null_mut()),
+            table: std::sync::Weak::new(),
+            pending: std::sync::Mutex::new(Vec::new()),
+            free: std::sync::Mutex::default(),
         }));
-        let home = std::sync::Arc::new(TableHome(
-            NonNull::new(raw).expect("Box::into_raw answers a non-null pointer"),
-            NonNull::new(block).expect("Box::into_raw answers a non-null pointer"),
-        ));
-        // SAFETY: `block` is the allocation just made and nothing else
-        // addresses it yet. The link is taken from `block` itself, so its
-        // provenance is the whole allocation's, which is what lets `owner_of`
-        // read `owner` beside the public struct.
-        unsafe {
-            (*block).instance.owner = &raw mut (*block).owner;
-            (*block).owner.table = std::sync::Arc::downgrade(&home);
-        }
+        let head = Box::into_raw(Box::new(InstanceHead {
+            context: RexxInstance_ {
+                functions: std::ptr::from_ref(&INSTANCE).cast_mut(),
+                applicationData: std::ptr::null_mut(),
+            },
+            owner,
+        }));
+        let home = std::sync::Arc::new(TableHome {
+            table: NonNull::new(raw).expect("Box::into_raw answers a non-null pointer"),
+            instance: NonNull::new(head).expect("Box::into_raw answers a non-null pointer"),
+            owner: NonNull::new(owner).expect("Box::into_raw answers a non-null pointer"),
+        });
+        // SAFETY: `owner` is the allocation just made and only the head,
+        // which nothing has been handed yet, addresses it.
+        unsafe { (*owner).table = std::sync::Arc::downgrade(&home) };
         ThreadTable { home, requester }
     }
 
     fn pointer(&self) -> *mut RexxThreadInterface {
-        self.home.0.as_ptr()
+        self.home.table.as_ptr()
+    }
+
+    /// The owner of the interpreter's instance.
+    fn owner(&self) -> &InstanceOwner {
+        // SAFETY: the owner outlasts the table that `self` holds, and is only
+        // read through shared references.
+        unsafe { self.home.owner.as_ref() }
     }
 
     /// The interpreter's instance, which every context linking this table
-    /// links, at one address for the rest of the process.
+    /// links, at an address of its own that stays valid.
     #[must_use]
     pub fn instance(&self) -> *mut RexxInstance_ {
-        let block = self.home.1.as_ptr();
-        // SAFETY: the block is never freed, and naming a field's address
-        // reads and writes nothing; the pointer keeps the whole block's
-        // provenance.
-        unsafe { (&raw mut (*block).instance).cast() }
+        // The pointer keeps the whole head's provenance.
+        self.home.instance.as_ptr().cast()
     }
 
     /// `Halt`, then `SetTrace` with `trace`, called through this table's
@@ -777,8 +973,8 @@ impl ThreadTable {
     #[doc(hidden)]
     pub fn halt_and_set_trace_through_instance(&self, trace: bool) {
         let instance = self.instance();
-        // SAFETY: `instance` is the never-freed instance `with` made, whose
-        // table is the static `INSTANCE`.
+        // SAFETY: `instance` is this live table's, whose own table is the
+        // static `INSTANCE`.
         unsafe {
             ((*(*instance).functions).Halt)(instance);
             ((*(*instance).functions).SetTrace)(instance, logical_t::from(trace));
@@ -795,8 +991,8 @@ impl ThreadTable {
         std::thread::spawn(move || {
             let instance = std::ptr::with_exposed_provenance_mut::<RexxInstance_>(instance);
             let mut context = std::ptr::null_mut();
-            // SAFETY: `instance` is the never-freed instance `with` made, and
-            // a context `AttachThread` answers is kept, so it is live.
+            // SAFETY: `instance` is this table's, which outlives the thread
+            // joined below, and so does a context `AttachThread` answers.
             unsafe {
                 let attached = ((*(*instance).functions).AttachThread)(instance, &raw mut context);
                 if attached != 0 {
@@ -828,9 +1024,8 @@ impl ThreadTable {
     /// context. The interpreter files it as an attached activity.
     #[must_use]
     pub fn take_pending(&self, address: usize) -> Option<ThreadContext> {
-        // SAFETY: the instance is this table's, which `with` made.
-        let owner = unsafe { owner_of_instance(self.instance()) }?;
-        let mut pending = owner
+        let mut pending = self
+            .owner()
             .pending
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -846,10 +1041,9 @@ impl ThreadTable {
 
 /// The address of the public struct of the context `raw` holds.
 fn context_of(raw: NonNull<Thread>) -> *mut RexxThreadContext_ {
-    let raw = raw.as_ptr();
-    // SAFETY: naming a field's address reads and writes nothing, and every
-    // `Thread` this is called on is kept, so it is live.
-    unsafe { (&raw mut (*raw).thread).cast() }
+    // SAFETY: every `Thread` this is called on is live, and the link is
+    // written only by `Thread::allocate`.
+    unsafe { (*raw.as_ptr()).innermost.context }
 }
 
 /// The context `AttachThread` builds for a thread with no activity of the
@@ -871,11 +1065,7 @@ unsafe fn build_attached(
 ) -> Option<*mut RexxThreadContext_> {
     // SAFETY: the caller's guarantee.
     let owner = unsafe { owner_of_instance(instance) }?;
-    let reused = owner
-        .free
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .pop();
+    let reused = lock(&owner.free).contexts.pop();
     let raw = match reused {
         // Ended with nothing in flight, its strings released and no thread
         // attached, so it is as `allocate` and the writes below left it.
@@ -908,58 +1098,41 @@ unsafe fn build_attached(
     Some(context)
 }
 
-/// Takes the context at `context` off its instance's pending list, answering
-/// whether it was there. No callback filed it, so its `DetachThread` has
-/// nothing of the interpreter's to end.
+/// Takes the context `raw` off its instance's pending list, answering whether
+/// it was there. No callback filed it, so its `DetachThread` has nothing of
+/// the interpreter's to end.
 ///
 /// # Safety
-/// `context` is a thread context a [`ThreadContext`] or [`build_attached`]
-/// made, and is live.
-unsafe fn drop_pending(context: *mut RexxThreadContext_) -> bool {
-    // SAFETY: the caller guarantees the context, whose `instance` link is
-    // written only when it is built, from a table whose instance block is
-    // never freed.
-    let Some(owner) = (unsafe { owner_of_instance((*context).instance) }) else {
-        return false;
-    };
-    let mut pending = owner
-        .pending
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some(at) = pending
-        .iter()
-        .position(|Pending(raw)| context_of(*raw) == context)
-    else {
+/// `raw` is live.
+unsafe fn drop_pending(raw: NonNull<Thread>) -> bool {
+    // SAFETY: the caller's guarantee; the table is written only by
+    // `Thread::allocate`.
+    let owner = unsafe { &(*raw.as_ptr()).table }.owner();
+    let mut pending = lock(&owner.pending);
+    let Some(at) = pending.iter().position(|&Pending(at)| at == raw) else {
         return false;
     };
     pending.swap_remove(at);
     true
 }
 
-/// Puts the context at `context`, whose attached activity has ended and
-/// which no thread is attached to, on its instance's free list for the next
-/// `AttachThread` ([`build_attached`]).
+/// Puts the context `raw`, whose attached activity has ended, on its
+/// instance's free list for the next `AttachThread` ([`build_attached`]), or
+/// leaves it to [`Kept`] where the interpreter has ended.
 ///
 /// # Safety
-/// As [`drop_pending`], and the context is an attached activity's.
-unsafe fn free_attached(context: *mut RexxThreadContext_) {
-    // SAFETY: the caller guarantees the context, whose wrapper's `owner` is
-    // its `Innermost`, and whose `instance` link is written only when it is
-    // built.
-    let (cell, owner) = unsafe {
-        (
-            &*owner_of::<RexxThreadContext_, Innermost>(context),
-            owner_of_instance((*context).instance),
-        )
-    };
-    let (Some(owner), Some(raw)) = (owner, NonNull::new(cell.thread)) else {
-        return;
-    };
-    owner
-        .free
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .push(Pending(raw));
+/// As [`drop_pending`], and the context is an attached activity's that no
+/// [`Home`] and no list holds.
+unsafe fn free_attached(raw: NonNull<Thread>) {
+    // SAFETY: as in `drop_pending`.
+    let owner = unsafe { &(*raw.as_ptr()).table }.owner();
+    let mut free = lock(&owner.free);
+    if free.ended {
+        drop(free);
+        Kept::leave_context(Pending(raw));
+    } else {
+        free.contexts.push(Pending(raw));
+    }
 }
 
 impl Default for ThreadTable {
@@ -979,6 +1152,13 @@ impl Drop for Home {
         // SAFETY: the allocation is live until this drop frees it; the flag
         // is read through its own field.
         if unsafe { (*raw).kept.load(std::sync::atomic::Ordering::Acquire) } {
+            // SAFETY: as above; this `Home` was all that held the context.
+            if unsafe { (*raw).innermost.attached.get() } {
+                // SAFETY: as above.
+                unsafe { free_attached(self.0) };
+            } else {
+                Kept::leave_context(Pending(self.0));
+            }
             return;
         }
         // SAFETY: the pointer came from `Box::into_raw` in
@@ -988,16 +1168,15 @@ impl Drop for Home {
     }
 }
 
-/// The public structs a thread context links, its table, and the native
-/// call its callbacks reach.
+/// A thread context's state: the table it links and the native call its
+/// callbacks reach. `innermost` links its head.
 struct Thread {
-    thread: Owned<RexxThreadContext_, Innermost>,
     table: ThreadTable,
     innermost: Innermost,
-    /// The allocation, and the table it links, are never freed: a thread
-    /// other than the interpreter's holds the context and may call through
-    /// it after the interpreter has ended (`DetachThread` after
-    /// `Terminate`). Set by [`ThreadContext::keep`], which
+    /// The state, and the table it links, outlast the [`Home`]
+    /// ([`Kept`]): a thread other than the interpreter's holds the context
+    /// and may call through it after the interpreter has ended
+    /// (`DetachThread` after `Terminate`). Set by [`ThreadContext::keep`], which
     /// [`ThreadContext::make_root`] calls for the root a thread attaches to.
     kept: std::sync::atomic::AtomicBool,
 }
@@ -1007,14 +1186,14 @@ impl Thread {
     /// `table`, which nothing frees but a [`Home`].
     fn allocate(table: &ThreadTable) -> NonNull<Thread> {
         let instance = table.instance();
-        let raw = Box::into_raw(Box::new(Thread {
-            thread: Owned {
-                context: RexxThreadContext_ {
-                    instance,
-                    functions: std::ptr::null_mut(),
-                },
-                owner: std::ptr::null_mut(),
+        let head = Box::into_raw(Box::new(ContextHead {
+            context: RexxThreadContext_ {
+                instance,
+                functions: table.pointer(),
             },
+            owner: std::ptr::null_mut(),
+        }));
+        let raw = Box::into_raw(Box::new(Thread {
             table: table.clone(),
             innermost: Innermost {
                 call: Cell::new(std::ptr::null()),
@@ -1026,23 +1205,30 @@ impl Thread {
                 retryable: Cell::new(false),
                 strings: std::cell::RefCell::new(crate::values::CStringPool::new()),
                 instance,
-                context: std::ptr::null_mut(),
+                context: head.cast(),
                 thread: std::ptr::null_mut(),
             },
             kept: std::sync::atomic::AtomicBool::new(false),
         }));
-        // SAFETY: `raw` is the allocation just made and nothing else addresses
-        // it yet. Every link is taken from `raw` itself, so its provenance is
-        // the whole allocation's, which is what lets `owner_of` read `owner`
-        // beside a public struct.
+        // SAFETY: `raw` and `head` are the allocations just made and nothing
+        // else addresses them yet.
         unsafe {
-            let innermost = &raw mut (*raw).innermost;
-            (*raw).thread.context.functions = (*raw).table.pointer();
-            (*raw).thread.owner = innermost;
-            (*raw).innermost.context = (&raw mut (*raw).thread).cast();
+            (*head).owner = &raw mut (*raw).innermost;
             (*raw).innermost.thread = raw;
         }
         NonNull::new(raw).expect("Box::into_raw answers a non-null pointer")
+    }
+}
+
+impl Drop for Thread {
+    fn drop(&mut self) {
+        let head = self.innermost.context.cast::<ContextHead>();
+        if !*self.kept.get_mut() {
+            // SAFETY: the pointer came from `Box::into_raw` in
+            // `Thread::allocate`, and nobody uses the address of a context
+            // that is not kept once its last [`Home`] is gone.
+            drop(unsafe { Box::from_raw(head) });
+        }
     }
 }
 
@@ -1094,8 +1280,8 @@ struct Innermost {
     instance: *mut RexxInstance_,
     /// The context itself.
     context: *mut RexxThreadContext_,
-    /// The allocation holding the context, which the free list holds an
-    /// ended attached activity's context by ([`free_attached`]).
+    /// The allocation holding this, which the free list holds an ended
+    /// attached activity's context by ([`free_attached`]).
     thread: *mut Thread,
 }
 
@@ -1111,23 +1297,56 @@ thread_local! {
     /// each with its count of attaches not yet detached: a callback through
     /// one from this thread, which runs no native call of its activity,
     /// reaches that activity's innermost call as its own.
-    static ATTACHED: std::cell::RefCell<Vec<(usize, usize)>> =
+    static ATTACHED: std::cell::RefCell<Vec<(Attachment, usize)>> =
         const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The thread contexts some thread of the process is attached to, each with
+/// the count of [`Attachment`]s of it.
+static ATTACHMENTS: std::sync::Mutex<std::collections::BTreeMap<usize, usize>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// One thread's attachment to the thread context at this address, whose
+/// state [`Kept`] frees only once there is none. A thread that ends drops its own.
+struct Attachment(usize);
+
+impl Attachment {
+    fn new(context: usize) -> Attachment {
+        *lock(&ATTACHMENTS).entry(context).or_default() += 1;
+        Attachment(context)
+    }
+}
+
+impl Drop for Attachment {
+    fn drop(&mut self) {
+        let mut attachments = lock(&ATTACHMENTS);
+        if let Some(count) = attachments.get_mut(&self.0) {
+            *count -= 1;
+            if *count == 0 {
+                attachments.remove(&self.0);
+            }
+        }
+    }
+}
+
+/// Whether any thread is attached to the thread context at `context`.
+fn attached_anywhere(context: usize) -> bool {
+    lock(&ATTACHMENTS).contains_key(&context)
 }
 
 /// Whether this thread is attached to the thread context at `context`.
 fn attached_here(context: usize) -> bool {
-    ATTACHED.with_borrow(|attached| attached.iter().any(|(at, _)| *at == context))
+    ATTACHED.with_borrow(|attached| attached.iter().any(|(at, _)| at.0 == context))
 }
 
 /// Attaches this thread to the thread context at `context` once more.
 fn attach_here(context: usize) {
-    ATTACHED.with_borrow_mut(
-        |attached| match attached.iter_mut().find(|(at, _)| *at == context) {
+    ATTACHED.with_borrow_mut(|attached| {
+        match attached.iter_mut().find(|(at, _)| at.0 == context) {
             Some((_, count)) => *count += 1,
-            None => attached.push((context, 1)),
-        },
-    );
+            None => attached.push((Attachment::new(context), 1)),
+        }
+    });
 }
 
 /// Whether this thread is foreign to the attached activity whose context is
@@ -1140,9 +1359,12 @@ fn attach_here(context: usize) {
 /// `context` is a thread context a [`ThreadContext`] handed out, some clone
 /// of which is alive, or a kept one.
 unsafe fn foreign_to_attached(context: *mut RexxThreadContext_) -> bool {
-    // SAFETY: the caller guarantees `context` is live, and its wrapper's
-    // `owner` is its `Innermost`. The reference ends with the function.
-    let cell = unsafe { &*owner_of::<RexxThreadContext_, Innermost>(context) };
+    // SAFETY: the caller guarantees `context`. The reference ends with the
+    // function.
+    let Some(cell) = (unsafe { innermost_of(context) }) else {
+        // Its interpreter has ended, and no thread is attached to it.
+        return true;
+    };
     // Decided from `attached`, which is written only before the context's
     // address is handed out, and from this thread's own records, so the
     // answer asks nothing of the interpreter and waits for no baton.
@@ -1150,17 +1372,25 @@ unsafe fn foreign_to_attached(context: *mut RexxThreadContext_) -> bool {
     cell.attached.get() && !unsafe { own_here(context) }
 }
 
-/// Ends one attach of this thread to `context`, answering the attaches left,
-/// or `None` where it was not attached.
-fn detach_counted(context: usize) -> Option<usize> {
+/// What [`detach_counted`] left of this thread's attaches to a context.
+enum Detached {
+    /// The context was attached more than once and still is.
+    Still,
+    /// That was the last. Its attachment is the caller's to drop once it is
+    /// done with the context.
+    Last(Attachment),
+}
+
+/// Ends one attach of this thread to `context`, or answers `None` where it
+/// was not attached.
+fn detach_counted(context: usize) -> Option<Detached> {
     ATTACHED.with_borrow_mut(|attached| {
-        let at = attached.iter().position(|(at, _)| *at == context)?;
+        let at = attached.iter().position(|(at, _)| at.0 == context)?;
         attached[at].1 -= 1;
-        let left = attached[at].1;
-        if left == 0 {
-            attached.remove(at);
-        }
-        Some(left)
+        Some(match attached[at].1 {
+            0 => Detached::Last(attached.remove(at).0),
+            _ => Detached::Still,
+        })
     })
 }
 
@@ -1172,6 +1402,50 @@ pub fn attached_stack() -> Option<(usize, usize)> {
     if ATTACHED.with_borrow(Vec::is_empty) {
         return None;
     }
+    remembered_stack()
+}
+
+/// [`current_stack`], read once per thread where its answer stays true.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn remembered_stack() -> Option<(usize, usize)> {
+    // For the main thread the C library reads the process's whole memory map to answer, about
+    // 0.2 ms, which every native call of a host would pay.
+
+    /// How far below the main thread's stack the kernel places no mapping of
+    /// its own, whatever the limit on the stack. A larger stack may lose room
+    /// to a later mapping, so it is asked about each time.
+    const KEPT_CLEAR: usize = 128 << 20;
+    type Stack = (usize, usize);
+    thread_local! {
+        /// The limit on the main thread's stack when it was asked about, and
+        /// the answer.
+        static STACK: Cell<Option<(libc::rlim_t, Stack)>> = const { Cell::new(None) };
+    }
+    let mut limit = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: the call writes the limit to the live local.
+    if unsafe { libc::getrlimit(libc::RLIMIT_STACK, &raw mut limit) } != 0 {
+        return current_stack();
+    }
+    // A program may change its limit, and the kernel then holds the stack to
+    // the new one.
+    if let Some((under, stack)) = STACK.get()
+        && under == limit.rlim_cur
+    {
+        return Some(stack);
+    }
+    let stack = current_stack()?;
+    if stack.1 <= KEPT_CLEAR {
+        STACK.set(Some((limit.rlim_cur, stack)));
+    }
+    Some(stack)
+}
+
+/// [`current_stack`].
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+fn remembered_stack() -> Option<(usize, usize)> {
     current_stack()
 }
 
@@ -1225,7 +1499,7 @@ pub fn attach_current_thread(context: usize) {
 /// Detaches this thread from `context` entirely, as a terminated instance's
 /// creating thread is.
 pub fn forget_attached(context: usize) {
-    ATTACHED.with_borrow_mut(|attached| attached.retain(|(at, _)| *at != context));
+    ATTACHED.with_borrow_mut(|attached| attached.retain(|(at, _)| at.0 != context));
 }
 
 /// What an embedding serves for the instance members that act on a whole
@@ -1285,8 +1559,8 @@ impl ThreadContext {
         }
     }
 
-    /// Keeps this context's allocation and the table it links for the rest
-    /// of the process, as an embedding's root context is kept: the thread
+    /// Keeps this context's allocation and the table it links once the last
+    /// clone is dropped (`Kept`), as an embedding's root context is: the thread
     /// that created the instance, and any thread still attached when it
     /// terminates, call through them afterwards.
     pub fn keep(&self) {
@@ -1340,10 +1614,7 @@ impl ThreadContext {
 
     /// The address an extension is handed.
     pub(crate) fn pointer(&self) -> *mut RexxThreadContext_ {
-        let raw = self.home.0.as_ptr();
-        // SAFETY: the allocation is live while `self` is, and naming a
-        // field's address reads and writes nothing.
-        unsafe { (&raw mut (*raw).thread).cast() }
+        context_of(self.home.0)
     }
 
     /// The address of the instance this context links, as an embedding
@@ -1353,7 +1624,7 @@ impl ThreadContext {
         let raw = self.home.0.as_ptr();
         // SAFETY: the allocation is live while `self` is; the link is written
         // only by `Thread::allocate`.
-        unsafe { (*raw).thread.context.instance.expose_provenance() }
+        unsafe { (*raw).innermost.instance.expose_provenance() }
     }
 
     /// Sets the `applicationData` the instance this context links carries
@@ -1362,10 +1633,10 @@ impl ThreadContext {
     pub fn set_application_data(&self, data: usize) {
         let raw = self.home.0.as_ptr();
         // SAFETY: the allocation is live while `self` is, and the instance it
-        // links is never freed; the field is plain data, written before the
+        // links outlasts it; the field is plain data, written before the
         // instance is handed out, so nothing reads it meanwhile.
         unsafe {
-            (*(*raw).thread.context.instance).applicationData =
+            (*(*raw).innermost.instance).applicationData =
                 std::ptr::with_exposed_provenance_mut(data);
         }
     }
@@ -1374,27 +1645,23 @@ impl ThreadContext {
     /// context an embedding knows its interpreter by, and the one a thread
     /// running no native call of the interpreter attaches to. The root is
     /// kept ([`ThreadContext::keep`]), so a thread that read the root's
-    /// address from the instance, on any thread and at any time, addresses
-    /// live memory.
+    /// address from the instance, on any thread, addresses live memory.
     pub fn make_root(&self) {
         let raw = self.home.0.as_ptr();
-        // SAFETY: the allocation is live while `self` is; the link is written
-        // only by `Thread::allocate`, from a table whose instance block is never
-        // freed.
-        let owner = unsafe { owner_of_instance((*raw).thread.context.instance) };
-        if let Some(owner) = owner {
-            let made = owner.root.compare_exchange(
-                std::ptr::null_mut(),
-                self.pointer(),
-                std::sync::atomic::Ordering::AcqRel,
-                std::sync::atomic::Ordering::Acquire,
-            );
-            // Kept before `self` can drop: a context is dropped only on the
-            // thread holding it, which is the one running this, so no thread
-            // can free the root between its publication and this.
-            if made.is_ok() {
-                self.keep();
-            }
+        // SAFETY: the allocation is live while `self` is; the table is written
+        // only by `Thread::allocate`.
+        let owner = unsafe { &(*raw).table }.owner();
+        let made = owner.root.compare_exchange(
+            std::ptr::null_mut(),
+            self.pointer(),
+            std::sync::atomic::Ordering::AcqRel,
+            std::sync::atomic::Ordering::Acquire,
+        );
+        // Kept before `self` can drop: a context is dropped only on the
+        // thread holding it, which is the one running this, so no thread
+        // can free the root between its publication and this.
+        if made.is_ok() {
+            self.keep();
         }
     }
 
@@ -1872,8 +2139,8 @@ unsafe fn variables_of<'a, C: CallLinked>(context: *mut C) -> Option<(Reached<'a
 ///
 /// # Safety
 /// `context` is a thread context a [`ThreadContext`] handed out, some clone
-/// of which is alive, or a kept one, as every context [`attach_thread`]
-/// answers is. A caller holding the innermost call's conversion state on its
+/// of which is alive, or a kept one, as every context
+/// [`attach_thread`] answers is while its thread is attached. A caller holding the innermost call's conversion state on its
 /// own activity is caught by its `RefCell`, a panic.
 unsafe fn innermost_activation<'a, 'c: 'a>(
     room: &'a mut Room<'c, 'a>,
@@ -1941,8 +2208,8 @@ unsafe fn retrying(
         // `ThreadContext` or is kept, and its wrapper's `owner` is its
         // `Innermost`; the reference covers only the cell, which only the
         // context's own threads reach, one at a time ([`retries_here`]).
-        let cell = unsafe { &*owner_of::<RexxThreadContext_, Innermost>(context) };
-        if !cell.retry.replace(false) {
+        let cell = unsafe { innermost_of(context) };
+        if !cell.is_some_and(|cell| cell.retry.replace(false)) {
             return answer;
         }
     }
@@ -1965,7 +2232,7 @@ unsafe fn own_here(context: *mut RexxThreadContext_) -> bool {
     // SAFETY: as the caller guarantees, `context` came from a live
     // `ThreadContext` or is kept, and its wrapper's `owner` is its
     // `Innermost`. Only the address is compared; no reference is formed.
-    let cell = unsafe { owner_of::<RexxThreadContext_, Innermost>(context) }.cast_const();
+    let cell = unsafe { owner_in::<RexxThreadContext_, Innermost>(context) }.cast_const();
     attached_here(context.addr()) || calls_here().any(|entry| std::ptr::eq(entry.innermost, cell))
 }
 
@@ -1991,9 +2258,7 @@ unsafe fn retries_here(context: *mut RexxThreadContext_) -> bool {
     // `ThreadContext` or is kept, and its wrapper's `owner` is its
     // `Innermost`. The reference covers only `attached`, written before the
     // context's address is handed out, and ends with the statement.
-    let attached = unsafe { &*owner_of::<RexxThreadContext_, Innermost>(context) }
-        .attached
-        .get();
+    let attached = unsafe { innermost_of(context) }.is_some_and(|cell| cell.attached.get());
     // SAFETY: as the caller guarantees.
     attached && unsafe { own_here(context) }
 }
@@ -2016,9 +2281,7 @@ impl Retryable {
         // `Innermost`, and this thread is one of the context's own, which
         // reach the cell one at a time ([`retries_here`]). The reference
         // covers only the cell and ends with the statement.
-        let was = unsafe { &*owner_of::<RexxThreadContext_, Innermost>(context) }
-            .retryable
-            .replace(true);
+        let was = unsafe { innermost_of(context) }.is_some_and(|cell| cell.retryable.replace(true));
         Self { context, was }
     }
 }
@@ -2027,9 +2290,9 @@ impl Drop for Retryable {
     fn drop(&mut self) {
         // SAFETY: as in `open`, whose caller keeps the context live while
         // this lives, on the thread that opened it.
-        unsafe { &*owner_of::<RexxThreadContext_, Innermost>(self.context) }
-            .retryable
-            .set(self.was);
+        if let Some(cell) = unsafe { innermost_of(self.context) } {
+            cell.retryable.set(self.was);
+        }
     }
 }
 
@@ -2100,9 +2363,11 @@ unsafe fn reached<'a, 'c: 'a>(
     // lifetime, and `'c` is the lifetime of the room the member declares in
     // its own frame, or shorter where it passes none. A context some clone
     // keeps alive is alive for the member's length, as the caller guarantees,
-    // and a kept one for the rest of the process, so `'c` ends before the
-    // allocation can.
-    let cell: &'c Innermost = unsafe { &*owner_of::<RexxThreadContext_, Innermost>(context) };
+    // and a kept one's state outlasts a member that found it ([`Kept`]), so
+    // `'c` ends before the allocation can.
+    let Some(cell): Option<&'c Innermost> = (unsafe { innermost_of(context) }) else {
+        return Addressed::Refused;
+    };
     if attached_here(context.addr())
         && !calls_here().any(|entry| std::ptr::eq(entry.innermost, cell))
     {
@@ -5413,25 +5678,57 @@ unsafe extern "C" fn get_interpreter_instance(
     unsafe { (*context).instance }
 }
 
-/// The owner of the instance at `instance`, `None` where it is null.
+/// The owner of the instance at `instance`, `None` where it is null, or its
+/// interpreter has ended.
 ///
 /// # Safety
-/// A non-null `instance` is an instance a [`ThreadTable`] made, as
+/// A non-null `instance` is one a [`ThreadTable`] made, as
 /// [`ThreadTable::instance`] answers it.
-unsafe fn owner_of_instance(instance: *mut RexxInstance_) -> Option<&'static InstanceOwner> {
+unsafe fn owner_of_instance<'a>(instance: *mut RexxInstance_) -> Option<&'a InstanceOwner> {
     if instance.is_null() {
         return None;
     }
-    // SAFETY: the caller guarantees `instance` is the public struct of a
-    // block's `Owned`, taken from the whole block, whose `owner` addresses
-    // the owner beside it. The block is never freed, and its owner is only
-    // read through shared references.
-    unsafe { owner_of::<RexxInstance_, InstanceOwner>(instance).as_ref() }
+    // SAFETY: the caller guarantees `instance` is an [`InstanceHead`], which
+    // is never freed. Its owner is only read through shared references and
+    // outlasts a member that found it ([`Kept`]).
+    unsafe { owner_in::<RexxInstance_, InstanceOwner>(instance).as_ref() }
+}
+
+/// The state of the thread context at `context`, `None` once its interpreter
+/// has ended and given it up ([`Kept::leave_context`]).
+///
+/// # Safety
+/// `context` is a thread context a [`ThreadContext`] or [`build_attached`]
+/// made, which is kept or some clone of which is alive, and stays so for `'a`.
+unsafe fn innermost_of<'a>(context: *mut RexxThreadContext_) -> Option<&'a Innermost> {
+    // SAFETY: the caller guarantees `context` is a live [`ContextHead`]. Its
+    // state is only read through shared references and outlasts a member that
+    // found it.
+    unsafe { owner_in::<RexxThreadContext_, Innermost>(context).as_ref() }
+}
+
+/// [`owner_of`] of a head that may lead nowhere, also from another thread
+/// meanwhile ([`end_head`]).
+///
+/// # Safety
+/// As [`owner_of`].
+unsafe fn owner_in<C, T>(context: *mut C) -> *mut T {
+    let owned = context.cast::<Owned<C, T>>();
+    // SAFETY: as in `owner_of`; every write of the field once the head is
+    // handed out is atomic too.
+    let owner = unsafe { AtomicPtr::from_ptr(&raw mut (*owned).owner) }
+        .load(std::sync::atomic::Ordering::Acquire);
+    #[cfg(test)]
+    if !owner.is_null()
+        && let Some(pause) = tests::PAUSE.take()
+    {
+        pause();
+    }
+    owner
 }
 
 /// The root thread context of the interpreter whose instance is `instance`,
-/// where it has one. It is kept ([`ThreadContext::make_root`]), so it is live
-/// for the rest of the process.
+/// where it has one. It is kept ([`ThreadContext::make_root`]).
 ///
 /// # Safety
 /// As [`owner_of_instance`].
@@ -5448,9 +5745,7 @@ fn attached_to(instance: *mut RexxInstance_) -> Option<*mut RexxThreadContext_> 
     ATTACHED.with_borrow(|attached| {
         attached
             .iter()
-            .map(|&(context, _)| {
-                std::ptr::with_exposed_provenance_mut::<RexxThreadContext_>(context)
-            })
+            .map(|(at, _)| std::ptr::with_exposed_provenance_mut::<RexxThreadContext_>(at.0))
             .find(|&context| {
                 // SAFETY: a context stays on this thread's list only while it
                 // is attached, and an attached context is kept: the root by
@@ -5598,8 +5893,7 @@ unsafe fn command_environment(
             return false;
         };
         // SAFETY: `context` is a live context: that of a call in flight on
-        // this thread, or the root, which `make_root` kept, so it is never
-        // freed.
+        // this thread, or the root, which `make_root` kept.
         let activation =
             unsafe { innermost_activation(&mut room, context, "AddCommandEnvironment") };
         let Some(activation) = activation else {
@@ -5631,11 +5925,13 @@ unsafe extern "C" fn terminate(instance: *mut RexxInstance_) {
     if call_here(instance).is_some() {
         return;
     }
+    // An interpreter that ended by itself, by a panic, still waits for this,
+    // though its instance leads to no root any more.
     // SAFETY: the caller guarantees `instance`.
-    let Some(root) = (unsafe { root_of(instance) }) else {
-        return;
-    };
-    if embedder().is_some_and(|embedder| embedder.terminate(instance.addr())) {
+    let root = unsafe { root_of(instance) }.or_else(|| attached_to(instance));
+    if embedder().is_some_and(|embedder| embedder.terminate(instance.addr()))
+        && let Some(root) = root
+    {
         forget_attached(root.addr());
     }
 }
@@ -5897,11 +6193,11 @@ mod redirector {
 unsafe extern "C" fn detach_thread(context: *mut RexxThreadContext_) {
     let mut room = Room::new();
     match detach_counted(context.addr()) {
-        Some(0) => {
-            // SAFETY: the context was attached, so it is kept and live, and
-            // its wrapper's `owner` is its `Innermost`.
-            let cell = unsafe { &*owner_of::<RexxThreadContext_, Innermost>(context) };
-            if cell.attached.get() {
+        Some(Detached::Last(_attachment)) => {
+            // SAFETY: the context is attached until `_attachment` drops, so
+            // it is live, and its wrapper's `owner` is its `Innermost`.
+            let cell = unsafe { innermost_of(context) };
+            if let Some(cell) = cell.filter(|cell| cell.attached.get()) {
                 if calls_here().any(|entry| std::ptr::eq(entry.innermost, cell)) {
                     cell.detaching.set(true);
                 } else {
@@ -5910,7 +6206,7 @@ unsafe extern "C" fn detach_thread(context: *mut RexxThreadContext_) {
             }
             return;
         }
-        Some(_) => return,
+        Some(Detached::Still) => return,
         None => {}
     }
     // Decided before any baton is taken, so the misuse cannot wait for the
@@ -5927,24 +6223,27 @@ unsafe extern "C" fn detach_thread(context: *mut RexxThreadContext_) {
 /// Ends the attached activity whose context `cell` is, from the thread that
 /// was attached to it, which runs no call of it now: its strings are
 /// released, and where the interpreter ended the activity, or no callback had
-/// filed one, the context goes on the free list.
+/// filed one, the context goes on the free list ([`free_attached`]).
 fn end_attached(cell: &Innermost) {
     let context = cell.context;
+    // Before the context goes on the free list, where another thread may
+    // take it.
+    cell.strings.take();
     // A context no callback filed has no activity to end, so its detach
     // takes no baton and answers while the interpreter waits for this thread.
-    // SAFETY: the context is kept, so it is live, as `cell` is.
-    let ended = unsafe { drop_pending(context) }
-        || cell
-            .requester
-            .as_ref()
-            .is_some_and(|requester| requester.detach_activity(context.addr()));
-    cell.strings.take();
-    // Where the interpreter has ended, it may still hold the activity, and
-    // no later attach would take the context, so it is left as it is.
-    if ended {
+    let unfiled = NonNull::new(cell.thread).filter(|&raw| {
+        // SAFETY: the context is kept and this thread has not detached, or a
+        // callback of its is in flight, so it is live, as `cell` is.
+        unsafe { drop_pending(raw) }
+    });
+    if let Some(raw) = unfiled {
         // SAFETY: as for `drop_pending`, and the context is an attached
-        // activity's.
-        unsafe { free_attached(context) };
+        // activity's that no callback filed, so no `Home` holds it.
+        unsafe { free_attached(raw) };
+    } else if let Some(requester) = cell.requester.clone() {
+        // The activity ends with its `Home`, which gives the context up.
+        // Where the interpreter has ended, that has happened or will.
+        requester.detach_activity(context.addr());
     }
 }
 
@@ -6112,12 +6411,23 @@ pub mod classic {
         }
     }
 
-    /// `RexxSetHalt` aimed at this thread, which runs a native call of an activity no
-    /// `RexxStart` started: that call's activity halted at its next clause: the
-    /// activity running on the thread named is the one found.
-    /// hostemu's `HI` command makes this call from its handler. `false` where this thread runs
-    /// no native call.
+    /// `RexxSetHalt` aimed at this thread: the activity whose native call the thread runs is
+    /// halted at its next clause. hostemu's `HI` command makes this call from its handler.
+    /// `false` where this thread runs no native call.
     pub fn halt_calling() -> bool {
+        ask_calling(|reached| reached.halt(false))
+    }
+
+    /// `RexxSetTrace` (`on`) and `RexxResetTrace` aimed at this thread: the external trace of
+    /// the activity whose native call the thread runs, as `SetThreadTrace` sets it. `false`
+    /// where this thread runs no native call.
+    pub fn trace_calling(on: bool) -> bool {
+        ask_calling(|reached| reached.set_trace(false, on))
+    }
+
+    /// `ask` of the activity whose native call this thread runs; `false` where it runs none, or
+    /// one whose call was abandoned.
+    fn ask_calling(ask: impl FnOnce(&Reached<'_>)) -> bool {
         // SAFETY: as in `calling`.
         let Some(calling) = (unsafe { CALLING.get().cast::<Entered<'_>>().as_ref() }) else {
             return false;
@@ -6129,7 +6439,7 @@ pub mod classic {
         if reached.abandoned {
             return false;
         }
-        reached.halt(false);
+        ask(&reached);
         true
     }
 
@@ -7153,6 +7463,195 @@ mod tests {
         assert_eq!(attach(), (1, root.pointer()));
 
         super::forget_attached(root.address());
+    }
+
+    /// A baton nothing takes.
+    struct Inert;
+    impl values::Baton for Inert {
+        fn take_unless_held(&self) -> bool {
+            true
+        }
+        fn release(&self) {}
+        fn held_here(&self) -> bool {
+            false
+        }
+    }
+
+    /// An interpreter's table and root context, with a weak hold of its baton,
+    /// which its contexts keep.
+    fn interpreter() -> (
+        super::InterpreterTable,
+        ThreadContext,
+        std::sync::Weak<Inert>,
+    ) {
+        let baton = std::sync::Arc::new(Inert);
+        let weak = std::sync::Arc::downgrade(&baton);
+        let constants = values::Constants {
+            nil: std::ptr::without_provenance_mut(8),
+            true_object: std::ptr::without_provenance_mut(16),
+            false_object: std::ptr::without_provenance_mut(24),
+            null_string: std::ptr::without_provenance_mut(32),
+        };
+        let table = super::ThreadTable::requesting(baton, constants);
+        let root = ThreadContext::linking(&table);
+        root.make_root();
+        (table.into(), root, weak)
+    }
+
+    /// Ends as many interpreters as leave none of an earlier one's memory.
+    fn end_many() {
+        for _ in 0..=super::Kept::MOST {
+            drop(interpreter());
+        }
+    }
+
+    /// **What an ended interpreter leaves is freed once enough others have
+    /// ended**: its root context, and the ones of attached activities that
+    /// ended before it, that were never filed, and that it still held.
+    #[test]
+    fn an_ended_interpreters_contexts_are_freed_after_others() {
+        let (table, root, baton) = interpreter();
+        let address = || table.build_attached_context().expect("a requester");
+        let detached = address();
+        drop(table.take_pending(detached));
+        assert_eq!(address(), detached, "the ended activity's is taken first");
+        let held = table.take_pending(detached);
+        let _pending = address();
+        drop(table);
+        drop((root, held));
+        assert!(baton.upgrade().is_some(), "kept for a while");
+        end_many();
+        assert!(baton.upgrade().is_none(), "freed");
+    }
+
+    /// **A context and an instance lead nowhere once their interpreter has
+    /// ended, and are refused, also when what they led to is freed**: the context makes no string, is attached to nothing and
+    /// detaches from nothing, and the instance attaches no thread and halts
+    /// nothing.
+    #[test]
+    fn an_ended_interpreters_addresses_are_refused_for_good() {
+        let (table, root, baton) = interpreter();
+        let (context, instance) = (root.pointer(), table.instance());
+        root.set_application_data(7);
+        drop((table, root));
+        // At once, while what they led to is still there: a call that began
+        // later could still run on it as it is freed.
+        // SAFETY: as below.
+        unsafe {
+            assert!(super::innermost_of(context).is_none());
+            assert!(super::owner_of_instance(instance).is_none());
+        }
+        assert!(baton.upgrade().is_some(), "kept for a while");
+        end_many();
+        assert!(baton.upgrade().is_none(), "freed");
+        // SAFETY: a kept context's and an instance's heads are never freed.
+        unsafe {
+            let members = &*(*context).functions;
+            assert_eq!(
+                (members.NewStringFromAsciiz)(context, c"a".as_ptr()),
+                std::ptr::null_mut()
+            );
+            assert!(members.RexxNil.is_null());
+            assert_eq!((members.GetInterpreterInstance)(context), instance);
+            (members.DetachThread)(context);
+            let members = &*(*instance).functions;
+            assert_eq!((*instance).applicationData.addr(), 7);
+            let mut attached = context;
+            assert_eq!((members.AttachThread)(instance, &raw mut attached), 0);
+            assert!(attached.is_null());
+            (members.Halt)(instance);
+            (members.SetTrace)(instance, 1);
+            (members.Terminate)(instance);
+        }
+    }
+
+    thread_local! {
+        /// What this thread's next call that finds an owner does before it
+        /// uses it ([`super::owner_in`]), as if other threads ran meanwhile.
+        pub(super) static PAUSE: std::cell::Cell<Option<Box<dyn FnOnce()>>> =
+            const { std::cell::Cell::new(None) };
+    }
+
+    /// **No call that begins after the end runs on memory as it is freed**:
+    /// each member pauses where it has found something, while as many other
+    /// interpreters end as free it, and none finds anything.
+    #[test]
+    fn a_call_after_the_end_never_runs_on_freed_memory() {
+        type Call = unsafe fn(*mut RexxThreadContext_, *mut super::RexxInstance_);
+        // SAFETY: for each, the caller hands over a kept context's head or an
+        // instance's, whose links are to a table that is there.
+        let calls: [(&str, Call); 7] = [
+            ("NewStringFromAsciiz", |context, _| unsafe {
+                ((*(*context).functions).NewStringFromAsciiz)(context, c"a".as_ptr());
+            }),
+            ("HaltThread", |context, _| unsafe {
+                ((*(*context).functions).HaltThread)(context);
+            }),
+            ("DetachThread", |context, _| unsafe {
+                ((*(*context).functions).DetachThread)(context);
+            }),
+            ("AttachThread", |_, instance| unsafe {
+                let mut attached = std::ptr::null_mut();
+                ((*(*instance).functions).AttachThread)(instance, &raw mut attached);
+            }),
+            ("Halt", |_, instance| unsafe {
+                ((*(*instance).functions).Halt)(instance);
+            }),
+            ("SetTrace", |_, instance| unsafe {
+                ((*(*instance).functions).SetTrace)(instance, 1);
+            }),
+            ("Terminate", |_, instance| unsafe {
+                ((*(*instance).functions).Terminate)(instance);
+            }),
+        ];
+        for (name, call) in calls {
+            // At once, and when the context's state is freed but not yet the
+            // instance's.
+            for others in [0, 1] {
+                let (table, root, baton) = interpreter();
+                let (context, instance) = (root.pointer(), table.instance());
+                drop((table, root));
+                (0..others).for_each(|_| end_many());
+                PAUSE.set(Some(Box::new(move || {
+                    end_many();
+                    end_many();
+                    assert!(baton.upgrade().is_some(), "{name} runs on freed memory");
+                })));
+                // SAFETY: a kept context's and an instance's heads are never
+                // freed.
+                unsafe { call(context, instance) };
+                assert!(PAUSE.take().is_some(), "{name} found something");
+            }
+        }
+        // The pause does come where a call finds something.
+        let (table, _root, _) = interpreter();
+        PAUSE.set(Some(Box::new(|| ())));
+        // SAFETY: the instance is live.
+        unsafe { calls[4].1(std::ptr::null_mut(), table.instance()) };
+        assert!(PAUSE.take().is_none());
+    }
+
+    /// **A context a thread is attached to outlasts any number of ended
+    /// interpreters**, until the thread detaches or ends.
+    #[test]
+    fn an_attached_threads_context_is_not_freed() {
+        let (table, root, baton) = interpreter();
+        let address = root.address();
+        drop((table, root));
+        super::attach_current_thread(address);
+        std::thread::spawn(move || {
+            super::attach_current_thread(address);
+            end_many();
+        })
+        .join()
+        .expect("the other thread");
+        end_many();
+        assert!(baton.upgrade().is_some(), "freed under an attached thread");
+        super::forget_attached(address);
+        // The first round ends the table, which a call may be reading.
+        end_many();
+        end_many();
+        assert!(baton.upgrade().is_none(), "kept after the last detach");
     }
 
     /// **An interpreter's table carries its constants from the start**: a
@@ -8599,16 +9098,6 @@ mod tests {
     /// is to the kept root.
     #[test]
     fn a_foreign_send_leaves_the_contexts_retry_cells_alone() {
-        struct Inert;
-        impl values::Baton for Inert {
-            fn take_unless_held(&self) -> bool {
-                true
-            }
-            fn release(&self) {}
-            fn held_here(&self) -> bool {
-                false
-            }
-        }
         /// Sends through the context at `address`, answering how many times
         /// and whether any send ran marked retryable.
         fn send_through(address: usize) -> (usize, bool) {

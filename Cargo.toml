@@ -156,3 +156,11 @@ opt-level = 3
 [profile.mutation]
 inherits = "release"
 lto = "thin"
+
+# The interpreter as a WebAssembly module, which a page downloads: built for size.
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+debug = false
+strip = true
+panic = "abort"

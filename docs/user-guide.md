@@ -50,7 +50,7 @@ Cranelift. It is off by default and unstable: like anything a non-default
 feature adds, it can change or go in any release. It changes only speed: a
 program does and prints the same with it as without it.
 Loops are compiled only after thousands of passes, so most programs run at
-about the same speed. The feature needs Rust 1.97 or later.
+about the same speed. The feature needs Rust 1.98 or later.
 
 ```sh
 cargo build --release --locked --features correxxt/jit
@@ -83,6 +83,50 @@ rexx hello.rex Ada
 
 Expected output: `Hello, Ada`. Correxxt provides no sandbox; do not run
 untrusted programs without operating-system isolation (see [Security](../SECURITY.md)).
+
+`rexx -h` lists the option words and the environment variables that the
+command reads.
+[Invocation](../spec/src/environment/invocation.md#the-forms-and-the-option-words)
+
+### A program in two files
+
+A program can load routines and classes from another file with `::REQUIRES`.
+Make two directories, `app` and `lib`, and save the following as
+`app/main.rex`. The main program's clauses come first, and the directives
+after them.
+
+```rexx
+say greeting('Ada')
+
+::requires 'greet.rex'
+```
+
+Save the following as `lib/greet.rex`.
+
+```rexx
+::routine greeting public
+  use arg name
+  return 'Hello,' name
+```
+
+Run it with `lib` in `REXX_PATH`:
+
+```sh
+REXX_PATH=$PWD/lib rexx app/main.rex
+```
+
+Expected output: `Hello, Ada`. A required file is looked for in the
+directory of the file that requires it, then in the current directory, then
+in each directory of `REXX_PATH` and then of `PATH`, separated by colons.
+Without `REXX_PATH` the run ends with error 43.901, `::REQUIRES file
+"greet.rex" not found`. If you see that error, check that the name in the
+directive matches the file's name, case included, and that its directory is
+in one of those places. A name without a period in its last part is tried
+with `.cls`, then the extension of the requiring file, then `.REX`, then
+`.rex`, and last as written. Each ending is looked for in all of the places
+before the next ending, so `greet.cls` in `REXX_PATH` is found before a file
+`greet` beside the program.
+[Search](../spec/src/environment/search.md#the-places)
 
 If your installation includes `rexxc` (not the Windows ZIP), check that it
 translates or compile it to an image and run that image:
@@ -126,6 +170,28 @@ unsplit Debian package from source before this split was introduced, reinstall
 the matching new runtime package first (with `apt install --reinstall` and its
 local filename) before installing the development package.
 
+Save `host.c` and `host.rex` from [the SDK example](#the-sdk-example) in one
+directory. Compile, link and run from that directory:
+
+```sh
+cc host.c -o host -lrexx -lrexxapi
+./host
+```
+
+Expected output: `Hello, Ada`. A C++ host can include `<oorexxapi.h>` and
+link with the same libraries using `c++`. No additional include or library
+paths are needed on the supported Debian/Ubuntu installation.
+
+## SDK from a release archive
+
+The Linux and macOS archives and the Windows ZIP carry their own SDK, so a
+host can be built against an unpacked archive without installing anything.
+The headers, the platform's own among them, are in `include/`. On Linux and
+macOS the shared libraries are in `lib/`. On Windows the DLLs are in `bin/` and
+their MSVC import libraries in `lib/`.
+
+### The SDK example
+
 Save `host.c`:
 
 ```c
@@ -154,17 +220,52 @@ parse arg name
 return 'Hello,' name
 ```
 
-Compile, link and run from that directory:
+Both files are also in [`docs/sdk/`](sdk), and the release checks build them
+against each archive and package before it is published. The host passes
+`Ada` to `host.rex`, which `RexxStart` finds in the current directory, and
+prints what the program returns.
+
+### Linux and macOS
+
+Set `SDK` to the unpacked archive's top directory, then compile, link and run
+from the directory of the two files:
 
 ```sh
-cc host.c -o host -lrexx -lrexxapi
+SDK=$HOME/correxxt-v0.1.0-x86_64-unknown-linux-gnu
+cc host.c -o host -I "$SDK/include" -L "$SDK/lib" -lrexx -lrexxapi \
+    -Wl,-rpath,"$SDK/lib"
 ./host
 ```
 
-Expected output: `Hello, Ada`. A C++ host can include `<oorexxapi.h>` and
-link with the same libraries using `c++`. No additional include or library
-paths are needed on the supported Debian/Ubuntu installation. For portable
-archives, use the archive's own headers and library paths instead.
+Expected output: `Hello, Ada`. `-Wl,-rpath` records the archive's `lib/` in
+the host, so it finds `librexx` there wherever it runs; without it, set
+`LD_LIBRARY_PATH` on Linux or `DYLD_LIBRARY_PATH` on macOS to that directory
+when you run the host. If the host is moved to another machine, record the
+path it will have there instead.
+
+An installed ooRexx has libraries of the same names as the archive's, such as
+`librexx.so.4` on Linux, and a host may load those if its search path does not
+name the archive's `lib/`. Check which library it loads with `ldd ./host` on Linux
+or `DYLD_PRINT_LIBRARIES=1 ./host` on macOS. The archive's `bin/rexx -v` names correxxt and
+its version, where ooRexx's banner names ooRexx.
+
+### Windows
+
+In a Developer Command Prompt for Visual Studio, set `SDK` to the unpacked
+ZIP's top directory, then compile and link from the directory of the two
+files:
+
+```bat
+set SDK=%USERPROFILE%\correxxt-v0.1.0-x86_64-pc-windows-msvc
+cl /nologo host.c /I "%SDK%\include" "%SDK%\lib\rexx.lib" ^
+    "%SDK%\lib\rexxapi.lib"
+set PATH=%SDK%\bin;%PATH%
+host.exe
+```
+
+Expected output: `Hello, Ada`. Windows finds `rexx.dll` in the host's own
+directory or on `PATH`, so either copy the DLLs from `bin\` beside
+`host.exe` or put `bin\` on `PATH` as above.
 
 ## Output, memory and the shared service
 
@@ -250,8 +351,9 @@ counts as a major one, as Cargo reads it.
 
 ## Known limits
 
-- Deeply nested calls raise `SYNTAX 11.1`. The implementation caps live call
-  activations at a hundred thousand, and available control-stack space can
+- Deeply nested calls and `INTERPRET`s raise `SYNTAX 11.1`. The implementation
+  caps live call activations and `INTERPRET` texts together at a hundred
+  thousand, and available control-stack space can
   cause the condition earlier.
   [Nesting](../spec/src/expressions/index.md#nesting)
 - The supported platforms are the ones CI tests: Linux on x86-64 and 32-bit

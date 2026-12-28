@@ -16,7 +16,7 @@ fn an_object_with_uninit_is_reported_rather_than_swept_immediately() {
     let stats = heap.collect(&roots);
     assert_eq!(stats.pending_uninit, vec![obj]);
     assert!(
-        heap.get(obj).is_some(),
+        heap.peek(obj).is_some(),
         "it must survive until UNINIT has run"
     );
     assert!(heap.get(obj).unwrap().has_uninit(), "and still be flagged");
@@ -28,7 +28,7 @@ fn an_object_with_uninit_is_reported_rather_than_swept_immediately() {
     heap.clear_uninit_all(&[obj]);
     let stats = heap.collect(&roots);
     assert_eq!(stats.pending_uninit, vec![]);
-    assert!(heap.get(obj).is_none(), "and it is swept this time");
+    assert!(heap.peek(obj).is_none(), "and it is swept this time");
 }
 
 #[test]
@@ -43,7 +43,7 @@ fn a_weak_reference_does_not_keep_its_target_alive() {
     roots.add_global(".WEAK", weak);
     heap.collect(&roots);
     assert!(
-        heap.get(target).is_none(),
+        heap.peek(target).is_none(),
         "the target was only weakly held"
     );
 }
@@ -104,7 +104,7 @@ fn a_weak_reference_to_an_uninit_pending_object_is_still_cleared() {
         "it is still queued for UNINIT"
     );
     assert!(
-        heap.get(target).is_some(),
+        heap.peek(target).is_some(),
         "and still alive until UNINIT has run"
     );
     assert!(
@@ -155,7 +155,7 @@ fn a_still_unreachable_flagged_object_is_reported_once_and_resurrected_every_tim
         vec![],
         "reported once, not once per collection"
     );
-    assert!(heap.get(obj).is_some(), "and still alive to be finalized");
+    assert!(heap.peek(obj).is_some(), "and still alive to be finalized");
 }
 
 /// `take_uninit_flagged` answers every flagged object and leaves none behind.

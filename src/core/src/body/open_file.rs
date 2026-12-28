@@ -23,7 +23,8 @@ pub enum Lookahead {
     Interrupted,
 }
 
-/// The part of an open stream that few streams have ([`OpenFile::rare`]).
+/// The part of an open stream that a stream has only once an operation needs
+/// it ([`OpenFile::rare`]).
 #[derive(Debug, Default)]
 struct Rare {
     /// Bytes that a read took and did not answer, which the next read of a
@@ -31,6 +32,11 @@ struct Rare {
     /// part of a line that a LINEIN had read when a signal ended its wait.
     /// [`OpenFile::keep_unread`] keeps them.
     unread: Vec<u8>,
+    /// See [`OpenFile::walk_mark`].
+    walk_mark: Option<(i64, i64)>,
+    /// The byte offset where the descriptor belongs and has yet to be put
+    /// ([`OpenFile::leave_at`]).
+    pending_offset: Option<u64>,
 }
 
 /// The descriptor an open stream holds, with the logical positions one
@@ -47,6 +53,11 @@ struct Rare {
 /// writes them or fails again (`r[bif.stream.write.failed]`). A drop writes
 /// what is left, and tells nobody of a write that fails: a stream a program
 /// closes goes through [`OpenFile::finish`] first.
+///
+/// The descriptor's own offset is what `QUERY POSITION SYS` tells. A read
+/// of a line ([`OpenFile::read_window`]) and the line operations leave it where
+/// [`OpenFile::leave_at`] says, which moves it only once someone else can see it
+/// ([`OpenFile::share`]) or uses the descriptor ([`OpenFile::flushed`]).
 #[derive(Debug)]
 pub struct OpenFile {
     file: std::fs::File,
@@ -54,6 +65,9 @@ pub struct OpenFile {
     /// `held_at` (where the file stands, on a transient stream).
     held: Vec<u8>,
     held_at: u64,
+    /// Whether someone else can see the descriptor's own offset, so that the
+    /// descriptor has to be where it belongs at any time ([`OpenFile::share`]).
+    shares_offset: bool,
     buffering: WriteBuffering,
     pub read_position: i64,
     pub write_position: i64,
@@ -61,12 +75,13 @@ pub struct OpenFile {
     /// read.
     pub lookahead: Lookahead,
     pub transient: bool,
-    /// What few streams have, behind a thin pointer that keeps the stream's
+    /// What not every stream has, behind a thin pointer that keeps the stream's
     /// state at its size (the size assertion on `StreamState`).
     rare: Option<Box<Rare>>,
     /// A character position and the line it lies in, from the last line
     /// operation. Any write landing before the position drops it, so it is
-    /// always what a count from the start would answer. [`OpenFile::NO_MARK`]
+    /// always what a count from the start would answer. It goes with the line
+    /// count too ([`OpenFile::drop_line_total`]). [`OpenFile::NO_MARK`]
     /// in the position marks it as not held; the two numbers share the room
     /// that an `Option` of the pair would take with its tag.
     line_mark_at: i64,
@@ -102,6 +117,23 @@ impl OpenFile {
         (self.line_mark_at, self.line_mark_line) = mark.unwrap_or((Self::NO_MARK, 0));
     }
 
+    /// The position where the last walk over the file's lines ended and the
+    /// line it lies in, if nothing was written at or before it since. The next
+    /// walk counts as one from here, whatever it reads, for the place where it
+    /// leaves the descriptor. Unlike the line mark, no read of a stream moves it,
+    /// though one of a redirected standard input does, and no line number that a
+    /// program sees comes from it.
+    pub fn walk_mark(&self) -> Option<(i64, i64)> {
+        self.rare.as_ref().and_then(|rare| rare.walk_mark)
+    }
+
+    /// Holds `mark` as the walk mark, or drops it for `None`.
+    pub fn set_walk_mark(&mut self, mark: Option<(i64, i64)>) {
+        if mark.is_some() || self.walk_mark().is_some() {
+            self.rare.get_or_insert_default().walk_mark = mark;
+        }
+    }
+
     /// The stream's line count, if one is held.
     pub fn line_total(&self) -> Option<u64> {
         (self.line_total_size != Self::NO_TOTAL).then_some(self.line_total)
@@ -118,9 +150,17 @@ impl OpenFile {
         self.line_total_size = size;
     }
 
-    /// Drops the held line count.
+    /// Drops the held line count, and with it the line mark: reads move the
+    /// mark while a count is held, over lines that no walk looks at again, and
+    /// only the size kept with the count shows that another writer has changed
+    /// them. Where no count is held, the mark stays.
     pub fn drop_line_total(&mut self) {
-        self.line_total_size = Self::NO_TOTAL;
+        if self.line_total().is_some() {
+            self.line_total_size = Self::NO_TOTAL;
+            self.line_total_digest = None;
+            self.set_line_mark(None);
+            self.line_mark_digest = None;
+        }
     }
 
     /// `file` opened, read from position 1 and written at `write_position`.
@@ -134,6 +174,7 @@ impl OpenFile {
             file,
             held: Vec::new(),
             held_at: 0,
+            shares_offset: true,
             buffering: if buffered {
                 WriteBuffering::Positioned
             } else {
@@ -151,6 +192,13 @@ impl OpenFile {
             line_mark_digest: None,
             line_total_digest: None,
         }
+    }
+
+    /// The persistent stream as one whose descriptor's offset nobody else
+    /// uses, so that [`OpenFile::leave_at`] needn't move it.
+    pub fn with_own_offset(mut self) -> OpenFile {
+        self.shares_offset = false;
+        self
     }
 
     /// An owned duplicate of a persistent standard output descriptor, with
@@ -192,12 +240,107 @@ impl OpenFile {
         &self.file
     }
 
-    /// The descriptor once the held writes are in it, for anything that reads,
-    /// measures or positions it. Where they can't be written they stay held,
-    /// for the next [`OpenFile::flush`] to report, and the file is as it stands.
+    /// The descriptor for someone who then uses its offset too, as another
+    /// descriptor that shares it or a program that knows its number can: from now
+    /// on it is always where it belongs.
+    pub fn share(&mut self) -> &std::fs::File {
+        self.settle_offset();
+        self.shares_offset = true;
+        &self.file
+    }
+
+    /// The descriptor once the held writes are in it, for anything that reads
+    /// or positions it. It is where the stream's last operation left it. Where
+    /// the held writes can't be written they stay held, for the next
+    /// [`OpenFile::flush`] to report, and the file is as it stands.
     pub fn flushed(&mut self) -> &mut std::fs::File {
-        let _ = self.flush();
+        self.written();
+        self.settle_offset();
         &mut self.file
+    }
+
+    /// [`OpenFile::flushed`] for a caller that seeks to an offset of its own
+    /// before anything else, so that the descriptor need not be put where the
+    /// last operation left it.
+    pub fn flushed_to_seek(&mut self) -> &mut std::fs::File {
+        self.written();
+        self.take_pending_offset();
+        &mut self.file
+    }
+
+    /// The descriptor once the held writes are in it, for its size and the
+    /// rest of its metadata alone: it can stand elsewhere than at
+    /// [`OpenFile::place`]. Where the held writes can't be written they stay
+    /// held, as [`OpenFile::flushed`] leaves them.
+    pub fn written(&mut self) -> &std::fs::File {
+        let _ = self.flush();
+        &self.file
+    }
+
+    /// Fills `buffer` from byte `offset` of a persistent stream, and answers
+    /// how many bytes the file had for it. The held writes are in the file
+    /// before, unless they can't be written, as for [`OpenFile::flushed`]. A
+    /// short read that holds the byte `until` ends the window.
+    ///
+    /// The descriptor is left at the end of what was read. Where nobody else
+    /// uses its offset, this makes no seek ([`OpenFile::leave_at`]).
+    pub fn read_window(
+        &mut self,
+        offset: u64,
+        buffer: &mut [u8],
+        until: Option<u8>,
+    ) -> std::io::Result<usize> {
+        use std::io::{Seek, SeekFrom};
+        self.written();
+        if self.shares_offset {
+            self.file.seek(SeekFrom::Start(offset))?;
+            return fill(&mut self.file, buffer, until);
+        }
+        let mut reader = ReaderAt {
+            file: &self.file,
+            offset,
+        };
+        let filled = fill(&mut reader, buffer, until);
+        let end = reader.offset;
+        self.leave_at(end);
+        filled
+    }
+
+    /// Leaves the descriptor at byte offset `offset`, once anything looks where
+    /// it is, or at once where someone else uses its offset. So a loop that
+    /// reads lines or counts them makes no system call for a place that nobody
+    /// asks about.
+    pub fn leave_at(&mut self, offset: u64) {
+        self.rare.get_or_insert_default().pending_offset = Some(offset);
+        if self.shares_offset {
+            self.settle_offset();
+        }
+    }
+
+    /// The byte offset where the stream's last operation left the descriptor,
+    /// whether or not it has been put there. Writes that are still held don't
+    /// count, unlike for [`OpenFile::offset`].
+    pub fn place(&mut self) -> u64 {
+        use std::io::Seek;
+        let pending = self.rare.as_ref().and_then(|rare| rare.pending_offset);
+        pending.unwrap_or_else(|| self.file.stream_position().unwrap_or(0))
+    }
+
+    /// Puts the descriptor where [`OpenFile::leave_at`] said, if it isn't there
+    /// yet.
+    fn settle_offset(&mut self) {
+        use std::io::{Seek, SeekFrom};
+        if let Some(offset) = self.take_pending_offset() {
+            // Always taken: the offset is in the file, one where the descriptor
+            // was, or the end of a read at a position that the system took.
+            let _ = self.file.seek(SeekFrom::Start(offset));
+        }
+    }
+
+    /// What [`OpenFile::leave_at`] said, if the descriptor isn't there yet. It is
+    /// forgotten, as the caller moves the descriptor.
+    fn take_pending_offset(&mut self) -> Option<u64> {
+        self.rare.as_mut()?.pending_offset.take()
     }
 
     /// The size the file has once the held writes are in it, without
@@ -211,11 +354,11 @@ impl OpenFile {
     }
 
     /// The descriptor's byte offset as the stream sees it: past the held
-    /// writes, which have not moved the descriptor yet.
+    /// writes, which have not moved the descriptor yet, or else at its
+    /// [`OpenFile::place`].
     pub fn offset(&mut self) -> u64 {
-        use std::io::Seek;
         match self.held.is_empty() || self.transient {
-            true => self.file.stream_position().unwrap_or(0),
+            true => self.place(),
             false => self.held_at + u64::cast_from(self.held.len()),
         }
     }
@@ -288,6 +431,7 @@ impl OpenFile {
         {
             return (0, Err(error));
         }
+        self.take_pending_offset();
         let mut written = 0;
         while written < bytes.len() {
             match self.file.write(&bytes[written..]) {
@@ -299,6 +443,59 @@ impl OpenFile {
         }
         (written, Ok(()))
     }
+}
+
+/// Reads a file from byte `offset` on, wherever its descriptor stands. On
+/// Windows and WebAssembly, unlike on Unix-like systems, that moves the
+/// descriptor.
+struct ReaderAt<'f> {
+    file: &'f std::fs::File,
+    offset: u64,
+}
+
+impl std::io::Read for ReaderAt<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        #[cfg(unix)]
+        let count = std::os::unix::fs::FileExt::read_at(self.file, buffer, self.offset)?;
+        #[cfg(windows)]
+        let count = std::os::windows::fs::FileExt::seek_read(self.file, buffer, self.offset)?;
+        #[cfg(target_family = "wasm")]
+        let count = {
+            use std::io::Seek;
+            let mut file = self.file;
+            file.seek(std::io::SeekFrom::Start(self.offset))?;
+            file.read(buffer)?
+        };
+        self.offset += u64::cast_from(count);
+        Ok(count)
+    }
+}
+
+/// Read into a bounded window, returning the bytes filled.
+/// Retry interruptions and keep reading after a positive short read, unless it
+/// holds the byte `until`.
+fn fill(
+    file: &mut impl std::io::Read,
+    buffer: &mut [u8],
+    until: Option<u8>,
+) -> std::io::Result<usize> {
+    use std::io::ErrorKind;
+    let mut filled = 0;
+    while filled < buffer.len() {
+        match file.read(&mut buffer[filled..]) {
+            Ok(0) => break,
+            Ok(count) => {
+                let read = filled..filled + count;
+                filled += count;
+                if filled < buffer.len() && until.is_some_and(|end| buffer[read].contains(&end)) {
+                    break;
+                }
+            }
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(filled)
 }
 
 /// Writes what is held, except while a panic unwinds: a crash loses held
@@ -337,5 +534,140 @@ impl OpenFile {
             return Vec::new();
         };
         rare.unread.drain(..len.min(rare.unread.len())).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{self, ErrorKind, Read};
+
+    use super::fill;
+
+    /// A read behind a write that failed leaves the held bytes where they are
+    /// to land.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_window_keeps_the_place_of_writes_that_stay_held() {
+        let file = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .open("/dev/full")
+            .unwrap();
+        let mut open = super::OpenFile::new(file, 1, false, true).with_own_offset();
+        open.write(10, b"abc").unwrap();
+        let mut window = [b'!'; 4];
+        assert_eq!(open.read_window(2, &mut window, None).unwrap(), 4);
+        assert_eq!(window, [0; 4]);
+        assert_eq!(open.offset(), 13);
+        let (_, held_at, held) = open.with_held();
+        assert_eq!((held_at, held), (10, b"abc".as_slice()));
+        assert!(open.flush().is_err());
+        assert!(open.finish().is_err());
+        assert!(open.flush().is_ok());
+    }
+
+    /// The place where a read left the descriptor and the one where held writes
+    /// land are two: neither moves the other, whichever is asked for first.
+    #[test]
+    fn a_place_not_set_yet_and_held_writes_keep_apart() {
+        use std::io::Seek;
+
+        let path = std::env::temp_dir().join(format!("correxxt-place-held-{}", std::process::id()));
+        std::fs::write(&path, b"0123456789").unwrap();
+        let file = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .unwrap();
+        let mut open = super::OpenFile::new(file, 1, false, true).with_own_offset();
+        let mut window = [0; 4];
+        assert_eq!(open.read_window(2, &mut window, None).unwrap(), 4);
+        open.write(8, b"abc").unwrap();
+        assert_eq!((open.offset(), open.place()), (11, 6));
+        assert_eq!(open.share().stream_position().unwrap(), 6);
+        assert_eq!((open.offset(), open.place()), (11, 6));
+        assert_eq!(std::fs::read(&path).unwrap(), b"0123456789");
+        open.flush().unwrap();
+        assert_eq!((open.offset(), open.place()), (11, 11));
+        assert_eq!(std::fs::read(&path).unwrap(), b"01234567abc");
+        drop(open);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    /// Writes that the file doesn't take move the descriptor to where they
+    /// were to land, and a read after that to its own end.
+    #[test]
+    fn a_read_behind_writes_that_stay_held_has_a_place_of_its_own() {
+        let path =
+            std::env::temp_dir().join(format!("correxxt-place-stays-{}", std::process::id()));
+        std::fs::write(&path, b"0123456789").unwrap();
+        let file = std::fs::File::open(&path).unwrap();
+        let mut open = super::OpenFile::new(file, 1, false, true).with_own_offset();
+        let mut window = [0; 4];
+        assert_eq!(open.read_window(2, &mut window, None).unwrap(), 4);
+        open.write(8, b"abc").unwrap();
+        assert!(open.flush().is_err());
+        assert_eq!((open.offset(), open.place()), (11, 8));
+        assert_eq!(open.read_window(1, &mut window, None).unwrap(), 4);
+        assert_eq!((open.offset(), open.place()), (11, 5));
+        assert!(open.finish().is_err());
+        assert_eq!((open.offset(), open.place()), (8, 8));
+        drop(open);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    /// A real EOF (not a positive short read or EINTR) ends a partial window.
+    #[test]
+    fn a_window_fills_across_short_reads_and_interrupts() {
+        struct Scripted(usize);
+
+        impl Read for Scripted {
+            fn read(&mut self, dst: &mut [u8]) -> io::Result<usize> {
+                self.0 += 1;
+                match self.0 {
+                    1 | 3 => Err(ErrorKind::Interrupted.into()),
+                    2 => {
+                        dst[..2].copy_from_slice(b"ab");
+                        Ok(2)
+                    }
+                    4 => {
+                        dst[0] = b'c';
+                        Ok(1)
+                    }
+                    5 => Ok(0),
+                    _ => panic!("read after EOF"),
+                }
+            }
+        }
+
+        let mut file = Scripted(0);
+        let mut chunk = [b'!'; 5];
+        assert_eq!(fill(&mut file, &mut chunk, None).unwrap(), 3);
+        assert_eq!(&chunk, b"abc!!");
+        assert_eq!(file.0, 5);
+    }
+
+    /// The reads go on after a short read without the wanted byte, and end
+    /// with the one that holds it.
+    #[test]
+    fn a_window_ends_with_the_short_read_that_holds_the_wanted_byte() {
+        struct Pieces<'p>(&'p [&'p [u8]], usize);
+
+        impl Read for Pieces<'_> {
+            fn read(&mut self, dst: &mut [u8]) -> io::Result<usize> {
+                let piece = self.0.get(self.1).copied().unwrap_or_default();
+                self.1 += 1;
+                dst[..piece.len()].copy_from_slice(piece);
+                Ok(piece.len())
+            }
+        }
+
+        for (until, filled, reads) in [(Some(b'\n'), 4, 2), (Some(b'!'), 5, 4), (None, 5, 4)] {
+            let mut file = Pieces(&[b"ab", b"\nc", b"d"], 0);
+            let mut chunk = [0; 8];
+            assert_eq!(fill(&mut file, &mut chunk, until).unwrap(), filled);
+            assert_eq!(&chunk[..filled], &b"ab\ncd"[..filled]);
+            assert_eq!(file.1, reads, "{until:?}");
+        }
     }
 }

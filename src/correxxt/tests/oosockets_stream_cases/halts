@@ -2,7 +2,9 @@
 # A halt that ends a call of a stream socket, and what it leaves.
 
 # what bufferOutput kept, and the halted write's own bytes, are kept, whatever
-# the call that sends them, and go out later in their order
+# the call that sends them, and go out later in their order; the 40 MB that the
+# buffer keeps fill the sockets' buffers of every system, macOS's too, where a
+# few hundred kilobytes went out without a wait
 program
 srv = .TCPServerSocket~new(0, "127.0.0.1")
 do what over "charOut", "lineOut", "flush", "shutdownOutput", "close", "off"
@@ -10,8 +12,8 @@ do what over "charOut", "lineOut", "flush", "shutdownOutput", "close", "off"
   s = srv~accept
   c~sendBufferSize = 20000
   s~receiveBufferSize = 20000
-  c~bufferOutput = 300000
-  c~charOut(copies("k", 299900))
+  c~bufferOutput = 40000000
+  c~charOut(copies("k", 39999900))
   m = .Waiter~new~start("run", c, what)
   call sysSleep 0.3
   m~halt
@@ -50,17 +52,17 @@ notready: return
 ----
 rc> 0
 out> charOut halted 1
-out> READY: k 299900 o 1000 z 1 z
+out> READY: k 39999900 o 1000 z 1 z
 out> lineOut halted 1
-out> READY: k 299900 o 1000 z 1 z
+out> READY: k 39999900 o 1000 z 1 z
 out> flush halted 1
-out> READY: k 299900 o 0 z 1 z
+out> READY: k 39999900 o 0 z 1 z
 out> shutdownOutput halted 1
-out> READY: k 299900 o 0 z 1 z
+out> READY: k 39999900 o 0 z 1 z
 out> close halted 1
-out> READY: k 299900 o 0 z 1 z
+out> READY: k 39999900 o 0 z 1 z
 out> off halted 1
-out> READY: k 299900 o 0 z 1 z
+out> READY: k 39999900 o 0 z 1 z
 
 # without a buffer, what a halted write has not sent is dropped
 program

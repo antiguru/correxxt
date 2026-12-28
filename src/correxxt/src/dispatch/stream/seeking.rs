@@ -110,7 +110,7 @@ impl Seekable<'_> {
         }
         // The walk takes a read that fails for the end of the data. So a file that can't be read at
         // all is found before it, and a read that failed on the way by a count of the lines.
-        read_from(self.open.flushed(), 1, 1).map_err(unreadable)?;
+        read_from(self.open.flushed_to_seek(), 1, 1).map_err(unreadable)?;
         let (reached, at) = seek_line(self.open, line);
         let reached = as_position(reached);
         if reached < line {
@@ -134,6 +134,7 @@ pub(super) fn seek_standard_output(
     let before = open.flushed().stream_position().map_err(unreadable)?;
     // Others write to the file too, so nothing counted before holds.
     open.set_line_mark(None);
+    open.set_walk_mark(None);
     open.drop_line_total();
     let mut output = Seekable {
         open: &mut *open,

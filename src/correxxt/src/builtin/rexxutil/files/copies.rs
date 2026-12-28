@@ -47,6 +47,14 @@ pub(super) fn rename(from: &[u8], to: &[u8]) -> Result<(), Errno> {
         // comes first.
         return Err(lstat(without_slash(from)).err().unwrap_or(Errno::NOENT));
     }
+    // macOS lets this call give an entry its own name and answers success, so the same entry under the
+    // same name is found before it. A link that leads nowhere is moved to its own name.
+    if cfg!(target_vendor = "apple")
+        && let (Ok(source), Ok(target)) = (stat(from), stat(to))
+        && same_file(&source, &target)
+    {
+        return Err(Errno::EXIST);
+    }
     // This call replaces nothing, so most moves need no check. When it fails, the checks say why.
     let Err(refused) = rustix::fs::renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE) else {
         return Ok(());
