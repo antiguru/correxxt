@@ -629,7 +629,7 @@
 <a href=#629 id=629 data-nosnippet>629</a>    flag(interp, <span class="bool-val">true</span>)
 <a href=#630 id=630 data-nosnippet>630</a>}
 <a href=#631 id=631 data-nosnippet>631</a>
-<a href=#632 id=632 data-nosnippet>632</a><span class="doccomment">/// `file_list_roots`: the one root this platform has, as a string the Rexx
+<a href=#632 id=632 data-nosnippet>632</a><span class="doccomment">/// `file_list_roots`: the roots this platform has, each as a string the Rexx
 <a href=#633 id=633 data-nosnippet>633</a>/// half does **not** wrap -- measured, `listRoots[1]~class~id` is `String`
 <a href=#634 id=634 data-nosnippet>634</a>/// where `temporaryPath` answers a `File`.
 <a href=#635 id=635 data-nosnippet>635</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>list_roots(
@@ -638,137 +638,158 @@
 <a href=#638 id=638 data-nosnippet>638</a>    _receiver: ObjRef,
 <a href=#639 id=639 data-nosnippet>639</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
 <a href=#640 id=640 data-nosnippet>640</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#641 id=641 data-nosnippet>641</a>    <span class="kw">let </span>root = interp.text(<span class="string">b"/"</span>);
-<a href=#642 id=642 data-nosnippet>642</a>    interp.roots.activity_mut().push_temp(root);
-<a href=#643 id=643 data-nosnippet>643</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.alloc_charged(
-<a href=#644 id=644 data-nosnippet>644</a>        BehaviourId::ARRAY,
-<a href=#645 id=645 data-nosnippet>645</a>        Body::array(<span class="macro">vec!</span>[<span class="prelude-val">Some</span>(root)]),
-<a href=#646 id=646 data-nosnippet>646</a>    )))
-<a href=#647 id=647 data-nosnippet>647</a>}
-<a href=#648 id=648 data-nosnippet>648</a>
-<a href=#649 id=649 data-nosnippet>649</a><span class="doccomment">/// `file_temporary_path`: a string the Rexx half wraps in a `File`.
-<a href=#650 id=650 data-nosnippet>650</a>///
-<a href=#651 id=651 data-nosnippet>651</a>/// Read from the interpreter's own environment rather than the process's, so a
-<a href=#652 id=652 data-nosnippet>652</a>/// `SETLOCAL`'d `TMPDIR` is what a program sees.
-<a href=#653 id=653 data-nosnippet>653</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>temporary_path(
-<a href=#654 id=654 data-nosnippet>654</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#655 id=655 data-nosnippet>655</a>    _cleared: Cleared,
-<a href=#656 id=656 data-nosnippet>656</a>    _receiver: ObjRef,
-<a href=#657 id=657 data-nosnippet>657</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#658 id=658 data-nosnippet>658</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#659 id=659 data-nosnippet>659</a>    <span class="kw">let </span>named = interp
-<a href=#660 id=660 data-nosnippet>660</a>        .env_get(<span class="string">b"TMPDIR"</span>)
-<a href=#661 id=661 data-nosnippet>661</a>        .filter(|value| !value.is_empty())
-<a href=#662 id=662 data-nosnippet>662</a>        .map(&lt;[u8]&gt;::to_vec);
-<a href=#663 id=663 data-nosnippet>663</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">match </span>named {
-<a href=#664 id=664 data-nosnippet>664</a>        <span class="prelude-val">Some</span>(value) =&gt; interp.text_built(value),
-<a href=#665 id=665 data-nosnippet>665</a>        <span class="prelude-val">None </span>=&gt; interp.text(<span class="string">b"/tmp"</span>),
-<a href=#666 id=666 data-nosnippet>666</a>    }))
-<a href=#667 id=667 data-nosnippet>667</a>}
-<a href=#668 id=668 data-nosnippet>668</a>
-<a href=#669 id=669 data-nosnippet>669</a><span class="doccomment">/// `file_search_path_impl`: the first directory of `pathList` holding `file`,
-<a href=#670 id=670 data-nosnippet>670</a>/// joined, or `.nil`.
-<a href=#671 id=671 data-nosnippet>671</a>///
-<a href=#672 id=672 data-nosnippet>672</a>/// `file` is read as a string argument, so an object answers by its
-<a href=#673 id=673 data-nosnippet>673</a>/// `makeString` and `.nil` is 88.909. A `file` that begins with a slash is the
-<a href=#674 id=674 data-nosnippet>674</a>/// absolute path of the file and is answered whatever the directories. A
-<a href=#675 id=675 data-nosnippet>675</a>/// relative directory is relative to the interpreter's current directory, and
-<a href=#676 id=676 data-nosnippet>676</a>/// the answer is absolute.
-<a href=#677 id=677 data-nosnippet>677</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>search_path_impl(
-<a href=#678 id=678 data-nosnippet>678</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#679 id=679 data-nosnippet>679</a>    _cleared: Cleared,
-<a href=#680 id=680 data-nosnippet>680</a>    _receiver: ObjRef,
-<a href=#681 id=681 data-nosnippet>681</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#682 id=682 data-nosnippet>682</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#683 id=683 data-nosnippet>683</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(wanted) = args.first().copied().flatten() <span class="kw">else </span>{
-<a href=#684 id=684 data-nosnippet>684</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_method_argument(<span class="number">1</span>).into());
-<a href=#685 id=685 data-nosnippet>685</a>    };
-<a href=#686 id=686 data-nosnippet>686</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(wanted) = interp.blamed_string_conversion(wanted)<span class="question-mark">? </span><span class="kw">else </span>{
-<a href=#687 id=687 data-nosnippet>687</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::native_argument_needs_a_string_value(<span class="number">1</span>).into());
-<a href=#688 id=688 data-nosnippet>688</a>    };
-<a href=#689 id=689 data-nosnippet>689</a>    <span class="kw">let </span>wanted = interp.to_text(wanted).into_owned();
-<a href=#690 id=690 data-nosnippet>690</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(value) = args.get(<span class="number">1</span>).copied().flatten() <span class="kw">else </span>{
-<a href=#691 id=691 data-nosnippet>691</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_method_argument(<span class="number">2</span>).into());
-<a href=#692 id=692 data-nosnippet>692</a>    };
-<a href=#693 id=693 data-nosnippet>693</a>    <span class="kw">let </span>list = interp.to_text(value).into_owned();
-<a href=#694 id=694 data-nosnippet>694</a>    <span class="kw">let </span>is_file = |path: <span class="kw-2">&amp;</span>[u8]| std::fs::metadata(os_path(path)).is_ok_and(|meta| meta.is_file());
-<a href=#695 id=695 data-nosnippet>695</a>    <span class="kw">if </span>wanted.first() == <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b'/'</span>) {
-<a href=#696 id=696 data-nosnippet>696</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">if </span>is_file(<span class="kw-2">&amp;</span>wanted) {
-<a href=#697 id=697 data-nosnippet>697</a>            interp.text_built(wanted)
-<a href=#698 id=698 data-nosnippet>698</a>        } <span class="kw">else </span>{
-<a href=#699 id=699 data-nosnippet>699</a>            ObjRef::NIL
-<a href=#700 id=700 data-nosnippet>700</a>        }));
-<a href=#701 id=701 data-nosnippet>701</a>    }
-<a href=#702 id=702 data-nosnippet>702</a>    <span class="kw">for </span>directory <span class="kw">in </span>list
-<a href=#703 id=703 data-nosnippet>703</a>        .split(|byte| <span class="kw-2">*</span>byte == <span class="string">b':'</span>)
-<a href=#704 id=704 data-nosnippet>704</a>        .filter(|part| !part.is_empty())
-<a href=#705 id=705 data-nosnippet>705</a>    {
-<a href=#706 id=706 data-nosnippet>706</a>        <span class="kw">let </span>trimmed = directory.len()
-<a href=#707 id=707 data-nosnippet>707</a>            - directory
-<a href=#708 id=708 data-nosnippet>708</a>                .iter()
-<a href=#709 id=709 data-nosnippet>709</a>                .rev()
-<a href=#710 id=710 data-nosnippet>710</a>                .take_while(|byte| <span class="kw-2">**</span>byte == <span class="string">b'/'</span>)
-<a href=#711 id=711 data-nosnippet>711</a>                .count();
-<a href=#712 id=712 data-nosnippet>712</a>        <span class="kw">let </span><span class="kw-2">mut </span>candidate = directory[..trimmed].to_vec();
-<a href=#713 id=713 data-nosnippet>713</a>        candidate.push(<span class="string">b'/'</span>);
-<a href=#714 id=714 data-nosnippet>714</a>        candidate.extend_from_slice(<span class="kw-2">&amp;</span>wanted);
-<a href=#715 id=715 data-nosnippet>715</a>        <span class="kw">if </span>candidate.first() != <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b'/'</span>) {
-<a href=#716 id=716 data-nosnippet>716</a>            candidate = <span class="kw">crate</span>::builtin::platform::qualify_name(interp, <span class="kw-2">&amp;</span>candidate);
-<a href=#717 id=717 data-nosnippet>717</a>        }
-<a href=#718 id=718 data-nosnippet>718</a>        <span class="kw">if </span>is_file(<span class="kw-2">&amp;</span>candidate) {
-<a href=#719 id=719 data-nosnippet>719</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text_built(candidate)));
-<a href=#720 id=720 data-nosnippet>720</a>        }
-<a href=#721 id=721 data-nosnippet>721</a>    }
-<a href=#722 id=722 data-nosnippet>722</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(ObjRef::NIL))
-<a href=#723 id=723 data-nosnippet>723</a>}
-<a href=#724 id=724 data-nosnippet>724</a>
-<a href=#725 id=725 data-nosnippet>725</a><span class="doccomment">/// `file_qualify`: the absolute spelling of `path`, against the interpreter's
-<a href=#726 id=726 data-nosnippet>726</a>/// own current directory, by [`crate::builtin::platform::qualify_name`].
-<a href=#727 id=727 data-nosnippet>727</a>///
-<a href=#728 id=728 data-nosnippet>728</a>/// **Purely lexical** (`class.file.absolute`): `a/b/../c.txt` answers
-<a href=#729 id=729 data-nosnippet>729</a>/// `&lt;cwd&gt;/a/c.txt` although no such directory exists, so nothing here resolves
-<a href=#730 id=730 data-nosnippet>730</a>/// a symlink or asks the file system anything.
-<a href=#731 id=731 data-nosnippet>731</a>///
-<a href=#732 id=732 data-nosnippet>732</a>/// This is the entry point the rest of the class waits on: `init` qualifies
-<a href=#733 id=733 data-nosnippet>733</a>/// eagerly, so without it `.File~new` builds nothing at all.
-<a href=#734 id=734 data-nosnippet>734</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>qualify(
-<a href=#735 id=735 data-nosnippet>735</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#736 id=736 data-nosnippet>736</a>    _cleared: Cleared,
-<a href=#737 id=737 data-nosnippet>737</a>    _receiver: ObjRef,
-<a href=#738 id=738 data-nosnippet>738</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#739 id=739 data-nosnippet>739</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#740 id=740 data-nosnippet>740</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(value) = args.first().copied().flatten() <span class="kw">else </span>{
-<a href=#741 id=741 data-nosnippet>741</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_method_argument(<span class="number">1</span>).into());
-<a href=#742 id=742 data-nosnippet>742</a>    };
-<a href=#743 id=743 data-nosnippet>743</a>    <span class="kw">let </span>path = interp.to_text(value).into_owned();
-<a href=#744 id=744 data-nosnippet>744</a>    <span class="kw">let </span>qualified = <span class="kw">crate</span>::builtin::platform::qualify_name(interp, <span class="kw-2">&amp;</span>path);
-<a href=#745 id=745 data-nosnippet>745</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text_built(qualified)))
-<a href=#746 id=746 data-nosnippet>746</a>}
-<a href=#747 id=747 data-nosnippet>747</a>
-<a href=#748 id=748 data-nosnippet>748</a><span class="doccomment">/// `correxxt_file_string`: argument 1 as a plain string when it is a string,
-<a href=#749 id=749 data-nosnippet>749</a>/// and `.nil` when it is any other object. A number is a string, and an
-<a href=#750 id=750 data-nosnippet>750</a>/// instance of a subclass of `String` is read by its own characters
-<a href=#751 id=751 data-nosnippet>751</a>/// (r[class.index.string], r[class.file.deviation.109]). Nothing is sent to
-<a href=#752 id=752 data-nosnippet>752</a>/// the argument: the Rexx half sends `request` with `STRING` itself where a
-<a href=#753 id=753 data-nosnippet>753</a>/// rule reads an object as a string argument (r[class.file.string-args]), and
-<a href=#754 id=754 data-nosnippet>754</a>/// asks this again of the answer.
-<a href=#755 id=755 data-nosnippet>755</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>string_or_nil(
-<a href=#756 id=756 data-nosnippet>756</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#757 id=757 data-nosnippet>757</a>    _cleared: Cleared,
-<a href=#758 id=758 data-nosnippet>758</a>    _receiver: ObjRef,
-<a href=#759 id=759 data-nosnippet>759</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#760 id=760 data-nosnippet>760</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#761 id=761 data-nosnippet>761</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(value) = args.first().copied().flatten() <span class="kw">else </span>{
-<a href=#762 id=762 data-nosnippet>762</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_method_argument(<span class="number">1</span>).into());
-<a href=#763 id=763 data-nosnippet>763</a>    };
-<a href=#764 id=764 data-nosnippet>764</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(bytes) = <span class="kw">super</span>::string::subclass_text(interp, value) {
-<a href=#765 id=765 data-nosnippet>765</a>        <span class="kw">let </span>bytes = bytes.to_vec();
-<a href=#766 id=766 data-nosnippet>766</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text_built(bytes)));
-<a href=#767 id=767 data-nosnippet>767</a>    }
-<a href=#768 id=768 data-nosnippet>768</a>    <span class="kw">let </span>plain = <span class="macro">matches!</span>(
-<a href=#769 id=769 data-nosnippet>769</a>        interp.receiver_kind(value),
-<a href=#770 id=770 data-nosnippet>770</a>        <span class="prelude-val">Ok</span>(Primitive::String | Primitive::SmallInt)
-<a href=#771 id=771 data-nosnippet>771</a>    );
-<a href=#772 id=772 data-nosnippet>772</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">if </span>plain { value } <span class="kw">else </span>{ ObjRef::NIL }))
-<a href=#773 id=773 data-nosnippet>773</a>}
+<a href=#641 id=641 data-nosnippet>641</a>    <span class="kw">let </span><span class="kw-2">mut </span>roots = Vec::new();
+<a href=#642 id=642 data-nosnippet>642</a>    <span class="kw">for </span>name <span class="kw">in </span>root_names() {
+<a href=#643 id=643 data-nosnippet>643</a>        <span class="kw">let </span>root = interp.text_built(name);
+<a href=#644 id=644 data-nosnippet>644</a>        interp.roots.activity_mut().push_temp(root);
+<a href=#645 id=645 data-nosnippet>645</a>        roots.push(<span class="prelude-val">Some</span>(root));
+<a href=#646 id=646 data-nosnippet>646</a>    }
+<a href=#647 id=647 data-nosnippet>647</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(
+<a href=#648 id=648 data-nosnippet>648</a>        interp.alloc_charged(BehaviourId::ARRAY, Body::array(roots)),
+<a href=#649 id=649 data-nosnippet>649</a>    ))
+<a href=#650 id=650 data-nosnippet>650</a>}
+<a href=#651 id=651 data-nosnippet>651</a>
+<a href=#652 id=652 data-nosnippet>652</a><span class="doccomment">/// The roots of the file systems: `/` on a Unix-like system, and on Windows the root of each drive
+<a href=#653 id=653 data-nosnippet>653</a>/// that the system lists, as `C:\\` (`class.file.windows`).
+<a href=#654 id=654 data-nosnippet>654</a></span><span class="kw">fn </span>root_names() -&gt; Vec&lt;Vec&lt;u8&gt;&gt; {
+<a href=#655 id=655 data-nosnippet>655</a>    <span class="attr">#[cfg(windows)]
+<a href=#656 id=656 data-nosnippet>656</a>    </span>{
+<a href=#657 id=657 data-nosnippet>657</a>        <span class="kw">crate</span>::host::drive_letters()
+<a href=#658 id=658 data-nosnippet>658</a>            .into_iter()
+<a href=#659 id=659 data-nosnippet>659</a>            .map(|letter| <span class="macro">vec!</span>[letter, <span class="string">b':'</span>, <span class="string">b'\\'</span>])
+<a href=#660 id=660 data-nosnippet>660</a>            .collect()
+<a href=#661 id=661 data-nosnippet>661</a>    }
+<a href=#662 id=662 data-nosnippet>662</a>    <span class="attr">#[cfg(not(windows))]
+<a href=#663 id=663 data-nosnippet>663</a>    </span><span class="macro">vec!</span>[<span class="string">b"/"</span>.to_vec()]
+<a href=#664 id=664 data-nosnippet>664</a>}
+<a href=#665 id=665 data-nosnippet>665</a>
+<a href=#666 id=666 data-nosnippet>666</a><span class="doccomment">/// `file_temporary_path`: a string the Rexx half wraps in a `File`.
+<a href=#667 id=667 data-nosnippet>667</a>///
+<a href=#668 id=668 data-nosnippet>668</a>/// Read from the interpreter's own environment rather than the process's, so a
+<a href=#669 id=669 data-nosnippet>669</a>/// `SETLOCAL`'d `TMPDIR` is what a program sees.
+<a href=#670 id=670 data-nosnippet>670</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>temporary_path(
+<a href=#671 id=671 data-nosnippet>671</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#672 id=672 data-nosnippet>672</a>    _cleared: Cleared,
+<a href=#673 id=673 data-nosnippet>673</a>    _receiver: ObjRef,
+<a href=#674 id=674 data-nosnippet>674</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#675 id=675 data-nosnippet>675</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#676 id=676 data-nosnippet>676</a>    <span class="kw">let </span>named = interp
+<a href=#677 id=677 data-nosnippet>677</a>        .env_get(<span class="string">b"TMPDIR"</span>)
+<a href=#678 id=678 data-nosnippet>678</a>        .filter(|value| !value.is_empty())
+<a href=#679 id=679 data-nosnippet>679</a>        .map(&lt;[u8]&gt;::to_vec);
+<a href=#680 id=680 data-nosnippet>680</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">match </span>named {
+<a href=#681 id=681 data-nosnippet>681</a>        <span class="prelude-val">Some</span>(value) =&gt; interp.text_built(value),
+<a href=#682 id=682 data-nosnippet>682</a>        <span class="prelude-val">None </span>=&gt; interp.text(<span class="string">b"/tmp"</span>),
+<a href=#683 id=683 data-nosnippet>683</a>    }))
+<a href=#684 id=684 data-nosnippet>684</a>}
+<a href=#685 id=685 data-nosnippet>685</a>
+<a href=#686 id=686 data-nosnippet>686</a><span class="doccomment">/// `file_search_path_impl`: the first directory of `pathList` holding `file`,
+<a href=#687 id=687 data-nosnippet>687</a>/// joined, or `.nil`.
+<a href=#688 id=688 data-nosnippet>688</a>///
+<a href=#689 id=689 data-nosnippet>689</a>/// `file` is read as a string argument, so an object answers by its
+<a href=#690 id=690 data-nosnippet>690</a>/// `makeString` and `.nil` is 88.909. A `file` that begins with a slash is the
+<a href=#691 id=691 data-nosnippet>691</a>/// absolute path of the file and is answered whatever the directories. A
+<a href=#692 id=692 data-nosnippet>692</a>/// relative directory is relative to the interpreter's current directory, and
+<a href=#693 id=693 data-nosnippet>693</a>/// the answer is absolute.
+<a href=#694 id=694 data-nosnippet>694</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>search_path_impl(
+<a href=#695 id=695 data-nosnippet>695</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#696 id=696 data-nosnippet>696</a>    _cleared: Cleared,
+<a href=#697 id=697 data-nosnippet>697</a>    _receiver: ObjRef,
+<a href=#698 id=698 data-nosnippet>698</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#699 id=699 data-nosnippet>699</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#700 id=700 data-nosnippet>700</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(wanted) = args.first().copied().flatten() <span class="kw">else </span>{
+<a href=#701 id=701 data-nosnippet>701</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_method_argument(<span class="number">1</span>).into());
+<a href=#702 id=702 data-nosnippet>702</a>    };
+<a href=#703 id=703 data-nosnippet>703</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(wanted) = interp.blamed_string_conversion(wanted)<span class="question-mark">? </span><span class="kw">else </span>{
+<a href=#704 id=704 data-nosnippet>704</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::native_argument_needs_a_string_value(<span class="number">1</span>).into());
+<a href=#705 id=705 data-nosnippet>705</a>    };
+<a href=#706 id=706 data-nosnippet>706</a>    <span class="kw">let </span>wanted = interp.to_text(wanted).into_owned();
+<a href=#707 id=707 data-nosnippet>707</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(value) = args.get(<span class="number">1</span>).copied().flatten() <span class="kw">else </span>{
+<a href=#708 id=708 data-nosnippet>708</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_method_argument(<span class="number">2</span>).into());
+<a href=#709 id=709 data-nosnippet>709</a>    };
+<a href=#710 id=710 data-nosnippet>710</a>    <span class="kw">let </span>list = interp.to_text(value).into_owned();
+<a href=#711 id=711 data-nosnippet>711</a>    <span class="kw">let </span>is_file = |path: <span class="kw-2">&amp;</span>[u8]| std::fs::metadata(os_path(path)).is_ok_and(|meta| meta.is_file());
+<a href=#712 id=712 data-nosnippet>712</a>    <span class="kw">if </span>wanted.first() == <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b'/'</span>) {
+<a href=#713 id=713 data-nosnippet>713</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">if </span>is_file(<span class="kw-2">&amp;</span>wanted) {
+<a href=#714 id=714 data-nosnippet>714</a>            interp.text_built(wanted)
+<a href=#715 id=715 data-nosnippet>715</a>        } <span class="kw">else </span>{
+<a href=#716 id=716 data-nosnippet>716</a>            ObjRef::NIL
+<a href=#717 id=717 data-nosnippet>717</a>        }));
+<a href=#718 id=718 data-nosnippet>718</a>    }
+<a href=#719 id=719 data-nosnippet>719</a>    <span class="kw">for </span>directory <span class="kw">in </span>list
+<a href=#720 id=720 data-nosnippet>720</a>        .split(|byte| <span class="kw-2">*</span>byte == <span class="string">b':'</span>)
+<a href=#721 id=721 data-nosnippet>721</a>        .filter(|part| !part.is_empty())
+<a href=#722 id=722 data-nosnippet>722</a>    {
+<a href=#723 id=723 data-nosnippet>723</a>        <span class="kw">let </span>trimmed = directory.len()
+<a href=#724 id=724 data-nosnippet>724</a>            - directory
+<a href=#725 id=725 data-nosnippet>725</a>                .iter()
+<a href=#726 id=726 data-nosnippet>726</a>                .rev()
+<a href=#727 id=727 data-nosnippet>727</a>                .take_while(|byte| <span class="kw-2">**</span>byte == <span class="string">b'/'</span>)
+<a href=#728 id=728 data-nosnippet>728</a>                .count();
+<a href=#729 id=729 data-nosnippet>729</a>        <span class="kw">let </span><span class="kw-2">mut </span>candidate = directory[..trimmed].to_vec();
+<a href=#730 id=730 data-nosnippet>730</a>        candidate.push(<span class="string">b'/'</span>);
+<a href=#731 id=731 data-nosnippet>731</a>        candidate.extend_from_slice(<span class="kw-2">&amp;</span>wanted);
+<a href=#732 id=732 data-nosnippet>732</a>        <span class="kw">if </span>candidate.first() != <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b'/'</span>) {
+<a href=#733 id=733 data-nosnippet>733</a>            candidate = <span class="kw">crate</span>::builtin::platform::qualify_name(interp, <span class="kw-2">&amp;</span>candidate);
+<a href=#734 id=734 data-nosnippet>734</a>        }
+<a href=#735 id=735 data-nosnippet>735</a>        <span class="kw">if </span>is_file(<span class="kw-2">&amp;</span>candidate) {
+<a href=#736 id=736 data-nosnippet>736</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text_built(candidate)));
+<a href=#737 id=737 data-nosnippet>737</a>        }
+<a href=#738 id=738 data-nosnippet>738</a>    }
+<a href=#739 id=739 data-nosnippet>739</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(ObjRef::NIL))
+<a href=#740 id=740 data-nosnippet>740</a>}
+<a href=#741 id=741 data-nosnippet>741</a>
+<a href=#742 id=742 data-nosnippet>742</a><span class="doccomment">/// `file_qualify`: the absolute spelling of `path`, against the interpreter's
+<a href=#743 id=743 data-nosnippet>743</a>/// own current directory, by [`crate::builtin::platform::qualify_name`].
+<a href=#744 id=744 data-nosnippet>744</a>///
+<a href=#745 id=745 data-nosnippet>745</a>/// **Lexical** (`class.file.absolute`), but for the stored spelling that Windows gives each part
+<a href=#746 id=746 data-nosnippet>746</a>/// that exists (`class.file.windows`): `a/b/../c.txt` answers
+<a href=#747 id=747 data-nosnippet>747</a>/// `&lt;cwd&gt;/a/c.txt` although no such directory exists, so nothing here resolves
+<a href=#748 id=748 data-nosnippet>748</a>/// a symlink or asks the file system anything.
+<a href=#749 id=749 data-nosnippet>749</a>///
+<a href=#750 id=750 data-nosnippet>750</a>/// This is the entry point the rest of the class waits on: `init` qualifies
+<a href=#751 id=751 data-nosnippet>751</a>/// eagerly, so without it `.File~new` builds nothing at all.
+<a href=#752 id=752 data-nosnippet>752</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>qualify(
+<a href=#753 id=753 data-nosnippet>753</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#754 id=754 data-nosnippet>754</a>    _cleared: Cleared,
+<a href=#755 id=755 data-nosnippet>755</a>    _receiver: ObjRef,
+<a href=#756 id=756 data-nosnippet>756</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#757 id=757 data-nosnippet>757</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#758 id=758 data-nosnippet>758</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(value) = args.first().copied().flatten() <span class="kw">else </span>{
+<a href=#759 id=759 data-nosnippet>759</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_method_argument(<span class="number">1</span>).into());
+<a href=#760 id=760 data-nosnippet>760</a>    };
+<a href=#761 id=761 data-nosnippet>761</a>    <span class="kw">let </span>path = interp.to_text(value).into_owned();
+<a href=#762 id=762 data-nosnippet>762</a>    <span class="kw">let </span>qualified = <span class="kw">crate</span>::builtin::platform::qualify_name(interp, <span class="kw-2">&amp;</span>path);
+<a href=#763 id=763 data-nosnippet>763</a>    <span class="comment">// The parts that name entries are spelled as stored, as ooRexx answers (`class.file.windows`).
+<a href=#764 id=764 data-nosnippet>764</a>    </span><span class="attr">#[cfg(windows)]
+<a href=#765 id=765 data-nosnippet>765</a>    </span><span class="kw">let </span>qualified = <span class="kw">crate</span>::paths::with_stored_spelling(<span class="kw-2">&amp;</span>qualified, <span class="kw">crate</span>::host::stored_name);
+<a href=#766 id=766 data-nosnippet>766</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text_built(qualified)))
+<a href=#767 id=767 data-nosnippet>767</a>}
+<a href=#768 id=768 data-nosnippet>768</a>
+<a href=#769 id=769 data-nosnippet>769</a><span class="doccomment">/// `correxxt_file_string`: argument 1 as a plain string when it is a string,
+<a href=#770 id=770 data-nosnippet>770</a>/// and `.nil` when it is any other object. A number is a string, and an
+<a href=#771 id=771 data-nosnippet>771</a>/// instance of a subclass of `String` is read by its own characters
+<a href=#772 id=772 data-nosnippet>772</a>/// (r[class.index.string], r[class.file.deviation.109]). Nothing is sent to
+<a href=#773 id=773 data-nosnippet>773</a>/// the argument: the Rexx half sends `request` with `STRING` itself where a
+<a href=#774 id=774 data-nosnippet>774</a>/// rule reads an object as a string argument (r[class.file.string-args]), and
+<a href=#775 id=775 data-nosnippet>775</a>/// asks this again of the answer.
+<a href=#776 id=776 data-nosnippet>776</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>string_or_nil(
+<a href=#777 id=777 data-nosnippet>777</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#778 id=778 data-nosnippet>778</a>    _cleared: Cleared,
+<a href=#779 id=779 data-nosnippet>779</a>    _receiver: ObjRef,
+<a href=#780 id=780 data-nosnippet>780</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#781 id=781 data-nosnippet>781</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#782 id=782 data-nosnippet>782</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(value) = args.first().copied().flatten() <span class="kw">else </span>{
+<a href=#783 id=783 data-nosnippet>783</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_method_argument(<span class="number">1</span>).into());
+<a href=#784 id=784 data-nosnippet>784</a>    };
+<a href=#785 id=785 data-nosnippet>785</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(bytes) = <span class="kw">super</span>::string::subclass_text(interp, value) {
+<a href=#786 id=786 data-nosnippet>786</a>        <span class="kw">let </span>bytes = bytes.to_vec();
+<a href=#787 id=787 data-nosnippet>787</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text_built(bytes)));
+<a href=#788 id=788 data-nosnippet>788</a>    }
+<a href=#789 id=789 data-nosnippet>789</a>    <span class="kw">let </span>plain = <span class="macro">matches!</span>(
+<a href=#790 id=790 data-nosnippet>790</a>        interp.receiver_kind(value),
+<a href=#791 id=791 data-nosnippet>791</a>        <span class="prelude-val">Ok</span>(Primitive::String | Primitive::SmallInt)
+<a href=#792 id=792 data-nosnippet>792</a>    );
+<a href=#793 id=793 data-nosnippet>793</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">if </span>plain { value } <span class="kw">else </span>{ ObjRef::NIL }))
+<a href=#794 id=794 data-nosnippet>794</a>}
 </code></pre></div></section></main></body></html>

@@ -549,6 +549,26 @@ that a program sends to an environment that does not exist answers <code>30</cod
 and raises FAILURE. A command that a program or <code>cmd.exe</code> ran to its end
 answers its exit status and raises ERROR when that is not <code>0</code>, <code>127</code> as any
 other number.</p>
+<h2 id="running-a-command-on-windows"><a class="header" href="#running-a-command-on-windows">Running a command on Windows</a></h2>
+<div class="rule" id="r-env.commands.windows.program"><a href="#r-env.commands.windows.program">[env.commands.windows.program]</a></div>
+<p>On Windows the environments <code>CMD</code>, <code>COMMAND</code>, <code>SYSTEM</code> and the null string
+start the program that a command names without <code>cmd.exe</code>, where Windows finds
+one, and give it the rest of the command string as it stands. The program is
+the part in double quotes at the start of the string, or else the string up to
+its first blank, then up to its second, and so on to the whole string, the
+first of these that names a file. A name without an extension gets <code>.exe</code>, a
+name with a path is taken against the current directory, and any other is
+looked for in the directory of the interpreter's program, the current
+directory, the system directories and the directories of the environment
+variable <code>PATH</code>, in that order. Only a file whose extension is <code>.exe</code> or
+<code>.com</code> counts, so a batch file and a name that only <code>cmd.exe</code> knows, such as
+<code>dir</code> or <code>ver</code>, go to <code>cmd.exe</code>. A string that holds <code>|</code>, <code>&lt;</code>, <code>&gt;</code> or <code>&amp;</code>
+outside double quotes goes to <code>cmd.exe</code>, which reads it with <code>/D /C</code>. A
+program started without <code>cmd.exe</code> sees <code>%</code>, <code>^</code> and the other characters that
+<code>cmd.exe</code> treats as they stand. <code>cmd /c</code> at the start of a command is the way
+to have the shell read them, since it names <code>cmd.exe</code> as the program. The
+environment <code>PATH</code> runs no shell for any command, as <a href="#r-env.commands.path">its
+rule</a> says.</p>
 <h2 id="what-a-command-starts-with"><a class="header" href="#what-a-command-starts-with">What a command starts with</a></h2>
 <div class="rule" id="r-env.commands.start"><a href="#r-env.commands.start">[env.commands.start]</a></div>
 <p>A command starts in the current directory of the program as

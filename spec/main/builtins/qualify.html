@@ -279,7 +279,19 @@ say (qualify('.') == directory()) (qualify('./') == p) (qualify('x/../y') == p |
 <div class="rule" id="r-bif.qualify.windows"><a href="#r-bif.qualify.windows">[bif.qualify.windows]</a></div>
 <p>On Windows the answer spells each slash as a backslash, also in the name of a
 server, so that <code>qualify('//a/../b')</code> is <code>\\a\..\b</code>, where <code>\\a\..</code> is
-the server and its share.</p>
+the server and its share, which no <code>..</code> goes above. The drive letter is in
+upper case, and the dots and blanks at the end of the last part go, so that
+<code>qualify('c:\a\b.txt.')</code> is <code>C:\a\b.txt</code>. A name relative to another drive,
+as <code>D:b</code>, is relative to that drive's own directory where the environment
+variable <code>=D:</code> names one, and else to its root. A name in the form <code>\\?\</code> or
+<code>\\.\</code> is only spelled, and the name of a device, such as <code>NUL</code> or
+<code>C:\a\NUL</code>, is the device's name alone. Each part that names an entry that
+exists, up to the first that doesn't, is spelled as its directory stores it,
+so that <code>qualify('SUB/B.TXT')</code> gives <code>Sub\b.txt</code> after the current directory
+where the directory holds <code>Sub\b.txt</code>, and a short name such as <code>ALONGF~1.TXT</code>
+gives the long name. A <code>~</code> at the start of the name is a character of
+the name, so that <code>qualify('~')</code> is the current directory, a backslash and
+<code>~</code>.</p>
 <div class="rule" id="r-bif.qualify.null"><a href="#r-bif.qualify.null">[bif.qualify.null]</a></div>
 <p>A name that is the null string has no full name: QUALIFY answers the null
 string for it. A name of blanks is a name.</p>
