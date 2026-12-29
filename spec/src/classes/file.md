@@ -1356,9 +1356,12 @@ again: -rw-rw-rw-
 r[class.file.permissions.owner.deviation.311]
 On a Unix-like system `setWritable` sets the write permission for the owner
 alone, and both methods change the file or directory that a symbolic link
-names. No change through a link that another user put in a directory gives
-anybody but the owner write permission. Where the system refuses the change,
-the mode stays as it is and neither method raises a condition. ooRexx r14436
+names. Each reads the mode and changes it on one open file, so a link that
+another user swaps in between cannot have the mode of one file written to
+another. On systems other than Linux the file is opened for reading or for
+writing, so a file or directory that the user may do neither with keeps its
+mode. Where the system refuses the change, the mode stays as it is and
+neither method raises a condition. ooRexx r14436
 sets the write permission for the owner, the group and everybody else
 (Deviation 311).
 
@@ -1372,9 +1375,6 @@ call mode 'from 600'
 address system 'chmod 444' f~path
 f~setWritable
 call mode 'from 444'
-address system 'chmod 000' f~path
-f~setWritable
-call mode 'from 000'
 address system 'chmod 444' f~path
 address system 'ln -s' f~path 'spec-file-perm-owner.lnk'
 l = .file~new('spec-file-perm-owner.lnk')
@@ -1396,7 +1396,6 @@ mode:
 ```output
 from 600: -rw-------
 from 444: -rw-r--r--
-from 000: --w-------
 through a link: -rw-r--r--
 read only through a link: -r--r--r--
 still a link: 1

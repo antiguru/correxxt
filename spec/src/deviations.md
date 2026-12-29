@@ -3059,6 +3059,9 @@ link names ([rule](r:class.file.permissions.owner.deviation.311)). ooRexx
 r14436 sets it for the owner, the group and everybody else: a file of mode
 `0600` became `0622`. A program that changes the permissions of a file in a
 directory that another user may write would then make a file of its own
-user's, which that user named by a link, writable for everybody. ooRexx r14451
-does the same as correxxt (upstream bug #2350), so this entry is withdrawn when
-the pinned revision reaches it. Ruled by the owner on 2026-12-29.
+user's, which that user named by a link, writable for everybody. correxxt
+reads the mode and changes it on one open file, so that a link swapped between
+the two calls cannot have one file's mode written to another; on systems other
+than Linux a file that the user may neither read nor write keeps its mode
+there. ooRexx r14451 sets the owner's write permission alone and follows links
+as correxxt does (upstream bug #2350). Ruled by the owner on 2026-12-29.
