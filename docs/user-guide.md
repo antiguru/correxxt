@@ -290,6 +290,12 @@ in the child.
   service must use the same directory. Run `rxapi --stop` with that same
   environment to stop it.
   [Deviation 86](../spec/src/deviations.md#86-the-api-daemon)
+- A program that runs set-user-id, set-group-id or with file capabilities uses
+  no `rxapi` service, so registrations answer `1004`. It still finds external
+  routines, `::REQUIRES` files and commands through its caller's `PATH`,
+  `REXX_PATH` and current directory, as ooRexx does. A host that runs with
+  raised rights sets those itself before it runs a program.
+  [Deviation 310](../spec/src/deviations.md#310-no-service-for-a-program-with-raised-rights)
 
 ## Differences to check when moving from ooRexx
 

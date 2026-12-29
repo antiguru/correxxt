@@ -583,14 +583,14 @@ pub fn names_only(package: &str, routines: &[&str], methods: &[&str]) -> Library
 }
 
 /// What an embedding instance's root activity waits in, set once per process.
-static EMBEDDING_WAIT: std::sync::OnceLock<fn(usize)> = std::sync::OnceLock::new();
+static EMBEDDING_WAIT: std::sync::OnceLock<fn(usize) -> bool> = std::sync::OnceLock::new();
 
 /// The library whose routine `WAIT` an embedding instance's root activity
 /// calls: the routine runs `wait` with the address of the call's thread
 /// context, and returns once it returns. While it runs, a thread attached to
 /// that context reaches its call ([`crate::ffi::attach_current_thread`]).
 #[must_use]
-pub fn embedding_library(wait: fn(usize)) -> Library {
+pub fn embedding_library(wait: fn(usize) -> bool) -> Library {
     crate::once::once(&EMBEDDING_WAIT, || wait);
     routines_only(&[("WAIT", embedding_wait)])
 }
@@ -610,11 +610,15 @@ unsafe extern "C-unwind" fn embedding_wait(
         return SIGNATURE.as_ptr().cast_mut();
     }
     // SAFETY: `context` is the live call context, and `arguments` the
-    // descriptor array `SIGNATURE` declares the result element of.
+    // descriptor array `SIGNATURE` declares the result element of. A wait
+    // that served the root call answers with the call still in flight, so its
+    // thread context is live for `close_root`.
     unsafe {
         let thread = (*context).threadContext.expose_provenance();
-        if let Some(wait) = EMBEDDING_WAIT.get() {
-            wait(thread);
+        if let Some(wait) = EMBEDDING_WAIT.get()
+            && wait(thread)
+        {
+            crate::ffi::close_root(thread);
         }
         (*arguments).value.value_logical_t = 1;
     }

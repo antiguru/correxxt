@@ -1195,7 +1195,9 @@ fn a_ring_of_message_waits_raises_after_a_library_loaded() {
 #[test]
 fn a_library_a_host_registers_turns_the_switch_off() {
     use correxxt_api::callbacks::Surface as _;
-    fn nothing(_: usize) {}
+    fn nothing(_: usize) -> bool {
+        false
+    }
     let mut interp = Interp::new();
     assert!(interp.register_library(
         crate::INSTANCE_LIBRARY,

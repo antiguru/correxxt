@@ -85,7 +85,7 @@ pub fn report_refusal(error: &TransportError) {
     use std::io::Write as _;
     if matches!(
         error,
-        TransportError::NotPrivate { .. } | TransportError::TooLong { .. }
+        TransportError::NotPrivate { .. } | TransportError::TooLong { .. } | TransportError::Raised
     ) {
         let _ = writeln!(std::io::stderr(), "correxxt: no API service: {error}");
     }

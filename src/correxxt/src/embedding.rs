@@ -801,13 +801,14 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
 
 /// The root call's body, on the thread running it: the instance is live until
 /// `Terminate`. A thread attached and idle is not waited for, as `terminate`
-/// removes inactive activities; one inside a callback holds the baton the
-/// call's end needs, so the instance ends after it.
-pub(crate) fn wait_in_root(context: usize) {
+/// removes inactive activities. Answers whether `context` was a root's; the API
+/// library then waits for the callbacks through the root context from other
+/// threads, such as the one that created the instance, before the call ends.
+pub(crate) fn wait_in_root(context: usize) -> bool {
     let shared = {
         let mut starting = starting();
         let Some(at) = starting.iter().position(|(at, _)| *at == context) else {
-            return;
+            return false;
         };
         starting.remove(at).1
     };
@@ -827,6 +828,7 @@ pub(crate) fn wait_in_root(context: usize) {
     if PANIC_IN_ROOT.load(std::sync::atomic::Ordering::SeqCst) {
         panic!("the instance's root call panicked");
     }
+    true
 }
 
 /// Waits for the instance's interpreter thread to end its run, and writes
@@ -867,6 +869,12 @@ impl correxxt_api::ffi::Embedder for Embedder {
         {
             let mut state = shared.state();
             if state.terminating {
+                // A later `Terminate` from another thread waits, as the first
+                // does, for the root call and the callbacks it lets finish.
+                // A thread running a call of the instance never gets here, so
+                // this cannot wait for itself.
+                drop(state);
+                end(&shared);
                 return false;
             }
             state.terminating = true;

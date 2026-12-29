@@ -14,6 +14,8 @@ mod descriptors;
 pub mod inheritance;
 pub mod macro_file;
 pub mod message;
+#[cfg(any(unix, windows))]
+mod module_path;
 #[cfg(unix)]
 pub mod reserved;
 #[cfg(unix)]

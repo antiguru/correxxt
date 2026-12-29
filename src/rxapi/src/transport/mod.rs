@@ -90,6 +90,9 @@ pub enum TransportError {
     /// The service directory names a socket path longer than the platform binds, so no service
     /// is started or reached, in it or anywhere else.
     TooLong { dir: String, socket: String },
+    /// This process runs with rights that whoever started it lacks, so it reaches no service,
+    /// started or running.
+    Raised,
 }
 
 impl TransportError {
@@ -119,6 +122,11 @@ impl fmt::Display for TransportError {
                 formatter,
                 "the service directory {dir} is too long: its socket path {socket} is longer \
                  than this system allows"
+            ),
+            TransportError::Raised => write!(
+                formatter,
+                "this program runs with rights that whoever started it lacks, so it uses no \
+                 service"
             ),
         }
     }
