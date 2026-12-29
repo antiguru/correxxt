@@ -31,5 +31,5 @@ for mode in "$@"; do
   for k in 1 2 3; do one $k "$mode" $((runs / 3)) & done; wait
   echo "=== $label $mode"; cat "$RUNNER_TEMP/$label".?."$mode".res | sort | uniq -c | sort -rn | head -60
 done
-for f in "$RUNNER_TEMP/$label".*.sample; do [ -f "$f" ] && { echo "--- $f"; sed -n '/Call graph/,/Total number/p' "$f" | cut -c1-200 | head -150; }; done
+for f in $(ls "$RUNNER_TEMP/$label".*.sample | head -5); do [ -f "$f" ] && { echo "--- $f"; sed -n '/Call graph/,/Total number/p' "$f" | cut -c1-200 | head -260; }; done
 true
