@@ -15,7 +15,7 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
       - name: Whether sudo needs no password
         run: sudo -n true && echo "sudo works without a password" && sudo -n id
-      - name: Build main and #2428
+      - name: Build main and the PR
         run: |
           rmdir third_party/ooRexx third_party
           git fetch -q --depth 1 origin 7dce5b907e8abc162b204bc4b7286fc05b46b59b
@@ -23,12 +23,12 @@ jobs:
           rmdir ../main/third_party/ooRexx ../main/third_party || true
           (cd ../main && cargo build -q --locked -p correxxt-capi -p correxxt-rxapi --lib --bins)
           cargo build -q --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bins
-          cargo test -q --locked -p correxxt --test service_program --no-run 2>&1 | tee build.log
+          cargo test --locked -p correxxt --test service_program --no-run 2>&1 | tee build.log
       - name: A host started as root, on main
         run: probe/run.sh main "$GITHUB_WORKSPACE/../main/target/debug"
-      - name: A host started as root, on 2428
+      - name: A host started as root, on the PR
         run: probe/run.sh pr "$GITHUB_WORKSPACE/target/debug"
-      - name: The set-user-id case of service_program as root, on 2428
+      - name: The set-user-id case of service_program as root, on the PR
         run: |
           d=$GITHUB_WORKSPACE; while [ "$d" != / ]; do sudo -n chmod o+x "$d"; d=$(dirname "$d"); done
           bin=$(sed -n 's/.*(\(target\/[^)]*service_program-[0-9a-f]*\)).*/\1/p' build.log | head -1)

@@ -7,7 +7,7 @@
 set -u
 label=$1; debug=$2
 R=/private/tmp/c4zq-$label
-nob=$(id -u nobody); nobg=$(id -g nobody)
+nob=4294967294
 
 sudo -n rm -rf "$R"
 mkdir -p "$R/lib" "$R/real" "$R/evil" "$R/api-root"
@@ -21,7 +21,7 @@ chmod 777 "$R/evil"
 chmod 700 "$R/api-root"
 sudo -n chown root:wheel "$R/api-root"
 sudo -n mkdir -m 700 "$R/api-nobody"
-sudo -n chown "$nob:$nobg" "$R/api-nobody"
+sudo -n chown nobody:nobody "$R/api-nobody"; ls -ld "$R/api-nobody"
 sudo -n cp "$R/drop" "$R/raised"
 sudo -n chown root:wheel "$R/raised"
 sudo -n chmod 4755 "$R/raised"
