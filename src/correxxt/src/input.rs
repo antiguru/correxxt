@@ -919,8 +919,23 @@ impl Interp {
         if let Some(sinks) = &mut self.sinks
             && !self.out.is_empty()
         {
+            // A write that a halt broke off failed that write alone: this one tries the
+            // descriptor again.
+            #[cfg(unix)]
+            if self.sink_errors[0] == Some(libc::EINTR) {
+                self.sink_errors[0] = None;
+            }
             if let Err(error) = (sinks.stdout)(&self.out) {
-                self.sink_errors[0] = Some(error.raw_os_error().unwrap_or(0));
+                let errno = error.raw_os_error().unwrap_or(0);
+                self.sink_errors[0] = Some(errno);
+                // A halting signal broke the write off (`r[instr.say.halt]`,
+                // `r[bif.charout.std.halt]`): its halt is posted now, not when the timer gets to
+                // it, so that the clause or the call that wrote takes it as it ends, and the HALT
+                // of a CHAROUT comes ahead of its NOTREADY, as in ooRexx.
+                #[cfg(unix)]
+                if errno == libc::EINTR {
+                    crate::timer::serve_signal();
+                }
             }
             if self.output_lines.pending() {
                 let reached = self

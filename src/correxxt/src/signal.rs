@@ -34,6 +34,11 @@ static WAKE: AtomicI32 = AtomicI32::new(-1);
 /// Whether the handlers are installed.
 static INSTALLED: AtomicBool = AtomicBool::new(false);
 
+/// How many halting signals [`handler`] has taken, never taken back, so that a write can tell
+/// whether one came after it began however soon the timer serves it
+/// ([`write_stdout_until_halted`]).
+static HALTS: AtomicU32 = AtomicU32::new(0);
+
 /// Who has the handlers installed, and the actions they replaced.
 struct Installation {
     /// The [`Installed`]s that live.
@@ -290,6 +295,7 @@ fn install_where_unset(signal: libc::c_int, over_ignored: bool) -> Option<libc::
 extern "C" fn handler(signal: libc::c_int) {
     if let Some(at) = HALTING.iter().position(|(halting, _)| *halting == signal) {
         PENDING.fetch_or(1 << at, Ordering::Release);
+        HALTS.fetch_add(1, Ordering::Release);
     }
     let wake = WAKE.load(Ordering::Acquire);
     // SAFETY: async-signal-safe: an atomic load and store, `write(2)` and
@@ -410,6 +416,32 @@ pub(crate) fn blocked<R>(start: impl FnOnce() -> R) -> R {
     }
     let _restore = Restore(mask(libc::SIG_BLOCK, &halting()));
     start()
+}
+
+/// Writes all of `bytes` to the process's standard output, after what its own buffer holds, as
+/// `write_all` and `flush` do, but fails with `EINTR` once a halting signal has come since the
+/// write began. Such a signal breaks off a write that waits for room in a pipe whose reader
+/// reads nothing, on the interpreter's thread, which takes the signal without `SA_RESTART`; a
+/// write that the system ended short stops too (`r[instr.say.halt]`, `r[bif.charout.std.halt]`).
+pub(crate) fn write_stdout_until_halted(bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write as _;
+    use std::os::fd::AsFd as _;
+    let begun = HALTS.load(Ordering::Acquire);
+    let mut stdout = std::io::stdout().lock();
+    stdout.flush()?;
+    let mut rest = bytes;
+    while !rest.is_empty() {
+        if HALTS.load(Ordering::Acquire) != begun {
+            return Err(std::io::Error::from_raw_os_error(libc::EINTR));
+        }
+        match rustix::io::write(stdout.as_fd(), rest) {
+            Ok(0) => return Err(std::io::ErrorKind::WriteZero.into()),
+            Ok(written) => rest = &rest[written..],
+            Err(rustix::io::Errno::INTR) => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(())
 }
 
 /// The signal that interrupts the thread running a native call under

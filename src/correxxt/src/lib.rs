@@ -5968,10 +5968,8 @@ pub(crate) fn run_instance(
     // After what the embedding C program wrote through stdio, in that order.
     interp.sinks = Some(Sinks {
         stdout: Box::new(|bytes| {
-            use std::io::Write;
             signal::flush_c_streams();
-            let mut stdout = std::io::stdout();
-            stdout.write_all(bytes).and_then(|()| stdout.flush())
+            signal::write_stdout_until_halted(bytes)
         }),
         stderr: Box::new(|bytes| {
             use std::io::Write;

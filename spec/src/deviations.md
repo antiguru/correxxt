@@ -3050,3 +3050,13 @@ the service again on macOS and the BSDs, whose manual pages describe
 routines, required files and commands through its caller's `PATH`, `REXX_PATH`
 and current directory, as in ooRexx, and closing that search is the host's.
 Ruled by the owner on 2026-12-29.
+
+## 316. A HALT that breaks off a SAY's write
+
+A halt that a signal asks for while SAY waits for room in a standard output
+that is a pipe is taken at the end of the SAY's clause, where the program's
+`CALL ON HALT` or `SIGNAL ON HALT` takes it, as at any other clause
+([rule](r:instr.say.halt.deviation.316)). ooRexx r14436 raises it inside the
+monitor that writes the SAY's line, where no trap of the program reaches it,
+so the program ends with Error 4.1 whatever traps are on. Proposed, not yet
+ruled by the owner.

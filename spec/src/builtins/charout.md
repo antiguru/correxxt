@@ -246,6 +246,18 @@ abc0
 0
 ```
 
+r[bif.charout.std.halt]
+A halt that a signal asks for while CHAROUT or LINEOUT waits for room in a
+standard output that is a pipe, as one whose reader reads nothing, ends the
+write as one that fails, as in ooRexx: CHAROUT answers the count of all its
+characters and LINEOUT 1, the state is `ERROR` with the system's reason for the
+interrupted write, and the HALT is raised ahead of the NOTREADY. That holds for
+the methods of `.OUTPUT` too. How many of the characters reached the pipe is
+not specified, and the next write tries the standard output again. A `halt` of
+the activity's message leaves the write waiting, and so does a halt of any kind
+for a write to the standard error, as in ooRexx. A test shows this, since the
+write needs a reader outside the program.
+
 ## Deviations
 
 r[bif.charout.deviation.60]

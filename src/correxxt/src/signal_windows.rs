@@ -109,3 +109,10 @@ impl Interrupter {
         }
     }
 }
+
+/// Writes all of `bytes` to the process's standard output, after what its own buffer holds.
+pub(crate) fn write_stdout_until_halted(bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write as _;
+    let mut stdout = std::io::stdout();
+    stdout.write_all(bytes).and_then(|()| stdout.flush())
+}
