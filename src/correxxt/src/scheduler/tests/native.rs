@@ -812,9 +812,5 @@ fn a_lock_granted_to_a_stopped_activity_ends_a_native_calls_wait() {
     interp.release_guard(key);
     assert_eq!(interp.activities.guards.owner(key), Some(stopped));
     assert_eq!(interp.activities.guards.queued(key).count(), 0);
-    assert_eq!(
-        waits.try_recv(),
-        Err(std::sync::mpsc::TryRecvError::Disconnected),
-        "the call's thread still waits"
-    );
+    assert!(waits.ended(), "the call's thread still waits");
 }

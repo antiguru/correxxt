@@ -60,6 +60,12 @@ impl<T> Drop for Giver<T> {
 }
 
 impl<T> Awaited<T> {
+    /// Whether [`Awaited::wait`] would return at once.
+    #[must_use]
+    pub fn ended(&self) -> bool {
+        !matches!(*self.0.lock(), State::Awaited)
+    }
+
     /// Waits for the value: `None` where its [`Giver`] dropped without one.
     #[must_use]
     pub fn wait(self) -> Option<T> {
@@ -88,8 +94,13 @@ mod tests {
         assert_eq!(waiting.join().expect("the wait ends"), Some(5));
 
         let (giver, awaited) = answer::<u32>();
+        assert!(!awaited.ended());
         let waiting = std::thread::spawn(|| awaited.wait());
         drop(giver);
         assert_eq!(waiting.join().expect("the wait ends"), None);
+
+        let (giver, awaited) = answer::<u32>();
+        drop(giver);
+        assert!(awaited.ended());
     }
 }
