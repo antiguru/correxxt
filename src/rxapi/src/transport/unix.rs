@@ -202,8 +202,8 @@ fn daemon_candidates(
 }
 
 /// Whether this process runs with rights that whoever started it lacks: its real and effective
-/// user or group differ, or the kernel started it in secure mode, as it does for a program with
-/// file capabilities too.
+/// user or group differ, or the system marks it as started with raised rights, as Linux does for a
+/// program with file capabilities too.
 fn raised_rights() -> bool {
     use rustix::process::{getegid, geteuid, getgid, getuid};
     getuid() != geteuid() || getgid() != getegid() || started_secure()
@@ -216,8 +216,15 @@ fn started_secure() -> bool {
     std::fs::read("/proc/self/auxv").is_ok_and(|auxv| secure_in(&auxv))
 }
 
-/// Other systems have no auxiliary vector to read: their real and effective ids decide.
-#[cfg(not(any(target_os = "linux", target_os = "android")))]
+/// Whether Apple's system marks this process as started set-user-id or set-group-id, which it
+/// still does after the process has set its real ids to its effective ones.
+#[cfg(target_vendor = "apple")]
+fn started_secure() -> bool {
+    crate::set_id::started_raised()
+}
+
+/// Other systems have no mark that is read here: their real and effective ids decide.
+#[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
 fn started_secure() -> bool {
     false
 }
