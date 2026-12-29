@@ -1,7 +1,8 @@
 # Users and groups: root is uid 0 and gid 0 everywhere; the rest is the host's user database
 # (`docs/design/decisions.md`). On macOS root's home is /var/root and gid 0 is `wheel`, with no
-# group named root. These answers are correxxt's on macOS, recorded on a CI runner; the oracle has
-# not been run there.
+# group named root. These answers are correxxt's on macOS, recorded on a CI runner. The oracle
+# answers the group lookups there as correxxt does (`corpus/lang/rxunixsys_groups.rex`, which
+# `compare-engines.yml` runs on both); the user lookups have not been compared.
 eval
 SysGetpwnam('', 'n')
 SysGetpwnam('root', '')
@@ -54,11 +55,11 @@ ERR 40.1
 ""
 ERR 40.1
 ERR 40.1
-ERR 40.1
-ERR 40.1
-ERR 40.1
-ERR 40.1
-ERR 40.1
+""
+""
+""
+"The String class"
+""
 ""
 ERR 40.1
 ERR 40.1

@@ -87,7 +87,8 @@ enum Step {
     /// Sends the signal, by PID or to the group as the launch says.
     Signal(&'static str),
     Pause(Duration),
-    /// Writes to the program's standard input.
+    /// Writes to the program's standard input. A program that has ended by then takes nothing, and
+    /// what it wrote shows whether it ended as it should.
     Write(&'static str),
     /// Kills the process, which then ends with no exit code.
     Kill,
@@ -243,8 +244,10 @@ fn run_steps(
             Step::Write(text) => {
                 use std::io::Write;
                 let input = child.stdin.as_mut().expect("piped stdin");
-                input.write_all(text.as_bytes()).expect("the write");
-                input.flush().expect("the flush");
+                match input.write_all(text.as_bytes()) {
+                    Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => {}
+                    written => written.expect("the write"),
+                }
             }
             Step::Kill => {
                 let _ = child.kill();
