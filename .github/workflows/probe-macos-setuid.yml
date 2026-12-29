@@ -25,4 +25,5 @@ jobs:
           ls -l "$bin"
           sudo -n "$bin" --exact a_set_user_id_host_reaches_no_service --nocapture
       - name: The unit test of the mark, in the rxapi crate
-        run: cargo test --locked -p correxxt-rxapi --lib -- set_id:: a_plain_process_has_no_raised_rights
+        run: |
+          cargo test --locked -p correxxt-rxapi --lib -- set_id:: a_plain_process_has_no_raised_rights
