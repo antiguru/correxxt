@@ -21,7 +21,7 @@ jobs:
           cargo test --locked -p correxxt --test service_program --no-run 2>&1 | tee build.log
       - name: The set-user-id case as root
         run: |
-          bin=$(grep -o 'target/debug/deps/service_program-[0-9a-f]*' build.log | head -1)
+          bin=$(sed -n 's/.*(\(target\/[^)]*service_program-[0-9a-f]*\)).*/\1/p' build.log | head -1)
           ls -l "$bin"
           sudo -n "$bin" --exact a_set_user_id_host_reaches_no_service --nocapture
       - name: The unit test of the mark, in the rxapi crate
