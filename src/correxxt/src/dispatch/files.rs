@@ -580,10 +580,24 @@ fn unix_write_bits(path: &std::path::Path, writable: bool) {
 /// written through, one open file, as on Linux. With no `O_PATH` the file is
 /// opened for reading, or else for writing, without blocking and without
 /// becoming a controlling terminal; a file or directory that the user may
-/// neither read nor write cannot be opened, and keeps its mode.
+/// neither read nor write cannot be opened, and keeps its mode. Only a regular
+/// file, a directory or a FIFO is opened, since opening a device can act on
+/// it, as a serial line's does; a device keeps its mode.
 #[cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))]
 fn unix_write_bits(path: &std::path::Path, writable: bool) {
-    use rustix::fs::{Mode, OFlags};
+    use rustix::fs::{FileType, Mode, OFlags};
+    let openable = |mode| {
+        matches!(
+            FileType::from_raw_mode(mode),
+            FileType::RegularFile | FileType::Directory | FileType::Fifo
+        )
+    };
+    // A look before the open keeps a device that the path names from being
+    // opened; the type is checked again on what was opened.
+    match rustix::fs::stat(path) {
+        Ok(stat) if openable(stat.st_mode) => {}
+        _ => return,
+    }
     let open = |access: OFlags| {
         rustix::fs::open(
             path,
@@ -597,7 +611,10 @@ fn unix_write_bits(path: &std::path::Path, writable: bool) {
     let Ok(stat) = rustix::fs::fstat(&file) else {
         return;
     };
-    let mode = with_write_bits(rustix::fs::RawMode::from(stat.st_mode) & 0o7777, writable);
+    if !openable(stat.st_mode) {
+        return;
+    }
+    let mode = with_write_bits(stat.st_mode & 0o7777, writable);
     let _ = rustix::fs::fchmod(&file, Mode::from_raw_mode(mode));
 }
 
