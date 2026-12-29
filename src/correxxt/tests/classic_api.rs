@@ -1301,6 +1301,13 @@ fn a_child_forked_beside_a_waiting_standard_stream_uses_its_own() {
     }
 }
 
+/// A host forks while the end of another thread's program flushes C's streams, whose locks macOS
+/// leaves held in the child.
+#[test]
+fn a_child_forked_beside_a_flush_of_cs_streams_runs_programs() {
+    assert_eq!(answering_children(&["flush"]), "1 answered\n");
+}
+
 /// A host forks while another thread of it runs the process's first program, at 100 moments of it:
 /// what the process makes once is whole in the child.
 #[test]

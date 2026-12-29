@@ -35,6 +35,10 @@ mod tests {
 
     /// A fork waits until a value that another thread is making is whole.
     #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a fork that didn't wait would be over"
+    )]
     fn a_fork_waits_for_a_value_that_is_being_made() {
         static VALUE: OnceLock<()> = OnceLock::new();
         static MADE: AtomicBool = AtomicBool::new(false);
