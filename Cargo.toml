@@ -49,7 +49,10 @@ unsafe_code = "deny"
 # CI job (`src/correxxt/src/ir/drive/jit_host.rs`).
 # `--cfg fuzzing`, which cargo-fuzz sets, keeps the regex engine's
 # cross-checks in fuzz builds (`src/correxxt/src/regexp.rs`).
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(loom)', 'cfg(jit_eager)', 'cfg(fuzzing)'] }
+# `--cfg sendable_refs` drops the marker that keeps an `ObjRef` on its thread, so
+# that the compiler checks the rest of what the kept copy of an interpreter
+# holds (`src/correxxt/src/template.rs`). Nothing built with it runs.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(loom)', 'cfg(jit_eager)', 'cfg(fuzzing)', 'cfg(sendable_refs)'] }
 
 # Adopted from `TimelyDataflow/timely-dataflow`'s `Cargo.toml`. Levels follow
 # that file except where a line below says otherwise.

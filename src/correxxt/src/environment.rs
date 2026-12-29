@@ -4,6 +4,7 @@
 
 use rustc_hash::FxHashMap;
 use std::cell::Cell;
+use std::sync::Arc;
 
 use correxxt_core::{BehaviourId, Body, NativeObject, ObjRef};
 
@@ -227,8 +228,11 @@ static LOCAL_SEQUENCE: &[&str] = &[
 
 /// `.environment` and `.local`, and the classes the other reflection names are
 /// built from.
+#[derive(Clone)]
 pub(crate) struct EnvironmentModel {
-    directories: env_seam::Directories,
+    /// Never changed, and shared with the copies of this model, which other threads may have
+    /// (the `template` module): what the module holds has no `Clone`.
+    directories: Arc<env_seam::Directories>,
     /// The item standing in for an entry the directory holds and this crate
     /// does not build: one the library bootstrap fills, which no program reads
     /// unfilled. A write replaces one in place, which keeps the order.
@@ -441,7 +445,11 @@ impl Interp {
         self.roots.activity_mut().pop_frame(frame);
 
         EnvironmentModel {
-            directories: env_seam::hold(environment, local),
+            #[expect(
+                clippy::arc_with_non_send_sync,
+                reason = "it is `Send` and `Sync` but for the marker of its `ObjRef`s"
+            )]
+            directories: Arc::new(env_seam::hold(environment, local)),
             owed,
             views: [None, None],
             context,

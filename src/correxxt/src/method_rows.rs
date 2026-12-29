@@ -7,6 +7,7 @@ use rustc_hash::FxHashMap;
 /// Rows keyed by [`MethodId`]: a vector indexed by the id for the identities
 /// filed before [`MethodRows::seal`], and a map for those filed after, so an
 /// identity minted at run time leaves nothing behind once its row is removed.
+#[derive(Clone)]
 pub(crate) struct MethodRows<T> {
     dense: Vec<Option<T>>,
     sealed: bool,

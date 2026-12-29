@@ -63,7 +63,13 @@ pub const SMALL_INT_MIN: i64 = -(1 << 61);
 /// `repr(transparent)`, so a register holding one is the `u64` itself, which
 /// is what code generated for a frame reads and writes.
 #[repr(transparent)]
-pub struct ObjRef(u64, PhantomData<*const ()>);
+pub struct ObjRef(u64, PhantomData<Threadbound>);
+
+#[cfg(not(sendable_refs))]
+type Threadbound = *const ();
+/// For the check of `correxxt`'s `template` module, which nothing runs.
+#[cfg(sendable_refs)]
+type Threadbound = ();
 
 /// A byte string held in the handle, with no heap object behind it.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]

@@ -2360,6 +2360,44 @@ fn an_embedding_hosts_next_instance_reads_a_changed_package() {
     );
 }
 
+/// An instance finds nothing of what a program left in an earlier one, also where it starts from
+/// the copy that the process keeps of the installed library: twelve instances, some of them live at
+/// once, answer the same. With the same driver, the oracle's find the changed class and what is in
+/// `.environment`.
+// spec: env.objects.deviation.85
+#[test]
+fn an_embedding_hosts_instances_find_nothing_of_earlier_ones() {
+    let answer = "The Array class 0 0 57 0 1 left: a changed class left left";
+    let expected: String = (1..=12).map(|run| format!("{run} {answer}\n")).collect();
+    assert_eq!(
+        run_driver("hostcopies", &[&fixture("left.rex").display().to_string()]),
+        (expected, String::new(), 0)
+    );
+}
+
+/// A program runs with the rights of the thread that calls `RexxStart`, not with those of a thread
+/// that ran one before: a thread that may not gain rights, and as root one that gave its user up.
+#[test]
+fn a_program_has_the_rights_of_the_hosts_thread_that_starts_it() {
+    let output = Command::new("id").arg("-u").output().expect("`id` runs");
+    let user = String::from_utf8(output.stdout).expect("a number");
+    let user = user.trim_end();
+    let given_up = if user == "0" { "65534" } else { user };
+    let first = format!("NoNewPrivs:\t0\n{user}\n");
+    let expected = format!("{}NoNewPrivs:\t1\n{given_up}\n{first}", first.repeat(3));
+    assert_eq!(run_driver("hostrights", &[]), (expected, String::new(), 0));
+}
+
+/// A host forks 200 children, each right after an interpreter of its own ended: programs run in
+/// every child. The oracle, with the same driver, does the same.
+#[test]
+fn a_forked_child_of_a_host_runs_programs() {
+    assert_eq!(
+        run_driver("hostfork", &[]),
+        ("200 of 200\n".to_owned(), String::new(), 0)
+    );
+}
+
 /// An embedding host lowers the limit on its stack after its first call: a call that recurses
 /// without end is refused with 11.1 within the new limit. The oracle, with the same driver,
 /// overflows the stack and dies.

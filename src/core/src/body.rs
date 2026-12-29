@@ -137,6 +137,104 @@ const _: () = {
     require_static::<Body>();
 };
 
+/// What [`Body::detach`] leaves alone holds no `Rc`, nor anything else that only one thread may
+/// use, but for an `ObjRef`, which this build lets change threads.
+#[cfg(sendable_refs)]
+const _: fn(&Body) = |body| {
+    fn sendable<T: Send>(_: &T) {}
+    match body {
+        Body::Text { bytes, num } => {
+            sendable(bytes);
+            sendable(num);
+        }
+        Body::Num {
+            value,
+            created_digits,
+            created_form,
+            text,
+        } => {
+            sendable(value);
+            sendable(created_digits);
+            sendable(created_form);
+            sendable(text);
+        }
+        Body::Stem {
+            name,
+            default,
+            tails,
+            exposed,
+        } => {
+            sendable(name);
+            sendable(default);
+            sendable(tails);
+            sendable(exposed);
+        }
+        Body::Array { slots, dimensions } => {
+            sendable(slots);
+            sendable(dimensions);
+        }
+        Body::Instance {
+            class,
+            behaviour,
+            name,
+            pools: ScopePools { entries },
+            own,
+            native,
+        } => {
+            sendable(class);
+            sendable(behaviour);
+            sendable(name);
+            for PoolEntry {
+                scope,
+                // Made anew.
+                name: _,
+                value,
+            } in entries
+            {
+                sendable(scope);
+                sendable(value);
+            }
+            sendable(own);
+            match native.as_deref() {
+                None => {}
+                Some(NativeState::Buffer(state)) => sendable(state),
+                Some(NativeState::Data(bytes)) => sendable(bytes),
+                Some(NativeState::Text(bytes)) => sendable(bytes),
+                Some(NativeState::Package(state)) => sendable(state),
+                Some(NativeState::Executable(package)) => sendable(package),
+                // Refused.
+                Some(
+                    NativeState::Stream(_) | NativeState::Pointer(_) | NativeState::Extension(_),
+                ) => {}
+            }
+        }
+        Body::Native(object) => {
+            let NativeObject {
+                class,
+                rendered,
+                // Made anew.
+                string_value: _,
+                entries,
+                annotations,
+                bound,
+            } = &**object;
+            sendable(class);
+            sendable(rendered);
+            sendable(entries);
+            sendable(annotations);
+            sendable(bound);
+        }
+        Body::WeakRef(target) => sendable(target),
+        Body::Class { owned } => sendable(owned),
+        Body::VarRef(variable) => sendable(variable),
+        Body::Hash(table) => sendable(table),
+        Body::Cell(cell, name) => {
+            sendable(cell);
+            sendable(name);
+        }
+    }
+};
+
 /// The variable one [`Body::VarRef`] names.
 #[derive(Clone, Debug)]
 pub struct VarRef {
@@ -230,12 +328,19 @@ pub trait PackageFields: std::any::Any + std::fmt::Debug {
     /// Appends every object these fields hold.
     fn trace(&self, out: &mut Vec<ObjRef>);
     /// A copy of these fields, holding the same objects.
-    fn clone_fields(&self) -> Box<dyn PackageFields>;
+    fn clone_fields(&self) -> Box<SomePackageFields>;
 }
+
+/// The fields a [`PackageState`] holds.
+#[cfg(not(sendable_refs))]
+pub type SomePackageFields = dyn PackageFields;
+/// The fields a [`PackageState`] holds, which the check of [`Body::detach`] can't look into.
+#[cfg(sendable_refs)]
+pub type SomePackageFields = dyn PackageFields + Send;
 
 /// A `Package` object's [`PackageFields`]. Cloning it clones the fields.
 #[derive(Debug)]
-pub struct PackageState(Box<dyn PackageFields>);
+pub struct PackageState(Box<SomePackageFields>);
 
 impl Clone for PackageState {
     fn clone(&self) -> PackageState {
@@ -244,7 +349,7 @@ impl Clone for PackageState {
 }
 
 impl PackageState {
-    pub fn new(fields: Box<dyn PackageFields>) -> PackageState {
+    pub fn new(fields: Box<SomePackageFields>) -> PackageState {
         PackageState(fields)
     }
 
@@ -1613,6 +1718,83 @@ impl NativeObject {
 const _: () = assert!(size_of::<Body>() <= 80);
 
 impl Body {
+    /// Gives this body, a clone of another one, `Rc`s of its own, and answers whether it then
+    /// shares nothing with the other and holds nothing that only one thread may use.
+    pub(crate) fn detach(&mut self) -> bool {
+        // Each field is named, so that a new one is decided on here. Those left alone are checked
+        // above, in a build with `--cfg sendable_refs`.
+        match self {
+            Body::Text { bytes: _, num: _ }
+            | Body::Num {
+                value: _,
+                created_digits: _,
+                created_form: _,
+                text: _,
+            }
+            | Body::Stem {
+                name: _,
+                default: _,
+                tails: _,
+                exposed: _,
+            }
+            | Body::Array {
+                slots: _,
+                dimensions: _,
+            }
+            | Body::WeakRef(_)
+            | Body::Class { owned: _ }
+            | Body::VarRef(_)
+            | Body::Hash(_)
+            | Body::Cell(..) => true,
+            Body::Instance {
+                class: _,
+                behaviour: _,
+                name: _,
+                pools: ScopePools { entries },
+                own: _,
+                native,
+            } => {
+                for PoolEntry {
+                    scope: _,
+                    name,
+                    value: _,
+                } in entries
+                {
+                    *name = Rc::from(&**name);
+                }
+                match native.as_deref() {
+                    None
+                    | Some(
+                        NativeState::Buffer(_)
+                        | NativeState::Data(_)
+                        | NativeState::Text(_)
+                        | NativeState::Package(_)
+                        | NativeState::Executable(_),
+                    ) => true,
+                    Some(
+                        NativeState::Stream(_)
+                        | NativeState::Pointer(_)
+                        | NativeState::Extension(_),
+                    ) => false,
+                }
+            }
+            Body::Native(object) => {
+                let NativeObject {
+                    class: _,
+                    rendered: _,
+                    string_value,
+                    entries: _,
+                    annotations: _,
+                    bound: _,
+                } = &mut **object;
+                if let Some(text) = string_value {
+                    *text = Rc::from(&**text);
+                }
+                true
+            }
+        }
+    }
+
     /// A single-dimensional array over `slots`.
     pub fn array(slots: Vec<Option<ObjRef>>) -> Body {
         Body::Array {

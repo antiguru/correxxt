@@ -16,6 +16,7 @@ use correxxt_parse::{
     Signal, SymbolId, SymbolTable, Tail, Trace, Use, VariableRef, compound_parts,
 };
 use std::rc::Rc;
+use std::sync::{self, Arc};
 
 /// A loaded program's identity: a slot of [`Programs`] in the low half and
 /// the generation it was issued under in the high half. Never reused, so an
@@ -62,28 +63,29 @@ impl ProgramId {
 /// A package object's hold on its program. The program is freed at the first
 /// collection after the last hold is dropped.
 #[derive(Clone, Debug)]
-pub(crate) struct ProgramHold(#[allow(dead_code)] Rc<ProgramId>);
+pub(crate) struct ProgramHold(#[allow(dead_code)] Arc<ProgramId>);
 
 /// One slot of [`Programs`]: the id it answers to and that id's program.
 /// A freed slot holds an id not yet issued.
+#[derive(Clone)]
 struct ProgramSlot {
     id: ProgramId,
     program: Option<Rc<LoadedProgram>>,
 }
 
 /// What stands for one slot's package.
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct PackageSlot {
     /// The object standing for the program's package, once built.
     package: Option<ObjRef>,
     /// The holds of every package object over this program, once one is
     /// built. A program no package object was built for is never freed.
-    holds: Option<std::rc::Weak<ProgramId>>,
+    holds: Option<sync::Weak<ProgramId>>,
 }
 
 /// Every program the loader has issued an id for, and what stands for each
 /// one's package. A freed slot is reused under the next generation.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct Programs {
     slots: Vec<ProgramSlot>,
     packages: Vec<PackageSlot>,
@@ -97,7 +99,42 @@ pub(crate) struct Programs {
     pub(crate) freed: Vec<ProgramId>,
 }
 
+/// What [`Programs::detached`] copies as it is, and the programs it puts in `Rc`s of its own.
+#[cfg(sendable_refs)]
+const _: fn(&Programs, &ProgramSlot) = |programs, slot| {
+    fn sendable<T: Send>(_: &T) {}
+    let Programs {
+        // Each a `ProgramSlot`, below.
+        slots: _,
+        packages,
+        free,
+        live,
+        #[cfg(test)]
+            issued: _,
+        #[cfg(test)]
+            freed: _,
+    } = programs;
+    sendable(packages);
+    sendable(free);
+    sendable(live);
+    let ProgramSlot { id, program } = slot;
+    sendable(id);
+    if let Some(program) = program {
+        sendable::<LoadedProgram>(program);
+    }
+};
+
 impl Programs {
+    /// A copy that shares no `Rc` with these.
+    pub(crate) fn detached(&self) -> Programs {
+        // Its other fields are checked above, in a build with `--cfg sendable_refs`.
+        let mut copy = self.clone();
+        for ProgramSlot { id: _, program } in &mut copy.slots {
+            *program = (program.as_deref()).map(|program| Rc::new(program.clone()));
+        }
+        copy
+    }
+
     /// Files `program` under a fresh id.
     pub(crate) fn insert(&mut self, program: Rc<LoadedProgram>) -> ProgramId {
         self.live += 1;
@@ -159,9 +196,9 @@ impl Programs {
     pub(crate) fn set_package(&mut self, id: ProgramId, package: ObjRef) -> Option<ProgramHold> {
         self.get(id)?;
         let held = &mut self.packages[usize::cast_from(id.slot())];
-        let hold = Rc::new(id);
+        let hold = Arc::new(id);
         held.package = Some(package);
-        held.holds = Some(Rc::downgrade(&hold));
+        held.holds = Some(Arc::downgrade(&hold));
         Some(ProgramHold(hold))
     }
 
