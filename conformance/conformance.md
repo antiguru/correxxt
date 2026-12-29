@@ -1,16 +1,16 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `258a434ad44e24ace258580241f1aee87aad39af`
-- ooRexx pin `7947a1041d356a885c83560ab2d565a56e4a236f` from `third_party/ooRexx`
-- ooTest pin r14386
+- Correxxt inventory commit `d4b81b3d9b01cecb20ead03d67714f967b93b114`
+- ooRexx pin `6bdf023aa5bd74a330d0b62a1dc316cf69d2f9d3` from `third_party/ooRexx`
+- ooTest pin r14433
 
 ## Tracked inventories
 
 These counts describe recorded coverage and exclusions.
 
-- 1624 programs are listed in `differential.txt`.
+- 1627 programs are listed in `differential.txt`.
 - 22 programs are outside the differential in `unfiled.txt`.
-- `deviations.tsv` lists 225 active and 81 withdrawn Deviations.
+- `deviations.tsv` lists 225 active and 82 withdrawn Deviations.
 
 | Recorded built-in probe status | Names | Detail |
 | --- | --- | --- |
@@ -34,11 +34,10 @@ the gate excludes on correxxt, each with its reason.
 | Platform extensions | 7 | 0 | 166 | 0 |
 | Regressions | 0 | 0 | 2 | 0 |
 | RexxUtil | 2 | 0 | 180 | 0 |
-| Runtime and source | 4 | 2 | 0 | 0 |
+| Runtime and source | 4 | 5 | 0 | 0 |
 | Samples | 0 | 0 | 16 | 0 |
 | Streams | 2 | 0 | 0 | 0 |
 | Utilities | 4 | 0 | 0 | 0 |
-| ooSockets | 0 | 3 | 0 | 18 |
 
 ## Observed results
 
@@ -49,11 +48,11 @@ Counts describe those shards only. Programs that did not finish are among the no
 
 | Program comparisons reported | Matching | Did not match |
 | --- | --- | --- |
-| 1624 | 1624 | 0 |
+| 1627 | 1627 | 0 |
 
 ### ooTest suite
 
-ooTest r14386, all groups, the run complete over 468 groups. These are per-test outcomes as recorded by the suite gate.
+ooTest r14433, all groups, the run complete over 446 groups. These are per-test outcomes as recorded by the suite gate.
 A test blocked at load never started. A started test can lack a final verdict.
 An excluded test is outside the gate on that engine, for the reason its group's row records.
 
@@ -64,7 +63,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Classes | correxxt | 11306 | 11269 | 37 | 0 | 0 | 0 | 0 | 0 |
 | Classes | ooRexx | 11306 | 11306 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Concurrency | correxxt | 236 | 236 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Concurrency | ooRexx | 236 | 236 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Concurrency | ooRexx | 236 | 235 | 1 | 0 | 0 | 0 | 0 | 0 |
 | Directives | correxxt | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Directives | ooRexx | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Documentation examples | correxxt | 2 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
@@ -77,16 +76,16 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Native API | ooRexx | 906 | 906 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other | correxxt | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other | ooRexx | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Other extensions | correxxt | 1702 | 1702 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Other extensions | ooRexx | 1702 | 1702 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Other extensions | correxxt | 1716 | 1716 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Other extensions | ooRexx | 1716 | 1716 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Platform extensions | correxxt | 32 | 25 | 7 | 0 | 0 | 0 | 166 | 0 |
 | Platform extensions | ooRexx | 32 | 32 | 0 | 0 | 0 | 0 | 166 | 0 |
 | Regressions | correxxt | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
 | Regressions | ooRexx | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
-| RexxUtil | correxxt | 263 | 261 | 2 | 0 | 0 | 0 | 180 | 0 |
-| RexxUtil | ooRexx | 263 | 263 | 0 | 0 | 0 | 0 | 180 | 0 |
-| Runtime and source | correxxt | 81 | 77 | 4 | 0 | 0 | 0 | 0 | 0 |
-| Runtime and source | ooRexx | 81 | 81 | 0 | 0 | 0 | 0 | 0 | 0 |
+| RexxUtil | correxxt | 265 | 263 | 2 | 0 | 0 | 0 | 180 | 0 |
+| RexxUtil | ooRexx | 265 | 265 | 0 | 0 | 0 | 0 | 180 | 0 |
+| Runtime and source | correxxt | 84 | 80 | 4 | 0 | 0 | 0 | 0 | 0 |
+| Runtime and source | ooRexx | 84 | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
 | RxSock | correxxt | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
 | RxSock | ooRexx | 47 | 47 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Samples | correxxt | 37 | 37 | 0 | 0 | 0 | 0 | 16 | 0 |
@@ -95,8 +94,6 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Streams | ooRexx | 284 | 284 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Utilities | correxxt | 78 | 74 | 4 | 0 | 0 | 0 | 0 | 0 |
 | Utilities | ooRexx | 78 | 78 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ooSockets | correxxt | 220 | 220 | 0 | 0 | 0 | 0 | 0 | 651 |
-| ooSockets | ooRexx | 825 | 825 | 0 | 0 | 0 | 0 | 46 | 0 |
 
 ## Recorded exclusions and allowances
 
@@ -176,16 +173,16 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Other extensions | Unspecified | assertions 1423; the test compares the message text of error 98.958, whose wording is unspecified, r[conv.error.text] | 1 |
 | Other extensions | Unspecified | assertions 1433; the test compares the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
 | Other extensions | Unspecified | assertions 1446; the test compares the message text of error 98.959, whose wording is unspecified, r[conv.error.text] | 1 |
-| Other extensions | Unspecified | assertions 275; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
-| Other extensions | Unspecified | assertions 296 299; the message and the report hold the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
-| Other extensions | Unspecified | assertions 307; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
-| Other extensions | Unspecified | assertions 315; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
-| Other extensions | Unspecified | assertions 322; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 276; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 297 300; the message and the report hold the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 308; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 316; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 323; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
 | Other extensions | Unspecified | assertions 3337; the call compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked | 1 |
 | Other extensions | Unspecified | assertions 3365; the call compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the examples of that rule check that such texts are faults | 1 |
 | Other extensions | Unspecified | assertions 3384 3386; each compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked | 1 |
 | Other extensions | Unspecified | assertions 3401; the test compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked | 1 |
-| Other extensions | Unspecified | assertions 341; the description holds the message text of error 88.935, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 342; the description holds the message text of error 88.935, whose wording is unspecified, r[conv.error.text] | 1 |
 | Other extensions | Unspecified | assertions 3432; the call compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the examples of r[pkg.yaml.read.anchors] check what an anchor can be in front of | 1 |
 | Other extensions | Unspecified | assertions 358-361 364; each compares a line the parser builds from the message texts of error 35 and 35.1, whose wording is unspecified, r[conv.error.text] | 1 |
 | Other extensions | Unspecified | assertions 507; the test compares the inserts of error 93.989, whose wording is unspecified, r[conv.error.text]; the code stays checked | 1 |
@@ -203,6 +200,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Runtime and source | Deviation 111 | the manager replaces NAME with an object that is not a string in every REQUIRES message; the first replacement chooses the file, so the test gets 43.901 naming the written name where it expects the 3.1 the second replacement gives | 1 |
 | Runtime and source | Deviation 40 | a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over, so the error report comes before `wrote`, the first line the test expects | 2 |
 | Runtime and source | Unspecified | assertions 297; the call compares the 35.1 line of the error report, code and wording in one string, and the wording is unspecified, r[conv.error.text]; the line count, the word Error on the third line and exit status 221 stay gated | 1 |
+| Runtime and source | Unspecified | assertions 64-65; run with the address space limited by ulimit -v, the program expects an error where the host refuses memory, which correxxt raises only where it can, r[env.invocation.heap-limit.raise] | 3 |
 | Runtime and source | Unspecified | assertions 86; each call compares one line of an error report, so it checks the wording of the 13 and 13.1 lines and of the built-in method's traceback line, r[conv.error.text], together with the clause lines and the codes; the count of lines stays gated | 1 |
 | Samples | NotRun | restrictOS line 41 | 1 |
 | Samples | NotRun | restrictOS line 42 | 10 |
@@ -213,27 +211,6 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Utilities | Deviation 40 | a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over | 1 |
 | Utilities | Deviation 40 | a child rexx's stdout and stderr merged into one pipe interleave by hand-over | 1 |
 | Utilities | Deviation 86 | the test expects the program, whose only call is SysWait, to start an rxapi of its own, and the daemon starts only when a program first needs it; its other assertion, that SysWait answers -1 with no child, is checked with a daemon the program started by sys_wait_after_the_api_daemon_started_answers_minus_one in src/correxxt/tests/rexxutil_process.rs | 1 |
-| ooSockets | Excluded | it tests DTLS, which correxxt does not implement yet (#1970) | 1 |
-| ooSockets | Excluded | it tests Network~isReachable, which correxxt does not implement yet (#2027) | 1 |
-| ooSockets | Excluded | it tests RawSocket, which correxxt does not implement yet (#2027) | 1 |
-| ooSockets | Excluded | it tests UnixDatagramSocket, which correxxt does not implement yet (#1954) | 1 |
-| ooSockets | Excluded | it tests connections through proxies, TCPSocket~viaProxy, TLSSocket~viaProxy and Network~proxyFor, which correxxt does not implement yet (#2123) | 1 |
-| ooSockets | Excluded | it tests international host names, which correxxt does not implement yet (#1954), and its test of a bad name for each class needs DTLS, which correxxt does not implement yet (#1970) | 1 |
-| ooSockets | Excluded | it tests native socket handles, which correxxt does not implement yet (#1954) | 1 |
-| ooSockets | Excluded | it tests online revocation checks over TLS and DTLS, which correxxt does not implement yet (#1954, #1970) | 1 |
-| ooSockets | Excluded | it tests revocation lists and OCSP over TLS and DTLS, which correxxt does not implement yet (#1954, #1970), and its test TEST_A_CERTIFICATE_READ_AGAIN expects a server to serve a certificate file again after it changed, which correxxt does not do yet (#1954) | 1 |
-| ooSockets | Excluded | it tests the URL class, which correxxt does not implement yet (#2027) | 1 |
-| ooSockets | Excluded | it tests urgent data, which correxxt does not implement yet (#1954) | 1 |
-| ooSockets | Excluded | its DTLS tests need DTLS, which correxxt does not implement yet (#1970), and its test of a UDPSocket's options compares the message text of error 88.938 | 1 |
-| ooSockets | Excluded | its DTLS tests need DTLS, which correxxt does not implement yet (#1970), and its test of an untrapped HALT looks for a line of ooRexx's own package in the traceback | 1 |
-| ooSockets | Excluded | its DTLS tests need DTLS, which correxxt does not implement yet (#1970), and its tests of a bad select mode expect the mode Urgent, which correxxt does not implement yet (#1954) | 1 |
-| ooSockets | Excluded | its test TEST_DO_OVER reads a TCPSocket as a collection of lines, which correxxt does not implement yet (#1954) | 1 |
-| ooSockets | Excluded | its test TEST_THE_OPENSSL_VERSION expects an OpenSSL version, and correxxt runs without OpenSSL (r[oosockets.tlsoptions.opensslversion]), its test TEST_OPTIONS_STRING sets TLSOptions~onlineRevocation and ocspStapling, which correxxt does not implement yet (#1954), and TEST_EXPIRED, TEST_SELF_SIGNED and TEST_WRONG_HOST compare the text of a TLS error that a peer reads | 1 |
-| ooSockets | Excluded | its tests TEST_A_PAIR, TEST_A_PEER_THAT_HAS_ENDED, TEST_THE_PEERS_CREDENTIALS, TEST_ABSTRACT_NAMES and TEST_A_NULL_BYTE_ELSEWHERE test UnixSocket~pair, the peer's credentials and abstract socket names, which correxxt does not implement yet (#1954) | 1 |
-| ooSockets | Excluded | its tests are left out where oosockets_test_switches answers 0, as it does in ooRexx's build and in correxxt (r[oosockets.index.test-switches]), so neither side runs one, and correxxt reads none of the delays of the address families they set (#1954); running the group with the test switches on is #2030 | 1 |
-| ooSockets | Unspecified | assertions 1234; the test compares the message of error 48.3, whose code's text is unspecified, r[oosockets.index.errors.codes]; the same call checks the code and the first item of ADDITIONAL, which the example of r[oosockets.udpsocket.close] checks; that the receive ended stays gated | 1 |
-| ooSockets | Unspecified | assertions 467; the test compares the message of error 48.3, whose code's text is unspecified, r[oosockets.index.errors.codes]; the items of ADDITIONAL the next assertions check are those the example of r[oosockets.dns.lookup.errors] checks, and they and the single question asked stay gated | 1 |
-| ooSockets | Unspecified | assertions 563; the test compares the message text of error 88.938, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 562 | 1 |
 
 ### Corpus programs outside the differential
 
