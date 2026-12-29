@@ -3131,5 +3131,7 @@ that is a pipe is taken at the end of the SAY's clause, where the program's
 `CALL ON HALT` or `SIGNAL ON HALT` takes it, as at any other clause
 ([rule](r:instr.say.halt.deviation.316)). ooRexx r14436 raises it inside the
 monitor that writes the SAY's line, where no trap of the program reaches it,
-so the program ends with Error 4.1 whatever traps are on. Proposed, not yet
-ruled by the owner.
+so the program ends with Error 4.1 whatever traps are on. A SAY in a method
+that has replied, on an activity of its own, is ended the same way, and that
+activity takes the HALT; in ooRexx r14436 that SAY keeps waiting, and the
+process does not end. Proposed, not yet ruled by the owner.

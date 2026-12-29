@@ -177,6 +177,47 @@ fn the_halt_of_a_say_is_trapped() {
     );
 }
 
+/// **SIGINT ends a SAY in a method that has replied** (Deviation 316): the SAY waits on an
+/// activity of its own, which takes the HALT, while the program's main activity takes its own,
+/// and the process ends. In ooRexx the SAY keeps waiting, and the process does not end.
+// spec: instr.say.halt.deviation.316
+#[test]
+fn a_signal_ends_a_say_after_a_reply() {
+    let dir = fixture(
+        "say-replied",
+        "signal on halt name hm\n\
+         .o~new~run\n\
+         do 300\n\
+         \x20 call syssleep 0.1\n\
+         end\n\
+         call lineout 'log', 'main ended'\n\
+         exit\n\
+         hm: call lineout 'log', 'main halt'\n\
+         exit\n\
+         ::class o\n\
+         ::method run\n\
+         \x20 reply\n\
+         \x20 signal on halt name h\n\
+         \x20 call lineout 'begun', 'x'; call lineout 'begun'\n\
+         \x20 x = copies('x', 1000)\n\
+         \x20 do forever\n\
+         \x20   say x\n\
+         \x20 end\n\
+         h: call lineout 'log', 'reply halt'\n\
+         \x20 return\n",
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut lines: Vec<&str> = ended.log.lines().collect();
+    lines.sort_unstable();
+    assert_eq!(
+        (ended.code, lines),
+        (Some(0), vec!["main halt", "reply halt"]),
+        "{}",
+        ended.stderr
+    );
+}
+
 /// **SIGINT ends a CHAROUT or LINEOUT to the standard output that waits for room as a write that
 /// fails**: the HALT's trap runs, then NOTREADY's, the write answers the count of characters not
 /// written, or 1 for LINEOUT, and the stream's state is `ERROR:4`, as in ooRexx.
