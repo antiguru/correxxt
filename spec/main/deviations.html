@@ -2769,6 +2769,37 @@ a <code>NULL</code> entry point and holds the name as registered, though no prog
 it, and it crashes for a <code>NULL</code> library or procedure name (upstream bug #2347).
 Ruled by the owner on 2026-12-28.</p>
 <p class="deviation-uses">Stated in <a href="native/header.html#r-native.header.classic-functions.deviation.308"><code>native.header.classic-functions.deviation.308</code></a>.</p>
+<h2 id="deviation-309"><a class="header" href="#deviation-309">309. The service program beside the running program</a></h2>
+<p>A program that needs the API service and finds no service program in the <code>bin</code>
+beside its interpreter's library looks for <code>rxapi</code> in the directory of the
+running program before it looks on <code>PATH</code>
+(<a href="rexxutil/macrospace.html#r-util.macrospace.service.deviation.309">rule</a>). On Linux and macOS ooRexx
+looks only in that <code>bin</code> and on <code>PATH</code>, so a program run from a directory that
+holds <code>rxapi</code> and is not on the path, as Cargo's build directory holds <code>rexx</code>
+and <code>rxapi</code> together, gets <code>1004</code> there. On Windows ooRexx looks beside its own
+library, beside the running program and on <code>PATH</code>, in that order, as correxxt
+does, but where its library has no <code>rxapi.exe</code> beside it, ooRexx r14385 ended
+the program with status <code>0xC0000374</code> (heap corruption) before the call
+returned, also where it had started an <code>rxapi.exe</code> from beside the program or
+from <code>PATH</code>, or found none; correxxt answers the call with the service that
+program gives, or <code>1004</code> where there is none. Ruled by the owner on 2026-12-28
+(#2396) for the look beside the running program, and on 2026-12-29 for the rest.</p>
+<p class="deviation-uses">Stated in <a href="rexxutil/macrospace.html#r-util.macrospace.service.deviation.309"><code>util.macrospace.service.deviation.309</code></a>.</p>
+<h2 id="deviation-310"><a class="header" href="#deviation-310">310. No service for a program with raised rights</a></h2>
+<p>A program that runs with rights that whoever started it lacks, as a
+set-user-id program does, uses no API service on a Unix-like system
+(<a href="rexxutil/macrospace.html#r-util.macrospace.service.raised.deviation.310">rule</a>). Its caller chooses
+the service directory and can run a service there, or a program that passes
+the connection on to one, so the service's macros, exits and queues would run
+the caller's code with the program's rights. On Linux the kernel's mark for a program
+started with raised rights decides, and elsewhere the real and effective ids
+alone: a set-user-id program that sets its real ids to its effective ones uses
+the service again on macOS and the BSDs, whose manual pages describe
+<code>issetugid()</code> as staying true for it. Such a program still finds external
+routines, required files and commands through its caller's <code>PATH</code>, <code>REXX_PATH</code>
+and current directory, as in ooRexx, and closing that search is the host's.
+Ruled by the owner on 2026-12-29.</p>
+<p class="deviation-uses">Stated in <a href="rexxutil/macrospace.html#r-util.macrospace.service.raised.deviation.310"><code>util.macrospace.service.raised.deviation.310</code></a>.</p>
 
                     </main>
 

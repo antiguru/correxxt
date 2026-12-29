@@ -126164,7 +126164,7 @@ e: say condition('o')~code
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="the-macrospace"><a class="header" href="#the-macrospace">The macrospace</a></h1>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysAddRexxMacro; Rexx Utilities (RexxUtil) &gt; SysDropRexxMacro; Rexx Utilities (RexxUtil) &gt; SysQueryRexxMacro; Rexx Utilities (RexxUtil) &gt; SysReorderRexxMacro</p>
-<p class="deviations">Deviations: <a href="rexxutil/../deviations.html#deviation-86">D86</a></p>
+<p class="deviations">Deviations: <a href="rexxutil/../deviations.html#deviation-86">D86</a>, <a href="rexxutil/../deviations.html#deviation-309">D309</a>, <a href="rexxutil/../deviations.html#deviation-310">D310</a></p>
 <p>The macrospace is a table of named routines that the interpreter's service
 keeps for every program that uses it. A program puts a routine into it with
 <a href="rexxutil/sysaddrexxmacro.html">SysAddRexxMacro</a>, and a program calls the routine by its
@@ -126247,6 +126247,32 @@ call SysRmDir 'c4zqapi'
 </code></pre>
 <pre><code class="language-output">2 1 [1004] 1004 2
 </code></pre>
+<div class="rule" id="r-util.macrospace.service.deviation.309"><a href="rexxutil/macrospace.html#r-util.macrospace.service.deviation.309">[util.macrospace.service.deviation.309]</a> <a class="deviation-link" href="rexxutil/../deviations.html#deviation-309">Deviation 309</a></div>
+<p>A program that needs the service while none is running starts the service
+program, <code>rxapi</code> (<code>rxapi.exe</code> on Windows), which it looks for in three places
+in turn, and runs it from the first place where it is a file that can be run.
+The first is the directory of the library that the interpreter is loaded from
+on Windows, where an installation keeps its libraries beside its programs, and
+elsewhere the <code>bin</code> directory beside the library's directory, with the symbolic
+links in the library's path resolved, as an installation puts <code>rxapi</code> in <code>bin</code>
+and the libraries in <code>lib</code>. The second is the directory of the running program,
+and the third is each directory of <code>PATH</code> in order. On a Unix-like system a file
+in one of these places that cannot be run is passed over, but a service program
+that is found and does not start the service is not followed by a later one:
+the call answers its code for no service, as when no service program is found
+(<code>1004</code> for a registration). On Linux and macOS ooRexx does not look in the
+directory of the running program, and on Windows it ends the program when its
+library has no service program beside it (<a href="rexxutil/../deviations.html#deviation-309">Deviation 309</a>).</p>
+<div class="rule" id="r-util.macrospace.service.raised.deviation.310"><a href="rexxutil/macrospace.html#r-util.macrospace.service.raised.deviation.310">[util.macrospace.service.raised.deviation.310]</a> <a class="deviation-link" href="rexxutil/../deviations.html#deviation-310">Deviation 310</a></div>
+<p>On a Unix-like system, a program that runs with rights that whoever started it
+lacks, as a set-user-id or set-group-id program or one with file capabilities
+does, uses no service: it starts no service program and connects to no service
+that is running, so each call that needs the service answers its code for no
+service (<code>1004</code> for a registration). The service directory, the service that runs in it and
+the program that starts one are all its caller's to choose (<a href="rexxutil/../deviations.html#deviation-310">Deviation 310</a>). The
+program's search for external routines, required files and commands is not
+changed: it still uses its caller's <code>PATH</code>, <code>REXX_PATH</code> and current directory,
+which a host that runs with raised rights sets itself before it runs a program.</p>
 <div class="rule" id="r-util.macrospace.names"><a href="rexxutil/macrospace.html#r-util.macrospace.names">[util.macrospace.names]</a></div>
 <p>The name of a macro is a string, and it is matched without regard to case: a
 macro added as <code>c4zqmn</code> is found, queried and dropped under <code>C4ZQMN</code> and under
@@ -165632,6 +165658,37 @@ a <code>NULL</code> entry point and holds the name as registered, though no prog
 it, and it crashes for a <code>NULL</code> library or procedure name (upstream bug #2347).
 Ruled by the owner on 2026-12-28.</p>
 <p class="deviation-uses">Stated in <a href="native/header.html#r-native.header.classic-functions.deviation.308"><code>native.header.classic-functions.deviation.308</code></a>.</p>
+<h2 id="deviation-309"><a class="header" href="#deviation-309">309. The service program beside the running program</a></h2>
+<p>A program that needs the API service and finds no service program in the <code>bin</code>
+beside its interpreter's library looks for <code>rxapi</code> in the directory of the
+running program before it looks on <code>PATH</code>
+(<a href="rexxutil/macrospace.html#r-util.macrospace.service.deviation.309">rule</a>). On Linux and macOS ooRexx
+looks only in that <code>bin</code> and on <code>PATH</code>, so a program run from a directory that
+holds <code>rxapi</code> and is not on the path, as Cargo's build directory holds <code>rexx</code>
+and <code>rxapi</code> together, gets <code>1004</code> there. On Windows ooRexx looks beside its own
+library, beside the running program and on <code>PATH</code>, in that order, as correxxt
+does, but where its library has no <code>rxapi.exe</code> beside it, ooRexx r14385 ended
+the program with status <code>0xC0000374</code> (heap corruption) before the call
+returned, also where it had started an <code>rxapi.exe</code> from beside the program or
+from <code>PATH</code>, or found none; correxxt answers the call with the service that
+program gives, or <code>1004</code> where there is none. Ruled by the owner on 2026-12-28
+(#2396) for the look beside the running program, and on 2026-12-29 for the rest.</p>
+<p class="deviation-uses">Stated in <a href="rexxutil/macrospace.html#r-util.macrospace.service.deviation.309"><code>util.macrospace.service.deviation.309</code></a>.</p>
+<h2 id="deviation-310"><a class="header" href="#deviation-310">310. No service for a program with raised rights</a></h2>
+<p>A program that runs with rights that whoever started it lacks, as a
+set-user-id program does, uses no API service on a Unix-like system
+(<a href="rexxutil/macrospace.html#r-util.macrospace.service.raised.deviation.310">rule</a>). Its caller chooses
+the service directory and can run a service there, or a program that passes
+the connection on to one, so the service's macros, exits and queues would run
+the caller's code with the program's rights. On Linux the kernel's mark for a program
+started with raised rights decides, and elsewhere the real and effective ids
+alone: a set-user-id program that sets its real ids to its effective ones uses
+the service again on macOS and the BSDs, whose manual pages describe
+<code>issetugid()</code> as staying true for it. Such a program still finds external
+routines, required files and commands through its caller's <code>PATH</code>, <code>REXX_PATH</code>
+and current directory, as in ooRexx, and closing that search is the host's.
+Ruled by the owner on 2026-12-29.</p>
+<p class="deviation-uses">Stated in <a href="rexxutil/macrospace.html#r-util.macrospace.service.raised.deviation.310"><code>util.macrospace.service.raised.deviation.310</code></a>.</p>
 
                     </main>
 
