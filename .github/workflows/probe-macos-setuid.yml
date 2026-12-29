@@ -1,5 +1,6 @@
-# Temporary probe for #2428, on its own side branch: whether a macOS runner may use sudo, and the
-# set-user-id case of service_program run as root there. Not for main.
+# Temporary probe for #2428, on its own side branch: whether a macOS runner may use sudo, the
+# set-user-id case of service_program run as root, and a host started as root that drops to
+# another user, built from main and from #2428. Not for main.
 name: "probe macOS set-user-id"
 on:
   push:
@@ -14,16 +15,25 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
       - name: Whether sudo needs no password
         run: sudo -n true && echo "sudo works without a password" && sudo -n id
-      - name: Build the test and the binaries it runs
+      - name: Build main and #2428
         run: |
           rmdir third_party/ooRexx third_party
-          cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --bins --lib
-          cargo test --locked -p correxxt --test service_program --no-run 2>&1 | tee build.log
-      - name: The set-user-id case as root
+          git fetch -q --depth 1 origin 7dce5b907e8abc162b204bc4b7286fc05b46b59b
+          git worktree add -q ../main FETCH_HEAD
+          rmdir ../main/third_party/ooRexx ../main/third_party || true
+          (cd ../main && cargo build -q --locked -p correxxt-capi -p correxxt-rxapi --lib --bins)
+          cargo build -q --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bins
+          cargo test -q --locked -p correxxt --test service_program --no-run 2>&1 | tee build.log
+      - name: A host started as root, on main
+        run: probe/run.sh main "$GITHUB_WORKSPACE/../main/target/debug"
+      - name: A host started as root, on 2428
+        run: probe/run.sh pr "$GITHUB_WORKSPACE/target/debug"
+      - name: The set-user-id case of service_program as root, on 2428
         run: |
+          d=$GITHUB_WORKSPACE; while [ "$d" != / ]; do sudo -n chmod o+x "$d"; d=$(dirname "$d"); done
           bin=$(sed -n 's/.*(\(target\/[^)]*service_program-[0-9a-f]*\)).*/\1/p' build.log | head -1)
-          ls -l "$bin"
-          sudo -n "$bin" --exact a_set_user_id_host_reaches_no_service --nocapture
+          sudo -n env TMPDIR=/private/tmp "$bin" --exact a_set_user_id_host_reaches_no_service --nocapture
       - name: The unit test of the mark, in the rxapi crate
+        if: always()
         run: |
           cargo test --locked -p correxxt-rxapi --lib -- set_id:: a_plain_process_has_no_raised_rights
