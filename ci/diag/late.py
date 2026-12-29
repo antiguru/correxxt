@@ -2,7 +2,7 @@
 # halt, when 'pass 1' came and when the process ended, after the signal.
 import random, signal, subprocess, sys, time
 rexx, fill = sys.argv[1], sys.argv[2]
-open('late.rex', 'w').write(f"a = copies('{fill}', {sys.argv[3]})'1'\nsay 'a'\ndo j = 1 to a\n  say 'pass' j\nend\nsay 'b'\n")
+open('late.rex', 'w').write(f"a = copies('{fill}', {sys.argv[3]})'1'\nsay 'a'; call SysSleep 0.01\ndo j = 1 to a\n  say 'pass' j\nend\nsay 'b'\n")
 took = []
 for _ in range(12):
     p = subprocess.Popen([rexx, 'late.rex'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
