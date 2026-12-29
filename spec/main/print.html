@@ -113321,8 +113321,12 @@ runs a clause either; they go on once it returns. In ooRexx the other activities
 run, as <a href="concurrency/../builtins/stream.html#r-bif.stream.open.fifo">its rule</a> says, and so do LINEIN, CHARIN,
 CHARS, LINES and ARRAYIN waiting for input of a named pipe, also one opened as
 a stream of records (<a href="concurrency/../builtins/linein.html#r-bif.linein.transient">the LINEIN
-rule</a>, <a href="concurrency/../builtins/charin.html#r-bif.charin.transient">the CHARIN rule</a>). A test shows
-this, since the wait needs a writer outside the program.</p>
+rule</a>, <a href="concurrency/../builtins/charin.html#r-bif.charin.transient">the CHARIN rule</a>). So
+do CHAROUT and LINEOUT of a megabyte or more, and a write to a pipe or FIFO that
+has no room (<a href="concurrency/../builtins/charout.html#r-bif.charout.apart">the CHAROUT rule</a>), and SysFileCopy and
+SysFileMove of a file of a megabyte or more (<a href="concurrency/../rexxutil/sysfilecopy.html#r-util.sysfilecopy.apart">the SysFileCopy
+rule</a>). A test shows this, since
+the wait needs a writer or a reader outside the program.</p>
 <div class="rule" id="r-conc.activities.deviation.20"><a href="concurrency/activities.html#r-conc.activities.deviation.20">[conc.activities.deviation.20]</a> <a class="deviation-link" href="concurrency/../deviations.html#deviation-20">Deviation 20</a></div>
 <p>A wait that no other activity, alarm, ticker or call can end is refused, and
 the program ends with exit code 120. It is, for instance, the wait for the
@@ -121457,6 +121461,10 @@ address system 'rm -f c1zqcta c1zqctb c1zqctn'
 640 1000000000.0
 600 1000000000.0
 </code></pre>
+<div class="rule" id="r-util.sysfilecopy.apart"><a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.apart">[util.sysfilecopy.apart]</a></div>
+<p>A copy of a file that holds a megabyte or more lets the other activities run
+until it has ended, and so does SysFileMove of such a file. A halt that comes
+during it is raised once the call has answered.</p>
 <div class="rule" id="r-util.sysfilecopy.fail"><a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.fail">[util.sysfilecopy.fail]</a></div>
 <p>SysFileCopy answers a number that is not zero when it cannot copy, and it
 checks in this order. First, when <code>source</code> names an entry and <code>target</code> names
@@ -148477,6 +148485,16 @@ return
 0 2
 3
 </code></pre>
+<h2 id="a-long-write"><a class="header" href="#a-long-write">A long write</a></h2>
+<div class="rule" id="r-bif.charout.apart"><a href="builtins/charout.html#r-bif.charout.apart">[bif.charout.apart]</a></div>
+<p>A write of a megabyte or more to a stream that is not a standard stream, and a
+write to a pipe or FIFO that has no room for it, lets the other activities run
+until it has ended, as LINEOUT's does. The characters of one write stay
+together: another activity's write, read or close of the same stream object
+waits for it, and the write is made as one call of the system, so that what the
+system writes in one piece, such as an append or a short write to a pipe, stays
+in one piece. A halt that comes during the write is raised once the write has
+ended. A test shows this, since the wait needs a reader outside the program.</p>
 <h2 id="the-standard-streams"><a class="header" href="#the-standard-streams">The standard streams</a></h2>
 <div class="rule" id="r-bif.charout.std"><a href="builtins/charout.html#r-bif.charout.std">[bif.charout.std]</a></div>
 <p>Without a <code>name</code>, CHAROUT writes to the standard output, and with the name
@@ -153897,6 +153915,28 @@ f 0
 still counts as one line, so the count stays 2. The next three characters
 are <code>d</code> and the two characters of the line end.</p>
 </blockquote>
+<blockquote>
+<p><strong>Note.</strong> The next example ends the data without a line end after a last
+line of several lengths, whether the stream is buffered or not.</p>
+</blockquote>
+<pre><code class="language-rexx">f = 'spec-lines-count-tail.tmp'
+do size over .array~of(4095, 4096, 4097, 8192)
+  call sysfiledelete f
+  call charout f, 'a' || '0a'x || copies('x', size - 2)
+  call charout f
+  s = .stream~new(f)
+  s~open('read nobuffer')
+  say size chars(f) lines(f, 'C') s~lines
+  s~close
+  call lineout f
+end
+call sysfiledelete f
+</code></pre>
+<pre><code class="language-output">4095 4095 2 2
+4096 4096 2 2
+4097 4097 2 2
+8192 8192 2 2
+</code></pre>
 <div class="rule" id="r-bif.lines.nothing"><a href="builtins/lines.html#r-bif.lines.nothing">[bif.lines.nothing]</a></div>
 <p>LINES neither reads nor moves anything: the read position and the write
 position are as they were, and the next read starts where it would have
@@ -163164,8 +163204,12 @@ call is blocked, every other activity waits. In ooRexx the others run
 waits for a writer is not among them: the others run during it, as in ooRexx
 (<a href="builtins/stream.html#r-bif.stream.open.fifo">rule</a>), and neither are LINEIN, CHARIN, CHARS, LINES
 and ARRAYIN waiting for input of a named pipe, also one opened as a stream of
-records (<a href="builtins/linein.html#r-bif.linein.transient">rule</a>). Narrowed by the owner on 2026-12-25,
-for <code>OPEN</code> and for LINEIN and CHARIN, and on 2026-12-26 for streams of records.</p>
+records (<a href="builtins/linein.html#r-bif.linein.transient">rule</a>), nor CHAROUT and LINEOUT of a
+megabyte or more or to a pipe or FIFO that has no room
+(<a href="builtins/charout.html#r-bif.charout.apart">rule</a>), nor SysFileCopy and SysFileMove of a file that
+holds a megabyte or more (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.apart">rule</a>). Narrowed by the
+owner on 2026-12-25, for <code>OPEN</code> and for LINEIN and CHARIN, and on 2026-12-26 for
+streams of records; narrowed on 2026-12-28 for long writes and copies.</p>
 <p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.16"><code>conc.activities.deviation.16</code></a>.</p>
 <h2 id="deviation-17"><a class="header" href="#deviation-17">17. Withdrawn</a></h2>
 <p>A HALT sent to an activity while others run during its nested wait is taken at

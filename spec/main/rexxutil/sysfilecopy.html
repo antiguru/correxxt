@@ -274,6 +274,10 @@ address system 'rm -f c1zqcta c1zqctb c1zqctn'
 640 1000000000.0
 600 1000000000.0
 </code></pre>
+<div class="rule" id="r-util.sysfilecopy.apart"><a href="#r-util.sysfilecopy.apart">[util.sysfilecopy.apart]</a></div>
+<p>A copy of a file that holds a megabyte or more lets the other activities run
+until it has ended, and so does SysFileMove of such a file. A halt that comes
+during it is raised once the call has answered.</p>
 <div class="rule" id="r-util.sysfilecopy.fail"><a href="#r-util.sysfilecopy.fail">[util.sysfilecopy.fail]</a></div>
 <p>SysFileCopy answers a number that is not zero when it cannot copy, and it
 checks in this order. First, when <code>source</code> names an entry and <code>target</code> names

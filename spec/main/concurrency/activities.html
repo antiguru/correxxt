@@ -983,8 +983,12 @@ runs a clause either; they go on once it returns. In ooRexx the other activities
 run, as <a href="../builtins/stream.html#r-bif.stream.open.fifo">its rule</a> says, and so do LINEIN, CHARIN,
 CHARS, LINES and ARRAYIN waiting for input of a named pipe, also one opened as
 a stream of records (<a href="../builtins/linein.html#r-bif.linein.transient">the LINEIN
-rule</a>, <a href="../builtins/charin.html#r-bif.charin.transient">the CHARIN rule</a>). A test shows
-this, since the wait needs a writer outside the program.</p>
+rule</a>, <a href="../builtins/charin.html#r-bif.charin.transient">the CHARIN rule</a>). So
+do CHAROUT and LINEOUT of a megabyte or more, and a write to a pipe or FIFO that
+has no room (<a href="../builtins/charout.html#r-bif.charout.apart">the CHAROUT rule</a>), and SysFileCopy and
+SysFileMove of a file of a megabyte or more (<a href="../rexxutil/sysfilecopy.html#r-util.sysfilecopy.apart">the SysFileCopy
+rule</a>). A test shows this, since
+the wait needs a writer or a reader outside the program.</p>
 <div class="rule" id="r-conc.activities.deviation.20"><a href="#r-conc.activities.deviation.20">[conc.activities.deviation.20]</a> <a class="deviation-link" href="../deviations.html#deviation-20">Deviation 20</a></div>
 <p>A wait that no other activity, alarm, ticker or call can end is refused, and
 the program ends with exit code 120. It is, for instance, the wait for the

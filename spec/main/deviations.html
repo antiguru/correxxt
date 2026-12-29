@@ -353,8 +353,12 @@ call is blocked, every other activity waits. In ooRexx the others run
 waits for a writer is not among them: the others run during it, as in ooRexx
 (<a href="builtins/stream.html#r-bif.stream.open.fifo">rule</a>), and neither are LINEIN, CHARIN, CHARS, LINES
 and ARRAYIN waiting for input of a named pipe, also one opened as a stream of
-records (<a href="builtins/linein.html#r-bif.linein.transient">rule</a>). Narrowed by the owner on 2026-12-25,
-for <code>OPEN</code> and for LINEIN and CHARIN, and on 2026-12-26 for streams of records.</p>
+records (<a href="builtins/linein.html#r-bif.linein.transient">rule</a>), nor CHAROUT and LINEOUT of a
+megabyte or more or to a pipe or FIFO that has no room
+(<a href="builtins/charout.html#r-bif.charout.apart">rule</a>), nor SysFileCopy and SysFileMove of a file that
+holds a megabyte or more (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.apart">rule</a>). Narrowed by the
+owner on 2026-12-25, for <code>OPEN</code> and for LINEIN and CHARIN, and on 2026-12-26 for
+streams of records; narrowed on 2026-12-28 for long writes and copies.</p>
 <p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.16"><code>conc.activities.deviation.16</code></a>.</p>
 <h2 id="deviation-17"><a class="header" href="#deviation-17">17. Withdrawn</a></h2>
 <p>A HALT sent to an activity while others run during its nested wait is taken at
