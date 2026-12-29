@@ -126,6 +126,8 @@ pub(crate) fn standard_stream(
         unreachable!("new_instance allocates Body::Instance")
     };
     *native = Some(Box::new(NativeState::Stream(Box::new(state))));
+    let held = held.body.held_bytes();
+    interp.charge_growth(held);
     Ok(object)
 }
 
@@ -185,7 +187,10 @@ pub(super) fn init(
         unreachable!("Stream is allocated as Body::Instance")
     };
     *native = Some(Box::new(NativeState::Stream(Box::new(state))));
+    let after = object.body.held_bytes();
     interp.heap.release_body_bytes(before);
+    // The state counts toward the next collection, as a string's bytes do.
+    interp.charge_growth(after);
     Ok(None)
 }
 

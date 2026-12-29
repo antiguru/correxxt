@@ -372,3 +372,20 @@ say 'no error'
 rc=251
      4 *-*   a~appendAll(b)
 Error 5 running INSTORE line 4:  System resources exhausted.
+
+# A stream's state counts toward the limit, so that streams the program keeps
+# raise once they pass it: 400,000 of them hold far more than 16 MiB.
+
+run limit=16M
+signal on syntax
+a = .array~new
+do i = 1 to 400000
+  a~append(.stream~new('heap-limit-stream-' || i))
+end
+say 'no error'
+exit
+syntax:
+say 'trapped' condition('o')~code (i < 400000)
+----
+trapped 5.0 1
+rc=0
