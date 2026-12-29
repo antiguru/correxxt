@@ -1,8 +1,9 @@
-//! Keeps a fork away from the start and the end of the interpreter's threads. `std` takes a lock
-//! of its own there, for the names that it reports a stack overflow with. A child has only the
-//! thread that forked, so a lock that another thread held at the fork stays held in it, and each
-//! thread of the child then waits for ever as it ends. Every thread that the interpreter starts
-//! runs its work under [`counted`]. This crate is the lowest that starts some.
+//! Keeps a fork away from what takes a lock that isn't the interpreter's to hold over it. A child
+//! has only the thread that forked, so a lock that another thread held at the fork stays held in
+//! it, and who takes it there waits for ever. `std` takes one as a thread starts and ends, for the
+//! names that it reports a stack overflow with: every thread that the interpreter starts runs its
+//! work under [`counted`]. The C library's streams have locks that macOS leaves held in a child:
+//! they are flushed under [`apart`]. This crate is the lowest that starts a thread.
 
 #[cfg(unix)]
 use std::cell::Cell;
@@ -11,9 +12,9 @@ use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 
 #[cfg(unix)]
 struct Counts {
-    /// How many threads are starting or ending.
+    /// How many threads are starting, ending or in [`apart`].
     moving: usize,
-    /// How many threads wait in [`hold`]. No thread starts or ends meanwhile.
+    /// How many threads wait in [`hold`]. No thread begins one of these meanwhile.
     forking: usize,
 }
 
@@ -32,7 +33,7 @@ fn counts() -> MutexGuard<'static, Counts> {
     COUNTS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// A thread that is starting or ending, until this drops.
+/// A thread that is starting, ending or in [`apart`], until this drops.
 #[cfg(unix)]
 struct Moving;
 
@@ -94,13 +95,22 @@ pub fn counted<T>(work: impl FnOnce() -> T) -> impl FnOnce() -> T {
     work
 }
 
-/// Keeps the threads under [`counted`] from starting and ending, for a fork.
+/// Runs `work`, which takes locks of the C library's, with no fork in it. A fork waits for it, so
+/// `work` waits for no other thread, or not for long.
+#[cfg(unix)]
+pub fn apart<T>(work: impl FnOnce() -> T) -> T {
+    let _moving = Moving::new();
+    work()
+}
+
+/// Keeps the threads under [`counted`] from starting and ending, and others out of [`apart`], for
+/// a fork.
 #[cfg(unix)]
 #[must_use]
 pub struct Held(MutexGuard<'static, Counts>);
 
-/// Waits until no thread under [`counted`] is starting or ending, and lets none begin to. A
-/// thread takes this after every other lock that it holds over the fork: one that joins an ending
+/// Waits until no thread under [`counted`] is starting or ending and none is in [`apart`], and
+/// lets none begin to. A thread takes this after every other lock that it holds over the fork: one that joins an ending
 /// thread may hold any of those.
 #[cfg(unix)]
 pub fn hold() -> Held {
@@ -108,8 +118,9 @@ pub fn hold() -> Held {
     drop(END.try_with(Cell::take));
     let mut counts = counts();
     counts.forking += 1;
-    // An end takes microseconds. One that lasts is in a destructor of a native library's, which
-    // may itself wait for a thread that can't end before this fork.
+    // Each takes microseconds. An end that lasts is in a destructor of a native library's, which
+    // may itself wait for a thread that can't end before this fork, and a flush may wait for the
+    // process that reads what it writes.
     let (mut counts, _) = NONE
         .wait_timeout_while(counts, PATIENCE, |counts| counts.moving > 0)
         .unwrap_or_else(PoisonError::into_inner);
@@ -120,7 +131,7 @@ pub fn hold() -> Held {
     Held(counts)
 }
 
-/// How long a fork waits for the threads that start and end.
+/// How long a fork waits for the other threads.
 #[cfg(unix)]
 const PATIENCE: std::time::Duration = std::time::Duration::from_secs(1);
 
@@ -176,6 +187,24 @@ mod tests {
         drop(super::hold());
         assert!(OVER.load(Ordering::Relaxed));
         starter.join().expect("the thread starts");
+    }
+
+    /// A fork waits for a thread in [`super::apart`].
+    #[test]
+    fn a_fork_waits_for_work_apart() {
+        static OVER: AtomicBool = AtomicBool::new(false);
+        let (begun, begins) = channel();
+        let worker = std::thread::spawn(move || {
+            super::apart(|| {
+                begun.send(()).expect("the test waits");
+                pause();
+                OVER.store(true, Ordering::Relaxed);
+            });
+        });
+        begins.recv().expect("the work begins");
+        drop(super::hold());
+        assert!(OVER.load(Ordering::Relaxed));
+        worker.join().expect("the work ends");
     }
 
     /// No thread ends during a fork, and a thread that waits to end holds up no other fork.

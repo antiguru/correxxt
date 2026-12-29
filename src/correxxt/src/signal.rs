@@ -89,10 +89,12 @@ fn handler_address(handler: extern "C" fn(libc::c_int)) -> libc::sighandler_t {
 /// wrote through stdio before a program's output lands before it, also where standard output
 /// is a file and stdio holds it back.
 pub(crate) fn flush_c_streams() {
-    // SAFETY: `fflush(NULL)` flushes every open output stream, each under its own lock.
-    unsafe {
-        libc::fflush(std::ptr::null_mut());
-    }
+    correxxt_rxapi::threads::apart(|| {
+        // SAFETY: `fflush(NULL)` flushes every open output stream, each under its own lock.
+        unsafe {
+            libc::fflush(std::ptr::null_mut());
+        }
+    });
 }
 
 /// The handlers installed for a program or an instance of a host's, until

@@ -161,6 +161,38 @@ static int waiting(int descriptor, Program program)
     return answered;
 }
 
+// Forks a child while the end of another thread's program flushes C's streams, one of which has
+// more to write than its slow reader has room for.
+static bool flushing()
+{
+    int ends[2];
+    if (!answers(nothing) || pipe(ends) != 0)
+    {
+        return false;
+    }
+    FILE *slow = fdopen(ends[1], "w");
+    static char held[200000];
+    setvbuf(slow, held, _IOFBF, sizeof held);
+    for (size_t written = 0; written < sizeof held - 1; written++)
+    {
+        putc('x', slow);
+    }
+    std::thread reading([&] {
+        usleep(300000);
+        static char taken[65536];
+        while (read(ends[0], taken, sizeof taken) > 0)
+        {
+        }
+    });
+    std::thread running([] { answers(nothing); });
+    usleep(100000);
+    bool answered = child_answers([] { return answers(nothing); });
+    running.join();
+    fclose(slow);
+    reading.join();
+    return answered;
+}
+
 int main(int, char **arguments)
 {
     std::string mode = arguments[1];
@@ -185,6 +217,10 @@ int main(int, char **arguments)
     else if (mode == "input")
     {
         answered = waiting(0, reader);
+    }
+    else if (mode == "flush")
+    {
+        answered = flushing();
     }
     else if (mode == "first")
     {

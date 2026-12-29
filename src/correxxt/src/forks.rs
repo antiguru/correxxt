@@ -5,9 +5,9 @@
 //! a thread serves is a [`PerProcess`], which the child makes anew. A lock on what the child
 //! needs or can use of its parent's, such as the entry points the host registered, is held by the
 //! thread that forks until the fork is over ([`hold`]). So is the lock under which
-//! [`correxxt_api::once`] makes what a process makes once. A lock of `std`'s that it takes as a
-//! thread starts and ends can't be held, so no thread of the interpreter's does either during a
-//! fork ([`correxxt_rxapi::threads`]).
+//! [`correxxt_api::once`] makes what a process makes once. A lock of `std`'s or
+//! the C library's can't be held, so no thread of the interpreter's starts, ends or flushes C's
+//! streams during a fork ([`correxxt_rxapi::threads`]).
 
 #[cfg(unix)]
 use correxxt_api::once::once;
