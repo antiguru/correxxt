@@ -63,6 +63,6 @@ int main(int argc, char **argv) {
         hung += status != 0;
         if (hung == 10) { forks = f + 1; break; }
     }
-    printf("%s, %s waiters: %d of %d children hung\n", argv[1], waiters ? "with" : "without", hung, forks);
+    printf("%s, %s waiters: %d of %d children hung\n", argv[1], waiters ? "with" : "without", hung, forks); fflush(stdout);
     _exit(0);
 }
