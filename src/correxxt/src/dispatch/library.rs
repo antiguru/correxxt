@@ -769,7 +769,7 @@ impl Interp {
             vacancy: std::cell::Cell::new(None),
             own: crate::island::Island::of(self),
             #[cfg(debug_assertions)]
-            thread: std::thread::current().id(),
+            thread: crate::baton::this_thread(),
         }
     }
 
@@ -2120,7 +2120,7 @@ impl<'p> Recalling<'p> {
                 activity: self.activity,
                 frame: self.frame,
             },
-            thread: std::thread::current().id(),
+            thread: crate::baton::this_thread(),
             base: Some(self.base),
             room: None,
             ends,
@@ -2173,7 +2173,7 @@ impl Vacated {
         let outside = self.vacancy.get().is_none();
         #[cfg(debug_assertions)]
         debug_assert!(
-            !outside || std::thread::current().id() == self.thread,
+            !outside || crate::baton::this_thread() == self.thread,
             "a vacated call's baton reached from another thread outside `around`"
         );
         outside
@@ -2238,7 +2238,7 @@ impl correxxt_api::values::Baton for Vacated {
                 activity: self.activity,
                 frame: self.frame,
             },
-            thread: std::thread::current().id(),
+            thread: crate::baton::this_thread(),
             base: Some(self.stack.0),
             room: Some(self.stack.1),
             ends: false,
@@ -2424,7 +2424,7 @@ impl Requester {
         let stack = correxxt_api::ffi::attached_stack();
         Posted::Recall(Recall {
             by: Recaller::Context(context),
-            thread: std::thread::current().id(),
+            thread: crate::baton::this_thread(),
             base: stack.map(|(top, _)| top),
             room: stack.map(|(_, size)| size - size / 4),
             ends: false,
@@ -2441,7 +2441,7 @@ impl Requester {
         }
         let posted = self.inbox.post_unless_closed(Posted::Recall(Recall {
             by: Recaller::Context(0),
-            thread: std::thread::current().id(),
+            thread: crate::baton::this_thread(),
             base: None,
             room: None,
             ends: false,

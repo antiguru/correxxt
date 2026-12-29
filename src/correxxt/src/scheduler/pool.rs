@@ -451,7 +451,7 @@ fn work(shared: &Arc<Shared>, mailbox: &Arc<Mailbox>) {
             return;
         }
         if state.threads.len() > state.bound {
-            let me = std::thread::current().id();
+            let me = crate::baton::this_thread();
             if let Some(at) = state.threads.iter().position(|(id, _)| *id == me) {
                 // Dropping the handle detaches this thread, which ends here.
                 state.threads.swap_remove(at);
@@ -462,7 +462,7 @@ fn work(shared: &Arc<Shared>, mailbox: &Arc<Mailbox>) {
             return;
         }
         state.idle.push(Worker {
-            thread: std::thread::current().id(),
+            thread: crate::baton::this_thread(),
             mailbox: Arc::clone(mailbox),
         });
         if state.mode == Mode::SimNative {

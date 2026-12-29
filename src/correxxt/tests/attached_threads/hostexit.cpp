@@ -1,7 +1,9 @@
 // An embedding host whose attached threads detach from a destructor that runs as each thread ends.
 //
-// `key` detaches in a `pthread_key_create` destructor, `local` in the destructor of a `thread_local`
-// object, and `call` makes a call through the context there before it detaches.
+// `hostexit HOW ORDER WHAT`: HOW is `key`, a `pthread_key_create` destructor, or `local`, the
+// destructor of a `thread_local` object. ORDER `early` makes the key before the instance, or the
+// object before the thread attaches, and `late` after. WHAT `call` makes a call through the context
+// there before it detaches, and `detach` only detaches.
 #include <cstdio>
 #include <cstring>
 #include <pthread.h>
@@ -10,11 +12,13 @@
 
 static RexxInstance *instance;
 static pthread_key_t key;
-static const char *mode;
+static bool keyed_mode;
+static bool early;
+static bool call;
 
 static void detach(RexxThreadContext *context)
 {
-    if (strcmp(mode, "call") == 0) {
+    if (call) {
         RexxObjectPtr number = context->WholeNumber((wholenumber_t)5);
         printf("call %s\n", number == NULLOBJECT ? "none" : "made");
     }
@@ -42,8 +46,8 @@ static thread_local Detacher detacher;
 
 static void body()
 {
-    // Made before the thread attaches, so that its destructor runs after the library's own.
-    if (strcmp(mode, "key") != 0) {
+    // An object made before the thread attaches has its destructor run after the library's own.
+    if (!keyed_mode && early) {
         detacher.context = nullptr;
     }
     RexxThreadContext *context;
@@ -52,7 +56,7 @@ static void body()
         return;
     }
     context->String("a string of the attached thread");
-    if (strcmp(mode, "key") == 0) {
+    if (keyed_mode) {
         pthread_setspecific(key, context);
     } else {
         detacher.context = context;
@@ -61,11 +65,18 @@ static void body()
 
 int main(int argc, char *argv[])
 {
-    mode = argc > 1 ? argv[1] : "key";
-    pthread_key_create(&key, keyed);
+    keyed_mode = argc > 1 && strcmp(argv[1], "key") == 0;
+    early = argc > 2 && strcmp(argv[2], "early") == 0;
+    call = argc > 3 && strcmp(argv[3], "call") == 0;
+    if (keyed_mode && early) {
+        pthread_key_create(&key, keyed);
+    }
     RexxThreadContext *context;
     if (!RexxCreateInterpreter(&instance, &context, NULL)) {
         return 9;
+    }
+    if (keyed_mode && !early) {
+        pthread_key_create(&key, keyed);
     }
     for (int i = 0; i < 3; i++) {
         std::thread(body).join();

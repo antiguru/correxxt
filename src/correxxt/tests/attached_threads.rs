@@ -2179,23 +2179,29 @@ fn a_prolog_runs_from_a_thread_that_runs_no_rexx_code() {
     );
 }
 
-/// A host whose attached threads detach in a destructor that runs as the thread ends, of a
-/// `pthread_key_create` key or of a `thread_local` object, as hosts that detach on their own do,
-/// detaches each of them, also after a call through the context there; the library's own state
-/// for the thread is still there when such a destructor runs after the library's.
+/// A host's attached threads that detach in a destructor that runs as each thread ends, of a
+/// POSIX key made before or after the instance or of a `thread_local` object made before or after
+/// the thread attaches, are detached, also after a call through the context there: the call is
+/// made, as on ooRexx r14385, in all eight.
 // spec: native.threads.attach
 #[test]
 fn a_thread_detaches_in_a_destructor_that_runs_as_it_ends() {
-    for (mode, call) in [("key", ""), ("local", ""), ("call", "call made\n")] {
-        assert_eq!(
-            run_driver("hostexit", &[mode]),
-            (
-                format!("{call}detached\n{call}detached\n{call}detached\njoined\nterminated\n"),
-                String::new(),
-                0
-            ),
-            "{mode}"
-        );
+    for how in ["key", "local"] {
+        for order in ["early", "late"] {
+            for (what, call) in [("detach", ""), ("call", "call made\n")] {
+                assert_eq!(
+                    run_driver("hostexit", &[how, order, what]),
+                    (
+                        format!(
+                            "{call}detached\n{call}detached\n{call}detached\njoined\nterminated\n"
+                        ),
+                        String::new(),
+                        0
+                    ),
+                    "{how} {order} {what}"
+                );
+            }
+        }
     }
 }
 

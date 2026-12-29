@@ -261,7 +261,7 @@ pub(crate) fn withdraw_recall(island: Island) {
     // by its claim of the vacancy above, whose maker derived the pointer from
     // its own borrow before it vacated, as in `wait_served`; every other
     // thread's borrow is idle meanwhile. The borrow ends here.
-    unsafe { root.as_mut() }.withdraw_recall(std::thread::current().id());
+    unsafe { root.as_mut() }.withdraw_recall(crate::baton::this_thread());
 }
 
 /// On a thread that lent the baton for a callback and was handed a vacancy
