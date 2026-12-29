@@ -214,8 +214,16 @@ until it has ended, as LINEOUT's does. The characters of one write stay
 together: another activity's write, read or close of the same stream object
 waits for it, and the write is made as one call of the system, so that what the
 system writes in one piece, such as an append or a short write to a pipe, stays
-in one piece. A halt that comes during the write is raised once the write has
-ended. A test shows this, since the wait needs a reader outside the program.
+in one piece. A halt that comes during a write to a file is raised once the
+write has ended. A halt ends a write to a pipe or FIFO that waits for room, a
+halt that a signal asks for as well as a `halt` of the activity's message or one
+that native code asks for, as a write that fails: CHAROUT answers the count of
+all its characters and LINEOUT 1, the state is `ERROR` with the system's reason
+for the interrupted write, NOTREADY is raised, and the HALT is taken at the end
+of the clause that waited (Deviation 10). How many of the characters reached the
+pipe is not specified, and those that did stay there for its reader. ooRexx goes
+on waiting. A test shows this, since the wait needs a reader outside the
+program.
 
 ## The standard streams
 

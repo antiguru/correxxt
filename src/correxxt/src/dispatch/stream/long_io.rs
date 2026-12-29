@@ -8,7 +8,13 @@
 //! the write has ended, and the bytes of one write stay together. A write is not cut into pieces:
 //! an append that the system makes in one go, and a write to a pipe of no more than the pipe
 //! writes at once, reach the file as they did.
+//!
+//! A halt ends a write to a pipe or FIFO that waits for room: the writing thread is signalled
+//! until it has stopped, as a halted FIFO open's helper is, and the write fails as an interrupted
+//! call does (`r[bif.charout.apart]`). A write to a file is not broken off: it ends on its own.
 
+#[cfg(unix)]
+use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(any(unix, windows))]
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -79,6 +85,20 @@ struct Apart {
     len: usize,
     /// The answer of a write that fails.
     failed: Vec<u8>,
+    /// What a halt ends the write with, for a write to a pipe or FIFO.
+    #[cfg(unix)]
+    halting: Option<Halting>,
+}
+
+/// What a halt of a write to a pipe or FIFO needs: the flag that has the write stop, and the
+/// thread that writes, to signal while it writes.
+#[cfg(unix)]
+struct Halting {
+    stop: Arc<AtomicBool>,
+    writer: Arc<Mutex<Option<crate::signal::Interrupter>>>,
+    /// How often a halt has signalled the writer without the write's having ended; 0 where no
+    /// halt is being served.
+    tries: u32,
 }
 
 /// Writes `bytes` at `at` (1-based) with `open`, which the caller has taken off the stream
@@ -118,9 +138,32 @@ fn run_apart(
     let mark = EndMark::unregistered();
     let len = bytes.len();
     let (posted, ended) = (Arc::clone(&done), Arc::clone(&mark));
+    #[cfg(unix)]
+    let halting = open.transient.then(|| Halting {
+        stop: Arc::new(AtomicBool::new(false)),
+        writer: Arc::new(Mutex::new(None)),
+        tries: 0,
+    });
+    #[cfg(unix)]
+    let signalled = halting
+        .as_ref()
+        .map(|halting| (Arc::clone(&halting.stop), Arc::clone(&halting.writer)));
     worker.run(Box::new(move || {
         let mut open = open;
+        #[cfg(unix)]
+        if let Some((stop, writer)) = &signalled {
+            *writer.lock().unwrap_or_else(PoisonError::into_inner) =
+                Some(crate::signal::Interrupter::here());
+            open.stop_writes_on(Some(Arc::clone(stop)));
+        }
         let result = write_open(&mut open, at, &bytes);
+        // Once the writer is taken back under its lock no signal reaches this thread, which
+        // goes on to the pool's next work; one sent before is taken before the lock is.
+        #[cfg(unix)]
+        if let Some((_, writer)) = &signalled {
+            *writer.lock().unwrap_or_else(PoisonError::into_inner) = None;
+            open.stop_writes_on(None);
+        }
         *posted.lock().unwrap_or_else(PoisonError::into_inner) = Some((open, result));
         ended.end();
     }));
@@ -138,19 +181,29 @@ fn run_apart(
         at,
         len,
         failed,
+        #[cfg(unix)]
+        halting,
     };
     park_external_native(interp, mark, Box::new(apart), receiver, written)
 }
 
 /// [`write()`]'s continuation, once its activity has woken: the answer once the pool thread has
-/// written, after which the stream's guard lock is released. Nothing ends the write before that:
-/// a halt that wakes the activity first is raised once the write has answered.
+/// written, after which the stream's guard lock is released. A halt that wakes the activity first
+/// is raised once the write has answered; on a pipe or FIFO it signals the writer, after each
+/// short pause off the baton, until the write has ended, so that a write that waits for room
+/// fails as interrupted. Where the signals do not end it within [`super::FIFO_HALT_TRIES`] pauses,
+/// the write goes on until it ends on its own.
 #[cfg(any(unix, windows))]
 fn written(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Failure> {
-    let Some((_, held)) = take_external(interp) else {
+    let Some((ended, held)) = take_external(interp) else {
         return Err(crate::Loud::scheduler_inconsistency("a write resumed with no wait").into());
     };
     let mut apart = apart(held)?;
+    // Only a pipe's write on Unix is signalled when a halt comes.
+    #[cfg(unix)]
+    let mut halted = ended.halted;
+    #[cfg(not(unix))]
+    let _ = ended;
     // A continuation the root driver resumed records its next park; one a pinned wait resumed
     // waits here, in a loop, so that no wait nests in another.
     let pinned = !interp.activity.resuming;
@@ -163,18 +216,28 @@ fn written(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Fail
         {
             break done;
         }
+        #[cfg(unix)]
+        let pause = signal_writer(&mut apart, halted).map(|pause| interp.now() + pause);
+        #[cfg(not(unix))]
+        let pause = None;
         let mark = Arc::clone(&apart.mark);
         if !pinned {
-            return park_external(interp, Vec::new(), None, mark, apart, receiver, written);
+            return park_external(interp, Vec::new(), pause, mark, apart, receiver, written);
         }
-        let (_, held) = crate::builtin::rxsock::wait_external_pinned(
+        let (again, held) = crate::builtin::rxsock::wait_external_pinned(
             interp,
             Vec::new(),
-            None,
+            pause,
             mark,
             apart,
             receiver,
         )?;
+        #[cfg(unix)]
+        {
+            halted = again.halted;
+        }
+        #[cfg(not(unix))]
+        let _ = again;
         apart = self::apart(held)?;
     };
     let guard = apart.guard;
@@ -188,6 +251,39 @@ fn written(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Fail
         interp.release_guard(crate::guards::GuardKey { object, scope });
     }
     answered
+}
+
+/// Signals the thread that writes to a pipe or FIFO where a halt is being served, `halted` saying
+/// that one has just come: the pause until the next signal, or `None` where none is due.
+#[cfg(unix)]
+fn signal_writer(apart: &mut Apart, halted: bool) -> Option<std::time::Duration> {
+    let halting = apart.halting.as_mut()?;
+    if halted {
+        halting.tries = halting.tries.max(1);
+    }
+    if halting.tries == 0 {
+        return None;
+    }
+    if halting.tries > super::FIFO_HALT_TRIES {
+        // The signal does not reach the write, as where the process blocks it: the write goes on
+        // until it ends, and the halt is raised then.
+        halting.stop.store(false, Ordering::SeqCst);
+        halting.tries = 0;
+        return None;
+    }
+    // The flag first, so that a write the signal ends, or one that it finds just ended short,
+    // stops; a signal that comes before the write has begun to wait is sent again.
+    halting.stop.store(true, Ordering::SeqCst);
+    if let Some(writer) = halting
+        .writer
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .as_ref()
+    {
+        writer.interrupt();
+    }
+    halting.tries += 1;
+    Some(super::FIFO_HALT_PAUSE)
 }
 
 /// The state a write's wait held, back from the wait.
@@ -216,10 +312,21 @@ fn finish(
     match result {
         Ok(()) => Ok(Some(interp.text(b"0"))),
         Err(error) => {
-            let errno = error.raw_os_error().unwrap_or(0);
+            let errno = error.raw_os_error().unwrap_or(interrupted(&error));
             notready(interp, receiver, StreamStatus::Error(errno), failed)
         }
     }
+}
+
+/// The error number of `error` that has none: `EINTR` for a write that a halt stopped after the
+/// system had ended it short, 0 otherwise.
+fn interrupted(error: &std::io::Error) -> i32 {
+    #[cfg(unix)]
+    if error.kind() == std::io::ErrorKind::Interrupted {
+        return libc::EINTR;
+    }
+    let _ = error;
+    0
 }
 
 #[cfg(test)]

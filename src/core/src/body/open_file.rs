@@ -37,6 +37,8 @@ struct Rare {
     /// The byte offset where the descriptor belongs and has yet to be put
     /// ([`OpenFile::leave_at`]).
     pending_offset: Option<u64>,
+    /// See [`OpenFile::stop_writes_on`].
+    stop: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
 }
 
 /// The descriptor an open stream holds, with the logical positions one
@@ -423,6 +425,24 @@ impl OpenFile {
         Ok(())
     }
 
+    /// Has a write that the system breaks off, or ends short, stop once `stop` is set, failing
+    /// with [`std::io::ErrorKind::Interrupted`], where it would otherwise go on with the rest;
+    /// `None` takes that back. A writer on another thread sets `stop` and then signals the thread
+    /// that writes, so that a write that waits for room in a pipe ends.
+    pub fn stop_writes_on(&mut self, stop: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>) {
+        if stop.is_some() || self.rare.is_some() {
+            self.rare.get_or_insert_default().stop = stop;
+        }
+    }
+
+    /// Whether a write is to stop ([`OpenFile::stop_writes_on`]).
+    fn stopping(&self) -> bool {
+        self.rare
+            .as_ref()
+            .and_then(|rare| rare.stop.as_ref())
+            .is_some_and(|stop| stop.load(std::sync::atomic::Ordering::SeqCst))
+    }
+
     /// Writes `bytes` to the file, and answers how many of them it took.
     fn write_through(&mut self, offset: u64, bytes: &[u8]) -> (usize, std::io::Result<()>) {
         use std::io::{Error, ErrorKind, Seek, SeekFrom, Write};
@@ -436,8 +456,18 @@ impl OpenFile {
         while written < bytes.len() {
             match self.file.write(&bytes[written..]) {
                 Ok(0) => return (written, Err(Error::from(ErrorKind::WriteZero))),
-                Ok(count) => written += count,
-                Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                Ok(count) => {
+                    written += count;
+                    // A write the system ended short goes on with the rest, unless it is to stop.
+                    if written < bytes.len() && self.stopping() {
+                        return (written, Err(Error::from(ErrorKind::Interrupted)));
+                    }
+                }
+                Err(error) if error.kind() == ErrorKind::Interrupted => {
+                    if self.stopping() {
+                        return (written, Err(error));
+                    }
+                }
                 Err(error) => return (written, Err(error)),
             }
         }

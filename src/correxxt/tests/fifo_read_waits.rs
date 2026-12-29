@@ -260,3 +260,63 @@ fn a_halt_of_the_message_ends_the_read() {
         );
     }
 }
+
+/// **A `halt` of the message ends a CHAROUT or LINEOUT that waits for room in a FIFO as a write
+/// that fails** (Deviation 10): NOTREADY with the state `ERROR:4`, after the HALT's own trap,
+/// as a halted read does. The FIFO is opened for reading and writing by the program, which reads
+/// nothing, or for writing alone, with a reader that reads nothing; either way the write fills
+/// it and waits. ooRexx goes on waiting.
+// spec: bif.charout.apart
+#[test]
+fn a_halt_of_the_message_ends_a_write_that_waits_for_room() {
+    for (name, open, write, state) in [
+        (
+            "charout-both",
+            "s~open('both')",
+            "s~charout(copies('x', 300000))",
+            "s~description",
+        ),
+        (
+            "lineout-both",
+            "s~open('both')",
+            "s~lineout(copies('x', 300000))",
+            "s~description",
+        ),
+        (
+            "charout-function",
+            "address system 'sleep 3 < f &'; call stream 'f', 'c', 'open write'",
+            "charout('f', copies('x', 300000))",
+            "stream('f', 'd')",
+        ),
+    ] {
+        let dir = fixture(
+            &format!("fifo-write-halt-{name}"),
+            &format!(
+                "s = .stream~new('f')\n\
+                 {open}\n\
+                 q = .queue~new\n\
+                 m = .message~new(.wr~new, 'go', 'i', s, q)\n\
+                 m~start\n\
+                 do while q~items = 0; call syssleep 0.01; end\n\
+                 call syssleep 0.3\n\
+                 m~halt\n\
+                 say 'result:' m~result\n\
+                 ::class wr\n\
+                 ::method go\n\
+                 \x20 use arg s, q\n\
+                 \x20 signal on notready\n\
+                 \x20 call on halt name h\n\
+                 \x20 q~queue('begun')\n\
+                 \x20 r = {write}\n\
+                 \x20 return 'wrote' r\n\
+                 notready: return {state}\n\
+                 h: say 'halted'; return\n"
+            ),
+        );
+        assert_eq!(
+            output(&dir),
+            "halted\nresult: ERROR:4 Interrupted system call\n",
+            "{name}"
+        );
+    }
+}

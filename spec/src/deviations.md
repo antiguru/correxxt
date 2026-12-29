@@ -116,7 +116,11 @@ sent to the message an activity runs ends that activity's LINEIN, CHARIN, CHARS
 or LINES waiting for input of a named pipe, and its LINEIN or CHARIN waiting for
 the standard input, in the same way, with the state `ERROR:4` for LINEIN and
 CHARIN, each keeping
-what it had taken for the next read, as on a signal; ooRexx goes on waiting. Such
+what it had taken for the next read, as on a signal; ooRexx goes on waiting.
+A halt, by a signal, by a message's `halt` or by native code, ends a CHAROUT or
+LINEOUT that waits for room in a pipe or FIFO as a write that fails, with the
+state `ERROR:4`, where ooRexx goes on waiting
+([the CHAROUT rule](r:bif.charout.apart)). Such
 a `halt` ends the activity's wait in SysSleep, for a GUARD WHEN condition, for a
 semaphore or for a command too, as a signal's halt does, and ooRexx takes it
 only once the wait has ended. A `halt` sent to a message, or one that native
