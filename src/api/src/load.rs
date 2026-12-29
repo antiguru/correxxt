@@ -591,7 +591,7 @@ static EMBEDDING_WAIT: std::sync::OnceLock<fn(usize)> = std::sync::OnceLock::new
 /// that context reaches its call ([`crate::ffi::attach_current_thread`]).
 #[must_use]
 pub fn embedding_library(wait: fn(usize)) -> Library {
-    let _ = EMBEDDING_WAIT.set(wait);
+    crate::once::once(&EMBEDDING_WAIT, || wait);
     routines_only(&[("WAIT", embedding_wait)])
 }
 

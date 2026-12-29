@@ -137,6 +137,16 @@ pub struct Body {
     encoded: Option<&'static [u8]>,
 }
 
+/// The lock that every [`Body`] is decoded under. A thread that forks the
+/// process holds it until the fork is over: a body that another thread was
+/// decoding would stay half decoded in the child.
+pub fn decoding() -> std::sync::MutexGuard<'static, ()> {
+    static DECODING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    DECODING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 impl Body {
     /// A body that is already decoded.
     pub fn new(code: CodeBody) -> Self {
@@ -170,6 +180,10 @@ impl std::ops::Deref for Body {
     type Target = CodeBody;
 
     fn deref(&self) -> &CodeBody {
+        if let Some(decoded) = self.decoded.get() {
+            return decoded;
+        }
+        let _decoding = decoding();
         self.decoded.get_or_init(|| {
             let encoded = self.encoded.expect("a body is decoded or holds its image");
             crate::image::decode_body(encoded, None)

@@ -2404,15 +2404,64 @@ fn a_forked_child_of_a_host_runs_programs() {
     );
 }
 
+/// How many children of the host in `mode` answer, of those `hostforks.cpp` forks.
+fn answering_children(mode: &[&str]) -> Answer {
+    assert_rxapi();
+    run_driver("hostforks", mode)
+}
+
 /// A host forks while another thread of it runs programs: each child has a timer, a connection to
 /// the service and the locks it needs, and keeps the function that the host registered.
 #[test]
 fn a_child_forked_beside_a_running_program_runs_programs() {
-    assert_rxapi();
     assert_eq!(
-        run_driver("hostforks", &[]),
-        ("100 of 100\n".to_owned(), String::new(), 0)
+        answering_children(&["programs"]),
+        ("100 answered\n".to_owned(), String::new(), 0)
     );
+}
+
+/// A host forks while another thread of it starts commands, which macOS does under a lock.
+#[test]
+fn a_child_forked_beside_a_command_starts_commands() {
+    assert_eq!(
+        answering_children(&["commands"]),
+        ("50 answered\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// A host forks while another thread of it hashes passwords, which macOS does under a lock.
+#[test]
+fn a_child_forked_beside_a_password_hash_makes_hashes() {
+    assert_eq!(
+        answering_children(&["hashes"]),
+        ("50 answered\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// A host forks while another thread's program waits to write standard output, and while one waits
+/// to read standard input: the child's program uses its own.
+#[test]
+fn a_child_forked_beside_a_waiting_standard_stream_uses_its_own() {
+    for mode in ["output", "input"] {
+        assert_eq!(
+            answering_children(&[mode]),
+            ("1 answered\n".to_owned(), String::new(), 0),
+            "{mode}"
+        );
+    }
+}
+
+/// A host forks while another thread of it runs the process's first program, at 100 moments of it:
+/// what the process makes once is whole in the child.
+#[test]
+fn a_child_forked_beside_the_first_program_runs_programs() {
+    for microseconds in ["1", "10", "100"] {
+        assert_eq!(
+            answering_children(&["first", microseconds]),
+            ("100 answered\n".to_owned(), String::new(), 0),
+            "{microseconds} microseconds later each time"
+        );
+    }
 }
 
 /// An embedding host lowers the limit on its stack after its first call: a call that recurses

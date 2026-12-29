@@ -7,7 +7,10 @@
 #![allow(non_snake_case)]
 
 use std::ffi::{CStr, c_char, c_void};
+#[cfg(windows)]
 use std::sync::OnceLock;
+#[cfg(unix)]
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use correxxt_api::layout::{
     CONSTRXSTRING, REXXPFN, RXSTRING, RexxLegacyQueueTime, RexxQueueTime, RexxReturnCode,
@@ -19,24 +22,28 @@ use correxxt_api::layout::{
 /// there is no state to answer from.
 #[cfg(unix)]
 fn target(name: &CStr) -> *mut c_void {
-    static LIBREXX: OnceLock<usize> = OnceLock::new();
-    let handle = *LIBREXX.get_or_init(|| {
+    // Two threads may both ask the loader, which gives them the same handle. A
+    // `OnceLock` would stay half filled in a child forked meanwhile.
+    static LIBREXX: AtomicUsize = AtomicUsize::new(0);
+    let mut handle = LIBREXX.load(Ordering::Acquire);
+    if handle == 0 {
         let beside = env!("REXX_LIBREXX_BESIDE");
         let Ok(soname) = std::ffi::CString::new(beside) else {
             failed("the name of librexx holds a NUL");
         };
         // SAFETY: `soname` is NUL-terminated; `RTLD_NOLOAD` maps nothing new.
-        let mut handle =
+        let mut opened =
             unsafe { libc::dlopen(soname.as_ptr(), libc::RTLD_NOW | libc::RTLD_NOLOAD) };
-        if handle.is_null() {
+        if opened.is_null() {
             // SAFETY: as above; loading the library runs only its own initialisers.
-            handle = unsafe { libc::dlopen(soname.as_ptr(), libc::RTLD_NOW) };
+            opened = unsafe { libc::dlopen(soname.as_ptr(), libc::RTLD_NOW) };
         }
-        if handle.is_null() {
+        if opened.is_null() {
             failed(&format!("{beside} is not loaded and cannot be"));
         }
-        handle.expose_provenance()
-    });
+        handle = opened.expose_provenance();
+        LIBREXX.store(handle, Ordering::Release);
+    }
     // SAFETY: `handle` came from `dlopen` and is never closed; `name` is NUL-terminated.
     let symbol =
         unsafe { libc::dlsym(std::ptr::with_exposed_provenance_mut(handle), name.as_ptr()) };

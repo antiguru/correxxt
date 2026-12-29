@@ -314,7 +314,7 @@ pub fn instance_key() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};
     static BASE: OnceLock<u64> = OnceLock::new();
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let base = *BASE.get_or_init(|| {
+    let base = *crate::once::once(&BASE, || {
         std::collections::hash_map::RandomState::new()
             .build_hasher()
             .finish()

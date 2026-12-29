@@ -56,6 +56,8 @@ pub(crate) struct Registered {
 static ENTRY_POINTS: Mutex<Vec<Registered>> = Mutex::new(Vec::new());
 
 pub(crate) fn entry_points() -> MutexGuard<'static, Vec<Registered>> {
+    #[cfg(unix)]
+    crate::signal::watch_forks();
     ENTRY_POINTS
         .lock()
         .expect("the registrations' critical sections cannot panic")

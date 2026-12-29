@@ -144,7 +144,7 @@ const STDIN_CHUNK: usize = 8 * 1024;
 pub(crate) fn read_stdin_chunk() -> Vec<u8> {
     let mut chunk = vec![0u8; STDIN_CHUNK];
     let read = loop {
-        match std::io::stdin().lock().read(&mut chunk) {
+        match crate::standard_streams::read_input(&mut chunk) {
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
             read => break read.unwrap_or(0),
         }

@@ -13,7 +13,7 @@
 use std::cell::{Cell, RefCell};
 use std::os::fd::RawFd;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
-use std::sync::{Mutex, MutexGuard, Once, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 /// The signals that halt every live interpreter, each with whether it is
 /// installed over an ignored action too.
@@ -100,19 +100,28 @@ pub(crate) fn flush_c_streams() {
 #[must_use]
 pub(crate) struct Installed(u32);
 
+/// Whether [`watch_forks`] has registered its functions.
+static WATCHED: AtomicBool = AtomicBool::new(false);
+
 /// Has each fork from now on run [`before_fork`], [`in_parent`] and
-/// [`in_child`].
+/// [`in_child`]. Each function that a host calls comes here before it takes a
+/// lock that a child needs.
 pub(crate) fn watch_forks() {
-    static FORKS: Once = Once::new();
-    FORKS.call_once(|| {
-        // SAFETY: the three functions take no argument, live as long as the
-        // library, and do only what a fork's handlers may (their own notes).
-        // Where the registration fails, a child keeps the signal handlers and
-        // what its parent's threads held.
-        unsafe {
-            libc::pthread_atfork(Some(before_fork), Some(in_parent), Some(in_child));
-        }
-    });
+    if WATCHED.load(Ordering::Acquire) {
+        return;
+    }
+    // Two threads may both register them, and so may a child whose parent's
+    // thread was here at the fork: a fork then runs each function twice, and
+    // the second time does nothing. A lock around this would stay held there.
+    //
+    // SAFETY: the three functions take no argument, live as long as the
+    // library, and do only what a fork's handlers may (their own notes).
+    // Where the registration fails, a child keeps the signal handlers and
+    // what its parent's threads held.
+    unsafe {
+        libc::pthread_atfork(Some(before_fork), Some(in_parent), Some(in_child));
+    }
+    WATCHED.store(true, Ordering::Release);
 }
 
 /// Installs the handlers where they are not, with `wake` as the socket they
@@ -151,8 +160,13 @@ struct Forking {
 /// be done with them. The installation comes last: an instance's end drops an
 /// [`Installed`].
 extern "C" fn before_fork() {
+    // Where this runs the functions are registered, which they can't be again
+    // from within one.
+    WATCHED.store(true, Ordering::Release);
     let _ = FORKING.try_with(|forking| {
-        if let Ok(mut forking) = forking.try_borrow_mut() {
+        if let Ok(mut forking) = forking.try_borrow_mut()
+            && forking.is_none()
+        {
             let held = crate::forks::hold();
             *forking = Some(Forking {
                 installation: installation(),
@@ -445,7 +459,7 @@ fn interrupting() -> libc::c_int {
     libc::SIGURG
 }
 
-static INTERRUPT_INSTALL: Once = Once::new();
+static INTERRUPT_INSTALL: OnceLock<()> = OnceLock::new();
 
 extern "C" fn interrupted(_: libc::c_int) {}
 
@@ -461,7 +475,7 @@ impl Interrupter {
     /// This thread, with the do-nothing handler installed once per process
     /// where the signal's action is the default.
     pub(crate) fn here() -> Interrupter {
-        INTERRUPT_INSTALL.call_once(|| {
+        correxxt_api::once::once(&INTERRUPT_INSTALL, || {
             // SAFETY: as `install_where_unset`; the handler does nothing.
             unsafe {
                 let mut previous: libc::sigaction = std::mem::zeroed();

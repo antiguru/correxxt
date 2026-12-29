@@ -152,12 +152,11 @@ fn with_streams(invocation: Invocation, unbuffered: bool) -> Invocation {
         .with_sinks(crate::Sinks {
             stdout: Box::new(|bytes| {
                 crate::flush_c_streams();
-                let mut stdout = std::io::stdout();
-                stdout.write_all(bytes).and_then(|()| stdout.flush())
+                crate::standard_streams::write_output(bytes)
             }),
             stderr: Box::new(|bytes| {
                 crate::flush_c_streams();
-                std::io::stderr().write_all(bytes)
+                crate::standard_streams::write_error(bytes)
             }),
             stdout_terminal: std::io::stdout().is_terminal(),
             unbuffered: unbuffered || crate::unbuffered_requested(),

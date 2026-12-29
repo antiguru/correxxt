@@ -321,8 +321,11 @@ table, not guessed.
   doesn't live there. A signal that no program takes as a HALT is left to them.
 * **Forks.** A host may fork while other threads of it run programs, and run programs in the child
   (`src/correxxt/src/forks.rs`). What a thread of the process serves (the timer, the connection to
-  the service, the socket reactor, the pools for lookups and TLS) each process makes for itself.
-  The locks on what the child has from its parent are held over the fork.
+  the service, the socket reactor, the pools for lookups and TLS) each process makes for itself,
+  as it does the locks on its standard streams, which a thread holds while it waits for input. The
+  locks on what the child has from its parent are held over the fork, and so is the one under which
+  a process makes its tables (`correxxt_api::once`): a `static` `OnceLock` or `LazyLock` of its own
+  could stay half filled in the child.
 * **Rexx semantics.** Guard locks per object and scope, FIFO, with deadlock detection raising
   98.905; `GUARD WHEN` re-evaluates on a set or drop of a variable it names; `REPLY` splits the
   continuation into a new activity, moving its frames; `.context~thread` numbers reuse freed ones

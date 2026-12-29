@@ -260,6 +260,9 @@ mod signal;
 // What a forked child has of its own, and the locks held over a fork.
 mod forks;
 
+// The process's standard streams, each under a lock that a forked child has anew.
+mod standard_streams;
+
 // The baton, and the synchronisation shim it, the inbox and the timer use.
 mod baton;
 mod sync;
@@ -5959,15 +5962,12 @@ pub(crate) fn run_instance(
     // After what the embedding C program wrote through stdio, in that order.
     interp.sinks = Some(Sinks {
         stdout: Box::new(|bytes| {
-            use std::io::Write;
             signal::flush_c_streams();
-            let mut stdout = std::io::stdout();
-            stdout.write_all(bytes).and_then(|()| stdout.flush())
+            standard_streams::write_output(bytes)
         }),
         stderr: Box::new(|bytes| {
-            use std::io::Write;
             signal::flush_c_streams();
-            std::io::stderr().write_all(bytes)
+            standard_streams::write_error(bytes)
         }),
         stdout_terminal,
         unbuffered,

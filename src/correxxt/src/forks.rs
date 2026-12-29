@@ -4,8 +4,11 @@
 //! another thread held stays held there, and a thread that serves the process is gone. What such
 //! a thread serves is a [`PerProcess`], which the child makes anew. A lock on what the child
 //! needs or can use of its parent's, such as the entry points the host registered, is held by the
-//! thread that forks until the fork is over ([`hold`]).
+//! thread that forks until the fork is over ([`hold`]). So is the lock under which
+//! [`correxxt_api::once`] makes what a process makes once.
 
+#[cfg(unix)]
+use correxxt_api::once::once;
 #[cfg(unix)]
 use std::sync::MutexGuard;
 use std::sync::OnceLock;
@@ -69,7 +72,8 @@ impl<T> PerProcess<T> {
             (at.owner).compare_exchange(0, mine, Ordering::Relaxed, Ordering::Relaxed)
             && owner != mine
         {
-            at = (at.forked).get_or_init(|| Box::new(PerProcess::new(at.make)));
+            let next: &Box<_> = once(&at.forked, || Box::new(PerProcess::new(at.make)));
+            at = next;
         }
         at.value.get_or_init(at.make)
     }
@@ -83,25 +87,31 @@ pub(crate) struct Held {
     round: MutexGuard<'static, crate::libraries::Round>,
     _parses: MutexGuard<'static, crate::loaded::Parses>,
     _template: MutexGuard<'static, crate::template::State>,
-    _api: correxxt_api::ffi::Held,
     _reserved: correxxt_rxapi::reserved::Held,
+    _inheritance: correxxt_rxapi::inheritance::Held,
+    _decoding: MutexGuard<'static, ()>,
+    _api: correxxt_api::ffi::Held,
 }
 
 /// Locks what the child needs whole, waiting for other threads to be done with it. No thread
 /// forks while it holds one of these locks, and a thread that holds one takes another only in
-/// this order. The interpreter's own library is read here if it isn't yet, so that no other
-/// thread is reading it at the fork.
+/// this order. What is made once without a lock of its own is made here if it isn't yet, so
+/// that no other thread is making it at the fork.
 #[cfg(unix)]
 pub(crate) fn hold() -> Held {
     let _ = crate::loaded::library();
+    let _ = correxxt_parse::keywords::table();
+    let _ = (std::io::stdin(), std::io::stdout());
     Held {
         _entry_points: crate::capi::entry_points(),
         _embedding: crate::embedding::hold(),
         round: crate::libraries::round(),
         _parses: crate::loaded::parses(),
         _template: crate::template::state(),
-        _api: correxxt_api::ffi::hold(),
         _reserved: correxxt_rxapi::reserved::hold(),
+        _inheritance: correxxt_rxapi::inheritance::hold(),
+        _decoding: correxxt_parse::decoding(),
+        _api: correxxt_api::ffi::hold(),
     }
 }
 

@@ -51,7 +51,7 @@ impl Watch {
 
     pub(crate) fn new() -> Watch {
         static SHARED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let shared = *SHARED.get_or_init(|| {
+        let shared = *correxxt_api::once::once(&SHARED, || {
             std::thread::available_parallelism().map_or(true, |processors| processors.get() == 1)
         });
         Watch {

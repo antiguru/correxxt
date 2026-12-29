@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use crate::forks::PerProcess;
+use correxxt_api::once::{making, once};
 use correxxt_rxapi::client::{Session, connect};
 use correxxt_rxapi::message::code::NO_SERVICE;
 use correxxt_rxapi::message::wire::PROTOCOL_VERSION;
@@ -32,7 +33,9 @@ static SERVICE: OnceLock<(PathBuf, PathBuf)> = OnceLock::new();
 /// the one `REXX_API_DIR` or the defaults name: for an embedding, such as a test harness, whose
 /// programs must not reach the user's service. `false` where the process already chose one.
 pub fn use_api_service(dir: &Path, daemon: &Path) -> bool {
-    CLIENT.get().get().is_none()
+    let chosen = CLIENT.get().get().is_some();
+    let _making = making();
+    !chosen
         && SERVICE
             .set((dir.to_path_buf(), daemon.to_path_buf()))
             .is_ok()
@@ -49,7 +52,7 @@ fn chosen_dir() -> PathBuf {
 /// This process's session queue.
 pub(crate) fn session() -> Session {
     static SESSION: OnceLock<Session> = OnceLock::new();
-    *SESSION.get_or_init(Session::of_process)
+    *once(&SESSION, Session::of_process)
 }
 
 pub(crate) fn has_shared_session() -> bool {

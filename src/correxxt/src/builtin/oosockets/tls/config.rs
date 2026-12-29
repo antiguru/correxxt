@@ -33,7 +33,9 @@ use crate::forks::PerProcess;
 /// The cryptography every configuration uses: `aws-lc-rs`'s.
 pub(crate) fn provider() -> Arc<CryptoProvider> {
     static PROVIDER: OnceLock<Arc<CryptoProvider>> = OnceLock::new();
-    Arc::clone(PROVIDER.get_or_init(|| Arc::new(rustls::crypto::aws_lc_rs::default_provider())))
+    Arc::clone(correxxt_api::once::once(&PROVIDER, || {
+        Arc::new(rustls::crypto::aws_lc_rs::default_provider())
+    }))
 }
 
 /// The versions of TLS from `oldest` to `newest`
