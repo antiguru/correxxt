@@ -43,7 +43,28 @@ pub(crate) fn file_copy(
     check_arity(args, 2)?;
     let from = path_argument(interp, args, 1)?;
     let to = path_argument(interp, args, 2)?;
-    let code = copy_file(&from, &to);
+    let long = holds_a_megabyte(&from);
+    apart_where(interp, long, move || copy_file(&from, &to))
+}
+
+/// Whether the file `path` holds a megabyte or more, for its copy or move to run on a pool thread,
+/// so that the other activities run meanwhile (`r[util.sysfilecopy.apart]`).
+fn holds_a_megabyte(path: &[u8]) -> bool {
+    rustix::fs::stat(path).is_ok_and(|stat| stat.st_size >= 1 << 20)
+}
+
+/// The answer of `work`, a copy or move: run on a pool thread where `long`.
+fn apart_where(
+    interp: &mut Interp,
+    long: bool,
+    work: impl FnOnce() -> i32 + Send + 'static,
+) -> Result<ObjRef, Failure> {
+    if long {
+        return crate::builtin::apart::run(interp, work, |interp, code| {
+            Ok(answer(interp, code.into()))
+        });
+    }
+    let code = work();
     Ok(answer(interp, code.into()))
 }
 
@@ -56,8 +77,8 @@ pub(crate) fn file_move(
     check_arity(args, 2)?;
     let from = path_argument(interp, args, 1)?;
     let to = path_argument(interp, args, 2)?;
-    let code = move_file(&from, &to);
-    Ok(answer(interp, code.into()))
+    let long = holds_a_megabyte(&from);
+    apart_where(interp, long, move || move_file(&from, &to))
 }
 
 /// Gives the entry `from` the name `to` (`util.sysfilemove.*`): 0, or the system's number of the error.

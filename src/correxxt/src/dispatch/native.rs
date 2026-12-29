@@ -233,7 +233,7 @@ static LIBRARY_REXX_METHODS: &[NativeExternal] = &[
         super::stream::query_position,
         Receiver::Read,
     ),
-    implemented(
+    scoped(
         "stream_charout",
         Family::Stream,
         Arity::Counted,
@@ -254,7 +254,7 @@ static LIBRARY_REXX_METHODS: &[NativeExternal] = &[
         super::stream::linein,
         Receiver::Read,
     ),
-    implemented(
+    scoped(
         "stream_lineout",
         Family::Stream,
         Arity::Counted,

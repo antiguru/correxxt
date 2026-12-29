@@ -895,8 +895,12 @@ runs a clause either; they go on once it returns. In ooRexx the other activities
 run, as [its rule](r:bif.stream.open.fifo) says, and so do LINEIN, CHARIN,
 CHARS, LINES and ARRAYIN waiting for input of a named pipe, also one opened as
 a stream of records ([the LINEIN
-rule](r:bif.linein.transient), [the CHARIN rule](r:bif.charin.transient)). A test shows
-this, since the wait needs a writer outside the program.
+rule](r:bif.linein.transient), [the CHARIN rule](r:bif.charin.transient)). So
+do CHAROUT and LINEOUT of a megabyte or more, and a write to a pipe or FIFO that
+has no room ([the CHAROUT rule](r:bif.charout.apart)), and SysFileCopy and
+SysFileMove of a file of a megabyte or more ([the SysFileCopy
+rule](r:util.sysfilecopy.apart)). A test shows this, since
+the wait needs a writer or a reader outside the program.
 
 r[conc.activities.deviation.20]
 A wait that no other activity, alarm, ticker or call can end is refused, and
