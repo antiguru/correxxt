@@ -377,13 +377,25 @@ call sysfiledelete 'n3zqidle.rex'
 <pre><code class="language-output">rc 0 waited 0
 main ends
 </code></pre>
+<div class="rule" id="r-native.threads.end.root"><a href="#r-native.threads.end.root">[native.threads.end.root]</a></div>
+<p>A call that the thread which created the instance makes through the
+instance's own thread context, such as a <code>CallRoutine</code> that runs Rexx code,
+and that is running when another thread calls <code>Terminate</code>, runs to its end:
+<code>Terminate</code> answers once that call has answered, on each thread that calls
+it, and the call answers what its routine returned. ooRexx's <code>Terminate</code>
+returns at once, and the call goes on to its end (<a href="../deviations.html#deviation-176">Deviation 176</a>). The example needs an embedding that calls <code>Terminate</code>,
+which the <code>rexx</code> command does not, so the tests of this rule run one instead.</p>
 <div class="rule" id="r-native.threads.end.deviation.176"><a href="#r-native.threads.end.deviation.176">[native.threads.end.deviation.176]</a> <a class="deviation-link" href="../deviations.html#deviation-176">Deviation 176</a></div>
 <p>A thread that is still attached when the embedding calls <code>Terminate</code> can send
 no message afterwards: each send through its context is refused, answers the
 failure value of the member and runs nothing, and <code>DetachThread</code> from that
 thread returns (<a href="../deviations.html#deviation-176">Deviation
-176</a>).
-ooRexx runs the message and answers its result. The example needs an
+176</a>). The same holds for the thread context that created the instance: once
+<code>Terminate</code> has been called, a call through it is refused in the same way,
+also while a call it made earlier is still running.
+ooRexx runs the message and answers its result. Through the creating thread's
+context it runs the call while an earlier one is still running, and ends the
+process otherwise. The example needs an
 embedding that calls <code>Terminate</code>, which the <code>rexx</code> command does not, so the
 tests of this rule run one instead.</p>
 <blockquote>

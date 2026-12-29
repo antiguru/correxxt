@@ -1528,6 +1528,14 @@ make callbacks through its context, and each one is refused: it answers the
 failure value of the member, runs nothing, and does not wait. The interpreter
 no longer exists once <code>Terminate</code> returns. ooRexx runs such a callback and
 answers its result.</p>
+<p>The thread context that <code>RexxCreateInterpreter</code> gave the creating thread is
+refused in the same way once <code>Terminate</code> has been called, also while a call
+that the creating thread made through it earlier is still running. ooRexx runs
+a call through that context while the earlier call is still running, and ends
+the process with an uncaught exception where no call was running when
+<code>Terminate</code> returned. A <code>Terminate</code> from another thread returns only once
+such a call has answered; ooRexx's returns at once, and the call goes on to
+its end. This paragraph was ruled by the owner on 2026-12-29 (#2413).</p>
 <p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.end.deviation.176"><code>native.threads.end.deviation.176</code></a>.</p>
 <h2 id="deviation-177"><a class="header" href="#deviation-177">177. An attached thread's context used from another thread</a></h2>
 <p><code>DetachThread</code>, <code>HaltThread</code> and <code>SetThreadTrace</code> called through an attached
