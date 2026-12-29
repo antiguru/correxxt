@@ -1,0 +1,28 @@
+# Temporary probe for #2428, on its own side branch: whether a macOS runner may use sudo, and the
+# set-user-id case of service_program run as root there. Not for main.
+name: "probe macOS set-user-id"
+on:
+  push:
+    branches: [claude/project-thread-56y0ng-ugid-probe]
+jobs:
+  probe:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+      - name: Whether sudo needs no password
+        run: sudo -n true && echo "sudo works without a password" && sudo -n id
+      - name: Build the test and the binaries it runs
+        run: |
+          rmdir third_party/ooRexx third_party
+          cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --bins --lib
+          cargo test --locked -p correxxt --test service_program --no-run 2>&1 | tee build.log
+      - name: The set-user-id case as root
+        run: |
+          bin=$(grep -o 'target/debug/deps/service_program-[0-9a-f]*' build.log | head -1)
+          ls -l "$bin"
+          sudo -n "$bin" --exact a_set_user_id_host_reaches_no_service --nocapture
+      - name: The unit test of the mark, in the rxapi crate
+        run: cargo test --locked -p correxxt-rxapi --lib -- set_id:: a_plain_process_has_no_raised_rights
