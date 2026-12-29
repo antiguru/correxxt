@@ -327,7 +327,8 @@ table, not guessed.
   a process makes its tables (`correxxt_api::once`): a `static` `OnceLock` or `LazyLock` of its own
   could stay half filled in the child. A thread that a host may fork from waits on a condition
   variable (`correxxt_api::answer`) and not in a channel of `std`'s, whose waits a child on macOS
-  can't repeat.
+  can't repeat. A thread of the interpreter's runs its work under `correxxt_rxapi::threads::counted`,
+  so that no fork comes into its start or end, where `std` takes a lock of its own.
 * **Rexx semantics.** Guard locks per object and scope, FIFO, with deadlock detection raising
   98.905; `GUARD WHEN` re-evaluates on a set or drop of a variable it names; `REPLY` splits the
   continuation into a new activity, moving its frames; `.context~thread` numbers reuse freed ones
