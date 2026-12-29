@@ -7,11 +7,12 @@ on:
         default: ""
 jobs:
   diagnose:
-    name: diagnose ${{ matrix.os }}
+    name: diagnose ${{ matrix.part }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15, macos-26]
+        os: [macos-15]
+        part: [a, b]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -29,12 +30,4 @@ jobs:
           cache-key: macos-no-submodule
       - run: cargo build --locked -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi
       - name: new
-        run: bash ci/diag/stress.sh "$PWD/target/debug" new 300 commands
-      - name: old
-        run: |
-          git worktree add ../old 9c090f41141cc5ad908fb8ec2860ec16e350b4a1
-          cd ../old
-          cargo build --locked -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi
-          bash "$SRC/ci/diag/stress.sh" "$PWD/target/debug" old 90 commands
-      - name: other modes
-        run: bash ci/diag/stress.sh "$PWD/target/debug" more 60 programs hashes
+        run: bash ci/diag/stress.sh "$PWD/target/debug" new${{ matrix.part }} 420 commands

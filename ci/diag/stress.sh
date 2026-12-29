@@ -5,7 +5,9 @@ lib=$1 label=$2 runs=$3; shift 3
 cd "$lib" || exit 1
 ln -sf librexx.dylib librexx.4.dylib
 ln -sf librexxapi.dylib librexxapi.4.dylib
-c++ -g -Wall -pthread -I "$SRC/include" -I "$SRC/include/platform/unix" "$SRC/src/correxxt/tests/classic_api/hostforks.cpp" -L. -lrexx -lrexxapi -Wl,-rpath,"$PWD" -o hostforks || exit 1
+python3 "$SRC/ci/diag/patch.py" "$SRC/src/correxxt/tests/classic_api/hostforks.cpp" > hf2.cpp || exit 1
+c++ -g -Wall -pthread -I "$SRC/include" -I "$SRC/include/platform/unix" hf2.cpp -L. -lrexx -lrexxapi -Wl,-rpath,"$PWD" -o hostforks || exit 1
+export LABEL=$label
 export PATH="$PWD:$PATH" DYLD_LIBRARY_PATH="$PWD"
 one() {
   out=$RUNNER_TEMP/$label.$1.$2
@@ -27,7 +29,7 @@ one() {
 }
 for mode in "$@"; do
   for k in 1 2 3; do one $k "$mode" $((runs / 3)) & done; wait
-  echo "=== $label $mode"; cat "$RUNNER_TEMP/$label".?."$mode".res | sort | uniq -c
+  echo "=== $label $mode"; cat "$RUNNER_TEMP/$label".?."$mode".res | sort | uniq -c | sort -rn | head -60
 done
 for f in "$RUNNER_TEMP/$label".*.sample; do [ -f "$f" ] && { echo "--- $f"; sed -n '/Call graph/,/Total number/p' "$f" | cut -c1-200 | head -150; }; done
 true
