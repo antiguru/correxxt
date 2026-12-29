@@ -1245,17 +1245,18 @@ server|QUIT
 
 r[pkg.rxftp.trace.deviation.315]
 The display and the log show no account either, and they hide the argument of a
-`PASS` or `ACCT` command in any case, also one that `FtpQuote` sends. Each shows
-the command's verb as the program wrote it and `XXXX` in place of the rest; the
-server gets the command as it is. ooRexx hides only a command that starts with
-`PASS ` in capitals (Deviation 315).
+`PASS` or `ACCT` command in any case, also one that `FtpQuote` sends, and the
+passwords of a `SITE PSWD` command. Each shows the command's verb, and `PSWD`,
+as the program wrote them and `XXXX` in place of the rest; the server gets the
+command as it is. ooRexx hides only a command that starts with `PASS ` in
+capitals (Deviation 315).
 
 ```rexx
 name = 'ftp.log'
 ftp = .rxftp~new
 say ftp~ftpTraceLog(name, 'replace')
 say ftp~ftpSetUser(.server~new~address, 'user', 'secret', 'dept 7')
-say ftp~ftpQuote('pass other') ftp~ftpQuote('Acct dept 8')
+say ftp~ftpQuote('pass other') ftp~ftpQuote('Acct dept 8') ftp~ftpQuote('site  Pswd old new')
 ftp~ftpTraceLogoff
 do while lines(name) > 0
   say 'log|'lineIn(name)
@@ -1302,7 +1303,8 @@ server|SYST
 0
 server|pass other
 server|Acct dept 8
-0 0
+server|site  Pswd old new
+0 0 0
 log|220 ready
 log|USER user
 log|200 ok
@@ -1315,6 +1317,8 @@ log|200 ok
 log|pass XXXX
 log|332 account
 log|Acct XXXX
+log|200 ok
+log|site Pswd XXXX
 log|200 ok
 server|QUIT
 ```
