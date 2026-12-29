@@ -1385,7 +1385,7 @@ thread_local! {
     /// host that detaches in a `pthread_key_create` or `thread_local`
     /// destructor of its own calls `DetachThread` there. The list is freed
     /// whenever it is empty, through [`with_attached`], and as the thread
-    /// ends, by [`free_at_end`], which detaches the thread from every context
+    /// ends, by [`free_late`], which detaches the thread from every context
     /// it is still attached to.
     static ATTACHED: Cell<*mut AttachedList> = const { Cell::new(std::ptr::null_mut()) };
 
@@ -1492,7 +1492,7 @@ fn arm_late_free(list: *mut AttachedList, rounds: usize) {
 #[cfg(unix)]
 extern "C" fn free_late(mark: *mut libc::c_void) {
     let passed = mark.addr() & ROUND_BITS;
-    let list = (mark.cast::<AttachedList>()).map_addr(|address| address & !ROUND_BITS);
+    let list = marked_list(mark);
     let round = LATE_ROUNDS.get().max(passed) + 1;
     LATE_ROUNDS.set(round);
     ATTACHED.set(list);
@@ -1503,10 +1503,33 @@ extern "C" fn free_late(mark: *mut libc::c_void) {
     }
 }
 
+/// The list that [`late_key`]'s value `mark` names, null for a null one.
+#[cfg(unix)]
+fn marked_list(mark: *mut libc::c_void) -> *mut AttachedList {
+    (mark.cast::<AttachedList>()).map_addr(|address| address & !ROUND_BITS)
+}
+
+/// This thread's list of attachments, null where it has none. A host's destructor can ask for it
+/// after an Apple system freed the thread's `thread_local`s and before [`free_late`] has set
+/// [`ATTACHED`] again: the key's value names the list then.
+fn held_list() -> *mut AttachedList {
+    let held = ATTACHED.get();
+    #[cfg(target_vendor = "apple")]
+    if held.is_null()
+        && let Some(key) = late_key()
+    {
+        // SAFETY: `key` was made by `pthread_key_create` and is never deleted.
+        let held = marked_list(unsafe { libc::pthread_getspecific(key) });
+        ATTACHED.set(held);
+        return held;
+    }
+    held
+}
+
 /// `f` of this thread's list of attachments ([`ATTACHED`]), made where there
 /// is none; the list is freed again where `f` leaves it empty.
 fn with_attached<R>(f: impl FnOnce(&mut Vec<(Attachment, usize)>) -> R) -> R {
-    let mut held = ATTACHED.get();
+    let mut held = held_list();
     if held.is_null() {
         held = Box::into_raw(Box::new(std::cell::RefCell::new(Vec::new())));
         ATTACHED.set(held);
@@ -1535,7 +1558,7 @@ fn with_attached<R>(f: impl FnOnce(&mut Vec<(Attachment, usize)>) -> R) -> R {
 /// `f` of this thread's list of attachments ([`ATTACHED`]), which is empty
 /// where there is none.
 fn attached_list<R>(f: impl FnOnce(&[(Attachment, usize)]) -> R) -> R {
-    let held = ATTACHED.get();
+    let held = held_list();
     if held.is_null() {
         return f(&[]);
     }
@@ -7927,6 +7950,53 @@ mod tests {
         end_many();
         end_many();
         assert!(baton.upgrade().is_none(), "kept after the last detach");
+    }
+
+    /// **A host's own destructor detaches as its thread ends**, of a key made before the
+    /// library's or after it: the context is then free, as one is whose thread detached before.
+    #[cfg(unix)]
+    #[test]
+    fn a_context_detached_in_a_hosts_destructor_is_freed() {
+        extern "C" fn detaches(context: *mut libc::c_void) {
+            let last = matches!(
+                super::detach_counted(context.addr()),
+                Some(super::Detached::Last(_))
+            );
+            DETACHED.fetch_add(usize::from(last), std::sync::atomic::Ordering::Relaxed);
+        }
+        static DETACHED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        fn host_key() -> libc::pthread_key_t {
+            let mut key = 0;
+            // SAFETY: `key` is a place for the new key, and `detaches` takes the value it held.
+            assert_eq!(
+                unsafe { libc::pthread_key_create(&raw mut key, Some(detaches)) },
+                0
+            );
+            key
+        }
+        let early = host_key();
+        super::late_key().expect("a key");
+        let late = host_key();
+        for (key, detached) in [(early, 1), (late, 2)] {
+            let (table, root, baton) = interpreter();
+            let address = root.address();
+            drop((table, root));
+            std::thread::spawn(move || {
+                super::attach_current_thread(address);
+                // SAFETY: the key was made above, and `detaches` only compares the address.
+                unsafe { libc::pthread_setspecific(key, std::ptr::without_provenance(address)) };
+            })
+            .join()
+            .expect("the attached thread");
+            assert_eq!(
+                DETACHED.load(std::sync::atomic::Ordering::Relaxed),
+                detached
+            );
+            // The first round ends the table, which a call may be reading.
+            end_many();
+            end_many();
+            assert!(baton.upgrade().is_none(), "kept after the detach");
+        }
     }
 
     /// **An interpreter's table carries its constants from the start**: a
