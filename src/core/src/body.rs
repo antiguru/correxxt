@@ -1860,8 +1860,6 @@ impl Object {
     }
 }
 
-/// The bytes a string's kept parse holds: only the digits past the number's
-/// inline buffer, which grow with the text. The box around a short parse is a
 /// The longest rendering of a `Num` that [`Body::held_bytes`] leaves out:
 /// one that long is made where the body is only borrowed, and a longer one
 /// is made only once the body is free, so that its bytes can be counted.
@@ -1876,6 +1874,8 @@ fn counted_rendering(text: &Option<Vec<u8>>) -> usize {
         .map_or(0, Vec::capacity)
 }
 
+/// The bytes a string's kept parse holds: only the digits past the number's
+/// inline buffer, which grow with the text. The box around a short parse is a
 /// fixed few bytes, as the slot's own width is.
 #[inline]
 fn parse_held_bytes(num: &Option<Result<Box<Number>, NotNumeric>>) -> usize {
