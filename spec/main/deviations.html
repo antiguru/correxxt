@@ -2394,26 +2394,17 @@ operation (z/VM 7.4 CMS Macros and Functions Reference, SC24-6262-74, "FSREAD"),
 in TSO/E 20.</li>
 </ul>
 <p class="deviation-uses">Stated in <a href="hostemu/index.html#r-hostemu.index.deviation.262"><code>hostemu.index.deviation.262</code></a>.</p>
-<h2 id="deviation-263"><a class="header" href="#deviation-263">263. An FTP session that goes wrong does not get stuck or mix up data</a></h2>
-<p>correxxt's <code>rxftp</code> (<a href="packages/rxftp.html#r-pkg.rxftp.deviation.263">rule</a>) answers -1 where ooRexx's class
-waits forever for a server that has closed the connection, and reads a reply whose lines
-end with a line feed alone. After an upload that the server refused, the next transfer of
-ooRexx's class can send or save the data of that file, or none, and answer 0, and its next
-session can fail to begin, as it does after <code>FtpLogoff</code> without a session. A download that
-the server refuses leaves the local file as it is, and ooRexx's class empties it. The data
-goes to the host of the session also where the reply to <code>PASV</code> names another one, to which
-ooRexx's class would send the user's file. In active mode only the server can connect for
-the data, and with ooRexx's class any host can. A command with a line end in its argument
-is refused, because the server would take the rest for another command. Without a log
-<code>FtpAnnotateLog</code> does nothing, where ooRexx's raises <code>SYNTAX 97.1</code>. An upload without a
-session and a reply to <code>PASV</code> without an address answer -1 with <code>FTPCOMMAND</code>, as the book
-says of an error, and raise nothing. A refused account answers -1 and not 0. The last line
-of a listing needs no line end. A doubled quote in the reply to <code>PWD</code> stands for a quote
-in the name (RFC 959, appendix II). Ruled by the owner on 2026-12-23 (#2083).</p>
-<p>In active mode the port for the data is a free one
-(<a href="packages/rxftp.html#r-pkg.rxftp.mode.deviation.263">rule</a>). ooRexx's class takes the port after its own
-without a look at whether it is free, and answers -1 when another connection has it.</p>
-<p class="deviation-uses">Stated in <a href="packages/rxftp.html#r-pkg.rxftp.deviation.263"><code>pkg.rxftp.deviation.263</code></a>, <a href="packages/rxftp.html#r-pkg.rxftp.mode.deviation.263"><code>pkg.rxftp.mode.deviation.263</code></a>.</p>
+<h2 id="deviation-263"><a class="header" href="#deviation-263">263. An FTP client reads what a server may send</a></h2>
+<p>correxxt's <code>rxftp</code> (<a href="packages/rxftp.html#r-pkg.rxftp.deviation.263">rule</a>) reads a reply whose lines end with
+a line feed alone, for which ooRexx's class waits forever. Without a log <code>FtpAnnotateLog</code>
+does nothing, where ooRexx's raises <code>SYNTAX 97.1</code>. An upload without a session and a reply
+to <code>PASV</code> without an address answer -1 with <code>FTPCOMMAND</code>, as the book says of an error, and
+raise nothing. A refused account answers -1 and not 0. The last line of a listing needs no
+line end. A doubled quote in the reply to <code>PWD</code> stands for a quote in the name (RFC 959,
+appendix II). Ruled by the owner on 2026-12-23 (#2083). Narrowed for what ooRexx r14391
+fixed (its bug 2339): closed connections, refused transfers, the hosts and ports of the
+data connection, and line ends in arguments.</p>
+<p class="deviation-uses">Stated in <a href="packages/rxftp.html#r-pkg.rxftp.deviation.263"><code>pkg.rxftp.deviation.263</code></a>.</p>
 <h2 id="deviation-264"><a class="header" href="#deviation-264">264. The methods of CommandContext are guarded alike</a></h2>
 <p><code>isRedirected</code>, <code>isValid</code> and <code>variables</code> of <code>CommandContext</code> are guarded on
 correxxt, like the class's other documented methods

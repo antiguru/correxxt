@@ -86,7 +86,7 @@
 <a href=#86 id=86 data-nosnippet>86</a>/// is `stamp`. Every answer is a function of the superclass lists and the
 <a href=#87 id=87 data-nosnippet>87</a>/// registered names alone, and the stamp moves with either, so a class that
 <a href=#88 id=88 data-nosnippet>88</a>/// `inherit`s, `uninherit`s or is defined at run time is classified afresh.
-<a href=#89 id=89 data-nosnippet>89</a></span><span class="attr">#[derive(Default)]
+<a href=#89 id=89 data-nosnippet>89</a></span><span class="attr">#[derive(Default, Clone)]
 <a href=#90 id=90 data-nosnippet>90</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>HashKinds {
 <a href=#91 id=91 data-nosnippet>91</a>    stamp: u64,
 <a href=#92 id=92 data-nosnippet>92</a>    kinds: NameMap&lt;ObjRef, HashKind&gt;,

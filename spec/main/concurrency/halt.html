@@ -1847,8 +1847,8 @@ method starts, and the rest of a method that replies after <code>UNINIT</code> c
 are not waited for, and the lines of the example that they would write are not
 written. The first example relies on correxxt sending <code>UNINIT</code> at that end,
 which the invocation rule does not promise. ooRexx does not cut them off, and
-often runs them, in an order that varies (<a href="../deviations.html#deviation-21">Deviation
-21</a>). The case is that of the
+often runs them, in an order that varies, so the first example is not run on it
+(<a href="../deviations.html#deviation-21">Deviation 21</a>). The case is that of the
 interpreter's own end of the program, for which <code>UNINIT</code> is not specified
 (<a href="../environment/invocation.html#r-env.invocation.end">the invocation rule</a>); <a href="#r-conc.halt.uninit.started">the rule
 above</a> holds for an <code>UNINIT</code> sent during the run.
@@ -1876,9 +1876,10 @@ say 'the main program ends'
   reply 'early'
   say 'the rest of the method after REPLY ran'
 </code></pre>
-<pre><code class="language-output">the main program ends
+<pre><code class="language-output no-oracle">the main program ends
 UNINIT ran
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <pre><code class="language-rexx">g = .gate~new
 m = g~start('later')
 say 'main: before the refusal'
