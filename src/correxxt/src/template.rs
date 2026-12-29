@@ -1,0 +1,571 @@
+//! A copy of an interpreter whose library is installed, which every later interpreter of the process
+//! starts from instead of installing the library again.
+//!
+//! The process has one copy, and whichever thread starts an interpreter reads it, one at a time,
+//! under [`STATE`]'s lock. The copy shares no `Rc` with any interpreter, neither with the one it
+//! was made from nor with those made from it, so nothing that an interpreter does or keeps
+//! concerns another thread's use of it.
+//!
+//! An `ObjRef` is no `Send`, so the compiler cannot say of a [`Template`] that it may change threads.
+//! A build with `--cfg sendable_refs`, in which it is, checks everything else: each field by its
+//! type, and the two that hold `Rc`s, the heap and the programs, part by part where they make
+//! their `Rc`s anew ([`Heap::detached`], [`plan::Programs::detached`]).
+
+#[cfg(unix)]
+use std::sync::TryLockError;
+#[cfg(unix)]
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use crate::island::Islanded;
+
+use super::*;
+
+/// What [`offer`] keeps: every field of an [`Interp`] that installing the library changes.
+pub(crate) struct Template {
+    roots: correxxt_core::IdleRoots,
+    borrowed: Vec<ObjRef>,
+    hash_seed: correxxt_core::HashSeed,
+    next_activation_id: u64,
+    programs: plan::Programs,
+    rexx_class_cache: NameMap<Box<[u8]>, ObjRef>,
+    class_lookup_stamp: u64,
+    object_model: Option<dispatch::ObjectModel>,
+    environment: Option<environment::EnvironmentModel>,
+    class_variables: FxHashMap<ObjRef, ObjRef>,
+    rexx_package: Option<ObjRef>,
+    annotations: FxHashMap<environment::Annotated, ObjRef>,
+    library_programs: Vec<ProgramId>,
+    library_checks: Option<library_checks::LibraryChecks>,
+    library_external_directives: FxHashMap<MethodId, usize>,
+    generated_methods: FxHashMap<MethodId, GeneratedMethod>,
+    native_externals: FxHashMap<MethodId, &'static dispatch::native::NativeExternal>,
+    guarded_externals: rustc_hash::FxHashSet<MethodId>,
+    external_packages: FxHashMap<MethodId, InstalledMethodBody>,
+    bootstrap_stderr: Option<ObjRef>,
+    bootstrap_stdout: Option<ObjRef>,
+    route_generation: u64,
+    store_generation: u64,
+    store_writes: u64,
+    reqstr_armed: bool,
+    method_bodies: MethodBodies,
+    executable_objects: method_rows::MethodRows<ObjRef>,
+    special_methods: method_rows::MethodRows<dispatch::AccessScope>,
+    hash_kinds: dispatch::hash::HashKinds,
+    heap: Heap,
+}
+
+enum State {
+    Unseen,
+    /// One interpreter has installed its library. The next one makes the copy, so a process that
+    /// runs only one makes none.
+    Once,
+    Made(Islanded<Box<Template>>),
+}
+
+static STATE: Mutex<State> = Mutex::new(State::Unseen);
+
+/// The process that last had [`STATE`]'s lock, 0 before any did.
+#[cfg(unix)]
+static HOLDER: AtomicU32 = AtomicU32::new(0);
+
+/// [`STATE`] under its lock, which another interpreter that starts holds only while it copies.
+/// `None` in a forked child whose parent had a thread there: that thread is not in the child, so
+/// nothing gives the lock back.
+fn state() -> Option<MutexGuard<'static, State>> {
+    #[cfg(unix)]
+    {
+        let process = std::process::id();
+        let state = match STATE.try_lock() {
+            Ok(state) => state,
+            Err(TryLockError::Poisoned(state)) => state.into_inner(),
+            // Also where the first thread of this process to have the lock hasn't noted it yet.
+            Err(TryLockError::WouldBlock) if HOLDER.load(Ordering::Relaxed) != process => {
+                return None;
+            }
+            Err(TryLockError::WouldBlock) => STATE.lock().unwrap_or_else(PoisonError::into_inner),
+        };
+        HOLDER.store(process, Ordering::Relaxed);
+        Some(state)
+    }
+    #[cfg(not(unix))]
+    Some(STATE.lock().unwrap_or_else(PoisonError::into_inner))
+}
+
+/// Makes `interp`, a new one, what the copy holds, where there is one. One that starts meanwhile
+/// waits.
+pub(crate) fn adopt(interp: &mut Interp) -> bool {
+    if interp.sim.is_some() || interp.stress_collect || interp.hash_seed_named {
+        return false;
+    }
+    let Some(mut state) = state() else {
+        return false;
+    };
+    let kept = match std::mem::replace(&mut *state, State::Once) {
+        State::Made(kept) => kept.take(&interp.baton),
+        other => {
+            *state = other;
+            return false;
+        }
+    };
+    // Named here field by field, so that none is kept and then left out.
+    let Template {
+        roots,
+        borrowed,
+        hash_seed,
+        next_activation_id,
+        programs,
+        rexx_class_cache,
+        class_lookup_stamp,
+        object_model,
+        environment,
+        class_variables,
+        rexx_package,
+        annotations,
+        library_programs,
+        library_checks,
+        library_external_directives,
+        generated_methods,
+        native_externals,
+        guarded_externals,
+        external_packages,
+        bootstrap_stderr,
+        bootstrap_stdout,
+        route_generation,
+        store_generation,
+        store_writes,
+        reqstr_armed,
+        method_bodies,
+        executable_objects,
+        special_methods,
+        hash_kinds,
+        heap,
+    } = &*kept;
+    interp.hash_seed = *hash_seed;
+    interp.next_activation_id = *next_activation_id;
+    interp.programs = programs.detached();
+    interp.rexx_class_cache.clone_from(rexx_class_cache);
+    interp.class_lookup_stamp = *class_lookup_stamp;
+    interp.object_model.clone_from(object_model);
+    interp.environment.clone_from(environment);
+    interp.class_variables.clone_from(class_variables);
+    interp.rexx_package = *rexx_package;
+    interp.annotations.clone_from(annotations);
+    interp.library_programs.clone_from(library_programs);
+    interp.library_checks.clone_from(library_checks);
+    interp
+        .library_external_directives
+        .clone_from(library_external_directives);
+    interp.generated_methods.clone_from(generated_methods);
+    interp.native_externals.clone_from(native_externals);
+    interp.guarded_externals.clone_from(guarded_externals);
+    interp.external_packages.clone_from(external_packages);
+    interp.bootstrap_stderr = *bootstrap_stderr;
+    interp.bootstrap_stdout = *bootstrap_stdout;
+    interp.route_generation = *route_generation;
+    interp.store_generation = *store_generation;
+    interp.store_writes = *store_writes;
+    interp.reqstr_armed = *reqstr_armed;
+    interp.method_bodies.clone_from(method_bodies);
+    interp.executable_objects.clone_from(executable_objects);
+    interp.special_methods.clone_from(special_methods);
+    interp.hash_kinds.clone_from(hash_kinds);
+    interp.heap = heap.detached().expect("a copy of a copy");
+    interp.roots.adopt(roots.clone());
+    for &object in borrowed {
+        interp.borrow_native_handle(object);
+    }
+    #[cfg(test)]
+    ADOPTED.set(ADOPTED.get() + 1);
+    *state = State::Made(Islanded::new(kept, &interp.baton));
+    true
+}
+
+/// Keeps a copy of `interp`, whose library was just installed, if it is the second such one of the
+/// process.
+pub(crate) fn offer(interp: &Interp) {
+    // Each field is named, so that a new one is decided on here: kept in the copy, or left as
+    // `Interp::new` makes it.
+    let Interp {
+        _taken_in_turns: _,
+        heap,
+        roots,
+        activity: _,
+        key_buffer: _,
+        shared_key: _,
+        shared_key_for: _,
+        shared_tail: _,
+        long_tail_hash: _,
+        novalue_hooked: _,
+        parse_buffers: _,
+        text_scratch: _,
+        nil_name: _,
+        pinned_copies: _,
+        installing_managers: _,
+        site_hold_count: _,
+        text_numbers: _,
+        result_buffer: _,
+        env: _,
+        lookup_timeout: _,
+        name_servers: _,
+        name_server_timeout: _,
+        name_server_attempts: _,
+        zone_cache: _,
+        library_search: _,
+        external_trace: _,
+        cwd: _,
+        opened_streams: _,
+        #[cfg(feature = "ir-view")]
+            stepper: _,
+        executable: _,
+        next_activation_id,
+        next_invocation: _,
+        programs,
+        option_writes: _,
+        security_armed: _,
+        unasked_run: _,
+        options_armed: _,
+        plans: _,
+        last_plan: _,
+        deadline: _,
+        clause_countdown: _,
+        #[cfg(test)]
+            failure_level_roots: _,
+        stack_base: _,
+        stack_room: _,
+        widened_stack: _,
+        timer: _,
+        baton,
+        _closing: _,
+        switch: _,
+        sim,
+        hash_seed,
+        slice_deferred: _,
+        chunks: _,
+        retired_chunks: _,
+        constant_chunks: _,
+        chunks_refused: _,
+        routines_written: _,
+        routines_tables: _,
+        rexx_class_cache,
+        class_lookup_stamp,
+        init_memos: _,
+        init_pending: _,
+        package_locals: _,
+        package_local_view: _,
+        package_local_miss: _,
+        object_model,
+        environment,
+        class_variables,
+        class_packages: _,
+        empty_arguments: _,
+        rexx_package,
+        routine_objects: _,
+        library_routine_objects: _,
+        internal_routine_objects: _,
+        annotations,
+        compiled_methods: _,
+        method_objects: _,
+        method_bodies,
+        library_bootstrap: _,
+        collections_before_program: _,
+        #[cfg(feature = "pinning")]
+            pinning: _,
+        activities: _,
+        library_programs,
+        library_checks,
+        library_external_directives,
+        compiled_method_names: _,
+        object_methods: _,
+        executable_objects,
+        executable_sources: _,
+        stem_exposers: _,
+        trace_refusal: _,
+        traced_variable: _,
+        method_flag_writes: _,
+        message_outcomes: _,
+        settled_records: _,
+        unsettled_sends: _,
+        started_messages: _,
+        unnotified_messages: _,
+        generated_methods,
+        native_externals,
+        guarded_externals,
+        global_references: _,
+        handle_space: _,
+        sim_key: _,
+        borrowed_native_handles,
+        kept_strings: _,
+        kept_names: _,
+        kept_holders: _,
+        kept_carried: _,
+        kept_carried_limit: _,
+        libraries: _,
+        external_native_code: _,
+        termination_thread: _,
+        command_handlers: _,
+        environments: _,
+        leave_next_native: _,
+        default_address: _,
+        instance_root: _,
+        subcom_aliases: _,
+        exits: _,
+        clause_exits: _,
+        trace_switchable: _,
+        boundary_posts: _,
+        heap_limit: _,
+        heap_over_limit: _,
+        heap_raise_above: _,
+        call_search: _,
+        #[cfg(test)]
+            library_open_attempts: _,
+        #[cfg(test)]
+            executables_rebuilt: _,
+        #[cfg(test)]
+            panic_at_call_end: _,
+        #[cfg(test)]
+            fail_native_wait: _,
+        #[cfg(test)]
+            recall_posted: _,
+        #[cfg(test)]
+            refuse_socket_reactor: _,
+        #[cfg(test)]
+            lapse_socket_helper: _,
+        #[cfg(test)]
+            refuse_socket_helper: _,
+        #[cfg(test)]
+            replace_lapsed_socket_helper: _,
+        library_externals: _,
+        external_packages,
+        library_codes: _,
+        library_routine_owners: _,
+        library_code_rows: _,
+        library_code_keys: _,
+        library_code_routines: _,
+        library_routine_codes: _,
+        rexx_routine_rows: _,
+        classic_routine_entries: _,
+        defined_library_codes: _,
+        package_routines: _,
+        package_routine_codes: _,
+        routine_generation: _,
+        api_changes_seen: _,
+        classic_functions: _,
+        classic_subcoms: _,
+        special_methods,
+        out: _,
+        output_lines: _,
+        trace: _,
+        say_bound: _,
+        out_bound: _,
+        err_bound: _,
+        out_lines: _,
+        stress_collect,
+        collect_due: _,
+        uninit_ready: _,
+        processing_uninits: _,
+        bootstrap_stderr,
+        bootstrap_stdout,
+        route_generation,
+        store_generation,
+        store_writes,
+        hash_kinds,
+        frameless_classes: _,
+        hash_names: _,
+        supplier_names: _,
+        output_route: _,
+        collect_at: _,
+        bytes_due: _,
+        queue: _,
+        input: _,
+        standard_transient: _,
+        sink_errors: _,
+        sinks: _,
+        command_words: _,
+        command_words_base: _,
+        reqstr_armed,
+        held_trace_failure: _,
+        fresh_concat: _,
+        word_index: _,
+        forwardings: _,
+        lostdigits_armed: _,
+        package_entries_traced: _,
+        program_path: _,
+        required_paths: _,
+        shipped_programs: _,
+        required_packages: _,
+        data_packages: _,
+        untranslated: _,
+        translate_only: _,
+        instance_installs: _,
+        pool: _,
+        hash_seed_named,
+    } = interp;
+    if sim.is_some() || *stress_collect || *hash_seed_named {
+        return;
+    }
+    let Some(mut state) = state() else {
+        return;
+    };
+    match &mut *state {
+        State::Unseen => *state = State::Once,
+        State::Made(_) => {}
+        State::Once => {
+            let Some(heap) = heap.detached() else {
+                return;
+            };
+            *state = State::Made(Islanded::new(
+                Box::new(Template {
+                    roots: roots.idle(),
+                    borrowed: borrowed_native_handles.values().copied().collect(),
+                    hash_seed: *hash_seed,
+                    next_activation_id: *next_activation_id,
+                    programs: programs.detached(),
+                    rexx_class_cache: rexx_class_cache.clone(),
+                    class_lookup_stamp: *class_lookup_stamp,
+                    object_model: object_model.clone(),
+                    environment: environment.clone(),
+                    class_variables: class_variables.clone(),
+                    rexx_package: *rexx_package,
+                    annotations: annotations.clone(),
+                    library_programs: library_programs.clone(),
+                    library_checks: library_checks.clone(),
+                    library_external_directives: library_external_directives.clone(),
+                    generated_methods: generated_methods.clone(),
+                    native_externals: native_externals.clone(),
+                    guarded_externals: guarded_externals.clone(),
+                    external_packages: external_packages.clone(),
+                    bootstrap_stderr: *bootstrap_stderr,
+                    bootstrap_stdout: *bootstrap_stdout,
+                    route_generation: *route_generation,
+                    store_generation: *store_generation,
+                    store_writes: *store_writes,
+                    reqstr_armed: *reqstr_armed,
+                    method_bodies: method_bodies.clone(),
+                    executable_objects: executable_objects.clone(),
+                    special_methods: special_methods.clone(),
+                    hash_kinds: hash_kinds.clone(),
+                    heap,
+                }),
+                baton,
+            ));
+        }
+    }
+}
+
+/// See the module. A field left out of the check says why.
+#[cfg(sendable_refs)]
+const _: fn(&Template) = |template| {
+    fn sendable<T: Send>(_: &T) {}
+    let Template {
+        roots,
+        borrowed,
+        hash_seed,
+        next_activation_id,
+        // Checked in `Programs::detached`'s module.
+        programs: _,
+        rexx_class_cache,
+        class_lookup_stamp,
+        object_model,
+        environment,
+        class_variables,
+        rexx_package,
+        annotations,
+        library_programs,
+        library_checks,
+        library_external_directives,
+        generated_methods,
+        native_externals,
+        guarded_externals,
+        external_packages,
+        bootstrap_stderr,
+        bootstrap_stdout,
+        route_generation,
+        store_generation,
+        store_writes,
+        reqstr_armed,
+        method_bodies,
+        executable_objects,
+        special_methods,
+        hash_kinds,
+        // Checked in `Heap::detached`'s module and `Body::detach`'s.
+        heap: _,
+    } = template;
+    sendable(roots);
+    sendable(borrowed);
+    sendable(hash_seed);
+    sendable(next_activation_id);
+    sendable(rexx_class_cache);
+    sendable(class_lookup_stamp);
+    sendable(object_model);
+    sendable(environment);
+    sendable(class_variables);
+    sendable(rexx_package);
+    sendable(annotations);
+    sendable(library_programs);
+    sendable(library_checks);
+    sendable(library_external_directives);
+    sendable(generated_methods);
+    sendable(native_externals);
+    sendable(guarded_externals);
+    sendable(external_packages);
+    sendable(bootstrap_stderr);
+    sendable(bootstrap_stdout);
+    sendable(route_generation);
+    sendable(store_generation);
+    sendable(store_writes);
+    sendable(reqstr_armed);
+    sendable(method_bodies);
+    sendable(executable_objects);
+    sendable(special_methods);
+    sendable(hash_kinds);
+};
+
+#[cfg(test)]
+thread_local! {
+    /// How many interpreters this thread started from the copy.
+    static ADOPTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A new interpreter with its library, and whether it started from the copy.
+    fn started() -> (Interp, bool) {
+        let before = ADOPTED.get();
+        let mut interp = Interp::new();
+        assert!(interp.bootstrap_library().is_ok(), "the library installs");
+        (interp, ADOPTED.get() > before)
+    }
+
+    /// The second interpreter of a process leaves the copy, and all later ones start from it, on
+    /// whichever thread, and beside others that did.
+    #[test]
+    fn every_interpreter_after_the_second_starts_from_the_copy() {
+        crate::on_interpreter_thread(|| {
+            // Other tests of this process may have started some.
+            let _first = started();
+            let _second = started();
+            let (_third, copied) = started();
+            assert!(copied, "the third one");
+            assert!(started().1, "one beside another from the copy");
+            ((), None)
+        });
+        crate::on_interpreter_thread(|| {
+            assert!(started().1, "one on another thread");
+            ((), None)
+        });
+        // What a forked child sees where a thread of its parent was copying.
+        #[cfg(unix)]
+        {
+            let copying = STATE.lock().unwrap_or_else(PoisonError::into_inner);
+            HOLDER.store(0, Ordering::Relaxed);
+            crate::on_interpreter_thread(|| {
+                assert!(!started().1, "one that can't have the copy");
+                ((), None)
+            });
+            drop(copying);
+        }
+    }
+}

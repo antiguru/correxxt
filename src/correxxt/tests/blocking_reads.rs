@@ -1,7 +1,8 @@
 //! A read of a FIFO opened as a stream of records holds every activity
 //! (Deviation 16), but a read of the default input stream does not
 //! (`conc.activities.stdin`), nor do a stream builtin's other reads of a FIFO
-//! (`bif.linein.transient`). Each test
+//! (`bif.linein.transient`), nor a write or copy to one that waits for room
+//! (`bif.charout.apart`, `util.sysfilecopy.apart`). Each test
 //! runs `rexx` as a process of its own, starts an activity that counts about
 //! a hundred times a second, and has its main activity write the file
 //! `reading` and then read a line that this test writes a second after it sees
@@ -225,12 +226,13 @@ fn a_record_read_of_a_fifo_lets_the_others_run() {
 }
 
 /// While the main activity's CHAROUT waits for room in a FIFO that nothing
-/// reads yet, the counting activity does not run (Deviation 16). The oracle
-/// counts on during the write. The stream opens the FIFO for reading too, so
-/// the open waits for nothing; the test reads the FIFO a second in.
+/// reads yet, the counting activity runs, as on the oracle. The stream opens
+/// the FIFO for reading too, so the open waits for nothing; the test reads the
+/// FIFO a second in.
 // spec: conc.activities.deviation.16
+// spec: bif.charout.apart
 #[test]
-fn a_write_that_waits_for_room_in_a_fifo_holds_every_activity() {
+fn a_write_that_waits_for_room_in_a_fifo_lets_the_others_run() {
     let dir = fixture(
         "blocking-write-fifo",
         &program(
@@ -260,9 +262,41 @@ fn a_write_that_waits_for_room_in_a_fifo_holds_every_activity() {
         total
     });
     let count = counted(child);
-    let _ = drained.join();
+    let drained = drained.join().expect("the FIFO drained");
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(count < 10, "the count went {count} during the write");
+    assert_eq!(drained, 300_000);
+    assert!(count > 50, "the count went only {count} during the write");
+}
+
+/// While the main activity's SysFileCopy of a long file waits for a reader of the
+/// FIFO it copies to, the counting activity runs, as on the oracle.
+// spec: util.sysfilecopy.apart
+#[test]
+fn a_long_copy_to_a_fifo_lets_the_others_run() {
+    let dir = fixture(
+        "blocking-copy-fifo",
+        &program(
+            "call charout 'big', copies('y', 2000000); call charout 'big'; line = 'hello'; \
+             call sysFileCopy 'big', 'f'",
+        ),
+    );
+    let made = Command::new("mkfifo")
+        .arg(dir.join("f"))
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "mkfifo failed");
+    let child = started(&dir, Stdio::null(), BOUND);
+    std::thread::sleep(Duration::from_secs(1));
+    let path = dir.join("f");
+    let drained = std::thread::spawn(move || {
+        let mut file = std::fs::File::open(path).expect("the FIFO opened to read");
+        std::io::copy(&mut file, &mut std::io::sink()).expect("the copy read")
+    });
+    let count = counted(child);
+    let drained = drained.join().expect("the FIFO drained");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(drained, 2_000_000);
+    assert!(count > 50, "the count went only {count} during the copy");
 }
 
 /// A program that never reaches its read fails the test, and is not left running: the

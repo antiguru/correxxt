@@ -373,8 +373,8 @@ impl Surface for FakeHost {
         )
     }
 
-    fn new_raw_string(&mut self, length: usize) -> ObjRef {
-        self.text(&vec![0; length])
+    fn new_raw_string(&mut self, length: usize) -> Option<ObjRef> {
+        Some(self.text(&vec![0; length]))
     }
 
     fn finish_string(&mut self, string: ObjRef, made: &[u8], length: usize) {

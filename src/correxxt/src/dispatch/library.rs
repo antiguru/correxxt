@@ -769,7 +769,7 @@ impl Interp {
             vacancy: std::cell::Cell::new(None),
             own: crate::island::Island::of(self),
             #[cfg(debug_assertions)]
-            thread: std::thread::current().id(),
+            thread: crate::baton::this_thread(),
         }
     }
 
@@ -1377,6 +1377,7 @@ impl Interp {
                 code: None,
                 executable: crate::RoutineObject::OfCode,
                 kept: rustc_hash::FxHashSet::default(),
+                orphans: Vec::new(),
                 lent: Vec::new(),
                 caller: None,
                 id: 0,
@@ -1534,6 +1535,7 @@ impl Interp {
                 self.release_kept(object);
             }
         }
+        frame.orphans.clear();
         for buffer in frame.lent.drain(..) {
             if let Some(state) = self.buffer_mut(buffer) {
                 state.bytes.release();
@@ -2118,7 +2120,7 @@ impl<'p> Recalling<'p> {
                 activity: self.activity,
                 frame: self.frame,
             },
-            thread: std::thread::current().id(),
+            thread: crate::baton::this_thread(),
             base: Some(self.base),
             room: None,
             ends,
@@ -2171,7 +2173,7 @@ impl Vacated {
         let outside = self.vacancy.get().is_none();
         #[cfg(debug_assertions)]
         debug_assert!(
-            !outside || std::thread::current().id() == self.thread,
+            !outside || crate::baton::this_thread() == self.thread,
             "a vacated call's baton reached from another thread outside `around`"
         );
         outside
@@ -2236,7 +2238,7 @@ impl correxxt_api::values::Baton for Vacated {
                 activity: self.activity,
                 frame: self.frame,
             },
-            thread: std::thread::current().id(),
+            thread: crate::baton::this_thread(),
             base: Some(self.stack.0),
             room: Some(self.stack.1),
             ends: false,
@@ -2422,7 +2424,7 @@ impl Requester {
         let stack = correxxt_api::ffi::attached_stack();
         Posted::Recall(Recall {
             by: Recaller::Context(context),
-            thread: std::thread::current().id(),
+            thread: crate::baton::this_thread(),
             base: stack.map(|(top, _)| top),
             room: stack.map(|(_, size)| size - size / 4),
             ends: false,
@@ -2439,7 +2441,7 @@ impl Requester {
         }
         let posted = self.inbox.post_unless_closed(Posted::Recall(Recall {
             by: Recaller::Context(0),
-            thread: std::thread::current().id(),
+            thread: crate::baton::this_thread(),
             base: None,
             room: None,
             ends: false,
@@ -2950,12 +2952,23 @@ impl Host for Interp {
 
     fn release_local(&mut self, handle: correxxt_api::layout::RexxObjectPtr) {
         let heap = &self.heap;
-        self.activity
+        let frame = self
+            .activity
             .native_handles
             .last_mut()
-            .expect("a native activation is running")
-            .locals
-            .release(handle, |object| lives(heap, object));
+            .expect("a native activation is running");
+        let released = frame.locals.resolve(handle);
+        frame.locals.release(handle, |object| lives(heap, object));
+        // A collection drops the kept copy of an object it frees, and the object is free to go once
+        // its last local reference is, so the copy moves to the call (`StringData`'s contract).
+        if !frame.base
+            && let Some(object) = released
+            && matches!(object.decode(), correxxt_core::Decoded::Heap { .. })
+            && !frame.locals.holds(object)
+            && let Some(copy) = self.kept_strings.remove(&object)
+        {
+            frame.orphans.push(copy);
+        }
     }
 
     fn mark_temporaries(&mut self) -> usize {

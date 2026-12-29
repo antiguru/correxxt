@@ -43,6 +43,7 @@ use std::ptr::NonNull;
 
 use crate::Interp;
 use crate::dispatch::library::OffBaton;
+use crate::template::Template;
 
 /// The baton every interpreter's state is reached under.
 pub(crate) type InterpBaton = crate::baton::Baton<Island>;
@@ -57,6 +58,8 @@ pub(crate) trait IslandPayload {}
 impl IslandPayload for NonNull<Interp> {}
 
 impl IslandPayload for (Box<OffBaton>, correxxt_api::ffi::ThreadContext) {}
+
+impl IslandPayload for Box<Template> {}
 
 // SAFETY: D-U2. The island is reachable only through one root pointer and the
 // baton, and a thread does no refcount operation and no interior access on an
@@ -76,7 +79,18 @@ impl IslandPayload for (Box<OffBaton>, correxxt_api::ffi::ThreadContext) {}
 // under the recall's lend. The box holds no `Rc` or `Cell` (its parts are
 // `ObjRef` words, byte buffers, stub pointers and an `Arc`): it goes back on
 // the activity's record under that lend, or, for a call abandoned while it
-// ran, drops after the lend is given back.
+// ran, drops after the lend is given back. The `Box<Template>` is no part of an
+// island: it is what every later interpreter of the process starts from, held
+// in one static, and the baton it is made and taken under is that of whichever
+// interpreter reads it. Two threads never touch it at once, as each does so
+// under the static's lock, from the take until it is put back. Nor does a
+// thread touch an `Rc` of it at any other time: it shares none with an
+// interpreter. The `Rc`s of its heap and of its programs are made anew when it
+// is made, and again in each interpreter made from it (`Heap::detached`,
+// `Programs::detached`), and it has no others. A field added with one fails
+// the build with `--cfg sendable_refs`, or is named where those two copy
+// (`src/correxxt/src/template.rs`). An `ObjRef` in it is a number that names a
+// slot of the heap beside it.
 unsafe impl<T: IslandPayload> Send for Islanded<T> {}
 
 impl<T> Islanded<T> {
@@ -261,7 +275,7 @@ pub(crate) fn withdraw_recall(island: Island) {
     // by its claim of the vacancy above, whose maker derived the pointer from
     // its own borrow before it vacated, as in `wait_served`; every other
     // thread's borrow is idle meanwhile. The borrow ends here.
-    unsafe { root.as_mut() }.withdraw_recall(std::thread::current().id());
+    unsafe { root.as_mut() }.withdraw_recall(crate::baton::this_thread());
 }
 
 /// On a thread that lent the baton for a callback and was handed a vacancy

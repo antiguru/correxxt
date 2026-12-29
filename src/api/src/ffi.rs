@@ -1297,8 +1297,148 @@ thread_local! {
     /// each with its count of attaches not yet detached: a callback through
     /// one from this thread, which runs no native call of its activity,
     /// reaches that activity's innermost call as its own.
-    static ATTACHED: std::cell::RefCell<Vec<(Attachment, usize)>> =
-        const { std::cell::RefCell::new(Vec::new()) };
+    ///
+    /// Held by a pointer, which needs no destructor of its own, so that it
+    /// can still be read in the destructors that run as the thread ends: a
+    /// host that detaches in a `pthread_key_create` or `thread_local`
+    /// destructor of its own calls `DetachThread` there. The list is freed
+    /// whenever it is empty, through [`with_attached`], and as the thread
+    /// ends, by [`free_at_end`], which detaches the thread from every context
+    /// it is still attached to.
+    static ATTACHED: Cell<*mut std::cell::RefCell<Vec<(Attachment, usize)>>> =
+        const { Cell::new(std::ptr::null_mut()) };
+
+    /// The rounds of POSIX key destructors [`free_late`] has passed over on
+    /// this thread as it ends. A count needs no destructor, so it is read
+    /// there.
+    #[cfg(unix)]
+    static LATE_ROUNDS: Cell<u32> = const { Cell::new(0) };
+
+    /// Frees this thread's list of attachments as the thread ends. A
+    /// destructor that runs after it finds no list, as for a thread attached
+    /// to nothing.
+    #[cfg(not(unix))]
+    static LIST_OWNER: ListOwner = const { ListOwner };
+}
+
+/// Frees this thread's [`ATTACHED`] list, where it has one.
+fn free_attached_list() {
+    let held = ATTACHED.replace(std::ptr::null_mut());
+    if !held.is_null() {
+        // SAFETY: `held` came from `Box::into_raw` in [`with_attached`] on
+        // this thread, and `ATTACHED` no longer names it. No borrow of it is
+        // held: a borrow lasts only while a call of this thread runs, and a
+        // thread's destructors run none of its calls while this one does.
+        drop(unsafe { Box::from_raw(held) });
+    }
+}
+
+/// The owner of a thread's [`ATTACHED`] list as the thread ends.
+#[cfg(not(unix))]
+struct ListOwner;
+
+#[cfg(not(unix))]
+impl Drop for ListOwner {
+    fn drop(&mut self) {
+        free_attached_list();
+    }
+}
+
+/// The POSIX key whose destructor frees a thread's list of attachments, or
+/// `None` where the system made none.
+///
+/// A host's own destructors run before the last round of key destructors:
+/// those of its `thread_local` objects before any key's, and its keys' in the
+/// first round, once each. [`free_late`] sets the key again for each round
+/// but the last, so that the list is still there for them, as the thread's
+/// state is in ooRexx, and frees it in the last.
+#[cfg(unix)]
+fn late_key() -> Option<libc::pthread_key_t> {
+    static KEY: std::sync::OnceLock<Option<libc::pthread_key_t>> = std::sync::OnceLock::new();
+    *KEY.get_or_init(|| {
+        let mut key: libc::pthread_key_t = 0;
+        // SAFETY: `key` is a place for the new key, and `free_late` is an
+        // `extern "C"` function that takes the value the key held.
+        let made = unsafe { libc::pthread_key_create(&raw mut key, Some(free_late)) };
+        (made == 0).then_some(key)
+    })
+}
+
+/// The rounds of key destructors that POSIX promises at the least, and that
+/// glibc and macOS run (`PTHREAD_DESTRUCTOR_ITERATIONS`).
+#[cfg(unix)]
+const DESTRUCTOR_ROUNDS: u32 = 4;
+
+/// Marks, or with `armed` false unmarks, this thread's list of attachments
+/// for [`free_late`] as the thread ends.
+#[cfg(unix)]
+fn arm_late_free(armed: bool) {
+    if let Some(key) = late_key() {
+        let value: *const libc::c_void = if armed {
+            std::ptr::NonNull::<libc::c_void>::dangling().as_ptr()
+        } else {
+            std::ptr::null()
+        };
+        // SAFETY: `key` was made by `pthread_key_create`; the value is only a
+        // mark that `free_late` does not read.
+        unsafe { libc::pthread_setspecific(key, value) };
+    }
+}
+
+/// The destructor of [`late_key`]: it marks the key again for each round of
+/// key destructors but the last, and frees the thread's list in that one.
+/// Where the system runs fewer rounds, the list is left to the process.
+#[cfg(unix)]
+extern "C" fn free_late(_mark: *mut libc::c_void) {
+    let round = LATE_ROUNDS.get() + 1;
+    LATE_ROUNDS.set(round);
+    if round < DESTRUCTOR_ROUNDS {
+        arm_late_free(true);
+    } else {
+        free_attached_list();
+    }
+}
+
+/// `f` of this thread's list of attachments ([`ATTACHED`]), made where there
+/// is none; the list is freed again where `f` leaves it empty.
+fn with_attached<R>(f: impl FnOnce(&mut Vec<(Attachment, usize)>) -> R) -> R {
+    let mut held = ATTACHED.get();
+    if held.is_null() {
+        held = Box::into_raw(Box::new(std::cell::RefCell::new(Vec::new())));
+        ATTACHED.set(held);
+        // Registers what frees the list as the thread ends. Where the thread's
+        // destructors are already running the list may be left to the process,
+        // and the contexts in it stay kept.
+        #[cfg(unix)]
+        arm_late_free(true);
+        #[cfg(not(unix))]
+        let _ = LIST_OWNER.try_with(|_| ());
+    }
+    // SAFETY: `held` came from `Box::into_raw` on this thread, and only this
+    // thread's `ATTACHED` names it. It is freed below, only once the borrow
+    // `f` had has ended and no other borrow of it is held.
+    let list = unsafe { &*held };
+    let answer = f(&mut list.borrow_mut());
+    if list.try_borrow().is_ok_and(|attached| attached.is_empty()) {
+        // `list` is not used after this.
+        free_attached_list();
+        #[cfg(unix)]
+        arm_late_free(false);
+    }
+    answer
+}
+
+/// `f` of this thread's list of attachments ([`ATTACHED`]), which is empty
+/// where there is none.
+fn attached_list<R>(f: impl FnOnce(&[(Attachment, usize)]) -> R) -> R {
+    let held = ATTACHED.get();
+    if held.is_null() {
+        return f(&[]);
+    }
+    // SAFETY: as in [`with_attached`]; the list is freed only there, and not
+    // while this shared borrow is held.
+    let list = unsafe { &*held };
+    f(&list.borrow())
 }
 
 /// The thread contexts some thread of the process is attached to, each with
@@ -1336,17 +1476,17 @@ fn attached_anywhere(context: usize) -> bool {
 
 /// Whether this thread is attached to the thread context at `context`.
 fn attached_here(context: usize) -> bool {
-    ATTACHED.with_borrow(|attached| attached.iter().any(|(at, _)| at.0 == context))
+    attached_list(|attached| attached.iter().any(|(at, _)| at.0 == context))
 }
 
 /// Attaches this thread to the thread context at `context` once more.
 fn attach_here(context: usize) {
-    ATTACHED.with_borrow_mut(|attached| {
-        match attached.iter_mut().find(|(at, _)| at.0 == context) {
+    with_attached(
+        |attached| match attached.iter_mut().find(|(at, _)| at.0 == context) {
             Some((_, count)) => *count += 1,
             None => attached.push((Attachment::new(context), 1)),
-        }
-    });
+        },
+    );
 }
 
 /// Whether this thread is foreign to the attached activity whose context is
@@ -1384,7 +1524,7 @@ enum Detached {
 /// Ends one attach of this thread to `context`, or answers `None` where it
 /// was not attached.
 fn detach_counted(context: usize) -> Option<Detached> {
-    ATTACHED.with_borrow_mut(|attached| {
+    with_attached(|attached| {
         let at = attached.iter().position(|(at, _)| at.0 == context)?;
         attached[at].1 -= 1;
         Some(match attached[at].1 {
@@ -1399,7 +1539,7 @@ fn detach_counted(context: usize) -> Option<Detached> {
 /// platform does not say.
 #[must_use]
 pub fn attached_stack() -> Option<(usize, usize)> {
-    if ATTACHED.with_borrow(Vec::is_empty) {
+    if attached_list(<[_]>::is_empty) {
         return None;
     }
     remembered_stack()
@@ -1499,7 +1639,7 @@ pub fn attach_current_thread(context: usize) {
 /// Detaches this thread from `context` entirely, as a terminated instance's
 /// creating thread is.
 pub fn forget_attached(context: usize) {
-    ATTACHED.with_borrow_mut(|attached| attached.retain(|(at, _)| at.0 != context));
+    with_attached(|attached| attached.retain(|(at, _)| at.0 != context));
 }
 
 /// What an embedding serves for the instance members that act on a whole
@@ -5742,7 +5882,7 @@ unsafe fn root_of(instance: *mut RexxInstance_) -> Option<*mut RexxThreadContext
 /// The thread context of the interpreter whose instance is `instance` that
 /// this thread is attached to, where it is attached to one.
 fn attached_to(instance: *mut RexxInstance_) -> Option<*mut RexxThreadContext_> {
-    ATTACHED.with_borrow(|attached| {
+    attached_list(|attached| {
         attached
             .iter()
             .map(|(at, _)| std::ptr::with_exposed_provenance_mut::<RexxThreadContext_>(at.0))

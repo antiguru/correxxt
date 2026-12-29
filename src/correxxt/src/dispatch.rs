@@ -1506,6 +1506,7 @@ held_classes! {
 
 /// The class model this crate dispatches against, and the implementations
 /// its `MethodId`s name.
+#[derive(Clone)]
 pub(crate) struct ObjectModel {
     classes: ClassRegistry,
     natives: MethodRows<NativeEntry>,

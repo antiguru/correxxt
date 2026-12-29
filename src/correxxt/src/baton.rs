@@ -139,6 +139,13 @@ fn me() -> (u64, thread::ThreadId) {
     ME.with(|me| *me)
 }
 
+/// The calling thread's id, read as [`me`] reads it: also from the destructors
+/// that run as the thread ends, once `std::thread::current` can no longer
+/// answer, where the thread asked for it before.
+pub(crate) fn this_thread() -> thread::ThreadId {
+    me().1
+}
+
 impl<L> Lend<L> {
     /// A lend by `lender` to `lendee`, numbered `number`.
     fn new(

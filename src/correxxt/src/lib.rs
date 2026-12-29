@@ -277,6 +277,7 @@ mod version;
 // and the classification a `TRACE`/`TRACE VALUE` setting goes through to
 // become one. The `Op::Clause` region, its loop drivers and the trace ops own
 // *when* to call into this module; this module owns only the bytes.
+mod template;
 mod trace;
 use trace::ChunkTrace;
 
@@ -2321,6 +2322,9 @@ struct Interp {
     /// The threads native calls and blocking operations run on; last, so
     /// that every island value is dropped before its threads end.
     pool: crate::scheduler::Pool,
+    /// Whether the environment or a simulation gave [`Interp::hash_seed`], which such a run keeps:
+    /// it neither starts from a copy nor leaves one.
+    hash_seed_named: bool,
 }
 
 /// Where one installed `::ROUTINE` lives: which loaded program, and which of
@@ -2515,7 +2519,7 @@ struct InstalledMethodBody {
 /// [`Interp::method_bodies`]' map, read through `Deref` and written only
 /// through the methods here, each of which takes a new
 /// [`MethodBodies::version`]: what a send site's memo of a body checks.
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct MethodBodies {
     map: NameMap<MethodId, InstalledMethodBody>,
     version: u64,
@@ -2729,6 +2733,11 @@ struct NativeFrame {
     /// The handle-carried values this call asked a kept `CSTRING` of, each
     /// counted once in [`Interp::kept_holders`].
     kept: rustc_hash::FxHashSet<ObjRef>,
+    /// The kept copies of objects whose last local reference this call
+    /// released: the address `StringData` and its kin answered stays valid
+    /// until the call ends, also where a collection frees the object
+    /// meanwhile. An attached thread's base frame keeps none.
+    orphans: Vec<Box<[u8]>>,
     /// The `MutableBuffer`s this call was handed the address of, each lent
     /// once ([`correxxt_core::BufferBytes::lend`]).
     lent: Vec<ObjRef>,
@@ -2935,6 +2944,7 @@ impl Interp {
         };
         with_session_variable(&mut env);
         let hash_seed = hash_seed_of(&env, None);
+        let hash_seed_named = names_hash_seed(&env);
         // The creating thread holds the baton until a driver exit releases it.
         let baton = crate::sync::Arc::new(crate::island::InterpBaton::new());
         baton.acquire();
@@ -3001,6 +3011,7 @@ impl Interp {
             switch: None,
             sim: None,
             hash_seed,
+            hash_seed_named,
             slice_deferred: false,
             chunks: NameMap::default(),
             retired_chunks: Vec::new(),
@@ -3222,13 +3233,23 @@ impl Interp {
     }
 
     /// Runs the interpreter's own Rexx-written library, which runs at startup
-    /// with the REXX package as its one argument.
+    /// with the REXX package as its one argument, or takes over a copy of an
+    /// interpreter where it has run ([`template`]).
     pub(crate) fn bootstrap_library(&mut self) -> Result<(), Failure> {
         debug_assert!(
             self.object_model.is_none(),
             "the library bootstrap must build the object model, so nothing may have forced \
              the shipped one before it runs"
         );
+        if template::adopt(self) {
+            #[cfg(test)]
+            ir::drive::suspend_counters();
+            self.mint_local_directory();
+            self.collections_before_program = self.heap.collections_performed();
+            #[cfg(test)]
+            ir::drive::resume_counters();
+            return Ok(());
+        }
         let model = dispatch::ObjectModel::bootstrap(&mut || self.heap.mint_class());
         self.install_object_model(model);
         self.library_bootstrap = true;
@@ -3244,6 +3265,7 @@ impl Interp {
         self.executable_objects.seal();
         self.classes().forget_dropped_methods();
         if outcome.is_ok() {
+            template::offer(self);
             self.mint_local_directory();
         }
         // **Every per-run instrument reads from here, not from process
@@ -3622,8 +3644,12 @@ impl Interp {
         let Some(program) = self.programs.get(program_id).map(Rc::clone) else {
             return Err(Loud::missing_body().into());
         };
-        let address = self.activation().address.clone();
-        let settings = self.activation().settings.clone();
+        // The caller's environment and settings, where Rexx code calls; a host's call from a thread
+        // that runs none starts the section afresh, as a program is started.
+        let (address, settings) = self
+            .running_activation()
+            .map(|caller| (caller.address.clone(), caller.settings.clone()))
+            .unzip();
         let saved = std::mem::replace(
             &mut self.activity.call_context,
             CallContext {
@@ -3636,8 +3662,8 @@ impl Interp {
             program,
             program_id,
             CallType::Subroutine,
-            Some(address),
-            Some(settings),
+            address,
+            settings,
             None,
         );
         self.activity.call_context = saved;
@@ -4439,6 +4465,7 @@ impl Interp {
             standard_transient: _,
             sink_errors: _,
             command_words: _,
+            hash_seed_named: _,
             command_words_base: _,
         } = self;
         activity.object_roots(out);
@@ -4939,6 +4966,11 @@ fn named_hash_seed(environment: &[(Vec<u8>, Vec<u8>)]) -> Result<Option<u64>, St
         .iter()
         .find(|(name, _)| name == HASH_SEED_ENV.as_bytes())
         .map_or(Ok(None), |(_, value)| parse_hash_seed(value))
+}
+
+/// Whether `environment` has a [`HASH_SEED_ENV`] value, refused or not.
+fn names_hash_seed(environment: &[(Vec<u8>, Vec<u8>)]) -> bool {
+    !matches!(named_hash_seed(environment), Ok(None))
 }
 
 /// The hash seed of a run: the one [`HASH_SEED_ENV`] in `environment` names,
@@ -5633,6 +5665,7 @@ fn execute_kept(
     // hashes made under the seed of its time, so the seed never changes once
     // one is made.
     interp.hash_seed = hash_seed_of(&interp.env, sim_config);
+    interp.hash_seed_named = sim_config.is_some() || names_hash_seed(&interp.env);
     interp.warn_of_refused_hash_seed();
     // Before the bootstrap too, which mints the first handles: a simulated
     // run's handles follow its seed.
@@ -6023,6 +6056,12 @@ pub(crate) fn run_instance(
         #[cfg(feature = "sharing")]
         sharing: SharingReport::default(),
     };
+    // A thread still attached may read a string its callback asked for until it detaches, also
+    // once the instance has ended, and its detach then finds no interpreter to end the copies
+    // with: they are left to the process.
+    if interp.activities.any_attached() {
+        std::mem::forget(std::mem::take(&mut interp.kept_strings));
+    }
     let kept = interp.activities.in_flight().then_some(interp);
     (outcome, kept)
 }

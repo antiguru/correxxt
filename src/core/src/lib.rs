@@ -29,8 +29,8 @@ pub use body::{
     AlignedBytes, BehaviourHandle, BehaviourId, Body, BufferBytes, BufferState, ExtensionFields,
     ExtensionState, LineOuts, Lookahead, MethodId, NativeObject, NativeState, NotNumeric, Object,
     ObjectMethod, ObjectMethods, OpenFile, OpenMode, PackageFields, PackageState, PoolEntry,
-    PoolHint, SLOT_BYTES, STREAM_BUFFER, ScopePools, StandardStream, StreamState, StreamStatus,
-    UNCOUNTED_RENDERING, VarRef, VarRefHome, pointer_to_string,
+    PoolHint, SLOT_BYTES, STREAM_BUFFER, ScopePools, SomePackageFields, StandardStream,
+    StreamState, StreamStatus, UNCOUNTED_RENDERING, VarRef, VarRefHome, pointer_to_string,
 };
 pub use bytes::{Bytes, INLINE_BYTES};
 pub use frame::{FrameArena, FrameBlock, ParkedFrame, RegFrame};
@@ -43,7 +43,7 @@ pub use hash_table::{HashEntry, HashTable, NO_ENTRY, SLOT_DELETED, SLOT_EMPTY};
 pub use heap::SharingCount;
 pub use heap::{CollectStats, Heap};
 pub use roots::{
-    ActivityRoots, FrameAliases, FrameId, Parked, RootSet, SlotFrame, SlotRef, VarSlot,
+    ActivityRoots, FrameAliases, FrameId, IdleRoots, Parked, RootSet, SlotFrame, SlotRef, VarSlot,
 };
 pub use slots::ArraySlots;
 pub use tails::Tails;

@@ -24,6 +24,7 @@ const UNREAD: u16 = u16::MAX;
 const UNCHECKED: u16 = u16::MAX - 1;
 
 /// One `::CLASS` directive of the library program.
+#[derive(Clone)]
 pub(crate) struct LibraryClass {
     /// The index of the `::CLASS` directive.
     pub(crate) directive: usize,
@@ -40,6 +41,7 @@ pub(crate) struct LibraryClass {
 }
 
 /// The checked methods of the library program.
+#[derive(Clone)]
 pub(crate) struct LibraryChecks {
     /// The library program.
     pub(crate) program: ProgramId,

@@ -203,12 +203,12 @@ page records why they are the way they are.
 * **ooSockets ships on the nightly channel only** (2026-12-20, owner). A nightly build ships
   `oosockets.cls` and its native library `oosockets`; the stable build, which releases ship, has
   neither, so `::REQUIRES "oosockets.cls"` there is 43.901 unless a file of that name is on the
-  search path, and a native bound from `oosockets` is 98.903. ooRexx is moving ooSockets to its
-  incubator, and its 5.3.0 release will not ship it. The stable build matches ooRexx's releases,
-  so this needs no Deviation. The classic socket libraries, `rxsock` and `rxunixsys`, and their
+  search path, and a native bound from `oosockets` is 98.903. ooRexx's 5.3.0 release does not
+  ship ooSockets, which is left for 5.4.0. The stable build matches ooRexx's releases, so this
+  needs no Deviation. The classic socket libraries, `rxsock` and `rxunixsys`, and their
   packages (`socket.cls`, `streamsocket.cls`, `mime.cls`, `smtp.cls`) stay on both builds. The
-  entry is checked again at the first pin bump after the move: if the pinned revision then has
-  no `oosockets.cls`, nightly carries correxxt's copy as an incubator package.
+  pinned ooRexx has no `oosockets.cls`, so nightly carries correxxt's copy as an incubator
+  package, and nothing compares it with ooRexx.
   `docs/design/experimental.md` (Nightly-only packages) has the design and
   `r[oosockets.index.nightly]` the rule.
 

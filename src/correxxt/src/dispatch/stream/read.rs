@@ -29,9 +29,15 @@ pub(super) fn read_at(
     let file = open.flushed();
     let mut waits = false;
     while len > 0 {
-        if would_wait(file) {
+        let mut taken = None;
+        if would_wait(file, &mut taken) {
             waits = true;
             break;
+        }
+        if let Some(byte) = taken {
+            out.push(byte);
+            len -= 1;
+            continue;
         }
         let wanted = len.min(chunk.len());
         let read = match file.read(&mut chunk[..wanted]) {
@@ -64,17 +70,16 @@ thread_local! {
     /// The room that [`read_line_from`] reads persistent streams into, empty before the first
     /// read. What a read leaves there is no part of any later read.
     static WINDOW: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
-    /// The descriptor a read that parked waits on, until its caller takes it ([`take_wait`]).
-    static WAITS_ON: std::cell::Cell<Option<i32>> = const { std::cell::Cell::new(None) };
+    /// What a read that parked waits on, until its caller takes it ([`take_wait`]).
+    static WAITS_ON: std::cell::RefCell<Option<Waiting>> = const { std::cell::RefCell::new(None) };
     /// Whether a read of standard input parked, until its caller takes it ([`take_wait`]).
     static WAITS_FOR_STDIN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// What a read that parked waits for ([`take_wait`]).
-#[derive(Clone, Copy)]
 pub(super) enum Wait {
-    /// Data, the end of input or an error on this descriptor of a pipe or FIFO.
-    Descriptor(i32),
+    /// Data, the end of input or an error on a pipe or FIFO.
+    Descriptor(Waiting),
     /// The chunk of standard input that a pool thread reads ([`crate::scheduler::ParkReason::Input`]).
     Stdin,
 }
@@ -85,6 +90,19 @@ pub(super) enum Wait {
 /// (`bif.linein.transient`).
 pub(super) struct OffBaton {
     before: bool,
+}
+
+/// The descriptor that a read which would have waited waits on instead, and the descriptor that
+/// it is, where the read made one for the wait, which must stay open while the wait polls it.
+pub(super) struct Waiting {
+    #[cfg_attr(
+        not(unix),
+        expect(dead_code, reason = "only a Unix read waits off the baton")
+    )]
+    pub descriptor: i32,
+    // Only a Unix read waits off the baton ([`would_wait`]).
+    #[cfg(unix)]
+    pub watch: Option<std::os::fd::OwnedFd>,
 }
 
 impl OffBaton {
@@ -115,7 +133,7 @@ pub(super) fn take_wait() -> Option<Wait> {
 
 /// Whether a read has parked since the [`OffBaton`] was entered.
 pub(super) fn waits() -> bool {
-    WAITS_ON.get().is_some() || WAITS_FOR_STDIN.get()
+    WAITS_ON.with_borrow(Option::is_some) || WAITS_FOR_STDIN.get()
 }
 
 /// Whether a read of standard input that would wait parks instead, as one of a pipe does
@@ -131,9 +149,17 @@ pub(super) fn park_for_stdin() {
 
 /// Whether a read of `file` now would wait, where an [`OffBaton`] lives: no data, no end of input
 /// and no error is ready on it. A terminal is read as before, and so is a file whose readiness
-/// cannot be learned.
+/// cannot be learned. A byte that learning it took is put in `taken`, for the caller to read
+/// first.
 #[cfg(unix)]
-fn would_wait(file: &std::fs::File) -> bool {
+#[cfg_attr(
+    not(target_vendor = "apple"),
+    expect(
+        clippy::needless_pass_by_ref_mut,
+        reason = "only Apple's systems take a byte to learn it"
+    )
+)]
+fn would_wait(file: &std::fs::File, taken: &mut Option<u8>) -> bool {
     use rustix::event::{PollFd, PollFlags, Timespec, poll};
     use std::os::fd::AsRawFd as _;
     if !OFF_BATON.get() || std::io::IsTerminal::is_terminal(file) {
@@ -148,14 +174,41 @@ fn would_wait(file: &std::fs::File) -> bool {
         Ok(_) => !polled[0].revents().is_empty(),
         Err(_) => true,
     };
-    if !ready {
-        WAITS_ON.set(Some(file.as_raw_fd()));
+    if ready {
+        return false;
     }
-    !ready
+    // A FIFO is watched through a descriptor of its own on Apple's systems, whose `poll` of the
+    // FIFO never reports that its writers have gone ([`crate::host::fifo_watch`]); the wait polls
+    // that descriptor in the FIFO's place, and wakes there when data comes or its timer fires.
+    // Neither reports the end of input itself, where a read that does not wait answers it, so
+    // that read decides first.
+    #[cfg(target_vendor = "apple")]
+    let watch = if crate::host::is_fifo(std::os::fd::AsFd::as_fd(file)) {
+        match crate::host::read_without_waiting(file) {
+            crate::host::Unwaited::Byte(byte) => {
+                *taken = Some(byte);
+                return false;
+            }
+            crate::host::Unwaited::End => return false,
+            crate::host::Unwaited::Nothing => {}
+        }
+        crate::host::fifo_watch(std::os::fd::AsFd::as_fd(file))
+    } else {
+        None
+    };
+    #[cfg(not(target_vendor = "apple"))]
+    let watch: Option<std::os::fd::OwnedFd> = None;
+    #[cfg(not(target_vendor = "apple"))]
+    let _ = &taken;
+    let descriptor = watch
+        .as_ref()
+        .map_or_else(|| file.as_raw_fd(), std::os::fd::AsRawFd::as_raw_fd);
+    WAITS_ON.set(Some(Waiting { descriptor, watch }));
+    true
 }
 
 #[cfg(not(unix))]
-fn would_wait(_file: &std::fs::File) -> bool {
+fn would_wait(_file: &std::fs::File, _taken: &mut Option<u8>) -> bool {
     false
 }
 
@@ -198,8 +251,13 @@ pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
     }
     let mut byte = [0u8];
     if waits {
-        if would_wait(open.flushed()) {
+        let mut taken = None;
+        if would_wait(open.flushed(), &mut taken) {
             return false;
+        }
+        if let Some(byte) = taken {
+            open.lookahead = Lookahead::Byte(byte);
+            return true;
         }
         return match open.flushed().read(&mut byte) {
             Ok(0) => false,

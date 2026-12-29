@@ -2152,6 +2152,59 @@ fn an_embedding_host_that_ends_many_instances_stays_level() {
     );
 }
 
+/// The address `StringData` gave an attached thread stays valid until the thread detaches, also
+/// where another thread terminates the instance first.
+// spec: native.threads.attach
+#[test]
+fn a_string_an_attached_thread_holds_outlives_the_instance_until_it_detaches() {
+    let text = "the string an attached thread holds, long enough for the heap";
+    assert_eq!(
+        run_driver("hostterm", &[]),
+        (format!("before: {text}\nafter: {text}\n"), String::new(), 0)
+    );
+}
+
+/// A host that calls a package's prolog through `CallRoutine` with no Rexx code running runs it,
+/// from the thread that made the instance and from an attached thread alike.
+// spec: native.threads.attach
+#[test]
+fn a_prolog_runs_from_a_thread_that_runs_no_rexx_code() {
+    assert_eq!(
+        run_driver("hostprolog", &[]),
+        (
+            "creating prolog creating 0\nattached prolog attached 0\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// A host's attached threads that detach in a destructor that runs as each thread ends, of a
+/// POSIX key made before or after the instance or of a `thread_local` object made before or after
+/// the thread attaches, are detached, also after a call through the context there: the call is
+/// made, as on ooRexx r14385, in all eight.
+// spec: native.threads.attach
+#[test]
+fn a_thread_detaches_in_a_destructor_that_runs_as_it_ends() {
+    for how in ["key", "local"] {
+        for order in ["early", "late"] {
+            for (what, call) in [("detach", ""), ("call", "call made\n")] {
+                assert_eq!(
+                    run_driver("hostexit", &[how, order, what]),
+                    (
+                        format!(
+                            "{call}detached\n{call}detached\n{call}detached\njoined\nterminated\n"
+                        ),
+                        String::new(),
+                        0
+                    ),
+                    "{how} {order} {what}"
+                );
+            }
+        }
+    }
+}
+
 /// A host that goes on using a terminated instance and its thread contexts, the creating thread's
 /// and that of a thread that ended without detaching, is refused at each call: right away, and
 /// after 600 more instances have ended, when what the contexts led to is freed.
@@ -2304,6 +2357,44 @@ fn an_embedding_hosts_next_instance_reads_a_changed_package() {
             String::new(),
             0
         )
+    );
+}
+
+/// An instance finds nothing of what a program left in an earlier one, also where it starts from
+/// the copy that the process keeps of the installed library: twelve instances, some of them live at
+/// once, answer the same. With the same driver, the oracle's find the changed class and what is in
+/// `.environment`.
+// spec: env.objects.deviation.85
+#[test]
+fn an_embedding_hosts_instances_find_nothing_of_earlier_ones() {
+    let answer = "The Array class 0 0 57 0 1 left: a changed class left left";
+    let expected: String = (1..=12).map(|run| format!("{run} {answer}\n")).collect();
+    assert_eq!(
+        run_driver("hostcopies", &[&fixture("left.rex").display().to_string()]),
+        (expected, String::new(), 0)
+    );
+}
+
+/// A program runs with the rights of the thread that calls `RexxStart`, not with those of a thread
+/// that ran one before: a thread that may not gain rights, and as root one that gave its user up.
+#[test]
+fn a_program_has_the_rights_of_the_hosts_thread_that_starts_it() {
+    let output = Command::new("id").arg("-u").output().expect("`id` runs");
+    let user = String::from_utf8(output.stdout).expect("a number");
+    let user = user.trim_end();
+    let given_up = if user == "0" { "65534" } else { user };
+    let first = format!("NoNewPrivs:\t0\n{user}\n");
+    let expected = format!("{}NoNewPrivs:\t1\n{given_up}\n{first}", first.repeat(3));
+    assert_eq!(run_driver("hostrights", &[]), (expected, String::new(), 0));
+}
+
+/// A host forks 200 children, each right after an interpreter of its own ended: programs run in
+/// every child. The oracle, with the same driver, does the same.
+#[test]
+fn a_forked_child_of_a_host_runs_programs() {
+    assert_eq!(
+        run_driver("hostfork", &[]),
+        ("200 of 200\n".to_owned(), String::new(), 0)
     );
 }
 

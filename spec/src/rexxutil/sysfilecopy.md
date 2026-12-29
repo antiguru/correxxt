@@ -122,6 +122,11 @@ address system 'rm -f c1zqcta c1zqctb c1zqctn'
 600 1000000000.0
 ```
 
+r[util.sysfilecopy.apart]
+A copy of a file that holds a megabyte or more lets the other activities run
+until it has ended, and so does SysFileMove of such a file. A halt that comes
+during it is raised once the call has answered.
+
 r[util.sysfilecopy.fail]
 SysFileCopy answers a number that is not zero when it cannot copy, and it
 checks in this order. First, when `source` names an entry and `target` names

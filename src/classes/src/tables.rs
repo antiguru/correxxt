@@ -74,6 +74,7 @@ pub enum OwnEntry {
 type Table = NameMap<NameId, OwnEntry>;
 
 /// One class.
+#[derive(Clone)]
 struct ClassRecord {
     class: ObjRef,
     superclasses: Vec<ObjRef>,
@@ -192,6 +193,7 @@ impl View {
 }
 
 /// The view of the instances of a class without some of the names.
+#[derive(Clone)]
 struct ReducedView {
     class: Slot,
     hidden: Vec<NameId>,
@@ -203,6 +205,7 @@ struct ReducedView {
 /// change to them is seen by every search at once. A search goes through the
 /// tables of an `Order`. The orders are kept with the classes, and forgotten
 /// when the superclasses that they follow from change.
+#[derive(Clone)]
 pub struct ClassTables {
     epoch: Epoch,
     ancestry: u64,

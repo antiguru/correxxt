@@ -219,17 +219,24 @@ impl Surface for Interp {
         self.is_of_class(object, "String")
     }
 
-    fn new_raw_string(&mut self, length: usize) -> ObjRef {
+    fn new_raw_string(&mut self, length: usize) -> Option<ObjRef> {
+        // A length past the heap limit (r[env.invocation.heap-limit.raise]), or
+        // one the system can't allocate, fails the call rather than the
+        // process.
+        self.admit_bytes(length).ok()?;
+        let mut zeros = Vec::new();
+        zeros.try_reserve_exact(length).ok()?;
+        zeros.resize(length, 0);
         let string = self.alloc_with(
             BehaviourId::STRING,
             Body::Text {
-                bytes: Bytes::from_slice(&vec![0; length]),
+                bytes: Bytes::from_vec(zeros),
                 num: None,
             },
         );
         self.roots.activity_mut().push_temp(string);
         self.charge_text(length);
-        string
+        Some(string)
     }
 
     fn finish_string(&mut self, string: ObjRef, made: &[u8], length: usize) {

@@ -9,7 +9,7 @@
 # assertions are gated. An assertion can be an expectSyntax with inserts, which
 # then expects the code alone. LINES are line numbers and FIRST-LAST ranges,
 # separated by spaces.
-# ootest revision 14386
+# ootest revision 14433
 API/oo/CONVERSION	TESTISSTRING	Deviation 173	the second and third assertions expect the oracle's false from IsString for 80+1 and 1+.1, numbers an operator made
 API/oo/FUNCTION	TEST_ADDCOMMANDENVIRONMENT_THROW_UNCAUGHT	Unspecified	assertions 1405; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]
 API/oo/METHOD	TESTISSTRING01	Deviation 173	the second assertion expects the oracle's false from IsString for 1, a number written as a literal
@@ -115,6 +115,9 @@ base/rexxutil/SysSleep	TEST_SLEEP_CONCURRENT	Flaky	common.txt: SYSSLEEP.testGrou
 base/rexxutil/SysSleep	TEST_SLEEP_DURATION	Flaky	common.txt: SYSSLEEP.testGroup/TEST_SLEEP_DURATION
 base/rexxutil/platform/unix/SysForkWait	TEST_FORK_AND_WAIT	Deviation 42	the program the test runs calls SysFork, which correxxt refuses
 base/rexxutil/platform/unix/SysForkWait	TEST_WAIT_WITHOUT_CHILDREN	Deviation 42	the program the test runs calls SysFork three times before it waits, which correxxt refuses
+base/runtime.objects/outOfMemory	TEST_FILE_NAMES	Unspecified	assertions 64-65; run with the address space limited by ulimit -v, the program expects an error where the host refuses memory, which correxxt raises only where it can, r[env.invocation.heap-limit.raise]
+base/runtime.objects/outOfMemory	TEST_STREAMS	Unspecified	assertions 64-65; run with the address space limited by ulimit -v, the program expects an error where the host refuses memory, which correxxt raises only where it can, r[env.invocation.heap-limit.raise]
+base/runtime.objects/outOfMemory	TEST_STREAM_BUFFER	Unspecified	assertions 64-65; run with the address space limited by ulimit -v, the program expects an error where the host refuses memory, which correxxt raises only where it can, r[env.invocation.heap-limit.raise]
 base/security.manager/SecurityManager	TEST_REQUIRES_HANDLE	Deviation 111	the manager replaces NAME in the first REQUIRES message, so it is not sent a second; the test expects two
 base/security.manager/SecurityManager	TEST_REQUIRES_HANDLE_NAME_NOT_A_STRING	Deviation 111	the manager replaces NAME with an object that is not a string in every REQUIRES message; the first replacement chooses the file, so the test gets 43.901 naming the written name where it expects the 3.1 the second replacement gives
 base/security.manager/SecurityManager	TEST_STREAM_REPLACE_CLOSE_FAILS	Deviation 40	a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over, so the error report comes before `wrote`, the first line the test expects
@@ -123,12 +126,12 @@ base/source.file/SourceFile	TEST_LOGICALNOT08	Unspecified	assertions 297; the ca
 base/source.file/incorrectCharacters	TEST_INCORRECT_CHARACTERS	Unspecified	assertions 86; each call compares one line of an error report, so it checks the wording of the 13 and 13.1 lines and of the built-in method's traceback line, r[conv.error.text], together with the clause lines and the codes; the count of lines stays gated
 extensions/checksum/checksum	TEST_ERROR_WRONG_CLASS	Unspecified	assertions 507; the test compares the inserts of error 93.989, whose wording is unspecified, r[conv.error.text]; the code stays checked
 extensions/checksum/checksum	TEST_ERROR_WRONG_CLASS_ARGUMENT_NUMBER	Unspecified	assertions 511; the test compares the inserts of error 93.989, whose wording is unspecified, r[conv.error.text]; the code stays checked
-extensions/parser/FencedCode	TEST_BAD_DEFAULT_OPTIONS	Unspecified	assertions 322; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
-extensions/parser/FencedCode	TEST_BAD_MENTION_SAYS_WHERE	Unspecified	assertions 315; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
-extensions/parser/FencedCode	TEST_BAD_OPTION	Unspecified	assertions 275; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
-extensions/parser/FencedCode	TEST_BAD_OPTION_SAYS_WHERE	Unspecified	assertions 296 299; the message and the report hold the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
-extensions/parser/FencedCode	TEST_BAD_PATCH_SAYS_WHERE	Unspecified	assertions 307; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
-extensions/parser/FencedCode	TEST_NUMBER_OUT_OF_RANGE	Unspecified	assertions 341; the description holds the message text of error 88.935, whose wording is unspecified, r[conv.error.text]
+extensions/parser/FencedCode	TEST_BAD_DEFAULT_OPTIONS	Unspecified	assertions 323; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
+extensions/parser/FencedCode	TEST_BAD_MENTION_SAYS_WHERE	Unspecified	assertions 316; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
+extensions/parser/FencedCode	TEST_BAD_OPTION	Unspecified	assertions 276; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
+extensions/parser/FencedCode	TEST_BAD_OPTION_SAYS_WHERE	Unspecified	assertions 297 300; the message and the report hold the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
+extensions/parser/FencedCode	TEST_BAD_PATCH_SAYS_WHERE	Unspecified	assertions 308; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
+extensions/parser/FencedCode	TEST_NUMBER_OUT_OF_RANGE	Unspecified	assertions 342; the description holds the message text of error 88.935, whose wording is unspecified, r[conv.error.text]
 extensions/parser/Highlighter	TEST_LATEX_WITHOUT_ITS_DRIVER	Unspecified	assertions 1446; the test compares the message text of error 98.959, whose wording is unspecified, r[conv.error.text]
 extensions/parser/Highlighter	TEST_STYLEPATCH_ERROR_MESSAGE	Unspecified	assertions 1433; the test compares the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
 extensions/parser/Highlighter	TEST_STYLE_FILE_NOT_FOUND	Unspecified	assertions 1423; the test compares the message text of error 98.958, whose wording is unspecified, r[conv.error.text]
@@ -140,9 +143,6 @@ extensions/platform/unix/rxunixsys/SysUnix	TEST_SYSSTAT_NUMBERLINKS	Environment	
 extensions/platform/unix/rxunixsys/SysUnix	TEST_SYSSTAT_PERMISSIONS	Environment	the test stats the C++ rxapi's socket file $XDG_RUNTIME_DIR/.ooRexx-VERSION-ARCH-USER.service, which this crate's service (own name and protocol, D7) does not create; record: corpus/suite-oracle-runs/extensions-platform-unix-rxunixsys-SysUnix.txt
 extensions/platform/unix/rxunixsys/SysUnix	TEST_SYSSTAT_SIZE	Environment	the test stats the C++ rxapi's socket file $XDG_RUNTIME_DIR/.ooRexx-VERSION-ARCH-USER.service, which this crate's service (own name and protocol, D7) does not create; record: corpus/suite-oracle-runs/extensions-platform-unix-rxunixsys-SysUnix.txt
 extensions/platform/unix/rxunixsys/SysUnix	TEST_WORDEXP	Deviation 90	SysWordexp refuses the unquoted pathname pattern *
-extensions/sockets/Certificates	TEST_A_SERVER_THAT_ASKS_MUST_TRUST	Unspecified	assertions 563; the test compares the message text of error 88.938, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 562
-extensions/sockets/DNS	TEST_A_NAME_THAT_DOES_NOT_EXIST	Unspecified	assertions 467; the test compares the message of error 48.3, whose code's text is unspecified, r[oosockets.index.errors.codes]; the items of ADDITIONAL the next assertions check are those the example of r[oosockets.dns.lookup.errors] checks, and they and the single question asked stay gated
-extensions/sockets/UDPSocket	TEST_CLOSE_WAKES_A_BLOCKED_RECEIVE	Unspecified	assertions 1234; the test compares the message of error 48.3, whose code's text is unspecified, r[oosockets.index.errors.codes]; the same call checks the code and the first item of ADDITIONAL, which the example of r[oosockets.udpsocket.close] checks; that the receive ended stays gated
 extensions/yaml/yaml	TEST51_ERRORLINENUMBERS	Unspecified	assertions 3337; the call compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked
 extensions/yaml/yaml	TEST52_RESERVEDINDICATORS	Unspecified	assertions 3365; the call compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the examples of that rule check that such texts are faults
 extensions/yaml/yaml	TEST53_COMPACTNESTEDMAPPING	Unspecified	assertions 3384 3386; each compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked

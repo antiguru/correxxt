@@ -210,8 +210,12 @@ call is blocked, every other activity waits. In ooRexx the others run
 waits for a writer is not among them: the others run during it, as in ooRexx
 ([rule](r:bif.stream.open.fifo)), and neither are LINEIN, CHARIN, CHARS, LINES
 and ARRAYIN waiting for input of a named pipe, also one opened as a stream of
-records ([rule](r:bif.linein.transient)). Narrowed by the owner on 2026-12-25,
-for `OPEN` and for LINEIN and CHARIN, and on 2026-12-26 for streams of records.
+records ([rule](r:bif.linein.transient)), nor CHAROUT and LINEOUT of a
+megabyte or more or to a pipe or FIFO that has no room
+([rule](r:bif.charout.apart)), nor SysFileCopy and SysFileMove of a file that
+holds a megabyte or more ([rule](r:util.sysfilecopy.apart)). Narrowed by the
+owner on 2026-12-25, for `OPEN` and for LINEIN and CHARIN, and on 2026-12-26 for
+streams of records; narrowed on 2026-12-28 for long writes and copies.
 
 ## 17. Withdrawn
 
@@ -2590,27 +2594,17 @@ and r14366, upstream bugs #2329 and #2335).
   operation (z/VM 7.4 CMS Macros and Functions Reference, SC24-6262-74, "FSREAD"), and
   in TSO/E 20.
 
-## 263. An FTP session that goes wrong does not get stuck or mix up data
+## 263. An FTP client reads what a server may send
 
-correxxt's `rxftp` ([rule](r:pkg.rxftp.deviation.263)) answers -1 where ooRexx's class
-waits forever for a server that has closed the connection, and reads a reply whose lines
-end with a line feed alone. After an upload that the server refused, the next transfer of
-ooRexx's class can send or save the data of that file, or none, and answer 0, and its next
-session can fail to begin, as it does after `FtpLogoff` without a session. A download that
-the server refuses leaves the local file as it is, and ooRexx's class empties it. The data
-goes to the host of the session also where the reply to `PASV` names another one, to which
-ooRexx's class would send the user's file. In active mode only the server can connect for
-the data, and with ooRexx's class any host can. A command with a line end in its argument
-is refused, because the server would take the rest for another command. Without a log
-`FtpAnnotateLog` does nothing, where ooRexx's raises `SYNTAX 97.1`. An upload without a
-session and a reply to `PASV` without an address answer -1 with `FTPCOMMAND`, as the book
-says of an error, and raise nothing. A refused account answers -1 and not 0. The last line
-of a listing needs no line end. A doubled quote in the reply to `PWD` stands for a quote
-in the name (RFC 959, appendix II). Ruled by the owner on 2026-12-23 (#2083).
-
-In active mode the port for the data is a free one
-([rule](r:pkg.rxftp.mode.deviation.263)). ooRexx's class takes the port after its own
-without a look at whether it is free, and answers -1 when another connection has it.
+correxxt's `rxftp` ([rule](r:pkg.rxftp.deviation.263)) reads a reply whose lines end with
+a line feed alone, for which ooRexx's class waits forever. Without a log `FtpAnnotateLog`
+does nothing, where ooRexx's raises `SYNTAX 97.1`. An upload without a session and a reply
+to `PASV` without an address answer -1 with `FTPCOMMAND`, as the book says of an error, and
+raise nothing. A refused account answers -1 and not 0. The last line of a listing needs no
+line end. A doubled quote in the reply to `PWD` stands for a quote in the name (RFC 959,
+appendix II). Ruled by the owner on 2026-12-23 (#2083). Narrowed for what ooRexx r14391
+fixed (its bug 2339): closed connections, refused transfers, the hosts and ports of the
+data connection, and line ends in arguments.
 
 ## 264. The methods of CommandContext are guarded alike
 

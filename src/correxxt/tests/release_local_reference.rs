@@ -189,6 +189,35 @@ fn a_released_buffer_string_keeps_its_bytes_until_the_call_returns() {
     fs::remove_dir_all(&dir).expect("the run's directory is removable");
 }
 
+/// **The address `StringData` or `ObjectToStringValue` answered stays valid until the call
+/// returns**, also once the string's last local reference is released and a collection has run
+/// at each allocation since, while later strings of the same length are read the same way.
+#[test]
+fn a_released_strings_address_stays_valid_until_the_call_returns() {
+    let dir = fresh_dir("release-data");
+    build_library(&dir, "relsem");
+    let ours = run_in(
+        &dir,
+        "say RelData()\nsay 'end'\n::requires 'relsem' LIBRARY\n",
+        true,
+    );
+    assert_eq!(
+        (
+            String::from_utf8_lossy(&ours.stdout).into_owned(),
+            String::from_utf8_lossy(&ours.stderr).into_owned(),
+            ours.exit_code
+        ),
+        (
+            "the first string, read after its release / the first string, read after its release\n\
+             end\n"
+                .to_owned(),
+            String::new(),
+            0
+        )
+    );
+    fs::remove_dir_all(&dir).expect("the run's directory is removable");
+}
+
 /// **Under a collection at every allocation, a released string goes and the
 /// one held beside it stays.** The answers that read no released object
 /// after an allocation are the oracle's; `RelTwice`'s released string is

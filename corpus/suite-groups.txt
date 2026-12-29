@@ -1,4 +1,4 @@
-# ootest revision 14386
+# ootest revision 14433
 API/classic/CLASSIC
 API/classic/RexxCallBack
 API/oo/CONVERSION
@@ -376,6 +376,7 @@ base/rexxutil/platform/windows/SysUnicode
 base/rexxutil/platform/windows/SysWinVer
 base/rexxutil/platform/windows/SysWin_xxx_Printer
 base/runtime.objects/environmentEntries
+base/runtime.objects/outOfMemory
 base/security.manager/SecurityManager
 base/source.file/SourceFile
 base/source.file/incorrectCharacters
@@ -418,35 +419,12 @@ extensions/platform/windows/rxwinsys/Clipboard
 extensions/platform/windows/rxwinsys/WindowsEventLog
 extensions/platform/windows/rxwinsys/WindowsProgramManager
 extensions/platform/windows/rxwinsys/WindowsRegistry
+extensions/rxftp/rxftp
 extensions/rxmath/RxMath
 extensions/rxregexp/rxregexp
 extensions/rxsock/mimeClass
 extensions/rxsock/socketClass
 extensions/rxsock/streamSocketClass
-extensions/sockets/Certificates
-extensions/sockets/DNS
-extensions/sockets/DTLSSocket
-extensions/sockets/Halt
-extensions/sockets/Handles
-extensions/sockets/HostNames
-extensions/sockets/IsReachable
-extensions/sockets/Lookup
-extensions/sockets/MulticastSocket
-extensions/sockets/Online
-extensions/sockets/Options
-extensions/sockets/Proxies
-extensions/sockets/RawSocket
-extensions/sockets/Revocation
-extensions/sockets/Select
-extensions/sockets/TCPServerSocket
-extensions/sockets/TCPSocket
-extensions/sockets/TLSServerSocket
-extensions/sockets/TLSSocket
-extensions/sockets/UDPSocket
-extensions/sockets/URL
-extensions/sockets/UnixDatagramSocket
-extensions/sockets/UnixSocket
-extensions/sockets/Urgent
 extensions/yaml/yaml
 regressions/bug1853738
 regressions/bug2003_guard_when

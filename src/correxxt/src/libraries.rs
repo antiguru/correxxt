@@ -145,7 +145,7 @@ thread_local! {
 /// an instance this thread creates is to [`adopt`].
 pub(crate) fn lineage() -> Vec<ThreadId> {
     let mut lineage = ANCESTORS.with_borrow(Clone::clone);
-    lineage.push(std::thread::current().id());
+    lineage.push(crate::baton::this_thread());
     lineage
 }
 
@@ -160,7 +160,7 @@ fn waits_for(holder: ThreadId) -> bool {
     // A hook that creates an instance or loads a library itself waits for
     // that instance to start or that load to end, so the thread doing either
     // for it must not wait for the hook in turn.
-    holder != std::thread::current().id()
+    holder != crate::baton::this_thread()
         && !ANCESTORS.with_borrow(|ancestors| ancestors.contains(&holder))
 }
 
@@ -199,7 +199,7 @@ fn wait_for(
     holders: Vec<ThreadId>,
 ) -> MutexGuard<'static, Round> {
     let blocked = lineage();
-    let thread = std::thread::current().id();
+    let thread = crate::baton::this_thread();
     round.waits.push(Wait { blocked, holders });
     round = wait(round);
     if let Some(at) = (round.waits.iter()).position(|wait| wait.blocked.last() == Some(&thread)) {
@@ -293,7 +293,7 @@ impl Unloading {
     pub(crate) fn next(&mut self) -> Vec<(Vec<u8>, Unload)> {
         let round = round();
         let mut batch = Vec::new();
-        let thread = std::thread::current().id();
+        let thread = crate::baton::this_thread();
         for loaded in round.in_unload_order() {
             // A library still loading on another thread is left in the
             // round to the instance that thread loads it for, which an
@@ -319,7 +319,7 @@ impl Unloading {
     pub(crate) fn finish(&mut self) -> Finish {
         let mut round = round();
         if round.live == 1 {
-            let thread = std::thread::current().id();
+            let thread = crate::baton::this_thread();
             let mut batch = Vec::new();
             let mut holders = Vec::new();
             for loaded in round.in_unload_order() {
@@ -498,7 +498,7 @@ impl Libraries {
                         name: name.to_vec(),
                         identity,
                         unload: library.unload(),
-                        loading: Some(std::thread::current().id()),
+                        loading: Some(crate::baton::this_thread()),
                     });
                     self.recorded.push((id, name.to_vec()));
                     Some(Loading { id })
@@ -545,7 +545,7 @@ impl Libraries {
         }
         // The libraries stay findable while the unloaders run, so that an
         // instance an unloader creates shares them (`r[native.loading.reentrant]`).
-        let thread = std::thread::current().id();
+        let thread = crate::baton::this_thread();
         round.unloading.push(thread);
         Some(Unloading {
             thread,
@@ -704,7 +704,7 @@ pub(crate) mod round_gate {
                 .wait(gate)
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
         }
-        let thread = std::thread::current().id();
+        let thread = crate::baton::this_thread();
         gate.live.push(thread);
         thread
     }
@@ -749,7 +749,7 @@ pub(crate) mod round_gate {
             }
         }
         gate.waiting -= 1;
-        gate.exclusive = Some(std::thread::current().id());
+        gate.exclusive = Some(crate::baton::this_thread());
         Exclusive
     }
 

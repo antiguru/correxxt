@@ -3,6 +3,16 @@
 
 use correxxt_cast::CastFrom;
 
+/// The letters of the drives that the system lists, from `A`.
+pub(crate) fn drive_letters() -> Vec<u8> {
+    // SAFETY: GetLogicalDrives takes no argument and only answers a mask of the drives.
+    let drives = unsafe { windows_sys::Win32::Storage::FileSystem::GetLogicalDrives() };
+    (0..26u8)
+        .filter(|bit| drives & (1 << bit) != 0)
+        .map(|bit| b'A' + bit)
+        .collect()
+}
+
 pub(crate) fn pipe() -> std::io::Result<(std::io::PipeReader, std::io::PipeWriter)> {
     std::io::pipe()
 }
@@ -426,6 +436,21 @@ pub(crate) fn find_files(
     // SAFETY: this is the search handle returned by FindFirstFileW.
     unsafe { FindClose(handle) };
     entries
+}
+
+/// The name that its directory stores for the entry `name` names, its long name in the case it was
+/// made in, or `None` where there is no such entry.
+pub(crate) fn stored_name(name: &[u8]) -> Option<Vec<u8>> {
+    use std::os::windows::ffi::OsStringExt as _;
+    let path = crate::paths::os_path(name);
+    let [entry] = find_files(path).try_into().ok()?;
+    let length = entry
+        .cFileName
+        .iter()
+        .position(|unit| *unit == 0)
+        .unwrap_or(entry.cFileName.len());
+    let stored = std::ffi::OsString::from_wide(&entry.cFileName[..length]);
+    stored.into_string().ok().map(String::into_bytes)
 }
 
 pub(crate) fn set_file_attributes(path: &std::path::Path, attributes: u32) -> bool {

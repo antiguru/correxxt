@@ -10,6 +10,7 @@ pub(super) use query::{
     supplier_mid_line,
 };
 
+mod long_io;
 mod read;
 
 mod opening;
@@ -649,7 +650,7 @@ fn open_fifo_on_helper(
 }
 
 /// The handle whose bits are `bits`, as [`ObjRef::bits`] gave them.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn handle_from_bits(bits: u64) -> Option<ObjRef> {
     ObjRef::heap_bits(bits).or_else(|| ObjRef::carried(bits))
 }
@@ -1359,8 +1360,8 @@ fn read_off_baton(
     let (answer, wait) = run_off_baton(interp, receiver, args, reading)?;
     match wait {
         None => Ok(super::NativeStarted::Ran(answer)),
-        Some(read::Wait::Descriptor(descriptor)) => {
-            park_read(interp, receiver, args, reading, descriptor)
+        Some(read::Wait::Descriptor(waiting)) => {
+            park_read(interp, receiver, args, reading, waiting)
         }
         Some(read::Wait::Stdin) => park_stdin_read(interp, receiver, args, reading),
     }
@@ -1381,11 +1382,11 @@ fn park_read(
     receiver: ObjRef,
     args: &[Option<ObjRef>],
     reading: Reading,
-    descriptor: i32,
+    waiting: read::Waiting,
 ) -> Result<super::NativeStarted, Failure> {
     #[cfg(not(unix))]
     {
-        let _ = (&interp, receiver, args, reading, descriptor);
+        let _ = (&interp, receiver, args, reading, waiting);
         Err(crate::Loud::scheduler_inconsistency("a read parked off Unix").into())
     }
     #[cfg(unix)]
@@ -1401,8 +1402,12 @@ fn park_read(
     #[cfg(unix)]
     crate::builtin::rxsock::park_descriptor_native(
         interp,
-        descriptor,
-        Box::new(ReadWait { reading, guard }),
+        waiting.descriptor,
+        Box::new(ReadWait {
+            reading,
+            guard,
+            watch: waiting.watch,
+        }),
         kept,
         read_resumed,
     )
@@ -1563,6 +1568,9 @@ struct ReadWait {
     /// The stream's guard lock, held for the wait, so that another activity's CLOSE of the stream
     /// waits for the read: the bits of its object and its scope, as [`FifoOpening`]'s.
     guard: Option<(u64, u64)>,
+    /// The descriptor the wait polls in the FIFO's place, where the read made one
+    /// ([`read::Waiting`]), kept open for as long as the wait polls it.
+    watch: Option<std::os::fd::OwnedFd>,
 }
 
 /// `reading` run once, with a wait for data parking it where the stream is not one of records:
@@ -1625,9 +1633,9 @@ fn read_resumed(interp: &mut Interp, kept: ObjRef) -> Result<Option<ObjRef>, Fai
             Ok(ran) => ran,
             Err(failure) => break Err(failure),
         };
-        let descriptor = match descriptor {
+        let waiting = match descriptor {
             None => break Ok(answer),
-            Some(read::Wait::Descriptor(descriptor)) => descriptor,
+            Some(read::Wait::Descriptor(waiting)) => waiting,
             // A pipe's read reads no standard input.
             Some(read::Wait::Stdin) => {
                 break Err(crate::Loud::scheduler_inconsistency(
@@ -1636,6 +1644,8 @@ fn read_resumed(interp: &mut Interp, kept: ObjRef) -> Result<Option<ObjRef>, Fai
                 .into());
             }
         };
+        let descriptor = waiting.descriptor;
+        wait.watch = waiting.watch;
         if !pinned {
             return crate::builtin::rxsock::park_descriptor(
                 interp,
@@ -2041,7 +2051,58 @@ pub(super) fn charout(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
+    _scope: ObjRef,
     args: &[Option<ObjRef>],
+) -> Result<super::NativeStarted, Failure> {
+    let mut apart = None;
+    let answer = charout_now(interp, receiver, args, &mut apart)?;
+    write_apart(interp, receiver, answer, apart)
+}
+
+/// A write that runs on a pool thread ([`long_io`]): where, what and the answer should it fail.
+struct WriteApart {
+    at: i64,
+    bytes: Vec<u8>,
+    failed: Vec<u8>,
+}
+
+/// The answer of a CHAROUT or LINEOUT that answered `answer`, or that left `apart` to run on a
+/// pool thread.
+#[inline(always)]
+fn write_apart(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    answer: Option<ObjRef>,
+    apart: Option<WriteApart>,
+) -> Result<super::NativeStarted, Failure> {
+    match apart {
+        None => Ok(super::NativeStarted::Ran(answer)),
+        Some(apart) => start_apart(interp, receiver, apart),
+    }
+}
+
+/// [`write_apart`] for a write that runs on a pool thread.
+#[cold]
+#[inline(never)]
+fn start_apart(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    apart: WriteApart,
+) -> Result<super::NativeStarted, Failure> {
+    let WriteApart { at, bytes, failed } = apart;
+    let Some(open) = require_mut(interp, receiver)?.open.take() else {
+        return Err(crate::Loud::scheduler_inconsistency("a write lost its open file").into());
+    };
+    long_io::write(interp, receiver, open, at, bytes, failed)
+}
+
+/// The work of [`charout`], which leaves a write that runs on a pool thread in `apart`.
+#[inline(always)]
+fn charout_now(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    args: &[Option<ObjRef>],
+    apart: &mut Option<WriteApart>,
 ) -> Result<Option<ObjRef>, Failure> {
     let data = match args.first().copied().flatten() {
         Some(value) => Some(write_text(interp, value)?),
@@ -2088,6 +2149,14 @@ pub(super) fn charout(
         return Ok(Some(interp.text(b"0")));
     };
     let at = landing(open, append, open.write_position);
+    if long_io::runs_apart(open, data.len()) {
+        *apart = Some(WriteApart {
+            at,
+            bytes: data,
+            failed: residual,
+        });
+        return Ok(None);
+    }
     match write_open(open, at, &data) {
         Ok(()) => {
             open.write_position = position_after(at, data.len());
@@ -2150,7 +2219,21 @@ pub(super) fn lineout(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
+    _scope: ObjRef,
     args: &[Option<ObjRef>],
+) -> Result<super::NativeStarted, Failure> {
+    let mut apart = None;
+    let answer = lineout_now(interp, receiver, args, &mut apart)?;
+    write_apart(interp, receiver, answer, apart)
+}
+
+/// The work of [`lineout`], which leaves a write that runs on a pool thread in `apart`.
+#[inline(always)]
+fn lineout_now(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    args: &[Option<ObjRef>],
+    apart: &mut Option<WriteApart>,
 ) -> Result<Option<ObjRef>, Failure> {
     let data = match args.first().copied().flatten() {
         Some(value) => Some(write_text(interp, value)?),
@@ -2239,6 +2322,14 @@ pub(super) fn lineout(
     let at = landing(open, mode.append, open.write_position);
     let mut bytes = data;
     bytes.extend_from_slice(crate::version::LINE_END);
+    if long_io::runs_apart(open, bytes.len()) {
+        *apart = Some(WriteApart {
+            at,
+            bytes,
+            failed: b"1".to_vec(),
+        });
+        return Ok(None);
+    }
     match write_open(open, at, &bytes) {
         Ok(()) => {
             open.write_position = position_after(at, bytes.len());

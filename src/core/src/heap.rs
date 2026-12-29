@@ -12,6 +12,7 @@ const SLOT_FITS: &str = "the heap admits only slot indices that fit a u32";
 
 /// A slot carries its generation whether occupied or not, so that a handle
 /// minted before a sweep cannot read the slot's next occupant.
+#[derive(Clone)]
 enum Slot {
     Free { generation: u32 },
     Live { object: Object, generation: u32 },
@@ -81,6 +82,7 @@ pub struct CollectStats {
     pub live_bytes: usize,
 }
 
+#[derive(Clone)]
 pub struct Heap {
     slots: Vec<Slot>,
     /// Each slot's [`Kind`].
@@ -124,7 +126,7 @@ pub struct Heap {
 /// object is tagged with the last activity that resolved it through
 /// [`Heap::get`], [`Heap::get_mut`] or [`Heap::body_text`], or else made it.
 #[cfg(feature = "sharing")]
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Sharing {
     tags: Vec<std::cell::Cell<Tag>>,
     current: std::cell::Cell<u32>,
@@ -165,7 +167,77 @@ fn next_generation(generation: u32) -> Option<u32> {
         .filter(|&next| next <= crate::GENERATION_MAX)
 }
 
+/// What [`Heap::detached`] copies as it is, beside the bodies, which [`Body::detach`]'s module
+/// checks.
+#[cfg(sendable_refs)]
+const _: fn(&Heap, &Object) = |heap, object| {
+    fn sendable<T: Send>(_: &T) {}
+    let Heap {
+        // Each its generation, and its object below.
+        slots: _,
+        kinds,
+        cursor,
+        free,
+        live,
+        marks,
+        immortal,
+        uninit,
+        collections,
+        bytes_since,
+        live_bytes,
+        held_bytes,
+        peak_bytes,
+        names,
+        #[cfg(feature = "sharing")]
+        sharing,
+    } = heap;
+    sendable(kinds);
+    sendable(cursor);
+    sendable(free);
+    sendable(live);
+    sendable(marks);
+    sendable(immortal);
+    sendable(uninit);
+    sendable(collections);
+    sendable(bytes_since);
+    sendable(live_bytes);
+    sendable(held_bytes);
+    sendable(peak_bytes);
+    sendable(names);
+    #[cfg(feature = "sharing")]
+    sendable(sharing);
+    let Object {
+        behaviour,
+        body: _,
+        has_uninit,
+        ready_for_uninit,
+        watched,
+        lent,
+    } = object;
+    sendable(behaviour);
+    sendable(has_uninit);
+    sendable(ready_for_uninit);
+    sendable(watched);
+    sendable(lent);
+};
+
 impl Heap {
+    /// A copy that shares no `Rc` with this heap, or `None` where an object holds what a copy
+    /// would share or what only one thread may use: an open stream, an address, or an
+    /// extension's state.
+    pub fn detached(&self) -> Option<Heap> {
+        // Its other fields are checked above, in a build with `--cfg sendable_refs`.
+        let mut copy = self.clone();
+        for slot in &mut copy.slots {
+            if let Slot::Live { object, .. } = slot
+                && !object.body.detach()
+            {
+                return None;
+            }
+        }
+        Some(copy)
+    }
+
     pub fn new() -> Self {
         Heap {
             slots: Vec::new(),
@@ -982,6 +1054,59 @@ impl Heap {
 impl Default for Heap {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod detached_tests {
+    use std::rc::Rc;
+
+    use super::*;
+    use crate::{BehaviourHandle, NativeObject, NativeState, ScopePools};
+
+    fn instance(pools: ScopePools, native: Option<NativeState>) -> Body {
+        Body::Instance {
+            class: ObjRef::NIL,
+            behaviour: BehaviourHandle::new(0),
+            name: None,
+            pools,
+            own: None,
+            native: native.map(Box::new),
+        }
+    }
+
+    /// The two `Rc`s a heap object can hold are made anew, so that no thread counts another's.
+    #[test]
+    fn a_detached_heap_shares_no_rc() {
+        let text: Rc<[u8]> = Rc::from(&b"a long string value"[..]);
+        let mut pools = ScopePools::new();
+        pools.set(ObjRef::NIL, b"NAME", ObjRef::NIL);
+        let name = Rc::clone(&pools.entries(ObjRef::NIL)[0].name);
+        let mut native = NativeObject::new(ObjRef::NIL, &b"native"[..]);
+        native.set_shared_string_value(Rc::clone(&text));
+        let mut heap = Heap::new();
+        let holder = heap.alloc(instance(pools, None));
+        let shown = heap.alloc(Body::Native(Box::new(native)));
+        let before = (Rc::strong_count(&name), Rc::strong_count(&text));
+
+        let copy = heap.detached().expect("nothing that stays on a thread");
+        assert_eq!((Rc::strong_count(&name), Rc::strong_count(&text)), before);
+        let Some(Body::Instance { pools, .. }) = copy.get(holder).map(|object| &object.body) else {
+            panic!("the instance is gone");
+        };
+        assert_eq!(&*pools.entries(ObjRef::NIL)[0].name, b"NAME");
+        let Some(Body::Native(native)) = copy.get(shown).map(|object| &object.body) else {
+            panic!("the native object is gone");
+        };
+        assert_eq!(native.string_value(), &*text);
+    }
+
+    #[test]
+    fn a_heap_with_an_address_is_not_detached() {
+        let mut heap = Heap::new();
+        let address = NativeState::Pointer(std::ptr::null_mut());
+        heap.alloc(instance(ScopePools::new(), Some(address)));
+        assert!(heap.detached().is_none());
     }
 }
 

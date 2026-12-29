@@ -27,14 +27,18 @@ pub(crate) fn qualify(
 ) -> Result<ObjRef, Failure> {
     let text = required_string(interp, args, 1);
     let qualified = qualify_name(interp, &text);
+    // The parts that name entries are spelled as stored, as ooRexx answers (`bif.qualify.windows`).
+    #[cfg(windows)]
+    let qualified = crate::paths::with_stored_spelling(&qualified, crate::host::stored_name);
     Ok(interp.text_built(qualified))
 }
 
 /// Stream-name qualification: `name` up to its first NUL, as the C string, with
-/// a leading `~` or `~user` resolved, made absolute against the interpreter's
-/// current directory and reduced by [`crate::paths::normalize_bytes`]. The null
-/// string where qualification fails: an empty name, a `~user` naming no account,
-/// a `~` with `HOME` unset, or a home directory that is not absolute.
+/// a leading `~` or `~user` resolved on a Unix-like system, made absolute against
+/// the interpreter's current directory and reduced by
+/// [`crate::paths::normalize_bytes`]. The null string where qualification fails:
+/// an empty name, a `~user` naming no account, a `~` with `HOME` unset, or a home
+/// directory that is not absolute.
 pub(crate) fn qualify_name(interp: &Interp, name: &[u8]) -> Vec<u8> {
     let name = match name.iter().position(|byte| *byte == 0) {
         Some(end) => &name[..end],
@@ -43,6 +47,8 @@ pub(crate) fn qualify_name(interp: &Interp, name: &[u8]) -> Vec<u8> {
     if name.is_empty() {
         return Vec::new();
     }
+    // On Windows a `~` is a character of the name, as ooRexx takes it there.
+    #[cfg(unix)]
     if name.first() == Some(&b'~') {
         return match expand_tilde(interp, name) {
             Some(expanded) if crate::paths::os_path(&expanded).is_absolute() => {
@@ -51,6 +57,13 @@ pub(crate) fn qualify_name(interp: &Interp, name: &[u8]) -> Vec<u8> {
             _ => Vec::new(),
         };
     }
+    // A name relative to another drive uses that drive's own directory, which Windows keeps in the
+    // variable `=C:` for drive C.
+    #[cfg(windows)]
+    return crate::paths::windows_full_name(name, interp.cwd_bytes(), |letter| {
+        interp.env_get(&[b'=', letter, b':']).map(<[u8]>::to_vec)
+    });
+    #[cfg(not(windows))]
     crate::paths::normalize_bytes(name, interp.cwd_bytes())
 }
 
@@ -58,16 +71,11 @@ pub(crate) fn qualify_name(interp: &Interp, name: &[u8]) -> Vec<u8> {
 /// `HOME`, a leading `~user` by that account's home directory, and `None`
 /// where no account has that name or `HOME` is unset: an unset home is
 /// unresolved, as an unknown account's is.
+#[cfg(unix)]
 pub(crate) fn expand_tilde(interp: &Interp, name: &[u8]) -> Option<Vec<u8>> {
     let rest = &name[1..];
     if rest.is_empty() || rest[0] == b'/' {
-        let mut out = interp
-            .env_get(if cfg!(windows) {
-                b"USERPROFILE"
-            } else {
-                b"HOME"
-            })?
-            .to_vec();
+        let mut out = interp.env_get(b"HOME")?.to_vec();
         out.extend_from_slice(rest);
         return Some(out);
     }

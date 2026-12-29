@@ -1121,8 +1121,7 @@ pub(crate) fn park_external(
 /// [`NativeStarted`](crate::dispatch::NativeStarted), with no descriptors and
 /// no deadline: the wait is for `mark` or a halt alone. Where the activity is
 /// pinned, the wait runs the other activities here and `resume` has run before
-/// this returns. Only a FIFO's open waits so, which Windows has none of.
-#[cfg(unix)]
+/// this returns.
 pub(crate) fn park_external_native(
     interp: &mut Interp,
     mark: Arc<EndMark>,
@@ -1156,7 +1155,6 @@ pub(crate) fn park_external_native(
 /// record a park of its own: the wait for `polls`, `mark`, a halt or `deadline` runs
 /// the other activities here, and how it ended is answered with what it held.
 /// A failure that ends the wait drops what it held.
-#[cfg(unix)]
 pub(crate) fn wait_external_pinned(
     interp: &mut Interp,
     polls: Vec<PollRequest>,

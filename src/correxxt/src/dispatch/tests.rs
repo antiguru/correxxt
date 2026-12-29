@@ -2266,6 +2266,43 @@ fn an_entry_assignment_with_no_value_removes_the_entry() {
     );
 }
 
+/// An assignment without a value removes the entry also from a condition object and from
+/// `.methods`, and when it comes through Object's `send` with the name alone or through a
+/// Message's `send` (r[class.directory.unknown.no-value]).
+#[test]
+fn an_entry_assignment_with_no_value_removes_it_however_it_is_sent() {
+    for (setup, removal, check) in [
+        (
+            "signal on syntax\nsay 1/0\nsyntax:\nd = condition('o'); d~zz = 1",
+            "d~\"ZZ=\"()",
+            "d~hasEntry('ZZ')",
+        ),
+        (
+            ".methods~q = 'v'",
+            ".methods~\"Q=\"()",
+            ".methods~hasEntry('Q')",
+        ),
+        (
+            "d = .stringtable~new; d~a = 1",
+            "d~send('A=')",
+            "d~hasEntry('A') d~items",
+        ),
+        (
+            "d = .directory~new; d~a = 1",
+            ".message~new(d, 'A=')~send",
+            "d~hasEntry('A') d~items",
+        ),
+    ] {
+        let source = format!("{setup}\n{removal}\nsay {check}\n::method z\n");
+        let (code, stdout, stderr) = run_source(&source);
+        assert_eq!((code, stderr.as_str()), (0, ""), "{source:?}");
+        assert!(
+            stdout == "0\n" || stdout == "0 0\n",
+            "{source:?} left the entry: {stdout:?}"
+        );
+    }
+}
+
 /// **A metaclass carrying its own `NEW` decides what `~subclass` builds**,
 /// and two answers are refused: one that is not a class raises 99.927
 /// (`r[class.class.metaclass-new]`), and a class `Class~new` did not build or a subclass

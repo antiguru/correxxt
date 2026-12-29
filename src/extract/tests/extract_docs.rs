@@ -24,7 +24,7 @@ fn oodocs() -> Option<PathBuf> {
     assert!(
         std::env::var_os(DOCS_LESS).is_some(),
         "{} is absent. It is a git-ignored SVN working copy, not checked-in test data:\n  \
-         svn checkout https://svn.code.sf.net/p/oorexx/code-0/docs/trunk/rexxref oodocs/rexxref\n\
+         svn checkout https://svn.code.sf.net/p/oorexx/code-0/docs/branches/5.3.0/trunk/rexxref oodocs/rexxref\n\
          Set {DOCS_LESS}=1 to run the rest of the suite without it -- deliberately, and having \
          read that the row sets under corpus/docs/ are then unchecked",
         root.display()

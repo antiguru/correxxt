@@ -163,6 +163,13 @@ table, not guessed.
 * **Isolation.** An interpreter owns its heap, collector, classes, `.environment`, `.local`,
   scheduler and guard table, and shares nothing with another interpreter. `.environment` is per
   interpreter (a Deviation; ooRexx's is per process).
+* **Starting.** Each interpreter starts on a new thread, which takes what the thread that starts it
+  has: its rights, its priority, the signals it blocks. The first two interpreters of a process
+  install the library, and every later one starts from a copy that the second leaves
+  (`src/correxxt/src/template.rs`). The copy changes threads, so it shares no `Rc` with any
+  interpreter, which a build with `--cfg sendable_refs` checks. Interpreters that start at once copy
+  it one after the other, under a lock. One whose hash seed is named, or that is simulated, neither
+  starts from the copy nor leaves one.
 * **Activities are continuations**: a chain of activations with register frames, in an arena of
   their own. Switching between them is a pointer swap.
 * **The baton.** Exactly one thread touches an interpreter's state at a time: the baton holder. The

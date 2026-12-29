@@ -206,7 +206,50 @@ pub struct ActivityRoots {
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Parked(usize);
 
+/// What a [`RootSet`] holds while no code runs.
+#[derive(Clone)]
+pub struct IdleRoots {
+    globals: crate::NameMap<String, ObjRef>,
+    ended_value: ObjRef,
+    cells: Vec<Cell>,
+    free_cells: Vec<u32>,
+    next_serial: u64,
+    temps: Vec<ObjRef>,
+}
+
 impl RootSet {
+    /// Everything but the running activity's frames, which must be empty.
+    pub fn idle(&self) -> IdleRoots {
+        // Each field is named, so that a new one is decided on here.
+        let RootSet {
+            globals,
+            ended_value,
+            cells,
+            free_cells,
+            next_serial,
+            activity,
+        } = self;
+        assert!(activity.iter().count() == activity.temps.len(), "code runs");
+        IdleRoots {
+            globals: globals.clone(),
+            ended_value: *ended_value,
+            cells: cells.clone(),
+            free_cells: free_cells.clone(),
+            next_serial: *next_serial,
+            temps: activity.temps.clone(),
+        }
+    }
+
+    /// Takes over `idle`.
+    pub fn adopt(&mut self, idle: IdleRoots) {
+        self.globals = idle.globals;
+        self.ended_value = idle.ended_value;
+        self.cells = idle.cells;
+        self.free_cells = idle.free_cells;
+        self.next_serial = idle.next_serial;
+        self.activity.temps = idle.temps;
+    }
+
     pub fn new() -> Self {
         RootSet {
             globals: crate::NameMap::default(),

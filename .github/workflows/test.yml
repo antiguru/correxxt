@@ -990,3 +990,10 @@ jobs:
           test ! -e build && test ! -L build
       - name: Cargo clippy
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: The kept copy of an interpreter holds no Rc of another's
+        # The copy changes threads. An `ObjRef` may not, which hides the rest of the copy from the
+        # compiler, so this build lets it: an `Rc` in the copy then fails it
+        # (`src/correxxt/src/template.rs`).
+        env:
+          RUSTFLAGS: -D warnings --cfg sendable_refs
+        run: cargo check --locked -p correxxt --lib
