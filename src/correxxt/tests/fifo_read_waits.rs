@@ -128,6 +128,42 @@ fn a_record_is_read_while_the_others_run() {
     }
 }
 
+/// **A read that waits for the end of input ends once the writer has gone**, by ARRAYIN of
+/// lines, by a LINEIN of a last line with no line end and by a CHARIN of more than came. The
+/// writer writes a line and a part of one and leaves; each read answers what came, as at the end
+/// of a file. On macOS a `poll` of the FIFO never reports the writer's going, and each of these
+/// waited for ever.
+// spec: bif.linein.transient
+// spec: bif.charin.transient
+#[test]
+fn a_read_that_waits_for_the_end_ends_once_the_writer_has_gone() {
+    for (name, read, got) in [
+        ("arrayin", "s~arrayin~toString('L', ',')", "a line,b li"),
+        ("linein", "s~linein s~linein", "a line b li"),
+        (
+            "charin",
+            "s~charin(, 20)~changeStr('0a'x, '/')",
+            "a line/b li",
+        ),
+    ] {
+        let dir = fixture(
+            &format!("fifo-read-end-{name}"),
+            &format!(
+                "address system '(sleep 0.5; printf \"a line\\\\nb li\"; sleep 0.3) > f &'\n\
+                 s = .stream~new('f')\n\
+                 s~open('read')\n\
+                 r = .rd~new~start('go', s)\n\
+                 say 'reader:' r~result\n\
+                 ::class rd\n\
+                 ::method go\n\
+                 \x20 use arg s\n\
+                 \x20 return {read}\n"
+            ),
+        );
+        assert_eq!(output(&dir), format!("reader: {got}\n"), "{name}");
+    }
+}
+
 /// **Another activity's `CLOSE` of the stream object waits for the read, and
 /// the reader gets its line**, as on ooRexx: the `CLOSE` answers `READY:`
 /// once the line has come and the read has answered.
