@@ -660,7 +660,7 @@ pub(crate) struct Activities {
     /// The activities whose native call waits for a guard lock on its own
     /// thread, off the baton, each with what ends the wait as it drops
     /// ([`Interp::reserve_call_guard`]).
-    call_waits: Vec<(ActivityId, std::sync::mpsc::Sender<()>)>,
+    call_waits: Vec<(ActivityId, correxxt_api::answer::Giver<()>)>,
     /// The record of [`NOBODY`], while an activity runs.
     nobody: Option<Box<Idle>>,
     /// Whether the strand last put in force goes on because its activity
@@ -1012,8 +1012,8 @@ impl Activities {
     pub(crate) fn begin_call_wait(
         &mut self,
         activity: ActivityId,
-    ) -> std::sync::mpsc::Receiver<()> {
-        let (ends, waits) = std::sync::mpsc::channel();
+    ) -> correxxt_api::answer::Awaited<()> {
+        let (ends, waits) = correxxt_api::answer::answer();
         self.call_waits.push((activity, ends));
         waits
     }

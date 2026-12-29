@@ -5400,7 +5400,7 @@ fn on_thread_of<T: Send + 'static>(
     stack: usize,
     body: impl FnOnce() -> (T, Option<Interp>) + Send + 'static,
 ) -> T {
-    let (deliver, delivered) = std::sync::mpsc::channel();
+    let (deliver, delivered) = correxxt_api::answer::answer();
     #[cfg(test)]
     let family = libraries::round_gate::family();
     let interpreter = std::thread::Builder::new()
@@ -5411,16 +5411,16 @@ fn on_thread_of<T: Send + 'static>(
             libraries::round_gate::started_by(family);
             signal::receive();
             let (outcome, kept) = body();
-            let _ = deliver.send(outcome);
+            deliver.give(outcome);
             free_ended();
             if let Some(interp) = kept {
                 interp.wind_down();
             }
         })
         .expect("spawning the interpreter thread");
-    match delivered.recv() {
-        Ok(outcome) => outcome,
-        Err(_) => match interpreter.join() {
+    match delivered.wait() {
+        Some(outcome) => outcome,
+        None => match interpreter.join() {
             Err(panic) => std::panic::resume_unwind(panic),
             Ok(()) => unreachable!("the interpreter thread ended without an outcome"),
         },

@@ -8,7 +8,6 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::mpsc;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::reserved::{Reserved, reserve};
@@ -21,6 +20,7 @@ use rustix::net::{SendFlags, send};
 use super::{CancelToken, Transport, TransportError, choose_service_dir, named_dir};
 use crate::message::wire::{self, PROTOCOL_VERSION};
 use crate::message::{Reply, Request};
+use correxxt_api::answer::{Giver, answer};
 
 /// How long a client keeps trying to reach a service it may have started.
 const START_TIMEOUT: Duration = Duration::from_secs(5);
@@ -353,7 +353,7 @@ fn send_all(stream: &UnixStream, mut bytes: &[u8]) -> io::Result<()> {
 #[derive(Default)]
 struct Calls {
     next: u64,
-    waiting: HashMap<u64, mpsc::Sender<Reply>>,
+    waiting: HashMap<u64, Giver<Reply>>,
     closed: bool,
 }
 
@@ -370,7 +370,7 @@ fn read_replies(stream: Reserved<UnixStream>, calls: SharedCalls) {
             break;
         };
         if let Some(waiter) = lock_calls(&calls).waiting.remove(&call) {
-            let _ = waiter.send(reply);
+            waiter.give(reply);
         }
     }
     let mut calls = lock_calls(&calls);
@@ -553,7 +553,7 @@ impl Transport for Unix {
         if started.cancelled {
             return Ok(Reply::Cancelled);
         }
-        let (sender, receiver) = mpsc::channel();
+        let (sender, receiver) = answer();
         let call = {
             let mut calls = lock_calls(&self.calls);
             if calls.closed {
@@ -570,7 +570,7 @@ impl Transport for Unix {
             return Err(lost());
         }
         drop(started);
-        receiver.recv().map_err(|_| lost())
+        receiver.wait().ok_or_else(lost)
     }
 }
 

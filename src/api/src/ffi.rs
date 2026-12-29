@@ -2358,8 +2358,8 @@ unsafe fn guarded_activation_of<'a>(
             crate::values::GuardReserve::Refused => return None,
             crate::values::GuardReserve::Wait(granted) => {
                 drop(reached);
-                // The host closes the channel, and sends nothing.
-                let _ = granted.recv();
+                // The host drops the other side, and gives nothing.
+                let _ = granted.wait();
             }
         }
     }

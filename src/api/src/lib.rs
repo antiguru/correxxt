@@ -4,6 +4,7 @@
 //! [`correxxt`](https://antiguru.github.io/correxxt/api/) crate, which also
 //! maps the other parts.
 
+pub mod answer;
 pub mod callbacks;
 pub mod constants;
 #[cfg(any(target_os = "linux", target_os = "macos"))]

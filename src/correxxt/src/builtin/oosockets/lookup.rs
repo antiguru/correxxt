@@ -127,7 +127,7 @@ struct Table {
 static TABLE: PerProcess<Mutex<Option<Table>>> = PerProcess::new(|| Mutex::new(None));
 
 /// Tells the resolver threads the queue changed.
-static QUEUED: Condvar = Condvar::new();
+static QUEUED: PerProcess<Condvar> = PerProcess::new(Condvar::new);
 
 fn table() -> MutexGuard<'static, Option<Table>> {
     TABLE
@@ -233,7 +233,7 @@ pub(crate) fn begin(question: Question, delay: Duration) -> Begun {
     });
     table.under_way += 1;
     table.entries.insert(key, Arc::clone(&entry));
-    QUEUED.notify_all();
+    QUEUED.get().notify_all();
     Begun::UnderWay(Ticket { entry })
 }
 
@@ -274,6 +274,7 @@ fn work() {
             }
             Some((_, start_at)) => {
                 guard = QUEUED
+                    .get()
                     .wait_timeout(guard, start_at - now)
                     .map_or_else(|poisoned| poisoned.into_inner().0, |(guard, _)| guard);
             }
