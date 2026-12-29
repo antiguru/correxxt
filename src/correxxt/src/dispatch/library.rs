@@ -1377,6 +1377,7 @@ impl Interp {
                 code: None,
                 executable: crate::RoutineObject::OfCode,
                 kept: rustc_hash::FxHashSet::default(),
+                orphans: Vec::new(),
                 lent: Vec::new(),
                 caller: None,
                 id: 0,
@@ -1534,6 +1535,7 @@ impl Interp {
                 self.release_kept(object);
             }
         }
+        frame.orphans.clear();
         for buffer in frame.lent.drain(..) {
             if let Some(state) = self.buffer_mut(buffer) {
                 state.bytes.release();
@@ -2950,12 +2952,23 @@ impl Host for Interp {
 
     fn release_local(&mut self, handle: correxxt_api::layout::RexxObjectPtr) {
         let heap = &self.heap;
-        self.activity
+        let frame = self
+            .activity
             .native_handles
             .last_mut()
-            .expect("a native activation is running")
-            .locals
-            .release(handle, |object| lives(heap, object));
+            .expect("a native activation is running");
+        let released = frame.locals.resolve(handle);
+        frame.locals.release(handle, |object| lives(heap, object));
+        // A collection drops the kept copy of an object it frees, and the object is free to go once
+        // its last local reference is, so the copy moves to the call (`StringData`'s contract).
+        if !frame.base
+            && let Some(object) = released
+            && matches!(object.decode(), correxxt_core::Decoded::Heap { .. })
+            && !frame.locals.holds(object)
+            && let Some(copy) = self.kept_strings.remove(&object)
+        {
+            frame.orphans.push(copy);
+        }
     }
 
     fn mark_temporaries(&mut self) -> usize {

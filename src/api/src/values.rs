@@ -440,11 +440,15 @@ impl CStringPool {
 
     /// Makes `length` zero bytes the extension writes `string`'s value into,
     /// in place of any `string` had.
-    pub fn writable(&mut self, string: ObjRef, length: usize) {
+    pub fn writable(&mut self, string: ObjRef, length: usize) -> Option<()> {
+        let mut area = Vec::new();
+        area.try_reserve_exact(length).ok()?;
+        area.resize(length, 0);
         // A string with an area here already is gone and its object reused:
         // the insert replaces that area, so the lookups below answer the new
         // one, and it costs one probe however many areas the pool holds.
-        self.writable.insert(string, vec![0; length]);
+        self.writable.insert(string, area);
+        Some(())
     }
 
     /// Drops the copies and the writable area made for `object`, whose

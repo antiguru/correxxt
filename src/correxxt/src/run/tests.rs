@@ -144,6 +144,7 @@ fn a_stale_native_frame_token_is_refused() {
             arguments: Vec::new(),
             argument_list: None,
             locals: correxxt_api::handles::Table::new(&correxxt_api::handles::HandleSpace::new()),
+            orphans: Vec::new(),
             raised: None,
             additional: None,
             result: None,

@@ -2729,6 +2729,11 @@ struct NativeFrame {
     /// The handle-carried values this call asked a kept `CSTRING` of, each
     /// counted once in [`Interp::kept_holders`].
     kept: rustc_hash::FxHashSet<ObjRef>,
+    /// The kept copies of objects whose last local reference this call
+    /// released: the address `StringData` and its kin answered stays valid
+    /// until the call ends, also where a collection frees the object
+    /// meanwhile. An attached thread's base frame keeps none.
+    orphans: Vec<Box<[u8]>>,
     /// The `MutableBuffer`s this call was handed the address of, each lent
     /// once ([`correxxt_core::BufferBytes::lend`]).
     lent: Vec<ObjRef>,
@@ -3622,8 +3627,12 @@ impl Interp {
         let Some(program) = self.programs.get(program_id).map(Rc::clone) else {
             return Err(Loud::missing_body().into());
         };
-        let address = self.activation().address.clone();
-        let settings = self.activation().settings.clone();
+        // The caller's environment and settings, where Rexx code calls; a host's call from a thread
+        // that runs none starts the section afresh, as a program is started.
+        let (address, settings) = self
+            .running_activation()
+            .map(|caller| (caller.address.clone(), caller.settings.clone()))
+            .unzip();
         let saved = std::mem::replace(
             &mut self.activity.call_context,
             CallContext {
@@ -3636,8 +3645,8 @@ impl Interp {
             program,
             program_id,
             CallType::Subroutine,
-            Some(address),
-            Some(settings),
+            address,
+            settings,
             None,
         );
         self.activity.call_context = saved;
@@ -6011,6 +6020,12 @@ pub(crate) fn run_instance(
         #[cfg(feature = "sharing")]
         sharing: SharingReport::default(),
     };
+    // A thread still attached may read a string its callback asked for until it detaches, also
+    // once the instance has ended, and its detach then finds no interpreter to end the copies
+    // with: they are left to the process.
+    if interp.activities.any_attached() {
+        std::mem::forget(std::mem::take(&mut interp.kept_strings));
+    }
     let kept = interp.activities.in_flight().then_some(interp);
     (outcome, kept)
 }

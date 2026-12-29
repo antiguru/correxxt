@@ -2101,9 +2101,9 @@ fn a_writable_area_made_again_for_a_string_replaces_its_area() {
     let mut pool = correxxt_api::values::CStringPool::new();
     let strings: Vec<ObjRef> = (0..100).map(|at| ObjRef::heap(at, 0)).collect();
     for (length, string) in strings.iter().enumerate() {
-        pool.writable(*string, length);
+        assert!(pool.writable(*string, length).is_some());
     }
-    pool.writable(strings[7], 500);
+    assert!(pool.writable(strings[7], 500).is_some());
     assert_eq!(pool.writable_length(strings[7]), Some(500));
     for (length, string) in strings.iter().enumerate().filter(|(at, _)| *at != 7) {
         assert_eq!(pool.writable_length(*string), Some(length));
