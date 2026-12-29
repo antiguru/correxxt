@@ -1,6 +1,6 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `d4b81b3d9b01cecb20ead03d67714f967b93b114`
+- Correxxt inventory commit `da9b547af838cd48aeb4461aaf5eef9fde210017`
 - ooRexx pin `6bdf023aa5bd74a330d0b62a1dc316cf69d2f9d3` from `third_party/ooRexx`
 - ooTest pin r14433
 
@@ -63,7 +63,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Classes | correxxt | 11306 | 11269 | 37 | 0 | 0 | 0 | 0 | 0 |
 | Classes | ooRexx | 11306 | 11306 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Concurrency | correxxt | 236 | 236 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Concurrency | ooRexx | 236 | 235 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Concurrency | ooRexx | 236 | 236 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Directives | correxxt | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Directives | ooRexx | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Documentation examples | correxxt | 2 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
