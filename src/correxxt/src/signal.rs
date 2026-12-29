@@ -152,13 +152,16 @@ thread_local! {
 
 struct Forking {
     installation: MutexGuard<'static, Installation>,
-    held: crate::forks::Held,
+    /// `None` where the child only runs a command.
+    held: Option<crate::forks::Held>,
 }
 
 /// Locks the installation and [`crate::forks::hold`]'s for the fork. Nothing
 /// forks while it holds one of them, so this waits only for other threads to
 /// be done with them. The installation comes last: an instance's end drops an
-/// [`Installed`].
+/// [`Installed`]. Where the fork starts a command it locks the installation
+/// alone, since the thread has the lock of [`correxxt_rxapi::inheritance`]
+/// then, for which another that forks may wait with the others held.
 extern "C" fn before_fork() {
     // Where this runs the functions are registered, which they can't be again
     // from within one.
@@ -167,7 +170,7 @@ extern "C" fn before_fork() {
         if let Ok(mut forking) = forking.try_borrow_mut()
             && forking.is_none()
         {
-            let held = crate::forks::hold();
+            let held = (!correxxt_rxapi::inheritance::is_spawning()).then(crate::forks::hold);
             *forking = Some(Forking {
                 installation: installation(),
                 held,
@@ -197,7 +200,9 @@ extern "C" fn in_child() {
             return;
         };
         if let Some(Forking { installation, held }) = forking.as_mut() {
-            held.in_child();
+            if let Some(held) = held {
+                held.in_child();
+            }
             if !installation.kept {
                 INSTALLED.store(false, Ordering::Release);
                 installation.put_back();
@@ -620,6 +625,30 @@ mod tests {
         );
         assert_eq!(outcome.stdout, b"ran\n");
         assert!(!super::INSTALLED.load(super::Ordering::Acquire));
+    }
+
+    /// The fork that starts a command waits for no lock that another thread which forks holds
+    /// while it waits for the start to be over.
+    #[test]
+    fn a_command_starts_with_a_forks_locks_held() {
+        super::watch_forks();
+        let held = crate::capi::entry_points();
+        let (started, starts) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut command = std::process::Command::new("true");
+            // With a `PATH` of its own `std` starts it by a fork.
+            command.env("PATH", "/usr/bin:/bin");
+            let child = correxxt_rxapi::inheritance::spawning(|| command.spawn());
+            started.send(child.and_then(|mut child| child.wait()))
+        });
+        let ended = starts.recv_timeout(std::time::Duration::from_secs(20));
+        drop(held);
+        assert!(
+            ended
+                .expect("the command starts")
+                .expect("it runs")
+                .success()
+        );
     }
 
     /// Set in the process a test runs its case in alone.

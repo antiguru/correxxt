@@ -57,12 +57,13 @@ fn message_texts() -> &'static [std::ffi::CString] {
     #[cfg(unix)]
     crate::signal::watch_forks();
     static TEXTS: std::sync::OnceLock<Vec<std::ffi::CString>> = std::sync::OnceLock::new();
-    correxxt_api::once::once(&TEXTS, || {
+    let texts: &Vec<_> = correxxt_api::once::once(&TEXTS, || {
         correxxt_inventory::errors::MESSAGES
             .iter()
             .map(|message| std::ffi::CString::new(message.text).unwrap_or_default())
             .collect()
-    })
+    });
+    texts
 }
 
 /// The text of the message whose code (major times 1000 plus minor) is

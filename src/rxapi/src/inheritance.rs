@@ -13,83 +13,56 @@
 #[cfg(not(any(target_os = "linux", target_os = "android")))]
 static INHERITANCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-#[cfg(not(any(target_os = "linux", target_os = "android")))]
 thread_local! {
-    /// Whether this thread holds [`INHERITANCE`] in [`alone`].
-    static ALONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Whether this thread is in [`spawning`].
+    static SPAWNING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// The lock, held over a fork so that the child finds it free.
+/// The lock, held over a fork so that the child finds it free. Linux needs no lock.
 #[must_use]
 pub struct Held(
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     #[expect(dead_code, reason = "held until dropped")]
-    Option<std::sync::MutexGuard<'static, ()>>,
+    std::sync::MutexGuard<'static, ()>,
 );
 
-/// Takes the lock, unless this thread has it already: `std` starts some
-/// commands with a fork of its own, whose child only runs the command.
-#[cfg(not(any(target_os = "linux", target_os = "android")))]
+/// Takes the lock. A thread in [`spawning`] has it already and doesn't come here.
 pub fn hold() -> Held {
-    Held((!ALONE.get()).then(lock))
+    Held(
+        #[cfg(not(any(target_os = "linux", target_os = "android")))]
+        INHERITANCE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    )
 }
 
-/// Linux needs no lock.
-#[cfg(any(target_os = "linux", target_os = "android"))]
-pub fn hold() -> Held {
-    Held()
-}
-
-#[cfg(not(any(target_os = "linux", target_os = "android")))]
-fn lock() -> std::sync::MutexGuard<'static, ()> {
-    INHERITANCE
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-/// Runs `run` under the lock.
-#[cfg(not(any(target_os = "linux", target_os = "android")))]
-fn alone<T>(run: impl FnOnce() -> T) -> T {
-    /// Says that the lock is free again, also where `run` panics.
-    struct Done;
-    impl Drop for Done {
-        fn drop(&mut self) {
-            ALONE.set(false);
-        }
-    }
-    let _lock = lock();
-    ALONE.set(true);
-    let _done = Done;
-    run()
+/// Whether this thread is starting a child process in [`spawning`]. `std` starts some with a
+/// fork of its own, whose child only runs the command and so needs no lock of its parent's.
+pub fn is_spawning() -> bool {
+    SPAWNING.get()
 }
 
 /// Runs `create`, which makes descriptors and sets them close-on-exec, so that
 /// no child [`spawning`] starts meanwhile inherits them. Linux creates them
-/// close-on-exec in the one call, and needs no lock.
-#[cfg(any(target_os = "linux", target_os = "android"))]
+/// close-on-exec in the one call.
 pub fn creating<T>(create: impl FnOnce() -> T) -> T {
+    let _held = hold();
     create()
 }
 
-/// Runs `create`, which makes descriptors and sets them close-on-exec, so that
-/// no child [`spawning`] starts meanwhile inherits them.
-#[cfg(not(any(target_os = "linux", target_os = "android")))]
-pub fn creating<T>(create: impl FnOnce() -> T) -> T {
-    alone(create)
-}
-
 /// Runs `spawn`, which starts a child process, while no descriptor of the
 /// process's own is half made. Hold it for the start only, not while the child
 /// runs.
-#[cfg(any(target_os = "linux", target_os = "android"))]
 pub fn spawning<T>(spawn: impl FnOnce() -> T) -> T {
+    /// Ends the start, also where `spawn` panics.
+    struct Started;
+    impl Drop for Started {
+        fn drop(&mut self) {
+            SPAWNING.set(false);
+        }
+    }
+    let _held = hold();
+    SPAWNING.set(true);
+    let _started = Started;
     spawn()
-}
-
-/// Runs `spawn`, which starts a child process, while no descriptor of the
-/// process's own is half made. Hold it for the start only, not while the child
-/// runs.
-#[cfg(not(any(target_os = "linux", target_os = "android")))]
-pub fn spawning<T>(spawn: impl FnOnce() -> T) -> T {
-    alone(spawn)
 }
