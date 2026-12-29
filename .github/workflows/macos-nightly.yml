@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15]
-        part: [e, f]
+        part: [g]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -29,22 +29,5 @@ jobs:
         with:
           cache-key: macos-no-submodule
       - run: cargo build --locked -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi
-      - run: bash ci/diag/stress.sh "$PWD/target/debug" more 900 programs
-      - run: bash ci/diag/stress.sh "$PWD/target/debug" new 300 commands hashes
-      - name: flush, with the wait
-        run: export PATH="$PWD/target/debug:$PATH"; for i in 1 2 3 4 5; do target/debug/hostforks flush; done
-        env:
-          REXX_API_DIR: ${{ runner.temp }}
-      - name: flush, without it
-        run: |
-          python3 - <<'P'
-          p='src/correxxt/src/signal.rs'; s=open(p).read()
-          assert 'correxxt_rxapi::threads::apart(|| {' in s
-          s=s.replace('correxxt_rxapi::threads::apart(|| {','(|| {',1)
-          i=s.index('(|| {'); j=s.index('    });',i); s=s[:j]+'    })();'+s[j+len('    });'):]
-          open(p,'w').write(s)
-          P
-          cargo build --locked -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi
-          export PATH="$PWD/target/debug:$PATH"; for i in 1 2 3 4 5; do target/debug/hostforks flush; done
-        env:
-          REXX_API_DIR: ${{ runner.temp }}
+      - run: bash ci/diag/stress.sh "$PWD/target/debug" new 600 commands
+      - run: bash ci/diag/stress.sh "$PWD/target/debug" more 300 programs
