@@ -2,7 +2,7 @@
 element: "rxftp"
 kind: class
 rexxref: "RxFtp Class Library Reference > RxFtp Method Reference"
-deviations: [263]
+deviations: [263, 315]
 ---
 
 # rxftp
@@ -1241,6 +1241,82 @@ log|that was the login
 server|QUIT
 0
 93.914
+```
+
+r[pkg.rxftp.trace.deviation.315]
+The display and the log show no account either, and they hide the argument of a
+`PASS` or `ACCT` command in any case, also one that `FtpQuote` sends. Each shows
+the command's verb as the program wrote it and `XXXX` in place of the rest; the
+server gets the command as it is. ooRexx hides only a command that starts with
+`PASS ` in capitals (Deviation 315).
+
+```rexx
+name = 'ftp.log'
+ftp = .rxftp~new
+say ftp~ftpTraceLog(name, 'replace')
+say ftp~ftpSetUser(.server~new~address, 'user', 'secret', 'dept 7')
+say ftp~ftpQuote('pass other') ftp~ftpQuote('Acct dept 8')
+ftp~ftpTraceLogoff
+do while lines(name) > 0
+  say 'log|'lineIn(name)
+end
+call stream name, 'c', 'close'
+call SysFileDelete name
+ftp~ftpLogoff
+::requires "rxftp.cls"
+::requires "streamsocket.cls"
+
+/* A server for one session, which shows what it is sent and asks for an account. */
+::class server
+::method init
+  expose door
+  door = .Socket~new
+  door~bind(.InetAddress~new('127.0.0.1', 0))
+  door~listen(1)
+  self~serve
+::method address
+  expose door
+  return '127.0.0.1:'door~getSockName~port
+::method serve unguarded
+  expose door
+  reply
+  client = .StreamSocket~new(door~accept)
+  client~lineOut('220 ready')
+  do until verb == 'QUIT'
+    line = client~lineIn
+    if client~state \== 'READY' then leave
+    parse upper var line verb .
+    say 'server|'line
+    if verb == 'PASS' then client~lineOut('332 account')
+    else client~lineOut('200 ok')
+  end
+  client~close
+```
+
+```output
+0
+server|USER user
+server|PASS secret
+server|ACCT dept 7
+server|SYST
+0
+server|pass other
+server|Acct dept 8
+0 0
+log|220 ready
+log|USER user
+log|200 ok
+log|PASS XXXX
+log|332 account
+log|ACCT XXXX
+log|200 ok
+log|SYST
+log|200 ok
+log|pass XXXX
+log|332 account
+log|Acct XXXX
+log|200 ok
+server|QUIT
 ```
 
 r[pkg.rxftp.argument]

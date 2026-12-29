@@ -3110,3 +3110,16 @@ too, and writes each run of line ends in a header's value as one blank
 they are: a line end in a part's description then starts a header of its own,
 which the SMTP client sends with the message's headers. Ruled by the owner on
 2026-12-29.
+
+## 315. No account or password in an FTP trace
+
+`rxftp.cls` shows `XXXX` in place of the argument of a `PASS` or `ACCT`
+command, and of the passwords of a `SITE PSWD` command, in its display and its
+log, whatever the case of the verb
+([rule](r:pkg.rxftp.trace.deviation.315)). With ooRexx r14436's `rxftp.cls`,
+`ftpSetUser` with an account wrote `ACCT` and the account in clear to the log,
+and so did a password that `ftpQuote` sent as `pass`. A log or a display that
+others can read then gives away what the program logs in with. ooRexx r14451
+hides `PASS` and `ACCT` as correxxt does (upstream bug #2350), so that part is
+withdrawn when the pinned revision reaches it; it shows both passwords of
+`SITE PSWD`. Ruled by the owner on 2026-12-29.
