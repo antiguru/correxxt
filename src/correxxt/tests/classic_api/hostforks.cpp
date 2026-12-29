@@ -70,6 +70,10 @@ static const Program command_on_path = {"call value 'PATH', value('PATH', , 'ENV
                                         "0"};
 static const Program hash = {"return SysCrypt('abc', 'ab')\n::requires 'rxunixsys' LIBRARY\n",
                              "abFZSxKKdq5s6"};
+// Makes hashes nearly all the time, so that most forks come during one.
+static const Program hashes = {"do 1000; hash = SysCrypt('abc', 'ab'); end; return hash\n"
+                               "::requires 'rxunixsys' LIBRARY\n",
+                               "abFZSxKKdq5s6"};
 static const Program writer = {"call charout , copies('x', 1000000)\nreturn 1", "1"};
 static const Program reader = {"return linein()", "read"};
 static const Program first = {"list = .array~of(3, 1, 2)~sort\n"
@@ -172,7 +176,7 @@ int main(int, char **arguments)
     }
     else if (mode == "hashes")
     {
-        answered = beside(50, {hash}, hash);
+        answered = beside(50, {hashes}, hash);
     }
     else if (mode == "output")
     {
