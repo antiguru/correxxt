@@ -145,7 +145,7 @@
 <a href=#145 id=145 data-nosnippet>145</a>/// an instance this thread creates is to [`adopt`].
 <a href=#146 id=146 data-nosnippet>146</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>lineage() -&gt; Vec&lt;ThreadId&gt; {
 <a href=#147 id=147 data-nosnippet>147</a>    <span class="kw">let </span><span class="kw-2">mut </span>lineage = ANCESTORS.with_borrow(Clone::clone);
-<a href=#148 id=148 data-nosnippet>148</a>    lineage.push(std::thread::current().id());
+<a href=#148 id=148 data-nosnippet>148</a>    lineage.push(<span class="kw">crate</span>::baton::this_thread());
 <a href=#149 id=149 data-nosnippet>149</a>    lineage
 <a href=#150 id=150 data-nosnippet>150</a>}
 <a href=#151 id=151 data-nosnippet>151</a>
@@ -160,7 +160,7 @@
 <a href=#160 id=160 data-nosnippet>160</a>    <span class="comment">// A hook that creates an instance or loads a library itself waits for
 <a href=#161 id=161 data-nosnippet>161</a>    // that instance to start or that load to end, so the thread doing either
 <a href=#162 id=162 data-nosnippet>162</a>    // for it must not wait for the hook in turn.
-<a href=#163 id=163 data-nosnippet>163</a>    </span>holder != std::thread::current().id()
+<a href=#163 id=163 data-nosnippet>163</a>    </span>holder != <span class="kw">crate</span>::baton::this_thread()
 <a href=#164 id=164 data-nosnippet>164</a>        &amp;&amp; !ANCESTORS.with_borrow(|ancestors| ancestors.contains(<span class="kw-2">&amp;</span>holder))
 <a href=#165 id=165 data-nosnippet>165</a>}
 <a href=#166 id=166 data-nosnippet>166</a>
@@ -199,7 +199,7 @@
 <a href=#199 id=199 data-nosnippet>199</a>    holders: Vec&lt;ThreadId&gt;,
 <a href=#200 id=200 data-nosnippet>200</a>) -&gt; MutexGuard&lt;<span class="lifetime">'static</span>, Round&gt; {
 <a href=#201 id=201 data-nosnippet>201</a>    <span class="kw">let </span>blocked = lineage();
-<a href=#202 id=202 data-nosnippet>202</a>    <span class="kw">let </span>thread = std::thread::current().id();
+<a href=#202 id=202 data-nosnippet>202</a>    <span class="kw">let </span>thread = <span class="kw">crate</span>::baton::this_thread();
 <a href=#203 id=203 data-nosnippet>203</a>    round.waits.push(Wait { blocked, holders });
 <a href=#204 id=204 data-nosnippet>204</a>    round = wait(round);
 <a href=#205 id=205 data-nosnippet>205</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(at) = (round.waits.iter()).position(|wait| wait.blocked.last() == <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>thread)) {
@@ -293,7 +293,7 @@
 <a href=#293 id=293 data-nosnippet>293</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>next(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; Vec&lt;(Vec&lt;u8&gt;, Unload)&gt; {
 <a href=#294 id=294 data-nosnippet>294</a>        <span class="kw">let </span>round = round();
 <a href=#295 id=295 data-nosnippet>295</a>        <span class="kw">let </span><span class="kw-2">mut </span>batch = Vec::new();
-<a href=#296 id=296 data-nosnippet>296</a>        <span class="kw">let </span>thread = std::thread::current().id();
+<a href=#296 id=296 data-nosnippet>296</a>        <span class="kw">let </span>thread = <span class="kw">crate</span>::baton::this_thread();
 <a href=#297 id=297 data-nosnippet>297</a>        <span class="kw">for </span>loaded <span class="kw">in </span>round.in_unload_order() {
 <a href=#298 id=298 data-nosnippet>298</a>            <span class="comment">// A library still loading on another thread is left in the
 <a href=#299 id=299 data-nosnippet>299</a>            // round to the instance that thread loads it for, which an
@@ -319,7 +319,7 @@
 <a href=#319 id=319 data-nosnippet>319</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>finish(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; Finish {
 <a href=#320 id=320 data-nosnippet>320</a>        <span class="kw">let </span><span class="kw-2">mut </span>round = round();
 <a href=#321 id=321 data-nosnippet>321</a>        <span class="kw">if </span>round.live == <span class="number">1 </span>{
-<a href=#322 id=322 data-nosnippet>322</a>            <span class="kw">let </span>thread = std::thread::current().id();
+<a href=#322 id=322 data-nosnippet>322</a>            <span class="kw">let </span>thread = <span class="kw">crate</span>::baton::this_thread();
 <a href=#323 id=323 data-nosnippet>323</a>            <span class="kw">let </span><span class="kw-2">mut </span>batch = Vec::new();
 <a href=#324 id=324 data-nosnippet>324</a>            <span class="kw">let </span><span class="kw-2">mut </span>holders = Vec::new();
 <a href=#325 id=325 data-nosnippet>325</a>            <span class="kw">for </span>loaded <span class="kw">in </span>round.in_unload_order() {
@@ -498,7 +498,7 @@
 <a href=#498 id=498 data-nosnippet>498</a>                        name: name.to_vec(),
 <a href=#499 id=499 data-nosnippet>499</a>                        identity,
 <a href=#500 id=500 data-nosnippet>500</a>                        unload: library.unload(),
-<a href=#501 id=501 data-nosnippet>501</a>                        loading: <span class="prelude-val">Some</span>(std::thread::current().id()),
+<a href=#501 id=501 data-nosnippet>501</a>                        loading: <span class="prelude-val">Some</span>(<span class="kw">crate</span>::baton::this_thread()),
 <a href=#502 id=502 data-nosnippet>502</a>                    });
 <a href=#503 id=503 data-nosnippet>503</a>                    <span class="self">self</span>.recorded.push((id, name.to_vec()));
 <a href=#504 id=504 data-nosnippet>504</a>                    <span class="prelude-val">Some</span>(Loading { id })
@@ -545,7 +545,7 @@
 <a href=#545 id=545 data-nosnippet>545</a>        }
 <a href=#546 id=546 data-nosnippet>546</a>        <span class="comment">// The libraries stay findable while the unloaders run, so that an
 <a href=#547 id=547 data-nosnippet>547</a>        // instance an unloader creates shares them (`r[native.loading.reentrant]`).
-<a href=#548 id=548 data-nosnippet>548</a>        </span><span class="kw">let </span>thread = std::thread::current().id();
+<a href=#548 id=548 data-nosnippet>548</a>        </span><span class="kw">let </span>thread = <span class="kw">crate</span>::baton::this_thread();
 <a href=#549 id=549 data-nosnippet>549</a>        round.unloading.push(thread);
 <a href=#550 id=550 data-nosnippet>550</a>        <span class="prelude-val">Some</span>(Unloading {
 <a href=#551 id=551 data-nosnippet>551</a>            thread,
@@ -704,7 +704,7 @@
 <a href=#704 id=704 data-nosnippet>704</a>                .wait(gate)
 <a href=#705 id=705 data-nosnippet>705</a>                .unwrap_or_else(std::sync::PoisonError::into_inner);
 <a href=#706 id=706 data-nosnippet>706</a>        }
-<a href=#707 id=707 data-nosnippet>707</a>        <span class="kw">let </span>thread = std::thread::current().id();
+<a href=#707 id=707 data-nosnippet>707</a>        <span class="kw">let </span>thread = <span class="kw">crate</span>::baton::this_thread();
 <a href=#708 id=708 data-nosnippet>708</a>        gate.live.push(thread);
 <a href=#709 id=709 data-nosnippet>709</a>        thread
 <a href=#710 id=710 data-nosnippet>710</a>    }
@@ -749,7 +749,7 @@
 <a href=#749 id=749 data-nosnippet>749</a>            }
 <a href=#750 id=750 data-nosnippet>750</a>        }
 <a href=#751 id=751 data-nosnippet>751</a>        gate.waiting -= <span class="number">1</span>;
-<a href=#752 id=752 data-nosnippet>752</a>        gate.exclusive = <span class="prelude-val">Some</span>(std::thread::current().id());
+<a href=#752 id=752 data-nosnippet>752</a>        gate.exclusive = <span class="prelude-val">Some</span>(<span class="kw">crate</span>::baton::this_thread());
 <a href=#753 id=753 data-nosnippet>753</a>        Exclusive
 <a href=#754 id=754 data-nosnippet>754</a>    }
 <a href=#755 id=755 data-nosnippet>755</a>

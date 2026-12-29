@@ -451,7 +451,7 @@
 <a href=#451 id=451 data-nosnippet>451</a>            <span class="kw">return</span>;
 <a href=#452 id=452 data-nosnippet>452</a>        }
 <a href=#453 id=453 data-nosnippet>453</a>        <span class="kw">if </span>state.threads.len() &gt; state.bound {
-<a href=#454 id=454 data-nosnippet>454</a>            <span class="kw">let </span>me = std::thread::current().id();
+<a href=#454 id=454 data-nosnippet>454</a>            <span class="kw">let </span>me = <span class="kw">crate</span>::baton::this_thread();
 <a href=#455 id=455 data-nosnippet>455</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(at) = state.threads.iter().position(|(id, <span class="kw">_</span>)| <span class="kw-2">*</span>id == me) {
 <a href=#456 id=456 data-nosnippet>456</a>                <span class="comment">// Dropping the handle detaches this thread, which ends here.
 <a href=#457 id=457 data-nosnippet>457</a>                </span>state.threads.swap_remove(at);
@@ -462,7 +462,7 @@
 <a href=#462 id=462 data-nosnippet>462</a>            <span class="kw">return</span>;
 <a href=#463 id=463 data-nosnippet>463</a>        }
 <a href=#464 id=464 data-nosnippet>464</a>        state.idle.push(Worker {
-<a href=#465 id=465 data-nosnippet>465</a>            thread: std::thread::current().id(),
+<a href=#465 id=465 data-nosnippet>465</a>            thread: <span class="kw">crate</span>::baton::this_thread(),
 <a href=#466 id=466 data-nosnippet>466</a>            mailbox: Arc::clone(mailbox),
 <a href=#467 id=467 data-nosnippet>467</a>        });
 <a href=#468 id=468 data-nosnippet>468</a>        <span class="kw">if </span>state.mode == Mode::SimNative {
