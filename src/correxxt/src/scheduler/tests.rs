@@ -1453,8 +1453,7 @@ fn a_held_callback_runs_after_an_instance_halt() {
     inbox.post(Posted::Recall(Recall {
         by: Recaller::Context(held),
         thread: worker.thread().id(),
-        base: None,
-        room: None,
+        stack: crate::scheduler::RecallStack::Unknown,
         ends: false,
     }));
     interp.drain_completions(DrainAt::MidRun);
@@ -1509,8 +1508,7 @@ fn a_pool_threads_recall_is_held_with_the_callbacks_in_arrival_order() {
         interp.timer.inbox().post(Posted::Recall(Recall {
             by,
             thread: worker.thread().id(),
-            base: None,
-            room: None,
+            stack: crate::scheduler::RecallStack::Unknown,
             ends: false,
         }));
         worker
@@ -1602,8 +1600,7 @@ fn a_callback_lent_in_a_claimed_vacancy_does_not_hand_its_lender_a_nested_one() 
                 frame: 0,
             },
             thread,
-            base: None,
-            room: None,
+            stack: crate::scheduler::RecallStack::Unknown,
             ends: false,
         }));
     }
@@ -2318,6 +2315,179 @@ fn a_stack_within_the_margin_is_refused() {
     Interp::new().measure_stack(0, super::STACK_MARGIN);
 }
 
+/// A host stack reserves a quarter of its *own* size and exposes only
+/// half that reserve to condition recovery, not the interpreter's 16 MiB.
+#[test]
+fn recovery_of_a_host_stack_stays_inside_its_bounds() {
+    use super::StackBounds;
+
+    let mut interp = Interp::new();
+    let top = 64 << 20;
+    for (bytes, room, recovery_room) in [
+        (8 << 20, 6 << 20, 7 << 20),
+        (512 << 10, 384 << 10, 448 << 10),
+    ] {
+        interp.stack = StackBounds::host(top, bytes);
+        let normal = interp.stack;
+        assert_eq!(normal.room, room);
+        let exhausted = |interp: &Interp, depth| {
+            interp.stack_exhausted(std::ptr::without_provenance::<u8>(top - depth))
+        };
+        assert!(!exhausted(&interp, room));
+        assert!(exhausted(&interp, room + 1));
+        interp.within_stack_margin(|interp| {
+            assert_eq!(interp.stack.room, recovery_room);
+            assert!(!exhausted(interp, recovery_room));
+            assert!(exhausted(interp, recovery_room + 1));
+            assert!(exhausted(interp, bytes));
+            interp.within_stack_margin(|interp| {
+                assert_eq!(interp.stack.room, recovery_room);
+                assert!(exhausted(interp, bytes));
+            });
+            assert_eq!(interp.stack.room, recovery_room);
+        });
+        assert_eq!(interp.stack, normal);
+        assert!(exhausted(&interp, room + 1));
+
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            interp.within_stack_margin(|_| panic!("inside the host margin"));
+        }));
+        assert!(panicked.is_err());
+        assert_eq!(interp.stack, normal);
+    }
+}
+
+/// A stack too small even for its reserve, or whose size we do not know,
+/// permits no recovery admission. Bounds also cannot overflow at the largest
+/// representable size or exceed the stack for a sub-page-sized host stack.
+#[test]
+fn stack_recovery_keeps_tiny_and_unmeasured_bounds() {
+    use super::{STACK_MARGIN, StackBounds};
+
+    for bytes in [0, 1, 3, 4, 7, 8, usize::MAX] {
+        let mut host = StackBounds::host(0, bytes);
+        let normal = host.room;
+        host.admit_recovery();
+        assert!((normal..=bytes).contains(&host.room), "{host:?}");
+        assert_eq!(host.room, normal + (bytes / 4) / 2);
+    }
+    let mut interp = Interp::new();
+    for bounds in [
+        StackBounds::unknown(1234),
+        StackBounds::owned(1234, STACK_MARGIN),
+        StackBounds::UNBOUNDED,
+    ] {
+        interp.stack = bounds;
+        interp.within_stack_margin(|interp| assert_eq!(interp.stack, bounds));
+        assert_eq!(interp.stack, bounds);
+    }
+}
+
+/// A callback on an attached host thread while the interpreter is within
+/// recovery must use the host's own ceiling. Returning the lend restores the
+/// interpreter's widened bounds; a recall of those already-widened bounds
+/// must not widen them again.
+#[test]
+fn recovery_bounds_follow_recalls_and_their_lends() {
+    use super::{DrainAt, Recall, RecallStack, Recaller, STACK_MARGIN, StackBounds};
+
+    let mut interp = Interp::new();
+    interp.measure_stack(256 << 20, STACK_MARGIN + (8 << 20));
+    let original = interp.stack;
+    let attached = interp.pending_attached_context().expect("attachment");
+    let thread = std::thread::current().id();
+    let host = StackBounds::host(64 << 20, 512 << 10);
+    let recall = |by, stack| Recall {
+        by,
+        thread,
+        stack,
+        ends: false,
+    };
+
+    interp.within_stack_margin(|interp| {
+        let widened = interp.stack;
+        assert_eq!(widened.room, original.room + STACK_MARGIN / 2);
+        let served = interp.enter_recall(
+            recall(Recaller::Context(attached), RecallStack::Measured(host)),
+            DrainAt::Stopped,
+        );
+        assert!(served.is_some());
+        assert_eq!(interp.stack, host);
+        interp.within_stack_margin(|interp| {
+            let host_widened = interp.stack;
+            assert_eq!(host_widened.room, 448 << 10);
+            let served = interp.enter_recall(
+                recall(Recaller::Context(0), RecallStack::Measured(host_widened)),
+                DrainAt::Stopped,
+            );
+            assert!(served.is_some());
+            interp.within_stack_margin(|interp| assert_eq!(interp.stack, host_widened));
+            interp.leave_recall(served);
+
+            let served = interp.enter_recall(
+                recall(Recaller::Context(0), RecallStack::Unknown),
+                DrainAt::Stopped,
+            );
+            assert!(served.is_some());
+            let unknown = StackBounds::unknown(host.base);
+            interp.within_stack_margin(|interp| assert_eq!(interp.stack, unknown));
+            interp.leave_recall(served);
+            assert_eq!(interp.stack, host_widened);
+        });
+        assert_eq!(interp.stack, host);
+        interp.leave_recall(served);
+        assert_eq!(interp.stack, widened);
+
+        let pool_base = 128 << 20;
+        let served = interp.enter_recall(
+            recall(
+                Recaller::Call {
+                    activity: interp.activities.running,
+                    frame: 0,
+                },
+                RecallStack::Pool(pool_base),
+            ),
+            DrainAt::Stopped,
+        );
+        assert!(served.is_some());
+        let pool = StackBounds::owned(pool_base, interp.pool.stack());
+        assert_eq!(interp.stack, pool);
+        interp.within_stack_margin(|interp| {
+            assert_eq!(interp.stack.room, pool.recovery_room);
+        });
+        interp.leave_recall(served);
+        assert_eq!(interp.stack, widened);
+    });
+    assert_eq!(interp.stack, original);
+    assert!(interp.detach_activity(attached));
+}
+
+/// A strand set aside during recovery keeps both the current room and its
+/// recovery ceiling, rather than obtaining a new reserve on its return.
+#[test]
+fn recovery_bounds_follow_a_parked_strand() {
+    use super::StackBounds;
+
+    let mut interp = Interp::new();
+    interp.stack = StackBounds::host(64 << 20, 8 << 20);
+    let normal = interp.stack;
+    interp.within_stack_margin(|interp| {
+        let widened = interp.stack;
+        let activity = interp.activities.running;
+        let strand = std::mem::take(&mut interp.activities.strand);
+        let id = interp.park_strand(strand, std::thread::current().id(), activity, None);
+        assert_eq!(
+            interp.activities.parked.last().unwrap().strand.stack,
+            widened
+        );
+        interp.stack = StackBounds::host(128 << 20, 512 << 10);
+        assert!(matches!(interp.turn_back(activity, id), Ok(false)));
+        assert_eq!(interp.stack, widened);
+        interp.within_stack_margin(|interp| assert_eq!(interp.stack, widened));
+    });
+    assert_eq!(interp.stack, normal);
+}
+
 /// Runs `source` unswitched, collecting at every allocation and, where
 /// `switched`, under `EveryOpportunity`, each answering `expected` at exit 0.
 fn in_modes(source: &str, switched: bool, expected: &str) {
@@ -3019,8 +3189,7 @@ fn a_refused_recall_of_a_send_again_passes_its_lock_on() {
     let recall = Recall {
         by: Recaller::Context(1),
         thread: thread.thread().id(),
-        base: None,
-        room: None,
+        stack: crate::scheduler::RecallStack::Unknown,
         ends: false,
     };
     interp
@@ -3069,8 +3238,7 @@ fn an_own_recall_held_for_a_guard_lock_is_not_served_in_a_claimed_vacancy() {
     let recall = Recall {
         by: Recaller::Context(1),
         thread: std::thread::current().id(),
-        base: None,
-        room: None,
+        stack: crate::scheduler::RecallStack::Unknown,
         ends: false,
     };
     interp
@@ -3444,8 +3612,7 @@ fn a_withdrawn_recall_is_taken_from_the_inbox_and_the_held_callbacks() {
             frame: 1,
         },
         thread,
-        base: None,
-        room: None,
+        stack: crate::scheduler::RecallStack::Unknown,
         ends,
     };
     let (mine, theirs, ending) = (recall(me, false), recall(other, false), recall(me, true));

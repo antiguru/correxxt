@@ -281,9 +281,13 @@ pub(crate) fn withdraw_recall(island: Island) {
 /// On a thread that lent the baton for a callback and was handed a vacancy
 /// the callback's thread made above that lend, vacated with `island`
 /// ([`crate::baton::Baton::lend_serving`]): serves it as a pool thread does
-/// ([`Interp::serve_vacancy`]), on this thread's stack, `stack` its base and
-/// room as before the lend, which hands the baton on as it ends.
-pub(crate) fn serve_handed(baton: &InterpBaton, island: Island, stack: (usize, usize)) {
+/// ([`Interp::serve_vacancy`]), on this thread's stack, `stack` its bounds
+/// as before the lend, which hands the baton on as it ends.
+pub(crate) fn serve_handed(
+    baton: &InterpBaton,
+    island: Island,
+    stack: crate::scheduler::StackBounds,
+) {
     let mut root = island.take(baton);
     // SAFETY: as in `Lent::interp`: this thread holds the baton by the vacancy
     // handed to it, and the borrows of the threads that wait, its own below
@@ -291,7 +295,7 @@ pub(crate) fn serve_handed(baton: &InterpBaton, island: Island, stack: (usize, u
     // baton on inside the borrow (`Baton::end_strand`) it answers true, and
     // the borrow is not used again; where it answers false the borrow has
     // ended before the vacancy is given back.
-    if !unsafe { root.as_mut() }.serve_vacancy(stack.0, stack.1) {
+    if !unsafe { root.as_mut() }.serve_vacancy(stack) {
         baton.give_back();
     }
 }

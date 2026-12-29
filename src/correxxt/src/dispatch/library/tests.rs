@@ -10,6 +10,32 @@ use super::{
 };
 use crate::{Failure, Interp, LibraryLoad};
 
+/// A callback posted through a host's attached context carries the
+/// measured bounds of that host's stack, rather than the pool's reserve.
+#[test]
+fn an_attached_recall_carries_its_hosts_stack_bounds() {
+    use crate::scheduler::{Posted, RecallStack, StackBounds};
+
+    let interp = Interp::new();
+    let context = interp.pending_attached_context().expect("an attachment");
+    let requester = super::Requester::new(&interp.baton, interp.timer.inbox());
+    correxxt_api::ffi::attach_current_thread(context);
+    let measured = correxxt_api::ffi::attached_stack();
+    let Posted::Recall(recall) = requester.recall(context) else {
+        panic!("a callback request posts a recall");
+    };
+    correxxt_api::ffi::forget_attached(context);
+
+    match (measured, recall.stack) {
+        (Some((top, bytes)), RecallStack::Measured(bounds)) => {
+            assert_eq!(bounds, StackBounds::host(top, bytes));
+            assert_eq!(bounds.room(), bytes - bytes / 4);
+        }
+        (None, RecallStack::Unknown) => {}
+        _ => panic!("the recall did not carry its host's measured bounds"),
+    }
+}
+
 /// This worktree's own `build/lib`, not the oracle checkout's: a second
 /// build of the extensions from the same sources, which the oracle never
 /// runs.
