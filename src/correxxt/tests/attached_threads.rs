@@ -2345,6 +2345,87 @@ fn an_embedding_hosts_terminate_waits_for_a_wait_nothing_ends() {
     assert!(!stderr.contains(UNENDING_WAIT), "{stderr}");
 }
 
+/// A host ends its instance from another thread while the thread that created it runs Rexx code
+/// through the instance's own context: `Terminate` answers once that call has answered, which
+/// gets its routine's answer. The call's activation lived on the interpreter's thread, and ended
+/// under the running call before.
+// spec: native.threads.end.root
+#[test]
+fn terminate_from_another_thread_waits_for_a_call_through_the_root_context() {
+    assert_eq!(
+        run_driver("hostended", &[]),
+        (
+            "answered an object\nterminated\nend\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// Two threads call `Terminate` while the creating thread's call through the root context runs:
+/// neither returns before the call has answered.
+// spec: native.threads.end.root
+#[test]
+fn a_second_terminate_waits_for_a_call_through_the_root_context_too() {
+    assert_eq!(
+        run_driver("hostended", &["2"]),
+        (
+            "answered an object\nterminated\nterminated\nend\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// Calls through the creating thread's context from the moment its call through the root context
+/// has answered until `Terminate` returns are refused, also while the interpreter is still ending,
+/// with one thread calling `Terminate` and with two.
+// spec: native.threads.end.deviation.176
+#[test]
+fn the_root_context_is_refused_while_terminate_ends_the_instance() {
+    for enders in ["1", "2"] {
+        let terminated = "terminated\n".repeat(enders.parse().expect("a count"));
+        assert_eq!(
+            run_driver("hostended", &[enders, "check"]),
+            (
+                format!("answered an object\n{terminated}end\nrefused\n"),
+                String::new(),
+                0
+            ),
+            "{enders} ending threads"
+        );
+    }
+}
+
+/// A native function that an attached thread runs calls through the creating thread's context
+/// after the root call has ended, while `Terminate` waits for that function: each call is refused.
+// spec: native.threads.end.deviation.176
+#[test]
+fn the_root_context_is_refused_to_another_thread_while_terminate_waits() {
+    assert_eq!(
+        run_driver("hostended", &["1", "attached"]),
+        (
+            "answered an object\nreach refused 10\nterminated\nend\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// Once `Terminate` has returned, the creating thread's own context makes no routine.
+// spec: native.threads.end.deviation.176
+#[test]
+fn the_root_context_is_refused_after_terminate() {
+    assert_eq!(
+        run_driver("hostended", &["1", "again"]),
+        (
+            "answered an object\nterminated\nend\nagain nothing\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
 /// Four instances of one host run a program that requires a package, whose file has other text of
 /// the same length by the fourth: that one runs the new text, and the class each finds is its own.
 // spec: dir.requires.create

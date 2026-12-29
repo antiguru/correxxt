@@ -1207,6 +1207,7 @@ impl Thread {
                 instance,
                 context: head.cast(),
                 thread: std::ptr::null_mut(),
+                reaching: Reaching::default(),
             },
             kept: std::sync::atomic::AtomicBool::new(false),
         }));
@@ -1283,6 +1284,87 @@ struct Innermost {
     /// The allocation holding this, which the free list holds an ended
     /// attached activity's context by ([`free_attached`]).
     thread: *mut Thread,
+    /// The callbacks in flight that reach the context's innermost call from a
+    /// thread other than the call's own, which the instance's root call waits
+    /// for before it ends ([`close_root`]).
+    reaching: Reaching,
+}
+
+/// The count of the callbacks that reach a context's innermost call from a
+/// thread other than its own, and whether the call has stopped taking more.
+/// Such a callback may give the baton up while it runs, as one that runs Rexx
+/// code does, and the call must not end under it then.
+#[derive(Default)]
+struct Reaching {
+    state: std::sync::Mutex<(usize, bool)>,
+    left: std::sync::Condvar,
+}
+
+impl Reaching {
+    /// One more callback in flight, or `None` once the call has stopped taking
+    /// them.
+    fn enter(&self) -> Option<Reach<'_>> {
+        let mut state = self.lock();
+        if state.1 {
+            return None;
+        }
+        state.0 += 1;
+        Some(Reach(self))
+    }
+
+    /// Whether [`Reaching::close`] has been called: the call takes no more
+    /// callbacks, and may already have ended.
+    fn closed(&self) -> bool {
+        self.lock().1
+    }
+
+    /// Takes no more callbacks, and answers once those in flight have ended.
+    fn close(&self) {
+        let mut state = self.lock();
+        state.1 = true;
+        while state.0 > 0 {
+            state = self
+                .left
+                .wait(state)
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, (usize, bool)> {
+        self.state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+/// A callback in flight that [`Reaching`] counts, until it drops.
+pub(crate) struct Reach<'r>(&'r Reaching);
+
+impl Drop for Reach<'_> {
+    fn drop(&mut self) {
+        let mut state = self.0.lock();
+        state.0 -= 1;
+        if state.0 == 0 {
+            self.0.left.notify_all();
+        }
+    }
+}
+
+/// Makes the instance's root call, whose thread context is at `context`, take
+/// no more callbacks from other threads, and answers once those in flight have
+/// ended, so that the call may end: the root call's activation lives on its
+/// own thread's stack, and a callback from the thread that created the
+/// instance reaches it.
+///
+/// # Safety
+/// `context` is the thread context of the root call, which is in flight.
+pub(crate) unsafe fn close_root(context: usize) {
+    let context = std::ptr::with_exposed_provenance_mut::<RexxThreadContext_>(context);
+    // SAFETY: the caller guarantees the context is the root call's, which is
+    // live while that call is in flight.
+    if let Some(cell) = unsafe { innermost_of(context) } {
+        cell.reaching.close();
+    }
 }
 
 thread_local! {
@@ -2120,6 +2202,9 @@ pub(crate) struct Reached<'a> {
     /// so nothing of the host's may be read for it.
     abandoned: bool,
     held: crate::values::BatonHold<'a>,
+    /// Where the call runs on another thread, the count that keeps it from
+    /// ending while this callback is in flight: held for its drop alone.
+    _reach: Option<Reach<'a>>,
 }
 
 impl<'a> Reached<'a> {
@@ -2128,6 +2213,15 @@ impl<'a> Reached<'a> {
             activation,
             abandoned: false,
             held,
+            _reach: None,
+        }
+    }
+
+    /// `self`, kept from ending by `reach`.
+    fn reaching(self, reach: Reach<'a>) -> Reached<'a> {
+        Reached {
+            _reach: Some(reach),
+            ..self
         }
     }
 
@@ -2547,6 +2641,12 @@ unsafe fn reached<'a, 'c: 'a>(
     if innermost.is_null() && (calling.is_some() && cell.retired.get() || cell.attached.get()) {
         return Addressed::Refused;
     }
+    // A root call that `Terminate` has closed may have ended while the
+    // interpreter still runs: a callback then finds no call, and is refused as
+    // one after `Terminate` is.
+    if innermost.is_null() && cell.reaching.closed() {
+        return Addressed::Refused;
+    }
     assert!(
         !innermost.is_null(),
         "RexxThreadInterface.{slot} was called with no native call in flight"
@@ -2563,7 +2663,12 @@ unsafe fn reached<'a, 'c: 'a>(
     );
     let here = calls_here().any(|entry| std::ptr::eq(entry.innermost, cell));
     let Some(calling) = calling else {
-        return Addressed::Elsewhere(Reached::checked(innermost, held), None);
+        // The call runs on another thread, which must not end it under this
+        // callback ([`close_root`]).
+        let Some(reach) = cell.reaching.enter() else {
+            return Addressed::Refused;
+        };
+        return Addressed::Elsewhere(Reached::checked(innermost, held).reaching(reach), None);
     };
     // SAFETY: as above.
     let running = unsafe { &*calling.activation.cast::<Activation<'a>>() };
@@ -2621,6 +2726,10 @@ fn attached_call<'a, 'c: 'a>(
             _ => Addressed::Refused,
         };
     }
+    // As in `reached`: the root call `Terminate` closed may have ended.
+    if innermost.is_null() && cell.reaching.closed() {
+        return Addressed::Refused;
+    }
     assert!(
         !innermost.is_null(),
         "RexxThreadInterface.{slot} was called with no native call in flight"
@@ -2632,7 +2741,11 @@ fn attached_call<'a, 'c: 'a>(
     // running, whose activation is borrowed for as long as the pointer is
     // there, and the baton is held, so nothing else reaches it meanwhile.
     let innermost = unsafe { &*(*innermost).activation.cast::<Activation<'a>>() };
-    Addressed::Here(Reached::checked(innermost, held), None)
+    // As in `reached`: the call runs on another thread.
+    let Some(reach) = cell.reaching.enter() else {
+        return Addressed::Refused;
+    };
+    Addressed::Here(Reached::checked(innermost, held).reaching(reach), None)
 }
 
 /// Room in a member's own frame for the native entry a callback through an
