@@ -109,8 +109,9 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
     };
 
     crate::flush_c_streams();
-    let _ = std::io::stdout().write_all(&outcome.stdout);
-    let _ = std::io::stdout().flush();
+    // A halting signal ends this write too, as it ends the program's own: a reader that reads
+    // nothing would otherwise keep the process waiting after the program has ended.
+    let _ = crate::standard_streams::write_output_until_halted(&outcome.stdout);
     let _ = std::io::stderr().write_all(&outcome.stderr);
     if let Some(sim) = outcome
         .sim
@@ -152,7 +153,7 @@ fn with_streams(invocation: Invocation, unbuffered: bool) -> Invocation {
         .with_sinks(crate::Sinks {
             stdout: Box::new(|bytes| {
                 crate::flush_c_streams();
-                crate::standard_streams::write_output(bytes)
+                crate::standard_streams::write_output_until_halted(bytes)
             }),
             stderr: Box::new(|bytes| {
                 crate::flush_c_streams();

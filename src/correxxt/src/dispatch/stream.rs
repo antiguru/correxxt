@@ -1079,6 +1079,12 @@ fn standard_write(
     // so do `HANDLE:n` streams. A descriptor the sinks could not write is the
     // stream's error from then on, and so is one this hand-over finds.
     let sink = usize::from(which == StandardStream::Err);
+    // A write that a halt broke off failed that write alone: the next one tries the descriptor
+    // again, as ooRexx's does.
+    #[cfg(unix)]
+    if interp.sink_errors[sink] == Some(libc::EINTR) {
+        interp.sink_errors[sink] = None;
+    }
     if interp.sink_errors[sink].is_none() {
         if by_handle && which == StandardStream::Out {
             interp.write_out_by_handle(bytes);

@@ -56,6 +56,25 @@ mod own {
         let _turn = turn(&ERROR);
         io::Write::write_all(&mut Descriptor(io::stderr().as_fd()), bytes)
     }
+
+    pub(super) fn write_output_until_halted(bytes: &[u8]) -> io::Result<()> {
+        let begun = crate::signal::halts();
+        let _turn = turn(&OUTPUT);
+        let mut rest = bytes;
+        while !rest.is_empty() {
+            if crate::signal::halts() != begun {
+                return Err(io::Error::from_raw_os_error(libc::EINTR));
+            }
+            match rustix::io::write(io::stdout().as_fd(), rest) {
+                Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
+                Ok(written) => rest = &rest[written..],
+                Err(rustix::io::Errno::INTR) => {}
+                Err(rustix::io::Errno::BADF) => return Ok(()),
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(())
+    }
 }
 
 #[cfg(not(unix))]
@@ -74,6 +93,10 @@ mod own {
     pub(super) fn write_error(bytes: &[u8]) -> io::Result<()> {
         io::stderr().write_all(bytes)
     }
+
+    pub(super) fn write_output_until_halted(bytes: &[u8]) -> io::Result<()> {
+        write_output(bytes)
+    }
 }
 
 /// Reads what standard input has into `buffer`, waiting for the first byte: 0 at its end.
@@ -84,6 +107,15 @@ pub(crate) fn read_input(buffer: &mut [u8]) -> io::Result<usize> {
 /// Writes all of `bytes` to standard output.
 pub(crate) fn write_output(bytes: &[u8]) -> io::Result<()> {
     own::write_output(bytes)
+}
+
+/// [`write_output`], but failing with `EINTR` once a halting signal has come since the write
+/// began, which breaks off a write that waits for room in a pipe whose reader reads nothing on
+/// the interpreter's thread, which takes the signal without `SA_RESTART`. A write that the system
+/// ended short stops too (`r[instr.say.halt]`, `r[bif.charout.std.halt]`). Off Unix this is
+/// [`write_output`].
+pub(crate) fn write_output_until_halted(bytes: &[u8]) -> io::Result<()> {
+    own::write_output_until_halted(bytes)
 }
 
 /// Writes all of `bytes` to standard error.
