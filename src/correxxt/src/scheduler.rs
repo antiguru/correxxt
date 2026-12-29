@@ -1166,6 +1166,11 @@ impl Activities {
         self.in_flight > 0
     }
 
+    /// Whether an attached activity is filed that its thread has not detached.
+    pub(crate) fn any_attached(&self) -> bool {
+        self.attached > 0
+    }
+
     /// Whether no message is held or to be sent again, and no call is in flight but those a
     /// lend's callback runs above (`r[native.threads.attach.deviation.178]`).
     fn nothing_held_or_in_flight(&self) -> bool {

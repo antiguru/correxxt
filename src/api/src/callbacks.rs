@@ -67,8 +67,9 @@ pub trait Surface {
     fn is_string(&mut self, object: ObjRef) -> bool;
 
     /// A string of `length` zero bytes, which
-    /// [`Surface::finish_string`] fills.
-    fn new_raw_string(&mut self, length: usize) -> ObjRef;
+    /// [`Surface::finish_string`] fills, or `None` where the heap limit or the
+    /// system has no room for them.
+    fn new_raw_string(&mut self, length: usize) -> Option<ObjRef>;
 
     /// Makes the first `length` of `made`, the bytes written to a string
     /// [`Surface::new_raw_string`] made, that string's value.
@@ -912,12 +913,16 @@ impl<'a> Activation<'a> {
             "RexxThreadInterface.NewBufferString",
             std::ptr::null_mut(),
             |cx| {
-                let string = cx
-                    .host
-                    .surface()
-                    .expect("checked by with_surface")
-                    .new_raw_string(length);
-                cx.strings.writable(string, length);
+                let surface = cx.host.surface().expect("checked by with_surface");
+                // A length there is no room for answers null and raises Error 5 as the
+                // call returns, which is what ooRexx does for one it can't allocate.
+                let Some(string) = surface
+                    .new_raw_string(length)
+                    .filter(|&string| cx.strings.writable(string, length).is_some())
+                else {
+                    surface.raise_exception(5_000, None);
+                    return std::ptr::null_mut();
+                };
                 cx.host.register_local(string)
             },
         )

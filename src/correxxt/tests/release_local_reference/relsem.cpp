@@ -63,6 +63,27 @@ RexxRoutine0(RexxObjectPtr, RelBuffer)
     return context->FinishBufferString(buffer, 5);
 }
 
+// Reads a string through the addresses `StringData` and `ObjectToStringValue` answered for it after
+// its release, once a collection may have freed it and later strings of the same length have
+// been read the same way, and answers what each address held.
+RexxRoutine0(RexxObjectPtr, RelData)
+{
+    RexxStringObject first = context->String("the first string, read after its release");
+    CSTRING data = context->StringData(first);
+    CSTRING value = context->ObjectToStringValue(first);
+    context->ReleaseLocalReference(first);
+    for (int i = 0; i < 50; i++) {
+        RexxStringObject later = context->String("a later string, of the length of the first");
+        context->StringData(later);
+        context->ReleaseLocalReference(later);
+    }
+    char both[200];
+    strcpy(both, data);
+    strcat(both, " / ");
+    strcat(both, value);
+    return context->String(both);
+}
+
 RexxRoutineEntry routines[] = {
     REXX_TYPED_ROUTINE(RelTwice, RelTwice),
     REXX_TYPED_ROUTINE(RelStash, RelStash),
@@ -70,6 +91,7 @@ RexxRoutineEntry routines[] = {
     REXX_TYPED_ROUTINE(RelOne, RelOne),
     REXX_TYPED_ROUTINE(RelLength, RelLength),
     REXX_TYPED_ROUTINE(RelBuffer, RelBuffer),
+    REXX_TYPED_ROUTINE(RelData, RelData),
     REXX_LAST_ROUTINE()
 };
 RexxPackageEntry relsem_package_entry = {

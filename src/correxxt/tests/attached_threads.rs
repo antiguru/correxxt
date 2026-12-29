@@ -2152,6 +2152,59 @@ fn an_embedding_host_that_ends_many_instances_stays_level() {
     );
 }
 
+/// The address `StringData` gave an attached thread stays valid until the thread detaches, also
+/// where another thread terminates the instance first.
+// spec: native.threads.attach
+#[test]
+fn a_string_an_attached_thread_holds_outlives_the_instance_until_it_detaches() {
+    let text = "the string an attached thread holds, long enough for the heap";
+    assert_eq!(
+        run_driver("hostterm", &[]),
+        (format!("before: {text}\nafter: {text}\n"), String::new(), 0)
+    );
+}
+
+/// A host that calls a package's prolog through `CallRoutine` with no Rexx code running runs it,
+/// from the thread that made the instance and from an attached thread alike.
+// spec: native.threads.attach
+#[test]
+fn a_prolog_runs_from_a_thread_that_runs_no_rexx_code() {
+    assert_eq!(
+        run_driver("hostprolog", &[]),
+        (
+            "creating prolog creating 0\nattached prolog attached 0\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// A host's attached threads that detach in a destructor that runs as each thread ends, of a
+/// POSIX key made before or after the instance or of a `thread_local` object made before or after
+/// the thread attaches, are detached, also after a call through the context there: the call is
+/// made, as on ooRexx r14385, in all eight.
+// spec: native.threads.attach
+#[test]
+fn a_thread_detaches_in_a_destructor_that_runs_as_it_ends() {
+    for how in ["key", "local"] {
+        for order in ["early", "late"] {
+            for (what, call) in [("detach", ""), ("call", "call made\n")] {
+                assert_eq!(
+                    run_driver("hostexit", &[how, order, what]),
+                    (
+                        format!(
+                            "{call}detached\n{call}detached\n{call}detached\njoined\nterminated\n"
+                        ),
+                        String::new(),
+                        0
+                    ),
+                    "{how} {order} {what}"
+                );
+            }
+        }
+    }
+}
+
 /// A host that goes on using a terminated instance and its thread contexts, the creating thread's
 /// and that of a thread that ended without detaching, is refused at each call: right away, and
 /// after 600 more instances have ended, when what the contexts led to is freed.
