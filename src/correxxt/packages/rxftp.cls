@@ -473,9 +473,9 @@
   -- the password, and ftpQuote passes a command as the program spells it.
   -- SITE PSWD, where a server has it, carries the old and the new password.
   verb = command~word(1)
-  if verb~upper == 'PASS' | verb~upper == 'ACCT' then shown = verb 'XXXX'
+  if verb~upper == 'PASS' | verb~upper == 'ACCT' then shown = verb~upper 'XXXX'
   else if verb~upper == 'SITE' & command~word(2)~upper == 'PSWD' then
-    shown = verb command~word(2) 'XXXX'
+    shown = 'SITE PSWD XXXX'
   cmdResponse~append(command)
   self~record(shown)
   self~tell('sending' shown)

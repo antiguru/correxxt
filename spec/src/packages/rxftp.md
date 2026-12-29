@@ -1246,10 +1246,10 @@ server|QUIT
 r[pkg.rxftp.trace.deviation.315]
 The display and the log show no account either, and they hide the argument of a
 `PASS` or `ACCT` command in any case, also one that `FtpQuote` sends, and the
-passwords of a `SITE PSWD` command. Each shows the command's verb, and `PSWD`,
-as the program wrote them and `XXXX` in place of the rest; the server gets the
-command as it is. ooRexx hides only a command that starts with `PASS ` in
-capitals (Deviation 315).
+passwords of a `SITE PSWD` command. Each shows the command's verb in capitals,
+and `PSWD`, with `XXXX` in place of the rest; the server gets the command as it
+is. ooRexx r14436 hides only a command that starts with `PASS ` in capitals
+(Deviation 315).
 
 ```rexx
 name = 'ftp.log'
@@ -1314,11 +1314,11 @@ log|ACCT XXXX
 log|200 ok
 log|SYST
 log|200 ok
-log|pass XXXX
+log|PASS XXXX
 log|332 account
-log|Acct XXXX
+log|ACCT XXXX
 log|200 ok
-log|site Pswd XXXX
+log|SITE PSWD XXXX
 log|200 ok
 server|QUIT
 ```
