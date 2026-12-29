@@ -289,15 +289,15 @@ EHLO name / QUIT
 ```
 
 r[rxsock.smtp.lines.deviation.314]
-`send` answers `-1` and sends nothing where the `from`, a recipient or the
-subject of the message has a carriage return or a line feed in it, which would
-end its command or header line early. It sends the `content` as lines: each
-carriage return, line feed or pair of them ends one, and a line that starts
-with `.` is sent with a second `.` in front, as SMTP's `DATA` needs, so that no
-line of the content ends the message. ooRexx sends all three as they are, and
-the content as it is, so that a line end in them ends a command or a header,
-and a line `.` in the content ends the message, after which the rest of it is
-read as commands (Deviation 314).
+`send` raises `SYNTAX 88.940` and sends nothing where the `from`, a recipient
+or the subject of the message has a carriage return or a line feed in it,
+which would end its command or header line early. It sends the `content` as
+lines: each carriage return, line feed or pair of them ends one, and a line
+that starts with `.` is sent with a second `.` in front, as SMTP's `DATA`
+needs, so that no line of the content ends the message. ooRexx r14436 sends all three as they
+are, and the content as it is, so that a line end in them ends a command or a
+header, and a line `.` in the content ends the message, after which the rest
+of it is read as commands (Deviation 314).
 
 ```rexx
 srv = .Socket~new
@@ -312,7 +312,9 @@ msg = .smtpmsg~new
 msg~from = '<me@example.com>'
 msg~subject = 'Hello' || '0d0a'x || 'Bcc: <x@example.com>'
 msg~addRecipient('<a@example.com>')
+signal on syntax name refused
 say m~send(msg)
+refused: say 'refused' condition('o')~code
 msg~subject = 'Hello'
 msg~content = 'one' || '0d0a'x || '.' || '0a'x || '.x' || '0d'x || 'MAIL FROM:<x@example.com>'
 say m~send(msg)
@@ -363,7 +365,7 @@ say srv~close
 ```output
 0 0
 0
--1
+refused 88.940
 0
 0
 server|EHLO name

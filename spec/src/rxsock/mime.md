@@ -123,8 +123,8 @@ r[rxsock.mime.headers.deviation.314]
 Each run of carriage returns and line feeds in the type, `encoding`, `id`,
 `description` or `disposition` of a part, or in the type of a multipart, is
 written as one blank, so that the whole value stays on the line of its header
-and starts no header of its own. A part stores a line of content
-that is exactly `.` as it is given, where ooRexx stores it as `..`; the SMTP
+and starts no header of its own. A part stores a line of content that is
+exactly `.` as it is given, where ooRexx r14436 stores it as `..`; the SMTP
 client doubles every period that starts a line as it sends a message
 ([the SMTP rule](r:rxsock.smtp.lines.deviation.314)). ooRexx writes such values
 as they are (Deviation 314).

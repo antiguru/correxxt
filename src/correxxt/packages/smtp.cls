@@ -145,18 +145,19 @@
 
 /* A from, a recipient or a subject with a carriage return or a line feed in */
 /* it would end its command or header line early, so that the rest became    */
-/* commands or headers of its own; such a message is sent no part of         */
-/* (r[rxsock.smtp.lines.deviation.314]).                                      */
+/* commands or headers of its own; such a message raises SYNTAX 88.940 and   */
+/* is sent no part of (r[rxsock.smtp.lines.deviation.314]).                  */
 ::method send
   expose stream debug
   use strict arg msg
   if \msg~isA(.smtpmsg) then
     raise syntax 93.948 array(1, 'SMTPMsg')
   recipients = msg~recipients
-  if breaks(msg~from) | breaks(msg~subject) then return -1
+  call oneLine 'from', msg~from
   do recipient over recipients
-    if breaks(recipient) then return -1
+    call oneLine 'recipient', recipient
   end
+  call oneLine 'subject', msg~subject
   if \self~transact('MAIL FROM:' || msg~from, 2) then return -1
   do recipient over recipients
     if \self~transact('RCPT TO:' recipient, 2) then return -1
@@ -206,7 +207,11 @@
     start = at + 1
   end
 
-/* Whether value's string has a carriage return or a line feed in it.         */
-::routine breaks
-  use arg value
-  return ('' || value)~verify('0d0a'x, 'M') > 0
+/* Raises SYNTAX 88.940 where value's string, the argument called name, has a */
+/* carriage return or a line feed in it.                                      */
+::routine oneLine
+  use arg name, value
+  text = '' || value
+  at = text~verify('0d0a'x, 'M')
+  if at > 0 then raise syntax 88.940 array (name, -
+    'a carriage return or a line feed', "'"text~subChar(at)~c2x"'X")
