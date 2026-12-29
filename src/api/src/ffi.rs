@@ -1393,7 +1393,7 @@ thread_local! {
     /// this thread as it ends. A count needs no destructor, so it is read
     /// there.
     #[cfg(unix)]
-    static LATE_ROUNDS: Cell<u32> = const { Cell::new(0) };
+    static LATE_ROUNDS: Cell<usize> = const { Cell::new(0) };
 
     /// Frees this thread's list of attachments as the thread ends. A
     /// destructor that runs after it finds no list, as for a thread attached
@@ -1451,13 +1451,13 @@ fn late_key() -> Option<libc::pthread_key_t> {
 /// The rounds of key destructors that POSIX promises at the least, and that
 /// glibc and macOS run (`PTHREAD_DESTRUCTOR_ITERATIONS`).
 #[cfg(unix)]
-const DESTRUCTOR_ROUNDS: u32 = 4;
+const DESTRUCTOR_ROUNDS: usize = 4;
 
 /// The round in which [`free_late`] frees the list, the last. On Apple's systems it is the one
 /// before: the call makes the thread's `thread_local`s anew there, and the system frees them in
 /// the next round.
 #[cfg(unix)]
-const FREEING_ROUND: u32 = if cfg!(target_vendor = "apple") {
+const FREEING_ROUND: usize = if cfg!(target_vendor = "apple") {
     DESTRUCTOR_ROUNDS - 1
 } else {
     DESTRUCTOR_ROUNDS
@@ -1469,14 +1469,14 @@ const FREEING_ROUND: u32 = if cfg!(target_vendor = "apple") {
 const ROUND_BITS: usize = align_of::<AttachedList>() - 1;
 
 #[cfg(unix)]
-const _: () = assert!(DESTRUCTOR_ROUNDS as usize <= ROUND_BITS + 1);
+const _: () = assert!(DESTRUCTOR_ROUNDS <= ROUND_BITS + 1);
 
 /// Hands `list`, this thread's list of attachments, to [`free_late`] as the thread ends, after
 /// `rounds` rounds of key destructors. A null `list` hands it nothing.
 #[cfg(unix)]
-fn arm_late_free(list: *mut AttachedList, rounds: u32) {
+fn arm_late_free(list: *mut AttachedList, rounds: usize) {
     if let Some(key) = late_key() {
-        let value = list.map_addr(|address| address | rounds as usize);
+        let value = list.map_addr(|address| address | rounds);
         // SAFETY: `key` was made by `pthread_key_create`; `value` is null or
         // names this thread's list, which only `free_attached_list` frees.
         unsafe { libc::pthread_setspecific(key, value.cast::<libc::c_void>()) };
@@ -1491,7 +1491,7 @@ fn arm_late_free(list: *mut AttachedList, rounds: u32) {
 /// `thread_local`s in the first round: [`ATTACHED`] and [`LATE_ROUNDS`] then start anew.
 #[cfg(unix)]
 extern "C" fn free_late(mark: *mut libc::c_void) {
-    let passed = (mark.addr() & ROUND_BITS) as u32;
+    let passed = mark.addr() & ROUND_BITS;
     let list = (mark.cast::<AttachedList>()).map_addr(|address| address & !ROUND_BITS);
     let round = LATE_ROUNDS.get().max(passed) + 1;
     LATE_ROUNDS.set(round);
