@@ -190,9 +190,8 @@ fn run_apart(
 /// [`write()`]'s continuation, once its activity has woken: the answer once the pool thread has
 /// written, after which the stream's guard lock is released. A halt that wakes the activity first
 /// is raised once the write has answered; on a pipe or FIFO it signals the writer, after each
-/// short pause off the baton, until the write has ended, so that a write that waits for room
-/// fails as interrupted. Where the signals do not end it within [`super::FIFO_HALT_TRIES`] pauses,
-/// the write goes on until it ends on its own.
+/// pause off the baton, until the write has ended, so that a write that waits for room fails as
+/// interrupted ([`signal_writer`]).
 #[cfg(any(unix, windows))]
 fn written(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Failure> {
     let Some((ended, held)) = take_external(interp) else {
@@ -217,7 +216,9 @@ fn written(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Fail
             break done;
         }
         #[cfg(unix)]
-        let pause = signal_writer(&mut apart, halted).map(|pause| interp.now() + pause);
+        let pause = (apart.halting.as_mut())
+            .and_then(|halting| signal_writer(halting, halted))
+            .map(|pause| interp.now() + pause);
         #[cfg(not(unix))]
         let pause = None;
         let mark = Arc::clone(&apart.mark);
@@ -254,21 +255,18 @@ fn written(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Fail
 }
 
 /// Signals the thread that writes to a pipe or FIFO where a halt is being served, `halted` saying
-/// that one has just come: the pause until the next signal, or `None` where none is due.
+/// that one has just come: the pause until the next signal, or `None` where no halt is served.
+/// The signals go on until the write has ended: every [`super::FIFO_HALT_PAUSE`] at first, and
+/// every [`SLOW_HALT_PAUSE`] once [`super::FIFO_HALT_TRIES`] have not ended it, as where the
+/// process restarts the write after the signal or blocks it. The write stays told to stop, so
+/// that it stops at the first piece the system takes, also where a reader drains the pipe for a
+/// while after the halt and then stops.
 #[cfg(unix)]
-fn signal_writer(apart: &mut Apart, halted: bool) -> Option<std::time::Duration> {
-    let halting = apart.halting.as_mut()?;
+fn signal_writer(halting: &mut Halting, halted: bool) -> Option<std::time::Duration> {
     if halted {
         halting.tries = halting.tries.max(1);
     }
     if halting.tries == 0 {
-        return None;
-    }
-    if halting.tries > super::FIFO_HALT_TRIES {
-        // The signal does not reach the write, as where the process blocks it: the write goes on
-        // until it ends, and the halt is raised then.
-        halting.stop.store(false, Ordering::SeqCst);
-        halting.tries = 0;
         return None;
     }
     // The flag first, so that a write the signal ends, or one that it finds just ended short,
@@ -282,9 +280,19 @@ fn signal_writer(apart: &mut Apart, halted: bool) -> Option<std::time::Duration>
     {
         writer.interrupt();
     }
-    halting.tries += 1;
-    Some(super::FIFO_HALT_PAUSE)
+    let pause = if halting.tries > super::FIFO_HALT_TRIES {
+        SLOW_HALT_PAUSE
+    } else {
+        super::FIFO_HALT_PAUSE
+    };
+    halting.tries = halting.tries.saturating_add(1);
+    Some(pause)
 }
+
+/// The pause between two signals to a halted write that [`super::FIFO_HALT_TRIES`] signals have
+/// not ended.
+#[cfg(unix)]
+const SLOW_HALT_PAUSE: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// The state a write's wait held, back from the wait.
 #[cfg(any(unix, windows))]
