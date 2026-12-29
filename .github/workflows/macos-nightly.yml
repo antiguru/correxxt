@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15, macos-26]
-        part: [d]
+        part: [h]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -25,6 +25,15 @@ jobs:
         with:
           submodules: false
           fetch-depth: 0
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache-key: macos-no-submodule
       - run: |
-          cc -O1 -Wall -pthread ci/diag/waiters.c -o waiters
-          for a in "mutex 0" "mutex 1" "cond 0" "cond 1"; do ./waiters $a; done
+          git worktree add ../new 0f427ccad4d6d1d7b45f8f40338bbfb306536a9d
+          cd ../new
+          cargo build --locked --workspace --bins
+          target/debug/rexx "$SRC/ci/diag/header.rex"
+          run() { cargo test --locked -p correxxt --test signals --no-run; T=$(ls -t target/debug/build/*/*/out/signals-* target/debug/deps/signals-* 2>/dev/null | grep -v '\.d$' | head -1); echo "binary $T"; ok=0; for i in $(seq 40); do (cd src/correxxt && CARGO_MANIFEST_DIR=$PWD "$OLDPWD/$T" sigint_during_a_long_loop_header --nocapture) > out.txt 2>&1 && ok=$((ok+1)) || tail -5 out.txt | head -3; grep -c mismatch out.txt >> again.txt; done; echo "$1: $ok of 40 pass, first tries that failed: $(grep -vc '^0' again.txt)"; rm again.txt; }
+          run zeros
+          git checkout -q HEAD~1
+          run blanks
