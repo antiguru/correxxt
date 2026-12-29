@@ -94,4 +94,14 @@ call lineout reader
 address system '"'.RexxInfo~executable'"' reader with input stem lines. output stem got.
 call SysFileDelete reader
 if got.1 \== '610D0A620D0A' then exit 23
+/* spec: env.commands.windows.program */
+/* A program that the command names gets the rest as it stands; cmd /c has cmd.exe read it. */
+printer = 'correxxt-host-printer.rex'
+call lineout printer, 'parse arg line; say line'
+call lineout printer
+address system '"'.RexxInfo~executable'"' printer '%OS% a^b' with output stem got.
+if got.1 \== '%OS% a^b' then exit 36
+address system 'cmd /c echo %OS%' with output stem got.
+if got.1 \== 'Windows_NT' then exit 37
+call SysFileDelete printer
 exit 0
