@@ -405,9 +405,10 @@ Linux and Apple's systems. On Windows `lib.rs` builds `host_windows.rs` in its p
   code already had: socket waits without `epoll` poll on a pool thread, and the timer without
   `timerfd` uses the poll's timeout.
 * Where a host cannot create a descriptor close-on-exec in one call, the process's own
-  descriptors are made under a shared lock that the start of a child process takes exclusively,
-  so no child inherits one half made. The lock is `src/rxapi/src/inheritance.rs`, the
-  lowest crate the API client and the interpreter share, so both take the same one.
+  descriptors are made and child processes started one at a time, so no child inherits one half
+  made. The turns are in `src/rxapi/src/inheritance.rs`, the lowest crate the API client and the
+  interpreter share, so both take the same ones. No lock is held during a turn, since a macOS
+  process forks one thread at a time and a turn can wait for another thread's fork.
 * Tests that read `/proc`, set another process's limits or use GNU `env` are compiled on Linux
   only, each with the reason beside its `cfg`.
 * macOS is checked nightly on `main` (`.github/workflows/macos-nightly.yml`), unless the last

@@ -88,7 +88,7 @@ pub(crate) struct Held {
     _parses: MutexGuard<'static, crate::loaded::Parses>,
     _template: MutexGuard<'static, crate::template::State>,
     _reserved: correxxt_rxapi::reserved::Held,
-    _inheritance: correxxt_rxapi::inheritance::Held,
+    inheritance: correxxt_rxapi::inheritance::Held,
     _decoding: MutexGuard<'static, ()>,
     _api: correxxt_api::ffi::Held,
 }
@@ -109,7 +109,7 @@ pub(crate) fn hold() -> Held {
         _parses: crate::loaded::parses(),
         _template: crate::template::state(),
         _reserved: correxxt_rxapi::reserved::hold(),
-        _inheritance: correxxt_rxapi::inheritance::hold(),
+        inheritance: correxxt_rxapi::inheritance::hold(),
         _decoding: correxxt_parse::decoding(),
         _api: correxxt_api::ffi::hold(),
     }
@@ -121,6 +121,7 @@ impl Held {
     pub(crate) fn in_child(&mut self) {
         FORKS.fetch_add(1, Ordering::Relaxed);
         self.round.leave_other_threads();
+        self.inheritance.in_child();
     }
 }
 

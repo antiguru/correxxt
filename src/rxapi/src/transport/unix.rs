@@ -464,7 +464,7 @@ impl Unix {
     /// Connects to the service in the private `dir`, which must run as `uid`.
     fn attempt(dir: &Path, version: u32, uid: u32) -> Result<Unix, ConnectFailure> {
         // Made close-on-exec apart from the call where the host has no
-        // `SOCK_CLOEXEC`, so under the inheritance lock.
+        // `SOCK_CLOEXEC`, so as one turn.
         let stream = reserve(
             crate::inheritance::creating(|| UnixStream::connect(socket_path(dir, version)))
                 .map_err(ConnectFailure::Absent)?,

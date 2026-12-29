@@ -160,8 +160,7 @@ struct Forking {
 /// forks while it holds one of them, so this waits only for other threads to
 /// be done with them. The installation comes last: an instance's end drops an
 /// [`Installed`]. Where the fork starts a command it locks the installation
-/// alone, since the thread has the lock of [`correxxt_rxapi::inheritance`]
-/// then, for which another that forks may wait with the others held.
+/// alone, since the child only runs the command.
 extern "C" fn before_fork() {
     // Where this runs the functions are registered, which they can't be again
     // from within one.
@@ -627,8 +626,7 @@ mod tests {
         assert!(!super::INSTALLED.load(super::Ordering::Acquire));
     }
 
-    /// The fork that starts a command waits for no lock that another thread which forks holds
-    /// while it waits for the start to be over.
+    /// The fork that starts a command waits for no lock that another thread's fork holds.
     #[test]
     fn a_command_starts_with_a_forks_locks_held() {
         super::watch_forks();
