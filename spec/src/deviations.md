@@ -3017,3 +3017,36 @@ nothing is registered
 a `NULL` entry point and holds the name as registered, though no program can call
 it, and it crashes for a `NULL` library or procedure name (upstream bug #2347).
 Ruled by the owner on 2026-12-28.
+
+## 309. The service program beside the running program
+
+A program that needs the API service and finds no service program in the `bin`
+beside its interpreter's library looks for `rxapi` in the directory of the
+running program before it looks on `PATH`
+([rule](r:util.macrospace.service.deviation.309)). On Linux and macOS ooRexx
+looks only in that `bin` and on `PATH`, so a program run from a directory that
+holds `rxapi` and is not on the path, as Cargo's build directory holds `rexx`
+and `rxapi` together, gets `1004` there. On Windows ooRexx looks beside its own
+library, beside the running program and on `PATH`, in that order, as correxxt
+does, but where its library has no `rxapi.exe` beside it, ooRexx r14385 ended
+the program with status `0xC0000374` (heap corruption) before the call
+returned, also where it had started an `rxapi.exe` from beside the program or
+from `PATH`, or found none; correxxt answers the call with the service that
+program gives, or `1004` where there is none. Ruled by the owner on 2026-12-28
+(#2396) for the look beside the running program, and on 2026-12-29 for the rest.
+
+## 310. No service for a program with raised rights
+
+A program that runs with rights that whoever started it lacks, as a
+set-user-id program does, uses no API service on a Unix-like system
+([rule](r:util.macrospace.service.raised.deviation.310)). Its caller chooses
+the service directory and can run a service there, or a program that passes
+the connection on to one, so the service's macros, exits and queues would run
+the caller's code with the program's rights. On Linux the kernel's mark for a program
+started with raised rights decides, and elsewhere the real and effective ids
+alone: a set-user-id program that sets its real ids to its effective ones uses
+the service again on macOS and the BSDs, whose manual pages describe
+`issetugid()` as staying true for it. Such a program still finds external
+routines, required files and commands through its caller's `PATH`, `REXX_PATH`
+and current directory, as in ooRexx, and closing that search is the host's.
+Ruled by the owner on 2026-12-29.

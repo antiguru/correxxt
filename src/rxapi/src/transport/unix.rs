@@ -162,19 +162,82 @@ fn no_sigpipe(stream: &UnixStream) -> io::Result<()> {
     Ok(rustix::net::sockopt::set_socket_nosigpipe(stream, true)?)
 }
 
-/// The first `rxapi` that can run, beside this executable, else on `PATH`. The answer is absolute
-/// because the daemon starts in `/`.
+/// The first `rxapi` that can run among [`daemon_candidates`]. The answer is absolute because
+/// the daemon starts in `/`. A candidate that is there but cannot run is passed over; the one
+/// found is started, and a failure to start it is not answered with a later one.
 fn find_daemon() -> Result<PathBuf, TransportError> {
-    let beside = std::env::current_exe()
-        .ok()
-        .and_then(|exe| Some(exe.parent()?.join("rxapi")));
-    let on_path = std::env::var_os("PATH").unwrap_or_default();
     let here = std::env::current_dir().map_err(|error| unavailable(&error))?;
-    beside
+    daemon_candidates(
+        crate::module_path::own_file(),
+        std::env::current_exe().ok(),
+        &std::env::var_os("PATH").unwrap_or_default(),
+        &here,
+    )
+    .into_iter()
+    .find(|candidate| candidate.is_file() && access(candidate, Access::EXEC_OK).is_ok())
+    .ok_or_else(|| TransportError::Unavailable("no rxapi executable found".to_owned()))
+}
+
+/// Where a client looks for `rxapi`, in order (`r[util.macrospace.service.deviation.309]`): `bin` beside
+/// the directory of `module`, the file this code is loaded from, with the links in its path
+/// resolved, as an installation lays out `lib` and `bin`; the directory of `program`, the running
+/// program (Deviation 309); and each directory of `path`, a relative one taken from `here`.
+fn daemon_candidates(
+    module: Option<PathBuf>,
+    program: Option<PathBuf>,
+    path: &std::ffi::OsStr,
+    here: &Path,
+) -> Vec<PathBuf> {
+    // The directory is resolved and `..` is left to the file system, so that a module directory
+    // at the root still has a `bin` beside it.
+    let installed = module
+        .and_then(|file| fs::canonicalize(file).ok())
+        .and_then(|file| Some(file.parent()?.join("..").join("bin").join("rxapi")));
+    let beside = program.and_then(|exe| Some(exe.parent()?.join("rxapi")));
+    installed
         .into_iter()
-        .chain(std::env::split_paths(&on_path).map(|dir| here.join(dir).join("rxapi")))
-        .find(|candidate| candidate.is_file() && access(candidate, Access::EXEC_OK).is_ok())
-        .ok_or_else(|| TransportError::Unavailable("no rxapi executable found".to_owned()))
+        .chain(beside)
+        .chain(std::env::split_paths(path).map(|dir| here.join(dir).join("rxapi")))
+        .collect()
+}
+
+/// Whether this process runs with rights that whoever started it lacks: its real and effective
+/// user or group differ, or the kernel started it in secure mode, as it does for a program with
+/// file capabilities too.
+fn raised_rights() -> bool {
+    use rustix::process::{getegid, geteuid, getgid, getuid};
+    getuid() != geteuid() || getgid() != getegid() || started_secure()
+}
+
+/// Whether the kernel's auxiliary vector for this process sets `AT_SECURE`; `false` where it
+/// cannot be read.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn started_secure() -> bool {
+    std::fs::read("/proc/self/auxv").is_ok_and(|auxv| secure_in(&auxv))
+}
+
+/// Other systems have no auxiliary vector to read: their real and effective ids decide.
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+fn started_secure() -> bool {
+    false
+}
+
+/// Whether `auxv`, an auxiliary vector as `/proc/<pid>/auxv` lists it, pairs of native words up
+/// to the pair of type 0, sets `AT_SECURE` (type 23) to anything but 0.
+#[cfg_attr(
+    not(any(target_os = "linux", target_os = "android", test)),
+    expect(dead_code, reason = "only Linux lists the vector in a file")
+)]
+fn secure_in(auxv: &[u8]) -> bool {
+    const AT_SECURE: usize = 23;
+    const WORD: usize = size_of::<usize>();
+    let (pairs, _) = auxv.as_chunks::<{ 2 * WORD }>();
+    let word = |bytes: &[u8]| bytes.try_into().map_or(0, usize::from_ne_bytes);
+    pairs
+        .iter()
+        .map(|pair| (word(&pair[..WORD]), word(&pair[WORD..])))
+        .take_while(|&(kind, _)| kind != 0)
+        .any(|(kind, value)| kind == AT_SECURE && value != 0)
 }
 
 /// Set in the environment of an `rxapi` a client starts: that process starts the daemon as a
@@ -241,8 +304,15 @@ pub fn check_fits(dir: &Path) -> Result<(), TransportError> {
     }
 }
 
-/// `dir` made private, as [`prepare_dir`] makes it, or why it is refused.
+/// `dir` made private, as [`prepare_dir`] makes it, or why it is refused. A process with raised
+/// rights is refused every directory (`r[util.macrospace.service.raised.deviation.310]`).
 fn private(dir: &Path) -> Result<PathBuf, TransportError> {
+    // The service directory, the service running in it and the program that starts one are all
+    // the caller's to choose, so a client with rights the caller lacks would run the caller's
+    // macros, exits and queues with those rights.
+    if raised_rights() {
+        return Err(TransportError::Raised);
+    }
     check_fits(dir)?;
     prepare_dir(dir).map_err(|error| {
         // A directory that is there and refused for its owner or mode, as against one that
@@ -521,6 +591,91 @@ mod tests {
 
     fn dir(api: Option<&str>, xdg: Option<&str>) -> PathBuf {
         choose_dir(api.map(Into::into), xdg.map(Into::into), Path::new("/t"), 7)
+    }
+
+    /// The installation's `bin` comes first, found from the module's file with the links in its
+    /// path resolved, then the program's directory, then `PATH`, whose relative directory is taken
+    /// from the current one.
+    #[test]
+    // spec: util.macrospace.service.deviation.309
+    fn rxapi_is_looked_for_in_the_installation_then_beside_the_program_then_on_path() {
+        let root = std::env::temp_dir().join(format!("correxxt-candidates-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("install/lib")).expect("a lib directory");
+        fs::write(root.join("install/lib/librexx.so"), b"").expect("a library file");
+        fs::create_dir_all(root.join("links")).expect("a directory for links");
+        std::os::unix::fs::symlink(root.join("install/lib"), root.join("links/lib"))
+            .expect("a linked directory");
+        std::os::unix::fs::symlink(
+            root.join("install/lib/librexx.so"),
+            root.join("links/librexx.so"),
+        )
+        .expect("a linked library");
+        let root = fs::canonicalize(&root).expect("the root resolved");
+        let bin = root.join("install/lib/../bin/rxapi");
+        for module in [
+            "install/lib/librexx.so",
+            "links/lib/librexx.so",
+            "links/librexx.so",
+        ] {
+            assert_eq!(
+                daemon_candidates(
+                    Some(root.join(module)),
+                    Some(PathBuf::from("/opt/app/host")),
+                    std::ffi::OsStr::new("/usr/bin:tools"),
+                    Path::new("/work"),
+                ),
+                [
+                    bin.clone(),
+                    PathBuf::from("/opt/app/rxapi"),
+                    PathBuf::from("/usr/bin/rxapi"),
+                    PathBuf::from("/work/tools/rxapi"),
+                ],
+                "{module}"
+            );
+        }
+        // A module the system does not name, or whose file is gone, leaves the other two.
+        for module in [None, Some(root.join("install/lib/gone.so"))] {
+            assert_eq!(
+                daemon_candidates(
+                    module,
+                    Some(PathBuf::from("/opt/app/host")),
+                    std::ffi::OsStr::new("/usr/bin"),
+                    Path::new("/work"),
+                ),
+                [
+                    PathBuf::from("/opt/app/rxapi"),
+                    PathBuf::from("/usr/bin/rxapi")
+                ]
+            );
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// **`AT_SECURE` is read from the auxiliary vector**: set where its value is not 0, and not
+    /// where it is 0, is missing, or follows the pair that ends the vector.
+    #[test]
+    // spec: util.macrospace.service.raised.deviation.310
+    fn the_secure_flag_is_read_from_the_auxiliary_vector() {
+        let vector = |pairs: &[(usize, usize)]| -> Vec<u8> {
+            pairs
+                .iter()
+                .flat_map(|&(kind, value)| [kind.to_ne_bytes(), value.to_ne_bytes()])
+                .flatten()
+                .collect()
+        };
+        assert!(secure_in(&vector(&[(6, 4096), (23, 1), (0, 0)])));
+        assert!(!secure_in(&vector(&[(6, 4096), (23, 0), (0, 0)])));
+        assert!(!secure_in(&vector(&[(6, 4096), (0, 0)])));
+        assert!(!secure_in(&vector(&[(0, 0), (23, 1)])));
+        assert!(!secure_in(&[]));
+    }
+
+    /// **This test process runs without raised rights**, so the run of the others looks
+    /// everywhere.
+    #[test]
+    fn a_plain_process_has_no_raised_rights() {
+        assert!(!raised_rights());
     }
 
     #[test]
