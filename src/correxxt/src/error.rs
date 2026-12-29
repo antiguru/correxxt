@@ -1,7 +1,7 @@
 //! `Raised`: the payload of a real Rexx condition.
 
 use crate::Loud;
-use correxxt_core::{Bytes, ObjRef};
+use correxxt_core::ObjRef;
 use correxxt_num::{ArithError, FormatError};
 use correxxt_parse::{ParseError, ProgramSource};
 use std::borrow::Cow;
@@ -213,7 +213,7 @@ pub(crate) struct Raised {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct RaisedRare {
     /// The supplied `CODE` spelling from `RaiseConditionObject`.
-    pub(crate) original_code: Option<Bytes>,
+    pub(crate) original_code: Option<Box<[u8]>>,
     /// The return code of an `ERROR` or `FAILURE` where it is an object that
     /// is not a string, which a CATCH clause compares as it is
     /// (`r[instr.catch.code.object]`); [`Raised::rc`] then has its string

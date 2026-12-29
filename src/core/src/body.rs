@@ -1639,10 +1639,11 @@ impl Body {
         }
     }
 
-    /// The bytes this body holds in an allocation of its own: a `Text`'s
-    /// bytes when they do not fit inline, an `Array`'s slot capacity, a hash
-    /// store's entries and slots, a `MutableBuffer`'s capacity, and a native
-    /// `Buffer`'s bytes. Nothing for every other body.
+    /// The bytes this body holds in an allocation of its own, which go when it
+    /// is dropped: a `Text`'s bytes when they do not fit inline and no other
+    /// string shares their storage ([`Bytes::heap_len`]), an `Array`'s slot
+    /// capacity, a hash store's entries and slots, a `MutableBuffer`'s
+    /// capacity, and a native `Buffer`'s bytes. Nothing for every other body.
     pub fn held_bytes(&self) -> usize {
         match self {
             Body::Text { bytes, .. } => bytes.heap_len(),

@@ -8,7 +8,9 @@ use crate::value::{
     within_digits,
 };
 use crate::{Code, Failure, Interp, Loud, StackSpan};
-use correxxt_core::{Body, Bytes, Decoded, INLINE_BYTES, INLINE_TEXT, NotNumeric, ObjRef};
+use correxxt_core::{
+    Body, Bytes, Decoded, INLINE_BYTES, INLINE_TEXT, NotNumeric, ObjRef, SHARED_MIN,
+};
 use correxxt_num::{ArithError, CompareOp, DivOp, Number, Scaled};
 use correxxt_parse::{CallTarget, ExprId, ExprRef, Exprs, NodeKind, Operator, PrefixOp, SymbolId};
 
@@ -841,6 +843,11 @@ impl Interp {
                 }
                 buffer[at..total].copy_from_slice(right);
                 ObjRef::inline_text(&buffer[..total]).expect("a join no longer than the handle")
+            } else if left.len() >= SHARED_MIN
+                && let Some(left) = self.long_text(left_value)
+            {
+                let appended = left.appended(separator, right);
+                self.appended_text(appended)?
             } else {
                 // Handed to `text_bytes` as `Bytes::joined` built it, which
                 // is that function's own condition for a body built in its
@@ -871,6 +878,12 @@ impl Interp {
         // `text_built` branches on, so this arm and its own are the same
         // arm -- what differs is that the buffer is never taken.
         let total = left_bytes.len() + usize::from(separator.is_some()) + right_bytes.len();
+        if let Some(left) = self.long_text(left_value) {
+            let appended = left.appended(separator, right_bytes);
+            let joined = self.appended_text(appended)?;
+            self.fresh_concat = joined;
+            return Ok(joined);
+        }
         if total <= INLINE_BYTES {
             let mut buffer = [0u8; INLINE_BYTES];
             let (head, rest) = buffer.split_at_mut(left_bytes.len());
@@ -903,6 +916,39 @@ impl Interp {
         bytes.extend_from_slice(right_bytes);
         let joined = self.text_built(bytes);
         self.fresh_concat = joined;
+        self.serve_posted_halt();
+        Ok(joined)
+    }
+
+    /// The bytes of `value` where it is a string of [`SHARED_MIN`] bytes or
+    /// more, which a concatenation extends by [`Bytes::appended`], so that
+    /// `s = s || x` does not copy `s` each time.
+    #[inline]
+    fn long_text(&self, value: ObjRef) -> Option<&Bytes> {
+        match self.heap.get(value).map(|object| &object.body) {
+            Some(Body::Text { bytes, .. }) if bytes.len() >= SHARED_MIN => Some(bytes),
+            _ => None,
+        }
+    }
+
+    /// The value of what [`Bytes::appended`] answered, charged for the storage
+    /// it added.
+    #[inline(never)]
+    fn appended_text(&mut self, appended: Option<(Bytes, usize)>) -> Result<ObjRef, Failure> {
+        let Some((bytes, held)) = appended else {
+            return Err(Raised::system_resources().into());
+        };
+        // The allocation may collect, which counts the storage of every live
+        // string. Storage that `left` shares is counted there already, and a
+        // buffer of the new string's own is not yet.
+        let shared = held < bytes.len();
+        if shared {
+            self.charge_text_storage(held);
+        }
+        let joined = self.text_bytes(bytes);
+        if !shared {
+            self.charge_text_storage(held);
+        }
         self.serve_posted_halt();
         Ok(joined)
     }
@@ -971,10 +1017,8 @@ impl Interp {
         let Body::Text { bytes, num } = &mut object.body else {
             unreachable!("checked to be a text body above");
         };
-        let before = bytes.heap_len();
         let grown = bytes.try_extend_from_slice(joined);
         *num = None;
-        let after = bytes.heap_len();
         self.heap.written(left);
         if let Some(buffer) = piece {
             self.give_result_buffer(buffer);
@@ -982,12 +1026,11 @@ impl Interp {
                 self.serve_posted_halt();
             }
         }
-        if grown.is_none() {
+        let Some((held, released)) = grown else {
             return Err(Raised::system_resources().into());
-        }
-        if after > before {
-            self.charge_body_bytes(after - before);
-        }
+        };
+        self.charge_growth(held);
+        self.heap.release_body_bytes(released);
         // Set again: evaluating the right operand may have built strings of
         // its own.
         self.fresh_concat = left;

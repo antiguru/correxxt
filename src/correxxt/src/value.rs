@@ -147,10 +147,16 @@ impl Interp {
     #[inline]
     pub(crate) fn charge_text(&mut self, len: usize) {
         if len > INLINE_BYTES {
-            #[cfg(test)]
-            CHARGED_TEXT_BYTES.with(|count| count.set(count.get() + len));
-            self.charge_body_bytes(len);
+            self.charge_text_storage(len);
         }
+    }
+
+    /// Charges `bytes` of storage that a text body took outside its slot.
+    #[inline]
+    pub(crate) fn charge_text_storage(&mut self, bytes: usize) {
+        #[cfg(test)]
+        CHARGED_TEXT_BYTES.with(|count| count.set(count.get() + bytes));
+        self.charge_body_bytes(bytes);
     }
 
     /// A source literal's value, inlined as a tagged integer when the
