@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <initializer_list>
 #include <string>
 #include <sys/wait.h>
 #include <thread>
@@ -23,7 +24,7 @@
 
 static size_t REXXENTRY named(CONSTANT_STRING, size_t, PRXSTRING, CONSTANT_STRING, PRXSTRING result)
 {
-    result->strlength = sprintf(result->strptr, "%s", "named");
+    result->strlength = snprintf(result->strptr, result->strlength, "%s", "named");
     return 0;
 }
 

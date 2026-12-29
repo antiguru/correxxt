@@ -1258,6 +1258,62 @@ fn run_binary_with(
     output
 }
 
+/// How many children of the host in `mode` answer, of those `hostforks.cpp` forks.
+fn answering_children(mode: &[&str]) -> String {
+    // The service starts from `rxapi` on `PATH`.
+    let path = std::env::join_paths([bin_dir(), "/usr/bin".into(), "/bin".into()])
+        .expect("a PATH")
+        .into_string()
+        .expect("a PATH in UTF-8");
+    let env = [("PATH", path.as_str())];
+    let name = format!("hostforks-{}", mode.join("-"));
+    let output = run_binary_with(&driver("hostforks"), &name, &[], mode, &env, |_| {});
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "", "{output:?}");
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+/// A host forks while another thread of it runs programs: each child has a timer, a connection to
+/// the service and the locks it needs, and keeps the function that the host registered.
+#[test]
+fn a_child_forked_beside_a_running_program_runs_programs() {
+    assert_eq!(answering_children(&["programs"]), "100 answered\n");
+}
+
+/// A host forks while another thread of it starts commands, which macOS does under a lock.
+#[test]
+fn a_child_forked_beside_a_command_starts_commands() {
+    assert_eq!(answering_children(&["commands"]), "50 answered\n");
+}
+
+/// A host forks while another thread of it hashes passwords, which macOS does under a lock.
+#[test]
+fn a_child_forked_beside_a_password_hash_makes_hashes() {
+    assert_eq!(answering_children(&["hashes"]), "50 answered\n");
+}
+
+/// A host forks while another thread's program waits to write standard output, and while one waits
+/// to read standard input: the child's program uses its own.
+#[test]
+fn a_child_forked_beside_a_waiting_standard_stream_uses_its_own() {
+    for mode in ["output", "input"] {
+        assert_eq!(answering_children(&[mode]), "1 answered\n", "{mode}");
+    }
+}
+
+/// A host forks while another thread of it runs the process's first program, at 100 moments of it:
+/// what the process makes once is whole in the child.
+#[test]
+fn a_child_forked_beside_the_first_program_runs_programs() {
+    for microseconds in ["1", "10", "100"] {
+        assert_eq!(
+            answering_children(&["first", microseconds]),
+            "100 answered\n",
+            "{microseconds} microseconds later each time"
+        );
+    }
+}
+
 /// A registration with a null entry point, library or procedure name answers 1001, and a query
 /// then finds nothing. The oracle answers 0 for the entry point and registers the name, and
 /// crashes for the other two.
