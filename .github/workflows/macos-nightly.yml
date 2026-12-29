@@ -7,12 +7,12 @@ on:
         default: ""
 jobs:
   diagnose:
-    name: diagnose ${{ matrix.part }}
+    name: diagnose ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15]
-        part: [a, b]
+        os: [macos-14, macos-26, macos-15-intel]
+        part: [c]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
