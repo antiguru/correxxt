@@ -1,7 +1,7 @@
 //! A halting signal ends a write to the standard output that waits for room in a pipe whose
-//! reader reads nothing, as in ooRexx: SAY takes the HALT at the end of its clause, and CHAROUT
-//! and LINEOUT fail as an interrupted write does, with NOTREADY and the state `ERROR:4` after the
-//! HALT's own trap. Each test runs `rexx` with its standard output a pipe that it does not read,
+//! reader reads nothing, as in ooRexx: the HALT is the condition of the clause that wrote, and
+//! CHAROUT and LINEOUT fail as an interrupted write does, with NOTREADY and the state `ERROR:4`
+//! after the HALT's own trap. Each test runs `rexx` with its standard output a pipe that it does not read,
 //! waits until the program has begun to write, sends SIGINT, and reads the pipe only after the
 //! halt. The expected answers are ooRexx r14436's for the same programs.
 
@@ -149,10 +149,10 @@ fn a_signal_ends_a_say_that_waits_for_room() {
 }
 
 /// **The HALT of a SAY that SIGINT ended is the program's to trap** (Deviation 316): a
-/// `CALL ON HALT` handler runs, the loop stops, and the program ends once the reader reads what
-/// the SAYs before the handler left. ooRexx ends it with `Error 4.1` from the SAY's monitor
+/// `CALL ON HALT` handler runs as the SAY's clause ends, the loop stops before another SAY, and
+/// the program ends without a reader. ooRexx ends it with `Error 4.1` from the SAY's monitor
 /// instead.
-// spec: instr.say.halt.deviation.316
+// spec: instr.say.halt instr.say.halt.deviation.316
 #[test]
 fn the_halt_of_a_say_is_trapped() {
     let dir = fixture(
@@ -165,13 +165,13 @@ fn the_halt_of_a_say_is_trapped() {
          end\n\
          call lineout 'log', 'stopped'\n\
          exit\n\
-         h: call lineout 'log', 'halt'; halted = 1; return\n",
+         h: call lineout 'log', 'halt at' sigl; halted = 1; return\n",
     );
-    let ended = run(&dir, Some("stopped"));
+    let ended = run(&dir, None);
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(
         (ended.code, ended.log.as_str()),
-        (Some(0), "halt\nstopped\n"),
+        (Some(0), "halt at 5\nstopped\n"),
         "{}",
         ended.stderr
     );
@@ -224,12 +224,7 @@ fn a_signal_ends_a_say_after_a_reply() {
 // spec: bif.charout.std.halt
 #[test]
 fn a_signal_ends_a_charout_or_lineout_that_waits_for_room() {
-    for (name, write, answer) in [
-        ("charout", "r = charout(, x)", "1000"),
-        ("lineout", "r = lineout(, x)", "1"),
-        ("method", "r = .output~lineout(x)", "1"),
-        ("charout-method", "r = .output~charout(x)", "1000"),
-    ] {
+    for (name, write, answer) in WRITES {
         let dir = fixture(
             name,
             &format!(
@@ -257,6 +252,86 @@ fn a_signal_ends_a_charout_or_lineout_that_waits_for_room() {
                 )
                 .as_str()
             ),
+            "{name}: {}",
+            ended.stderr
+        );
+    }
+}
+
+/// The writes that SIGINT ends with a halt, each with what it answers then.
+const WRITES: [(&str, &str, &str); 4] = [
+    ("charout", "r = charout(, x)", "1000"),
+    ("lineout", "r = lineout(, x)", "1"),
+    ("method", "r = .output~lineout(x)", "1"),
+    ("charout-method", "r = .output~charout(x)", "1000"),
+];
+
+/// **A `CALL ON HALT` handler runs as the clause whose write SIGINT ended ends**, as in ooRexx:
+/// `SIGL` is that clause's line, the loop stops before another write, and the program ends
+/// without a reader.
+// spec: bif.charout.std.halt
+#[test]
+fn the_halt_of_a_write_is_its_clause_s() {
+    for (name, write, answer) in WRITES {
+        let dir = fixture(
+            &format!("clause-{name}"),
+            &format!(
+                "call on halt name h\n\
+                 call lineout 'begun', 'x'; call lineout 'begun'\n\
+                 x = copies('x', 1000)\n\
+                 do until halted = 1\n\
+                 \x20 {write}\n\
+                 end\n\
+                 call lineout 'log', 'answer' r 'state' stream('STDOUT', 'd')\n\
+                 exit\n\
+                 h: call lineout 'log', 'halt at' sigl; halted = 1; return\n"
+            ),
+        );
+        let ended = run(&dir, None);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            (ended.code, ended.log.as_str()),
+            (
+                Some(0),
+                format!("halt at 5\nanswer {answer} state ERROR:4 Interrupted system call\n")
+                    .as_str()
+            ),
+            "{name}: {}",
+            ended.stderr
+        );
+    }
+}
+
+/// **A `SIGNAL ON NOTREADY` takes the NOTREADY of a write that SIGINT ended, and the HALT comes
+/// in the first clause it reaches**: with no HALT trap the program ends there with `Error 4.1`,
+/// before the handler writes its line, as in ooRexx.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_on_notready_comes_before_the_halt() {
+    for (name, write, _) in WRITES {
+        let dir = fixture(
+            &format!("signal-{name}"),
+            &format!(
+                "signal on notready name n\n\
+                 call lineout 'begun', 'x'; call lineout 'begun'\n\
+                 x = copies('x', 1000)\n\
+                 do forever\n\
+                 \x20 {write}\n\
+                 end\n\
+                 n: call lineout 'log', 'notready'\n\
+                 exit\n"
+            ),
+        );
+        let ended = run(&dir, None);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            (ended.code, ended.log.as_str()),
+            (Some(252), ""),
+            "{name}: {}",
+            ended.stderr
+        );
+        assert!(
+            ended.stderr.contains("line 7:") && ended.stderr.contains("Error 4.1:"),
             "{name}: {}",
             ended.stderr
         );
