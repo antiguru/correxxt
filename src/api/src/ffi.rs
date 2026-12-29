@@ -1387,8 +1387,7 @@ thread_local! {
     /// whenever it is empty, through [`with_attached`], and as the thread
     /// ends, by [`free_at_end`], which detaches the thread from every context
     /// it is still attached to.
-    static ATTACHED: Cell<*mut std::cell::RefCell<Vec<(Attachment, usize)>>> =
-        const { Cell::new(std::ptr::null_mut()) };
+    static ATTACHED: Cell<*mut AttachedList> = const { Cell::new(std::ptr::null_mut()) };
 
     /// The rounds of POSIX key destructors [`free_late`] has passed over on
     /// this thread as it ends. A count needs no destructor, so it is read
@@ -1402,6 +1401,9 @@ thread_local! {
     #[cfg(not(unix))]
     static LIST_OWNER: ListOwner = const { ListOwner };
 }
+
+/// The thread contexts a thread is attached to, each with how often.
+type AttachedList = std::cell::RefCell<Vec<(Attachment, usize)>>;
 
 /// Frees this thread's [`ATTACHED`] list, where it has one.
 fn free_attached_list() {
@@ -1432,8 +1434,8 @@ impl Drop for ListOwner {
 /// A host's own destructors run before the last round of key destructors:
 /// those of its `thread_local` objects before any key's, and its keys' in the
 /// first round, once each. [`free_late`] sets the key again for each round
-/// but the last, so that the list is still there for them, as the thread's
-/// state is in ooRexx, and frees it in the last.
+/// but the one it frees in, so that the list is still there for them, as the thread's
+/// state is in ooRexx.
 #[cfg(unix)]
 fn late_key() -> Option<libc::pthread_key_t> {
     static KEY: std::sync::OnceLock<Option<libc::pthread_key_t>> = std::sync::OnceLock::new();
@@ -1451,31 +1453,51 @@ fn late_key() -> Option<libc::pthread_key_t> {
 #[cfg(unix)]
 const DESTRUCTOR_ROUNDS: u32 = 4;
 
-/// Marks, or with `armed` false unmarks, this thread's list of attachments
-/// for [`free_late`] as the thread ends.
+/// The round in which [`free_late`] frees the list, the last. On Apple's systems it is the one
+/// before: the call makes the thread's `thread_local`s anew there, and the system frees them in
+/// the next round.
 #[cfg(unix)]
-fn arm_late_free(armed: bool) {
+const FREEING_ROUND: u32 = if cfg!(target_vendor = "apple") {
+    DESTRUCTOR_ROUNDS - 1
+} else {
+    DESTRUCTOR_ROUNDS
+};
+
+/// The bits of a list's address that are always zero and that [`late_key`]'s value counts the
+/// rounds passed over in.
+#[cfg(unix)]
+const ROUND_BITS: usize = align_of::<AttachedList>() - 1;
+
+#[cfg(unix)]
+const _: () = assert!(DESTRUCTOR_ROUNDS as usize <= ROUND_BITS + 1);
+
+/// Hands `list`, this thread's list of attachments, to [`free_late`] as the thread ends, after
+/// `rounds` rounds of key destructors. A null `list` hands it nothing.
+#[cfg(unix)]
+fn arm_late_free(list: *mut AttachedList, rounds: u32) {
     if let Some(key) = late_key() {
-        let value: *const libc::c_void = if armed {
-            std::ptr::NonNull::<libc::c_void>::dangling().as_ptr()
-        } else {
-            std::ptr::null()
-        };
-        // SAFETY: `key` was made by `pthread_key_create`; the value is only a
-        // mark that `free_late` does not read.
-        unsafe { libc::pthread_setspecific(key, value) };
+        let value = list.map_addr(|address| address | rounds as usize);
+        // SAFETY: `key` was made by `pthread_key_create`; `value` is null or
+        // names this thread's list, which only `free_attached_list` frees.
+        unsafe { libc::pthread_setspecific(key, value.cast::<libc::c_void>()) };
     }
 }
 
-/// The destructor of [`late_key`]: it marks the key again for each round of
-/// key destructors but the last, and frees the thread's list in that one.
+/// The destructor of [`late_key`]: it hands the list to each round of key
+/// destructors up to [`FREEING_ROUND`], and frees it in that one.
 /// Where the system runs fewer rounds, the list is left to the process.
+///
+/// The list and the count come with the key's value, since Apple's systems free a thread's
+/// `thread_local`s in the first round: [`ATTACHED`] and [`LATE_ROUNDS`] then start anew.
 #[cfg(unix)]
-extern "C" fn free_late(_mark: *mut libc::c_void) {
-    let round = LATE_ROUNDS.get() + 1;
+extern "C" fn free_late(mark: *mut libc::c_void) {
+    let passed = (mark.addr() & ROUND_BITS) as u32;
+    let list = (mark.cast::<AttachedList>()).map_addr(|address| address & !ROUND_BITS);
+    let round = LATE_ROUNDS.get().max(passed) + 1;
     LATE_ROUNDS.set(round);
-    if round < DESTRUCTOR_ROUNDS {
-        arm_late_free(true);
+    ATTACHED.set(list);
+    if round < FREEING_ROUND {
+        arm_late_free(list, round);
     } else {
         free_attached_list();
     }
@@ -1492,7 +1514,7 @@ fn with_attached<R>(f: impl FnOnce(&mut Vec<(Attachment, usize)>) -> R) -> R {
         // destructors are already running the list may be left to the process,
         // and the contexts in it stay kept.
         #[cfg(unix)]
-        arm_late_free(true);
+        arm_late_free(held, 0);
         #[cfg(not(unix))]
         let _ = LIST_OWNER.try_with(|_| ());
     }
@@ -1505,7 +1527,7 @@ fn with_attached<R>(f: impl FnOnce(&mut Vec<(Attachment, usize)>) -> R) -> R {
         // `list` is not used after this.
         free_attached_list();
         #[cfg(unix)]
-        arm_late_free(false);
+        arm_late_free(std::ptr::null_mut(), 0);
     }
     answer
 }
