@@ -7,12 +7,12 @@ on:
         default: ""
 jobs:
   diagnose:
-    name: diagnose ${{ matrix.os }}
+    name: stress ${{ matrix.part }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
-        part: [h]
+        os: [macos-15]
+        part: [a, b]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -28,12 +28,6 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-key: macos-no-submodule
-      - run: |
-          git worktree add ../new 0f427ccad4d6d1d7b45f8f40338bbfb306536a9d
-          cd ../new
-          cargo build --locked --workspace
-          target/debug/rexx "$SRC/ci/diag/header.rex"
-          run() { cargo test --locked -p correxxt --test signals --no-run; ok=0; for i in $(seq 40); do if cargo test --locked -p correxxt --test signals sigint_during_a_long_loop_header -- --nocapture > out.txt 2>&1; then ok=$((ok+1)); else grep -m3 -E "mismatch|error" out.txt || true; fi; { grep -c mismatch out.txt || true; } >> again.txt; done; echo "$1: $ok of 40 pass, runs with a failed first try $(grep -vc '^0' again.txt || true)"; rm again.txt; }
-          run zeros
-          git checkout -q HEAD~1
-          run blanks
+      - run: cargo build --locked -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi
+      - run: bash ci/diag/stress.sh "$PWD/target/debug" new 600 commands
+      - run: bash ci/diag/stress.sh "$PWD/target/debug" more 120 programs hashes
