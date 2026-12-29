@@ -1594,8 +1594,7 @@ a call through that context while the earlier call is still running, and ends
 the process with an uncaught exception where no call was running when
 `Terminate` returned. A `Terminate` from another thread returns only once
 such a call has answered; ooRexx's returns at once, and the call goes on to
-its end. This paragraph is a proposal of 2026-12-28 (#2413) and not yet ruled by
-the owner.
+its end. This paragraph was ruled by the owner on 2026-12-29 (#2413).
 
 ## 177. An attached thread's context used from another thread
 
