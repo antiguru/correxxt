@@ -1749,123 +1749,129 @@
 <a href=#1749 id=1749 data-nosnippet>1749</a>            <span class="self">self</span>.set_tail(home, key, <span class="prelude-val">Some</span>(value));
 <a href=#1750 id=1750 data-nosnippet>1750</a>            <span class="kw">return</span>;
 <a href=#1751 id=1751 data-nosnippet>1751</a>        }
-<a href=#1752 id=1752 data-nosnippet>1752</a>        tails.set(<span class="self">self</span>.hash_seed, key, <span class="prelude-val">Some</span>(value));
-<a href=#1753 id=1753 data-nosnippet>1753</a>    }
-<a href=#1754 id=1754 data-nosnippet>1754</a>
-<a href=#1755 id=1755 data-nosnippet>1755</a>    <span class="doccomment">/// Drops every tail **in place**, leaving the stem's default and the
-<a href=#1756 id=1756 data-nosnippet>1756</a>    /// variable's binding alone.
-<a href=#1757 id=1757 data-nosnippet>1757</a>    ///
-<a href=#1758 id=1758 data-nosnippet>1758</a>    /// Not `stem_drop`, which allocates a fresh object and rebinds the
-<a href=#1759 id=1759 data-nosnippet>1759</a>    /// variable for the stem aliasing rule: here the object is the one the
-<a href=#1760 id=1760 data-nosnippet>1760</a>    /// redirection resolved to and the program's own name for it may not even
-<a href=#1761 id=1761 data-nosnippet>1761</a>    /// be in scope.
-<a href=#1762 id=1762 data-nosnippet>1762</a>    </span><span class="kw">fn </span>stem_object_clear(<span class="kw-2">&amp;mut </span><span class="self">self</span>, object: ObjRef) {
-<a href=#1763 id=1763 data-nosnippet>1763</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(found) = <span class="self">self</span>.heap.get_mut(object) <span class="kw">else </span>{
-<a href=#1764 id=1764 data-nosnippet>1764</a>            <span class="kw">return</span>;
-<a href=#1765 id=1765 data-nosnippet>1765</a>        };
-<a href=#1766 id=1766 data-nosnippet>1766</a>        <span class="kw">let </span>Body::Stem { tails, exposed, .. } = <span class="kw-2">&amp;mut </span>found.body <span class="kw">else </span>{
+<a href=#1752 id=1752 data-nosnippet>1752</a>        <span class="kw">let </span>before = tails.held_bytes();
+<a href=#1753 id=1753 data-nosnippet>1753</a>        tails.set(<span class="self">self</span>.hash_seed, key, <span class="prelude-val">Some</span>(value));
+<a href=#1754 id=1754 data-nosnippet>1754</a>        <span class="kw">let </span>after = tails.held_bytes();
+<a href=#1755 id=1755 data-nosnippet>1755</a>        <span class="self">self</span>.rehold_charged(before, after);
+<a href=#1756 id=1756 data-nosnippet>1756</a>    }
+<a href=#1757 id=1757 data-nosnippet>1757</a>
+<a href=#1758 id=1758 data-nosnippet>1758</a>    <span class="doccomment">/// Drops every tail **in place**, leaving the stem's default and the
+<a href=#1759 id=1759 data-nosnippet>1759</a>    /// variable's binding alone.
+<a href=#1760 id=1760 data-nosnippet>1760</a>    ///
+<a href=#1761 id=1761 data-nosnippet>1761</a>    /// Not `stem_drop`, which allocates a fresh object and rebinds the
+<a href=#1762 id=1762 data-nosnippet>1762</a>    /// variable for the stem aliasing rule: here the object is the one the
+<a href=#1763 id=1763 data-nosnippet>1763</a>    /// redirection resolved to and the program's own name for it may not even
+<a href=#1764 id=1764 data-nosnippet>1764</a>    /// be in scope.
+<a href=#1765 id=1765 data-nosnippet>1765</a>    </span><span class="kw">fn </span>stem_object_clear(<span class="kw-2">&amp;mut </span><span class="self">self</span>, object: ObjRef) {
+<a href=#1766 id=1766 data-nosnippet>1766</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(found) = <span class="self">self</span>.heap.get_mut(object) <span class="kw">else </span>{
 <a href=#1767 id=1767 data-nosnippet>1767</a>            <span class="kw">return</span>;
 <a href=#1768 id=1768 data-nosnippet>1768</a>        };
-<a href=#1769 id=1769 data-nosnippet>1769</a>        tails.clear();
-<a href=#1770 id=1770 data-nosnippet>1770</a>        <span class="kw-2">*</span>exposed = <span class="prelude-val">None</span>;
-<a href=#1771 id=1771 data-nosnippet>1771</a>    }
-<a href=#1772 id=1772 data-nosnippet>1772</a>
-<a href=#1773 id=1773 data-nosnippet>1773</a>    <span class="doccomment">/// A stem object's own name, its trailing period included.
-<a href=#1774 id=1774 data-nosnippet>1774</a>    </span><span class="kw">fn </span>stem_object_name(<span class="kw-2">&amp;</span><span class="self">self</span>, object: ObjRef) -&gt; Vec&lt;u8&gt; {
-<a href=#1775 id=1775 data-nosnippet>1775</a>        <span class="kw">match </span><span class="self">self</span>.heap.get(object).map(|found| <span class="kw-2">&amp;</span>found.body) {
-<a href=#1776 id=1776 data-nosnippet>1776</a>            <span class="prelude-val">Some</span>(Body::Stem { name, .. }) =&gt; name.to_vec(),
-<a href=#1777 id=1777 data-nosnippet>1777</a>            <span class="kw">_ </span>=&gt; Vec::new(),
-<a href=#1778 id=1778 data-nosnippet>1778</a>        }
-<a href=#1779 id=1779 data-nosnippet>1779</a>    }
-<a href=#1780 id=1780 data-nosnippet>1780</a>
-<a href=#1781 id=1781 data-nosnippet>1781</a>    <span class="doccomment">/// Whether `value` is a stem object.
-<a href=#1782 id=1782 data-nosnippet>1782</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>is_stem_object(<span class="kw-2">&amp;</span><span class="self">self</span>, value: ObjRef) -&gt; bool {
-<a href=#1783 id=1783 data-nosnippet>1783</a>        <span class="macro">matches!</span>(value.decode(), Decoded::Heap { .. })
-<a href=#1784 id=1784 data-nosnippet>1784</a>            &amp;&amp; <span class="macro">matches!</span>(
-<a href=#1785 id=1785 data-nosnippet>1785</a>                <span class="self">self</span>.heap.get(value).map(|found| <span class="kw-2">&amp;</span>found.body),
-<a href=#1786 id=1786 data-nosnippet>1786</a>                <span class="prelude-val">Some</span>(Body::Stem { .. })
-<a href=#1787 id=1787 data-nosnippet>1787</a>            )
-<a href=#1788 id=1788 data-nosnippet>1788</a>    }
-<a href=#1789 id=1789 data-nosnippet>1789</a>
-<a href=#1790 id=1790 data-nosnippet>1790</a>    <span class="doccomment">/// Whether `value` is a `RexxQueue`.
-<a href=#1791 id=1791 data-nosnippet>1791</a>    </span><span class="kw">fn </span>is_rexx_queue(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; bool {
-<a href=#1792 id=1792 data-nosnippet>1792</a>        <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"REXXQUEUE"</span>)
-<a href=#1793 id=1793 data-nosnippet>1793</a>    }
-<a href=#1794 id=1794 data-nosnippet>1794</a>
-<a href=#1795 id=1795 data-nosnippet>1795</a>    <span class="doccomment">/// Whether `value` is an object a redirection reads with `LINEIN`: an
-<a href=#1796 id=1796 data-nosnippet>1796</a>    /// InputStream or InputOutputStream. A `Monitor` counts, which treats one
-<a href=#1797 id=1797 data-nosnippet>1797</a>    /// as a stream on both sides.
-<a href=#1798 id=1798 data-nosnippet>1798</a>    </span><span class="kw">fn </span>is_input_stream_object(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; bool {
-<a href=#1799 id=1799 data-nosnippet>1799</a>        <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"INPUTSTREAM"</span>)
-<a href=#1800 id=1800 data-nosnippet>1800</a>            || <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"INPUTOUTPUTSTREAM"</span>)
-<a href=#1801 id=1801 data-nosnippet>1801</a>            || <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"MONITOR"</span>)
-<a href=#1802 id=1802 data-nosnippet>1802</a>    }
-<a href=#1803 id=1803 data-nosnippet>1803</a>
-<a href=#1804 id=1804 data-nosnippet>1804</a>    <span class="doccomment">/// Whether `value` is an object a redirection writes with `LINEOUT`: an
-<a href=#1805 id=1805 data-nosnippet>1805</a>    /// OutputStream or InputOutputStream, or a `Monitor`.
-<a href=#1806 id=1806 data-nosnippet>1806</a>    </span><span class="kw">fn </span>is_output_stream_object(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; bool {
-<a href=#1807 id=1807 data-nosnippet>1807</a>        <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"OUTPUTSTREAM"</span>)
-<a href=#1808 id=1808 data-nosnippet>1808</a>            || <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"INPUTOUTPUTSTREAM"</span>)
-<a href=#1809 id=1809 data-nosnippet>1809</a>            || <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"MONITOR"</span>)
-<a href=#1810 id=1810 data-nosnippet>1810</a>    }
-<a href=#1811 id=1811 data-nosnippet>1811</a>
-<a href=#1812 id=1812 data-nosnippet>1812</a>    <span class="doccomment">/// A `.File`'s absolute path, or `None` for anything that is not one. A
-<a href=#1813 id=1813 data-nosnippet>1813</a>    /// `File` redirection is a stream named by that path, not an object driven
-<a href=#1814 id=1814 data-nosnippet>1814</a>    /// directly.
-<a href=#1815 id=1815 data-nosnippet>1815</a>    </span><span class="kw">fn </span>file_object_path(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt;, Failure&gt; {
-<a href=#1816 id=1816 data-nosnippet>1816</a>        <span class="kw">if </span>!<span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"FILE"</span>) {
-<a href=#1817 id=1817 data-nosnippet>1817</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
-<a href=#1818 id=1818 data-nosnippet>1818</a>        }
-<a href=#1819 id=1819 data-nosnippet>1819</a>        <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#1820 id=1820 data-nosnippet>1820</a>        <span class="kw">let </span>answer = <span class="self">self
-<a href=#1821 id=1821 data-nosnippet>1821</a>            </span>.send_message(value, <span class="string">b"ABSOLUTEPATH"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)<span class="question-mark">?
-<a href=#1822 id=1822 data-nosnippet>1822</a>            </span>.unwrap_or(ObjRef::NIL);
-<a href=#1823 id=1823 data-nosnippet>1823</a>        <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="self">self</span>.string_value_text(answer)<span class="question-mark">?</span>))
-<a href=#1824 id=1824 data-nosnippet>1824</a>    }
-<a href=#1825 id=1825 data-nosnippet>1825</a>
-<a href=#1826 id=1826 data-nosnippet>1826</a>    <span class="doccomment">/// Whether `value` is an `OrderedCollection`.
-<a href=#1827 id=1827 data-nosnippet>1827</a>    </span><span class="kw">fn </span>is_ordered_collection(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; bool {
-<a href=#1828 id=1828 data-nosnippet>1828</a>        <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"ORDEREDCOLLECTION"</span>)
-<a href=#1829 id=1829 data-nosnippet>1829</a>    }
-<a href=#1830 id=1830 data-nosnippet>1830</a>
-<a href=#1831 id=1831 data-nosnippet>1831</a>    <span class="doccomment">/// `isInstanceOf` against a class the `REXX` package defines, answering
-<a href=#1832 id=1832 data-nosnippet>1832</a>    /// `false` where that class is not defined at all.
-<a href=#1833 id=1833 data-nosnippet>1833</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>is_instance_of_rexx_class(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef, upper: <span class="kw-2">&amp;</span>[u8]) -&gt; bool {
-<a href=#1834 id=1834 data-nosnippet>1834</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(class) = <span class="self">self</span>.rexx_package_class(upper) <span class="kw">else </span>{
-<a href=#1835 id=1835 data-nosnippet>1835</a>            <span class="kw">return </span><span class="bool-val">false</span>;
-<a href=#1836 id=1836 data-nosnippet>1836</a>        };
-<a href=#1837 id=1837 data-nosnippet>1837</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(of) = <span class="self">self</span>.class_of_value(value) <span class="kw">else </span>{
-<a href=#1838 id=1838 data-nosnippet>1838</a>            <span class="kw">return </span><span class="bool-val">false</span>;
-<a href=#1839 id=1839 data-nosnippet>1839</a>        };
-<a href=#1840 id=1840 data-nosnippet>1840</a>        <span class="self">self</span>.classes().is_a(of, class)
-<a href=#1841 id=1841 data-nosnippet>1841</a>    }
-<a href=#1842 id=1842 data-nosnippet>1842</a>}
-<a href=#1843 id=1843 data-nosnippet>1843</a>
-<a href=#1844 id=1844 data-nosnippet>1844</a><span class="doccomment">/// Whether `value` is a String.
-<a href=#1845 id=1845 data-nosnippet>1845</a>///
-<a href=#1846 id=1846 data-nosnippet>1846</a>/// Every string-valued primitive is one, a whole number in the handle's own
-<a href=#1847 id=1847 data-nosnippet>1847</a>/// tag included -- `receiver_kind` answers `Primitive::String` for a literal
-<a href=#1848 id=1848 data-nosnippet>1848</a>/// and `Primitive::SmallInt` for a small integer, and both take the `String`
-<a href=#1849 id=1849 data-nosnippet>1849</a>/// class. Measured, `with input using 42` feeds one line rather than being
-<a href=#1850 id=1850 data-nosnippet>1850</a>/// asked for an array.
-<a href=#1851 id=1851 data-nosnippet>1851</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>is_string(interp: <span class="kw-2">&amp;</span>Interp, value: ObjRef) -&gt; bool {
-<a href=#1852 id=1852 data-nosnippet>1852</a>    <span class="kw">match </span>value.decode() {
-<a href=#1853 id=1853 data-nosnippet>1853</a>        Decoded::Text(<span class="kw">_</span>) | Decoded::SmallInt(<span class="kw">_</span>) =&gt; <span class="bool-val">true</span>,
-<a href=#1854 id=1854 data-nosnippet>1854</a>        Decoded::Heap { .. } =&gt; <span class="macro">matches!</span>(
-<a href=#1855 id=1855 data-nosnippet>1855</a>            interp.heap.get(value).map(|found| <span class="kw-2">&amp;</span>found.body),
-<a href=#1856 id=1856 data-nosnippet>1856</a>            <span class="prelude-val">Some</span>(Body::Text { .. } | Body::Num { .. })
-<a href=#1857 id=1857 data-nosnippet>1857</a>        ),
-<a href=#1858 id=1858 data-nosnippet>1858</a>        Decoded::Nil =&gt; <span class="bool-val">false</span>,
-<a href=#1859 id=1859 data-nosnippet>1859</a>    }
-<a href=#1860 id=1860 data-nosnippet>1860</a>}
-<a href=#1861 id=1861 data-nosnippet>1861</a>
-<a href=#1862 id=1862 data-nosnippet>1862</a><span class="doccomment">/// `text` as a non-negative whole number, or `None` for anything else --
-<a href=#1863 id=1863 data-nosnippet>1863</a>/// what a `stem.0` has to be. Any spelling of a whole number counts (`1.0`,
-<a href=#1864 id=1864 data-nosnippet>1864</a>/// `1e0`, `+1`, `' 1 '`), bounded by the argument rule's 18 digits whatever
-<a href=#1865 id=1865 data-nosnippet>1865</a>/// the NUMERIC DIGITS setting.
-<a href=#1866 id=1866 data-nosnippet>1866</a></span><span class="kw">fn </span>whole_number(text: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
-<a href=#1867 id=1867 data-nosnippet>1867</a>    <span class="kw">let </span>number = correxxt_num::Number::parse_bytes(text)<span class="question-mark">?</span>;
-<a href=#1868 id=1868 data-nosnippet>1868</a>    <span class="kw">let </span>whole = number.whole_value(correxxt_num::ARGUMENT_DIGITS)<span class="question-mark">?</span>;
-<a href=#1869 id=1869 data-nosnippet>1869</a>    usize::try_from(whole).ok()
-<a href=#1870 id=1870 data-nosnippet>1870</a>}
+<a href=#1769 id=1769 data-nosnippet>1769</a>        <span class="kw">let </span>Body::Stem { tails, exposed, .. } = <span class="kw-2">&amp;mut </span>found.body <span class="kw">else </span>{
+<a href=#1770 id=1770 data-nosnippet>1770</a>            <span class="kw">return</span>;
+<a href=#1771 id=1771 data-nosnippet>1771</a>        };
+<a href=#1772 id=1772 data-nosnippet>1772</a>        <span class="kw">let </span>before = tails.held_bytes();
+<a href=#1773 id=1773 data-nosnippet>1773</a>        tails.clear();
+<a href=#1774 id=1774 data-nosnippet>1774</a>        <span class="kw-2">*</span>exposed = <span class="prelude-val">None</span>;
+<a href=#1775 id=1775 data-nosnippet>1775</a>        <span class="kw">let </span>after = tails.held_bytes();
+<a href=#1776 id=1776 data-nosnippet>1776</a>        <span class="self">self</span>.heap.release_body_bytes(before - after);
+<a href=#1777 id=1777 data-nosnippet>1777</a>    }
+<a href=#1778 id=1778 data-nosnippet>1778</a>
+<a href=#1779 id=1779 data-nosnippet>1779</a>    <span class="doccomment">/// A stem object's own name, its trailing period included.
+<a href=#1780 id=1780 data-nosnippet>1780</a>    </span><span class="kw">fn </span>stem_object_name(<span class="kw-2">&amp;</span><span class="self">self</span>, object: ObjRef) -&gt; Vec&lt;u8&gt; {
+<a href=#1781 id=1781 data-nosnippet>1781</a>        <span class="kw">match </span><span class="self">self</span>.heap.get(object).map(|found| <span class="kw-2">&amp;</span>found.body) {
+<a href=#1782 id=1782 data-nosnippet>1782</a>            <span class="prelude-val">Some</span>(Body::Stem { name, .. }) =&gt; name.to_vec(),
+<a href=#1783 id=1783 data-nosnippet>1783</a>            <span class="kw">_ </span>=&gt; Vec::new(),
+<a href=#1784 id=1784 data-nosnippet>1784</a>        }
+<a href=#1785 id=1785 data-nosnippet>1785</a>    }
+<a href=#1786 id=1786 data-nosnippet>1786</a>
+<a href=#1787 id=1787 data-nosnippet>1787</a>    <span class="doccomment">/// Whether `value` is a stem object.
+<a href=#1788 id=1788 data-nosnippet>1788</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>is_stem_object(<span class="kw-2">&amp;</span><span class="self">self</span>, value: ObjRef) -&gt; bool {
+<a href=#1789 id=1789 data-nosnippet>1789</a>        <span class="macro">matches!</span>(value.decode(), Decoded::Heap { .. })
+<a href=#1790 id=1790 data-nosnippet>1790</a>            &amp;&amp; <span class="macro">matches!</span>(
+<a href=#1791 id=1791 data-nosnippet>1791</a>                <span class="self">self</span>.heap.get(value).map(|found| <span class="kw-2">&amp;</span>found.body),
+<a href=#1792 id=1792 data-nosnippet>1792</a>                <span class="prelude-val">Some</span>(Body::Stem { .. })
+<a href=#1793 id=1793 data-nosnippet>1793</a>            )
+<a href=#1794 id=1794 data-nosnippet>1794</a>    }
+<a href=#1795 id=1795 data-nosnippet>1795</a>
+<a href=#1796 id=1796 data-nosnippet>1796</a>    <span class="doccomment">/// Whether `value` is a `RexxQueue`.
+<a href=#1797 id=1797 data-nosnippet>1797</a>    </span><span class="kw">fn </span>is_rexx_queue(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; bool {
+<a href=#1798 id=1798 data-nosnippet>1798</a>        <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"REXXQUEUE"</span>)
+<a href=#1799 id=1799 data-nosnippet>1799</a>    }
+<a href=#1800 id=1800 data-nosnippet>1800</a>
+<a href=#1801 id=1801 data-nosnippet>1801</a>    <span class="doccomment">/// Whether `value` is an object a redirection reads with `LINEIN`: an
+<a href=#1802 id=1802 data-nosnippet>1802</a>    /// InputStream or InputOutputStream. A `Monitor` counts, which treats one
+<a href=#1803 id=1803 data-nosnippet>1803</a>    /// as a stream on both sides.
+<a href=#1804 id=1804 data-nosnippet>1804</a>    </span><span class="kw">fn </span>is_input_stream_object(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; bool {
+<a href=#1805 id=1805 data-nosnippet>1805</a>        <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"INPUTSTREAM"</span>)
+<a href=#1806 id=1806 data-nosnippet>1806</a>            || <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"INPUTOUTPUTSTREAM"</span>)
+<a href=#1807 id=1807 data-nosnippet>1807</a>            || <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"MONITOR"</span>)
+<a href=#1808 id=1808 data-nosnippet>1808</a>    }
+<a href=#1809 id=1809 data-nosnippet>1809</a>
+<a href=#1810 id=1810 data-nosnippet>1810</a>    <span class="doccomment">/// Whether `value` is an object a redirection writes with `LINEOUT`: an
+<a href=#1811 id=1811 data-nosnippet>1811</a>    /// OutputStream or InputOutputStream, or a `Monitor`.
+<a href=#1812 id=1812 data-nosnippet>1812</a>    </span><span class="kw">fn </span>is_output_stream_object(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; bool {
+<a href=#1813 id=1813 data-nosnippet>1813</a>        <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"OUTPUTSTREAM"</span>)
+<a href=#1814 id=1814 data-nosnippet>1814</a>            || <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"INPUTOUTPUTSTREAM"</span>)
+<a href=#1815 id=1815 data-nosnippet>1815</a>            || <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"MONITOR"</span>)
+<a href=#1816 id=1816 data-nosnippet>1816</a>    }
+<a href=#1817 id=1817 data-nosnippet>1817</a>
+<a href=#1818 id=1818 data-nosnippet>1818</a>    <span class="doccomment">/// A `.File`'s absolute path, or `None` for anything that is not one. A
+<a href=#1819 id=1819 data-nosnippet>1819</a>    /// `File` redirection is a stream named by that path, not an object driven
+<a href=#1820 id=1820 data-nosnippet>1820</a>    /// directly.
+<a href=#1821 id=1821 data-nosnippet>1821</a>    </span><span class="kw">fn </span>file_object_path(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt;, Failure&gt; {
+<a href=#1822 id=1822 data-nosnippet>1822</a>        <span class="kw">if </span>!<span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"FILE"</span>) {
+<a href=#1823 id=1823 data-nosnippet>1823</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
+<a href=#1824 id=1824 data-nosnippet>1824</a>        }
+<a href=#1825 id=1825 data-nosnippet>1825</a>        <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#1826 id=1826 data-nosnippet>1826</a>        <span class="kw">let </span>answer = <span class="self">self
+<a href=#1827 id=1827 data-nosnippet>1827</a>            </span>.send_message(value, <span class="string">b"ABSOLUTEPATH"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)<span class="question-mark">?
+<a href=#1828 id=1828 data-nosnippet>1828</a>            </span>.unwrap_or(ObjRef::NIL);
+<a href=#1829 id=1829 data-nosnippet>1829</a>        <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="self">self</span>.string_value_text(answer)<span class="question-mark">?</span>))
+<a href=#1830 id=1830 data-nosnippet>1830</a>    }
+<a href=#1831 id=1831 data-nosnippet>1831</a>
+<a href=#1832 id=1832 data-nosnippet>1832</a>    <span class="doccomment">/// Whether `value` is an `OrderedCollection`.
+<a href=#1833 id=1833 data-nosnippet>1833</a>    </span><span class="kw">fn </span>is_ordered_collection(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; bool {
+<a href=#1834 id=1834 data-nosnippet>1834</a>        <span class="self">self</span>.is_instance_of_rexx_class(value, <span class="string">b"ORDEREDCOLLECTION"</span>)
+<a href=#1835 id=1835 data-nosnippet>1835</a>    }
+<a href=#1836 id=1836 data-nosnippet>1836</a>
+<a href=#1837 id=1837 data-nosnippet>1837</a>    <span class="doccomment">/// `isInstanceOf` against a class the `REXX` package defines, answering
+<a href=#1838 id=1838 data-nosnippet>1838</a>    /// `false` where that class is not defined at all.
+<a href=#1839 id=1839 data-nosnippet>1839</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>is_instance_of_rexx_class(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef, upper: <span class="kw-2">&amp;</span>[u8]) -&gt; bool {
+<a href=#1840 id=1840 data-nosnippet>1840</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(class) = <span class="self">self</span>.rexx_package_class(upper) <span class="kw">else </span>{
+<a href=#1841 id=1841 data-nosnippet>1841</a>            <span class="kw">return </span><span class="bool-val">false</span>;
+<a href=#1842 id=1842 data-nosnippet>1842</a>        };
+<a href=#1843 id=1843 data-nosnippet>1843</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(of) = <span class="self">self</span>.class_of_value(value) <span class="kw">else </span>{
+<a href=#1844 id=1844 data-nosnippet>1844</a>            <span class="kw">return </span><span class="bool-val">false</span>;
+<a href=#1845 id=1845 data-nosnippet>1845</a>        };
+<a href=#1846 id=1846 data-nosnippet>1846</a>        <span class="self">self</span>.classes().is_a(of, class)
+<a href=#1847 id=1847 data-nosnippet>1847</a>    }
+<a href=#1848 id=1848 data-nosnippet>1848</a>}
+<a href=#1849 id=1849 data-nosnippet>1849</a>
+<a href=#1850 id=1850 data-nosnippet>1850</a><span class="doccomment">/// Whether `value` is a String.
+<a href=#1851 id=1851 data-nosnippet>1851</a>///
+<a href=#1852 id=1852 data-nosnippet>1852</a>/// Every string-valued primitive is one, a whole number in the handle's own
+<a href=#1853 id=1853 data-nosnippet>1853</a>/// tag included -- `receiver_kind` answers `Primitive::String` for a literal
+<a href=#1854 id=1854 data-nosnippet>1854</a>/// and `Primitive::SmallInt` for a small integer, and both take the `String`
+<a href=#1855 id=1855 data-nosnippet>1855</a>/// class. Measured, `with input using 42` feeds one line rather than being
+<a href=#1856 id=1856 data-nosnippet>1856</a>/// asked for an array.
+<a href=#1857 id=1857 data-nosnippet>1857</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>is_string(interp: <span class="kw-2">&amp;</span>Interp, value: ObjRef) -&gt; bool {
+<a href=#1858 id=1858 data-nosnippet>1858</a>    <span class="kw">match </span>value.decode() {
+<a href=#1859 id=1859 data-nosnippet>1859</a>        Decoded::Text(<span class="kw">_</span>) | Decoded::SmallInt(<span class="kw">_</span>) =&gt; <span class="bool-val">true</span>,
+<a href=#1860 id=1860 data-nosnippet>1860</a>        Decoded::Heap { .. } =&gt; <span class="macro">matches!</span>(
+<a href=#1861 id=1861 data-nosnippet>1861</a>            interp.heap.get(value).map(|found| <span class="kw-2">&amp;</span>found.body),
+<a href=#1862 id=1862 data-nosnippet>1862</a>            <span class="prelude-val">Some</span>(Body::Text { .. } | Body::Num { .. })
+<a href=#1863 id=1863 data-nosnippet>1863</a>        ),
+<a href=#1864 id=1864 data-nosnippet>1864</a>        Decoded::Nil =&gt; <span class="bool-val">false</span>,
+<a href=#1865 id=1865 data-nosnippet>1865</a>    }
+<a href=#1866 id=1866 data-nosnippet>1866</a>}
+<a href=#1867 id=1867 data-nosnippet>1867</a>
+<a href=#1868 id=1868 data-nosnippet>1868</a><span class="doccomment">/// `text` as a non-negative whole number, or `None` for anything else --
+<a href=#1869 id=1869 data-nosnippet>1869</a>/// what a `stem.0` has to be. Any spelling of a whole number counts (`1.0`,
+<a href=#1870 id=1870 data-nosnippet>1870</a>/// `1e0`, `+1`, `' 1 '`), bounded by the argument rule's 18 digits whatever
+<a href=#1871 id=1871 data-nosnippet>1871</a>/// the NUMERIC DIGITS setting.
+<a href=#1872 id=1872 data-nosnippet>1872</a></span><span class="kw">fn </span>whole_number(text: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
+<a href=#1873 id=1873 data-nosnippet>1873</a>    <span class="kw">let </span>number = correxxt_num::Number::parse_bytes(text)<span class="question-mark">?</span>;
+<a href=#1874 id=1874 data-nosnippet>1874</a>    <span class="kw">let </span>whole = number.whole_value(correxxt_num::ARGUMENT_DIGITS)<span class="question-mark">?</span>;
+<a href=#1875 id=1875 data-nosnippet>1875</a>    usize::try_from(whole).ok()
+<a href=#1876 id=1876 data-nosnippet>1876</a>}
 </code></pre></div></section></main></body></html>
