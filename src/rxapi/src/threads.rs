@@ -139,6 +139,14 @@ mod tests {
     use std::sync::mpsc::channel;
     use std::time::Duration;
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a fork that didn't wait would be over"
+    )]
+    fn pause() {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+
     /// A fork waits for a thread that starts, and for one that ends, until its last destructors.
     #[test]
     fn a_fork_waits_for_starting_and_ending_threads() {
@@ -148,7 +156,7 @@ mod tests {
         impl Drop for Late {
             fn drop(&mut self) {
                 self.0.send(()).expect("the test waits");
-                std::thread::sleep(Duration::from_millis(100));
+                pause();
                 OVER.store(true, Ordering::Relaxed);
             }
         }
@@ -161,7 +169,7 @@ mod tests {
 
         let work = super::counted(|| ());
         let starter = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(100));
+            pause();
             OVER.store(true, Ordering::Relaxed);
             work();
         });
@@ -194,12 +202,13 @@ mod tests {
         let (forked, forks) = channel();
         let ender = std::thread::spawn(move || {
             drop(super::Ends);
-            let begun = std::time::Instant::now();
             drop(super::hold());
-            forked.send(begun.elapsed()).expect("the test waits");
+            forked.send(())
         });
-        assert!(forks.recv().expect("the thread forks") < super::PATIENCE);
-        ender.join().expect("the thread ends");
+        forks
+            .recv_timeout(super::PATIENCE / 2)
+            .expect("the thread forks at once");
+        let _ = ender.join().expect("the thread ends");
 
         let end = super::Moving::new();
         let (forked, forks) = channel();
