@@ -217,7 +217,7 @@ pub(crate) fn begin(question: Question, delay: Duration) -> Begun {
         let started = std::thread::Builder::new()
             .name("oosockets lookup".into())
             .stack_size(WORKER_STACK_BYTES)
-            .spawn(work);
+            .spawn(correxxt_rxapi::threads::counted(work));
         match started {
             Ok(_) => table.workers += 1,
             Err(error) if table.workers == 0 => {

@@ -65,7 +65,7 @@ fn start(work: Box<dyn FnOnce() + Send>) -> std::io::Result<()> {
     std::thread::Builder::new()
         .name("oosockets tls".into())
         .stack_size(WORKER_STACK_BYTES)
-        .spawn(work)
+        .spawn(correxxt_rxapi::threads::counted(work))
         .map(|_| ())
 }
 

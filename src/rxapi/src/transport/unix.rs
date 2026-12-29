@@ -481,7 +481,9 @@ impl Unix {
             let calls = Arc::clone(&calls);
             std::thread::Builder::new()
                 .name("rexx-api".to_owned())
-                .spawn(move || read_replies(reader_stream, calls))
+                .spawn(crate::threads::counted(move || {
+                    read_replies(reader_stream, calls)
+                }))
                 .map_err(ConnectFailure::Absent)?
         };
         Ok(Unix {
