@@ -183,6 +183,56 @@ say 'done' length(s)
 done 1000000
 rc=0
 
+# Wide numbers, the tails of a stem and compiled patterns count toward the
+# limit as strings do.
+
+run limit=16M
+signal on syntax
+numeric digits 100000
+a = .Array~new
+do i = 1 to 400
+  a[i] = copies(9, 100000) + i
+end
+say 'no error'
+exit
+syntax:
+say 'trapped' condition('o')~code (a~items < 400)
+----
+trapped 5.0 1
+rc=0
+
+# A loop that allocates nothing collects nothing, so the stem's tails are
+# found past the limit by the collection that the next allocation makes.
+
+run limit=4M
+signal on syntax
+do i = 1 to 200000
+  s.i = i
+end
+t = .Array~new
+say 'no error'
+exit
+syntax:
+say 'trapped' condition('o')~code (i > 200000)
+----
+trapped 5.0 1
+rc=0
+
+run limit=16M
+signal on syntax
+a = .Array~new
+do i = 1 to 100
+  a[i] = .RegularExpression~new('a{20000}')
+end
+say 'no error'
+exit
+syntax:
+say 'trapped' condition('o')~code (a~items < 100)
+::requires 'rxregexp.cls'
+----
+trapped 5.0 1
+rc=0
+
 # A handler that lets go of what it held re-arms the limit: a later growth
 # that passes it raises again, though far short of where it was raised first.
 

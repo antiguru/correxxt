@@ -424,12 +424,16 @@
     when digits~startsWith('0o') | digits~startsWith('0O') then do
       digits = digits~substr(3)
       if digits == '' | digits~verify('01234567') > 0 then return text
-      numeric digits digits~length + 9
-      number = 0
+      -- Three bits a digit, read as hexadecimal: a sum of digit times eight
+      -- takes time and memory with the square of a long number's length.
+      bits = .MutableBuffer~new(, digits~length * 3 + 3)
       do digit over digits~makeArray('')
-        number = number * 8 + digit
+        bits~append(digit~x2b~right(3))
       end
-      return number
+      bits = bits~string
+      bits = bits~right((bits~length + 3) % 4 * 4, '0')
+      numeric digits digits~length + 9
+      return bits~b2x~x2d
     end
     when digits~verify('0123456789+-.eE') = 0 then do
       if \digits~datatype('N') then return text

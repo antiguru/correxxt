@@ -4122,6 +4122,18 @@ impl Interp {
         self.collect_due |= since >= self.bytes_due;
     }
 
+    /// Records that a live body went from holding `before` bytes outside
+    /// its slot to holding `after`, charging growth toward the next
+    /// collection as [`Interp::charge_body_bytes`] does.
+    #[inline]
+    pub(crate) fn rehold_charged(&mut self, before: usize, after: usize) {
+        if after > before {
+            self.charge_body_bytes(after - before);
+        } else if before > after {
+            self.heap.release_body_bytes(before - after);
+        }
+    }
+
     /// [`Interp::charge_body_bytes`] for a body that may have grown by
     /// nothing.
     pub(crate) fn charge_growth(&mut self, bytes: usize) {

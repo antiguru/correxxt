@@ -36,6 +36,16 @@ impl ExtensionFields for RegExpState {
     fn clone_fields(&self) -> Box<dyn ExtensionFields> {
         Box::new(self.clone())
     }
+
+    /// The automaton, counted for each expression that holds it: a copy
+    /// shares its original's, and is counted again, so that what one
+    /// instance reports does not change when another is collected.
+    fn held_bytes(&self) -> usize {
+        match &self.compiled {
+            Compiled::Pattern(regex) => regex.held_bytes(),
+            Compiled::Absent | Compiled::Failed | Compiled::Freed => 0,
+        }
+    }
 }
 
 /// The receiver's state, or `None` where no `init` has stored one.
@@ -69,14 +79,18 @@ fn store(interp: &mut Interp, receiver: ObjRef, state: RegExpState) -> Result<()
     if !can_hold(interp, receiver) {
         return Err(Raised::receiver_kind(UNUSABLE).into());
     }
-    let Some(Body::Instance { native, .. }) =
-        interp.heap.get_mut(receiver).map(|object| &mut object.body)
-    else {
+    let Some(object) = interp.heap.get_mut(receiver) else {
+        unreachable!("can_hold read an instance")
+    };
+    let before = object.body.held_bytes();
+    let Body::Instance { native, .. } = &mut object.body else {
         unreachable!("can_hold read an instance")
     };
     *native = Some(Box::new(NativeState::Extension(ExtensionState::new(
         Box::new(state),
     ))));
+    let after = object.body.held_bytes();
+    interp.rehold_charged(before, after);
     Ok(())
 }
 

@@ -1749,7 +1749,10 @@ impl Interp {
             self.set_tail(home, key, Some(value));
             return;
         }
+        let before = tails.held_bytes();
         tails.set(self.hash_seed, key, Some(value));
+        let after = tails.held_bytes();
+        self.rehold_charged(before, after);
     }
 
     /// Drops every tail **in place**, leaving the stem's default and the
@@ -1766,8 +1769,11 @@ impl Interp {
         let Body::Stem { tails, exposed, .. } = &mut found.body else {
             return;
         };
+        let before = tails.held_bytes();
         tails.clear();
         *exposed = None;
+        let after = tails.held_bytes();
+        self.heap.release_body_bytes(before - after);
     }
 
     /// A stem object's own name, its trailing period included.

@@ -292,6 +292,13 @@ pub enum NativeState {
 pub trait ExtensionFields: std::any::Any + std::fmt::Debug {
     /// A copy of this state.
     fn clone_fields(&self) -> Box<dyn ExtensionFields>;
+
+    /// The bytes this state holds in allocations of its own, for
+    /// [`Body::held_bytes`]. It changes only where the instance's state is
+    /// replaced, which records the change as [`crate::Heap::get_mut`] asks.
+    fn held_bytes(&self) -> usize {
+        0
+    }
 }
 
 /// An instance's [`ExtensionFields`]. Cloning it clones the fields.
@@ -307,6 +314,11 @@ impl Clone for ExtensionState {
 impl ExtensionState {
     pub fn new(fields: Box<dyn ExtensionFields>) -> ExtensionState {
         ExtensionState(fields)
+    }
+
+    /// [`ExtensionFields::held_bytes`] of the fields.
+    pub fn held_bytes(&self) -> usize {
+        self.0.held_bytes()
     }
 
     /// The fields as `T`, or `None` for fields of another type.
@@ -1822,20 +1834,37 @@ impl Body {
     }
 
     /// The bytes this body holds in an allocation of its own: a `Text`'s
-    /// bytes when they do not fit inline, an `Array`'s slot capacity, a hash
-    /// store's entries and slots, a `MutableBuffer`'s capacity, and a native
-    /// `Buffer`'s bytes. Nothing for every other body.
+    /// bytes when they do not fit inline and the digits of the number its
+    /// parse keeps, a `Num`'s digits and a rendering longer than
+    /// [`UNCOUNTED_RENDERING`], a stem's tails, an
+    /// `Array`'s slot capacity, a hash store's entries and slots, a
+    /// `MutableBuffer`'s capacity, a native `Buffer`'s bytes and what an
+    /// extension's state reports. Nothing for every other body.
+    #[inline]
     pub fn held_bytes(&self) -> usize {
         match self {
-            Body::Text { bytes, .. } => bytes.heap_len(),
+            Body::Text { bytes, num } => bytes.heap_len() + parse_held_bytes(num),
+            Body::Num { value, text, .. } => value.heap_bytes() + counted_rendering(text),
             Body::Array { slots, .. } => slots.capacity() * SLOT_BYTES,
             Body::Hash(table) => table.held_bytes(),
+            body => body.held_bytes_of_others(),
+        }
+    }
+
+    /// [`Body::held_bytes`] for the bodies that are made and freed less often
+    /// than strings, numbers and collections, kept apart so that the check
+    /// for those stays small where it is inlined.
+    #[inline(never)]
+    fn held_bytes_of_others(&self) -> usize {
+        match self {
+            Body::Stem { tails, .. } => tails.held_bytes(),
             Body::Instance {
                 native: Some(native),
                 ..
             } => match &**native {
                 NativeState::Buffer(state) => state.capacity,
                 NativeState::Data(bytes) => bytes.len(),
+                NativeState::Extension(state) => state.held_bytes(),
                 _ => 0,
             },
             _ => 0,
@@ -2010,6 +2039,31 @@ impl Object {
     /// Whether this object defines an `UNINIT` method. See the field.
     pub fn has_uninit(&self) -> bool {
         self.has_uninit
+    }
+}
+
+/// The longest rendering of a `Num` that [`Body::held_bytes`] leaves out:
+/// one that long is made where the body is only borrowed, and a longer one
+/// is made only once the body is free, so that its bytes can be counted.
+pub const UNCOUNTED_RENDERING: usize = 256;
+
+/// The bytes of `text`, a `Num`'s rendering, that [`Body::held_bytes`]
+/// counts: its capacity where it is longer than [`UNCOUNTED_RENDERING`].
+#[inline]
+fn counted_rendering(text: &Option<Vec<u8>>) -> usize {
+    text.as_ref()
+        .filter(|text| text.len() > UNCOUNTED_RENDERING)
+        .map_or(0, Vec::capacity)
+}
+
+/// The bytes a string's kept parse holds: only the digits past the number's
+/// inline buffer, which grow with the text. The box around a short parse is a
+/// fixed few bytes, as the slot's own width is.
+#[inline]
+fn parse_held_bytes(num: &Option<Result<Box<Number>, NotNumeric>>) -> usize {
+    match num {
+        Some(Ok(number)) => number.heap_bytes(),
+        _ => 0,
     }
 }
 

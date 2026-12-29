@@ -115,6 +115,12 @@ fn check(tails: &Tails, model: &Model, pool: usize, context: &dyn Fn() -> String
     );
     assert_eq!(tails.is_empty(), model.0.is_empty(), "{}", context());
     assert_eq!(tails.map_len(), model.0.len(), "map_len, {}", context());
+    assert_eq!(
+        tails.key_bytes(),
+        model.0.iter().map(|(key, _)| key.len()).sum::<usize>(),
+        "key_bytes, {}",
+        context()
+    );
     let values: Vec<Option<ObjRef>> = tails.values().collect();
     let expected: Vec<Option<ObjRef>> = model.0.iter().map(|(_, value)| *value).collect();
     assert_eq!(values, expected, "values, {}", context());

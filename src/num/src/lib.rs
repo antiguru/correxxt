@@ -337,6 +337,25 @@ impl Number {
         self.digits.len()
     }
 
+    /// The bytes this number holds outside its own value: none while its
+    /// digits fit the inline buffer, else the capacity of the buffer that
+    /// holds them.
+    #[inline(always)]
+    pub fn heap_bytes(&self) -> usize {
+        self.digits.heap_bytes()
+    }
+
+    /// A length that no rendering of this number at any `NUMERIC DIGITS`
+    /// and form exceeds: its digits, its exponent's magnitude in zeros, and
+    /// room for a sign, a point, a leading `0.`, a carry and an exponent.
+    #[inline(always)]
+    pub fn rendering_bound(&self) -> usize {
+        self.digits
+            .len()
+            .saturating_add(usize::cast_from(self.exponent.unsigned_abs()))
+            .saturating_add(16)
+    }
+
     #[inline(always)]
     pub fn is_zero(&self) -> bool {
         // Only zero starts with a zero.

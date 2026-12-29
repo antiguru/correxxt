@@ -70,7 +70,10 @@ pub(crate) const TEXT_SCRATCH: usize = 20;
 const _: () = assert!(TEXT_SCRATCH >= correxxt_core::INLINE_TEXT);
 
 /// `value`'s rendering at the digits and form it was made with, made into
-/// `text` the first time and read from there after.
+/// `text` the first time and read from there after. A rendering longer than
+/// [`correxxt_core::UNCOUNTED_RENDERING`] is counted toward the heap limit, so
+/// one that may be is made first by [`Interp::render_long_number`], where the
+/// body is free.
 fn num_rendering<'a>(
     value: &Number,
     created_digits: u32,
@@ -82,6 +85,21 @@ fn num_rendering<'a>(
             .format_form(u64::from(created_digits), created_form)
             .into_bytes()
     })
+}
+
+/// Fills a string's `num` cache with the parse of its `bytes` where it holds
+/// none, and answers the bytes the parse newly holds past the number's inline
+/// buffer: what [`Body::held_bytes`] now reports beyond the text, which the
+/// caller charges once the body is no longer borrowed.
+#[inline]
+fn keep_parse(bytes: &[u8], num: &mut Option<Result<Box<Number>, NotNumeric>>) -> usize {
+    if num.is_some() {
+        return 0;
+    }
+    let parsed = Number::parse_bytes(bytes).map(Box::new).ok_or(NotNumeric);
+    let held = parsed.as_ref().map_or(0, |number| number.heap_bytes());
+    *num = Some(parsed);
+    held
 }
 
 /// A tagged integer's rendering as handle-held text, when it is short
@@ -290,7 +308,7 @@ impl Interp {
     }
 
     /// Creates a number value, applying the `SmallInt` admissibility rule.
-    #[inline]
+    #[inline(always)]
     pub(crate) fn number(
         &mut self,
         value: Number,
@@ -312,6 +330,9 @@ impl Interp {
         {
             return handle;
         }
+        if value.heap_bytes() > 0 {
+            return self.wide_number(value, created_digits, created_form);
+        }
         self.alloc_with(
             BehaviourId::STRING,
             Body::Num {
@@ -321,6 +342,27 @@ impl Interp {
                 text: None,
             },
         )
+    }
+
+    /// [`Interp::number`] for digits past the inline buffer, which are held
+    /// as `Body::held_bytes` reports them, so that a run of wide results falls
+    /// due for a collection as a run of long strings does. Out of the way of
+    /// the narrow results that make up nearly all arithmetic.
+    #[cold]
+    #[inline(never)]
+    fn wide_number(&mut self, value: Number, created_digits: u32, created_form: Form) -> ObjRef {
+        let held = value.heap_bytes();
+        let number = self.alloc_with(
+            BehaviourId::STRING,
+            Body::Num {
+                value,
+                created_digits,
+                created_form,
+                text: None,
+            },
+        );
+        self.charge_body_bytes(held);
+        number
     }
 
     /// Converts any value to text.
@@ -410,6 +452,7 @@ impl Interp {
             Redirect::EnhancedDefault(class) => {
                 return enhanced_object_name(self.classes().id_string(class)).len();
             }
+            Redirect::LongNumber => self.render_long_number(value),
             Redirect::None => {}
         }
 
@@ -956,6 +999,7 @@ impl Interp {
                 let id = enhanced_object_name(self.classes().id_string(class));
                 return Cow::Owned(id);
             }
+            Redirect::LongNumber => self.render_long_number(value),
             Redirect::None => {}
         }
 
@@ -1316,11 +1360,14 @@ impl Interp {
         match &mut self.heap.get_mut(value)?.body {
             Body::Num { value, .. } => value.scaled(),
             Body::Text { bytes, num } => {
-                let bytes = bytes.as_slice();
-                let cached = num.get_or_insert_with(|| {
-                    Number::parse_bytes(bytes).map(Box::new).ok_or(NotNumeric)
-                });
-                cached.as_ref().ok()?.scaled()
+                let held = keep_parse(bytes.as_slice(), num);
+                let scaled = num
+                    .as_ref()
+                    .and_then(|cached| cached.as_ref().ok()?.scaled());
+                if held > 0 {
+                    self.charge_body_bytes(held);
+                }
+                scaled
             }
             _ => None,
         }
@@ -1357,14 +1404,16 @@ impl Interp {
                 self.number_of(default, receiver)
             }
             Body::Text { bytes, num } => {
-                let bytes = bytes.as_slice();
-                let cached = num.get_or_insert_with(|| {
-                    Number::parse_bytes(bytes).map(Box::new).ok_or(NotNumeric)
-                });
-                match cached {
-                    Ok(number) => Ok((**number).clone()),
-                    Err(marker) => Err(*marker),
+                let held = keep_parse(bytes.as_slice(), num);
+                let number = match num {
+                    Some(Ok(number)) => Ok((**number).clone()),
+                    Some(Err(marker)) => Err(*marker),
+                    None => unreachable!("keep_parse fills the cache"),
+                };
+                if held > 0 {
+                    self.charge_body_bytes(held);
                 }
+                number
             }
             // A variable reference's number value is the referenced value's,
             // which is why `>vr + 1` is `6` and not 41.1. Read before the
@@ -1597,6 +1646,10 @@ enum Redirect {
     EnhancedDefault(ObjRef),
     /// A `Stem` subclass instance answers as the `Body::Stem` it holds.
     StemSubclass(ObjRef),
+    /// A number not yet rendered whose rendering may be longer than
+    /// [`correxxt_core::UNCOUNTED_RENDERING`], made by
+    /// [`Interp::render_long_number`] before the body is read.
+    LongNumber,
     /// The object's own body holds the text.
     None,
 }
@@ -1625,8 +1678,37 @@ impl Interp {
             } if state.renders_its_own_string_value() => Redirect::None,
             Body::Instance { .. } => self.instance_redirect(body),
             Body::VarRef(reference) => self.reference_redirect(reference),
+            Body::Num {
+                value, text: None, ..
+            } if value.rendering_bound() > correxxt_core::UNCOUNTED_RENDERING => {
+                Redirect::LongNumber
+            }
             _ => Redirect::None,
         }
+    }
+
+    /// Renders `value`, a number with no rendering yet, into its body, and
+    /// counts what the rendering holds toward the heap limit
+    /// ([`Body::held_bytes`]), which [`num_rendering`] cannot where the body
+    /// is borrowed for the answer.
+    #[cold]
+    #[inline(never)]
+    fn render_long_number(&mut self, value: ObjRef) {
+        let Some(object) = self.heap.get_mut(value) else {
+            return;
+        };
+        let before = object.body.held_bytes();
+        if let Body::Num {
+            value: number,
+            created_digits,
+            created_form,
+            text,
+        } = &mut object.body
+        {
+            num_rendering(number, *created_digits, *created_form, text);
+        }
+        let after = object.body.held_bytes();
+        self.rehold_charged(before, after);
     }
 
     // The two arms below are out of line so that `redirect_of` itself needs
