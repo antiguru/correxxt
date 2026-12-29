@@ -11,9 +11,9 @@ new = '''    if (child < 0) {
         pid_t got = waitpid(child, &status, WNOHANG);
         if (got == child) break;
         if (got < 0) { printf("waitpid: %s\\n", strerror(errno)); fflush(stdout); return false; }
-        if (i == 1500) {
-            char text[200];
-            snprintf(text, sizeof text, "sample %d 1 -file $RUNNER_TEMP/$LABEL.child.%d.sample > /dev/null 2>&1", (int)child, (int)child);
+        if (i == 1500 || i == 3500) {
+            char text[400];
+            snprintf(text, sizeof text, "sample %d 1 -file $RUNNER_TEMP/$LABEL.child.%d.sample > /dev/null 2> $RUNNER_TEMP/said || cat $RUNNER_TEMP/said; ls $RUNNER_TEMP | grep -c sample", (int)child, (int)child);
             printf("child %d takes long\\n", (int)child); fflush(stdout);
             (void)!system(text);
         }

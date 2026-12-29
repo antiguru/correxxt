@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15]
-        part: [late]
+        part: [e, f]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -28,7 +28,5 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-key: macos-no-submodule
-      - run: |
-          cargo build --locked --workspace --profile test
-          python3 ci/diag/late.py "$PWD/target/debug/rexx" ' ' 256000000
-          python3 ci/diag/late.py "$PWD/target/debug/rexx" 0 64000000
+      - run: cargo build --locked -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi
+      - run: bash ci/diag/stress.sh "$PWD/target/debug" more 900 programs
