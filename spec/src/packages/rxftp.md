@@ -1049,14 +1049,10 @@ server|QUIT
 93.914
 ```
 
-r[pkg.rxftp.mode.deviation.263]
-In the mode `ACTIVE`, correxxt's class sends `PORT` with a port that the system
-chose because it is free, and it waits there before it sends the command. ooRexx's
-class takes the port after its own port of the session, and for each transfer that
-follows the next one, whether it is free or not. When a connection of any program
-has that port, the method answers -1 with `FTPCOMMAND` after the server has accepted
-`PORT`. That can happen at any time, so the example, in which the server takes the
-port, is not run on ooRexx.
+r[pkg.rxftp.mode.active]
+In the mode `ACTIVE` the class sends `PORT` with a port that the system chose
+because it is free, and it waits there before it sends the command. In the
+example the server takes the two ports after the client's own.
 
 ```rexx
 ftp = .rxftp~new
@@ -1247,55 +1243,183 @@ server|QUIT
 93.914
 ```
 
-r[pkg.rxftp.deviation.263]
-In the following cases correxxt's class does what its methods are for and ooRexx's does
-not. When the server closes the connection the method answers -1, and a line of a
-reply that ends with a line feed alone is read, where ooRexx's class waits forever.
-After an upload that the server refused, the next transfer has its own data. In
-ooRexx's class it can have the data of the refused file, or none, and answer 0, and
-the next session can fail to begin, as it does after `FtpLogoff` without a session.
-`FtpGet` leaves the file here as it is when the
-server refuses to send one, and ooRexx's empties it. The connection for data goes to
-the address of the session, whatever address a reply to `PASV` names, and ooRexx's
-goes to the one that is named, so that a server can send a file to another host.
-In the mode `ACTIVE` only the server can open that connection, and with ooRexx's
-class any host can. A command whose argument has a carriage return or a line feed is
-not sent and gives -1, and ooRexx's sends what follows as a command of its own.
-`FtpAnnotateLog`, which writes its argument to the log as a line, does nothing
-without a log, and ooRexx's raises `SYNTAX 97.1`. `FtpPut`, `FtpAppend` and
-`FtpPutUnique` answer -1 without a session, and ooRexx's raise `SYNTAX 93.907` in
-the mode `ACTIVE`. An
-account that is refused gives -1, and with ooRexx 0. The last line of a listing
-counts also without a line end, and ooRexx's drops it. A quote in the name of a
-directory, which the server doubles, stays in the answer of `FtpPwd`, and ooRexx's
-cuts the name there. A reply to `PASV` that has no address gives -1, and ooRexx's
-raises `SYNTAX 41.1`. The example is not run on ooRexx.
+r[pkg.rxftp.argument]
+An argument that is sent to the server is one line. If it has a carriage return or a
+line feed, the method raises `SYNTAX 88.940` and sends nothing, whether there is a
+session or not. That holds for each argument of the methods that [send a
+command](r:pkg.rxftp.command), of `FtpSetUser`, `FtpSite` and `FtpQuote`, for the
+pattern of a [listing](r:pkg.rxftp.list) and for the server's name of a file in a
+[transfer](r:pkg.rxftp.transfer).
+
+```rexx
+ftp = .rxftp~new
+line = 'a' || '0a'x || 'DELE b'
+call try 'ftpDelete', line
+call try 'ftpRename', 'b', line
+call try 'ftpSite', line
+call try 'ftpLs', line
+call try 'ftpGet', 'here.txt', line
+call try 'ftpPut', 'here.txt', 'a' || '0d0a'x
+call try 'ftpSetUser', '127.0.0.1', 'user', line
+exit
+try:
+  signal on syntax
+  use arg name
+  say name ftp~sendWith(name, arg(2, 'A'))
+  return
+syntax:
+  o = condition('o')
+  say name o~code o~additional[1] o~additional[3]
+  return
+::requires "rxftp.cls"
+```
+
+```output
+ftpDelete 88.940 1 '0A'X
+ftpRename 88.940 2 '0A'X
+ftpSite 88.940 1 '0A'X
+ftpLs 88.940 1 '0A'X
+ftpGet 88.940 2 '0A'X
+ftpPut 88.940 2 '0D'X
+ftpSetUser 88.940 3 '0A'X
+```
+
+r[pkg.rxftp.session]
+When the server closes the connection, the method answers -1 and the session is over.
+After an upload that the server refused the next transfer has its own data. `FtpGet`
+leaves the file here as it is when the server refuses to send one. The connection
+for data goes to the address of the session, whatever address a reply to `PASV`
+names, and in the mode `ACTIVE` only the server can open it. `FtpLogoff` without a
+session does nothing.
 
 ```rexx
 call lineOut 'first.txt', 'first'
 call lineOut 'first.txt'
 call lineOut 'second.txt', 'second'
 call lineOut 'second.txt'
-answers = .Table~of(('PWD', '257 "/a""b" is current'), ('STOR', '553 no'), ('ACCT', '530 no'), -
-  ('RETR', '550 no'))
+answers = .Table~of(('STOR', '553 no'), ('RETR', '550 no'))
 ftp = .rxftp~new
-ftp~ftpAnnotateLog('there is no log')
-ftp~ftpSetMode('ACTIVE')
-say ftp~ftpPut('first.txt', 'a') ftp~ftpErrno
-ftp~ftpSetMode('PASSIVE')
+ftp~ftpLogoff
 ftp~ftpSetUser(.server~new(answers, 'a.txt')~address, 'user', 'secret')
-say ftp~ftpPwd ftp~response[1]
-say ftp~ftpLs ftp~response[1]
 say ftp~ftpPut('first.txt', 'a') ftp~ftpAppend('second.txt', 'a')
 say ftp~ftpGet('first.txt', 'b') lineIn('first.txt')
-say ftp~ftpDelete('c' || '0d0a'x || 'DELE d') ftp~ftpErrno
 call stream 'first.txt', 'c', 'close'
-ftp~ftpLogoff
-say ftp~ftpSetUser(.server~new(answers)~address, 'user', 'secret', 'dept 7') ftp~ftpErrno
 ftp~ftpLogoff
 do file over 'first.txt', 'second.txt'
   call SysFileDelete file
 end
+::requires "rxftp.cls"
+::requires "streamsocket.cls"
+
+/* A server for one session, which shows what it is sent. */
+::class server
+::method init
+  expose door answers data
+  use arg answers = (.Table~new), data = ''
+  door = self~listen
+  self~serve
+::method address
+  expose door
+  return '127.0.0.1:'door~getSockName~port
+::method listen
+  door = .Socket~new
+  door~bind(.InetAddress~new('127.0.0.1', 0))
+  door~listen(1)
+  return door
+::method serve unguarded
+  expose door answers data
+  reply
+  client = .StreamSocket~new(door~accept)
+  client~lineOut('220 ready')
+  transfers = 'LIST NLST RETR STOR APPE STOU'~makeArray(' ')
+  do until verb == 'QUIT'
+    line = client~lineIn
+    if client~state \== 'READY' then leave
+    parse var line verb .
+    if verb == 'PORT' then parse var line line a',' b',' c',' d',' high',' low
+    say 'server|'line
+    select
+      when answers~hasIndex(verb) then do
+        client~lineOut(answers[verb])
+        if transfers~hasItem(verb) then wait~accept~~close
+      end
+      when verb == 'PORT' then do
+        wait = .nil
+        client~lineOut('200 ok')
+      end
+      when verb == 'PASV' then do
+        wait = self~listen
+        port = wait~getSockName~port
+        client~lineOut('227 ok (127,0,0,1,'port % 256','port // 256')')
+      end
+      when transfers~hasItem(verb) then do
+        client~lineOut('150 go on')
+        if wait \== .nil then peer = wait~accept
+        else do
+          peer = .Socket~new
+          peer~connect(.InetAddress~new(a || '.' || b || '.' || c || '.' || d, high * 256 + low))
+        end
+        if transfers~index(verb) < 4 then peer~send(data)
+        else do
+          data = ''
+          do until piece == '' | piece == .nil
+            piece = peer~recv(1000)
+            if piece \== .nil then data = data || piece
+          end
+          say 'server got|'data~changeStr('0d'x, '<cr>')~changeStr('0a'x, '<lf>')
+        end
+        peer~close
+        client~lineOut('226 done')
+      end
+      otherwise client~lineOut('200 ok')
+    end
+  end
+  client~close
+```
+
+```output
+server|USER user
+server|PASS secret
+server|SYST
+server|PASV
+server|STOR a
+server|PASV
+server|APPE a
+server got|second<cr><lf>
+-1 0
+server|PASV
+server|RETR b
+-1 first
+server|QUIT
+```
+
+r[pkg.rxftp.deviation.263]
+In the following cases correxxt's class does what its methods are for and ooRexx's does
+not. A line of a reply that ends with a line feed alone is read, where ooRexx's class
+waits forever. `FtpAnnotateLog`, which writes its argument to the log as a line, does
+nothing without a log, and ooRexx's raises `SYNTAX 97.1`. `FtpPut`, `FtpAppend` and
+`FtpPutUnique` answer -1 without a session, and ooRexx's can raise `SYNTAX 93.907` in
+the mode `ACTIVE`. An account that is refused gives -1, and with ooRexx 0. The last line of a listing counts also without a line end,
+and ooRexx's drops it. A quote in the name of a directory, which the server doubles,
+stays in the answer of `FtpPwd`, and ooRexx's cuts the name there. A reply to `PASV`
+that has no address gives -1, and ooRexx's raises `SYNTAX 41.1`.
+
+```rexx
+answers = .Table~of(('PWD', '257 "/a""b" is current'), ('ACCT', '530 no'))
+ftp = .rxftp~new
+ftp~ftpAnnotateLog('there is no log')
+ftp~ftpSetMode('ACTIVE')
+say ftp~ftpPut('here.txt', 'a') ftp~ftpErrno
+ftp~ftpSetMode('PASSIVE')
+ftp~ftpSetUser(.server~new(answers, 'a.txt')~address, 'user', 'secret')
+say ftp~ftpPwd ftp~response[1]
+say ftp~ftpLs ftp~response[1]
+ftp~ftpLogoff
+answers['PASV'] = '227 no address'
+say ftp~ftpSetUser(.server~new(answers)~address, 'user', 'secret') ftp~ftpLs ftp~ftpErrno
+ftp~ftpLogoff
+say ftp~ftpSetUser(.server~new(answers)~address, 'user', 'secret', 'dept 7') ftp~ftpErrno
+ftp~ftpLogoff
 ::requires "rxftp.cls"
 ::requires "streamsocket.cls"
 
@@ -1375,16 +1499,12 @@ server|PWD
 server|PASV
 server|NLST ./*
 0 a.txt
+server|QUIT
+server|USER user
+server|PASS secret
+server|SYST
 server|PASV
-server|STOR a
-server|PASV
-server|APPE a
-server got|second<cr><lf>
--1 0
-server|PASV
-server|RETR b
--1 first
--1 FTPCOMMAND
+0 -1 FTPCOMMAND
 server|QUIT
 server|USER user
 server|PASS secret

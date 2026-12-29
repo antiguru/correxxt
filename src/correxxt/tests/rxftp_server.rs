@@ -1,5 +1,5 @@
 //! `rxftp.cls` with servers that go away or answer oddly
-//! (`r[pkg.rxftp.deviation.263]`).
+//! (`r[pkg.rxftp.session]`).
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -267,17 +267,39 @@ fn only_the_server_connects_in_active_mode() {
     assert_eq!(found, "0 0 from 1\n-1 FTPCOMMAND 0\n");
 }
 
-/// What follows a line end in an argument would be a command of its own.
+/// What follows a line end in an argument would be a command of its own, so such
+/// an argument raises 88.940 and the server gets nothing (spec: pkg.rxftp.argument).
 #[test]
-fn a_command_has_no_line_end() {
+fn an_argument_with_a_line_end_is_refused_before_anything_is_sent() {
     let body = "say go(ftp, host)\n\
                 do end over '0d0a'x, '0a'x, '0d'x\n\
-                file = 'a' || end || 'DELE b'\n\
-                say ftp~ftpChDir(file) ftp~ftpErrno ftp~ftpRename('a', file) -\n\
-                ftp~ftpQuote(file) ftp~ftpErrno ftp~ftpLs(file) ftp~ftpErrno\n\
+                bad = 'a' || end || 'DELE b'\n\
+                do name over 'ChDir', 'MkDir', 'RmDir', 'Delete', 'Site', 'Quote', 'Dir', 'Ls'\n\
+                call refused ftp, name, .array~of(bad), 1\n\
+                end\n\
+                do name over 'Get', 'Put', 'PutUnique', 'Append'\n\
+                call refused ftp, name, .array~of('here', bad), 2\n\
+                end\n\
+                call refused ftp, 'Rename', .array~of(bad, 'b'), 1\n\
+                call refused ftp, 'Rename', .array~of('b', bad), 2\n\
+                do at = 1 to 4\n\
+                login = .array~of('h', 'u', 'p', 'a')\n\
+                login[at] = bad\n\
+                call refused .rxftp~new, 'SetUser', login, at\n\
+                end\n\
                 end\n\
                 ftp~ftpQuote('SEEN')\n\
-                say ftp~response[1]";
+                say ftp~response[1]\n\
+                exit\n\
+                refused: procedure\n\
+                use arg ftp, name, arguments, position\n\
+                signal on syntax\n\
+                say name 'answers' ftp~sendWith('ftp'name, arguments)\n\
+                return\n\
+                syntax:\n\
+                o = condition('o')\n\
+                if o~code \\= 88.940 | o~additional[1] \\= position then say name o~code\n\
+                return";
     let seen = std::sync::Mutex::new(Vec::new());
     let found = output("line-end", body, move |client| {
         converse(client, |command| {
@@ -285,18 +307,11 @@ fn a_command_has_no_line_end() {
             seen.push(command.split(' ').next().unwrap_or_default().to_owned());
             Some(match command {
                 "SEEN" => format!("200 {}\r\n", seen.join(" ")),
-                "RNFR a" => "350 and now?\r\n".to_owned(),
                 _ => "200 ok\r\n".to_owned(),
             })
         });
     });
-    assert_eq!(
-        found,
-        format!(
-            "0\n{}200 USER PASS SYST RNFR PASV RNFR PASV RNFR PASV SEEN\n",
-            "-1 FTPCOMMAND -1 -1 FTPCOMMAND -1 FTPCOMMAND\n".repeat(3)
-        )
-    );
+    assert_eq!(found, "0\n200 USER PASS SYST SEEN\n");
 }
 
 /// Data can end because the server gave up, which only its last reply tells.

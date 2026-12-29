@@ -54,6 +54,7 @@
   expose control ftpErrno
   use strict arg host, user = 'anonymous', password = 'anonymous@', -
     account = .nil
+  self~oneLine(host, user, password, account)
   if host~request('String') == .nil then raise syntax 88.909 array ('host')
   self~begin
   ftpErrno = ''
@@ -103,23 +104,28 @@
 
 ::method ftpChDir
   use strict arg directory
+  self~oneLine(directory)
   return self~simple('CWD' directory)
 
 ::method ftpMkDir
   use strict arg directory
+  self~oneLine(directory)
   return self~simple('MKD' directory)
 
 ::method ftpRmDir
   use strict arg directory
+  self~oneLine(directory)
   return self~simple('RMD' directory)
 
 ::method ftpDelete
   use strict arg file
+  self~oneLine(file)
   self~begin
   return self~simple('DELE' file)
 
 ::method ftpRename
   use strict arg old, new
+  self~oneLine(old, new)
   self~begin
   if \self~isReady then return -1
   if \self~ask('RNFR' old, '3') then return self~fail('FTPCOMMAND')
@@ -153,6 +159,7 @@
 ::method ftpSite
   expose last response
   use strict arg command
+  self~oneLine(command)
   self~begin
   if self~simple('SITE' command) \= 0 then return -1
   response = .Array~of(last~substr(5))
@@ -162,6 +169,7 @@
 ::method ftpQuote
   expose lines response
   use strict arg command
+  self~oneLine(command)
   if \self~isReady then return -1
   if self~send(command) == '' then return self~fail('FTPCOMMAND')
   response = lines
@@ -220,6 +228,7 @@
 ::method ftpGet
   expose ascii cr_remove
   use strict arg local, remote, mode = .nil
+  self~oneLine(, remote)
   self~checkMode(mode)
   if \self~isReady then return -1
   if \self~useMode(mode) then return -1
@@ -261,6 +270,7 @@
 ::method upload private
   expose ascii bufSize
   use arg command, local, remote, mode
+  self~oneLine(, remote)
   self~checkMode(mode)
   if \self~isReady then return -1
   if \self~useMode(mode) then return -1
@@ -316,6 +326,7 @@
 ::method list private
   expose system response
   use arg command, pattern
+  self~oneLine(pattern)
   self~begin
   if \self~isReady then return -1
   if system == '' then
@@ -441,12 +452,22 @@
   code = self~send(command)
   return code \== '' & digits~pos(code~left(1)) > 0
 
-/* Sends a command; answers the code of the reply, or '' without one. A       */
-/* command with a line end in it would be two for the server, and is not sent.*/
+/* Refuses the arguments of a method that go to the server, given at their    */
+/* positions, if one has a line end: the server would take what follows for a */
+/* command of its own.                                                        */
+::method oneLine private
+  do position = 1 to arg()
+    if arg(position, 'O') then iterate
+    text = arg(position)~string
+    at = text~verify('0d0a'x, 'M')
+    if at > 0 then raise syntax 88.940 array (position, -
+      'a carriage return or a line feed', "'"text~subChar(at)~c2x"'X")
+  end
+
+/* Sends a command; answers the code of the reply, or '' without one.         */
 ::method send private
   expose control tracing cmdResponse
   use arg command
-  if command~verify('0d0a'x, 'M') > 0 then return ''
   shown = command
   if command~startsWith('PASS ') then shown = 'PASS XXXX'
   cmdResponse~append(command)

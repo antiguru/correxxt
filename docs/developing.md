@@ -236,9 +236,8 @@ cargo nextest run --workspace --profile standalone --features correxxt/nightly
 ```
 
 Without the feature you get the stable build, which refuses the option and skips those examples. The
-ooSockets tests then pass without running, the specification's ooSockets examples are not run, and
-the suite gate leaves out the `extensions/sockets` groups. Tests branch on `correxxt::NIGHTLY` at
-run time, so they pass on both builds.
+ooSockets tests then pass without running, and the specification's ooSockets examples are not run.
+Tests branch on `correxxt::NIGHTLY` at run time, so they pass on both builds.
 
 ### 32-bit x86
 

@@ -30,9 +30,7 @@ base/rexxutil/platform/unix/tilde
 base/rexxutil/platform/windows/SysFileErrors
 base/rexxutil/platform/windows/SysFileTree
 base/rexxutil/platform/windows/SysIsFileDirectory
+base/runtime.objects/outOfMemory
 base/security.manager/SecurityManager
 extensions/checksum/checksum
-extensions/sockets/IsReachable
-extensions/sockets/UnixDatagramSocket
-extensions/sockets/UnixSocket
 utilities/rxapi
