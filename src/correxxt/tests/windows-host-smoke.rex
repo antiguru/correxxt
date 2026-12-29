@@ -44,6 +44,12 @@ do prefix over .array~of('\\?\', '\\.\')
 end
 /* spec: bif.qualify.windows */
 if qualify('//a/../b') \== '\\a\..\b' then exit 14
+if qualify('~\x') \== directory() || '\~\x' then exit 31
+/* A drive after \\?\ or \\.\ keeps its separator as a parent, as on ooRexx. */
+do name over .array~of('\\?\C:\a', '\\.\C:\a', '//?/C:/a')
+  prefix = name~left(4)~changeStr('/', '\')
+  if .File~new(name)~parent \== prefix'C:\' then exit 35
+end
 /* spec: class.file.separators */
 if .File~separator \== '\' | .File~pathSeparator \== ';' then exit 15
 /* spec: bif.directory.windows */
@@ -66,6 +72,9 @@ file = 'correxxt-host-lines.txt'
 call lineout file, 'ab'
 call lineout file
 if charin(file, 1, 4) \== 'ab' || '0d0a'x then exit 21
+/* spec: bif.qualify.windows, class.file.windows */
+if filespec('n', qualify('CORREXXT-HOST-LINES.TXT')) \== file then exit 29
+if .File~new('CORREXXT-HOST-LINES.TXT')~name \== file then exit 30
 call stream file, 'c', 'close'
 call SysFileDelete file
 saved = .endOfLine

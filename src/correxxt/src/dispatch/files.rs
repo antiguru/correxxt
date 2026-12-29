@@ -629,7 +629,7 @@ pub(super) fn this_file_case_sensitive(
     flag(interp, true)
 }
 
-/// `file_list_roots`: the one root this platform has, as a string the Rexx
+/// `file_list_roots`: the roots this platform has, each as a string the Rexx
 /// half does **not** wrap -- measured, `listRoots[1]~class~id` is `String`
 /// where `temporaryPath` answers a `File`.
 pub(super) fn list_roots(
@@ -638,12 +638,29 @@ pub(super) fn list_roots(
     _receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let root = interp.text(b"/");
-    interp.roots.activity_mut().push_temp(root);
-    Ok(Some(interp.alloc_charged(
-        BehaviourId::ARRAY,
-        Body::array(vec![Some(root)]),
-    )))
+    let mut roots = Vec::new();
+    for name in root_names() {
+        let root = interp.text_built(name);
+        interp.roots.activity_mut().push_temp(root);
+        roots.push(Some(root));
+    }
+    Ok(Some(
+        interp.alloc_charged(BehaviourId::ARRAY, Body::array(roots)),
+    ))
+}
+
+/// The roots of the file systems: `/` on a Unix-like system, and on Windows the root of each drive
+/// that the system lists, as `C:\\` (`class.file.windows`).
+fn root_names() -> Vec<Vec<u8>> {
+    #[cfg(windows)]
+    {
+        crate::host::drive_letters()
+            .into_iter()
+            .map(|letter| vec![letter, b':', b'\\'])
+            .collect()
+    }
+    #[cfg(not(windows))]
+    vec![b"/".to_vec()]
 }
 
 /// `file_temporary_path`: a string the Rexx half wraps in a `File`.
@@ -725,7 +742,8 @@ pub(super) fn search_path_impl(
 /// `file_qualify`: the absolute spelling of `path`, against the interpreter's
 /// own current directory, by [`crate::builtin::platform::qualify_name`].
 ///
-/// **Purely lexical** (`class.file.absolute`): `a/b/../c.txt` answers
+/// **Lexical** (`class.file.absolute`), but for the stored spelling that Windows gives each part
+/// that exists (`class.file.windows`): `a/b/../c.txt` answers
 /// `<cwd>/a/c.txt` although no such directory exists, so nothing here resolves
 /// a symlink or asks the file system anything.
 ///
@@ -742,6 +760,9 @@ pub(super) fn qualify(
     };
     let path = interp.to_text(value).into_owned();
     let qualified = crate::builtin::platform::qualify_name(interp, &path);
+    // The parts that name entries are spelled as stored, as ooRexx answers (`class.file.windows`).
+    #[cfg(windows)]
+    let qualified = crate::paths::with_stored_spelling(&qualified, crate::host::stored_name);
     Ok(Some(interp.text_built(qualified)))
 }
 

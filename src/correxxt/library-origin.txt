@@ -357,6 +357,7 @@ FILE.instance.CANREADIMPL entry:file_can_read
 FILE.instance.CANWRITE replacement:file.rex
 FILE.instance.CANWRITEIMPL entry:file_can_write
 FILE.instance.COMPARETO replacement:file.rex
+FILE.instance.CORREXXT_DRIVE_ROOT replacement:file.rex
 FILE.instance.CORREXXT_STRING entry:correxxt_file_string
 FILE.instance.DELETE replacement:file.rex
 FILE.instance.DELETEDIR entry:file_delete_directory
