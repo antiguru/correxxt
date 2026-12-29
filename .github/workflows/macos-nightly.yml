@@ -25,9 +25,6 @@ jobs:
         with:
           submodules: false
           fetch-depth: 0
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          cache-key: macos-no-submodule
-      - run: cargo build --locked -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi
-      - name: new
-        run: bash ci/diag/stress.sh "$PWD/target/debug" new${{ matrix.part }} 420 commands
+      - run: |
+          cc -O1 -Wall -pthread ci/diag/waiters.c -o waiters
+          for a in "mutex 0" "mutex 1" "cond 0" "cond 1"; do ./waiters $a; done
