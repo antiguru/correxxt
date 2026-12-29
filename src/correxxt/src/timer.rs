@@ -385,6 +385,8 @@ impl State {
         if self.timer_running {
             return;
         }
+        #[cfg(not(all(loom, test)))]
+        let run_timer = correxxt_rxapi::threads::counted(run_timer);
         let timer = thread::Builder::new()
             .name("rexx-timer".to_string())
             .spawn(run_timer)

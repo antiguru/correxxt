@@ -5406,7 +5406,7 @@ fn on_thread_of<T: Send + 'static>(
     let interpreter = std::thread::Builder::new()
         .name("rexx-interp".to_string())
         .stack_size(stack)
-        .spawn(move || {
+        .spawn(correxxt_rxapi::threads::counted(move || {
             #[cfg(test)]
             libraries::round_gate::started_by(family);
             signal::receive();
@@ -5416,7 +5416,7 @@ fn on_thread_of<T: Send + 'static>(
             if let Some(interp) = kept {
                 interp.wind_down();
             }
-        })
+        }))
         .expect("spawning the interpreter thread");
     match delivered.wait() {
         Some(outcome) => outcome,

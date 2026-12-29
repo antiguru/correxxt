@@ -317,10 +317,10 @@ impl Pool {
         let spawned = std::thread::Builder::new()
             .name("rexx-pool".to_string())
             .stack_size(self.stack)
-            .spawn({
+            .spawn(correxxt_rxapi::threads::counted({
                 let (shared, mailbox) = (Arc::clone(&self.shared), Arc::clone(&mailbox));
                 move || work(&shared, &mailbox)
-            })
+            }))
             .map_err(|_| spawn_failed())?;
         let thread = spawned.thread().id();
         #[cfg(test)]

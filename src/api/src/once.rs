@@ -27,3 +27,29 @@ fn first<T>(cell: &OnceLock<T>, make: impl FnOnce() -> T) -> &T {
     let _making = making();
     cell.get_or_init(make)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    /// A fork waits until a value that another thread is making is whole.
+    #[test]
+    fn a_fork_waits_for_a_value_that_is_being_made() {
+        static VALUE: OnceLock<()> = OnceLock::new();
+        static MADE: AtomicBool = AtomicBool::new(false);
+        let (begun, begins) = std::sync::mpsc::channel();
+        let maker = std::thread::spawn(move || {
+            super::once(&VALUE, || {
+                begun.send(()).expect("the test waits");
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                MADE.store(true, Ordering::Relaxed);
+            });
+        });
+        begins.recv().expect("the value is begun");
+        let held = crate::ffi::hold();
+        assert!(MADE.load(Ordering::Relaxed));
+        drop(held);
+        maker.join().expect("the value is made");
+    }
+}

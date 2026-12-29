@@ -329,7 +329,9 @@ mod epoll {
             // Its frames are shallow; the default would reserve megabytes
             // of address space for nothing.
             .stack_size(64 * 1024)
-            .spawn(move || run(&epoll, &drained))
+            .spawn(correxxt_rxapi::threads::counted(move || {
+                run(&epoll, &drained)
+            }))
             .ok()?;
         Some(Reactor {
             commands: Mutex::new(Vec::new()),

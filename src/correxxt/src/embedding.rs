@@ -759,7 +759,7 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
     let spawned = std::thread::Builder::new()
         .name("rexx-interp".to_string())
         .stack_size(crate::INTERPRETER_STACK_BYTES)
-        .spawn(move || {
+        .spawn(correxxt_rxapi::threads::counted(move || {
             crate::libraries::adopt(lineage);
             crate::signal::receive();
             let (outcome, kept) = crate::run_instance(
@@ -779,7 +779,7 @@ pub fn create_instance(options: InstanceOptions) -> Option<usize> {
             if let Some(interp) = kept {
                 interp.wind_down();
             }
-        })
+        }))
         .ok()?;
     drop(spawned);
     let mut state = shared.state();

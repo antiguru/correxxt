@@ -5,7 +5,9 @@
 //! a thread serves is a [`PerProcess`], which the child makes anew. A lock on what the child
 //! needs or can use of its parent's, such as the entry points the host registered, is held by the
 //! thread that forks until the fork is over ([`hold`]). So is the lock under which
-//! [`correxxt_api::once`] makes what a process makes once.
+//! [`correxxt_api::once`] makes what a process makes once. A lock of `std`'s that it takes as a
+//! thread starts and ends can't be held, so no thread of the interpreter's does either during a
+//! fork ([`correxxt_rxapi::threads`]).
 
 #[cfg(unix)]
 use correxxt_api::once::once;
@@ -91,6 +93,7 @@ pub(crate) struct Held {
     inheritance: correxxt_rxapi::inheritance::Held,
     _decoding: MutexGuard<'static, ()>,
     _api: correxxt_api::ffi::Held,
+    threads: correxxt_rxapi::threads::Held,
 }
 
 /// Locks what the child needs whole, waiting for other threads to be done with it. No thread
@@ -112,6 +115,7 @@ pub(crate) fn hold() -> Held {
         inheritance: correxxt_rxapi::inheritance::hold(),
         _decoding: correxxt_parse::decoding(),
         _api: correxxt_api::ffi::hold(),
+        threads: correxxt_rxapi::threads::hold(),
     }
 }
 
@@ -122,6 +126,7 @@ impl Held {
         FORKS.fetch_add(1, Ordering::Relaxed);
         self.round.leave_other_threads();
         self.inheritance.in_child();
+        self.threads.in_child();
     }
 }
 
