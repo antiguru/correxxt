@@ -3012,7 +3012,7 @@ the program with status `0xC0000374` (heap corruption) before the call
 returned, also where it had started an `rxapi.exe` from beside the program or
 from `PATH`, or found none; correxxt answers the call with the service that
 program gives, or `1004` where there is none. Ruled by the owner on 2026-12-28
-(#2396) for the look beside the running program.
+(#2396) for the look beside the running program, and on 2026-12-29 for the rest.
 
 ## 310. No service for a program with raised rights
 
@@ -3021,10 +3021,11 @@ set-user-id program does, uses no API service on a Unix-like system
 ([rule](r:util.macrospace.service.raised.deviation.310)). Its caller chooses
 the service directory and can run a service there, or a program that passes
 the connection on to one, so the service's macros, exits and queues would run
-the caller's code with the program's rights. A set-user-id host of ooRexx
-r14385 started its service, and kept the service's files in the directory that
-the caller's `XDG_RUNTIME_DIR` names. On Linux the kernel's mark for a program
+the caller's code with the program's rights. On Linux the kernel's mark for a program
 started with raised rights decides, and elsewhere the real and effective ids
 alone: a set-user-id program that sets its real ids to its effective ones uses
 the service again on macOS and the BSDs, whose manual pages describe
-`issetugid()` as staying true for it. This entry is a proposal of 2026-12-28 and not yet ruled by the owner.
+`issetugid()` as staying true for it. Such a program still finds external
+routines, required files and commands through its caller's `PATH`, `REXX_PATH`
+and current directory, as in ooRexx, and closing that search is the host's.
+Ruled by the owner on 2026-12-29.

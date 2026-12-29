@@ -122,7 +122,10 @@ lacks, as a set-user-id or set-group-id program or one with file capabilities
 does, uses no service: it starts no service program and connects to no service
 that is running, so each call that needs the service answers its code for no
 service (`1004` for a registration). The service directory, the service that runs in it and
-the program that starts one are all its caller's to choose (Deviation 310).
+the program that starts one are all its caller's to choose (Deviation 310). The
+program's search for external routines, required files and commands is not
+changed: it still uses its caller's `PATH`, `REXX_PATH` and current directory,
+which a host that runs with raised rights sets itself before it runs a program.
 
 r[util.macrospace.names]
 The name of a macro is a string, and it is matched without regard to case: a
