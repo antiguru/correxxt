@@ -60,7 +60,7 @@ do character over .array~of('?', '*', '<', '>', '|', '"')
 end
 
 /* spec: class.file.parent.deviation.321 */
-do device over .array~of('COM1', 'com9', 'LPT1', 'NUL')
+do device over .array~of('COM1', 'com9', 'LPT1', 'CONIN$', 'NUL')
   file = .File~new(device)
   call check 'the parent of' device, file~absolutePath (file~parent == .nil) (file~parentFile == .nil), device 1 1
 end

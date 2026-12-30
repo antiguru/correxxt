@@ -490,9 +490,8 @@ pub(super) fn delete_directory(
 /// (`class.file.renameto`). The one target left to the file system is a
 /// directory taking the place of a directory, which `rename(2)` replaces when
 /// it is empty and refuses otherwise, as it does a target inside the receiver.
-/// Windows makes all of these decisions itself, and there the receiver's own
-/// path is a target like a free one, in another case or as it is
-/// (`class.file.renameto.windows`).
+/// Windows makes all of these decisions itself, and there a rename to the
+/// receiver's own path succeeds (`class.file.renameto.windows`).
 pub(super) fn rename(
     interp: &mut Interp,
     _cleared: Cleared,
