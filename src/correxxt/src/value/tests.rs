@@ -1120,7 +1120,7 @@ do {n}
 end
 text = m~string
 parse var text 'boundary="' boundary '"'
-say text~countStr('MIME-Version: 1.0') text~countStr('--'boundary) text~countStr('one' || '0d0a'x || '..')
+say text~countStr('MIME-Version: 1.0') text~countStr('--'boundary) text~countStr('one' || '0d0a'x || '.' || '0d0a'x)
 say text~endsWith('--'boundary'--' || '0d0a'x)
 ::requires 'mime.cls'
 "#
@@ -1161,9 +1161,9 @@ end
 q = p~copy
 q~addContent('.')
 expected = copies(line || '0d0a'x, {n})
-say (p~content == expected) (q~content == expected || '..' || '0d0a'x)
+say (p~content == expected) (q~content == expected || '.' || '0d0a'x)
 p~addContent('three')
-say (q~content == expected || '..' || '0d0a'x) (p~content == expected || 'three' || '0d0a'x)
+say (q~content == expected || '.' || '0d0a'x) (p~content == expected || 'three' || '0d0a'x)
 say p~content~class~id
 ::requires 'mime.cls'
 "#

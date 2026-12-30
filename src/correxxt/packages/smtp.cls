@@ -143,13 +143,22 @@
   end
   return 0
 
+/* A from, a recipient or a subject with a carriage return or a line feed in */
+/* it would end its command or header line early, so that the rest became    */
+/* commands or headers of its own; such a message raises SYNTAX 88.940 and   */
+/* is sent no part of (r[rxsock.smtp.lines.deviation.314]).                  */
 ::method send
   expose stream debug
   use strict arg msg
   if \msg~isA(.smtpmsg) then
     raise syntax 93.948 array(1, 'SMTPMsg')
-  if \self~transact('MAIL FROM:' || msg~from, 2) then return -1
   recipients = msg~recipients
+  call oneLine 'from', msg~from
+  do recipient over recipients
+    call oneLine 'recipient', recipient
+  end
+  call oneLine 'subject', msg~subject
+  if \self~transact('MAIL FROM:' || msg~from, 2) then return -1
   do recipient over recipients
     if \self~transact('RCPT TO:' recipient, 2) then return -1
   end
@@ -163,7 +172,7 @@
     else stream~lineOut('    ' || line)
   end
   stream~lineOut('Subject:' msg~subject)
-  stream~lineOut(msg~content)
+  call data stream, msg~content
   stream~lineOut('.')
   lines = self~reply
   if lines~lastItem~left(1) == '2' then return 0
@@ -177,3 +186,32 @@
   stream~close
   self~reset
   return 0
+
+
+/* Writes text, the content of a message, to stream as lines of DATA: each    */
+/* carriage return, line feed or pair of them ends a line, and a line that    */
+/* starts with a period gets a second one, so that no line of the content     */
+/* ends the message (r[rxsock.smtp.lines.deviation.314]). A line end is       */
+/* written after the last line too, also where the text ends with one.        */
+::routine data
+  use arg stream, text
+  text = text~changeStr('0d0a'x, '0a'x)~translate('0a'x, '0d'x)
+  start = 1
+  do forever
+    at = text~pos('0a'x, start)
+    if at = 0 then line = text~substr(start)
+    else line = text~substr(start, at - start)
+    if line~left(1) == '.' then line = '.' || line
+    stream~lineOut(line)
+    if at = 0 then leave
+    start = at + 1
+  end
+
+/* Raises SYNTAX 88.940 where value's string, the argument called name, has a */
+/* carriage return or a line feed in it.                                      */
+::routine oneLine
+  use arg name, value
+  text = '' || value
+  at = text~verify('0d0a'x, 'M')
+  if at > 0 then raise syntax 88.940 array (name, -
+    'a carriage return or a line feed', "'"text~subChar(at)~c2x"'X")

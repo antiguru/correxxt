@@ -3091,3 +3091,22 @@ ooSockets sockets and its own descriptors were closed in commands already.
 ooRexx r14451 does the same as correxxt (upstream bug #2350), so this entry is
 withdrawn when the pinned revision reaches it. Ruled by the owner on
 2026-12-29.
+
+## 314. Line ends and periods in a mail
+
+`smtp.cls` raises `SYNTAX 88.940` for a message whose `from`, recipients or
+subject hold a carriage return or a line feed, and sends the content line by
+line with every period that starts a line doubled
+([rule](r:rxsock.smtp.lines.deviation.314)). With ooRexx r14436's `smtp.cls`,
+a content of `x`, a line `.` and then `MAIL FROM`, `RCPT TO` and `DATA` lines
+made the test server accept a second message from and to addresses of the
+program's choosing, and `send` answered `0`. Anyone whose text a program puts
+into a mail could add recipients or headers, or send mail as another sender
+through the program's session. ooRexx r14451 does the same as correxxt here
+(upstream bug #2350), so this part is withdrawn when the pinned revision
+reaches it. `mime.cls` stores a content line as it is given, as r14451 does
+too, and writes each run of line ends in a header's value as one blank
+([rule](r:rxsock.mime.headers.deviation.314)), where r14451 writes them as
+they are: a line end in a part's description then starts a header of its own,
+which the SMTP client sends with the message's headers. Ruled by the owner on
+2026-12-29.
