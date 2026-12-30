@@ -4,124 +4,30 @@ on:
 permissions:
   contents: read
 jobs:
-  after:
+  idle:
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache: false
-      - run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
-      - name: Check that reads of a pipe wait for its data
+      - run: cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
+      - name: Processor time of an idle wait
         shell: pwsh
-        timeout-minutes: 3
         run: |
-          $name = 'correxxt-reads-' + [Guid]::NewGuid().ToString()
-          $server = [IO.Pipes.NamedPipeServerStream]::new($name, 'InOut', 1, 'Byte', 'Asynchronous', 4096, 4096)
-          $program = Start-Process ./target/debug/rexx.exe -ArgumentList 'src/correxxt/tests/windows-pipe-reads.rex', "\\.\pipe\$name" -NoNewWindow -PassThru
-          $null = $program.Handle
-          try {
-            if (-not $server.WaitForConnectionAsync().Wait(20000)) { throw 'The program never opened the pipe' }
-            $requests = [IO.StreamReader]::new($server)
-            while ($true) {
-              $request = $requests.ReadLineAsync()
-              if (-not $request.Wait(20000)) { throw 'The program sent no request' }
-              if ($null -eq $request.Result) { break }
-              Start-Sleep -Milliseconds 500
-              if ($request.Result -eq 'close') { break }
-              $bytes = [Text.Encoding]::ASCII.GetBytes($request.Result.Substring(5).Replace('/', "`r`n"))
-              # The program has ended at a check that failed.
-              try { $server.Write($bytes, 0, $bytes.Length) } catch { break }
-            }
-          } finally {
-            $server.Dispose()
-            if (-not $program.WaitForExit(20000)) { $program.Kill(); throw 'The program did not end' }
+          Set-Content idle.rex -Value 'use arg name', 'p = .stream~new(name)', 'call p~open "both"', 'x = p~linein'
+          Set-Content sleep.rex -Value 'call SysSleep 30'
+          foreach ($round in 1..2) {
+            $name = "idle$round"
+            $server = [IO.Pipes.NamedPipeServerStream]::new($name, 'InOut', 1, 'Byte', 'Asynchronous', 4096, 4096)
+            $wait = Start-Process ./target/release/rexx.exe -ArgumentList 'idle.rex', "\\.\pipe\$name" -NoNewWindow -PassThru
+            $sleep = Start-Process ./target/release/rexx.exe -ArgumentList 'sleep.rex' -NoNewWindow -PassThru
+            $server.WaitForConnection()
+            Start-Sleep 2
+            $a = $wait.TotalProcessorTime.TotalMilliseconds; $b = $sleep.TotalProcessorTime.TotalMilliseconds
+            Start-Sleep 20
+            $wait.Refresh(); $sleep.Refresh()
+            "in 20 s: pipe $($wait.TotalProcessorTime.TotalMilliseconds - $a) ms, sleep $($sleep.TotalProcessorTime.TotalMilliseconds - $b) ms, ended $($wait.HasExited)"
+            $server.Dispose(); $null = $wait.WaitForExit(5000); $null = $sleep.WaitForExit(15000)
           }
-          if ($program.ExitCode -ne 0) { throw "Check $($program.ExitCode) of the pipe reads failed" }
-        if: always()
-      - name: Check the counts of a piped standard input
-        shell: pwsh
-        timeout-minutes: 2
-        run: |
-          $start = [Diagnostics.ProcessStartInfo]::new((Resolve-Path ./target/debug/rexx.exe), 'src/correxxt/tests/windows-piped-input.rex')
-          $start.RedirectStandardInput = $true
-          $start.RedirectStandardOutput = $true
-          $program = [Diagnostics.Process]::Start($start)
-          try {
-            foreach ($step in 'send', 'close') {
-              $request = $program.StandardOutput.ReadLineAsync()
-              if (-not $request.Wait(20000)) { throw "The program waited before '$step'" }
-              if ($request.Result -ne $step) { break }
-              Start-Sleep -Milliseconds 500
-              if ($step -eq 'send') { $program.StandardInput.Write("abc`r`n"); $program.StandardInput.Flush() }
-            }
-          } finally {
-            $program.StandardInput.Dispose()
-            if (-not $program.WaitForExit(20000)) { $program.Kill(); throw 'The program did not end' }
-          }
-          if ($program.ExitCode -ne 0) { throw "Check $($program.ExitCode) of the piped standard input failed" }
-        if: always()
-  before:
-    runs-on: windows-2025
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - run: git checkout -q origin/main -- src/correxxt/src src/api/src
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          cache: false
-      - run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
-      - name: Check that reads of a pipe wait for its data
-        shell: pwsh
-        timeout-minutes: 3
-        run: |
-          $name = 'correxxt-reads-' + [Guid]::NewGuid().ToString()
-          $server = [IO.Pipes.NamedPipeServerStream]::new($name, 'InOut', 1, 'Byte', 'Asynchronous', 4096, 4096)
-          $program = Start-Process ./target/debug/rexx.exe -ArgumentList 'src/correxxt/tests/windows-pipe-reads.rex', "\\.\pipe\$name" -NoNewWindow -PassThru
-          $null = $program.Handle
-          try {
-            if (-not $server.WaitForConnectionAsync().Wait(20000)) { throw 'The program never opened the pipe' }
-            $requests = [IO.StreamReader]::new($server)
-            while ($true) {
-              $request = $requests.ReadLineAsync()
-              if (-not $request.Wait(20000)) { throw 'The program sent no request' }
-              if ($null -eq $request.Result) { break }
-              Start-Sleep -Milliseconds 500
-              if ($request.Result -eq 'close') { break }
-              $bytes = [Text.Encoding]::ASCII.GetBytes($request.Result.Substring(5).Replace('/', "`r`n"))
-              # The program has ended at a check that failed.
-              try { $server.Write($bytes, 0, $bytes.Length) } catch { break }
-            }
-          } finally {
-            $server.Dispose()
-            if (-not $program.WaitForExit(20000)) { $program.Kill(); throw 'The program did not end' }
-          }
-          if ($program.ExitCode -ne 0) { throw "Check $($program.ExitCode) of the pipe reads failed" }
-        if: always()
-      - name: Check the counts of a piped standard input
-        shell: pwsh
-        timeout-minutes: 2
-        run: |
-          $start = [Diagnostics.ProcessStartInfo]::new((Resolve-Path ./target/debug/rexx.exe), 'src/correxxt/tests/windows-piped-input.rex')
-          $start.RedirectStandardInput = $true
-          $start.RedirectStandardOutput = $true
-          $program = [Diagnostics.Process]::Start($start)
-          try {
-            foreach ($step in 'send', 'close') {
-              $request = $program.StandardOutput.ReadLineAsync()
-              if (-not $request.Wait(20000)) { throw "The program waited before '$step'" }
-              if ($request.Result -ne $step) { break }
-              Start-Sleep -Milliseconds 500
-              if ($step -eq 'send') { $program.StandardInput.Write("abc`r`n"); $program.StandardInput.Flush() }
-            }
-          } finally {
-            $program.StandardInput.Dispose()
-            if (-not $program.WaitForExit(20000)) { $program.Kill(); throw 'The program did not end' }
-          }
-          if ($program.ExitCode -ne 0) { throw "Check $($program.ExitCode) of the piped standard input failed" }
-        if: always()
