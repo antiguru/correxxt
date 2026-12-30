@@ -247,7 +247,7 @@ fn sys_wait_after_the_api_daemon_started_answers_minus_one() {
 /// What a program wrote before `SysFork`, to standard output and to a stream it has open, is
 /// written once, though both processes go on with the same buffers. The child runs commands and
 /// timers of its own, and queues lines for its parent.
-// spec: util.sysfork.answer
+// spec: util.sysfork.answer util.sysfork.streams.deviation.318
 #[test]
 fn a_forked_child_shares_its_parents_streams_and_queue() {
     let program = "file = .stream~new('lines')\nopened = file~open('write replace')\n\

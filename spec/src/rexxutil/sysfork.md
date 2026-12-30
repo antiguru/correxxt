@@ -2,7 +2,7 @@
 element: "SysFork"
 kind: function
 syntax: "SysFork()"
-deviations: [42]
+deviations: [42, 318]
 rexxref: "Rexx Utilities (RexxUtil) > SysFork (Unix-like systems only)"
 ---
 
@@ -120,6 +120,42 @@ say m~result SysWait() / 256
 child
 done 4
 uninit
+```
+
+r[util.sysfork.streams.deviation.318]
+A stream that is open for writing at the call goes on in both programs at one
+place in its file. A line written before the call is in the file once, and the
+lines that the two write after it follow in the order in which they were
+written. In ooRexx, both programs write what the stream still holds in its
+buffer at the call, so it is in the file twice. Where the buffer is empty, as
+with `NOBUFFER` or after FLUSH, each program writes at a place of its own, and
+one writes over the lines of the other, unless the stream was opened with
+`APPEND`.
+
+```rexx
+s = .stream~new('spec-sysfork-zq.tmp')
+do how over .array~of('write replace', 'write replace nobuffer')
+  say s~open(how)
+  s~lineout('before')
+  if SysFork() = 0 then do
+    s~lineout('child')
+    s~close
+    exit
+  end
+  call SysWait
+  s~lineout('parent')
+  s~close
+  say s~arrayIn~toString('Line', ' ')
+  s~close
+end
+call SysFileDelete 'spec-sysfork-zq.tmp'
+```
+
+```output
+READY:
+before child parent
+READY:
+before child parent
 ```
 
 r[util.sysfork.deviation.42]

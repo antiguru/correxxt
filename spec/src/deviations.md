@@ -459,8 +459,10 @@ results.
 
 SysFork is refused, exit code 120, in a program that a host runs through the
 API, in an activity other than the main one, and in a method or routine that
-native code calls. In a child, the other activities are gone. In ooRexx a child
-with other activities never ends.
+native code calls. In a child, the other activities are gone, and an object whose
+lock one of them held gets no `UNINIT`
+([rule](r:util.sysfork.child.deviation.42)). In ooRexx a child with other
+activities never ends. Ruled by the owner on 2026-12-30.
 
 ## 43. Named RexxUtil semaphores are refused
 
@@ -3145,3 +3147,14 @@ so the program ends with Error 4.1 whatever traps are on. A SAY in a method
 that has replied, on an activity of its own, is ended the same way, and that
 activity takes the HALT; in ooRexx r14436 that SAY keeps waiting, and the
 process does not end. Ruled by the owner on 2026-12-30.
+
+## 318. SysFork: a file that both programs write
+
+A stream that is open for writing when SysFork is called writes each line to its
+file once, and the lines of the two programs follow in the order in which they
+were written ([rule](r:util.sysfork.streams.deviation.318)), as they do in the
+standard output. ooRexx writes a line that the stream's buffer still holds in
+both programs, and where the buffer is empty, one program writes over the lines
+of the other. Whether a line is in the file twice, once or not at all then
+follows from how much was in the buffer at the call. Ruled by the owner on
+2026-12-30.
