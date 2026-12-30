@@ -30,6 +30,10 @@ fn program(fill: char, case: &str) -> String {
 
 /// The peak resident set in KiB of a run of `case` over `x` of `fill`, with
 /// its standard output a pipe that is read from `delay` after the start.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the reader starts a while after the run"
+)]
 fn peak_kib(dir: &Path, fill: char, case: &str, delay: Duration) -> u64 {
     let file = dir.join("case.rex");
     std::fs::write(&file, program(fill, case)).expect("the program is writable");
