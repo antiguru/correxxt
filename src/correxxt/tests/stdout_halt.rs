@@ -945,7 +945,7 @@ fn a_program_forks_while_another_activity_s_say_waits() {
                  {before}\n\
                  alarm = .Alarm~new(0.4, .message~new(.worker~new, 'reads'))\n\
                  if SysFork() = 0 then do\n\
-                 \x20 say 'child'\n\
+                 \x20 say copies('c', 100000)\n\
                  \x20 exit 3\n\
                  end\n\
                  ended = SysWait() / 256\n\
@@ -962,12 +962,45 @@ fn a_program_forks_while_another_activity_s_say_waits() {
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!((code, log.as_str()), (Some(0), "3 said\n"), "{name}");
         if name == "behind" {
-            assert!(written == format!("{said}before\nchild\n"), "{name}");
+            let child = "c".repeat(100_000);
+            assert!(written == format!("{said}before\n{child}\n"), "{name}");
         } else {
-            assert_eq!(written.matches("child\n").count(), 1, "{name}");
-            assert!(written.replacen("child\n", "", 1) == said, "{name}");
+            let (says, forked): (String, String) =
+                written.chars().partition(|&letter| letter == 'x');
+            assert_eq!((says.len(), forked.len()), (200_000, 100_002), "{name}");
         }
     }
+}
+
+/// **A halt that ends SysFork's wait for another activity's SAY makes no child**: the call answers
+/// -1, and the HALT is raised once, in the one process.
+// spec: util.sysfork.answer
+#[test]
+fn a_signal_ends_a_fork_that_waits_for_another_activity_s_say() {
+    let dir = fixture(
+        "say-fork-halted",
+        "call on halt name h\n\
+         says = .worker~new~start('says')\n\
+         call SysSleep 0.3\n\
+         say 'before'\n\
+         call lineout 'begun', 'x'; call lineout 'begun'\n\
+         pid = SysFork()\n\
+         call lineout 'log', pid\n\
+         exit\n\
+         h: call lineout 'log', 'halt at' sigl; return\n\
+         ::class worker\n\
+         ::method says\n\
+         \x20 signal on halt name ended\n\
+         \x20 say copies('x', 200000)\n\
+         ended: return\n",
+    );
+    let ended = run(&dir, None);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        ended.log, "halt at 6\n-1\n",
+        "{:?} {}",
+        ended.code, ended.stderr
+    );
 }
 
 /// **A halt of a SAY that waits for another activity's SAY drops its own line alone**: one

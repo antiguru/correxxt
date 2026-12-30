@@ -123,15 +123,16 @@ impl Interp {
         self.output_moves.writing.unwrap_or(0)
     }
 
-    /// Leaves to the parent, in a forked process, the moved writes that last and what the program
-    /// has written behind them: the parent has the threads that write the one and the buffers that
-    /// hold the other.
+    /// Whether the program has written something that waits in its buffer behind a moved write.
+    pub(crate) fn output_waits_behind_a_moved_write(&self) -> bool {
+        (self.output_moved_lasts(0) && !self.out.is_empty())
+            || (self.output_moved_lasts(1) && !self.trace.is_empty())
+    }
+
+    /// Leaves the moved writes that last to the parent, in a forked process: the threads that make
+    /// them are the parent's.
     pub(crate) fn leave_moved_output(&mut self) {
-        for (which, held) in [&mut self.out, &mut self.trace].into_iter().enumerate() {
-            if self.output_moves.lasting[which].take().is_some() {
-                held.clear();
-            }
-        }
+        self.output_moves.lasting = Default::default();
     }
 
     /// Whether a moved write to `which` still lasts.
