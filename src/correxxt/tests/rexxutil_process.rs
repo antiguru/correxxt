@@ -305,7 +305,7 @@ fn a_forked_child_leaves_what_another_activity_waits_for_to_its_parent() {
         read.0 = 1\ncall SockListen read.1, 1\n\
         return SockSelect('read.', , , 1)\n";
     let (mut command, dir) = rexx("fork-pending", program);
-    let output = command.output().expect("rexx runs");
+    let output = command.current_dir(&dir).output().expect("rexx runs");
     std::fs::remove_dir_all(&dir).expect("remove the fixture");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
@@ -329,7 +329,7 @@ fn a_forked_child_leaves_a_copy_that_waits_to_its_parent() {
         say copy~result linein('t')\n\
         ::class worker\n::method copies\nreturn SysFileCopy('f', 't')\n";
     let (mut command, dir) = rexx("fork-copies", program);
-    let output = command.output().expect("rexx runs");
+    let output = command.current_dir(&dir).output().expect("rexx runs");
     std::fs::remove_dir_all(&dir).expect("remove the fixture");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
