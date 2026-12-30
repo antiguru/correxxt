@@ -1262,6 +1262,10 @@ fn sigint_during_a_long_library_method_halts_at_the_end_of_its_clause() {
     );
 }
 
+/// How often a loop runs its long clause: often enough that no machine is done with the loop
+/// before the signal comes, which ends it.
+const TURNS: u32 = 2000;
+
 /// SIGINT during a loop over `clause`, which takes some milliseconds, after
 /// the assignments of `setup`: the halt is taken at the clause it finds
 /// running, and not at the call after it, which looks for one.
@@ -1269,7 +1273,7 @@ fn halts_a_long_clause(name: &str, setup: &str, clause: &str) {
     halts_after(
         name,
         &format!(
-            "{setup}\nsay 'a'; call SysSleep 0.01\ndo i = 1 to 200\n  {clause}\n  \
+            "{setup}\nsay 'a'; call SysSleep 0.01\ndo i = 1 to {TURNS}\n  {clause}\n  \
              y = abs(1)\nend\nsay 'b'\n"
         ),
         "a\n",
@@ -1355,7 +1359,7 @@ fn sigint_during_a_long_tail_halts_at_the_end_of_its_instruction() {
             name,
             &format!(
                 "c = copies('a', 30000000); o = .k~new(c)\nsay 'a'; call SysSleep 0.01\n\
-                 do i = 1 to 200\n  {call}\nend\nsay 'b'\nexit\nr:\n  {clause}\n  \
+                 do i = 1 to {TURNS}\n  {call}\nend\nsay 'b'\nexit\nr:\n  {clause}\n  \
                  y = abs(1)\n  return\n::class k\n::method init\n  expose c\n  \
                  use arg c\n::method m\n  expose c s.c\n  y = abs(1)\n",
             ),
