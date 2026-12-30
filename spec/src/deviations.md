@@ -447,7 +447,7 @@ appears here and not in ooRexx. Where ooRexx's write that waits is a SAY, or the
 HALT is not trapped, ooRexx stops there with the same code; where it is a
 CHAROUT or LINEOUT under `CALL ON HALT` or `SIGNAL ON HALT`, ooRexx's trap takes
 that signal and the program goes on to the exit code it reaches. These three
-sentences are proposed, not yet ruled by the owner.
+sentences were ruled by the owner on 2026-12-30.
 
 ## 41. A damaged compiled image
 
@@ -3144,4 +3144,4 @@ monitor that writes the SAY's line, where no trap of the program reaches it,
 so the program ends with Error 4.1 whatever traps are on. A SAY in a method
 that has replied, on an activity of its own, is ended the same way, and that
 activity takes the HALT; in ooRexx r14436 that SAY keeps waiting, and the
-process does not end. Proposed, not yet ruled by the owner.
+process does not end. Ruled by the owner on 2026-12-30.
