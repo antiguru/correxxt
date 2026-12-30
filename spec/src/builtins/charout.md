@@ -159,7 +159,10 @@ r[bif.charout.fail]
 When the stream cannot be written, CHAROUT writes nothing, answers the number
 of characters of `string`, and raises [NOTREADY](r:bif.index.stream.notready).
 That is the case when the name cannot be opened for writing, as a name in a
-directory that does not exist, or a directory, and when the name is `STDIN`.
+directory that does not exist, or a directory, and when the name is `STDIN`. A
+write that fails partway, as on a full disk, at a file size limit or to a
+reader that closes, answers the count of all its characters as in ooRexx, and
+so does one that a halt breaks off.
 A `start` below 1 raises `SYNTAX 40.14` all the same, as [the start
 rule](r:bif.index.stream.start) says. A valid `start` given with the name
 `STDIN` is not checked further (see [the transient
@@ -214,8 +217,22 @@ until it has ended, as LINEOUT's does. The characters of one write stay
 together: another activity's write, read or close of the same stream object
 waits for it, and the write is made as one call of the system, so that what the
 system writes in one piece, such as an append or a short write to a pipe, stays
-in one piece. A halt that comes during the write is raised once the write has
-ended. A test shows this, since the wait needs a reader outside the program.
+in one piece. A halt that comes during a write to a file is raised once the
+write has ended. A halt ends a write to a pipe or FIFO that waits for room, a
+halt that a signal asks for as well as a `halt` of the activity's message or one
+that native code asks for, as a write that fails: CHAROUT answers the count of
+all its characters and LINEOUT 1, the state is `ERROR` with the system's reason
+for the interrupted write, NOTREADY is raised, and the clause that waited takes
+the HALT ahead of its NOTREADY, as for [the standard
+output](r:bif.charout.std.halt) (Deviation 10). Once the halt has come, the write
+goes on as long as the pipe has room again within half a second of the last time
+it had room. A pipe reports room only for `PIPE_BUF` bytes, on Linux once a
+whole page of it is free, so a reader that takes 1 KiB every 50 ms makes room
+every 200 ms and its write is written whole, and the HALT is taken once it has
+ended. How many of the characters reached a pipe whose reader reads nothing is
+not specified, and those that did stay there for its reader. ooRexx goes on
+waiting. A test shows this, since the wait needs a reader outside the
+program.
 
 ## The standard streams
 

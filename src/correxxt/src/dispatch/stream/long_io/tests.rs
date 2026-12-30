@@ -28,3 +28,33 @@ fn which_writes_run_apart() {
     assert!(runs_apart(&pipe, 1));
     drop(reader);
 }
+
+/// **A halted write to a pipe is signalled until it has ended**, more slowly once
+/// [`super::super::FIFO_HALT_TRIES`] signals have not ended it, and stays told to stop, so that a
+/// write that a reader lets go on for a while after the halt stops once the pipe takes nothing
+/// more. No signal goes out before a halt.
+#[test]
+#[cfg(unix)]
+fn a_halted_write_is_signalled_until_it_ends() {
+    let mut halting = Halting {
+        stop: Arc::new(AtomicBool::new(false)),
+        writer: Arc::new(Mutex::new(None)),
+        tries: 0,
+    };
+    assert_eq!(signal_writer(&mut halting, false), None);
+    assert!(!halting.stop.load(Ordering::SeqCst));
+    assert_eq!(
+        signal_writer(&mut halting, true),
+        Some(super::super::FIFO_HALT_PAUSE)
+    );
+    for _ in 1..super::super::FIFO_HALT_TRIES {
+        assert_eq!(
+            signal_writer(&mut halting, false),
+            Some(super::super::FIFO_HALT_PAUSE)
+        );
+    }
+    for _ in 0..1000 {
+        assert_eq!(signal_writer(&mut halting, false), Some(SLOW_HALT_PAUSE));
+        assert!(halting.stop.load(Ordering::SeqCst));
+    }
+}
