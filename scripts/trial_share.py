@@ -12,7 +12,6 @@ for f, r, a in (("GetProcessTimes", w.BOOL, [w.HANDLE] + [ctypes.POINTER(w.FILET
                 ("CreateNamedPipeW", w.HANDLE, [w.LPCWSTR] + [w.DWORD] * 6 + [w.LPVOID]),
                 ("CreateFileW", w.HANDLE, [w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE])):
     getattr(k, f).restype, getattr(k, f).argtypes = r, a
-faulthandler.dump_traceback_later(40, repeat=True)
 engines = [a.split("=", 1) for a in sys.argv[1:]]
 work = Path(tempfile.mkdtemp())
 now = time.perf_counter
@@ -52,15 +51,15 @@ def rest(p, seconds=15):
 # Each case: the messages the server writes, what the program does, and what it says.
 SHOW = "say {0} '|' p~state p~description~word(1)\n"
 cases = {
-  "whole line": ([b"abc\r\n"], "x = p~linein; say '['x']'\n"),
-  "two lines in one message": ([b"c\r\nd\r\n"], "x = p~linein; say '['x']'\nx = p~linein; say '['x']'\n"),
-  "a line in two messages": ([b"c", b"d\r\n"], "x = p~linein; say '['x']'\n"),
-  "charin 2 of 2": ([b"ab"], "x = p~charin(, 2); say '['x']'\n"),
-  "charin 1 of 3, then 2": ([b"abc"], "x = p~charin; say '['x']' p~state\nx = p~charin(, 2); say '['x']'\n"),
-  "chars, then charin 3": ([b"abc"], "x = p~chars; say x p~state\nx = p~charin(, 3); say '['x']'\n"),
-  "lines, then linein": ([b"abc\r\n"], "x = p~lines; say x p~state\nx = p~linein; say '['x']'\n"),
-  "line of 9000": ([b"x" * 9000 + b"\r\n"], "x = p~linein; say length(x)\n"),
-  "charin 100 of 9000": ([b"y" * 9000], "x = p~charin(, 100); say length(x) p~state\nx = p~charin(, 8900); say length(x)\n"),
+  "whole line": ([b"abc\r\n"], "v = p~linein; say '[' || v || ']'\n"),
+  "two lines in one message": ([b"c\r\nd\r\n"], "v = p~linein; say '[' || v || ']'\nx = p~linein; say '[' || v || ']'\n"),
+  "a line in two messages": ([b"c", b"d\r\n"], "v = p~linein; say '[' || v || ']'\n"),
+  "charin 2 of 2": ([b"ab"], "v = p~charin(, 2); say '[' || v || ']'\n"),
+  "charin 1 of 3, then 2": ([b"abc"], "v = p~charin; say '[' || v || ']' p~state\nx = p~charin(, 2); say '[' || v || ']'\n"),
+  "chars, then charin 3": ([b"abc"], "v = p~chars; say v p~state\nx = p~charin(, 3); say '[' || v || ']'\n"),
+  "lines, then linein": ([b"abc\r\n"], "v = p~lines; say v p~state\nx = p~linein; say '[' || v || ']'\n"),
+  "line of 9000": ([b"x" * 9000 + b"\r\n"], "v = p~linein; say length(v)\n"),
+  "charin 100 of 9000": ([b"y" * 9000], "v = p~charin(, 100); say length(v) p~state\nx = p~charin(, 8900); say length(v)\n"),
 }
 def run(exe, messages, act, machine, mode):
     global count
