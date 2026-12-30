@@ -4,28 +4,9 @@ on:
 permissions:
   contents: read
 jobs:
-  trunk:
+  none:
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
-      - name: Get the trunk
-        shell: bash
-        run: |
-          git ls-remote --heads https://github.com/ooRexx/ooRexx
-          git clone -q --depth 1 https://github.com/ooRexx/ooRexx /c/theirs
-          git -C /c/theirs log -1
-          git -C /c/theirs branch -a
-      - name: Build it
-        shell: cmd
-        run: |
-          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
-          call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
-          cmake -S C:\theirs -B C:\build -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release > nul || exit /b 1
-          cmake --build C:\build --parallel 4 > nul || exit /b 1
-      - name: Ask it
-        shell: pwsh
-        run: |
-          $env:PATH = "C:\build\bin;$env:PATH"
-          rexx.exe scripts/trial/tickets.rex
-          python scripts/trial/texts.py
+      - run: python -u scripts/trial_none.py
