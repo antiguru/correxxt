@@ -47,6 +47,13 @@ call ask 'send ~op/'
 if pipe~chars \== 1 then call fail 22
 if \waited() then call fail 23
 if pipe~linein \== 'op' then call fail 24
+/* A line that is longer than any one read of the pipe. */
+long = copies('x', 9000)
+call ask 'send' long'/'
+if pipe~linein \== long then call fail 37
+call ask 'send' long
+if pipe~charin(, 100) \== copies('x', 100) then call fail 38
+if pipe~charin(, 8900) \== copies('x', 8900) then call fail 39
 /* A command runs to its end while another activity waits. */
 reading = .reader~new~start('read', pipe, 'LINEIN')
 call SysSleep 0.2

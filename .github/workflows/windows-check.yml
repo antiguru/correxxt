@@ -363,6 +363,7 @@ jobs:
           Test-Reads 'Message' '.'
           # Through the file server, as a pipe of another machine.
           Test-Reads 'Byte' 'localhost'
+          Test-Reads 'Message' 'localhost'
 
       - name: Check the counts of a piped standard input
         shell: pwsh
