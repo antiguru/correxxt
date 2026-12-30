@@ -136,5 +136,38 @@
 <a href=#136 id=136 data-nosnippet>136</a>            );
 <a href=#137 id=137 data-nosnippet>137</a>        }
 <a href=#138 id=138 data-nosnippet>138</a>    }
-<a href=#139 id=139 data-nosnippet>139</a>}
+<a href=#139 id=139 data-nosnippet>139</a>
+<a href=#140 id=140 data-nosnippet>140</a>    <span class="doccomment">/// SysFork is refused where main runs above another activity's wait, as it does when no thread
+<a href=#141 id=141 data-nosnippet>141</a>    /// is left: that activity's frames would be the child's. Main goes on, and so does the wait.
+<a href=#142 id=142 data-nosnippet>142</a>    </span><span class="comment">// spec: util.sysfork.deviation.42
+<a href=#143 id=143 data-nosnippet>143</a>    </span><span class="attr">#[test]
+<a href=#144 id=144 data-nosnippet>144</a>    </span><span class="kw">fn </span>main_above_another_activitys_wait_cannot_fork() {
+<a href=#145 id=145 data-nosnippet>145</a>        <span class="kw">let </span>source = <span class="string">"sem = .EventSemaphore~new\n\
+<a href=#146 id=146 data-nosnippet>146</a>             sorts = .sorts~new~start('go', sem)\n\
+<a href=#147 id=147 data-nosnippet>147</a>             call SysSleep 0.1\n\
+<a href=#148 id=148 data-nosnippet>148</a>             signal on syntax\n\
+<a href=#149 id=149 data-nosnippet>149</a>             say 'forked' SysFork()\n\
+<a href=#150 id=150 data-nosnippet>150</a>             exit\n\
+<a href=#151 id=151 data-nosnippet>151</a>             syntax: say condition('o')~message\n\
+<a href=#152 id=152 data-nosnippet>152</a>             sem~post\n\
+<a href=#153 id=153 data-nosnippet>153</a>             say sorts~result SysWait()\n\
+<a href=#154 id=154 data-nosnippet>154</a>             ::class sorts\n::method go\nuse arg sem\n\
+<a href=#155 id=155 data-nosnippet>155</a>             .array~of(2, 1)~sortWith(.waits~new(sem))\nreturn 'sorted'\n\
+<a href=#156 id=156 data-nosnippet>156</a>             ::class waits subclass Comparator\n\
+<a href=#157 id=157 data-nosnippet>157</a>             ::method init\nexpose sem\nuse arg sem\n\
+<a href=#158 id=158 data-nosnippet>158</a>             ::method compare\nexpose sem\nsem~wait\nreturn 1\n"</span>;
+<a href=#159 id=159 data-nosnippet>159</a>        <span class="kw">let </span>outcome = <span class="kw">crate</span>::run_program_without_threads(
+<a href=#160 id=160 data-nosnippet>160</a>            source,
+<a href=#161 id=161 data-nosnippet>161</a>            <span class="kw">crate</span>::Invocation::none().with_forked_end(|outcome| outcome.exit_code),
+<a href=#162 id=162 data-nosnippet>162</a>            <span class="kw">crate</span>::INTERPRETER_STACK_BYTES,
+<a href=#163 id=163 data-nosnippet>163</a>        );
+<a href=#164 id=164 data-nosnippet>164</a>        <span class="macro">assert_eq!</span>(
+<a href=#165 id=165 data-nosnippet>165</a>            String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stdout),
+<a href=#166 id=166 data-nosnippet>166</a>            <span class="string">"Failure in system service: SysFork cannot make a child process while another activity \
+<a href=#167 id=167 data-nosnippet>167</a>             waits below it on the same thread.\nsorted -1\n"</span>,
+<a href=#168 id=168 data-nosnippet>168</a>            <span class="string">"{}"</span>,
+<a href=#169 id=169 data-nosnippet>169</a>            String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stderr)
+<a href=#170 id=170 data-nosnippet>170</a>        );
+<a href=#171 id=171 data-nosnippet>171</a>    }
+<a href=#172 id=172 data-nosnippet>172</a>}
 </code></pre></div></section></main></body></html>

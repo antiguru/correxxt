@@ -177,6 +177,7 @@
 <pre><code>SysWait()
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysWait (Unix-like systems only)</p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-10">D10</a></p>
 <p>SysWait waits for a child process that the program has made with
 <a href="sysfork.html">SysFork</a> to end, and answers what the system reports about it
 (<a href="sysfork.html#r-util.sysfork.answer">the rule</a>). A call answers <code>-1</code> when there is no child
@@ -217,6 +218,57 @@ end
 </code></pre>
 <pre><code class="language-output">-1
 -1
+</code></pre>
+<h2 id="while-it-waits"><a class="header" href="#while-it-waits">While it waits</a></h2>
+<div class="rule" id="r-util.syswait.waiting"><a href="#r-util.syswait.waiting">[util.syswait.waiting]</a></div>
+<p>The other activities run while SysWait waits. SysWait waits for any child of the
+program, so it can take the child of a command that another activity runs
+meanwhile, as in ooRexx: SysWait then answers what the system reports about that
+child, and the command's return code is <code>-1</code>
+(<a href="../environment/commands.html#r-env.commands.rc.reaped">the rule</a>).</p>
+<div class="rule" id="r-util.syswait.deviation.10"><a href="#r-util.syswait.deviation.10">[util.syswait.deviation.10]</a> <a class="deviation-link" href="../deviations.html#deviation-10">Deviation 10</a></div>
+<p>A HALT, whether a signal, a
+message's <code>halt</code> or native code asks for it, ends the wait at once, as <a href="../concurrency/halt.html#r-conc.halt.deviation.10">the rule
+for the waits a HALT ends</a> says: SysWait answers <code>-1</code>,
+and the clause that called it finishes before the HALT is taken. The child is
+still there, and a later SysWait answers for it. In the example a shell starts a
+child and then becomes the interpreter, whose child it is. In ooRexx only a
+signal's HALT ends the wait, and only in the activity that the program began on
+(<a href="../deviations.html#deviation-10">Deviation 10</a>).</p>
+<pre><code class="language-rexx">f = SysTempFileName('c1zqsw????.rex')
+do line over .resources~halted
+  call lineout f, line
+end
+call lineout f
+address system '(sleep 2; exit 3) &amp; exec rexx' f with output stem out.
+do i = 1 to out.0
+  say out.i
+end
+call SysFileDelete f
+::resource halted
+waits = .waits~new~start('go')
+do until .local~waiting = 1; call SysSleep 0.01; end
+call SysSleep 0.2
+say 'this activity runs, and the wait has ended:' waits~completed
+say 'halted:' waits~halt('enough')
+say waits~result
+say 'the child ended with' SysWait() / 256
+exit
+::class waits
+::method go
+  signal on halt
+  answer = 'none'
+  .local~waiting = 1
+  answer = SysWait()
+  return 'not halted' answer
+halt:
+  return 'answered' answer
+::END
+</code></pre>
+<pre><code class="language-output">this activity runs, and the wait has ended: 0
+halted: 1
+answered -1
+the child ended with 3
 </code></pre>
 
                     </main>

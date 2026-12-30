@@ -177,7 +177,7 @@
 <pre><code>SysFileCopy(source, target)
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysFileCopy</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-265">D265</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-10">D10</a>, <a href="../deviations.html#deviation-265">D265</a></p>
 <p>SysFileCopy copies the bytes of a file to another file. It answers <code>0</code> when
 the copy was made and a number that is not zero when it was not. Both names
 are read as <a href="index.html">the chapter page</a> says for every name.</p>
@@ -278,6 +278,42 @@ address system 'rm -f c1zqcta c1zqctb c1zqctn'
 <p>A copy of a file that holds a megabyte or more lets the other activities run
 until it has ended, and so does SysFileMove of such a file. A halt that comes
 during it is raised once the call has answered.</p>
+<div class="rule" id="r-util.sysfilecopy.waiting"><a href="#r-util.sysfilecopy.waiting">[util.sysfilecopy.waiting]</a></div>
+<p>A copy from or to a named pipe, or a device such as a terminal, waits for the
+program at the pipe's other end, or for what is typed. The other activities run
+meanwhile.</p>
+<div class="rule" id="r-util.sysfilecopy.deviation.10"><a href="#r-util.sysfilecopy.deviation.10">[util.sysfilecopy.deviation.10]</a> <a class="deviation-link" href="../deviations.html#deviation-10">Deviation 10</a></div>
+<p>A HALT, whether a signal, a message's <code>halt</code> or native code asks for
+it, ends such a copy at once, as <a href="../concurrency/halt.html#r-conc.halt.deviation.10">the rule for the waits a HALT
+ends</a> says: SysFileCopy answers <code>4</code>, the system's number
+of an interrupted call, and the clause that called it finishes before the HALT is
+taken. A <code>target</code> that the copy had begun to write keeps what it has. In ooRexx only a
+signal's HALT ends the copy, and only in the activity that the program began on
+(<a href="../deviations.html#deviation-10">Deviation 10</a>).</p>
+<pre><code class="language-rexx">address system 'mkfifo c1zqcwp'
+copies = .copies~new~start('copy')
+do until .local~copying = 1; call SysSleep 0.01; end
+call SysSleep 0.2
+say 'this activity runs, and the copy has ended:' copies~completed
+say 'halted:' copies~halt('enough')
+say copies~result
+say 'the target is there:' SysFileExists('c1zqcwt')
+call SysFileDelete 'c1zqcwp'
+::class copies
+::method copy
+  signal on halt
+  answer = 'none'
+  .local~copying = 1
+  answer = SysFileCopy('c1zqcwp', 'c1zqcwt')
+  return 'not halted' answer
+halt:
+  return 'answered' answer
+</code></pre>
+<pre><code class="language-output">this activity runs, and the copy has ended: 0
+halted: 1
+answered 4
+the target is there: 0
+</code></pre>
 <div class="rule" id="r-util.sysfilecopy.attributes.set-id"><a href="#r-util.sysfilecopy.attributes.set-id">[util.sysfilecopy.attributes.set-id]</a></div>
 <p>A <code>target</code> that the call makes has neither the set-user-id nor the
 set-group-id bit, whatever its source has; nor has a file that SysFileMove

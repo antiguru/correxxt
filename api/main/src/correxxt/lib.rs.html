@@ -5883,211 +5883,216 @@
 <a href=#5883 id=5883 data-nosnippet>5883</a>        status_from_error = <span class="bool-val">false</span>;
 <a href=#5884 id=5884 data-nosnippet>5884</a>    }
 <a href=#5885 id=5885 data-nosnippet>5885</a>
-<a href=#5886 id=5886 data-nosnippet>5886</a>    <span class="comment">// Read after the activities above, so a collection or a refused chunk
-<a href=#5887 id=5887 data-nosnippet>5887</a>    // inside one is counted: `run_program_collect_every_alloc` decides that its
-<a href=#5888 id=5888 data-nosnippet>5888</a>    // mode ran from `collections`.
-<a href=#5889 id=5889 data-nosnippet>5889</a>    </span><span class="kw">let </span>stack = interp.stack_span();
-<a href=#5890 id=5890 data-nosnippet>5890</a>    <span class="kw">let </span>collections = interp.heap.collections_performed() - interp.collections_before_program;
-<a href=#5891 id=5891 data-nosnippet>5891</a>    <span class="kw">let </span>chunks_refused = interp.chunks_refused;
-<a href=#5892 id=5892 data-nosnippet>5892</a>    <span class="attr">#[cfg(test)]
-<a href=#5893 id=5893 data-nosnippet>5893</a>    </span><span class="kw">crate</span>::dispatch::library::note_callback_takes(interp.baton.takes());
-<a href=#5894 id=5894 data-nosnippet>5894</a>    <span class="attr">#[cfg(test)]
-<a href=#5895 id=5895 data-nosnippet>5895</a>    </span><span class="kw">crate</span>::timer::note_busy_claims(interp.baton.busy_claims());
-<a href=#5896 id=5896 data-nosnippet>5896</a>    <span class="attr">#[cfg(test)]
-<a href=#5897 id=5897 data-nosnippet>5897</a>    </span><span class="kw">crate</span>::scheduler::note_abandoned_held(<span class="kw-2">&amp;</span>interp.activities);
-<a href=#5898 id=5898 data-nosnippet>5898</a>
-<a href=#5899 id=5899 data-nosnippet>5899</a>    Outcome {
-<a href=#5900 id=5900 data-nosnippet>5900</a>        exit_code,
-<a href=#5901 id=5901 data-nosnippet>5901</a>        result: returned,
-<a href=#5902 id=5902 data-nosnippet>5902</a>        number,
-<a href=#5903 id=5903 data-nosnippet>5903</a>        error,
-<a href=#5904 id=5904 data-nosnippet>5904</a>        status_from_error,
-<a href=#5905 id=5905 data-nosnippet>5905</a>        stdout: std::mem::take(<span class="kw-2">&amp;mut </span>interp.out),
-<a href=#5906 id=5906 data-nosnippet>5906</a>        stderr: std::mem::take(<span class="kw-2">&amp;mut </span>interp.trace),
-<a href=#5907 id=5907 data-nosnippet>5907</a>        stack,
-<a href=#5908 id=5908 data-nosnippet>5908</a>        collections,
-<a href=#5909 id=5909 data-nosnippet>5909</a>        <span class="attr">#[cfg(test)]
-<a href=#5910 id=5910 data-nosnippet>5910</a>        </span>peak_body_bytes: interp.heap.peak_body_bytes(),
-<a href=#5911 id=5911 data-nosnippet>5911</a>        <span class="attr">#[cfg(test)]
-<a href=#5912 id=5912 data-nosnippet>5912</a>        </span>failure_level_roots: interp.failure_level_roots,
-<a href=#5913 id=5913 data-nosnippet>5913</a>        chunks_refused,
-<a href=#5914 id=5914 data-nosnippet>5914</a>        sim: interp.sim_report(),
-<a href=#5915 id=5915 data-nosnippet>5915</a>        <span class="attr">#[cfg(feature = <span class="string">"pinning"</span>)]
-<a href=#5916 id=5916 data-nosnippet>5916</a>        </span>pinning: interp.pinning.take(<span class="kw-2">&amp;</span>interp.activity.pins),
-<a href=#5917 id=5917 data-nosnippet>5917</a>        <span class="attr">#[cfg(feature = <span class="string">"sharing"</span>)]
-<a href=#5918 id=5918 data-nosnippet>5918</a>        </span>sharing: {
-<a href=#5919 id=5919 data-nosnippet>5919</a>            <span class="kw">let </span>[bootstrap, program] = interp.heap.sharing_counts();
-<a href=#5920 id=5920 data-nosnippet>5920</a>            SharingReport { bootstrap, program }
-<a href=#5921 id=5921 data-nosnippet>5921</a>        },
-<a href=#5922 id=5922 data-nosnippet>5922</a>    }
-<a href=#5923 id=5923 data-nosnippet>5923</a>}
-<a href=#5924 id=5924 data-nosnippet>5924</a>
-<a href=#5925 id=5925 data-nosnippet>5925</a><span class="doccomment">/// What only takes memory of an interpreter that has ended: its class model
-<a href=#5926 id=5926 data-nosnippet>5926</a>/// and its parsed programs, which are most of the time a short run takes to
-<a href=#5927 id=5927 data-nosnippet>5927</a>/// free. Everything else of the interpreter, which closes files and libraries,
-<a href=#5928 id=5928 data-nosnippet>5928</a>/// is dropped before its outcome is answered.
-<a href=#5929 id=5929 data-nosnippet>5929</a></span><span class="kw">struct </span>Ballast {
-<a href=#5930 id=5930 data-nosnippet>5930</a>    _object_model: <span class="prelude-ty">Option</span>&lt;dispatch::ObjectModel&gt;,
-<a href=#5931 id=5931 data-nosnippet>5931</a>    _programs: plan::Programs,
-<a href=#5932 id=5932 data-nosnippet>5932</a>}
-<a href=#5933 id=5933 data-nosnippet>5933</a>
-<a href=#5934 id=5934 data-nosnippet>5934</a><span class="macro">thread_local!</span> {
-<a href=#5935 id=5935 data-nosnippet>5935</a>    <span class="doccomment">/// The [`Ballast`] of the last interpreter to end on this thread with nothing
-<a href=#5936 id=5936 data-nosnippet>5936</a>    /// in flight, freed once its outcome has been delivered, or when the next one
-<a href=#5937 id=5937 data-nosnippet>5937</a>    /// ends here.
-<a href=#5938 id=5938 data-nosnippet>5938</a>    </span><span class="kw">static </span>ENDED: std::cell::RefCell&lt;<span class="prelude-ty">Option</span>&lt;Ballast&gt;&gt; = <span class="kw">const </span>{ std::cell::RefCell::new(<span class="prelude-val">None</span>) };
-<a href=#5939 id=5939 data-nosnippet>5939</a>}
-<a href=#5940 id=5940 data-nosnippet>5940</a>
-<a href=#5941 id=5941 data-nosnippet>5941</a><span class="doccomment">/// Frees the [`Ballast`] this thread holds, if any.
-<a href=#5942 id=5942 data-nosnippet>5942</a></span><span class="kw">fn </span>free_ended() {
-<a href=#5943 id=5943 data-nosnippet>5943</a>    <span class="kw">let </span>ballast = ENDED.with(|ended| ended.borrow_mut().take());
-<a href=#5944 id=5944 data-nosnippet>5944</a>    drop(ballast);
-<a href=#5945 id=5945 data-nosnippet>5945</a>}
-<a href=#5946 id=5946 data-nosnippet>5946</a>
-<a href=#5947 id=5947 data-nosnippet>5947</a><span class="doccomment">/// The program an embedding instance's root activity runs: the native call
-<a href=#5948 id=5948 data-nosnippet>5948</a>/// it waits in, which the thread that created the instance acts as until
-<a href=#5949 id=5949 data-nosnippet>5949</a>/// `Terminate`. A halt that finds it running is taken quietly.
-<a href=#5950 id=5950 data-nosnippet>5950</a></span><span class="kw">const </span>INSTANCE_ROOT: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"signal on halt name done\n\
-<a href=#5951 id=5951 data-nosnippet>5951</a>call WAIT\n\
-<a href=#5952 id=5952 data-nosnippet>5952</a>done:\n\
-<a href=#5953 id=5953 data-nosnippet>5953</a>exit\n\
-<a href=#5954 id=5954 data-nosnippet>5954</a>::routine WAIT external 'LIBRARY REXXEMBEDDING WAIT'\n"</span>;
-<a href=#5955 id=5955 data-nosnippet>5955</a>
-<a href=#5956 id=5956 data-nosnippet>5956</a><span class="doccomment">/// The name the root program's library is registered under.
-<a href=#5957 id=5957 data-nosnippet>5957</a></span><span class="kw">const </span>INSTANCE_LIBRARY: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"REXXEMBEDDING"</span>;
+<a href=#5886 id=5886 data-nosnippet>5886</a>    <span class="attr">#[cfg(any(unix, windows))]
+<a href=#5887 id=5887 data-nosnippet>5887</a>    </span>interp.drop_external_waits();
+<a href=#5888 id=5888 data-nosnippet>5888</a>
+<a href=#5889 id=5889 data-nosnippet>5889</a>    <span class="comment">// Read after the activities above, so a collection or a refused chunk
+<a href=#5890 id=5890 data-nosnippet>5890</a>    // inside one is counted: `run_program_collect_every_alloc` decides that its
+<a href=#5891 id=5891 data-nosnippet>5891</a>    // mode ran from `collections`.
+<a href=#5892 id=5892 data-nosnippet>5892</a>    </span><span class="kw">let </span>stack = interp.stack_span();
+<a href=#5893 id=5893 data-nosnippet>5893</a>    <span class="kw">let </span>collections = interp.heap.collections_performed() - interp.collections_before_program;
+<a href=#5894 id=5894 data-nosnippet>5894</a>    <span class="kw">let </span>chunks_refused = interp.chunks_refused;
+<a href=#5895 id=5895 data-nosnippet>5895</a>    <span class="attr">#[cfg(test)]
+<a href=#5896 id=5896 data-nosnippet>5896</a>    </span><span class="kw">crate</span>::dispatch::library::note_callback_takes(interp.baton.takes());
+<a href=#5897 id=5897 data-nosnippet>5897</a>    <span class="attr">#[cfg(test)]
+<a href=#5898 id=5898 data-nosnippet>5898</a>    </span><span class="kw">crate</span>::timer::note_busy_claims(interp.baton.busy_claims());
+<a href=#5899 id=5899 data-nosnippet>5899</a>    <span class="attr">#[cfg(test)]
+<a href=#5900 id=5900 data-nosnippet>5900</a>    </span><span class="kw">crate</span>::scheduler::note_abandoned_held(<span class="kw-2">&amp;</span>interp.activities);
+<a href=#5901 id=5901 data-nosnippet>5901</a>
+<a href=#5902 id=5902 data-nosnippet>5902</a>    Outcome {
+<a href=#5903 id=5903 data-nosnippet>5903</a>        exit_code,
+<a href=#5904 id=5904 data-nosnippet>5904</a>        result: returned,
+<a href=#5905 id=5905 data-nosnippet>5905</a>        number,
+<a href=#5906 id=5906 data-nosnippet>5906</a>        error,
+<a href=#5907 id=5907 data-nosnippet>5907</a>        status_from_error,
+<a href=#5908 id=5908 data-nosnippet>5908</a>        stdout: std::mem::take(<span class="kw-2">&amp;mut </span>interp.out),
+<a href=#5909 id=5909 data-nosnippet>5909</a>        stderr: std::mem::take(<span class="kw-2">&amp;mut </span>interp.trace),
+<a href=#5910 id=5910 data-nosnippet>5910</a>        stack,
+<a href=#5911 id=5911 data-nosnippet>5911</a>        collections,
+<a href=#5912 id=5912 data-nosnippet>5912</a>        <span class="attr">#[cfg(test)]
+<a href=#5913 id=5913 data-nosnippet>5913</a>        </span>peak_body_bytes: interp.heap.peak_body_bytes(),
+<a href=#5914 id=5914 data-nosnippet>5914</a>        <span class="attr">#[cfg(test)]
+<a href=#5915 id=5915 data-nosnippet>5915</a>        </span>failure_level_roots: interp.failure_level_roots,
+<a href=#5916 id=5916 data-nosnippet>5916</a>        chunks_refused,
+<a href=#5917 id=5917 data-nosnippet>5917</a>        sim: interp.sim_report(),
+<a href=#5918 id=5918 data-nosnippet>5918</a>        <span class="attr">#[cfg(feature = <span class="string">"pinning"</span>)]
+<a href=#5919 id=5919 data-nosnippet>5919</a>        </span>pinning: interp.pinning.take(<span class="kw-2">&amp;</span>interp.activity.pins),
+<a href=#5920 id=5920 data-nosnippet>5920</a>        <span class="attr">#[cfg(feature = <span class="string">"sharing"</span>)]
+<a href=#5921 id=5921 data-nosnippet>5921</a>        </span>sharing: {
+<a href=#5922 id=5922 data-nosnippet>5922</a>            <span class="kw">let </span>[bootstrap, program] = interp.heap.sharing_counts();
+<a href=#5923 id=5923 data-nosnippet>5923</a>            SharingReport { bootstrap, program }
+<a href=#5924 id=5924 data-nosnippet>5924</a>        },
+<a href=#5925 id=5925 data-nosnippet>5925</a>    }
+<a href=#5926 id=5926 data-nosnippet>5926</a>}
+<a href=#5927 id=5927 data-nosnippet>5927</a>
+<a href=#5928 id=5928 data-nosnippet>5928</a><span class="doccomment">/// What only takes memory of an interpreter that has ended: its class model
+<a href=#5929 id=5929 data-nosnippet>5929</a>/// and its parsed programs, which are most of the time a short run takes to
+<a href=#5930 id=5930 data-nosnippet>5930</a>/// free. Everything else of the interpreter, which closes files and libraries,
+<a href=#5931 id=5931 data-nosnippet>5931</a>/// is dropped before its outcome is answered.
+<a href=#5932 id=5932 data-nosnippet>5932</a></span><span class="kw">struct </span>Ballast {
+<a href=#5933 id=5933 data-nosnippet>5933</a>    _object_model: <span class="prelude-ty">Option</span>&lt;dispatch::ObjectModel&gt;,
+<a href=#5934 id=5934 data-nosnippet>5934</a>    _programs: plan::Programs,
+<a href=#5935 id=5935 data-nosnippet>5935</a>}
+<a href=#5936 id=5936 data-nosnippet>5936</a>
+<a href=#5937 id=5937 data-nosnippet>5937</a><span class="macro">thread_local!</span> {
+<a href=#5938 id=5938 data-nosnippet>5938</a>    <span class="doccomment">/// The [`Ballast`] of the last interpreter to end on this thread with nothing
+<a href=#5939 id=5939 data-nosnippet>5939</a>    /// in flight, freed once its outcome has been delivered, or when the next one
+<a href=#5940 id=5940 data-nosnippet>5940</a>    /// ends here.
+<a href=#5941 id=5941 data-nosnippet>5941</a>    </span><span class="kw">static </span>ENDED: std::cell::RefCell&lt;<span class="prelude-ty">Option</span>&lt;Ballast&gt;&gt; = <span class="kw">const </span>{ std::cell::RefCell::new(<span class="prelude-val">None</span>) };
+<a href=#5942 id=5942 data-nosnippet>5942</a>}
+<a href=#5943 id=5943 data-nosnippet>5943</a>
+<a href=#5944 id=5944 data-nosnippet>5944</a><span class="doccomment">/// Frees the [`Ballast`] this thread holds, if any.
+<a href=#5945 id=5945 data-nosnippet>5945</a></span><span class="kw">fn </span>free_ended() {
+<a href=#5946 id=5946 data-nosnippet>5946</a>    <span class="kw">let </span>ballast = ENDED.with(|ended| ended.borrow_mut().take());
+<a href=#5947 id=5947 data-nosnippet>5947</a>    drop(ballast);
+<a href=#5948 id=5948 data-nosnippet>5948</a>}
+<a href=#5949 id=5949 data-nosnippet>5949</a>
+<a href=#5950 id=5950 data-nosnippet>5950</a><span class="doccomment">/// The program an embedding instance's root activity runs: the native call
+<a href=#5951 id=5951 data-nosnippet>5951</a>/// it waits in, which the thread that created the instance acts as until
+<a href=#5952 id=5952 data-nosnippet>5952</a>/// `Terminate`. A halt that finds it running is taken quietly.
+<a href=#5953 id=5953 data-nosnippet>5953</a></span><span class="kw">const </span>INSTANCE_ROOT: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"signal on halt name done\n\
+<a href=#5954 id=5954 data-nosnippet>5954</a>call WAIT\n\
+<a href=#5955 id=5955 data-nosnippet>5955</a>done:\n\
+<a href=#5956 id=5956 data-nosnippet>5956</a>exit\n\
+<a href=#5957 id=5957 data-nosnippet>5957</a>::routine WAIT external 'LIBRARY REXXEMBEDDING WAIT'\n"</span>;
 <a href=#5958 id=5958 data-nosnippet>5958</a>
-<a href=#5959 id=5959 data-nosnippet>5959</a><span class="doccomment">/// Everything an embedding instance's interpreter thread does: the
-<a href=#5960 id=5960 data-nosnippet>5960</a>/// interpreter is built and bootstrapped, `options` applied, `started` told
-<a href=#5961 id=5961 data-nosnippet>5961</a>/// the root thread context, the instance and the inbox, and the root activity waits in a
-<a href=#5962 id=5962 data-nosnippet>5962</a>/// native call that leaves the driver free to serve the attached threads'
-<a href=#5963 id=5963 data-nosnippet>5963</a>/// callbacks; once it returns, the run ends as a program's does.
-<a href=#5964 id=5964 data-nosnippet>5964</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>run_instance(
-<a href=#5965 id=5965 data-nosnippet>5965</a>    options: embedding::InstanceOptions,
-<a href=#5966 id=5966 data-nosnippet>5966</a>    started: Box&lt;<span class="kw">dyn </span>FnOnce(usize, usize, <span class="kw">crate</span>::sync::Arc&lt;timer::Inbox&lt;timer::Posted&gt;&gt;) + Send&gt;,
-<a href=#5967 id=5967 data-nosnippet>5967</a>) -&gt; (Outcome, <span class="prelude-ty">Option</span>&lt;Box&lt;Interp&gt;&gt;) {
-<a href=#5968 id=5968 data-nosnippet>5968</a>    <span class="kw">use </span>correxxt_api::callbacks::Surface <span class="kw">as _</span>;
-<a href=#5969 id=5969 data-nosnippet>5969</a>    <span class="kw">let </span>probe = <span class="number">0u8</span>;
-<a href=#5970 id=5970 data-nosnippet>5970</a>    <span class="kw">let </span>base = (<span class="kw-2">&amp;</span><span class="kw">raw const </span>probe).addr();
-<a href=#5971 id=5971 data-nosnippet>5971</a>    <span class="kw">let </span>program = correxxt_parse::program_from(correxxt_parse::ProgramSource::new(
-<a href=#5972 id=5972 data-nosnippet>5972</a>        INSTANCE_ROOT.to_vec(),
-<a href=#5973 id=5973 data-nosnippet>5973</a>        correxxt_parse::SourceKind::Program,
-<a href=#5974 id=5974 data-nosnippet>5974</a>    ))
-<a href=#5975 id=5975 data-nosnippet>5975</a>    .unwrap_or_else(|<span class="kw">_</span>| <span class="macro">panic!</span>(<span class="string">"the instance's root program parses"</span>));
-<a href=#5976 id=5976 data-nosnippet>5976</a>    <span class="kw">let </span><span class="kw-2">mut </span>interp = Interp::new();
-<a href=#5977 id=5977 data-nosnippet>5977</a>    <span class="comment">// Only `RexxCreateInterpreter` creates an instance, for a host that holds
-<a href=#5978 id=5978 data-nosnippet>5978</a>    // it and may attach a thread at any time (Deviation 20).
-<a href=#5979 id=5979 data-nosnippet>5979</a>    </span>interp.note_outside_host();
-<a href=#5980 id=5980 data-nosnippet>5980</a>    interp.measure_stack(base, INTERPRETER_STACK_BYTES);
-<a href=#5981 id=5981 data-nosnippet>5981</a>    interp.program_path = <span class="string">b"RexxCreateInterpreter"</span>.to_vec();
-<a href=#5982 id=5982 data-nosnippet>5982</a>    interp.activity.call_context.name = Rc::from(<span class="kw-2">&amp;</span><span class="string">b"RexxCreateInterpreter"</span>[..]);
-<a href=#5983 id=5983 data-nosnippet>5983</a>    interp.input = Input::new(ProgramInput::Stdin);
-<a href=#5984 id=5984 data-nosnippet>5984</a>    <span class="kw">let </span>stdout_terminal = std::io::IsTerminal::is_terminal(<span class="kw-2">&amp;</span>std::io::stdout());
-<a href=#5985 id=5985 data-nosnippet>5985</a>    <span class="kw">let </span>unbuffered = unbuffered_requested();
-<a href=#5986 id=5986 data-nosnippet>5986</a>    interp.set_buffering(stdout_terminal, unbuffered);
-<a href=#5987 id=5987 data-nosnippet>5987</a>    <span class="comment">// After what the embedding C program wrote through stdio, in that order.
-<a href=#5988 id=5988 data-nosnippet>5988</a>    </span>interp.sinks = <span class="prelude-val">Some</span>(Sinks {
-<a href=#5989 id=5989 data-nosnippet>5989</a>        stdout: Box::new(|bytes| {
-<a href=#5990 id=5990 data-nosnippet>5990</a>            signal::flush_c_streams();
-<a href=#5991 id=5991 data-nosnippet>5991</a>            standard_streams::write_output_until_halted(bytes)
-<a href=#5992 id=5992 data-nosnippet>5992</a>        }),
-<a href=#5993 id=5993 data-nosnippet>5993</a>        stderr: Box::new(|bytes| {
-<a href=#5994 id=5994 data-nosnippet>5994</a>            signal::flush_c_streams();
-<a href=#5995 id=5995 data-nosnippet>5995</a>            standard_streams::write_error(bytes)
-<a href=#5996 id=5996 data-nosnippet>5996</a>        }),
-<a href=#5997 id=5997 data-nosnippet>5997</a>        stdout_terminal,
-<a href=#5998 id=5998 data-nosnippet>5998</a>        unbuffered,
-<a href=#5999 id=5999 data-nosnippet>5999</a>        own_descriptors: <span class="bool-val">true</span>,
-<a href=#6000 id=6000 data-nosnippet>6000</a>    });
-<a href=#6001 id=6001 data-nosnippet>6001</a>    interp.warn_of_refused_hash_seed();
-<a href=#6002 id=6002 data-nosnippet>6002</a>    interp.set_heap_limit(<span class="prelude-val">None</span>);
-<a href=#6003 id=6003 data-nosnippet>6003</a>    <span class="kw">let </span>result = interp.bootstrap_library().and_then(|()| {
-<a href=#6004 id=6004 data-nosnippet>6004</a>        interp.default_address = options.initial_address.as_deref().map(Rc::from);
-<a href=#6005 id=6005 data-nosnippet>6005</a>        interp.call_search = require::Instance {
-<a href=#6006 id=6006 data-nosnippet>6006</a>            path: options.external_call_path,
-<a href=#6007 id=6007 data-nosnippet>6007</a>            extensions: options.external_call_extensions,
-<a href=#6008 id=6008 data-nosnippet>6008</a>        };
-<a href=#6009 id=6009 data-nosnippet>6009</a>        <span class="kw">for </span>(name, handler) <span class="kw">in </span>options.command_handlers {
-<a href=#6010 id=6010 data-nosnippet>6010</a>            interp.add_command_handler(<span class="kw-2">&amp;</span>name, handler.into_inner());
-<a href=#6011 id=6011 data-nosnippet>6011</a>        }
-<a href=#6012 id=6012 data-nosnippet>6012</a>        <span class="kw">for </span>(name, registered) <span class="kw">in </span>options.registered_environments {
-<a href=#6013 id=6013 data-nosnippet>6013</a>            interp
-<a href=#6014 id=6014 data-nosnippet>6014</a>                .subcom_aliases
-<a href=#6015 id=6015 data-nosnippet>6015</a>                .insert(name.to_ascii_uppercase(), registered);
-<a href=#6016 id=6016 data-nosnippet>6016</a>        }
-<a href=#6017 id=6017 data-nosnippet>6017</a>        <span class="kw">for </span>(name, package) <span class="kw">in </span>options.registered_libraries {
-<a href=#6018 id=6018 data-nosnippet>6018</a>            <span class="kw">let </span>library = package.into_library(<span class="kw-2">&amp;</span>String::from_utf8_lossy(<span class="kw-2">&amp;</span>name));
-<a href=#6019 id=6019 data-nosnippet>6019</a>            interp.register_library(<span class="kw-2">&amp;</span>name, library);
-<a href=#6020 id=6020 data-nosnippet>6020</a>        }
-<a href=#6021 id=6021 data-nosnippet>6021</a>        <span class="kw">for </span>library <span class="kw">in </span><span class="kw-2">&amp;</span>options.load_libraries {
-<a href=#6022 id=6022 data-nosnippet>6022</a>            interp.load_library(library);
+<a href=#5959 id=5959 data-nosnippet>5959</a><span class="doccomment">/// The name the root program's library is registered under.
+<a href=#5960 id=5960 data-nosnippet>5960</a></span><span class="kw">const </span>INSTANCE_LIBRARY: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"REXXEMBEDDING"</span>;
+<a href=#5961 id=5961 data-nosnippet>5961</a>
+<a href=#5962 id=5962 data-nosnippet>5962</a><span class="doccomment">/// Everything an embedding instance's interpreter thread does: the
+<a href=#5963 id=5963 data-nosnippet>5963</a>/// interpreter is built and bootstrapped, `options` applied, `started` told
+<a href=#5964 id=5964 data-nosnippet>5964</a>/// the root thread context, the instance and the inbox, and the root activity waits in a
+<a href=#5965 id=5965 data-nosnippet>5965</a>/// native call that leaves the driver free to serve the attached threads'
+<a href=#5966 id=5966 data-nosnippet>5966</a>/// callbacks; once it returns, the run ends as a program's does.
+<a href=#5967 id=5967 data-nosnippet>5967</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>run_instance(
+<a href=#5968 id=5968 data-nosnippet>5968</a>    options: embedding::InstanceOptions,
+<a href=#5969 id=5969 data-nosnippet>5969</a>    started: Box&lt;<span class="kw">dyn </span>FnOnce(usize, usize, <span class="kw">crate</span>::sync::Arc&lt;timer::Inbox&lt;timer::Posted&gt;&gt;) + Send&gt;,
+<a href=#5970 id=5970 data-nosnippet>5970</a>) -&gt; (Outcome, <span class="prelude-ty">Option</span>&lt;Box&lt;Interp&gt;&gt;) {
+<a href=#5971 id=5971 data-nosnippet>5971</a>    <span class="kw">use </span>correxxt_api::callbacks::Surface <span class="kw">as _</span>;
+<a href=#5972 id=5972 data-nosnippet>5972</a>    <span class="kw">let </span>probe = <span class="number">0u8</span>;
+<a href=#5973 id=5973 data-nosnippet>5973</a>    <span class="kw">let </span>base = (<span class="kw-2">&amp;</span><span class="kw">raw const </span>probe).addr();
+<a href=#5974 id=5974 data-nosnippet>5974</a>    <span class="kw">let </span>program = correxxt_parse::program_from(correxxt_parse::ProgramSource::new(
+<a href=#5975 id=5975 data-nosnippet>5975</a>        INSTANCE_ROOT.to_vec(),
+<a href=#5976 id=5976 data-nosnippet>5976</a>        correxxt_parse::SourceKind::Program,
+<a href=#5977 id=5977 data-nosnippet>5977</a>    ))
+<a href=#5978 id=5978 data-nosnippet>5978</a>    .unwrap_or_else(|<span class="kw">_</span>| <span class="macro">panic!</span>(<span class="string">"the instance's root program parses"</span>));
+<a href=#5979 id=5979 data-nosnippet>5979</a>    <span class="kw">let </span><span class="kw-2">mut </span>interp = Interp::new();
+<a href=#5980 id=5980 data-nosnippet>5980</a>    <span class="comment">// Only `RexxCreateInterpreter` creates an instance, for a host that holds
+<a href=#5981 id=5981 data-nosnippet>5981</a>    // it and may attach a thread at any time (Deviation 20).
+<a href=#5982 id=5982 data-nosnippet>5982</a>    </span>interp.note_outside_host();
+<a href=#5983 id=5983 data-nosnippet>5983</a>    interp.measure_stack(base, INTERPRETER_STACK_BYTES);
+<a href=#5984 id=5984 data-nosnippet>5984</a>    interp.program_path = <span class="string">b"RexxCreateInterpreter"</span>.to_vec();
+<a href=#5985 id=5985 data-nosnippet>5985</a>    interp.activity.call_context.name = Rc::from(<span class="kw-2">&amp;</span><span class="string">b"RexxCreateInterpreter"</span>[..]);
+<a href=#5986 id=5986 data-nosnippet>5986</a>    interp.input = Input::new(ProgramInput::Stdin);
+<a href=#5987 id=5987 data-nosnippet>5987</a>    <span class="kw">let </span>stdout_terminal = std::io::IsTerminal::is_terminal(<span class="kw-2">&amp;</span>std::io::stdout());
+<a href=#5988 id=5988 data-nosnippet>5988</a>    <span class="kw">let </span>unbuffered = unbuffered_requested();
+<a href=#5989 id=5989 data-nosnippet>5989</a>    interp.set_buffering(stdout_terminal, unbuffered);
+<a href=#5990 id=5990 data-nosnippet>5990</a>    <span class="comment">// After what the embedding C program wrote through stdio, in that order.
+<a href=#5991 id=5991 data-nosnippet>5991</a>    </span>interp.sinks = <span class="prelude-val">Some</span>(Sinks {
+<a href=#5992 id=5992 data-nosnippet>5992</a>        stdout: Box::new(|bytes| {
+<a href=#5993 id=5993 data-nosnippet>5993</a>            signal::flush_c_streams();
+<a href=#5994 id=5994 data-nosnippet>5994</a>            standard_streams::write_output_until_halted(bytes)
+<a href=#5995 id=5995 data-nosnippet>5995</a>        }),
+<a href=#5996 id=5996 data-nosnippet>5996</a>        stderr: Box::new(|bytes| {
+<a href=#5997 id=5997 data-nosnippet>5997</a>            signal::flush_c_streams();
+<a href=#5998 id=5998 data-nosnippet>5998</a>            standard_streams::write_error(bytes)
+<a href=#5999 id=5999 data-nosnippet>5999</a>        }),
+<a href=#6000 id=6000 data-nosnippet>6000</a>        stdout_terminal,
+<a href=#6001 id=6001 data-nosnippet>6001</a>        unbuffered,
+<a href=#6002 id=6002 data-nosnippet>6002</a>        own_descriptors: <span class="bool-val">true</span>,
+<a href=#6003 id=6003 data-nosnippet>6003</a>    });
+<a href=#6004 id=6004 data-nosnippet>6004</a>    interp.warn_of_refused_hash_seed();
+<a href=#6005 id=6005 data-nosnippet>6005</a>    interp.set_heap_limit(<span class="prelude-val">None</span>);
+<a href=#6006 id=6006 data-nosnippet>6006</a>    <span class="kw">let </span>result = interp.bootstrap_library().and_then(|()| {
+<a href=#6007 id=6007 data-nosnippet>6007</a>        interp.default_address = options.initial_address.as_deref().map(Rc::from);
+<a href=#6008 id=6008 data-nosnippet>6008</a>        interp.call_search = require::Instance {
+<a href=#6009 id=6009 data-nosnippet>6009</a>            path: options.external_call_path,
+<a href=#6010 id=6010 data-nosnippet>6010</a>            extensions: options.external_call_extensions,
+<a href=#6011 id=6011 data-nosnippet>6011</a>        };
+<a href=#6012 id=6012 data-nosnippet>6012</a>        <span class="kw">for </span>(name, handler) <span class="kw">in </span>options.command_handlers {
+<a href=#6013 id=6013 data-nosnippet>6013</a>            interp.add_command_handler(<span class="kw-2">&amp;</span>name, handler.into_inner());
+<a href=#6014 id=6014 data-nosnippet>6014</a>        }
+<a href=#6015 id=6015 data-nosnippet>6015</a>        <span class="kw">for </span>(name, registered) <span class="kw">in </span>options.registered_environments {
+<a href=#6016 id=6016 data-nosnippet>6016</a>            interp
+<a href=#6017 id=6017 data-nosnippet>6017</a>                .subcom_aliases
+<a href=#6018 id=6018 data-nosnippet>6018</a>                .insert(name.to_ascii_uppercase(), registered);
+<a href=#6019 id=6019 data-nosnippet>6019</a>        }
+<a href=#6020 id=6020 data-nosnippet>6020</a>        <span class="kw">for </span>(name, package) <span class="kw">in </span>options.registered_libraries {
+<a href=#6021 id=6021 data-nosnippet>6021</a>            <span class="kw">let </span>library = package.into_library(<span class="kw-2">&amp;</span>String::from_utf8_lossy(<span class="kw-2">&amp;</span>name));
+<a href=#6022 id=6022 data-nosnippet>6022</a>            interp.register_library(<span class="kw-2">&amp;</span>name, library);
 <a href=#6023 id=6023 data-nosnippet>6023</a>        }
-<a href=#6024 id=6024 data-nosnippet>6024</a>        interp.install_exits(<span class="kw-2">&amp;</span>options.registered_exits, <span class="kw-2">&amp;</span>options.context_exits, <span class="bool-val">true</span>);
-<a href=#6025 id=6025 data-nosnippet>6025</a>        <span class="kw">let </span>library = correxxt_api::load::embedding_library(embedding::wait_in_root);
-<a href=#6026 id=6026 data-nosnippet>6026</a>        interp.register_library(INSTANCE_LIBRARY, <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(library)));
-<a href=#6027 id=6027 data-nosnippet>6027</a>        <span class="kw">let </span>thread = interp.thread_context();
-<a href=#6028 id=6028 data-nosnippet>6028</a>        thread.keep();
-<a href=#6029 id=6029 data-nosnippet>6029</a>        thread.set_application_data(options.application_data);
-<a href=#6030 id=6030 data-nosnippet>6030</a>        started(
-<a href=#6031 id=6031 data-nosnippet>6031</a>            thread.address(),
-<a href=#6032 id=6032 data-nosnippet>6032</a>            thread.instance_address(),
-<a href=#6033 id=6033 data-nosnippet>6033</a>            interp.timer.inbox(),
-<a href=#6034 id=6034 data-nosnippet>6034</a>        );
-<a href=#6035 id=6035 data-nosnippet>6035</a>        interp.leave_next_native = <span class="bool-val">true</span>;
-<a href=#6036 id=6036 data-nosnippet>6036</a>        <span class="kw">let </span>program = Rc::new(LoadedProgram::from(program));
-<a href=#6037 id=6037 data-nosnippet>6037</a>        <span class="kw">let </span>program_id = interp.load_program(Rc::clone(<span class="kw-2">&amp;</span>program));
-<a href=#6038 id=6038 data-nosnippet>6038</a>        interp.instance_root = <span class="prelude-val">Some</span>(program_id);
-<a href=#6039 id=6039 data-nosnippet>6039</a>        interp.run_loaded(program, program_id, CallType::Command, <span class="prelude-val">None</span>, <span class="prelude-val">None</span>)
-<a href=#6040 id=6040 data-nosnippet>6040</a>    });
-<a href=#6041 id=6041 data-nosnippet>6041</a>    <span class="kw">let </span><span class="kw-2">mut </span>stderr = Vec::new();
-<a href=#6042 id=6042 data-nosnippet>6042</a>    <span class="kw">if let </span><span class="prelude-val">Err</span>(Failure::Loud(loud)) = <span class="kw-2">&amp;</span>result {
-<a href=#6043 id=6043 data-nosnippet>6043</a>        stderr.extend_from_slice(<span class="macro">format!</span>(<span class="string">"correxxt: {}\n"</span>, loud.message).as_bytes());
-<a href=#6044 id=6044 data-nosnippet>6044</a>    }
-<a href=#6045 id=6045 data-nosnippet>6045</a>    <span class="kw">let </span><span class="kw-2">mut </span>refused = interp.run_ready_uninits();
-<a href=#6046 id=6046 data-nosnippet>6046</a>    <span class="kw">let </span>late = interp.run_started_to_end();
-<a href=#6047 id=6047 data-nosnippet>6047</a>    <span class="kw">let _ </span>= report_late_failures(<span class="kw-2">&amp;mut </span>interp, late, <span class="string">b"RexxCreateInterpreter"</span>, <span class="kw-2">&amp;mut </span><span class="number">0</span>);
-<a href=#6048 id=6048 data-nosnippet>6048</a>    refused.extend(interp.terminate());
-<a href=#6049 id=6049 data-nosnippet>6049</a>    <span class="kw">for </span>loud <span class="kw">in </span>refused {
-<a href=#6050 id=6050 data-nosnippet>6050</a>        stderr.extend_from_slice(<span class="macro">format!</span>(<span class="string">"correxxt: {}\n"</span>, loud.message).as_bytes());
-<a href=#6051 id=6051 data-nosnippet>6051</a>    }
-<a href=#6052 id=6052 data-nosnippet>6052</a>    <span class="kw">let </span><span class="kw-2">mut </span>trace = std::mem::take(<span class="kw-2">&amp;mut </span>interp.trace);
-<a href=#6053 id=6053 data-nosnippet>6053</a>    trace.extend(stderr);
-<a href=#6054 id=6054 data-nosnippet>6054</a>    <span class="kw">let </span>outcome = Outcome {
-<a href=#6055 id=6055 data-nosnippet>6055</a>        exit_code: <span class="number">0</span>,
-<a href=#6056 id=6056 data-nosnippet>6056</a>        result: <span class="prelude-val">None</span>,
-<a href=#6057 id=6057 data-nosnippet>6057</a>        number: <span class="prelude-val">None</span>,
-<a href=#6058 id=6058 data-nosnippet>6058</a>        error: <span class="prelude-val">None</span>,
-<a href=#6059 id=6059 data-nosnippet>6059</a>        status_from_error: <span class="bool-val">false</span>,
-<a href=#6060 id=6060 data-nosnippet>6060</a>        stdout: std::mem::take(<span class="kw-2">&amp;mut </span>interp.out),
-<a href=#6061 id=6061 data-nosnippet>6061</a>        stderr: trace,
-<a href=#6062 id=6062 data-nosnippet>6062</a>        stack: interp.stack_span(),
-<a href=#6063 id=6063 data-nosnippet>6063</a>        collections: <span class="number">0</span>,
-<a href=#6064 id=6064 data-nosnippet>6064</a>        <span class="attr">#[cfg(test)]
-<a href=#6065 id=6065 data-nosnippet>6065</a>        </span>peak_body_bytes: <span class="number">0</span>,
-<a href=#6066 id=6066 data-nosnippet>6066</a>        <span class="attr">#[cfg(test)]
-<a href=#6067 id=6067 data-nosnippet>6067</a>        </span>failure_level_roots: <span class="number">0</span>,
-<a href=#6068 id=6068 data-nosnippet>6068</a>        chunks_refused: <span class="number">0</span>,
-<a href=#6069 id=6069 data-nosnippet>6069</a>        sim: <span class="prelude-val">None</span>,
-<a href=#6070 id=6070 data-nosnippet>6070</a>        <span class="attr">#[cfg(feature = <span class="string">"pinning"</span>)]
-<a href=#6071 id=6071 data-nosnippet>6071</a>        </span>pinning: PinReport::default(),
-<a href=#6072 id=6072 data-nosnippet>6072</a>        <span class="attr">#[cfg(feature = <span class="string">"sharing"</span>)]
-<a href=#6073 id=6073 data-nosnippet>6073</a>        </span>sharing: SharingReport::default(),
-<a href=#6074 id=6074 data-nosnippet>6074</a>    };
-<a href=#6075 id=6075 data-nosnippet>6075</a>    <span class="comment">// A thread still attached may read a string its callback asked for until it detaches, also
-<a href=#6076 id=6076 data-nosnippet>6076</a>    // once the instance has ended, and its detach then finds no interpreter to end the copies
-<a href=#6077 id=6077 data-nosnippet>6077</a>    // with: they are left to the process.
-<a href=#6078 id=6078 data-nosnippet>6078</a>    </span><span class="kw">if </span>interp.activities.any_attached() {
-<a href=#6079 id=6079 data-nosnippet>6079</a>        std::mem::forget(std::mem::take(<span class="kw-2">&amp;mut </span>interp.kept_strings));
-<a href=#6080 id=6080 data-nosnippet>6080</a>    }
-<a href=#6081 id=6081 data-nosnippet>6081</a>    <span class="kw">let </span>kept = interp.activities.in_flight().then_some(interp);
-<a href=#6082 id=6082 data-nosnippet>6082</a>    (outcome, kept)
-<a href=#6083 id=6083 data-nosnippet>6083</a>}
-<a href=#6084 id=6084 data-nosnippet>6084</a>
-<a href=#6085 id=6085 data-nosnippet>6085</a><span class="attr">#[cfg(test)]
-<a href=#6086 id=6086 data-nosnippet>6086</a></span><span class="kw">mod </span>library_shape;
-<a href=#6087 id=6087 data-nosnippet>6087</a>
-<a href=#6088 id=6088 data-nosnippet>6088</a><span class="attr">#[cfg(test)]
-<a href=#6089 id=6089 data-nosnippet>6089</a></span><span class="kw">mod </span>tests;
-<a href=#6090 id=6090 data-nosnippet>6090</a>
-<a href=#6091 id=6091 data-nosnippet>6091</a><span class="attr">#[cfg(test)]
-<a href=#6092 id=6092 data-nosnippet>6092</a></span><span class="kw">mod </span>test_process;
+<a href=#6024 id=6024 data-nosnippet>6024</a>        <span class="kw">for </span>library <span class="kw">in </span><span class="kw-2">&amp;</span>options.load_libraries {
+<a href=#6025 id=6025 data-nosnippet>6025</a>            interp.load_library(library);
+<a href=#6026 id=6026 data-nosnippet>6026</a>        }
+<a href=#6027 id=6027 data-nosnippet>6027</a>        interp.install_exits(<span class="kw-2">&amp;</span>options.registered_exits, <span class="kw-2">&amp;</span>options.context_exits, <span class="bool-val">true</span>);
+<a href=#6028 id=6028 data-nosnippet>6028</a>        <span class="kw">let </span>library = correxxt_api::load::embedding_library(embedding::wait_in_root);
+<a href=#6029 id=6029 data-nosnippet>6029</a>        interp.register_library(INSTANCE_LIBRARY, <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(library)));
+<a href=#6030 id=6030 data-nosnippet>6030</a>        <span class="kw">let </span>thread = interp.thread_context();
+<a href=#6031 id=6031 data-nosnippet>6031</a>        thread.keep();
+<a href=#6032 id=6032 data-nosnippet>6032</a>        thread.set_application_data(options.application_data);
+<a href=#6033 id=6033 data-nosnippet>6033</a>        started(
+<a href=#6034 id=6034 data-nosnippet>6034</a>            thread.address(),
+<a href=#6035 id=6035 data-nosnippet>6035</a>            thread.instance_address(),
+<a href=#6036 id=6036 data-nosnippet>6036</a>            interp.timer.inbox(),
+<a href=#6037 id=6037 data-nosnippet>6037</a>        );
+<a href=#6038 id=6038 data-nosnippet>6038</a>        interp.leave_next_native = <span class="bool-val">true</span>;
+<a href=#6039 id=6039 data-nosnippet>6039</a>        <span class="kw">let </span>program = Rc::new(LoadedProgram::from(program));
+<a href=#6040 id=6040 data-nosnippet>6040</a>        <span class="kw">let </span>program_id = interp.load_program(Rc::clone(<span class="kw-2">&amp;</span>program));
+<a href=#6041 id=6041 data-nosnippet>6041</a>        interp.instance_root = <span class="prelude-val">Some</span>(program_id);
+<a href=#6042 id=6042 data-nosnippet>6042</a>        interp.run_loaded(program, program_id, CallType::Command, <span class="prelude-val">None</span>, <span class="prelude-val">None</span>)
+<a href=#6043 id=6043 data-nosnippet>6043</a>    });
+<a href=#6044 id=6044 data-nosnippet>6044</a>    <span class="kw">let </span><span class="kw-2">mut </span>stderr = Vec::new();
+<a href=#6045 id=6045 data-nosnippet>6045</a>    <span class="kw">if let </span><span class="prelude-val">Err</span>(Failure::Loud(loud)) = <span class="kw-2">&amp;</span>result {
+<a href=#6046 id=6046 data-nosnippet>6046</a>        stderr.extend_from_slice(<span class="macro">format!</span>(<span class="string">"correxxt: {}\n"</span>, loud.message).as_bytes());
+<a href=#6047 id=6047 data-nosnippet>6047</a>    }
+<a href=#6048 id=6048 data-nosnippet>6048</a>    <span class="kw">let </span><span class="kw-2">mut </span>refused = interp.run_ready_uninits();
+<a href=#6049 id=6049 data-nosnippet>6049</a>    <span class="kw">let </span>late = interp.run_started_to_end();
+<a href=#6050 id=6050 data-nosnippet>6050</a>    <span class="kw">let _ </span>= report_late_failures(<span class="kw-2">&amp;mut </span>interp, late, <span class="string">b"RexxCreateInterpreter"</span>, <span class="kw-2">&amp;mut </span><span class="number">0</span>);
+<a href=#6051 id=6051 data-nosnippet>6051</a>    refused.extend(interp.terminate());
+<a href=#6052 id=6052 data-nosnippet>6052</a>    <span class="kw">for </span>loud <span class="kw">in </span>refused {
+<a href=#6053 id=6053 data-nosnippet>6053</a>        stderr.extend_from_slice(<span class="macro">format!</span>(<span class="string">"correxxt: {}\n"</span>, loud.message).as_bytes());
+<a href=#6054 id=6054 data-nosnippet>6054</a>    }
+<a href=#6055 id=6055 data-nosnippet>6055</a>    <span class="kw">let </span><span class="kw-2">mut </span>trace = std::mem::take(<span class="kw-2">&amp;mut </span>interp.trace);
+<a href=#6056 id=6056 data-nosnippet>6056</a>    trace.extend(stderr);
+<a href=#6057 id=6057 data-nosnippet>6057</a>    <span class="kw">let </span>outcome = Outcome {
+<a href=#6058 id=6058 data-nosnippet>6058</a>        exit_code: <span class="number">0</span>,
+<a href=#6059 id=6059 data-nosnippet>6059</a>        result: <span class="prelude-val">None</span>,
+<a href=#6060 id=6060 data-nosnippet>6060</a>        number: <span class="prelude-val">None</span>,
+<a href=#6061 id=6061 data-nosnippet>6061</a>        error: <span class="prelude-val">None</span>,
+<a href=#6062 id=6062 data-nosnippet>6062</a>        status_from_error: <span class="bool-val">false</span>,
+<a href=#6063 id=6063 data-nosnippet>6063</a>        stdout: std::mem::take(<span class="kw-2">&amp;mut </span>interp.out),
+<a href=#6064 id=6064 data-nosnippet>6064</a>        stderr: trace,
+<a href=#6065 id=6065 data-nosnippet>6065</a>        stack: interp.stack_span(),
+<a href=#6066 id=6066 data-nosnippet>6066</a>        collections: <span class="number">0</span>,
+<a href=#6067 id=6067 data-nosnippet>6067</a>        <span class="attr">#[cfg(test)]
+<a href=#6068 id=6068 data-nosnippet>6068</a>        </span>peak_body_bytes: <span class="number">0</span>,
+<a href=#6069 id=6069 data-nosnippet>6069</a>        <span class="attr">#[cfg(test)]
+<a href=#6070 id=6070 data-nosnippet>6070</a>        </span>failure_level_roots: <span class="number">0</span>,
+<a href=#6071 id=6071 data-nosnippet>6071</a>        chunks_refused: <span class="number">0</span>,
+<a href=#6072 id=6072 data-nosnippet>6072</a>        sim: <span class="prelude-val">None</span>,
+<a href=#6073 id=6073 data-nosnippet>6073</a>        <span class="attr">#[cfg(feature = <span class="string">"pinning"</span>)]
+<a href=#6074 id=6074 data-nosnippet>6074</a>        </span>pinning: PinReport::default(),
+<a href=#6075 id=6075 data-nosnippet>6075</a>        <span class="attr">#[cfg(feature = <span class="string">"sharing"</span>)]
+<a href=#6076 id=6076 data-nosnippet>6076</a>        </span>sharing: SharingReport::default(),
+<a href=#6077 id=6077 data-nosnippet>6077</a>    };
+<a href=#6078 id=6078 data-nosnippet>6078</a>    <span class="comment">// A thread still attached may read a string its callback asked for until it detaches, also
+<a href=#6079 id=6079 data-nosnippet>6079</a>    // once the instance has ended, and its detach then finds no interpreter to end the copies
+<a href=#6080 id=6080 data-nosnippet>6080</a>    // with: they are left to the process.
+<a href=#6081 id=6081 data-nosnippet>6081</a>    </span><span class="kw">if </span>interp.activities.any_attached() {
+<a href=#6082 id=6082 data-nosnippet>6082</a>        std::mem::forget(std::mem::take(<span class="kw-2">&amp;mut </span>interp.kept_strings));
+<a href=#6083 id=6083 data-nosnippet>6083</a>    }
+<a href=#6084 id=6084 data-nosnippet>6084</a>    <span class="attr">#[cfg(any(unix, windows))]
+<a href=#6085 id=6085 data-nosnippet>6085</a>    </span>interp.drop_external_waits();
+<a href=#6086 id=6086 data-nosnippet>6086</a>    <span class="kw">let </span>kept = interp.activities.in_flight().then_some(interp);
+<a href=#6087 id=6087 data-nosnippet>6087</a>    (outcome, kept)
+<a href=#6088 id=6088 data-nosnippet>6088</a>}
+<a href=#6089 id=6089 data-nosnippet>6089</a>
+<a href=#6090 id=6090 data-nosnippet>6090</a><span class="attr">#[cfg(test)]
+<a href=#6091 id=6091 data-nosnippet>6091</a></span><span class="kw">mod </span>library_shape;
+<a href=#6092 id=6092 data-nosnippet>6092</a>
+<a href=#6093 id=6093 data-nosnippet>6093</a><span class="attr">#[cfg(test)]
+<a href=#6094 id=6094 data-nosnippet>6094</a></span><span class="kw">mod </span>tests;
+<a href=#6095 id=6095 data-nosnippet>6095</a>
+<a href=#6096 id=6096 data-nosnippet>6096</a><span class="attr">#[cfg(test)]
+<a href=#6097 id=6097 data-nosnippet>6097</a></span><span class="kw">mod </span>test_process;
 </code></pre></div></section></main></body></html>

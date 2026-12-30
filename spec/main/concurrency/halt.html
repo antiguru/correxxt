@@ -465,8 +465,9 @@ has let the holder go.</p>
 <div class="rule" id="r-conc.halt.pending.deviation.10"><a href="#r-conc.halt.pending.deviation.10">[conc.halt.pending.deviation.10]</a> <a class="deviation-link" href="../deviations.html#deviation-10">Deviation 10</a></div>
 <p>A HALT that <code>halt</code> sends to the message an activity runs ends that activity's
 wait for a <code>GUARD ... WHEN</code> condition, for the post of an <code>EventSemaphore</code>, for
-a <code>MutexSemaphore</code>, in <code>SysWaitEventSem</code>, <code>SysRequestMutexSem</code> or <code>SysSleep</code>,
-or for a command, as a HALT that a signal asks for does (<a href="#r-conc.halt.deviation.10">the
+a <code>MutexSemaphore</code>, in <code>SysWaitEventSem</code>, <code>SysRequestMutexSem</code>, <code>SysSleep</code>,
+<code>SysWait</code>, <code>SysGetKey</code> or a <code>SysFileCopy</code> from or to a named pipe, or for a
+command, as a HALT that a signal asks for does (<a href="#r-conc.halt.deviation.10">the
 rule</a>): the clause that waited finishes with the
 answers that rule gives, RC is <code>-4</code> after the command, and the activity takes
 the HALT at once. It ends a LINEIN, CHARIN, CHARS or LINES waiting for input of
@@ -1615,7 +1616,11 @@ answering 0, <code>SysWaitEventSem</code> and <code>SysRequestMutexSem</code> an
 limit and <code>121</code> with one (<a href="../rexxutil/syseventsem.html#r-util.syseventsem.wait">the event rule</a>, <a href="../rexxutil/sysmutexsem.html#r-util.sysmutexsem.request">the
 mutex rule</a>), and <code>SysSleep</code> answering <code>4</code> (<a href="../rexxutil/syssleep.html#r-util.syssleep.answer">the
 rule</a>), and the activity takes the HALT at once
-(<a href="../deviations.html#deviation-10">Deviation 10</a>). It ends the wait of LINEIN for a line of a named pipe or
+(<a href="../deviations.html#deviation-10">Deviation 10</a>). It ends a wait in <code>SysWait</code>, in <code>SysGetKey</code> and in a
+<code>SysFileCopy</code> from or to a named pipe or a device such as a terminal too, which
+then answer <code>-1</code>, the null string and <code>4</code> (<a href="../rexxutil/syswait.html#r-util.syswait.deviation.10">SysWait</a>,
+<a href="../rexxutil/sysgetkey.html#r-util.sysgetkey.halt">SysGetKey</a>, <a href="../rexxutil/sysfilecopy.html#r-util.sysfilecopy.deviation.10">SysFileCopy</a>).
+It ends the wait of LINEIN for a line of a named pipe or
 another transient stream too: LINEIN fails as an interrupted read and keeps
 the part of the line that had come for the next read (<a href="../builtins/linein.html#r-bif.linein.transient">the
 rule</a>). The first such
@@ -1635,7 +1640,8 @@ example tests that. A wait for the result or the end of a message, or for the lo
 not ended. A <code>halt</code> sent to a message ends the same waits of the
 activity that runs it (<a href="#r-conc.halt.pending.deviation.10">the rule</a>). ooRexx ends some of these waits for a
 signal, and only on the activity that the <code>rexx</code> command began the program on:
-there the wait in <code>SysSleep</code>, the wait with no limit in <code>SysWaitEventSem</code> or
+there the wait in <code>SysSleep</code>, in <code>SysWait</code>, in <code>SysGetKey</code> and in such a
+<code>SysFileCopy</code>, the wait with no limit in <code>SysWaitEventSem</code> or
 <code>SysRequestMutexSem</code>, and the wait for a command end at once; its LINEIN on a
 named pipe goes on waiting until a line end or the end of the input comes. It
 ends no wait
