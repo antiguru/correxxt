@@ -152,6 +152,10 @@ impl Interp {
         deadline: Option<std::time::Instant>,
         mark: Arc<EndMark>,
     ) -> Result<bool, Failure> {
+        #[cfg(test)]
+        if tests::FAIL_WAIT.take() {
+            return Err(crate::Raised::insufficient_stack().into());
+        }
         let writing = self.output_moves.writing.take();
         let waited = wait_external_pinned(
             self,

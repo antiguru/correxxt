@@ -2,6 +2,11 @@ use std::sync::{Arc, Mutex};
 
 use crate::{Invocation, Outcome, Sinks};
 
+std::thread_local! {
+    /// Has the next wait for a moved write on this thread fail.
+    pub(super) static FAIL_WAIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Starts an activity that makes garbage and counts for as long as `.local~spin` holds, beside the
 /// code under test. Its code is a package of its own, which nothing traces.
 const SPINNER: &str = "\
@@ -25,7 +30,8 @@ fn run(program: &str, moving: bool, stressed: bool) -> Outcome {
     })
 }
 
-/// [`run`] of `source` alone, as `start` runs it.
+/// [`run`] of `source` alone, as `start` runs it. The wait of the trace line of a clause `x = 1`
+/// fails.
 fn run_as(
     source: Vec<u8>,
     moving: bool,
@@ -37,6 +43,7 @@ fn run_as(
         move |bytes: &[u8]| {
             written.lock().expect("the written bytes")[which].extend_from_slice(bytes);
             if moving && which == 1 {
+                FAIL_WAIT.set(bytes.ends_with(b"*-* x = 1\n"));
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::WouldBlock,
                     crate::standard_streams::Moved {
@@ -168,16 +175,14 @@ fn answered(outcome: &Outcome) -> (String, usize) {
 }
 
 /// **A failure that ends a trace line's wait is raised in the traced clause**, where the program's
-/// trap takes it: here the simulator fails the program's first wait, that of the line of `x = 1`.
+/// trap takes it: here the wait of the line of `x = 1` fails.
 // spec: conc.activities.deviation.16
 #[test]
 fn a_failed_wait_of_a_trace_line_is_its_clause_s() {
     let source = "signal on syntax name caught\ntrace r\nx = 1\ntrace n\nsay 'not raised'\nexit\n\
                   caught: trace n\nsay condition('o')~code sigl\n";
-    let failing =
-        crate::SwitchMode::Sim(crate::SimConfig::parse("sim:1,fail=wait:1").expect("a sim spec"));
     let outcome = run_as(source.into(), true, |source, invocation| {
-        crate::run_program_named(b"p.rex", source, invocation.with_switch_mode(failing))
+        crate::run_program_named(b"p.rex", source, invocation)
     });
     assert_eq!(
         String::from_utf8_lossy(&outcome.stdout),
