@@ -201,6 +201,14 @@ jobs:
         run: >
           cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap .
           --partition slice:${{ matrix.shard }}/6 --profile standalone
+      - name: Tests that need root
+        # Only the test binary runs under sudo (`docs/ci.md`, Tests that need root).
+        if: matrix.shard == 1
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo env TMPDIR=/var/tmp
+        run: >
+          cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap .
+          --profile standalone --run-ignored only -E 'package(correxxt) & test(/^needs_root::/)'
 
   # The specification's examples on the oracle, from the same archive.
   spec-oracle:
