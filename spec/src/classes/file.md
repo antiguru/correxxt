@@ -1290,11 +1290,13 @@ junk = .file~new(d)~delete
 ```
 
 r[class.file.renameto.windows]
-On Windows nothing takes the place of a file or directory: `renameTo` answers 0
-for an argument whose path another one has, an empty directory included. The
-receiver's own path is free for it, in any case of its letters, so that
-`renameTo` answers 1 there and gives the name the case that the argument
-spells, as for `.file~new('a.txt')~renameTo(.file~new('A.txt'))`.
+On Windows nothing takes the place of another file or directory: `renameTo`
+answers 0 for an argument whose path another one has, an empty directory
+included. For an argument at the receiver's own path it answers 1 and changes
+nothing. That holds in any case of the letters, because the argument's
+[absolute path](r:class.file.windows) has the spelling that the directory
+stores, so that `.file~new('a.txt')~renameTo(.file~new('A.txt'))` answers 1 and
+the name stays `a.txt`.
 
 r[class.file.permissions]
 `setReadOnly` clears the write permission of the file or directory at the

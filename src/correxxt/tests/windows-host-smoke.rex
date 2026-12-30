@@ -166,7 +166,7 @@ one = .File~new('correxxt host dir\one')
 call lineout one~path, 'x'
 call lineout one~path
 if one~renameTo(one) \== 1 | one~renameTo(.File~new('correxxt host dir\ONE')) \== 1 then exit 50
-if .File~new('correxxt host dir')~list~makeString \== 'ONE' then exit 51
+if .File~new('correxxt host dir')~list~makeString \== 'one' then exit 51
 call SysMkDir 'correxxt host dir\empty'
 two = .File~new('correxxt host dir\two')
 call lineout two~path, 'x'
@@ -175,7 +175,7 @@ if two~renameTo(one) | two~renameTo(.File~new('correxxt host dir\empty')) then e
 empty = .File~new('correxxt host dir\empty')
 if empty~renameTo(one) | .File~new('correxxt host dir')~renameTo(empty) then exit 53
 if two~renameTo(.File~new('correxxt host dir\none\x')) | .File~new('correxxt-none')~renameTo(.File~new('x')) then exit 54
-do name over .array~of('ONE', 'two')
+do name over .array~of('one', 'two')
   call SysFileDelete 'correxxt host dir\'name
 end
 call SysRmDir 'correxxt host dir\empty'
