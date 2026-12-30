@@ -2,9 +2,9 @@
 //! long file.
 //!
 //! The work runs whole on a thread of the interpreter's pool, and the calling activity waits off
-//! the baton until it has ended. A halt that comes during [`run`]'s work is raised once the
-//! routine has answered. [`run_until_halted`]'s work, which waits for another process or a key, a
-//! halt ends.
+//! the baton until it has ended. A halt that comes during the work of `run` is raised once the
+//! routine has answered; it ends the work of `run_until_halted`, which waits for another process or
+//! for a key.
 
 #[cfg(unix)]
 use std::sync::atomic::{AtomicBool, Ordering};

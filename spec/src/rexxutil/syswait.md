@@ -3,6 +3,7 @@ element: "SysWait"
 kind: function
 syntax: "SysWait()"
 rexxref: "Rexx Utilities (RexxUtil) > SysWait (Unix-like systems only)"
+deviations: [10]
 ---
 
 # SysWait
@@ -66,14 +67,17 @@ end
 ## While it waits
 
 r[util.syswait.waiting]
-The other activities run while SysWait waits. A HALT, whether a signal, a
+The other activities run while SysWait waits.
+
+r[util.syswait.deviation.10]
+A HALT, whether a signal, a
 message's `halt` or native code asks for it, ends the wait at once, as [the rule
 for the waits a HALT ends](r:conc.halt.deviation.10) says: SysWait answers `-1`,
 and the clause that called it finishes before the HALT is taken. The child is
 still there, and a later SysWait answers for it. In the example an activity
 waits for the child that a command of another activity started, and is halted
-while it waits. The program that it starts prints what the child's own end
-leaves unchanged.
+while it waits. In ooRexx only a signal's HALT ends the wait, and only in the activity
+that the program began on (Deviation 10).
 
 ```rexx
 f = SysTempFileName('c1zqsw????.rex')

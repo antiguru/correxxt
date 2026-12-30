@@ -2128,8 +2128,8 @@ fn a_program_that_ends_in_a_sysgetkey_restores_the_terminal() {
 /// A signal ends a `SysWait` and a `SysFileCopy` from and to a named pipe in
 /// every activity, also in those that a message started, where the oracle ends
 /// the main activity's alone (Deviation 10).
-// spec: util.syswait.waiting
-// spec: util.sysfilecopy.waiting
+// spec: util.syswait.deviation.10
+// spec: util.sysfilecopy.deviation.10
 #[test]
 fn sigint_ends_a_syswait_and_the_copies_of_pipes() {
     let source = "signal on halt\n\

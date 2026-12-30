@@ -1561,8 +1561,8 @@ mutex rule](r:util.sysmutexsem.request)), and `SysSleep` answering `4` ([the
 rule](r:util.syssleep.answer)), and the activity takes the HALT at once
 (Deviation 10). It ends a wait in `SysWait`, in `SysGetKey` and in a
 `SysFileCopy` from or to a named pipe or a device such as a terminal too, which
-then answer `-1`, the null string and `4` ([SysWait](r:util.syswait.waiting),
-[SysGetKey](r:util.sysgetkey.halt), [SysFileCopy](r:util.sysfilecopy.waiting)).
+then answer `-1`, the null string and `4` ([SysWait](r:util.syswait.deviation.10),
+[SysGetKey](r:util.sysgetkey.halt), [SysFileCopy](r:util.sysfilecopy.deviation.10)).
 It ends the wait of LINEIN for a line of a named pipe or
 another transient stream too: LINEIN fails as an interrupted read and keeps
 the part of the line that had come for the next read ([the

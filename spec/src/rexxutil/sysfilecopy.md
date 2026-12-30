@@ -3,7 +3,7 @@ element: "SysFileCopy"
 kind: function
 syntax: "SysFileCopy(source, target)"
 rexxref: "Rexx Utilities (RexxUtil) > SysFileCopy"
-deviations: [265]
+deviations: [10, 265]
 ---
 
 # SysFileCopy
@@ -130,11 +130,16 @@ during it is raised once the call has answered.
 r[util.sysfilecopy.waiting]
 A copy from or to a named pipe, or a device such as a terminal, waits for the
 program at the pipe's other end, or for what is typed. The other activities run
-meanwhile. A HALT, whether a signal, a message's `halt` or native code asks for
-it, ends the copy at once, as [the rule for the waits a HALT
+meanwhile.
+
+r[util.sysfilecopy.deviation.10]
+A HALT, whether a signal, a message's `halt` or native code asks for
+it, ends such a copy at once, as [the rule for the waits a HALT
 ends](r:conc.halt.deviation.10) says: SysFileCopy answers `4`, the system's number
 of an interrupted call, and the clause that called it finishes before the HALT is
-taken. A `target` that the copy had begun to write keeps what it has.
+taken. A `target` that the copy had begun to write keeps what it has. In ooRexx only a
+signal's HALT ends the copy, and only in the activity that the program began on
+(Deviation 10).
 
 ```rexx
 address system 'mkfifo c1zqcwp'

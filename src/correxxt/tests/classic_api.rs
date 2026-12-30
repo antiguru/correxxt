@@ -2609,7 +2609,7 @@ fn a_halt_from_rexx_set_halt_ends_a_character_wait_on_a_pipe() {
 
 /// The same halt while the program waits in SysFileCopy for a writer of a named pipe: the copy
 /// answers 4. The oracle goes on waiting (Deviation 10).
-// spec: util.sysfilecopy.waiting
+// spec: util.sysfilecopy.deviation.10
 #[test]
 fn a_halt_from_rexx_set_halt_ends_a_copy_of_a_pipe() {
     // A directory of its own, so that it runs beside the other three.

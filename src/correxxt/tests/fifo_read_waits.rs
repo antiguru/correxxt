@@ -264,7 +264,7 @@ fn a_halt_of_the_message_ends_the_read() {
 /// **A `halt` of the message ends a SysFileCopy from or to a FIFO** (Deviation 10): it answers 4,
 /// also where the FIFO's writer never pauses, so that no read of the copy waits. The target keeps
 /// what the copy had written, and is not made where nothing had come. ooRexx goes on waiting.
-// spec: util.sysfilecopy.waiting
+// spec: util.sysfilecopy.deviation.10
 #[test]
 fn a_halt_of_the_message_ends_a_copy() {
     for (name, other_end, from, to, target) in [
@@ -321,7 +321,7 @@ fn a_halt_of_the_message_ends_a_copy() {
 
 /// **A child is still there for a SysWait after one that a `halt` ended** (Deviation 10): the first
 /// answers -1, and the second the status of the child, which ends a second later.
-// spec: util.syswait.waiting
+// spec: util.syswait.deviation.10
 #[test]
 fn a_syswait_after_a_halted_one_gets_the_child() {
     let dir = fixture(

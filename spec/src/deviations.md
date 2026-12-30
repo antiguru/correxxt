@@ -105,7 +105,8 @@ keeps the characters it had taken for the next read too, where ooRexx loses
 them; a wait for the result or the end of a message, or for a lock, is not
 woken. ooRexx ends only the SysSleep, the SysGetKey, the SysWait, the SysFileCopy
 of a named pipe, the SysWaitEventSem or SysRequestMutexSem with no time limit and
-the wait for a command of the activity that the program began on, and can leave the other waits waiting for ever; its
+the wait for a command of the activity that the program began on, and can leave
+the other waits waiting for ever; its
 LINEIN on a named pipe goes on waiting until a line end or the end of the input
 comes. A halted wait for a command sets RC to -4, where ooRexx's RC is
 unpredictable. When native code asks for a halt of every activity, or with
