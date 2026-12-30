@@ -67,8 +67,15 @@ pub(super) static NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
     ("RexxInfo", "VERSION", Arity::Fixed(0), version),
 ];
 
-/// The platform's `PATH_MAX`, from which the maximum path length is taken.
-const PATH_MAX: usize = 4096;
+/// The longest path `maxPathLength` answers: the `PATH_MAX` of a Unix-like system, and on Windows
+/// `MAX_PATH` without the null character that ends a path.
+const PATH_MAX: usize = if cfg!(windows) {
+    259
+} else if cfg!(target_vendor = "apple") {
+    1024
+} else {
+    4096
+};
 
 /// The source-control revision the interpreter was configured at.
 const BUILD_LEVEL: i64 = 0;
@@ -336,7 +343,7 @@ fn max_exponent(
     Ok(Some(whole(interp, i64::from(correxxt_num::MAX_EXPONENT))))
 }
 
-/// The maximum path length less one, which is `PATH_MAX + 1` less one.
+/// The maximum path length, [`PATH_MAX`].
 fn max_path_length(
     interp: &mut Interp,
     _cleared: Cleared,
