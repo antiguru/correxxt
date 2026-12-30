@@ -304,24 +304,37 @@ struct Signalled {
 /// The longest a run may wait after a signal before it is sent the next one.
 const AFTER_SIGNAL: Duration = Duration::from_secs(5);
 
-/// Runs `p.rex` in `dir` with its standard output a pipe that nobody reads, and sends it `signal`
-/// once the file `begun` is there and has stood for half a second, and again each time the run has
-/// not ended [`AFTER_SIGNAL`] after one, three times at most. A run still going after the third is
+/// A pipe filled before the run starts, so that every byte written to it waits, whatever room a
+/// pipe has on this system: its read end, which is kept open and never read, so that writes wait
+/// for room instead of ending with `EPIPE`, and its write end.
+fn full_pipe() -> (std::os::fd::OwnedFd, std::os::fd::OwnedFd) {
+    let (read, write) = rustix::pipe::pipe().expect("a pipe");
+    let flags = rustix::fs::fcntl_getfl(&write).expect("the pipe's flags");
+    rustix::fs::fcntl_setfl(&write, flags | rustix::fs::OFlags::NONBLOCK).expect("nonblocking");
+    while rustix::io::write(&write, &[0; 512]).is_ok() {}
+    while rustix::io::write(&write, &[0; 1]).is_ok() {}
+    rustix::fs::fcntl_setfl(&write, flags).expect("blocking again");
+    (read, write)
+}
+
+/// Runs `p.rex` in `dir` with its standard output a [`full_pipe`], and sends it `signal` once the
+/// file `begun` is there and has stood for half a second, and again each time the run has not
+/// ended [`AFTER_SIGNAL`] after one, three times at most. A run still going after the third is
 /// killed, and `code` is then `None`. Where `merged`, standard error is the same pipe, and
 /// `stderr` is empty.
-#[cfg(target_os = "linux")]
 fn signalled(dir: &Path, signal: rustix::process::Signal, merged: bool) -> Signalled {
     let mut command = host_process::with_default_halting_signals();
     if merged {
         command.args(["sh", "-c", "exec \"$0\" p.rex 2>&1"]);
     }
+    let (kept, full) = full_pipe();
     let mut owned = Owned::new(
         command
             .arg(env!("CARGO_BIN_EXE_rexx"))
             .args(if merged { None } else { Some("p.rex") })
             .current_dir(dir)
             .stdin(Stdio::null())
-            .stdout(Stdio::piped())
+            .stdout(Stdio::from(full))
             .stderr(if merged {
                 Stdio::null()
             } else {
@@ -330,8 +343,6 @@ fn signalled(dir: &Path, signal: rustix::process::Signal, merged: bool) -> Signa
             .spawn()
             .expect("rexx starts"),
     );
-    // Kept open and never read, so that writes wait for room instead of ending with `EPIPE`.
-    let kept = owned.child().stdout.take().expect("the pipe");
     let deadline = Instant::now() + BOUND;
     while !dir.join("begun").exists() {
         assert!(
@@ -373,19 +384,15 @@ fn signalled(dir: &Path, signal: rustix::process::Signal, merged: bool) -> Signa
 
 /// The exit code of a run whose last write, after the program has ended, a signal broke off: that
 /// of an untrapped HALT.
-#[cfg(target_os = "linux")]
 const LAST_WRITE_HALTED: i32 = 252;
 
 /// What such a run reports after what the program wrote to standard error.
-#[cfg(target_os = "linux")]
 const HALT_REPORT: &str =
     "Error 4:  Program interrupted.\nError 4.1:  Program interrupted with HALT condition.\n";
 
-/// A program that fills the pipe with a command and leaves 60,000 bytes of SAYs in the buffer
-/// (Deviation 40), writes `begun`, and ends with `ending` on standard error and `exit 3`.
-#[cfg(target_os = "linux")]
-const LEFT_IN_THE_BUFFER: &str = "address system 'head -c 65536 /dev/zero'\n\
-     do 60\n\
+/// A program that leaves 60,000 bytes of SAYs in the buffer (Deviation 40), writes `begun`, and
+/// ends with `ending` on standard error and `exit 3`.
+const LEFT_IN_THE_BUFFER: &str = "do 60\n\
      \x20 say copies('x', 1000)\n\
      end\n\
      call lineout 'begun', 'x'; call lineout 'begun'\n\
@@ -395,10 +402,9 @@ const LEFT_IN_THE_BUFFER: &str = "address system 'head -c 65536 /dev/zero'\n\
 /// **A halting signal ends the last write, after the program has ended**: SIGINT, SIGTERM and
 /// SIGHUP each end a run whose program has ended with its output still to be written to a pipe
 /// whose reader reads nothing, with the code and report of an untrapped HALT in place of the
-/// program's `exit 3`. A command fills the pipe, and the SAYs after it wait in the buffer until
-/// the end (Deviation 40). Linux only: the command's 64 KiB fill the pipe exactly there.
+/// program's `exit 3`. The SAYs wait in the buffer until the end (Deviation 40), and the pipe is
+/// full before the run starts.
 // spec: instr.say.halt
-#[cfg(target_os = "linux")]
 #[test]
 fn a_signal_ends_the_last_write() {
     for signal in [
@@ -424,13 +430,11 @@ fn a_signal_ends_the_last_write() {
 /// **The report of a broken-off last write does not wait**: with standard error the same full
 /// pipe, the run still ends at the first SIGINT, with an untrapped HALT's code.
 // spec: instr.say.halt
-#[cfg(target_os = "linux")]
 #[test]
 fn the_report_of_a_halted_last_write_does_not_wait() {
     let dir = fixture(
         "last-merged",
-        "address system 'head -c 65536 /dev/zero'\n\
-         do 60\n\
+        "do 60\n\
          \x20 say copies('x', 1000)\n\
          end\n\
          call lineout 'begun', 'x'; call lineout 'begun'\n",
@@ -443,15 +447,13 @@ fn the_report_of_a_halted_last_write_does_not_wait() {
 /// **A halting signal ends the last write after a HALT handler has run**: the program's
 /// `CALL ON HALT` handler takes the first SIGINT and the program ends, and the second ends the
 /// write of what the program left in the buffer, with an untrapped HALT's code in place of the
-/// program's `exit 3`. Linux only, as [`a_signal_ends_the_last_write`] says.
+/// program's `exit 3`.
 // spec: instr.say.halt
-#[cfg(target_os = "linux")]
 #[test]
 fn a_signal_ends_the_last_write_after_a_halt_handler() {
     let dir = fixture(
         "last-handled",
         "call on halt name h\n\
-         address system 'head -c 65536 /dev/zero'\n\
          do 60\n\
          \x20 say copies('x', 1000)\n\
          end\n\
