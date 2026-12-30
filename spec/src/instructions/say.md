@@ -194,12 +194,16 @@ that is a pipe, as one whose reader reads nothing, ends the write, as in
 ooRexx: the rest of what SAY had to write is not written, and the HALT is
 taken at the end of the SAY's clause, where the program's traps take it
 (Deviation 316). The next write tries the standard output again. A `halt` of the activity's message leaves the SAY waiting, as in ooRexx.
+Once the signal has come, the write goes on as long as the standard output
+takes more within a tenth of a second, so a write to a file, or to a pipe whose
+reader reads, is written whole, and the HALT is taken at the next clause as
+any other.
 A halting signal also ends the write of what is still buffered once the
-program has ended (Deviation 40): where that write is broken off, the run ends
-with Error 4.1 and the code of an untrapped HALT, whatever the program's own
-exit code and traps, as ooRexx's does, and where it completes, the program's
-own code stands. Tests show this, since the write needs a reader outside the
-program.
+program has ended (Deviation 40), by the same rule: where that write is broken
+off, the run ends with Error 4.1 and the code of an untrapped HALT, whatever
+the program's own exit code and traps, and where it completes, also after a
+signal, the program's own code stands. Tests show this, since the write needs a
+reader outside the program.
 
 ## Syntax
 

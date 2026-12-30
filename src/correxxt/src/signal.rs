@@ -419,10 +419,11 @@ pub(crate) fn blocked<R>(start: impl FnOnce() -> R) -> R {
 }
 
 /// Writes all of `bytes` to the process's standard output, after what its own buffer holds, as
-/// `write_all` and `flush` do, but fails with `EINTR` once a halting signal has come since the
-/// write began. Such a signal breaks off a write that waits for room in a pipe whose reader
-/// reads nothing, on the interpreter's thread, which takes the signal without `SA_RESTART`; a
-/// write that the system ended short stops too (`r[instr.say.halt]`, `r[bif.charout.std.halt]`).
+/// `write_all` and `flush` do, but fails with `EINTR` once a halting signal has come since it
+/// began and the output then takes nothing for a tenth of a second. Such a signal breaks off a
+/// write that waits for room in a pipe whose reader reads nothing, on the interpreter's thread,
+/// which takes the signal without `SA_RESTART`; a write to a file, or to a pipe whose reader
+/// reads, still completes (`r[instr.say.halt]`, `r[bif.charout.std.halt]`).
 pub(crate) fn write_stdout_until_halted(bytes: &[u8]) -> std::io::Result<()> {
     write_stdout_since(HALTS.load(Ordering::Acquire), bytes)
 }
@@ -430,39 +431,57 @@ pub(crate) fn write_stdout_until_halted(bytes: &[u8]) -> std::io::Result<()> {
 /// [`write_stdout_until_halted`] for the write that comes after the program has ended, on a
 /// thread that blocks the halting signals (`r[instr.say.halt]`). They are unblocked for the
 /// write where the handlers are installed, so that one sent while it waits breaks it off, and so
-/// does one that came since the threads that took them have ended, which the unblock delivers.
+/// does one that came since the threads that took them have ended, which the unblock delivers,
+/// once the write would wait.
 pub(crate) fn write_last_stdout(bytes: &[u8]) -> std::io::Result<()> {
     let begun = HALTS.load(Ordering::Acquire);
     unblocked(|| write_stdout_since(begun, bytes))
 }
 
-/// Writes `bytes` to the process's standard error as far as it takes them without waiting, for
-/// what a run reports once a signal has broken off its last write: standard error may be the
-/// same full pipe.
+/// Writes `bytes` to the process's standard error as far as it takes them, for what a run reports
+/// once a signal has broken off its last write: standard error may be the same full pipe, so the
+/// write stops where it takes nothing for a tenth of a second.
 pub(crate) fn write_stderr_now(bytes: &[u8]) {
     use std::os::fd::AsFd as _;
     let stderr = std::io::stderr();
     let fd = stderr.as_fd();
-    let zero = rustix::time::Timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
     let mut rest = bytes;
     while !rest.is_empty() {
-        let mut ready = [rustix::event::PollFd::new(
-            &fd,
-            rustix::event::PollFlags::OUT,
-        )];
-        if !matches!(rustix::event::poll(&mut ready, Some(&zero)), Ok(1))
-            || !ready[0].revents().contains(rustix::event::PollFlags::OUT)
-        {
+        if !takes_soon(fd) {
             return;
         }
-        match rustix::io::write(fd, rest) {
+        match rustix::io::write(fd, at_once(rest)) {
             Ok(0) | Err(_) => return,
             Ok(written) => rest = &rest[written..],
         }
     }
+}
+
+/// How long a write goes on waiting for room once a halting signal has come: a reader that reads
+/// makes room within it, and one that reads nothing leaves the write to break off.
+const ROOM_AFTER_A_HALT: rustix::time::Timespec = rustix::time::Timespec {
+    tv_sec: 0,
+    tv_nsec: 100_000_000,
+};
+
+/// Whether `fd` takes a write within [`ROOM_AFTER_A_HALT`]: `poll` reports it ready for output,
+/// or reports an error or a hang-up, which the write then answers. A signal during the wait
+/// answers no, as a second halt.
+fn takes_soon(fd: std::os::fd::BorrowedFd<'_>) -> bool {
+    let mut ready = [rustix::event::PollFd::new(
+        &fd,
+        rustix::event::PollFlags::OUT,
+    )];
+    matches!(
+        rustix::event::poll(&mut ready, Some(&ROOM_AFTER_A_HALT)),
+        Ok(1)
+    )
+}
+
+/// The start of `bytes` that a descriptor that [`takes_soon`] takes without waiting: a pipe
+/// reported ready for output has room for `PIPE_BUF` bytes, and a file does not wait.
+fn at_once(bytes: &[u8]) -> &[u8] {
+    &bytes[..bytes.len().min(libc::PIPE_BUF)]
 }
 
 /// [`write_stdout_until_halted`], which stops once [`HALTS`] is no longer `begun`.
@@ -471,12 +490,24 @@ fn write_stdout_since(begun: u32, bytes: &[u8]) -> std::io::Result<()> {
     use std::os::fd::AsFd as _;
     let mut stdout = std::io::stdout().lock();
     stdout.flush()?;
+    write_since(stdout.as_fd(), begun, bytes)
+}
+
+/// Writes all of `bytes` to `fd`, or breaks off where `fd` takes nothing in time once [`HALTS`]
+/// is no longer `begun`.
+fn write_since(fd: std::os::fd::BorrowedFd<'_>, begun: u32, bytes: &[u8]) -> std::io::Result<()> {
     let mut rest = bytes;
     while !rest.is_empty() {
-        if HALTS.load(Ordering::Acquire) != begun {
+        // Once a signal has come, the write goes on only as long as the output makes room: a
+        // signal taken before a write that waits leaves nothing to interrupt it.
+        let part = if HALTS.load(Ordering::Acquire) == begun {
+            rest
+        } else if takes_soon(fd) {
+            at_once(rest)
+        } else {
             return Err(std::io::Error::from_raw_os_error(libc::EINTR));
-        }
-        match rustix::io::write(stdout.as_fd(), rest) {
+        };
+        match rustix::io::write(fd, part) {
             Ok(0) => return Err(std::io::ErrorKind::WriteZero.into()),
             Ok(written) => rest = &rest[written..],
             Err(rustix::io::Errno::INTR) => {}
@@ -749,5 +780,59 @@ mod tests {
         raiser.join().expect("the raiser");
         assert_eq!(String::from_utf8_lossy(&outcome.stdout), "mh\nslept 1\n");
         assert_eq!(String::from_utf8_lossy(&outcome.stderr), "");
+    }
+
+    /// A `begun` that is not [`super::HALTS`]: a halting signal has come since the write began.
+    fn halted_since() -> u32 {
+        super::HALTS.load(super::Ordering::Acquire).wrapping_sub(1)
+    }
+
+    /// Output that a file takes without waiting is all written after a halting signal.
+    #[test]
+    fn a_halt_leaves_a_write_to_a_file_whole() {
+        use std::os::fd::AsFd as _;
+        let path = std::env::temp_dir().join(format!("cx-halt-file-{}", std::process::id()));
+        let file = std::fs::File::create(&path).expect("the file");
+        let bytes = vec![b'x'; 200_000];
+        super::write_since(file.as_fd(), halted_since(), &bytes).expect("written");
+        drop(file);
+        let written = std::fs::read(&path).expect("read back");
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(written, bytes);
+    }
+
+    /// Output that a pipe's reader takes is all written after a halting signal, though the pipe
+    /// fills on the way.
+    #[test]
+    fn a_halt_leaves_a_write_to_a_read_pipe_whole() {
+        use std::io::Read as _;
+        use std::os::fd::AsFd as _;
+        let (read, write) = rustix::pipe::pipe().expect("a pipe");
+        let reader = std::thread::spawn(move || {
+            let mut all = Vec::new();
+            std::fs::File::from(read)
+                .read_to_end(&mut all)
+                .expect("read");
+            all
+        });
+        let bytes = vec![b'x'; 1_000_000];
+        super::write_since(write.as_fd(), halted_since(), &bytes).expect("written");
+        drop(write);
+        assert_eq!(reader.join().expect("the reader").len(), bytes.len());
+    }
+
+    /// A write to a full pipe whose reader reads nothing breaks off after a halting signal that
+    /// came before it, where no signal is left to interrupt it.
+    #[test]
+    fn a_halt_breaks_off_a_write_to_a_full_pipe() {
+        use std::os::fd::AsFd as _;
+        let (_read, write) = rustix::pipe::pipe().expect("a pipe");
+        let flags = rustix::fs::fcntl_getfl(&write).expect("the flags");
+        rustix::fs::fcntl_setfl(&write, flags | rustix::fs::OFlags::NONBLOCK).expect("nonblocking");
+        while rustix::io::write(&write, &[0; 4096]).is_ok() {}
+        rustix::fs::fcntl_setfl(&write, flags).expect("blocking");
+        let error =
+            super::write_since(write.as_fd(), halted_since(), b"more").expect_err("broken off");
+        assert_eq!(error.kind(), std::io::ErrorKind::Interrupted);
     }
 }
