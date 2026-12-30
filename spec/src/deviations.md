@@ -3043,14 +3043,27 @@ set-user-id program does, uses no API service on a Unix-like system
 the service directory and can run a service there, or a program that passes
 the connection on to one, so the service's macros, exits and queues would run
 the caller's code with the program's rights. On Linux the kernel's mark for a
-program started with raised rights decides, and on macOS the mark that
-`issetugid()` answers, which stays after a set-user-id program sets its real
-ids to its effective ones. Elsewhere the real and effective ids alone decide,
-so on the BSDs a set-user-id program that sets its real ids to its effective
-ones uses the service again. A program with raised rights still finds external
-routines, required files and commands through its caller's `PATH`, `REXX_PATH`
-and current directory, as in ooRexx, and closing that search is the host's.
-Ruled by the owner on 2026-12-29.
+program started with raised rights decides. On macOS a program whose real and
+effective ids differ is refused, and one that `issetugid()` marks but whose ids
+are the same, as a host that root started and that has dropped to another user,
+or a set-user-id program that has set its real ids to its effective ones, uses a
+service in a fixed directory of its user's, `/tmp/correxxt-` and the user's
+number, started only from the `rxapi` of its installation, with
+`REXX_API_DIR`, `XDG_RUNTIME_DIR`, `TMPDIR` and `PATH` passed over and none of
+its environment handed to the service. That directory is taken only where it
+belongs to the user, is no link and gives no access to anyone else. Such a
+program shares no queues, macros or registrations with programs of the same
+user that find their service through those variables. A set-user-id program
+that drops to its caller's user this way talks to a service that the caller
+can also run, so the caller's code can run in that service with the caller's
+rights and whatever the program still holds open, where Linux refuses that
+program by its mark. Elsewhere the real and effective ids alone decide, so on
+the BSDs a set-user-id program that sets its real ids to its effective ones
+uses the service of its environment again. A program with raised rights still
+finds external routines, required files and commands through its caller's
+`PATH`, `REXX_PATH` and current directory, as in ooRexx, and closing that
+search is the host's. Ruled by the owner on 2026-12-29, and for macOS's marked
+programs on 2026-12-30.
 
 ## 311. Write permission for the owner alone
 
