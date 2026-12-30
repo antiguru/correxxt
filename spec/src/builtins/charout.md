@@ -278,11 +278,17 @@ NOTREADY, the HALT comes in the first clause that its SIGNAL reaches. That holds
 for the methods of `.OUTPUT` too. A write to a stream object named `STDOUT`,
 such as `.STDOUT`'s, takes the halt as any other that a clause's wait asks for
 ([the rule](r:conc.halt.pending.handlers)), as in ooRexx. How many of the characters reached the pipe is
-not specified, and the next write tries the standard output again. A `halt` of
-the activity's message leaves the write waiting, as in ooRexx. A halting signal
-ends a write to the standard error in the same way, where ooRexx goes on waiting
-(Deviation 10): CHAROUT and LINEOUT to `STDERR`, the methods of `.ERROR`, and
-the trace lines and error reports that the interpreter writes there. A write to
+not specified, and the next write tries the standard output again. A halting
+signal ends a write to the standard error in the same way, where ooRexx goes on
+waiting (Deviation 10): CHAROUT and LINEOUT to `STDERR`, the methods of
+`.ERROR`, and the trace lines and error reports that the interpreter writes
+there. A CHAROUT, LINEOUT or method of `.OUTPUT` or `.ERROR` that still waits a
+slice of 10 to 20 ms after its write began lets the other activities run while
+it waits, as in ooRexx (Deviation 16), and a `halt` of the activity's message,
+or one that native code asks for, then ends it as a signal does, where ooRexx
+goes on waiting (Deviation 10); a later write of the program to the same stream
+waits for it to end. A trace line or an error report that waits for room still
+holds the other activities, and only a signal ends it. A write to
 the standard error that begins before the program has taken the HALT of such a
 signal, such as the trace line of the clause that takes it, and the report of
 the error that a halt raised, break off where the standard error takes nothing

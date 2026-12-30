@@ -152,8 +152,12 @@ and LINEOUT to `STDERR`, the methods of `.ERROR`, trace lines and error reports
 before the program has taken the HALT of such a signal, such as the trace line
 of the clause that takes it, and the report of the error that a halt raised,
 break off where the standard error takes nothing for half a second, so a
-program whose standard error nobody reads ends on Ctrl-C. This was ruled by the
-owner on 2026-12-30.
+program whose standard error nobody reads ends on Ctrl-C. A `halt` sent to the
+message an activity runs, or one that native code asks for, ends that
+activity's SAY, CHAROUT, LINEOUT or method of `.OUTPUT` or `.ERROR` that waits
+for room in the standard output or standard error, as a halting signal does,
+where ooRexx goes on waiting; it does not end a trace line or an error report
+that waits. This was ruled by the owner on 2026-12-30.
 
 ## 11. SIGPIPE in a command's child
 
@@ -236,9 +240,14 @@ and ARRAYIN waiting for input of a named pipe, also one opened as a stream of
 records ([rule](r:bif.linein.transient)), nor CHAROUT and LINEOUT of a
 megabyte or more or to a pipe or FIFO that has no room
 ([rule](r:bif.charout.apart)), nor SysFileCopy and SysFileMove of a file that
-holds a megabyte or more ([rule](r:util.sysfilecopy.apart)). Narrowed by the
+holds a megabyte or more ([rule](r:util.sysfilecopy.apart)), nor SAY, CHAROUT,
+LINEOUT and the methods of `.OUTPUT` and `.ERROR` that wait for room in the
+program's own standard output or standard error, once they have waited 10 to
+20 ms ([rule](r:instr.say.halt), [rule](r:bif.charout.std.halt)); a trace line
+or an error report that waits still holds them. Narrowed by the
 owner on 2026-12-25, for `OPEN` and for LINEIN and CHARIN, and on 2026-12-26 for
-streams of records; narrowed on 2026-12-28 for long writes and copies.
+streams of records; narrowed on 2026-12-28 for long writes and copies, and on
+2026-12-30 for writes to the standard streams.
 
 ## 17. Withdrawn
 

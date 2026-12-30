@@ -899,8 +899,12 @@ rule](r:bif.linein.transient), [the CHARIN rule](r:bif.charin.transient)). So
 do CHAROUT and LINEOUT of a megabyte or more, and a write to a pipe or FIFO that
 has no room ([the CHAROUT rule](r:bif.charout.apart)), and SysFileCopy and
 SysFileMove of a file of a megabyte or more ([the SysFileCopy
-rule](r:util.sysfilecopy.apart)). A test shows this, since
-the wait needs a writer or a reader outside the program.
+rule](r:util.sysfilecopy.apart)), and SAY, CHAROUT, LINEOUT and the methods of
+`.OUTPUT` and `.ERROR` that wait for room in the program's own standard output
+or standard error once they have waited 10 to 20 ms ([the SAY
+rule](r:instr.say.halt), [the CHAROUT rule](r:bif.charout.std.halt)); a trace
+line or an error report that waits still holds the others. A test shows this,
+since the wait needs a writer or a reader outside the program.
 
 r[conc.activities.deviation.20]
 A wait that no other activity, alarm, ticker or call can end is refused, and
