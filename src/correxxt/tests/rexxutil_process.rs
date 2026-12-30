@@ -86,6 +86,7 @@ fn pgid_is_the_programs_own_group() {
 /// The command waiter and SysWait may each reap the command's child. Either
 /// winner is valid. When SysWait wins, the command's wait answers ECHILD and
 /// its return code is `-1` with no FAILURE (`r[env.commands.rc.reaped]`).
+// spec: util.syswait.waiting
 #[test]
 fn competing_child_waiters_accept_either_valid_winner() {
     // The child announces its start and waits until the main activity

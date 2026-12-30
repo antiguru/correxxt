@@ -65,7 +65,11 @@ end
 ## While it waits
 
 r[util.syswait.waiting]
-The other activities run while SysWait waits.
+The other activities run while SysWait waits. SysWait waits for any child of the
+program, so it can take the child of a command that another activity runs
+meanwhile, as in ooRexx: SysWait then answers what the system reports about that
+child, and the command's return code is `-1`
+([the rule](r:env.commands.rc.reaped)).
 
 r[util.syswait.deviation.10]
 A HALT, whether a signal, a
