@@ -145,6 +145,15 @@ by native code, was ruled by the owner on 2026-12-25; that a halted CHARIN keeps
 what it had taken, and that a message's `halt` ends the other waits, on
 2026-12-26 (#2305); that a `halt` ends the command, and that it ends a wait for
 the standard input (#2358), on 2026-12-27.
+A halting signal ends a write to the standard error that waits for room, as it
+ends one to the standard output, where ooRexx r14451 goes on waiting: CHAROUT
+and LINEOUT to `STDERR`, the methods of `.ERROR`, trace lines and error reports
+([the rule](r:bif.charout.std.halt)). A write to the standard error that begins
+before the program has taken the HALT of such a signal, such as the trace line
+of the clause that takes it, and the report of the error that a halt raised,
+break off where the standard error takes nothing for half a second, so a
+program whose standard error nobody reads ends on Ctrl-C. This was ruled by the
+owner on 2026-12-30.
 
 ## 11. SIGPIPE in a command's child
 
