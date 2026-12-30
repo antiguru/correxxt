@@ -51,11 +51,13 @@ pub(crate) enum PipeState {
     Ended,
 }
 
-/// What `pipe` holds, without waiting; `None` where that cannot be learned.
-pub(crate) fn pipe_state(pipe: &impl std::os::windows::io::AsRawHandle) -> Option<PipeState> {
+/// The bytes that `pipe` holds, and those left of the message that it reads next, 0 for a pipe of
+/// bytes.
+fn peek(pipe: &impl std::os::windows::io::AsRawHandle) -> std::io::Result<(u32, u32)> {
     use windows_sys::Win32::System::Pipes::PeekNamedPipe;
     let mut available = 0;
-    // SAFETY: the handle is live and the only non-null out parameter points to u32.
+    let mut message = 0;
+    // SAFETY: the handle is live and the only non-null out parameters each point to a u32.
     let result = unsafe {
         PeekNamedPipe(
             pipe.as_raw_handle(),
@@ -63,16 +65,30 @@ pub(crate) fn pipe_state(pipe: &impl std::os::windows::io::AsRawHandle) -> Optio
             0,
             std::ptr::null_mut(),
             &mut available,
-            std::ptr::null_mut(),
+            &mut message,
         )
     };
-    if result != 0 {
-        Some(PipeState::Holds(available))
-    } else if std::io::Error::last_os_error().raw_os_error() == Some(109) {
-        Some(PipeState::Ended) // ERROR_BROKEN_PIPE
-    } else {
-        None
+    if result == 0 {
+        return Err(std::io::Error::last_os_error());
     }
+    Ok((available, message))
+}
+
+/// What `pipe` holds, without waiting; `None` where that cannot be learned.
+pub(crate) fn pipe_state(pipe: &impl std::os::windows::io::AsRawHandle) -> Option<PipeState> {
+    match peek(pipe) {
+        Ok((available, _)) => Some(PipeState::Holds(available)),
+        // ERROR_BROKEN_PIPE
+        Err(error) if error.raw_os_error() == Some(109) => Some(PipeState::Ended),
+        Err(_) => None,
+    }
+}
+
+/// The bytes left of the message that `pipe` reads next; `None` for a pipe of bytes, or where
+/// that cannot be learned.
+pub(crate) fn message_rest(pipe: &std::fs::File) -> Option<usize> {
+    let (_, message) = peek(pipe).ok()?;
+    usize::try_from(message).ok().filter(|rest| *rest > 0)
 }
 
 /// Whether `pipe` holds no bytes, and a writer could still send some.
