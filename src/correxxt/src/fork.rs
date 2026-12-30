@@ -3,13 +3,43 @@
 use crate::Interp;
 use crate::error::Failure;
 use crate::scheduler::Posted;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Whether [`Interp::fork_program`] made this process.
+static FORKED: AtomicBool = AtomicBool::new(false);
+
+/// Ends a process that [`Interp::fork_program`] made, after a panic, with the status that the
+/// panic gives a process with its first thread. No thread waits for the panic there, and the
+/// process would end with 0 once its last thread has, or never.
+pub(crate) fn end_after_panic() {
+    if FORKED.load(Ordering::Relaxed) {
+        std::process::exit(PANICKED);
+    }
+}
+
+const PANICKED: i32 = 101;
+
+/// Runs [`end_after_panic`] where a panic unwinds past it.
+pub(crate) struct PanicStatus;
+
+impl Drop for PanicStatus {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            end_after_panic();
+        }
+    }
+}
 
 impl Interp {
     /// Forks: 0 in the child, its process id in the parent, -1 where the system makes none.
-    /// `None` where the child could not go on with the program.
-    pub(crate) fn fork_program(&mut self) -> Option<i32> {
-        if self.forked_end.is_none() || !self.activities.main_on_top() {
-            return None;
+    /// `Err` says where the program is, as the end of a sentence, when the child could not go on
+    /// with it. Nothing has changed then.
+    pub(crate) fn fork_program(&mut self) -> Result<i32, &'static str> {
+        if self.forked_end.is_none() {
+            return Err("in a program that a host runs");
+        }
+        if let Some(bar) = self.activities.fork_bar() {
+            return Err(bar);
         }
         // Else both processes would write it.
         self.hand_over_output();
@@ -35,6 +65,7 @@ impl Interp {
         let pid = crate::signal::fork();
         drop(held);
         if pid == 0 {
+            FORKED.store(true, Ordering::Relaxed);
             self.pool.forget_threads();
             self.timer.rejoin();
             self.activities.leave_others();
@@ -44,7 +75,7 @@ impl Interp {
             self.input.forget_read(posted.is_empty());
             self.timer.requeue(posted);
         }
-        Some(pid)
+        Ok(pid)
     }
 
     /// Runs the rest of the program on this thread and ends the process, for the thread that
@@ -69,5 +100,40 @@ impl Interp {
         crate::signal::block();
         let end = self.forked_end.expect("the program could fork");
         std::process::exit(end(&outcome))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// A process that SysFork made ends with the status of a panic, not with 0: on the program's
+    /// first thread, and on another one, where main runs while a wait for a FIFO keeps the first.
+    #[test]
+    fn a_panic_gives_a_forked_process_its_status() {
+        let beside = "address system 'mkfifo' f\n.worker~new~start('reads', f)\n\
+             call SysSleep 0.3\n";
+        for before in ["", beside] {
+            let source = format!(
+                "f = SysTempFileName('/tmp/fork????')\n{before}\
+                 if SysFork() = 0 then exit\n\
+                 say SysWait() / 256\n\
+                 address system 'test -p' f '&& echo >' f\n\
+                 call SysFileDelete f\n\
+                 ::class worker\n::method reads\nuse arg f\ncall linein f\n"
+            );
+            let outcome = crate::run_program_named(
+                b"p",
+                source.into_bytes(),
+                crate::Invocation::none().with_forked_end(|_| panic!("a child's end")),
+            );
+            assert_eq!(
+                (
+                    String::from_utf8_lossy(&outcome.stdout).as_ref(),
+                    outcome.exit_code
+                ),
+                ("101\n", 0),
+                "{before:?} {}",
+                String::from_utf8_lossy(&outcome.stderr)
+            );
+        }
     }
 }

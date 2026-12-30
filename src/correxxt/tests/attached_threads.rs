@@ -2453,6 +2453,25 @@ fn a_forked_child_of_a_host_runs_programs() {
     );
 }
 
+/// SysFork raises 48.1 in a program that a host runs, started or called: a program that traps it
+/// goes on, one that doesn't gives the host the error, and no child of the host is there. The
+/// oracle makes the children, so it is not asked.
+// spec: util.sysfork.deviation.42
+#[test]
+fn a_program_that_a_host_runs_cannot_fork() {
+    let (stdout, stderr, status) = run_driver("hostsysfork", &[]);
+    assert_eq!(
+        (stdout.as_str(), status),
+        (
+            "trapped 48.1\nchild -1\nstarted 0\nstarted -48\n\
+             trapped 48.1\nchild -1\ncalled 2 0\ncalled null 48001\nends\n",
+            0
+        ),
+        "{stderr}"
+    );
+    assert_eq!(stderr.matches("Error 48.1:").count(), 1, "{stderr}");
+}
+
 /// An embedding host lowers the limit on its stack after its first call: a call that recurses
 /// without end is refused with 11.1 within the new limit. The oracle, with the same driver,
 /// overflows the stack and dies.

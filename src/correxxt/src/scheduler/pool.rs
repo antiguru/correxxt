@@ -57,6 +57,8 @@ pub(crate) fn posting_panics(
     job: impl FnOnce(),
 ) {
     if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)) {
+        #[cfg(unix)]
+        crate::fork::end_after_panic();
         #[cfg(test)]
         mark_unwinding(payload.as_ref());
         // Widens the window a lend given back while the panic unwinds would

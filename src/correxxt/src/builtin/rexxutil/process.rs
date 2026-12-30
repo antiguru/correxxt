@@ -12,7 +12,7 @@ use rustix::termios::{LocalModes, OptionalActions, SpecialCodeIndex};
 use super::{answer, c_string, check_arity, int_argument, optional_text, required};
 use crate::command::HALT_POLL;
 use crate::error::Raised;
-use crate::{Failure, Interp, Loud};
+use crate::{Failure, Interp};
 
 /// `SysCls()`: runs `clear` and answers its raw wait status.
 /// The child's output reaches this interpreter's own sinks.
@@ -354,8 +354,8 @@ pub(crate) fn fork(
 ) -> Result<ObjRef, Failure> {
     check_arity(args, 0)?;
     match interp.fork_program() {
-        Some(pid) => Ok(answer(interp, i64::from(pid))),
-        None => Err(Loud::fork_child(name).into()),
+        Ok(pid) => Ok(answer(interp, i64::from(pid))),
+        Err(place) => Err(Raised::fork_refused(name, place).into()),
     }
 }
 

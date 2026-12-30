@@ -901,21 +901,6 @@ impl Loud {
         }
     }
 
-    /// `SysFork` where the child, which has the calling thread only, could not
-    /// go on: it would lack the frames that the caller returns to.
-    /// Not supported (Deviation 42).
-    #[cold]
-    #[cfg(unix)]
-    fn fork_child(name: &[u8]) -> Loud {
-        let shown = String::from_utf8_lossy(name).to_ascii_uppercase();
-        Loud {
-            message: format!(
-                "routine \"{shown}\" in a program that a host runs, in an activity other than \
-                 the main one or below native code is not supported (Deviation 42)"
-            ),
-        }
-    }
-
     /// A native method meeting an object of a class it does not read: a
     /// metaclass `NEW` answer that is not a class, or a `.ROUTINES` entry that
     /// is not a routine (Deviation 28). A receiver of the wrong kind raises
@@ -5436,6 +5421,8 @@ fn on_thread_of<T: Send + 'static>(
             #[cfg(test)]
             libraries::round_gate::started_by(family);
             signal::receive();
+            #[cfg(unix)]
+            let _status = fork::PanicStatus;
             let (outcome, kept) = body();
             deliver.give(outcome);
             free_ended();

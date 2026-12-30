@@ -159,21 +159,36 @@ before child parent
 ```
 
 r[util.sysfork.deviation.42]
-SysFork is refused, exit code `120`, in an activity other than the main one, in
-a method or routine that native code calls, and in a program that a host runs
-through the API. The child would lack the thread that such a program returns
-to. ooRexx makes the child, which can go on in the host's code. Such a child of
-another activity does not end there.
+SysFork raises `SYNTAX 48.1` where the child would lack a thread that the
+program returns to: in an activity other than the main one, in a method or
+routine that native code calls, in a program that a host runs through the API,
+and in the main activity while another one waits beneath it for want of a
+thread ([Deviation 14](r:conc.locks.deviation.14)). The error's text says which
+it is. The call makes no child and changes nothing, so that a program that traps
+the error goes on. ooRexx makes the child, which can go on in the host's code.
+Such a child of another activity does not end there.
 
 ```rexx
-say 'before'
-m = .worker~new~start('work')
-say 'after' m~result
+say .worker~new~start('work')~result
+say 'no child:' SysWait()
+say FxSend(.worker~new, 'work')
+say FxSend(.worker~new, 'fork')
+x = .worker~new~start('fork')~result
+say 'not reached'
+::requires 'specfixture' LIBRARY
 ::class worker
 ::method work
+  signal on syntax
+  return SysFork()
+syntax:
+  return 'trapped' condition('o')~code
+::method fork
   return SysFork()
 ```
 
-```output rc=120
-before
+```output rc=208
+trapped 48.1
+no child: -1
+trapped 48.1
+condition 48.1
 ```

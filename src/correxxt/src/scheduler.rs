@@ -1238,18 +1238,26 @@ impl Activities {
         Some(self.abandoned.swap_remove(row).1)
     }
 
-    /// Whether the main activity runs, with none of its frames above another's and none waiting
-    /// on another thread: a forked process can then go on with it alone.
+    /// What keeps a forked process from going on with the main activity alone, as the end of a
+    /// sentence. `None` where main runs, with none of its frames above another's and none waiting
+    /// on another thread.
     #[cfg(unix)]
-    pub(crate) fn main_on_top(&self) -> bool {
-        self.running == MAIN
-            && self.strand.lends.is_empty()
-            && self.strand.vacancies.is_empty()
-            && self.strand.runs_below.is_empty()
-            && self.strand.owners.is_empty()
-            && self.held.is_empty()
-            && self.callbacks_lent == 0
-            && self.attached == 0
+    pub(crate) fn fork_bar(&self) -> Option<&'static str> {
+        let strand = &self.strand;
+        if self.running != MAIN {
+            Some("in an activity other than the main one")
+        } else if !strand.lends.is_empty()
+            || !strand.vacancies.is_empty()
+            || !strand.runs_below.is_empty()
+            || !self.held.is_empty()
+            || self.callbacks_lent != 0
+        {
+            Some("while native code calls the program")
+        } else if !strand.owners.is_empty() {
+            Some("while another activity waits below it on the same thread")
+        } else {
+            None
+        }
     }
 
     /// Leaves every activity but the running one where it is for good, in a forked process: it

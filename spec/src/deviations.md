@@ -471,12 +471,13 @@ results.
 
 ## 42. SysFork keeps the main activity alone
 
-SysFork is refused, exit code 120, in a program that a host runs through the
-API, in an activity other than the main one, and in a method or routine that
-native code calls. In a child, the other activities are gone, and an object whose
-lock one of them held gets no `UNINIT`
-([rule](r:util.sysfork.child.deviation.42)). In ooRexx a child with other
-activities never ends. Ruled by the owner on 2026-12-30.
+SysFork raises `SYNTAX 48.1` in a program that a host runs through the API, in
+an activity other than the main one, in a method or routine that native code
+calls, and in the main activity while another one waits beneath it for want of a
+thread ([rule](r:util.sysfork.deviation.42)). ooRexx makes the child. In a child,
+the other activities are gone, and an object whose lock one of them held gets no
+`UNINIT` ([rule](r:util.sysfork.child.deviation.42)). In ooRexx a child with
+other activities never ends. Ruled by the owner on 2026-12-30.
 
 ## 43. Named RexxUtil semaphores are refused
 

@@ -278,11 +278,6 @@ fn an_internal_routine_refuses_loudly_where_an_unknown_name_still_raises() {
 
     let cases: &[(&[u8], &str)] = &[
         (
-            b"say SysFork()\n",
-            "routine \"SYSFORK\" in a program that a host runs, in an activity other than the main \
-             one or below native code is not supported (Deviation 42)",
-        ),
-        (
             b"say SysOpenEventSem('sem')\n",
             "routine \"SYSOPENEVENTSEM\" with a named semaphore, a POSIX sem_open semaphore \
              shared between processes, is not supported (Deviation 43)",
