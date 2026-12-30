@@ -3217,6 +3217,15 @@ found a character to read before
 `chars` found to the next `charIn`, so that `arrayIn('C')` answers one item, and
 fails after it. Ruled by the owner on 2026-12-30 (#2319).
 
+## 323. A class object's own method after inherit
+
+A class object keeps a method that `setMethod` gave it when it or one of its
+superclasses inherits a mixin class or gives one up with `uninherit`
+([rule](r:class.methods.deviation.323)). In ooRexx the method is gone, without an
+error, though it stays after a `define`, a `delete` and a `subclass`, and an
+instance keeps its own methods after all of them. Ruled by the owner on
+2026-12-30.
+
 ## 326. The value of a Directory's method that returns nothing
 
 The array that `allItems` of a `Directory` answers holds `.nil` for a method that
