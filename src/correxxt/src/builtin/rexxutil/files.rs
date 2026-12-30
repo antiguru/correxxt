@@ -26,9 +26,10 @@ fn whole_second(seconds: i64) -> Timespec {
 }
 
 /// Copies the file `from` to `to` (`util.sysfilecopy.*`): 0, or the system's number of the error. Both
-/// are full names, as [`path_argument`] answers them; an empty one names nothing.
-fn copy_file(from: &[u8], to: &[u8]) -> i32 {
-    match copies::copy(from, to) {
+/// are full names, as [`path_argument`] answers them; an empty one names nothing. Where `halted` answers
+/// true, a halt has ended the copy.
+fn copy_file(from: &[u8], to: &[u8], halted: &mut dyn FnMut() -> bool) -> i32 {
+    match copies::copy(from, to, halted) {
         Ok(()) => 0,
         Err(errno) => errno.raw_os_error(),
     }
@@ -43,8 +44,24 @@ pub(crate) fn file_copy(
     check_arity(args, 2)?;
     let from = path_argument(interp, args, 1)?;
     let to = path_argument(interp, args, 2)?;
+    if waits(&from) || waits(&to) {
+        return crate::builtin::apart::run_until_halted(
+            interp,
+            move |halted| copy_file(&from, &to, halted),
+            |interp, code| Ok(answer(interp, code.into())),
+        );
+    }
     let long = holds_a_megabyte(&from);
-    apart_where(interp, long, move || copy_file(&from, &to))
+    apart_where(interp, long, move || copy_file(&from, &to, &mut || false))
+}
+
+/// Whether a copy from or to `path` can wait for another program or for a key: it is a named pipe or
+/// a character device, such as a terminal.
+fn waits(path: &[u8]) -> bool {
+    matches!(
+        file_type(path),
+        Some(FileType::Fifo | FileType::CharacterDevice)
+    )
 }
 
 /// Whether the file `path` holds a megabyte or more, for its copy or move to run on a pool thread,

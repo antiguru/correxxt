@@ -86,6 +86,7 @@ fn pgid_is_the_programs_own_group() {
 /// The command waiter and SysWait may each reap the command's child. Either
 /// winner is valid. When SysWait wins, the command's wait answers ECHILD and
 /// its return code is `-1` with no FAILURE (`r[env.commands.rc.reaped]`).
+// spec: util.syswait.waiting
 #[test]
 fn competing_child_waiters_accept_either_valid_winner() {
     // The child announces its start and waits until the main activity
@@ -285,28 +286,55 @@ fn a_forked_child_shares_its_parents_streams_and_queue() {
 }
 
 /// A process forks while the end of another activity's socket wait waits to be taken up: it is
-/// the parent's alone. The end comes during the first SysWait, which lets no other activity run.
+/// the parent's alone. The end comes while SysFileSearch reads a FIFO, which lets no other activity
+/// run.
 // spec: util.sysfork.child.deviation.42
 #[test]
 fn a_forked_child_leaves_what_another_activity_waits_for_to_its_parent() {
-    let program = "if SysFork() = 0 then do\ncall SysSleep 1.4\nexit 1\nend\n\
+    let program = "address system 'mkfifo f'\n\
+        if SysFork() = 0 then do\ncall SysSleep 1.4\ncall lineout 'f', 'x'\nexit 1\nend\n\
         wait = .worker~new~start('selects')\n\
         call SysSleep 0.05\n\
-        parse value SysWait() SysFork() with first pid .\n\
+        call SysFileSearch 'x', 'f', 'found.'\n\
+        parse value found.0 SysFork() with found pid .\n\
         if pid = 0 then do\n\
         say 'child' .worker~new~start('selects')~result\nexit 2\nend\n\
-        say 'parent' first / 256 SysWait() / 256 wait~result\n\
+        say 'parent' found (SysWait() + SysWait()) / 256 wait~result\n\
         ::requires 'rxsock' library\n\
         ::class worker\n::method selects\n\
         read.1 = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
         read.0 = 1\ncall SockListen read.1, 1\n\
         return SockSelect('read.', , , 1)\n";
     let (mut command, dir) = rexx("fork-pending", program);
-    let output = command.output().expect("rexx runs");
+    let output = command.current_dir(&dir).output().expect("rexx runs");
     std::fs::remove_dir_all(&dir).expect("remove the fixture");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        "child 0\nparent 1 2 0\n",
+        "child 0\nparent 1 3 0\n",
+        "{output:?}"
+    );
+    assert!(output.status.success(), "{output:?}");
+}
+
+/// A process forks while another activity copies a FIFO on a thread of the pool: the child, which
+/// lacks that thread, ends with its status, and the parent's copy goes on.
+// spec: util.sysfork.child.deviation.42
+#[test]
+fn a_forked_child_leaves_a_copy_that_waits_to_its_parent() {
+    let program = "address system 'mkfifo f'\n\
+        copy = .worker~new~start('copies')\n\
+        call SysSleep 0.2\n\
+        if SysFork() = 0 then exit 3\n\
+        say SysWait() / 256 copy~completed\n\
+        address system 'echo text > f'\n\
+        say copy~result linein('t')\n\
+        ::class worker\n::method copies\nreturn SysFileCopy('f', 't')\n";
+    let (mut command, dir) = rexx("fork-copies", program);
+    let output = command.current_dir(&dir).output().expect("rexx runs");
+    std::fs::remove_dir_all(&dir).expect("remove the fixture");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "3 0\n0 text\n",
         "{output:?}"
     );
     assert!(output.status.success(), "{output:?}");

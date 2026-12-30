@@ -3,7 +3,7 @@ element: "SysFileCopy"
 kind: function
 syntax: "SysFileCopy(source, target)"
 rexxref: "Rexx Utilities (RexxUtil) > SysFileCopy"
-deviations: [265]
+deviations: [10, 265]
 ---
 
 # SysFileCopy
@@ -126,6 +126,48 @@ r[util.sysfilecopy.apart]
 A copy of a file that holds a megabyte or more lets the other activities run
 until it has ended, and so does SysFileMove of such a file. A halt that comes
 during it is raised once the call has answered.
+
+r[util.sysfilecopy.waiting]
+A copy from or to a named pipe, or a device such as a terminal, waits for the
+program at the pipe's other end, or for what is typed. The other activities run
+meanwhile.
+
+r[util.sysfilecopy.deviation.10]
+A HALT, whether a signal, a message's `halt` or native code asks for
+it, ends such a copy at once, as [the rule for the waits a HALT
+ends](r:conc.halt.deviation.10) says: SysFileCopy answers `4`, the system's number
+of an interrupted call, and the clause that called it finishes before the HALT is
+taken. A `target` that the copy had begun to write keeps what it has. In ooRexx only a
+signal's HALT ends the copy, and only in the activity that the program began on
+(Deviation 10).
+
+```rexx
+address system 'mkfifo c1zqcwp'
+copies = .copies~new~start('copy')
+do until .local~copying = 1; call SysSleep 0.01; end
+call SysSleep 0.2
+say 'this activity runs, and the copy has ended:' copies~completed
+say 'halted:' copies~halt('enough')
+say copies~result
+say 'the target is there:' SysFileExists('c1zqcwt')
+call SysFileDelete 'c1zqcwp'
+::class copies
+::method copy
+  signal on halt
+  answer = 'none'
+  .local~copying = 1
+  answer = SysFileCopy('c1zqcwp', 'c1zqcwt')
+  return 'not halted' answer
+halt:
+  return 'answered' answer
+```
+
+```output
+this activity runs, and the copy has ended: 0
+halted: 1
+answered 4
+the target is there: 0
+```
 
 r[util.sysfilecopy.attributes.set-id]
 A `target` that the call makes has neither the set-user-id nor the
