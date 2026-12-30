@@ -366,7 +366,13 @@ fn notready(
     let name = state.name.clone();
     let result = interp.text_built(answer);
     interp.roots.activity_mut().push_temp(result);
-    interp.raise_notready(&name, receiver, result)?;
+    let raised = interp.raise_notready(&name, receiver, result);
+    // A SIGNAL ON NOTREADY leaves the clause before it ends: the trapping code's next clause
+    // takes a halt asked for meanwhile, such as one that ended the wait or the write.
+    if raised.is_err() {
+        interp.keep_stream_halt();
+    }
+    raised?;
     Ok(Some(result))
 }
 
@@ -1079,6 +1085,12 @@ fn standard_write(
     // so do `HANDLE:n` streams. A descriptor the sinks could not write is the
     // stream's error from then on, and so is one this hand-over finds.
     let sink = usize::from(which == StandardStream::Err);
+    // A write that a halt broke off failed that write alone: the next one tries the descriptor
+    // again, as ooRexx's does.
+    #[cfg(unix)]
+    if interp.sink_errors[sink] == Some(libc::EINTR) {
+        interp.sink_errors[sink] = None;
+    }
     if interp.sink_errors[sink].is_none() {
         if by_handle && which == StandardStream::Out {
             interp.write_out_by_handle(bytes);
@@ -1090,12 +1102,21 @@ fn standard_write(
         }
     }
     if let Some(errno) = interp.sink_errors[sink] {
-        return notready(
+        let raised = notready(
             interp,
             receiver,
             StreamStatus::Error(errno),
             residual.to_vec(),
         );
+        // The halt that broke the write off is queued now, before the call that wrote returns
+        // (`r[bif.charout.std.halt]`): measured against ooRexx, through CHAROUT, LINEOUT and the
+        // methods of `.OUTPUT` the writing clause then takes it ahead of its NOTREADY handler,
+        // and a write to a `STDOUT` stream object takes it as any other halt request.
+        #[cfg(unix)]
+        if errno == libc::EINTR && raised.is_ok() {
+            interp.serve_signal_now();
+        }
+        return raised;
     }
     Ok(Some(interp.text(b"0")))
 }

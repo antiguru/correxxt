@@ -113,8 +113,7 @@ in one of these places that cannot be run is passed over, but a service program
 that is found and does not start the service is not followed by a later one:
 the call answers its code for no service, as when no service program is found
 (`1004` for a registration). On Linux and macOS ooRexx does not look in the
-directory of the running program, and on Windows it ends the program when its
-library has no service program beside it (Deviation 309).
+directory of the running program (Deviation 309).
 
 r[util.macrospace.service.raised.deviation.310]
 On a Unix-like system, a program that runs with rights that whoever started it

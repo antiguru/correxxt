@@ -437,7 +437,17 @@ sharing one pipe interleave differently. The environment variable
 both streams unbuffered, which is ooRexx's order, and `.output~flush` hands the
 buffer over from a program, ruled by the owner on 2026-11-15 (#721). A write
 error on a buffered standard output is reported by the writes after the
-hand-over that met it.
+hand-over that met it. Output that is still buffered when the program ends is
+written then, so that write can wait for room, and need a halting signal of its
+own, where ooRexx's program has already ended, or has taken that signal at a
+write that waits. A halting signal that breaks that write off ends the run with
+Error 4.1 and the code of an untrapped HALT, but the rest of the program has run
+by then, so the program's later output, such as a line to standard error,
+appears here and not in ooRexx. Where ooRexx's write that waits is a SAY, or the
+HALT is not trapped, ooRexx stops there with the same code; where it is a
+CHAROUT or LINEOUT under `CALL ON HALT` or `SIGNAL ON HALT`, ooRexx's trap takes
+that signal and the program goes on to the exit code it reaches. These three
+sentences were ruled by the owner on 2026-12-30.
 
 ## 41. A damaged compiled image
 
@@ -3027,13 +3037,11 @@ running program before it looks on `PATH`
 looks only in that `bin` and on `PATH`, so a program run from a directory that
 holds `rxapi` and is not on the path, as Cargo's build directory holds `rexx`
 and `rxapi` together, gets `1004` there. On Windows ooRexx looks beside its own
-library, beside the running program and on `PATH`, in that order, as correxxt
-does, but where its library has no `rxapi.exe` beside it, ooRexx r14385 ended
-the program with status `0xC0000374` (heap corruption) before the call
-returned, also where it had started an `rxapi.exe` from beside the program or
-from `PATH`, or found none; correxxt answers the call with the service that
-program gives, or `1004` where there is none. Ruled by the owner on 2026-12-28
-(#2396) for the look beside the running program, and on 2026-12-29 for the rest.
+library, beside the running program and on `PATH`, in that order, and answers
+the call with the service that program gives, or `1004` where there is none, as
+correxxt does. Ruled by the owner on 2026-12-28 (#2396) for the look beside the
+running program, and on 2026-12-29 for a Windows host whose library has no
+`rxapi.exe` beside it.
 
 ## 310. No service for a program with raised rights
 
@@ -3091,3 +3099,15 @@ its display and its log, whatever the case of the verb
 a display that others can read then gives away what the program logs in with.
 Ruled by the owner on 2026-12-29. Narrowed for `PASS` and `ACCT` on 2026-12-30,
 which are as in ooRexx r14451 (upstream bug 2350).
+
+## 316. A HALT that breaks off a SAY's write
+
+A halt that a signal asks for while SAY waits for room in a standard output
+that is a pipe is taken at the end of the SAY's clause, where the program's
+`CALL ON HALT` or `SIGNAL ON HALT` takes it, as at any other clause
+([rule](r:instr.say.halt.deviation.316)). ooRexx r14436 raises it inside the
+monitor that writes the SAY's line, where no trap of the program reaches it,
+so the program ends with Error 4.1 whatever traps are on. A SAY in a method
+that has replied, on an activity of its own, is ended the same way, and that
+activity takes the HALT; in ooRexx r14436 that SAY keeps waiting, and the
+process does not end. Ruled by the owner on 2026-12-30.

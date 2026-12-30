@@ -313,7 +313,11 @@ r[bif.linein.stdin.halt]
 A HALT that a signal asks for ([the host's
 request](r:conc.halt.signal)) ends a LINEIN that waits for a line of the
 standard input: LINEIN answers the null string and raises NOTREADY and HALT, as
-in ooRexx. The part of the line that had come stays for the next read of the
+in ooRexx, through `.INPUT` too. Where a `SIGNAL ON NOTREADY` trap takes the
+NOTREADY, the HALT comes in the first clause that its SIGNAL reaches. A read
+through a stream object named `STDIN`, such as `.STDIN`'s, takes the halt as any
+other that a clause's wait asks for ([the rule](r:conc.halt.pending.handlers)),
+as in ooRexx. The part of the line that had come stays for the next read of the
 standard input, which returns it first (Deviation 10). ooRexx loses it, and its
 next LINEIN fails too, answering the null string with NOTREADY and the state
 `ERROR:4`, so that the rest of that line is lost as well. A HALT that native

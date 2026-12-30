@@ -1,6 +1,7 @@
 // A buffer string of a length there is no room for: `RoomFor(power)` asks for 2 to the `power`
-// bytes, or for SIZE_MAX where `power` is 64, and answers whether the string came back and whether
-// a condition is pending, which raises as the routine returns.
+// bytes, for a power below the width of `size_t`, or for SIZE_MAX where `power` is 64, and
+// answers whether the string came back and whether a condition is pending, which raises as the
+// routine returns.
 #include <stdint.h>
 #include <stdio.h>
 #include "oorexxapi.h"
