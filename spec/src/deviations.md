@@ -437,12 +437,17 @@ sharing one pipe interleave differently. The environment variable
 both streams unbuffered, which is ooRexx's order, and `.output~flush` hands the
 buffer over from a program, ruled by the owner on 2026-11-15 (#721). A write
 error on a buffered standard output is reported by the writes after the
-hand-over that met it. A halting signal that breaks off the write of what is
-still buffered once the program has ended ends the run with Error 4.1 and the
-code ooRexx gives, but the rest of the program has run by then, where ooRexx
-stops at the write that waits, so the program's later output, such as a line
-to standard error, appears here and not there. That sentence is proposed, not
-yet ruled by the owner.
+hand-over that met it. Output that is still buffered when the program ends is
+written then, so that write can wait for room, and need a halting signal of its
+own, where ooRexx's program has already ended, or has taken that signal at a
+write that waits. A halting signal that breaks that write off ends the run with
+Error 4.1 and the code of an untrapped HALT, but the rest of the program has run
+by then, so the program's later output, such as a line to standard error,
+appears here and not in ooRexx. Where ooRexx's write that waits is a SAY, or the
+HALT is not trapped, ooRexx stops there with the same code; where it is a
+CHAROUT or LINEOUT under `CALL ON HALT` or `SIGNAL ON HALT`, ooRexx's trap takes
+that signal and the program goes on to the exit code it reaches. These three
+sentences are proposed, not yet ruled by the owner.
 
 ## 41. A damaged compiled image
 
