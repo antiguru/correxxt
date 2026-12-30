@@ -135,6 +135,15 @@ fn restaging_keeps_every_library_name_in_place() {
         .expect("the slow ln is executable");
     let out = dir.join("staged");
     run_build_testbinaries(&out, &["--stage-only"]);
+    // The script leaves an unchanged library alone, so each is one byte longer than its source.
+    for library in ["librexx", "librexxapi"] {
+        let name = format!("{library}{}", std::env::consts::DLL_SUFFIX);
+        let mut staged = std::fs::OpenOptions::new()
+            .append(true)
+            .open(out.join(name))
+            .expect("the staged library opens");
+        std::io::Write::write_all(&mut staged, b"x").expect("the staged library takes a byte");
+    }
 
     let path = std::env::var_os("PATH").unwrap_or_default();
     let mut search = OsString::from(&tools);
@@ -191,6 +200,28 @@ fn restaging_keeps_every_library_name_in_place() {
         );
     }
     std::fs::remove_dir_all(dir).expect("the fixture directory is removable");
+}
+
+/// Staging libraries that are in the directory already replaces neither, so a driver that links
+/// there while another test process stages the same ones reads files that nothing renames.
+#[test]
+fn staging_the_same_libraries_again_replaces_neither() {
+    use std::os::unix::fs::MetadataExt;
+    let dir = scratch().join(format!("stage-again-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a directory for the libraries");
+    let inodes = || {
+        run_build_testbinaries(&dir, &["--stage-only"]);
+        ["librexx", "librexxapi"].map(|library| {
+            let name = format!("{library}{}", std::env::consts::DLL_SUFFIX);
+            let link = std::fs::symlink_metadata(dir.join(&name)).expect("the link is there");
+            let file = std::fs::metadata(dir.join(&name)).expect("the library is there");
+            (link.ino(), file.ino())
+        })
+    };
+    let first = inodes();
+    assert_eq!(inodes(), first);
+    std::fs::remove_dir_all(&dir).expect("the libraries' directory is removable");
 }
 
 /// A directory holding only this workspace's `librexx.so.4` and `librexxapi.so.4`, staged once

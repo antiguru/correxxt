@@ -10,7 +10,7 @@ mod support;
 
 use std::fs;
 use std::path::PathBuf;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use support::oracle::{ORACLE_DEADLINE, unfinished};
 
@@ -27,14 +27,7 @@ fn gate_mode() -> bool {
 /// the measured consequence of running a synthesised program from a
 /// directory of stale `.rex` files.
 fn fresh_run_dir() -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("oracle-deadline-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("cannot create {}: {e}", dir.display()));
-    dir
+    support::run_dir::fresh("oracle-deadline")
 }
 
 /// `do forever; end` reddens at [`ORACLE_DEADLINE`] instead of hanging the

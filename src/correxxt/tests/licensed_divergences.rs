@@ -3,17 +3,11 @@
 //! both of this crate's engines, with all three descriptors asserted on every
 //! side.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness times or bounds real runs"
-)]
-
 mod support;
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use correxxt::{Invocation, Outcome, run_program};
 use support::oracle::{CppOutcome, assert_finished, locate, wrapped_exit_code};
@@ -331,14 +325,7 @@ const LICENSED_DIVERGENCES: &[LicensedDivergence] = &[
 /// own doc comment carries what running a synthesised program from a directory
 /// of stale `.rex` files measured.
 fn fresh_run_dir(name: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("licensed-{name}-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("cannot create {}: {e}", dir.display()));
-    dir
+    support::run_dir::fresh(&format!("licensed-{name}"))
 }
 
 /// Writes one row's program into a directory of its own and answers the path
