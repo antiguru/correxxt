@@ -597,7 +597,7 @@ impl Interp {
 
     /// [`Interp::walked_source`] where a line will be traced: the source read
     /// and its `>K>` line traced as the template engine reads and traces them
-    /// ([`Interp::parse_strings`]), `>V>` and `>C>` for a variable and `>L>`
+    /// ([`Interp::parse_string`]), `>V>` and `>C>` for a variable and `>L>`
     /// for `PARSE VALUE WITH`'s null string included. `PARSE ARG` traces no
     /// `>K>`.
     #[cold]
