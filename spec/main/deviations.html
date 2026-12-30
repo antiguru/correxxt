@@ -2798,14 +2798,30 @@ set-user-id program does, uses no API service on a Unix-like system
 (<a href="rexxutil/macrospace.html#r-util.macrospace.service.raised.deviation.310">rule</a>). Its caller chooses
 the service directory and can run a service there, or a program that passes
 the connection on to one, so the service's macros, exits and queues would run
-the caller's code with the program's rights. On Linux the kernel's mark for a program
-started with raised rights decides, and elsewhere the real and effective ids
-alone: a set-user-id program that sets its real ids to its effective ones uses
-the service again on macOS and the BSDs, whose manual pages describe
-<code>issetugid()</code> as staying true for it. Such a program still finds external
-routines, required files and commands through its caller's <code>PATH</code>, <code>REXX_PATH</code>
-and current directory, as in ooRexx, and closing that search is the host's.
-Ruled by the owner on 2026-12-29.</p>
+the caller's code with the program's rights. On Linux the kernel's mark for a
+program started with raised rights decides. On macOS a program whose real and
+effective ids differ is refused, and one that <code>issetugid()</code> marks but whose ids
+are the same, as a host that root started and that has dropped to another user,
+or a set-user-id program that has set its real ids to its effective ones, uses a
+service in a fixed directory of its user's, <code>/tmp/correxxt-</code> and the user's
+number, started only from the <code>rxapi</code> of its installation, with
+<code>REXX_API_DIR</code>, <code>XDG_RUNTIME_DIR</code>, <code>TMPDIR</code> and <code>PATH</code> passed over and none of
+its environment handed to the service. That directory is taken only where it
+belongs to the user, is no link and gives no access to anyone else, so another
+user who makes it first keeps the service from that program, whose calls then
+answer <code>1004</code>, but cannot serve it. Such a
+program shares no queues, macros or registrations with programs of the same
+user that find their service through those variables. A set-user-id program
+that drops to its caller's user this way talks to a service that the caller
+can also run, so the caller's code can run in that service with the caller's
+rights and whatever the program still holds open, where Linux refuses that
+program by its mark. Elsewhere the real and effective ids alone decide, so on
+the BSDs a set-user-id program that sets its real ids to its effective ones
+uses the service of its environment again. A program with raised rights still
+finds external routines, required files and commands through its caller's
+<code>PATH</code>, <code>REXX_PATH</code> and current directory, as in ooRexx, and closing that
+search is the host's. Ruled by the owner on 2026-12-29, and for macOS's marked
+programs on 2026-12-30.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/macrospace.html#r-util.macrospace.service.raised.deviation.310"><code>util.macrospace.service.raised.deviation.310</code></a>.</p>
 <h2 id="deviation-311"><a class="header" href="#deviation-311">311. One open file for a change of permissions</a></h2>
 <p>On a Unix-like system, <code>setReadOnly</code> and <code>setWritable</code> of a <code>File</code> read the mode

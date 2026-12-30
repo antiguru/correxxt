@@ -282,7 +282,15 @@ service (<code>1004</code> for a registration). The service directory, the servi
 the program that starts one are all its caller's to choose (<a href="../deviations.html#deviation-310">Deviation 310</a>). The
 program's search for external routines, required files and commands is not
 changed: it still uses its caller's <code>PATH</code>, <code>REXX_PATH</code> and current directory,
-which a host that runs with raised rights sets itself before it runs a program.</p>
+which a host that runs with raised rights sets itself before it runs a program.
+On macOS a program that the system marks as started set-user-id or
+set-group-id, but whose real and effective ids are the same, uses a service in
+the fixed directory <code>/tmp/correxxt-</code> and its user's number, which it takes only
+where that directory belongs to the user, is no link and gives no access to
+anyone else, so that one another user made first leaves it with no service,
+and it starts only the <code>rxapi</code> beside its installation's library
+directory, with none of its environment: <code>REXX_API_DIR</code>, <code>XDG_RUNTIME_DIR</code>,
+<code>TMPDIR</code> and <code>PATH</code> are passed over for it.</p>
 <div class="rule" id="r-util.macrospace.names"><a href="#r-util.macrospace.names">[util.macrospace.names]</a></div>
 <p>The name of a macro is a string, and it is matched without regard to case: a
 macro added as <code>c4zqmn</code> is found, queried and dropped under <code>C4ZQMN</code> and under
