@@ -16,6 +16,21 @@ const SPINNER: &str = "\
 /// at every allocation. Answers the outcome, with all that was written to each stream in it.
 fn run(program: &str, moving: bool, stressed: bool) -> Outcome {
     let source = format!("{SPINNER}{program}").into_bytes();
+    run_as(source, moving, |source, invocation| {
+        if stressed {
+            crate::run_program_collect_every_alloc("p.rex", source, invocation)
+        } else {
+            crate::run_program_named(b"p.rex", source, invocation)
+        }
+    })
+}
+
+/// [`run`] of `source` alone, as `start` runs it.
+fn run_as(
+    source: Vec<u8>,
+    moving: bool,
+    start: impl FnOnce(Vec<u8>, Invocation) -> Outcome,
+) -> Outcome {
     let written = Arc::new(Mutex::from([Vec::new(), Vec::new()]));
     let sink = |which: usize| {
         let written = Arc::clone(&written);
@@ -40,11 +55,7 @@ fn run(program: &str, moving: bool, stressed: bool) -> Outcome {
         unbuffered: false,
         own_descriptors: false,
     });
-    let mut outcome = if stressed {
-        crate::run_program_collect_every_alloc("p.rex", source, invocation)
-    } else {
-        crate::run_program_named(b"p.rex", source, invocation)
-    };
+    let mut outcome = start(source, invocation);
     let mut written = written.lock().expect("the written bytes");
     for (which, left) in [&mut outcome.stdout, &mut outcome.stderr]
         .into_iter()
@@ -154,4 +165,24 @@ fn answered(outcome: &Outcome) -> (String, usize) {
     let answer = lines.next().unwrap_or_default().to_owned();
     let spun = lines.next().and_then(|line| line.parse().ok());
     (answer, spun.unwrap_or_default())
+}
+
+/// **A failure that ends a trace line's wait is raised in the traced clause**, where the program's
+/// trap takes it: here the simulator fails the program's first wait, that of the line of `x = 1`.
+// spec: conc.activities.deviation.16
+#[test]
+fn a_failed_wait_of_a_trace_line_is_its_clause_s() {
+    let source = "signal on syntax name caught\ntrace r\nx = 1\ntrace n\nsay 'not raised'\nexit\n\
+                  caught: trace n\nsay condition('o')~code sigl\n";
+    let failing =
+        crate::SwitchMode::Sim(crate::SimConfig::parse("sim:1,fail=wait:1").expect("a sim spec"));
+    let outcome = run_as(source.into(), true, |source, invocation| {
+        crate::run_program_named(b"p.rex", source, invocation.with_switch_mode(failing))
+    });
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "11.1 3\n",
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
 }
