@@ -174,7 +174,7 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="smtpmsg-and-smtp"><a class="header" href="#smtpmsg-and-smtp">smtpmsg and smtp</a></h1>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-216">D216</a>, <a href="../deviations.html#deviation-219">D219</a>, <a href="../deviations.html#deviation-220">D220</a>, <a href="../deviations.html#deviation-314">D314</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-216">D216</a>, <a href="../deviations.html#deviation-219">D219</a>, <a href="../deviations.html#deviation-220">D220</a></p>
 <p>The classes of <code>smtp.cls</code> send mail over SMTP: an <code>smtpmsg</code> holds a message,
 and an <code>smtp</code> holds one session with a mail server, over a
 <a href="streamsocket.html"><code>StreamSocket</code></a>. The classes are not preloaded. A program
@@ -434,16 +434,13 @@ EHLO name / AUTH LOGIN / bWU= / cHc= / QUIT
 EHLO name / QUIT
 0
 </code></pre>
-<div class="rule" id="r-rxsock.smtp.lines.deviation.314"><a href="#r-rxsock.smtp.lines.deviation.314">[rxsock.smtp.lines.deviation.314]</a> <a class="deviation-link" href="../deviations.html#deviation-314">Deviation 314</a></div>
+<div class="rule" id="r-rxsock.smtp.lines"><a href="#r-rxsock.smtp.lines">[rxsock.smtp.lines]</a></div>
 <p><code>send</code> raises <code>SYNTAX 88.940</code> and sends nothing where the <code>from</code>, a recipient
 or the subject of the message has a carriage return or a line feed in it,
 which would end its command or header line early. It sends the <code>content</code> as
 lines: each carriage return, line feed or pair of them ends one, and a line
 that starts with <code>.</code> is sent with a second <code>.</code> in front, as SMTP's <code>DATA</code>
-needs, so that no line of the content ends the message. ooRexx r14436 sends all three as they
-are, and the content as it is, so that a line end in them ends a command or a
-header, and a line <code>.</code> in the content ends the message, after which the rest
-of it is read as commands (<a href="../deviations.html#deviation-314">Deviation 314</a>).</p>
+needs, so that no line of the content ends the message.</p>
 <pre><code class="language-rexx">srv = .Socket~new
 say srv~bind(.InetAddress~new('127.0.0.1', 0)) srv~listen(2)
 port = srv~getSockName~port

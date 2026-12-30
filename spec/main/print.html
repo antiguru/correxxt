@@ -20228,11 +20228,11 @@ four
 <div class="rule" id="r-instr.say.halt.deviation.316"><a href="instructions/say.html#r-instr.say.halt.deviation.316">[instr.say.halt.deviation.316]</a> <a class="deviation-link" href="instructions/../deviations.html#deviation-316">Deviation 316</a></div>
 <p>The HALT of a SAY whose write a halting signal broke off, as <a href="instructions/say.html#r-instr.say.halt">the halt
 rule</a> says, is taken by the program's <code>CALL ON HALT</code> or
-<code>SIGNAL ON HALT</code> as at any other clause. ooRexx r14436 raises it inside the
+<code>SIGNAL ON HALT</code> as at any other clause. ooRexx r14451 raises it inside the
 monitor that writes the line, where no trap of the program reaches it, and the
 program ends with Error 4.1. A SAY in a method that has replied, on an activity
 of its own, is ended the same way, and that activity takes the HALT. In ooRexx
-r14436 that SAY keeps waiting, so the process does not end. Tests show this,
+r14451 that SAY keeps waiting, so the process does not end. Tests show this,
 since the write needs a reader outside the program.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="select"><a class="header" href="#select">SELECT</a></h1>
 <pre><code>SELECT [LABEL name] [CASE expression]; WHEN expression [, expression]... [;] THEN [;] instruction ... [OTHERWISE [instructions]] END [name]
@@ -57355,7 +57355,7 @@ end
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="array"><a class="header" href="#array">Array</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Collection Classes &gt; Array Class; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; new (Class Method); Builtin Classes &gt; Collection Classes &gt; Array Class &gt; of (Class Method); Builtin Classes &gt; Collection Classes &gt; Array Class &gt; []; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; []=; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; allIndexes; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; allItems; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; append; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; at; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; delete; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; dimension; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; dimensions; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; empty; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; fill; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; first; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; firstItem; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; hasIndex; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; hasItem; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; index; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; insert; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; isEmpty; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; items; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; last; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; lastItem; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; makeArray; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; makeString; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; next; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; previous; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; put; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; remove; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; removeItem; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; section; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; size; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; sort; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; sortWith; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; stableSort; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; stableSortWith; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; supplier; Builtin Classes &gt; Collection Classes &gt; Array Class &gt; toString</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-120">D120</a>, <a href="classes/../deviations.html#deviation-282">D282</a></p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-120">D120</a></p>
 <p>An <code>Array</code> is an ordered collection whose entries are addressed by positive
 whole numbers. Its indexes may have gaps, so an array can hold items at 1 and
 5 and nothing between, and it may have more than one dimension, in which case
@@ -58662,11 +58662,8 @@ be a whole number, and an answer that is not a string counts as the string that
 <a href="classes/../conventions.html#r-conv.string.object">the conversion rule</a> makes of it: another answer raises
 <code>SYNTAX 26.903</code>; the answer of an item's <code>compareTo</code> raises <code>SYNTAX 26.902</code> in
 the same case.
-A comparator, or a <code>compareTo</code>, that changes the receiver while the sort runs
-(removes items, adds some or empties it) leaves the contents of the array
-unspecified: the sort ends, no error is raised for the change, and every item
-the array holds afterwards is one that it held before the sort or that the
-comparator put there.</p>
+<a href="classes/array.html#r-class.array.sort.changed">The next rule</a> says what a comparison that changes
+the array, or raises an error, leaves.</p>
 <pre><code class="language-rexx">a = .array~of('b', 'A', 'a', '10', '9')
 say (a~sort == a) a~allItems~makeString('L', ',')
 a = .array~of(3, 1, 2)
@@ -58777,6 +58774,62 @@ bad: return condition('o')~code
 <pre><code class="language-output">-1 a,b
 1 b,a
 x 26.903
+</code></pre>
+<div class="rule" id="r-class.array.sort.changed"><a href="classes/array.html#r-class.array.sort.changed">[class.array.sort.changed]</a></div>
+<p>A comparator, or the <code>compareTo</code> of an item, may change the array while it is
+sorted. That raises no error of the sort's, and the sort orders the items that
+the array held when it began. At the end they fill the slots from index 1 on,
+as many as there were: an array that has become shorter gets those slots again,
+and what the array holds past them stays. Until then the array shows only the
+changes that the comparisons made. An error that a comparison raises ends the
+sort, and the array stays as it was, apart from such changes.</p>
+<pre><code class="language-rexx">do change over .array~of('remove', 'empty', 'delete', 'append', 'error')
+  a = .array~of(5, 4, 3, 2, 1)
+  say change sorted(a, .changer~new(a, change)) a~items':' a~makeString('L', ',')
+end
+.local~a = .array~of(.it~new, .it~new, .it~new)
+.local~n = 0
+.a~sort
+say 'compareTo' .a~items
+exit
+sorted:
+  use arg array, comparator
+  signal on syntax
+  array~sortWith(comparator)
+  return 'sorted'
+syntax:
+  return condition('o')~code
+::class changer
+::method init
+  expose array change done
+  use arg array, change
+  done = .false
+::method compare
+  expose array change done
+  use arg left, right
+  if \done then do
+    done = .true
+    select case change
+      when 'remove' then array~remove(5)
+      when 'empty' then array~empty
+      when 'delete' then array~delete(1)
+      when 'append' then array~append(0)
+      when 'error' then raise syntax 93.900 array ('no comparison')
+    end
+  end
+  return left - right
+::class it
+::method compareTo
+  .local~n = .n + 1
+  if .n = 1 then .a~delete(1)
+  return 0
+</code></pre>
+<pre><code class="language-output">remove sorted 5: 1,2,3,4,5
+empty sorted 5: 1,2,3,4,5
+delete sorted 5: 1,2,3,4,5
+append sorted 6: 1,2,3,4,5,0
+error 93.900 5: 5,4,3,2,1
+compareTo 3
 </code></pre>
 <div class="rule" id="r-class.array.sort.sends"><a href="classes/array.html#r-class.array.sort.sends">[class.array.sort.sends]</a></div>
 <p><code>sort</code> and <code>stableSort</code> send <code>compareTo</code> to items, with another item of the
@@ -59017,25 +59070,6 @@ say b~previous(4, 1)~makeString('L', ',') b~previous(1, 5)~makeString('L', ',')
 <pre><code class="language-output">2,2 2,2
 2,2 2,2
 3,3 3,3
-</code></pre>
-<div class="rule" id="r-class.array.deviation.282"><a href="classes/array.html#r-class.array.deviation.282">[class.array.deviation.282]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-282">Deviation 282</a></div>
-<p>A sort during which the comparator, or the <code>compareTo</code> of an item, changes the
-array raises no error for that: the sort goes on with the items that the array
-held when it started. <a href="classes/array.html#r-class.array.sort">The sort rule</a> leaves open what the
-array holds afterwards. ooRexx can raise an error, as <code>SYNTAX 97.1</code>, or end
-abnormally (<a href="classes/../deviations.html#deviation-282">Deviation 282</a>). In the example the <code>compareTo</code> of an item removes
-the last item, which ends ooRexx r14327.</p>
-<pre><code class="language-rexx">.local~a = .array~of(.it~new, .it~new, .it~new, .it~new, .it~new)
-.local~n = 0
-.a~sort
-say 'sorted' (.n &gt; 2)
-::class it
-::method compareTo
-  .local~n = .n + 1
-  if .n = 2 then .a~remove(5)
-  return 0
-</code></pre>
-<pre><code class="language-output">sorted 1
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="list"><a class="header" href="#list">List</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Collection Classes &gt; List Class; Builtin Classes &gt; Collection Classes &gt; List Class &gt; new (Class Method); Builtin Classes &gt; Collection Classes &gt; List Class &gt; of (Class Method); Builtin Classes &gt; Collection Classes &gt; List Class &gt; []; Builtin Classes &gt; Collection Classes &gt; List Class &gt; []=; Builtin Classes &gt; Collection Classes &gt; List Class &gt; allIndexes; Builtin Classes &gt; Collection Classes &gt; List Class &gt; allItems; Builtin Classes &gt; Collection Classes &gt; List Class &gt; append; Builtin Classes &gt; Collection Classes &gt; List Class &gt; at; Builtin Classes &gt; Collection Classes &gt; List Class &gt; delete; Builtin Classes &gt; Collection Classes &gt; List Class &gt; empty; Builtin Classes &gt; Collection Classes &gt; List Class &gt; first; Builtin Classes &gt; Collection Classes &gt; List Class &gt; firstItem; Builtin Classes &gt; Collection Classes &gt; List Class &gt; hasIndex; Builtin Classes &gt; Collection Classes &gt; List Class &gt; hasItem; Builtin Classes &gt; Collection Classes &gt; List Class &gt; index; Builtin Classes &gt; Collection Classes &gt; List Class &gt; insert; Builtin Classes &gt; Collection Classes &gt; List Class &gt; isEmpty; Builtin Classes &gt; Collection Classes &gt; List Class &gt; items; Builtin Classes &gt; Collection Classes &gt; List Class &gt; last; Builtin Classes &gt; Collection Classes &gt; List Class &gt; lastItem; Builtin Classes &gt; Collection Classes &gt; List Class &gt; makeArray; Builtin Classes &gt; Collection Classes &gt; List Class &gt; next; Builtin Classes &gt; Collection Classes &gt; List Class &gt; previous; Builtin Classes &gt; Collection Classes &gt; List Class &gt; put; Builtin Classes &gt; Collection Classes &gt; List Class &gt; remove; Builtin Classes &gt; Collection Classes &gt; List Class &gt; removeItem; Builtin Classes &gt; Collection Classes &gt; List Class &gt; section; Builtin Classes &gt; Collection Classes &gt; List Class &gt; supplier</p>
@@ -83016,7 +83050,7 @@ junk = .file~new(d)~delete
 <div class="rule" id="r-class.file.permissions"><a href="classes/file.html#r-class.file.permissions">[class.file.permissions]</a></div>
 <p><code>setReadOnly</code> clears the write permission of the file or directory at the
 absolute path for its owner, its group and everybody else, and <code>setWritable</code>
-sets it (<a href="classes/file.html#r-class.file.permissions.owner.deviation.311">the deviation rule</a>
+sets it (<a href="classes/file.html#r-class.file.permissions.owner">the next rule</a>
 says for whom); neither changes the other permissions, and neither does
 anything where nothing is. Neither answers anything, so a program that
 uses what one answers raises <code>SYNTAX 91.999</code>, and neither takes an argument;
@@ -83072,17 +83106,11 @@ again: -rw-rw-rw-
 93.902
 93.902
 </code></pre>
-<div class="rule" id="r-class.file.permissions.owner.deviation.311"><a href="classes/file.html#r-class.file.permissions.owner.deviation.311">[class.file.permissions.owner.deviation.311]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-311">Deviation 311</a></div>
+<div class="rule" id="r-class.file.permissions.owner"><a href="classes/file.html#r-class.file.permissions.owner">[class.file.permissions.owner]</a></div>
 <p>On a Unix-like system <code>setWritable</code> sets the write permission for the owner
 alone, and both methods change the file or directory that a symbolic link
-names. Each reads the mode and changes it on one open file, so a link that
-another user swaps in between cannot have the mode of one file written to
-another. On systems other than Linux the file is opened for reading or for
-writing, so a file or directory that the user may do neither with keeps its
-mode. Where the system refuses the change, the mode stays as it is and
-neither method raises a condition. ooRexx r14436
-sets the write permission for the owner, the group and everybody else
-(<a href="classes/../deviations.html#deviation-311">Deviation 311</a>).</p>
+names. Where the system refuses the change, the mode stays as it is and
+neither method raises a condition.</p>
 <pre><code class="language-rexx">f = .file~new('spec-file-perm-owner.tmp')
 call lineout f~path, 'x'
 call lineout f~path
@@ -83115,6 +83143,12 @@ through a link: -rw-r--r--
 read only through a link: -r--r--r--
 still a link: 1
 </code></pre>
+<div class="rule" id="r-class.file.permissions.owner.deviation.311"><a href="classes/file.html#r-class.file.permissions.owner.deviation.311">[class.file.permissions.owner.deviation.311]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-311">Deviation 311</a></div>
+<p>On a Unix-like system both methods read the mode of the file or directory and
+change it on one open file, so that the mode of one file is never written to
+another (<a href="classes/../deviations.html#deviation-311">Deviation 311</a>). On systems other than Linux the file is opened for
+reading or for writing, so a file or directory that the user may do neither
+with keeps its mode.</p>
 <h2 id="times"><a class="header" href="#times">Times</a></h2>
 <div class="rule" id="r-class.file.lastmodified"><a href="classes/file.html#r-class.file.lastmodified">[class.file.lastmodified]</a></div>
 <p><code>lastModified</code> answers when the file or directory at the absolute path was
@@ -121462,7 +121496,7 @@ call SysRmDir 'c1zqrmd'
 <pre><code>SysFileCopy(source, target)
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysFileCopy</p>
-<p class="deviations">Deviations: <a href="rexxutil/../deviations.html#deviation-265">D265</a>, <a href="rexxutil/../deviations.html#deviation-312">D312</a></p>
+<p class="deviations">Deviations: <a href="rexxutil/../deviations.html#deviation-265">D265</a></p>
 <p>SysFileCopy copies the bytes of a file to another file. It answers <code>0</code> when
 the copy was made and a number that is not zero when it was not. Both names
 are read as <a href="rexxutil/index.html">the chapter page</a> says for every name.</p>
@@ -121563,13 +121597,12 @@ address system 'rm -f c1zqcta c1zqctb c1zqctn'
 <p>A copy of a file that holds a megabyte or more lets the other activities run
 until it has ended, and so does SysFileMove of such a file. A halt that comes
 during it is raised once the call has answered.</p>
-<div class="rule" id="r-util.sysfilecopy.attributes.deviation.312"><a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.attributes.deviation.312">[util.sysfilecopy.attributes.deviation.312]</a> <a class="deviation-link" href="rexxutil/../deviations.html#deviation-312">Deviation 312</a></div>
+<div class="rule" id="r-util.sysfilecopy.attributes.set-id"><a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.attributes.set-id">[util.sysfilecopy.attributes.set-id]</a></div>
 <p>A <code>target</code> that the call makes has neither the set-user-id nor the
 set-group-id bit, whatever its source has; nor has a file that SysFileMove
 copies to another file system. The copy belongs to the user who makes it, so
 with either bit it would run with that user's rights, or its group's, which
-the owner of the source chose for their own file. ooRexx r14436 keeps both
-bits (<a href="rexxutil/../deviations.html#deviation-312">Deviation 312</a>).</p>
+the owner of the source chose for their own file.</p>
 <pre><code class="language-rexx">call charout 'c1zqctu', 'x'
 call charout 'c1zqctu'
 call charout 'c1zqctg', 'x'
@@ -133526,7 +133559,7 @@ after charin 9
 <pre><code>SockSocket(domain, type, protocol); SockClose(socket); SockSoClose(socket); SockShutDown(socket, how); SockBind(socket, address); SockListen(socket, backlog); SockConnect(socket, address); SockAccept(socket [, address]); SockGetSockName(socket, address); SockGetPeerName(socket, address); SockSend(socket, data [, flags]); SockSendTo(socket, data [, flags], address); SockRecv(socket, variable, length [, flags]); SockRecvFrom(socket, variable, length [, flags], address); SockGetSockOpt(socket, level, option, variable); SockSetSockOpt(socket, level, option, value); SockIoctl(socket, command, value); SockSelect(read, write, except [, timeout]); SockGetHostByName(name, host); SockGetHostByAddr(address, host); SockGetHostName(); SockGetHostId()
 </code></pre>
 <p class="references">rexxref: Rexx Socket Functions Library (rxsock) &gt; Functions</p>
-<p class="deviations">Deviations: <a href="rxsock/../deviations.html#deviation-204">D204</a>, <a href="rxsock/../deviations.html#deviation-217">D217</a>, <a href="rxsock/../deviations.html#deviation-258">D258</a>, <a href="rxsock/../deviations.html#deviation-293">D293</a>, <a href="rxsock/../deviations.html#deviation-313">D313</a></p>
+<p class="deviations">Deviations: <a href="rxsock/../deviations.html#deviation-204">D204</a>, <a href="rxsock/../deviations.html#deviation-217">D217</a>, <a href="rxsock/../deviations.html#deviation-258">D258</a>, <a href="rxsock/../deviations.html#deviation-293">D293</a></p>
 <p>The functions on this page make a socket, give it an address, connect it,
 send and receive, and ask and set its options. What every function of <a href="rxsock/index.html">the
 rxsock library</a> shares holds here too: <a href="rxsock/index.html#r-rxsock.index.available">the availability
@@ -133577,11 +133610,10 @@ SockSocket('AF_INET', 'SOCK_STREAM', 'x') -&gt; 40.1
 SockSocket('AF_INET', 'SOCK_STREAM', 6) -&gt; 40.1
 SockSocket('', 'SOCK_STREAM', 0) -&gt; 40.1
 </code></pre>
-<div class="rule" id="r-rxsock.sockets.inherit.deviation.313"><a href="rxsock/sockets.html#r-rxsock.sockets.inherit.deviation.313">[rxsock.sockets.inherit.deviation.313]</a> <a class="deviation-link" href="rxsock/../deviations.html#deviation-313">Deviation 313</a></div>
+<div class="rule" id="r-rxsock.sockets.inherit"><a href="rxsock/sockets.html#r-rxsock.sockets.inherit">[rxsock.sockets.inherit]</a></div>
 <p>On a Unix-like system, a socket that <code>SockSocket</code> makes or <code>SockAccept</code>
 answers is closed in every command that the program runs, so that no command
-can read from it, write to it or accept on it. ooRexx r14436 leaves both open
-in the command (<a href="rxsock/../deviations.html#deviation-313">Deviation 313</a>).</p>
+can read from it, write to it or accept on it.</p>
 <pre><code class="language-rexx">srv = SockSocket('AF_INET', 'SOCK_STREAM', 0)
 a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
 call SockBind srv, 'a.'
@@ -134961,14 +134993,15 @@ sets; all but <code>type</code> start as the null string. Its <code>content</cod
 <code>addContent</code> has added, and a program reads it but cannot set it: assigning it
 raises <code>SYNTAX 97.1</code>. <code>addContent</code> takes one argument, which is required, and
 appends it to the content as one line, with a carriage return and a line feed
-after it. A line is stored as it is given; a line that is exactly <code>.</code> is the
-<a href="rxsock/mime.html#r-rxsock.mime.headers.deviation.314">deviation rule</a>'s. <code>new</code> with more than
-one argument raises <code>SYNTAX 93.902</code>, and <code>addContent</code> with none raises
-<code>SYNTAX 93.901</code>.</p>
+after it. A line is stored as it is given, also one that is exactly <code>.</code>; the
+SMTP client doubles every period that starts a line as it sends a message
+(<a href="rxsock/smtp.html#r-rxsock.smtp.lines">the SMTP rule</a>). <code>new</code> with more than one argument
+raises <code>SYNTAX 93.902</code>, and <code>addContent</code> with none raises <code>SYNTAX 93.901</code>.</p>
 <pre><code class="language-rexx">p = .mimepart~new
 say p~type '['p~encoding']' '['p~id']' '['p~description']' '['p~disposition']'
 p~addContent('Dear all,')
 p~addContent('.x')
+p~addContent('.')
 say p~content~changestr('0d0a'x, '|')
 q = .mimepart~new('text/html')
 say q~type
@@ -134986,7 +135019,7 @@ syntax: say condition('o')~code
 ::requires "mime.cls"
 </code></pre>
 <pre><code class="language-output">text/plain [] [] [] []
-Dear all,|.x|
+Dear all,|.x|.|
 text/html
 93.902
 93.901
@@ -135049,14 +135082,10 @@ show: procedure
 <p>Each run of carriage returns and line feeds in the type, <code>encoding</code>, <code>id</code>,
 <code>description</code> or <code>disposition</code> of a part, or in the type of a multipart, is
 written as one blank, so that the whole value stays on the line of its header
-and starts no header of its own. A part stores a line of content that is
-exactly <code>.</code> as it is given, where ooRexx r14436 stores it as <code>..</code>; the SMTP
-client doubles every period that starts a line as it sends a message
-(<a href="rxsock/smtp.html#r-rxsock.smtp.lines.deviation.314">the SMTP rule</a>). ooRexx writes such values
-as they are (<a href="rxsock/../deviations.html#deviation-314">Deviation 314</a>).</p>
+and starts no header of its own. ooRexx writes such values as they are
+(<a href="rxsock/../deviations.html#deviation-314">Deviation 314</a>).</p>
 <pre><code class="language-rexx">p = .mimepart~new
 p~addContent('hello')
-p~addContent('.')
 p~description = 'one' || '0d0a0d0a'x || 'Bcc: x@example.com'
 p~id = 'a' || '0a'x || 'b'
 text = p~string
@@ -135072,7 +135101,6 @@ end
 &gt;Content-Description: one Bcc: x@example.com
 &gt;
 &gt;hello
-&gt;.
 &gt;
 </code></pre>
 <h2 id="a-multipart"><a class="header" href="#a-multipart">A multipart</a></h2>
@@ -135203,7 +135231,7 @@ syntax: say condition('o')~code
 multipart/alternative
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="smtpmsg-and-smtp"><a class="header" href="#smtpmsg-and-smtp">smtpmsg and smtp</a></h1>
-<p class="deviations">Deviations: <a href="rxsock/../deviations.html#deviation-216">D216</a>, <a href="rxsock/../deviations.html#deviation-219">D219</a>, <a href="rxsock/../deviations.html#deviation-220">D220</a>, <a href="rxsock/../deviations.html#deviation-314">D314</a></p>
+<p class="deviations">Deviations: <a href="rxsock/../deviations.html#deviation-216">D216</a>, <a href="rxsock/../deviations.html#deviation-219">D219</a>, <a href="rxsock/../deviations.html#deviation-220">D220</a></p>
 <p>The classes of <code>smtp.cls</code> send mail over SMTP: an <code>smtpmsg</code> holds a message,
 and an <code>smtp</code> holds one session with a mail server, over a
 <a href="rxsock/streamsocket.html"><code>StreamSocket</code></a>. The classes are not preloaded. A program
@@ -135463,16 +135491,13 @@ EHLO name / AUTH LOGIN / bWU= / cHc= / QUIT
 EHLO name / QUIT
 0
 </code></pre>
-<div class="rule" id="r-rxsock.smtp.lines.deviation.314"><a href="rxsock/smtp.html#r-rxsock.smtp.lines.deviation.314">[rxsock.smtp.lines.deviation.314]</a> <a class="deviation-link" href="rxsock/../deviations.html#deviation-314">Deviation 314</a></div>
+<div class="rule" id="r-rxsock.smtp.lines"><a href="rxsock/smtp.html#r-rxsock.smtp.lines">[rxsock.smtp.lines]</a></div>
 <p><code>send</code> raises <code>SYNTAX 88.940</code> and sends nothing where the <code>from</code>, a recipient
 or the subject of the message has a carriage return or a line feed in it,
 which would end its command or header line early. It sends the <code>content</code> as
 lines: each carriage return, line feed or pair of them ends one, and a line
 that starts with <code>.</code> is sent with a second <code>.</code> in front, as SMTP's <code>DATA</code>
-needs, so that no line of the content ends the message. ooRexx r14436 sends all three as they
-are, and the content as it is, so that a line end in them ends a command or a
-header, and a line <code>.</code> in the content ends the message, after which the rest
-of it is read as commands (<a href="rxsock/../deviations.html#deviation-314">Deviation 314</a>).</p>
+needs, so that no line of the content ends the message.</p>
 <pre><code class="language-rexx">srv = .Socket~new
 say srv~bind(.InetAddress~new('127.0.0.1', 0)) srv~listen(2)
 port = srv~getSockName~port
@@ -143998,18 +144023,16 @@ server|QUIT
 0
 93.914
 </code></pre>
-<div class="rule" id="r-pkg.rxftp.trace.deviation.315"><a href="packages/rxftp.html#r-pkg.rxftp.trace.deviation.315">[pkg.rxftp.trace.deviation.315]</a> <a class="deviation-link" href="packages/../deviations.html#deviation-315">Deviation 315</a></div>
+<div class="rule" id="r-pkg.rxftp.trace.account"><a href="packages/rxftp.html#r-pkg.rxftp.trace.account">[pkg.rxftp.trace.account]</a></div>
 <p>The display and the log show no account either, and they hide the argument of a
-<code>PASS</code> or <code>ACCT</code> command in any case, also one that <code>FtpQuote</code> sends, and the
-passwords of a <code>SITE PSWD</code> command. Each shows the command's verb in capitals,
-and <code>PSWD</code>, with <code>XXXX</code> in place of the rest; the server gets the command as it
-is. ooRexx r14436 hides only a command that starts with <code>PASS </code> in capitals
-(<a href="packages/../deviations.html#deviation-315">Deviation 315</a>).</p>
+<code>PASS</code> or <code>ACCT</code> command in any case, also one that <code>FtpQuote</code> sends. Each shows
+the command's verb in capitals with <code>XXXX</code> in place of the rest; the server gets
+the command as it is.</p>
 <pre><code class="language-rexx">name = 'ftp.log'
 ftp = .rxftp~new
 say ftp~ftpTraceLog(name, 'replace')
 say ftp~ftpSetUser(.server~new~address, 'user', 'secret', 'dept 7')
-say ftp~ftpQuote('pass other') ftp~ftpQuote('Acct dept 8') ftp~ftpQuote('site  Pswd old new')
+say ftp~ftpQuote('pass other') ftp~ftpQuote('Acct dept 8')
 ftp~ftpTraceLogoff
 do while lines(name) &gt; 0
   say 'log|'lineIn(name)
@@ -144054,8 +144077,7 @@ server|SYST
 0
 server|pass other
 server|Acct dept 8
-server|site  Pswd old new
-0 0 0
+0 0
 log|220 ready
 log|USER user
 log|200 ok
@@ -144068,6 +144090,66 @@ log|200 ok
 log|PASS XXXX
 log|332 account
 log|ACCT XXXX
+log|200 ok
+server|QUIT
+</code></pre>
+<div class="rule" id="r-pkg.rxftp.trace.deviation.315"><a href="packages/rxftp.html#r-pkg.rxftp.trace.deviation.315">[pkg.rxftp.trace.deviation.315]</a> <a class="deviation-link" href="packages/../deviations.html#deviation-315">Deviation 315</a></div>
+<p>The display and the log hide the passwords of a <code>SITE PSWD</code> command too, in any
+case, and show it as <code>SITE PSWD XXXX</code>. ooRexx shows the command as it is
+(<a href="packages/../deviations.html#deviation-315">Deviation 315</a>).</p>
+<pre><code class="language-rexx">name = 'ftp.log'
+ftp = .rxftp~new
+say ftp~ftpTraceLog(name, 'replace')
+say ftp~ftpSetUser(.server~new~address, 'user', 'secret')
+say ftp~ftpQuote('site  Pswd old new')
+ftp~ftpTraceLogoff
+do while lines(name) &gt; 0
+  say 'log|'lineIn(name)
+end
+call stream name, 'c', 'close'
+call SysFileDelete name
+ftp~ftpLogoff
+::requires "rxftp.cls"
+::requires "streamsocket.cls"
+
+/* A server for one session, which shows what it is sent. */
+::class server
+::method init
+  expose door
+  door = .Socket~new
+  door~bind(.InetAddress~new('127.0.0.1', 0))
+  door~listen(1)
+  self~serve
+::method address
+  expose door
+  return '127.0.0.1:'door~getSockName~port
+::method serve unguarded
+  expose door
+  reply
+  client = .StreamSocket~new(door~accept)
+  client~lineOut('220 ready')
+  do until verb == 'QUIT'
+    line = client~lineIn
+    if client~state \== 'READY' then leave
+    parse upper var line verb .
+    say 'server|'line
+    client~lineOut('200 ok')
+  end
+  client~close
+</code></pre>
+<pre><code class="language-output">0
+server|USER user
+server|PASS secret
+server|SYST
+0
+server|site  Pswd old new
+0
+log|220 ready
+log|USER user
+log|200 ok
+log|PASS XXXX
+log|200 ok
+log|SYST
 log|200 ok
 log|SITE PSWD XXXX
 log|200 ok
@@ -165832,12 +165914,11 @@ holds a colon (<a href="rexxutil/syssearchpath.html#r-util.syssearchpath.deviati
 name as a part of the list, so that it looks in other directories in place of
 the current one. Ruled by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/syssearchpath.html#r-util.syssearchpath.deviation.281"><code>util.syssearchpath.deviation.281</code></a>.</p>
-<h2 id="deviation-282"><a class="header" href="#deviation-282">282. A sort whose comparator changes the array</a></h2>
-<p>A comparator that changes the array while it is sorted causes no error: the sort
-goes on with the items it started with (<a href="classes/array.html#r-class.array.deviation.282">rule</a>).
-What the array holds then is not specified. ooRexx can raise an error or end
-abnormally. Ruled by the owner on 2026-12-25 (#423).</p>
-<p class="deviation-uses">Stated in <a href="classes/array.html#r-class.array.deviation.282"><code>class.array.deviation.282</code></a>.</p>
+<h2 id="deviation-282"><a class="header" href="#deviation-282">282. Withdrawn</a></h2>
+<p>A comparison that changes the array it sorts causes no error, and the array ends
+with the items it had when the sort began, as in ooRexx r14451
+(<a href="classes/array.html#r-class.array.sort.changed">rule</a>). Withdrawn on 2026-12-30, when ooRexx had
+fixed its bug 2349 (r14443).</p>
 <h2 id="deviation-283"><a class="header" href="#deviation-283">283. A carriage return at the end of a command's output</a></h2>
 <p>A carriage return at the very end of the output that ADDRESS WITH redirects is
 kept, as LINEIN keeps it (<a href="instructions/address.html#r-instr.address.deviation.283">rule</a>). ooRexx drops
@@ -166062,83 +166143,49 @@ routines, required files and commands through its caller's <code>PATH</code>, <c
 and current directory, as in ooRexx, and closing that search is the host's.
 Ruled by the owner on 2026-12-29.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/macrospace.html#r-util.macrospace.service.raised.deviation.310"><code>util.macrospace.service.raised.deviation.310</code></a>.</p>
-<h2 id="deviation-311"><a class="header" href="#deviation-311">311. Write permission for the owner alone</a></h2>
-<p>On a Unix-like system, <code>setWritable</code> of a <code>File</code> sets the write permission for
-the owner alone, and <code>setReadOnly</code> and <code>setWritable</code> change what a symbolic
-link names (<a href="classes/file.html#r-class.file.permissions.owner.deviation.311">rule</a>). ooRexx
-r14436 sets it for the owner, the group and everybody else: a file of mode
-<code>0600</code> became <code>0622</code>. A program that changes the permissions of a file in a
-directory that another user may write would then make a file of its own
-user's, which that user named by a link, writable for everybody. correxxt
-reads the mode and changes it on one open file, so that a link swapped between
-the two calls cannot have one file's mode written to another; on systems other
-than Linux a file that the user may neither read nor write keeps its mode
-there. ooRexx r14451 sets the owner's write permission alone and follows links
-as correxxt does (upstream bug #2350). Ruled by the owner on 2026-12-29.</p>
+<h2 id="deviation-311"><a class="header" href="#deviation-311">311. One open file for a change of permissions</a></h2>
+<p>On a Unix-like system, <code>setReadOnly</code> and <code>setWritable</code> of a <code>File</code> read the mode
+of a file and change it on one open file, so that the mode of one file is never
+written to another (<a href="classes/file.html#r-class.file.permissions.owner.deviation.311">rule</a>). On
+systems other than Linux a file that the user may neither read nor write keeps
+its mode there. Ruled by the owner on 2026-12-29. Narrowed for the owner's write
+permission and the links on 2026-12-30, which are as in ooRexx r14451 (upstream
+bug 2350).</p>
 <p class="deviation-uses">Stated in <a href="classes/file.html#r-class.file.permissions.owner.deviation.311"><code>class.file.permissions.owner.deviation.311</code></a>.</p>
-<h2 id="deviation-312"><a class="header" href="#deviation-312">312. A copy without the set-user-id and set-group-id bits</a></h2>
-<p>On a Unix-like system, a file that SysFileCopy makes, or that SysFileMove
-copies to another file system, has neither the set-user-id nor the
-set-group-id bit of its source
-(<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.attributes.deviation.312">rule</a>). ooRexx r14436 keeps
-them: a copy of a file of mode <code>4755</code> had mode <code>4755</code>. The copy belongs to the
-user who made it, so a program run by one user that copies another user's
-set-user-id program would make a program that runs with the first user's
-rights for anyone who may run it. ooRexx r14451 does the same as correxxt
-(upstream bug #2350), so this entry is withdrawn when the pinned revision
-reaches it. Ruled by the owner on 2026-12-29.</p>
-<p class="deviation-uses">Stated in <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.attributes.deviation.312"><code>util.sysfilecopy.attributes.deviation.312</code></a>.</p>
-<h2 id="deviation-313"><a class="header" href="#deviation-313">313. Sockets closed in commands</a></h2>
-<p>On a Unix-like system, a socket that <code>SockSocket</code> makes or <code>SockAccept</code> answers
-is closed in the commands that the program runs
-(<a href="rxsock/sockets.html#r-rxsock.sockets.inherit.deviation.313">rule</a>). In ooRexx r14436 a command
-started after <code>SockSocket</code> had the socket open. A command that the program runs
-as another user, or that runs longer than the program, could then accept on a
-listening socket of the program's, or read what a peer sends. correxxt's
-ooSockets sockets and its own descriptors were closed in commands already.
-ooRexx r14451 does the same as correxxt (upstream bug #2350), so this entry is
-withdrawn when the pinned revision reaches it. Ruled by the owner on
-2026-12-29.</p>
-<p class="deviation-uses">Stated in <a href="rxsock/sockets.html#r-rxsock.sockets.inherit.deviation.313"><code>rxsock.sockets.inherit.deviation.313</code></a>.</p>
-<h2 id="deviation-314"><a class="header" href="#deviation-314">314. Line ends and periods in a mail</a></h2>
-<p><code>smtp.cls</code> raises <code>SYNTAX 88.940</code> for a message whose <code>from</code>, recipients or
-subject hold a carriage return or a line feed, and sends the content line by
-line with every period that starts a line doubled
-(<a href="rxsock/smtp.html#r-rxsock.smtp.lines.deviation.314">rule</a>). With ooRexx r14436's <code>smtp.cls</code>,
-a content of <code>x</code>, a line <code>.</code> and then <code>MAIL FROM</code>, <code>RCPT TO</code> and <code>DATA</code> lines
-made the test server accept a second message from and to addresses of the
-program's choosing, and <code>send</code> answered <code>0</code>. Anyone whose text a program puts
-into a mail could add recipients or headers, or send mail as another sender
-through the program's session. ooRexx r14451 does the same as correxxt here
-(upstream bug #2350), so this part is withdrawn when the pinned revision
-reaches it. <code>mime.cls</code> stores a content line as it is given, as r14451 does
-too, and writes each run of line ends in a header's value as one blank
-(<a href="rxsock/mime.html#r-rxsock.mime.headers.deviation.314">rule</a>), where r14451 writes them as
-they are: a line end in a part's description then starts a header of its own,
-which the SMTP client sends with the message's headers. Ruled by the owner on
-2026-12-29.</p>
-<p class="deviation-uses">Stated in <a href="rxsock/mime.html#r-rxsock.mime.headers.deviation.314"><code>rxsock.mime.headers.deviation.314</code></a>, <a href="rxsock/smtp.html#r-rxsock.smtp.lines.deviation.314"><code>rxsock.smtp.lines.deviation.314</code></a>.</p>
-<h2 id="deviation-315"><a class="header" href="#deviation-315">315. No account or password in an FTP trace</a></h2>
-<p><code>rxftp.cls</code> shows <code>XXXX</code> in place of the argument of a <code>PASS</code> or <code>ACCT</code>
-command, and of the passwords of a <code>SITE PSWD</code> command, in its display and its
-log, whatever the case of the verb
-(<a href="packages/rxftp.html#r-pkg.rxftp.trace.deviation.315">rule</a>). With ooRexx r14436's <code>rxftp.cls</code>,
-<code>ftpSetUser</code> with an account wrote <code>ACCT</code> and the account in clear to the log,
-and so did a password that <code>ftpQuote</code> sent as <code>pass</code>. A log or a display that
-others can read then gives away what the program logs in with. ooRexx r14451
-hides <code>PASS</code> and <code>ACCT</code> as correxxt does (upstream bug #2350), so that part is
-withdrawn when the pinned revision reaches it; it shows both passwords of
-<code>SITE PSWD</code>. Ruled by the owner on 2026-12-29.</p>
+<h2 id="deviation-312"><a class="header" href="#deviation-312">312. Withdrawn</a></h2>
+<p>A copy has neither the set-user-id nor the set-group-id bit of its source, as in
+ooRexx r14451 (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.attributes.set-id">rule</a>). Withdrawn on
+2026-12-30, when ooRexx had fixed its bug 2350 (r14447).</p>
+<h2 id="deviation-313"><a class="header" href="#deviation-313">313. Withdrawn</a></h2>
+<p>A socket that <code>SockSocket</code> makes or <code>SockAccept</code> answers is closed in the
+commands that the program runs, as in ooRexx r14451
+(<a href="rxsock/sockets.html#r-rxsock.sockets.inherit">rule</a>). Withdrawn on 2026-12-30, when ooRexx had
+fixed its bug 2350 (r14447).</p>
+<h2 id="deviation-314"><a class="header" href="#deviation-314">314. Line ends in the headers of a mail's part</a></h2>
+<p><code>mime.cls</code> writes each run of line ends in a header's value as one blank
+(<a href="rxsock/mime.html#r-rxsock.mime.headers.deviation.314">rule</a>). ooRexx writes them as they are: a
+line end in a part's description then starts a header of its own, which the SMTP
+client sends with the message's headers. Ruled by the owner on 2026-12-29.
+Narrowed for what <code>smtp.cls</code> sends and what a part stores on 2026-12-30, which
+are as in ooRexx r14451 (upstream bug 2350).</p>
+<p class="deviation-uses">Stated in <a href="rxsock/mime.html#r-rxsock.mime.headers.deviation.314"><code>rxsock.mime.headers.deviation.314</code></a>.</p>
+<h2 id="deviation-315"><a class="header" href="#deviation-315">315. No password of SITE PSWD in an FTP trace</a></h2>
+<p><code>rxftp.cls</code> shows <code>XXXX</code> in place of the passwords of a <code>SITE PSWD</code> command, in
+its display and its log, whatever the case of the verb
+(<a href="packages/rxftp.html#r-pkg.rxftp.trace.deviation.315">rule</a>). ooRexx shows both passwords. A log or
+a display that others can read then gives away what the program logs in with.
+Ruled by the owner on 2026-12-29. Narrowed for <code>PASS</code> and <code>ACCT</code> on 2026-12-30,
+which are as in ooRexx r14451 (upstream bug 2350).</p>
 <p class="deviation-uses">Stated in <a href="packages/rxftp.html#r-pkg.rxftp.trace.deviation.315"><code>pkg.rxftp.trace.deviation.315</code></a>.</p>
 <h2 id="deviation-316"><a class="header" href="#deviation-316">316. A HALT that breaks off a SAY's write</a></h2>
 <p>A halt that a signal asks for while SAY waits for room in a standard output
 that is a pipe is taken at the end of the SAY's clause, where the program's
 <code>CALL ON HALT</code> or <code>SIGNAL ON HALT</code> takes it, as at any other clause
-(<a href="instructions/say.html#r-instr.say.halt.deviation.316">rule</a>). ooRexx r14436 raises it inside the
+(<a href="instructions/say.html#r-instr.say.halt.deviation.316">rule</a>). ooRexx r14451 raises it inside the
 monitor that writes the SAY's line, where no trap of the program reaches it,
 so the program ends with Error 4.1 whatever traps are on. A SAY in a method
 that has replied, on an activity of its own, is ended the same way, and that
-activity takes the HALT; in ooRexx r14436 that SAY keeps waiting, and the
+activity takes the HALT; in ooRexx r14451 that SAY keeps waiting, and the
 process does not end. Ruled by the owner on 2026-12-30.</p>
 <p class="deviation-uses">Stated in <a href="instructions/say.html#r-instr.say.halt.deviation.316"><code>instr.say.halt.deviation.316</code></a>.</p>
 

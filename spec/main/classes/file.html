@@ -1335,7 +1335,7 @@ junk = .file~new(d)~delete
 <div class="rule" id="r-class.file.permissions"><a href="#r-class.file.permissions">[class.file.permissions]</a></div>
 <p><code>setReadOnly</code> clears the write permission of the file or directory at the
 absolute path for its owner, its group and everybody else, and <code>setWritable</code>
-sets it (<a href="#r-class.file.permissions.owner.deviation.311">the deviation rule</a>
+sets it (<a href="#r-class.file.permissions.owner">the next rule</a>
 says for whom); neither changes the other permissions, and neither does
 anything where nothing is. Neither answers anything, so a program that
 uses what one answers raises <code>SYNTAX 91.999</code>, and neither takes an argument;
@@ -1391,17 +1391,11 @@ again: -rw-rw-rw-
 93.902
 93.902
 </code></pre>
-<div class="rule" id="r-class.file.permissions.owner.deviation.311"><a href="#r-class.file.permissions.owner.deviation.311">[class.file.permissions.owner.deviation.311]</a> <a class="deviation-link" href="../deviations.html#deviation-311">Deviation 311</a></div>
+<div class="rule" id="r-class.file.permissions.owner"><a href="#r-class.file.permissions.owner">[class.file.permissions.owner]</a></div>
 <p>On a Unix-like system <code>setWritable</code> sets the write permission for the owner
 alone, and both methods change the file or directory that a symbolic link
-names. Each reads the mode and changes it on one open file, so a link that
-another user swaps in between cannot have the mode of one file written to
-another. On systems other than Linux the file is opened for reading or for
-writing, so a file or directory that the user may do neither with keeps its
-mode. Where the system refuses the change, the mode stays as it is and
-neither method raises a condition. ooRexx r14436
-sets the write permission for the owner, the group and everybody else
-(<a href="../deviations.html#deviation-311">Deviation 311</a>).</p>
+names. Where the system refuses the change, the mode stays as it is and
+neither method raises a condition.</p>
 <pre><code class="language-rexx">f = .file~new('spec-file-perm-owner.tmp')
 call lineout f~path, 'x'
 call lineout f~path
@@ -1434,6 +1428,12 @@ through a link: -rw-r--r--
 read only through a link: -r--r--r--
 still a link: 1
 </code></pre>
+<div class="rule" id="r-class.file.permissions.owner.deviation.311"><a href="#r-class.file.permissions.owner.deviation.311">[class.file.permissions.owner.deviation.311]</a> <a class="deviation-link" href="../deviations.html#deviation-311">Deviation 311</a></div>
+<p>On a Unix-like system both methods read the mode of the file or directory and
+change it on one open file, so that the mode of one file is never written to
+another (<a href="../deviations.html#deviation-311">Deviation 311</a>). On systems other than Linux the file is opened for
+reading or for writing, so a file or directory that the user may do neither
+with keeps its mode.</p>
 <h2 id="times"><a class="header" href="#times">Times</a></h2>
 <div class="rule" id="r-class.file.lastmodified"><a href="#r-class.file.lastmodified">[class.file.lastmodified]</a></div>
 <p><code>lastModified</code> answers when the file or directory at the absolute path was

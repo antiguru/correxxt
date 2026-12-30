@@ -2578,12 +2578,11 @@ holds a colon (<a href="rexxutil/syssearchpath.html#r-util.syssearchpath.deviati
 name as a part of the list, so that it looks in other directories in place of
 the current one. Ruled by the owner on 2026-12-25.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/syssearchpath.html#r-util.syssearchpath.deviation.281"><code>util.syssearchpath.deviation.281</code></a>.</p>
-<h2 id="deviation-282"><a class="header" href="#deviation-282">282. A sort whose comparator changes the array</a></h2>
-<p>A comparator that changes the array while it is sorted causes no error: the sort
-goes on with the items it started with (<a href="classes/array.html#r-class.array.deviation.282">rule</a>).
-What the array holds then is not specified. ooRexx can raise an error or end
-abnormally. Ruled by the owner on 2026-12-25 (#423).</p>
-<p class="deviation-uses">Stated in <a href="classes/array.html#r-class.array.deviation.282"><code>class.array.deviation.282</code></a>.</p>
+<h2 id="deviation-282"><a class="header" href="#deviation-282">282. Withdrawn</a></h2>
+<p>A comparison that changes the array it sorts causes no error, and the array ends
+with the items it had when the sort began, as in ooRexx r14451
+(<a href="classes/array.html#r-class.array.sort.changed">rule</a>). Withdrawn on 2026-12-30, when ooRexx had
+fixed its bug 2349 (r14443).</p>
 <h2 id="deviation-283"><a class="header" href="#deviation-283">283. A carriage return at the end of a command's output</a></h2>
 <p>A carriage return at the very end of the output that ADDRESS WITH redirects is
 kept, as LINEIN keeps it (<a href="instructions/address.html#r-instr.address.deviation.283">rule</a>). ooRexx drops
@@ -2808,83 +2807,49 @@ routines, required files and commands through its caller's <code>PATH</code>, <c
 and current directory, as in ooRexx, and closing that search is the host's.
 Ruled by the owner on 2026-12-29.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/macrospace.html#r-util.macrospace.service.raised.deviation.310"><code>util.macrospace.service.raised.deviation.310</code></a>.</p>
-<h2 id="deviation-311"><a class="header" href="#deviation-311">311. Write permission for the owner alone</a></h2>
-<p>On a Unix-like system, <code>setWritable</code> of a <code>File</code> sets the write permission for
-the owner alone, and <code>setReadOnly</code> and <code>setWritable</code> change what a symbolic
-link names (<a href="classes/file.html#r-class.file.permissions.owner.deviation.311">rule</a>). ooRexx
-r14436 sets it for the owner, the group and everybody else: a file of mode
-<code>0600</code> became <code>0622</code>. A program that changes the permissions of a file in a
-directory that another user may write would then make a file of its own
-user's, which that user named by a link, writable for everybody. correxxt
-reads the mode and changes it on one open file, so that a link swapped between
-the two calls cannot have one file's mode written to another; on systems other
-than Linux a file that the user may neither read nor write keeps its mode
-there. ooRexx r14451 sets the owner's write permission alone and follows links
-as correxxt does (upstream bug #2350). Ruled by the owner on 2026-12-29.</p>
+<h2 id="deviation-311"><a class="header" href="#deviation-311">311. One open file for a change of permissions</a></h2>
+<p>On a Unix-like system, <code>setReadOnly</code> and <code>setWritable</code> of a <code>File</code> read the mode
+of a file and change it on one open file, so that the mode of one file is never
+written to another (<a href="classes/file.html#r-class.file.permissions.owner.deviation.311">rule</a>). On
+systems other than Linux a file that the user may neither read nor write keeps
+its mode there. Ruled by the owner on 2026-12-29. Narrowed for the owner's write
+permission and the links on 2026-12-30, which are as in ooRexx r14451 (upstream
+bug 2350).</p>
 <p class="deviation-uses">Stated in <a href="classes/file.html#r-class.file.permissions.owner.deviation.311"><code>class.file.permissions.owner.deviation.311</code></a>.</p>
-<h2 id="deviation-312"><a class="header" href="#deviation-312">312. A copy without the set-user-id and set-group-id bits</a></h2>
-<p>On a Unix-like system, a file that SysFileCopy makes, or that SysFileMove
-copies to another file system, has neither the set-user-id nor the
-set-group-id bit of its source
-(<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.attributes.deviation.312">rule</a>). ooRexx r14436 keeps
-them: a copy of a file of mode <code>4755</code> had mode <code>4755</code>. The copy belongs to the
-user who made it, so a program run by one user that copies another user's
-set-user-id program would make a program that runs with the first user's
-rights for anyone who may run it. ooRexx r14451 does the same as correxxt
-(upstream bug #2350), so this entry is withdrawn when the pinned revision
-reaches it. Ruled by the owner on 2026-12-29.</p>
-<p class="deviation-uses">Stated in <a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.attributes.deviation.312"><code>util.sysfilecopy.attributes.deviation.312</code></a>.</p>
-<h2 id="deviation-313"><a class="header" href="#deviation-313">313. Sockets closed in commands</a></h2>
-<p>On a Unix-like system, a socket that <code>SockSocket</code> makes or <code>SockAccept</code> answers
-is closed in the commands that the program runs
-(<a href="rxsock/sockets.html#r-rxsock.sockets.inherit.deviation.313">rule</a>). In ooRexx r14436 a command
-started after <code>SockSocket</code> had the socket open. A command that the program runs
-as another user, or that runs longer than the program, could then accept on a
-listening socket of the program's, or read what a peer sends. correxxt's
-ooSockets sockets and its own descriptors were closed in commands already.
-ooRexx r14451 does the same as correxxt (upstream bug #2350), so this entry is
-withdrawn when the pinned revision reaches it. Ruled by the owner on
-2026-12-29.</p>
-<p class="deviation-uses">Stated in <a href="rxsock/sockets.html#r-rxsock.sockets.inherit.deviation.313"><code>rxsock.sockets.inherit.deviation.313</code></a>.</p>
-<h2 id="deviation-314"><a class="header" href="#deviation-314">314. Line ends and periods in a mail</a></h2>
-<p><code>smtp.cls</code> raises <code>SYNTAX 88.940</code> for a message whose <code>from</code>, recipients or
-subject hold a carriage return or a line feed, and sends the content line by
-line with every period that starts a line doubled
-(<a href="rxsock/smtp.html#r-rxsock.smtp.lines.deviation.314">rule</a>). With ooRexx r14436's <code>smtp.cls</code>,
-a content of <code>x</code>, a line <code>.</code> and then <code>MAIL FROM</code>, <code>RCPT TO</code> and <code>DATA</code> lines
-made the test server accept a second message from and to addresses of the
-program's choosing, and <code>send</code> answered <code>0</code>. Anyone whose text a program puts
-into a mail could add recipients or headers, or send mail as another sender
-through the program's session. ooRexx r14451 does the same as correxxt here
-(upstream bug #2350), so this part is withdrawn when the pinned revision
-reaches it. <code>mime.cls</code> stores a content line as it is given, as r14451 does
-too, and writes each run of line ends in a header's value as one blank
-(<a href="rxsock/mime.html#r-rxsock.mime.headers.deviation.314">rule</a>), where r14451 writes them as
-they are: a line end in a part's description then starts a header of its own,
-which the SMTP client sends with the message's headers. Ruled by the owner on
-2026-12-29.</p>
-<p class="deviation-uses">Stated in <a href="rxsock/mime.html#r-rxsock.mime.headers.deviation.314"><code>rxsock.mime.headers.deviation.314</code></a>, <a href="rxsock/smtp.html#r-rxsock.smtp.lines.deviation.314"><code>rxsock.smtp.lines.deviation.314</code></a>.</p>
-<h2 id="deviation-315"><a class="header" href="#deviation-315">315. No account or password in an FTP trace</a></h2>
-<p><code>rxftp.cls</code> shows <code>XXXX</code> in place of the argument of a <code>PASS</code> or <code>ACCT</code>
-command, and of the passwords of a <code>SITE PSWD</code> command, in its display and its
-log, whatever the case of the verb
-(<a href="packages/rxftp.html#r-pkg.rxftp.trace.deviation.315">rule</a>). With ooRexx r14436's <code>rxftp.cls</code>,
-<code>ftpSetUser</code> with an account wrote <code>ACCT</code> and the account in clear to the log,
-and so did a password that <code>ftpQuote</code> sent as <code>pass</code>. A log or a display that
-others can read then gives away what the program logs in with. ooRexx r14451
-hides <code>PASS</code> and <code>ACCT</code> as correxxt does (upstream bug #2350), so that part is
-withdrawn when the pinned revision reaches it; it shows both passwords of
-<code>SITE PSWD</code>. Ruled by the owner on 2026-12-29.</p>
+<h2 id="deviation-312"><a class="header" href="#deviation-312">312. Withdrawn</a></h2>
+<p>A copy has neither the set-user-id nor the set-group-id bit of its source, as in
+ooRexx r14451 (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.attributes.set-id">rule</a>). Withdrawn on
+2026-12-30, when ooRexx had fixed its bug 2350 (r14447).</p>
+<h2 id="deviation-313"><a class="header" href="#deviation-313">313. Withdrawn</a></h2>
+<p>A socket that <code>SockSocket</code> makes or <code>SockAccept</code> answers is closed in the
+commands that the program runs, as in ooRexx r14451
+(<a href="rxsock/sockets.html#r-rxsock.sockets.inherit">rule</a>). Withdrawn on 2026-12-30, when ooRexx had
+fixed its bug 2350 (r14447).</p>
+<h2 id="deviation-314"><a class="header" href="#deviation-314">314. Line ends in the headers of a mail's part</a></h2>
+<p><code>mime.cls</code> writes each run of line ends in a header's value as one blank
+(<a href="rxsock/mime.html#r-rxsock.mime.headers.deviation.314">rule</a>). ooRexx writes them as they are: a
+line end in a part's description then starts a header of its own, which the SMTP
+client sends with the message's headers. Ruled by the owner on 2026-12-29.
+Narrowed for what <code>smtp.cls</code> sends and what a part stores on 2026-12-30, which
+are as in ooRexx r14451 (upstream bug 2350).</p>
+<p class="deviation-uses">Stated in <a href="rxsock/mime.html#r-rxsock.mime.headers.deviation.314"><code>rxsock.mime.headers.deviation.314</code></a>.</p>
+<h2 id="deviation-315"><a class="header" href="#deviation-315">315. No password of SITE PSWD in an FTP trace</a></h2>
+<p><code>rxftp.cls</code> shows <code>XXXX</code> in place of the passwords of a <code>SITE PSWD</code> command, in
+its display and its log, whatever the case of the verb
+(<a href="packages/rxftp.html#r-pkg.rxftp.trace.deviation.315">rule</a>). ooRexx shows both passwords. A log or
+a display that others can read then gives away what the program logs in with.
+Ruled by the owner on 2026-12-29. Narrowed for <code>PASS</code> and <code>ACCT</code> on 2026-12-30,
+which are as in ooRexx r14451 (upstream bug 2350).</p>
 <p class="deviation-uses">Stated in <a href="packages/rxftp.html#r-pkg.rxftp.trace.deviation.315"><code>pkg.rxftp.trace.deviation.315</code></a>.</p>
 <h2 id="deviation-316"><a class="header" href="#deviation-316">316. A HALT that breaks off a SAY's write</a></h2>
 <p>A halt that a signal asks for while SAY waits for room in a standard output
 that is a pipe is taken at the end of the SAY's clause, where the program's
 <code>CALL ON HALT</code> or <code>SIGNAL ON HALT</code> takes it, as at any other clause
-(<a href="instructions/say.html#r-instr.say.halt.deviation.316">rule</a>). ooRexx r14436 raises it inside the
+(<a href="instructions/say.html#r-instr.say.halt.deviation.316">rule</a>). ooRexx r14451 raises it inside the
 monitor that writes the SAY's line, where no trap of the program reaches it,
 so the program ends with Error 4.1 whatever traps are on. A SAY in a method
 that has replied, on an activity of its own, is ended the same way, and that
-activity takes the HALT; in ooRexx r14436 that SAY keeps waiting, and the
+activity takes the HALT; in ooRexx r14451 that SAY keeps waiting, and the
 process does not end. Ruled by the owner on 2026-12-30.</p>
 <p class="deviation-uses">Stated in <a href="instructions/say.html#r-instr.say.halt.deviation.316"><code>instr.say.halt.deviation.316</code></a>.</p>
 
