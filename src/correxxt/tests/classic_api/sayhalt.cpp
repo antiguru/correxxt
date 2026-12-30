@@ -4,9 +4,14 @@
 // argument names: `host`, an idle thread of its own that leaves the signal unblocked, or
 // `caller`, the thread that called RexxStart. With a third argument `own`, the host first
 // installs a handler of its own for the signal that breaks off a waiting write (SIGRTMIN+3, or
-// SIGURG on Apple's hosts), and `restart` installs it with SA_RESTART. What the program
-// answered, and how often the host's handler ran, go to the driver's own standard output.
+// SIGURG on Apple's hosts), and `restart` installs it with SA_RESTART; `none` installs nothing.
+// With a fourth argument
+// `full`, the pipe is filled before the program runs, so the SAY's write has written nothing
+// when the signal comes. What the program answered, and whether the host's handler ran, go to the
+// driver's own standard output.
 // An alarm ends a driver whose SAY still waits after four seconds.
+#include <errno.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
@@ -50,7 +55,7 @@ int main(int argc, char **argv)
 #else
     int breaking = SIGRTMIN + 3;
 #endif
-    if (argc > 3)
+    if (argc > 3 && (strcmp(argv[3], "own") == 0 || strcmp(argv[3], "restart") == 0))
     {
         struct sigaction action;
         memset(&action, 0, sizeof action);
@@ -64,6 +69,20 @@ int main(int argc, char **argv)
     if (report < 0 || pipe(full) != 0 || dup2(full[1], 1) < 0)
     {
         return 2;
+    }
+    if (argc > 4 && strcmp(argv[4], "full") == 0)
+    {
+        int flags = fcntl(full[1], F_GETFL);
+        fcntl(full[1], F_SETFL, flags | O_NONBLOCK);
+        char filler[512];
+        memset(filler, 'f', sizeof filler);
+        while (write(full[1], filler, sizeof filler) > 0 || errno == EINTR)
+        {
+        }
+        while (write(full[1], filler, 1) > 0 || errno == EINTR)
+        {
+        }
+        fcntl(full[1], F_SETFL, flags);
     }
     pthread_t host;
     pthread_create(&host, NULL, idle, NULL);
