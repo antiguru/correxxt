@@ -26,11 +26,6 @@
 //!   `stream(f,'c','position' spec)`, `Q spec`
 //!   `stream(f,'c','query position' spec)`;
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness times or bounds real runs"
-)]
-
 mod support;
 
 use correxxt_cast::CastFrom;
@@ -38,7 +33,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use correxxt::{Invocation, run_program};
 use support::oracle::{assert_finished, locate};
@@ -381,15 +375,7 @@ fn program(dir: &Path, scenarios: &[Scenario]) -> String {
 /// A fresh directory holding a copy of the model, with a FIFO, or a link to
 /// `/dev/null`, for each transient scenario.
 fn fresh_dir(label: &str, scenarios: &[Scenario]) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
-        "stream-model-{label}-{}-{nanos}",
-        std::process::id()
-    ));
-    fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("cannot create {}: {e}", dir.display()));
+    let dir = support::run_dir::fresh(&format!("stream-model-{label}"));
     let model = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/model/stream.rex");
     fs::copy(&model, dir.join("stream.rex"))
         .unwrap_or_else(|e| panic!("cannot copy {}: {e}", model.display()));

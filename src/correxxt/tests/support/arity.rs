@@ -2,10 +2,6 @@
 //! list it could accept, measured against the oracle.
 
 #![allow(dead_code)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness times or bounds real runs"
-)]
 
 use std::collections::HashMap;
 use std::fs;
@@ -387,16 +383,7 @@ fn oracle_command(oracle: &Path, program: &Path, dir: &Path) -> Command {
 }
 
 fn probe_dir(prefix: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!(
-        "{prefix}-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("the clock is after the epoch")
-            .as_nanos()
-    ));
-    fs::create_dir_all(&base).expect("a private probe directory");
-    base
+    super::run_dir::fresh(prefix)
 }
 
 /// The three sides for every row, plus the oracle's stdout so the harness
