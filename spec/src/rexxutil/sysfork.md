@@ -8,14 +8,15 @@ rexxref: "Rexx Utilities (RexxUtil) > SysFork (Unix-like systems only)"
 
 # SysFork
 
-SysFork asks for a copy of the running program. ooRexx makes one, and
-correxxt refuses the call ([Deviation 42](r:util.sysfork.deviation.42)).
+SysFork makes a copy of the running program, and both go on after the call.
+The calls that correxxt refuses are listed in [Deviation
+42](r:util.sysfork.deviation.42).
 
 ## Arguments
 
 r[util.sysfork.args]
 SysFork takes no argument. Any argument raises `SYNTAX 88.922`, and the call
-is made, or refused, only when it has none. The same holds for an omitted
+copies the program only when it has none. The same holds for an omitted
 place that is followed by an argument.
 
 ```rexx
@@ -41,22 +42,96 @@ e: say condition('o')~code
 88.922
 ```
 
+## The two programs
+
+r[util.sysfork.answer]
+A call answers `0` in the copy, the child, and the child's process number in
+the original, its parent. The child starts with the parent's variables, objects,
+open streams and queues, and goes on with the clause after the call. What either
+one sets later the other does not see, but both use the same files, session
+queue and named queues. [SysWait](syswait.md) in the parent waits for the child.
+For a child that ended with EXIT and a whole number from `0` to `255` it answers
+256 times that number.
+
+```rexx
+who = 'parent'
+pid = SysFork()
+if pid = 0 then do
+  who = 'child'
+  exit 3
+end
+say datatype(pid, 'W') SysWait() who
+```
+
+```output
+1 768 parent
+```
+
+r[util.sysfork.end]
+The child ends as a program does. It reports an error that it does not trap,
+and ends all calls of routines and methods that it was made in.
+
+```rexx
+say 'forks'
+call inside
+say 'after the call'
+exit
+inside:
+  if SysFork() = 0 then exit 5
+  say 'the child ended with' SysWait() / 256
+  return
+```
+
+```output
+forks
+the child ended with 5
+after the call
+```
+
 ## Deviations
 
+r[util.sysfork.child.deviation.42]
+The child has the main activity alone: the other activities of the parent are
+gone from it, with what they had not done yet, and a lock that one of them held
+stays held. A wait for one of them is a wait that nothing can end, as in
+[Deviation 20](r:conc.locks.deviation.20). In ooRexx a child made while other
+activities run, or after one has run, does not end, and the first answer that a
+queue gives after the fork can be the one meant for the other program.
+
+```rexx
+m = .worker~new~start('work')
+call SysSleep 0.1
+if SysFork() = 0 then do
+  call SysSleep 1
+  say 'child'
+  exit 4
+end
+say m~result SysWait() / 256
+::class worker
+::method work
+  call SysSleep 0.3
+  return 'done'
+```
+
+```output
+child
+done 4
+```
+
 r[util.sysfork.deviation.42]
-A call of SysFork with no argument ends the program at once, with exit code
-`120` and a message on the error stream, and makes no copy: nothing that
-follows the call runs. ooRexx makes a copy of the process, in which both
-programs go on after the call. The call answers `0` in the copy and the number
-of the new process in the original, and [SysWait](syswait.md) in the original
-answers, for a copy that ended with EXIT and a whole number from `0` to `255`,
-256 times that number. correxxt can show none of this: the example shows the
-program that the refusal ends.
+SysFork is refused, exit code `120`, in an activity other than the main one, in
+a method or routine that native code calls, and in a program that a host runs
+through the API. The child would lack the thread that such a program returns
+to. ooRexx makes the child, which can go on in the host's code. Such a child of
+another activity does not end there.
 
 ```rexx
 say 'before'
-pid = SysFork()
-say 'after' pid
+m = .worker~new~start('work')
+say 'after' m~result
+::class worker
+::method work
+  return SysFork()
 ```
 
 ```output rc=120

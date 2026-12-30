@@ -3035,3 +3035,31 @@ fn halt_trace_and_detach_from_the_thread_a_message_waits_on_do_not_hang() {
         ("released\nno condition\n".to_owned(), String::new(), 0)
     );
 }
+
+/// A call into the extension keeps the program's first thread while the main activity forks, so
+/// that each child goes on with main on another thread and without the first one's stack. It ends
+/// as the program would on its own thread: through EXIT, at its last line, with an error, with an
+/// activity it started still to run, after a child of its own, and in a wait that nothing can end.
+/// The oracle's children never end, so it is not asked.
+// spec: util.sysfork.end
+#[test]
+fn a_child_forked_away_from_the_first_thread_ends_as_the_program() {
+    let expected = "\
+rexx-pool
+exit 4
+end 0
+error 214
+a late activity of the child
+starts 5
+forks 7
+waits 120
+sorted
+";
+    let (stdout, stderr, status) = run_ours_for("fork-elsewhere", "forkelsewhere.rex", "60");
+    assert_eq!((stdout.as_str(), status), (expected, 0), "{stderr}");
+    assert!(stderr.contains("Error 42.3:"), "{stderr}");
+    assert!(
+        stderr.contains("a wait that nothing left to run can end"),
+        "{stderr}"
+    );
+}

@@ -108,10 +108,7 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
         Err(refused) => return report(refused),
     };
 
-    crate::flush_c_streams();
-    let _ = std::io::stdout().write_all(&outcome.stdout);
-    let _ = std::io::stdout().flush();
-    let _ = std::io::stderr().write_all(&outcome.stderr);
+    write_rest(&outcome);
     if let Some(sim) = outcome
         .sim
         .filter(|_| std::env::var_os(crate::SIM_CHILD_ENV).is_none())
@@ -144,6 +141,26 @@ pub fn run_cli(args: &[Vec<u8>]) -> i32 {
     status
 }
 
+/// Writes what the run left to write.
+fn write_rest(outcome: &Outcome) {
+    crate::flush_c_streams();
+    let _ = std::io::stdout().write_all(&outcome.stdout);
+    let _ = std::io::stdout().flush();
+    let _ = std::io::stderr().write_all(&outcome.stderr);
+}
+
+/// Ends the process that `SysFork` made of a program file's run, as [`run_cli`] ends its own.
+fn end_forked(outcome: &Outcome) -> i32 {
+    write_rest(outcome);
+    status_of(outcome, outcome.exit_code) & 0xff
+}
+
+/// [`end_forked`] for a program that the command line gives.
+fn end_forked_text(outcome: &Outcome) -> i32 {
+    write_rest(outcome);
+    status_of(outcome, i32::from(super::short_code(outcome))) & 0xff
+}
+
 /// `invocation` with the standard streams of the process.
 fn with_streams(invocation: Invocation, unbuffered: bool) -> Invocation {
     invocation
@@ -171,7 +188,13 @@ fn with_streams(invocation: Invocation, unbuffered: bool) -> Invocation {
 fn start(run: Run, invocation: Invocation) -> Result<(Outcome, i32), (Vec<u8>, i32)> {
     let name = match run.program {
         Program::Text(text) => {
-            let outcome = crate::run_program_named(b"INSTORE", text, invocation.without_syscargs());
+            let outcome = crate::run_program_named(
+                b"INSTORE",
+                text,
+                invocation
+                    .without_syscargs()
+                    .with_forked_end(end_forked_text),
+            );
             let status = status_of(&outcome, i32::from(super::short_code(&outcome)));
             return Ok((outcome, status));
         }
@@ -199,7 +222,7 @@ fn start(run: Run, invocation: Invocation) -> Result<(Outcome, i32), (Vec<u8>, i
         super::load(&name).map_err(|(text, status)| (text, super::error_status(256 - status)));
     let ran = loaded.and_then(|(path, text)| {
         let path = path.as_os_str().as_encoded_bytes();
-        let outcome = crate::run_program_named(path, text, invocation);
+        let outcome = crate::run_program_named(path, text, invocation.with_forked_end(end_forked));
         let status = status_of(&outcome, outcome.exit_code);
         // A text that does not parse and an image that cannot be restored are refused before the
         // interpreter starts, which itself makes calls. Nothing has read the options then.

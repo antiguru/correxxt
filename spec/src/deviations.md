@@ -445,10 +445,12 @@ An encoded program image whose decoded bytes lack the image tag raises
 `3.903`. ooRexx runs the partly decoded buffer as source, with unpredictable
 results.
 
-## 42. SysFork is refused
+## 42. SysFork keeps the main activity alone
 
-A call to SysFork is refused and forks nothing. In ooRexx both processes
-continue the program.
+SysFork is refused, exit code 120, in a program that a host runs through the
+API, in an activity other than the main one, and in a method or routine that
+native code calls. In a child, the other activities are gone. In ooRexx a child
+with other activities never ends.
 
 ## 43. Named RexxUtil semaphores are refused
 

@@ -345,14 +345,18 @@ fn set_process_nice(nice: i32) -> Result<(), Errno> {
     }
 }
 
-/// `SysFork()`: refuses, as [`Loud::fork_child`] says.
+/// `SysFork()`: a copy of this process that goes on with the program, answering 0 there and the
+/// copy's process id here, or -1 where the system makes none.
 pub(crate) fn fork(
-    _interp: &mut Interp,
+    interp: &mut Interp,
     name: &'static [u8],
     args: &[Option<ObjRef>],
 ) -> Result<ObjRef, Failure> {
     check_arity(args, 0)?;
-    Err(Loud::fork_child(name).into())
+    match interp.fork_program() {
+        Some(pid) => Ok(answer(interp, i64::from(pid))),
+        None => Err(Loud::fork_child(name).into()),
+    }
 }
 
 /// What `SysWait` answers where `wait` finds no child or fails

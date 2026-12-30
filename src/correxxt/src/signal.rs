@@ -126,6 +126,18 @@ pub(crate) fn watch_forks() {
     WATCHED.store(true, Ordering::Release);
 }
 
+/// Has the handlers write to `wake`, in a process forked from the one that installed them.
+pub(crate) fn wake_through(wake: RawFd) {
+    WAKE.store(wake, Ordering::Release);
+}
+
+/// Forks this process, whose child has this thread alone.
+pub(crate) fn fork() -> libc::pid_t {
+    // SAFETY: the child has only this thread. What another thread held or served is held over the
+    // fork or made anew there ([`crate::forks`], [`crate::fork`]).
+    unsafe { libc::fork() }
+}
+
 /// Installs the handlers where they are not, with `wake` as the socket they
 /// write to.
 pub(crate) fn install(wake: RawFd) -> Installed {

@@ -209,6 +209,21 @@ impl Pool {
         pool
     }
 
+    /// Keeps the pool's threads from returning to it over a fork.
+    #[cfg(unix)]
+    pub(crate) fn hold(&self) -> impl Drop + use<'_> {
+        lock(&self.shared.state)
+    }
+
+    /// Makes the pool anew in a forked process, which has none of its threads.
+    #[cfg(unix)]
+    pub(crate) fn forget_threads(&mut self) {
+        let bound = lock(&self.shared.state).bound;
+        let mut forked = Pool::new(self.stack, bound);
+        forked.strands = self.strands;
+        std::mem::forget(std::mem::replace(self, forked));
+    }
+
     /// How many strands may be set aside where one more begins.
     pub(crate) fn strand_bound(&self) -> usize {
         self.strands

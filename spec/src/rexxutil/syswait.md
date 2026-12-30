@@ -8,11 +8,9 @@ rexxref: "Rexx Utilities (RexxUtil) > SysWait (Unix-like systems only)"
 # SysWait
 
 SysWait waits for a child process that the program has made with
-[SysFork](sysfork.md) to end, and answers what the system reports about it.
-[SysFork](sysfork.md) is refused ([Deviation
-42](r:util.sysfork.deviation.42)), so that a program has no child process to
-wait for. A call answers `-1` when there is no child to wait for ([the
-rule](r:util.syswait.no-child)).
+[SysFork](sysfork.md) to end, and answers what the system reports about it
+([the rule](r:util.sysfork.answer)). A call answers `-1` when there is no child
+to wait for ([the rule](r:util.syswait.no-child)).
 
 ## Arguments
 

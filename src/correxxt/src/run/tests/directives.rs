@@ -279,8 +279,8 @@ fn an_internal_routine_refuses_loudly_where_an_unknown_name_still_raises() {
     let cases: &[(&[u8], &str)] = &[
         (
             b"say SysFork()\n",
-            "routine \"SYSFORK\", whose forked child cannot continue without the timer thread and \
-             the joining main thread, is not supported (Deviation 42)",
+            "routine \"SYSFORK\" in a program that a host runs, in an activity other than the main \
+             one or below native code is not supported (Deviation 42)",
         ),
         (
             b"say SysOpenEventSem('sem')\n",

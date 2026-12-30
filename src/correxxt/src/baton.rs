@@ -354,6 +354,12 @@ impl<L: Copy> Baton<L> {
         }
     }
 
+    /// Keeps other threads from changing the baton over a fork.
+    #[cfg(all(unix, not(all(loom, test))))]
+    pub(crate) fn hold(&self) -> impl Drop + use<'_, L> {
+        lock(&self.state)
+    }
+
     /// Counts a callback's take.
     #[cfg(all(test, not(loom)))]
     pub(crate) fn count_take(&self) {

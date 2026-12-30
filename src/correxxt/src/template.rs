@@ -263,6 +263,7 @@ pub(crate) fn offer(interp: &Interp) {
         global_references: _,
         handle_space: _,
         sim_key: _,
+        forked_end: _,
         borrowed_native_handles,
         kept_strings: _,
         kept_names: _,

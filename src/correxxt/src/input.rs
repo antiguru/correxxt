@@ -421,6 +421,16 @@ impl Input {
         }
     }
 
+    /// In a forked process: no thread reads a chunk, and none comes where `lost`.
+    #[cfg(unix)]
+    pub(crate) fn forget_read(&mut self, lost: bool) {
+        if let Source::Stdin(stdin) = &mut self.source
+            && lost
+        {
+            stdin.reading = false;
+        }
+    }
+
     /// A halt abandoned a read: the counts answer `0` until the next read, as
     /// they do after an interrupted read.
     fn interrupted(&mut self) {

@@ -656,7 +656,7 @@ fn run_example(
     private_service();
     let name = format!("{}:{}", page.path.display(), example.line);
     let text = example.program.clone().into_bytes();
-    let outcome = if given_rexx().is_some() || watchdog::changes_priority(&text) {
+    let outcome = if given_rexx().is_some() || watchdog::changes_priority(&text) || forks(&text) {
         run_in_a_child(&text, example.line, directory)
     } else {
         let invocation = correxxt::Invocation::none()
@@ -709,11 +709,18 @@ fn run_example(
     Some(message)
 }
 
+/// Whether `text` names `SysFork`, which a program that this process runs may not call
+/// (`r[util.sysfork.deviation.42]`).
+fn forks(text: &[u8]) -> bool {
+    text.windows(7)
+        .any(|window| window.eq_ignore_ascii_case(b"SysFork"))
+}
+
 /// An example run as [`run_example`] runs the others but by [`rexx_path`] in a process of its own,
 /// from a file named for its `line` in `directory` that is removed afterwards: every example of a
 /// [`given_rexx`], and one that changes the priority of the process
 /// ([`watchdog::changes_priority`]), since in this process every example run after it would run at
-/// the priority it set, which this process cannot raise again.
+/// the priority it set, which this process cannot raise again, and one that forks ([`forks`]).
 fn run_in_a_child(text: &[u8], line: usize, directory: &Path) -> correxxt::Outcome {
     let program = directory.join(format!("example-{line}.rex"));
     fs::write(&program, text).expect("the example's program is writable");
