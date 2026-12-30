@@ -23,7 +23,7 @@ fn mode(path: &Path) -> u32 {
 
 /// **A file and a directory of mode 000 get the owner's write permission.**
 #[test]
-// spec: class.file.permissions.owner.deviation.311
+// spec: class.file.permissions.owner
 fn an_unreadable_file_and_directory_get_the_owner_s_write_permission() {
     let root = std::env::temp_dir().join(format!("c4zq-mode-000-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

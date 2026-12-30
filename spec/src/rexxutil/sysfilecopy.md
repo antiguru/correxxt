@@ -3,7 +3,7 @@ element: "SysFileCopy"
 kind: function
 syntax: "SysFileCopy(source, target)"
 rexxref: "Rexx Utilities (RexxUtil) > SysFileCopy"
-deviations: [265, 312]
+deviations: [265]
 ---
 
 # SysFileCopy
@@ -127,13 +127,12 @@ A copy of a file that holds a megabyte or more lets the other activities run
 until it has ended, and so does SysFileMove of such a file. A halt that comes
 during it is raised once the call has answered.
 
-r[util.sysfilecopy.attributes.deviation.312]
+r[util.sysfilecopy.attributes.set-id]
 A `target` that the call makes has neither the set-user-id nor the
 set-group-id bit, whatever its source has; nor has a file that SysFileMove
 copies to another file system. The copy belongs to the user who makes it, so
 with either bit it would run with that user's rights, or its group's, which
-the owner of the source chose for their own file. ooRexx r14436 keeps both
-bits (Deviation 312).
+the owner of the source chose for their own file.
 
 ```rexx
 call charout 'c1zqctu', 'x'

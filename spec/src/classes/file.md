@@ -1292,7 +1292,7 @@ junk = .file~new(d)~delete
 r[class.file.permissions]
 `setReadOnly` clears the write permission of the file or directory at the
 absolute path for its owner, its group and everybody else, and `setWritable`
-sets it ([the deviation rule](r:class.file.permissions.owner.deviation.311)
+sets it ([the next rule](r:class.file.permissions.owner)
 says for whom); neither changes the other permissions, and neither does
 anything where nothing is. Neither answers anything, so a program that
 uses what one answers raises `SYNTAX 91.999`, and neither takes an argument;
@@ -1353,17 +1353,11 @@ again: -rw-rw-rw-
 93.902
 ```
 
-r[class.file.permissions.owner.deviation.311]
+r[class.file.permissions.owner]
 On a Unix-like system `setWritable` sets the write permission for the owner
 alone, and both methods change the file or directory that a symbolic link
-names. Each reads the mode and changes it on one open file, so a link that
-another user swaps in between cannot have the mode of one file written to
-another. On systems other than Linux the file is opened for reading or for
-writing, so a file or directory that the user may do neither with keeps its
-mode. Where the system refuses the change, the mode stays as it is and
-neither method raises a condition. ooRexx r14436
-sets the write permission for the owner, the group and everybody else
-(Deviation 311).
+names. Where the system refuses the change, the mode stays as it is and
+neither method raises a condition.
 
 ```rexx
 f = .file~new('spec-file-perm-owner.tmp')
@@ -1400,6 +1394,13 @@ through a link: -rw-r--r--
 read only through a link: -r--r--r--
 still a link: 1
 ```
+
+r[class.file.permissions.owner.deviation.311]
+On a Unix-like system both methods read the mode of the file or directory and
+change it on one open file, so that the mode of one file is never written to
+another (Deviation 311). On systems other than Linux the file is opened for
+reading or for writing, so a file or directory that the user may do neither
+with keeps its mode.
 
 ## Times
 

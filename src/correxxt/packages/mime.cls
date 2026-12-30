@@ -81,7 +81,7 @@
   pending = .nil
 
 /* The line is stored as it is given: the SMTP client doubles a period that  */
-/* starts a line as it sends the message (r[rxsock.smtp.lines.deviation.314]). */
+/* starts a line as it sends the message (r[rxsock.smtp.lines]).              */
 ::method addContent
   expose content pending
   use strict arg line
