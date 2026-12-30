@@ -6010,11 +6010,11 @@ pub(crate) fn run_instance(
     interp.sinks = Some(Sinks {
         stdout: Box::new(|bytes| {
             signal::flush_c_streams();
-            standard_streams::write_output_until_halted(bytes)
+            standard_streams::write_output_movable(bytes)
         }),
         stderr: Box::new(|bytes| {
             signal::flush_c_streams();
-            standard_streams::write_error_until_halted(bytes)
+            standard_streams::write_error_movable(bytes)
         }),
         stdout_terminal,
         unbuffered,

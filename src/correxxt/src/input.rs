@@ -942,18 +942,22 @@ impl Interp {
         if self.sink_errors[0] == Some(libc::EINTR) {
             self.sink_errors[0] = None;
         }
-        let begun = crate::standard_streams::halts();
-        let out = std::mem::take(&mut self.out);
-        let written = self.write_to_sink(0, &out);
+        let Some(sinks) = &mut self.sinks else {
+            return;
+        };
+        let written = (sinks.stdout)(&self.out);
         if self.output_lines.pending() {
             let reached = self
                 .output_is_a_file()
                 .then(crate::output_lines::output_offset)
                 .flatten();
-            self.output_lines.handed_over(out.len(), reached);
+            self.output_lines.handed_over(self.out.len(), reached);
         }
         self.output_lines.nothing_held();
-        let written = self.write_moved_rest(0, begun, out, written);
+        #[cfg(unix)]
+        let written = self.write_moved_rest(0, written);
+        #[cfg(not(unix))]
+        self.out.clear();
         if let Err(error) = written {
             let errno = error.raw_os_error().unwrap_or(0);
             self.sink_errors[0] = Some(errno);
@@ -983,11 +987,15 @@ impl Interp {
         if self.sink_errors[1] == Some(libc::EINTR) {
             self.sink_errors[1] = None;
         }
-        let begun = crate::standard_streams::halts();
-        let trace = std::mem::take(&mut self.trace);
+        let Some(sinks) = &mut self.sinks else {
+            return;
+        };
         let written =
-            crate::standard_streams::reporting(self.halts_taken, || self.write_to_sink(1, &trace));
-        let written = self.write_moved_rest(1, begun, trace, written);
+            crate::standard_streams::reporting(self.halts_taken, || (sinks.stderr)(&self.trace));
+        #[cfg(unix)]
+        let written = self.write_moved_rest(1, written);
+        #[cfg(not(unix))]
+        self.trace.clear();
         if let Err(error) = written {
             let errno = error.raw_os_error().unwrap_or(0);
             self.sink_errors[1] = Some(errno);
@@ -1000,76 +1008,63 @@ impl Interp {
         }
     }
 
-    /// Hands `bytes` to the sink of `which` (0 standard output, 1 standard error), marking a write
-    /// that may wait for room as one to move to a thread of the pool, where the program writes and
-    /// the sink writes the process's own descriptor ([`Interp::moving_output`]).
-    fn write_to_sink(&mut self, which: usize, bytes: &[u8]) -> std::io::Result<()> {
-        #[cfg(unix)]
-        let movable = self.output_may_move();
-        let Some(sinks) = &mut self.sinks else {
-            return Ok(());
-        };
-        #[cfg(unix)]
-        let movable = movable && sinks.own_descriptors;
-        let sink = if which == 0 {
-            &mut sinks.stdout
-        } else {
-            &mut sinks.stderr
-        };
-        #[cfg(unix)]
-        if movable {
-            return crate::standard_streams::movable(|| sink(bytes));
-        }
-        sink(bytes)
-    }
-
-    /// The end of a hand-over of `bytes` to `which` that `written` says how it ended: where the
-    /// write was moved, a thread of the pool writes the rest while the other activities run. The
-    /// buffer goes back for the next writes, unless the program wrote more meanwhile.
+    /// The end of a hand-over to `which` (0 standard output, 1 standard error) that `written` says
+    /// how it ended: the buffer is emptied. Where the sink broke off a write that waited for room
+    /// ([`crate::standard_streams::Moved`]), the program's write has a thread of the pool write the
+    /// rest while the other activities run, so the buffer is emptied first, for the writes that
+    /// the program makes meanwhile; any other writes the rest here.
+    #[cfg(unix)]
+    #[inline(always)]
     fn write_moved_rest(
         &mut self,
         which: usize,
-        begun: u32,
-        mut bytes: Vec<u8>,
         written: std::io::Result<()>,
     ) -> std::io::Result<()> {
-        #[cfg(unix)]
-        let written = match written
-            .as_ref()
-            .err()
-            .and_then(crate::standard_streams::moved)
-        {
-            Some(done) => self.write_moved_output(which, begun, bytes.split_off(done)),
-            None => written,
-        };
-        #[cfg(not(unix))]
-        let _ = begun;
-        bytes.clear();
+        match &written {
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                self.write_moved_buffer(which, written)
+            }
+            _ => {
+                if which == 0 {
+                    self.out.clear();
+                } else {
+                    self.trace.clear();
+                }
+                written
+            }
+        }
+    }
+
+    /// [`Interp::write_moved_rest`] for a hand-over that did not end.
+    #[cfg(unix)]
+    #[cold]
+    #[inline(never)]
+    fn write_moved_buffer(
+        &mut self,
+        which: usize,
+        written: std::io::Result<()>,
+    ) -> std::io::Result<()> {
+        let may_move = self.output_may_move();
         let buffer = if which == 0 {
             &mut self.out
         } else {
             &mut self.trace
         };
-        if buffer.is_empty() {
-            *buffer = bytes;
+        let Some(moved) = written
+            .as_ref()
+            .err()
+            .and_then(crate::standard_streams::moved)
+        else {
+            buffer.clear();
+            return written;
+        };
+        let rest = buffer.split_off(moved.written);
+        buffer.clear();
+        if may_move {
+            self.write_moved_output(which, moved.begun, rest)
+        } else {
+            crate::standard_streams::write_rest(which == 1, moved.begun, &rest)
         }
-        written
-    }
-
-    /// Runs `write`: off Unix no write to the standard streams is moved.
-    #[cfg(not(unix))]
-    pub(crate) fn moving_output<R>(&mut self, write: impl FnOnce(&mut Interp) -> R) -> R {
-        write(self)
-    }
-
-    /// Off Unix no wait of a moved write fails.
-    #[cfg(not(unix))]
-    #[expect(
-        clippy::unused_self,
-        reason = "the Unix version answers the failure it kept"
-    )]
-    pub(crate) fn take_output_failure(&mut self) -> Result<(), Failure> {
-        Ok(())
     }
 
     /// Waits for the moved write to `which` to end where the program writes, which lets the others

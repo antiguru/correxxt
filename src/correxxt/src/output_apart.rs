@@ -81,6 +81,7 @@ pub(crate) struct Moves {
 impl Interp {
     /// Runs `write`, in which a write to the program's own standard output or standard error that
     /// waits for room is moved to a thread of the pool. What its wait ended in is answered after.
+    #[inline(always)]
     pub(crate) fn moving_output<R>(&mut self, write: impl FnOnce(&mut Interp) -> R) -> R {
         let outer = std::mem::replace(&mut self.output_moves.allowed, true);
         let answer = write(self);
@@ -90,11 +91,19 @@ impl Interp {
 
     /// What the wait of a write that [`Interp::moving_output`] moved ended in, other than the
     /// write's own result.
+    #[inline(always)]
     pub(crate) fn take_output_failure(&mut self) -> Result<(), Failure> {
-        match self.output_moves.failure.take() {
-            Some(failure) => Err(failure),
-            None => Ok(()),
+        if self.output_moves.failure.is_none() {
+            return Ok(());
         }
+        self.take_kept_output_failure()
+    }
+
+    /// [`Interp::take_output_failure`] where it holds one.
+    #[cold]
+    #[inline(never)]
+    fn take_kept_output_failure(&mut self) -> Result<(), Failure> {
+        self.output_moves.failure.take().map_or(Ok(()), Err)
     }
 
     /// Whether a write to the stream `which` (0 standard output, 1 standard error) that the
@@ -104,6 +113,7 @@ impl Interp {
     }
 
     /// Whether a moved write to `which` still lasts.
+    #[inline(always)]
     pub(crate) fn output_moved_lasts(&self, which: usize) -> bool {
         self.output_moves.lasting[which]
             .as_ref()
@@ -152,11 +162,7 @@ impl Interp {
     ) -> std::io::Result<()> {
         let error = which == 1;
         let Ok(Some(worker)) = self.pool.reserve() else {
-            return if error {
-                crate::standard_streams::write_error_until_halted(&bytes)
-            } else {
-                crate::standard_streams::write_output_until_halted(&bytes)
-            };
+            return crate::standard_streams::write_rest(error, begun, &bytes);
         };
         let moved = Arc::new(Moved {
             state: Mutex::default(),

@@ -201,11 +201,11 @@ fn with_streams(invocation: Invocation, unbuffered: bool) -> Invocation {
         .with_sinks(crate::Sinks {
             stdout: Box::new(|bytes| {
                 crate::flush_c_streams();
-                crate::standard_streams::write_output_until_halted(bytes)
+                crate::standard_streams::write_output_movable(bytes)
             }),
             stderr: Box::new(|bytes| {
                 crate::flush_c_streams();
-                crate::standard_streams::write_error_until_halted(bytes)
+                crate::standard_streams::write_error_movable(bytes)
             }),
             stdout_terminal: std::io::stdout().is_terminal(),
             unbuffered: unbuffered || crate::unbuffered_requested(),

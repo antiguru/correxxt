@@ -790,3 +790,76 @@ fn the_report_of_a_halt_that_nobody_reads_does_not_wait() {
     assert_eq!(ended.code, Some(252));
     assert!(!ended.stderr.contains("Error 4.1"), "{}", ended.stderr);
 }
+
+/// The writes of the activity that a message's `halt` ends, to standard output and to standard
+/// error.
+const WAITING_WRITES: [(&str, &str); 6] = [
+    ("say", "say x"),
+    ("charout", "call charout , x"),
+    ("lineout", "call lineout , x"),
+    ("output", ".output~lineout(x)"),
+    ("stderr", "call charout 'STDERR', x"),
+    ("error", ".error~charout(x)"),
+];
+
+/// **The other activities run while a write to a standard stream waits for room, and the
+/// program's `halt` of the writing activity ends it** (Deviations 16 and 10): an activity writes
+/// to a pipe that nobody reads, the main activity counts while it waits, then halts its message,
+/// and the writing clause takes the HALT. The pipes are read only once the program has ended,
+/// which it must do within [`BOUND`]. In ooRexx too the other threads run, and the write goes on
+/// waiting.
+// spec: conc.activities.deviation.16 instr.say.halt bif.charout.std.halt
+#[test]
+fn a_message_s_halt_ends_a_write_that_waits_while_the_others_run() {
+    for (name, write) in WAITING_WRITES {
+        let dir = fixture(
+            &format!("message-halt-{name}"),
+            &format!(
+                "m = .message~new(.w~new, 'go')\n\
+                 m~start\n\
+                 do i = 1 to 10; call syssleep 0.05; end\n\
+                 call lineout 'log', 'counted' i - 1\n\
+                 m~halt\n\
+                 call lineout 'log', 'result' m~result\n\
+                 exit\n\
+                 ::class w\n\
+                 ::method go\n\
+                 \x20 signal on halt name h\n\
+                 \x20 x = copies('x', 1000)\n\
+                 \x20 do i = 1 to 2000\n\
+                 \x20   {write}\n\
+                 \x20 end\n\
+                 \x20 return 'ended'\n\
+                 h: return 'halted' (i > 1)\n"
+            ),
+        );
+        let mut owned = Owned::new(
+            std::process::Command::new(env!("CARGO_BIN_EXE_rexx"))
+                .arg("p.rex")
+                .current_dir(&dir)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .expect("rexx starts"),
+        );
+        // Both pipes stay open and unread until the program has ended.
+        let (kept_out, kept_err) = (owned.child().stdout.take(), owned.child().stderr.take());
+        let deadline = Instant::now() + BOUND;
+        let status = loop {
+            if let Some(status) = owned.child().try_wait().expect("the program waited for") {
+                break status;
+            }
+            assert!(Instant::now() < deadline, "{name}: the program did not end");
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        drop((kept_out, kept_err));
+        let log = std::fs::read_to_string(dir.join("log")).unwrap_or_default();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            (status.code(), log.as_str()),
+            (Some(0), "counted 10\nresult halted 1\n"),
+            "{name}"
+        );
+    }
+}
