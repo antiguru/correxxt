@@ -8,7 +8,9 @@
 //! already reserved, as `buffer_growth_error_exit` says.
 
 #![cfg(target_os = "linux")]
-#![expect(clippy::disallowed_methods, reason = "this harness bounds a real run")]
+
+#[path = "support/run_dir.rs"]
+mod run_dir;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,13 +22,7 @@ const CAP_KIB: u32 = 1_500_000;
 
 /// A directory of this run's own, holding `program` as `main.rex`.
 fn probe(name: &str, program: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("{name}-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&dir).expect("a probe directory of this run's own");
+    let dir = run_dir::fresh(name);
     fs::write(dir.join("main.rex"), program).expect("the program is writable");
     dir
 }

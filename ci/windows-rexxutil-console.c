@@ -8,6 +8,7 @@
 int wmain(int argc, wchar_t **argv)
 {
     BOOL key_bytes = argc == 4;
+    BOOL typed = FALSE;
     if (argc != 3 && !key_bytes) {
         return 1;
     }
@@ -42,12 +43,16 @@ int wmain(int argc, wchar_t **argv)
 
     if (key_bytes) {
         UINT page = (UINT)wcstoul(argv[3], NULL, 10);
+        typed = page == 0;
+        page = typed ? CP_UTF8 : page;
         if (!SetConsoleCP(page) || !SetConsoleOutputCP(page) ||
             !FlushConsoleInputBuffer(input)) {
             return 22;
         }
 
-        if (page == CP_UTF8) {
+        if (typed) {
+            /* The keys come one by one once the interpreter runs. */
+        } else if (page == CP_UTF8) {
             INPUT_RECORD pair[2] = {key, key};
             pair[0].Event.KeyEvent.wVirtualKeyCode = VK_PACKET;
             pair[1].Event.KeyEvent.wVirtualKeyCode = VK_PACKET;
@@ -116,6 +121,17 @@ int wmain(int argc, wchar_t **argv)
     }
     CloseHandle(child.hThread);
     if (key_bytes) {
+        /* Code page 0 asks for the alphabet, typed four times over while the program runs. */
+        for (int i = 0; typed && i < 4 * 26; ++i) {
+            wchar_t letter = (wchar_t)(L'A' + i % 26);
+            key.Event.KeyEvent.wVirtualKeyCode = (WORD)letter;
+            key.Event.KeyEvent.uChar.UnicodeChar = letter;
+            if (!WriteConsoleInputW(input, &key, 1, &written) || written != 1) {
+                TerminateProcess(child.hProcess, 27);
+                break;
+            }
+            Sleep(5);
+        }
         DWORD status = 0;
         BOOL finished = WaitForSingleObject(child.hProcess, 15000) == WAIT_OBJECT_0;
         BOOL ok = finished && GetExitCodeProcess(child.hProcess, &status);
