@@ -2777,13 +2777,11 @@ running program before it looks on <code>PATH</code>
 looks only in that <code>bin</code> and on <code>PATH</code>, so a program run from a directory that
 holds <code>rxapi</code> and is not on the path, as Cargo's build directory holds <code>rexx</code>
 and <code>rxapi</code> together, gets <code>1004</code> there. On Windows ooRexx looks beside its own
-library, beside the running program and on <code>PATH</code>, in that order, as correxxt
-does, but where its library has no <code>rxapi.exe</code> beside it, ooRexx r14385 ended
-the program with status <code>0xC0000374</code> (heap corruption) before the call
-returned, also where it had started an <code>rxapi.exe</code> from beside the program or
-from <code>PATH</code>, or found none; correxxt answers the call with the service that
-program gives, or <code>1004</code> where there is none. Ruled by the owner on 2026-12-28
-(#2396) for the look beside the running program, and on 2026-12-29 for the rest.</p>
+library, beside the running program and on <code>PATH</code>, in that order, and answers
+the call with the service that program gives, or <code>1004</code> where there is none, as
+correxxt does. Ruled by the owner on 2026-12-28 (#2396) for the look beside the
+running program, and on 2026-12-29 for a Windows host whose library has no
+<code>rxapi.exe</code> beside it.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/macrospace.html#r-util.macrospace.service.deviation.309"><code>util.macrospace.service.deviation.309</code></a>.</p>
 <h2 id="deviation-310"><a class="header" href="#deviation-310">310. No service for a program with raised rights</a></h2>
 <p>A program that runs with rights that whoever started it lacks, as a

@@ -126332,8 +126332,7 @@ in one of these places that cannot be run is passed over, but a service program
 that is found and does not start the service is not followed by a later one:
 the call answers its code for no service, as when no service program is found
 (<code>1004</code> for a registration). On Linux and macOS ooRexx does not look in the
-directory of the running program, and on Windows it ends the program when its
-library has no service program beside it (<a href="rexxutil/../deviations.html#deviation-309">Deviation 309</a>).</p>
+directory of the running program (<a href="rexxutil/../deviations.html#deviation-309">Deviation 309</a>).</p>
 <div class="rule" id="r-util.macrospace.service.raised.deviation.310"><a href="rexxutil/macrospace.html#r-util.macrospace.service.raised.deviation.310">[util.macrospace.service.raised.deviation.310]</a> <a class="deviation-link" href="rexxutil/../deviations.html#deviation-310">Deviation 310</a></div>
 <p>On a Unix-like system, a program that runs with rights that whoever started it
 lacks, as a set-user-id or set-group-id program or one with file capabilities
@@ -165959,13 +165958,11 @@ running program before it looks on <code>PATH</code>
 looks only in that <code>bin</code> and on <code>PATH</code>, so a program run from a directory that
 holds <code>rxapi</code> and is not on the path, as Cargo's build directory holds <code>rexx</code>
 and <code>rxapi</code> together, gets <code>1004</code> there. On Windows ooRexx looks beside its own
-library, beside the running program and on <code>PATH</code>, in that order, as correxxt
-does, but where its library has no <code>rxapi.exe</code> beside it, ooRexx r14385 ended
-the program with status <code>0xC0000374</code> (heap corruption) before the call
-returned, also where it had started an <code>rxapi.exe</code> from beside the program or
-from <code>PATH</code>, or found none; correxxt answers the call with the service that
-program gives, or <code>1004</code> where there is none. Ruled by the owner on 2026-12-28
-(#2396) for the look beside the running program, and on 2026-12-29 for the rest.</p>
+library, beside the running program and on <code>PATH</code>, in that order, and answers
+the call with the service that program gives, or <code>1004</code> where there is none, as
+correxxt does. Ruled by the owner on 2026-12-28 (#2396) for the look beside the
+running program, and on 2026-12-29 for a Windows host whose library has no
+<code>rxapi.exe</code> beside it.</p>
 <p class="deviation-uses">Stated in <a href="rexxutil/macrospace.html#r-util.macrospace.service.deviation.309"><code>util.macrospace.service.deviation.309</code></a>.</p>
 <h2 id="deviation-310"><a class="header" href="#deviation-310">310. No service for a program with raised rights</a></h2>
 <p>A program that runs with rights that whoever started it lacks, as a
