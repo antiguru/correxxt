@@ -235,7 +235,7 @@ jobs:
           CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER: sudo env TMPDIR=/var/tmp
         run: >
           cargo nextest run --locked --workspace --features correxxt/nightly --profile standalone
-          --no-fail-fast --run-ignored only -E 'package(correxxt) & test(/^needs_root::/)'
+          --no-fail-fast --run-ignored only -E 'package(correxxt) & test(/(^|::)needs_root::/)'
 
   # The `jit` feature's own tests on Apple silicon, where Cranelift emits AArch64 code; the `jit`
   # job of `test.yml` runs them on x86-64 Linux. Debug, so the Cranelift verifier runs on every
