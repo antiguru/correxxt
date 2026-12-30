@@ -41,7 +41,9 @@ pub fn lock_path(dir: &Path, version: u32) -> PathBuf {
 
 /// The service directory for this user: `REXX_API_DIR` where it is set and not empty, else
 /// `$XDG_RUNTIME_DIR/correxxt`, else a directory of this user's under the temp directory, and
-/// for a [`Rights::Marked`] process [`marked_dir`] whatever the environment says. The
+/// for a process that the system marks as started set-user-id or set-group-id but whose real and
+/// effective ids are the same, `/tmp/correxxt-` and the user's number, whatever the environment
+/// says. The
 /// runtime directory is passed over where its socket path is one the platform cannot bind; a set
 /// `REXX_API_DIR` never is, and [`Unix::connect_or_start`] refuses it where that path does not fit
 /// ([`TransportError::TooLong`]), so a run told to use a directory never reaches another service.
