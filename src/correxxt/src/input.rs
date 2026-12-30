@@ -1065,7 +1065,12 @@ impl Interp {
         // long line twice.
         let bytes = std::mem::take(buffer);
         if may_move {
-            self.write_moved_output(which, moved.begun, bytes, moved.written)
+            let written = self.write_moved_output(which, moved.begun, bytes, moved.written);
+            // A halt of another activity's write that waited behind this one failed that write.
+            if self.sink_errors[which] == Some(libc::EINTR) {
+                self.sink_errors[which] = None;
+            }
+            written
         } else {
             crate::standard_streams::write_rest(which == 1, moved.begun, &bytes[moved.written..])
         }

@@ -928,6 +928,57 @@ fn read_once_done(dir: &Path) -> (Option<i32>, String, String) {
     (status.code(), log, written)
 }
 
+/// **A halt of a write that waits behind another fails its own write alone**: one activity's
+/// CHAROUT, or SAY, waits for room, and the halt of a second activity's SAY behind it ends the
+/// second. The first is then read whole, answers so, and leaves its stream ready.
+// spec: bif.charout.std.halt
+#[test]
+fn the_halt_of_a_write_behind_another_leaves_the_other_s_answer() {
+    for (name, write) in [
+        ("charout", "r = charout(, copies('a', 200000))"),
+        ("say", "say copies('a', 200000); r = 0"),
+    ] {
+        let dir = fixture(
+            &format!("halt-behind-{name}"),
+            &format!(
+                "a = .message~new(.w~new, 'first')\n\
+                 b = .message~new(.w~new, 'second')\n\
+                 a~start\n\
+                 call syssleep 0.3\n\
+                 b~start\n\
+                 call syssleep 0.3\n\
+                 b~halt\n\
+                 call lineout 'log', 'second' b~result; call lineout 'log'\n\
+                 call lineout 'done', ''; call lineout 'done'\n\
+                 call lineout 'log', 'first' a~result; call lineout 'log'\n\
+                 exit\n\
+                 ::class w\n\
+                 ::method first\n\
+                 \x20 signal on notready name n\n\
+                 \x20 signal on halt name h\n\
+                 \x20 {write}\n\
+                 \x20 return r stream('STDOUT', 'd')\n\
+                 n: return 'notready'\n\
+                 h: return 'halted'\n\
+                 ::method second\n\
+                 \x20 signal on halt name h\n\
+                 \x20 say copies('b', 200000)\n\
+                 \x20 return 'ended'\n\
+                 h: return 'halted'\n"
+            ),
+        );
+        let (code, log, written) = read_once_done(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            (code, log.as_str()),
+            (Some(0), "second halted\nfirst 0 READY:\n"),
+            "{name}"
+        );
+        assert_eq!(written.matches('a').count(), 200_000, "{name}");
+        assert!(!written.contains('b'), "{name}");
+    }
+}
+
 /// **A process forks while another activity's SAY waits for room**: what the program said before
 /// the call is written once, behind that SAY and ahead of what the child says. The child of a
 /// program that had said nothing lacks the thread that writes the SAY, and writes for itself,
