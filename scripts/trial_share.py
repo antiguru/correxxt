@@ -54,7 +54,7 @@ READER = """
 ::method go unguarded
 use arg s
 reply
-x = s~linein
+x = s~chars
 say 'read' x 'at' time('e')
 """
 TIME = "call time 'r'\n{0}\nsay '{1} took' time('e') 'rc' rc\ncall stream 'stdout', 'c', 'flush'\n"
@@ -115,15 +115,12 @@ def one_handle(exe):
     return f"SAY during the wait came {came}: {out}"
 for which, exe in engines:
     exe = str(Path(exe).resolve())
-    for name, act in {"write": "x = p~lineout('ask')", "state": "x = p~state", "chars": "x = p~chars", "query": "x = p~query('exists')"}.items():
-        attempt(f"{which} two-way pipe, {name}:", lambda: two_way(exe, act))
     (work / "one.rex").write_text("say 1\n")
-    commands = {"echo": "'echo hi'", "cmd": "'cmd /c ver'", "where": "'where cmd'", "python": f"'\"{py}\" -c \"print(1)\"'",
-                "findstr": "'findstr zzz C:\\Windows\\win.ini'", "powershell": "'powershell -NoProfile -Command 1'", "git": "'git --version'",
-                "itself": f"'\"{exe}\" \"{work / 'one.rex'}\"'", "direct": f"address path '\"{py}\" -c \"print(1)\"'",
-                "stdin given": "'cmd /c ver < nul'"}
+    commands = {"cmd": "'cmd /c ver'", "python": f"'\"{py}\" -c \"print(1)\"'", "git": "'git --version'",
+                "itself": f"'\"{exe}\" \"{work / 'one.rex'}\"'"}
     for name, act in commands.items():
-        attempt(f"{which} shared input, {name}:", lambda: shared(exe, act))
-    attempt(f"{which} another stream on standard input:", lambda: shared(exe, "q = .stream~new('stdin'); x = q~state q~query('exists')", name="state"))
-    attempt(f"{which} one handle for input and output:", lambda: one_handle(exe))
+        attempt(f"{which} CHARS, shared input, {name}:", lambda: shared(exe, act))
+    attempt(f"{which} CHARS, state:", lambda: shared(exe, "q = .stream~new('stdin'); x = q~state q~query('exists')", name="state"))
+    attempt(f"{which} CHARS, chars:", lambda: shared(exe, "q = .stream~new('stdin'); x = q~chars", name="chars"))
+    attempt(f"{which} CHARS, one handle for input and output:", lambda: one_handle(exe))
 os._exit(0)
