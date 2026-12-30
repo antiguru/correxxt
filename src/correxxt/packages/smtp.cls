@@ -146,7 +146,7 @@
 /* A from, a recipient or a subject with a carriage return or a line feed in */
 /* it would end its command or header line early, so that the rest became    */
 /* commands or headers of its own; such a message raises SYNTAX 88.940 and   */
-/* is sent no part of (r[rxsock.smtp.lines]).                                */
+/* is sent no part of. A subject may be folded (r[rxsock.smtp.lines]).       */
 ::method send
   expose stream debug
   use strict arg msg
@@ -157,7 +157,7 @@
   do recipient over recipients
     call oneLine 'recipient', recipient
   end
-  call oneLine 'subject', msg~subject
+  call oneLine 'subject', msg~subject, .true
   if \self~transact('MAIL FROM:' || msg~from, 2) then return -1
   do recipient over recipients
     if \self~transact('RCPT TO:' recipient, 2) then return -1
@@ -208,10 +208,13 @@
   end
 
 /* Raises SYNTAX 88.940 where value's string, the argument called name, has a */
-/* carriage return or a line feed in it.                                      */
+/* carriage return or a line feed in it. With folds true, one that folds a    */
+/* header, before a blank or a tab, is allowed.                               */
 ::routine oneLine
-  use arg name, value
+  use arg name, value, folds = .false
   text = '' || value
+  /* A letter for a fold, so that what is around it does not join to another. */
+  if folds then text = text~changeStr('0d0a20'x, 'f')~changeStr('0d0a09'x, 'f')
   at = text~verify('0d0a'x, 'M')
   if at > 0 then raise syntax 88.940 array (name, -
     'a carriage return or a line feed', "'"text~subChar(at)~c2x"'X")
