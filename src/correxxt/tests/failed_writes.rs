@@ -411,24 +411,60 @@ fn a_record_longer_than_memory_is_written_as_far_as_the_file_takes_it() {
     assert_eq!(fs::read(dir.join("t")).expect("the file"), record);
 }
 
-/// Each write that fails raises `NOTREADY`, so a command that writes more than
-/// the stream holds at once raises it more than once.
+/// Each write of an instance of `Stream` that fails raises `NOTREADY`, so a
+/// command that writes more than the stream holds at once raises it more than
+/// once.
 // spec: bif.stream.deviation.265
 #[test]
-fn a_redirection_reports_each_write_that_fails() {
+fn a_redirection_to_an_instance_reports_each_write_that_fails() {
     let dir = scratch("redirect-each");
     let answer = dir.rexx(
         "call on notready name nr\n\
          told = 0\n\
          lines = .array~new\n\
          do 1000; lines~append(copies('d', 99)); end\n\
-         address system 'cat' with input using (lines) output stream 't'\n\
+         s = .stream~new('t')\n\
+         address system 'cat' with input using (lines) output using (s)\n\
          say (told > 1)\n\
          exit\n\
          nr: told = told + 1\n\
          return\n",
     );
     assert_eq!(answer, "1\n");
+}
+
+/// A stream that the instruction names raises one `NOTREADY` as it is closed,
+/// however many of its writes failed, and each of two such streams raises its
+/// own. A trap of `SIGNAL ON` takes it after the command has ended.
+// spec: instr.address.with.stream.refused
+#[test]
+fn a_redirection_reports_a_named_stream_once() {
+    let dir = scratch("redirect-once");
+    let answer = dir.rexx(
+        "call on notready name nr\n\
+         told = 0\n\
+         lines = .array~new\n\
+         do 1000; lines~append(copies('d', 99)); end\n\
+         address system 'cat; exit 3' with input using (lines) output stream 't'\n\
+         say 'one' told rc\n\
+         told = 0\n\
+         address system 'tee /dev/stderr' with input using (lines) output stream 't' error stream 'u'\n\
+         say 'two' told\n\
+         call signalled\n\
+         exit\n\
+         nr: told = told + 1\n\
+         say condition('o')~result condition('o')~additional~state\n\
+         return\n\
+         signalled: signal on notready\n\
+         address system 'cat; echo done > ended' with input using (lines) output stream 't'\n\
+         say 'not reached'\n\
+         notready: say 'signalled' linein('ended')\n\
+         return\n",
+    );
+    assert_eq!(
+        answer,
+        "ERROR:27 ERROR\none 1 3\nERROR:27 ERROR\nERROR:27 ERROR\ntwo 2\nsignalled done\n"
+    );
 }
 
 /// `SysFileCopy` answers why it could not copy all of a file, whether the write

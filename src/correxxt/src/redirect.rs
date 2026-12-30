@@ -312,11 +312,15 @@ enum Target {
     /// opened without emptying it, so that an open that fails still keeps the
     /// command from running, and emptied only where its deferred lines are
     /// written, after the command has ended.
+    ///
+    /// `refused` says that a line could not be written, which
+    /// [`IoContext::close_named`] raises.
     Named {
         name: Vec<u8>,
         append: bool,
         emptied_late: bool,
         stream: Cell<Option<ObjRef>>,
+        refused: Cell<bool>,
     },
 }
 
@@ -666,13 +670,35 @@ impl IoContext {
 
     /// Closes each named stream this redirection opened, an error target
     /// that shares the output's file among them, which is a stream of its own.
+    ///
+    /// The close raises the one `NOTREADY` that a stream gets for all the lines
+    /// it could not write (`r[instr.address.with.stream.refused]`).
     pub(crate) fn close_named(&self, interp: &mut Interp) -> Result<(), Failure> {
         for target in self.output.iter().chain(&self.error) {
-            if let Target::Named { stream, .. } = target
+            if let Target::Named {
+                name,
+                stream,
+                refused,
+                ..
+            } = target
                 && let Some(object) = stream.get()
             {
                 let caller = interp.caller();
-                interp.send_message(object, b"CLOSE", None, &[], caller)?;
+                if !refused.get() {
+                    interp.send_message(object, b"CLOSE", None, &[], caller)?;
+                    continue;
+                }
+                let (_, closing) = interp.keeping_refusals(|interp| {
+                    interp.send_message(object, b"CLOSE", None, &[], caller)
+                })?;
+                // A close that writes all that was still held raises nothing,
+                // and the line it did not get is told all the same.
+                let result = match closing {
+                    Some(result) => result,
+                    None => interp.counted(1),
+                };
+                interp.roots.activity_mut().push_temp(result);
+                interp.raise_notready(name, object, result)?;
             }
         }
         Ok(())
@@ -785,6 +811,7 @@ fn named_target(name: Vec<u8>, append: bool, input_name: Option<&[u8]>) -> Targe
         name,
         append,
         stream: Cell::new(None),
+        refused: Cell::new(false),
     }
 }
 
@@ -1332,6 +1359,7 @@ impl Interp {
             append,
             emptied_late,
             stream,
+            ..
         } = target
         else {
             return Ok(());
@@ -1493,10 +1521,19 @@ impl Interp {
                     let caller = self.caller();
                     self.send_message(object, b"LINEOUT", None, &[Some(value)], caller)?;
                 }
-                Target::Named { ref stream, .. } => {
+                Target::Named {
+                    ref stream,
+                    ref refused,
+                    ..
+                } => {
                     let object = opened(stream)?;
                     let caller = self.caller();
-                    self.send_message(object, b"LINEOUT", None, &[Some(value)], caller)?;
+                    let (_, refusal) = self.keeping_refusals(|interp| {
+                        interp.send_message(object, b"LINEOUT", None, &[Some(value)], caller)
+                    })?;
+                    if refusal.is_some() {
+                        refused.set(true);
+                    }
                 }
                 Target::Queue { object } => {
                     let caller = self.caller();
@@ -1506,6 +1543,31 @@ impl Interp {
             next += 1;
         }
         Ok(next)
+    }
+
+    /// Runs `send`, a message to a stream that the redirection opened, and
+    /// answers with its answer the `RESULT` of the last `NOTREADY` that the
+    /// stream would have raised in the code that sent the command.
+    ///
+    /// The lines of a command handler written in Rexx have a collector already
+    /// ([`Interp::command_write_lines`]), which goes on collecting them.
+    fn keeping_refusals<R>(
+        &mut self,
+        send: impl FnOnce(&mut Interp) -> Result<R, Failure>,
+    ) -> Result<(R, Option<ObjRef>), Failure> {
+        let writer = self.activation().id;
+        let handlers = &self.activity.target_write;
+        if handlers
+            .as_ref()
+            .is_some_and(|write| write.writer == writer)
+        {
+            return Ok((send(self)?, None));
+        }
+        let outer = self.collect_refusals(writer);
+        let answer = send(self);
+        let write = std::mem::replace(&mut self.activity.target_write, outer);
+        let last = write.and_then(|mut write| write.refused.pop());
+        Ok((answer?, last.map(|write| write.result)))
     }
 
     /// The value of a redirection's expression `expression`, of `code`.

@@ -570,15 +570,7 @@ impl Interp {
             return Ok(());
         };
         let context = Rc::clone(&io.context);
-        let write = TargetWrite {
-            writer: self.activation().id,
-            refused: Vec::new(),
-        };
-        let outer = self.activity.target_write.replace(write);
-        for write in outer.iter().flat_map(|outer| &outer.refused) {
-            self.roots.activity_mut().push_temp(write.stream);
-            self.roots.activity_mut().push_temp(write.result);
-        }
+        let outer = self.collect_refusals(self.activation().id);
         let written = context.write_now(self, error, lines);
         let write = std::mem::replace(&mut self.activity.target_write, outer);
         let later = written?;
@@ -591,6 +583,22 @@ impl Interp {
             }
         }
         Ok(())
+    }
+
+    /// Has the refused writes of the activation `writer` collected from here on,
+    /// and answers the collection that this one replaces, whose objects are held
+    /// until the clause ends.
+    pub(crate) fn collect_refusals(&mut self, writer: ActivationId) -> Option<TargetWrite> {
+        let write = TargetWrite {
+            writer,
+            refused: Vec::new(),
+        };
+        let outer = self.activity.target_write.replace(write);
+        for write in outer.iter().flat_map(|outer| &outer.refused) {
+            self.roots.activity_mut().push_temp(write.stream);
+            self.roots.activity_mut().push_temp(write.result);
+        }
+        outer
     }
 
     /// The command `command` sent to `handler`, an object registered for `environment`, as

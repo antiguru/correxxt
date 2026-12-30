@@ -2212,13 +2212,15 @@ refused in the same way for a record that would start at such a position; there
 ooRexx's `SEEK` answers the line and leaves the state `READY`.
 
 r[bif.stream.deviation.265]
-The stream that a [redirection](r:instr.address.with.stream) writes, or that a
-command handler written in Rexx writes, raises
+An instance of `Stream` that [a redirection](r:instr.address.with.using) writes,
+and any stream that a command handler written in Rexx writes, raises
 [NOTREADY](r:bif.index.stream.notready) in the code that sent the command, once
 for each [write that fails](r:bif.stream.write.failed), so one command can raise
 it several times ([the rule for handlers](r:class.commandoutput.written)). ooRexx
-raises it once for a stream that the instruction names, as it closes the stream,
-and never for an instance of `Stream`, which it leaves in the state `ERROR`.
+never raises it for an instance of `Stream`, which it leaves in the state
+`ERROR`, and raises it once for a stream that the instruction names, whoever
+writes it. Both raise it once where [the command itself writes a named
+stream](r:instr.address.with.stream.refused).
 
 r[bif.stream.deviation.272]
 Where two streams write to one open file, one of them a `HANDLE:n` stream, each

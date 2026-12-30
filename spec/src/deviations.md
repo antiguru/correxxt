@@ -2672,10 +2672,11 @@ it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).
 
 ## 265. A write that fails is not hidden
 
-The code that sent a command gets NOTREADY for each write to a stream that a
-[redirection](r:bif.stream.deviation.265) or a command handler makes and the file
-cannot take. ooRexx raises it once, as it closes a stream that the instruction
-names, and says nothing for an instance of `Stream`. A `SysFileMove` to another
+The code that sent a command gets NOTREADY for each write that the file cannot
+take, where a [redirection](r:bif.stream.deviation.265) writes an instance of
+`Stream` or a command handler writes any stream. ooRexx says nothing for an
+instance of `Stream`, and raises it once for a stream that the instruction names,
+as it closes the stream. A `SysFileMove` to another
 file system that cannot write the whole file removes the part it wrote
 ([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. When the last
 write of a copy is cut short, `SysFileMove` and `SysFileCopy` answer the system's
@@ -2683,7 +2684,9 @@ number ([rule](r:util.sysfilecopy.deviation.265)). ooRexx answers 0 for both, an
 its `SysFileMove` has then deleted the source. Ruled by the owner on 2026-12-23
 (#2096), on 2026-12-24 for `SysFileCopy`, and on 2026-12-25 for command handlers.
 Narrowed for the operations of a stream itself, which fail as ooRexx's do (ooRexx
-r14385, upstream bug #2326).
+r14385, upstream bug #2326), and on 2026-12-28 for the streams that an
+instruction names and a command writes itself, which raise one NOTREADY as in
+ooRexx (#2409).
 
 ## 266. Withdrawn
 
