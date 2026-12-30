@@ -2868,6 +2868,18 @@ that has replied, on an activity of its own, is ended the same way, and that
 activity takes the HALT; in ooRexx r14451 that SAY keeps waiting, and the
 process does not end. Ruled by the owner on 2026-12-30.</p>
 <p class="deviation-uses">Stated in <a href="instructions/say.html#r-instr.say.halt.deviation.316"><code>instr.say.halt.deviation.316</code></a>.</p>
+<h2 id="deviation-317"><a class="header" href="#deviation-317">317. The macrospace with no service</a></h2>
+<p>Where no service can be reached, the functions of the macrospace answer as for
+a macrospace that holds no macro: SysDropRexxMacro and SysReorderRexxMacro
+answer <code>2</code>, SysSaveRexxMacroSpace and SysLoadRexxMacroSpace answer <code>5</code>,
+SysClearRexxMacroSpace answers <code>0</code>, SysQueryRexxMacro answers the null string,
+and SysAddRexxMacro answers <code>1004</code>, the code for no service
+(<a href="rexxutil/macrospace.html#r-util.macrospace.service.none.deviation.317">rule</a>). ooRexx r14436 answers
+<code>1</code>, the code for no storage, for SysAddRexxMacro, SysDropRexxMacro,
+SysReorderRexxMacro, SysSaveRexxMacroSpace and SysClearRexxMacroSpace, where
+with a service it answers <code>0</code>, <code>2</code>, <code>2</code>, <code>5</code> and <code>0</code> for the same calls. Ruled
+by the owner on 2026-12-30.</p>
+<p class="deviation-uses">Stated in <a href="rexxutil/macrospace.html#r-util.macrospace.service.none.deviation.317"><code>util.macrospace.service.none.deviation.317</code></a>.</p>
 
                     </main>
 

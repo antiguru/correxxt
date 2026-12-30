@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="the-macrospace"><a class="header" href="#the-macrospace">The macrospace</a></h1>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysAddRexxMacro; Rexx Utilities (RexxUtil) &gt; SysDropRexxMacro; Rexx Utilities (RexxUtil) &gt; SysQueryRexxMacro; Rexx Utilities (RexxUtil) &gt; SysReorderRexxMacro</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-86">D86</a>, <a href="../deviations.html#deviation-309">D309</a>, <a href="../deviations.html#deviation-310">D310</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-86">D86</a>, <a href="../deviations.html#deviation-309">D309</a>, <a href="../deviations.html#deviation-310">D310</a>, <a href="../deviations.html#deviation-317">D317</a></p>
 <p>The macrospace is a table of named routines that the interpreter's service
 keeps for every program that uses it. A program puts a routine into it with
 <a href="sysaddrexxmacro.html">SysAddRexxMacro</a>, and a program calls the routine by its
@@ -291,6 +291,37 @@ anyone else, so that one another user made first leaves it with no service,
 and it starts only the <code>rxapi</code> beside its installation's library
 directory, with none of its environment: <code>REXX_API_DIR</code>, <code>XDG_RUNTIME_DIR</code>,
 <code>TMPDIR</code> and <code>PATH</code> are passed over for it.</p>
+<div class="rule" id="r-util.macrospace.service.none.deviation.317"><a href="#r-util.macrospace.service.none.deviation.317">[util.macrospace.service.none.deviation.317]</a> <a class="deviation-link" href="../deviations.html#deviation-317">Deviation 317</a></div>
+<p>Where no service can be reached, as where none is running and no service
+program starts one, or where the service directory is refused, each function of
+the macrospace answers as for a macrospace that holds no macro, except
+SysAddRexxMacro, which answers <code>1004</code>, the code for no service: SysDropRexxMacro
+and SysReorderRexxMacro answer <code>2</code>, as for a name that is not there,
+SysSaveRexxMacroSpace and SysLoadRexxMacroSpace answer <code>5</code> and write or add
+nothing, SysClearRexxMacroSpace answers <code>0</code>, and SysQueryRexxMacro answers the
+null string. ooRexx answers <code>1</code> for SysAddRexxMacro, SysDropRexxMacro,
+SysReorderRexxMacro, SysSaveRexxMacroSpace and SysClearRexxMacroSpace there
+(<a href="../deviations.html#deviation-317">Deviation 317</a>). In the
+example a program runs with a service directory that the group can write to,
+which is refused, and writes what each function answers.</p>
+<pre><code class="language-rexx">call SysMkDir 'c4zqnone'
+call SysChmod 'c4zqnone', 'rwxrwxr-x'
+call lineout 'c4zqnone.rex', 'say SysAddRexxMacro("C4ZQNONE", "c4zqnone.rex")' -
+  'SysDropRexxMacro("C4ZQNONE") SysReorderRexxMacro("C4ZQNONE", "A")' -
+  'SysSaveRexxMacroSpace("c4zqnone.ms") SysLoadRexxMacroSpace("c4zqnone.ms")' -
+  'SysClearRexxMacroSpace() "["SysQueryRexxMacro("C4ZQNONE")"]"' -
+  '(stream("c4zqnone.ms", "c", "query exists") = "")'
+call lineout 'c4zqnone.rex'
+old = value('REXX_API_DIR', directory() || '/c4zqnone', 'ENVIRONMENT')
+address system 'rexx c4zqnone.rex 2&gt;/dev/null' with output stem got.
+call value 'REXX_API_DIR', old, 'ENVIRONMENT'
+say got.1
+call SysFileDelete 'c4zqnone.rex'
+call SysRmDir 'c4zqnone'
+::requires 'rxunixsys' library
+</code></pre>
+<pre><code class="language-output">1004 2 2 5 5 0 [] 1
+</code></pre>
 <div class="rule" id="r-util.macrospace.names"><a href="#r-util.macrospace.names">[util.macrospace.names]</a></div>
 <p>The name of a macro is a string, and it is matched without regard to case: a
 macro added as <code>c4zqmn</code> is found, queried and dropped under <code>C4ZQMN</code> and under
