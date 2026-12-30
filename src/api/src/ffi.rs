@@ -7944,9 +7944,9 @@ mod tests {
         .expect("the other thread");
         end_many();
         assert!(baton.upgrade().is_some(), "freed under an attached thread");
-        eprintln!("joined, count {:?}", lock(&super::ATTACHMENTS).get(&address));
+        eprintln!("joined, count {:?}", super::lock(&super::ATTACHMENTS).get(&address));
         super::forget_attached(address);
-        eprintln!("forgot, count {:?}", lock(&super::ATTACHMENTS).get(&address));
+        eprintln!("forgot, count {:?}", super::lock(&super::ATTACHMENTS).get(&address));
         // The first round ends the table, which a call may be reading.
         end_many();
         end_many();
