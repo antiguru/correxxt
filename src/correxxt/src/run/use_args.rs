@@ -5,33 +5,20 @@ use correxxt_cast::CastFrom;
 use super::*;
 
 impl Interp {
-    /// `USE LOCAL`.
-    /// ```text
-    /// as the program's own first instruction    98.993, rc 158
-    /// as a ::ROUTINE's own first instruction    98.993, rc 158
-    /// anywhere else                             99.910, rc 157
-    /// ```
+    /// `USE LOCAL`, which the parser accepts as a body's first instruction alone
+    /// (99.910 elsewhere). As the first instruction of a program or of a
+    /// `::ROUTINE` it is 98.993. An `=` at the debug pause after it runs it
+    /// again, which binds what the first run bound.
     pub(super) fn exec_use_local(
         &mut self,
         code: &Code<'_>,
         variables: &[VariableRef],
-        first_instruction: bool,
     ) -> Result<(), Failure> {
-        // 98.993 is "this is not a method invocation" and 99.910 is "it is
-        // one, but this is not its first instruction", so what decides
-        // between them is the entry kind rather than whether there was a
-        // call. For example, `use local` first in a `::ROUTINE` is 98.993 at
-        // rc 158, the same answer the top-level shape gets.
-        let method_invocation = match self.activation().entry {
-            Entry::TopLevel | Entry::InternalCall | Entry::Routine => false,
-            Entry::Method => true,
-        };
-        if first_instruction && method_invocation {
-            self.use_local(code, variables)
-        } else if first_instruction {
-            Err(Raised::use_local_outside_method().into())
-        } else {
-            Err(Raised::use_local_not_first().into())
+        match self.activation().entry {
+            Entry::TopLevel | Entry::InternalCall | Entry::Routine => {
+                Err(Raised::use_local_outside_method().into())
+            }
+            Entry::Method => self.use_local(code, variables),
         }
     }
 

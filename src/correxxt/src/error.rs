@@ -713,15 +713,6 @@ impl Raised {
         Raised::syntax(98, 952, vec![path.to_vec()])
     }
 
-    /// 99.945: an `::ANNOTATE` named a target the accumulated package does
-    /// not hold. `kind` is the keyword's own lower-case spelling and `name`
-    /// the upcased target name, which is how
-    /// `Error_Translation_missing_annotation_target` takes them: the kind as
-    /// a bare string for `&1` and the name for `&2`, which the text quotes.
-    pub(crate) fn missing_annotation_target(kind: &str, name: &[u8]) -> Raised {
-        Raised::syntax(99, 945, vec![kind.as_bytes().to_vec(), name.to_vec()])
-    }
-
     /// 16.1: `SIGNAL`/`SIGNAL VALUE` named a target that matches no label in
     /// the running activation's own body. `name` is the resolved target's
     /// own bytes -- already upcased for a bare symbol, verbatim for a quoted
@@ -2276,16 +2267,10 @@ impl Raised {
         Raised::syntax(98, 937, Vec::new())
     }
 
-    /// 98.993: `USE LOCAL` as the first instruction executed of a top-level
-    /// program. No substitutions.
+    /// 98.993: `USE LOCAL` as the first instruction of a program or a routine. No
+    /// substitutions.
     pub(crate) fn use_local_outside_method() -> Raised {
         Raised::syntax(98, 993, Vec::new())
-    }
-
-    /// 99.910: `USE LOCAL` anywhere other than the first instruction executed
-    /// of a top-level program. No substitutions.
-    pub(crate) fn use_local_not_first() -> Raised {
-        Raised::syntax(99, 910, Vec::new())
     }
 
     /// 29.1: an `ADDRESS` environment name longer than the platform's limit.

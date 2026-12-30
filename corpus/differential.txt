@@ -639,6 +639,7 @@ lang/forward_args_object.rex
 lang/raise_additional_object.rex
 lang/do_object_control.rex
 lang/do_object_control_trace.rex
+lang/do_object_control_loops.rex
 lang/do_over_package_local.rex
 lang/do_object_bounds_rooted.rex
 lang/do_object_first_test_error.rex
@@ -743,6 +744,7 @@ lang/debug_pause_catch.rex
 lang/debug_call_pause_caller.rex
 lang/debug_reexecute.rex
 lang/debug_reexecute_command.rex
+lang/debug_reexecute_use_local.rex
 lang/debug_skip_flowed.rex
 lang/debug_input_object.rex
 lang/debug_input_eof.rex

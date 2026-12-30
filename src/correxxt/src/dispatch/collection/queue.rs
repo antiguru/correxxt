@@ -146,7 +146,8 @@ fn native_queue_put(
     }
 }
 
-/// `Queue~at(index)` and `Queue~[index]`: `Array`'s `at` over the store.
+/// `Queue~at(index)` and `Queue~[index]`, and the same of an `Array`, whose
+/// methods a `Queue` inherits: `Array`'s `at` over the store.
 fn native_queue_at(
     interp: &mut Interp,
     cleared: Cleared,
@@ -166,7 +167,7 @@ fn native_queue_at(
     super::native_array_at_for(interp, cleared, store, args)
 }
 
-/// `Queue~items`: how many slots of the store hold an object.
+/// `Queue~items` and `Array~items`: how many slots of the store hold an object.
 fn native_queue_items(
     interp: &mut Interp,
     _cleared: Cleared,

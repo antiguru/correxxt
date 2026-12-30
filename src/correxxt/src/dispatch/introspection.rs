@@ -6,7 +6,7 @@ use super::{
     collection::{array_of, new_supplier},
 };
 use crate::eval::logical;
-use correxxt_classes::MethodId;
+use correxxt_classes::{MethodId, OwnEntry};
 
 /// `Class`'s and `Object`'s introspection readers. Chained into
 /// `ObjectModel::build` beside [`super::NATIVE_METHODS`].
@@ -339,7 +339,13 @@ fn method_object_for(
         owns_installed: false,
     };
     match selection {
-        Selection::ClassSide(_) => interp.method_object(scope, true, name, scope, record),
+        // A class object finds the instance methods of its metaclass and of the
+        // classes behind that, beside class methods.
+        Selection::ClassSide(_) => {
+            let instance_side =
+                interp.classes().own_entry(scope, name) == Some(OwnEntry::Method(method));
+            interp.method_object(scope, !instance_side, name, scope, record)
+        }
         Selection::Behaviour(_) if interp.heap.is_class(scope) => {
             interp.method_object(scope, false, name, scope, record)
         }

@@ -145,23 +145,15 @@ impl Interp {
                     routines.insert(name, installed);
                 }
                 DirectiveKind::Annotate(annotate) => {
-                    let target = match annotation_target(
+                    let Some(target) = annotation_target(
                         program,
                         &annotate.target,
                         current_class,
                         &claimed,
                         &declared_classes,
                         &declared_routines,
-                    ) {
-                        Ok(target) => target,
-                        Err(missing) => {
-                            self.blame_translation(id, program, directive);
-                            return Err(Raised::missing_annotation_target(
-                                missing.kind,
-                                missing.name,
-                            )
-                            .into());
-                        }
+                    ) else {
+                        return Err(Loud::annotation_target().into());
                     };
                     // **Accumulative, and the last write to a name wins.** Each
                     // kind of `::ANNOTATE` has its target's own
