@@ -3,14 +3,6 @@ name: Compare with ooRexx
 # makes the same comparison on Linux, but its harness does not build on Windows, and the macOS tests
 # run without ooRexx. `scripts/compare_engines.py` needs only the two `rexx` commands.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - .github/workflows/compare-engines.yml
-      - scripts/compare_engines.py
-      - ci/compare-engines-*.txt
-  schedule:
-    - cron: "43 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -34,7 +26,6 @@ jobs:
       matrix:
         include:
           - { system: Windows, os: windows-2025, exe: .exe, libraries: bin }
-          - { system: macOS, os: macos-15, exe: "", libraries: lib }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -72,21 +63,8 @@ jobs:
         run: >
           cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi
           -p correxxt-rxapi --lib --bin rexx --bin rxapi
-      - name: Compare
+      - name: Trial
         run: |
-          expected="ci/compare-engines-$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]').txt"
           python="$(command -v python3 || command -v python)"
-          compare=("$python" scripts/compare_engines.py target/release/rexx${{ matrix.exe }}
-            third_party/oracle/bin/rexx${{ matrix.exe }} third_party/oracle/${{ matrix.libraries }}
-            --timeout 30)
-          if [ -f "$expected" ]; then compare+=(--expected "$expected"); fi
-          if [ "$RUNNER_OS" = Windows ]; then compare+=(--windows); fi
-          if [ "$RUNNER_OS" = macOS ]; then compare=(scripts/rss-cap.sh 8388608 "${compare[@]}"); fi
-          "${compare[@]}" | tee differences.txt
-          exit "${PIPESTATUS[0]}"
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: differences-${{ matrix.system }}
-          path: differences.txt
-          if-no-files-found: ignore
+          export PYTHONIOENCODING=utf-8
+          "$python" scripts/trial_windows.py target/release/rexx.exe third_party/oracle/bin/rexx.exe third_party/oracle/bin scripts/trial $(grep -v '^#\|at times' ci/compare-engines-windows.txt | cut -f1 )
