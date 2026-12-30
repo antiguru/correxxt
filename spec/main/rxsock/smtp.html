@@ -437,7 +437,8 @@ EHLO name / QUIT
 <div class="rule" id="r-rxsock.smtp.lines"><a href="#r-rxsock.smtp.lines">[rxsock.smtp.lines]</a></div>
 <p><code>send</code> raises <code>SYNTAX 88.940</code> and sends nothing where the <code>from</code>, a recipient
 or the subject of the message has a carriage return or a line feed in it,
-which would end its command or header line early. It sends the <code>content</code> as
+which would end its command or header line early. A subject may be folded, <a href="mime.html#r-rxsock.mime.headers">as
+the headers of a part</a>, and is then sent as it is. It sends the <code>content</code> as
 lines: each carriage return, line feed or pair of them ends one, and a line
 that starts with <code>.</code> is sent with a second <code>.</code> in front, as SMTP's <code>DATA</code>
 needs, so that no line of the content ends the message.</p>
@@ -456,7 +457,7 @@ msg~addRecipient('&lt;a@example.com&gt;')
 signal on syntax name refused
 say m~send(msg)
 refused: say 'refused' condition('o')~code
-msg~subject = 'Hello'
+msg~subject = 'Hello,' || '0d0a'x || ' all'
 msg~content = 'one' || '0d0a'x || '.' || '0a'x || '.x' || '0d'x || 'MAIL FROM:&lt;x@example.com&gt;'
 say m~send(msg)
 say m~logoff
@@ -513,7 +514,8 @@ server|RCPT TO: &lt;a@example.com&gt;
 server|DATA
 server|From: &lt;me@example.com&gt;
 server|To: &lt;a@example.com&gt;
-server|Subject: Hello
+server|Subject: Hello,
+server| all
 server|one
 server|..
 server|..x

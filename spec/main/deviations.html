@@ -2878,22 +2878,15 @@ ooRexx r14451 (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.attributes.
 commands that the program runs, as in ooRexx r14451
 (<a href="rxsock/sockets.html#r-rxsock.sockets.inherit">rule</a>). Withdrawn on 2026-12-30, when ooRexx had
 fixed its bug 2350 (r14447).</p>
-<h2 id="deviation-314"><a class="header" href="#deviation-314">314. Line ends in the headers of a mail's part</a></h2>
-<p><code>mime.cls</code> writes each run of line ends in a header's value as one blank
-(<a href="rxsock/mime.html#r-rxsock.mime.headers.deviation.314">rule</a>). ooRexx writes them as they are: a
-line end in a part's description then starts a header of its own, which the SMTP
-client sends with the message's headers. Ruled by the owner on 2026-12-29.
-Narrowed for what <code>smtp.cls</code> sends and what a part stores on 2026-12-30, which
-are as in ooRexx r14451 (upstream bug 2350).</p>
-<p class="deviation-uses">Stated in <a href="rxsock/mime.html#r-rxsock.mime.headers.deviation.314"><code>rxsock.mime.headers.deviation.314</code></a>.</p>
-<h2 id="deviation-315"><a class="header" href="#deviation-315">315. No password of SITE PSWD in an FTP trace</a></h2>
-<p><code>rxftp.cls</code> shows <code>XXXX</code> in place of the passwords of a <code>SITE PSWD</code> command, in
-its display and its log, whatever the case of the verb
-(<a href="packages/rxftp.html#r-pkg.rxftp.trace.deviation.315">rule</a>). ooRexx shows both passwords. A log or
-a display that others can read then gives away what the program logs in with.
-Ruled by the owner on 2026-12-29. Narrowed for <code>PASS</code> and <code>ACCT</code> on 2026-12-30,
-which are as in ooRexx r14451 (upstream bug 2350).</p>
-<p class="deviation-uses">Stated in <a href="packages/rxftp.html#r-pkg.rxftp.trace.deviation.315"><code>pkg.rxftp.trace.deviation.315</code></a>.</p>
+<h2 id="deviation-314"><a class="header" href="#deviation-314">314. Withdrawn</a></h2>
+<p>A line end in the value of a part's header no longer becomes a blank: <code>mime.cls</code>
+raises <code>SYNTAX 88.940</code> when the value is set, and takes a folded value, as in
+ooRexx r14476 (<a href="rxsock/mime.html#r-rxsock.mime.headers">rule</a>). Withdrawn on 2026-12-30, when
+ooRexx had fixed its bug 2351 (r14476).</p>
+<h2 id="deviation-315"><a class="header" href="#deviation-315">315. Withdrawn</a></h2>
+<p><code>rxftp.cls</code> shows <code>XXXX</code> in place of the passwords of a <code>SITE PSWD</code> command, as
+in ooRexx r14476 (<a href="packages/rxftp.html#r-pkg.rxftp.trace.pswd">rule</a>). Withdrawn on 2026-12-30, when
+ooRexx had fixed its bug 2352 (r14476).</p>
 <h2 id="deviation-316"><a class="header" href="#deviation-316">316. A HALT that breaks off a SAY's write</a></h2>
 <p>A halt that a signal asks for while SAY waits for room in a standard output
 that is a pipe is taken at the end of the SAY's clause, where the program's

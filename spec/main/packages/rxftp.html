@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="rxftp"><a class="header" href="#rxftp">rxftp</a></h1>
 <p class="references">rexxref: RxFtp Class Library Reference &gt; RxFtp Method Reference</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-263">D263</a>, <a href="../deviations.html#deviation-315">D315</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-263">D263</a></p>
 <p><code>rxftp.cls</code> is a client of an FTP server, as RFC 959 describes it. An instance of
 <code>rxftp</code> holds one session. The class uses <a href="../rxsock/index.html#r-rxsock.index.available">the rxsock library</a>.
 The examples run a server in the same program, as a class of their own that
@@ -1417,10 +1417,9 @@ log|ACCT XXXX
 log|200 ok
 server|QUIT
 </code></pre>
-<div class="rule" id="r-pkg.rxftp.trace.deviation.315"><a href="#r-pkg.rxftp.trace.deviation.315">[pkg.rxftp.trace.deviation.315]</a> <a class="deviation-link" href="../deviations.html#deviation-315">Deviation 315</a></div>
+<div class="rule" id="r-pkg.rxftp.trace.pswd"><a href="#r-pkg.rxftp.trace.pswd">[pkg.rxftp.trace.pswd]</a></div>
 <p>The display and the log hide the passwords of a <code>SITE PSWD</code> command too, in any
-case, and show it as <code>SITE PSWD XXXX</code>. ooRexx shows the command as it is
-(<a href="../deviations.html#deviation-315">Deviation 315</a>).</p>
+case, and show it as <code>SITE PSWD XXXX</code>.</p>
 <pre><code class="language-rexx">name = 'ftp.log'
 ftp = .rxftp~new
 say ftp~ftpTraceLog(name, 'replace')

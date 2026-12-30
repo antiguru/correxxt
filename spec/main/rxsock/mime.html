@@ -174,7 +174,6 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="mimepart-and-mimemultipart"><a class="header" href="#mimepart-and-mimemultipart">mimepart and mimemultipart</a></h1>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-314">D314</a></p>
 <p>The classes of <code>mime.cls</code> build the text of a MIME message: a <code>mimepart</code> is one
 part with its headers and its lines of content, and a <code>mimemultipart</code> joins
 parts under one header. Neither sends anything; a program sends the text, for
@@ -231,8 +230,7 @@ text/html
 in that order, as <code>Content-Transfer-Encoding:</code>, <code>Content-ID:</code>,
 <code>Content-Description:</code> and <code>Content-Disposition:</code> followed by a blank and the
 value. An empty line follows, then the content, then one more empty line. Where
-the type is the null string, the <code>Content-Type</code> line is left out. What a part
-writes for an attribute whose value is not a string is unspecified.</p>
+the type is the null string, the <code>Content-Type</code> line is left out.</p>
 <pre><code class="language-rexx">p = .mimepart~new
 p~addContent('hello')
 call show p~string
@@ -277,27 +275,56 @@ show: procedure
 &gt;hello
 &gt;
 </code></pre>
-<div class="rule" id="r-rxsock.mime.headers.deviation.314"><a href="#r-rxsock.mime.headers.deviation.314">[rxsock.mime.headers.deviation.314]</a> <a class="deviation-link" href="../deviations.html#deviation-314">Deviation 314</a></div>
-<p>Each run of carriage returns and line feeds in the type, <code>encoding</code>, <code>id</code>,
-<code>description</code> or <code>disposition</code> of a part, or in the type of a multipart, is
-written as one blank, so that the whole value stays on the line of its header
-and starts no header of its own. ooRexx writes such values as they are
-(<a href="../deviations.html#deviation-314">Deviation 314</a>).</p>
-<pre><code class="language-rexx">p = .mimepart~new
+<div class="rule" id="r-rxsock.mime.headers"><a href="#r-rxsock.mime.headers">[rxsock.mime.headers]</a></div>
+<p>The type, <code>encoding</code>, <code>id</code>, <code>description</code> and <code>disposition</code> of a part or of a
+multipart are the values of headers. Setting one, or giving a type to <code>new</code>,
+stores the string that the value's <code>string</code> method answers. A header may be
+folded: a carriage return and a line feed before a blank or a tab continue it
+on the next line, and such a value is stored and written as it is. Any other
+carriage return or line feed in the value would start a header of its own, so
+it raises <code>SYNTAX 88.940</code>, which names the attribute, and the attribute keeps
+its value. <code>string</code> writes the stored values, also where a subclass has a method
+of its own with the name of an attribute.</p>
+<pre><code class="language-rexx">p = .ownid~new('text/plain;' || '0d0a'x || ' charset=utf-8')
 p~addContent('hello')
-p~description = 'one' || '0d0a0d0a'x || 'Bcc: x@example.com'
-p~id = 'a' || '0a'x || 'b'
+p~description = .mutablebuffer~new('greeting')
+p~id = '&lt;a@example.com&gt;'
+do value over .array~of('a' || '0a'x || ' b', 'a' || '0d0a'x || 'Bcc: x@example.com', -
+    'a' || '0d0a'x, 'a' || '0d0a'x || ' ' || '0d0a'x || 'b', 'a' || '0d0d0a200a09'x)
+  call set p, value
+end
+call set .mimemultipart~new, 'a' || '0d'x || 'b'
 text = p~string
 do while text \== ''
   parse var text line '0d0a'x text
   say '&gt;'line
 end
+exit
+set: procedure
+  use arg part, value
+  signal on syntax
+  part~id = value
+  say 'set'
+  return
+syntax:
+  say condition('o')~code condition('a')[1] condition('a')[3]
+  return
 ::requires "mime.cls"
+::class ownid subclass mimepart
+::method id
+  return 'another'
 </code></pre>
-<pre><code class="language-output">&gt;MIME-Version: 1.0
-&gt;Content-Type: text/plain
-&gt;Content-ID: a b
-&gt;Content-Description: one Bcc: x@example.com
+<pre><code class="language-output">88.940 id '0A'X
+88.940 id '0D'X
+88.940 id '0D'X
+88.940 id '0D'X
+88.940 id '0D'X
+88.940 id '0D'X
+&gt;MIME-Version: 1.0
+&gt;Content-Type: text/plain;
+&gt; charset=utf-8
+&gt;Content-ID: &lt;a@example.com&gt;
+&gt;Content-Description: greeting
 &gt;
 &gt;hello
 &gt;

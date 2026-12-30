@@ -135240,7 +135240,6 @@ ERROR: 9 ERROR ERROR: 9
 0 0
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="mimepart-and-mimemultipart"><a class="header" href="#mimepart-and-mimemultipart">mimepart and mimemultipart</a></h1>
-<p class="deviations">Deviations: <a href="rxsock/../deviations.html#deviation-314">D314</a></p>
 <p>The classes of <code>mime.cls</code> build the text of a MIME message: a <code>mimepart</code> is one
 part with its headers and its lines of content, and a <code>mimemultipart</code> joins
 parts under one header. Neither sends anything; a program sends the text, for
@@ -135297,8 +135296,7 @@ text/html
 in that order, as <code>Content-Transfer-Encoding:</code>, <code>Content-ID:</code>,
 <code>Content-Description:</code> and <code>Content-Disposition:</code> followed by a blank and the
 value. An empty line follows, then the content, then one more empty line. Where
-the type is the null string, the <code>Content-Type</code> line is left out. What a part
-writes for an attribute whose value is not a string is unspecified.</p>
+the type is the null string, the <code>Content-Type</code> line is left out.</p>
 <pre><code class="language-rexx">p = .mimepart~new
 p~addContent('hello')
 call show p~string
@@ -135343,27 +135341,56 @@ show: procedure
 &gt;hello
 &gt;
 </code></pre>
-<div class="rule" id="r-rxsock.mime.headers.deviation.314"><a href="rxsock/mime.html#r-rxsock.mime.headers.deviation.314">[rxsock.mime.headers.deviation.314]</a> <a class="deviation-link" href="rxsock/../deviations.html#deviation-314">Deviation 314</a></div>
-<p>Each run of carriage returns and line feeds in the type, <code>encoding</code>, <code>id</code>,
-<code>description</code> or <code>disposition</code> of a part, or in the type of a multipart, is
-written as one blank, so that the whole value stays on the line of its header
-and starts no header of its own. ooRexx writes such values as they are
-(<a href="rxsock/../deviations.html#deviation-314">Deviation 314</a>).</p>
-<pre><code class="language-rexx">p = .mimepart~new
+<div class="rule" id="r-rxsock.mime.headers"><a href="rxsock/mime.html#r-rxsock.mime.headers">[rxsock.mime.headers]</a></div>
+<p>The type, <code>encoding</code>, <code>id</code>, <code>description</code> and <code>disposition</code> of a part or of a
+multipart are the values of headers. Setting one, or giving a type to <code>new</code>,
+stores the string that the value's <code>string</code> method answers. A header may be
+folded: a carriage return and a line feed before a blank or a tab continue it
+on the next line, and such a value is stored and written as it is. Any other
+carriage return or line feed in the value would start a header of its own, so
+it raises <code>SYNTAX 88.940</code>, which names the attribute, and the attribute keeps
+its value. <code>string</code> writes the stored values, also where a subclass has a method
+of its own with the name of an attribute.</p>
+<pre><code class="language-rexx">p = .ownid~new('text/plain;' || '0d0a'x || ' charset=utf-8')
 p~addContent('hello')
-p~description = 'one' || '0d0a0d0a'x || 'Bcc: x@example.com'
-p~id = 'a' || '0a'x || 'b'
+p~description = .mutablebuffer~new('greeting')
+p~id = '&lt;a@example.com&gt;'
+do value over .array~of('a' || '0a'x || ' b', 'a' || '0d0a'x || 'Bcc: x@example.com', -
+    'a' || '0d0a'x, 'a' || '0d0a'x || ' ' || '0d0a'x || 'b', 'a' || '0d0d0a200a09'x)
+  call set p, value
+end
+call set .mimemultipart~new, 'a' || '0d'x || 'b'
 text = p~string
 do while text \== ''
   parse var text line '0d0a'x text
   say '&gt;'line
 end
+exit
+set: procedure
+  use arg part, value
+  signal on syntax
+  part~id = value
+  say 'set'
+  return
+syntax:
+  say condition('o')~code condition('a')[1] condition('a')[3]
+  return
 ::requires "mime.cls"
+::class ownid subclass mimepart
+::method id
+  return 'another'
 </code></pre>
-<pre><code class="language-output">&gt;MIME-Version: 1.0
-&gt;Content-Type: text/plain
-&gt;Content-ID: a b
-&gt;Content-Description: one Bcc: x@example.com
+<pre><code class="language-output">88.940 id '0A'X
+88.940 id '0D'X
+88.940 id '0D'X
+88.940 id '0D'X
+88.940 id '0D'X
+88.940 id '0D'X
+&gt;MIME-Version: 1.0
+&gt;Content-Type: text/plain;
+&gt; charset=utf-8
+&gt;Content-ID: &lt;a@example.com&gt;
+&gt;Content-Description: greeting
 &gt;
 &gt;hello
 &gt;
@@ -135759,7 +135786,8 @@ EHLO name / QUIT
 <div class="rule" id="r-rxsock.smtp.lines"><a href="rxsock/smtp.html#r-rxsock.smtp.lines">[rxsock.smtp.lines]</a></div>
 <p><code>send</code> raises <code>SYNTAX 88.940</code> and sends nothing where the <code>from</code>, a recipient
 or the subject of the message has a carriage return or a line feed in it,
-which would end its command or header line early. It sends the <code>content</code> as
+which would end its command or header line early. A subject may be folded, <a href="rxsock/mime.html#r-rxsock.mime.headers">as
+the headers of a part</a>, and is then sent as it is. It sends the <code>content</code> as
 lines: each carriage return, line feed or pair of them ends one, and a line
 that starts with <code>.</code> is sent with a second <code>.</code> in front, as SMTP's <code>DATA</code>
 needs, so that no line of the content ends the message.</p>
@@ -135778,7 +135806,7 @@ msg~addRecipient('&lt;a@example.com&gt;')
 signal on syntax name refused
 say m~send(msg)
 refused: say 'refused' condition('o')~code
-msg~subject = 'Hello'
+msg~subject = 'Hello,' || '0d0a'x || ' all'
 msg~content = 'one' || '0d0a'x || '.' || '0a'x || '.x' || '0d'x || 'MAIL FROM:&lt;x@example.com&gt;'
 say m~send(msg)
 say m~logoff
@@ -135835,7 +135863,8 @@ server|RCPT TO: &lt;a@example.com&gt;
 server|DATA
 server|From: &lt;me@example.com&gt;
 server|To: &lt;a@example.com&gt;
-server|Subject: Hello
+server|Subject: Hello,
+server| all
 server|one
 server|..
 server|..x
@@ -143116,7 +143145,7 @@ say 1 == t
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="rxftp"><a class="header" href="#rxftp">rxftp</a></h1>
 <p class="references">rexxref: RxFtp Class Library Reference &gt; RxFtp Method Reference</p>
-<p class="deviations">Deviations: <a href="packages/../deviations.html#deviation-263">D263</a>, <a href="packages/../deviations.html#deviation-315">D315</a></p>
+<p class="deviations">Deviations: <a href="packages/../deviations.html#deviation-263">D263</a></p>
 <p><code>rxftp.cls</code> is a client of an FTP server, as RFC 959 describes it. An instance of
 <code>rxftp</code> holds one session. The class uses <a href="packages/../rxsock/index.html#r-rxsock.index.available">the rxsock library</a>.
 The examples run a server in the same program, as a class of their own that
@@ -144358,10 +144387,9 @@ log|ACCT XXXX
 log|200 ok
 server|QUIT
 </code></pre>
-<div class="rule" id="r-pkg.rxftp.trace.deviation.315"><a href="packages/rxftp.html#r-pkg.rxftp.trace.deviation.315">[pkg.rxftp.trace.deviation.315]</a> <a class="deviation-link" href="packages/../deviations.html#deviation-315">Deviation 315</a></div>
+<div class="rule" id="r-pkg.rxftp.trace.pswd"><a href="packages/rxftp.html#r-pkg.rxftp.trace.pswd">[pkg.rxftp.trace.pswd]</a></div>
 <p>The display and the log hide the passwords of a <code>SITE PSWD</code> command too, in any
-case, and show it as <code>SITE PSWD XXXX</code>. ooRexx shows the command as it is
-(<a href="packages/../deviations.html#deviation-315">Deviation 315</a>).</p>
+case, and show it as <code>SITE PSWD XXXX</code>.</p>
 <pre><code class="language-rexx">name = 'ftp.log'
 ftp = .rxftp~new
 say ftp~ftpTraceLog(name, 'replace')
@@ -166498,22 +166526,15 @@ ooRexx r14451 (<a href="rexxutil/sysfilecopy.html#r-util.sysfilecopy.attributes.
 commands that the program runs, as in ooRexx r14451
 (<a href="rxsock/sockets.html#r-rxsock.sockets.inherit">rule</a>). Withdrawn on 2026-12-30, when ooRexx had
 fixed its bug 2350 (r14447).</p>
-<h2 id="deviation-314"><a class="header" href="#deviation-314">314. Line ends in the headers of a mail's part</a></h2>
-<p><code>mime.cls</code> writes each run of line ends in a header's value as one blank
-(<a href="rxsock/mime.html#r-rxsock.mime.headers.deviation.314">rule</a>). ooRexx writes them as they are: a
-line end in a part's description then starts a header of its own, which the SMTP
-client sends with the message's headers. Ruled by the owner on 2026-12-29.
-Narrowed for what <code>smtp.cls</code> sends and what a part stores on 2026-12-30, which
-are as in ooRexx r14451 (upstream bug 2350).</p>
-<p class="deviation-uses">Stated in <a href="rxsock/mime.html#r-rxsock.mime.headers.deviation.314"><code>rxsock.mime.headers.deviation.314</code></a>.</p>
-<h2 id="deviation-315"><a class="header" href="#deviation-315">315. No password of SITE PSWD in an FTP trace</a></h2>
-<p><code>rxftp.cls</code> shows <code>XXXX</code> in place of the passwords of a <code>SITE PSWD</code> command, in
-its display and its log, whatever the case of the verb
-(<a href="packages/rxftp.html#r-pkg.rxftp.trace.deviation.315">rule</a>). ooRexx shows both passwords. A log or
-a display that others can read then gives away what the program logs in with.
-Ruled by the owner on 2026-12-29. Narrowed for <code>PASS</code> and <code>ACCT</code> on 2026-12-30,
-which are as in ooRexx r14451 (upstream bug 2350).</p>
-<p class="deviation-uses">Stated in <a href="packages/rxftp.html#r-pkg.rxftp.trace.deviation.315"><code>pkg.rxftp.trace.deviation.315</code></a>.</p>
+<h2 id="deviation-314"><a class="header" href="#deviation-314">314. Withdrawn</a></h2>
+<p>A line end in the value of a part's header no longer becomes a blank: <code>mime.cls</code>
+raises <code>SYNTAX 88.940</code> when the value is set, and takes a folded value, as in
+ooRexx r14476 (<a href="rxsock/mime.html#r-rxsock.mime.headers">rule</a>). Withdrawn on 2026-12-30, when
+ooRexx had fixed its bug 2351 (r14476).</p>
+<h2 id="deviation-315"><a class="header" href="#deviation-315">315. Withdrawn</a></h2>
+<p><code>rxftp.cls</code> shows <code>XXXX</code> in place of the passwords of a <code>SITE PSWD</code> command, as
+in ooRexx r14476 (<a href="packages/rxftp.html#r-pkg.rxftp.trace.pswd">rule</a>). Withdrawn on 2026-12-30, when
+ooRexx had fixed its bug 2352 (r14476).</p>
 <h2 id="deviation-316"><a class="header" href="#deviation-316">316. A HALT that breaks off a SAY's write</a></h2>
 <p>A halt that a signal asks for while SAY waits for room in a standard output
 that is a pipe is taken at the end of the SAY's clause, where the program's
