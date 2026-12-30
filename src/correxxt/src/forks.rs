@@ -91,4 +91,86 @@ mod tests {
         assert_eq!(*VALUE.of(1).lock().expect("unpoisoned"), 2);
         assert_eq!(*held, 1);
     }
+
+    /// Diagnosis only: whether a child's wake-ups through a static condition variable arrive.
+    #[test]
+    #[allow(unsafe_code, clippy::all, clippy::disallowed_methods, clippy::undocumented_unsafe_blocks, reason = "diagnosis")]
+    fn diag_condvar() {
+        use std::sync::Condvar;
+        use std::time::Duration;
+        static LOCK: correxxt_forks::Mutex<(u64, bool)> =
+            correxxt_forks::Mutex::new(correxxt_forks::Order::Leaf, (0, false));
+        static CHANGED: Condvar = Condvar::new();
+        super::watch();
+        let mut lines = String::new();
+        for busy in [false, true] {
+            *LOCK.lock() = (0, false);
+            let mut threads = Vec::new();
+            for at in 0..4_u64 {
+                threads.push(std::thread::spawn(move || {
+                    loop {
+                        let mut state = if busy {
+                            LOCK.lock().wait_while(&CHANGED, |state| !state.1 && state.0 % 4 != at)
+                        } else {
+                            LOCK.lock().wait_while(&CHANGED, |state| !state.1)
+                        };
+                        if state.1 {
+                            return;
+                        }
+                        state.0 += 1;
+                        drop(state);
+                        CHANGED.notify_all();
+                    }
+                }));
+            }
+            std::thread::sleep(Duration::from_millis(100));
+            for one in [false, true] {
+                for timed in [false, true] {
+                    let mut ends = std::collections::BTreeMap::new();
+                    for _ in 0..300 {
+                        let pid = unsafe { libc::fork() };
+                        if pid == 0 {
+                            unsafe { libc::alarm(10) };
+                            let mut lost = 0;
+                            for round in 0..20_u64 {
+                                let target = 1_000_000_000 + round;
+                                let waiter = std::thread::spawn(move || {
+                                    let begun = std::time::Instant::now();
+                                    if timed {
+                                        drop(LOCK.lock().wait_timeout_while(
+                                            &CHANGED,
+                                            Duration::from_secs(2),
+                                            |state| state.0 < target,
+                                        ));
+                                    } else {
+                                        drop(LOCK.lock().wait_while(&CHANGED, |state| state.0 < target));
+                                    }
+                                    begun.elapsed() > Duration::from_secs(1)
+                                });
+                                std::thread::sleep(Duration::from_micros([0, 100, 1000, 3000][round as usize % 4]));
+                                LOCK.lock().0 = target;
+                                if one {
+                                    CHANGED.notify_one();
+                                } else {
+                                    CHANGED.notify_all();
+                                }
+                                lost += i32::from(waiter.join().unwrap());
+                            }
+                            unsafe { libc::_exit(lost) };
+                        }
+                        let mut status = 0;
+                        unsafe { libc::waitpid(pid, &raw mut status, 0) };
+                        *ends.entry(status).or_insert(0) += 1;
+                    }
+                    lines += &format!("busy {busy} notify_one {one} timed {timed}: wait statuses {ends:?}\n");
+                }
+            }
+            LOCK.lock().1 = true;
+            CHANGED.notify_all();
+            for thread in threads {
+                thread.join().unwrap();
+            }
+        }
+        panic!("{lines}");
+    }
 }
