@@ -105,27 +105,6 @@ struct CommandIo {
     /// the command returns.
     out: Vec<Vec<u8>>,
     err: Vec<Vec<u8>>,
-    /// The writes that a stream refused, told to the code that sent the
-    /// command once it is over.
-    refused: Vec<RefusedWrite>,
-}
-
-/// A write that a stream could not do, as its `NOTREADY` tells it.
-pub(crate) struct RefusedWrite {
-    /// The stream's name, the condition's `DESCRIPTION`.
-    pub(crate) name: Vec<u8>,
-    /// The stream object, its `ADDITIONAL`.
-    pub(crate) stream: ObjRef,
-    /// What the write answered, its `RESULT`.
-    pub(crate) result: ObjRef,
-}
-
-/// A write of a handler's lines to their target that is running.
-pub(crate) struct TargetWrite {
-    /// The activation that a `NOTREADY` of the target's own `LINEOUT` is
-    /// raised in.
-    pub(crate) writer: ActivationId,
-    pub(crate) refused: Vec<RefusedWrite>,
 }
 
 /// The command state: what a `.CommandContext` reaches while its command runs,
@@ -191,9 +170,6 @@ impl Environments {
             out.push(state.cself);
             if let Some(io) = &state.io {
                 io.context.object_roots(out);
-                for write in &io.refused {
-                    out.extend([write.stream, write.result]);
-                }
             }
         }
     }
@@ -559,7 +535,7 @@ impl Interp {
     /// The target's own method runs as one that the running native method
     /// calls: a `SYNTAX` that it raises leaves that method, and no trap takes
     /// another condition of its `RAISE`. A `NOTREADY` of a stream's own write
-    /// is kept for the code that sent the command.
+    /// is kept for the code that sent the command ([`IoContext::end_targets`]).
     pub(crate) fn command_write_lines(
         &mut self,
         cself: ObjRef,
@@ -570,35 +546,14 @@ impl Interp {
             return Ok(());
         };
         let context = Rc::clone(&io.context);
-        let outer = self.collect_refusals(self.activation().id);
-        let written = context.write_now(self, error, lines);
-        let write = std::mem::replace(&mut self.activity.target_write, outer);
-        let later = written?;
+        let later = context.write_now(self, error, lines)?;
         if let Some(io) = self.environments.io_of(cself) {
-            io.refused
-                .extend(write.into_iter().flat_map(|write| write.refused));
             match error && !context.shares_one_target() {
                 true => io.err.extend(later),
                 false => io.out.extend(later),
             }
         }
         Ok(())
-    }
-
-    /// Has the refused writes of the activation `writer` collected from here on,
-    /// and answers the collection that this one replaces, whose objects are held
-    /// until the clause ends.
-    pub(crate) fn collect_refusals(&mut self, writer: ActivationId) -> Option<TargetWrite> {
-        let write = TargetWrite {
-            writer,
-            refused: Vec::new(),
-        };
-        let outer = self.activity.target_write.replace(write);
-        for write in outer.iter().flat_map(|outer| &outer.refused) {
-            self.roots.activity_mut().push_temp(write.stream);
-            self.roots.activity_mut().push_temp(write.result);
-        }
-        outer
     }
 
     /// The command `command` sent to `handler`, an object registered for `environment`, as
@@ -629,14 +584,13 @@ impl Interp {
                 context: Rc::clone(context),
                 out: Vec::new(),
                 err: Vec::new(),
-                refused: Vec::new(),
             }),
         });
         let handled = self.hand_over_command(cself, handler, environment, command);
         let state = self.environments.end_command(cself);
         if let Some(io) = state.and_then(|state| state.io) {
             match &handled {
-                Ok(_) => self.write_lines_of(&io)?,
+                Ok(_) => io.context.finish_lines(self, &io.out, &io.err)?,
                 Err(Failure::Raised(_)) => {
                     io.context
                         .end_behind_condition(self, &io.out, Some(&io.err))?;
@@ -645,19 +599,6 @@ impl Interp {
             }
         }
         self.handled_outcome(handled?, command)
-    }
-
-    /// Tells of the writes that a target of `io` refused, writes what the handler wrote to a target
-    /// that is the input too, and closes the files.
-    fn write_lines_of(&mut self, io: &CommandIo) -> Result<(), Failure> {
-        for write in &io.refused {
-            self.roots.activity_mut().push_temp(write.stream);
-            self.roots.activity_mut().push_temp(write.result);
-        }
-        for write in &io.refused {
-            self.raise_notready(&write.name, write.stream, write.result)?;
-        }
-        io.context.finish_lines(self, &io.out, &io.err)
     }
 
     /// Sends `command` to `handler` with a new context for the running command `cself`, and has the

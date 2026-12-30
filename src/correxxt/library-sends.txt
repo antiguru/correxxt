@@ -42,7 +42,7 @@ install.rs install_directives dispatch::ACTIVATE
 redirect.rs begin_target b"CLOSE"
 redirect.rs begin_target b"EMPTY"
 redirect.rs begin_target b"OPEN"
-redirect.rs close_named b"CLOSE"
+redirect.rs end_targets b"CLOSE"
 redirect.rs file_object_path b"ABSOLUTEPATH"
 redirect.rs gather_input b"CLOSE"
 redirect.rs open_named_stream b"NEW"

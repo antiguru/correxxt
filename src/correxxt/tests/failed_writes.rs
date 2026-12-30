@@ -332,9 +332,9 @@ fn a_close_that_the_program_end_makes_is_silent() {
     assert_eq!(fs::read(dir.join("t")).expect("the file").len(), LIMIT);
 }
 
-/// A write that fails while a command handler written in Rexx runs is told to
-/// the program that sent the command, by the time its clause has ended, and not
-/// to the handler.
+/// The writes that fail while a command handler written in Rexx runs are told to
+/// the program that sent the command, once for each stream and by the time its
+/// clause has ended, and not to the handler.
 // spec: class.commandoutput.written
 #[test]
 fn a_write_that_fails_in_a_handler_is_told_to_the_sender_of_its_command() {
@@ -343,8 +343,12 @@ fn a_write_that_fails_in_a_handler_is_told_to_the_sender_of_its_command() {
         "x = .commandhandler~register('H', .h~new)\n\
          call on notready name nr\n\
          told = 0\n\
-         address h 'x' with output stream 't'\n\
-         say (told > 0) rc\n\
+         address h 'x' with output stream 't' error stream 'e'\n\
+         say told rc\n\
+         told = 0\n\
+         s = .stream~new('s')\n\
+         address h 'x' with output using (s) error stream 'e'\n\
+         say told rc\n\
          exit\n\
          nr: told = told + 1\n\
          return\n\
@@ -352,13 +356,16 @@ fn a_write_that_fails_in_a_handler_is_told_to_the_sender_of_its_command() {
          ::method command\n\
          use arg command, context\n\
          signal on notready\n\
-         do 100; context~output~lineOut(copies('d', 99)); end\n\
+         do 200\n\
+         context~output~lineOut(copies('d', 99))\n\
+         context~error~lineOut(copies('e', 99))\n\
+         end\n\
          say 'ended'\n\
          return 7\n\
          notready: say 'told the handler'\n\
          return 8\n",
     );
-    assert_eq!(answer, "ended\n1 7\n");
+    assert_eq!(answer, "ended\n2 7\nended\n2 7\n");
 }
 
 /// A stream of the program's own on standard output holds no write, so the
@@ -411,31 +418,42 @@ fn a_record_longer_than_memory_is_written_as_far_as_the_file_takes_it() {
     assert_eq!(fs::read(dir.join("t")).expect("the file"), record);
 }
 
-/// Each write of an instance of `Stream` that fails raises `NOTREADY`, so a
-/// command that writes more than the stream holds at once raises it more than
-/// once.
+/// An instance of `Stream` raises one `NOTREADY` for a command, however many of
+/// its writes failed, also where it takes both output and error, and stays open.
 // spec: bif.stream.deviation.265
 #[test]
-fn a_redirection_to_an_instance_reports_each_write_that_fails() {
-    let dir = scratch("redirect-each");
+fn a_redirection_reports_an_instance_once() {
+    let dir = scratch("redirect-instance");
     let answer = dir.rexx(
         "call on notready name nr\n\
          told = 0\n\
          lines = .array~new\n\
          do 1000; lines~append(copies('d', 99)); end\n\
          s = .stream~new('t')\n\
-         address system 'cat' with input using (lines) output using (s)\n\
-         say (told > 1)\n\
+         address system 'cat; exit 3' with input using (lines) output using (s)\n\
+         say 'one' told rc\n\
+         e = .stream~new('u')\n\
+         told = 0\n\
+         address system 'tee /dev/stderr' with input using (lines) output using (s) error using (e)\n\
+         say 'two' told\n\
+         told = 0\n\
+         address system 'tee /dev/stderr' with input using (lines) output using (s) error using (s)\n\
+         say 'shared' told\n\
          exit\n\
          nr: told = told + 1\n\
+         say condition('d')~right(1) condition('o')~result condition('o')~additional~state\n\
          return\n",
     );
-    assert_eq!(answer, "1\n");
+    assert_eq!(
+        answer,
+        "t 1 ERROR\none 1 3\nt 1 ERROR\nu 1 ERROR\ntwo 2\nt 1 ERROR\nshared 1\n"
+    );
 }
 
 /// A stream that the instruction names raises one `NOTREADY` as it is closed,
 /// however many of its writes failed, and each of two such streams raises its
-/// own. A trap of `SIGNAL ON` takes it after the command has ended.
+/// own. A trap of `SIGNAL ON` takes it after the command has ended and the other
+/// stream is closed.
 // spec: instr.address.with.stream.refused
 #[test]
 fn a_redirection_reports_a_named_stream_once() {
@@ -456,7 +474,7 @@ fn a_redirection_reports_a_named_stream_once() {
          say condition('o')~result condition('o')~additional~state\n\
          return\n\
          signalled: signal on notready\n\
-         address system 'cat; echo done > ended' with input using (lines) output stream 't'\n\
+         address system 'cat; echo done >&2' with input using (lines) output stream 't' error stream 'ended'\n\
          say 'not reached'\n\
          notready: say 'signalled' linein('ended')\n\
          return\n",

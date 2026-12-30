@@ -288,6 +288,25 @@ enum Origin {
     Other,
 }
 
+/// A write that a stream could not do, as its `NOTREADY` tells it.
+pub(crate) struct RefusedWrite {
+    /// The stream's name, the condition's `DESCRIPTION`.
+    pub(crate) name: Vec<u8>,
+    /// The stream object, its `ADDITIONAL`.
+    pub(crate) stream: ObjRef,
+    /// What the write answered, its `RESULT`.
+    pub(crate) result: ObjRef,
+}
+
+/// A message to a stream that a redirection writes, while it runs.
+pub(crate) struct TargetWrite {
+    /// The activation that a `NOTREADY` of the stream's own method is
+    /// raised in.
+    pub(crate) writer: ActivationId,
+    /// The first one.
+    pub(crate) refused: Option<RefusedWrite>,
+}
+
 /// Where one redirected output stream's lines end up. A target that is also
 /// the input source is written after the command has ended
 /// (`IoContext::deferred`), any other as the lines come.
@@ -302,7 +321,13 @@ enum Target {
     /// The stream object of a `USING`, one `LINEOUT` per line. The program
     /// owns it and it stays open -- measured, its `~state` is still `READY`
     /// after the command while its bytes are on disk.
-    Stream { object: ObjRef },
+    ///
+    /// `refused` is the first write that a stream could not do, which
+    /// [`IoContext::end_targets`] raises.
+    Stream {
+        object: ObjRef,
+        refused: RefCell<Option<RefusedWrite>>,
+    },
     /// A file named by `STREAM` or by a File object of `USING`, one `LINEOUT`
     /// per line. [`IoContext::begin`] opens `stream`, which the end of the
     /// command closes: a command no handler takes with its redirection opens
@@ -314,7 +339,7 @@ enum Target {
     /// written, after the command has ended.
     ///
     /// `refused` says that a line could not be written, which
-    /// [`IoContext::close_named`] raises.
+    /// [`IoContext::end_targets`] raises.
     Named {
         name: Vec<u8>,
         append: bool,
@@ -332,7 +357,7 @@ impl Target {
         match (self, origin) {
             (Target::Stem { object, .. }, Origin::Stem(source)) => object == source,
             (Target::Named { name, .. }, Origin::Name(source)) => name == source,
-            (Target::Stream { object }, Origin::Stream(source)) => object == source,
+            (Target::Stream { object, .. }, Origin::Stream(source)) => object == source,
             _ => false,
         }
     }
@@ -343,7 +368,7 @@ impl Target {
             Target::Stem { object, .. }
             | Target::Collection { object, .. }
             | Target::Queue { object }
-            | Target::Stream { object } => Some(*object),
+            | Target::Stream { object, .. } => Some(*object),
             Target::Named { stream, .. } => stream.get(),
         }
     }
@@ -363,14 +388,16 @@ impl Target {
 }
 
 impl IoContext {
-    /// Every object a target holds.
+    /// Every object a target holds, those of a write that it refused included.
     pub(crate) fn object_roots(&self, out: &mut Vec<ObjRef>) {
-        out.extend(
-            self.output
-                .iter()
-                .chain(&self.error)
-                .filter_map(Target::object),
-        );
+        for target in self.output.iter().chain(&self.error) {
+            out.extend(target.object());
+            if let Target::Stream { refused, .. } = target
+                && let Some(write) = &*refused.borrow()
+            {
+                out.extend([write.stream, write.result]);
+            }
+        }
     }
 
     /// The next line of the input for a handler written in Rexx, `None` at
@@ -582,7 +609,7 @@ impl IoContext {
         }
         let rest = self.take_carry();
         self.write_rest(interp, &rest, None)?;
-        self.close_named(interp)
+        self.end_targets(interp)
     }
 
     /// The lines of the output that are not written yet, a part line last.
@@ -622,7 +649,7 @@ impl IoContext {
         err: Option<&[Vec<u8>]>,
     ) -> Result<(), Failure> {
         interp.behind_condition(|interp| self.write_rest(interp, out, err))?;
-        interp.behind_condition(|interp| self.close_named(interp))
+        interp.behind_condition(|interp| self.end_targets(interp))
     }
 
     /// Hands each redirected stream's remaining lines to its target, a
@@ -669,37 +696,53 @@ impl IoContext {
     }
 
     /// Closes each named stream this redirection opened, an error target
-    /// that shares the output's file among them, which is a stream of its own.
-    ///
-    /// The close raises the one `NOTREADY` that a stream gets for all the lines
-    /// it could not write (`r[instr.address.with.stream.refused]`).
-    pub(crate) fn close_named(&self, interp: &mut Interp) -> Result<(), Failure> {
+    /// that shares the output's file among them, which is a stream of its own,
+    /// and raises the one `NOTREADY` that a stream gets for all the lines it
+    /// could not write (`r[instr.address.with.stream.refused]`).
+    pub(crate) fn end_targets(&self, interp: &mut Interp) -> Result<(), Failure> {
+        let mut told = Vec::new();
         for target in self.output.iter().chain(&self.error) {
-            if let Target::Named {
-                name,
-                stream,
-                refused,
-                ..
-            } = target
-                && let Some(object) = stream.get()
-            {
-                let caller = interp.caller();
-                if !refused.get() {
-                    interp.send_message(object, b"CLOSE", None, &[], caller)?;
-                    continue;
+            match target {
+                Target::Stream { refused, .. } => told.extend(refused.take()),
+                Target::Named {
+                    name,
+                    stream,
+                    refused,
+                    ..
+                } => {
+                    let Some(object) = stream.get() else {
+                        continue;
+                    };
+                    let caller = interp.caller();
+                    if !refused.get() {
+                        interp.send_message(object, b"CLOSE", None, &[], caller)?;
+                        continue;
+                    }
+                    let (_, closing) = interp.keeping_refusals(|interp| {
+                        interp.send_message(object, b"CLOSE", None, &[], caller)
+                    })?;
+                    // A close that writes all that was still held raises nothing,
+                    // and the line it did not get is told all the same.
+                    let result = match closing {
+                        Some(write) => write.result,
+                        None => interp.counted(1),
+                    };
+                    told.push(RefusedWrite {
+                        name: name.clone(),
+                        stream: object,
+                        result,
+                    });
                 }
-                let (_, closing) = interp.keeping_refusals(|interp| {
-                    interp.send_message(object, b"CLOSE", None, &[], caller)
-                })?;
-                // A close that writes all that was still held raises nothing,
-                // and the line it did not get is told all the same.
-                let result = match closing {
-                    Some(result) => result,
-                    None => interp.counted(1),
-                };
-                interp.roots.activity_mut().push_temp(result);
-                interp.raise_notready(name, object, result)?;
+                _ => {}
             }
+            for write in &told {
+                interp.roots.activity_mut().push_temp(write.stream);
+                interp.roots.activity_mut().push_temp(write.result);
+            }
+        }
+        // Every stream is closed before the first condition can leave.
+        for write in told {
+            interp.raise_notready(&write.name, write.stream, write.result)?;
         }
         Ok(())
     }
@@ -738,7 +781,7 @@ impl IoContext {
         err: &[Vec<u8>],
     ) -> Result<(), Failure> {
         self.write_rest(interp, out, Some(err))?;
-        self.close_named(interp)
+        self.end_targets(interp)
     }
 
     fn write_lines(
@@ -1399,7 +1442,10 @@ impl Interp {
             if optioned {
                 return Err(Raised::stream_target_option().into());
             }
-            return Ok(Target::Stream { object });
+            return Ok(Target::Stream {
+                object,
+                refused: RefCell::new(None),
+            });
         }
         if let Some(path) = self.file_object_path(object)? {
             return Ok(named_target(path, append, input_name));
@@ -1517,9 +1563,21 @@ impl Interp {
                     let caller = self.caller();
                     self.send_message(object, b"APPEND", None, &[Some(value)], caller)?;
                 }
-                Target::Stream { object } => {
+                Target::Stream {
+                    object,
+                    ref refused,
+                } => {
                     let caller = self.caller();
-                    self.send_message(object, b"LINEOUT", None, &[Some(value)], caller)?;
+                    let (_, refusal) = self.keeping_refusals(|interp| {
+                        interp.send_message(object, b"LINEOUT", None, &[Some(value)], caller)
+                    })?;
+                    if let Some(write) = refusal
+                        && refused.borrow().is_none()
+                    {
+                        self.roots.activity_mut().push_temp(write.stream);
+                        self.roots.activity_mut().push_temp(write.result);
+                        refused.replace(Some(write));
+                    }
                 }
                 Target::Named {
                     ref stream,
@@ -1545,29 +1603,24 @@ impl Interp {
         Ok(next)
     }
 
-    /// Runs `send`, a message to a stream that the redirection opened, and
-    /// answers with its answer the `RESULT` of the last `NOTREADY` that the
-    /// stream would have raised in the code that sent the command.
-    ///
-    /// The lines of a command handler written in Rexx have a collector already
-    /// ([`Interp::command_write_lines`]), which goes on collecting them.
+    /// Runs `send`, a message to a stream that the redirection writes, and
+    /// answers with its answer the first write that the stream refused, whose
+    /// `NOTREADY` is not raised.
     fn keeping_refusals<R>(
         &mut self,
         send: impl FnOnce(&mut Interp) -> Result<R, Failure>,
-    ) -> Result<(R, Option<ObjRef>), Failure> {
-        let writer = self.activation().id;
-        let handlers = &self.activity.target_write;
-        if handlers
-            .as_ref()
-            .is_some_and(|write| write.writer == writer)
-        {
-            return Ok((send(self)?, None));
+    ) -> Result<(R, Option<RefusedWrite>), Failure> {
+        let outer = self.activity.target_write.replace(TargetWrite {
+            writer: self.activation().id,
+            refused: None,
+        });
+        for write in outer.iter().filter_map(|outer| outer.refused.as_ref()) {
+            self.roots.activity_mut().push_temp(write.stream);
+            self.roots.activity_mut().push_temp(write.result);
         }
-        let outer = self.collect_refusals(writer);
         let answer = send(self);
         let write = std::mem::replace(&mut self.activity.target_write, outer);
-        let last = write.and_then(|mut write| write.refused.pop());
-        Ok((answer?, last.map(|write| write.result)))
+        Ok((answer?, write.and_then(|write| write.refused)))
     }
 
     /// The value of a redirection's expression `expression`, of `code`.

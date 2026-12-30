@@ -605,10 +605,10 @@ standard output by the owner on 2026-12-25.
 
 `QUERY POSITION ... LINE` answers the line the position is in, and 0 for a
 READ stream's write position. ooRexx answers its tracked line number, which
-counts a line more after a write that ended without a line end. On a standard
-output or error that the system appends to a file, that number leaves out the
-lines that the file already had, which ooRexx counts for a file that the program
-opens itself. Ruled for appended output by the owner on 2026-12-25.
+counts the part line at the end of a first `charOut` as a whole line and leaves out
+the line ends of later ones. On a standard output or error that the system appends
+to a file, that number leaves out the lines that the file already had, which ooRexx
+counts for a file that the program opens itself. Ruled for appended output by the owner on 2026-12-25.
 
 ## 58. LINES Count
 
@@ -2672,21 +2672,20 @@ it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).
 
 ## 265. A write that fails is not hidden
 
-The code that sent a command gets NOTREADY for each write that the file cannot
-take, where a [redirection](r:bif.stream.deviation.265) writes an instance of
-`Stream` or a command handler writes any stream. ooRexx says nothing for an
-instance of `Stream`, and raises it once for a stream that the instruction names,
-as it closes the stream. A `SysFileMove` to another
-file system that cannot write the whole file removes the part it wrote
-([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. When the last
-write of a copy is cut short, `SysFileMove` and `SysFileCopy` answer the system's
-number ([rule](r:util.sysfilecopy.deviation.265)). ooRexx answers 0 for both, and
-its `SysFileMove` has then deleted the source. Ruled by the owner on 2026-12-23
-(#2096), on 2026-12-24 for `SysFileCopy`, and on 2026-12-25 for command handlers.
-Narrowed for the operations of a stream itself, which fail as ooRexx's do (ooRexx
-r14385, upstream bug #2326), and on 2026-12-28 for the streams that an
-instruction names and a command writes itself, which raise one NOTREADY as in
-ooRexx (#2409).
+The code that sent a command gets one NOTREADY where a
+[redirection](r:bif.stream.deviation.265) writes an instance of `Stream` and the
+file cannot take a line, as it does for a stream that the instruction names.
+ooRexx says nothing for the instance. A `SysFileMove` to another file system
+that cannot write the whole file removes the part it wrote
+([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. When the
+last write of a copy is cut short, `SysFileMove` and `SysFileCopy` answer the
+system's number ([rule](r:util.sysfilecopy.deviation.265)). ooRexx answers 0 for
+both, and its `SysFileMove` has then deleted the source. Ruled by the owner on
+2026-12-23 (#2096), and on 2026-12-24 for `SysFileCopy`. Narrowed for the
+operations of a stream itself, which fail as ooRexx's do (ooRexx r14385,
+upstream bug #2326), on 2026-12-28 to one NOTREADY for a stream that the
+instruction names and a command writes itself, as in ooRexx (#2409), and on
+2026-12-30 to one for an instance and for what a command handler writes.
 
 ## 266. Withdrawn
 
