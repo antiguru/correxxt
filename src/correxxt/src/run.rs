@@ -1516,7 +1516,8 @@ impl Interp {
                     out.extend_from_slice(text);
                     self.out = out;
                     let before = crate::standard_streams::halts();
-                    self.write_out_line(b"");
+                    self.moving_output(|interp| interp.write_out_line(b""));
+                    self.take_output_failure()?;
                     return self.say_written(before);
                 }
                 self.to_text(value).to_vec()
@@ -1560,7 +1561,8 @@ impl Interp {
             }
             _ => {
                 let before = crate::standard_streams::halts();
-                self.write_out_line(&line);
+                self.moving_output(|interp| interp.write_out_line(&line));
+                self.take_output_failure()?;
                 return self.say_written(before);
             }
         }

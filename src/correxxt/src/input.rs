@@ -926,65 +926,172 @@ impl Interp {
     /// [`Interp::hand_over_output`] for standard output alone. A refusal is
     /// kept in [`Interp::sink_errors`].
     pub(crate) fn hand_over_stdout(&mut self) {
-        if let Some(sinks) = &mut self.sinks
-            && !self.out.is_empty()
-        {
-            // A write that a halt broke off failed that write alone: this one tries the
-            // descriptor again.
+        if self.sinks.is_none() || self.out.is_empty() {
+            return;
+        }
+        // A write of the program waits for another of its writes that a thread of the pool still
+        // makes, and anything else leaves its bytes for the next hand-over, so the stream's bytes
+        // stay in order.
+        #[cfg(unix)]
+        if self.output_moved_lasts(0) && !self.wait_for_moved_output_here(0) {
+            return;
+        }
+        // A write that a halt broke off failed that write alone: this one tries the descriptor
+        // again.
+        #[cfg(unix)]
+        if self.sink_errors[0] == Some(libc::EINTR) {
+            self.sink_errors[0] = None;
+        }
+        let begun = crate::standard_streams::halts();
+        let out = std::mem::take(&mut self.out);
+        let written = self.write_to_sink(0, &out);
+        if self.output_lines.pending() {
+            let reached = self
+                .output_is_a_file()
+                .then(crate::output_lines::output_offset)
+                .flatten();
+            self.output_lines.handed_over(out.len(), reached);
+        }
+        self.output_lines.nothing_held();
+        let written = self.write_moved_rest(0, begun, out, written);
+        if let Err(error) = written {
+            let errno = error.raw_os_error().unwrap_or(0);
+            self.sink_errors[0] = Some(errno);
+            // A halting signal broke the write off (`r[instr.say.halt]`,
+            // `r[bif.charout.std.halt]`): its halt is posted now, not when the timer gets to
+            // it, so that the clause or the call that wrote takes it as it ends, and the HALT
+            // of a CHAROUT comes ahead of its NOTREADY, as in ooRexx.
             #[cfg(unix)]
-            if self.sink_errors[0] == Some(libc::EINTR) {
-                self.sink_errors[0] = None;
+            if errno == libc::EINTR {
+                crate::timer::serve_signal();
             }
-            if let Err(error) = (sinks.stdout)(&self.out) {
-                let errno = error.raw_os_error().unwrap_or(0);
-                self.sink_errors[0] = Some(errno);
-                // A halting signal broke the write off (`r[instr.say.halt]`,
-                // `r[bif.charout.std.halt]`): its halt is posted now, not when the timer gets to
-                // it, so that the clause or the call that wrote takes it as it ends, and the HALT
-                // of a CHAROUT comes ahead of its NOTREADY, as in ooRexx.
-                #[cfg(unix)]
-                if errno == libc::EINTR {
-                    crate::timer::serve_signal();
-                }
-            }
-            if self.output_lines.pending() {
-                let reached = self
-                    .output_is_a_file()
-                    .then(crate::output_lines::output_offset)
-                    .flatten();
-                self.output_lines.handed_over(self.out.len(), reached);
-            }
-            self.output_lines.nothing_held();
-            self.out.clear();
         }
     }
 
     /// [`Interp::hand_over_output`] for standard error alone.
     pub(crate) fn hand_over_stderr(&mut self) {
-        if let Some(sinks) = &mut self.sinks
-            && !self.trace.is_empty()
-        {
-            // A write that a halt broke off failed that write alone: this one tries the
-            // descriptor again, as for standard output.
-            #[cfg(unix)]
-            if self.sink_errors[1] == Some(libc::EINTR) {
-                self.sink_errors[1] = None;
-            }
-            let written = crate::standard_streams::reporting(self.halts_taken, || {
-                (sinks.stderr)(&self.trace)
-            });
-            if let Err(error) = written {
-                let errno = error.raw_os_error().unwrap_or(0);
-                self.sink_errors[1] = Some(errno);
-                // A halting signal broke the write off: its halt is posted now, so that the
-                // clause or the call that wrote takes it as it ends, as for standard output.
-                #[cfg(unix)]
-                if errno == libc::EINTR {
-                    crate::timer::serve_signal();
-                }
-            }
-            self.trace.clear();
+        if self.sinks.is_none() || self.trace.is_empty() {
+            return;
         }
+        #[cfg(unix)]
+        if self.output_moved_lasts(1) && !self.wait_for_moved_output_here(1) {
+            return;
+        }
+        // A write that a halt broke off failed that write alone: this one tries the
+        // descriptor again, as for standard output.
+        #[cfg(unix)]
+        if self.sink_errors[1] == Some(libc::EINTR) {
+            self.sink_errors[1] = None;
+        }
+        let begun = crate::standard_streams::halts();
+        let trace = std::mem::take(&mut self.trace);
+        let written =
+            crate::standard_streams::reporting(self.halts_taken, || self.write_to_sink(1, &trace));
+        let written = self.write_moved_rest(1, begun, trace, written);
+        if let Err(error) = written {
+            let errno = error.raw_os_error().unwrap_or(0);
+            self.sink_errors[1] = Some(errno);
+            // A halting signal broke the write off: its halt is posted now, so that the
+            // clause or the call that wrote takes it as it ends, as for standard output.
+            #[cfg(unix)]
+            if errno == libc::EINTR {
+                crate::timer::serve_signal();
+            }
+        }
+    }
+
+    /// Hands `bytes` to the sink of `which` (0 standard output, 1 standard error), marking a write
+    /// that may wait for room as one to move to a thread of the pool, where the program writes and
+    /// the sink writes the process's own descriptor ([`Interp::moving_output`]).
+    fn write_to_sink(&mut self, which: usize, bytes: &[u8]) -> std::io::Result<()> {
+        #[cfg(unix)]
+        let movable = self.output_may_move();
+        let Some(sinks) = &mut self.sinks else {
+            return Ok(());
+        };
+        #[cfg(unix)]
+        let movable = movable && sinks.own_descriptors;
+        let sink = if which == 0 {
+            &mut sinks.stdout
+        } else {
+            &mut sinks.stderr
+        };
+        #[cfg(unix)]
+        if movable {
+            return crate::standard_streams::movable(|| sink(bytes));
+        }
+        sink(bytes)
+    }
+
+    /// The end of a hand-over of `bytes` to `which` that `written` says how it ended: where the
+    /// write was moved, a thread of the pool writes the rest while the other activities run. The
+    /// buffer goes back for the next writes, unless the program wrote more meanwhile.
+    fn write_moved_rest(
+        &mut self,
+        which: usize,
+        begun: u32,
+        mut bytes: Vec<u8>,
+        written: std::io::Result<()>,
+    ) -> std::io::Result<()> {
+        #[cfg(unix)]
+        let written = match written
+            .as_ref()
+            .err()
+            .and_then(crate::standard_streams::moved)
+        {
+            Some(done) => self.write_moved_output(which, begun, bytes.split_off(done)),
+            None => written,
+        };
+        #[cfg(not(unix))]
+        let _ = begun;
+        bytes.clear();
+        let buffer = if which == 0 {
+            &mut self.out
+        } else {
+            &mut self.trace
+        };
+        if buffer.is_empty() {
+            *buffer = bytes;
+        }
+        written
+    }
+
+    /// Runs `write`: off Unix no write to the standard streams is moved.
+    #[cfg(not(unix))]
+    pub(crate) fn moving_output<R>(&mut self, write: impl FnOnce(&mut Interp) -> R) -> R {
+        write(self)
+    }
+
+    /// Off Unix no wait of a moved write fails.
+    #[cfg(not(unix))]
+    #[expect(
+        clippy::unused_self,
+        reason = "the Unix version answers the failure it kept"
+    )]
+    pub(crate) fn take_output_failure(&mut self) -> Result<(), Failure> {
+        Ok(())
+    }
+
+    /// Waits for the moved write to `which` to end where the program writes, which lets the others
+    /// run: false where the wait did not end with it, or where nothing may wait here, so that the
+    /// bytes stay in the buffer.
+    #[cfg(unix)]
+    fn wait_for_moved_output_here(&mut self, which: usize) -> bool {
+        if !self.output_may_move() {
+            return false;
+        }
+        if self.wait_for_moved_output(which) {
+            return true;
+        }
+        // A halt ended the wait: the write it waited to make failed as one a halt breaks off.
+        self.sink_errors[which] = Some(libc::EINTR);
+        let buffer = if which == 0 {
+            &mut self.out
+        } else {
+            &mut self.trace
+        };
+        buffer.clear();
+        false
     }
 
     /// What `.STDIN~CHARS` answers: the bytes left, 1 or 0 for whether data

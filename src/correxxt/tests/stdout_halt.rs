@@ -203,12 +203,14 @@ fn a_signal_ends_a_say_after_a_reply() {
          \x20 do forever\n\
          \x20   say x\n\
          \x20 end\n\
-         h: call lineout 'log', 'reply halt'\n\
+         h: call lineout 'rlog', 'reply halt'\n\
          \x20 return\n",
     );
     let ended = run(&dir, None);
+    // The two activities run at once after the halt, so each writes a file of its own.
+    let replied = std::fs::read_to_string(dir.join("rlog")).unwrap_or_default();
     let _ = std::fs::remove_dir_all(&dir);
-    let mut lines: Vec<&str> = ended.log.lines().collect();
+    let mut lines: Vec<&str> = ended.log.lines().chain(replied.lines()).collect();
     lines.sort_unstable();
     assert_eq!(
         (ended.code, lines),

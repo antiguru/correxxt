@@ -348,6 +348,8 @@ pub(crate) fn offer(interp: &Interp) {
         sink_errors: _,
         halts_at_start: _,
         halts_taken: _,
+        #[cfg(unix)]
+            output_moves: _,
         sinks: _,
         command_words: _,
         command_words_base: _,

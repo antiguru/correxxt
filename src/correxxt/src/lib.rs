@@ -314,6 +314,9 @@ mod environment;
 // directives leave on its own package, and which every activation of that
 // package's code starts from.
 mod options;
+/// Writes to the program's standard streams that wait for room, made by a thread of the pool.
+#[cfg(unix)]
+mod output_apart;
 mod output_lines;
 use options::PackageOptions;
 
@@ -2249,6 +2252,10 @@ struct Interp {
     /// one: a write to standard error that begins while a later one has yet to be taken breaks off
     /// where the stream takes nothing for half a second, as one that the signal interrupted does.
     pub(crate) halts_taken: u32,
+    /// The writes to the standard streams that a thread of the pool makes, while they wait for
+    /// room.
+    #[cfg(unix)]
+    pub(crate) output_moves: output_apart::Moves,
     /// Where the two output buffers go before a read that would wait on a
     /// live standard input, or `None` for an embedding that reads them out of
     /// the `Outcome` at the end. See [`crate::Sinks`].
@@ -3164,6 +3171,8 @@ impl Interp {
             sink_errors: [None; 2],
             halts_at_start: standard_streams::halts(),
             halts_taken: standard_streams::halts(),
+            #[cfg(unix)]
+            output_moves: output_apart::Moves::default(),
             sinks: None,
             command_words: Vec::new(),
             command_words_base: Some(1),
@@ -4474,6 +4483,8 @@ impl Interp {
             sink_errors: _,
             halts_at_start: _,
             halts_taken: _,
+            #[cfg(unix)]
+                output_moves: _,
             command_words: _,
             hash_seed_named: _,
             command_words_base: _,

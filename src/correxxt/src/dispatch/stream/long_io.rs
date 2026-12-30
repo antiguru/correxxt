@@ -93,12 +93,24 @@ struct Apart {
 /// What a halt of a write to a pipe or FIFO needs: the flag that has the write stop, and the
 /// thread that writes, to signal while it writes.
 #[cfg(unix)]
-struct Halting {
-    stop: Arc<AtomicBool>,
-    writer: Arc<Mutex<Option<crate::signal::Interrupter>>>,
+pub(crate) struct Halting {
+    pub(crate) stop: Arc<AtomicBool>,
+    pub(crate) writer: Arc<Mutex<Option<crate::signal::Interrupter>>>,
     /// How often a halt has signalled the writer without the write's having ended; 0 where no
     /// halt is being served.
-    tries: u32,
+    pub(crate) tries: u32,
+}
+
+#[cfg(unix)]
+impl Halting {
+    /// A write that no halt has told to stop yet.
+    pub(crate) fn new() -> Halting {
+        Halting {
+            stop: Arc::new(AtomicBool::new(false)),
+            writer: Arc::new(Mutex::from(None)),
+            tries: 0,
+        }
+    }
 }
 
 /// Writes `bytes` at `at` (1-based) with `open`, which the caller has taken off the stream
@@ -139,11 +151,7 @@ fn run_apart(
     let len = bytes.len();
     let (posted, ended) = (Arc::clone(&done), Arc::clone(&mark));
     #[cfg(unix)]
-    let halting = open.transient.then(|| Halting {
-        stop: Arc::new(AtomicBool::new(false)),
-        writer: Arc::new(Mutex::from(None)),
-        tries: 0,
-    });
+    let halting = open.transient.then(Halting::new);
     #[cfg(unix)]
     let signalled = halting
         .as_ref()
@@ -265,7 +273,7 @@ fn written(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Fail
 /// that it stops where the pipe then takes nothing for [`ROOM_AFTER_A_HALT`], also where a reader
 /// drains the pipe for a while after the halt and then stops.
 #[cfg(unix)]
-fn signal_writer(halting: &mut Halting, halted: bool) -> Option<std::time::Duration> {
+pub(crate) fn signal_writer(halting: &mut Halting, halted: bool) -> Option<std::time::Duration> {
     if halted {
         halting.tries = halting.tries.max(1);
     }

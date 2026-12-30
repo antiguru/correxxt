@@ -10,7 +10,7 @@ pub(super) use query::{
     supplier_mid_line,
 };
 
-mod long_io;
+pub(crate) mod long_io;
 mod read;
 
 mod opening;
@@ -1090,14 +1090,19 @@ fn standard_write(
     }
     let before = crate::standard_streams::halts();
     if interp.sink_errors[sink].is_none() {
-        if by_handle && which == StandardStream::Out {
-            interp.write_out_by_handle(bytes);
-        } else {
-            emit(interp, which, bytes);
-        }
-        if !local && !by_handle {
-            hand_over_standard(interp, receiver)?;
-        }
+        // A write that waits for room lets the other activities run, and any halt ends it.
+        interp.moving_output(|interp| {
+            if by_handle && which == StandardStream::Out {
+                interp.write_out_by_handle(bytes);
+            } else {
+                emit(interp, which, bytes);
+            }
+            if !local && !by_handle {
+                hand_over_standard(interp, receiver)?;
+            }
+            Ok::<(), Failure>(())
+        })?;
+        interp.take_output_failure()?;
     }
     if let Some(errno) = interp.sink_errors[sink] {
         let raised = notready(
