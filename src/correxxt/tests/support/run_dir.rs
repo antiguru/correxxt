@@ -13,10 +13,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 /// directory that a killed run left behind, and the next count is tried.
 pub fn fresh(name: &str) -> PathBuf {
     static MADE: AtomicUsize = AtomicUsize::new(0);
+    // Cargo makes the directory as it builds the tests, and CI runs them from an archive that
+    // leaves it out.
+    let parent = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    std::fs::create_dir_all(parent)
+        .unwrap_or_else(|error| panic!("cannot create {}: {error}", parent.display()));
     loop {
         let count = MADE.fetch_add(1, Ordering::Relaxed);
-        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-            .join(format!("{name}-{}-{count}", std::process::id()));
+        let dir = parent.join(format!("{name}-{}-{count}", std::process::id()));
         match std::fs::create_dir(&dir) {
             Ok(()) => return dir,
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
