@@ -2,6 +2,8 @@
 //! collections (`allItems`, `hasItem`, `supplier`, ...) and its own (`first`,
 //! `insert`, `section`, ...), over the Array-shaped store collection.rs keeps.
 
+use correxxt_core::HeldBytes;
+
 use super::collection::{
     append_slot, append_to_array_body, array_grow, array_of, array_splice, array_splice_slot,
     dimensions_of, is_queue, item_argument, last_item, new_supplier, ordered_pairs, position_in,

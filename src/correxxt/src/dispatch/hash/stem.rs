@@ -1,5 +1,7 @@
 //! `Stem`'s primitive methods.
 
+use correxxt_core::HeldBytes;
+
 use super::{
     Arity, ArrayArgument, Body, Cleared, Failure, Interp, NativeMethod, ObjRef, Raised,
     array_argument, insert, new_instance, refusal_outside, required_string_argument,

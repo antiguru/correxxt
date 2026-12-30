@@ -25,7 +25,8 @@ use read::{read_at, read_line_from, transient_has_data};
 use seeking::{Seekable, seek_standard_output, start_of_line};
 
 use correxxt_core::{
-    Body, Decoded, LineOuts, NativeState, ObjRef, StandardStream, StreamState, StreamStatus,
+    Body, Decoded, HeldBytes, LineOuts, NativeState, ObjRef, StandardStream, StreamState,
+    StreamStatus,
 };
 use correxxt_num::{DIGITS64, Number};
 

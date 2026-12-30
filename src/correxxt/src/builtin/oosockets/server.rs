@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use correxxt_api::callbacks::Surface as _;
-use correxxt_core::{Body, ExtensionFields, ExtensionState, NativeState, ObjRef};
+use correxxt_core::{Body, ExtensionFields, ExtensionState, HeldBytes, NativeState, ObjRef};
 use rustix::event::PollFlags;
 use rustix::fd::{AsFd as _, OwnedFd};
 use rustix::net::AddressFamily;
@@ -69,8 +69,11 @@ pub(crate) struct Server {
 
 pub(crate) type SharedServer = Rc<RefCell<Server>>;
 
-#[derive(Clone, Debug)]
-struct Held(SharedServer);
+#[derive(Clone, Debug, HeldBytes)]
+struct Held(
+    #[held(skip = "shared by the object's copies, and changed as it reads and writes")]
+    SharedServer,
+);
 
 impl ExtensionFields for Held {
     fn clone_fields(&self) -> Box<dyn ExtensionFields> {

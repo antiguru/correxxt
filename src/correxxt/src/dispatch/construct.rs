@@ -443,7 +443,7 @@ pub(super) fn native_string_new(
             unreachable!("new_instance allocates a Body::Instance")
         };
         *native = Some(Box::new(correxxt_core::NativeState::Text(bytes)));
-        interp.charge_unheld(held);
+        interp.charge_growth(held);
         return super::begin_init(interp, object, &args[1..]);
     }
     let bytes = interp.to_text(text).to_vec();

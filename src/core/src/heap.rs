@@ -2,7 +2,7 @@
 
 use crate::body::{BehaviourId, Body, Object};
 use crate::roots::RootSet;
-use crate::{Decoded, ObjRef};
+use crate::{Decoded, HeldBytes, ObjRef};
 use correxxt_cast::CastFrom;
 
 /// Why a slot's index fits a `u32`: `alloc_with_uncollected`, the one place a

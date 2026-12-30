@@ -1,5 +1,6 @@
 use crate::bytes::Bytes;
-use crate::{ArraySlots, ObjRef, SlotRef};
+use crate::held::kept;
+use crate::{ArraySlots, HeldBytes, ObjRef, SlotRef};
 use correxxt_cast::CastFrom;
 use correxxt_num::{Form, Number};
 use rustc_hash::FxHashMap;
@@ -47,7 +48,7 @@ pub struct NotNumeric;
 pub const SLOT_BYTES: usize = size_of::<Option<ObjRef>>();
 
 /// The payload of a heap object.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, HeldBytes)]
 pub enum Body {
     /// A value whose identity is its bytes (D15). `num` is a tri-state cache
     /// of the one parse those bytes ever get: `None` is "not yet asked", and
@@ -57,7 +58,9 @@ pub enum Body {
     /// number" from "is not" apart so a non-numeric string is not re-parsed
     /// on every comparison.
     Text {
+        #[held(count)]
         bytes: Bytes,
+        #[held(with = parse_held_bytes)]
         num: Option<Result<Box<Number>, NotNumeric>>,
     },
     /// A value whose identity is its number (D15). `created_digits` and
@@ -66,9 +69,13 @@ pub enum Body {
     /// never the settings in force when it is later read -- is fixed for the
     /// object's whole lifetime once filled in.
     Num {
+        #[held(count)]
         value: Number,
+        #[held(plain)]
         created_digits: u32,
+        #[held(plain)]
         created_form: Form,
+        #[held(with = counted_rendering)]
         text: Option<Vec<u8>>,
     },
     /// A stem: its own name, an optional default, and its tails keyed by the
@@ -77,58 +84,76 @@ pub enum Body {
     /// fall back to the default -- and is distinct from the key being
     /// absent, which does.
     Stem {
+        #[held(skip = "fixed with the stem, whose making charges nothing")]
         name: Box<[u8]>,
+        #[held(plain)]
         default: Option<ObjRef>,
         /// **Each tail's insertion ordinal is load-bearing.** `allIndexes`,
         /// `supplier` and the other listings answer the tails in assignment
         /// order (`r[class.stem.deviation.1]`), and a
         /// `HashMap` cannot say which came first, so [`crate::Tails`] keeps
         /// the ordinal with the value.
+        #[held(count)]
         tails: crate::Tails,
         /// The tails an `EXPOSE` or `PROCEDURE EXPOSE` made another stem's,
         /// each naming that stem: an exposed compound element's real element.
         /// Such a tail is also in `tails`, as a tombstone, so that it keeps its
         /// place and holds no value of its own.
+        #[held(skip = "grows and shrinks unrecorded with the names a program exposes")]
         exposed: Option<Box<crate::KeyedNameMap<Vec<u8>, ObjRef>>>,
     },
     /// An array's slots, in index order, `None` for a slot that holds no
     /// object at all.
     Array {
+        #[held(count)]
         slots: ArraySlots,
+        #[held(skip = "a word for each dimension")]
         dimensions: Option<Box<[usize]>>,
     },
     /// A user-defined object: the class it belongs to, the behaviour it
     /// dispatches against, the name something gave it, and its instance
     /// variables, one pool per scope.
     Instance {
+        #[held(plain)]
         class: ObjRef,
+        #[held(plain)]
         behaviour: BehaviourHandle,
+        #[held(skip = "`objectName=` replaces it unrecorded")]
         name: Option<Box<[u8]>>,
+        #[held(skip = "a variable's first assignment grows it unrecorded")]
         pools: ScopePools,
+        #[held(skip = "`setMethod` grows it unrecorded")]
         own: Option<Box<ObjectMethods>>,
+        #[held(with = native_held_bytes)]
         native: Option<Box<NativeState>>,
     },
     /// An object the interpreter builds for itself rather than one a program
     /// constructs: `.environment`, `.local`, a package's `.methods` table and
     /// an activation's `.context`.
-    Native(Box<NativeObject>),
+    Native(#[held(skip = "one of the interpreter's own structures")] Box<NativeObject>),
     /// A reference that does not keep its target alive. Traces to nothing --
     /// that is the whole point -- and the collector rewrites the target to
     /// `ObjRef::NIL` once it dies.
-    WeakRef(ObjRef),
+    WeakRef(#[held(plain)] ObjRef),
     /// A class object.
-    Class { owned: Vec<ObjRef> },
+    Class {
+        #[held(skip = "one of the interpreter's own structures")]
+        owned: Vec<ObjRef>,
+    },
     /// The object a `>name` term answers: a variable named rather than read.
-    VarRef(Box<VarRef>),
+    VarRef(#[held(skip = "a variable's name and where it is")] Box<VarRef>),
     /// A hash collection's store, bound in its owner's pool: the entries of a
     /// `Table`, `Set`, `Bag`, `Relation` or `Directory`, or a `Directory`'s
     /// method table. No program reaches it.
-    Hash(Box<crate::HashTable>),
+    Hash(#[held(count)] Box<crate::HashTable>),
     /// What keeps the storage of a variable a `>name` reference was taken
     /// to: the index of that storage in [`crate::RootSet`]'s cells, which the
     /// collector frees with this object, and the name of the variable that
     /// owned it.
-    Cell(u32, Box<[u8]>),
+    Cell(
+        #[held(plain)] u32,
+        #[held(skip = "a variable's name")] Box<[u8]>,
+    ),
 }
 
 // A heap value names no borrowed frame.
@@ -257,48 +282,41 @@ pub enum VarRefHome {
 /// The native state an instance carries in its own body, for the classes whose
 /// native counterparts keep a `CSELF` block. [`NativeState::Package`] and
 /// [`NativeState::Executable`] hold [`ObjRef`]s.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, HeldBytes)]
 pub enum NativeState {
     /// A `MutableBuffer`'s contents.
-    Buffer(BufferState),
+    Buffer(#[held(count)] BufferState),
     /// A `Stream`'s open file, positions and state. **Not the object's string
     /// value**: `Stream~string` answers the name a Rexx `expose`d variable
     /// holds, so the readers that render a buffer as its contents must answer
     /// for [`NativeState::Buffer`] alone. Boxed so that every other native
     /// state stays its size.
-    Stream(Box<StreamState>),
+    Stream(#[held(with = stream_held_bytes)] Box<StreamState>),
     /// A `.Pointer`'s address. Its string value is the address rendered, so it
     /// answers for the reader [`NativeState::Buffer`] answers for.
-    Pointer(*mut std::ffi::c_void),
+    Pointer(#[held(plain)] *mut std::ffi::c_void),
     /// A `Buffer`'s bytes, which an extension writes through the address
     /// `BufferData` handed it for as long as the object lives, so the storage is
     /// never resized.
-    Data(AlignedBytes),
+    Data(#[held(count)] AlignedBytes),
     /// A `String` subclass instance's bytes, the string body that carries the
     /// subclass's behaviour.
-    Text(Box<[u8]>),
+    Text(#[held(count)] Box<[u8]>),
     /// A `Package` subclass instance's package state.
-    Package(PackageState),
+    Package(#[held(skip = "one of the interpreter's own structures")] PackageState),
     /// The package a `Method` or `Routine` subclass instance's code belongs
     /// to, which the instance keeps alive.
-    Executable(ObjRef),
+    Executable(#[held(plain)] ObjRef),
     /// An extension library's own state for the instance, the block its native
     /// counterpart keeps behind `CSELF`. It holds no object.
-    Extension(ExtensionState),
+    Extension(#[held(count)] ExtensionState),
 }
 
 /// The state an extension library keeps for an instance. Its type is the
 /// interpreter's own, so the heap reaches it through this trait alone.
-pub trait ExtensionFields: std::any::Any + std::fmt::Debug {
+pub trait ExtensionFields: std::any::Any + std::fmt::Debug + HeldBytes {
     /// A copy of this state.
     fn clone_fields(&self) -> Box<dyn ExtensionFields>;
-
-    /// The bytes this state holds in allocations of its own, for
-    /// [`Body::held_bytes`]. It changes only where the instance's state is
-    /// replaced, which records the change as [`crate::Heap::get_mut`] asks.
-    fn held_bytes(&self) -> usize {
-        0
-    }
 }
 
 /// An instance's [`ExtensionFields`]. Cloning it clones the fields.
@@ -311,14 +329,17 @@ impl Clone for ExtensionState {
     }
 }
 
+/// What the fields count. It changes only where the instance's state is
+/// replaced, which records the change as [`crate::Heap::get_mut`] asks.
+impl HeldBytes for ExtensionState {
+    fn held_bytes(&self) -> usize {
+        self.0.held_bytes()
+    }
+}
+
 impl ExtensionState {
     pub fn new(fields: Box<dyn ExtensionFields>) -> ExtensionState {
         ExtensionState(fields)
-    }
-
-    /// [`ExtensionFields::held_bytes`] of the fields.
-    pub fn held_bytes(&self) -> usize {
-        self.0.held_bytes()
     }
 
     /// The fields as `T`, or `None` for fields of another type.
@@ -392,9 +413,11 @@ impl PackageState {
 pub struct Word(u128);
 
 /// Bytes whose first one is 16-byte aligned, with a length of their own.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, HeldBytes)]
 pub struct AlignedBytes {
+    #[held(skip = "counted by the length, which leaves out the last word's padding")]
     words: Vec<Word>,
+    #[held(with = kept)]
     len: usize,
 }
 
@@ -689,36 +712,46 @@ pub use open_file::{Lookahead, OpenFile, STREAM_BUFFER};
 /// A `Stream`'s own state. The name is kept as the program wrote it, because
 /// `~string` answers it verbatim; the qualified path is what anything touching
 /// the file system uses.
-#[derive(Debug)]
+#[derive(Debug, HeldBytes)]
 pub struct StreamState {
     /// The name as given, which `~qualify` resolves and `~string` does not.
+    #[held(count)]
     pub name: Vec<u8>,
     /// The name resolved against the interpreter's current directory, filled
     /// in when the stream is initialised so a later `DIRECTORY()` cannot move
     /// an already-named stream.
+    #[held(skip = "replaced unrecorded when the stream is opened")]
     pub qualified: Box<[u8]>,
     /// Set by `!std_set` for `STDIN`, `STDOUT` and `STDERR`, with or without a
     /// trailing colon.
+    #[held(plain)]
     pub standard: Option<StandardStream>,
     /// Set by `!handle_set` for `HANDLE:0`, `HANDLE:1` and `HANDLE:2`, which
     /// read and write through the standard stream of that number. `standard`
     /// is set with it.
+    #[held(plain)]
     pub handle: Option<StandardStream>,
     /// Set by `!handle_set` for `HANDLE:n` with any other `n`, which the name
     /// holds: an open reads and writes a duplicate of descriptor `n`, which
     /// shares its file offset and which a close closes alone.
+    #[held(plain)]
     pub descriptor: bool,
+    #[held(plain)]
     pub status: StreamStatus,
     /// `None` until something opens the stream, and again after a close for
     /// named files. An owned persistent standard output keeps its duplicate
     /// and per-stream positions across close and reopen, gated by `status`.
+    #[held(skip = "the file's buffers come and go unrecorded with each open and close")]
     pub open: Option<OpenFile>,
+    #[held(plain)]
     pub mode: OpenMode,
     /// Set for `.local`'s `.STDIN`, `.STDOUT` and `.STDERR`, which write
     /// through the interpreter's own buffers and never own a descriptor.
+    #[held(plain)]
     pub local: bool,
     /// What few streams have, behind a thin pointer that keeps the state at
     /// its size.
+    #[held(skip = "a few words, made unrecorded by a write or an open")]
     rare: Option<Box<RareStreamState>>,
 }
 
@@ -775,14 +808,6 @@ impl Clone for StreamState {
 }
 
 impl StreamState {
-    /// The bytes [`Body::held_bytes`] counts for a stream: its state, the box
-    /// around it, and its name as given. The resolved name and an open file's
-    /// buffers are left out, so that the count stays what it was when the
-    /// state was made.
-    pub fn held_bytes(&self) -> usize {
-        size_of::<NativeState>() + size_of::<StreamState>() + self.name.capacity()
-    }
-
     /// The state `~init` leaves behind: named, resolved, and unopened.
     pub fn new(name: Vec<u8>, qualified: Box<[u8]>) -> StreamState {
         StreamState {
@@ -839,10 +864,13 @@ impl StreamState {
 }
 
 /// A `MutableBuffer`'s state: its contents, buffer length and default size.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, HeldBytes)]
 pub struct BufferState {
+    #[held(skip = "counted by the capacity, which a copy's bytes may not have yet")]
     pub bytes: BufferBytes,
+    #[held(with = kept)]
     pub capacity: usize,
+    #[held(plain)]
     pub default_size: usize,
 }
 
@@ -1841,46 +1869,6 @@ impl Body {
         }
     }
 
-    /// The bytes this body holds in an allocation of its own: a `Text`'s
-    /// bytes when they do not fit inline and the digits of the number its
-    /// parse keeps, a `Num`'s digits and a rendering longer than
-    /// [`UNCOUNTED_RENDERING`], a stem's tails, an
-    /// `Array`'s slot capacity, a hash store's entries and slots, a
-    /// `MutableBuffer`'s capacity, a native `Buffer`'s bytes, a stream's state
-    /// ([`StreamState::held_bytes`]) and what an extension's state reports.
-    /// Nothing for every other body.
-    #[inline]
-    pub fn held_bytes(&self) -> usize {
-        match self {
-            Body::Text { bytes, num } => bytes.heap_len() + parse_held_bytes(num),
-            Body::Num { value, text, .. } => value.heap_bytes() + counted_rendering(text),
-            Body::Array { slots, .. } => slots.capacity() * SLOT_BYTES,
-            Body::Hash(table) => table.held_bytes(),
-            body => body.held_bytes_of_others(),
-        }
-    }
-
-    /// [`Body::held_bytes`] for the bodies that are made and freed less often
-    /// than strings, numbers and collections, kept apart so that the check
-    /// for those stays small where it is inlined.
-    #[inline(never)]
-    fn held_bytes_of_others(&self) -> usize {
-        match self {
-            Body::Stem { tails, .. } => tails.held_bytes(),
-            Body::Instance {
-                native: Some(native),
-                ..
-            } => match &**native {
-                NativeState::Buffer(state) => state.capacity,
-                NativeState::Data(bytes) => bytes.len(),
-                NativeState::Extension(state) => state.held_bytes(),
-                NativeState::Stream(state) => state.held_bytes(),
-                _ => 0,
-            },
-            _ => 0,
-        }
-    }
-
     /// The state a `Package` object holds, whether it is the class's own
     /// instance or a subclass's, or `None` for any other body.
     #[inline]
@@ -2050,6 +2038,19 @@ impl Object {
     pub fn has_uninit(&self) -> bool {
         self.has_uninit
     }
+}
+
+/// What an instance's native state counts, kept out of line so that the check
+/// for strings, numbers and collections, which are made and freed more often,
+/// stays small where it is inlined.
+#[inline(never)]
+fn native_held_bytes(native: &Option<Box<NativeState>>) -> usize {
+    native.held_bytes()
+}
+
+/// A stream's state with both boxes around it: many streams hold little else.
+fn stream_held_bytes(state: &StreamState) -> usize {
+    size_of::<NativeState>() + size_of::<StreamState>() + state.held_bytes()
 }
 
 /// The longest rendering of a `Num` that [`Body::held_bytes`] leaves out:
