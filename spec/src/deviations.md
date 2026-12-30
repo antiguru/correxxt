@@ -3105,9 +3105,9 @@ which are as in ooRexx r14451 (upstream bug 2350).
 A halt that a signal asks for while SAY waits for room in a standard output
 that is a pipe is taken at the end of the SAY's clause, where the program's
 `CALL ON HALT` or `SIGNAL ON HALT` takes it, as at any other clause
-([rule](r:instr.say.halt.deviation.316)). ooRexx r14436 raises it inside the
+([rule](r:instr.say.halt.deviation.316)). ooRexx r14451 raises it inside the
 monitor that writes the SAY's line, where no trap of the program reaches it,
 so the program ends with Error 4.1 whatever traps are on. A SAY in a method
 that has replied, on an activity of its own, is ended the same way, and that
-activity takes the HALT; in ooRexx r14436 that SAY keeps waiting, and the
+activity takes the HALT; in ooRexx r14451 that SAY keeps waiting, and the
 process does not end. Ruled by the owner on 2026-12-30.
