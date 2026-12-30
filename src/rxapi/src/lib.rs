@@ -22,6 +22,5 @@ pub mod reserved;
 mod set_id;
 #[cfg(unix)]
 mod signals;
-pub mod threads;
 pub mod transport;
 pub mod utility;

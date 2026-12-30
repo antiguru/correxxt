@@ -531,11 +531,9 @@ impl Drop for FifoOpening {
             state.halting = true;
         }
         let shared = std::sync::Arc::clone(&self.shared);
-        let _ = std::thread::Builder::new()
+        let _ = correxxt_forks::thread::Builder::new()
             .name("correxxt fifo stop".into())
-            .spawn(correxxt_rxapi::threads::counted(move || {
-                signal_until_stopped(&shared)
-            }));
+            .spawn(move || signal_until_stopped(&shared));
     }
 }
 
@@ -591,7 +589,7 @@ fn open_fifo_for_reading(
     options: OpenOptions,
 ) -> Result<super::NativeStarted, Failure> {
     let mark = crate::builtin::rxsock::EndMark::unregistered();
-    let shared = std::sync::Arc::new(std::sync::Mutex::new(FifoShared::default()));
+    let shared = std::sync::Arc::new(std::sync::Mutex::from(FifoShared::default()));
     let opening = FifoOpening {
         options,
         mark: std::sync::Arc::clone(&mark),
@@ -600,11 +598,9 @@ fn open_fifo_for_reading(
         halt_tries: 0,
     };
     let helper_mark = std::sync::Arc::clone(&mark);
-    let spawned = std::thread::Builder::new()
+    let spawned = correxxt_forks::thread::Builder::new()
         .name("correxxt fifo open".into())
-        .spawn(correxxt_rxapi::threads::counted(move || {
-            open_fifo_on_helper(&path, &shared, &helper_mark)
-        }));
+        .spawn(move || open_fifo_on_helper(&path, &shared, &helper_mark));
     if let Err(error) = spawned {
         return Ok(super::NativeStarted::Ran(open_failed(
             interp, receiver, &error,

@@ -38,7 +38,7 @@ fn which_writes_run_apart() {
 fn a_halted_write_is_signalled_until_it_ends() {
     let mut halting = Halting {
         stop: Arc::new(AtomicBool::new(false)),
-        writer: Arc::new(Mutex::new(None)),
+        writer: Arc::new(Mutex::from(None)),
         tries: 0,
     };
     assert_eq!(signal_writer(&mut halting, false), None);

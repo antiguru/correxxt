@@ -2,11 +2,9 @@
 #![allow(unsafe_code)]
 
 use correxxt_cast::CastFrom;
+use correxxt_forks::OnceLock;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
-use std::sync::{
-    OnceLock,
-    atomic::{AtomicBool, AtomicUsize, Ordering},
-};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use windows_sys::Win32::System::{
     Console::{CTRL_BREAK_EVENT, CTRL_C_EVENT, SetConsoleCtrlHandler},
     IO::CancelSynchronousIo,

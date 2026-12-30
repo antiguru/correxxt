@@ -50,8 +50,8 @@ impl Watch {
     const ROUNDS: u32 = 1000;
 
     pub(crate) fn new() -> Watch {
-        static SHARED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let shared = *correxxt_api::once::once(&SHARED, || {
+        static SHARED: correxxt_forks::OnceLock<bool> = correxxt_forks::OnceLock::new();
+        let shared = *SHARED.get_or_init(|| {
             std::thread::available_parallelism().map_or(true, |processors| processors.get() == 1)
         });
         Watch {
@@ -191,7 +191,7 @@ pub(crate) struct Wake {
 impl Wake {
     pub(crate) fn new() -> Self {
         Self {
-            pending: Mutex::new(false),
+            pending: Mutex::from(false),
             arrived: Condvar::new(),
         }
     }
@@ -245,7 +245,7 @@ pub(crate) struct Wake {
 impl Wake {
     pub(crate) fn new() -> Wake {
         Wake {
-            woken: Mutex::new(false),
+            woken: Mutex::from(false),
             arrived: Condvar::new(),
             signalled: loom::sync::atomic::AtomicBool::new(false),
         }

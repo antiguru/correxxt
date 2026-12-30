@@ -21,7 +21,7 @@ fn compiled_loops_print_what_the_interpreter_prints() {
             assert_eq!(case.directive, "run", "the one directive");
             // Counted on the interpreter's own thread, which is where the
             // counter lives, and handed back.
-            let runs = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let runs = Arc::new(std::sync::Mutex::from(Vec::new()));
             let seen = Arc::clone(&runs);
             let quiet = Arc::new(AtomicUsize::new(0));
             let quiet_seen = Arc::clone(&quiet);

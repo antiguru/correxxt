@@ -959,10 +959,10 @@ impl Interp {
         }
         self.halt_ended_a_wait();
         ChildEnd::of(&running).kill();
-        std::thread::spawn(correxxt_rxapi::threads::counted(move || {
+        correxxt_forks::thread::spawn(move || {
             crate::signal::block();
             let _ = running.wait();
-        }));
+        });
         Ok(Waited {
             rc: INTERRUPTED,
             out: Vec::new(),
@@ -1000,12 +1000,12 @@ impl Interp {
         let end = ChildEnd::of(&running);
         let (sender, receiver) = std::sync::mpsc::channel();
         if let Some(bound) = self.sim_block_bound() {
-            std::thread::spawn(correxxt_rxapi::threads::counted(move || {
+            correxxt_forks::thread::spawn(move || {
                 crate::signal::block();
                 let waited =
                     crate::signal::unblocked(|| collect(running, input, merged, ends, None));
                 let _ = sender.send(Arrived::Ended(waited));
-            }));
+            });
             return match receiver.recv_timeout(bound) {
                 Ok(Arrived::Ended(waited)) => Ok(waited),
                 Ok(Arrived::Piece(..)) => unreachable!("an unrouted collector sends no piece"),
@@ -1018,11 +1018,11 @@ impl Interp {
         // Set, under its lock, once a halt has ended the wait: the pieces
         // then go to the inbox, and none is sent after the last one this
         // thread drains.
-        let abandoned = crate::sync::Arc::new(crate::sync::Mutex::new(false));
+        let abandoned = crate::sync::Arc::new(crate::sync::Mutex::from(false));
         let posts = self.timer.inbox();
         let collector = {
             let abandoned = crate::sync::Arc::clone(&abandoned);
-            std::thread::spawn(correxxt_rxapi::threads::counted(move || {
+            correxxt_forks::thread::spawn(move || {
                 crate::signal::block();
                 let written = |piece: Piece, bytes: Vec<u8>| {
                     let abandoned = crate::sync::lock(&abandoned);
@@ -1054,7 +1054,7 @@ impl Interp {
                     collect(running, input, merged, ends, Some((&written, out, err)))
                 });
                 let _ = sender.send(Arrived::Ended(waited));
-            }))
+            })
         };
         let mut captured = Captured::default();
         loop {

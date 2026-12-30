@@ -12,6 +12,7 @@ const PANICKING: &str = "oosockets-test-panic";
 
 /// Whether a blocked lookup may go on, and how many have entered the
 /// resolver.
+#[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
 static GATE: Mutex<(bool, usize)> = Mutex::new((true, 0));
 static GATE_MOVED: Condvar = Condvar::new();
 
@@ -63,6 +64,7 @@ impl Drop for Gate {
 /// The lookups are the process's: the tests that look up take turns, so
 /// that one's lookups under way do not count against another's limit. Each
 /// waits for every lookup it began before its turn ends.
+#[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
 static TURN: Mutex<()> = Mutex::new(());
 
 pub(crate) fn turn() -> std::sync::MutexGuard<'static, ()> {

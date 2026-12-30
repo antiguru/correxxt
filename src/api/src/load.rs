@@ -28,14 +28,15 @@ use crate::layout::{
 #[cfg(target_family = "wasm")]
 use crate::no_libraries as libloading;
 use crate::values::{ARGUMENT_TERMINATOR, ResultRead, Written};
+use correxxt_forks::{Mutex, OnceLock, Order};
 #[cfg(unix)]
 use libloading::os::unix::Library as PlatformLibrary;
 #[cfg(windows)]
 use libloading::os::windows::Library as PlatformLibrary;
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 
 /// Runs the private CLI entry in the interpreter shipped with the launcher.
 #[cfg(not(target_family = "wasm"))]
@@ -256,7 +257,7 @@ impl Failure {
 struct Mapping {
     /// `None` for this image's own stubs, which nothing closes, and once
     /// closed.
-    handle: Mutex<Option<libloading::Library>>,
+    handle: std::sync::Mutex<Option<libloading::Library>>,
     /// The native library handle's value, the same for every load of one file
     /// while it stays loaded. Statically registered packages use their entry
     /// address, and other mappings without a handle use zero.
@@ -293,7 +294,7 @@ impl Mapping {
             None => (None, 0),
         };
         Arc::new(Mapping {
-            handle: Mutex::new(handle),
+            handle: std::sync::Mutex::from(handle),
             identity: key.unwrap_or(identity),
             open: AtomicBool::new(true),
             calls: AtomicUsize::new(0),
@@ -583,7 +584,7 @@ pub fn names_only(package: &str, routines: &[&str], methods: &[&str]) -> Library
 }
 
 /// What an embedding instance's root activity waits in, set once per process.
-static EMBEDDING_WAIT: std::sync::OnceLock<fn(usize) -> bool> = std::sync::OnceLock::new();
+static EMBEDDING_WAIT: OnceLock<fn(usize) -> bool> = OnceLock::new();
 
 /// The library whose routine `WAIT` an embedding instance's root activity
 /// calls: the routine runs `wait` with the address of the call's thread
@@ -591,7 +592,7 @@ static EMBEDDING_WAIT: std::sync::OnceLock<fn(usize) -> bool> = std::sync::OnceL
 /// that context reaches its call ([`crate::ffi::attach_current_thread`]).
 #[must_use]
 pub fn embedding_library(wait: fn(usize) -> bool) -> Library {
-    crate::once::once(&EMBEDDING_WAIT, || wait);
+    EMBEDDING_WAIT.get_or_init(|| wait);
     routines_only(&[("WAIT", embedding_wait)])
 }
 
@@ -1446,40 +1447,30 @@ struct BufferHandshake {
     changed: Vec<Vec<u8>>,
 }
 
-static BUFFER_HANDSHAKE: Mutex<BufferHandshake> = Mutex::new(BufferHandshake {
-    held: Vec::new(),
-    changed: Vec::new(),
-});
+static BUFFER_HANDSHAKE: Mutex<BufferHandshake> = Mutex::new(
+    Order::Leaf,
+    BufferHandshake {
+        held: Vec::new(),
+        changed: Vec::new(),
+    },
+);
 
 static BUFFER_CHANGED: std::sync::Condvar = std::sync::Condvar::new();
-
-fn buffer_handshake() -> std::sync::MutexGuard<'static, BufferHandshake> {
-    BUFFER_HANDSHAKE
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
 
 /// Waits up to five seconds for `BUFFERCHANGED(key)`, answering whether it
 /// came, and ends `key`'s hold either way.
 fn await_buffer_changed(key: &[u8]) -> bool {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    let mut handshake = buffer_handshake();
-    let changed = loop {
-        if let Some(at) = handshake.changed.iter().position(|k| k == key) {
-            handshake.changed.swap_remove(at);
-            break true;
-        }
-        let left = deadline.saturating_duration_since(std::time::Instant::now());
-        if left.is_zero() {
-            break false;
-        }
-        handshake = BUFFER_CHANGED
-            .wait_timeout(handshake, left)
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .0;
-    };
+    let mut handshake = BUFFER_HANDSHAKE.lock().wait_timeout_while(
+        &BUFFER_CHANGED,
+        std::time::Duration::from_secs(5),
+        |handshake| !handshake.changed.iter().any(|k| k == key),
+    );
+    let changed = handshake.changed.iter().position(|k| k == key);
+    if let Some(at) = changed {
+        handshake.changed.swap_remove(at);
+    }
     handshake.held.retain(|k| k != key);
-    changed
+    changed.is_some()
 }
 
 /// `HOLDBUFFER(buffer, key, mark)`: keeps the address and length
@@ -1520,7 +1511,7 @@ pub unsafe extern "C-unwind" fn hold_buffer(
         let functions = &*(*thread).functions;
         let data = (functions.MutableBufferData)(thread, buffer).cast::<u8>();
         let length = (functions.MutableBufferLength)(thread, buffer);
-        buffer_handshake().held.push(key.to_vec());
+        BUFFER_HANDSHAKE.lock().held.push(key.to_vec());
         let read: Vec<u8> = if await_buffer_changed(key) {
             let read = (0..length).map(|at| data.add(at).read_volatile()).collect();
             for (at, byte) in mark.iter().take(length).enumerate() {
@@ -1554,7 +1545,7 @@ pub unsafe extern "C-unwind" fn buffer_held(
     // SAFETY: as `send_then_await`'s; `SIGNATURE` declares one argument.
     unsafe {
         let key = CStr::from_ptr((*arguments.add(1)).value.value_CSTRING).to_bytes();
-        let held = buffer_handshake().held.iter().any(|k| k == key);
+        let held = BUFFER_HANDSHAKE.lock().held.iter().any(|k| k == key);
         (*arguments).value.value_logical_t = usize::from(held);
     }
     std::ptr::null_mut()
@@ -1577,7 +1568,7 @@ pub unsafe extern "C-unwind" fn buffer_changed(
     }
     // SAFETY: as `send_then_await`'s; `SIGNATURE` declares one argument.
     let key = unsafe { CStr::from_ptr((*arguments.add(1)).value.value_CSTRING).to_bytes() };
-    buffer_handshake().changed.push(key.to_vec());
+    BUFFER_HANDSHAKE.lock().changed.push(key.to_vec());
     BUFFER_CHANGED.notify_all();
     std::ptr::null_mut()
 }
@@ -2572,15 +2563,8 @@ fn short_length(terminated: &[u8]) -> u16 {
 
 /// Libraries a classic registration loaded, held open for the process's life: an entry point
 /// resolved from one is never invalidated.
-static CLASSIC_LIBRARIES: Mutex<Vec<libloading::Library>> = Mutex::new(Vec::new());
-
-pub(crate) type ClassicLibraries = std::sync::MutexGuard<'static, Vec<libloading::Library>>;
-
-pub(crate) fn classic_libraries() -> ClassicLibraries {
-    CLASSIC_LIBRARIES
-        .lock()
-        .expect("the libraries' critical section cannot panic")
-}
+static CLASSIC_LIBRARIES: Mutex<Vec<libloading::Library>> =
+    Mutex::new(Order::ClassicLibraries, Vec::new());
 
 /// The entry point `procedure` names in the library `library` names, searched as [`open`]
 /// searches, first as spelled and then uppercased, as `RexxResolve*` find a registration's
@@ -2650,7 +2634,7 @@ fn classic_entry(
         release(handle);
         return None;
     };
-    classic_libraries().push(handle);
+    CLASSIC_LIBRARIES.lock().push(handle);
     Some(entry)
 }
 

@@ -42,7 +42,7 @@ impl Direct {
         };
         Direct {
             hub: Arc::new(Hub {
-                state: Mutex::new(state),
+                state: Mutex::from(state),
                 delivered: Condvar::new(),
             }),
             connection: 0,

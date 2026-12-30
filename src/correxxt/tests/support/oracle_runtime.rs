@@ -80,6 +80,7 @@ fn assert_socket_path_fits(dir: &Path) {
 
 /// The directory, created with its watcher on first use: by the process that creates it.
 pub fn dir() -> &'static Path {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
         let (name, owner, shared) = name_and_owner();

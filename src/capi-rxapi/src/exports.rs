@@ -62,6 +62,7 @@ fn target(name: &CStr) -> *mut c_void {
 fn target(name: &CStr) -> *mut c_void {
     use windows_sys::Win32::System::LibraryLoader::GetProcAddress;
 
+    #[expect(clippy::disallowed_methods, reason = "Windows forks no process")]
     static LIBREXX: OnceLock<usize> = OnceLock::new();
     let handle = *LIBREXX.get_or_init(load_sibling);
     // SAFETY: the handle owns a process-lifetime reference to the interpreter

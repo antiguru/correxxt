@@ -511,7 +511,7 @@ fn start(state: &mut Connection, starting: Starting) -> Result<(), Why> {
 /// where no thread can run it. A handshake given up before the thread takes
 /// the session is not processed.
 fn lend(session: rustls::Connection) -> Option<(Lent, Arc<EndMark>)> {
-    let lent: Lent = Arc::new(Mutex::new(None));
+    let lent: Lent = Arc::new(Mutex::from(None));
     let mark = EndMark::unregistered();
     let (slot, ended) = (Arc::downgrade(&lent), Arc::clone(&mark));
     let job = Box::new(move || {

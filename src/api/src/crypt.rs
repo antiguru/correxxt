@@ -25,8 +25,6 @@
 use std::ffi::{CStr, CString, c_char};
 
 pub use system::Crypt;
-#[cfg(target_os = "macos")]
-pub(crate) use system::turn;
 
 /// How a hash ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -94,7 +92,8 @@ unsafe fn crypted(answer: *const c_char) -> Crypted {
 #[cfg(target_os = "linux")]
 mod system {
     use std::ffi::{CStr, c_char, c_void};
-    use std::sync::OnceLock;
+
+    use correxxt_forks::OnceLock;
 
     use super::{Crypted, c_string, clear_errno, crypted, wipe};
 
@@ -122,7 +121,7 @@ mod system {
         #[must_use]
         pub fn of_system() -> Option<Crypt> {
             static CRYPT_R: OnceLock<Option<CryptR>> = OnceLock::new();
-            crate::once::once(&CRYPT_R, || find(LIBRARIES)).map(Crypt)
+            CRYPT_R.get_or_init(|| find(LIBRARIES)).map(Crypt)
         }
 
         /// Hashes `text` with `setting`. Both are read up to their first NUL
@@ -177,7 +176,8 @@ mod system {
 #[cfg(target_os = "macos")]
 mod system {
     use std::ffi::c_char;
-    use std::sync::{Mutex, MutexGuard, PoisonError};
+
+    use correxxt_forks::{Mutex, Order};
 
     use super::{Crypted, c_string, clear_errno, crypted, wipe};
 
@@ -192,10 +192,7 @@ mod system {
 
     /// The turn of one call. The lock guards the C library's storage, which a
     /// panic cannot leave half written.
-    pub(crate) fn turn() -> MutexGuard<'static, ()> {
-        static TURN: Mutex<()> = Mutex::new(());
-        TURN.lock().unwrap_or_else(PoisonError::into_inner)
-    }
+    static TURN: Mutex<()> = Mutex::new(Order::Crypt, ());
 
     /// The system's `crypt`.
     #[derive(Clone, Copy)]
@@ -213,7 +210,7 @@ mod system {
         #[must_use]
         pub fn hash(self, text: &[u8], setting: &[u8]) -> Crypted {
             let (text, setting) = (c_string(text), c_string(setting));
-            let turn = turn();
+            let turn = TURN.lock();
             clear_errno();
             // SAFETY: the terms at the top of this file. `turn` is held until
             // the answer is copied.

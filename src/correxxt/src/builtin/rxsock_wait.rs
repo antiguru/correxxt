@@ -324,17 +324,15 @@ mod epoll {
         ));
         epoll::add(&*epoll, &**wake, EventData::new_u64(WAKE), EventFlags::IN).ok()?;
         let drained = Arc::clone(&wake);
-        std::thread::Builder::new()
+        correxxt_forks::thread::Builder::new()
             .name("rxsock reactor".into())
             // Its frames are shallow; the default would reserve megabytes
             // of address space for nothing.
             .stack_size(64 * 1024)
-            .spawn(correxxt_rxapi::threads::counted(move || {
-                run(&epoll, &drained)
-            }))
+            .spawn(move || run(&epoll, &drained))
             .ok()?;
         Some(Reactor {
-            commands: Mutex::new(Vec::new()),
+            commands: Mutex::from(Vec::new()),
             wake,
             next_id: AtomicU64::new(0),
             stopped: AtomicBool::new(false),

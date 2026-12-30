@@ -182,6 +182,7 @@ fn escaped(bytes: &[u8]) -> String {
 /// The text of every fixture program, to tell a clause that a trace line
 /// shows from the line that says its program has no source.
 fn fixture_text() -> &'static str {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static TEXT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     fn collect(dir: &Path, into: &mut String) {
         for entry in std::fs::read_dir(dir).expect("the fixture directory") {

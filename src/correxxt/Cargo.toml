@@ -22,6 +22,9 @@ correxxt-core.workspace = true
 # The numeric conversions `as` would make, by name (`as` is denied).
 correxxt-cast.workspace = true
 
+# What a `static` holds, which a fork of the process leaves usable.
+correxxt-forks.workspace = true
+
 # The AST this crate executes, and `parse_interpret` for a fragment built at
 # run time.
 correxxt-parse.workspace = true

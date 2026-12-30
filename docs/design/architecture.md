@@ -11,6 +11,7 @@ All under `src/`, each in a directory named for the crate without its
 
 | crate | role |
 |---|---|
+| `correxxt-forks` | locks, once-made values and threads that a fork of the host leaves usable |
 | `correxxt-num` | decimal arithmetic under `NUMERIC DIGITS`, `FUZZ` and `FORM` |
 | `correxxt-core` | object handles, the arena heap and collector, behaviours, register frame arenas |
 | `correxxt-held` | the derive of `HeldBytes`, the bytes a heap object holds outside its slot, from a rule on each field |
@@ -321,16 +322,22 @@ table, not guessed.
   its last `RexxStart` or instance has ended, and so has a child it forks, since the timer thread
   doesn't live there. A signal that no program takes as a HALT is left to them.
 * **Forks.** A host may fork while other threads of it run programs, and run programs in the child
-  (`src/correxxt/src/forks.rs`). What a thread of the process serves (the timer, the connection to
-  the service, the socket reactor, the pools for lookups and TLS) each process makes for itself,
-  as it does the locks on its standard streams, which a thread holds while it waits for input. The
-  locks on what the child has from its parent are held over the fork, and so is the one under which
-  a process makes its tables (`correxxt_api::once`): a `static` `OnceLock` or `LazyLock` of its own
-  could stay half filled in the child. A thread that a host may fork from waits on a condition
-  variable (`correxxt_api::answer`) and not in a channel of `std`'s, whose waits a child on macOS
-  can't repeat. A thread of the interpreter's runs its work under `correxxt_rxapi::threads::counted`,
-  so that no fork comes into its start or end, where `std` takes a lock of its own. For the C
-  library's locks on its streams, they are flushed under `correxxt_rxapi::threads::apart`.
+  as well. What a thread of the process serves (the timer, the connection to the service, the
+  socket reactor, the pools for lookups and TLS) each process makes for itself
+  (`src/correxxt/src/forks.rs`), as it does the locks on its standard streams, which a thread holds
+  while it waits for input.
+
+  What the child has from its parent is kept in a `static` of a type of `correxxt-forks`. The
+  thread that forks holds every `correxxt_forks::Mutex` until the fork is over, in the order in
+  which every thread takes them (`correxxt_forks::Order`, which debug builds check). A
+  `correxxt_forks::OnceLock` is filled under such a lock, since one of `std`'s could stay half
+  filled in the child. `clippy.toml` refuses `std`'s types in a `static`.
+
+  A thread that a host may fork from waits on a condition variable (`correxxt_forks::answer`) and
+  not in a channel of `std`'s, whose waits a child on macOS can't repeat. The interpreter's threads
+  start through `correxxt_forks::thread`, so that no fork comes into a thread's start or end, where
+  `std` takes a lock of its own. For the C library's locks on its streams, they are flushed under
+  `correxxt_forks::thread::apart`.
 * **Rexx semantics.** Guard locks per object and scope, FIFO, with deadlock detection raising
   98.905; `GUARD WHEN` re-evaluates on a set or drop of a variable it names; `REPLY` splits the
   continuation into a new activity, moving its frames; `.context~thread` numbers reuse freed ones

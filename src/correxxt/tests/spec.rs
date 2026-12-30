@@ -315,6 +315,7 @@ fn check(spec_root: &Path, repo: &Path, cited: &Citations, only: Option<&OsStr>)
     // 5: examples run. The examples of every check in this process share its API
     // service, whose queues and registrations are global, so the checks take
     // turns.
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static EXAMPLES: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _turn = EXAMPLES
         .lock()
@@ -498,6 +499,7 @@ fn selected_pages<'p>(
 /// If the socket path is too long or the daemon cannot be built; every later
 /// call panics with the same message.
 fn private_service() {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static CHOSEN: std::sync::OnceLock<Result<(), String>> = std::sync::OnceLock::new();
     let chosen = CHOSEN.get_or_init(|| {
         let dir = service_dir();
@@ -817,6 +819,7 @@ fn environment_with_tools() -> Vec<(Vec<u8>, Vec<u8>)> {
 /// # Panics
 /// If the script cannot run or fails.
 fn spec_fixture() -> &'static Path {
+    #[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
     static BUILT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     BUILT.get_or_init(|| {
         let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("spec-fixture");

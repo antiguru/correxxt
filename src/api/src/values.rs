@@ -166,7 +166,7 @@ pub enum GuardReserve {
     /// Another activity holds the lock, and the call waits in its queue. The
     /// thread asks again once that wait has ended, having given the baton
     /// back meanwhile.
-    Wait(crate::answer::Awaited<()>),
+    Wait(correxxt_forks::answer::Awaited<()>),
 }
 
 impl From<Raised> for Failure {

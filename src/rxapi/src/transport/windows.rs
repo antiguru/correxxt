@@ -224,7 +224,7 @@ impl Windows {
                 theirs,
             });
         }
-        let calls = Arc::new(Mutex::new(Calls::default()));
+        let calls = Arc::new(Mutex::from(Calls::default()));
         let closing = Arc::new(AtomicBool::new(false));
         let reader = {
             let mut pipe = pipe.clone();
@@ -252,7 +252,7 @@ impl Windows {
                 .map_err(unavailable)?
         };
         Ok(Self {
-            pipe: Mutex::new(pipe),
+            pipe: Mutex::from(pipe),
             calls,
             closing,
             reader: Some(reader),

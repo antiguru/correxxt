@@ -10,7 +10,9 @@
 //! (`r[oosockets.index.trust.exact]`). A pin is checked after the
 //! verification, which it does not replace.
 
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use correxxt_forks::OnceLock;
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::client::{ResolvesClientCert, WebPkiServerVerifier};
@@ -33,9 +35,7 @@ use crate::forks::PerProcess;
 /// The cryptography every configuration uses: `aws-lc-rs`'s.
 pub(crate) fn provider() -> Arc<CryptoProvider> {
     static PROVIDER: OnceLock<Arc<CryptoProvider>> = OnceLock::new();
-    Arc::clone(correxxt_api::once::once(&PROVIDER, || {
-        Arc::new(rustls::crypto::aws_lc_rs::default_provider())
-    }))
+    Arc::clone(PROVIDER.get_or_init(|| Arc::new(rustls::crypto::aws_lc_rs::default_provider())))
 }
 
 /// The versions of TLS from `oldest` to `newest`
@@ -261,7 +261,7 @@ fn anchors(settings: &Settings) -> RootCertStore {
 /// (`r[oosockets.tlssocket.new]`).
 fn system_verifier() -> Result<Arc<dyn ServerCertVerifier>, Error> {
     static SYSTEM: PerProcess<Mutex<Option<Arc<dyn ServerCertVerifier>>>> =
-        PerProcess::new(|| Mutex::new(None));
+        PerProcess::new(|| Mutex::from(None));
     system_verifier_by(SYSTEM.get(), || {
         rustls_platform_verifier::Verifier::new(provider()).map(|verifier| {
             let verifier: Arc<dyn ServerCertVerifier> = Arc::new(verifier);

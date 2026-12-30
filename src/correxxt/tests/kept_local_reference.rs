@@ -209,6 +209,7 @@ fn a_command_handlers_kept_handle_names_its_string_in_a_later_command() {
 /// Held by each test here that runs simulated interpreters: a simulated
 /// interpreter's handle key depends on how many others run at once, which
 /// `cargo test`'s threads would otherwise vary.
+#[expect(clippy::disallowed_methods, reason = "no fork meets a test's own")]
 static SIMULATED: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// **Under the simulation mode a run's handles are its seed's**: the same

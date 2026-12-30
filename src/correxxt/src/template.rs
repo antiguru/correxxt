@@ -11,7 +11,7 @@
 //! type, and the two that hold `Rc`s, the heap and the programs, part by part where they make
 //! their `Rc`s anew ([`Heap::detached`], [`plan::Programs::detached`]).
 
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use correxxt_forks::{Mutex, Order};
 
 use crate::island::Islanded;
 
@@ -59,11 +59,7 @@ pub(crate) enum State {
     Made(Islanded<Box<Template>>),
 }
 
-static STATE: Mutex<State> = Mutex::new(State::Unseen);
-
-pub(crate) fn state() -> MutexGuard<'static, State> {
-    STATE.lock().unwrap_or_else(PoisonError::into_inner)
-}
+static STATE: Mutex<State> = Mutex::new(Order::Template, State::Unseen);
 
 /// Makes `interp`, a new one, what the copy holds, where there is one. One that starts meanwhile
 /// waits.
@@ -71,7 +67,7 @@ pub(crate) fn adopt(interp: &mut Interp) -> bool {
     if interp.sim.is_some() || interp.stress_collect || interp.hash_seed_named {
         return false;
     }
-    let mut state = state();
+    let mut state = STATE.lock();
     let kept = match std::mem::replace(&mut *state, State::Once) {
         State::Made(kept) => kept.take(&interp.baton),
         other => {
@@ -374,7 +370,7 @@ pub(crate) fn offer(interp: &Interp) {
     if sim.is_some() || *stress_collect || *hash_seed_named {
         return;
     }
-    let mut state = state();
+    let mut state = STATE.lock();
     match &mut *state {
         State::Unseen => *state = State::Once,
         State::Made(_) => {}

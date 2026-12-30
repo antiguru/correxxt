@@ -81,8 +81,8 @@ pub(crate) fn posting_panics(
 /// the widened window. A lend that holds while the panic unwinds keeps every
 /// other activity from writing after that line.
 #[cfg(test)]
-pub(crate) static UNWIND_MARK: std::sync::Mutex<Option<std::path::PathBuf>> =
-    std::sync::Mutex::new(None);
+pub(crate) static UNWIND_MARK: correxxt_forks::Mutex<Option<std::path::PathBuf>> =
+    correxxt_forks::Mutex::new(correxxt_forks::Order::Leaf, None);
 
 /// The payload [`UNWIND_MARK`] marks.
 #[cfg(test)]
@@ -95,7 +95,7 @@ fn mark_unwinding(payload: &(dyn std::any::Any + Send)) {
         return;
     }
     // A thread that serves a strand catches the panic again as it passes it on.
-    let mark = UNWIND_MARK.lock().expect("unpoisoned").take();
+    let mark = UNWIND_MARK.lock().take();
     if let Some(path) = mark {
         let mut file = std::fs::OpenOptions::new()
             .append(true)
@@ -189,7 +189,7 @@ impl Pool {
         let pool = Pool {
             shared: Arc::new(Shared {
                 returned: Condvar::new(),
-                state: Mutex::new(State {
+                state: Mutex::from(State {
                     idle: Vec::new(),
                     threads: Vec::new(),
                     closed: false,
@@ -327,17 +327,17 @@ impl Pool {
             return Ok(None);
         }
         let mailbox = Arc::new(Mailbox {
-            mail: Mutex::new(None),
+            mail: Mutex::from(None),
             arrived: Condvar::new(),
             full: AtomicBool::new(false),
         });
-        let spawned = std::thread::Builder::new()
+        let spawned = correxxt_forks::thread::Builder::new()
             .name("rexx-pool".to_string())
             .stack_size(self.stack)
-            .spawn(correxxt_rxapi::threads::counted({
+            .spawn({
                 let (shared, mailbox) = (Arc::clone(&self.shared), Arc::clone(&mailbox));
                 move || work(&shared, &mailbox)
-            }))
+            })
             .map_err(|_| spawn_failed())?;
         let thread = spawned.thread().id();
         #[cfg(test)]
