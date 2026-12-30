@@ -10,6 +10,10 @@ from unittest.mock import patch
 import test_preflight as preflight
 
 
+def svn_id(revision):
+    return f"Subject\n\ngit-svn-id: https://svn.example/code/trunk@{revision} 0b6c\n\n"
+
+
 class Prerequisites(unittest.TestCase):
     def test_empty_checkout_reports_native_suite_and_docs_paths(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -71,7 +75,7 @@ class Prerequisites(unittest.TestCase):
         ):
             self.assertEqual(preflight.main(["--standalone", "--", "cargo", "nextest"]), 1)
         self.assertIn("Rust test tools missing from PATH: c++", stderr.getvalue())
-        self.assertIn("Install Subversion and a C/C++ toolchain", stderr.getvalue())
+        self.assertIn("Install git and a C/C++ toolchain", stderr.getvalue())
         execute.assert_not_called()
 
     def test_cc_override_does_not_replace_the_compiler_the_tests_call(self):
@@ -162,23 +166,26 @@ class Prerequisites(unittest.TestCase):
                 patch.object(preflight, "__file__", root / "scripts/test_preflight.py"),
                 patch.object(preflight.shutil, "which", side_effect=lambda name: name),
                 patch.object(preflight.os, "execvp") as execute,
-                patch.object(preflight.subprocess, "run") as svn,
+                patch.object(preflight.subprocess, "run") as git,
                 redirect_stderr(stderr),
             ):
-                svn.return_value.returncode = 0
-                svn.return_value.stdout = "13624\n"
+                git.return_value.returncode = 0
+                git.return_value.stdout = svn_id(13624)
                 self.assertEqual(preflight.main(command), 1)
                 execute.assert_not_called()
-                svn.assert_any_call(
-                    ["svn", "info", "--show-item", "revision", str(root / "ootest")],
+                git.assert_any_call(
+                    ["git", "--git-dir", str(root / "ootest/.git"), "log", "-1", "--format=%B"],
                     capture_output=True, text=True, check=False,
                 )
-                self.assertIn("Move ootest aside. It is at r13624, and setup needs r13623.",
-                              stderr.getvalue())
-                self.assertNotIn("Move oodocs/rexxref aside", stderr.getvalue())
-                svn.side_effect = [
-                    preflight.subprocess.CompletedProcess([], 0, "13623\n"),
-                    preflight.subprocess.CompletedProcess([], 0, "13624\n"),
+                self.assertIn("ootest is at r13624. Setup moves it to r13623", stderr.getvalue())
+                self.assertNotIn("oodocs is at", stderr.getvalue())
+                git.return_value.stdout = "A commit of another repository\n"
+                self.assertEqual(preflight.main(command), 1)
+                self.assertIn("Move ootest aside. It is not a checkout", stderr.getvalue())
+                execute.assert_not_called()
+                git.side_effect = [
+                    preflight.subprocess.CompletedProcess([], 0, svn_id(13623)),
+                    preflight.subprocess.CompletedProcess([], 0, svn_id(13624)),
                 ]
                 self.assertEqual(preflight.main(command), 0)
                 execute.assert_called_once_with("cargo", ["cargo", "nextest"])
