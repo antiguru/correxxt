@@ -50,7 +50,7 @@ suite](design/testing.md#the-bsf4oorexx-suite) the `bsf4oorexx` job.
 | `clippy` | clippy on every target, and the build with `--cfg sendable_refs`, which fails where [the copy that interpreters start from](design/architecture.md#concurrency) holds an `Rc` |
 | `msrv-standalone` | every target's build, the `standalone` profile's unit tests (`--lib`) and the doc tests, on the toolchain that `rust-version` declares |
 | `i686-check` | `cargo check` of every target for 32-bit x86 |
-| `i686` | the `standalone` profile with Rust's i686 Linux toolchain as the host: on a pull request the unit tests and the native API and integration binaries its filter names, on `main` and by hand the whole profile |
+| `i686` | the `standalone` profile with Rust's i686 Linux toolchain as the host: on a pull request the unit tests and the native API and integration binaries its filter names, on `main` and by hand the whole profile; the same `nightly,jit` build runs the 32-bit JIT fallback witness separately, rather than rebuilding the interpreter for that test |
 | `wasm` | the specification's highlighter and [the interpreter's module](developing.md#webassembly), built for WebAssembly, linted and tried in Node, and [the tutorial](design/tutorial.md) that uses both |
 | `packaging` | `cargo publish --workspace --dry-run` and the [licence files of each package](releasing.md#crates) |
 
@@ -68,6 +68,17 @@ and `shard` keeps none. The tests that do read the tree are held out by the `def
 `standalone` profile in `.config/nextest.toml`. The `build` job checks every name in that filter
 against the test archive (`scripts/check_standalone_filter.rex`), so a renamed test cannot leave the
 filter unnoticed.
+
+The Test Suite's APT setup action caches downloaded `.deb` files, not installed
+packages or indexes. Its key includes the distribution, runner image, architecture,
+package request and week; compatible earlier caches can seed a new one. The
+installer still updates APT's indexes normally and only reuses archives whose
+identity and SHA-256 match those indexes. A cache miss, unavailable cache, or
+obsolete package falls back to APT downloading that package.
+
+On Linux, a nextest setup script compiles the attached-thread extension once for the tests that
+use it. Each test still copies the extension to its own fixture directory. Plain `cargo test`
+compiles it as before; the setup uses the same compiler on `PATH`, including the i686 wrappers.
 
 ### Tests that need root
 

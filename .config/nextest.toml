@@ -471,6 +471,16 @@ command = '.config/scripts/method-bodies-api.sh'
 filter = 'binary(method_bodies)'
 setup = 'method-bodies-api'
 
+# The Linux attached-thread tests all build the same C++ extension. Its contents are shared
+# for a nextest invocation, but each test still loads a copy in its own fixture directory.
+[scripts.setup.attached-threads-extension]
+command = '.config/scripts/attached-threads-extension.sh'
+
+[[profile.default.scripts]]
+filter = 'binary_id(=correxxt::attached_threads)'
+platform = 'cfg(target_os = "linux")'
+setup = 'attached-threads-extension'
+
 # The collect_stress `_heavy_` tests each run a deep recursion with a collection at every
 # allocation. They start first so that they overlap the rest of the run.
 [[profile.default.overrides]]

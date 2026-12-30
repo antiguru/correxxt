@@ -50,7 +50,9 @@ jobs:
           key: ${{ steps.key.outputs.key }}
       - name: Install oracle build dependencies
         if: steps.cache.outputs.cache-hit != 'true'
-        run: scripts/apt-install.sh cmake libxml2-dev libncurses-dev
+        uses: ./.github/actions/apt-install
+        with:
+          packages: cmake libxml2-dev libncurses-dev
       - name: Build third-party trees
         if: steps.cache.outputs.cache-hit != 'true'
         run: scripts/setup-third-party.sh
@@ -355,7 +357,9 @@ jobs:
       - name: Install svn
         if: steps.sources.outputs.cache-hit != 'true'
         # The script retries, as a mirror can fail for a moment.
-        run: scripts/apt-install.sh subversion
+        uses: ./.github/actions/apt-install
+        with:
+          packages: subversion
       - id: fetch
         name: Export the BSF4ooRexx sources
         if: steps.sources.outputs.cache-hit != 'true'
@@ -677,9 +681,10 @@ jobs:
           test ! -e build && test ! -L build
       - name: Install the 32-bit libraries
         # zlib is the one library the i686 compiler itself needs beyond the C library.
-        run: |
-          sudo dpkg --add-architecture i386
-          scripts/apt-install.sh gcc-multilib g++-multilib zlib1g:i386
+        uses: ./.github/actions/apt-install
+        with:
+          i386: 'true'
+          packages: gcc-multilib g++-multilib zlib1g:i386
       - name: Install the i686 toolchain
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --force-non-host
@@ -736,9 +741,10 @@ jobs:
       - name: Install the 32-bit libraries and the tools the tests run
         # zlib is the one library the i686 compiler itself needs beyond the C library.
         # libcrypt is what `SysCrypt` loads.
-        run: |
-          sudo dpkg --add-architecture i386
-          scripts/apt-install.sh gcc-multilib g++-multilib zlib1g:i386 libcrypt1:i386 time
+        uses: ./.github/actions/apt-install
+        with:
+          i386: 'true'
+          packages: gcc-multilib g++-multilib zlib1g:i386 libcrypt1:i386 time
       - name: Install the i686 toolchain
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --force-non-host
@@ -756,13 +762,16 @@ jobs:
       # Nightly build, so the ooSockets tests (sizes, descriptors and lengths, which 32-bit hosts
       # break) run on a 32-bit host; the stable build runs none of them
       # (`docs/design/experimental.md`).
+      # Build with jit as well, so the separate fallback witness reuses exactly the same test
+      # binaries. Cranelift has no 32-bit x86 backend; the jit_host tests other than the fallback
+      # witness require native compilation. The i686-check job still checks the non-jit build.
       # Keep unit tests and native ABI/integration coverage on PRs. Main and manual runs
       # retain the full standalone suite, including expensive architecture-independent stress tests.
       - name: Cargo nextest (pull request)
         if: github.event_name == 'pull_request'
         run: >-
-          cargo nextest run --locked --workspace --features correxxt/nightly --profile standalone
-          -E 'kind(lib) | package(correxxt-api) | package(correxxt-capi) | package(correxxt-capi-rxapi) | package(correxxt-rxapi) | binary(=native_entries) | binary(=classic_api) | binary(=attached_threads) | binary(=api_group_tests) | binary(=compiled) | binary(=numeric_cases) | binary(=metaclasses) | binary(=buffer_growth_error_exit) | binary(=deadline) | binary(=instance_identity) | binary(=kept_local_reference) | binary(=rexxc) | (package(correxxt-parse) & binary(=errors))'
+          cargo nextest run --locked --workspace --features correxxt/nightly,correxxt/jit --profile standalone
+          -E '(kind(lib) | package(correxxt-api) | package(correxxt-capi) | package(correxxt-capi-rxapi) | package(correxxt-rxapi) | binary(=native_entries) | binary(=classic_api) | binary(=attached_threads) | binary(=api_group_tests) | binary(=compiled) | binary(=numeric_cases) | binary(=metaclasses) | binary(=buffer_growth_error_exit) | binary(=deadline) | binary(=instance_identity) | binary(=kept_local_reference) | binary(=rexxc) | (package(correxxt-parse) & binary(=errors))) & not (binary_id(=correxxt) & test(/^ir::drive::jit_host::tests::/))'
       - name: Allow unprivileged network namespaces
         # tests/udp_send_timeout.rs needs one, fails where it is refused, and runs on this nightly
         # build. The pull-request filter above leaves it out.
@@ -770,11 +779,15 @@ jobs:
         run: scripts/allow-network-namespaces.sh
       - name: Cargo nextest (full standalone)
         if: github.event_name != 'pull_request'
-        run: cargo nextest run --locked --workspace --features correxxt/nightly --profile standalone
+        run: >-
+          cargo nextest run --locked --workspace --features correxxt/nightly,correxxt/jit --profile standalone
+          -E 'not (binary_id(=correxxt) & test(/^ir::drive::jit_host::tests::/))'
       - name: The jit feature compiles nothing on a 32-bit host
-        # Cranelift has no 32-bit x86 backend, so every loop runs on the driver
-        # (`docs/user-guide.md`). The JIT's other tests expect loops to compile.
-        run: cargo test --locked -p correxxt --features jit --lib -- a_32_bit_host_compiles_nothing
+        # Use the same build inputs as the preceding nextest invocation. Selecting just this
+        # test also makes a missing/renamed witness an error, rather than a vacuous pass.
+        run: >-
+          cargo nextest run --locked --workspace --features correxxt/nightly,correxxt/jit --profile standalone
+          --no-tests=fail -E 'binary_id(=correxxt) & test(=ir::drive::jit_host::tests::a_32_bit_host_compiles_nothing)'
 
   # The check branch protection requires; it passes when every job above did. In a cancelled run the
   # condition ends it as cancelled, which does not satisfy the requirement. With `always()` it would
@@ -965,6 +978,8 @@ jobs:
         run: cargo fmt --all -- --check --config error_on_line_overflow=true
       - name: Every workflow denies warnings
         run: scripts/check-workflow-warnings.sh
+      - name: Check APT package-cache controls
+        run: scripts/apt_install_tests.sh
 
   clippy:
     name: Cargo clippy
