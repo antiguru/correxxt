@@ -31,6 +31,15 @@ case_ "root host drops to nobody: served in the fixed directory, from the instal
 sudo -n env -i "${evilenv[@]}" perl -e 'alarm 60; exec @ARGV' "$R/drop" "$R/lib/librexx.dylib" drop "$nob"
 report; stop
 
+echo "-- the installation's rxapi run by hand as nobody, as the host starts it"
+sudo -n -u nobody env -i REXX_API_DIR="/tmp/correxxt-$nob" REXX_API_DETACH=1 perl -e 'alarm 20; exec @ARGV' "$R/bin/rxapi"; echo "detach rc=$?"
+sleep 1; echo "rxapi running: $(ps -axo uid=,command= | grep '[r]xapi' | tr '\n' ';')"; ls -la "/tmp/correxxt-$nob"
+sudo -n -u nobody env -i REXX_API_DIR="/tmp/correxxt-$nob" perl -e 'alarm 5; exec @ARGV' "$R/bin/rxapi" 2>&1 | head -5; echo "foreground rc=${PIPESTATUS[0]}"
+echo "-- the host again, with the service already running"
+sudo -n -u nobody env -i REXX_API_DIR="/tmp/correxxt-$nob" REXX_API_DETACH=1 "$R/bin/rxapi"; sleep 1
+sudo -n env -i "${evilenv[@]}" perl -e 'alarm 60; exec @ARGV' "$R/drop" "$R/lib/librexx.dylib" drop "$nob"
+report; stop
+
 clean
 case_ "set-user-id root host run by nobody sets its real ids to root: served the same way"
 sudo -n -u nobody env -i "${evilenv[@]}" perl -e 'alarm 60; exec @ARGV' "$R/raised" "$R/lib/librexx.dylib" raise 0
