@@ -51,7 +51,7 @@
 <a href=#51 id=51 data-nosnippet>51</a>
 <a href=#52 id=52 data-nosnippet>52</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>new() -&gt; Watch {
 <a href=#53 id=53 data-nosnippet>53</a>        <span class="kw">static </span>SHARED: std::sync::OnceLock&lt;bool&gt; = std::sync::OnceLock::new();
-<a href=#54 id=54 data-nosnippet>54</a>        <span class="kw">let </span>shared = <span class="kw-2">*</span>SHARED.get_or_init(|| {
+<a href=#54 id=54 data-nosnippet>54</a>        <span class="kw">let </span>shared = <span class="kw-2">*</span>correxxt_api::once::once(<span class="kw-2">&amp;</span>SHARED, || {
 <a href=#55 id=55 data-nosnippet>55</a>            std::thread::available_parallelism().map_or(<span class="bool-val">true</span>, |processors| processors.get() == <span class="number">1</span>)
 <a href=#56 id=56 data-nosnippet>56</a>        });
 <a href=#57 id=57 data-nosnippet>57</a>        Watch {

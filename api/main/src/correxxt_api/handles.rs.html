@@ -314,7 +314,7 @@
 <a href=#314 id=314 data-nosnippet>314</a>    <span class="kw">use </span>std::sync::atomic::{AtomicU64, Ordering};
 <a href=#315 id=315 data-nosnippet>315</a>    <span class="kw">static </span>BASE: OnceLock&lt;u64&gt; = OnceLock::new();
 <a href=#316 id=316 data-nosnippet>316</a>    <span class="kw">static </span>NEXT: AtomicU64 = AtomicU64::new(<span class="number">0</span>);
-<a href=#317 id=317 data-nosnippet>317</a>    <span class="kw">let </span>base = <span class="kw-2">*</span>BASE.get_or_init(|| {
+<a href=#317 id=317 data-nosnippet>317</a>    <span class="kw">let </span>base = <span class="kw-2">*</span><span class="kw">crate</span>::once::once(<span class="kw-2">&amp;</span>BASE, || {
 <a href=#318 id=318 data-nosnippet>318</a>        std::collections::hash_map::RandomState::new()
 <a href=#319 id=319 data-nosnippet>319</a>            .build_hasher()
 <a href=#320 id=320 data-nosnippet>320</a>            .finish()

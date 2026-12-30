@@ -959,10 +959,10 @@
 <a href=#959 id=959 data-nosnippet>959</a>        }
 <a href=#960 id=960 data-nosnippet>960</a>        <span class="self">self</span>.halt_ended_a_wait();
 <a href=#961 id=961 data-nosnippet>961</a>        ChildEnd::of(<span class="kw-2">&amp;</span>running).kill();
-<a href=#962 id=962 data-nosnippet>962</a>        std::thread::spawn(<span class="kw">move </span>|| {
+<a href=#962 id=962 data-nosnippet>962</a>        std::thread::spawn(correxxt_rxapi::threads::counted(<span class="kw">move </span>|| {
 <a href=#963 id=963 data-nosnippet>963</a>            <span class="kw">crate</span>::signal::block();
 <a href=#964 id=964 data-nosnippet>964</a>            <span class="kw">let _ </span>= running.wait();
-<a href=#965 id=965 data-nosnippet>965</a>        });
+<a href=#965 id=965 data-nosnippet>965</a>        }));
 <a href=#966 id=966 data-nosnippet>966</a>        <span class="prelude-val">Ok</span>(Waited {
 <a href=#967 id=967 data-nosnippet>967</a>            rc: INTERRUPTED,
 <a href=#968 id=968 data-nosnippet>968</a>            out: Vec::new(),
@@ -1000,12 +1000,12 @@
 <a href=#1000 id=1000 data-nosnippet>1000</a>        <span class="kw">let </span>end = ChildEnd::of(<span class="kw-2">&amp;</span>running);
 <a href=#1001 id=1001 data-nosnippet>1001</a>        <span class="kw">let </span>(sender, receiver) = std::sync::mpsc::channel();
 <a href=#1002 id=1002 data-nosnippet>1002</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(bound) = <span class="self">self</span>.sim_block_bound() {
-<a href=#1003 id=1003 data-nosnippet>1003</a>            std::thread::spawn(<span class="kw">move </span>|| {
+<a href=#1003 id=1003 data-nosnippet>1003</a>            std::thread::spawn(correxxt_rxapi::threads::counted(<span class="kw">move </span>|| {
 <a href=#1004 id=1004 data-nosnippet>1004</a>                <span class="kw">crate</span>::signal::block();
 <a href=#1005 id=1005 data-nosnippet>1005</a>                <span class="kw">let </span>waited =
 <a href=#1006 id=1006 data-nosnippet>1006</a>                    <span class="kw">crate</span>::signal::unblocked(|| collect(running, input, merged, ends, <span class="prelude-val">None</span>));
 <a href=#1007 id=1007 data-nosnippet>1007</a>                <span class="kw">let _ </span>= sender.send(Arrived::Ended(waited));
-<a href=#1008 id=1008 data-nosnippet>1008</a>            });
+<a href=#1008 id=1008 data-nosnippet>1008</a>            }));
 <a href=#1009 id=1009 data-nosnippet>1009</a>            <span class="kw">return match </span>receiver.recv_timeout(bound) {
 <a href=#1010 id=1010 data-nosnippet>1010</a>                <span class="prelude-val">Ok</span>(Arrived::Ended(waited)) =&gt; <span class="prelude-val">Ok</span>(waited),
 <a href=#1011 id=1011 data-nosnippet>1011</a>                <span class="prelude-val">Ok</span>(Arrived::Piece(..)) =&gt; <span class="macro">unreachable!</span>(<span class="string">"an unrouted collector sends no piece"</span>),
@@ -1022,7 +1022,7 @@
 <a href=#1022 id=1022 data-nosnippet>1022</a>        <span class="kw">let </span>posts = <span class="self">self</span>.timer.inbox();
 <a href=#1023 id=1023 data-nosnippet>1023</a>        <span class="kw">let </span>collector = {
 <a href=#1024 id=1024 data-nosnippet>1024</a>            <span class="kw">let </span>abandoned = <span class="kw">crate</span>::sync::Arc::clone(<span class="kw-2">&amp;</span>abandoned);
-<a href=#1025 id=1025 data-nosnippet>1025</a>            std::thread::spawn(<span class="kw">move </span>|| {
+<a href=#1025 id=1025 data-nosnippet>1025</a>            std::thread::spawn(correxxt_rxapi::threads::counted(<span class="kw">move </span>|| {
 <a href=#1026 id=1026 data-nosnippet>1026</a>                <span class="kw">crate</span>::signal::block();
 <a href=#1027 id=1027 data-nosnippet>1027</a>                <span class="kw">let </span>written = |piece: Piece, bytes: Vec&lt;u8&gt;| {
 <a href=#1028 id=1028 data-nosnippet>1028</a>                    <span class="kw">let </span>abandoned = <span class="kw">crate</span>::sync::lock(<span class="kw-2">&amp;</span>abandoned);
@@ -1054,7 +1054,7 @@
 <a href=#1054 id=1054 data-nosnippet>1054</a>                    collect(running, input, merged, ends, <span class="prelude-val">Some</span>((<span class="kw-2">&amp;</span>written, out, err)))
 <a href=#1055 id=1055 data-nosnippet>1055</a>                });
 <a href=#1056 id=1056 data-nosnippet>1056</a>                <span class="kw">let _ </span>= sender.send(Arrived::Ended(waited));
-<a href=#1057 id=1057 data-nosnippet>1057</a>            })
+<a href=#1057 id=1057 data-nosnippet>1057</a>            }))
 <a href=#1058 id=1058 data-nosnippet>1058</a>        };
 <a href=#1059 id=1059 data-nosnippet>1059</a>        <span class="kw">let </span><span class="kw-2">mut </span>captured = Captured::default();
 <a href=#1060 id=1060 data-nosnippet>1060</a>        <span class="kw">loop </span>{

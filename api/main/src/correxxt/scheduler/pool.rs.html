@@ -317,10 +317,10 @@
 <a href=#317 id=317 data-nosnippet>317</a>        <span class="kw">let </span>spawned = std::thread::Builder::new()
 <a href=#318 id=318 data-nosnippet>318</a>            .name(<span class="string">"rexx-pool"</span>.to_string())
 <a href=#319 id=319 data-nosnippet>319</a>            .stack_size(<span class="self">self</span>.stack)
-<a href=#320 id=320 data-nosnippet>320</a>            .spawn({
+<a href=#320 id=320 data-nosnippet>320</a>            .spawn(correxxt_rxapi::threads::counted({
 <a href=#321 id=321 data-nosnippet>321</a>                <span class="kw">let </span>(shared, mailbox) = (Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.shared), Arc::clone(<span class="kw-2">&amp;</span>mailbox));
 <a href=#322 id=322 data-nosnippet>322</a>                <span class="kw">move </span>|| work(<span class="kw-2">&amp;</span>shared, <span class="kw-2">&amp;</span>mailbox)
-<a href=#323 id=323 data-nosnippet>323</a>            })
+<a href=#323 id=323 data-nosnippet>323</a>            }))
 <a href=#324 id=324 data-nosnippet>324</a>            .map_err(|<span class="kw">_</span>| spawn_failed())<span class="question-mark">?</span>;
 <a href=#325 id=325 data-nosnippet>325</a>        <span class="kw">let </span>thread = spawned.thread().id();
 <a href=#326 id=326 data-nosnippet>326</a>        <span class="attr">#[cfg(test)]

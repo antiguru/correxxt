@@ -144,7 +144,7 @@
 <a href=#144 id=144 data-nosnippet>144</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>read_stdin_chunk() -&gt; Vec&lt;u8&gt; {
 <a href=#145 id=145 data-nosnippet>145</a>    <span class="kw">let </span><span class="kw-2">mut </span>chunk = <span class="macro">vec!</span>[<span class="number">0u8</span>; STDIN_CHUNK];
 <a href=#146 id=146 data-nosnippet>146</a>    <span class="kw">let </span>read = <span class="kw">loop </span>{
-<a href=#147 id=147 data-nosnippet>147</a>        <span class="kw">match </span>std::io::stdin().lock().read(<span class="kw-2">&amp;mut </span>chunk) {
+<a href=#147 id=147 data-nosnippet>147</a>        <span class="kw">match </span><span class="kw">crate</span>::standard_streams::read_input(<span class="kw-2">&amp;mut </span>chunk) {
 <a href=#148 id=148 data-nosnippet>148</a>            <span class="prelude-val">Err</span>(error) <span class="kw">if </span>error.kind() == std::io::ErrorKind::Interrupted =&gt; {}
 <a href=#149 id=149 data-nosnippet>149</a>            read =&gt; <span class="kw">break </span>read.unwrap_or(<span class="number">0</span>),
 <a href=#150 id=150 data-nosnippet>150</a>        }

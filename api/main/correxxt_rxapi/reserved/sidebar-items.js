@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["FLOOR"],"fn":["floor","is_reserved","reserve"],"struct":["Reserved"]};
+window.SIDEBAR_ITEMS = {"constant":["FLOOR"],"fn":["floor","hold","is_reserved","reserve"],"struct":["Held","Reserved"]};

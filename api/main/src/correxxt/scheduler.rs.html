@@ -660,7 +660,7 @@
 <a href=#660 id=660 data-nosnippet>660</a>    <span class="doccomment">/// The activities whose native call waits for a guard lock on its own
 <a href=#661 id=661 data-nosnippet>661</a>    /// thread, off the baton, each with what ends the wait as it drops
 <a href=#662 id=662 data-nosnippet>662</a>    /// ([`Interp::reserve_call_guard`]).
-<a href=#663 id=663 data-nosnippet>663</a>    </span>call_waits: Vec&lt;(ActivityId, std::sync::mpsc::Sender&lt;()&gt;)&gt;,
+<a href=#663 id=663 data-nosnippet>663</a>    </span>call_waits: Vec&lt;(ActivityId, correxxt_api::answer::Giver&lt;()&gt;)&gt;,
 <a href=#664 id=664 data-nosnippet>664</a>    <span class="doccomment">/// The record of [`NOBODY`], while an activity runs.
 <a href=#665 id=665 data-nosnippet>665</a>    </span>nobody: <span class="prelude-ty">Option</span>&lt;Box&lt;Idle&gt;&gt;,
 <a href=#666 id=666 data-nosnippet>666</a>    <span class="doccomment">/// Whether the strand last put in force goes on because its activity
@@ -1012,8 +1012,8 @@
 <a href=#1012 id=1012 data-nosnippet>1012</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>begin_call_wait(
 <a href=#1013 id=1013 data-nosnippet>1013</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
 <a href=#1014 id=1014 data-nosnippet>1014</a>        activity: ActivityId,
-<a href=#1015 id=1015 data-nosnippet>1015</a>    ) -&gt; std::sync::mpsc::Receiver&lt;()&gt; {
-<a href=#1016 id=1016 data-nosnippet>1016</a>        <span class="kw">let </span>(ends, waits) = std::sync::mpsc::channel();
+<a href=#1015 id=1015 data-nosnippet>1015</a>    ) -&gt; correxxt_api::answer::Awaited&lt;()&gt; {
+<a href=#1016 id=1016 data-nosnippet>1016</a>        <span class="kw">let </span>(ends, waits) = correxxt_api::answer::answer();
 <a href=#1017 id=1017 data-nosnippet>1017</a>        <span class="self">self</span>.call_waits.push((activity, ends));
 <a href=#1018 id=1018 data-nosnippet>1018</a>        waits
 <a href=#1019 id=1019 data-nosnippet>1019</a>    }
