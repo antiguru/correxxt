@@ -69,6 +69,20 @@ and `shard` keeps none. The tests that do read the tree are held out by the `def
 against the test archive (`scripts/check_standalone_filter.rex`), so a renamed test cannot leave the
 filter unnoticed.
 
+### Tests that need root
+
+Some tests give a file or a program to one user and run a program as another, which only root can
+do. They are in a module named `needs_root` of their test file and marked ignored, so a run that
+does not ask for them reports them as skipped. Each one fails where it runs without root. The first
+`shard` job on Linux and the `standalone` job on macOS ask for that module and run its test binaries
+with `sudo`, and the step fails where it finds no such test. To run them on a machine that you can
+throw away, name `sudo` as the runner of your target, here for Linux on x86-64:
+
+```sh
+CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER='sudo env TMPDIR=/var/tmp' \
+    cargo nextest run --workspace --run-ignored only -E 'package(correxxt) & test(/^needs_root::/)'
+```
+
 ## The gate
 
 `gate.yml` runs the workspace in [gate mode](developing.md#gate-mode), with `cargo test` in a debug
