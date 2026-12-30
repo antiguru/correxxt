@@ -121,12 +121,15 @@ A halt, by a signal, by a message's `halt` or by native code, ends a CHAROUT or
 LINEOUT that waits for room in a pipe or FIFO whose reader reads nothing as a
 write that fails, with the state `ERROR:4`, where ooRexx goes on waiting
 ([the CHAROUT rule](r:bif.charout.apart)); a write to a file is not ended. After
-the halt the write goes on while the pipe takes more within a tenth of a second,
-so a reader that reads is given all of it, and one that is slow but alive is
-given what it takes until it pauses for longer. A write broken off there fails as
-one whose reader reads nothing: CHAROUT answers the count of all its characters
-and LINEOUT 1, whatever part of them reached the pipe, so the answer does not
-say how much was written, and that part stays in the pipe for the reader. This
+the halt the write goes on while the pipe has room again within half a second
+of the last time it had room for `PIPE_BUF` bytes: what is measured is the time
+without room, not the reader's pause, so a reader that reads, even 1 KiB every
+50 ms, is given all of it, and one that stops is given what it took before. The
+writing clause takes the HALT ahead of its NOTREADY. A write broken off there
+fails as one whose reader reads nothing: CHAROUT answers the count of all its
+characters and LINEOUT 1, whatever part of them reached the pipe, so the answer
+does not say how much was written, and that part stays in the pipe for the
+reader. This
 was ruled by the owner on 2026-12-30. Such
 a `halt` ends the activity's wait in SysSleep, for a GUARD WHEN condition, for a
 semaphore or for a command too, as a signal's halt does, and ooRexx takes it

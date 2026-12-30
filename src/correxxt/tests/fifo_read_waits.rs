@@ -403,10 +403,7 @@ fn the_halt_of_a_write_to_a_fifo_is_its_clause_s() {
          n: say 'notready at' sigl; return\n\
          h: say 'halt at' sigl; return\n",
     );
-    assert_eq!(
-        output(&dir),
-        "halt at 16\nnotready at 16\nresult: 300000\n"
-    );
+    assert_eq!(output(&dir), "halt at 16\nnotready at 16\nresult: 300000\n");
 }
 
 /// **A halted write to a FIFO goes on while a slow reader makes room**: the reader takes 1 KiB
