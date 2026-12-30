@@ -13,5 +13,5 @@ jobs:
         with:
           cache: false
       - run: cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
-      - run: python -u scripts/trial_wait.py target/release/rexx.exe
+      - run: python -u scripts/trial_share.py polling=target/release/rexx.exe
         timeout-minutes: 8
