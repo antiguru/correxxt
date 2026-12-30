@@ -1410,8 +1410,8 @@ fn sigint_during_a_constants_expression_ends_the_program() {
     );
 }
 
-/// SIGINT during a `::CONSTANT` expression whose last operation takes some milliseconds and looks
-/// for no signal: the HALT is raised as that expression ends, not at the clause that made the package.
+/// SIGINT during a `::CONSTANT` expression whose last operation takes some milliseconds and waits
+/// for nothing: the HALT is raised as that expression ends, not at the clause that made the package.
 /// Only the halt ends the loop, however long the signal takes to come.
 // spec: dir.constant.expression.halt
 #[test]

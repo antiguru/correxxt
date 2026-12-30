@@ -229,10 +229,8 @@ impl Interp {
         if let Some(rendered) = self.result_text(value)? {
             self.trace_result(0, &rendered);
         }
-        // The clause ends here, so a halt asked for while it ran, also by a signal that nothing has
-        // served yet, is its HALT (`r[dir.constant.expression.halt]`): the level runs no later
-        // clause to take it.
-        self.serve_signal_now();
+        // The clause ends here, so a halt asked for while it ran is its HALT
+        // (`r[dir.constant.expression.halt]`): the level runs no later clause to take it.
         self.take_requested_halt()?;
         Ok(value)
     }
