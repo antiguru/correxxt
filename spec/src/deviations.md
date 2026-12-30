@@ -116,7 +116,21 @@ sent to the message an activity runs ends that activity's LINEIN, CHARIN, CHARS
 or LINES waiting for input of a named pipe, and its LINEIN or CHARIN waiting for
 the standard input, in the same way, with the state `ERROR:4` for LINEIN and
 CHARIN, each keeping
-what it had taken for the next read, as on a signal; ooRexx goes on waiting. Such
+what it had taken for the next read, as on a signal; ooRexx goes on waiting.
+A halt, by a signal, by a message's `halt` or by native code, ends a CHAROUT or
+LINEOUT that waits for room in a pipe or FIFO whose reader reads nothing as a
+write that fails, with the state `ERROR:4`, where ooRexx goes on waiting
+([the CHAROUT rule](r:bif.charout.apart)); a write to a file is not ended. After
+the halt the write goes on while the pipe has room again within half a second
+of the last time it had room for `PIPE_BUF` bytes: what is measured is the time
+without room, not the reader's pause, so a reader that reads, even 1 KiB every
+50 ms, is given all of it, and one that stops is given what it took before. The
+writing clause takes the HALT ahead of its NOTREADY. A write broken off there
+fails as one whose reader reads nothing: CHAROUT answers the count of all its
+characters and LINEOUT 1, whatever part of them reached the pipe, so the answer
+does not say how much was written, and that part stays in the pipe for the
+reader. This
+was ruled by the owner on 2026-12-30. Such
 a `halt` ends the activity's wait in SysSleep, for a GUARD WHEN condition, for a
 semaphore or for a command too, as a signal's halt does, and ooRexx takes it
 only once the wait has ended. A `halt` sent to a message, or one that native
@@ -3127,3 +3141,16 @@ so the program ends with Error 4.1 whatever traps are on. A SAY in a method
 that has replied, on an activity of its own, is ended the same way, and that
 activity takes the HALT; in ooRexx r14451 that SAY keeps waiting, and the
 process does not end. Ruled by the owner on 2026-12-30.
+
+## 317. The macrospace with no service
+
+Where no service can be reached, the functions of the macrospace answer as for
+a macrospace that holds no macro: SysDropRexxMacro and SysReorderRexxMacro
+answer `2`, SysSaveRexxMacroSpace and SysLoadRexxMacroSpace answer `5`,
+SysClearRexxMacroSpace answers `0`, SysQueryRexxMacro answers the null string,
+and SysAddRexxMacro answers `1004`, the code for no service
+([rule](r:util.macrospace.service.none.deviation.317)). ooRexx r14436 answers
+`1`, the code for no storage, for SysAddRexxMacro, SysDropRexxMacro,
+SysReorderRexxMacro, SysSaveRexxMacroSpace and SysClearRexxMacroSpace, where
+with a service it answers `0`, `2`, `2`, `5` and `0` for the same calls. Ruled
+by the owner on 2026-12-30.

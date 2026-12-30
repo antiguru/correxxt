@@ -563,12 +563,12 @@ fn signal_until_stopped(shared: &std::sync::Mutex<FifoShared>) {
 /// open, a process that ignores or blocks the signal, or restarts the open after it, and waits for
 /// a writer, as ooRexx does: with [`FIFO_HALT_PAUSE`], about half a second.
 #[cfg(unix)]
-const FIFO_HALT_TRIES: u32 = 250;
+pub(super) const FIFO_HALT_TRIES: u32 = 250;
 
 /// The pause between two signals to a halted FIFO open's helper, which the activity spends off the
 /// baton.
 #[cfg(unix)]
-const FIFO_HALT_PAUSE: std::time::Duration = std::time::Duration::from_millis(2);
+pub(super) const FIFO_HALT_PAUSE: std::time::Duration = std::time::Duration::from_millis(2);
 
 /// The shared state of a FIFO's open, whoever poisoned its lock.
 #[cfg(unix)]
