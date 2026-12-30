@@ -11,8 +11,11 @@ use correxxt_cast::CastLossy;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// The length of the large string, in bytes.
-const LENGTH: u64 = 64_000_000;
+/// The length of the large string, in bytes. The allocator keeps up to 8 MiB
+/// of the small blocks that a growing buffer leaves behind, whatever this
+/// length is: that has to stay clear of an eighth of it, where a quarter of a
+/// copy begins to count.
+const LENGTH: u64 = 96_000_000;
 
 /// The program that builds `x` of `fill`, runs `case`, and says its own peak
 /// resident set in KiB as its last line.
