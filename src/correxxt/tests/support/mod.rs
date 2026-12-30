@@ -53,6 +53,9 @@ pub mod native_table;
 /// to invoke the oracle identically or their results are not comparable.
 pub mod oracle;
 
+/// A directory of a test's own.
+pub mod run_dir;
+
 /// A run under a memory bound: an address-space cap where the host enforces
 /// one, a measured peak resident set where it does not.
 pub mod memory_cap;

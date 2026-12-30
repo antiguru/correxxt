@@ -16,17 +16,11 @@
 //! (`program`, without the oracle). Rewrite the expected blocks with
 //! `REWRITE=1`.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness times or bounds real runs"
-)]
-
 mod support;
 mod watchdog;
 
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::path::PathBuf;
 
 use correxxt::Invocation;
 use support::oracle::{assert_finished, locate};
@@ -50,14 +44,7 @@ fn wrapped(expression: &str) -> String {
 }
 
 fn fresh_run_dir() -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("library-errors-{}-{nanos}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("cannot create {}: {e}", dir.display()));
-    dir
+    support::run_dir::fresh("library-errors")
 }
 
 /// This interpreter's stdout for `program`, which must have ended normally.

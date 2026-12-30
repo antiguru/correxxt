@@ -1,11 +1,6 @@
 //! The `::REQUIRES` search, the cycle report and `::OPTIONS NOPROLOG`, each
 //! against the oracle.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness times or bounds real runs"
-)]
-
 mod support;
 
 use correxxt_inventory::errors::expand;
@@ -72,12 +67,7 @@ const SHELL_PATH: &str = "/bin:/usr/bin";
 /// A directory of this run's own, so that a stale copy of the required file
 /// from an earlier run cannot answer a route this one meant to leave empty.
 fn fresh_root(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("the clock is after the epoch")
-        .as_nanos();
-    let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("requires-{name}-{}-{nanos}", std::process::id()));
+    let root = support::run_dir::fresh(&format!("requires-{name}"));
     for sub in ["prog", "cwd", "rexxpath", "syspath"] {
         let dir = root.join(sub);
         fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("cannot create {}: {e}", dir.display()));
