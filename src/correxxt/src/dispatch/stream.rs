@@ -1357,7 +1357,7 @@ impl Reading {
     }
 
     /// What the read answers when a halt has ended its wait: the answer of a read that fails.
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     fn halted(self, interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>, Failure> {
         let interrupted = StreamStatus::Error(libc::EINTR);
         match self {
@@ -1420,28 +1420,29 @@ fn park_read(
     reading: Reading,
     waiting: read::Waiting,
 ) -> Result<super::NativeStarted, Failure> {
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = (&interp, receiver, args, reading, waiting);
         Err(crate::Loud::scheduler_inconsistency("a read parked off Unix").into())
     }
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     let kept = read_kept(interp, receiver, args);
     // The stream's guard lock goes with a wait off the stack, and is released once the read has
     // answered. A pinned wait runs inside this call, whose end releases it as for any read.
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     let guard = if interp.activity.pin_depth == 0 {
         (interp.activity.scoped_guard.take()).map(|key| (key.object.bits(), key.scope.bits()))
     } else {
         None
     };
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     crate::builtin::rxsock::park_descriptor_native(
         interp,
-        waiting.descriptor,
+        watched(&waiting),
         Box::new(ReadWait {
             reading,
             guard,
+            #[cfg(unix)]
             watch: waiting.watch,
         }),
         kept,
@@ -1598,7 +1599,7 @@ fn stdin_read_halted(
 }
 
 /// What a read that waits for a pipe or FIFO's data holds while it waits.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 struct ReadWait {
     reading: Reading,
     /// The stream's guard lock, held for the wait, so that another activity's CLOSE of the stream
@@ -1606,7 +1607,20 @@ struct ReadWait {
     guard: Option<(u64, u64)>,
     /// The descriptor the wait polls in the FIFO's place, where the read made one
     /// ([`read::Waiting`]), kept open for as long as the wait polls it.
+    #[cfg(unix)]
     watch: Option<std::os::fd::OwnedFd>,
+}
+
+/// The descriptor a read waits on; none on Windows, where the wait tries the read again.
+#[cfg(any(unix, windows))]
+fn watched(waiting: &read::Waiting) -> Option<crate::builtin::rxsock_sys::SocketId> {
+    #[cfg(unix)]
+    return Some(waiting.descriptor);
+    #[cfg(windows)]
+    {
+        let read::Waiting {} = waiting;
+        None
+    }
 }
 
 /// `reading` run once, with a wait for data parking it where the stream is not one of records:
@@ -1634,7 +1648,7 @@ fn run_off_baton(
 }
 
 /// The receiver and the arguments of a read that waits, in one array that the wait keeps.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn read_kept(interp: &mut Interp, receiver: ObjRef, args: &[Option<ObjRef>]) -> ObjRef {
     let mut slots = Vec::with_capacity(args.len() + 1);
     slots.push(Some(receiver));
@@ -1647,7 +1661,7 @@ fn read_kept(interp: &mut Interp, receiver: ObjRef, args: &[Option<ObjRef>]) -> 
 /// [`read_off_baton`]'s continuation: the read again, or the answer of a read that fails where
 /// a halt ended the wait; then the stream's guard lock is released. A continuation that a pinned
 /// wait resumed waits for more data in a loop of pinned waits of its own, as [`fifo_opened`] does.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn read_resumed(interp: &mut Interp, kept: ObjRef) -> Result<Option<ObjRef>, Failure> {
     let Some((mut ended, held)) = crate::builtin::rxsock::take_external(interp) else {
         return Err(
@@ -1680,8 +1694,11 @@ fn read_resumed(interp: &mut Interp, kept: ObjRef) -> Result<Option<ObjRef>, Fai
                 .into());
             }
         };
-        let descriptor = waiting.descriptor;
-        wait.watch = waiting.watch;
+        let descriptor = watched(&waiting);
+        #[cfg(unix)]
+        {
+            wait.watch = waiting.watch;
+        }
         if !pinned {
             return crate::builtin::rxsock::park_descriptor(
                 interp,
@@ -1704,7 +1721,7 @@ fn read_resumed(interp: &mut Interp, kept: ObjRef) -> Result<Option<ObjRef>, Fai
 }
 
 /// The state a read's wait held, back from the wait.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn read_wait(held: Box<dyn std::any::Any + Send>) -> Result<Box<ReadWait>, Failure> {
     held.downcast::<ReadWait>().map_err(|_| {
         crate::Loud::scheduler_inconsistency("a stream read resumed with another wait's state")

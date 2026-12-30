@@ -322,6 +322,31 @@ jobs:
           # The last status checked is not 0, and the step would end with it.
           exit 0
 
+      - name: Check that reads of a pipe wait for its data
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          $name = 'correxxt-reads-' + [Guid]::NewGuid().ToString()
+          $server = [IO.Pipes.NamedPipeServerStream]::new($name)
+          $program = Start-Process ./target/debug/rexx.exe -ArgumentList 'src/correxxt/tests/windows-pipe-reads.rex', "\\.\pipe\$name" -NoNewWindow -PassThru
+          $null = $program.Handle
+          try {
+            $connected = $server.WaitForConnectionAsync()
+            if (-not $connected.Wait(20000)) { throw 'The program never opened the pipe' }
+            $requests = [IO.StreamReader]::new($server)
+            while ($null -ne ($request = $requests.ReadLine())) {
+              Start-Sleep -Milliseconds 500
+              if ($request -eq 'close') { break }
+              $bytes = [Text.Encoding]::ASCII.GetBytes($request.Substring(5).Replace('/', "`r`n"))
+              $server.Write($bytes, 0, $bytes.Length)
+              $server.Flush()
+            }
+          } finally {
+            $server.Dispose()
+          }
+          if (-not $program.WaitForExit(20000)) { $program.Kill(); throw 'The program did not end' }
+          if ($program.ExitCode -ne 0) { throw "Check $($program.ExitCode) of the pipe reads failed" }
+
       - name: Check that the API service keeps neither the output nor the directory of its starter
         shell: pwsh
         timeout-minutes: 2

@@ -904,6 +904,10 @@ fn start_helper(interp: &mut Interp) -> bool {
         return false;
     };
     let (polls, deadline) = (wait.polls.clone(), wait.deadline);
+    // A sleep ends such a wait as soon as a helper would.
+    if polls.is_empty() && deadline.is_some_and(|deadline| deadline <= interp.now() + WAIT_POLL) {
+        return false;
+    }
     #[cfg(test)]
     if interp.refuse_socket_helper {
         return false;
@@ -2598,23 +2602,35 @@ fn renumber(interp: &mut Interp, sets: &[Option<Set>; 3]) {
     }
 }
 
+/// What a wait for the data of `descriptor` watches, and until when: without a descriptor, the
+/// wait is over at once, and its continuation tries its read again.
+#[cfg(any(unix, windows))]
+fn data_wait(interp: &Interp, descriptor: Option<SocketId>) -> (Vec<PollRequest>, Option<Instant>) {
+    match descriptor {
+        Some(descriptor) => (vec![(descriptor, PollFlags::IN)], None),
+        None => (Vec::new(), Some(interp.now() + WAIT_POLL)),
+    }
+}
+
 /// Parks the running primitive method (`crate::dispatch::native`), one that answers
 /// [`crate::dispatch::NativeStarted`], until `descriptor` is ready for reading, at its end of
 /// input or in error, or a halt comes; then the method answers what `resume` answers for
 /// `receiver`, which stays rooted meanwhile, as [`park_external`] says. The descriptor need not
-/// be a socket: a pipe or a FIFO waits the same way. Where the activity is pinned, the wait runs
-/// the other activities here and `resume` has run before this returns.
-#[cfg(unix)]
+/// be a socket: a pipe or a FIFO waits the same way. Without one, the wait lasts one poll's
+/// time ([`data_wait`]). Where the activity is pinned, the wait runs the other activities here and
+/// `resume` has run before this returns.
+#[cfg(any(unix, windows))]
 pub(crate) fn park_descriptor_native(
     interp: &mut Interp,
-    descriptor: SocketId,
+    descriptor: Option<SocketId>,
     held: Box<dyn std::any::Any + Send>,
     receiver: ObjRef,
     resume: crate::dispatch::NativeResume,
 ) -> Result<crate::dispatch::NativeStarted> {
+    let (polls, deadline) = data_wait(interp, descriptor);
     let wait = SocketWait {
-        polls: vec![(descriptor, PollFlags::IN)],
-        deadline: None,
+        polls,
+        deadline,
         op: Pending::External(held),
         helper: None,
         close: Some(EndMark::unregistered()),
@@ -2634,18 +2650,19 @@ pub(crate) fn park_descriptor_native(
     parked
 }
 
-/// [`wait_external_pinned`] for the data of `descriptor`.
-#[cfg(unix)]
+/// [`wait_external_pinned`] for the data of `descriptor`, as [`data_wait`] says.
+#[cfg(any(unix, windows))]
 pub(crate) fn wait_descriptor_pinned(
     interp: &mut Interp,
-    descriptor: SocketId,
+    descriptor: Option<SocketId>,
     held: Box<dyn std::any::Any + Send>,
     receiver: ObjRef,
 ) -> Result<(Ended, Box<dyn std::any::Any + Send>)> {
+    let (polls, deadline) = data_wait(interp, descriptor);
     wait_external_pinned(
         interp,
-        vec![(descriptor, PollFlags::IN)],
-        None,
+        polls,
+        deadline,
         EndMark::unregistered(),
         held,
         receiver,
@@ -2653,18 +2670,19 @@ pub(crate) fn wait_descriptor_pinned(
 }
 
 /// [`park_descriptor_native`] from a continuation, which answers as [`park_external`] does.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub(crate) fn park_descriptor(
     interp: &mut Interp,
-    descriptor: SocketId,
+    descriptor: Option<SocketId>,
     held: Box<dyn std::any::Any + Send>,
     receiver: ObjRef,
     resume: crate::dispatch::NativeResume,
 ) -> Result<Option<ObjRef>> {
+    let (polls, deadline) = data_wait(interp, descriptor);
     park_external(
         interp,
-        vec![(descriptor, PollFlags::IN)],
-        None,
+        polls,
+        deadline,
         EndMark::unregistered(),
         held,
         receiver,
