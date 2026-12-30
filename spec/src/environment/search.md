@@ -1,7 +1,7 @@
 ---
 element: "Search"
 kind: concept
-deviations: [236, 238, 303]
+deviations: [238, 303]
 rexxref: "Functions > Search Order; Functions > Search Order > Locating External Rexx Files; Directives > ::REQUIRES"
 ---
 
@@ -459,14 +459,12 @@ finds, is answered first, and no macro is looked for. Looking for a macro lets
 other activities run ([rule](r:native.threads.blocking)), and a load that
 another activity makes of the name or of the file meanwhile is answered in the
 same way, so that two activities that load one name at once install one package
-and run its prologue once ([the rule of Deviation
-236](r:env.search.required.deviation.236)). While an activity installs a package
-and runs its prologue, a load of that package in another activity, by `new`,
-`loadPackage` or the installation of a `::REQUIRES`, waits until the prologue
-has ended, whether it returned or raised
-([the waits](r:conc.activities.waiting)), and then answers the package, which
-is not run again; a subclass of `Package` makes the package its instance and
-sends it `INIT` after the wait. A load of the package from inside its own
+and run its prologue once. While an activity installs a package and runs its
+prologue, a load of that package in another activity, by `new`, `loadPackage`
+or the installation of a `::REQUIRES`, waits until the prologue has ended,
+whether it returned or raised ([the waits](r:conc.activities.waiting)), and then
+answers the package, which is not run again; a subclass of `Package` makes the
+package its instance and sends it `INIT` after the wait. A load of the package from inside its own
 prologue, in the activity that runs it, is answered at once.
 A load of the package that native code makes through the interface's
 `LoadPackage` or `LoadPackageFromData` does not wait either: it answers the
@@ -956,16 +954,6 @@ zq4 0
 ```
 
 ## Deviations
-
-r[env.search.required.deviation.236]
-When the loads of one macro by [the required rule](r:env.search.required) in
-two activities overlap, so that each has looked for the package and waits for
-the macrospace before either has installed it, one package is installed, its
-prologue runs once, and both loads answer that package (Deviation
-236).
-ooRexx installs a package for each load, so that the loads answer different
-packages, and runs the prologue of one of them or of both. The tests of this
-rule need an API service that does not answer, so they run outside this page.
 
 r[env.search.required.deviation.238]
 A load of a package that native code makes through the interface's

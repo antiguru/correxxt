@@ -2289,18 +2289,11 @@ for ever. ooRexx begins every callback at once. Ruled by the owner on 2026-12-16
 the redesign that ruling called for narrowed it, and then every call a callback
 made, until the owner ruled on 2026-12-24 that those go on too (#2080).
 
-## 236. A macro package that two activities load at once is installed once
+## 236. Withdrawn
 
-When a `::REQUIRES` directive, or `new` or `loadPackage` of `Package`, in one
-activity loads a macro from the macrospace as its package while a load of the
-same name in another activity waits for the macrospace and has not installed
-it, the later load is answered the package that the earlier installs: one
-package is installed, its prologue runs once, and both loads answer it
-([rule](r:env.search.required.deviation.236)). ooRexx installs a package for
-each such load, for a macro of either order, so that the two loads answer
-different packages, and runs the prologue of one of them or of both. Loads of
-the name that do not overlap answer one package on both. Ruled by the
-owner on 2026-12-17 (#1757).
+Two loads of one macro that overlap in two activities install one package and
+run its prologue once, as in ooRexx r14451 ([rule](r:env.search.required)).
+Withdrawn on 2026-12-30.
 
 ## 237. A HALT inside a method correxxt writes in Rexx
 
