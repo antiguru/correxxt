@@ -1,52 +1,60 @@
-name: Compare with ooRexx
-# The differential corpus on correxxt and on the pinned ooRexx, on Windows and macOS. `tests/corpus.rs`
-# makes the same comparison on Linux, but its harness does not build on Windows, and the macOS tests
-# run without ooRexx. `scripts/compare_engines.py` needs only the two `rexx` commands.
+name: Compare engines
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  keys:
-    name: keys
+  mutants:
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        m: [once, noleave, nolook]
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
+      - run: python scripts/mutate.py ${{ matrix.m }}
+      - run: git diff --stat
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache: false
       - run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
-      - name: After
-        shell: cmd
+      - name: Check that reads of a pipe wait for its data
+        shell: pwsh
+        timeout-minutes: 5
         run: |
-          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
-          call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
-          cl /nologo /W4 /WX /TC ci\windows-rexxutil-console.c /Fe:target\debug\rexxutil-console.exe /link user32.lib || exit /b 1
-          for %%n in (1 2 3 4 5) do (
-            target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\correxxt\tests\windows-sysgetkey-halt.rex" 0
-            call echo after: %%errorlevel%%
-          )
-          for %%p in (1252 437) do (
-            target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\correxxt\tests\windows-sysgetkey-bytes.rex" %%p
-            call echo bytes: %%errorlevel%%
-          )
-          target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\correxxt\tests\windows-sysgetkey-utf8.rex" 65001
-          call echo utf8: %%errorlevel%%
-          target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\correxxt\tests\windows-rexxutil-console.rex"
-          call echo console: %%errorlevel%%
-          rustc --edition=2024 --test src\correxxt\src\host_windows\console_input.rs -o target\debug\console-input-tests.exe
-          target\debug\console-input-tests.exe
-      - run: |
-          git checkout -q origin/main -- src/correxxt/src
-          cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
-      - name: Before
-        shell: cmd
-        run: |
-          for %%n in (1 2 3) do (
-            target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\correxxt\tests\windows-sysgetkey-halt.rex" 0
-            call echo before: %%errorlevel%%
-          )
-          exit /b 0
+          function Test-Reads([string] $mode, [string] $machine) {
+            $name = 'correxxt-reads-' + [Guid]::NewGuid().ToString()
+            $server = [IO.Pipes.NamedPipeServerStream]::new($name, 'InOut', 1, $mode, 'Asynchronous', 4096, 4096)
+            $program = Start-Process ./target/debug/rexx.exe -ArgumentList 'src/correxxt/tests/windows-pipe-reads.rex', "\\$machine\pipe\$name" -NoNewWindow -PassThru
+            $null = $program.Handle
+            try {
+              if (-not $server.WaitForConnectionAsync().Wait(20000)) { throw 'The program never opened the pipe' }
+              $requests = [IO.StreamReader]::new($server)
+              while ($true) {
+                $request = $requests.ReadLineAsync()
+                if (-not $request.Wait(20000)) { throw 'The program sent no request' }
+                if ($null -eq $request.Result) { break }
+                Start-Sleep -Milliseconds 500
+                if ($request.Result -eq 'close') { break }
+                if ($request.Result -eq 'count') { $writes = 1..200 | ForEach-Object { "$_/" } }
+                else { $writes = $request.Result.Substring(5).Split('~') }
+                # The program has ended at a check that failed.
+                try {
+                  foreach ($text in $writes) {
+                    $bytes = [Text.Encoding]::ASCII.GetBytes($text.Replace('/', "`r`n"))
+                    $server.Write($bytes, 0, $bytes.Length)
+                    if ($text -eq '') { Start-Sleep -Milliseconds 500 }
+                    if ($request.Result -eq 'count') { Start-Sleep -Milliseconds 3 }
+                  }
+                } catch { break }
+              }
+            } finally {
+              $server.Dispose()
+              if (-not $program.WaitForExit(20000)) { $program.Kill(); throw 'The program did not end' }
+            }
+            if ($program.ExitCode -ne 0) { throw "Check $($program.ExitCode) of the reads of a pipe ($mode, $machine) failed" }
+          }
+          foreach ($c in @(@('Byte','.'),@('Message','.'),@('Byte','localhost'))) { $w = [Diagnostics.Stopwatch]::StartNew(); try { Test-Reads $c[0] $c[1]; echo "passed ${{ matrix.m }} $c in $($w.Elapsed)" } catch { echo "FAILED ${{ matrix.m }} $c $_" } }
+          # Through the file server, as a pipe of another machine.
+
