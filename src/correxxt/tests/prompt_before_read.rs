@@ -8,10 +8,8 @@
 //! property of `rexx`'s own descriptors and is only observable by
 //! spawning it.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness times or bounds real runs"
-)]
+#[path = "support/run_dir.rs"]
+mod run_dir;
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
@@ -26,16 +24,7 @@ const PATIENCE: Duration = Duration::from_secs(20);
 
 /// A private directory for one case's program.
 fn probe_dir(name: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!(
-        "rexx-prompt-{name}-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("the clock is after the epoch")
-            .as_nanos()
-    ));
-    std::fs::create_dir_all(&base).expect("a private probe directory");
-    base
+    run_dir::fresh(&format!("rexx-prompt-{name}"))
 }
 
 /// `rexx` on `source`, with all three descriptors piped and **nothing

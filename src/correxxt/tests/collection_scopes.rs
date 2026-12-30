@@ -2,11 +2,6 @@
 //! collection method, whether that scope's body is native or Rexx, and for a
 //! native body the most arguments that it takes.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness times or bounds real runs"
-)]
-
 mod support;
 
 use support::native_table::{MOST_ARGUMENTS, native_methods};
@@ -197,16 +192,7 @@ fn oracle_scopes(
 /// A private directory for the probe, because a Rexx call to an unresolved
 /// name searches the working directory for an external routine.
 fn tempdir() -> PathBuf {
-    let base = std::env::temp_dir().join(format!(
-        "rexx-collection-scopes-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("the clock is after the epoch")
-            .as_nanos()
-    ));
-    fs::create_dir_all(&base).expect("a private probe directory");
-    base
+    support::run_dir::fresh("rexx-collection-scopes")
 }
 
 // ---- the join, the committed table, and the tests ----
