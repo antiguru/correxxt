@@ -136,4 +136,37 @@ mod tests {
             );
         }
     }
+
+    /// SysFork is refused where main runs above another activity's wait, as it does when no thread
+    /// is left: that activity's frames would be the child's. Main goes on, and so does the wait.
+    // spec: util.sysfork.deviation.42
+    #[test]
+    fn main_above_another_activitys_wait_cannot_fork() {
+        let source = "sem = .EventSemaphore~new\n\
+             sorts = .sorts~new~start('go', sem)\n\
+             call SysSleep 0.1\n\
+             signal on syntax\n\
+             say 'forked' SysFork()\n\
+             exit\n\
+             syntax: say condition('o')~message\n\
+             sem~post\n\
+             say sorts~result SysWait()\n\
+             ::class sorts\n::method go\nuse arg sem\n\
+             .array~of(2, 1)~sortWith(.waits~new(sem))\nreturn 'sorted'\n\
+             ::class waits subclass Comparator\n\
+             ::method init\nexpose sem\nuse arg sem\n\
+             ::method compare\nexpose sem\nsem~wait\nreturn 1\n";
+        let outcome = crate::run_program_without_threads(
+            source,
+            crate::Invocation::none().with_forked_end(|outcome| outcome.exit_code),
+            crate::INTERPRETER_STACK_BYTES,
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&outcome.stdout),
+            "Failure in system service: SysFork cannot make a child process while another activity \
+             waits below it on the same thread.\nsorted -1\n",
+            "{}",
+            String::from_utf8_lossy(&outcome.stderr)
+        );
+    }
 }

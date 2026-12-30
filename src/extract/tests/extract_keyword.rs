@@ -7,17 +7,17 @@ use correxxt_extract::keyword::{DropReason, count_assert_same, extract_keyword};
 use std::path::{Path, PathBuf};
 
 /// The ooTest revision every absolute literal below was measured at. Named
-/// in each failure message so a red count is diagnosable as `svn up` rather
+/// in each failure message so a red count is diagnosable as a moved checkout rather
 /// than as a regression in this repository.
-const OOTEST_REVISION: &str = "r14453";
+const OOTEST_REVISION: &str = "r14477";
 
 /// What a red absolute-literal test most likely means, appended to every
 /// such failure.
 fn provenance() -> String {
     format!(
-        "\n\nThese literals were measured against ooTest {OOTEST_REVISION}. `ootest/` is an SVN \
-         working copy, not checked-in test data, so the first thing to check is `svn info \
-         ootest`: if it no longer reads {OOTEST_REVISION}, the corpus moved underneath this \
+        "\n\nThese literals were measured against ooTest {OOTEST_REVISION}. `ootest/` is a \
+         git-ignored checkout, not checked-in test data, so the first thing to check is \
+         `python3 scripts/test_preflight.py --standalone`: if `ootest` is not at {OOTEST_REVISION}, the corpus moved underneath this \
          test and the fix is to re-measure and re-commit these numbers, not to relax them. If \
          the revision still matches, this is a real change in what the extractor accepts."
     )
@@ -262,7 +262,7 @@ fn the_drop_reasons_account_for_every_call_outside_the_population() {
 }
 
 /// **Criterion 4, revision pinning.** The literals above are only meaningful
-/// against a known corpus, and `ootest/` can move under `svn up` with
+/// against a known corpus, and `ootest/` can move with
 /// nothing in this repository changing. This asserts the committed file list
 /// still matches the checkout, and every failure message in this file names
 /// [`OOTEST_REVISION`] so a red run is diagnosable as a corpus move rather

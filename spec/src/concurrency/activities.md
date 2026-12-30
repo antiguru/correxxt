@@ -889,8 +889,10 @@ to wait for, so a test shows this.
 ## Deviations
 
 r[conc.activities.deviation.16]
-While a stream builtin waits, other than those named below, no other activity
-runs a clause either; they go on once it returns. In ooRexx the other activities run during the wait (Deviation
+While a stream builtin waits, other than those named below, or SysFileSearch,
+SysDumpVariables, SysAddRexxMacro or SysLoadRexxMacroSpace waits for a named pipe, or
+SysFileMove for one that it moves to another file system, no other activity runs a
+clause either; they go on once it returns. In ooRexx the other activities run during the wait (Deviation
 16). An `OPEN` for reading of a FIFO that waits for a writer lets the others
 run, as [its rule](r:bif.stream.open.fifo) says, and so do LINEIN, CHARIN,
 CHARS, LINES and ARRAYIN waiting for input of a named pipe, also one opened as
@@ -899,7 +901,9 @@ rule](r:bif.linein.transient), [the CHARIN rule](r:bif.charin.transient)). So
 do CHAROUT and LINEOUT of a megabyte or more, and a write to a pipe or FIFO that
 has no room ([the CHAROUT rule](r:bif.charout.apart)), and SysFileCopy and
 SysFileMove of a file of a megabyte or more ([the SysFileCopy
-rule](r:util.sysfilecopy.apart)). A test shows this, since
+rule](r:util.sysfilecopy.apart)). So do [SysWait](r:util.syswait.waiting),
+[SysGetKey waiting for a key](r:util.sysgetkey.terminal) and [SysFileCopy from or to a
+named pipe](r:util.sysfilecopy.waiting). A test shows this, since
 the wait needs a writer or a reader outside the program.
 
 r[conc.activities.deviation.20]

@@ -1282,7 +1282,8 @@ impl Activities {
         self.handoff = None;
         self.in_flight = 0;
         for at in 0..self.idle.len() {
-            if self.idle[at].is_some() {
+            if let Some(idle) = &mut self.idle[at] {
+                crate::builtin::rxsock::leave_external(&mut idle.activity);
                 let activity = ActivityId(u32::try_from(at).expect("a handle"));
                 self.guards.withdraw(activity);
                 self.gone.insert(activity);
@@ -3012,6 +3013,16 @@ impl Interp {
                     _ => unreachable!("a simulated worker only recalls, completes or panics"),
                 }
             }
+        }
+    }
+
+    /// Drops what the activities that still wait as the run ends hold for their waits: work that
+    /// a halt can end ends here, before the run has its outcome.
+    #[cfg(any(unix, windows))]
+    pub(crate) fn drop_external_waits(&mut self) {
+        crate::builtin::rxsock::drop_external(&mut self.activity);
+        for idle in self.activities.idle.iter_mut().flatten() {
+            crate::builtin::rxsock::drop_external(&mut idle.activity);
         }
     }
 
