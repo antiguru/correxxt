@@ -280,7 +280,10 @@ through <code>Z:</code>, separated by spaces and in ascending order. With both
 arguments omitted it lists the assigned drives starting at <code>C:</code>. <code>USED</code>
 lists assigned drives and <code>FREE</code> lists unassigned letters. <code>LOCAL</code>,
 <code>REMOTE</code>, <code>REMOVABLE</code>, <code>CDROM</code> and <code>RAMDISK</code> restrict the list to drives
-of the chosen type.</p>
+of the chosen type. The option is read in any case. A <code>drive</code> that is not a
+letter alone or a letter and a colon raises <code>SYNTAX 40.930</code>, <code>C:\</code> and the
+null string included, and any other <code>option</code> raises <code>SYNTAX 40.920</code>. The
+error of the drive comes first. A list without drives is the null string.</p>
 <h2 id="windows-file-encryption"><a class="header" href="#windows-file-encryption">Windows file encryption</a></h2>
 <div class="rule" id="r-util.windows.efs"><a href="#r-util.windows.efs">[util.windows.efs]</a></div>
 <p><code>SysWinEncryptFile(filename)</code> and <code>SysWinDecryptFile(filename)</code> set and
@@ -370,6 +373,10 @@ and function keys without a character are skipped.
 A keyboard, pipe or
 message-box wait parks its calling Rexx activity. Halting the activity
 waiting for a message box closes that dialog.</p>
+<div class="rule" id="r-util.windows.interaction.halt"><a href="#r-util.windows.interaction.halt">[util.windows.interaction.halt]</a></div>
+<p>A HALT ends the wait of SysGetKey as <a href="sysgetkey.html#r-util.sysgetkey.halt">on other systems</a>,
+and no key is lost to it. A key that comes at the same moment is the answer of
+that call, or it stays for the next SysGetKey, before any later key.</p>
 <h2 id="windows-processes"><a class="header" href="#windows-processes">Windows processes</a></h2>
 <div class="rule" id="r-util.windows.process"><a href="#r-util.windows.process">[util.windows.process]</a></div>
 <p>On Windows <code>SysQueryProcess</code> accepts <code>PID</code>, <code>TID</code>, <code>PPRIO</code>,
