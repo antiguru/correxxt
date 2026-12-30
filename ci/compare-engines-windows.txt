@@ -1,47 +1,44 @@
 # The programs that may differ in `compare-engines.yml`: the program, a tab, the reason. `open:` marks a
 # difference to be fixed or ruled on, and `at times:` a program that need not differ in every run.
-lang/address_cd.rex	open: a path of the system begins with \\?\
 lang/builtin_class_names.rex	classes and routines that one of the two has on Windows alone
 lang/command_background_child.rex	at times: a command of the program goes on after its end
-lang/command_internal.rex	open: a path of the system begins with \\?\
 lang/command_redirected_target_raises_part_line.rex	at times: a command waits for a pipe until the time is up
 lang/command_redirected_targets_mid_command.rex	at times: a command waits for a pipe until the time is up
 lang/environment_directory_surface.rex	classes and routines that one of the two has on Windows alone
 lang/environment_symbol_after_store_changes.rex	classes and routines that one of the two has on Windows alone
 lang/event_semaphore_post_reset_wait.rex	an EventSemaphore after the program's own UNINIT, which the specification leaves open
 lang/external_call_dynamic_search_start.rex	a slash before the file name of a caller (Deviation 303)
-lang/file_queries.rex	open: not looked at yet
-lang/library_callback_numbers.rex	open: not looked at yet
-lang/library_command_redirect.rex	open: a line ends with a line feed alone
-lang/method_source_conversions.rex	open: a line ends with a line feed alone
+lang/file_queries.rex	open: whether file names are case-sensitive
+lang/library_callback_numbers.rex	the text of a pointer
+lang/method_source_conversions.rex	classes and routines that one of the two has on Windows alone
 lang/object_new_own_kind.rex	classes and routines that one of the two has on Windows alone
 lang/package_writes.rex	the order of a hash collection (Deviation 33)
 lang/parse_sources.rex	open: PARSE SOURCE and RexxInfo name Linux
-lang/platform_qualify_setlocal.rex	open: a network path that begins with two slashes; SETLOCAL (Deviation 301) too
+lang/platform_qualify_setlocal.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)
 lang/requires_dynamic_search_start.rex	a slash before the file name of a caller (Deviation 303)
 lang/rexx_info_readers.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/rexxutil_file_copy_move.rex	a file name that is not UTF-8 (Deviation 305)
 lang/rexxutil_file_date_time.rex	at times: the free space changes between the runs
-lang/rexxutil_file_search.rex	open: the search for an external program beside its caller
-lang/rexxutil_file_tests.rex	open: a name that begins with a tilde; a file name that is not UTF-8 (Deviation 305) too
-lang/rexxutil_file_tree.rex	open: a path of the system begins with \\?\
+lang/rexxutil_file_search.rex	a file name that is not UTF-8 (Deviation 305)
+lang/rexxutil_file_tests.rex	a file name that is not UTF-8 (Deviation 305)
+lang/rexxutil_file_tree.rex	a file name that is not UTF-8 (Deviation 305)
 lang/rexxutil_library_requires.rex	classes and routines that one of the two has on Windows alone
-lang/rexxutil_messages.rex	open: not looked at yet
-lang/rexxutil_temp_file_name.rex	open: a name that begins with a tilde; Deviations 304 and 305 too
+lang/rexxutil_messages.rex	open: the text of a system message that has a placeholder
+lang/rexxutil_temp_file_name.rex	the names of temporary files (Deviation 304); a file name that is not UTF-8 (Deviation 305) too
 lang/routine_introspection.rex	open: PARSE SOURCE and RexxInfo name Linux
 lang/scope_internal_depth.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)
 lang/scope_setlocal_method.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)
 lang/scope_setlocal_routine.rex	SETLOCAL and ENDLOCAL on Windows (Deviation 301)
 lang/source_arg.rex	open: PARSE SOURCE and RexxInfo name Linux
-lang/stream_append_held.rex	open: a line ends with a line feed alone
-lang/stream_builtins.rex	open: a line ends with a line feed alone
+lang/stream_append_held.rex	a file that another stream has open (Deviation 302)
+lang/stream_builtins.rex	a file that another stream has open (Deviation 302)
 lang/stream_charin_eof.rex	a file that another stream has open (Deviation 302)
-lang/stream_notready_names.rex	the text of a system error
+lang/stream_notready_names.rex	a file name that is not UTF-8 (Deviation 305)
 lang/stream_position_arguments.rex	a file that another stream has open (Deviation 302)
 lang/stream_table_sharing.rex	a file that another stream has open (Deviation 302)
 lang/stream_transient_queries.rex	at times: a command of the program goes on after its end
 lang/stream_write_only_reads.rex	at times: a command of the program goes on after its end
-lang/stream_writes_held.rex	open: a line ends with a line feed alone
+lang/stream_writes_held.rex	a file that another stream has open (Deviation 302)
 lang/sys_semaphore_names_rejected.rex	the semaphore functions of RexxUtil on Windows (Deviation 300)
 lang/sys_semaphore_post_waits_for_the_next_poll.rex	the semaphore functions of RexxUtil on Windows (Deviation 300)
 lang/sys_semaphore_posts_and_owner.rex	the semaphore functions of RexxUtil on Windows (Deviation 300)

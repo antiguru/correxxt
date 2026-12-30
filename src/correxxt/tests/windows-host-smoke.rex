@@ -104,4 +104,72 @@ if got.1 \== '%OS% a^b' then exit 36
 address system 'cmd /c echo %OS%' with output stem got.
 if got.1 \== 'Windows_NT' then exit 37
 call SysFileDelete printer
+/* spec: env.commands.windows.inprocess, env.commands.windows.cd */
+call SysMkDir 'correxxt host dir'
+call SysMkDir 'correxxt host dir\in'
+sub = here'\correxxt host dir'
+address system
+do command over .array~of('cd correxxt host dir', '@ CHDIR  "correxxt host dir"', 'cd "correxxt host dir\in"\..')
+  command
+  if rc \== 0 | directory() \== sub then exit 38
+  call directory here
+end
+'cd correxxt host dir' with output stem got.
+if rc \== 0 | got.0 \== 0 | directory() \== sub then exit 39
+/* The drive keeps the directory of `cd`, not that of DIRECTORY. */
+call directory here
+drive = here~left(2)
+drive
+if rc \== 0 | directory() \== sub then exit 40
+if value('='drive, , 'ENVIRONMENT') \== sub then exit 41
+'cd 'here
+do pair over .array~of('cd no-such/2', 'cd no-such\x/3', 'cd Cargo.toml/267', 'cd ""/123', 'cd /d C:\/123', '1:/15')
+  at = pair~lastPos('/')
+  command = pair~left(at - 1)
+  command
+  if rc \== pair~substr(at + 1) | directory() \== here then exit 42
+end
+/* These go to cmd.exe, whose directory ends with it. */
+do command over .array~of('cd..', 'cd correxxt host dir & rem', 'CD')
+  command with output stem got.
+  if rc \== 0 | directory() \== here then exit 43
+end
+if got.1 \== here then exit 44
+address path 'cd correxxt'
+if rc \== 1 | directory() \== here then exit 45
+/* spec: env.commands.windows.set */
+env = 'ENVIRONMENT'
+'set CORREXXT_Y=why'
+do pair over .array~of('set CORREXXT_X=1/1', '@SET  CORREXXT_X= "a" /' '"a" ', 'set CORREXXT_X=%CORREXXT_Y%%/why%', -
+                       'set CORREXXT_X=%NO%CORREXXT_Y%/%NOwhy', 'set correxxt_x=a^b/a^b', 'set CORREXXT_X=/')
+  parse var pair command '/' expected
+  command
+  if rc \== 0 | value('CORREXXT_X', , env) \== expected then exit 46
+end
+'set CORREXXT_X =1'
+if value('CORREXXT_X ', .nil, env) \== '1' then exit 47
+/* spec: bif.value.os.windows */
+if value('correxxt_y', 'z', env) \== 'why' | value('CORREXXT_Y', .nil, env) \== 'z' then exit 48
+if value('Correxxt_y', , env) \== '' then exit 49
+address
+call SysRmDir 'correxxt host dir\in'
+/* spec: class.file.renameto.windows */
+one = .File~new('correxxt host dir\one')
+call lineout one~path, 'x'
+call lineout one~path
+if one~renameTo(one) \== 1 | one~renameTo(.File~new('correxxt host dir\ONE')) \== 1 then exit 50
+if .File~new('correxxt host dir')~list~makeString \== 'ONE' then exit 51
+call SysMkDir 'correxxt host dir\empty'
+two = .File~new('correxxt host dir\two')
+call lineout two~path, 'x'
+call lineout two~path
+if two~renameTo(one) | two~renameTo(.File~new('correxxt host dir\empty')) then exit 52
+empty = .File~new('correxxt host dir\empty')
+if empty~renameTo(one) | .File~new('correxxt host dir')~renameTo(empty) then exit 53
+if two~renameTo(.File~new('correxxt host dir\none\x')) | .File~new('correxxt-none')~renameTo(.File~new('x')) then exit 54
+do name over .array~of('ONE', 'two')
+  call SysFileDelete 'correxxt host dir\'name
+end
+call SysRmDir 'correxxt host dir\empty'
+call SysRmDir 'correxxt host dir'
 exit 0

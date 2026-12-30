@@ -1289,6 +1289,13 @@ junk = .file~new(d)~delete
 0 0 0 0 0
 ```
 
+r[class.file.renameto.windows]
+On Windows nothing takes the place of a file or directory: `renameTo` answers 0
+for an argument whose path another one has, an empty directory included. The
+receiver's own path is free for it, in any case of its letters, so that
+`renameTo` answers 1 there and gives the name the case that the argument
+spells, as for `.file~new('a.txt')~renameTo(.file~new('A.txt'))`.
+
 r[class.file.permissions]
 `setReadOnly` clears the write permission of the file or directory at the
 absolute path for its owner, its group and everybody else, and `setWritable`
