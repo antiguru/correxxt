@@ -1410,21 +1410,21 @@ fn sigint_during_a_constants_expression_ends_the_program() {
     );
 }
 
-/// SIGINT during a `::CONSTANT` expression that calculates for some milliseconds and waits for
-/// nothing: the HALT is raised as that expression ends, not at the clause that made the package.
+/// SIGINT during a `::CONSTANT` expression whose last operation takes some milliseconds and looks
+/// for no signal: the HALT is raised as that expression ends, not at the clause that made the package.
 /// Only the halt ends the loop, however long the signal takes to come.
 // spec: dir.constant.expression.halt
 #[test]
 fn sigint_during_a_long_constant_expression_halts_as_it_ends() {
     let source = "say 'a'; call SysSleep 0.01\ndo forever\n  \
-                  p = .package~new('q', .array~of('::class d', -\n    \
-                  '::constant k (length(changestr(\"a\", copies(\"a\", 30000000), \"bc\")))'))\nend\n";
+                  p = .package~new('q', .array~of('::options digits 60000', '::class d', -\n    \
+                  '::constant k (copies(7, 30000) * copies(7, 30000))'))\nend\n";
     let steps = [Step::Pause(Duration::from_millis(200)), Step::Signal("INT")];
     // A signal can come in the moment between two evaluations.
     let ended = (0..3).any(|_| {
         let (ended, _) = run_steps("long_constant", source, "a\n", &steps, Launch::Plain);
         eprintln!("{ended:?}");
-        ended.code == Some(252) && ended.stderr.starts_with("     2 *-* ::constant k (")
+        ended.code == Some(252) && ended.stderr.starts_with("     3 *-* ::constant k (")
     });
     assert!(ended, "the HALT was not the expression's, three times");
 }
