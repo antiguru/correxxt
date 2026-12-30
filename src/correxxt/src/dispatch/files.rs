@@ -518,7 +518,7 @@ pub(super) fn rename(
 /// Rewrites `path`'s write bits, for `file_set_read_only` and
 /// `file_set_writable`: the owner's write bit is set where `writable`, and all
 /// three write bits are cleared otherwise; a symbolic link is followed
-/// (`r[class.file.permissions.owner.deviation.311]`). Answers **nothing**:
+/// (`r[class.file.permissions.owner]`). Answers **nothing**:
 /// measured, `say f~setReadOnly` is 91.999 and the side effect happens anyway.
 fn write_bits(
     interp: &mut Interp,
@@ -553,10 +553,11 @@ fn with_write_bits(mode: rustix::fs::RawMode, writable: bool) -> rustix::fs::Raw
 
 /// [`write_bits`] on Linux: the mode is read from, and written through, one
 /// open file, so a symbolic link swapped between the two cannot have one
-/// file's mode written to another. An `O_PATH` open needs no permission on the
-/// file, blocks on no FIFO and starts no device, and the change goes through
-/// the name `/proc` gives its descriptor, since `fchmod` refuses such a
-/// descriptor.
+/// file's mode written to another
+/// (`r[class.file.permissions.owner.deviation.311]`). An `O_PATH` open needs no
+/// permission on the file, blocks on no FIFO and starts no device, and the
+/// change goes through the name `/proc` gives its descriptor, since `fchmod`
+/// refuses such a descriptor.
 #[cfg(any(target_os = "linux", target_os = "android"))]
 fn unix_write_bits(path: &std::path::Path, writable: bool) {
     use rustix::fs::{Mode, OFlags};

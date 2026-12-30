@@ -25,16 +25,17 @@ sets; all but `type` start as the null string. Its `content` is the text that
 `addContent` has added, and a program reads it but cannot set it: assigning it
 raises `SYNTAX 97.1`. `addContent` takes one argument, which is required, and
 appends it to the content as one line, with a carriage return and a line feed
-after it. A line is stored as it is given; a line that is exactly `.` is the
-[deviation rule](r:rxsock.mime.headers.deviation.314)'s. `new` with more than
-one argument raises `SYNTAX 93.902`, and `addContent` with none raises
-`SYNTAX 93.901`.
+after it. A line is stored as it is given, also one that is exactly `.`; the
+SMTP client doubles every period that starts a line as it sends a message
+([the SMTP rule](r:rxsock.smtp.lines)). `new` with more than one argument
+raises `SYNTAX 93.902`, and `addContent` with none raises `SYNTAX 93.901`.
 
 ```rexx
 p = .mimepart~new
 say p~type '['p~encoding']' '['p~id']' '['p~description']' '['p~disposition']'
 p~addContent('Dear all,')
 p~addContent('.x')
+p~addContent('.')
 say p~content~changestr('0d0a'x, '|')
 q = .mimepart~new('text/html')
 say q~type
@@ -54,7 +55,7 @@ syntax: say condition('o')~code
 
 ```output
 text/plain [] [] [] []
-Dear all,|.x|
+Dear all,|.x|.|
 text/html
 93.902
 93.901
@@ -123,16 +124,12 @@ r[rxsock.mime.headers.deviation.314]
 Each run of carriage returns and line feeds in the type, `encoding`, `id`,
 `description` or `disposition` of a part, or in the type of a multipart, is
 written as one blank, so that the whole value stays on the line of its header
-and starts no header of its own. A part stores a line of content that is
-exactly `.` as it is given, where ooRexx r14436 stores it as `..`; the SMTP
-client doubles every period that starts a line as it sends a message
-([the SMTP rule](r:rxsock.smtp.lines.deviation.314)). ooRexx writes such values
-as they are (Deviation 314).
+and starts no header of its own. ooRexx writes such values as they are
+(Deviation 314).
 
 ```rexx
 p = .mimepart~new
 p~addContent('hello')
-p~addContent('.')
 p~description = 'one' || '0d0a0d0a'x || 'Bcc: x@example.com'
 p~id = 'a' || '0a'x || 'b'
 text = p~string
@@ -150,7 +147,6 @@ end
 >Content-Description: one Bcc: x@example.com
 >
 >hello
->.
 >
 ```
 

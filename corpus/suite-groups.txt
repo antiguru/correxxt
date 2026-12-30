@@ -1,4 +1,4 @@
-# ootest revision 14433
+# ootest revision 14453
 API/classic/CLASSIC
 API/classic/RexxCallBack
 API/oo/CONVERSION
@@ -423,6 +423,7 @@ extensions/rxftp/rxftp
 extensions/rxmath/RxMath
 extensions/rxregexp/rxregexp
 extensions/rxsock/mimeClass
+extensions/rxsock/smtpClass
 extensions/rxsock/socketClass
 extensions/rxsock/streamSocketClass
 extensions/yaml/yaml
