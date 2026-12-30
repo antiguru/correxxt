@@ -1,7 +1,7 @@
 ---
 element: "Threads and halting"
 kind: concept
-deviations: [10, 19, 23, 166, 176, 177, 178, 235, 298]
+deviations: [10, 19, 23, 24, 166, 176, 177, 178, 235, 298]
 ---
 
 # Threads and halting
@@ -300,7 +300,7 @@ start 1
 > gave it, and, while a native call runs on it, that call's. A callback made
 > through a call's context from another thread is [Deviation
 > 19](r:native.threads.context.deviation.19), and a context kept from one call and used in another is
-> Deviation 24; neither has an example, because ooRexx ends
+> [Deviation 24](r:native.threads.context.deviation.24); neither has an example, because ooRexx ends
 > the process or hangs on both. Ending the interpreter belongs to the program
 > that created it, which for a program run by `rexx` is `rexx` itself, so what
 > native code that asks for the end achieves is not specified.
@@ -322,6 +322,15 @@ A callback through the context of an attached thread, made after that thread
 detached from it, does not wait: it is refused at once and answers the failure
 value of the member, without running anything. ooRexx aborts the process in
 that case too.
+
+r[native.threads.context.deviation.24]
+The call context of a native call that runs on one activity, used by the native
+call of another, answers `GetContextDigits`, `GetContextFuzz`, `GetContextForm` and
+`GetRoutine` as it does in its own call. Every other query of the calling code,
+such as `GetContextVariable`, `SetContextVariable`, `GetArguments` or
+`GetCallerContext`, does nothing and answers the failure value of the member, and
+the call that used it raises error 98.983 once it returns (Deviation 24). In
+ooRexx some of these queries crash and others hang.
 
 r[native.threads.members]
 The members of the thread interface that store into or fetch from an array, a

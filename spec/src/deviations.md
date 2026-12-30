@@ -302,10 +302,10 @@ returns.
 ## 22. One schedule for racing activities
 
 Activities switch only at slice ends, waits and ends, chosen by one
-scheduler, so a program whose ooRexx output depends on thread timing gets
-one order here, which ooRexx may give rarely or not at all. This covers how
-a REPLY's sender and continuation interleave and the clause at which a HALT
-from another activity lands.
+scheduler, so a short program whose ooRexx output depends on thread timing
+gets one order here ([rule](r:conc.activities.deviation.22)), which ooRexx may
+give rarely or not at all. This covers how a REPLY's sender and continuation
+interleave and the clause at which a HALT from another activity lands.
 
 ## 23. Threads of native calls
 
@@ -322,7 +322,8 @@ callbacks raises `11.1` differs too.
 ## 24. A call context used by another activity
 
 A native call context kept and used from another activity's call answers its
-digits, fuzz, form and routine, and raises `98.983` for every other query.
+digits, fuzz, form and routine, and raises `98.983` for every other query
+([rule](r:native.threads.context.deviation.24)).
 In ooRexx some of those queries crash and others hang.
 
 ## 25. DO loop tests on a user comparison

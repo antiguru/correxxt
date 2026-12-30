@@ -1393,10 +1393,6 @@ fn deviation_mentions_name_entries_and_are_not_linked_by_hand() {
     );
 }
 
-/// The active Deviations that still lack a spec rule, a model and a witness, while #1566 adds
-/// their checks. Remove a number once its check lands; no number may be added.
-const AWAITING_CHECKS: &[u32] = &[22, 24];
-
 /// Every active Deviation is checked by something that would catch drift: a spec rule whose ID
 /// ends `.deviation.N` (which has an example or a citing test), a model test or gate table that
 /// it licenses, or a witness in `licensed_divergences.rs`. One that none of them can check here
@@ -1421,26 +1417,10 @@ fn every_active_deviation_is_checked() {
             problems.push(format!(
                 "Deviation {number} is marked untestable but has a rule, model or witness"
             ));
-        } else if !row.untestable && !checked && !AWAITING_CHECKS.contains(number) {
+        } else if !row.untestable && !checked {
             problems.push(format!(
                 "Deviation {number} has no rule ending `.deviation.{number}`, no model and no \
                  witness, and is not marked untestable"
-            ));
-        } else if checked && AWAITING_CHECKS.contains(number) {
-            // A check that lands elsewhere must take the number off the list, or the list
-            // stops saying which Deviations are still unchecked.
-            problems.push(format!(
-                "Deviation {number} is checked now; remove it from AWAITING_CHECKS"
-            ));
-        }
-    }
-    for number in AWAITING_CHECKS {
-        if !table
-            .get(number)
-            .is_some_and(|row| row.active && !row.untestable)
-        {
-            problems.push(format!(
-                "Deviation {number} awaits a check but is not an active, testable row"
             ));
         }
     }
