@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 /// An interpreter with a live top-level activation at `NUMERIC DIGITS
 /// digits`.
-fn interp_at(digits: &str) -> Interp {
+fn interp_at(digits: &str) -> Box<Interp> {
     let mut interp = Interp::new();
     let program = Rc::new(LoadedProgram::from(
         parse_program(b"nop".to_vec()).expect("a NOP program parses"),

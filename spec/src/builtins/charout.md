@@ -271,7 +271,9 @@ characters and LINEOUT 1, the state is `ERROR` with the system's reason for the
 interrupted write, and the HALT is the condition of the clause that wrote, as
 in ooRexx. A `CALL ON HALT` handler runs as that clause ends, ahead of a `CALL
 ON NOTREADY` handler, and a `SIGNAL ON HALT` trap, or none, ends the clause
-once the NOTREADY is raised. Where a `SIGNAL ON NOTREADY` trap takes the
+once the NOTREADY is raised. A write that a halting signal comes during, and
+that completes as the output makes room, answers 0, and its clause takes the
+HALT too, as in ooRexx. Where a `SIGNAL ON NOTREADY` trap takes the
 NOTREADY, the HALT comes in the first clause that its SIGNAL reaches. That holds
 for the methods of `.OUTPUT` too. A write to a stream object named `STDOUT`,
 such as `.STDOUT`'s, takes the halt as any other that a clause's wait asks for

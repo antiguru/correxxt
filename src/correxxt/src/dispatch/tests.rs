@@ -2621,7 +2621,7 @@ fn a_reqstr_command_writes_to_a_rexxqueue_target() {
 
 /// An `Interp` whose class registry holds one class awaiting a class-side
 /// `UNINIT`, which is what a directive install leaves behind.
-fn interp_awaiting_a_class_uninit() -> Interp {
+fn interp_awaiting_a_class_uninit() -> Box<Interp> {
     let mut interp = Interp::new();
     let program = Rc::new(LoadedProgram::from(
         correxxt_parse::parse_program(b"nop\n::class k\n::method uninit class\n  nop\n".to_vec())

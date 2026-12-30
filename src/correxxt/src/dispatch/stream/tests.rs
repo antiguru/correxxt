@@ -636,7 +636,7 @@ say m
 
 /// Streams that a test opens and closes one by one, all on one file.
 struct Streams {
-    interp: crate::Interp,
+    interp: Box<crate::Interp>,
     path: std::path::PathBuf,
 }
 

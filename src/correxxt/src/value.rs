@@ -48,12 +48,12 @@ pub(crate) struct TextNumbers {
 const TEXT_NUMBERS: usize = 64;
 
 impl TextNumbers {
-    pub(crate) fn new() -> Self {
-        TextNumbers {
-            keys: [ObjRef::NIL; TEXT_NUMBERS],
-            parsed: std::array::from_fn(|_| None),
-            scaled: [None; TEXT_NUMBERS],
-        }
+    pub(crate) fn new() -> impl crate::inplace::Init<Self> {
+        crate::inplace::init!(TextNumbers {
+            @inplace keys: crate::inplace::array(|_| ObjRef::NIL),
+            @inplace parsed: crate::inplace::array(|_| None),
+            @inplace scaled: crate::inplace::array(|_| None),
+        })
     }
 
     /// Which slot `value` maps to.

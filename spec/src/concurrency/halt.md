@@ -1771,7 +1771,12 @@ not trap it, it becomes `SYNTAX 4.1` in the code that sent the message
 (Deviation 237). With Ctrl-C while a handler writes its command's output a line
 at a time, ooRexx's handler takes the HALT in its own code in some runs and as
 `SYNTAX 4.1` in others; correxxt's takes `SYNTAX 4.1` in nearly every run,
-since nearly all of the time is spent inside `lineOut`. A HALT during the wait
+since nearly all of the time is spent inside `lineOut`. The same holds for such
+a method that a builtin function runs, as the `INIT` of `Stream` that LINEOUT
+runs for a name it has not opened before: the HALT becomes `SYNTAX 4.1` in the
+clause that called the function. ooRexx r14451 does so too in some runs, and so
+does correxxt; with SIGINT while a loop wrote and closed new streams, it was 1
+run of 8 for ooRexx and 3 of 8 for correxxt. A HALT during the wait
 of a forwarded command, or while the interpreter makes the `CommandContext` of
 a command, is the HALT of the code that issued the command in both ([the
 rule](r:class.nativecommandhandler.command.halt)). No example tests this rule,
