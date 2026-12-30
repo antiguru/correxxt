@@ -86,11 +86,16 @@ api_lock() {
 # versioned names and, as links to those, their unversioned ones. Each name is replaced by a
 # rename, so a product linking against $2 while another caller stages there finds every library
 # under both its names. `ln -sf` alone does not promise that: some implementations remove the old
-# link before they make the new one.
+# link before they make the new one. A library that is there already, unchanged, stays as it is, so
+# a product that links against it meets no rename at all.
 api_stage() {
     local library versioned
     for library in librexx librexxapi; do
         versioned=$(api_versioned "$library")
+        if [ "$(readlink "$2/$library.$api_dylib")" = "$versioned" ] &&
+            cmp -s "$1/$library.$api_dylib" "$2/$versioned"; then
+            continue
+        fi
         cp -f "$1/$library.$api_dylib" "$2/$versioned.tmp"
         mv -f "$2/$versioned.tmp" "$2/$versioned"
         ln -sfn "$versioned" "$2/$library.$api_dylib.tmp"
