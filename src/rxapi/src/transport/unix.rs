@@ -263,11 +263,10 @@ fn marked_dir(uid: u32) -> PathBuf {
     PathBuf::from(format!("/tmp/correxxt-{uid}"))
 }
 
-/// Whether the kernel's auxiliary vector for this process sets `AT_SECURE`; `false` where it
-/// cannot be read.
+/// Whether Linux started this process in secure mode.
 #[cfg(any(target_os = "linux", target_os = "android"))]
 fn started_secure() -> bool {
-    std::fs::read("/proc/self/auxv").is_ok_and(|auxv| secure_in(&auxv))
+    crate::set_id::started_secure()
 }
 
 /// Other systems have no secure mode that is read here: their real and effective ids decide.
@@ -288,24 +287,6 @@ fn marked() -> bool {
 #[cfg(not(target_vendor = "apple"))]
 fn marked() -> bool {
     false
-}
-
-/// Whether `auxv`, an auxiliary vector as `/proc/<pid>/auxv` lists it, pairs of native words up
-/// to the pair of type 0, sets `AT_SECURE` (type 23) to anything but 0.
-#[cfg_attr(
-    not(any(target_os = "linux", target_os = "android", test)),
-    expect(dead_code, reason = "only Linux lists the vector in a file")
-)]
-fn secure_in(auxv: &[u8]) -> bool {
-    const AT_SECURE: usize = 23;
-    const WORD: usize = size_of::<usize>();
-    let (pairs, _) = auxv.as_chunks::<{ 2 * WORD }>();
-    let word = |bytes: &[u8]| bytes.try_into().map_or(0, usize::from_ne_bytes);
-    pairs
-        .iter()
-        .map(|pair| (word(&pair[..WORD]), word(&pair[WORD..])))
-        .take_while(|&(kind, _)| kind != 0)
-        .any(|(kind, value)| kind == AT_SECURE && value != 0)
 }
 
 /// Set in the environment of an `rxapi` a client starts: that process starts the daemon as a
@@ -729,25 +710,6 @@ mod tests {
             [PathBuf::from("/usr/bin/rxapi")]
         );
         let _ = fs::remove_dir_all(&root);
-    }
-
-    /// **`AT_SECURE` is read from the auxiliary vector**: set where its value is not 0, and not
-    /// where it is 0, is missing, or follows the pair that ends the vector.
-    #[test]
-    // spec: util.macrospace.service.raised.deviation.310
-    fn the_secure_flag_is_read_from_the_auxiliary_vector() {
-        let vector = |pairs: &[(usize, usize)]| -> Vec<u8> {
-            pairs
-                .iter()
-                .flat_map(|&(kind, value)| [kind.to_ne_bytes(), value.to_ne_bytes()])
-                .flatten()
-                .collect()
-        };
-        assert!(secure_in(&vector(&[(6, 4096), (23, 1), (0, 0)])));
-        assert!(!secure_in(&vector(&[(6, 4096), (23, 0), (0, 0)])));
-        assert!(!secure_in(&vector(&[(6, 4096), (0, 0)])));
-        assert!(!secure_in(&vector(&[(0, 0), (23, 1)])));
-        assert!(!secure_in(&[]));
     }
 
     /// **This test process runs without raised rights**, so the run of the others looks

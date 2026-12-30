@@ -18,7 +18,7 @@ pub mod message;
 mod module_path;
 #[cfg(unix)]
 pub mod reserved;
-#[cfg(target_vendor = "apple")]
+#[cfg(any(target_vendor = "apple", target_os = "linux", target_os = "android"))]
 mod set_id;
 #[cfg(unix)]
 mod signals;
