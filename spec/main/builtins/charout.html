@@ -393,7 +393,9 @@ write as one that fails, as in ooRexx: CHAROUT answers the count of all its
 characters and LINEOUT 1, the state is <code>ERROR</code> with the system's reason for the
 interrupted write, and the HALT is the condition of the clause that wrote, as
 in ooRexx. A <code>CALL ON HALT</code> handler runs as that clause ends, ahead of a <code>CALL ON NOTREADY</code> handler, and a <code>SIGNAL ON HALT</code> trap, or none, ends the clause
-once the NOTREADY is raised. Where a <code>SIGNAL ON NOTREADY</code> trap takes the
+once the NOTREADY is raised. A write that a halting signal comes during, and
+that completes as the output makes room, answers 0, and its clause takes the
+HALT too, as in ooRexx. Where a <code>SIGNAL ON NOTREADY</code> trap takes the
 NOTREADY, the HALT comes in the first clause that its SIGNAL reaches. That holds
 for the methods of <code>.OUTPUT</code> too. A write to a stream object named <code>STDOUT</code>,
 such as <code>.STDOUT</code>'s, takes the halt as any other that a clause's wait asks for

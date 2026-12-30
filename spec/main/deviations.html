@@ -2143,9 +2143,12 @@ that sent the message (<a href="concurrency/halt.html#r-conc.halt.deviation.237"
 HALT in the calling code in some runs and as <code>SYNTAX 4.1</code> in others: with
 Ctrl-C after one second while a handler writes lines in a loop, ooRexx r14230's
 handler took the HALT in 3 runs of 6 and <code>SYNTAX 4.1</code> in the other 3, and
-correxxt's took <code>SYNTAX 4.1</code> in all 6. A HALT during the wait of a forwarded
-command, or while the interpreter makes a command's <code>CommandContext</code>, is the
-HALT of the code that issued the command in both
+correxxt's took <code>SYNTAX 4.1</code> in all 6. Such a method that a builtin function
+runs, as the <code>INIT</code> of <code>Stream</code> that LINEOUT runs for a new name, takes the HALT
+in the same way, in correxxt as in ooRexx r14451, in some runs of each. A HALT
+during the wait of a forwarded command, or while the interpreter makes a
+command's <code>CommandContext</code>, is the HALT of the code that issued the command in
+both
 (<a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.command.halt">rule</a>); this Deviation covered
 those too until #2106. Ruled by the owner on 2026-12-17 (#1799), and narrowed
 on 2026-12-23 (#2106).</p>

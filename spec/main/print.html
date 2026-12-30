@@ -20136,16 +20136,26 @@ that is a pipe, as one whose reader reads nothing, ends the write, as in
 ooRexx: the rest of what SAY had to write is not written, and the HALT is the
 condition of the SAY's clause, which the program's traps take (<a href="instructions/../deviations.html#deviation-316">Deviation 316</a>):
 a <code>CALL ON HALT</code> handler runs as that clause ends. The next write tries the standard output again. A <code>halt</code> of the activity's message leaves the SAY waiting, as in ooRexx.
-Once the signal has come, the write goes on as long as the standard output
-takes more within a tenth of a second, so a write to a file, or to a pipe whose
-reader reads, is written whole, and the HALT is taken as any other that a
-signal asks for.
+This holds whichever thread of the process takes the signal, the interpreter's
+or, in a program that a host runs, one of the host's own, where the handler
+that takes it is the interpreter's. The write is then broken off by the signal
+SIGRTMIN+3, SIGURG on macOS, whose handler does nothing. A host whose own
+handler of that signal restarts system calls leaves a write that has written
+nothing yet waiting, as ooRexx does.
+Once the signal has come, the write goes on as long as the standard output has
+room again within half a second of the last time it had room. A pipe reports
+room only for <code>PIPE_BUF</code> bytes, on Linux once a whole page of it is free, so a
+write to a file, or to a pipe whose reader reads, even 1 KiB every 50 ms, is
+written whole, and the SAY's clause takes the HALT all the same, as in ooRexx.
 A halting signal also ends the write of what is still buffered once the
 program has ended (<a href="instructions/../deviations.html#deviation-40">Deviation 40</a>), by the same rule: where that write is broken
 off, the run ends with Error 4.1 and the code of an untrapped HALT, whatever
 the program's own exit code and traps, and where it completes, also after a
-signal, the program's own code stands. Tests show this, since the write needs a
-reader outside the program.</p>
+signal, the program's own code stands. In a program that a host runs, the
+output still buffered when the program ends is written before <code>RexxStart</code>
+answers, and a halting signal breaks that write off too: the signal is then
+left to the host's own action for it, as one that no program takes is. Tests
+show this, since the write needs a reader outside the program.</p>
 <h2 id="syntax"><a class="header" href="#syntax">Syntax</a></h2>
 <div class="rule" id="r-instr.say.keyword"><a href="instructions/say.html#r-instr.say.keyword">[instr.say.keyword]</a></div>
 <p>The word SAY starts the instruction in any case, and it may be followed
@@ -116352,7 +116362,12 @@ not trap it, it becomes <code>SYNTAX 4.1</code> in the code that sent the messag
 (<a href="concurrency/../deviations.html#deviation-237">Deviation 237</a>). With Ctrl-C while a handler writes its command's output a line
 at a time, ooRexx's handler takes the HALT in its own code in some runs and as
 <code>SYNTAX 4.1</code> in others; correxxt's takes <code>SYNTAX 4.1</code> in nearly every run,
-since nearly all of the time is spent inside <code>lineOut</code>. A HALT during the wait
+since nearly all of the time is spent inside <code>lineOut</code>. The same holds for such
+a method that a builtin function runs, as the <code>INIT</code> of <code>Stream</code> that LINEOUT
+runs for a name it has not opened before: the HALT becomes <code>SYNTAX 4.1</code> in the
+clause that called the function. ooRexx r14451 does so too in some runs, and so
+does correxxt; with SIGINT while a loop wrote and closed new streams, it was 1
+run of 8 for ooRexx and 3 of 8 for correxxt. A HALT during the wait
 of a forwarded command, or while the interpreter makes the <code>CommandContext</code> of
 a command, is the HALT of the code that issued the command in both (<a href="concurrency/../classes/nativecommandhandler.html#r-class.nativecommandhandler.command.halt">the
 rule</a>). No example tests this rule,
@@ -149137,7 +149152,9 @@ write as one that fails, as in ooRexx: CHAROUT answers the count of all its
 characters and LINEOUT 1, the state is <code>ERROR</code> with the system's reason for the
 interrupted write, and the HALT is the condition of the clause that wrote, as
 in ooRexx. A <code>CALL ON HALT</code> handler runs as that clause ends, ahead of a <code>CALL ON NOTREADY</code> handler, and a <code>SIGNAL ON HALT</code> trap, or none, ends the clause
-once the NOTREADY is raised. Where a <code>SIGNAL ON NOTREADY</code> trap takes the
+once the NOTREADY is raised. A write that a halting signal comes during, and
+that completes as the output makes room, answers 0, and its clause takes the
+HALT too, as in ooRexx. Where a <code>SIGNAL ON NOTREADY</code> trap takes the
 NOTREADY, the HALT comes in the first clause that its SIGNAL reaches. That holds
 for the methods of <code>.OUTPUT</code> too. A write to a stream object named <code>STDOUT</code>,
 such as <code>.STDOUT</code>'s, takes the halt as any other that a clause's wait asks for
@@ -165642,9 +165659,12 @@ that sent the message (<a href="concurrency/halt.html#r-conc.halt.deviation.237"
 HALT in the calling code in some runs and as <code>SYNTAX 4.1</code> in others: with
 Ctrl-C after one second while a handler writes lines in a loop, ooRexx r14230's
 handler took the HALT in 3 runs of 6 and <code>SYNTAX 4.1</code> in the other 3, and
-correxxt's took <code>SYNTAX 4.1</code> in all 6. A HALT during the wait of a forwarded
-command, or while the interpreter makes a command's <code>CommandContext</code>, is the
-HALT of the code that issued the command in both
+correxxt's took <code>SYNTAX 4.1</code> in all 6. Such a method that a builtin function
+runs, as the <code>INIT</code> of <code>Stream</code> that LINEOUT runs for a new name, takes the HALT
+in the same way, in correxxt as in ooRexx r14451, in some runs of each. A HALT
+during the wait of a forwarded command, or while the interpreter makes a
+command's <code>CommandContext</code>, is the HALT of the code that issued the command in
+both
 (<a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.command.halt">rule</a>); this Deviation covered
 those too until #2106. Ruled by the owner on 2026-12-17 (#1799), and narrowed
 on 2026-12-23 (#2106).</p>
