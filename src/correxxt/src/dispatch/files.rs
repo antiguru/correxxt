@@ -515,38 +515,107 @@ pub(super) fn rename(
     flag(interp, moved)
 }
 
-/// Rewrites `path`'s three write bits, for `file_set_read_only` and
-/// `file_set_writable`. Answers **nothing**: measured, `say f~setReadOnly` is
-/// 91.999 and the side effect happens anyway.
+/// Rewrites `path`'s write bits, for `file_set_read_only` and
+/// `file_set_writable`: the owner's write bit is set where `writable`, and all
+/// three write bits are cleared otherwise; a symbolic link is followed
+/// (`r[class.file.permissions.owner.deviation.311]`). Answers **nothing**:
+/// measured, `say f~setReadOnly` is 91.999 and the side effect happens anyway.
 fn write_bits(
     interp: &mut Interp,
     args: &[Option<ObjRef>],
     writable: bool,
 ) -> Result<Option<ObjRef>, Failure> {
     let path = path_argument(interp, args)?;
+    #[cfg(unix)]
+    unix_write_bits(&path, writable);
+    #[cfg(not(unix))]
     if let Ok(meta) = std::fs::metadata(&path) {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt as _;
-            let mode = meta.permissions().mode();
-            // All three, not the owner's alone -- measured, `644` becomes `444`
-            // and then `666`, so the setter ignores the umask.
-            let rewritten = if writable {
-                mode | 0o222
-            } else {
-                mode & !0o222
-            };
-            let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(rewritten));
-        }
-        #[cfg(not(unix))]
-        {
-            let mut permissions = meta.permissions();
-            permissions.set_readonly(!writable);
-            let _ = std::fs::set_permissions(&path, permissions);
-        }
+        let mut permissions = meta.permissions();
+        permissions.set_readonly(!writable);
+        let _ = std::fs::set_permissions(&path, permissions);
     }
     let _ = interp;
     Ok(None)
+}
+
+/// `mode` with the owner's write bit set where `writable`, and its three write
+/// bits cleared otherwise.
+#[cfg(unix)]
+fn with_write_bits(mode: rustix::fs::RawMode, writable: bool) -> rustix::fs::RawMode {
+    // The owner's bit alone, so that no change gives anyone else write;
+    // clearing takes all three, whatever the umask.
+    if writable {
+        mode | 0o200
+    } else {
+        mode & !0o222
+    }
+}
+
+/// [`write_bits`] on Linux: the mode is read from, and written through, one
+/// open file, so a symbolic link swapped between the two cannot have one
+/// file's mode written to another. An `O_PATH` open needs no permission on the
+/// file, blocks on no FIFO and starts no device, and the change goes through
+/// the name `/proc` gives its descriptor, since `fchmod` refuses such a
+/// descriptor.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn unix_write_bits(path: &std::path::Path, writable: bool) {
+    use rustix::fs::{Mode, OFlags};
+    use std::os::fd::AsRawFd as _;
+    let Ok(file) = rustix::fs::open(path, OFlags::PATH | OFlags::CLOEXEC, Mode::empty()) else {
+        return;
+    };
+    let Ok(stat) = rustix::fs::fstat(&file) else {
+        return;
+    };
+    let mode = with_write_bits(stat.st_mode & 0o7777, writable);
+    // correxxt does not run without `/proc`, neither as `rexx` nor in a host
+    // of the C API, so the name is there to change the mode through.
+    let _ = rustix::fs::chmod(
+        format!("/proc/self/fd/{}", file.as_raw_fd()),
+        Mode::from_raw_mode(mode),
+    );
+}
+
+/// [`write_bits`] on other Unix-like systems: the mode is read from, and
+/// written through, one open file, as on Linux. With no `O_PATH` the file is
+/// opened for reading, or else for writing, without blocking and without
+/// becoming a controlling terminal; a file or directory that the user may
+/// neither read nor write cannot be opened, and keeps its mode. Only a regular
+/// file, a directory or a FIFO is opened, since opening a device can act on
+/// it, as a serial line's does; a device keeps its mode.
+#[cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))]
+fn unix_write_bits(path: &std::path::Path, writable: bool) {
+    use rustix::fs::{FileType, Mode, OFlags};
+    let openable = |mode| {
+        matches!(
+            FileType::from_raw_mode(mode),
+            FileType::RegularFile | FileType::Directory | FileType::Fifo
+        )
+    };
+    // A look before the open keeps a device that the path names from being
+    // opened; the type is checked again on what was opened.
+    match rustix::fs::stat(path) {
+        Ok(stat) if openable(stat.st_mode) => {}
+        _ => return,
+    }
+    let open = |access: OFlags| {
+        rustix::fs::open(
+            path,
+            access | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
+            Mode::empty(),
+        )
+    };
+    let Ok(file) = open(OFlags::RDONLY).or_else(|_| open(OFlags::WRONLY)) else {
+        return;
+    };
+    let Ok(stat) = rustix::fs::fstat(&file) else {
+        return;
+    };
+    if !openable(stat.st_mode) {
+        return;
+    }
+    let mode = with_write_bits(stat.st_mode & 0o7777, writable);
+    let _ = rustix::fs::fchmod(&file, Mode::from_raw_mode(mode));
 }
 
 /// `file_set_read_only`.
