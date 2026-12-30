@@ -334,8 +334,12 @@ tree, a host's limits or a pointer width from hiding a failure:
 * A test that cannot run on a CI host fails naming the reason, as `tests/udp_send_timeout.rs` does,
   or is marked ignored with the reason. A test that skips where its host lacks something adds no
   coverage there.
-* A test that needs root goes into a module named `needs_root`, is marked ignored and asserts that it
-  has root. CI runs that module with `sudo` ([CI](ci.md#tests-that-need-root)).
+* An ignored test runs only where somebody asks for it, so its reason says who does, or why nothing
+  has to. `src/core/tests/ignored_tests.rs` lists how the reasons start and fails for any other. A
+  new kind takes a line there.
+* A test that needs root goes into a module named `needs_root` of the package `correxxt`, is marked
+  ignored and asserts that it has root. CI runs those modules with `sudo`
+  ([CI](ci.md#tests-that-need-root)).
 * A size pin (`assert!(size_of::<T>() == N)`) holds for 64-bit targets only, under
   `#[cfg(target_pointer_width = "64")]`.
 * A test whose outcome depends on how many bytes objects take, such as one that crosses

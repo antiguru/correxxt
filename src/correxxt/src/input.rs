@@ -987,11 +987,18 @@ impl Interp {
         if self.sink_errors[1] == Some(libc::EINTR) {
             self.sink_errors[1] = None;
         }
+        // A signal whose HALT this activity has yet to take is one that came, so this write
+        // does not wait for room; one that it has taken, or that another interpreter of the
+        // process takes, is not.
+        let since = if crate::scheduler::owes_a_signals_halt(&self.activity) {
+            crate::standard_streams::halts().wrapping_sub(1)
+        } else {
+            self.halts_given
+        };
         let Some(sinks) = &mut self.sinks else {
             return;
         };
-        let written =
-            crate::standard_streams::reporting(self.halts_taken, || (sinks.stderr)(&self.trace));
+        let written = crate::standard_streams::counting_from(since, || (sinks.stderr)(&self.trace));
         #[cfg(unix)]
         let written = self.write_moved_rest(1, written);
         #[cfg(not(unix))]

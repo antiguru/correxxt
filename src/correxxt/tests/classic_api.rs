@@ -3133,6 +3133,36 @@ fn a_halting_signal_that_a_hosts_thread_takes_ends_a_waiting_say() {
     }
 }
 
+/// A halting signal that one instance's program has taken breaks off no later write, of another
+/// instance's program or of its own: each is written whole, though the stream has no room for a
+/// second, and answers so.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_that_one_instance_took_leaves_later_writes_whole() {
+    for stream in ["error", "output"] {
+        let output = run_driver("twostreams", &[], &[stream]);
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            "first: halted\nsecond: 0 READY\nwhole\nfirst: 0 READY\nwhole\n",
+            "{stream}: {output:?}"
+        );
+    }
+}
+
+/// A halting signal ends the write of a long report that a host's `DisplayCondition` makes to a
+/// standard error that nobody reads: the rest of the report's lines do not wait for room each in
+/// turn.
+// spec: bif.charout.std.halt
+#[test]
+fn a_signal_ends_a_report_that_a_host_displays() {
+    let output = run_driver("displaylong", &[], &[]);
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "displayed 42\n",
+        "{output:?}"
+    );
+}
+
 /// The signals of a host whose programs have ended do what the host has them do: its SIGTERM and
 /// SIGPIPE end it, the SIGINT it ignores stays ignored, a handler of its own is called, and an
 /// action it changed while a program ran stays. A SIGTERM that a program takes as a HALT, trapped

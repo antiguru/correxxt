@@ -4,7 +4,7 @@
 //! put back then (`r[native.threads.signals.deviation.298]`): SIGINT and
 //! SIGTERM where the action is the default or ignored, SIGHUP only where it
 //! is the default, never over a handler, without `SA_RESTART`; SIGPIPE is
-//! ignored. A handler notes its signal in [`PENDING`] and writes one byte to
+//! ignored. A handler notes its signal in [`ARRIVED`] and writes one byte to
 //! the timer's wake socket, nothing else; the timer thread serves it. These
 //! statics are the signal half of the timer's wake source.
 
@@ -25,8 +25,15 @@ const HALTING: [(libc::c_int, bool); 3] = [
 ];
 
 /// The signals that arrived and that the timer has not yet served, each the
-/// bit of its place in [`HALTING`].
-static PENDING: AtomicU32 = AtomicU32::new(0);
+/// bit of its place in [`HALTING`], and above those bits, from [`COUNTED`] on, how many halting
+/// signals [`handler`] has taken. The count is never taken back, so a write can tell whether a
+/// signal came after it began however soon the timer serves it
+/// ([`crate::standard_streams::write_output_until_halted`]). Both stand in one word, so
+/// [`take_pending`] answers the count of exactly the signals it takes.
+static ARRIVED: AtomicU32 = AtomicU32::new(0);
+
+/// The count's unit in [`ARRIVED`].
+const COUNTED: u32 = 1 << HALTING.len();
 
 /// The nonblocking write end of the timer's wake socket, which lives as
 /// long as the process.
@@ -34,11 +41,6 @@ static WAKE: AtomicI32 = AtomicI32::new(-1);
 
 /// Whether the handlers are installed.
 static INSTALLED: AtomicBool = AtomicBool::new(false);
-
-/// How many halting signals [`handler`] has taken, never taken back, so that a write can tell
-/// whether one came after it began however soon the timer serves it
-/// ([`crate::standard_streams::write_output_until_halted`]).
-static HALTS: AtomicU32 = AtomicU32::new(0);
 
 /// Who has the handlers installed, and the actions they replaced.
 struct Installation {
@@ -233,7 +235,7 @@ impl Installation {
         self.put_back();
         self.users = 0;
         self.forks = self.forks.wrapping_add(1);
-        PENDING.store(0, Ordering::Release);
+        ARRIVED.fetch_and(!(COUNTED - 1), Ordering::AcqRel);
     }
 
     /// Puts back each action that is still ours.
@@ -345,8 +347,15 @@ fn install_where_unset(signal: libc::c_int, over_ignored: bool) -> Option<libc::
 
 extern "C" fn handler(signal: libc::c_int) {
     if let Some(at) = HALTING.iter().position(|(halting, _)| *halting == signal) {
-        PENDING.fetch_or(1 << at, Ordering::Release);
-        HALTS.fetch_add(1, Ordering::Release);
+        let mut arrived = ARRIVED.load(Ordering::Acquire);
+        while let Err(now) = ARRIVED.compare_exchange_weak(
+            arrived,
+            arrived.wrapping_add(COUNTED) | 1 << at,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        ) {
+            arrived = now;
+        }
     }
     let wake = WAKE.load(Ordering::Acquire);
     // SAFETY: async-signal-safe: an atomic load and store, `write(2)` and
@@ -472,7 +481,7 @@ pub(crate) fn blocked<R>(start: impl FnOnce() -> R) -> R {
 /// How many halting signals [`handler`] has taken since the process began
 /// ([`crate::standard_streams::write_output_until_halted`]).
 pub(crate) fn halts() -> u32 {
-    HALTS.load(Ordering::Acquire)
+    ARRIVED.load(Ordering::Acquire) / COUNTED
 }
 
 /// The signal that interrupts the thread running a native call under
@@ -570,8 +579,10 @@ fn last_errno() -> i32 {
 /// none had a program to halt, the last to drop them leaves them to the action
 /// each had before ours (`r[native.threads.signals.deviation.298]`).
 pub(crate) struct Arrived {
-    /// As in [`PENDING`].
+    /// Their bits in [`ARRIVED`].
     signals: u32,
+    /// [`halts`] with them counted.
+    count: u32,
     taken: AtomicBool,
 }
 
@@ -579,6 +590,12 @@ impl Arrived {
     /// A program is asked to halt for them.
     pub(crate) fn taken(&self) {
         self.taken.store(true, Ordering::Release);
+    }
+
+    /// How many halting signals had come when these were taken from the handler, themselves
+    /// included.
+    pub(crate) fn count(&self) -> u32 {
+        self.count
     }
 }
 
@@ -627,9 +644,11 @@ fn leave_to_the_host(at: usize, signal: libc::c_int) {
 
 /// The signals that arrived since the last call, if any did.
 pub(crate) fn take_pending() -> Option<Arrived> {
-    let signals = PENDING.swap(0, Ordering::AcqRel);
+    let arrived = ARRIVED.fetch_and(!(COUNTED - 1), Ordering::AcqRel);
+    let signals = arrived % COUNTED;
     (signals != 0).then(|| Arrived {
         signals,
+        count: arrived / COUNTED,
         taken: AtomicBool::new(false),
     })
 }
@@ -710,7 +729,7 @@ mod tests {
         ] {
             let raiser = std::thread::spawn(|| {
                 std::thread::sleep(std::time::Duration::from_millis(200));
-                super::PENDING.store(1, super::Ordering::Release);
+                super::ARRIVED.fetch_or(1, super::Ordering::Release);
             });
             let outcome = crate::run_program(
                 "/no/such/dir/t.rex",
@@ -743,7 +762,7 @@ mod tests {
         }
         let raiser = std::thread::spawn(|| {
             std::thread::sleep(std::time::Duration::from_secs(1));
-            super::PENDING.store(1, super::Ordering::Release);
+            super::ARRIVED.fetch_or(1, super::Ordering::Release);
             crate::timer::serve_signal();
         });
         let outcome = crate::run_program_without_threads(

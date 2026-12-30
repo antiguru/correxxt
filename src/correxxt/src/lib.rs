@@ -2245,13 +2245,10 @@ struct Interp {
     /// standard error's bytes, which every stream write to that descriptor
     /// answers from then on.
     pub(crate) sink_errors: [Option<i32>; 2],
-    /// How many halting signals the process had taken when this interpreter began, for the write
-    /// of an error report ([`standard_streams::reporting`]).
-    pub(crate) halts_at_start: u32,
-    /// How many halting signals the process had taken when the program last took the HALT of
-    /// one: a write to standard error that begins while a later one has yet to be taken breaks off
-    /// where the stream takes nothing for half a second, as one that the signal interrupted does.
-    pub(crate) halts_taken: u32,
+    /// How many halting signals had come when this interpreter was last given their HALT, or
+    /// began: that of a later one is still to come, so a write to standard error does not wait for
+    /// room then ([`Interp::hand_over_stderr`]).
+    pub(crate) halts_given: u32,
     /// The writes to the standard streams that a thread of the pool makes, while they wait for
     /// room.
     #[cfg(unix)]
@@ -3169,8 +3166,7 @@ impl Interp {
             // caller owns real descriptors.
             standard_transient: [true; 3],
             sink_errors: [None; 2],
-            halts_at_start: standard_streams::halts(),
-            halts_taken: standard_streams::halts(),
+            halts_given: standard_streams::halts(),
             #[cfg(unix)]
             output_moves: output_apart::Moves::default(),
             sinks: None,
@@ -3846,7 +3842,7 @@ impl Interp {
                     Ok(value) | Err(Failure::Exited(value)) => *value,
                     Err(_) => None,
                 },
-                matches!(exit, Ok(_) | Err(Failure::Exited(_))),
+                exit.as_ref().err(),
             );
         }
         let exit = self.leave_main(exit, nested);
@@ -4481,8 +4477,7 @@ impl Interp {
             // here is reachable from the collector.
             standard_transient: _,
             sink_errors: _,
-            halts_at_start: _,
-            halts_taken: _,
+            halts_given: _,
             #[cfg(unix)]
                 output_moves: _,
             command_words: _,
@@ -5413,7 +5408,7 @@ fn report_late_failures(
                 // destination that refuses a report line, so switching to
                 // stdout after a refusal (`r[env.objects.error.report]`) is
                 // covered only at the started-activity site.
-                interp.write_trace_report_lines(&raised.report_lines(&site));
+                interp.write_trace_report_lines(&raised.report_lines(&site), &raised);
             }
         }
     }
@@ -5851,7 +5846,7 @@ fn conclude(interp: &mut Interp, result: Result<Option<ObjRef>, Failure>, path: 
                 sites: &failure_sites,
             };
             let raised = raised.uncaught();
-            interp.write_trace_report_lines(&raised.report_lines(&site));
+            interp.write_trace_report_lines(&raised.report_lines(&site), &raised);
             raised.exit_code()
         }
         // No report and no status here: the run may still have activities

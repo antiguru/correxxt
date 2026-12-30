@@ -369,13 +369,17 @@ impl Interp {
 
     /// `<I<` on every way a traced routine activation can end, after any
     /// external entry still due. The value from `ending` stays rooted while
-    /// the lines are delivered. `returned` is whether the body returned,
-    /// exited or ran off its end, rather than failed.
+    /// the lines are delivered. `failure` is what the body ended in, where it
+    /// did not return, exit or run off its end. Where that is a HALT that no
+    /// trap took, the line does not wait for room in standard error: nothing
+    /// of the program's is left that another halt could end.
     pub(crate) fn trace_invocation_exit(
         &mut self,
         ending: impl FnOnce() -> Option<ObjRef>,
-        returned: bool,
+        failure: Option<&Failure>,
     ) {
+        let returned = matches!(failure, None | Some(Failure::Exited(_)));
+        let halted = matches!(failure, Some(Failure::Raised(raised)) if raised.is_untrapped_halt());
         let entry = self.activation().trace_entry();
         if !matches!(entry, TraceEntry::Done | TraceEntry::External) {
             return;
@@ -422,7 +426,13 @@ impl Interp {
             let indent = self.ending_indent();
             std::mem::replace(&mut self.activity.clause_state.current_value_indent, indent)
         });
-        self.trace_invocation("<I<", &subject, &package);
+        if !halted {
+            self.trace_invocation("<I<", &subject, &package);
+        } else if !self.report_broken_off() || crate::standard_streams::error_has_room() {
+            crate::standard_streams::without_waiting(|| {
+                self.trace_invocation("<I<", &subject, &package)
+            });
+        }
         if let Some(indent) = clause_indent {
             self.activity.clause_state.current_value_indent = indent;
         }

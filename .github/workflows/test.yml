@@ -208,7 +208,7 @@ jobs:
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo env TMPDIR=/var/tmp
         run: >
           cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap .
-          --profile standalone --run-ignored only -E 'package(correxxt) & test(/^needs_root::/)'
+          --profile standalone --run-ignored only -E 'package(correxxt) & test(/(^|::)needs_root::/)'
 
   # The specification's examples on the oracle, from the same archive.
   spec-oracle:

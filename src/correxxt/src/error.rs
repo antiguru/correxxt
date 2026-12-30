@@ -320,6 +320,11 @@ impl Raised {
         Raised::syntax(4, 1, vec![b"HALT".to_vec()])
     }
 
+    /// Whether this is what a HALT that no trap took travels as ([`Raised::halt`]).
+    pub(crate) fn is_untrapped_halt(&self) -> bool {
+        (self.number, self.sub) == (4, 1) && self.condition == "SYNTAX"
+    }
+
     /// Whether this travels outward from level to level until a trap takes
     /// it, as a `SYNTAX` condition and a thrown one do.
     pub(crate) fn travels(&self) -> bool {
